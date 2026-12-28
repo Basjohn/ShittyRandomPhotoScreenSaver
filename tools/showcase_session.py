@@ -7,7 +7,7 @@ slide it does, through the product's own owners, what a person would do by hand:
    (``resolve_visualizer_runtime_preset`` and its one write), display-wide or in its card;
 2. the slide's own texts, put where the app keeps its feeds, posts and mail (``tools/showcase_text.py``);
 3. the slide's arrangement, written into the spare layout slot and loaded as its number key does
-   (``DisplayManager._load_layout_slot``): the app rebuilds its scene once, with the slide's wallpaper as its first image;
+   (``LayoutSlots.load``): the app rebuilds its scene once, with the slide's wallpaper as its first image;
 4. the slide's music from its run-in on, and at its moment one frame read from the window's own swap chain
    (``d1_run._FrameGrab``), saved before the next slide. The passage comes round again, so a slide whose cards are not
    full yet waits for the next time the moment is heard.
@@ -511,7 +511,7 @@ def apply_slide(engine, slide: dict) -> None:
     slots = load_layout_slots_map(widgets)
     slots["slots"][SPARE_SLOT] = slide["layout"]
     settings.set_widgets_map(write_layout_slots_map(widgets, slots), emit_change=False)
-    if not engine.display_manager._load_layout_slot(SPARE_SLOT):
+    if not engine.display_manager.layout_slots.load(SPARE_SLOT):
         raise RuntimeError("the app refused the slide's arrangement")
 
 

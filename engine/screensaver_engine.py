@@ -28,7 +28,6 @@ from enum import Enum, auto
 from pathlib import Path
 from typing import Callable, Optional, List, Dict
 from PySide6.QtCore import QObject, Signal, QTimer
-from PySide6.QtGui import QImage
 
 from core.threading import ThreadManager
 from core.settings import SettingsManager
@@ -54,12 +53,10 @@ from rendering.runtime_input import suppress_runtime_pointer_input
 from rendering.transition_registry import (
     canonicalize_transition_name,
     get_cycle_transition_names,
-    get_transition_setting_names,
     is_transition_available_for_hw,
 )
 from core.settings.capability_activation import (
     get_effective_random_pool,
-    is_transition_activated,
     normalize_transition_capability_state,
 )
 from rendering.quick.transitions.request_resolution import RandomTransitionSelection
@@ -936,7 +933,7 @@ class ScreensaverEngine(QObject):
     def _apply_work_held(self, _reason: str, _active: bool) -> None:
         """The pause owner's hidden-work rule on the two timers no display owns: the background RSS refresh and Media's
         reconcile wait while paused or dark, and each runs once at the end if it fell due (the widget providers follow
-        the same rule on their displays, ``DisplayManager._project_widget_work_held``)."""
+        the same rule on their displays, ``DisplaysPause``)."""
         held = self.pause_owner.state.work_held
         if held == self._work_held:
             return
@@ -998,7 +995,6 @@ class ScreensaverEngine(QObject):
             display_mode_str = self.settings_manager.get('display.mode')
             display_mode = DisplayMode.from_string(display_mode_str)
             
-            same_image = self.settings_manager.get('display.same_image_all_monitors')
             
             # One event-driven refresh/transition admission authority for this
             # runtime generation; no new timer or source-presentation owner.
@@ -1018,9 +1014,7 @@ class ScreensaverEngine(QObject):
             # Create display manager (inject core managers)
             self.display_manager = DisplayManager(
                 display_mode=display_mode,
-                same_image_mode=same_image,
                 settings_manager=self.settings_manager,
-                resource_manager=self.resource_manager,
                 thread_manager=self.thread_manager,
                 runtime_generation=self._runtime_generation,
                 desktop_startup_crossfade_enabled=(self._runtime_generation == 0),
@@ -1029,7 +1023,7 @@ class ScreensaverEngine(QObject):
             display_manager = self.display_manager
             # The pause owner's sink from here: a generation built while the displays are off, or while paused, starts
             # that way.
-            self.pause_owner.bind(display_manager)
+            self.pause_owner.bind(display_manager.pause)
             display_manager.set_random_transition_selection(
                 self._random_transition_history.current
             )
@@ -1037,7 +1031,7 @@ class ScreensaverEngine(QObject):
             if self._layout_slot_pictures is None:
                 self._layout_slot_pictures = LayoutSlotPictures(
                     self.settings_manager.get_settings_dir() / PICTURES_FOLDER)
-            display_manager.set_layout_slot_pictures(self._layout_slot_pictures)
+            display_manager.layout_slots.previews.set_pictures(self._layout_slot_pictures)
 
             def _connect_runtime_signal(signal_name: str, callback) -> None:
                 signal = getattr(display_manager, signal_name)
@@ -1777,7 +1771,6 @@ class ScreensaverEngine(QObject):
                 logger.warning("[FALLBACK] No image from queue")
                 # No first frame can follow; this is not a wedged generation.
                 self._end_replacement_watchdog("no_image")
-                self.display_manager.show_error("No images available")
                 with self._loading_lock:
                     self._loading_in_progress = False
                 try:
@@ -2391,10 +2384,8 @@ class ScreensaverEngine(QObject):
                 # whose transition clock is stopped. The session's close presents the stored overlays itself (L2-b/L2-c:
                 # the Visualizer HUD group after the unpark), or rebuilds.
                 return
-            manager = self.display_manager
-            publish = getattr(manager, "apply_live_expanded_overlays", None)
-            if callable(publish):
-                publish(unless_unchanged=True)
+            if self.display_manager is not None:
+                self.display_manager.expanded_overlays.publish_if_changed()
     
     def _on_monitors_changed(self, new_count: int) -> None:
         """Handle monitor configuration change."""

@@ -250,7 +250,7 @@ def _manager(section, mode="extruded_spectrum"):
         _quick_visualizer_owner=visualizer_owner_double(controller),
         settings_manager=_Settings(section),
         _widgets_config_snapshot={},
-        _refresh_all_quick_context_menus=lambda: None,
+        context_menus=dict(refresh_all=lambda: None),
     )
     manager.visualizer_edit_frame.refresh = lambda: None
     return manager

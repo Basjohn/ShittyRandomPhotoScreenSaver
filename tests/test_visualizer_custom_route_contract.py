@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from engine import display_manager as display_manager_module
+from engine import visualizer_admission
 from engine.display_manager import DisplayManager
 from rendering.quick.display_unit import QuickDisplayUnit
 
@@ -82,10 +82,9 @@ def _manager(position: str) -> DisplayManager:
     manager._runtime_generation = 805
     manager._quick_visualizer_owner = None
     manager._quick_visualizer_unit = None
-    manager._quick_visualizer_construct_result = "not_attempted"
-    manager._quick_visualizer_construct_reject_reason = None
-    manager._quick_visualizer_routing_trace_emitted = False
-    manager._quick_visualizer_media_model = None
+    manager._quick_custom_layout_owner = SimpleNamespace(is_active=False)
+    manager.visualizer_admission.result = "not_attempted"
+    manager.visualizer_admission.refusal = None
     manager._thread_manager = None
     manager._process_supervisor = None
     # __new__ bypasses __init__, so provide the resolved shadow snapshot the
@@ -122,7 +121,7 @@ def test_now_playing_shows_the_media_card_of_the_other_live_display(
     visualizer_unit = _live_unit(1)
     manager = _manager("Custom")
     manager.displays = [media_unit, visualizer_unit]
-    manager._refresh_all_quick_context_menus = lambda: None
+    manager.context_menus.refresh_all = lambda: None
     owners = []
 
     class _Engine:
@@ -174,6 +173,9 @@ def test_now_playing_shows_the_media_card_of_the_other_live_display(
         def when_first_shown(self, call) -> None:
             self.first_shown = call
 
+        def set_expanded_display_style(self, _style) -> bool:
+            return False
+
         def set_playing(self, playing: bool, **_kwargs) -> None:
             self.playing.append(bool(playing))
 
@@ -187,22 +189,22 @@ def test_now_playing_shows_the_media_card_of_the_other_live_display(
 
     monkeypatch.setattr(owner_module, "QuickDisplayVisualizerOwner", _Owner)
     try:
-        assert manager._admit_quick_visualizer(manager.displays) is True
+        assert manager.visualizer_admission.admit(manager.displays) is True
         assert len(owners) == 1
         owner = owners[0]
         assert manager._quick_visualizer_owner is owner
         # The first click is prepared once the first frame is shown, not while the start still loads.
-        assert owner.first_shown == manager._prepare_quick_visualizer_next_steps
-        assert manager._quick_visualizer_settle_edge is None
+        assert owner.first_shown == manager.visualizer_next_steps.prepare
+        assert manager.visualizer_next_steps.countdown is None
         assert manager._quick_visualizer_unit is visualizer_unit
         assert visualizer_unit._visualizer_owner is owner
         assert media_unit._visualizer_owner is None
         assert visualizer_unit.presenter.presentation_for_widget_id("media") is None
-        assert manager._quick_visualizer_media_model is media_model
+        assert manager.expanded_overlays.media_model is media_model
         assert owner.playing == []                       # no card tells the Visualizer anything
     finally:
-        manager._release_now_playing_media()
-    assert manager._quick_visualizer_media_model is None
+        manager.expanded_overlays.release_media()
+    assert manager.expanded_overlays.media_model is None
 
 
 @pytest.mark.parametrize(
@@ -227,14 +229,14 @@ def test_two_live_units_keep_custom_route_independent_of_media(
         manager._quick_visualizer_unit = unit
         return True
 
-    manager._construct_quick_visualizer_owner_on = _construct
+    manager.visualizer_admission.construct_on = _construct
     monkeypatch.setattr(
-        display_manager_module.logger,
+        visualizer_admission.logger,
         "info",
         lambda message, *args: messages.append(message % args),
     )
     assert all(unit.is_visualizer_participant() for unit in participants)
-    assert manager._admit_quick_visualizer(participants) is True
+    assert manager.visualizer_admission.admit(participants) is True
     assert len(constructed) == 1
     assert constructed[0] is participants[expected_screen]
     assert manager._quick_visualizer_unit is participants[expected_screen]
@@ -268,15 +270,15 @@ def test_generation_trace_records_preconstruction_reject_reason(monkeypatch) -> 
     participants = [_live_unit(0), _live_unit(1)]
     messages: list[str] = []
     monkeypatch.setattr(
-        display_manager_module.logger,
+        visualizer_admission.logger,
         "info",
         lambda message, *args: messages.append(message % args),
     )
 
-    assert manager._admit_quick_visualizer(participants) is False
+    assert manager.visualizer_admission.admit(participants) is False
     # A repeated failed attempt in the same manager generation must not create a
     # noisy second routing record.
-    assert manager._admit_quick_visualizer(participants) is False
+    assert manager.visualizer_admission.admit(participants) is False
 
     route_records = [
         message for message in messages if "[VIS_ROUTING]" in message
@@ -300,15 +302,15 @@ def test_assigned_display_unavailable_suppresses_owner_without_delayed_work(
             as_dict=lambda: {'reason': 'test_binding_loss'},
         )))
     messages = []
-    manager._construct_quick_visualizer_owner_on = lambda _unit: pytest.fail(
+    manager.visualizer_admission.construct_on = lambda _unit: pytest.fail(
         'unavailable assignment must suppress construction',
     )
     manager._thread_manager = SimpleNamespace(
         single_shot=lambda *_args: pytest.fail('no Visualizer grace or retry timer'),
     )
-    monkeypatch.setattr(display_manager_module.logger, 'info',
+    monkeypatch.setattr(visualizer_admission.logger, 'info',
                         lambda message, *args: messages.append(message % args))
-    assert manager._admit_quick_visualizer(participants) is False
+    assert manager.visualizer_admission.admit(participants) is False
     assert manager._quick_visualizer_owner is None
     trace = next(message for message in messages if '[VIS_ROUTING]' in message)
     assert 'requested_screen=1' in trace
@@ -331,10 +333,10 @@ def test_returning_display_restores_assignment_with_one_owner(position) -> None:
         manager._quick_visualizer_unit = unit
         return True
 
-    manager._construct_quick_visualizer_owner_on = construct
-    assert manager._admit_quick_visualizer([first]) is False
+    manager.visualizer_admission.construct_on = construct
+    assert manager.visualizer_admission.admit([first]) is False
     assert constructed == []
-    assert manager._admit_quick_visualizer([first, assigned]) is True
+    assert manager.visualizer_admission.admit([first, assigned]) is True
     assert constructed == [assigned]
     assert manager._widgets_config_snapshot == widgets_before
 
@@ -345,21 +347,21 @@ def test_constructor_exception_preserves_canonical_stage_reason(monkeypatch) -> 
     messages: list[str] = []
 
     def _raise_after_stage_reason(_unit: QuickDisplayUnit) -> bool:
-        manager._set_quick_visualizer_construct_outcome(
+        manager.visualizer_admission.note(
             "exception",
             "owner_configuration_failed",
         )
         raise RuntimeError("synthetic constructor failure")
 
-    manager._construct_quick_visualizer_owner_on = _raise_after_stage_reason
+    manager.visualizer_admission.construct_on = _raise_after_stage_reason
     monkeypatch.setattr(
-        display_manager_module.logger,
+        visualizer_admission.logger,
         "info",
         lambda message, *args: messages.append(message % args),
     )
 
     with pytest.raises(RuntimeError, match="synthetic constructor failure"):
-        manager._admit_quick_visualizer(participants)
+        manager.visualizer_admission.admit(participants)
 
     route_records = [
         message for message in messages if "[VIS_ROUTING]" in message

@@ -189,7 +189,9 @@ class AppSounds:
                 sound.late.cancel()
         elif phase == "paused" and not sound.plays:     # the file is open
             sound.plays = True
-            sound.engine.command(_VOLUME, "volume", level=sound.level * (ONE_CHANNEL if state["format"]["channels"] == 1 else 1.0))
+            # Two sides that are played as one channel are as loud as the two were; a sound made in one is not.
+            one = state["format"]["channels"] == 1 and state["not_played"] != "stereo"
+            sound.engine.command(_VOLUME, "volume", level=sound.level * (ONE_CHANNEL if one else 1.0))
             sound.engine.command(_PLAY, "play")
 
     def _late(self, sound: _Sound) -> None:

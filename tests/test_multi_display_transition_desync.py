@@ -7,7 +7,6 @@ from PySide6.QtGui import QImage, QColor
 
 from core.constants.timing import FIRST_IMAGE_STAGGER_MS, TRANSITION_STAGGER_MS
 from engine.image_pipeline import _image_batch_display_stagger_ms
-from engine.pause_owner import PauseState
 from rendering.quick.display_image_route import presentation_image_from_processed_qimage
 from rendering.quick.transitions.request_resolution import ResolvedQuickTransitionSpec
 from tests._display_manager_doubles import bare_display_manager, display_unit_double
@@ -32,7 +31,7 @@ def test_secondary_transition_extends_duration_without_mutating_batch_spec():
         duration_ms=2400, direction=None, parameters={},
     )
     outputs = []
-    manager = bare_display_manager(_runtime_generation=9, _pause_state=PauseState())
+    manager = bare_display_manager(_runtime_generation=9)
     manager.image_batch.resolve = lambda: spec
     manager.image_batch.open({0, 1})
     source = _image("source")
@@ -57,7 +56,7 @@ def test_single_display_retains_exact_authored_duration():
         duration_ms=1500, direction=None, parameters={},
     )
     started = []
-    manager = bare_display_manager(_runtime_generation=4, _pause_state=PauseState())
+    manager = bare_display_manager(_runtime_generation=4)
     manager.image_batch.resolve = lambda: spec
     target = display_unit_double(
         screen_index=0, current_image=lambda: _image("before"),

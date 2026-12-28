@@ -1,6 +1,6 @@
 """A layout load keeps the windows: the widgets and the Visualizer are renewed from the store, nothing else goes.
 
-``DisplayManager._load_layout_slot`` (a digit key, the menu), an Edit Save that brings a widget back or moves one past what
+``LayoutSlots.load`` (a digit key, the menu), an Edit Save that brings a widget back or moves one past what
 Edit can hand over live, and Edit's Reset have written the store; ``engine_handlers`` admits the request and asks here
 first. What the write changed is judged by the Settings exit's own classifier. Then:
 
@@ -101,7 +101,7 @@ def after_the_load(engine: Any, manager: Any) -> None:
     for that: the slot's picture (once the layer is fully in), a source change and a Settings request during the fade."""
 
     manager.layout_shown = None
-    revealed = manager._layout_slot_previews.revealed
+    revealed = manager.layout_slots.previews.revealed
     if not manager.renewal_fades.call_after_reveal(revealed):
         revealed()
     if getattr(engine, "_sources_changed_during_settings", False):

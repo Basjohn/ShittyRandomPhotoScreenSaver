@@ -124,7 +124,7 @@ changes with a mode. A *capability* says what is built in and may run: displays,
          choice arrives by itself. One that lives on must be told, with or without a card, and a failover must not be
          undone by the next lease that joins with the stored name (today that is a warning in the log).
       4. *The hold of its heartbeat* (`set_media_reconcile_held`) and the wake from idle speak to that one owner, not to
-         a list of displays (`DisplayManager.wake_media_runtime`).
+         a list of displays (`engine/media_routes.py`).
       5. *Our own player as a second source.* It answers the same four calls (`attach_consumer`, `start`,
          `wake_from_idle`, `retire`), and says besides whose sound is heard (`hear`). A lease says what it needs: the
          player's window and the Library card set `shows_artwork` as a Media card does, the Visualizer does not, and

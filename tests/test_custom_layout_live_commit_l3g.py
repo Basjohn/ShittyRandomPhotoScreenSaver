@@ -82,7 +82,7 @@ def _settle(qt_app):
 def test_a_moved_then_closed_widget_is_retired_live_and_nothing_of_it_remains(one_clock, rig_factory):  # noqa: F811
     rig = rig_factory(plain=True, view_index=1)
     _moved_then_closed(rig)
-    assert rig.host._save_quick_custom_layout()
+    assert rig.host.layout_edit.save()
     assert rig.reloads == []
     assert rig.settings.get("widgets.clock.enabled") is False
     assert _remains(rig) == []                     # a fresh start of this store shows no clock on either display
@@ -95,7 +95,7 @@ def test_negative_control_without_the_l3g_case_the_save_rebuilds(one_clock, rig_
     monkeypatch.setattr(QuickCustomLayoutOwner, "_retires_a_moved_ordinary_item", lambda self, item: False)
     rig = rig_factory(plain=True, view_index=1)
     _moved_then_closed(rig)
-    assert rig.host._save_quick_custom_layout()
+    assert rig.host.layout_edit.save()
     assert rig.reloads == ["save_continue"]
     assert _remains(rig) != []                     # until that rebuild the card is still there
 
@@ -126,7 +126,7 @@ def test_the_retired_moved_widget_is_freed_without_a_collection(one_clock, rig_f
     gc.disable()
     try:
         assert all(ref() is not None for ref in refs)
-        assert rig.host._save_quick_custom_layout() and rig.reloads == []
+        assert rig.host.layout_edit.save() and rig.reloads == []
         _settle(qt_app)
         assert [type(ref()).__name__ for ref in refs if ref() is not None] == []
     finally:
@@ -213,7 +213,7 @@ def _three_item_save(rig):
     _move(owner, moved, second)                                # a move ...
     _close_on(rig, second, "clock3")                           # ... then a close, in the same Save
     assert shared.removed and not moved.current_enabled
-    assert rig.host._save_quick_custom_layout()
+    assert rig.host.layout_edit.save()
 
 
 @pytest.mark.qt

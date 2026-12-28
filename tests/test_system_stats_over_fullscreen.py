@@ -724,7 +724,7 @@ def test_edit_has_no_part_for_rows_that_are_not_shown(display, tmp_path):
 
 def test_the_display_manager_hands_over_the_cards_own_model_only_by_choice():
     """The rows follow the widget and its switch, and the model is the card's: the display's own, else another's."""
-    from engine.display_manager import DisplayManager
+    from tests._display_manager_doubles import bare_display_manager
 
     handed = []
 
@@ -739,10 +739,9 @@ def test_the_display_manager_hands_over_the_cards_own_model_only_by_choice():
     own, other = QObject(), QObject()
 
     def publish(section, *units):
-        manager = SimpleNamespace(_quick_visualizer_unit=units[0], displays=list(units), _widgets_config_snapshot={},
-                                  settings_manager=SimpleNamespace(get=lambda key: section))
-        manager._card_model = lambda *args: DisplayManager._card_model(manager, *args)
-        DisplayManager._publish_expanded_overlay_stats(manager)
+        manager = bare_display_manager(_quick_visualizer_unit=units[0], displays=list(units),
+                                       settings_manager=SimpleNamespace(get=lambda key: section))
+        manager.expanded_overlays.show_stats()
         return handed[-1]
 
     on = {"enabled": True, "show_over_fullscreen": True}

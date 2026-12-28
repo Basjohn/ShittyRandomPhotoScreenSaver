@@ -342,7 +342,7 @@ def test_a_spent_click_reaches_no_glyph_and_no_card_and_the_next_one_does(shown,
 
 
 def test_a_double_click_on_the_pause_glyph_pauses_once(shown, clock):
-    """The glyph's route arms the 700 ms guard at its click (``_route_overlay_control``)."""
+    """The glyph's route arms the 700 ms guard at its click (``DisplaysPause.press_glyph``)."""
     shown.root.overlayControlClicked.connect(
         lambda _control: runtime_input.suppress_runtime_pointer_input(700, reason="overlay_control"))
     _click_at(shown, shown.glyph)

@@ -407,8 +407,7 @@ upmixing finds the room in what the two sides do **not** share, and here both co
 to find. The format makes that room with a delayed copy, which is what the three patents hold. Places alone take equal
 steps of frequency, one level for each side and band, no copy, no delay, and do not use the measure of likeness. A
 guitar then stands on its side and a voice in the middle, but wide sounds are narrow. The levels are multiplied straight
-on; no difference of the sides is worked out first (9591425). Before step 8 is built somebody who may say so reads the
-claims, 7725324 first.
+on; no difference of the sides is worked out first (9591425).
 
 ## The proof
 

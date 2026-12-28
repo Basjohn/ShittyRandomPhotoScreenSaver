@@ -132,7 +132,7 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
   size: the variant change (keep the last variant's program or build the next one ahead, in the core; each item already
   keeps its last two programs' shaders, so a seen combination costs 7-13 ms and a first appearance 43), the reset and
   re-apply of every control (only what the activation changes; 8-14 ms), the store write (6-7.7 ms), the per-activation
-  frame mapping (one a stream). The next click's preparation waits `_NEXT_CLICK_SETTLE_FRAMES`, because pure Python
+  frame mapping (one a stream). The next click's preparation waits `SETTLE_FRAMES` (`engine/visualizer_next_steps.py`), because pure Python
   beside the apply holds the GIL. Entering Arrange costs 25-38 ms on the GUI thread (the edit chrome for the selected
   frame only, if wanted). A click leaves no lasting latency (publish to swap 9.5-10.5 ms throughout). Evidence:
   `.artifacts/evidence/settings/preset_click_cost/20261219_step3/`.

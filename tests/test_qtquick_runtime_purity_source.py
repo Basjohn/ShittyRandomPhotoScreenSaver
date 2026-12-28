@@ -61,6 +61,7 @@ def test_steady_state_runtime_import_graph_has_no_qtwidgets_or_eager_settings_di
 def test_runtime_image_publication_has_no_generic_qpixmap_escape_hatch() -> None:
     for relative in (
         "engine/image_pipeline.py",
+        "engine/image_batch.py",
         "engine/display_manager.py",
         "rendering/quick/display_image_route.py",
         "rendering/quick/display_unit.py",

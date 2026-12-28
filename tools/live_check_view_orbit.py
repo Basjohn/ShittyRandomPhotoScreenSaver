@@ -31,9 +31,9 @@ from tools.live_check_settings_roundtrip import EXIT_AFTER_REASON, parse_setting
 DRAG_STEPS = 12
 DRAG_STEP_MS = 16
 DRAG_STEP = (0.5, 0.0)
-#: The GUI calls timed on the write's path: the view's, and the display manager's.
+#: The GUI calls timed on the write's path: the view's, and the menus' that name what it is.
 TIMED_VIEW_CALLS = ("save", "reset", "store")
-TIMED_MANAGER_CALLS = ("_refresh_all_quick_context_menus",)
+TIMED_MENU_CALLS = ("refresh_all",)
 #: The call that stores the view (inside the gesture's handler).
 WRITE_CALL = "store"
 
@@ -64,11 +64,11 @@ class ViewOrbitDriver:
         self._revealed = False
         self._depth = 0
 
-    def install(self, *, engine_class=None, manager_class=None, view_class=None, patch=setattr) -> None:
+    def install(self, *, engine_class=None, menus_class=None, view_class=None, patch=setattr) -> None:
         if engine_class is None:
             from engine.screensaver_engine import ScreensaverEngine as engine_class
-        if manager_class is None:
-            from engine.display_manager import DisplayManager as manager_class
+        if menus_class is None:
+            from engine.context_menus import ContextMenus as menus_class
         if view_class is None:
             from engine.visualizer_view import VisualizerView as view_class
         driver = self
@@ -100,7 +100,7 @@ class ViewOrbitDriver:
 
         patches = [(engine_class, "initialize", initialize_and_schedule), (engine_class, "stop", recorded_stop),
                    (engine_class, "_freeze_revealed_generation", recorded_reveal)]
-        for timed_class, names in ((view_class, TIMED_VIEW_CALLS), (manager_class, TIMED_MANAGER_CALLS)):
+        for timed_class, names in ((view_class, TIMED_VIEW_CALLS), (menus_class, TIMED_MENU_CALLS)):
             for name in names:
                 patches.append((timed_class, name, self._timed(name, getattr(timed_class, name))))
         for owner, name, value in patches:

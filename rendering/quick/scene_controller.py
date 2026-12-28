@@ -3013,7 +3013,7 @@ class QuickSceneController(QObject):
 
     def set_ordinary_widgets_held(self, held: bool) -> bool:
         """The pause owner's hidden-work rule on this display's widget work: paused for any reason, or the displays
-        off (``PauseState.work_held``, ``DisplayManager._project_widget_work_held``).
+        off (``PauseState.work_held``, ``engine.displays_pause``).
 
         No visual change: the widgets stay drawn under the PAUSED dim, retained and live. The ordinary host's
         suspension edge, the one the Expanded Visualizer cover drives, stops their draw-only cadences and provider
@@ -3031,7 +3031,7 @@ class QuickSceneController(QObject):
         return True
 
     def set_hover_edit_held(self, held: bool) -> bool:
-        """Edit is refused (paused, or the displays off; ``DisplayManager._layout_edit_refused``): the cards' and the
+        """Edit is refused (paused, or the displays off; ``LayoutEdit.refused``): the cards' and the
         Visualizer's hover Edit glyphs and the Visualizer's Rotate fade out, so none offers a click that does nothing.
         A host or Visualizer bound later inherits it. Returns whether anything changed."""
 

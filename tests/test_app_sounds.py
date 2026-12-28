@@ -231,6 +231,17 @@ def test_a_file_is_checked_without_a_sound(sounds, no_music):
     assert len(said) == 1 and engine.level is None and not _plays(engine)
 
 
+def test_two_sides_that_are_played_as_one_are_as_loud_as_two(sounds):
+    """A sound made in one channel is turned down, for it goes to both speakers whole. HE-AAC v2's one channel is not."""
+    kept, given = ROOT / "native/audio/tests/apple", []
+    for name in ("he_aac_v2.m4a", "he_aac.m4a"):                # the second is in stereo
+        sounds.mail(str(kept / name), 80)
+        engine = sounds.engines[-1]
+        _until(lambda: any(kind == "volume" for kind, _wish in engine.told))
+        given.append(next(wish["level"] for kind, wish in engine.told if kind == "volume"))
+    assert given[0] == given[1]
+
+
 def test_a_file_whose_two_sides_are_played_as_one_is_taken_and_that_is_said_once(sounds):
     """Apple's encoder has made it: HE-AAC v2. Beside it one of version 1, of which everything is played."""
     said: list[str] = []

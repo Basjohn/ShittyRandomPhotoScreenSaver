@@ -368,7 +368,7 @@ def test_settings_request_cancels_active_custom_layout_session_before_stop(monke
         display_manager=SimpleNamespace(
             displays=[],
             cleanup=lambda: calls.append("display_cleanup"),
-            cancel_custom_layout_session=lambda: calls.append("cancel_session") or True,
+            layout_edit=SimpleNamespace(cancel=lambda: calls.append("cancel_session") or True),
         ),
         resource_manager=None,
         settings_manager=SimpleNamespace(),

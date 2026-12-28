@@ -190,12 +190,12 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   480 ms at the transition's end lies on a still picture and is seen by nobody. Evidence:
   `.artifacts/evidence/native_core/transition_start/20261227_n_ahead1` to `3` (1 and 3 without the step).
 - [ ] **With only online sources and nothing to fetch, the saver shows no picture and never says why** (27 Dec, read in
-  the code, not yet seen). `DisplayManager.show_error("No images available")` writes a line into the log and draws
-  nothing, so a first start without a network is a dark screen with cards on it. Local folders without a picture are
-  told by a message since 27 Dec, and Settings opens on Sources. Cure: one quiet line on the display while no picture
-  is there ("Waiting for the first picture", and after a failed fetch "No connection to the picture sources"), in the
-  cards' own style, gone with the first picture; no timer. First step: start with one online source and the network
-  off, look. Owner: the next free builder.
+  the code, not yet seen). The engine writes "No image from queue" into the log and nothing draws a word, so a first
+  start without a network is a dark screen with cards on it. Local folders without a picture are told by a message since
+  27 Dec, and Settings opens on Sources. Cure: one quiet line on the display while no picture is there ("Waiting for the
+  first picture", and after a failed fetch "No connection to the picture sources"), in the cards' own style, gone with
+  the first picture; no timer. First step: start with one online source and the network off, look. Owner: the next free
+  builder.
 - [ ] **On a display where nothing moves the next transition is not prepared.** The idle warm-up takes its
   steps after frames that are rendered anyway. With only a clock it goes on about once a second, so its last step, the
   run drawn ahead, came 3 to 7 s after a change (two of nine not within 9 s); without a clock or a Visualizer it stands
@@ -239,6 +239,15 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Music player's core
 
+- [ ] <a id="aac-small-things"></a>**Four small things of the audio core, with its next build** (audit of HE-AAC v2, 28
+  Dec). A damaged AAC file can burst up to full scale, because a packet is refused only from 16 times that on
+  (`native/audio/src/track.cpp`); loud music reaches about 2, so 4 would do. A jump to the very last frame of an
+  HE-AAC file gives other numbers than playing to it. A piece cut out of an HE-AAC v2 stream says only on its way that
+  it is v2. ALAC in MP4 loads a packet as large as the file's table claims, up to the file's size; AAC no longer does.
+- [ ] <a id="between-samples"></a>**The limiter looks at samples and not between them:** sound that is far too loud
+  leaves it up to 3 dB above full scale there (measured 28 Dec). What a song needs less is taken from its true peak, so
+  with ReplayGain on it does not come to that. The same stage, looking at four times as many points ([page
+  06](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-limiter)).
 - [ ] **What is left of the odd files other players play.** The FLAC testbench and the MPEG vectors
       play and stand in `native/audio/judge.py`
       ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-song-of-several-parts)). Left, all small: MPEG

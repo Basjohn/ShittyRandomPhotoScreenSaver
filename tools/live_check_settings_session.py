@@ -614,16 +614,18 @@ class SettingsSessionDriver:
                 pass
             return result
 
-        apply_pause = manager_class.apply_pause_state
+        from engine.displays_pause import DisplaysPause
 
-        def recorded_pause(manager, state, previous, *args, **kwargs):
+        apply_pause = DisplaysPause.apply_pause_state
+
+        def recorded_pause(displays, state, previous, *args, **kwargs):
             # The pause owner's edges as the live generation applies them: a paused edge is the session's park.
-            result = apply_pause(manager, state, previous, *args, **kwargs)
+            result = apply_pause(displays, state, previous, *args, **kwargs)
             if previous is not None and state.paused != previous.paused:
                 driver._note("park_calls", {"parked": bool(state.paused), "result": bool(result)})
             return result
 
-        patches = [(manager_class, "apply_pause_state", recorded_pause)]
+        patches = [(DisplaysPause, "apply_pause_state", recorded_pause)]
         from engine.renewal_fades import RenewalFades
 
         # The close fades the old layer (the parked Visualizer's last frame with it) out before the renewal: the resume gate
@@ -908,7 +910,7 @@ class SettingsSessionDriver:
             displays = list(manager.displays)
             if not displays:
                 raise RuntimeError("no display for runtime Edit")
-            action["started"] = bool(manager._start_quick_custom_layout_session(displays[0]))
+            action["started"] = bool(manager.layout_edit.start(displays[0]))
             owner = manager._quick_custom_layout_owner
             action["owner"] = _ident(owner)
             action["active_before_request"] = bool(owner is not None and owner.is_active)
@@ -2055,7 +2057,7 @@ def _product_growth(censuses) -> dict:
 
 def _collection_behind_closed_gates(event: dict, cycles) -> bool:
     """The kept close's collection ran after its exit fade-out ended and before its exit reveal started (``resume`` in
-    ``engine/settings_session.py``, then ``finish_live_presence``), so a GUI pause there shows nothing. False without
+    ``engine/settings_session.py``, then ``DisplaysRenewal.finish``), so a GUI pause there shows nothing. False without
     both edges (no fade-out, an older state file): the shown limit applies."""
     start, end = event.get("perf_ns"), event.get("end_perf_ns")
     if start is None or end is None:

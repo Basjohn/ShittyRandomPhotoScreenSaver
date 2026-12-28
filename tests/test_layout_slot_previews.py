@@ -82,13 +82,16 @@ class _Manager:
         self.widgets = freeze(WIDGETS)
         self.settings_manager = SimpleNamespace(get=lambda key: self.widgets if key == "widgets" else None)
         self._thread_manager = _Threads()
-        self.refused = False
+        self._quick_custom_layout_owner = SimpleNamespace(is_fullscreen=False)
         self.plain = True
         self.loads: list[str] = []
         self.saves: list[str] = []
         self.shots = _Shots()
         self.units = [self._unit(index) for index in range(displays)]
         self.previews = LayoutSlotPreviews(self)
+        self.previews._picture_unit = lambda _manager, pressed: pressed or self.units[0]
+        self.previews._shows_plain_layout = lambda _manager, _unit: self.plain
+        self.layout_slots = SimpleNamespace(load=self._load, save=self._save, previews=self.previews)
         for unit in self.units:
             self.previews.attach(unit)
 
@@ -106,26 +109,17 @@ class _Manager:
     def _live_quick_units(self):
         return tuple(self.units)
 
-    def _layout_slots_refused(self) -> bool:
-        return self.refused
-
-    def _layout_picture_unit(self, pressed):
-        return pressed or self.units[0]
-
-    def _shows_plain_layout(self, _unit) -> bool:
-        return self.plain
-
-    def _load_layout_slot(self, slot_id: str) -> bool:
+    def _load(self, slot_id: str) -> bool:
         self.loads.append(slot_id)
-        if self.refused:
+        if self._quick_custom_layout_owner.is_fullscreen:
             return False
         self.widgets = freeze(apply_layout_slot(self.widgets, slot_id))
         self.previews.loaded(slot_id, self.widgets)
         return True
 
-    def _save_layout_slot(self, slot_id: str) -> bool:
+    def _save(self, slot_id: str) -> bool:
         self.saves.append(slot_id)
-        if self.refused:
+        if self._quick_custom_layout_owner.is_fullscreen:
             return False
         self.widgets = freeze(save_layout_slot(self.widgets, slot_id))
         return True
@@ -286,7 +280,7 @@ def test_a_digit_right_after_a_save_shows_the_slot_first(manager):
 
 
 def test_fullscreen_edit_refuses_as_before_and_shows_nothing(manager):
-    manager.refused = True
+    manager._quick_custom_layout_owner.is_fullscreen = True
     manager.press("3")
     manager.press("3", shift=True)
     assert manager.card() is None and (manager.loads, manager.saves) == (["3"], ["3"])
