@@ -26,7 +26,9 @@ at the next working stage. If you have tried the same thing twice, stop and say 
   and copies the native module when your `native/core` is the one it was built from. Never copy or link these by hand,
   and never make a junction.
 - git only in plain forms from your cwd: `git status`, `git diff <paths>`, `git add <paths>`, `git commit -m "..."`,
-  `git log -n 5 --oneline`, `git merge <branch>`. No `git -C`. Never push.
+  `git log -n 5 --oneline`, `git merge <branch>`. No `git -C`. Never push. One more only when the lead's brief orders
+  it word for word, in your own worktree and with nothing uncommitted there: `git reset -q --hard <branch>`, by which
+  an auditor takes up the branch it reads.
 - Never write in the main checkout `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\` (reading is fine). Evidence goes
   under your worktree's `.artifacts/evidence/<area>/<topic>/<YYYYMMDD>_<label>/` (`evidence_dir(area, topic, label)` in
   `tools/artifact_paths.py`, which enforces it; `python tools/artifact_paths.py areas` lists the areas).
