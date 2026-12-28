@@ -1024,6 +1024,24 @@ def test_a_row_without_a_bar_has_its_text_in_its_middle(card) -> None:
         assert value.y() + value.height() / 2.0 == pytest.approx(panel.height() / 2.0, abs=0.5)
 
 
+def test_each_of_the_cards_colours_is_its_own_and_an_older_size_is_kept() -> None:
+    """What a profile holds reaches the card's own value, and no other's."""
+    keys = {"cpu_accent_color": "cpu_accent_color", "ram_accent_color": "ram_accent_color", "color": "text_color",
+            "header_fill_color": "header_fill_color", "header_border_color": "header_border_color",
+            "header_text_color": "header_text_color", "bg_color": "background_color", "border_color": "border_color"}
+
+    def read(**settings):
+        return SystemStatsPresentationConfig.from_widgets_mapping({"system_stats": settings})
+
+    before = read()
+    for number, (key, field) in enumerate(keys.items()):
+        colour = (11 + number, 22, 33, 255)
+        now = read(**{key: list(colour)})
+        assert getattr(now, field)[:3] == colour[:3], key
+        assert all(getattr(now, other) == getattr(before, other) for other in keys.values() if other != field), key
+    assert [read(font_size=size).font_size for size in (7, 8, 24, 96, 97)] == [8, 8, 24, 96, 96]
+
+
 def test_one_order_for_the_card_and_the_rows_over_the_visualizer() -> None:
     """The model says it, and neither QML file places a row by a count of its own."""
     def order(**settings):

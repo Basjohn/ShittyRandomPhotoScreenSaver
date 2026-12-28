@@ -14,9 +14,10 @@ from enum import Enum
 from typing import Any, Dict, List, Mapping, Tuple
 
 from core.logging.logger import get_logger
-from core.settings.capability_activation import is_widget_switched_on
+from core.settings.capability_activation import is_widget_family_effective, is_widget_switched_on
+from core.settings.controls import finite_number
 from core.settings.widget_capacity_policy import clamp_list_capacity
-from core.settings.widget_family_catalog import get_widget_member_label
+from core.settings.widget_family_catalog import get_family_id_for_widget, get_widget_member_label
 from widgets.spotify_visualizer.render_state import (
     CANONICAL_VISUALIZER_BASELINE_ASPECT_RATIO,
 )
@@ -458,6 +459,11 @@ def _merge_section_defaults(
     return merged
 
 
+#: What the estimates count with. Not every number: a card's display is one, and may be stored as "ALL".
+_SIZES = ("font_size", "calendar_font_size", "artwork_size", "width", "preferred_width", "preferred_height", "limit",
+          "visible_row_capacity")
+
+
 def _resolved_widget_section(
     settings: Mapping[str, Any],
     defaults: Mapping[str, Any],
@@ -467,7 +473,12 @@ def _resolved_widget_section(
     if not isinstance(canonical, Mapping):
         raise KeyError(f"Canonical Widget defaults are missing widgets.{section}")
     current = settings.get(section) if isinstance(settings, Mapping) else None
-    return _merge_section_defaults(canonical, current if isinstance(current, Mapping) else None)
+    merged = _merge_section_defaults(canonical, current if isinstance(current, Mapping) else None)
+    for key in _SIZES:          # no number there: the default's, as on the card; it would silence every page's line
+        if key in canonical:
+            number = finite_number(merged[key])
+            merged[key] = canonical[key] if number is None else number
+    return merged
 
 
 def build_widget_estimates(
@@ -694,7 +705,10 @@ def build_widget_estimates(
             estimated_height=vis_height,
         ))
 
-    return estimates
+    # Of a family that is switched off on Setup no card is made, whatever the card's own switch says.
+    effective = {family: is_widget_family_effective(settings, family)
+                 for family in {get_family_id_for_widget(card.widget_type.value) for card in estimates}}
+    return [card for card in estimates if effective[get_family_id_for_widget(card.widget_type.value)]]
 
 
 def _get_widget_display_name(widget_type: WidgetType) -> str:

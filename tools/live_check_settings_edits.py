@@ -66,7 +66,8 @@ _FAMILY_ORDER = ("clock", "media", "weather", "reddit", "gmail")
 _CHROME_KEYS = (("widgets.global.widget_opacity_adjust", None, 0.1), ("widgets.global.card_border_width_px", (0, 12), 1))
 _VISUALIZER = "widgets.spotify_visualizer"
 _UNKNOWN_SECTION = "widgets.clock"
-#: No setting has this name: every leaf the product stores is named by the classifier. The next load of the profile drops it.
+#: No setting has this name: every leaf the product stores is named by the classifier. A load
+#: keeps it, so the edit is for the check's own profile.
 _UNKNOWN_LEAF = "named_by_nobody"
 
 

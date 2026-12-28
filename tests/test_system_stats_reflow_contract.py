@@ -6,6 +6,8 @@ from core.settings.defaults_snapshot_builder import build_defaults_snapshot
 import json
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -63,18 +65,22 @@ def test_widgets_nav_pills_reserve_full_label_width() -> None:
     assert "button.setMinimumWidth(max(70, label_width + 40))" in widgets_tab
 
 
-def test_a_metric_that_is_off_is_not_read() -> None:
+@pytest.mark.parametrize("metric", ("cpu", "memory", "uptime", "network", "gpu"))
+def test_a_metric_that_is_off_is_not_read(metric) -> None:
+    """Each switch steers its own reading: with one on, that one is read and no other."""
     from rendering.widget_runtime_services import get_runtime_service_spec
 
-    off = {"show_cpu": False, "show_memory": False, "show_uptime": False, "show_network": False, "show_gpu": False}
+    metrics = ("cpu", "memory", "uptime", "network", "gpu")
     service = get_runtime_service_spec("system_stats").build("system_stats", {"system_stats": {
-        **off, "show_uptime": True, "sample_interval_seconds": 25}})
+        **{f"show_{name}": name == metric for name in metrics}, "sample_interval_seconds": 25}})
     assert service._sample_interval_ms == 25_000
     source = service._source_factory()
     try:
+        assert [name for name in metrics if getattr(source, f"_sample_{name}")] == [metric]
         sample = source.sample()
-        assert (sample.cpu_status, sample.ram_status, sample.network_status) == ("disabled",) * 3
-        assert sample.uptime_status == "ok" and not source._sample_gpu
+        read = {"cpu": sample.cpu_status, "memory": sample.ram_status, "uptime": sample.uptime_status,
+                "network": sample.network_status, "gpu": sample.gpu_status}
+        assert {name for name, status in read.items() if status != "disabled"} == {metric}
     finally:
         source.close()
 

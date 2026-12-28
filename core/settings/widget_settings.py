@@ -148,9 +148,12 @@ class WidgetSettings:
         return tuple(self.control_attr(key) for key in (*(control.key for control in self.page_controls), *placed))
 
 
-def _number(key: str, label: str, low: int, high: int, *, step: int = 1, suffix: str = " px", tooltip: str = "") -> Slider:
-    """A whole number, shown as a number box."""
-    return Slider(key, label, low, high, tooltip, scale=1, decimals=0, suffix=suffix, integer=True, step=step)
+def _number(key: str, label: str, low: int, high: int, *, step: int = 1, suffix: str = " px", tooltip: str = "",
+            reads: tuple[int, int] | None = None) -> Slider:
+    """A whole number, shown as a number box. ``reads``: the wider limits the card takes from a profile, where the box
+    offers less."""
+    return Slider(key, label, low, high, tooltip, scale=1, decimals=0, suffix=suffix, integer=True, step=step,
+                  admission_low=reads and reads[0], admission_high=reads and reads[1])
 
 
 def _surface_material() -> Choice:
@@ -227,7 +230,7 @@ SYSTEM_STATS = WidgetSettings(
         )),
         Folded("layout", "Layout", (
             Place(stacks=True),
-            (FontFamily("font_family", "Font"), _number("font_size", "Font Size", 10, 72)),
+            (FontFamily("font_family", "Font"), _number("font_size", "Font Size", 10, 72, reads=(8, 96))),
         )),
         Folded("appearance", "Appearance", (_surface_material(),)),
     ),
