@@ -155,14 +155,12 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [~] **Eight product faults the Theme Studio's coverage found are mended, each with its test:** roles a theme
   sets and a surface did not show, and things unreadable in some themes (the list: this file at `491ebdec6`). Close with
   the Studio's acceptance.
-- [ ] **Settings by keyboard and screen reader.** (1) One
-  control in nine has no name a screen reader can say: a box or slider behind a label (Position, Margin, Monitor, a
-  transition's duration) is announced as its kind alone. Cure to look at: the one place that already visits every field
-  of a page with its column (`ui/settings_control_columns.py`) gives a nameless one the words of its row's label. (2)
-  Tab passes the headers of all buckets before it enters the open one, because the headers are built first
-  (`build_bucket_toggle`'s callers); it should go from a header into its own body. (3) The pages' and the sidebar's push
-  buttons have no `:focus` rule either, so Tab is lost to the eye on them: only segmented choices, switches and, since
-  28 Dec, the window's buttons show it. Cure: the window buttons' focus edge for all. Owner: the lead.
+- [ ] <a id="button-focus"></a>**Tab is lost to the eye on the push buttons of Settings:** only segmented choices,
+      switches and the window's buttons show that the keyboard stands on them. Cure: the edge the window's buttons have
+      (`ui/widgets/window_button.py`), for the page's and the sidebar's as well, only where the keyboard brought the
+      focus and never after a click, held against pictures in light, dark and clear themes. Owner: the next UX builder,
+      with Porcelain Cobalt and Ghost above. (Every field says its name and Tab follows the page since 28 Dec:
+      `ui/settings_reading_order.py`.)
 - [ ] **Onboarding media disagree with their generator.** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
