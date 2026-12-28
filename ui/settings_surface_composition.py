@@ -529,6 +529,12 @@ def _least_cover(native, colors, stack, fill, ink):
     return Rgba(*tone, low)
 
 
+def _uncovered(colors) -> dict[str, Rgba]:
+    """Panels as their theme has them: no material laid on, and Guided Setup's fifth of black or white."""
+    pole = 0 if _is_light_ink(colors["panel.group.text"]) else 255
+    return {PANEL_RELIEF_ROLE: Rgba(255, 255, 255, 0), CONTENT_VEIL_ROLE: Rgba(pole, pole, pole, 51)}
+
+
 def _raise_words(colors, native):
     surfaces = [_surface(native, colors, stack, desktop) for role, stack in PANEL_ROLES if role in colors
                 for desktop in (0, 255)]
@@ -550,8 +556,7 @@ def _cover_panels(raw, colors, native, adjustment) -> Rgba | None:
     quiet = colors["text.secondary"]
     away = 255 if _is_light_ink(quiet) else 0
     ink = Rgba(*(round(channel + (away - channel) * QUIET_WORDS_LIFT) for channel in quiet.as_tuple()[:3]), quiet.a)
-    pole = 0 if _is_light_ink(colors["panel.group.text"]) else 255
-    colors[PANEL_RELIEF_ROLE], colors[CONTENT_VEIL_ROLE] = Rgba(255, 255, 255, 0), Rgba(pole, pole, pole, 51)
+    colors.update(_uncovered(colors))
     # Somebody who asks for clearer glass (Opacity below zero) gets it: the cover gives way in step.
     share, covered = min(1.0, 1.0 + adjustment), False
     for role, stack in PANEL_ROLES:
@@ -576,7 +581,7 @@ def _project_composition(theme, adjustment):
     native_raw = theme.backdrop.native_tint()
     mode = theme.backdrop.mode
     if mode == "off" and adjustment == 0:
-        return _state_inks(raw, dict(raw), native_raw)
+        return _state_inks(raw, {**raw, **_uncovered(raw)}, native_raw)
     native = native_raw
     light = native_raw is not None and (.2126 * native_raw.r + .7152 * native_raw.g + .0722 * native_raw.b) >= 128
     if native_raw is not None:

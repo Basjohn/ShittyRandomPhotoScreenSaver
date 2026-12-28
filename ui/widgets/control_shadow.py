@@ -600,10 +600,10 @@ class _TextShadowOverlay(QWidget):
         painter = QPainter(self)
         if halo is not None:
             text_rect.translate(helper.before(), helper.before())
-            if helper.config.halo_only and (isinstance(owner, QCheckBox) or QFontInfo(owner.font()).pixelSize() < _SMALL_WORDS):
+            tick = _tick_rect(owner)
+            if (isinstance(owner, QLabel) and helper.config.halo_only
+                    and QFontInfo(owner.font()).pixelSize() < _SMALL_WORDS):
                 strip = QFontMetricsF(owner.font()).boundingRect(text_rect, flags, text)
-                if isinstance(owner, QCheckBox):
-                    strip.setLeft(helper.before())
                 strip.adjust(-_STRIP_X, -_STRIP_Y, _STRIP_X, _STRIP_Y)
                 path = QPainterPath()
                 radius = min(_corner(8.0), strip.height() / 2)
@@ -613,7 +613,8 @@ class _TextShadowOverlay(QWidget):
                 painter.end()
                 return
             strength = halo.alphaF() * (1.0 if owner.isEnabled() else helper.config.disabled_alpha_scale)
-            painter.drawImage(0, 0, self._ringed(text, text_rect, flags, owner.font(), halo, strength))
+            painter.drawImage(0, 0, self._ringed(text, text_rect, flags, owner.font(), halo, strength,
+                                                 None if tick is None else tick.translated(helper.before(), helper.before())))
             painter.end()
             return
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -623,10 +624,12 @@ class _TextShadowOverlay(QWidget):
         painter.drawText(text_rect.translated(helper.config.offset), flags, text)
         painter.end()
 
-    def _ringed(self, text: str, rect: QRectF, flags: int, font: QFont, halo: QColor, strength: float) -> QImage:
+    def _ringed(self, text: str, rect: QRectF, flags: int, font: QFont, halo: QColor, strength: float,
+                tick: QRectF | None) -> QImage:
         """The tight shadow of these words, drawn once: the glass behind them repaints them far more often than they change."""
         dots = self.devicePixelRatioF()
-        made_of = (text, rect.getRect(), flags, font.key(), halo.rgb(), strength, dots, self.width(), self.height())
+        made_of = (text, rect.getRect(), flags, font.key(), halo.rgb(), strength, dots, self.width(), self.height(),
+                   None if tick is None else tick.getRect())
         if self._kept is None or self._kept[0] != made_of:
             image = QImage(math.ceil(self.width() * dots), math.ceil(self.height() * dots),
                            QImage.Format.Format_ARGB32_Premultiplied)
@@ -641,6 +644,14 @@ class _TextShadowOverlay(QWidget):
                 painter.setPen(ring)
                 for x, y in _ALL_AROUND:
                     painter.drawText(rect.translated(x * reach, y * reach), flags, text)
+            if tick is not None:
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                painter.setPen(Qt.PenStyle.NoPen)
+                for reach, share in _TICK_HALO:
+                    ring = QColor(halo)
+                    ring.setAlphaF(share * strength)
+                    painter.setBrush(ring)
+                    painter.drawEllipse(tick.adjusted(-reach, -reach, reach, reach))
             painter.end()
             self._kept = (made_of, image)
         return self._kept[1]
@@ -648,10 +659,25 @@ class _TextShadowOverlay(QWidget):
 
 #: (how far from a word, how strong) of each ring of its tight shadow, and the places of a ring.
 _TEXT_HALO = ((2.0, .08), (1.0, .20))
-#: Smaller words than this (pixels) and a tick get a strip of the panels' own glass: a ring would smudge every letter.
+#: Around and behind a round tick: as dark as the words' at its edge.
+_TICK_HALO = ((2.4, .12), (1.7, .20), (1.0, .30))
+_TICK_ROOM = (0.0, 6.0, 12.0, 6.0)      # what the style sheet keeps free around it (``_build_circle_checkbox_style``)
+#: Smaller words than this (pixels) get a strip of the panels' own glass: a ring would smudge every letter.
 _SMALL_WORDS = 13
 _STRIP_X, _STRIP_Y = 8.0, 4.0
 _ALL_AROUND = ((1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7))
+
+
+def _tick_rect(owner: QWidget) -> QRectF | None:
+    if not isinstance(owner, QCheckBox):
+        return None
+    option = QStyleOptionButton()
+    owner.initStyleOption(option)
+    rect = QRectF(owner.style().subElementRect(QStyle.SubElement.SE_CheckBoxIndicator, option, owner))
+    left, top, right, bottom = _TICK_ROOM
+    if rect.width() < 2 * (left + right):               # a tick of another style, which keeps no room of its own
+        return rect
+    return rect.adjusted(left, top, -right, -bottom)
 
 
 def _drawn_words(owner: QWidget) -> tuple[str, QRectF, int]:
@@ -1002,10 +1028,10 @@ def _stands_on_glass(label: QWidget) -> bool:
     """Whether nothing but the page of Settings lies under ``label``: no button and no panel (a group box, or what says
     so itself: ``settingsPanel``). A page is styled before it stands in the window."""
     parent = label.parentWidget()
-    while parent is not None and parent.objectName() != "contentArea":
+    while parent is not None:
         if isinstance(parent, (QGroupBox, QAbstractButton)) or parent.property("settingsPanel"):
             return False
-        parent = parent.parentWidget()
+        parent = None if parent.objectName() == "contentArea" else parent.parentWidget()
     return True
 
 

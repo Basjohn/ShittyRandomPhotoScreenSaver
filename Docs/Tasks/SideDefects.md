@@ -129,19 +129,16 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
       in all light themes and give them the contrast the other themes have. Owner: the next theme round.
-- [ ] <a id="clear-glass"></a>**Words on clear glass smear or vanish over something bright.** Today's shadow is a hard,
-  offset copy of the words: over a dark wallpaper it does no harm, over a bright one the sidebar, the headings and the
-  window's title look smeared, and the small quiet words vanish over white (1.3 to 1 in Ghost). In 32 of the 34 Glass
-  themes and 23 of the 28 Acrylic ones the page's own panel has no cover at all. Decided by the lead on the pictures
-  (`.artifacts/evidence/settings/readable/20261228_second/`, "clear_glass"):
-  - the tighter, lighter shadow (variant 1) for the window's title, the headings, the titles of groups and the sidebar's
-    words; the window's buttons have it since 28 Dec;
-  - for the small words neither a shadow (they clot, and tick boxes paint their own words) nor more cover behind the
-    whole page (it turns 55 themes grey), but more cover in the *panels* they stand on, until the quiet words hold 3 to
-    1 over any desktop: the page around them stays clear, over a dark wallpaper hardly anything changes. Drawn and shown
-    to the operator on 28 Dec; it is built on their yes.
-  Windows' own blur is only imitated in the pictures: look at the real window over a white one before this closes.
-  Owner: the lead.
+- [~] <a id="clear-glass"></a>**Words on clear glass smear or vanish over something bright.** Built on the branch
+  `lead-glass-words`: `Docs/Architecture/Settings_Theme_Architecture.md`, "Words over clear glass". Two auditors who did
+  not know which version was which would ship the new one in 15 of 19 pairs; their points are mended. It waits for the
+  operator's yes on the pictures (`.artifacts/evidence/settings/clear_glass/20261228/`). Windows' own blur is only
+  imitated there: look at the real window over a white one before this closes. Owner: the lead.
+- [ ] <a id="blind-look"></a>**Small flaws two blind looks at Settings found (28 Dec).** The shadow of a button that
+  stands at the right end of its row is cut off straight (Move To Custom, Reset Widget Layouts); "Show Screensaver On:"
+  stands 5 pixels above the first of its choices; the heading LAYOUT is in capitals and no other page's is; over a white
+  desktop Ghost's chosen page in the sidebar is hardly darker than the others. Owner: the lead, with the focus edge of
+  the push buttons.
 - [ ] **Going from page to page in Settings writes the settings file every time.** Only to remember the page
       (`ui.tab_state`, `_save_tab_state_cache` in `ui/settings_dialog.py`): 42 KB by the writer thread, never the GUI
       thread, so nothing is felt; but it wakes the disk for each click. Cure: it is set in memory as now and saved when

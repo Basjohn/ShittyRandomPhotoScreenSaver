@@ -1,0 +1,264 @@
+"""Settings' words are read over any desktop in the themes of clear glass, and the glass stays glass (operator, 28 Dec:
+"keep it with material").
+
+No colour is named: every expectation derives from the theme."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QPoint, QRectF
+from PySide6.QtGui import QColor, QImage, QPainter, QRegion
+from PySide6.QtWidgets import QCheckBox, QGroupBox, QLabel, QVBoxLayout, QWidget
+
+from ui import settings_surface_composition as composition
+from ui.settings_surface_composition import (
+    PANEL_MOST_DENSITY, PANEL_ROLES, PANEL_WORDS, PANEL_WORDS_FLOOR, WORDS_ON_GLASS, WORDS_ON_GLASS_FLOOR,
+)
+from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, Rgba
+from ui.theme_semantics import composite_over, contrast_ratio
+
+ROOT = Path(__file__).resolve().parents[1]
+ROUNDING = .05                                  # of 8-bit channels
+
+
+def _themes():
+    from tools.shipped_themes import shipped_themes
+    return [DEFAULT_DARK_SETTINGS_THEME, *(entry.theme for entry in shipped_themes(ROOT / "themes"))]
+
+
+def _colors(theme, stack):
+    return {name: theme.color(name) for name in stack}
+
+
+def _worst(theme, stack, ink) -> float:
+    surfaces = [composition._surface(theme.material_tint(), _colors(theme, stack), stack, desktop) for desktop in (0, 255)]
+    return min(contrast_ratio(composite_over(ink, surface), surface) for surface in surfaces)
+
+
+def _covers(theme) -> bool:
+    return bool(theme.derived_color("panel.relief").a)
+
+
+@pytest.fixture(scope="module")
+def clear():
+    return [theme for theme in _themes() if _covers(theme)]
+
+
+@pytest.fixture
+def in_theme():
+    from ui.settings_theme_runtime import set_active_settings_theme, get_active_settings_theme
+    before = get_active_settings_theme()
+    yield set_active_settings_theme
+    set_active_settings_theme(before)
+
+
+@pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
+def test_every_small_word_on_a_panel_is_read_over_any_desktop(theme):
+    if not _covers(theme):
+        assert _worst(theme, composition._GROUP, theme.color("text.secondary")) >= PANEL_WORDS_FLOOR - ROUNDING
+        return
+    for word in PANEL_WORDS:
+        for _role, stack in PANEL_ROLES:
+            assert _worst(theme, stack, theme.color(word)) >= PANEL_WORDS_FLOOR - ROUNDING, (word, stack[-1])
+
+
+def test_a_covering_panel_still_lets_the_desktop_through(clear):
+    assert clear
+    for theme in clear:
+        under = composition._density(theme.material_tint(), _colors(theme, composition._CONTENT), composition._CONTENT)
+        whole = composition._density(theme.material_tint(), _colors(theme, composition._GROUP), composition._GROUP)
+        own = under + (1 - under) * theme.colors["panel.group.surface"].a / 255
+        assert whole <= max(PANEL_MOST_DENSITY, own) + .01, theme.name
+
+
+def test_who_asks_for_clearer_glass_gets_it(clear):
+    for theme in clear:
+        usual = composition._project_composition(theme, 0.0)[0]["panel.group.surface"]
+        clearer = composition._project_composition(theme, -.8)[0]["panel.group.surface"]
+        assert clearer.a < usual.a, theme.name
+
+
+@pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
+def test_words_on_the_glass_itself_have_a_tight_shadow_only_where_they_need_it(theme):
+    lost = any(_worst(theme, stack, theme.color(role)) < WORDS_ON_GLASS_FLOOR for role, stack in WORDS_ON_GLASS)
+    halo = theme.derived_color("text.halo")
+    assert bool(halo.a) is lost
+    if lost:
+        ink = theme.color("window.titlebar.text")
+        assert contrast_ratio(Rgba(ink.r, ink.g, ink.b), Rgba(halo.r, halo.g, halo.b)) >= WORDS_ON_GLASS_FLOOR
+
+
+# How it is drawn -----------------------------------------------------------------------------------------------------
+def _page(qt_app):
+    """A page of Settings with one of each: a small line and a tick on the glass, and both again inside a panel."""
+    from ui.settings_theme import _build_custom_styles
+    from ui.settings_theme_runtime import get_active_settings_theme
+    from ui.widgets.control_shadow import apply_shadows_to_existing
+
+    page = QWidget()
+    page.setStyleSheet(_build_custom_styles(get_active_settings_theme()))
+    page.resize(500, 320)
+    layout = QVBoxLayout(page)
+    line, tick, panel = QLabel("A small line"), QCheckBox("A tick"), QGroupBox("Its Title")
+    line.setStyleSheet("font-size: 11px;")
+    inside = QVBoxLayout(panel)
+    line_inside, tick_inside = QLabel("A small line"), QCheckBox("A tick")
+    line_inside.setStyleSheet("font-size: 11px;")
+    for widget in (line_inside, tick_inside):
+        inside.addWidget(widget)
+    for widget in (line, tick, panel):
+        layout.addWidget(widget)
+    page.show()
+    apply_shadows_to_existing(page)
+    qt_app.processEvents()
+    return page, line, tick, panel, line_inside, tick_inside
+
+
+def _blank(widget) -> QImage:
+    """Its size at the scaling of its screen: a shadow is kept in the screen's own pixels."""
+    dots = widget.devicePixelRatioF()
+    image = QImage((widget.size().toSizeF() * dots).toSize(), QImage.Format.Format_ARGB32_Premultiplied)
+    image.setDevicePixelRatio(dots)
+    image.fill(0)
+    return image
+
+
+def _drawn(widget) -> QImage | None:
+    helper = getattr(widget, "_settings_text_shadow_helper", None)
+    if helper is None or helper.overlay is None:
+        return None
+    image = _blank(helper.overlay)
+    helper.overlay.render(image, QPoint(), QRegion(), QWidget.RenderFlag(0))
+    return image
+
+
+def _is_empty(image) -> bool:
+    return image is None or not any(image.pixelColor(x, y).alpha() for y in range(image.height()) for x in range(image.width()))
+
+
+def test_small_lines_get_a_strip_and_ticks_a_ring_only_where_no_panel_carries_them(qt_app, in_theme, clear):
+    in_theme(clear[0])
+    page, line, tick, panel, line_inside, tick_inside = _page(qt_app)
+    try:
+        fill = clear[0].color("panel.group.surface")
+        image = _drawn(line)
+        middle = image.pixelColor(20, image.height() // 2)
+        assert (middle.alpha(), middle.red()) == (pytest.approx(fill.a, abs=1), pytest.approx(fill.r, abs=2))
+        assert not _is_empty(_drawn(tick))
+        assert not _is_empty(_drawn(panel))                                             # its title stands above it
+        assert _is_empty(_drawn(line_inside)) and _is_empty(_drawn(tick_inside))
+        solid = next(theme for theme in _themes() if not theme.derived_color("text.halo").a)
+        in_theme(solid)
+        qt_app.processEvents()
+        assert all(_is_empty(_drawn(widget)) for widget in (line, tick, panel))         # nothing of it stays behind
+    finally:
+        page.close()
+        page.deleteLater()
+
+
+def _centre(image, rows) -> tuple[float, float]:
+    total = across = down = 0.0
+    for y in range(min(rows, image.height())):
+        for x in range(image.width()):
+            weight = image.pixelColor(x, y).alpha()
+            total, across, down = total + weight, across + weight * x, down + weight * y
+    assert total
+    return across / total, down / total
+
+
+@pytest.mark.parametrize("title", ["Monitor Configuration", "Timing", "Input"])
+def test_the_tight_shadow_lies_all_around_the_words_as_qt_draws_them(qt_app, in_theme, clear, monkeypatch, title):
+    """One ring of no width is the words themselves: it must cover them, or the shadow leans to one side."""
+    from ui.widgets import control_shadow
+
+    in_theme(clear[0])
+    monkeypatch.setattr(control_shadow, "_TEXT_HALO", ((0.0, 1.0),))
+    monkeypatch.setattr(control_shadow, "_ALL_AROUND", ((0, 0),))
+    page, _line, _tick, panel, *_inside = _page(qt_app)
+    try:
+        panel.setTitle(title)
+        font = panel.font()
+        font.setPixelSize(15)
+        panel.setFont(font)
+        qt_app.processEvents()
+        ring, overlay = _drawn(panel), panel._settings_text_shadow_helper.overlay
+        words = _blank(overlay)
+        above = 19                                                                      # the frame begins below it
+        panel.render(words, panel.pos() - overlay.pos(), QRegion(0, 0, panel.width(), above), QWidget.RenderFlag(0))
+        rows = round((panel.y() - overlay.y() + above) * overlay.devicePixelRatioF())
+        ours, qts = _centre(ring, rows), _centre(words, rows)
+        assert abs(ours[0] - qts[0]) <= .1 and abs(ours[1] - qts[1]) <= .1
+    finally:
+        page.close()
+        page.deleteLater()
+
+
+def test_the_ring_around_a_tick_is_centred_on_it(qt_app, in_theme, clear):
+    """Qt tells the room the style sheet keeps around the tick, not where the tick is."""
+    from ui.tabs import shared_styles
+
+    in_theme(clear[0])
+    page, _line, tick, *_rest = _page(qt_app)
+    try:
+        tick.setStyleSheet(shared_styles.CIRCLE_CHECKBOX_STYLE)
+        tick.setText("")
+        qt_app.processEvents()
+
+        def bounds(image, floor):
+            hits = [(x, y) for y in range(image.height()) for x in range(image.width()) if image.pixelColor(x, y).alpha() > floor]
+            return min(x for x, _ in hits), min(y for _, y in hits), max(x for x, _ in hits), max(y for _, y in hits)
+
+        overlay = tick._settings_text_shadow_helper.overlay
+        ring = _blank(overlay)
+        tick.setText("x")                                   # without words nothing is drawn at all
+        qt_app.processEvents()
+        overlay.render(ring, QPoint(), QRegion(0, 0, 9 + 26, overlay.height()), QWidget.RenderFlag(0))
+        box = _blank(overlay)
+        tick.render(box, tick.pos() - overlay.pos(), QRegion(0, 0, 26, tick.height()), QWidget.RenderFlag(0))
+        ours, qts = bounds(ring, 20), bounds(box, 100)
+        for low, high in ((0, 2), (1, 3)):
+            assert abs((ours[low] + ours[high]) - (qts[low] + qts[high])) <= 2
+            assert ours[low] < qts[low] and ours[high] > qts[high]
+    finally:
+        page.close()
+        page.deleteLater()
+
+
+def test_what_a_panel_says_of_itself_counts_before_its_name(qt_app, in_theme, clear):
+    """Guided Setup has a cover of its own and wears the page's name."""
+    from ui.widgets.control_shadow import _stands_on_glass
+
+    panel = QWidget()
+    panel.setObjectName("contentArea")
+    words = QLabel("Step 1", panel)
+    assert _stands_on_glass(words)
+    panel.setProperty("settingsPanel", True)
+    assert not _stands_on_glass(words)
+    panel.deleteLater()
+
+
+def test_a_covering_panel_wears_its_material_and_no_other_does(qt_app, in_theme, clear):
+    from ui.widgets.material_relief import lay_panel_relief
+
+    def panel(desktop):
+        image = QImage(300, 200, QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(desktop)
+        painter = QPainter(image)
+        lay_panel_relief(painter, QRectF(0, 0, 300, 200), 10.0)
+        painter.end()
+        return image
+
+    seen = set()
+    for theme in clear:
+        if theme.backdrop.mode in seen:
+            continue
+        seen.add(theme.backdrop.mode)
+        in_theme(theme)
+        bright, dark = panel(QColor(255, 255, 255)), panel(QColor(0, 0, 0))
+        # Under the fill: shade over a bright desktop, light over a dark one, so that no word loses by it.
+        assert bright.pixelColor(260, 170).lightness() < 245 and dark.pixelColor(20, 20).lightness() > 10
+    solid = next(theme for theme in _themes() if not _covers(theme))
+    in_theme(solid)
+    white = panel(QColor(255, 255, 255))
+    assert all(white.pixelColor(x, y) == QColor(255, 255, 255) for x in range(0, 300, 7) for y in range(0, 200, 7))
