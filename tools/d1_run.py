@@ -27,6 +27,8 @@ Fail closed, everything torn down on every path:
 * refused before anything starts (exit 2): not Windows; fewer than two displays; an index no display has; the
   chosen display is the primary (Qt's or Windows') unless ``--allow-primary`` (the lead's, rarely, for a specific check nothing else can make; never in tests or automated runs; agents never pass it); its Windows
   monitor cannot be matched; a step after the self-exit; a ``screen`` step in a ``--hidden`` run; an unknown setting;
+* a ``--hidden`` run whose display is absent goes on Display 0, and the widgets the profile has on the absent one go
+  with it (``moved_routes``; a ``--setting`` for one of them stays as given);
 * a guard checks the saver's visible windows four times a second and kills the run (exit 5) if one lies on another
   display (``--hidden``: if one could show a pixel at all, ``visualizer_live_check``'s guard); a declared sleep
   window (``AT:sleep:N``, the lead sleeping and waking the displays with ``tools/display_control.py`` meanwhile; the
@@ -67,6 +69,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Collection, Mapping
 from dataclasses import asdict, dataclass
 from functools import partial
 from pathlib import Path
@@ -237,6 +240,14 @@ def hidden_fallback_display(displays: list[Display], index: int, *, hidden: bool
     if not hidden or any(display.index == index for display in displays):
         return None
     return next((display.index for display in displays if display.primary), None)
+
+
+def moved_routes(widgets: Mapping, absent: int, onto: int, named: Collection[str] = ()) -> list[tuple[str, object]]:
+    """The settings that take the widgets of an absent display along to the one that stands in for it. What the caller
+    has ``named`` stays theirs. Without it such a run has no Visualizer: the frozen profile has it on Display 1."""
+    routes = [(f"widgets.{name}.monitor", card.get("monitor")) for name, card in widgets.items() if isinstance(card, Mapping)]
+    return [(key, type(route)(onto + 1)) for key, route in routes
+            if key not in named and not isinstance(route, bool) and str(route) == str(absent + 1)]
 
 
 def check_display_choice(displays: list[Display], index: int, *, allow_primary: bool = False,
@@ -462,8 +473,6 @@ def parse_key_value(text: str) -> tuple[str, object]:
 def setting_target(key: str, application: str) -> tuple[str, tuple[str, ...]] | None:
     """``(persisted key, member path)`` for a ``set`` step's key: the key itself, or a member inside a mapping-valued
     setting (``widgets.spotify_visualizer.fullscreen_overlays.display_style``); None when it is neither."""
-    from collections.abc import Mapping
-
     from core.settings.default_contract import require_canonical_default
 
     parts = str(key).split(".")
@@ -593,6 +602,17 @@ def zoom_crop(image, rect: tuple[int, int, int, int], zoom: int):
 
 
 # -- settings on the copy -----------------------------------------------------------------------------------------------
+
+def _stored_widgets(profile: Path, folder: str) -> Mapping:
+    """The widgets of the copied profile, through the store that owns them."""
+    from core.settings import SettingsManager
+
+    manager = SettingsManager(application="Dashboard" if folder == "SRPSS_Dashboard" else "Screensaver", storage_base_dir=profile)
+    widgets = manager.get("widgets") or {}
+    if not manager.flush(timeout=10.0):                         # a profile that was moved to today's form is on the disk
+        raise RuntimeError("the copied profile's settings did not reach disk")
+    return widgets
+
 
 def apply_settings(settings: list[tuple[str, object]], *, application: str, storage_base_dir: Path | None = None
                    ) -> dict:
@@ -2074,7 +2094,7 @@ def main(argv=None) -> int:
                 raise Refusal(f"display {args.display} is absent; a two-display run cannot fall back to one display")
             print(f"NOTE: display {args.display} is absent; this run shows nothing and uses display {fallback} "
                   "(operator, 12 Dec)")
-            args.display = fallback
+            absent, args.display = args.display, fallback
         anywhere = fallback is not None or args.private_desktop      # nothing is shown: any display present will do
         chosen = check_display_choice(displays, args.display, allow_primary=args.allow_primary, hidden_fallback=anywhere)
         monitor = match_monitor(chosen, win32_monitors(), allow_primary=args.allow_primary or anywhere)
@@ -2116,6 +2136,9 @@ def main(argv=None) -> int:
         viz = dict(args.viz_set)
         live_check._prepare_profile(out, args.mode, args.preset, viz, appdata_root=profile_root,
                                     settings_folder=entry_folder)
+        if fallback is not None:
+            args.setting = [*moved_routes(_stored_widgets(out / "profile", entry_folder), absent, fallback,
+                                          {key for key, _value in args.setting}), *args.setting]
         plan = {"display": asdict(chosen), "monitor": asdict(monitor), "entry": args.entry, "mode": args.mode,
                 "preset": args.preset, "viz_set": viz, "setting": dict(args.setting), "seconds": args.seconds,
                 "steps": [step.text() for step in args.step], "crops": args.crop, "item": args.item,
