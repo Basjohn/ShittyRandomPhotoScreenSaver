@@ -229,3 +229,68 @@ simulation's immutable frame snapshot.
   Aim and the 3D editors.
 - **Passage loudness** is derived at the frame runtime from the same body bands that drive breathing, never from the
   shared bar loudness; a replay from recorded sound must cross that same edge.
+
+## 10. What makes the look
+
+Learned while the mocks were matched. A change to one of these parts keeps to it.
+
+**Glass**
+- A bubble is lighter than the water everywhere: a faintly milky interior over the scene seen through the lens, a wide
+  luminous wall, a rim at least as light as the wall. Its reflections are soft and spread along the wall; round soft
+  highlights sit inset toward the light, about .62 of the radius, with a fainter one opposite. Mirrored where physics
+  puts them, they land on a large bubble's edge and merge with it.
+- The physical band of total reflection covers the outer quarter of the radius and reads as a hoop. The shell uses a
+  thin one (an effective index near 1.15) and adds the light a rim scatters in, for a grazing reflection sees only dark
+  water.
+- The soap film only modulates, in patches, with the greens folded out. No fixed blue or white and no second light:
+  every highlight comes from the scene's one light.
+- The light's own highlight is worked out analytically, as a source with a size, on each mirrored path, widened by the
+  pixel's footprint with its energy kept, and fixed in the world so that it holds while the camera turns. A probe alone
+  loses it on small bubbles. Dimming what a face mirrors never dims that highlight.
+- Lookups of the surroundings on the curved mirror are filtered by the footprint along the rim (about 2 / radius in
+  pixels), not across it (1 / facing), which averages half the sky into every rim and makes hoops.
+- Glints are soft cores with short rays; long four-pointed stars read as stars.
+- Light added to transparent glass goes on top without cover (`sceneTransparent(rgb * alpha + light, alpha)`).
+
+**Before the focus**
+- Blur strongly in front of the focus and gently behind it; blurred alike, every distant bubble has a halo.
+- A defocused giant hides the sharp scene behind it: mostly opaque, filled with a blurred view of the background. A
+  clear one shows crisp bubbles through a blurry rim.
+- Small bright sources are scattered as sprites and the gather gets a clipped copy: fixed taps draw no round disc.
+- In that layer fine detail goes and lines widen by the lens's circle, but the hot points stay: the lens makes its
+  discs of them.
+
+**Water and light**
+- The surface reads as water only by sunlight refracted through wind ripples made of noise, stretched by perspective
+  and fading with distance. Sums of sines read as patterns, Voronoi cells as mosaics. Ripples shape light, never cover:
+  window or mirror decided for each ripple breaks into blocks.
+- A window onto one flat sky colour breaks into hard blobs at every ripple's critical angle; let the sky dim toward the
+  horizon, with strong fog and gentle slopes.
+- Shafts need a streaky source and the sun where it is seen from under water, refracted. Seen toward the sun they are
+  one fan from its vanishing point, shaped by the angle round the light's axis in the world: many fine rays of soft
+  contrast. A march over a surface pattern leaves short pencils, a few solid wedges are no better.
+- The medium's scatter fades in by its mean transmittance; faded for each colour, a glowing water turns brown.
+
+**Embers and lit shells** (the deep red ocean)
+- Smooth noise never reads as embers, however it is coloured. Glowing debris is made in pixels: sparks of 1 to 2 px in
+  cells of about 5, gathered where the cloud is thick, with thin strands along the stream and dark water between. Its
+  colour comes from the light, orange only at hot cores, and it leans only gently toward the light.
+- A shell's rim is sized in pixels in from its outline, `(1 - sqrt(1 - facing^2)) * radius`. A band of the facing angle
+  is thinner than a pixel on a large shell and reads as a dotted line.
+- A lit shell among embers reads as glass by what it mirrors: a crisp pale line, a string of hot points just inside it,
+  a few on the face. A brighter or wider rim alone read as a golden marble, a filled interior as amber.
+- Its seeded points follow its size by octaves, never by a whole count: at each step of a count every point of a
+  breathing shell jumped.
+- Glitter on tiny beads fills the bead. Lit glass dims that glint and draws a ring, and the stream reads as small
+  bubbles.
+- What confines a glow to a band also takes it from places the goal still lights: the light's own lobe opens it again.
+
+**Placing things**
+- Place a light, or a band, by projecting it through the preset's own camera, never by trial renders. A Deep Light just
+  outside the picture floods that corner; a corner of single beams is a Sunlit Surface with Surface Brightness 0 and
+  the sun put just off it by the camera.
+- An eye in the tank sees few units of water toward a near wall, so how full the picture is comes from the pose. Read
+  the bubbles of each size on the screen (`eb_screen_stats.py`) before raising a count.
+- Lanes, births and dust gather to one axis, from Source to the middle of End: move that path. Gathering raises the
+  density by as much as it narrows the spread, so author the counts again after it. Members that start in the middle of
+  the water fade in over a share of their run (beads a fifth), never over the few radii of a wall's fade.

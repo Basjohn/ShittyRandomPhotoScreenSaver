@@ -176,6 +176,7 @@ The rest was read before the bass, .9 s each:
 In the app (`--app`, the same day) Ice Passage, Canopy Cut, Rain Slick and Amber Night kept 87 to 89 pictures a second,
 the whole app on 1.7 to 3 % of the processor. Amber Night costs more while its street is still being built: read it
 finished.
+
 ## Recorded sessions
 
 The November 2026 sessions (overhead re-baselines, load sessions, card materials, the Python renderers' "before" rows

@@ -97,9 +97,10 @@ reflected path from its own exit cost 0.8 ms at 4K and looked the same.
 **The surface and the murk** serve either light. Under a light with a place, Wavelets bring the kelp's own look: white
 slivers gathered over the opening (`waveletSurface`). Under the far sun they are only better-shaped waves
 (`waveletNormal`) and the light through them is the ripples' (`sunThrough`), so a preset keeps its colour, its calm and
-its narrow band. Murk at four depths of the world dims and clears the rays as the view turns. Under a wide light it
-falls along the beams and stays gentle: patches going their own way cut dark smudges into broad light (operator, 17 Dec:
-keep the haze and the murk, lose the gaps).
+its narrow band. Murk at four depths of the world dims and clears the rays as the view turns; the eye reads a volume of
+light by its unevenness, and without it the same rays looked like cartoon streaks. Under a wide light it falls along the
+beams and stays gentle: patches going their own way cut dark smudges into broad light (operator, 17 Dec: keep the haze
+and the murk, lose the gaps).
 
 **How much arrives.** The light grid is a 3D image whose columns follow the light from where the rays meet, through the
 opening, down. Each record `shade_count` lays the bent leaves and stalks into it and `shade_sweep` runs down every
@@ -109,8 +110,9 @@ in the rays beside it always agree.
 **What each surface does with it.** A blade is dark olive, lit in patches: the moving surface gathers the light into a
 net that slides over it, light behind it comes through gold (Leaf Glow), and the crests of its gathered margin carry
 points. A few blades take most of it. Rock has black faces; only its backs and crests, where they turn up toward the
-light, carry fine points of its grain. Both have relief tiles the core works out once a change (one entry, `relief`, for
-stone and blade), each with smaller copies, so detail never shimmers with distance.
+light, carry fine points of its grain. Small bright points say wet and detailed; light spread over a face reads as
+plastic. Both have relief tiles the core works out once a change (one entry, `relief`, for stone and blade), each with
+smaller copies, so detail never shimmers with distance.
 
 **The water between.** `habitatWrite` veils every surface through `basinMedium`, the one function the backdrop draws its
 own water with. Silt hangs low: the water thickens toward the floor, and under the opening the light stands in it.
