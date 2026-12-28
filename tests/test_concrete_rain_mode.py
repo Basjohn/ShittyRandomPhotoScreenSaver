@@ -1546,8 +1546,9 @@ def test_window_brightness_turns_one_window_up_and_down_and_leaves_the_street(na
     person = (own > 40.0) & (stands < 0.5 * own)
     assert person.sum() > 30 and dim[person].mean() < 0.8 * own[person].mean() < 0.95 * bright[person].mean()
     assert dim[person].mean() > 12.0 and stands_dim[person].mean() < 0.5 * dim[person].mean()      # still a lit room, and a shadow in it
-    moved = (np.abs(dim - own) > 3.0) | (np.abs(bright - own) > 3.0)
-    assert 0.0 < moved.mean() < 0.15 and (dim - own).max() < 4.0 and (own - bright).max() < 4.0      # one window with what it throws, one way
+    dim, own, bright = (one.reshape(size[1] // 6, 6, size[0] // 6, 6).mean(axis=(1, 3)) for one in (dim, own, bright))      # in pieces: a cold drop on the pane takes its colour
+    moved = np.maximum(own - dim, bright - own) > 3.0
+    assert 0.0 < moved.mean() < 0.15 and (dim - own).max() < 1.0 and (own - bright).max() < 1.0      # one window with what it throws, one way
 
 
 def test_each_upscaler_draws_the_same_street(native_core):

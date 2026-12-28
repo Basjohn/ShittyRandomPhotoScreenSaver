@@ -502,7 +502,7 @@ void main() {
     vec3 aired = vec3(0.0), airs = vec3(0.0); { vec3 v_ = viewRay(px); float held_ = airHeld(v_, skin.w); for (int i = 0; i < 5; ++i) { vec3 one = LAMP[i].light * airOf(i, u_street_eye.xyz, v_, skin.w) * held_ * AIR_TINT; aired += one; airs += one * LEVEL(i); } }
     vec3 share = min(aired, c) / max(aired, vec3(1e-9)); c -= share * aired;
 #endif
-    if (skin.w < 119.0) { vec3 breath_ = breath(u_street_eye.xyz + viewRay(px) * skin.w, vec3(skin.x, sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), skin.y), reachA, reachB); c *= breath_; tint_ = breath_; whole_own *= dot(breath_, vec3(1.0 / 3.0)) * (u_windows.x > 0.0 ? 1.0 - own_glass_ : 1.0 + u_windows.z * own_glass_); }
+    if (skin.w < 119.0) { vec3 breath_ = breath(u_street_eye.xyz + viewRay(px) * skin.w, vec3(skin.x, sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), skin.y), reachA, reachB); c *= breath_; tint_ = breath_; whole_own *= dot(breath_, vec3(1.0 / 3.0)) * (u_windows.y > 0.0 ? 1.0 - own_glass_ : 1.0 + u_windows.z * own_glass_); }
 #ifdef AIR_OWN
     c += share * airs;
 #endif
