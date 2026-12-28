@@ -5,7 +5,7 @@ import pytest
 from OpenGL import GL as gl
 
 from rendering.gl_programs.heightfield import (
-    heightfield_basin, heightfield_grid_transform, heightfield_origin, normalize_heightfield,
+    heightfield_basin, heightfield_grid_transform, heightfield_origin, normalize_heightfield, sample_heightfield,
 )
 from rendering.gl_programs.neon_terrain_extent import (
     MAX_GRID_SIZE, _clamp01, _smoothstep, _whole_origin, extend_heightfield, far_hills,
