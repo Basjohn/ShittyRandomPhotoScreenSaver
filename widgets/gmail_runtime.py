@@ -1109,7 +1109,7 @@ class _SharedGmailRuntimeOwner(SharedRuntimeOwner):
         from core.gmail.gmail_deeplinks import gmail_mail_url
         from core.windows.secure_url_launcher import open_url
 
-        mail = next((email for email in self._emails if email.id == message_id), None)
+        mail = next((email for email in self._emails if email.handle == message_id), None)
         return mail is not None and bool(open_url(gmail_mail_url(mail, self._config.account_slot), source="gmail:message"))
 
     # ------------------------------------------------------------------

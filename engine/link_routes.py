@@ -15,6 +15,7 @@ from PySide6.QtGui import QGuiApplication
 
 from core.logging.logger import get_logger
 from core.settings.default_contract import require_canonical_default
+from core.settings.settings_manager import SettingsManager
 from rendering.runtime_input import runtime_pointer_input_is_suppressed
 
 logger = get_logger(__name__)
@@ -44,7 +45,7 @@ def family_adapters(manager: Any) -> Any:
     return default_ordinary_family_adapters(**{name: while_current(manager, route) for name, route in {
         "clock_mode_toggle": store_clock_mode,
         "reddit_open_requested": lambda live, name, url: open_page(
-            "reddit", name, url, live._on_exit_requested if _setting(live, "reddit", "exit_on_click") else _stay),
+            "reddit", name, url, live._on_exit_requested if _switch(live, "reddit", "exit_on_click") else _stay),
         "feed_open_requested": lambda live, name, url: open_page("feed", name, url, live._on_exit_requested),
         "steam_open_requested": lambda live, name, kind, value: open_steam(name, kind, value, live._on_exit_requested),
         "gmail_open_inbox_requested": lambda live: open_page(
@@ -60,6 +61,11 @@ def _setting(manager: Any, card: str, key: str) -> Any:
     if isinstance(section, Mapping) and key in section:
         return section[key]
     return require_canonical_default(f"widgets.{card}.{key}")
+
+
+def _switch(manager: Any, card: str, key: str) -> bool:
+    """A switch as Settings shows it, also where a file edited by hand holds it as text."""
+    return SettingsManager.to_bool(_setting(manager, card, key), default=require_canonical_default(f"widgets.{card}.{key}"))
 
 
 def _stay() -> None:

@@ -915,6 +915,8 @@ def _refuse_the_users_browser() -> None:
     for scheme in ("http", "https", "magnet", "steam", "mailto"):
         QDesktopServices.setUrlHandler(scheme, _BROWSER, "take")
     webbrowser.open = lambda url, new=0, autoraise=True: _BROWSER.asked.append(str(url)) or False
+    if hasattr(os, "startfile"):
+        os.startfile = lambda path, *_how, **_more: _BROWSER.asked.append(str(path))
 
 
 def pytest_configure(config):

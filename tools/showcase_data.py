@@ -192,7 +192,7 @@ def invented_mail(now: float, part: int = 0) -> list[dict]:
                      "labels": ["INBOX"] + (["UNREAD"] if unread else []), "is_unread": unread, "provider": "imap",
                      "account_email": "showcase@example.invalid", "imap_uid": str(1000 - index),
                      "rfc822_message_id": f"<showcase-{index}@example.invalid>", "gmail_thread_id": "",
-                     "gmail_message_id": "", "open_url": ""})
+                     "gmail_message_id": ""})
     return rows
 
 

@@ -122,7 +122,8 @@ def test_a_message_gmail_opened_itself_ends_the_saver(product, cards, kind, leav
     assert (len(cards.exits), product.queued) == (int(leaves), [])
 
 
-@pytest.mark.parametrize("stored, leaves", [({}, True), ({"exit_on_click": True}, True), ({"exit_on_click": False}, False)])
+@pytest.mark.parametrize("stored, leaves", [({}, True), ({"exit_on_click": True}, True), ({"exit_on_click": False}, False),
+                                            ({"exit_on_click": "false"}, False)])
 def test_reddits_switch_decides_whether_a_link_ends_the_saver(product, cards, stored, leaves) -> None:
     """Off, the saver stays and the next link opens too. Every other card's link ends it whatever Reddit's switch says."""
     cards.manager._widgets_config_snapshot = {"reddit": stored}

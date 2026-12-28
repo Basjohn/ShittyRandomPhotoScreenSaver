@@ -1040,23 +1040,30 @@ def test_a_failed_snapshot_delivery_is_logged_as_an_error(caplog) -> None:
     assert failures and failures[0].levelno >= logging.ERROR
 
 
-def test_a_click_on_a_mail_opens_that_mail_in_the_chosen_account(_isolated_runtime, monkeypatch) -> None:
-    """The inbox opened instead, always the first account's, from the card's change to Qt Quick until 28 Dec."""
+@pytest.mark.parametrize("signed_in_by", ["gmail_api", "imap"])
+def test_a_click_on_a_mail_opens_that_mail_in_the_chosen_account(_isolated_runtime, monkeypatch, signed_in_by) -> None:
+    """The inbox opened instead, always the first account's, from the card's change to Qt Quick until 28 Dec. Over IMAP the
+    card's row names a mail by its number in the inbox, which is not its id."""
     from core.windows import secure_url_launcher
 
     opened: list[tuple[str, str]] = []
     monkeypatch.setattr(secure_url_launcher, "open_url", lambda url, source: opened.append((url, source)) or True)
     backend, _tmp_path = _isolated_runtime
     manager = _QueuedIoManager()
-    service = _lease(_Consumer(manager), config=GmailRuntimeConfig(account_slot="2"))
+    service = _lease(_Consumer(manager), config=GmailRuntimeConfig.from_mapping({"account_slot": "2"}))
     service.start()
     _run_task(manager.pop("gmail_startup_cache"))
-    backend.client.emails = [replace(_email("41", provider="gmail"), gmail_thread_id="1372213338078123456")]
+    mail = replace(_email("1372213338078999999", provider=signed_in_by), gmail_thread_id="1372213338078123456",
+                   imap_uid="4711" if signed_in_by == "imap" else None)
+    row = mail.handle
+    assert row == ("4711" if signed_in_by == "imap" else mail.id)
+    backend.client.emails = [mail]
     service.refresh()
     _run_task(manager.pop("gmail_fetch"))
 
-    assert service.open_message_in_browser("41") is True
-    assert opened == [("https://mail.google.com/mail/u/2/#all/130b14c2bc3315c0", "gmail:message")]
+    assert service.open_message_in_browser(row) is True
+    thread = "130b14c2bc3315c0" if signed_in_by == "imap" else "1372213338078123456"
+    assert opened == [(f"https://mail.google.com/mail/u/2/#all/{thread}", "gmail:message")]
     assert service.open_message_in_browser("a mail that is gone") is False and len(opened) == 1
     monkeypatch.setattr(secure_url_launcher, "open_url", lambda url, source: False)
-    assert service.open_message_in_browser("41") is False          # the saver stays where the helper took nothing
+    assert service.open_message_in_browser(row) is False          # the saver stays where the helper took nothing

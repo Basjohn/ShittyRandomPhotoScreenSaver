@@ -56,6 +56,12 @@ class EmailMetadata:
         if isinstance(self.date, datetime) and self.date.tzinfo is None:
             object.__setattr__(self, "date", self.date.astimezone())
 
+    @property
+    def handle(self) -> str:
+        """What a card's row names this mail by, and what the actions take: over IMAP its number in the inbox, which is
+        another one than ``id``."""
+        return str(self.imap_uid if self.imap_uid and self.provider in {"gmail", "imap"} else self.id)
+
 
 class GmailClient:
     """Client for Gmail REST API metadata operations."""
