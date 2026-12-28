@@ -430,7 +430,9 @@ on; no difference of the sides is worked out first (9591425).
 - **Such a file has two channels wherever anybody asks** `[~]` (28 Dec). What is still missing is its width, and the
   core says that from the opening on: `not_played` is `"width"`. The ABI is 18. The test player shows it. Settings says
   nothing any more (lead, 28 Dec): a mail sound in v2 is one like any other. A song that shows v2 only later goes on in
-  one channel, as before, and says so at its end.
+  one channel, as before, and says so at its end. In one of the two published ones, `ps_06`, a jump then gives numbers
+  up to 0.000003 of full scale away from those of playing there, 110 dB below it: nobody hears that, and it is left so
+  (lead, 28 Dec).
 - **How it is made** (`sbr_places.cpp`). For each of 10, 20 or 34 bands the file says by how many decibels one side is
   louder. The left side gets that share of the band's power and the right one the rest, in the filterbank that made the
   upper half, and only then does each side become sound. From one level to the next the share turns evenly, like an
@@ -479,10 +481,18 @@ on; no difference of the sides is worked out first (9591425).
 - **Of the file itself** the core's two sides must be those of the plain formulas but for one rounding of 32 bits, by
   the test's own reading of its packets. That this reading is right is seen in every packet: what is said of the sides
   ends to the bit where the packet says.
-- **What the judge does not see.** Whether the mean is the right thing where several levels lie in one of the lowest
-  bands: that is a way of our own, and FFmpeg has no such band. Only the formulas hold it, and they do: a core that
-  took the first level instead of the mean was refused in both files it was tried on. And the first two packets of a
-  song, in which FFmpeg's sides rise from silence to the first level, where ours have it from the beginning.
+- **Several levels of one lowest band are combined by their powers:** each level becomes the left side's share of the
+  power, and the band gets the mean of the shares. That is a way of our own, FFmpeg has no such band. The mean of the
+  levels in decibels was tried instead (audit, 28 Dec): on the two files it lies 0.007 and 0.011 dB nearer to FFmpeg in
+  the mean, and at the furthest moment once 1.0 nearer and once 0.2 further off. No reason to change it.
+- **Which of 34 levels lie in which band** the judge sees since 28 December: until then a wrong grouping passed if the
+  test had the same mistake. Six of the drawn songs come once more with a level of its own for each of the lowest bands,
+  and the filterbank's second band must lie within 0.75 dB of FFmpeg's in the mean of the song. Right it lies at 0.25 to
+  0.57 dB; with four levels in the first band and six in the second, for six and four, at 1.10 to 2.99, and that is
+  refused in each of the six.
+- **What the judge does not see:** which mean is taken, as long as the test takes the same. The formulas hold it: a core
+  that took the first level instead of the mean was refused in both files it was tried on. And the first two packets of
+  a song, in which FFmpeg's sides rise from silence to the first level, where ours have it from the beginning.
 - **Why the copy EVEN was needed.** Until 28 Dec the judge had two copies and made an allowance: so and so much of what
   the pieces of the lowest bands change may be heard in the other bands. One of fdkaac's files was refused in 67 places,
   65 of them in the packet at the end of a rest, some 210 dB softer than the loud one behind it. The allowance was
@@ -507,6 +517,7 @@ on; no difference of the sides is worked out first (9591425).
   | the same, where a sound stops | what the late copy may still sound: in full for 1,024 frames, then 20 dB less with each packet | [seen in what other decoders play](#what-step-7-found) | |
   | a side of FFmpeg's stereo, or of the format's own decoder's, above its level in ALIKE | 3.02 dB | the most that the late copy adds | 0.36 dB (fdkaac, 24 kbit/s) |
   | our two sides beside the formulas, of the file and of EVEN | 6.0 × 10⁻⁸ | one rounding of 32 bits | 3.0 × 10⁻⁸ |
+  | our second band beside FFmpeg's, where each of 34 levels is another | 0.75 dB in the mean of the song | half a step of a level | 0.57 dB |
   | packets at the beginning that are not compared in two channels | 2 | FFmpeg's sides rise from silence there | |
 
   The limit for a side of the format's stereo was half a step of a level in the band of a whole song before the first

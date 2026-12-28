@@ -38,9 +38,12 @@ namespace {
 
 constexpr size_t kMostGaps = 1000; // that are told: a file with more of them needs no longer list
 
-// How many times full scale a packet of a lossy format may reach. Loud music that was packed small comes to 2. Far beyond
-// it one wrong bit has made a packet thousands of times louder, and nobody shall hear that: it is damaged.
-constexpr double kLoudest = 16;
+// How many times full scale a packet of a lossy format may reach. Loud music that was packed small comes to 2, and twice that is
+// where a highest value counts as none, too (kHighest). Beyond it wrong bits have made a packet louder than it was, up to
+// thousands of times, and nobody shall hear that: it is damaged.
+constexpr double kLoudest = Loudness::kHighest;
+// In MP3 a right one may reach more: one of the standard's own test files does, and a song whose gain was changed in its frames.
+constexpr double kLoudestMp3 = 16;
 // So many frames of a packet of stored floats may be no sound before the rest of it is not believed either. A wrong bit
 // makes one of them, a lost sector of a disk some dozens.
 constexpr size_t kMostWrong = 8;
@@ -305,7 +308,7 @@ Reason Track::weigh()
     if ((format.type != SampleType::F32 && !wide) || contents_.codec == CodecId::Ape) // that one has a checksum of them
         return {};
     const bool stored = contents_.codec == CodecId::Pcm || contents_.codec == CodecId::WavPack;
-    const double most = stored ? kMostSound : kLoudest;
+    const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : kLoudest;
     const std::vector<uint32_t> wrong
         = wide ? wrongFrames<double>(block_, format.channels, most) : wrongFrames<float>(block_, format.channels, most);
     if (wrong.size() > (stored ? kMostWrong : 0)) {

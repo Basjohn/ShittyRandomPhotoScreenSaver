@@ -141,4 +141,15 @@ inline std::vector<Mark> marksOf(const Packed &packed, const Bytes &file)
     return marks;
 }
 
+// The most that is asked of a file at once tells what was loaded.
+struct Asked final : MemoryReader {
+    explicit Asked(const Bytes &file, size_t &highest) : MemoryReader(file), most(highest) { }
+    size_t read(uint64_t at, void *to, size_t n) override
+    {
+        most = std::max(most, n);
+        return MemoryReader::read(at, to, n);
+    }
+    size_t &most;
+};
+
 } // namespace test

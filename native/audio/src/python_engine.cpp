@@ -525,7 +525,7 @@ PyMethodDef methods[] = {
       "which opens a listener's engine's way to a device. To every other engine it means nothing." },
     { "state", state, METH_NOARGS,
       "state() -> dict: everything about the engine at this moment. not_played: what of the track is there and is not played, known\n"
-      "as soon as it is open: 'stereo' where both sides are heard as one channel (HE-AAC v2), else ''. It is no fault, and no\n"
+      "as soon as it is open: 'width' where only the places of its sounds are heard and not how wide they are (HE-AAC v2), else ''. It is no fault, and no\n"
       "result tells of it." },
     { "event", event, METH_NOARGS,
       "event() -> int: a Windows event's handle, or a Linux eventfd, set while state() has something new to say and cleared by\n"

@@ -1535,8 +1535,8 @@
   {
     "name": "track: far too loud is damage, in AAC",
     "file": "src/track.cpp",
-    "code": "const double most = stored ? kMostSound : kLoudest;",
-    "without": "const double most = stored ? kMostSound : 1e30 * kLoudest;",
+    "code": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : kLoudest;",
+    "without": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : 1e30 * kLoudest;",
     "test": "aac_what_would_be_far_too_loud_is_damaged"
   },
   {
@@ -2998,8 +2998,8 @@
   {
     "name": "mixer: a far future is not",
     "file": "src/engine/mixer.cpp",
-    "code": "    else if (finish_->change(cues_, treatment_))\n        again();",
-    "without": "    else if (finish_->change(cues_, treatment_) || live_)\n        again();",
+    "code": "    } else if (finish_->change(cues_, treatment_)) {\n",
+    "without": "    } else if (finish_->change(cues_, treatment_) || live_) {\n",
     "test": "naming_the_next_track_changes_no_number_of_this_one"
   },
   {
@@ -3089,15 +3089,15 @@
   {
     "name": "limiter: the loudest channel counts",
     "file": "src/sound/limiter.cpp",
-    "code": "highest = std::max(highest, std::abs(in[c]));",
-    "without": "highest = std::abs(in[c]);",
+    "code": "highest = std::max(highest, std::abs(frames[i * channels_ + c]));",
+    "without": "highest = std::abs(frames[i * channels_ + c]);",
     "test": "nothing_passes_full_scale_and_only_what_is_near_it_is_changed"
   },
   {
     "name": "limiter: its means reach no farther than it looks",
     "file": "src/sound/limiter.cpp",
-    "code": "means_[0].past.resize(size_t(ahead_ / 2) + 1);",
-    "without": "means_[0].past.resize(size_t(ahead_) + 1);",
+    "code": "means_[0].past.resize(size_t(turn / 2) + 1);",
+    "without": "means_[0].past.resize(size_t(turn) + 1);",
     "test": "nothing_passes_full_scale_and_only_what_is_near_it_is_changed"
   },
   {
@@ -3138,15 +3138,15 @@
   {
     "name": "finish: the frames before a step back go in again",
     "file": "src/engine/finish.cpp",
-    "code": "fed_ = std::max<int64_t>(from - limiter_.ahead() - 1, 0);",
+    "code": "fed_ = std::max<int64_t>(from - limiter_.remembers(), 0);",
     "without": "fed_ = from;",
     "test": "a_step_back_gives_the_same_numbers_again"
   },
   {
     "name": "finish: what is made quieter is not told as the song's own",
     "file": "src/engine/finish.cpp",
-    "code": "*depths++ = changed || rings || night_",
-    "without": "*depths++ = (changed && place_ < 0) || rings || night_",
+    "code": "*depths++ = changed || altered(place_)",
+    "without": "*depths++ = (changed && place_ < 0) || altered(place_)",
     "test": "a_step_back_gives_the_same_numbers_again"
   },
   {
@@ -3159,8 +3159,8 @@
   {
     "name": "finish: two songs together are limited",
     "file": "src/engine/finish.cpp",
-    "code": "    limiter_.pass(work_.data(), count, changed_.data(), first ? levels_.data() + at : nullptr);\n",
-    "without": "    for (int64_t i = 0; i < count * stream_.channels; ++i)\n        work_[size_t(i)] = std::clamp(work_[size_t(i)], -1.0, 1.0);\n    limiter_.pass(work_.data(), count, changed_.data(), first ? levels_.data() + at : nullptr);\n",
+    "code": "    limiter_.pass(work_.data(), count, exact_.data(), changed_.data(), first ? levels_.data() + at : nullptr);\n",
+    "without": "    for (int64_t i = 0; i < count * stream_.channels; ++i)\n        work_[size_t(i)] = std::clamp(work_[size_t(i)], -1.0, 1.0);\n    limiter_.pass(work_.data(), count, exact_.data(), changed_.data(), first ? levels_.data() + at : nullptr);\n",
     "test": "two_songs_at_full_scale_are_laid_over_each_other_within_it"
   },
   {
@@ -3550,7 +3550,7 @@
   },
   {
     "name": "speakers: what is on its way when the last song ends fades",
-    "file": "src/engine/finish.cpp",
+    "file": "src/engine/finish.h",
     "code": "(treatment_.staging && !treatment_.staging->copies())",
     "without": "false",
     "test": "what_is_still_on_its_way_to_a_speaker_when_the_last_song_ends_fades"
@@ -4145,8 +4145,8 @@
   },
   {
     "name": "night: no number is the file's own while it works",
-    "file": "src/engine/finish.cpp",
-    "code": " || night_.changes(place_)",
+    "file": "src/engine/finish.h",
+    "code": " || night_.changes(place)",
     "without": "",
     "test": "night_mode_that_is_off_is_not_there"
   },
@@ -4201,7 +4201,7 @@
   },
   {
     "name": "measure: a peak lies between the samples",
-    "file": "src/sound/meter.cpp",
+    "file": "src/sound/true_peak.cpp",
     "code": "rate < 80000 ? 4 : rate < 160000 ? 2 : 1",
     "without": "rate < 1 ? 4 : 1",
     "test": "the_highest_value_is_found_between_the_samples"
@@ -4489,8 +4489,8 @@
   {
     "name": "track: far too loud is damage, in MP3",
     "file": "src/track.cpp",
-    "code": "constexpr double kLoudest = 16;",
-    "without": "constexpr double kLoudest = 1e30;",
+    "code": "constexpr double kLoudestMp3 = 16;",
+    "without": "constexpr double kLoudestMp3 = 1e30;",
     "test": "mp3_a_wrong_bit_in_what_a_frame_says_of_its_loudness_frightens_nobody"
   },
   {
@@ -5035,15 +5035,15 @@
   {
     "name": "damage: a sound that is far too loud is noticed",
     "file": "src/track.cpp",
-    "code": "const double most = stored ? kMostSound : kLoudest;",
-    "without": "const double most = stored ? 1e300 : kLoudest;",
+    "code": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : kLoudest;",
+    "without": "const double most = stored ? 1e300 : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : kLoudest;",
     "test": "broken_wav_and_aiff_files_harm_nobody"
   },
   {
     "name": "damage: a lossy sound that is far too loud is noticed",
     "file": "src/track.cpp",
-    "code": "const double most = stored ? kMostSound : kLoudest;",
-    "without": "const double most = stored ? kMostSound : kLoudest * 1e300;",
+    "code": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : kLoudest;",
+    "without": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? 1e300 * kLoudestMp3 : kLoudest;",
     "test": "mp3_broken_files_harm_nobody"
   },
   {
@@ -5171,5 +5171,152 @@
     "code": "std::max(1.0, quieter / std::max(mixture, 1.0))",
     "without": "quieter / std::max(mixture, 1.0)",
     "test": "a_height_that_no_song_has_makes_none_softer"
+  },
+  {
+    "name": "limiter: what lies between two samples counts",
+    "file": "src/sound/limiter.cpp",
+    "code": "tops_[i] = std::max(tops_[i], double(gaps_[i]));",
+    "without": "tops_[i] = std::max(tops_[i], 0.0 * double(gaps_[i]));",
+    "test": "what_lies_between_two_samples_stays_within_full_scale"
+  },
+  {
+    "name": "limiter: what is to stay as it is stays",
+    "file": "src/sound/limiter.cpp",
+    "code": "if (!exact_[i] && gaps_[i] > kReadsHigh)",
+    "without": "if (gaps_[i] > kReadsHigh)",
+    "test": "alone_with_a_device_a_loud_song_keeps_its_own_numbers_and_with_the_smallest_change_it_does_not_pass_full_scale"
+  },
+  {
+    "name": "limiter: a step back needs what the filter needs",
+    "file": "src/sound/limiter.h",
+    "code": "return ahead_ + std::max<int64_t>(late_, 1);",
+    "without": "return ahead_ + 1;",
+    "test": "just_behind_a_height_between_two_samples_the_limiter_goes_on_as_if_it_had_never_stopped"
+  },
+  {
+    "name": "limiter: what is not known yet waits for its turn",
+    "file": "src/sound/limiter.cpp",
+    "code": "    std::copy_n(tops_.begin() + count, late, tops_.begin());\n",
+    "without": "    std::fill_n(tops_.begin(), late, 0.0);\n",
+    "test": "a_peak_at_the_end_of_a_piece_is_not_forgotten"
+  },
+  {
+    "name": "between: four places at the usual rates",
+    "file": "src/sound/true_peak.cpp",
+    "code": "rate < 80000 ? 4 : rate < 160000 ? 2 : 1",
+    "without": "rate < 80000 ? 2 : rate < 160000 ? 2 : 1",
+    "test": "what_lies_between_two_samples_stays_within_full_scale"
+  },
+  {
+    "name": "between: two at twice those",
+    "file": "src/sound/true_peak.cpp",
+    "code": "rate < 80000 ? 4 : rate < 160000 ? 2 : 1",
+    "without": "rate < 80000 ? 4 : 1",
+    "test": "what_lies_between_two_samples_stays_within_full_scale"
+  },
+  {
+    "name": "between: it rests only where nothing can be missed",
+    "file": "src/sound/true_peak.cpp",
+    "code": "sizes += std::abs(row[k]);",
+    "without": "sizes += row[k];",
+    "test": "a_height_that_no_sample_near_it_has_is_caught"
+  },
+  {
+    "name": "between: it does not rest while the last frames still count",
+    "file": "src/sound/true_peak.cpp",
+    "code": "            high = std::max(high, std::abs(line[i]));\n",
+    "without": "            high = std::max(high, 0.0f * line[i]);\n",
+    "test": "a_peak_at_the_end_of_a_piece_is_not_forgotten"
+  },
+  {
+    "name": "between: what comes a few frames later counts too",
+    "file": "src/sound/true_peak.cpp",
+    "code": "between[i] = std::max(between[i], std::abs(sum));",
+    "without": "between[i] = std::max(between[i], 0.0f * std::abs(sum));",
+    "test": "a_peak_at_the_end_of_a_piece_is_not_forgotten"
+  },
+  {
+    "name": "exact: only what nothing has changed",
+    "file": "src/engine/finish.cpp",
+    "code": "treatment_.exact && !altered(fed_ + i - staged());",
+    "without": "treatment_.exact;",
+    "test": "alone_with_a_device_a_loud_song_keeps_its_own_numbers_and_with_the_smallest_change_it_does_not_pass_full_scale"
+  },
+  {
+    "name": "exact: only on a device that is ours alone",
+    "file": "src/engine/engine.h",
+    "code": "output_.alone() && render_.full()",
+    "without": "render_.full()",
+    "test": "alone_with_a_device_a_loud_song_keeps_its_own_numbers_and_with_the_smallest_change_it_does_not_pass_full_scale"
+  },
+  {
+    "name": "exact: only with the volume at full",
+    "file": "src/engine/engine.h",
+    "code": "output_.alone() && render_.full()",
+    "without": "output_.alone()",
+    "test": "alone_with_a_device_a_loud_song_keeps_its_own_numbers_and_with_the_smallest_change_it_does_not_pass_full_scale"
+  },
+  {
+    "name": "exact: what it is turns while a song plays",
+    "file": "src/engine/finish.cpp",
+    "code": "cold_ = cold_ || treatment != treatment_;",
+    "without": "cold_ = cold_ || treatment.equalizer != treatment_.equalizer || treatment.staging != treatment_.staging;",
+    "test": "what_is_changed_while_a_loud_song_plays_alone_with_a_device_does_not_click"
+  },
+  {
+    "name": "mp4: ALAC's packets are no larger than their sound",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "most_ = uint32_t(std::min<uint64_t>(numbers * kMostAlacNumber + kAlacBeside, UINT32_MAX));",
+    "without": "most_ = numbers ? UINT32_MAX : uint32_t(kMostAlacNumber + kAlacBeside);",
+    "test": "alac_no_more_is_loaded_than_a_packet_can_have"
+  },
+  {
+    "name": "mp4: and as large as that they may be",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "kMostAlacNumber = 9, ",
+    "without": "kMostAlacNumber = 8, ",
+    "test": "alac_no_more_is_loaded_than_a_packet_can_have"
+  },
+  {
+    "name": "track: twice as high as music goes is damage",
+    "file": "src/track.cpp",
+    "code": "constexpr double kLoudest = Loudness::kHighest;",
+    "without": "constexpr double kLoudest = 4.0 * Loudness::kHighest;",
+    "test": "aac_what_would_be_far_too_loud_is_damaged"
+  },
+  {
+    "name": "exact: a song that waits for another device is mixed anew",
+    "file": "src/engine/engine.cpp",
+    "code": "(exact() != through_.exact || (",
+    "without": "(false || (",
+    "test": "a_song_that_waits_is_mixed_anew_when_its_device_becomes_ours_or_does_not"
+  },
+  {
+    "name": "exact: it is the device that is there",
+    "file": "src/device/device_output.h",
+    "code": "return stream_ ? setup_.alone : route_.alone;",
+    "without": "return stream_ ? setup_.alone : false;",
+    "test": "a_song_that_waits_is_mixed_anew_when_its_device_becomes_ours_or_does_not"
+  },
+  {
+    "name": "mixer: a beginning that is made anew is not heard meanwhile",
+    "file": "src/engine/mixer.cpp",
+    "code": "finish_ && next_ && next_->take.number == taken_ && !isHeard();",
+    "without": "finish_ && next_ && next_->take.number != taken_ && !isHeard();",
+    "test": "a_song_whose_sound_is_changed_in_the_moment_it_begins_does_not_begin_twice"
+  },
+  {
+    "name": "limiter: what its filter reads too high is not believed",
+    "file": "src/sound/limiter.cpp",
+    "code": "constexpr double kReadsHigh = 1.0076;",
+    "without": "constexpr double kReadsHigh = 1.0;",
+    "test": "what_lies_between_two_samples_stays_within_full_scale"
+  },
+  {
+    "name": "track: in MP3 a right packet may go beyond four",
+    "file": "src/track.cpp",
+    "code": "constexpr double kLoudestMp3 = 16;",
+    "without": "constexpr double kLoudestMp3 = 4;",
+    "test": "mp3_a_song_whose_frames_were_all_made_louder_plays_as_it_says"
   }
 ]

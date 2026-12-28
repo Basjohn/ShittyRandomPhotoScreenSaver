@@ -313,10 +313,12 @@ for the Visualizer, and the analysis tap never holds playback back.
   or 31-band graphic EQ with presets, a user-ordered insert slot, volume with a dither stage at the output bit depth,
   our own choice of high-quality resampler (measured by sweeps against SoXR-class quality, never FFmpeg's) only when the
   device cannot follow the source. **Evidence:** at neutral settings with matching formats the output is bit-identical
-  to the decoder output; each stage's cost is ≤ 2% of a core at 192 kHz. **Built `[~]`:** ReplayGain, resampler, volume
-  and dither, and the [equalizer](06_Audio_Core_Design.md#the-equalizer), graphic and parametric in one; within that
-  cost in stereo, eight channels that all have sound take 5.4 %. **Open:** the curves the user can choose from and keep,
-  which are the host's, and the slot for effects of the user's own.
+  to the decoder output on a device used alone (what passes full scale there is held, and that is all). On a shared one
+  a loud song is [turned down for the moments](06_Audio_Core_Design.md#the-limiter) in which it passes full scale
+  between two samples, and the state says so; each stage's cost is ≤ 2% of a core at 192 kHz. **Built `[~]`:**
+  ReplayGain, resampler, volume and dither, and the [equalizer](06_Audio_Core_Design.md#the-equalizer), graphic and
+  parametric in one; within that cost in stereo, eight channels that all have sound take 5.4 %. **Open:** the curves the
+  user can choose from and keep, which are the host's, and the slot for effects of the user's own.
 - [~] **Upmixing and downmixing (operator, 11 Nov 2026: "everything from upmixing, downmixing to replay gain,
   device select and so on, audio crossfade too"):** explicit channel-layout handling as a stage of the DSP chain:
   stereo to multichannel and multichannel to stereo with stated coefficients, selectable per output device, and

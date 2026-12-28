@@ -147,7 +147,8 @@ public:
     }
     Writer &text(const std::string &value)
     {
-        data.insert(data.end(), value.begin(), value.end());
+        for (const char one : value)
+            data.push_back(uint8_t(one));
         return *this;
     }
     Writer &bytes(const Bytes &value)
@@ -696,8 +697,8 @@ struct Limits {
     int64_t behindJump = 0;               // frames that are played behind each jump, if fewer than from the beginning
 };
 
-// Whether a stretch of a track's sound, from frame `first` of it on, is louder than the core allows: 16 times full scale in a
-// lossy format. Where a file holds floats as they are, a few that no sound comes near stay in it, for the mixer to make them
+// Whether a stretch of a track's sound, from frame `first` of it on, is louder than the core allows: 4 times full scale in a
+// lossy format, 16 in MP3. Where a file holds floats as they are, a few that no sound comes near stay in it, for the mixer to make them
 // silent, but each has to be told. Monkey's Audio has a checksum of them: there they are what went in, and are not told.
 inline std::string tooLoud(const srpss_audio::Track &track, const Bytes &sound, int64_t first)
 {
@@ -710,7 +711,7 @@ inline std::string tooLoud(const srpss_audio::Track &track, const Bytes &sound, 
     const std::vector<srpss_audio::Gap> &gaps = track.gaps();
     for (size_t i = 0; i < sound.size() / srpss_audio::sampleBytes(format.type); ++i) {
         const double value = valueAt(sound, format.type, i);
-        if (std::abs(value) <= (isLossy ? 16.0 : 256.0))
+        if (std::abs(value) <= (codec == CodecId::Mp3 ? 16.0 : isLossy ? 4.0 : 256.0))
             continue;
         const int64_t frame = first + int64_t(i / format.channels);
         if (isLossy || std::none_of(gaps.begin(), gaps.end(), [frame](const srpss_audio::Gap &gap) {

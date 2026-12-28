@@ -83,12 +83,12 @@ that are worked in; `[~]` until it is built.
 
 **What is built, and what it was seen to do** (28 December, played into memory but for the devices; the judges are
 formulas and decoders that are not ours; scripts and figures in `.artifacts/evidence/media/core_examination/20261228/`).
-`[~]` until the operator accepts it. **[24 of its 30 parts](#the-count) are built.**
+`[~]` until the operator accepts it. **[25 of its 30 parts](#the-count) are built.**
 
 | What | Built | Seen |
 | --- | --- | --- |
 | Rates and widths | every rate from 8 to 768 kHz, 8 to 32 bit whole numbers, floats, up to 32 channels | 14 rates and 1 to 8 channels come out as they are in the file, with all that lies above 20 kHz |
-| Formats | [the table below](#what-each-format-does-at-its-edges), HE-AAC with it, version 2 in stereo without its width | FLAC, ALAC, WavPack, WAV and AIFF give the same numbers as FFmpeg; MP3, AAC, Opus and Vorbis differ from it by 117 to 138 dB less than the sound, on made files and 135 of the operator's songs (16 more are FLAC). Lengths differ from FFmpeg's in 33 of them: ours leave out the delay and the end that the file or the decoder tells. Monkey's Audio gives the same numbers in all its five modes; HE-AAC differs from FFmpeg by 126 to 136 dB less than the sound, version 2 from the mean of its two sides |
+| Formats | [the table below](#what-each-format-does-at-its-edges), HE-AAC with it, version 2 in stereo without its width | FLAC, ALAC, WavPack, WAV and AIFF give the same numbers as FFmpeg; MP3, AAC, Opus and Vorbis differ from it by 117 to 138 dB less than the sound, on made files and 135 of the operator's songs (16 more are FLAC). Lengths differ from FFmpeg's in 33 of them: ours leave out the delay and the end that the file or the decoder tells. Monkey's Audio gives the same numbers in all its five modes; HE-AAC differs from FFmpeg by 126 to 136 dB less than the sound; the two sides of version 2 are the format's but for [three things](07_HE_AAC.md#what-step-8-found) |
 | Damaged files | silence in the place of what is lost, and the state says so; else a plain refusal | 320 files damaged at random in 20 kinds: none crashed it, none came out louder than full scale |
 | Resampler | our own, only where the device wants another rate | level true to 0.0001 dB, what it adds 150 dB below, what must vanish 155 dB below |
 | From song to song | [gapless, fade and crossfade](#from-one-track-to-the-next) up to 12 s | a sound cut in two comes out as if it had never been cut, to the bit, also with equalizer, mono, surround or Night Mode on; the crossfade keeps the power even |
@@ -96,7 +96,7 @@ formulas and decoders that are not ours; scripts and figures in `.artifacts/evid
 | Equalizer | [10, 15 or 31 sliders](#the-equalizer) or up to 64 free bands, its own room before it | within 0.004 dB of the analog curve up to 20 kHz from 44.1 to 192 kHz; off, the numbers are the file's; no click when it is turned while it plays |
 | Speakers and headphones | [2 to 7.1](#the-speakers-one-stage-behind-the-ring): level, distance, bass to the bass speaker, upmixing in two ways, balance, mono, swapped sides, crossfeed | each does what it says; a distance is right to the frame |
 | Night Mode | [planned from the whole song](#night-mode) | on six songs the range went from 4.5 to 12.1 LU down to 3.5 to 8.3, and the song stayed as loud as it was |
-| Limiter | [the last stage](#the-limiter) | no sample above full scale. *Between* two samples up to 3 dB more, for sound that is far too loud |
+| Limiter | [the last stage](#the-limiter) | no sample above full scale. *Between* two samples, where sound that is far too loud went up to 3 dB beyond, 0.3 dB at most; in fifteen songs made 3 dB too loud 0.09 for 1.02 |
 | Play, pause, seek, volume | as named | a seek is right to the frame; pause and play without a click in 30 ms; the volume rises by 20 dB a second |
 | Visualizers | the [ring](#5-the-ring-for-the-visualizers), half a second ahead, and [what they hear](#what-the-visualizers-hear) | every song at one level, with the equalizer, without the speakers and the volume; one look costs 8 microseconds |
 | Devices | Windows shared and alone, Linux shared, another device, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects) | on the operator's PC, shared: past the effects Windows' mixer gets the numbers of the memory, times 1.000000; with them it is 20 dB more for soft sound; no gap in play, pause, seek, mute, the way past the effects and from one device to the other; 30 minutes and 20 songs in a row under load without a gap, the clock true to 0.004 ms. Alone, unplugged and Linux on pretended devices only: [still owed](#owed-on-a-real-device) |
@@ -111,18 +111,17 @@ it, the queue, the settings, the library, is not in it.
 
 | | Parts |
 | --- | --- |
-| Built and seen to work: 21 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; limiter; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; the way past the PC's effects; what the host is told |
+| Built and seen to work: 22 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; limiter; what lies between two samples in it; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; the way past the PC's effects; what the host is told |
 | Built, and not yet seen on a real device: 3 | Windows alone; a device that is unplugged; Linux |
-| Not built: 6 | Vocal Boost (a trial); what lies between two samples in the limiter; the beat map; a file's title, artist and picture; reading from the network; a place for effects of the user's own |
+| Not built: 5 | Vocal Boost (a trial); the beat map; a file's title, artist and picture; reading from the network; a place for effects of the user's own |
 
-**What is not built,** in more words:
-[Vocal Boost](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), of which there is a
-trial only (the test player's curve "Voices" is a setting of the equalizer and lifts everything in the voice's range);
-the [beat map](#a-beat-map-per-song); a file's title, artist and picture (it reads the tags for the loudness only); a
-limiter that sees what lies between two samples; reading from the network, which radio needs last of all; DSD, ASIO and
-PipeWire without its Pulse side, which nothing here promises. The player that uses all this, with its queue, settings
-and saved state, is not begun (`smp/` holds the ring's reader). Whoever builds something more begins at [For the next
-builder](#14-for-the-next-builder).
+**What is not built,** in more words: [Vocal
+Boost](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), of which there is a trial
+only (the test player's curve "Voices" is a setting of the equalizer and lifts everything in the voice's range); the
+[beat map](#a-beat-map-per-song); a file's title, artist and picture (it reads the tags for the loudness only); reading
+from the network, which radio needs last of all; DSD, ASIO and PipeWire without its Pulse side, which nothing here
+promises. The player that uses all this, with its queue, settings and saved state, is not begun (`smp/` holds the ring's
+reader). Whoever builds something more begins at [For the next builder](#14-for-the-next-builder).
 
 ## The path of a sample
 
@@ -140,6 +139,18 @@ file -> reader -> container -> codec -> deck -------> mixer ---------> take -> r
 - **Deck:** one opened track and the samples unpacked from it. Two in normal playing: the current and the next.
 - **Take:** the finished sound in float64, about half a second ahead of the ear. When the future changes, the mixer
   prepares a second take and the render thread changes over at a frame named in advance.
+
+**What happens at Play,** in this order:
+
+1. The song's file is opened and unpacked a little ahead, on a thread of its own: mostly long before Play.
+2. The engine asks what the chosen device takes, shared or alone, and plans for just that one.
+3. The mixer makes the beginning of the sound for it, from the resampler to the limiter.
+4. Only then is the device opened. If it refuses, the state says why, and whatever is chosen next is planned anew.
+5. Its buffer is filled, and it starts: a song at its first frame without a fade, one that was paused within 30 ms.
+
+Until 28 December a change between steps 2 and 4 was laid over a beginning that nobody had heard yet `[~]`: behind a
+device that could not be had alone, 40 ms of the sound mixed for it came out of the shared one, and then the song began
+anew.
 
 ## 1. The core and the media host
 
@@ -326,14 +337,15 @@ sound far louder than any music.
 
 **No damage is louder than music** (24 Dec 2026, from the audit of the audio core). In an MP3 one wrong bit makes a
 frame up to thousands of times louder, and until then the limiter only held that at full scale for its 26 ms. All lossy
-formats share one bound now, 16 times full scale, in the one place that every packet passes (`Track::weigh`; behind such
-a packet nothing is heard before the codec's own run-up holds the bound, in HE-AAC one packet, because a decoder that
-began anew is quieter at first, and a song that is too loud throughout would come through in shreds): a packet beyond it
-is a damaged one. Below it the limiter holds a wrong packet at full scale, and it makes no song softer
-([loudness](#loudness)). A WAV file says three times how wide its samples are. If the frame's size and the bytes a
-second both speak against the bits, the samples lie in the upper bytes of wider numbers, or the file is refused; read by
-the bits alone it was loud noise from start to end. And the last guard before the device holds every number without an
-end at full scale, also where the listener's own press opened it.
+formats are held to a bound in the one place that every packet passes (`Track::weigh`): 4 times full scale, and 16 in
+MP3. Loud music comes to 2; one of the MPEG vectors goes beyond 4 and is right, and so may a song whose gain was changed
+in its frames. A packet beyond the bound is a damaged one, and behind it nothing is heard before the codec's own run-up
+holds the bound (in HE-AAC one packet): a decoder that began anew is quieter at first, and a song that is too loud
+throughout would come through in shreds. Below it the limiter holds a wrong packet at full scale, and it makes no song
+softer ([loudness](#loudness)). A WAV file says three times how wide its samples are. If the frame's size and the bytes
+a second both speak against the bits, the samples lie in the upper bytes of wider numbers, or the file is refused; read
+by the bits alone it was loud noise from start to end. And the last guard before the device holds every number without
+an end at full scale, also where the listener's own press opened it.
 
 - **The samples have the last word on their width** `[~]`. Where a WAV file's frames are larger than its bits need, the
   lower bytes are looked at in sixteen places. Empty: whole numbers in the upper bytes, also if one of the other fields
@@ -466,7 +478,9 @@ the container passes it on, and only the host decides whether the mixer uses it 
 - **Whether a number needs dither is known, not guessed.** Beside every frame of a take stands how many bits hold it:
   the track's own depth, or "computed". So a fade is dithered and the frame behind it is not, 16 bit sound on a 24 bit
   output never is, and 24 bit sound on a 16 bit output always is. The state says whether every number that went out last
-  was the file's own (`pure`): the player can show "bit-perfect" and mean it.
+  was the file's own (`pure`): the player can show "bit-perfect" and mean it. On a device used alone, at full volume and
+  with nothing changed, a song comes out as its decoder gives it, number by number; [the judge](#building-it-on-github)
+  asks that of every undamaged file it has.
 - **The dither is plain:** two random numbers added up, one step to either side, new for every sample and channel. The
   error then has nothing to do with the music. Measured: its mean within 0.001 of a step, its strength the same to 1 %
   wherever the number lies. An output of 32 bit floats gets none, because its rounding lies 150 dB below the sound
@@ -633,21 +647,27 @@ largest, so the processor decides.
 
 ### The limiter
 
-The last stage of the mixer: whatever stands before it, no sample leaves it above full scale. Built `[~]`
-(`native/audio/src/sound/limiter.cpp`). Without it an output of whole numbers would cut off what two loud songs reach in
-a crossfade (up to 3 dB too much), what a loud song reaches between its samples when its rate is converted, and what
-many MP3 files hold above full scale.
+The last stage of the mixer: whatever stands before it, no sample leaves it above full scale, and what the sound does
+*between* two samples hardly passes it. Built `[~]` (`native/audio/src/sound/limiter.cpp`, `true_peak.cpp`). Without it
+an output of whole numbers would cut off what two loud songs reach in a crossfade (up to 3 dB too much), what a loud
+song reaches between its samples when its rate is converted, and what many MP3 files hold above full scale. A device
+draws a curve through the samples, and cuts that off as well.
 
+- **What lies between the samples** is worked out as [the pass that measures a song](#measuring-a-song) does it, by the
+  same owner: at four times the rate below 80 kHz, twice below 160, above that the samples only. The method is the
+  standard's (ITU-R BS.1770-4, annex 2). The filter is ours: 24 numbers for each place where the standard's example has
+  12, because that one reads up to 0.17 dB too high and at 20 kHz 3.5 dB too little.
 - **Sound that stays within full scale is not touched,** bit for bit, also where it reaches full scale exactly. The
-  stage then only looks.
-- **It looks ahead 5 ms and turns down in time.** Before a sample that is too high the level goes down over the whole 5
-  ms in a smooth curve, so nothing clicks and nothing is cut off. All channels get the same level, so nothing moves in
-  the room.
+  stage then only looks. The filter reads a tone up to 0.065 dB too high, so it is believed only from there on.
+- **On a device used alone** a song that nothing has changed keeps its own numbers. Only a sample that is too high
+  itself is held there; what lies between two is the song's own affair. With the smallest change, a volume below full or
+  a crossfade, it is looked at like everywhere else.
+- **It looks ahead 5 ms and turns down in time.** A quarter of a millisecond of that goes to the filter. Before a place
+  that is too high the level goes down over the rest in a smooth curve, so nothing clicks and nothing is cut off. All
+  channels get the same level, so nothing moves in the room.
 - **It comes back at two speeds.** Behind a single peak most of the way within 50 ms, so nobody hears a hole; where the
   sound has been too loud for a while with 0.4 s, so the level does not go up and down with every beat. After that it is
   out of the way entirely, not almost: a quarter of a second behind a single peak that was 3.5 dB too high.
-- **Measured on a tone 3 dB above full scale:** what it adds lies 54 dB below the tone at 50 Hz and more than 150 dB
-  below from 100 Hz on. Cutting off adds 17 dB below. It costs 0.01 % of one core at rest and 0.17 % at work.
 - **What was too high ends 1/8192 below full scale,** so dither still fits above it.
 - **It delays nothing.** The 5 ms lie inside the half second that the mixer is ahead: a frame is heard at exactly the
   place the state names. It only needs 5 ms more of the track to be read.
@@ -655,8 +675,37 @@ many MP3 files hold above full scale.
   remembered at every frame that is mixed ahead is kept, and it goes on from there.
 - **The state counts** the frames it has made quieter (`limited`), and they are not `pure`. ReplayGain and the
   equalizer's own pre-gain keep it idle; it is the net below them, not a loudness effect.
-- *Keeps open:* catching what lies between two samples (a "true peak" limiter): the same stage, looking at four times
-  as many points.
+
+How far sound passes full scale between its samples, in decibels, before and now. Tones 3 dB too loud from 100 Hz to 20
+kHz, and a computed song that was cut off at full scale:
+
+| Rate | Tones | Song |
+| --- | --- | --- |
+| 44.1 kHz | 2.98, now 0.17 | 2.78, now 0.32 |
+| 48 kHz | 2.98, now 0.17 | 2.69, now 0.23 |
+| 96 kHz | 0.69, now 0.14 | 1.18, now 0.07 |
+| 192 kHz | 0.17, now 0.17 | 0.64, now 0.64: far above what anybody hears |
+
+What it does to music (28 December: the ten recordings, in mono, and the five published HE-AAC songs):
+
+| The songs | Turned down | Highest place behind it |
+| --- | --- | --- |
+| as they are | none | below full scale |
+| made louder until their highest sample is at full scale | three of them, once each: at most 0.24 % of the song, 0.55 dB, 67 ms. Before, none | 0.07 dB above, where it was 0.54 |
+| 3 dB too loud in their samples already | all, as before: for at most 1.3 % of the song more, never 30 ms longer at a stretch, and by up to 0.55 dB more | 0.09 dB above, where it was 1.02 |
+
+What it adds to a tone 3 dB too loud lies 53 dB below it at 50 Hz, 106 at 100 Hz and more than 150 from 1 kHz on.
+Cutting off adds 17 dB below.
+
+| Milliseconds of one core for a minute of stereo | 12 dB below full scale | 1 dB below | 3 dB too loud |
+| --- | --- | --- | --- |
+| 44.1 kHz | 2.9, now 10 | 2.9, now 50 | 53, now 96 |
+| 48 kHz | 3.1, now 11 | 3.1, now 55 | 58, now 105 |
+| 96 kHz | 7.4, now 22 | 7.9, now 58 | 116, now 154 |
+| 192 kHz | 13, now 45 | 13, now 44 | 232, now 248 |
+
+So loud music costs a thousandth of a core now where nothing has to be done to it. Asking for every 64 frames instead of
+every 4,096 whether anything there can be too high would halve that; nobody has needed it.
 
 ## 4. Three clocks
 
@@ -1251,7 +1300,7 @@ What no file may do, however it is damaged:
 | Time, for opening it, five stretches of sound and four jumps | 10 s; 60 s under a checker | 0.8 s, beside other work |
 | Memory in one piece | 256 MB; under the memory checker 512 MB, the libraries' own pieces too | 2.8 MB |
 | Memory in all pieces it asks for, also those it gives back | 1 GB | 48 MB |
-| Loudness in a lossy format | [16 times full scale](#damage-inside-a-song) | |
+| Loudness in a lossy format | [4 times full scale, in MP3 16](#damage-inside-a-song) | |
 | Loudness where a file holds floats | 256 times, or it is told as a gap at just that frame. Not asked of Monkey's Audio: there they are what went in, and the mixer makes silent what is no sound | |
 | A refusal | says why | |
 
@@ -1368,7 +1417,9 @@ guide](../../Guides/GitHub_Remote_Build.md#the-audio-core).
 - **FFmpeg is the second judge,** in this step only: `native/audio/judge.py` makes files with many encoders
   (`judge_files.py`), unpacks each with the core and with FFmpeg, and compares them. FFmpeg comes as a Python package
   with its hash in `requirements_judge.txt`; on Linux the formats' usual programs come from Ubuntu's packages. Nothing
-  of either is linked, shipped or fetched to this machine. Every file must agree, or the build is not accepted. Its
+  of either is linked, shipped or fetched to this machine. Every file must agree, or the build is not accepted. It must
+  also come out of a device of our own as the decoder's own bytes (`proveOwn`), but for songs whose samples pass full
+  scale; and the report says under "turned down" what the limiter does to it on a shared one, before and now. Its
   `ebur128` filter also judges the loudness and the peak the core measures (`judge_loudness.py`).
 - **Monkey's Audio has no other encoder than its own SDK.** It is compiled into the test program and nowhere else
   (`libraries.json`, `"ships": false`) and makes the judge's files too (`--pack`). What the SDK no longer writes comes
@@ -1771,9 +1822,10 @@ event](#how-python-is-woken) and says whose sound the Visualizers hear (`QuickDi
 `state["ring"]`, and anew whenever another name stands there).
 
 **The controls run on five machines side by side,** each on every fifth of them, and a last job puts the five lists
-together: it fails unless every control was tried exactly once. The slowest took 22 of its 40 minutes (28 Dec, 672
-controls); before each cost one build instead of two it was 34. GitHub's machines differ by more than half among
-themselves. When three quarters are used up, raise the number of parts in the workflow; nothing else has to change.
+together: it fails unless every control was tried exactly once. The slowest took 30 of its 60 minutes (28 Dec, 759
+controls). GitHub's machines differ by more than half among themselves: the build beside them takes 32 minutes on a fast
+one and was stopped at 40 on a slow one, so all have 60 now. When three quarters are used up, raise the number of parts
+in the workflow; nothing else has to change.
 
 ### A decoder, from the file to its tests
 
