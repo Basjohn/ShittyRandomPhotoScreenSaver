@@ -32,7 +32,6 @@ class ComputeLaneResult:
     success: bool
     result: Any = None
     error: BaseException | None = None
-    execution_time: float = 0.0
     task_id: str | None = None
 
 
@@ -391,7 +390,6 @@ class ComputeLaneScheduler:
                     lane_result = ComputeLaneResult(
                         success=True,
                         result=value,
-                        execution_time=execution_ms / 1000.0,
                         task_id=state.lane_id,
                     )
                 except Exception as exc:
@@ -401,7 +399,6 @@ class ComputeLaneScheduler:
                     lane_result = ComputeLaneResult(
                         success=False,
                         error=exc,
-                        execution_time=execution_ms / 1000.0,
                         task_id=state.lane_id,
                     )
 

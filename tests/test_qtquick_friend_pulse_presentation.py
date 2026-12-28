@@ -220,7 +220,6 @@ def test_model_keeps_one_row_model_and_never_exposes_remote_avatar() -> None:
     snapshot = FriendPulseSnapshot(
         status=SteamResultStatus.SUCCESS,
         authoritative=True,
-        playing_count=1,
         online_count=2,
         entries=(FriendPulseEntry("opaque", "Ada", 10, "Game"),),
     )
@@ -398,7 +397,6 @@ def test_friend_pulse_qml_builds_real_rows(qt_app) -> None:
     snapshot = FriendPulseSnapshot(
         status=SteamResultStatus.SUCCESS,
         authoritative=True,
-        playing_count=1,
         online_count=1,
         entries=(FriendPulseEntry("opaque", "Ada", 10, "Half-Life"),),
     )
@@ -510,7 +508,6 @@ def test_friend_change_glow_is_emitted_once_per_accepted_game_event() -> None:
     snapshot = FriendPulseSnapshot(
         status=SteamResultStatus.SUCCESS,
         authoritative=True,
-        playing_count=1,
         online_count=1,
         entries=(FriendPulseEntry("opaque", "Ada", 10, "Half-Life"),),
     )
@@ -577,7 +574,6 @@ def test_friend_pulse_qml_builds_centered_dynamic_avatar_grid(qt_app) -> None:
     snapshot = FriendPulseSnapshot(
         status=SteamResultStatus.SUCCESS,
         authoritative=True,
-        playing_count=3,
         online_count=3,
         entries=entries,
     )
@@ -708,7 +704,6 @@ def test_large_roster_grid_is_virtualized_and_honors_name_and_menu_contract(
         FriendPulseSnapshot(
             status=SteamResultStatus.SUCCESS,
             authoritative=True,
-            playing_count=1,
             online_count=12,
             entries=entries,
         ),
@@ -833,7 +828,6 @@ def test_scrolled_roster_shrink_republishes_clamped_visible_range(qt_app) -> Non
         FriendPulseSnapshot(
             status=SteamResultStatus.SUCCESS,
             authoritative=True,
-            playing_count=0,
             online_count=len(entries),
             entries=entries,
         ),
@@ -893,7 +887,6 @@ def test_scrolled_roster_shrink_republishes_clamped_visible_range(qt_app) -> Non
             FriendPulseSnapshot(
                 status=SteamResultStatus.SUCCESS,
                 authoritative=True,
-                playing_count=1,
                 online_count=2,
                 entries=(
                     retained_entries[0],
@@ -948,7 +941,6 @@ def test_narrow_grid_keeps_event_glow_and_friend_title_allocated(
         FriendPulseSnapshot(
             status=SteamResultStatus.SUCCESS,
             authoritative=True,
-            playing_count=capacity,
             online_count=capacity,
             entries=entries,
         ),
@@ -1251,7 +1243,7 @@ def test_long_game_and_friend_names_shrink_to_fit_instead_of_truncating(qt_app, 
         for i, (name, game) in enumerate(zip(names, games))
     )
     model.on_friend_pulse_runtime_snapshot(
-        FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True, playing_count=3,
+        FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True,
                             online_count=3, entries=entries),
         FriendPulseProjection("ready", "3 online", tuple(
             FriendPulseRow(primary=entry.display_name, secondary=entry.game_name, presence_text="In game",
@@ -1299,7 +1291,7 @@ def test_a_friends_name_of_several_words_never_breaks_inside_one(qt_app, view_mo
     model.activate(object())
     entries = tuple(FriendPulseEntry(f"opaque-{i}", name, 10 + i, "A Game", persona_state=1) for i, name in enumerate(names))
     model.on_friend_pulse_runtime_snapshot(
-        FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True, playing_count=len(names),
+        FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True,
                             online_count=len(names), entries=entries),
         FriendPulseProjection("ready", "online", tuple(
             FriendPulseRow(primary=entry.display_name, secondary=entry.game_name, presence_text="In game",
@@ -1356,7 +1348,7 @@ def test_friend_tiles_are_the_feed_tile_not_an_opaque_slab(qt_app, view_mode, ti
     row = FriendPulseRow(primary="Ada", secondary="Half-Life", presence_text="Online", online=True,
                          changed=False, identity_fingerprint="opaque")
     model.on_friend_pulse_runtime_snapshot(
-        FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True, playing_count=1,
+        FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True,
                             online_count=1, entries=(FriendPulseEntry("opaque", "Ada", 10, "Half-Life"),)),
         FriendPulseProjection("ready", "1 friend playing", (row,)))
     engine = QQmlEngine()

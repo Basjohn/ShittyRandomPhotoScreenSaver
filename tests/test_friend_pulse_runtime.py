@@ -54,7 +54,6 @@ def _snapshot(
     return FriendPulseSnapshot(
         status=SteamResultStatus.SUCCESS,
         authoritative=True,
-        playing_count=1,
         entries=(
             FriendPulseEntry(
                 "safe-id",
@@ -285,7 +284,7 @@ def test_rich_visible_rows_hydrate_once_with_local_sources_and_fence_stale_compl
         fetched.append((cache_dir, url))
         from core.steam.assets import SteamAssetRecord
 
-        return SteamAssetRecord("safe", image, image.stat().st_size, "jpg")
+        return SteamAssetRecord(image)
 
     accepted = _snapshot(avatar="https://avatars.steamstatic.com/safe.jpg")
     rich_consumer, balanced_consumer = _Consumer(9, manager), _Consumer(9, manager)
@@ -334,7 +333,6 @@ def test_full_roster_projects_but_avatar_work_tracks_only_visible_viewport(
     roster = FriendPulseSnapshot(
         status=SteamResultStatus.SUCCESS,
         authoritative=True,
-        playing_count=1,
         online_count=3,
         entries=tuple(
             FriendPulseEntry(
@@ -354,7 +352,7 @@ def test_full_roster_projects_but_avatar_work_tracks_only_visible_viewport(
         fetched.append(url)
         from core.steam.assets import SteamAssetRecord
 
-        return SteamAssetRecord("safe", image, image.stat().st_size, "jpg")
+        return SteamAssetRecord(image)
 
     consumer = _Consumer(9, manager)
     service = _service(
@@ -408,7 +406,7 @@ def test_stale_avatar_completion_releases_slot_and_hydrates_new_snapshot(
         fetched.append(url)
         from core.steam.assets import SteamAssetRecord
 
-        return SteamAssetRecord("safe", image, image.stat().st_size, "jpg")
+        return SteamAssetRecord(image)
 
     first = _snapshot(avatar="https://avatars.steamstatic.com/first.jpg")
     second = _snapshot(
@@ -465,7 +463,7 @@ def test_changed_avatar_url_invalidates_hydrated_path_and_fetches_replacement(
         from core.steam.assets import SteamAssetRecord
 
         image = second_image if url.endswith("second.jpg") else first_image
-        return SteamAssetRecord("safe", image, image.stat().st_size, "jpg")
+        return SteamAssetRecord(image)
 
     first = _snapshot(avatar="https://avatars.steamstatic.com/first.jpg")
     second = _snapshot(
@@ -615,7 +613,7 @@ def test_rejected_avatar_ui_dispatch_fails_closed_and_fences_source_work(
         del cache_dir, url
         from core.steam.assets import SteamAssetRecord
 
-        return SteamAssetRecord("safe", image, image.stat().st_size, "jpg")
+        return SteamAssetRecord(image)
 
     consumer = _Consumer(9, manager)
     service = _service(

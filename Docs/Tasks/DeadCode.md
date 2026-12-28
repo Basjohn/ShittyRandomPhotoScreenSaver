@@ -88,14 +88,13 @@ below.
     mended or goes.
   - `settings_prefixes` (`rendering/widget_descriptors.py`), read by nobody, and `ensure_all_sections_built`
     (`ui/tabs/widgets_tab.py`), asked by two tests: with [the widgets' specs](#widget-specs).
-  - Fields: nobody reads `CacheClearResult.selected_ids`, `LogicalPublication.produced_ts` and
-    `QuickBootstrapState.surface_preferences`. Not judged yet: the rest of the list (`deadfields.txt`, some fifty names)
-    in `.artifacts/handover/only_tests_20261228/`, whose script makes it anew.
 - [ ] <a id="dead-names-guard"></a>**Then the fourth guard rail** (operator's yes, 28 Dec), once the list above is
   empty: a test that fails when a product function, class or constant is named nowhere but where it is made and in
   tests. A first count takes 6 seconds and finds 78 names, 51 of them in tests (`asked.py` in
   `.artifacts/handover/only_tests_20261228/`). A method that Qt or Python calls by itself is known by the class it
-  overrides, never by a list of names.
+  overrides, never by a list of names. **Unfinished work is never its target** (the operator asked, 28 Dec): a scaffold,
+  a stub or a deferred half feature stands in a short list of allowed names, each with the open plan item it waits for.
+  A red guard means "name its plan item", never "delete it"; an entry whose item is closed is told as stale.
 - [ ] <a id="shape-lists"></a>**What the shape guards still list** (`LARGE` and `REACHES_UP` in
   `tests/test_product_shape.py`), each with the next real change to its file, never for the number's sake. Box 5 has the
   large owners. Of the 46 times that `core` asks something above it, 12 are `core/visualizer_engine`: it is the engine

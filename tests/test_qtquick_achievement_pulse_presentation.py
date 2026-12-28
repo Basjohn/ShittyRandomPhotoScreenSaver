@@ -893,10 +893,6 @@ def test_qml_is_presentation_only_and_keeps_family_authored_capsule_shadow() -> 
     assert "cached: true" in capsule_qml
     descriptor = ordinary_widget_family_component("achievement_pulse")
     assert descriptor.qml_filename == "AchievementPulsePresentation.qml"
-    assert (
-        descriptor.presentation_model_kind
-        == "AchievementPulsePresentationModel"
-    )
     assert descriptor in ORDINARY_WIDGET_FAMILY_COMPONENTS
     qmldir = (QML_ROOT / "qmldir").read_text(encoding="utf-8")
     assert (

@@ -185,7 +185,7 @@ def test_friend_pulse_avatar_stays_inside_its_frame(qt_app, tmp_path, view_mode)
     model.activate(object())
     entry = FriendPulseEntry("opaque-0", "Ada", 10, "Half-Life")
     snapshot = FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True,
-                                   playing_count=1, online_count=1, entries=(entry,))
+                                   online_count=1, entries=(entry,))
     model.on_friend_pulse_runtime_snapshot(snapshot, FriendPulseProjection("ready", "1 friend playing", (
         FriendPulseRow(primary="Ada", secondary="Half-Life", presence_text="Online", online=True,
                        identity_fingerprint="opaque-0", avatar_url=avatar),)))

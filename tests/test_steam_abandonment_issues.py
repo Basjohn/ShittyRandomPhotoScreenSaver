@@ -1132,10 +1132,7 @@ def test_abandonment_preparation_hydrates_one_missing_selected_artwork(
     def _fetch(**kwargs):
         fetches.append(kwargs["appid"])
         return SteamAssetRecord(
-            url_fingerprint="fixture",
             path=source,
-            bytes_written=source.stat().st_size,
-            image_kind="png",
         )
 
     monkeypatch.setattr(assets, "fetch_steam_app_artwork", _fetch)
@@ -1187,10 +1184,7 @@ def test_abandonment_preparation_falls_back_to_wide_artwork_after_portrait_404(
                 http_status=404,
             )
         return SteamAssetRecord(
-            url_fingerprint="fallback",
             path=source,
-            bytes_written=source.stat().st_size,
-            image_kind="png",
         )
 
     monkeypatch.setattr(assets, "fetch_steam_app_artwork", _fetch)

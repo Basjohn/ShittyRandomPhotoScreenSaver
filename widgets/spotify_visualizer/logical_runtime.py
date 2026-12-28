@@ -103,7 +103,6 @@ class LogicalPublication:
     revision: int
     generation: int
     activation_id: int
-    produced_ts: float
 
 
 _MAX_PROTECTED_EDGE_KINDS = 8
@@ -238,7 +237,6 @@ class LatestStateMailbox:
                 revision=self._revision,
                 generation=int(generation),
                 activation_id=int(activation_id),
-                produced_ts=float(now_ts if now_ts is not None else authored_now()),
             )
             # Only empty -> populated needs a GUI wake. If the GUI has not yet
             # drained the slot, newer states replace it and reuse the already

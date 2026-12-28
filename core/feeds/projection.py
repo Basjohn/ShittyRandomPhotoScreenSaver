@@ -12,12 +12,9 @@ remains text-only. Geometry changes only reproject retained local identities.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, Mapping
+from typing import Mapping
 
 from .models import FeedEnclosure, FeedItem, FeedSnapshot, FeedViewMode
-
-
-FeedImageMode = Literal["none", "sparse", "complete"]
 
 
 @dataclass(frozen=True)
@@ -29,7 +26,6 @@ class FeedDisplayRow:
     action_url: str
     published_at: int | None
     image_source: str = ""
-    image_candidate_url: str = ""
     enclosures: tuple[FeedEnclosure, ...] = ()
 
 
@@ -40,8 +36,6 @@ class FeedDisplay:
     format: str
     view_mode: FeedViewMode
     rows: tuple[FeedDisplayRow, ...]
-    image_mode: FeedImageMode
-    omitted_count: int = 0
 
 
 def ranked_image_candidates(item: FeedItem) -> tuple[str, ...]:
@@ -65,12 +59,6 @@ def ranked_image_candidates(item: FeedItem) -> tuple[str, ...]:
         item.images, key=key, reverse=True)))
 
 
-def preferred_image_candidate(item: FeedItem) -> str:
-    """Best feed-advertised URL, never an admitted QML Image source."""
-    ranked = ranked_image_candidates(item)
-    return ranked[0] if ranked else ""
-
-
 def project_feed(
     snapshot: FeedSnapshot,
     *,
@@ -86,31 +74,12 @@ def project_feed(
     visible = snapshot.document.items[:limit]
     local = local_artwork_by_item or {}
 
-    candidates = tuple(preferred_image_candidate(item) for item in visible)
     requested_local = tuple(str(local.get(item.item_id, "") or "").strip() for item in visible)
 
-    if not show_images or view_mode == "compact":
-        image_sources = ("",) * len(visible)
-        image_mode: FeedImageMode = "none"
-    elif view_mode == "grid":
-        # Keep every accepted local image associated with its stable story ID.
-        # The retained QML delegate gates loading by its own current visibility,
-        # so resizing never republishes/reset the rows or touches the source.
-        # An image-less story gets a full text cell, not an empty artwork hole.
-        image_sources = requested_local
-        present = sum(bool(path) for path in image_sources)
-        image_mode = ("complete" if present == len(visible) and present > 0
-                      else "sparse" if present else "none")
-    else:
-        # List rows are independently authored and do not leave empty image
-        # holes when a thumbnail is absent, so sparse local thumbnails are OK.
-        image_sources = requested_local
-        if image_sources and all(image_sources):
-            image_mode = "complete"
-        elif any(image_sources):
-            image_mode = "sparse"
-        else:
-            image_mode = "none"
+    # A grid keeps every accepted local image with its stable story ID: the retained QML delegate gates loading by its own
+    # visibility, so resizing never publishes the rows again or touches the source. A story without one gets a full text
+    # cell, and a list row leaves no empty hole, so either may have some and not others.
+    image_sources = ("",) * len(visible) if not show_images or view_mode == "compact" else requested_local
 
     rows = tuple(
         FeedDisplayRow(
@@ -121,7 +90,6 @@ def project_feed(
             action_url=item.action_url,
             published_at=item.published_at,
             image_source=image_sources[index],
-            image_candidate_url=candidates[index],
             enclosures=item.enclosures,
         )
         for index, item in enumerate(visible)
@@ -132,6 +100,4 @@ def project_feed(
         format=snapshot.document.format,
         view_mode=view_mode,
         rows=rows,
-        image_mode=image_mode,
-        omitted_count=max(0, len(snapshot.document.items) - len(visible)),
     )

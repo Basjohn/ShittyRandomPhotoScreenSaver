@@ -62,10 +62,7 @@ MAX_STORE_ITEMS_BYTES = 64_000
 class SteamAssetRecord:
     """Cached asset reference safe for future paint code."""
 
-    url_fingerprint: str
     path: Path
-    bytes_written: int
-    image_kind: str
 
 
 def find_cached_asset(cache_dir: Path, url: str) -> Path | None:
@@ -163,11 +160,7 @@ def fetch_steam_app_header(
     url = _steam_wide_header_fallback_url(appid)
     cached = find_cached_asset(cache_dir, url)
     if cached is not None:
-        return SteamAssetRecord(
-            url_fingerprint=hashlib.sha256(url.encode("utf-8")).hexdigest()[:24],
-            path=cached, bytes_written=cached.stat().st_size,
-            image_kind=cached.suffix.lstrip("."),
-        )
+        return SteamAssetRecord(cached)
     return fetch_and_cache_asset(
         cache_dir=cache_dir, url=url,
         fetcher=fetcher or _default_fetch_asset,
@@ -192,15 +185,7 @@ def fetch_steam_app_artwork(
         cache_dir=cache_dir, appid=appid, artwork_shape=artwork_shape,
     )
     if cached is not None:
-        cached_url = url
-        if _normalize_steam_app_artwork_shape(artwork_shape) == "wide":
-            if cached == find_cached_asset(cache_dir, _steam_wide_header_fallback_url(appid)):
-                cached_url = _steam_wide_header_fallback_url(appid)
-        return SteamAssetRecord(
-            url_fingerprint=hashlib.sha256(cached_url.encode("utf-8")).hexdigest()[:24],
-            path=cached, bytes_written=cached.stat().st_size,
-            image_kind=cached.suffix.lstrip("."),
-        )
+        return SteamAssetRecord(cached)
     if _artwork_miss_remembered(cache_dir, url):
         return SteamResult(status=SteamResultStatus.NOT_FOUND, message="Steam asset was not found.", http_status=404)
     selected_fetcher = fetcher or _default_fetch_asset
@@ -393,12 +378,7 @@ def fetch_steam_achievement_icon(
         )
     cached = find_cached_asset(cache_dir, safe_url)
     if cached is not None:
-        return SteamAssetRecord(
-            url_fingerprint=hashlib.sha256(safe_url.encode("utf-8")).hexdigest()[:24],
-            path=cached,
-            bytes_written=cached.stat().st_size,
-            image_kind=cached.suffix.lstrip("."),
-        )
+        return SteamAssetRecord(cached)
     if _artwork_miss_remembered(cache_dir, safe_url):
         return SteamResult(status=SteamResultStatus.NOT_FOUND, message="Steam asset was not found.", http_status=404)
     selected_fetcher = fetcher or _default_fetch_asset
@@ -445,12 +425,7 @@ def fetch_steam_avatar(
         )
     cached = find_cached_asset(cache_dir, safe_url)
     if cached is not None:
-        return SteamAssetRecord(
-            url_fingerprint=hashlib.sha256(safe_url.encode("utf-8")).hexdigest()[:24],
-            path=cached,
-            bytes_written=cached.stat().st_size,
-            image_kind=cached.suffix.lstrip("."),
-        )
+        return SteamAssetRecord(cached)
     return fetch_and_cache_asset(
         cache_dir=cache_dir,
         url=safe_url,
@@ -502,12 +477,7 @@ def cache_asset_from_bytes(
         # The source worker owns disk work; keep the file just admitted even
         # when the preceding cache is already over budget.
         prune_asset_cache(cache_dir, protected=frozenset((path,)))
-    return SteamAssetRecord(
-        url_fingerprint=fingerprint,
-        path=path,
-        bytes_written=len(data),
-        image_kind=kind,
-    )
+    return SteamAssetRecord(path)
 
 
 def fetch_and_cache_asset(

@@ -133,7 +133,6 @@ class QuickBootstrapState:
     graphics_api: str
     qml_root: Path
     surface_format: Any
-    surface_preferences: Any
 
 
 @dataclass(frozen=True)
@@ -453,7 +452,7 @@ def configure_quick_graphics(
         True,
     )
 
-    surface_format, surface_preferences = build_surface_format(reason=reason)
+    surface_format, _preferences = build_surface_format(reason=reason)
     surface_format.setRenderableType(QSurfaceFormat.RenderableType.OpenGL)
     surface_format.setVersion(*QUICK_OPENGL_VERSION)
     surface_format.setProfile(QSurfaceFormat.OpenGLContextProfile.CoreProfile)
@@ -474,7 +473,6 @@ def configure_quick_graphics(
         graphics_api=chosen.qt_graphics_api,
         qml_root=qml_root,
         surface_format=surface_format,
-        surface_preferences=surface_preferences,
     )
 
 

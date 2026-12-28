@@ -39,7 +39,6 @@ class FriendPulseSnapshot:
     stale: bool = False
     authoritative: bool = False
     entries: tuple[FriendPulseEntry, ...] = ()
-    playing_count: int | None = None
     online_count: int | None = None
 
     @property
@@ -217,7 +216,6 @@ def build_friend_pulse_snapshot(
             stale or friend_result.from_cache or summaries_result.from_cache
         ),
         entries=tuple(entries),
-        playing_count=sum(_is_playing(entry) for entry in entries),
         online_count=online_count,
     )
     return with_change_evidence(snapshot, previous)
