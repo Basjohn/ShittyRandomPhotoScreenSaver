@@ -20,8 +20,10 @@ from ui.settings_theme_runtime import (
     get_active_settings_theme,
     subscribe_settings_theme,
 )
-from ui.settings_theme_spec import SettingsThemeSpec
+from ui.settings_surface_composition import PLATE_STATE_STEP
+from ui.settings_theme_spec import Rgba, SettingsThemeSpec
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
+from ui.theme_semantics import contrast_ratio
 
 logger = get_logger(__name__)
 
@@ -54,6 +56,13 @@ def _derived_rgba(theme: SettingsThemeSpec, name: str) -> str:
 def _titlebar_button_border(theme: SettingsThemeSpec) -> str:
     border = theme.derived_color("titlebar.button.border")
     return f"1px solid {render_qss_rgba255(border)}" if border.a else "none"
+
+
+def _titlebar_button_focus(theme: SettingsThemeSpec) -> str:
+    """2 px; 3 where edge and strokes are one colour in the theme, so that its width alone has to show the focus."""
+    edge, resting = theme.derived_color("titlebar.button.focus"), theme.derived_color("titlebar.button.border")
+    alike = resting.a and contrast_ratio(*(Rgba(c.r, c.g, c.b) for c in (edge, resting))) < PLATE_STATE_STEP
+    return f"{3 if alike else 2}px solid {render_qss_rgba255(edge)}"
 
 
 def _theme_scaled_alpha(theme: SettingsThemeSpec, token: str, scale: float) -> str:
@@ -137,6 +146,10 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
 
                 #titleBarCloseButton {
                     font-size: 18px;
+                }
+
+                #titleBarButton:focus, #titleBarCloseButton:focus {
+                    border: %(titlebar_button_focus)s;
                 }
 
                 #titleBarButton:hover {
@@ -375,6 +388,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
         "titlebar_text": _theme_rgba(theme, "window.titlebar.text"),
         "titlebar_button_surface": _derived_rgba(theme, "titlebar.button.surface"),
         "titlebar_button_border": _titlebar_button_border(theme),
+        "titlebar_button_focus": _titlebar_button_focus(theme),
         "titlebar_button_text": _derived_rgba(theme, "titlebar.button.text"),
         "titlebar_button_hover": _derived_rgba(theme, "titlebar.button.hover"),
         "titlebar_button_hover_text": _derived_rgba(theme, "titlebar.button.hover_text"),
