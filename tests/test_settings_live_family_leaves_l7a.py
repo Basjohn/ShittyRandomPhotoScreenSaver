@@ -54,10 +54,11 @@ def _other(leaf: str, value):
 
 
 def _own_leaves() -> dict:
-    """What each instance's card reads when it is made: listed, or said by the widget's spec."""
+    """What each instance's card reads when it is made: listed, or said by the widget's spec; there without what a running
+    card takes at once (Media's colours, its player)."""
     from core.settings.widget_settings import WIDGET_SETTINGS
 
-    return live._ADMISSION_READ_LEAVES | {name: spec.renewed_keys for name, spec in WIDGET_SETTINGS.items()}
+    return live._ADMISSION_READ_LEAVES | {name: live.RENEWED_FAMILY_LEAVES[name] for name in WIDGET_SETTINGS}
 
 
 def _write_every_admission_leaf(m, instance) -> list[str]:

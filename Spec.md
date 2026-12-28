@@ -1117,7 +1117,8 @@ rotation never checks a ban per pick. Contract: `Docs/Contracts.md`, "Ban Image 
   the rest. A failed preparation never strands the transition or image delivery.
 - **No repaint for warm-up.** The one exception (27 Dec): the last unit draws the next run once on a small stage out of
   sight (`rendering/quick/render/transition_rehearsal.py`), and for that unit alone the core asks for frames, 4 to 8 and
-  up to about 30 while the driver compiles. A run ends its rehearsal at once.
+  up to about 30 while the driver compiles. A run ends its rehearsal at once. A display on which nothing moves is not
+  woken for it: there the photo stands 30 to 240 ms longer and the run then begins at its beginning (lead, 28 Dec).
 - The 200 ms one-shot (`ThreadManager.single_shot` on the bound `TransitionWarmup._take_step`) is an accepted
   exception to "timers are a last resort" (lead, 6 Nov): displays that render nothing have no frame edge to pace on, and
   pacing on frames left them cold. No other timer, `threading.Timer` or recurring clock.

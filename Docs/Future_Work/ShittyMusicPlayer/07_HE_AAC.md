@@ -12,12 +12,10 @@ already have upmixing which is the same concept no?"
 
 - **v1 plays** `[~]` (28 Dec): [what was found on the way](#what-steps-5-and-6-found). Nothing that was read of the
   patents stands in its way any more, in the United States or in Europe.
-- **A v2 file plays in mono with all its frequencies** `[~]` (28 Dec), as the format itself provides for a v1 decoder,
-  and the core [says so from the opening on](#what-step-7-found). One that becomes v2 later says it at its end.
-- **v2's stereo in the format's own way waits until 10 December 2028,** when the last of three United States patents
-  ends.
-- **v2's stereo comes from a way of our own** (operator, 28 Dec: "Our upmix method is fine"), for the places: how much
-  louder one side is, for each band of frequencies. The width of the sound has no room until then.
+- **A v2 file plays in stereo** `[~]` (28 Dec), by [a way of our own](#what-step-8-found) (operator: "Our upmix method
+  is fine"): each band of its sound lies where the file puts it between the two sides. How wide it is, is missing, and
+  the core says so from the opening on. One that becomes v2 only on its way plays in mono and says it at its end.
+- **The width waits until 10 December 2028,** when the last of three United States patents on the format's own way ends.
 - **Radio can list only what plays.** The open directory names each station's codec, and 85 % need no HE-AAC.
 
 ## Index
@@ -30,6 +28,7 @@ already have upmixing which is the same concept no?"
     - [What steps 1 to 4 found](#what-steps-1-to-4-found)
   - [What steps 5 and 6 found](#what-steps-5-and-6-found)
   - [What step 7 found](#what-step-7-found)
+  - [What step 8 found](#what-step-8-found)
 - [The proof](#the-proof)
   - [How far two decoders may be apart](#how-far-two-decoders-may-be-apart)
 - [What the app gains](#what-the-app-gains)
@@ -111,6 +110,17 @@ apart by name:
 | `ixheaacd_lpp_tran.c`, `ixheaacd_env_calc.c`: the upper half | `ixheaacd_mps_*`, `ixheaacd_ld_mps_*`, `ixheaacd_ps_*`: more channels out of fewer |
 | `ixheaacd_sbr_rom.c`: tables | everything under `armv7`, `armv8`, `x86`, `x86_64`, `generic` |
 
+**Opened for step 8 (lead, 28 Dec),** for the levels of v2's two sides and nothing else, at commit `2fbadd57b`:
+
+| File | What of it | What was taken |
+| --- | --- | --- |
+| `ixheaacd_sbrdec_lpfuncs.c` | the one function `ixheaacd_read_ps_data`, lines 587 to 733. It was found by its name alone; the rest of the file stays closed | the order of the bits |
+| `ixheaacd_sbr_rom.c` | in `ixheaacd_aac_dec_ps_tables` the six code books, the steps of the levels (`quantized_iids`, `quantized_iids_fine`) and the borders of the bands (`group_borders_*`, `bin_group_map_*`). Of its other lists the names and the first twelve numbers were seen | those numbers |
+| `ixheaacd_env_extr.c`, open before | `ixheaacd_ssc_huff_dec` | how a code book is packed |
+| `ixheaacd_ps_bitdec.c` | all of it | nothing that the above does not say: it holds no order of the bits, but how differences are added up and where the steps lie in time |
+
+How that library makes its two sides was not read, and no other `ixheaacd_ps_*` file was opened.
+
 - **The read files hold later ways, too:** `lpp_tran` and `env_calc` each have a low-power one beside the full one, and
   `env_extr` and `env_dec` branches for xHE-AAC. Those branches are not followed: ours has complex bands only and one
   kind of file.
@@ -166,7 +176,7 @@ behind it, which today only tells us to refuse. New are, for each channel:
 | Bands | the borders of the bands, by the format's formulas from the header | `sbr_bands` |
 | Filterbank | 32 bands out of the finished lower half, 64 bands back into sound at twice the rate | `sbr_filterbank` |
 | Upper half | copies lower bands upwards, takes their own tone out where the file says so, brings each to its level, adds noise and tones | `sbr_upper` |
-| v2's part | read far enough to know that it is there; with step 8 the level for each band | `sbr_data` |
+| v2's part | how much louder one side is, for each band and several times in a packet, and the two sides made by it; what it says of the width is read past | `sbr_places` |
 
 - **The noise is a table and no chance,** so the upper half can be compared sample by sample. Only where the lower half
   itself holds noise that the decoder draws is that not so, and what is copied upwards from there is as free as it is
@@ -215,13 +225,16 @@ behind it, which today only tells us to refuse. New are, for each channel:
 
 ## The order of commits
 
-Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 6 are built, audited and judged on both
-systems.** Steps 1 to 4 (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and 52191089258 for Linux, with the memory
-checker and all 672 controls), steps 5 and 6 (28 Dec, `1e7dab641`, after the audit: runs 52232180278 for Windows, 354
-files, and 52232186226 for Linux, 475 files, with the memory checker and all 702 controls). Five files of Linux'
-encoders had broken a limit of the judge's; it was [FFmpeg's rounding](#the-five-files-in-which-loud-music-stops), and
-no fault of ours. Step 7 is built and judged on both systems (28 Dec, `90c04f1c8`: runs 52251056871 for Windows, 356
-files, and 52251063173 for Linux, 477 files, with the memory checker and all 708 controls); its audit is still to come.
+Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 7 are built, audited and judged on both
+systems,** and step 8 is built and judged. Steps 1 to 4 (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and
+52191089258 for Linux, with the memory checker and all 672 controls), steps 5 and 6 (28 Dec, `1e7dab641`, after the
+audit: runs 52232180278 for Windows, 354 files, and 52232186226 for Linux, 475 files, with the memory checker and all
+702 controls). Five files of Linux' encoders had broken a limit of the judge's; it was [FFmpeg's
+rounding](#the-five-files-in-which-loud-music-stops), and no fault of ours. Step 7 is built and judged on both systems
+(28 Dec, `90c04f1c8`: runs 52251056871 for Windows, 356 files, and 52251063173 for Linux, 477 files, with the memory
+checker and all 708 controls). Step 8 is built and judged on both systems (28 Dec, `2198cc192`: runs 52310362141 for
+Windows, 374 files, and 52310369983 for Linux, 495 files, with the memory checker and all 739 controls); its audit is
+still to come.
 
 - [x] **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
       FFmpeg may give two equal sides, and `he_aac_v2` (audit, 1 and 8). Beside Apple's and Fraunhofer's encoders comes
@@ -253,11 +266,13 @@ files, and 52251063173 for Linux, 477 files, with the memory checker and all 708
       defect of every AAC file: while it plays, `next()` (`containers/mp4_file.cpp`) loads a packet as large as the
       file's table claims, up to the file's size; the look at the first packets stops at 6,144 bytes already.
       [What was found](#what-step-7-found).
-- [ ] **8. The places, by a way of our own** (operator, 28 Dec), after 7, and heard beside the mono before it lands.
+- [~] **8. The places, by a way of our own** (operator, 28 Dec), after 7. The field says `"width"` instead of
+      `"stereo"`, the ABI rises, and the core gives the number of its way of measuring (audit, 12). [What was
+      found](#what-step-8-found). Left are its audit, and that it is heard beside the mono before it lands.
 
 ### What steps 1 to 4 found
 
-- **In four places ours differs from FFmpeg on purpose, and Windows' own decoder takes ours in all four** (28 Dec). The
+- **In five places ours differs from FFmpeg on purpose, and Windows' own decoder takes ours in all five** (28 Dec). The
   drawn songs for FFmpeg leave them out (`usual` in `UpperTools` and `Tools`). The standard was not read.
 
   | Where | Ours | FFmpeg | Songs that then differ | Windows' decoder |
@@ -266,6 +281,7 @@ files, and 52251063173 for Linux, 477 files, with the memory checker and all 708
   | another header divides the bands anew, while tones go on until a sudden sound | a tone goes on if one sounded in the same band | another choice | 4 of 54 | 48 and 61 dB below the sound from ours in two songs, 0.2 and 7 dB from FFmpeg's |
   | a pair whose file says "all bands mixed", and in it bands where one side is told by the other (the lower half: AAC-LC does the same today) | the second side keeps its sign | it has the other sign, equally loud | 27 of 54 | nearer to ours in all 49 packets where the two differ, exactly ours in 33, exactly FFmpeg's in none; in plain AAC-LC files |
   | a coupled pair under a header with fewer bands of noise than one before, and later as many again | each side remembers the last mode of its own filter for the bands that waited | the second side takes over what the first one remembers | 5 of 270, none of the 54 | 38 to 56 dB below the sound from ours in all 83 packets that can tell, 9 to 20 from FFmpeg's |
+  | v2's levels, told as differences in time behind a packet with another number of bands | ten bands are two of twenty each, and a band that the packet before did not have begins in the middle | the old levels go on by the bands' numbers, and one that was not told keeps an older level | none of the 18 of v2, whose number stays the same; no encoder's file here has it | ours in the files [made for it](#what-step-8-found) |
 
 - **How the fourth was settled.** 36 pairs up to 48 kHz over a plain lower half, in which the two sides remember
   different modes. Windows leaves the upper half of many packets out, why is not known, so only packets count whose
@@ -360,11 +376,11 @@ files, and 52251063173 for Linux, 477 files, with the memory checker and all 708
 - **When a file counts as v2:** its description says so (kind 29, or the mark 0x548 behind it), or two of its first five
   packets have v2's part; and it has one channel. A description is believed even if no packet has shown the part yet. A
   file that calls itself v2 and has two channels is played in stereo, whole, and says nothing.
-- **What says it:** `not_played` is `"stereo"` in the engine's state as soon as the song is open, and in the
-  measurement; else it is empty. The ABI is 17. Settings says it once, in the warning popup that is there already, when
-  a mail sound is picked: "This sound will be played, but the same on both sides: the file stores its stereo in a way
-  that is not supported yet." The sound is taken. The Test button and a new mail say nothing of it. A file that shows
-  v2 only later, as the two published ones do, has no `not_played`; the sentence at its end tells of it, as before.
+- **What said it until [step 8](#what-step-8-found):** `not_played` was `"stereo"` in the engine's state as soon as the
+  song was open, and in the measurement; else it was empty. The ABI was 17. Settings said it once, in the warning popup
+  that is there already, when a mail sound was picked: "This sound will be played, but the same on both sides: the file
+  stores its stereo in a way that is not supported yet." The sound was taken. A file that shows v2 only later, as the
+  two published ones do, has no `not_played`; the sentence at its end tells of it, as before.
 - **Our one channel is FFmpeg's,** sample by sample, once the mark of v2's part is crossed out in a copy of the file,
   and it has the power of the two sides that FFmpeg makes of the file itself. Six files:
 
@@ -400,7 +416,7 @@ files, and 52251063173 for Linux, 477 files, with the memory checker and all 708
   lengths, nor while the song plays. It counts as a damaged packet.
 - **AAC-LC is what it was:** 202 files and 1,536 damaged ones give main's samples to the bit, and the same words.
 
-**v2's places, if they are wanted.** The operator's thought is right in one half: the file says for each band how much
+**Why the places and not the width.** The operator's thought is right in one half: the file says for each band how much
 louder one side is, and splitting a sound by frequency is what [our
 upmixing](06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) does. The other half does not carry over. Our
 upmixing finds the room in what the two sides do **not** share, and here both come from one channel, so there is nothing
@@ -409,6 +425,103 @@ steps of frequency, one level for each side and band, no copy, no delay, and do 
 guitar then stands on its side and a voice in the middle, but wide sounds are narrow. The levels are multiplied straight
 on; no difference of the sides is worked out first (9591425).
 
+### What step 8 found
+
+- **Such a file has two channels wherever anybody asks** `[~]` (28 Dec). What is still missing is its width, and the
+  core says that from the opening on: `not_played` is `"width"`. The ABI is 18. The test player shows it. Settings says
+  nothing any more (lead, 28 Dec): a mail sound in v2 is one like any other. A song that shows v2 only later goes on in
+  one channel, as before, and says so at its end.
+- **How it is made** (`sbr_places.cpp`). For each of 10, 20 or 34 bands the file says by how many decibels one side is
+  louder. The left side gets that share of the band's power and the right one the rest, in the filterbank that made the
+  upper half, and only then does each side become sound. From one level to the next the share turns evenly, like an
+  angle, so at every step both sides together have the power of the one channel. There is no copy and no delay, and how
+  alike the sides are is read past.
+- **What nobody knows lies in the middle:** a packet without an upper half, one whose part makes no sense, and levels
+  told as differences to lost ones, until some stand alone. A packet that says nothing of the sides leaves them where
+  they are.
+- **What encoders hardly ever write was asked with files made for it** (28 Dec): Apple's file with other words about its
+  sides, one unusual thing in each copy, so that every decoder plays it. Ours was wrong in both kinds, and no file of an
+  encoder had shown it.
+
+  | The file says | FFmpeg and Windows' own decoder | Ours before |
+  | --- | --- | --- |
+  | that there are no levels, in a packet with several moments or with one before its end | all is in the middle from the first of these moments on | only at the packet's end |
+  | levels as differences in time, behind a packet with other steps or another number of bands | the old steps go on. Where the number of bands changes the two do not agree, and ours goes [with Windows](#what-steps-1-to-4-found) | differences to 0 |
+
+- **Three things keep our two sides from the format's,** and the judge measures each by itself, in decibels of a side's
+  loudness: in the mean of all bands and moments, at the furthest moment, and in the furthest band of the whole song.
+
+  | File | The width | The way between two levels | The lowest bands | All together |
+  | --- | --- | --- | --- | --- |
+  | Apple, 32 kbit/s | 0.19, 8.88, 0.41 | 0.01, 0.31, 0.02 | 0.05, 3.66, 0.81 | 0.24, 8.83, 0.87 |
+  | fdkaac, 24 kbit/s, MP4 | 0.17, 21.45, 0.19 | 0.01, 0.27, 0.02 | 0.08, 3.94, 0.75 | 0.24, 21.46, 0.73 |
+  | fdkaac, 32 kbit/s, ADTS | 0.25, 15.60, 0.39 | 0.03, 0.76, 0.03 | 0.09, 7.06, 1.24 | 0.34, 15.60, 1.63 |
+  | libxaac, 32 kbit/s, ADTS | 0.17, 8.06, 0.24 | 0.01, 0.30, 0.02 | 0.07, 3.60, 0.72 | 0.23, 8.05, 0.76 |
+  | published, `ps_04` | 0.11, 6.79, 0.51 | nothing | nothing | 0.11, 6.79, 0.51 |
+  | published, `ps_06` | 2.77, 29.73, 8.70 | 0.16, 3.40, 1.63 | nothing | 2.85, 29.64, 8.70 |
+
+  The width is what the patents hold: the late copy that is mixed into both sides. The way between two levels is
+  straight in the format and turns evenly in ours. And the format cuts the lowest three bands of the filterbank, five
+  where there are 34 levels, into finer pieces with a level each, where ours have the mean.
+- **How the judge can know that ours are right all the same.** The test program writes each file anew, three times. No
+  length changes, and every decoder plays the copies.
+
+  | Copy | What it does not say any more | What is judged on it |
+  | --- | --- | --- |
+  | ONE | that there are two sides | our one channel, sample by sample, [as in step 7](#what-step-7-found) |
+  | ALIKE | how alike the sides are. Then the late copy has nothing to do, and FFmpeg's sides differ in their loudness only | how loud a side of the format's stereo may be at most, and the table above |
+  | EVEN | that neither, and each of the lowest bands has one level instead of several (of 34 levels the lowest 17 are one, because the format's pieces reach over into the next band there). Then the format cuts nothing into pieces | **both our sides, in every band of every packet:** what differs from FFmpeg may be no more than [the rounding that step 4 allows](#how-far-two-decoders-may-be-apart). The straight way between two levels is worked out from the file, exactly, and counted in |
+
+  The nearest place lies 4.7 dB below what may differ (Apple's file; fdkaac's 4.9 and 16.1, libxaac's 12.7, `ps_04`
+  17.7, `ps_06` 18.6), as near as in the one channel, so the two sides add nothing to it. In every file in which they
+  change anything it refuses the sides swapped, every level a band later or a step to the left, the levels of the packet
+  before, one level of one packet a step off, one frame late, and one percent quieter.
+- **Of the file itself** the core's two sides must be those of the plain formulas but for one rounding of 32 bits, by
+  the test's own reading of its packets. That this reading is right is seen in every packet: what is said of the sides
+  ends to the bit where the packet says.
+- **What the judge does not see.** Whether the mean is the right thing where several levels lie in one of the lowest
+  bands: that is a way of our own, and FFmpeg has no such band. Only the formulas hold it, and they do: a core that
+  took the first level instead of the mean was refused in both files it was tried on. And the first two packets of a
+  song, in which FFmpeg's sides rise from silence to the first level, where ours have it from the beginning.
+- **Why the copy EVEN was needed.** Until 28 Dec the judge had two copies and made an allowance: so and so much of what
+  the pieces of the lowest bands change may be heard in the other bands. One of fdkaac's files was refused in 67 places,
+  65 of them in the packet at the end of a rest, some 210 dB softer than the loud one behind it. The allowance was
+  worked out for a steady sound; where a loud one begins, the lowest bands are heard in all others for a moment, far
+  louder. The file was written anew twice to find that out:
+
+  | Places too far from FFmpeg | As it is | Its lowest bands with one level | All others with one level |
+  | --- | --- | --- | --- |
+  | with that allowance | 67 | none | 67, the same packets |
+  | without any | 1,734 | none, the nearest 4.9 dB away | 1,740 |
+
+  So ours was right, and the allowance is gone, together with the count of places that it left blind. No limit became
+  wider for it.
+- **What the judge still allows in a v2 file:**
+
+  | What | At most | Where the figure comes from | The nearest that was measured |
+  | --- | --- | --- | --- |
+  | the one channel beside FFmpeg's of ONE, the whole file | 4.8 × 10⁻⁷ in the mean, 1.9 × 10⁻⁶ at the furthest | [the count of roundings](#how-far-two-decoders-may-be-apart) | 3.0 × 10⁻⁸ (Apple), 4.2 × 10⁻⁷ (libxaac) |
+  | the one channel of ONE and both sides of EVEN, in each band of each packet | 60 dB below that band, or 120 dB below the packet's loudest | the same | 4.7 dB less than that (Apple, both times) |
+  | the one channel, if it breaks one of these | 20 dB above what roundings make of that very file | [chance](#the-five-files-in-which-loud-music-stops) | no v2 file has needed it |
+  | the one channel beside the power of FFmpeg's two sides | 3.02 dB at a moment, 0.75 dB in a band of the song | [the most that the format's mixture adds, and half a step of a level](#what-step-7-found) | 1.84 dB (libxaac), 0.49 dB (`ps_06`) |
+  | the same, where a sound stops | what the late copy may still sound: in full for 1,024 frames, then 20 dB less with each packet | [seen in what other decoders play](#what-step-7-found) | |
+  | a side of FFmpeg's stereo, or of the format's own decoder's, above its level in ALIKE | 3.02 dB | the most that the late copy adds | 0.36 dB (fdkaac, 24 kbit/s) |
+  | our two sides beside the formulas, of the file and of EVEN | 6.0 × 10⁻⁸ | one rounding of 32 bits | 3.0 × 10⁻⁸ |
+  | packets at the beginning that are not compared in two channels | 2 | FFmpeg's sides rise from silence there | |
+
+  The limit for a side of the format's stereo was half a step of a level in the band of a whole song before the first
+  figures were seen. That was wrong: in a steady tone the late copy adds up on one side for the whole song.
+- **18 drawn songs** of v2 agree with FFmpeg as the 54 of v1 do, at worst 23.1 dB below what may differ.
+- **Songs measured before are measured again.** The peaks of a v2 file are others now, under the same hash. So the core
+  gives [the number of its way](06_Audio_Core_Design.md#measuring-a-song): 2 since this step.
+- **What it costs:** a minute of Apple's file 126 ms of one core instead of 86, a jump 2.1 ms in the mean and 4.6 at the
+  longest instead of 1.4 and 3.0. That is less than a stereo file of v1.
+- **The rest is what it was:** 202 files of AAC-LC and 60 of v1, in mono, stereo and six channels, and 2,256 damaged
+  copies of them give main's samples to the bit, and the same words.
+- **31 controls,** each caught. The first ones showed that the song for the jumps happened to have no levels at all, so
+  its two sides were alike and proved nothing. It is another one now, and it says that its sides differ. A jump, a lost
+  packet, a level beyond the last one and levels of another kind have tests of their own.
+
 ## The proof
 
 | What | How |
@@ -416,7 +529,7 @@ on; no difference of the sides is worked out first (9591425).
 | Samples | against FFmpeg: Apple's files that are here and the ones Fraunhofer's and libxaac's encoders make, each at several rates and strengths, and the random packets of step 4, which use what no encoder does. The limit comes [from arithmetic](#how-far-two-decoders-may-be-apart), before ours is measured |
 | Mono | against either side of FFmpeg's two, after both were seen to be equal (audit, 8) |
 | v2 in mono | band by band and moment by moment the mean power of FFmpeg's two sides, √((l² + r²) / 2), against ours. The format's stereo keeps that, and not the sum of the sides, which is 3 dB off for a band on one side (audit, 7). And sample by sample: the test program crosses out the mark of v2's part in a copy of the file, which changes two bits a packet and no length, and FFmpeg then has a v1 file in mono. Behind a sound that stops the late copy is no fault ([how](#what-step-7-found)) |
-| Places (step 8) | the loudness of each side, for each band and moment, against FFmpeg's stereo |
+| Places (step 8) | both sides, sample by sample in each band and packet, against FFmpeg's of a copy that says nothing of the width and has one level in each of the lowest bands ([how](#what-step-8-found)); and how loud a side of FFmpeg's stereo is at most |
 | A jump | to every kind of place, against the uninterrupted song: the same samples, noise included, where that is promised; elsewhere the same lower half and no gap. In MP4 and in ADTS |
 | Joins | a song cut in two by each encoder joins without a gap; what lies before the song is found from the files' computed music, not believed |
 | Damage | [by chance](06_Audio_Core_Design.md#damaged-files-made-by-chance) and by [the search that learns](06_Audio_Core_Design.md#the-search-that-learns), which gets the new files to begin with. A damaged upper half costs the upper half of its packet |
@@ -540,8 +653,8 @@ now.
 
 - **Its own sounds:** a mail sound in HE-AAC plays instead of giving the default sound and a sentence. The module of the
   products is made of the same files, so nothing is added there. Steps 1 to 7
-  come before the next release (lead, 27 Dec), so that no format is lost. A sound in v2 is heard in stereo in today's
-  release and in mono in the next.
+  come before the next release (lead, 27 Dec), so that no format is lost. A sound in v2 is heard in stereo, narrower
+  than in the releases with FFmpeg.
 - **Radio.** The directory that was asked ([Radio Browser](https://de1.api.radio-browser.info/json/codecs), 27 Dec)
   names the codec of every station:
 

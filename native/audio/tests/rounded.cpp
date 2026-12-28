@@ -4,6 +4,8 @@
 // other, and one line of JSON tells how far the core's own sound is from the exact one. Each rounding is put in where it arises, for a
 // packet beside a much louder one gets what was the loud one's: Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md, "How far two decoders
 // may be apart".
+//
+// --placed FILE FOLDER: the two sides of a file of HE-AAC v2 by the same formulas, and what the judge has to know of them.
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
@@ -14,7 +16,7 @@
 #include "../src/codecs/aac/filterbank.h"
 #include "../src/codecs/aac/sbr_data.h"
 #include "../src/containers/container.h"
-#include "sbr_song.h"
+#include "crossed.h"
 
 using namespace srpss_audio;
 
@@ -91,10 +93,16 @@ struct PackedFile { // a file's packets, and how they are packed
     const Arrangement *arrangement = nullptr;
     uint32_t rate = 0; // of the finished sound
     bool halved = false;
+    size_t first = 0; // frame of its coded sound that is heard
 };
 
-// The whole coded sound of each channel. `random`: rounded, null: exactly.
-std::vector<std::vector<double>> computed(const PackedFile &file, Random *random)
+struct Unraised { // the lower half of each channel, and what is said of the upper one of each part and packet
+    std::vector<std::vector<double>> cores;
+    std::vector<std::vector<DrawnUpper>> uppers;
+};
+
+// `random`: rounded, null: exactly.
+Unraised unraised(const PackedFile &file, Random *random)
 {
     const uint32_t low = file.halved ? file.rate : file.rate / 2;
     const AacBands bands { low };
@@ -102,7 +110,7 @@ std::vector<std::vector<double>> computed(const PackedFile &file, Random *random
     size_t count = 0;
     for (const Part &part : parts)
         count += part.channels.size();
-    std::vector<std::vector<double>> cores(count), sound(count);
+    std::vector<std::vector<double>> cores(count);
     std::vector<AacFilterbank> banks(count);
     std::vector<std::vector<DrawnUpper>> uppers(parts.size());
     std::vector<SbrReader> readers;
@@ -200,15 +208,23 @@ std::vector<std::vector<double>> computed(const PackedFile &file, Random *random
             const std::vector<double> loud = core;
             roundOff(core.data(), loud.data(), ptrdiff_t(core.size()), kBankReach, *random);
         }
-    for (size_t part = 0; part < parts.size(); ++part)
-        for (size_t c = 0; c < parts[part].channels.size(); ++c)
-            sound[parts[part].channels[c]] = raised(cores[parts[part].channels[c]], uppers[part], c, file.halved, 0, random);
+    return { cores, uppers };
+}
+
+// The whole coded sound of each channel.
+std::vector<std::vector<double>> computed(const PackedFile &file, Random *random)
+{
+    const Unraised all = unraised(file, random);
+    std::vector<std::vector<double>> sound(all.cores.size());
+    for (size_t part = 0; part < all.uppers.size(); ++part)
+        for (size_t c = 0; c < file.arrangement->parts[part].channels.size(); ++c) {
+            const size_t channel = file.arrangement->parts[part].channels[c];
+            sound[channel] = raised(all.cores[channel], all.uppers[part], c, file.halved, 0, random);
+        }
     return sound;
 }
 
-} // namespace
-
-Rounding rounding(const Bytes &file, int rounds)
+PackedFile unpackedFile(const Bytes &file)
 {
     MemoryReader reader(file);
     Contents contents;
@@ -219,28 +235,46 @@ Rounding rounding(const Bytes &file, int rounds)
     const auto codec = makeCodec(contents.codec);
     CHECK(!codec->open(contents).failed() && !container->measure(*codec, contents).failed());
     CHECK(codec->runUp() > 2048); // it has an upper half
-    PackedFile packed { {}, nullptr, contents.format.rate, !contents.doubled };
+    PackedFile packed { {}, nullptr, contents.format.rate, !contents.doubled, size_t(contents.delay) };
     for (const Arrangement &one : kArrangements)
-        if (one.layout == contents.format.layout)
+        if (one.layout == (contents.narrow ? uint32_t(FrontCenter) : contents.format.layout))
             packed.arrangement = &one;
     CHECK(packed.arrangement != nullptr);
     const bool framed = contents.setup[0] == 1; // each packet has a header in front, with a checksum or without
     Packet packet;
     while (container->next(packet, reason) == Step::Packet)
         packed.packets.emplace_back(packet.data.begin() + (framed ? packet.data[1] & 1 ? 7 : 9 : 0), packet.data.end());
+    return packed;
+}
 
+// How far the core's own sound of the file is from `exact`, and how many frames it has.
+Rounding besideOurs(const Bytes &file, const PackedFile &packed, const std::vector<std::vector<double>> &exact, size_t &count)
+{
+    Reason reason;
     const auto track = openTrack(file, reason);
     CHECK(track != nullptr);
     const Bytes ours = readOn(*track);
-    const size_t channels = contents.format.channels, count = ours.size() / contents.format.frameBytes(), first = size_t(contents.delay);
-    const std::vector<std::vector<double>> exact = computed(packed, nullptr);
-    CHECK(first + count <= exact[0].size());
+    const size_t channels = track->format().channels;
+    count = ours.size() / track->format().frameBytes();
+    CHECK(channels == exact.size() && packed.first + count <= exact[0].size());
     Rounding found { channels, {}, 0, 0 };
     for (size_t i = 0; i < count * channels; ++i) {
-        const double must = exact[i % channels][first + i / channels];
+        const double must = exact[i % channels][packed.first + i / channels];
         found.apart = larger(found.apart, std::abs(double(reinterpret_cast<const float *>(ours.data())[i]) - must));
         found.loudest = std::max(found.loudest, std::abs(must));
     }
+    return found;
+}
+
+} // namespace
+
+Rounding rounding(const Bytes &file, int rounds)
+{
+    const PackedFile packed = unpackedFile(file);
+    const std::vector<std::vector<double>> exact = computed(packed, nullptr);
+    size_t count = 0;
+    Rounding found = besideOurs(file, packed, exact, count);
+    const size_t first = packed.first, channels = exact.size();
     Random random(seedOf("rounded"));
     for (int round = 0; round < rounds; ++round) {
         const std::vector<std::vector<double>> other = computed(packed, &random);
@@ -259,6 +293,46 @@ int rounded(const std::string &from, const std::string &to)
     out.write(reinterpret_cast<const char *>(found.off.data()), std::streamsize(found.off.size() * sizeof(float)));
     std::printf("{\"from the formulas\": %.9g, \"loudest\": %.9g}\n", found.apart, found.loudest);
     return out.flush() ? 0 : 2;
+}
+
+Placed placedSides(const Bytes &file)
+{
+    const PackedFile packed = unpackedFile(file);
+    Unraised all = unraised(packed, nullptr);
+    const Crossed crossed = crossedOut(file);
+    CHECK(crossed.places.size() == all.uppers[0].size());
+    for (size_t p = 0; p < crossed.places.size(); ++p)
+        all.uppers[0][p].places = crossed.places[p];
+    const Slots X = raisedBands(all.cores[0], all.uppers[0], 0);
+    const auto sides = [&](Misplaced fault, bool straight = false) { return placed(X, all.uppers[0], packed.halved, fault, straight); };
+    const std::vector<std::vector<double>> exact = sides(Misplaced::No);
+    size_t count = 0;
+    Placed now { besideOurs(file, packed, exact, count), {} };
+    const auto add = [&](const std::string &name, const std::vector<std::vector<double>> &sound) {
+        std::vector<float> &to = now.sounds[name];
+        for (size_t i = 0; i < sound[0].size(); ++i)
+            for (const size_t side : { 0, 1 })
+                to.push_back(float(sound[side][i] - exact[side][i]));
+    };
+    add("straight", sides(Misplaced::No, true));
+    add("places_one_band_later", sides(Misplaced::Band));
+    add("places_one_step_to_the_left", sides(Misplaced::Step));
+    add("places_of_the_packet_before", sides(Misplaced::Late));
+    add("one_level_of_one_packet_a_step_off", sides(Misplaced::One));
+    return now;
+}
+
+int placedFiles(const std::string &from, const std::string &folder)
+{
+    std::ifstream in(from, std::ios::binary);
+    const Placed all = placedSides({ std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() });
+    std::string names;
+    for (const auto &[name, sound] : all.sounds) {
+        std::ofstream(folder + "/" + name + ".raw", std::ios::binary).write(reinterpret_cast<const char *>(sound.data()), std::streamsize(sound.size() * sizeof(float)));
+        names += (names.empty() ? "\"" : ", \"") + name + "\"";
+    }
+    std::printf("{\"from the formulas\": %.9g, \"loudest\": %.9g, \"sounds\": [%s]}\n", all.ours.apart, all.ours.loudest, names.c_str());
+    return 0;
 }
 
 } // namespace test

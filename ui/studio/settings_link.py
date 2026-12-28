@@ -247,7 +247,7 @@ class VisualizerSettingsStore:
         writing anything: the held draft exactly as the canonical save would admit it."""
         from core.settings.visualizer_presets import apply_preset_to_config, get_custom_preset_index
         from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
-        from ui.tabs.widgets_tab_media import save_visualizer_settings
+        from ui.tabs.visualizers_page_settings import save_visualizer_settings
         tab = self._tab
         widgets = tab._settings.get("widgets")
         # A top level of its own over the frozen stored sections (proposal 3): the merge assigns the section only.

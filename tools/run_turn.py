@@ -17,6 +17,9 @@ The agents of one session run in their own worktrees and cannot see each other's
 - a run with ``--alone`` waits until nothing runs and keeps the others waiting until it is done: measuring only;
 - each run leaves a line in ``history.csv`` beside the turns: how long it waited and ran, and what memory was free;
 - it runs below normal priority, and what it puts in ``%TEMP%`` goes to a hard disk instead of C:;
+- the shaders NVIDIA's driver compiles for it go to a store of their own on that disk (28 Dec): the machine's is one for
+  all programs, ends at 1 GB, and our runs filled it, which leaves the screensaver to compile anew at each start. A run
+  with ``--alone`` measures what the operator has and keeps the machine's;
 - its programs come last on the graphics card, but for a run with ``--alone``: Windows serves the program in front first and
   the others alike, so on 23 Dec a helper's pictures took the card from the operator's Dashboard as soon as another window
   was in front (90 frames a second fell to between 5 and 56);
@@ -282,12 +285,16 @@ class Turns:
             _remove(ticket_path)
 
 
-def _environment() -> dict[str, str]:
+def _environment(*, alone: bool = False) -> dict[str, str]:
     env = dict(os.environ, **{INSIDE: "1"})
     if SCRATCH.parent.parent.is_dir():
         temp = SCRATCH / "run_temp"
         temp.mkdir(parents=True, exist_ok=True)
         env["TEMP"] = env["TMP"] = str(temp)
+        if not alone:
+            store = SCRATCH / "driver_store"
+            store.mkdir(exist_ok=True)
+            env.setdefault("__GL_SHADER_DISK_CACHE_PATH", str(store))
     return env
 
 
@@ -305,7 +312,7 @@ def run(command: Sequence[str], *, turns: Turns, what: str, minutes: float, ahea
             psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)      # children inherit it
             if not alone:
                 threading.Thread(target=_yield_the_card, args=(done,), daemon=True).start()
-        code = subprocess.run(list(command), env=_environment()).returncode
+        code = subprocess.run(list(command), env=_environment(alone=alone)).returncode
         return code
     finally:
         done.set()
