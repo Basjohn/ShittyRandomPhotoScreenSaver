@@ -41,7 +41,7 @@ Tests establish mechanisms, not visual acceptance.
 - Tests establish mechanisms, not visual acceptance.
 - Work first on body/audio/accents, then grounded camera/viewport and replacement atmosphere.
 - Binding references: `Docs/Guides/Visualizer_Reactivity_Authoring.md` sections 13A-13C; control/design ownership
-  [Waveform Ribbon](../Reference/Waveform_Ribbon.md) (measurements: its section 7); targets
+  [Waveform Ribbon](../Reference/Waveform_Ribbon.md) (rejected ways: its section 7); targets
   and motion bake-off, history: [lab plan](../Historical_Work/Waveform_Ribbon_Lab_Plan.md) section 5.1.
 - Keep the travelling pulse and the accumulated twist (the reference's reaction model).
 - [ ] **Slow streams throw tall arcs past the frame's top (side defect, 12 Dec).** At a constant 0.8 (equal ends, the
