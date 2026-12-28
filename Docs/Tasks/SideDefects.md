@@ -199,17 +199,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       `owner_render_parity.py`, `_ParityRoute`), but with shaders new to the driver that one frame compiles all of them
       and can pass its 60 s, as the captures did. Cure: play the first frame until nothing is left to compile, then ask.
       Owner: the lead, with the stores' next capture.
-- [ ] **Our runs share NVIDIA's store of compiled shaders with the screensaver.** It is one for all programs
-  (`%LOCALAPPDATA%\NVIDIA\GLCache`) and ends at 1 GB here. While it stood there it kept nothing new, and
-  `pipeline_door_check.py --rounds prepare` failed three times on a sound core; later that day the driver had made room
-  (889 MB) and the same check passed. In that state a program compiles anew at each start what it could not store, a
-  mesh pipeline about 0.75 s; what the app's own preparation does then was not looked at. That round has a store of its
-  own now. Fix: `tools/run_turn.py` gives every run one on D: (`__GL_SHADER_DISK_CACHE_PATH`, beside its `TEMP`), which
-  also makes the first runs in it slow. Owner: the lead.
-- [ ] **The main process grows over display hotplugs on a headless Linux:** from about 490 to 780 MB over three
-  generations under llvmpipe (early November), not investigated. First repeat it over ten generations: a step that ends
-  is the renderer's own memory, one that goes on is a display generation that is kept; then find what holds it. Done
-  when the last generations add nothing.
 
 ## Music player's core
 

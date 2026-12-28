@@ -270,6 +270,17 @@ def test_a_program_is_looked_for_before_the_wait_and_a_relative_path_works(tmp_p
     assert Path(started[0][0]) == Path(os.path.abspath(program)) and started[0][1:] == ["x.py"]
 
 
+def test_a_run_keeps_its_shaders_out_of_the_machines_store_unless_it_measures(tmp_path, monkeypatch):
+    monkeypatch.setattr(run_turn, "SCRATCH", tmp_path / "SRPSS")
+    monkeypatch.delenv("__GL_SHADER_DISK_CACHE_PATH", raising=False)
+    (tmp_path / "SRPSS").mkdir()
+    own = run_turn._environment()["__GL_SHADER_DISK_CACHE_PATH"]
+    assert Path(own).is_dir() and Path(own).is_relative_to(tmp_path)
+    assert "__GL_SHADER_DISK_CACHE_PATH" not in run_turn._environment(alone=True)
+    monkeypatch.setenv("__GL_SHADER_DISK_CACHE_PATH", "of the caller")
+    assert run_turn._environment()["__GL_SHADER_DISK_CACHE_PATH"] == "of the caller"
+
+
 def test_until_ends_with_the_run_it_names_and_not_before(tmp_path):
     turns = run_turn.Turns(tmp_path, free_gb=lambda: 99.0, busy=lambda: 0.0, settle=0.0)
     late = threading.Timer(0.3, lambda: holder.append(turns.wait("ice: tests", 0.1)))
