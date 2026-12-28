@@ -73,13 +73,20 @@ def test_a_link_in_a_note_is_as_readable_as_the_text_and_follows_the_theme(qt_ap
 
     before = get_active_settings_theme()
     light = next(theme for theme in _themes() if _own_desktop(theme) == 255)
-    note = shared_styles.LinkNote("See <a href='https://example.org'>this page</a>.")
+    note = shared_styles.LinkNote("<a href='https://example.org'>nothing but a link</a>")
     shared_styles.apply_shared_label_style(note, "INFO_LABEL_STYLE")
     note.ensurePolished()
+
+    def drawn() -> set[tuple[int, int, int]]:
+        """The picture's colours: Qt draws a link in the application's colour, whatever the label's palette says."""
+        image = note.grab().toImage()
+        return {image.pixelColor(x, y).getRgb()[:3] for x in range(image.width()) for y in range(image.height())}
+
     try:
         for theme in (before, light, before):
             set_active_settings_theme(theme)
-            assert note.palette().link().color().getRgb() == tuple(theme.color("text.primary").as_tuple())
+            assert tuple(theme.color("text.primary").as_tuple())[:3] in drawn()
+            assert note.palette().link().color().getRgb()[:3] not in drawn()
     finally:
         set_active_settings_theme(before)
         note.deleteLater()
