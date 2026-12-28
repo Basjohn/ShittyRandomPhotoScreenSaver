@@ -21,6 +21,7 @@ from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.theme_typography import emphasized_font
 from ui.widgets.continuous_border import rounded_border_path, theme_color
+from ui.widgets.material_relief import raised_brush
 
 HEIGHT = 32
 _BORDER = 1.5
@@ -233,7 +234,7 @@ class SegmentedChoice(QWidget):
         bounds = QRectF(self.rect())
         track = QPainterPath()
         track.addRoundedRect(bounds, radius, radius)
-        painter.fillPath(track, theme_color("control.mode.surface"))
+        painter.fillPath(track, raised_brush(theme_color("control.mode.surface")))
         inner = QPainterPath()
         inner_radius = max(0.0, radius - _BORDER)
         inner.addRoundedRect(bounds.adjusted(_BORDER, _BORDER, -_BORDER, -_BORDER), inner_radius, inner_radius)
@@ -249,7 +250,7 @@ class SegmentedChoice(QWidget):
                 surface.setAlphaF(surface.alphaF() * (1.0 if whole else _DISABLED_ALPHA))
                 body = QPainterPath()
                 body.addRect(rect)
-                painter.fillPath(body.intersected(inner), surface)      # one segment, clipped to the track's corners
+                painter.fillPath(body.intersected(inner), raised_brush(surface))      # one segment, clipped to the track's corners
             if index > 0 and index != self._index and index - 1 != self._index:
                 divider = theme_color("control.mode.border")
                 divider.setAlphaF(divider.alphaF() * 0.4)

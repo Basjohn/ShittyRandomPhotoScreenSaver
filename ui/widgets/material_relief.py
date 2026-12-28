@@ -10,7 +10,9 @@ from PySide6.QtCore import QRectF
 from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPainterPath, QTransform
 
 
+from ui.settings_theme_qss import raised_stops
 from ui.settings_theme_runtime import get_active_settings_theme
+from ui.settings_theme_spec import Rgba
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +120,18 @@ def lay_relief(painter: QPainter, rect: QRectF, radius: float, relief: Relief, *
         painter.fillPath(outer.subtracted(inner), lit)
 
 
+def raised_brush(fill: QColor) -> QBrush:
+    """The fill of a raised control that paints itself, as the style sheets have it (``render_qss_raised``)."""
+    stops = raised_stops(get_active_settings_theme().backdrop.mode, Rgba(*fill.getRgb()))
+    if len(stops) == 1:
+        return QBrush(fill)
+    across = QLinearGradient(0.0, 0.0, 1.0, 1.0)
+    across.setCoordinateMode(QLinearGradient.CoordinateMode.ObjectMode)
+    for place, color in stops:
+        across.setColorAt(place, QColor(*color.as_tuple()))
+    return QBrush(across)
+
+
 _THROUGH_A_FILL = .42           # what a covering panel's fill lets through
 
 
@@ -135,4 +149,4 @@ def lay_panel_relief(painter: QPainter, frame: QRectF, radius: float, *, border:
                    line=1.0, dots=painter.deviceTransform().m11())
 
 
-__all__ = ["BUTTON_RELIEF", "PANEL_RELIEF", "Relief", "lay_panel_relief", "lay_relief"]
+__all__ = ["BUTTON_RELIEF", "PANEL_RELIEF", "Relief", "lay_panel_relief", "lay_relief", "raised_brush"]
