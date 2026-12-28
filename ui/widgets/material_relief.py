@@ -66,9 +66,22 @@ def _shade(share: float) -> QColor:
     return QColor(0, 0, 0, round(255 * share))
 
 
+def _light_to_shade(rect: QRectF, relief: Relief) -> QLinearGradient:
+    """The sheen and the shade in one fill. On a large panel they end where they would on a card, not at the foot of a
+    long page."""
+    across = QLinearGradient(rect.left(), rect.top(), rect.left() + min(rect.width(), 900.0),
+                             rect.top() + min(rect.height(), 700.0))
+    for place in (0.0, .1, .25, .4, .7, 1.0):
+        light, dark = relief.sheen * max(0.0, 1 - place / .4), relief.shade * max(0.0, (place - .1) / .9)
+        cover = 1 - (1 - light) * (1 - dark)
+        tone = 0 if cover == 0 else round(255 * light * (1 - dark) / cover)
+        across.setColorAt(place, QColor(tone, tone, tone, round(255 * cover)))
+    return across
+
+
 def lay_relief(painter: QPainter, rect: QRectF, radius: float, relief: Relief, *, line: float, dots: float = 1.0,
-               pressed: bool = False, inset: float = 0.0) -> None:
-    """``relief`` over the rounded ``rect``; ``line``: how wide its lit edge is, ``inset``: how far inside a border.
+               pressed: bool = False) -> None:
+    """``relief`` over the rounded ``rect``; ``line``: how wide its lit edge is.
     ``dots``: device pixels to one of the painter's units, so that a grain is one device pixel. Pressed, the light comes
     from below, as from a surface pushed in."""
     body = QPainterPath()
@@ -77,19 +90,15 @@ def lay_relief(painter: QPainter, rect: QRectF, radius: float, relief: Relief, *
         painter.fillPath(body, _shade(relief.smoke))
     if relief.haze:
         painter.fillPath(body, _light(relief.haze))
-    if relief.sheen:
-        # On a large panel the light ends where it would on a card, not halfway down a long page.
-        across, down = min(rect.width() * .7, 520.0), min(rect.height(), 420.0)
+    if relief.shade:
+        painter.fillPath(body, _light_to_shade(rect, relief))
+    elif relief.sheen:
+        across, down = rect.width() * .7, rect.height()
         start, end = (rect.bottom(), rect.bottom() - down) if pressed else (rect.top(), rect.top() + down)
         light = QLinearGradient(rect.left(), start, rect.left() + across, end)
         light.setColorAt(0, _light(relief.sheen))
         light.setColorAt(.75, _light(0))
         painter.fillPath(body, light)
-    if relief.shade:
-        dark = QLinearGradient(rect.left(), rect.top(), rect.left() + min(rect.width(), 900.0), rect.top() + min(rect.height(), 700.0))
-        dark.setColorAt(.10, _shade(0))
-        dark.setColorAt(1, _shade(relief.shade))
-        painter.fillPath(body, dark)
     if relief.grain:
         grain = QBrush(_grain())
         grain.setTransform(QTransform.fromScale(1 / dots, 1 / dots))
@@ -104,18 +113,19 @@ def lay_relief(painter: QPainter, rect: QRectF, radius: float, relief: Relief, *
         lit.setColorAt(.6501, _shade(0))
         lit.setColorAt(1, _shade(relief.edge * .55))
         outer, inner = QPainterPath(), QPainterPath()
-        for path, step in ((outer, inset), (inner, inset + line)):
+        for path, step in ((outer, 0.0), (inner, line)):
             path.addRoundedRect(rect.adjusted(step, step, -step, -step), max(0.0, radius - step), max(0.0, radius - step))
         painter.fillPath(outer.subtracted(inner), lit)
 
 
-def lay_panel_relief(painter: QPainter, frame: QRectF, radius: float) -> None:
+def lay_panel_relief(painter: QPainter, frame: QRectF, radius: float, *, border: float = 1.0) -> None:
     """The active theme's material on a panel, under its fill and inside its border. Only panels that cover for their
     words wear it (``@panel.relief``, ``ui/settings_surface_composition.py``); every other one stays as its theme has it."""
     theme = get_active_settings_theme()
     if theme.derived_color("panel.relief").a:
-        lay_relief(painter, frame.adjusted(1, 1, -1, -1), max(0.0, radius - 1), PANEL_RELIEF.get(theme.backdrop.mode, PANEL_RELIEF["off"]),
-                   line=1.0, dots=painter.deviceTransform().m11(), inset=.5)
+        lay_relief(painter, frame.adjusted(border, border, -border, -border), max(0.0, radius - border),
+                   PANEL_RELIEF.get(theme.backdrop.mode, PANEL_RELIEF["off"]), line=1.0,
+                   dots=painter.deviceTransform().m11())
 
 
 __all__ = ["BUTTON_RELIEF", "PANEL_RELIEF", "Relief", "lay_panel_relief", "lay_relief"]

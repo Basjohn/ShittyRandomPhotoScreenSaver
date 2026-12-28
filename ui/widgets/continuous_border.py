@@ -204,7 +204,7 @@ def paint_content_frame(widget: QWidget, *, veil: bool = False) -> None:
         radius = max(0.0, content_radius() - inset)
         path = QPainterPath()
         path.addRoundedRect(inner, radius, radius)
-        lay_panel_relief(painter, inner, radius)
+        lay_panel_relief(painter, inner, radius, border=0.0)
         painter.fillPath(path, QColor(*get_active_settings_theme().derived_color("content.veil").as_tuple()))
     stroke_rounded_border(widget, theme_color("panel.border"), CONTENT_BORDER_WIDTH, content_radius(), painter)
     painter.end()

@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Optional, Sequence, Tuple, Type
 
 from PySide6.QtCore import QObject, QPoint, QPointF, QEvent, QRectF, QTimer, Qt, QSize
-from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QTransform
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QTransform
 from PySide6.QtWidgets import (
     QAbstractButton,
     QAbstractSpinBox,
@@ -572,6 +572,7 @@ class _TextShadowOverlay(QWidget):
     def __init__(self, helper: "_TextShadowHelper", parent: QWidget) -> None:
         super().__init__(parent)
         self._helper = helper
+        self._kept: tuple[tuple, QImage] | None = None
         self.setProperty("settingsShadowInternal", True)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
@@ -593,21 +594,40 @@ class _TextShadowOverlay(QWidget):
             color.setAlpha(int(color.alpha() * helper.config.disabled_alpha_scale))
 
         painter = QPainter(self)
+        if halo is not None:
+            text_rect.translate(helper.before(), helper.before())
+            strength = halo.alphaF() * (1.0 if owner.isEnabled() else helper.config.disabled_alpha_scale)
+            painter.drawImage(0, 0, self._ringed(text, text_rect, flags, owner.font(), halo, strength))
+            painter.end()
+            return
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
         painter.setFont(owner.font())
-        if halo is None:
-            painter.setPen(color)
-            painter.drawText(text_rect.translated(helper.config.offset), flags, text)
-        else:
-            text_rect.translate(helper.before(), helper.before())
+        painter.setPen(color)
+        painter.drawText(text_rect.translated(helper.config.offset), flags, text)
+        painter.end()
+
+    def _ringed(self, text: str, rect: QRectF, flags: int, font: QFont, halo: QColor, strength: float) -> QImage:
+        """The tight shadow of these words, drawn once: the glass behind them repaints them far more often than they change."""
+        dots = self.devicePixelRatioF()
+        made_of = (text, rect.getRect(), flags, font.key(), halo.rgb(), strength, dots, self.width(), self.height())
+        if self._kept is None or self._kept[0] != made_of:
+            image = QImage(math.ceil(self.width() * dots), math.ceil(self.height() * dots),
+                           QImage.Format.Format_ARGB32_Premultiplied)
+            image.setDevicePixelRatio(dots)
+            image.fill(0)
+            painter = QPainter(image)
+            painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+            painter.setFont(font)
             for reach, share in _TEXT_HALO:
                 ring = QColor(halo)
-                ring.setAlphaF(share * (1.0 if owner.isEnabled() else helper.config.disabled_alpha_scale))
+                ring.setAlphaF(share * strength)
                 painter.setPen(ring)
                 for x, y in _ALL_AROUND:
-                    painter.drawText(text_rect.translated(x * reach, y * reach), flags, text)
-        painter.end()
+                    painter.drawText(rect.translated(x * reach, y * reach), flags, text)
+            painter.end()
+            self._kept = (made_of, image)
+        return self._kept[1]
 
 
 #: (how far from a word, how strong) of each ring of its tight shadow, and the places of a ring.
