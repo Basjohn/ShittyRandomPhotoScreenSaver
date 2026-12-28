@@ -138,11 +138,13 @@ below.
        (`Place(stacks=...)` names the keys that change its size), a switch that stays greyed while the widget is off
        (`WhileOff`). Eight stored settings of five widgets that no card reads go with it, [by their own step at the
        load](../Architecture/Persisted_Input_Compatibility.md).
-     - [x] Media (28 Dec), the old page to the pixel, but for two hand-edited cases: an opacity beyond 100 % reads 100
-       %, and a fraction where a whole number belongs is rounded, on the page and on the card alike. It brought colours,
-       percents and decimals, the margin's row, rows that another one hides or greys (`Rows`), and a place for the
-       widget's own code (`Own`). Its card, player, logo, name and size in the corner's line read the spec, and its
-       bar's surface has one key with a default ([the move](../Architecture/Persisted_Input_Compatibility.md)).
+     - [x] Media (28 Dec), the old page to the pixel, but for what only a hand edit can store: an opacity beyond 100 %
+       reads 100 %, a fraction where a whole number belongs is rounded (19.6 draws 20), and what is no value of its kind
+       (a colour as a word, a tick that is neither, a player or a place of the icon that no page offers) gives the
+       default, on the page and on the card alike. It brought colours, percents and decimals, the margin's row, rows
+       that another one hides or greys (`Rows`), and a place for the widget's own code (`Own`). Its card, player, logo,
+       name and size in the corner's line read the spec, and its bar's surface has one key with a default ([the
+       move](../Architecture/Persisted_Input_Compatibility.md)).
      - [x] Weather (28 Dec), the old page to the pixel, but for its margin: the old page never read the stored one and
        showed the default. It brought a line of text (`Text`, which `helped_by` gives its completer) and words that
        stand on the page (`Note`). `detail_icon_size` went by its step at the load: no page, Edit or layout ever wrote

@@ -62,12 +62,32 @@ def store(qt_app, tmp_path):
     assert manager.flush(timeout=5.0)
 
 
-@pytest.fixture
-def tab(store):
-    made = WidgetsTab(store)
-    made.ensure_all_sections_built()
+def _widgets_page(store, *cards):
+    """Settings' Widgets page with these cards' parts of it built, or with all: each costs a tenth of a second."""
+    made = WidgetsTab(store, lazy_sections=True)
+    for card in cards:
+        made._build_lazy_subtab_content(made._widget_section_index(card))
+    if not cards:
+        made.ensure_all_sections_built()
     yield made
     made.deleteLater()
+
+
+@pytest.fixture
+def tab(store, request):
+    """The page with the card a case is about; for a case about none, with them all."""
+    spec = getattr(request.node, "callspec", None) and request.node.callspec.params.get("spec")
+    yield from _widgets_page(store, *([spec.widget_id] if spec else []))
+
+
+@pytest.fixture
+def media_tab(store):
+    yield from _widgets_page(store, "media")
+
+
+@pytest.fixture
+def weather_tab(store):
+    yield from _widgets_page(store, "weather")
 
 
 def _page(tab, spec) -> SpecPage:
@@ -479,17 +499,17 @@ def test_a_player_this_system_does_not_have_is_kept_and_named(tab, store):
         ("mute_button_enabled", "system_mute_enabled", ("yes", "rubbish", [1])),
         ("provider", "provider", ("SPOTIFY", "of another system", "")))
     for control in MEDIA.page_controls if control.key == keys for stored in values])
-def test_medias_card_draws_what_its_page_says(tab, store, key, attr, stored):
+def test_medias_card_draws_what_its_page_says(media_tab, store, key, attr, stored):
     """One reading: the page shows the same number, only held in its own box, and reading it writes nothing."""
     from rendering.quick.widgets.media import MediaPresentationConfig
 
     control = next(control for control in MEDIA.page_controls if control.key == key)
     store.set(f"widgets.media.{key}", stored)
     widgets = store.get("widgets")
-    tab.load_from_settings()
+    media_tab.load_from_settings()
     drawn = getattr(MediaPresentationConfig.from_mapping(widgets["media"]), attr)
     assert drawn == MEDIA.read(widgets)[key] == MEDIA.value(widgets, key)
-    said = tab.media_page.field(key).said()
+    said = media_tab.media_page.field(key).said()
     if isinstance(control, Slider):
         places = 0 if control.integer else control.decimals
         assert said == pytest.approx(max(control.low, min(control.high, round(drawn, places))), abs=10.0 ** -places)
@@ -500,7 +520,7 @@ def test_medias_card_draws_what_its_page_says(tab, store, key, attr, stored):
             assert abs(drawn - stored) <= 0.5                   # beyond the box but not beyond the card: drawn as stored
     else:
         assert said == drawn
-    tab.flush_pending_changes(force=True)
+    media_tab.flush_pending_changes(force=True)
     assert store.get(f"widgets.media.{key}") == stored
 
 
@@ -551,6 +571,29 @@ def test_every_reader_of_medias_player_takes_the_one_reading():
         assert given_widget_names(widgets) == given_widget_names({"media": {"provider": player}})
 
 
+def test_edit_sizes_the_weathers_icons_with_its_words():
+    assert {"font_size", "icon_size"} <= set(WEATHER.sizes)     # else Settings lets both be set where Edit has them
+
+
+def test_the_words_beside_a_slider_follow_a_value_that_is_loaded(tab, store):
+    """A page loads with its signals silent, so the slider alone would move."""
+    spec, control = next((spec, control) for spec in SPECS for control in spec.page_controls
+                         if isinstance(control, Slider) and control.percent)
+    field = _page(tab, spec)._fields[control.key]
+    for wanted in (0.37, 0.81):
+        store.set(f"widgets.{spec.widget_id}.{control.key}", wanted)
+        tab.load_from_settings()
+        assert field.value.text() == control.text(control.position(wanted))
+
+
+def test_the_studio_names_the_style_a_card_draws_and_not_the_one_that_is_stored():
+    from ui.studio.appearance.own_styles import own_styles
+
+    beyond, held = ({"media": {"show_background": True, "bg_opacity": opacity}} for opacity in (7, MEDIA.read(
+        {"media": {"bg_opacity": 7}})["bg_opacity"]))
+    assert own_styles(beyond, {}) == own_styles(held, {}) != {}
+
+
 def test_an_own_style_of_a_broken_value_is_what_the_card_draws():
     from ui.studio.appearance.own_styles import _general_styles
 
@@ -566,17 +609,17 @@ def test_an_own_style_of_a_broken_value_is_what_the_card_draws():
     *(("icon_alignment", value) for value in ("left", " RIGHT ", "NONE", 7)),
     *(("location", value) for value in ("  Cape Town ", "", None, 90210, ["Lima"], "S\u00e3o Paulo")),
 ])
-def test_weathers_card_draws_what_its_page_says(tab, store, key, stored):
+def test_weathers_card_draws_what_its_page_says(weather_tab, store, key, stored):
     from rendering.quick.widgets.weather import WeatherPresentationConfig
 
     store.set(f"widgets.weather.{key}", stored)
     widgets = store.get("widgets")
-    tab.load_from_settings()
+    weather_tab.load_from_settings()
     drawn = getattr(WeatherPresentationConfig.from_widgets_mapping(widgets), key)
     control = next(control for control in WEATHER.page_controls if control.key == key)
     shown = max(control.low, min(control.high, drawn)) if isinstance(control, Slider) else drawn
-    assert drawn == WEATHER.value(widgets, key) and tab.weather_page.field(key).said() == shown
-    tab.flush_pending_changes(force=True)
+    assert drawn == WEATHER.value(widgets, key) and weather_tab.weather_page.field(key).said() == shown
+    weather_tab.flush_pending_changes(force=True)
     assert store.get(f"widgets.weather.{key}") == stored                # reading writes nothing
 
 
