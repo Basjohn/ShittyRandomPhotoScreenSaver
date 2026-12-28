@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 
 // One quiet line, low on the display, while no wallpaper is there: what the display waits for (engine/picture_notice.py
 // says it). It comes after a moment, so that a picture that is only a second away brings no words, and goes with the
