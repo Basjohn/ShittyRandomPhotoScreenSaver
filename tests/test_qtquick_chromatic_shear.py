@@ -11,17 +11,24 @@ import numpy as np
 import pytest
 
 from rendering.gl_programs.chromatic_shear_options import SHEAR_DIRECTIONS
-from rendering.gl_programs.chromatic_shear_program import shear_envelope, shear_switch
-from rendering.gl_programs.spectral import SPECTRAL_LAYERS, spectral_weight
+from rendering.gl_programs.spectral import SPECTRAL_LAYERS, spectral_position
+from tests.test_spectral import spectral_weight
 from rendering.quick.transitions.parameter_resolution import resolve_parameterized_phase_c_inputs
 from tools.native_transition_capture import NativeTransitionCapture
+from rendering.gl_programs.chromatic_shear_program import SHEAR_SWITCH, SHEAR_SWITCH_WIDTH
+
+
+def shear_switch(progress: float, layer: int) -> float:
+    """How far layer ``layer`` has turned to the new picture."""
+    centre = SHEAR_SWITCH[0] + (SHEAR_SWITCH[1] - SHEAR_SWITCH[0]) * spectral_position(layer)
+    x = max(0.0, min(1.0, (progress - centre + SHEAR_SWITCH_WIDTH) / (2.0 * SHEAR_SWITCH_WIDTH)))
+    return x * x * (3.0 - 2.0 * x)
+
 
 W, H = 320, 180
 
 
-def test_the_shear_vanishes_at_the_ends_and_the_layers_turn_in_spectral_order():
-    assert shear_envelope(0.0) == 0.0 and shear_envelope(1.0) == pytest.approx(0.0, abs=1e-12)
-    assert shear_envelope(0.5) == pytest.approx(1.0)
+def test_the_layers_turn_in_spectral_order():
     for layer in range(SPECTRAL_LAYERS):
         assert shear_switch(0.3, layer) == 0.0 and shear_switch(0.7, layer) == 1.0
     turned = [shear_switch(0.5, layer) for layer in range(SPECTRAL_LAYERS)]

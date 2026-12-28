@@ -6,8 +6,9 @@
 
 Dead code goes before the music player is built (operator, 27 Dec: "especially to help make SMP's implementation easier
 and route out worms and distractions, it is much more valuable than the plan had it"). It is the lead's own work, this
-one's and the next one's; the builders go on with theirs, and no file is changed while a builder has it. First a fresh
-look at what the player will touch, then what is already known, one subject to a merge.
+one's and the next one's; the builders go on with theirs, and no file is changed while a builder has it. One
+subject to a merge. The fresh look at the whole repository (27 Dec) and its eight cuts are done; what is left stands
+below.
 
 ## Index
 
@@ -24,28 +25,17 @@ look at what the player will touch, then what is already known, one subject to a
   audit](../Audits/Code_Audit_Python_2026-12-24.md#checked-and-alive), and so does [what needs no
   change](../Audits/Code_Audit_Python_2026-12-24.md#looked-at-and-nothing-to-build): the OpenGL last resort and the
   Visualizer without its own process are alive.
+- **Looked at on 28 Dec and alive:** a `ShaderEffect`'s properties, named once in QML (`TextLegibilityPlate.qml`), are
+  its shader's uniforms. `VisualizerSettings.from_settings` and `to_dict` are asked by some forty tests alone, and stay:
+  they are thirteen lines over parts the program uses. So do the small ways in that only tests ask (`*_for_tests`,
+  `*_owner_count`), and what only a tool or a build step runs (`tests/test_every_product_module_is_loaded.py` names it).
+- **A second copy of a shader's maths in Python stands in the test that holds the shader to it,** never in the product.
 - Deleted, never parked. No change to behaviour, reaction, cadence or picture, and no guard loosened. A stored setting
   leaves only by its retirement way ([Settings architecture](../Architecture/Settings_Architecture.md)), and only where
   a box says so.
 
 ## Order of work
 
-- [ ] **1. What the fresh look found and is not cut yet** (27 Dec). The look covered the whole repository: every name
-  counted, then what the program and the tools reach from their starts. Five cuts followed it: everything nobody calls,
-  state written and never read, the event bus down to what is used, the background lane, the child floor of Edit and the
-  count of display pictures, signals nobody hears, the Reddit helper's old shutdown message, fields of the mode specs,
-  the drawn range slider, Edit's north marker and six ways into the settings with the import's preview (5,700 lines,
-  tests included). What is left, by what it costs whoever builds the player:
-  - **The shaders' maths a second time, in Python, for tests alone** (about 900 lines: `scene3d*.py`, `slide.py`,
-    `heightfield.py`, several `*_program.py` in `rendering/gl_programs/`). What a test needs moves to the tests, the
-    rest goes. Last, and with `pixel_keys.py check`.
-  - **`VisualizerSettings.from_settings` and `to_dict`** (`core/settings/models/visualizer/composite.py`): only tests
-    ask them since the fifth cut, some forty places; a helper of the tests can do both.
-  - `u_ghost_alpha` in Spline Curve's shader (`devcurve.frag`, `DEVCURVE_UNWRITTEN_MEMBERS` in
-    `rendering/quick/visualizer/implementations/devcurve.py`): nobody writes it. With the next change that takes the
-    mode's pixel keys anew.
-  - Not dead, though named once in QML: a `ShaderEffect`'s properties (`TextLegibilityPlate.qml`) are its shader's
-    uniforms.
 - [ ] **3. The native checks' halves that compare with the old stage** (about 1,500 lines), with the old stage's classes
   in `tools/gl_reference/`, their tests, and what stored whole takes of pixels: **only layer P**, in
   `native_stream_player.py` (`--store`), `native_record_identity.py`, `reactivity_plan.py`, `reactivity_store.py`,
@@ -55,6 +45,9 @@ look at what the player will touch, then what is already known, one subject to a
     `gl_query` and `offscreen_target`, on which the `game60` load, labs and 33 GPU test files stand.
   - With it the record mode of `backdrop_pyramid_check.py`, `fullscreen_pass_check.py` and `transition_route_check.py`:
     it imports the old classes (`surface_backdrop`, `TransitionCapture`), which are gone, so it can only fail.
+  - In the product's own files only the old stage still draws `RIBBON_SPARK_*` (`rendering/gl_programs/ribbon.py`),
+    `fog_march_source`, `fog_detail_noise` and `FOG_MARCH_*` (`fog_volume.py`, about 150 lines) and `FLAT`
+    (`waveform_ribbon.py`): they go with it.
   - After it: `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
   - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
     neither opacity nor lens radii, so it no longer shows what the product draws.
@@ -62,8 +55,10 @@ look at what the player will touch, then what is already known, one subject to a
   [B5](../Audits/Code_Audit_Python_2026-12-24.md)): the pause look, then the start-up reveal, each into an owner the
   manager holds, as `engine/pause_owner.py` is. The [player's
   plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
-  before its first window. The Visualizer's owner (3,427 lines) is looked at in 1.
-- [ ] **6. With the next build of the drawing core, not alone:** eight comments that name pages which have moved.
+  before its first window. The Visualizer's owner has 3,427 lines.
+- [ ] **6. With the next build of the drawing core, not alone.** `u_ghost_alpha` in Spline Curve's shader
+  (`devcurve.frag`, `DEVCURVE_UNWRITTEN_MEMBERS` in `rendering/quick/visualizer/implementations/devcurve.py`): nobody
+  writes it; the mode's pixel keys are taken anew with it. And eight comments that name pages which have moved.
   `native/core/src/abi.h`, notes 82 (`Vulkan_Waste_Audit.md`) and 89 to 93 (`NativeCoreOneBuild.md`): both lie in
   `Docs/Historical_Work/` now. `scene_upscale.h` ("Steps 3," is "What the core's step does") and `upscalers.h` ("stage
   2" is gone from that page). A comment there changes the module's identity, so it waits for a build that is due anyway.

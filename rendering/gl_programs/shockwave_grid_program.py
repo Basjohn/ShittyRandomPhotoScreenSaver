@@ -13,8 +13,6 @@ from core.constants.neon_lake_world import DEPTH as NEON_LAKE_DEPTH, NOMINAL_HAL
 from rendering.gl_programs.scene3d import Scene3DStorageLayout
 from widgets.spotify_visualizer.transient_bus import musical_emphasis, musical_weight, passage_ramp
 
-SHOCKWAVE_MAX_TILT = math.radians(90.0)
-SHOCKWAVE_MAX_TURN = math.radians(180.0)
 SHOCKWAVE_MAX_RIDGE = 0.6          # the horizon ridge's height at Horizon 1 and a full bar
 SHOCKWAVE_DEPTH = NEON_LAKE_DEPTH   # the grid's length into the distance, in field heights
 SHOCKWAVE_WIDTH = 0.16            # a crest's half width
@@ -63,8 +61,6 @@ def shockwave_grid_cells(tier_cells: int) -> tuple[int, int]:
     never more than ``SHOCKWAVE_GRID_CELLS``, the rows keeping the cells square."""
     columns = max(2, min(SHOCKWAVE_GRID_CELLS[0], int(tier_cells)))
     return columns, max(2, round(columns * SHOCKWAVE_GRID_CELLS[1] / SHOCKWAVE_GRID_CELLS[0]))
-
-
 
 
 def shockwave_wave_speed(speed: float) -> float:
@@ -192,7 +188,6 @@ def shockwave_ridge_breath(midband: float, drive: float, amount: float) -> float
     if amount <= 0.0:
         return midband
     return midband + amount * (min(1.0, WATER_REACT_RIDGE_GAIN * drive) - midband)
-
 
 
 def shockwave_event_records(events, half_width: float) -> list[dict[str, float]]:

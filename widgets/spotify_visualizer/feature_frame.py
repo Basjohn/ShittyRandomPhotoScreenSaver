@@ -23,7 +23,6 @@ from typing import Any, Iterable, Mapping
 SCHEMA_VERSION = 1
 REAL_SCALE_SCHEMA_VERSION = 2          # frames that carry RealScaleLanes
 SUPPORTED_SCHEMA_VERSIONS = frozenset({SCHEMA_VERSION, REAL_SCALE_SCHEMA_VERSION})
-TIMESTAMP_UNIT = "us"
 RAW_BAR_COUNT = 32
 WAVEFORM_COUNT = 64
 # FeatureFrame.capture_history: every available sample of the engine's mono history, unclipped and unresampled, at the

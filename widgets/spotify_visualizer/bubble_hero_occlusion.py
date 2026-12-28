@@ -14,7 +14,6 @@ from widgets.spotify_visualizer.bubble_viewport_profile import BUBBLE_RENDER_CAP
 
 MAX_HERO_BUBBLES = BUBBLE_RENDER_CAPACITY
 BIG_CLASS_WORDS = 8
-_ZERO_BIG_BITS = (0,) * BIG_CLASS_WORDS
 _UINT32_MAX = (1 << 32) - 1
 
 

@@ -34,8 +34,6 @@ from core.settings.visualizer_mode_registry import get_visualizer_mode_descripto
 
 # A held key's pace, in its mode's steps per second (2 degree steps: 60 degrees a second).
 VIEW_ORBIT_STEPS_PER_SECOND = 30.0
-# Constant world-space EB flight speed; the camera FOV, scene scale and zoom stay unchanged.
-FRAMED_CAMERA_TRAVEL_UNITS_PER_SECOND = 5.5
 _FLIGHT = "_view_framed_flight_motion"
 # The presentation-state attribute holding the live motion (absent or None when keys are idle).
 _MOTION = "_view_orbit_motion"
@@ -106,7 +104,6 @@ def auto_rotate_turn(record: AutoRotate, turn_key: str, now: float) -> float:
     phase += 2.0 * abs(record.rate) / span * elapsed
     # A sweep about the back crosses the circle's end; one that does not wrap never leaves its range.
     return _turn_for_mode(record.mode_id, turn_key, low + span * 0.5 * (1.0 - math.cos(phase)))
-
 
 
 @dataclass(frozen=True, slots=True)

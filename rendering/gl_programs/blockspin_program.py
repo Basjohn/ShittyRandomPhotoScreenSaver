@@ -39,18 +39,6 @@ def block_spin_progress(progress: float) -> float:
     return 1.0 - ((-2.0 * value + 2.0) ** 3) / 2.0
 
 
-def block_spin_specular_band_center(
-    spin_progress: float,
-    spin_direction: float,
-) -> float:
-    """Return the authored side-highlight centre for contract tests/tools."""
-
-    timeline = max(0.0, min(1.0, float(spin_progress)))
-    edge_timeline = 1.0 - timeline if float(spin_direction) < 0.0 else timeline
-    band_half_width = 0.09
-    return band_half_width + (1.0 - 2.0 * band_half_width) * edge_timeline
-
-
 def _face_vertices(
     corners: tuple[
         tuple[tuple[float, float, float], tuple[float, float]],

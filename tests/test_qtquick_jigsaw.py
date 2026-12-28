@@ -11,14 +11,6 @@ import numpy as np
 import pytest
 
 from rendering.gl_programs.jigsaw_options import JIGSAW_ORDERS, JIGSAW_PIECES_RANGE
-from rendering.gl_programs.jigsaw_program import (
-    JIGSAW_FLIP_END,
-    jigsaw_flip_pose,
-    jigsaw_outline_alpha,
-    jigsaw_outline_start,
-    jigsaw_piece_phase,
-    jigsaw_piece_start,
-)
 from rendering.quick.transitions.parameter_resolution import resolve_parameterized_phase_c_inputs
 from rendering.quick.transitions.piece_layout import (
     JIGSAW_CURVE_TOLERANCE,
@@ -179,35 +171,6 @@ def test_random_start_and_unordered_orders_are_seeded_permutations():
         other, _ = piece_order(order, layout.centres, layout.cell, layout.aspect, 10)
         assert sorted(ranks.tolist()) == list(range(len(ranks)))
         assert np.array_equal(ranks, again) and not np.array_equal(ranks, other)
-
-
-@pytest.mark.parametrize("count", (10, 48, 144))
-def test_cut_lines_sweep_in_from_the_flip_start_and_are_whole_before_each_lift(count):
-    starts = [jigsaw_outline_start(rank, count) for rank in range(count)]
-    assert starts[0] == 0.0 and starts == sorted(starts) and starts[-1] > starts[0]
-    for rank in range(count):
-        lift = jigsaw_piece_start(rank, count)
-        assert jigsaw_outline_alpha(lift, rank, count) == pytest.approx(1.0)
-        # Each piece's outline appears as one shape: before its start nothing, after it rising.
-        assert jigsaw_outline_alpha(starts[rank], rank, count) == 0.0
-    # Midway through the sweep the first pieces are outlined and the last are not yet.
-    middle = 0.5 * (starts[0] + starts[-1])
-    assert jigsaw_outline_alpha(middle, 0, count) > jigsaw_outline_alpha(middle, count - 1, count)
-
-
-@pytest.mark.parametrize("count", (10, 48, 144))
-def test_every_piece_lands_and_every_cut_line_is_gone_by_the_end(count):
-    for rank in range(count):
-        assert jigsaw_piece_phase(0.0, rank, count) == 0.0
-        assert jigsaw_piece_phase(JIGSAW_FLIP_END, rank, count) == pytest.approx(1.0)
-        assert jigsaw_outline_alpha(0.0, rank, count) == 0.0
-        assert jigsaw_outline_alpha(1.0, rank, count) == pytest.approx(0.0, abs=1e-12)
-    assert jigsaw_flip_pose(0.0) == (0.0, 0.0, 0.0)
-    angle, morph, light = jigsaw_flip_pose(1.0)
-    assert angle == pytest.approx(math.pi) and morph == 1.0 and light == pytest.approx(0.0, abs=1e-12)
-    # Mid-flip the card is edge-on while its outline morphs into its mirror image.
-    angle, morph, _ = jigsaw_flip_pose(0.5)
-    assert angle == pytest.approx(0.5 * math.pi) and morph == pytest.approx(0.5)
 
 
 @pytest.fixture

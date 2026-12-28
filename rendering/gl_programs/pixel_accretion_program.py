@@ -11,7 +11,6 @@ from rendering.gl_programs.scene3d import SCENE3D_GLSL, scene3d_motion_sources
 
 
 PIXEL_ACCRETION_MAX_INSTANCES = 60_000
-PIXEL_ACCRETION_FLIGHT_PROGRESS = .28
 PIXEL_ACCRETION_QUAD_VERTICES = (
     -.5, -.5, 0., 0., .5, -.5, 1., 0., .5, .5, 1., 1.,
     -.5, -.5, 0., 0., .5, .5, 1., 1., -.5, .5, 0., 1.,
@@ -41,15 +40,6 @@ def pixel_accretion_grid(width: int, height: int, tile_size: int, *, maximum: in
         size += 1
     columns, rows = math.ceil(width / size), math.ceil(height / size)
     return columns, rows, size
-
-
-def pixel_accretion_tile_state(progress: float, start: float) -> tuple[float, float]:
-    """Return local arrival and geometry scale; inactive tiles cover nothing."""
-
-    raw = max(0.0, min(1.0, (float(progress) - float(start)) / PIXEL_ACCRETION_FLIGHT_PROGRESS))
-    local = raw * raw * (3.0 - 2.0 * raw)
-    appearance = max(0.0, min(1.0, raw / .08))
-    return local, appearance * appearance * (3.0 - 2.0 * appearance)
 
 
 _VERTEX_SOURCE = """#version 460 core

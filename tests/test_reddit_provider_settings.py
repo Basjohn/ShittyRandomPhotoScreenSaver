@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.defaults import get_default_settings
-from core.settings.models import RedditWidgetSettings
 from rendering.widget_runtime_services import get_runtime_service_spec
 
 
@@ -12,34 +11,6 @@ def test_reddit_defaults_use_canonical_provider() -> None:
     assert defaults["widgets"]["reddit"]["provider"] == require_canonical_default(
         "widgets.reddit.provider"
     )
-
-
-def test_reddit_widget_settings_round_trip_provider() -> None:
-    settings = RedditWidgetSettings.from_mapping(
-        {
-            "provider": "public_json",
-            "subreddit": "python",
-            "limit": 7,
-        }
-    )
-
-    assert settings.provider == "public_json"
-    payload = settings.to_dict()
-    assert payload["widgets.reddit.provider"] == "public_json"
-
-
-def test_reddit_widget_settings_round_trip_html_provider() -> None:
-    settings = RedditWidgetSettings.from_mapping(
-        {
-            "provider": "html",
-            "subreddit": "python",
-            "limit": 7,
-        }
-    )
-
-    assert settings.provider == "html"
-    payload = settings.to_dict()
-    assert payload["widgets.reddit.provider"] == "html"
 
 
 def test_reddit2_inherits_family_provider_from_runtime_service() -> None:
@@ -75,9 +46,7 @@ def test_reddit_missing_provider_uses_canonical_default() -> None:
     assert getattr(service, "provider_id", None) == require_canonical_default("widgets.reddit.provider")
 
 
-def test_arctic_shift_round_trips_and_applies_to_both_members() -> None:
-    setting = RedditWidgetSettings.from_mapping({"provider": "arctic_shift"})
-    assert setting.to_dict()["widgets.reddit.provider"] == "arctic_shift"
+def test_arctic_shift_applies_to_both_members() -> None:
     widgets = {"reddit": {"provider": "arctic_shift"}, "reddit2": {"subreddit": "Games"}}
     for member in ("reddit", "reddit2"):
         assert get_runtime_service_spec(member).build(member, widgets).provider_id == "arctic_shift"

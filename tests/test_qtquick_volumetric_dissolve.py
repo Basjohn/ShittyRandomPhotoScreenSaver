@@ -9,43 +9,13 @@ import random
 
 import numpy as np
 import pytest
-from OpenGL import GL as gl
 
 from rendering.gl_programs.volumetric_dissolve_options import VOLUMETRIC_DIRECTIONS, VOLUMETRIC_PARTICLE_SIZE_RANGE
-from rendering.gl_programs.volumetric_dissolve_program import (
-    VOLUMETRIC_RELEASE_JITTER,
-    VOLUMETRIC_RELEASE_SPAN,
-    VOLUMETRIC_RELEASE_START,
-    volumetric_grid,
-    volumetric_last_moment,
-    volumetric_life,
-    volumetric_rank,
-    volumetric_release,
-)
-from tools.gl_reference import gl_query
+from rendering.gl_programs.volumetric_dissolve_program import volumetric_grid
 from rendering.quick.transitions.parameter_resolution import resolve_parameterized_phase_c_inputs
 from tools.native_transition_capture import NativeTransitionCapture
 
 W, H = 320, 180
-
-
-def test_everything_has_finished_well_before_the_end():
-    assert volumetric_last_moment() <= 0.95
-    columns, rows, _size = volumetric_grid(W, H, 4)
-    for particle in range(0, columns * rows, 97):
-        for direction, radial in (((1.0, 0.0), False), ((0.7071, 0.7071), False), ((0.0, 1.0), True)):
-            release = volumetric_release(particle, columns, rows, direction, radial, W / H, 11)
-            assert VOLUMETRIC_RELEASE_START <= release <= (
-                VOLUMETRIC_RELEASE_START + VOLUMETRIC_RELEASE_SPAN + VOLUMETRIC_RELEASE_JITTER)
-            assert release + volumetric_life(particle, 11) <= volumetric_last_moment()
-
-
-def test_the_front_starts_where_the_sweep_starts():
-    aspect = W / H
-    assert volumetric_rank(0.0, 0.5, (1.0, 0.0), False, aspect) == pytest.approx(0.0)
-    assert volumetric_rank(1.0, 0.5, (1.0, 0.0), False, aspect) == pytest.approx(1.0)
-    assert volumetric_rank(0.5, 0.5, (0.0, 1.0), True, aspect) == pytest.approx(0.0)
-    assert volumetric_rank(1.0, 1.0, (0.0, 1.0), True, aspect) == pytest.approx(1.0)
 
 
 def test_the_grid_stays_bounded():

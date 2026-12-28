@@ -1,5 +1,5 @@
 """Meniscus fields: a shared organic-boundary helper for liquid effects (Surface Tension Merge
-first; Capillary Bloom is meant to reuse it). Import-safe GLSL and CPU mirrors, no GL.
+first; Capillary Bloom is meant to reuse it). Import-safe GLSL, no GL calls.
 
 A field is a sum of compactly supported pool kernels (Wyvill's ``(1 - (d / r)^2)^3``): where it
 passes a threshold, one liquid has taken the picture. Summed kernels bridge into necks as pools
@@ -17,7 +17,6 @@ each side's picture toward the line and catch the light.
 
 from __future__ import annotations
 
-import math
 
 MENISCUS_FIELD_GLSL = """
 float poolKernel(vec2 p, vec2 centre, float radius) {
@@ -43,35 +42,3 @@ float meniscusSlope(float d, float width) {
     return sign(d) * (1.0 - x) / profile / width;
 }
 """
-
-
-def pool_kernel(p: tuple[float, float], centre: tuple[float, float], radius: float) -> float:
-    """CPU mirror of ``poolKernel``."""
-    if radius <= 0.0:
-        return 0.0
-    q = ((p[0] - centre[0]) ** 2 + (p[1] - centre[1]) ** 2) / (radius * radius)
-    return 0.0 if q >= 1.0 else (1.0 - q) ** 3
-
-
-def meniscus_distance(field: float, gradient: tuple[float, float], threshold: float) -> float:
-    """CPU mirror of ``meniscusDistance``."""
-    return (field - threshold) / max(math.hypot(*gradient), 1e-4)
-
-
-def meniscus_profile(x: float) -> float:
-    """CPU mirror of ``meniscusProfile``."""
-    x = max(0.0, min(1.0, x))
-    return math.sqrt(max(0.0, 1.0 - (1.0 - x) ** 2))
-
-
-def meniscus_slope(d: float, width: float) -> float:
-    """CPU mirror of ``meniscusSlope``."""
-    x = max(0.0, min(1.0, abs(d) / width))
-    if x >= 1.0:
-        return 0.0
-    return math.copysign(1.0, d) * (1.0 - x) / max(meniscus_profile(x), 0.05) / width if d else 0.0
-
-
-def pool_kernel_radius_at(value: float) -> float:
-    """Where a pool's kernel falls to ``value``, as a share of its radius."""
-    return math.sqrt(1.0 - value ** (1.0 / 3.0))

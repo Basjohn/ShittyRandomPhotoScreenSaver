@@ -16,21 +16,34 @@ import pytest
 
 from rendering.gl_programs.liquid_lens_options import LIQUID_LENS_STOPS_RANGE
 from rendering.gl_programs.liquid_lens_program import (
-    LENS_BULGE,
-    LENS_FLATTEN,
-    LENS_MARGIN,
-    LENS_SPREAD,
-    LENS_WOBBLE,
-    LIQUID_LENS_GLSL,
-    lens_cap,
-    lens_envelope,
-    lens_meniscus,
-    lens_plan,
-    lens_state,
-    lens_twist_angle,
+    LENS_BULGE, LENS_FLATTEN, LENS_MARGIN, LENS_SPREAD, LENS_WOBBLE, LIQUID_LENS_GLSL, lens_envelope,
+    lens_plan, lens_state,
 )
 from rendering.quick.transitions.parameter_resolution import resolve_parameterized_phase_c_inputs
 from tools.native_transition_capture import NativeTransitionCapture
+
+
+def lens_cap(reach: float, thickness: float, u: float) -> float:
+    """A plano-convex spherical cap of ``thickness`` over radius ``reach`` at ``u`` = distance / reach,
+    in the cancellation-free form that stays exact as it flattens."""
+    if thickness <= 0.0 or u >= 1.0:
+        return 0.0
+    big = (reach * reach + thickness * thickness) / (2.0 * thickness)
+    d = u * reach
+    return reach * reach * (1.0 - u * u) / (math.sqrt(max(big * big - d * d, 0.0)) + big - thickness)
+
+
+def lens_meniscus(x: float) -> float:
+    """The rim's profile: 0 at the edge rising steeply to 1 at ``LENS_RIM`` inside."""
+    x = max(0.0, min(1.0, x))
+    return math.sqrt(max(0.0, 1.0 - (1.0 - x) * (1.0 - x)))
+
+
+def lens_twist_angle(twist: float, u: float) -> float:
+    """The view's rotation at ``u`` = distance / radius: full at the centre, none at the rim."""
+    u = max(0.0, min(1.0, u))
+    return twist * (1.0 - u * u) ** 2
+
 
 W, H = 320, 180
 ASPECT = W / H

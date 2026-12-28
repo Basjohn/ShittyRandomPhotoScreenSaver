@@ -146,8 +146,8 @@ replacement returns transition-specific resources to the expected parked floor.
   bake costs ~18 ms at 45 pieces and ~57 ms at 128 on COMPUTE; the vectorised chunk build is ~6 ms at 45 and ~22 ms at
   128 without collisions (was ~10/~44). Guards: `tests/test_qtquick_crumble_collisions.py`.
 - Exploding Tiles uses one immutable closed beveled-cube mesh and `gl_InstanceID`; every tile's state is analytic in the
-  vertex shader (`rendering/gl_programs/exploding_tiles_program.py`, with CPU mirrors for its timeline, blast light,
-  epicentre and flight curve). Its speed is the blast's own push, raised only as far as `sceneDepartureTravel` requires
+  vertex shader (`rendering/gl_programs/exploding_tiles_program.py`, with CPU mirrors for its timeline, blast light
+  and epicentre). Its speed is the blast's own push, raised only as far as `sceneDepartureTravel` requires
   for the tile to be clear of the frame by its exit time and still clear at 98%, where it settles in front of the
   photograph (so perspective only pushes it out). The rumble runs at a real-time rate from the run's duration
   (`uSeconds`), so it keeps its speed at any duration; it starts 40% of the way from a tile's cracking to its release.
@@ -179,15 +179,15 @@ replacement returns transition-specific resources to the expected parked floor.
   by production and the capture harness; the choices live in `rendering/gl_programs/blockspin_options.py`.
 - `rendering/quick/scene3d/resources.py` holds the image underlay's program and the packing of mesh vertices. No
   always-resident 3D engine or dependency on Sphere exists.
-- **Shared 3D scene library.** `rendering/gl_programs/scene3d.py` is the import-safe GLSL library plus CPU mirrors:
-  integer hash, rigid rotation, the pinhole camera with a real near plane (`sceneProject`), impulse flight, the
-  departure solver, key-light shading with highlights and Fresnel rim, point lights, ember colour, planar soft shadows
-  of any rigid piece (`ScenePiece`, `scenePieceShadow`, drawn MIN-blended), camera-facing streaks, particle flight
-  (`sceneParticleAt` / `sceneParticleStreak`, drawn added as light) and the bendable grid surface (an effect writes
-  `vec3 sceneDisplace(vec2 uv)`; `scene3d_grid_vertex_source` gives it normals and projection; Membrane and Page Curl).
-  The native core's scene target is a multisampled colour+depth target for the item's pixel rect, reused while the rect
-  fits a 64 px bucket, resolved and composited through the item quad (Quick's scissor and item bounds apply as for a
-  direct draw). Exploding Tiles is the first consumer.
+- **Shared 3D scene library.** `rendering/gl_programs/scene3d.py` is the import-safe GLSL library (its CPU copies:
+  `tests/test_scene3d_glsl_mirrors.py`): integer hash, rigid rotation, the pinhole camera with a real near plane
+  (`sceneProject`), impulse flight, the departure solver, key-light shading with highlights and Fresnel rim, point
+  lights, ember colour, planar soft shadows of any rigid piece (`ScenePiece`, `scenePieceShadow`, drawn MIN-blended),
+  camera-facing streaks, particle flight (`sceneParticleAt` / `sceneParticleStreak`, drawn added as light) and the
+  bendable grid surface (an effect writes `vec3 sceneDisplace(vec2 uv)`; `scene3d_grid_vertex_source` gives it normals
+  and projection; Membrane and Page Curl). The native core's scene target is a multisampled colour+depth target for the
+  item's pixel rect, reused while the rect fits a 64 px bucket, resolved and composited through the item quad (Quick's
+  scissor and item bounds apply as for a direct draw). Exploding Tiles is the first consumer.
 - **Advanced bucket.** Each 3D transition page keeps its optional quality and look choices (Anti-aliasing, Bloom with
   Bloom Strength, Motion Blur, Motion Trails, Edge Glass) in one shared collapsible **Advanced** bucket, closed by
   default. The controls that shape the effect itself stay on the page. New optional settings go into that bucket.

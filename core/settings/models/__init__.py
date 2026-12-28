@@ -25,12 +25,9 @@ from core.settings.models._enums import (  # noqa: F401
 )
 
 from core.settings.models._core import (  # noqa: F401
-    CacheSettings,
-    ClockWidgetSettings,
     DisplaySettings,
     InputSettings,
     ShadowSettings,
-    SourceSettings,
     TransitionSettings,
 )
 
@@ -55,8 +52,5 @@ from core.settings.models.visualizer import (  # noqa: F401
 )
 
 from core.settings.models._widget_settings import (  # noqa: F401
-    AccessibilitySettings,
     MediaWidgetSettings,
-    RedditWidgetSettings,
-    WeatherWidgetSettings,
 )

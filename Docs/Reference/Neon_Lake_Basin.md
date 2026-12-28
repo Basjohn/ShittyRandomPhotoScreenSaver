@@ -153,11 +153,11 @@ of the scene). **Terrain reach:** the authored grid may extend past the basin (`
 heightfield record; default the whole grid). The editor's **Extend Toward Horizon** grows it back and to the sides by
 whole cells (basin cells kept exactly, new cells seeded from the continuation, max 257 a side); the shaders keep every
 distance in basin uv and convert only heightfield reads (`basinGrid`, `uTerrainGrid`), and the mesh's fine lattice spans
-the whole grid. CPU mirrors: `neon_terrain_extent.basin_continuation`, the camera floor and beat-star terrain checks.
-Distant coverage and performance, including unusual zoom/card aspects, remain operator/GPU acceptance items. An authored
-tier change replaces the one active mesh; ordinary frames allocate/rebuild nothing. Authored patch bounds are derived
-once per terrain change; static conservative fitting changes only with authored terrain/view/aspect. Audio cannot pump
-the fit, resize the target or move the water boundary.
+the whole grid. CPU mirrors: the Studio brush's surface (`neon_terrain_surface.scene_surface`), the camera floor and
+beat-star terrain checks. Distant coverage and performance, including unusual zoom/card aspects, remain operator/GPU
+acceptance items. An authored tier change replaces the one active mesh; ordinary frames allocate/rebuild nothing.
+Authored patch bounds are derived once per terrain change; static conservative fitting changes only with authored
+terrain/view/aspect. Audio cannot pump the fit, resize the target or move the water boundary.
 
 The preserved Shockwave onset ring admits each serial once, spaces events by passage intensity, caps capacity and ages
 on the existing logical clock. Water uses travelling crests and echo rings, with bounded displacement even when events

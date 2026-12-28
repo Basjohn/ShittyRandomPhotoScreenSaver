@@ -12,8 +12,7 @@ front has no seam.
 
 The grains are a compacted population: only live grains are evaluated (once each, in a
 compute pass, instead of once per vertex) and drawn, with one indirect draw, in id order,
-blended over each other deterministically. The CPU mirrors below define the same schedule
-and flight for tests.
+blended over each other deterministically.
 """
 
 from __future__ import annotations
@@ -23,7 +22,7 @@ import math
 
 from rendering.gl_programs.item_quad import item_quad_program
 from rendering.gl_programs.portable import portable_program
-from rendering.gl_programs.scene3d import SCENE3D_FRAME_BLOCK_BINDING, SCENE3D_GLSL, Scene3DBlockLayout, scene3d_random
+from rendering.gl_programs.scene3d import SCENE3D_FRAME_BLOCK_BINDING, SCENE3D_GLSL, Scene3DBlockLayout
 
 DISINTEGRATE_MAX_GRAINS = 600_000
 DISINTEGRATE_NOISE_SCALE = 5.0
@@ -39,35 +38,6 @@ def disintegrate_grid(width: int, height: int, grain_size: int,
     while math.ceil(width / size) * math.ceil(height / size) > maximum:
         size += 1
     return math.ceil(width / size), math.ceil(height / size), size
-
-
-def _lattice(ix: int, iy: int, seed: int) -> float:
-    return scene3d_random((ix * 0x8DA6B343 ^ iy * 0xD8163841) & 0xFFFFFFFF, 7, seed)
-
-
-def disintegrate_noise(x: float, y: float, seed: int) -> float:
-    """CPU mirror of ``grainNoise``: smooth value noise in [0, 1] on the exact integer lattice."""
-    ix, iy = math.floor(x), math.floor(y)
-    fx, fy = x - ix, y - iy
-    sx, sy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
-    a, b = _lattice(ix, iy, seed), _lattice(ix + 1, iy, seed)
-    c, d = _lattice(ix, iy + 1, seed), _lattice(ix + 1, iy + 1, seed)
-    return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy
-
-
-def disintegrate_release(grain: int, columns: int, rows: int, direction: tuple[float, float], aspect: float,
-                         seed: int) -> float:
-    """CPU mirror of ``grainRelease``: when the grain leaves the picture (run progress)."""
-    cx, cy = (grain % columns + 0.5) / columns, (grain // columns + 0.5) / rows
-    rank = 0.5 + ((cx - 0.5) * direction[0] + (cy - 0.5) * direction[1]) / (abs(direction[0]) + abs(direction[1]))
-    noise = disintegrate_noise(cx * DISINTEGRATE_NOISE_SCALE * aspect, cy * DISINTEGRATE_NOISE_SCALE, seed)
-    front = max(0.0, min(1.0, rank + 0.22 * (noise - 0.5)))
-    return 0.03 + 0.55 * front + 0.03 * scene3d_random(grain, 1, seed)
-
-
-def disintegrate_life(grain: int, seed: int) -> float:
-    """CPU mirror of ``grainLife``: how long the grain flies (run progress)."""
-    return 0.26 + 0.1 * scene3d_random(grain, 2, seed)
 
 
 # One frame's values for the intact pass and both population passes, streamed once per frame.

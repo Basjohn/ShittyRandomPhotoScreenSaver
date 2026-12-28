@@ -35,11 +35,6 @@ BUBBLE_AMBIENT_MASK_BLOCK = shader_block("bubble_ambient_mask.vert", "BubbleAmbi
 
 
 _MAX_BUBBLES = BUBBLE_RENDER_CAPACITY
-_BUBBLE_POS_SIZE = _MAX_BUBBLES * 4
-_BUBBLE_EXTRA_SIZE = _MAX_BUBBLES * 4
-_BUBBLE_TRAIL_SIZE = _MAX_BUBBLES * 3 * 3
-
-
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,7 +166,6 @@ def _payload_of(mode_state: BubbleFrame) -> QuickBubblePayload:
         ambient_points=mode_state.ambient_points,
         ambient_occluders=mode_state.ambient_occluders,
     )
-
 
 
 def bubble_presentation_layout(presentation, logical_content_rect: Sequence[object],

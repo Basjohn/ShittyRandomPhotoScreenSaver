@@ -9,7 +9,7 @@ import random
 import numpy as np
 import pytest
 
-from rendering.gl_programs.analog_signal import signal_tear
+from rendering.gl_programs.analog_signal import ANALOG_SIGNAL_GLSL
 from rendering.gl_programs.vhs_options import VHS_DIRECTIONS
 from rendering.gl_programs.vhs_program import (
     VHS_BAR,
@@ -38,10 +38,18 @@ def test_tracking_and_hold_settle_before_the_end():
     assert all(b >= a - 0.02 for a, b in zip(rolls, rolls[1:]))
 
 
-def test_tearing_bands_leave_most_lines_clean():
-    for seed in (3, 77, 4096):
-        torn = np.array([signal_tear(y, 1.3, 0.76, seed) for y in np.linspace(0.0, 1.0, 480)])
-        assert 0.0 < (torn > 0.0).mean() < 0.35
+@pytest.mark.qt
+def test_tearing_bands_leave_most_lines_clean(qt_app):
+    from tests.test_scene3d_glsl_mirrors import _GlslProbe
+
+    probe = _GlslProbe()
+    try:
+        for seed in (3, 77, 4096):
+            torn = probe.run(f"FragColor = vec4(signalTear(arg(0).x, 1.3, 0.76, {seed}u));",
+                             [[(y,)] for y in np.linspace(0.0, 1.0, 480)], declarations=ANALOG_SIGNAL_GLSL)[:, 0]
+            assert 0.0 < (torn > 0.0).mean() < 0.35
+    finally:
+        probe.close()
 
 
 @pytest.fixture

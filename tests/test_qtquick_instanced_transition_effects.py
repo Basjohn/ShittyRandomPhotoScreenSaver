@@ -46,32 +46,12 @@ def test_exploding_tiles_grid_is_aspect_aware_and_bounded() -> None:
     assert effect.exploding_tiles_grid(48, 400, 4000) == (48, 48)
 
 
-def test_exploding_tiles_hold_still_until_released_then_depart() -> None:
-    effect = _load("exploding_tiles_program")
-    assert effect.exploding_tile_travel(0.0) == 0.0
-    assert effect.exploding_tile_travel(-0.1) == 0.0
-    assert effect.exploding_tile_travel(0.5) > effect.exploding_tile_travel(0.1) > 0.0
-    # Actual departure/retirement is checked against driver pixels across
-    # directions/aspects in test_qtquick_future_transition_gl.
-
-
 def test_pixel_accretion_adapts_high_resolution_grid_to_hard_instance_cap() -> None:
     effect = _load("pixel_accretion_program")
     cols, rows, actual = effect.pixel_accretion_grid(7680, 4320, 4)
     assert cols * rows <= effect.PIXEL_ACCRETION_MAX_INSTANCES
     assert actual > 4
     assert effect.pixel_accretion_grid(2560, 1440, 8) == (320, 180, 8)
-
-
-def test_pixel_accretion_tiles_are_absent_before_their_wave_and_settle_exactly() -> None:
-    effect = _load("pixel_accretion_program")
-    assert effect.pixel_accretion_tile_state(.1, .2) == (0.0, 0.0)
-    local, appearance = effect.pixel_accretion_tile_state(.96, .2)
-    assert local == 1.0
-    assert appearance == 1.0
-    # A coherent moving front contains both already-landed and unstarted tiles.
-    assert effect.pixel_accretion_tile_state(.40, .025)[0] == 1.0
-    assert effect.pixel_accretion_tile_state(.40, .60) == (0.0, 0.0)
 
 
 @pytest.mark.parametrize("parameters", (
@@ -97,3 +77,21 @@ def test_pixel_accretion_shader_translates_microquads_toward_one_event_vector() 
     assert "(uProgress - start) / .28" in source
     assert "sceneProjectAt(uMatrix, uItemSize, world, 3.0)" in source  # the shared camera at its authored distance
     assert "vUv = (cell + aUv) / uGrid" in source
+
+
+@pytest.mark.qt
+def test_pixel_accretion_starts_and_ends_on_the_pictures_themselves(qt_app) -> None:
+    import numpy as np
+
+    from tools.native_transition_capture import NativeTransitionCapture
+
+    capture = NativeTransitionCapture(320, 180)
+    try:
+        old, new = (np.asarray(image.convert("RGB")) for image in capture.images)
+        for direction in ("left", "down"):
+            run = capture.run("pixel_accretion", direction=direction)
+            first, middle, last = (np.asarray(capture.render(run, at)[0].convert("RGB")) for at in (0.0, 0.5, 1.0))
+            assert np.array_equal(first, old) and np.array_equal(last, new)
+            assert not np.array_equal(middle, old) and not np.array_equal(middle, new)
+    finally:
+        capture.close()

@@ -531,14 +531,14 @@ def test_blinds_style_shows_its_own_controls_and_round_trips(qapp, settings_mana
 
 
 def test_page_curl_page_offers_origins_and_round_trips(qapp, settings_manager, qtbot):
-    from rendering.gl_programs.page_curl_options import PAGE_CURL_ORIGIN_CHOICES
+    from rendering.gl_programs.page_curl_options import PAGE_CURL_ORIGINS
 
     tab = TransitionsTab(settings_manager)
     qtbot.addWidget(tab)
     tab._activation_checkboxes["Page Curl"].setChecked(True)
     tab._on_nav_selected("Page Curl")
     items = [tab.direction_combo.itemText(i) for i in range(tab.direction_combo.count())]
-    assert items == list(PAGE_CURL_ORIGIN_CHOICES)
+    assert items == [*PAGE_CURL_ORIGINS, "Random"]
     tab.direction_combo.setCurrentText("Top Left")
     tab.page_curl_gloss_spin.setValue(0.8)
     tab.page_curl_size_spin.setValue(0.65)
@@ -569,13 +569,13 @@ def test_disintegrate_page_round_trips_its_controls(qapp, settings_manager, qtbo
 
 
 def test_cube_turn_page_offers_directions_and_round_trips(qapp, settings_manager, qtbot):
-    from rendering.gl_programs.cube_turn_options import CUBE_TURN_DIRECTION_CHOICES
+    from rendering.gl_programs.cube_turn_options import CUBE_TURN_DIRECTIONS
 
     tab = TransitionsTab(settings_manager)
     qtbot.addWidget(tab)
     tab._activation_checkboxes["Cube Turn"].setChecked(True)
     tab._on_nav_selected("Cube Turn")
-    assert [tab.direction_combo.itemText(i) for i in range(tab.direction_combo.count())] == list(CUBE_TURN_DIRECTION_CHOICES)
+    assert [tab.direction_combo.itemText(i) for i in range(tab.direction_combo.count())] == [*CUBE_TURN_DIRECTIONS, "Random"]
     tab.direction_combo.setCurrentText("Up")
     tab.cube_turn_gloss_spin.setValue(0.7)
     tab.cube_turn_antialiasing_combo.setCurrentText("8x")
@@ -584,15 +584,15 @@ def test_cube_turn_page_offers_directions_and_round_trips(qapp, settings_manager
 
 
 def test_jigsaw_page_offers_orders_and_round_trips(qapp, settings_manager, qtbot):
-    from rendering.gl_programs.jigsaw_options import JIGSAW_ORDER_CHOICES, JIGSAW_PIECES_RANGE
+    from rendering.gl_programs.jigsaw_options import JIGSAW_ORDERS, JIGSAW_PIECES_RANGE
 
     tab = TransitionsTab(settings_manager)
     qtbot.addWidget(tab)
     assert not hasattr(tab, "jigsaw_group")
     tab._activation_checkboxes["Jigsaw Piece Flip"].setChecked(True)
     tab._on_nav_selected("Jigsaw Piece Flip")
-    assert [tab.direction_combo.itemText(i) for i in range(tab.direction_combo.count())] == list(JIGSAW_ORDER_CHOICES)
-    order = JIGSAW_ORDER_CHOICES[1]
+    assert [tab.direction_combo.itemText(i) for i in range(tab.direction_combo.count())] == [*JIGSAW_ORDERS, "Random"]
+    order = [*JIGSAW_ORDERS][1]
     pieces = JIGSAW_PIECES_RANGE[0] + 1
     tab.direction_combo.setCurrentText(order)
     tab.jigsaw_pieces_spin.setValue(pieces)
@@ -620,15 +620,15 @@ def test_edge_bloom_page_round_trips(qapp, settings_manager, qtbot):
 
 
 def test_vhs_page_offers_directions_and_round_trips(qapp, settings_manager, qtbot):
-    from rendering.gl_programs.vhs_options import VHS_DIRECTION_CHOICES
+    from rendering.gl_programs.vhs_options import VHS_DIRECTIONS
 
     tab = TransitionsTab(settings_manager)
     qtbot.addWidget(tab)
     assert not hasattr(tab, "vhs_group")
     tab._activation_checkboxes["VHS Distortion"].setChecked(True)
     tab._on_nav_selected("VHS Distortion")
-    assert [tab.direction_combo.itemText(i) for i in range(tab.direction_combo.count())] == list(VHS_DIRECTION_CHOICES)
-    label = VHS_DIRECTION_CHOICES[0]
+    assert [tab.direction_combo.itemText(i) for i in range(tab.direction_combo.count())] == [*VHS_DIRECTIONS, "Random"]
+    label = [*VHS_DIRECTIONS][0]
     tab.direction_combo.setCurrentText(label)
     tab.vhs_tracking_spin.setValue(0.2)
     tab.vhs_bleed_spin.setValue(0.9)
@@ -639,7 +639,7 @@ def test_vhs_page_offers_directions_and_round_trips(qapp, settings_manager, qtbo
 
 def test_volumetric_dissolve_page_offers_directions_and_round_trips(qapp, settings_manager, qtbot):
     from rendering.gl_programs.volumetric_dissolve_options import (
-        VOLUMETRIC_DIRECTION_CHOICES,
+        VOLUMETRIC_DIRECTIONS,
         VOLUMETRIC_PARTICLE_SIZE_RANGE,
     )
 
@@ -649,8 +649,8 @@ def test_volumetric_dissolve_page_offers_directions_and_round_trips(qapp, settin
     tab._activation_checkboxes["Volumetric Dissolve"].setChecked(True)
     tab._on_nav_selected("Volumetric Dissolve")
     assert [tab.direction_combo.itemText(i) for i in range(tab.direction_combo.count())] == list(
-        VOLUMETRIC_DIRECTION_CHOICES)
-    label, size = VOLUMETRIC_DIRECTION_CHOICES[-2], VOLUMETRIC_PARTICLE_SIZE_RANGE[0] + 1
+        [*VOLUMETRIC_DIRECTIONS, "Random"])
+    label, size = [*VOLUMETRIC_DIRECTIONS][-1], VOLUMETRIC_PARTICLE_SIZE_RANGE[0] + 1
     tab.direction_combo.setCurrentText(label)
     tab.volumetric_dissolve_particle_size_spin.setValue(size)
     tab.volumetric_dissolve_mist_spin.setValue(0.2)

@@ -254,7 +254,7 @@ CONDITIONAL = [spec for spec in SPECS if any(control.when for control in spec.co
 def test_neon_glass_roughness_first_slider_step_respects_shared_material_floor():
     import math
     from core.settings.visualizer_mode_settings import spec_control
-    from rendering.gl_programs.scene3d import Scene3DMaterial, _material_roughness
+    from tests.test_scene3d_glsl_mirrors import Scene3DMaterial, _material_roughness
     control=spec_control('shockwave_grid_glass_roughness')
     floor=_material_roughness(Scene3DMaterial((1.0,1.0,1.0),0.0,0.0))
     assert control.low == math.ceil(floor*control.scale)/control.scale

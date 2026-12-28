@@ -12,9 +12,23 @@ import random
 import numpy as np
 import pytest
 
-from rendering.gl_programs.blinds_slats_program import blinds_slat_lift, blinds_slat_phase
 from rendering.quick.transitions.parameter_resolution import resolve_parameterized_phase_c_inputs
 from tools.native_transition_capture import NativeTransitionCapture
+from rendering.gl_programs.blinds_slats_program import BLINDS_SLAT_TURN
+
+
+def blinds_slat_phase(progress: float, index: int, count: int) -> float:
+    """The slat's eased turn, 0 (front) to 1 (turned over): CPU mirror of ``blindsSlatPhase``."""
+    start = (index / (count - 1) if count > 1 else 0.0) * (1.0 - BLINDS_SLAT_TURN)
+    u = max(0.0, min(1.0, (float(progress) - start) / BLINDS_SLAT_TURN))
+    return u * u * (3.0 - 2.0 * u)
+
+
+def blinds_slat_lift(progress: float, index: int, count: int) -> float:
+    """How far the slat is from resting flat (0 at rest, 1 edge-on): CPU mirror of ``blindsSlatLift``."""
+    e = blinds_slat_phase(progress, index, count)
+    return 4.0 * e * (1.0 - e)
+
 
 pytestmark = pytest.mark.qt
 

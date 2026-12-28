@@ -12,7 +12,6 @@ from typing import Any, List, Optional
 from core.gmail.gmail_client import EmailMetadata
 
 
-_TITLE_FILTER_RE = re.compile(r"\b(daily|weekly|question thread)\b", re.IGNORECASE)
 _TITLE_WORD_RE = re.compile(r"[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?")
 _SENDER_WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
 _WHITESPACE_RE = re.compile(r"\s+")

@@ -1,4 +1,4 @@
-"""Blinds -> 3D Slats: shaders, mesh and CPU mirrors (loaded only when Blinds renders).
+"""Blinds -> 3D Slats: shaders, mesh and numbers (loaded only when Blinds renders).
 
 Each stripe of the picture is a solid slat: the old picture on its front, the new one on its
 back, a thin laminated edge between. The slats turn over one after another in a wave (each
@@ -19,7 +19,7 @@ import functools
 
 from rendering.gl_programs.item_quad import item_quad_program
 from rendering.gl_programs.portable import portable_program, program_names
-from rendering.gl_programs.scene3d import SCENE3D_BOX_ATTRIBUTES, SCENE3D_BOX_VERTICES, SCENE3D_GLSL
+from rendering.gl_programs.scene3d import SCENE3D_BOX_VERTICES, SCENE3D_GLSL
 
 # Each slat's share of the run, and its thickness as a share of its width.
 BLINDS_SLAT_TURN = 0.5
@@ -28,21 +28,7 @@ BLINDS_SLAT_THICKNESS = 0.12
 BLINDS_SLAT_SHADE = 0.55
 
 
-def blinds_slat_phase(progress: float, index: int, count: int) -> float:
-    """The slat's eased turn, 0 (front) to 1 (turned over): CPU mirror of ``blindsSlatPhase``."""
-    start = (index / (count - 1) if count > 1 else 0.0) * (1.0 - BLINDS_SLAT_TURN)
-    u = max(0.0, min(1.0, (float(progress) - start) / BLINDS_SLAT_TURN))
-    return u * u * (3.0 - 2.0 * u)
-
-
-def blinds_slat_lift(progress: float, index: int, count: int) -> float:
-    """How far the slat is from resting flat (0 at rest, 1 edge-on): CPU mirror of ``blindsSlatLift``."""
-    e = blinds_slat_phase(progress, index, count)
-    return 4.0 * e * (1.0 - e)
-
-
 BLINDS_SLAT_BOX_VERTICES = SCENE3D_BOX_VERTICES
-BLINDS_SLAT_BOX_ATTRIBUTES = SCENE3D_BOX_ATTRIBUTES
 
 _SCHEDULE_GLSL = f"""
 const float SLAT_TURN = {BLINDS_SLAT_TURN:.6f};

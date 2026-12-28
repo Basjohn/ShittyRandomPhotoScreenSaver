@@ -1,4 +1,4 @@
-"""Analog-signal distortion primitives: GLSL plus CPU mirrors (import-safe, no GL).
+"""Analog-signal distortion primitives: GLSL (import-safe, no GL).
 
 Shared building blocks for effects that imitate a degraded analog video signal (VHS Distortion first;
 Chromatic Shear or a CRT/broadcast look can reuse them). Each is a pure function of screen position,
@@ -18,10 +18,6 @@ strength is zero, so callers keep exact endpoints by scaling strengths to zero.
 """
 
 from __future__ import annotations
-
-import math
-
-from rendering.gl_programs.scene3d import scene3d_random
 
 # Luma weights (ITU-R BT.601) and the YIQ chroma axes used by the bleed.
 SIGNAL_LUMA = (0.299, 0.587, 0.114)
@@ -124,27 +120,6 @@ vec4 signalDropout(float x, float line, float field, float rate, uint seed) {{
 """
 
 
-def signal_random(key: int, salt: int, seed: int) -> float:
-    """CPU mirror of ``signalRandom`` (the same integer hash as ``sceneRandom``)."""
-    return scene3d_random(key, salt, seed)
-
-
 def _smoothstep(edge0: float, edge1: float, value: float) -> float:
     t = max(0.0, min(1.0, (value - edge0) / (edge1 - edge0)))
     return t * t * (3.0 - 2.0 * t)
-
-
-def signal_noise1(x: float, salt: int, seed: int) -> float:
-    """CPU mirror of ``signalNoise1``."""
-    i = math.floor(x)
-    f = x - i
-    k = int(i) + 1048576
-    f = f * f * (3.0 - 2.0 * f)
-    a, b = signal_random(k, salt, seed), signal_random(k + 1, salt, seed)
-    return a + (b - a) * f
-
-
-def signal_tear(y: float, time: float, threshold: float, seed: int) -> float:
-    """CPU mirror of ``signalTear``."""
-    n = 0.65 * signal_noise1(y * 7.0 + time * 0.9, 32, seed) + 0.35 * signal_noise1(y * 23.0 - time * 2.3, 33, seed)
-    return _smoothstep(threshold, threshold + 0.12, n)

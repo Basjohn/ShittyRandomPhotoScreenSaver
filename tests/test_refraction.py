@@ -4,18 +4,46 @@ channels symmetrically around green, Fresnel runs from f0 facing to 1 grazing, a
 the CPU mirrors."""
 from __future__ import annotations
 
+import math
 import random
 
 import pytest
 
-from rendering.gl_programs.refraction import (
-    REFRACTION_GLSL,
-    REFRACTION_IOR_WATER,
-    dispersion_shifts,
-    fresnel_schlick,
-    layer_normal,
-    refraction_offset,
-)
+from rendering.gl_programs.refraction import DISPERSION_SPREAD, REFRACTION_GLSL, REFRACTION_IOR_WATER
+
+
+def layer_normal(gradient: tuple[float, float]) -> tuple[float, float, float]:
+    """CPU mirror of ``layerNormal``."""
+    x, y = -gradient[0], -gradient[1]
+    length = math.sqrt(x * x + y * y + 1.0)
+    return x / length, y / length, 1.0 / length
+
+
+def refraction_offset(normal: tuple[float, float, float], thickness: float, ior: float) -> tuple[float, float]:
+    """CPU mirror of ``refractionOffset`` (GLSL ``refract`` with the view ray straight down)."""
+    eta = 1.0 / ior
+    incident = (0.0, 0.0, -1.0)
+    cos_i = -sum(n * i for n, i in zip(normal, incident))
+    k = 1.0 - eta * eta * (1.0 - cos_i * cos_i)
+    if k < 0.0:
+        bent = (0.0, 0.0, 0.0)
+    else:
+        scale = eta * cos_i - math.sqrt(k)
+        bent = tuple(eta * i + scale * n for i, n in zip(incident, normal))
+    depth = max(-bent[2], 0.2)
+    return bent[0] / depth * thickness, bent[1] / depth * thickness
+
+
+def dispersion_shifts(offset: tuple[float, float], dispersion: float, aspect: float) -> tuple[tuple[float, float], ...]:
+    """The red, green and blue sampling shifts (picture uv, y down) of ``dispersedSample``."""
+    shift = (offset[0] / aspect, -offset[1])
+    spread = DISPERSION_SPREAD * dispersion
+    return tuple((shift[0] * f, shift[1] * f) for f in (1.0 - spread, 1.0, 1.0 + spread))
+
+
+def fresnel_schlick(cos_theta: float, f0: float) -> float:
+    """CPU mirror of ``fresnelSchlick``."""
+    return f0 + (1.0 - f0) * (1.0 - max(0.0, min(1.0, cos_theta))) ** 5
 
 
 def test_a_flat_layer_bends_nothing_and_a_tilted_one_bends_downhill():

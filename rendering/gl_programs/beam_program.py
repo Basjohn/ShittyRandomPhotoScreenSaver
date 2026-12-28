@@ -1,4 +1,4 @@
-"""Beam: shaders and CPU mirrors (loaded only when Beam renders).
+"""Beam: shaders and the run's numbers (loaded only when Beam renders).
 
 A straight beam of light, like a lightsaber's blade with no hilt, crosses the picture
 (``direction``, world units, y up, the picture one unit high) at a steady pace over the first
@@ -84,11 +84,6 @@ def beam_path(near: float, far: float, reach: float) -> tuple[float, float]:
 def beam_line(progress: float, start: float, end: float, sweep_end: float) -> float:
     """The beam's position at ``progress``: a steady pace over the sweep, then gone."""
     return start + (end - start) * max(0.0, min(1.0, float(progress) / sweep_end))
-
-
-def beam_passed_at(along, start: float, end: float, sweep_end: float):
-    """The progress at which the beam crossed the point ``along`` (arrays welcome)."""
-    return sweep_end * (along - start) / (end - start)
 
 
 def beam_intensity(progress: float, sweep_end: float) -> float:

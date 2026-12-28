@@ -5,12 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 
+from rendering.gl_programs.surface_tension_options import TENSION_POOLS_RANGE
 from rendering.gl_programs.surface_tension_program import (
-    SURFACE_TENSION_FRAGMENT_SOURCE,
-    TENSION_MAX_POOLS,
-    TENSION_POOLS_RANGE,
-    TENSION_SETTLE,
-    tension_pools,
+    SURFACE_TENSION_FRAGMENT_SOURCE, TENSION_MAX_POOLS, TENSION_SETTLE, tension_pools,
 )
 from ..fullscreen_pass import SHOW_EFFECT, SHOW_NEW, SHOW_OLD, NativeFragmentPass
 from ..render_contract import QuickTransitionRenderFrame

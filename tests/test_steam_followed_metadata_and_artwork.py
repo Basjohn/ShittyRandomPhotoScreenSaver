@@ -141,7 +141,7 @@ def test_refresh_uses_one_bounded_name_lookup_per_appid_and_stale_result_keeps_a
     import core.steam.assets as assets
 
     ids = (101, 102)
-    monkeypatch.setattr(source_module, "fetch_followed_appids_for_news_probe",
+    monkeypatch.setattr(source_module, "fetch_followed_appids",
                         lambda *_args, **_kwargs: ("confirmed_nonempty", ids))
     def fixture_news(endpoint, *, opener=None):
         appid = int(endpoint.params["appid"]) if isinstance(endpoint.params, dict) else 0

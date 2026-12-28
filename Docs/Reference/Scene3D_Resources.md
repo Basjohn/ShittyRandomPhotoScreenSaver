@@ -482,9 +482,8 @@ summed blending. Off, the program declares no such pass: no target, texture or b
 
 ## S3D-1 CPU test references and independent GPU prototype
 
-`core/ribbon_geometry.py` provides bounded absolute-coordinate CPU history and centripetal interpolation for new strips;
-see `Docs/Reference/Ribbon_Path.md`. The standalone CPU path probe is its current consumer. `core/ribbon_frames.py` adds
-the CPU transported/camera-facing width reference. Neither module migrates EB wakes. WR-02a adds the independent
+`core/ribbon_geometry.py` says what a ribbon's sample may be; see `Docs/Reference/Ribbon_Path.md`.
+`core/ribbon_frames.py` is the CPU's transported and camera-facing width reference. WR-02a adds the independent
 oriented SSBO strip prototype in `tools/gl_reference/ribbon.py` and `rendering/gl_programs/ribbon.py`, admitted
 packets in `core/ribbon_packet.py`. See the focused path reference for native proof and input-path separation: the
 current packet builder invokes the CPU test oracle, whose full rebuild timing is neither a software-rendering backend

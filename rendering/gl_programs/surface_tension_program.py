@@ -1,4 +1,4 @@
-"""Surface Tension Merge: shaders and CPU mirrors (loaded only when Surface Tension Merge renders).
+"""Surface Tension Merge: shaders and the run's numbers (loaded only when Surface Tension Merge renders).
 
 The new picture arrives as a liquid that pools on the old one. Seeded pools (stratified over the
 picture, born one after another) swell and drift; their compact kernels sum into one meniscus
@@ -17,9 +17,8 @@ import math
 import random
 
 from rendering.gl_programs.item_quad import item_quad_program
-from rendering.gl_programs.meniscus_field import MENISCUS_FIELD_GLSL, pool_kernel
+from rendering.gl_programs.meniscus_field import MENISCUS_FIELD_GLSL
 from rendering.gl_programs.refraction import REFRACTION_GLSL, REFRACTION_IOR_WATER
-from rendering.gl_programs.surface_tension_options import TENSION_POOLS_RANGE  # noqa: F401 (re-exported)
 
 TENSION_MAX_POOLS = 20
 TENSION_THRESHOLD = 0.3
@@ -56,28 +55,6 @@ def tension_pools(seed: int, count: int, aspect: float) -> list[tuple[float, flo
         drift = rng.uniform(0.3, 1.0) * TENSION_DRIFT
         pools.append((x, y, rng.uniform(0.32, 0.55) * scale, births[i], math.cos(angle) * drift, math.sin(angle) * drift))
     return pools
-
-
-def tension_flood(progress: float) -> float:
-    """The field every point gains over the end, past the threshold by the flood's end."""
-    return (TENSION_THRESHOLD + 0.05) * _smooth((progress - TENSION_FLOOD[0]) / (TENSION_FLOOD[1] - TENSION_FLOOD[0]))
-
-
-def tension_settle(progress: float) -> float:
-    """How much meniscus is left: fading out as the flood finishes."""
-    return 1.0 - _smooth((progress - TENSION_SETTLE[0]) / (TENSION_SETTLE[1] - TENSION_SETTLE[0]))
-
-
-def tension_field(point: tuple[float, float], pools, progress: float) -> float:
-    """CPU mirror of ``tensionField``."""
-    field = tension_flood(progress)
-    for x, y, radius, birth, dx, dy in pools:
-        age = progress - birth
-        if age <= 0.0:
-            continue
-        r = radius * _smooth(age / TENSION_GROW)
-        field += pool_kernel(point, (x + dx * age, y + dy * age), r)
-    return field
 
 
 SURFACE_TENSION_FRAGMENT_SOURCE = (

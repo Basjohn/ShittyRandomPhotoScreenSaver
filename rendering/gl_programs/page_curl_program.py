@@ -1,4 +1,4 @@
-"""Page Curl: shaders and CPU mirrors (loaded only when Page Curl renders).
+"""Page Curl: shaders and the run's numbers (loaded only when Page Curl renders).
 
 The old picture is a laminated print that peels from a corner or edge and rolls up. A straight
 peel line sweeps across it (``direction``, world units, y up). Each row of the page along the
@@ -115,45 +115,6 @@ def page_curl_shade_weight(line: float, near: float, far: float, roll=PAGE_CURL_
     lo, hi = far + 0.5 * radius, far + PAGE_CURL_EXIT * radius
     x = max(0.0, min(1.0, (line - lo) / (hi - lo)))
     return 1.0 - x * x * (3.0 - 2.0 * x)
-
-
-def page_curl_row(point, direction, aspect: float):
-    """CPU mirror of ``pageCurlRow``: how far the page extends behind and ahead of ``point``
-    along ``direction`` (arrays welcome)."""
-    back, ahead = np.full(np.shape(point[0]), 1e6), np.full(np.shape(point[0]), 1e6)
-    for p, d, half in ((point[0], direction[0], aspect / 2), (point[1], direction[1], 0.5)):
-        if abs(d) > 1e-6:
-            t1, t2 = (half - p) / d, (-half - p) / d
-            ahead = np.minimum(ahead, np.maximum(t1, t2))
-            back = np.minimum(back, -np.minimum(t1, t2))
-    return back, ahead
-
-
-def page_curl_row_radius(point, direction, line: float, aspect: float, roll=PAGE_CURL_ROLL):
-    """CPU mirror of ``pageCurlRowRadius``: the radius of the roll in ``point``'s strip."""
-    back, ahead = page_curl_row(point, direction, aspect)
-    along = point[0] * direction[0] + point[1] * direction[1]
-    peeled = np.minimum(line, along + ahead) - (along - back)
-    return page_curl_roll_radius(peeled, roll)
-
-
-def page_curl_displace(point: tuple[float, float], direction: tuple[float, float], line: float,
-                       aspect: float, roll=PAGE_CURL_ROLL) -> tuple[float, float, float]:
-    """CPU mirror of ``pageCurlDisplace``: where the page's point (world xy at rest) lies."""
-    along = point[0] * direction[0] + point[1] * direction[1]
-    u = line - along
-    if u <= 0.0:
-        return point[0], point[1], 0.0
-    back, ahead = (float(v) for v in page_curl_row(point, direction, aspect))
-    far_row = along + ahead
-    r = float(page_curl_roll_radius(back, roll))                # the sheet's own place in the roll
-    rc = float(page_curl_roll_radius(min(line, far_row) - (along - back), roll))
-    b = roll[1]
-    contact = -0.5 * math.pi + math.atan2(b, rc)
-    angle = contact - (rc - r) / b - max(line - far_row, 0.0) / rc
-    across = r * math.cos(angle) - rc * math.cos(contact)
-    height = r * math.sin(angle) - rc * math.sin(contact)
-    return (point[0] + direction[0] * (u + across), point[1] + direction[1] * (u + across), height)
 
 
 PAGE_CURL_GLSL = f"""

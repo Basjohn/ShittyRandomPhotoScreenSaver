@@ -20,11 +20,6 @@ from ..render_contract import QuickTransitionRenderFrame
 NATIVE_NEW_FIELD = "edge_field_new"
 NATIVE_OLD_FIELD = "edge_field_old"
 
-# Texture units 0-1 hold the photographs (bind_frame); the host fence restores units 0-2, so the
-# new picture's field takes unit 2 and the old picture's field unit 3, handed back after the draw.
-_NEW_FIELD_UNIT = 2
-_OLD_FIELD_UNIT = 3
-
 
 _COLOUR_SOURCES = frozenset(("custom", "next", "each"))
 

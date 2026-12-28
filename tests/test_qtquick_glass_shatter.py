@@ -5,7 +5,7 @@ import math
 
 import pytest
 
-from rendering.quick.transitions.fracture_geometry import fracture_cells, fracture_vertices
+from rendering.quick.transitions.fracture_geometry import fracture_cells, fracture_vertex_array
 from tools.gl_reference import resources as mesh_support
 
 
@@ -28,7 +28,7 @@ def test_fracture_is_repeatable_gap_free_bounded_and_convex(aspect, count):
         for a, b in zip(cell.polygon, (*cell.polygon[1:], cell.polygon[0])):
             assert 0 <= a[0] <= 1 and 0 <= a[1] <= 1
             assert (b[0]-a[0])*(cy-a[1])-(b[1]-a[1])*(cx-a[0]) >= -1e-12
-    vertices = fracture_vertices(cells, aspect)
+    vertices = fracture_vertex_array(cells, aspect).ravel().tolist()
     assert len(vertices) % 36 == 0
     assert all(math.isfinite(v) for v in vertices)
     # Closed bevel/wall/back geometry stays linear in the planar subdivision.
@@ -50,7 +50,7 @@ def test_each_fracture_prism_is_closed_with_real_side_volume():
     import numpy as np
 
     for shard in fracture_cells(713, 24, 16/9):
-        rows = np.asarray(fracture_vertices((shard,), 16/9)).reshape(-1, 12)
+        rows = fracture_vertex_array((shard,), 16/9)
         inset = 1. - .07 * rows[:, 8] * .55
         points = np.column_stack(((rows[:, 0]-rows[:, 2]) * (16/9) * inset,
                                   (rows[:, 3]-rows[:, 1]) * inset,

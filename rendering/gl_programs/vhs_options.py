@@ -11,4 +11,3 @@ VHS_DIRECTIONS = {
     "Top to Bottom": "down",
     "Bottom to Top": "up",
 }
-VHS_DIRECTION_CHOICES = (*VHS_DIRECTIONS, "Random")

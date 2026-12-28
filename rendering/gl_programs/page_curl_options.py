@@ -17,4 +17,3 @@ PAGE_CURL_ORIGINS = {
     "Bottom": "bottom",
     "Top": "top",
 }
-PAGE_CURL_ORIGIN_CHOICES = (*PAGE_CURL_ORIGINS, "Random")

@@ -12,14 +12,7 @@ import random
 import numpy as np
 import pytest
 
-from rendering.gl_programs.disintegrate_program import (
-    DISINTEGRATE_MAX_GRAINS,
-    disintegrate_grid,
-    disintegrate_life,
-    disintegrate_noise,
-    disintegrate_release,
-)
-from rendering.quick.transitions.directions import direction_vector
+from rendering.gl_programs.disintegrate_program import DISINTEGRATE_MAX_GRAINS, disintegrate_grid
 from rendering.quick.transitions.parameter_resolution import resolve_parameterized_phase_c_inputs
 from tools.native_transition_capture import NativeTransitionCapture
 
@@ -28,16 +21,7 @@ pytestmark = pytest.mark.qt
 W, H = 320, 180
 
 
-def test_the_schedule_leaves_both_ends_exact_and_the_grid_bounded():
-    columns, rows, _size = disintegrate_grid(W, H, 3)
-    rng = random.Random(3)
-    for _ in range(2000):
-        grain = rng.randrange(columns * rows)
-        direction = direction_vector(rng.choice(("left", "diag_br_tl", "up")))
-        seed = rng.randint(1, 65535)
-        release = disintegrate_release(grain, columns, rows, direction, W / H, seed)
-        assert 0.03 <= release and release + disintegrate_life(grain, seed) <= 0.97
-        assert 0.0 <= disintegrate_noise(rng.uniform(0, 40), rng.uniform(0, 20), seed) <= 1.0
+def test_the_grid_stays_bounded():
     columns, rows, size = disintegrate_grid(7680, 4320, 2)
     assert columns * rows <= DISINTEGRATE_MAX_GRAINS and size > 2
 

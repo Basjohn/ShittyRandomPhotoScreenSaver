@@ -943,8 +943,6 @@ SCENE_FRAMES = (None, "window", "oriented")
 RESOLVE_ALPHAS = ("coverage", "keep")
 #: N3.4: the bloom chain's levels (``post.py`` ``BLOOM_LEVELS``), and the most bloom and defocus steps a program takes.
 BLOOM_LEVELS = 4
-MAX_BLOOM_STEPS = 2
-MAX_DEFOCUS_STEPS = 2
 
 
 @dataclass(frozen=True)

@@ -5,14 +5,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 
+from rendering.gl_programs.depth_cascade_options import CASCADE_CARDS_RANGE
 from rendering.gl_programs.depth_cascade_program import (
-    CASCADE_CARDS_RANGE,
-    CASCADE_DONE,
-    CASCADE_FRAGMENT_SOURCE,
-    CASCADE_SHADOW_FRAGMENT_SOURCE,
-    CASCADE_SHADOW_VERTEX_SOURCE,
-    CASCADE_VERTEX_SOURCE,
-    cascade_cards,
+    CASCADE_DONE, CASCADE_FRAGMENT_SOURCE, CASCADE_SHADOW_FRAGMENT_SOURCE, CASCADE_SHADOW_VERTEX_SOURCE,
+    CASCADE_VERTEX_SOURCE, cascade_cards,
 )
 from rendering.gl_programs.depth_cascade_options import CASCADE_SWEEP_VECTORS
 from rendering.gl_programs.scene3d import scene3d_request_samples

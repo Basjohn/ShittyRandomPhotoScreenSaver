@@ -9,6 +9,5 @@ MEMBRANE_SWEEPS = {
     "Top to Bottom": "down",
     "Bottom to Top": "up",
 }
-MEMBRANE_SWEEP_CHOICES = (*MEMBRANE_SWEEPS, "Random")
 # World (y up) unit vectors of each sweep.
 MEMBRANE_SWEEP_VECTORS = {"right": (1.0, 0.0), "left": (-1.0, 0.0), "down": (0.0, -1.0), "up": (0.0, 1.0)}

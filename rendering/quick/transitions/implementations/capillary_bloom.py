@@ -5,12 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 
+from rendering.gl_programs.capillary_bloom_options import CAPILLARY_SOURCES_RANGE
 from rendering.gl_programs.capillary_bloom_program import (
-    CAPILLARY_COST_GLSL,
-    CAPILLARY_SETTLE,
-    CAPILLARY_SOURCES_RANGE,
-    capillary_native_fragment,
-    capillary_sources,
+    CAPILLARY_COST_GLSL, CAPILLARY_SETTLE, capillary_native_fragment, capillary_sources,
 )
 from rendering.gl_programs.capillary_field import CAPILLARY_COST
 from ..fullscreen_pass import SHOW_EFFECT, SHOW_NEW, SHOW_OLD, NativeFieldRequest, NativeFragmentPass

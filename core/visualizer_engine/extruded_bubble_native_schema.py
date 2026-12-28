@@ -272,11 +272,6 @@ def pack_drift_stream(window: DriftSteps) -> bytes:
     return gpu.tobytes() + knots + np.asarray(serials[:count], dtype="<u4").tobytes()
 
 
-def drift_stream_bytes(chain_rows: int) -> int:
-    """The stream's bytes at a full window of ``chain_rows`` drawable chains (each step and its knot decisions)."""
-    return STEP_HISTORY * (STEP_FLOATS * 4 + int(chain_rows) * KNOT_DECISION_BYTES)
-
-
 # --------------------------------------------------------------------- the stream's arena (main process, D3)
 
 _ARENAS_LOCK = threading.Lock()

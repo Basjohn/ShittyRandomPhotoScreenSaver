@@ -10,13 +10,8 @@ import sys
 import pytest
 
 from rendering.gl_programs.blockspin_program import (
-    BLOCK_SPIN_BOX_VERTEX_COUNT,
-    BLOCK_SPIN_BOX_VERTICES,
-    BLOCK_SPIN_FRAGMENT_SOURCE,
-    BLOCK_SPIN_QUICK_VERTEX_SOURCE,
-    BLOCK_SPIN_VERTEX_STRIDE_FLOATS,
-    block_spin_progress,
-    block_spin_specular_band_center,
+    BLOCK_SPIN_BOX_VERTEX_COUNT, BLOCK_SPIN_BOX_VERTICES, BLOCK_SPIN_FRAGMENT_SOURCE,
+    BLOCK_SPIN_QUICK_VERTEX_SOURCE, BLOCK_SPIN_VERTEX_STRIDE_FLOATS, block_spin_progress,
 )
 from rendering.quick.transitions.implementation_registry import (
     iter_quick_transition_implementations,
@@ -24,11 +19,7 @@ from rendering.quick.transitions.implementation_registry import (
 from rendering.quick.transitions.implementations.block_spins import (
     _block_spin_direction_state,
 )
-from rendering.quick.transitions.implementations.slide import (
-    _SLIDE_FRAGMENT_SOURCE,
-    _slide_direction_vector,
-    _slide_partition_sample,
-)
+from rendering.quick.transitions.implementations.slide import _SLIDE_FRAGMENT_SOURCE, _slide_direction_vector
 from rendering.quick.transitions.implementations.wipe import _wipe_mode
 
 
@@ -393,10 +384,6 @@ def test_block_spins_keeps_linear_run_input_and_authored_cubic_spin_timing():
 
 
 def test_block_spins_opposite_directions_move_side_highlight_opposite_ways():
-    assert block_spin_specular_band_center(0.25, 1.0) == pytest.approx(0.295)
-    assert block_spin_specular_band_center(0.25, -1.0) == pytest.approx(0.705)
-    assert block_spin_specular_band_center(0.75, 1.0) == pytest.approx(0.705)
-    assert block_spin_specular_band_center(0.75, -1.0) == pytest.approx(0.295)
     assert "uSpecDirection < 0.0" in BLOCK_SPIN_FRAGMENT_SOURCE
     assert "? 1.0 - timeline" in BLOCK_SPIN_FRAGMENT_SOURCE
 
@@ -437,44 +424,6 @@ def test_slide_defaults_left_and_rejects_non_cardinal_directions():
     assert _slide_direction_vector("LEFT") == (-1.0, 0.0)
     with pytest.raises(ValueError, match="unknown canonical Slide direction"):
         _slide_direction_vector("Random")
-
-
-@pytest.mark.parametrize("direction", ("left", "right", "up", "down"))
-def test_slide_partition_has_full_coverage_at_authored_and_missed_frame_samples(
-    direction,
-):
-    progress_values = {
-        0.0,
-        1.0,
-        0.5,
-        0.017,
-        0.113,
-        0.347,
-        0.511,
-        0.829,
-        0.997,
-        *(index / 257.0 for index in range(1, 257)),
-    }
-    horizontal = direction in {"left", "right"}
-    for progress in sorted(progress_values):
-        owners: list[str] = []
-        for pixel in range(257):
-            axis = (pixel + 0.5) / 257.0
-            coordinate = (axis, 0.371) if horizontal else (0.371, axis)
-            owner, local_uv = _slide_partition_sample(
-                direction,
-                progress,
-                coordinate,
-            )
-            owners.append(owner)
-            assert owner in {"source", "destination"}
-            assert all(0.0 <= component < 1.0 for component in local_uv)
-
-        assert len(owners) == 257
-        if progress == 0.0:
-            assert set(owners) == {"source"}
-        elif progress == 1.0:
-            assert set(owners) == {"destination"}
 
 
 def test_slide_shader_uses_one_shared_sample_without_a_background_branch():

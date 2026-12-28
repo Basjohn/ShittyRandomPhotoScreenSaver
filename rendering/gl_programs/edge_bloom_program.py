@@ -1,4 +1,4 @@
-"""Edge Bloom Reveal: shader and CPU mirrors (loaded only when Edge Bloom Reveal renders).
+"""Edge Bloom Reveal: shader and the run's numbers (loaded only when Edge Bloom Reveal renders).
 
 The glow is one chosen colour, the next picture's accent colour, or each picture's own accent for its own
 lines (``rendering/gl_programs/photo_colour``).
@@ -51,20 +51,6 @@ def edge_bloom_thresholds(detail: float) -> tuple[float, float]:
     detail = max(0.0, min(1.0, float(detail)))
     low = 0.11 + (0.025 - 0.11) * detail
     return low, low * 2.5
-
-
-def edge_bloom_appear(strength: float, order: float = 0.0) -> float:
-    """When a line of ``strength`` (0-1) appears in an area of bloom ``order`` (0-1)."""
-    strength = max(0.0, min(1.0, strength))
-    return EDGE_BLOOM_APPEAR[0] + EDGE_BLOOM_APPEAR[1] * (1.0 - strength) + 0.6 * EDGE_BLOOM_ORDER * order
-
-
-def edge_bloom_fill_time(distance: float, order: float = 0.0, jitter: float = 0.0) -> float:
-    """When the fill reaches a point ``distance`` picture heights from its nearest contour, in an
-    area of bloom ``order`` (0-1; ``jitter`` in -0.5..0.5 roughens the front)."""
-    time = (EDGE_BLOOM_FILL_START + EDGE_BLOOM_ORDER * order + distance / EDGE_BLOOM_SPEED
-            + EDGE_BLOOM_JITTER * jitter)
-    return min(time, EDGE_BLOOM_LATEST)
 
 
 EDGE_BLOOM_FRAGMENT_SOURCE = (

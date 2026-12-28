@@ -11,22 +11,17 @@ import numpy as np
 import pytest
 
 from rendering.gl_programs.beam_program import (
-    BEAM_HEAT,
-    BEAM_SPARK_LIFE,
-    beam_cure,
-    beam_cure_span,
-    beam_direction,
-    beam_intensity,
-    beam_line,
-    beam_passed_at,
-    beam_path,
-    beam_reach,
-    beam_span,
-    beam_spark_life_limit,
-    beam_sweep_end,
+    BEAM_HEAT, BEAM_SPARK_LIFE, beam_cure, beam_cure_span, beam_direction, beam_intensity, beam_line,
+    beam_path, beam_reach, beam_span, beam_spark_life_limit, beam_sweep_end,
 )
 from rendering.quick.transitions.parameter_resolution import resolve_parameterized_phase_c_inputs
 from tools.native_transition_capture import NativeTransitionCapture
+
+
+def beam_passed_at(along, start: float, end: float, sweep_end: float):
+    """The progress at which the beam crossed the point ``along`` (arrays welcome)."""
+    return sweep_end * (along - start) / (end - start)
+
 
 pytestmark = pytest.mark.qt
 

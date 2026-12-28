@@ -13,14 +13,10 @@ import pytest
 from OpenGL import GL as gl
 
 from rendering.gl_programs.scene3d import (
-    SCENE3D_DETAIL_NAMES,
-    SCENE3D_DETAIL_TIERS,
-    SCENE3D_KEY_LIGHT,
-    scene3d_cast_on_plane,
-    scene3d_departure_travel,
-    scene3d_detail,
-    scene3d_impulse,
-    scene3d_screen_uv,
+    SCENE3D_DETAIL_NAMES, SCENE3D_DETAIL_TIERS, SCENE3D_KEY_LIGHT, scene3d_detail,
+)
+from tests.test_scene3d_glsl_mirrors import (
+    scene3d_cast_on_plane, scene3d_departure_travel, scene3d_impulse, scene3d_screen_uv,
 )
 from tools.labs.render_target import OffscreenRenderTarget
 

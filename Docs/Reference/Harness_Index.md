@@ -422,7 +422,6 @@ python -m pytest tests/test_steam_friend_pulse.py tests/test_friend_pulse_runtim
 python -m pytest tests/test_steam_links.py tests/test_secure_url_launcher.py tests/test_card_link_routes.py -q
 python tools/qtquick_friend_system_stats_smoke.py --output-dir <capture-directory>   # inert fixtures, no Steam, no sampler
 python tools/check_defaults_authority.py
-python tools/system_stats_s0_probe.py --condition cpu-ram --samples 3 --interval-seconds 10 [--contention-workers 2]
 ```
 
 Product contract and rejected GPU/VRAM evidence: `System_Stats_Widget.md`.

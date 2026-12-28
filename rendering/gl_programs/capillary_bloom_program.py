@@ -1,4 +1,4 @@
-"""Capillary Bloom: shaders and CPU mirrors (loaded only when Capillary Bloom renders).
+"""Capillary Bloom: shaders and the run's numbers (loaded only when Capillary Bloom renders).
 
 The new picture spreads through the old like dye through wet paper. A few seeded sources start
 one after another; the dye reaches each point along the cheapest way through the paper's fibres,
@@ -21,7 +21,6 @@ from __future__ import annotations
 import math
 import random
 
-from rendering.gl_programs.capillary_bloom_options import CAPILLARY_SOURCES_RANGE  # noqa: F401 (re-exported)
 from rendering.gl_programs.capillary_field import CAPILLARY_COST, CAPILLARY_FIELD_GLSL
 from rendering.gl_programs.item_quad import item_quad_program
 from rendering.gl_programs.meniscus_field import MENISCUS_FIELD_GLSL
@@ -52,11 +51,6 @@ def capillary_sources(seed: int, count: int, aspect: float) -> tuple[list[tuple[
         sources.append((x, y, birth * crossing / CAPILLARY_FILL))
     angle = rng.uniform(0.0, math.pi)
     return sources, (math.cos(angle), math.sin(angle))
-
-
-def capillary_reach(extent: float, progress: float) -> float:
-    """CPU mirror of the dye's reach at ``progress`` (cost units)."""
-    return extent * max(0.0, min(1.0, progress / CAPILLARY_FILL)) ** CAPILLARY_GROWTH
 
 
 # The paper's cost for the propagation field (its seed stage), with the fibre helpers it needs.
