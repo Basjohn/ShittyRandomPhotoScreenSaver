@@ -32,7 +32,8 @@ class Bucket:
     advanced: bool = False
 
 
-Predicate = tuple[str, bool | str | int | tuple[str, ...]]
+#: A key and the value it must have, or one of several. On a widget's page also several keys, any one of which will do.
+Predicate = tuple[str | tuple[str, ...], bool | str | int | tuple[str, ...]]
 When = Predicate | tuple[Predicate, ...]
 EnabledWhen = When | tuple[Predicate, ...]
 

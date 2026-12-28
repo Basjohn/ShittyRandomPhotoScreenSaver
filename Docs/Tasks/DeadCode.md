@@ -147,14 +147,24 @@ below.
        move](../Architecture/Persisted_Input_Compatibility.md)).
      - [x] Weather (28 Dec), the old page to the pixel, but for its margin: the old page never read the stored one and
        showed the default. It brought a line of text (`Text`, which `helped_by` gives its completer) and words that
-       stand on the page (`Note`). `detail_icon_size` has no row: the card draws at least 30 px, so only a hand edit
-       above that shows.
+       stand on the page (`Note`). `detail_icon_size` went by its step at the load: no page, Edit or layout ever wrote
+       another value than its default, and the card draws 30 px at least.
+     - [~] Clock (28 Dec), the first page of three stored sections: a section can stand among another one's rows
+       (`WidgetSettings.sections`) and stays one of its own. It brought a section in one line (`Line`), names whose list
+       the system gives (`Kept.offered_by`), a word for each display (`ByDisplay`) and a rule on any of several keys.
+       Clocks 2 and 3 stored eight settings of a look that no card read; they went by the step at the load. Their
+       `position` and `margin` do count: the card stands there while Clock 1 is not on Custom. Their position has its
+       box since Reddit's step, and with Clock 1 off the page keeps "Additional Clocks", and what the clocks share while
+       any of them is on (`Folded.while_on`). Their margin still has no row.
+     - [~] Reddit (28 Dec), the old page to the pixel; Reddit 2's boxes have Reddit 1's tooltips. It brought a control
+       with its words behind it (`Explained`), how a note looks, tooltips on `Place`. Each card
+       is on by its own tick alone and the shared rows stay while either is, as the clocks'; Reddit 2 has Reddit 1's
+       whole look, and the colours it stored went at the load.
      - [ ] Then the small ones, Gmail and Steam last. Each deletes its page file and its lines in
-       `engine/settings_live_apply.py`. What they still need of the spec, each with the first page that has it: more
-       than one stored section on a page (Clock, Reddit, Steam, Feeds), and buttons (Clock's Auto-Detect, a feed's Test,
-       the accounts and dialogs of Gmail and Steam). The surface material's list and its tooltip stand twice, in the
-       spec and in the shared row, until every page has moved. With the last one go `ui/tabs/page_values.py` and the
-       loader and saver fields of `WidgetSettingsSectionDescriptor`.
+       `engine/settings_live_apply.py`. What they still need of the spec, each with the first page that has it: buttons
+       (a feed's Test, the accounts and dialogs of Gmail and Steam). The surface material's list and its tooltip stand
+       twice, in the spec and in the shared row, until every page has moved. With the last one go
+       `ui/tabs/page_values.py` and the loader and saver fields of `WidgetSettingsSectionDescriptor`.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
      `controls.py`'s.
 

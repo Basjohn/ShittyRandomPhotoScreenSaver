@@ -100,7 +100,16 @@ without the safe path below.
   now and from every stored layout. No value is carried over: none ever reached a card. An older build beside this one
   writes its defaults back, and the next load here drops them again. *Blocked:* dropping them from the cards alone (a
   stored layout would put them back in the middle of a session, and closing Settings would rebuild the displays for a
-  setting nobody reads). Tests: `tests/test_retired_widget_leaves.py`.
+  setting nobody reads). Since the Clock's spec the same step drops `weather.detail_icon_size`, and of `clock2` and
+  `clock3` the look they were never drawn with (`color`, `display_mode`, `font_family`, `font_size`, `format`,
+  `show_numerals`, `show_seconds`, `show_timezone`: the first clock's count). Their `position`, `margin` and `monitor`
+  stay: they are where the card stands. A layout of the first format resets the faces of every clock it holds, which it
+  told by `display_mode` before. Since Reddit's spec it drops of `reddit2` its whole look (`font_family`, `font_size`,
+  `color`, `bg_*`, `border_*`, `show_background`, `show_refresh_spiral`, `show_separators`) and `provider`: Reddit 1's
+  count, as the page always said, and no page ever offered others. Whoever had changed Reddit 1's colours sees them on
+  Reddit 2 from then on. A stored `reddit2.enabled` stays as it is and counts alone; where the page of then stored it as
+  off together with Reddit 1, it stays off until the user ticks it.
+  Tests: `tests/test_retired_widget_leaves.py`.
 - **The Media bar's surface has one key (28 Dec 2026).** `widgets.media.controls_surface_material` counted wherever
   `widgets.global.media_controls_surface_mode` was absent, so it was migrated at every read. The present key has its
   default now, and the same step says the older choice in it first (`_bar_surface_moved`), only where the present key is

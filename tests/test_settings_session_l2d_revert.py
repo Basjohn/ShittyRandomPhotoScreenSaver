@@ -114,10 +114,7 @@ def test_cancel_drops_a_pending_coalesced_widgets_save_and_flush_writes_it(rig):
     tab = dialog._get_tab_instance("widgets")
     tab.ensure_programmatic_widget_sections_built("clock")
     start = manager.get("widgets.clock.enabled")
-    tab.clock_enabled.blockSignals(True)
-    tab.clock_enabled.setChecked(not bool(start))
-    tab.clock_enabled.blockSignals(False)
-    tab._save_settings()                       # pending: the rig queues the 200 ms single-shot
+    tab.clock_enabled.setChecked(not bool(start))       # pending: the rig queues the 200 ms single-shot
     dialog.settle_pending_tab_saves(cancel=True)
     rig.drain()
     assert manager.get("widgets.clock.enabled") == start
@@ -318,10 +315,7 @@ def _pending_clock_edit(rig):
     tab = rig.dialog._get_tab_instance("widgets")
     tab.ensure_programmatic_widget_sections_built("clock")
     start = bool(rig.manager.get("widgets.clock.enabled"))
-    tab.clock_enabled.blockSignals(True)
     tab.clock_enabled.setChecked(not start)
-    tab.clock_enabled.blockSignals(False)
-    tab._save_settings()
     assert rig.manager.get("widgets.clock.enabled") == start
     return tab, start, not start
 

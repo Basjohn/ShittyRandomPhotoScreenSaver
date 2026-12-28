@@ -130,7 +130,6 @@ def test_reddit2_config_inherits_base_style_but_keeps_member_feed_settings() -> 
             "reddit2": {
                 "subreddit": "games",
                 "limit": 3,
-                "font_size": 31,
             },
         },
         widget_id="reddit2",
@@ -144,7 +143,7 @@ def test_reddit2_config_inherits_base_style_but_keeps_member_feed_settings() -> 
     assert config.subreddit == "games"
     assert config.limit == 3
     assert config.font_family == "Aptos"
-    assert config.font_size == 31
+    assert config.font_size == 26
     assert config.text_color == (1, 2, 3, 240)
     assert config.show_separators is False
     assert style.card_style.shadow_offset_x == pytest.approx(-4.0)
