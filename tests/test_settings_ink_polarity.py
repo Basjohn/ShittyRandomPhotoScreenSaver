@@ -40,7 +40,7 @@ def test_default_dark_glass_projection_keeps_active_labels_readable(adjustment):
         # but must not invert this dark theme's light foreground to dark grey.
         assert min(derived.r, derived.g, derived.b) >= min(authored.r, authored.g, authored.b) - 12, (adjustment, token)
         assert derived.a == 255, (adjustment, token)
-        if adjustment == 0.0:
+        if adjustment == 0.0 and token != "text.secondary":      # the small words get brighter on a backed panel (28 Dec)
             assert derived == authored, token
 
     # The fix never changes theme-authored data or controls' structural backdrop.

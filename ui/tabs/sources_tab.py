@@ -343,6 +343,7 @@ class SourcesTab(QWidget):
 
         self.ratio_frame = QFrame()
         self.ratio_frame.setObjectName("ratioFrame")
+        self.ratio_frame.setProperty("settingsPanel", True)
         shared_styles.bind_shared_styles(
             self.ratio_frame,
             "SOURCE_RATIO_ACTIVE_STYLE",

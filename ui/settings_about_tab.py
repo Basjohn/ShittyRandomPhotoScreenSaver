@@ -12,12 +12,12 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
 )
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPixmap, QImage
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QImage, QPainter, QPixmap
 
 from core.logging.logger import get_logger
 from core.settings.runtime_keys import RUNTIME_KEY_GROUPS, RUNTIME_KEYS_NOTE
-from core.settings.surface_borders import settings_corner_px
+from core.settings.surface_borders import settings_corner_px, settings_corner_radius
 from ui.settings_theme_runtime import (
     get_active_settings_theme,
     subscribe_settings_theme,
@@ -28,6 +28,7 @@ from core.windows.secure_url_launcher import open_url
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
 from ui.settings_outside_effects import with_outside_effect_note
 from ui.tabs.shared_styles import set_style_sheet
+from ui.widgets.material_relief import lay_panel_relief
 from ui.widgets.outlined_button import OutlinedButton
 from ui.resources.assets import resource_path
 
@@ -50,6 +51,22 @@ def _theme_rgba255(token: str) -> str:
     """Render one About theme role using Qt's integer-alpha rgba syntax."""
 
     return render_qss_rgba255(_SETTINGS_THEME.color(token))
+
+
+class _ContentCard(QWidget):
+    """The page's card: its style sheet's fill, and the theme's material where that fill covers for the words."""
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setProperty("settingsPanel", True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        lay_panel_relief(painter, QRectF(self.rect()), settings_corner_radius(8.0), over=True)
+        painter.end()
 
 
 def _about_content_card_style() -> str:
@@ -229,7 +246,7 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     layout.setSpacing(15)
 
     # Main content card (matches ABOUTExample mockup)
-    content_card = QWidget(widget)
+    content_card = _ContentCard(widget)
     content_card.setObjectName("aboutContentCard")
     content_card.setStyleSheet(_about_content_card_style())
     card_layout = QVBoxLayout(content_card)

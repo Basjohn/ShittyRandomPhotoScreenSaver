@@ -295,7 +295,8 @@ document can never promise a look the product ignores.
 | flag | true or false | anything else |
 | tone | `auto`, `light` or `dark` | anything else |
 
-**Settings roles:** `window.opacity` (bias, 0), `border.shown` (true), `text.tone` (`auto`). The Settings window has no
+**Settings roles:** `window.opacity` (bias, 0), `border.shown` (true), `text.tone` (`auto`), and for [words over clear
+glass](#words-over-clear-glass) `panel.backing` and `text.ring` (fractions, 1). The Settings window has no
 thickness or corner role: its lines and corners belong to its style sheet and to the native window.
 
 **Widget roles.** A default is what the product draws without a theme saying otherwise.
@@ -640,15 +641,43 @@ place they stand in, computed when first asked for; `shared_styles.show_status` 
   rest in a box (one was tried for a day and looked foreign: operator, 28 Dec). Where the glass is so clear that they
   fall under 3:1 over a white or a black desktop (`TITLEBAR_STROKE_FLOOR`), a tight shadow of the opposite pole lies
   around them. Under the pointer and pressed they stand in a box in the theme's own `window.titlebar.*` colours, which
-  wears the relief of the theme's material (`RELIEF`, after the cards' recipe in `MaterialSurface.qml`): light across
-  Glass, grain on Acrylic and Frosted, a haze on Frosted, smoke on Smoked. The box is the largest of whole pixels inside
-  its button: a style sheet's began on half a pixel at 150 % and bled at its corners. Keyboard focus is an edge inside
-  the button, in the colour of the theme's choices and switches; only Tab gives it, and a Settings that opens has the
-  focus on the window itself.
+  wears the relief of the theme's material (`ui/widgets/material_relief.py`, after the cards' recipe in
+  `MaterialSurface.qml`): light across Glass, grain on Acrylic and Frosted, a haze on Frosted, smoke on Smoked. The box
+  is the largest of whole pixels inside its button: a style sheet's began on half a pixel at 150 % and bled at its
+  corners. Keyboard focus is an edge inside the button, in the colour of the theme's choices and switches; only Tab
+  gives it, and a Settings that opens has the focus on the window itself.
 - *Usage Ratio on the Sources page* (`sources.ratio.*`, `_ratio_frame`). Its two figures hold 4.5:1 on the frame's own
   fill, on and off. Off, the frame's fill keeps within `RATIO_OFF_STEP` of the one it has while on and its edge steps
   back like a switched-off field's: many themes give "off" their accent, which was the loudest thing on the page. The
   slider and its notches take that edge, and a line under the frame says what it needs.
+
+<a id="words-over-clear-glass"></a>
+**Words over clear glass** (operator, 28 Dec: "keep it with material"). Glass and Acrylic themes that let a bright
+desktop through lost their small words. The page stays clear; only what carries small words changes, and only in a theme
+where they fall under 3:1 (`PANEL_WORDS_FLOOR`) over a white or a black desktop:
+- *Panels* (`PANEL_ROLES`: group boxes, the pages' cards, About's card, the fold-out headings; `_covered`). First
+  the quiet ink gets brighter (`QUIET_WORDS_LIFT`), so that less cover does; then the panel's own colour takes the least
+  alpha that holds the floor. Past `PANEL_MOST_DENSITY` it gets darker instead of denser. Every small word
+  (`PANEL_WORDS`) is raised to the floor on it, and so are status words (`status_ink`): as bright as their colour goes
+  first, then paler. Guided Setup lies on the same cover (`@content.veil`).
+- *How much of it* (`_cover`). The whole cover is worked out once, at the theme's own Opacity, and as much of it is
+  taken as the theme says (`panel.backing`). An Opacity below zero takes it away in step; a theme that has none at zero
+  gets none there.
+- *Which side a panel covers for.* One panel cannot serve light and dark words at once, so its main words lead
+  (`text.primary`; a fold-out heading's own on it): it covers for their side, and small words of the other side go over
+  to it. A theme whose main and small words are of opposite tone is backed like any other.
+- *Their material* (`@panel.relief`, `lay_panel_relief`, `PANEL_RELIEF`) lies under the fill: over a bright desktop only
+  its shade shows, over a dark one only its light, so no word loses by it. A panel that need not cover wears none.
+- *Words on the glass itself* (`_words_on_glass`, `@text.halo`): title, headings, sidebar, a panel's title and loose
+  ticks get a tight shadow all around in place of the cast one. Lines smaller than 13 pixels get a strip of the panels'
+  colour: a ring would smudge every letter. What carries its own cover says so with the property `settingsPanel`; a
+  label is styled before its page stands in the window, so nothing else can be asked then (`_stands_on_glass`).
+- *The theme decides.* `panel.backing` ("Text Backing" in the Studio) is how much of the cover, its brighter ink and its
+  material the panels take; `text.ring` ("Ring on Clear Glass") is the tight shadow's strength. At 0 each is as the
+  theme was drawn before: without a ring the theme's own title and heading shadows are cast.
+- The ring is drawn once and kept until words, place, state or theme change; the material is painted anew each time (up
+  to 1.6 ms for a page's largest panel). A line with markup in it gets neither ring nor strip; no page has one on the
+  glass.
 
 No extra panel density is invented
 when a very transparent stack cannot meet a conservative desktop bound. Native pixel evidence remains necessary for

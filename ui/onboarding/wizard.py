@@ -31,6 +31,7 @@ class GuidedSetupPanel(QWidget):
 
     def __init__(self, settings, parent=None):
         super().__init__(parent)
+        self.setProperty("settingsPanel", True)
         from ui.onboarding.draft import SettingsDraft
         self.settings = SettingsDraft(settings)
         self._closed = False
