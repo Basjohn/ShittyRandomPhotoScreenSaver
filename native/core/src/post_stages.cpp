@@ -2,6 +2,7 @@
 #include "post_stages.h"
 #include "frame_work.h"
 #include "gl_sampler_state.h"
+#include "harness_switches.h"
 
 #include "conventions.h"
 #include "core_shader_files.h" // the stages' shaders (shaders/scene_oit_resolve*, bloom_*, composite_*, defocus_*)
@@ -34,28 +35,8 @@ bool WarmUnit::create() const
 
 namespace {
 
-QAtomicInteger<int> g_skipBlendGate { 0 };
-QAtomicInteger<int> g_blendFormatsMissing { 0 };
-QAtomicInteger<int> g_sampleShadingMissing { 0 };
-QAtomicInteger<int> g_transparencyFirstSample { 0 };
-QAtomicInteger<int> g_skipBloomPrime { 0 };
-QAtomicInteger<int> g_bloomSameTexture { 0 };
-QAtomicInteger<int> g_bloomAtTargetOrigin { 0 };
-QAtomicInteger<int> g_sceneFrameSurface { 0 };
-QAtomicInteger<int> g_cardTriangle { 0 };
-QAtomicInteger<int> g_surfaceClearDraw { 0 };    // N5.2h
-QAtomicInteger<int> g_sceneClearDraw { 0 };      // N5.2h
-QAtomicInteger<int> g_skipStageRelease { 0 };
-QAtomicInteger<int> g_skipReadChain { 0 };
-QAtomicInteger<int> g_stageAllocationFailure { 0 };
-QAtomicInteger<int> g_stageBuildFailure { 0 };
-QAtomicInteger<int> g_timeDefocusDraws { 0 }; // bit 0: queries; 1..3: boundary sites; 4: declaration; 5: disable tracking
 QAtomicInteger<qint64> g_defocusFlushes { 0 };
-QAtomicInteger<int> g_skipDefocusSprites { 0 };   // harness (19 Dec): the step's cost split, no sprites
-QAtomicInteger<int> g_defocusSpritesNoFill { 0 }; // harness (19 Dec): sprites' vertices without their fill
-QAtomicInteger<int> g_defocusSpritesUncull { 0 }; // harness (19 Dec): the sprites' instanced draw, no cull
 constexpr quint32 kSpriteSegment = 256;            // defocus_cull.comp's SEGMENT (its workgroup size)
-QAtomicInteger<int> g_defocusGatherWhole { 0 };    // harness (21 Dec): the gather over the whole frame, no tiles
 constexpr int kGatherTile = 32;                    // defocus_tiles.comp's TILE (and defocus_tiles.vert's)
 constexpr int kGatherGroup = 8;                    // its SIDE: a workgroup's tiles a side
 QAtomicInteger<qint64> g_defocusExternalPasses { 0 };
@@ -64,7 +45,6 @@ QAtomicInteger<qint64> g_defocusTimed { 0 };
 QAtomicInteger<qint64> g_gatherGpuNs { 0 };
 QAtomicInteger<qint64> g_spritesGpuNs { 0 };
 QAtomicInteger<qint64> g_defocusTimeSkipped { 0 };
-QAtomicInteger<quint64> g_controlGeneration { 1 };
 
 QAtomicInteger<int> g_bloomChains { 0 };
 QAtomicInteger<int> g_defocusSteps { 0 };
@@ -84,12 +64,6 @@ QAtomicInteger<qint64> g_stageRecordsTimed { 0 };
 QAtomicInteger<qint64> g_stageRecordNs { 0 };
 QAtomicInteger<int> g_environments { 0 };           // N5.2c
 QAtomicInteger<qint64> g_environmentCopies { 0 };
-
-void setControl(QAtomicInteger<int> &control, bool on)
-{
-    control.storeRelease(on ? 1 : 0);
-    g_controlGeneration.fetchAndAddOrdered(1);
-}
 
 const char *const kStageNames[] = { "none", "transparency_resolve", "bloom", "defocus", "composite", "environment" };
 const char *const kFormNames[] = { "overlay", "overlay_glow", "opaque_glow", "opaque" };
@@ -345,66 +319,7 @@ bool perTargetBlendReal(QRhi *rhi, QString *reason)
     return false;
 }
 
-// ------------------------------------------------------------------------------------------------- controls and counts
-
-void setSkipBlendGate(bool skip) { setControl(g_skipBlendGate, skip); }
-bool skipBlendGate() { return g_skipBlendGate.loadAcquire() != 0; }
-void setBlendFormatsMissing(bool missing) { setControl(g_blendFormatsMissing, missing); }
-bool blendFormatsMissing() { return g_blendFormatsMissing.loadAcquire() != 0; }
-void setSampleShadingMissing(bool missing) { setControl(g_sampleShadingMissing, missing); }
-bool sampleShadingMissing() { return g_sampleShadingMissing.loadAcquire() != 0; }
-void setTransparencyFirstSample(bool first) { setControl(g_transparencyFirstSample, first); }
-bool transparencyFirstSample() { return g_transparencyFirstSample.loadAcquire() != 0; }
-void setSkipBloomPrime(bool skip) { setControl(g_skipBloomPrime, skip); }
-bool skipBloomPrime() { return g_skipBloomPrime.loadAcquire() != 0; }
-void setBloomSameTexture(bool same) { setControl(g_bloomSameTexture, same); }
-bool bloomSameTexture() { return g_bloomSameTexture.loadAcquire() != 0; }
-void setBloomAtTargetOrigin(bool atOrigin) { setControl(g_bloomAtTargetOrigin, atOrigin); }
-bool bloomAtTargetOrigin() { return g_bloomAtTargetOrigin.loadAcquire() != 0; }
-void setSceneFrameSurface(bool surface) { setControl(g_sceneFrameSurface, surface); }
-bool sceneFrameSurface() { return g_sceneFrameSurface.loadAcquire() != 0; }
-void setCardTriangle(bool triangle) { setControl(g_cardTriangle, triangle); }
-bool cardTriangle() { return g_cardTriangle.loadAcquire() != 0; }
-void setSurfaceClearDraw(bool draw) { setControl(g_surfaceClearDraw, draw); }
-bool surfaceClearDraw() { return g_surfaceClearDraw.loadAcquire() != 0; }
-void setSceneClearDraw(bool draw) { setControl(g_sceneClearDraw, draw); }
-bool sceneClearDraw() { return g_sceneClearDraw.loadAcquire() != 0; }
-void setSkipStageRelease(bool skip) { setControl(g_skipStageRelease, skip); }
-bool skipStageRelease() { return g_skipStageRelease.loadAcquire() != 0; }
-void setSkipReadChain(bool skip) { setControl(g_skipReadChain, skip); }
-bool skipReadChain() { return g_skipReadChain.loadAcquire() != 0; }
-void setStageAllocationFailure(int attempt)
-{
-    g_stageAllocationFailure.storeRelease(attempt);
-    g_controlGeneration.fetchAndAddOrdered(1);
-}
-void setStageBuildFailure(int attempt)
-{
-    g_stageBuildFailure.storeRelease(attempt);
-    g_controlGeneration.fetchAndAddOrdered(1);
-}
-static void setDefocusDrawControl(int bit, bool on)
-{
-    if (on)
-        g_timeDefocusDraws.fetchAndOrOrdered(bit);
-    else
-        g_timeDefocusDraws.fetchAndAndOrdered(~bit);
-    g_controlGeneration.fetchAndAddOrdered(1);
-}
-void setTimeDefocusDraws(bool on) { setDefocusDrawControl(1, on); }
-bool timeDefocusDraws() { return (g_timeDefocusDraws.loadAcquire() & 1) != 0; }
-void setFlushDefocusDraws(bool on) { setDefocusDrawControl(14, on); }
-void setFlushDefocusBoundary(int mark, bool on)
-{
-    if (mark >= 0 && mark < 3)
-        setDefocusDrawControl(2 << mark, on);
-}
-void setDeclareDefocusExternal(bool on) { setDefocusDrawControl(16, on); }
-void setDisableDefocusComputeTracking(bool on) { setDefocusDrawControl(32, on); }
-void setSkipDefocusSprites(bool on) { g_skipDefocusSprites.storeRelease(on ? 1 : 0); }
-void setDefocusSpritesNoFill(bool on) { g_defocusSpritesNoFill.storeRelease(on ? 1 : 0); }
-void setDefocusSpritesUncull(bool on) { g_defocusSpritesUncull.storeRelease(on ? 1 : 0); }
-void setDefocusGatherWhole(bool on) { g_defocusGatherWhole.storeRelease(on ? 1 : 0); }
+// ------------------------------------------------------------------------------------------------- counts
 
 // The sprites' cull needs compute, multi-draw indirect and a non-zero first instance in an indirect command (Vulkan:
 // the core's device enables every feature it reports, drawIndirectFirstInstance included). OpenGL keeps the
@@ -419,7 +334,6 @@ static bool spriteCullAvailable(QRhi *rhi)
         && vulkanDeviceFacts(quint64(reinterpret_cast<quintptr>(handles->dev)))
                .value(QStringLiteral("draw_indirect_first_instance")).toBool();
 }
-quint64 stageControlGeneration() { return g_controlGeneration.loadAcquire(); }
 
 StageCounts stageCounts()
 {
@@ -640,7 +554,7 @@ void PostStages::countPipelineObjects(int delta)
 
 void PostStages::beginBuildAttempts(bool rebinding)
 {
-    m_failBuild = g_stageBuildFailure.loadAcquire();
+    m_failBuild = stageBuildFailure();
     m_buildAttempt = 0;
     m_buildInjected = false;
     m_rebinding = rebinding;
@@ -932,7 +846,7 @@ bool PostStages::sync(QRhi *rhi, const QList<BloomSpec> &blooms, const QList<Def
     // Harness fault injection follows the actual create-failure branches. At rest no create is attempted; with the
     // control off the attempt counter never advances. Destroy also makes a resize fault retire its previous storage.
     // N5.2c audit: the count is the stages' own, continued by syncEnvironments after this sync in the same record.
-    m_failAllocation = g_stageAllocationFailure.loadAcquire();
+    m_failAllocation = stageAllocationFailure();
     m_allocationAttempt = 0;
     m_allocationInjected = false;
     const auto create = [this](auto *resource) { return createAllocation(resource); };
@@ -941,7 +855,7 @@ bool PostStages::sync(QRhi *rhi, const QList<BloomSpec> &blooms, const QList<Def
         release();                            // another QRhi: every object again (a node made again)
     m_rhi = rhi;
     // beginExternal requires this declaration. Cached at sync; the dormant product path keeps normal pass flags.
-    m_defocusDrawControl = g_timeDefocusDraws.loadAcquire();
+    m_defocusDrawControl = defocusDrawControl();
     m_defocusPassFlags = {};
     if (rhi->backend() == QRhi::OpenGLES2) {
         if (m_defocusDrawControl & 31) // query/boundary/declaration bits; tracking-only never declares external work
@@ -1731,9 +1645,9 @@ void PostStages::recordDefocusCull(QRhiCommandBuffer *cb, int pass, quint32 bloc
     if (!d)
         return;
     d->culled = sprites && d->cull && d->cullBindings && d->spriteCommands && d->spriteSegments
-        && !g_defocusSpritesUncull.loadAcquire();
+        && !defocusSpritesUncull();
     d->tiled = d->tiles && d->gatherTiles && d->tileBindings && d->gatherTileBindings && d->tileCommands
-        && !d->tileGroups.isEmpty() && !g_defocusGatherWhole.loadAcquire();
+        && !d->tileGroups.isEmpty() && !defocusGatherWhole();
     if (!d->culled && !d->tiled)
         return;
     beginComputePassCounted(cb);
@@ -1782,11 +1696,10 @@ void PostStages::recordDefocusOnto(QRhiCommandBuffer *cb, int pass, const QRhiCo
     markDefocus(cb, 1);
     // The highlight sprites (Python draws them for a radius of half a pixel or more): one per texel of the read level,
     // exactly that level's texels (the count is the core's, D17 choice I).
-    if (drawSprites && !g_skipDefocusSprites.loadAcquire()) {
+    if (drawSprites && !skipDefocusSprites()) {
         const quint32 sprites = quint32(d->belowSize.width()) * quint32(d->belowSize.height());
         setGraphicsPipelineAdopting(cb, d->sprites.get());
-        // The no-fill harness control keeps every vertex and discards almost every fragment (1x1 scissor).
-        setViewportAndScissor(cb, whole, g_defocusSpritesNoFill.loadAcquire() ? QRect(0, 0, 1, 1) : scissor);
+        setViewportAndScissor(cb, whole, scissor);
         adoptMultisampleSamplerState(d->spriteBindings.get());
         cb->setShaderResources(d->spriteBindings.get(), 1, offsets);
         if (d->culled)   // the cull's commands: today's instances from each segment's first candidate to its last

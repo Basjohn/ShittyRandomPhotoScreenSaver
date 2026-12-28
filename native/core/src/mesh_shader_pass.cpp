@@ -2,6 +2,7 @@
 
 #include "frame_work.h"
 #include "gpu_timer.h" // count_scene_passes: a mesh draw holds its own queries
+#include "harness_switches.h"
 #include "pipeline_door.h"
 #include "vulkan_context.h"
 
@@ -32,7 +33,6 @@ QAtomicInteger<qint64> g_draws { 0 };
 QAtomicInteger<qint64> g_groups { 0 };
 QAtomicInteger<qint64> g_pipelines { 0 };
 QAtomicInteger<qint64> g_vertexForms { 0 };
-QAtomicInteger<int> g_skipReadsReady { 0 }; // harness only (setSkipMeshReadsReady)
 
 VkDevice deviceOf(quint64 handle)
 {
@@ -864,7 +864,7 @@ void makeMeshReadsReady(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshRead> 
             buffers.append(barrier);
         }
     }
-    if ((images.isEmpty() && buffers.isEmpty()) || g_skipReadsReady.loadRelaxed() != 0)
+    if ((images.isEmpty() && buffers.isEmpty()) || skipMeshReadsReady())
         return;
     cb->beginExternal();
     const auto *native = static_cast<const QRhiVulkanCommandBufferNativeHandles *>(cb->nativeHandles());
@@ -875,11 +875,6 @@ void makeMeshReadsReady(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshRead> 
                                images.constData());
     }
     cb->endExternal();
-}
-
-void setSkipMeshReadsReady(bool skip)
-{
-    g_skipReadsReady.storeRelaxed(skip ? 1 : 0);
 }
 
 void noteMeshReads(const QList<MeshRead> &reads)

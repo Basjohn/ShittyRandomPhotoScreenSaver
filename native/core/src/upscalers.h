@@ -30,22 +30,6 @@ void upscalerAskDevice(quint64 instance, quint64 physicalDevice, quint32 vendorI
 QByteArrayList upscalerDeviceExtensions(quint64 instance, quint64 physicalDevice, quint32 vendorId);
 void upscalerForgetDevices();
 
-// {"dlss": {...}, "fsr": {...}}: each one built in or not, and on this device its availability and why not. DLSS: NGX
-// initialised on the device for the query and shut down again; FSR: its loader loaded from `moduleDir`, the Vulkan
-// upscaler's versions queried, the loader released. GUI thread, between frames (no command buffer is used).
-QJsonObject upscalerFacts(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
-                          void *getDeviceProcAddr, const QString &moduleDir);
-
-// A harness's GPU bench (19 Dec; Docs/Guides/Upscalers_DLSS_FSR.md): each built-in upscaler at each quality
-// mode, upscaling synthetic inputs (colour RGBA16F, depth R32F, motion RG16F at the method's render size) to an
-// RGBA16F output of outWidth x outHeight; per mode the render size, the creation's CPU time and the evaluate's GPU
-// time over `frames` evaluations, one at a time (median, p90, min after a warm-up). Its own command pool, fence and
-// timestamps on (family, queueIndex) of the device: the caller keeps that queue idle meanwhile (a hidden host that
-// draws nothing). DLSS's NGX is initialised for the run and shut down after it.
-QJsonObject upscalerBenchmark(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
-                              void *getDeviceProcAddr, quint32 family, quint32 queueIndex, int outWidth,
-                              int outHeight, int frames, int dlssModel = 0); // ABI 97: the model of DLSS's runs
-
 // P4 (19 Dec, ABI 79): the upscale step's methods. DLSS (NGX) and FSR (FFX's Vulkan upscaler).
 enum class UpscaleMethod { Dlss = 0, Fsr = 1 };
 constexpr int kUpscaleMethodCount = 2;
@@ -116,14 +100,6 @@ UpscaleHold upscaleDeviceState(UpscaleMethod method, quint64 device, QString *wh
 bool upscaleDeviceRelease(quint64 device);                     // true when NGX was held on it (shut down here)
 // Whether a frame's UpscaleCallScope would be held now (a probe; the frame's decision, SceneUpscale::decide).
 bool upscaleCallsIdle(UpscaleMethod method, bool makes);
-// The harness controls (stage_control): upscale_wait_ready (a request waits for the initialisation: a take's frames
-// are DLSS's from its first, as before ABI 74) and upscale_lift_only (DLSS treated as unavailable: the lift's proof).
-// ABI 89: upscale_refuse_feature (no feature and no context is made: the refusal's proof).
-void setUpscaleWaitReady(bool wait);
-bool upscaleWaitReady();
-void setUpscaleLiftOnly(bool lift);
-bool upscaleLiftOnly();
-void setUpscaleRefuseFeature(bool refuse);
 // The upscale steps' frames, process-wide (lifted: no DLSS that frame; evaluated) and every device's hold. ABI 89: the
 // features and contexts made, and the refusals (the last kUpscaleRefusalsKept with their sizes and reason).
 void noteUpscaleFrame(bool evaluated);

@@ -30,6 +30,7 @@
 #include <QtCore/QHash>
 #include <QtCore/QJsonObject>
 #include <QtCore/QString>
+#include <QtCore/QtEndian>
 
 class QQuickGraphicsConfiguration;
 
@@ -48,6 +49,19 @@ struct PipelineCacheIdentity
 constexpr quint32 kPipelineCacheJobQrhi = 1; // the section of the job thread's QRhi::pipelineCacheData()
 
 using PipelineCacheSections = QHash<quint32, QByteArray>;
+
+// The file's form: magic, format, abi, driver version, vendor, device (6 x 4), the UUID, the backend, the section count
+// (4), the payload's size (8), its MD5 (16).
+constexpr quint32 kPipelineCacheFormat = 1;
+constexpr int kUuidBytes = 16;    // VK_UUID_SIZE
+constexpr int kBackendBytes = 16; // the backend's name, zero padded
+constexpr int kUuidAt = 24;
+constexpr int kBackendAt = kUuidAt + kUuidBytes;
+constexpr int kCountAt = kBackendAt + kBackendBytes;
+inline quint32 u32At(const QByteArray &in, qsizetype at)
+{
+    return qFromLittleEndian<quint32>(in.constData() + at);
+}
 
 // The file's bytes for these sections (sorted by tag). `abi` is the core's (a harness passes another for the control).
 QByteArray encodePipelineCache(const PipelineCacheIdentity &identity, const PipelineCacheSections &sections, quint32 abi);
@@ -98,11 +112,5 @@ QString qtQuickPipelineCacheFile(const QString &directory, const QString &backen
 // set, empty when not), result ("named", or why not), removed_bytes when it was.
 QJsonObject useQtQuickPipelineCacheFile(QQuickGraphicsConfiguration *config, const QString &directory,
                                         const QString &backend, qint64 mostBytes = kPipelineCacheMaxBytes);
-
-// GPU-free (tests/test_native_core_pipeline_cache.py): the format's accept and every refusal, the file's round trip, and
-// two writer threads replacing the file while a reader reads it (never a torn read), in `directory`; then Qt Quick's
-// file named on a fresh QQuickGraphicsConfiguration ("qt_quick": absent, then present, then an unusable directory, each
-// against a configuration left as Qt makes it). One JSON object.
-QByteArray pipelineCacheSelfTestJson(const QString &directory);
 
 } // namespace srpss_core

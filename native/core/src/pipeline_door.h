@@ -96,10 +96,6 @@ constexpr double kLongCompileMs = 100.0;
 QJsonObject pipelineDoorJson();
 
 void setPipelineSalt(quint32 salt);
-
-// GPU-free (tests/test_native_core_pipelines.py), on QRhi's Null backend: each state's and each binding's key with the
-// recipe read back and made a pipeline again, what a device is refused, what the door notes of who asked, the creates in
-// flight, and a module salted with `salt`.
-QJsonObject pipelineDoorSelfTestJson(quint32 salt);
+quint32 pipelineSalt();
 
 } // namespace srpss_core

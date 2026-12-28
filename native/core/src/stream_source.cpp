@@ -444,31 +444,4 @@ qint64 ContentLatch::failed(const LatchKey &key, const QString &error)
     return ++m_failures;
 }
 
-QJsonObject latchSimulationJson(int recordsPerSecond, int seconds, double failsFor)
-{
-    const int rate = qBound(1, recordsPerSecond, 1000);
-    const qint64 records = qint64(rate) * qBound(0, seconds, 3600);
-    const LatchKey key = {};
-    ContentLatch latch;
-    QJsonArray tries;
-    double stands = -1.0;
-    for (qint64 record = 0; record < records && stands < 0.0; ++record) {
-        const double at = double(record) / double(rate);
-        if (latch.latched() && !latch.admit(key, qint64(at * 1e9)))
-            continue;
-        tries.append(at);
-        if (failsFor >= 0.0 && at >= failsFor) {
-            latch.succeeded();
-            stands = at;
-        } else {
-            latch.failed(key, QString());
-        }
-    }
-    return QJsonObject { { QStringLiteral("tries"), tries },
-                         { QStringLiteral("stands_at"), stands },
-                         { QStringLiteral("retry_every"), ContentLatch::kRetryEvery },
-                         { QStringLiteral("retries"), ContentLatch::kRetries },
-                         { QStringLiteral("slow_retry_s"), double(ContentLatch::kSlowRetryNs) / 1e9 } };
-}
-
 } // namespace srpss_core

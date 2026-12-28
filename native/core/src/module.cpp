@@ -34,6 +34,8 @@
 #include "mesh_shader_pass.h"
 #include "mode_content.h"
 #include "mode_schema.h"
+#include "module_harness.h"
+#include "module_shared.h"
 #include "packet_reader.h"
 #include "pipeline_cache.h"
 #include "pipeline_door.h"

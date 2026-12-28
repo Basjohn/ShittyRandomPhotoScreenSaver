@@ -193,25 +193,6 @@ void countStateLost();
 void countCheckReadback(quint32 bytes);
 void countCheckReport();
 
-// Harness controls (each the negative control of one proof; process-wide, the harness's only):
-// - every written binding recorded as a read (QRhi then derives no barrier for the write: read-after-write's control);
-// - consecutive dispatching compute entries recorded in one QRhi compute pass (write-after-read's control);
-// - every compute entry dispatched at every drawn record (the trigger's control: a stateful pass integrates twice);
-// - the content's release skips its storage (the retirement proof's control: counts left above zero).
-void setComputeWriteAsRead(bool on);
-bool computeWriteAsRead();
-void setComputeSinglePass(bool on);
-bool computeSinglePass();
-void setComputeTriggerEveryRecord(bool on);
-bool computeTriggerEveryRecord();
-void setSkipStorageRelease(bool on);
-bool skipStorageRelease();
-
-// ABI 33 (N5.4): the harness's faked device without linear filtering of 32-bit float formats (rgba32f, r32f): the
-// negative control of the linear-filter check below (process-wide, the harness's only).
-void setComputeNoFloat32Linear(bool on);
-bool computeNoFloat32Linear();
-
 // ABI 33 (N5.4): whether this device filters a storage image of `format` with a linear sampler (Vulkan guarantees no
 // linear filtering of 32-bit float formats). On a Vulkan device the core created, its facts read at creation decide
 // (VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT: vulkan_context.h linear_filter_formats); on OpenGL every format

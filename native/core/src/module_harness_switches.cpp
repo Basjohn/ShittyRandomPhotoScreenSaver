@@ -291,8 +291,6 @@ PyObject *stage_control(PyObject *, PyObject *args)
         srpss_core::setDisableDefocusComputeTracking(value);
     else if (control == "skip_defocus_sprites")   // harness (19 Dec): the defocus cost split
         srpss_core::setSkipDefocusSprites(value);
-    else if (control == "defocus_sprites_no_fill") // harness (19 Dec): sprites' vertices without their fill
-        srpss_core::setDefocusSpritesNoFill(value);
     else if (control == "defocus_sprites_uncull") // harness (19 Dec): the sprites' instanced draw, no cull
         srpss_core::setDefocusSpritesUncull(value);
     else if (control == "resolve_every_run")    // harness (21 Dec): every run resolves all that is read (the A/B)
