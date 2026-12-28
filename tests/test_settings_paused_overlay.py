@@ -18,7 +18,7 @@ import pytest
 from engine import renewal_fades
 from engine.renewal_fades import RenewalFades
 from tests._display_manager_doubles import settings_exit_lengths, start_exit_lift
-from engine import display_manager as dm, paused_overlay, settings_input_hold
+from engine import paused_overlay, settings_input_hold
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_MINIMIZED, PAUSE_SAVER, PAUSE_SETTINGS_SESSION, PAUSE_USER
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import REBUILD, frig, two_displays  # noqa: F401  (fixtures)
@@ -267,7 +267,7 @@ def test_a_pause_other_than_the_session_shows_paused_at_once(frig):
 
 def test_a_refusal_after_the_unpark_shows_paused_again_for_the_fallback(frig):
     m = frig
-    m.monkeypatch.setattr(dm.DisplayManager, "finish_live_presence",
+    m.monkeypatch.setattr(type(m.manager.renewal), "finish",
                           lambda self, admitted: (_ for _ in ()).throw(RuntimeError("synthetic")))
     m.rig.open()
     m.rig.drain()

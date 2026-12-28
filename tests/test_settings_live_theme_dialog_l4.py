@@ -38,14 +38,13 @@ def test_a_selection_survives_real_dialog_destruction(dialog_rig, tmp_path, via_
     rig.manager.set("appearance.selected_id", "srpss:first")
     manager = rig.engine.display_manager
     order = []
-    manager.replace_widgets_snapshots = lambda: order.append("snapshot")
-    manager.apply_live_theme_typography = lambda: order.append("typography")
-    manager.apply_live_card_chrome = lambda: order.append("chrome")
-    manager.apply_live_family_appearance = lambda *args, **kwargs: order.append("families")
+    manager.look = SimpleNamespace(
+        take_snapshots=lambda: order.append("snapshot"), apply_typography=lambda: order.append("typography"),
+        apply_chrome=lambda: order.append("chrome"), apply_hud=lambda: None,
+        apply_to_cards=lambda *args, **kwargs: order.append("families"))
     manager.expanded_overlays = SimpleNamespace(publish=lambda: order.append("overlays"))
-    manager.apply_live_hud_presentation = lambda **kwargs: None
-    manager.renew_live_presentation = lambda fade: order.append("renew") or ()      # the close renews every family instead
-    manager.finish_live_presence = lambda admitted: order.append("finish")
+    manager.renewal = SimpleNamespace(renew=lambda fade: bool(order.append("renew")),      # the close renews every family
+                                      finish=lambda has_visualizer: order.append("finish"))
     try:
         rig.open()
         assert get_current_appearance_catalog().entry_by_id("srpss:second") is not None

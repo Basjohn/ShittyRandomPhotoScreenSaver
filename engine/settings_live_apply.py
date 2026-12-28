@@ -17,7 +17,7 @@ Two parts, one owner of each:
 * ``apply_live_appearance``: the one apply the session's close and a layout load call, always with ``renew`` (operator,
   6 Dec: the gentle partial rebuild; ``engine.presentation_renewal``). It swaps in a new widgets snapshot (a fresh projection of the store, never an edit of the
   held one), runs the scene-level stages the plan names
-  (theme typography, chrome, stacking, Interaction Mode), the renewal (``manager.renew_live_presentation``, the
+  (theme typography, chrome, stacking, Interaction Mode), the renewal (``DisplaysRenewal.renew``, the
   Visualizer still parked) and the retained geometry, then the unpark, the presence finish (the Expanded takeover's
   readiness), the Visualizer HUD, the HUD presentation and the transition menu. It returns None when everything applied
   and the reason when anything did not (an exception, a refusing owner): the caller then logs it once and rebuilds.
@@ -465,7 +465,7 @@ RENEWED_FAMILY_LEAVES["system_audio_osd"] = RENEWED_FAMILY_LEAVES["system_audio_
 #: (audit 7 Dec): the renewal retires each instance with its services and admits it from the snapshot. A family on two
 #: or more displays shares one runtime owner per generation (Gmail's sound and query leaves, System Stats' interval and
 #: metrics); the renewal retires on every display before it admits on any, so that owner is built from the snapshot
-#: too (``DisplayManager._reconcile_live_families``). Leaves with no runtime reader are ``INERT_LEAVES``
+#: too (``DisplaysRenewal``). Leaves with no runtime reader are ``INERT_LEAVES``
 #: (``core.settings.session_changes``). Plain data, exact leaves.
 _CARD_SURFACE_LEAVES = frozenset({"bg_color", "bg_opacity", "border_color", "border_opacity", "color", "show_background",
                                   "surface_material"})
@@ -645,12 +645,12 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
     """Apply ``plan`` to the kept generation ``manager``; None on success, else the reason it did not (the caller rebuilds).
 
     ``resume`` unparks the Visualizer: called once, after the scene, family, renewal and geometry entries and before
-    ``finish_live_presence``, the overlays and the HUD (not at all when an earlier stage fails: the caller rebuilds).
+    ``DisplaysRenewal.finish``, the overlays and the HUD (not at all when an earlier stage fails: the caller rebuilds).
 
     ``renew`` (whose fades run around it; the Settings exit, operator 6 Dec: "the gentle partial rebuild ... reinits
     everything but the compositor with a gentle fade in", always, and a layout load; both through
     ``engine.presentation_renewal``): every family instance and the Visualizer are replaced from the
-    snapshot (``manager.renew_live_presentation``), so the plan's family restyle and ``RENEWED_GROUPS`` do not run (a
+    snapshot (``DisplaysRenewal.renew``), so the plan's family restyle and ``RENEWED_GROUPS`` do not run (a
     fresh owner reads them from the store); the scene-level stages do. Without ``renew`` (the per-edit drains while
     Settings is open) the plan never carries ``HELD_FOR_CLOSE_GROUPS`` (held for the close), and a presence change blocks
     the per-edit path altogether (``engine.settings_live_edit``).
@@ -662,46 +662,43 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
     stage = "start"
     try:
         stage = "snapshot"
-        manager.replace_widgets_snapshots()
+        manager.look.take_snapshots()
         if THEME in plan.groups:
             stage = "theme typography"
-            manager.apply_live_theme_typography()
+            manager.look.apply_typography()
         if plan.restyles_scene:
             stage = "scene chrome"
-            manager.apply_live_card_chrome()
+            manager.look.apply_chrome()
         if STACKING in plan.groups:
             stage = "stacking"
-            manager.apply_live_stacking()
+            manager.look.apply_stacking()
         if INTERACTION in plan.groups:
             stage = "interaction mode"
-            manager.apply_live_interaction_mode()
+            manager.look.apply_interaction_mode()
         if plan.restyles_families and renew is None:
             stage = "families"
-            if THEME in plan.groups:
-                manager.apply_live_family_appearance(plan.target_family_ids, theme_changed=True)
-            else:
-                manager.apply_live_family_appearance(plan.target_family_ids)
-        admitted = None
+            manager.look.apply_to_cards(plan.target_family_ids, theme_changed=THEME in plan.groups)
+        has_visualizer = False
         if renew is not None:
             stage = "presentation renewal"
-            admitted = manager.renew_live_presentation(renew)
+            has_visualizer = manager.renewal.renew(renew)
         if GEOMETRY in plan.groups:      # held per edit (``HELD_FOR_CLOSE_GROUPS``): only after the renewal
             stage = "retained geometry"
-            manager.apply_live_geometry()
+            manager.renewal.place()
         stage = "unpark"
         resume()
-        if admitted is not None:
+        if renew is not None:
             stage = "presence after the unpark"
-            manager.finish_live_presence(admitted)
+            manager.renewal.finish(has_visualizer)
         if plan.groups & {VISUALIZER_HUD, THEME}:
             stage = "visualizer hud"
             manager.expanded_overlays.publish()
         if plan.groups & {HUD_INPUT, HUD_DIMMING, HUD_PIXEL_SHIFT, HUD_PAUSE_LOOK, THEME}:
             stage = "hud presentation"
-            manager.apply_live_hud_presentation(refresh_menus=HUD_DIMMING in plan.groups)
-        if plan.groups & {TRANSITION_MENU, MENU_ROWS}:
+            manager.look.apply_hud()
+        if plan.groups & {HUD_DIMMING, TRANSITION_MENU, MENU_ROWS}:      # rows that show what changed
             stage = "context menus"
-            manager.apply_live_context_menus()
+            manager.context_menus.refresh_all()
     except LiveApplyUnavailable as exc:
         return f"{stage}: {exc}"
     except Exception as exc:

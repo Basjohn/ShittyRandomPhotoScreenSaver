@@ -257,7 +257,7 @@ def test_turning_the_visualizer_on_admits_a_fresh_starts_owner_and_keeps_the_gen
 def test_negative_control_an_admission_from_the_session_start_snapshot_leaves_the_visualizer_off(vrig, monkeypatch):
     m = vrig
     _start_off(m)
-    monkeypatch.setattr(type(m.manager), "replace_widgets_snapshots", lambda self: None)
+    monkeypatch.setattr(type(m.manager.look), "take_snapshots", lambda self: None)
     _session(m, True)
     _close(m.rig)
     assert _running(m) is None
@@ -323,15 +323,15 @@ def test_negative_control_a_swallowed_refusal_keeps_the_owner_under_a_store_that
     m = vrig
     owner = _admit_at_start(m)
     _unretirable(owner)
-    real = type(m.manager).renew_live_presentation
+    real = type(m.manager.renewal).renew
 
     def _swallowing(self, fade):
         try:
             return real(self, fade)
         except RuntimeError:
-            return ()
+            return False
 
-    monkeypatch.setattr(type(m.manager), "renew_live_presentation", _swallowing)
+    monkeypatch.setattr(type(m.manager.renewal), "renew", _swallowing)
     _session(m, False)
     _close(m.rig)
     assert m.rig.stops == [] and _running(m) is owner and m.rig.manager.get(_SWITCH) is False
@@ -717,7 +717,7 @@ def test_negative_control_s4e_without_the_finish_the_expanded_display_is_never_e
     _start_off(m)
     events: list = []
     _record_presence_order(m, events)
-    monkeypatch.setattr(type(m.manager), "finish_live_presence", lambda self, admitted: None)
+    monkeypatch.setattr(type(m.manager.renewal), "finish", lambda self, admitted: None)
     _session(m, True)
     _close(m.rig)
     assert "expanded ready" not in events
@@ -739,11 +739,10 @@ def test_negative_control_s4f_a_presence_stage_after_the_unpark_is_seen(vrig, mo
     _start_off(m)
     events: list = []
     _record_presence_order(m, events)
-    manager_type = type(m.manager)
-    real_renew, real_finish = manager_type.renew_live_presentation, manager_type.finish_live_presence
-    monkeypatch.setattr(manager_type, "renew_live_presentation", lambda self, fade: ())
-    monkeypatch.setattr(manager_type, "finish_live_presence",
-                        lambda self, admitted: real_finish(self, real_renew(self, SETTINGS_EXIT)))
+    renewal = type(m.manager.renewal)
+    real_renew, real_finish = renewal.renew, renewal.finish
+    monkeypatch.setattr(renewal, "renew", lambda self, fade: False)
+    monkeypatch.setattr(renewal, "finish", lambda self, _has: real_finish(self, real_renew(self, SETTINGS_EXIT)))
     _session(m, True)
     del events[:]
     _close(m.rig)

@@ -84,7 +84,7 @@ def test_the_dashboard_role_draws_the_same_set_while_minimize_is_parked(frig, mo
     monkeypatch.setattr(m.manager, "_quick_window_policy",
                         lambda: QuickWindowPolicy(role=QuickWindowRole.DASHBOARD_TOOL))
     for unit in m.manager.displays:
-        m.manager._apply_quick_overlay_controls(unit)
+        m.manager.look._apply_hud(unit)
     assert {tuple(root.property("overlayControlIds")) for root in _roots(m)} == {("pause", "settings", "exit")}
 
 
@@ -542,7 +542,7 @@ def test_the_manager_draws_the_themes_own_colour(frig, monkeypatch):
     monkeypatch.setattr(roles, "resolve_widget_visual_color",
                         lambda theme, role, fallback: SimpleNamespace(color=SimpleNamespace(as_tuple=lambda: (9, 8, 7, 200))))
     for unit in m.manager.displays:
-        m.manager._apply_quick_overlay_controls(unit)
+        m.manager.look._apply_hud(unit)
     for root in _roots(m):
         color = root.property("overlayControlColor")
         assert (color.red(), color.green(), color.blue(), color.alpha()) == (9, 8, 7, 200)

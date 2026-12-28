@@ -199,7 +199,7 @@ def test_control_the_geometry_stage_alone_moves_no_owner_the_renewal_places_it(v
     transfers = _record_transfers(m, run=False)
     _visualizer_on(m, other.screen_index)
     m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
-    m.manager.apply_live_geometry()
+    m.manager.renewal.place()
     assert transfers == [] and m.manager._quick_visualizer_owner is owner
     assert m.manager._quick_visualizer_unit is first and first.visualizer_owner is owner
 
@@ -231,7 +231,7 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
                        "spotify_visualizer.visualizers_enabled": True, "spotify_visualizer.mode": "spectrum",
                        "spotify_visualizer.monitor": "ALL", "media.monitor": "ALL"}.items():
         settings.set(f"widgets.{key}", value)
-    m.manager.replace_widgets_snapshots()
+    m.manager.look.take_snapshots()
     unit = m.manager.displays[0]
     engine = _LiveCommitEngine()
     owner = make_visualizer_owner(unit.runtime, initial_mode="spectrum", bar_count=24,

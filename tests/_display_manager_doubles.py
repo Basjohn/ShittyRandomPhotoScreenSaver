@@ -84,13 +84,18 @@ def bare_display_manager(**attributes: Any):
 
     from engine.context_menus import ContextMenus
     from engine.display_manager import DisplayManager
+    from engine.displays_look import DisplaysLook
     from engine.displays_pause import DisplaysPause
+    from engine.displays_renewal import DisplaysRenewal
     from engine.expanded_overlays import ExpandedOverlays
     from engine.expanded_view import ExpandedView
     from engine.hover_edit_glyphs import HoverEditGlyphs
     from engine.image_batch import ImageBatch
     from engine.layout_edit import LayoutEdit
     from engine.layout_slots import LayoutSlots
+    from engine.paused_overlay import PausedOverlay
+    from engine.renewal_fades import RenewalFades
+    from engine.startup_reveal import StartupReveal
     from engine.transition_warmup import TransitionWarmup
     from engine.visualizer_admission import VisualizerAdmission
     from engine.visualizer_change import VisualizerChange
@@ -111,7 +116,9 @@ def bare_display_manager(**attributes: Any):
               "visualizer_edit_frame": VisualizerEditFrame, "visualizer_change": VisualizerChange,
               "visualizer_next_steps": VisualizerNextSteps, "visualizer_admission": VisualizerAdmission,
               "hover_edit_glyphs": HoverEditGlyphs, "expanded_view": ExpandedView, "expanded_overlays": ExpandedOverlays,
-              "layout_edit": LayoutEdit, "context_menus": ContextMenus, "layout_slots": LayoutSlots, "pause": DisplaysPause}
+              "layout_edit": LayoutEdit, "context_menus": ContextMenus, "layout_slots": LayoutSlots, "pause": DisplaysPause,
+              "look": DisplaysLook, "renewal": DisplaysRenewal, "startup_reveal": StartupReveal,
+              "paused_overlay": PausedOverlay, "renewal_fades": RenewalFades}
     for name, owner in owners.items():
         setattr(manager, name, owner(manager))
     manager.monitor_watch = SimpleNamespace(kept_identities=None, stop=lambda: None)      # the real one follows the app

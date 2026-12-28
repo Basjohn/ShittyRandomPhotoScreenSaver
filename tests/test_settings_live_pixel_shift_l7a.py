@@ -1,7 +1,7 @@
 """L7-a: pixel shift no longer takes the full rebuild at the Settings exit. It is the auxiliary controller's, which the
 renewal keeps; its setter is re-callable (an identical configuration neither stops nor restarts the shift timer), so it
 joins the HUD presentation dimming, halo and glow already re-project, in the fresh bind's own order (dimming, pixel
-shift, halo and glow: ``DisplayManager._apply_quick_hud_presentation``, which the fresh bind calls too).
+shift, halo and glow: ``DisplaysLook``, which the fresh bind calls too).
 
 The real display manager (two offscreen displays, never shown) through the real session over a real store, compared
 with a fresh start from the same store. Control: without the entries the close rebuilds.

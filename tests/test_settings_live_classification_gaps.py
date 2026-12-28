@@ -145,13 +145,11 @@ def test_a_deactivated_transition_leaves_the_menu_live_and_the_close_keeps_the_g
 
 
 def test_negative_control_without_the_menu_apply_the_open_sessions_menu_still_offers_it(frig, monkeypatch):
-    from engine.display_manager import DisplayManager
-
     m = frig
     name = _pooled_transition(m.rig.manager)
     rows = _record_menu_rows(m, monkeypatch)
-    monkeypatch.setattr(DisplayManager, "apply_live_context_menus", lambda self: None)
     m.manager.context_menus.refresh_all()
+    monkeypatch.setattr(m.manager.context_menus, "refresh_all", lambda: None)
     m.rig.open()
     _deactivate(m, name)
     assert name in rows[-1]

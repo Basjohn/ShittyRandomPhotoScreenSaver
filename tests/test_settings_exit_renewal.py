@@ -2,7 +2,7 @@
 
 "the gentle partial rebuild after settings exit, which reinits everything but the compositor with a gentle fade in".
 Every kept close, one that changed nothing included, retires every family instance and the Visualizer and admits them
-anew from the store through the L3-a/L3-b owners (``DisplayManager.renew_live_presentation``), while the Visualizer is
+anew from the store through the L3-a/L3-b owners (``engine.displays_renewal``), while the Visualizer is
 still parked; the display windows, wallpaper, transitions, sources and services stay. The start-up reveal gate closes
 on every display before the retirements, so everything renewed is admitted behind it, and after the unpark the exit's
 coordinated reveal (operator, 6 Dec: "co-ordinated like our co-ordinator does our start ups, nice and very gentle")
@@ -572,7 +572,7 @@ def test_a_refused_renewal_leaves_nothing_running_after_the_real_teardown(frig, 
     m.manager.cleanup()
     qtbot.waitUntil(lambda: not m.manager._retiring_quick_units, timeout=3000)
     assert m.manager.displays == [] and not any(p.model.is_active for p in renewed)
-    m.manager.finish_live_presence(())                  # a late presence stage of the refused close
+    m.manager.renewal.finish(False)                  # a late presence stage of the refused close
     assert m.manager.renewal_fades._reveal is None and m.manager.renewal_fades._fade_out is None
 
 
@@ -588,7 +588,7 @@ def test_negative_control_without_the_cleanups_cancel_the_refused_renewals_revea
     m.monkeypatch.setattr(RenewalFades, "end", lambda self: None)
     m.manager.cleanup()
     qtbot.waitUntil(lambda: not m.manager._retiring_quick_units, timeout=3000)
-    m.manager.finish_live_presence(())
+    m.manager.renewal.finish(False)
     reveal = m.manager.renewal_fades._reveal
     assert reveal is not None
     reveal.cancel()
@@ -1061,15 +1061,13 @@ def test_an_engine_not_running_at_the_fade_end_records_the_skip_for_the_next_clo
 
 
 def test_a_refusal_after_the_unpark_parks_again_before_the_logged_rebuild(frig, caplog):
-    from engine.display_manager import DisplayManager
-
     m = frig
     events = _record_order(m)
 
-    def refuse(self, admitted):
+    def refuse(self, has_visualizer):
         raise RuntimeError("synthetic refusal after the unpark")
 
-    m.monkeypatch.setattr(DisplayManager, "finish_live_presence", refuse)
+    m.monkeypatch.setattr(type(m.manager.renewal), "finish", refuse)
     with caplog.at_level(logging.INFO):
         _visit(m)
     assert m.rig.stops == REBUILD and "presence after the unpark: " in caplog.text

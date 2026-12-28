@@ -160,7 +160,7 @@ class _Rig:
             _quick_custom_layout_owner=self.owner, _quick_visualizer_unit=self.view,
             _quick_visualizer_owner=self.visualizer, settings_manager=settings, displays=list(self.units),
             authored_calls=[], published=[], settings_emits=[], _live_quick_units=lambda: self.units,
-            _renewal_fades=SimpleNamespace(is_fading_out=False, is_revealing=False),    # running: Edit is admitted
+            renewal_fades=SimpleNamespace(is_fading_out=False, is_revealing=False),    # running: Edit is admitted
             layout_edit=dict(rest_authored_layout=lambda: host.authored_calls.append(False),
                              resume_authored_layout=lambda: host.authored_calls.append(True)),
             hover_edit_glyphs=dict(refresh_arrows=lambda: None),

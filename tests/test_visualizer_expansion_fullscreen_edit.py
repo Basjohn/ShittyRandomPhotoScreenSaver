@@ -592,7 +592,7 @@ def _manager_host(display, settings):
     host = bare_display_manager(
         _quick_custom_layout_owner=edit.owner, _quick_visualizer_unit=edit.unit, _quick_visualizer_owner=visualizer,
         settings_manager=settings, authored_calls=[], menu_refreshes=[], published=[], settings_emits=[],
-        _renewal_fades=SimpleNamespace(is_fading_out=False, is_revealing=False),        # running: Edit is admitted
+        renewal_fades=SimpleNamespace(is_fading_out=False, is_revealing=False),        # running: Edit is admitted
         layout_edit=dict(rest_authored_layout=lambda: host.authored_calls.append(False),
                          resume_authored_layout=lambda: host.authored_calls.append(True)),
         context_menus=dict(refresh_all=lambda: host.menu_refreshes.append(1)),

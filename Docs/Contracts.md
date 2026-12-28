@@ -69,7 +69,7 @@ it. `tests/test_settings_live_every_leaf_l7a.py` holds every default leaf to "ke
 
 - Every kept exit, a no-change one included, is one partial rebuild (operator, 6 Dec). The compositor (windows,
   wallpaper, transitions, sources, services) stays; every family instance and the Visualizer are retired and admitted
-  fresh from the store while the Visualizer is parked (`DisplayManager.renew_live_presentation`), on every display
+  fresh from the store while the Visualizer is parked (`engine/displays_renewal.py`), on every display
   before any is admitted, so a family's shared runtime owner is built from the store too. It runs behind the start-up
   reveal gate, closed first; after the unpark the coordinator holds, opens every gate behind the PAUSED dim, then lifts
   PAUSED (`engine/renewal_fades.py`, `SETTINGS_EXIT`). The Visualizer never resumes warm.
@@ -971,7 +971,7 @@ GPU pass, source-provider sweep or per-display store; memory is proportional to 
 is bounded by existing ban/source counts. In-flight transitions defer requested advance to the existing completion
 event. Operator-accepted.
 
-Widget interaction glow: `InputSettings` -> `DisplayManager._configure_quick_auxiliary` resolves the shared optional
+Widget interaction glow: `InputSettings` -> `engine/displays_look.py` resolves the shared optional
 colour through `ui.widget_glow_style` (`card.border` inheritance) plus the canonical 0-100% intensity scalar -> existing
 Quick input snapshot/scene-generation gate -> ordinary host -> `OverlayWidget`/`WidgetInteractionGlow`. The input owner
 observes discrete presses without intercepting family actions; the host turns each admitted press into one last-clicked

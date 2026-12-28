@@ -419,7 +419,7 @@ def test_negative_control_mode_only_without_the_table_entry_rebuilds(rrig, monke
 
 def test_negative_control_an_owner_admitted_from_the_session_start_snapshot_differs_from_a_fresh_start(rrig, monkeypatch):
     m = rrig
-    monkeypatch.setattr(type(m.manager), "replace_widgets_snapshots", lambda self: None)
+    monkeypatch.setattr(type(m.manager.look), "take_snapshots", lambda self: None)
     _mode_only_close(m)
     with pytest.raises(AssertionError):
         _assert_the_renewed_owner_runs_a_fresh_start(m, m.target)
@@ -450,7 +450,7 @@ def test_a_mode_change_with_edits_of_that_mode_runs_the_edited_values(rrig):
 
 def test_negative_control_an_owner_built_from_the_session_start_misses_the_edits(rrig, monkeypatch):
     m = rrig
-    monkeypatch.setattr(type(m.manager), "replace_widgets_snapshots", lambda self: None)
+    monkeypatch.setattr(type(m.manager.look), "take_snapshots", lambda self: None)
     _mode_and_values_close(m)
     with pytest.raises(AssertionError):
         _assert_the_renewed_owner_runs_a_fresh_start(m, m.target)

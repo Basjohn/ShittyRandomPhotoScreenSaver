@@ -65,7 +65,7 @@ class VisualizerAdmission:
     def admit(self, units: Sequence[QuickDisplayUnit], *, renewed: bool = False) -> bool:
         """Give it the display its route names, while that takes part. A display that is away gets it once a change of
         the monitors brings it back: nothing waits for it and no other display stands in. ``renewed``: a renewal's (the
-        Settings exit, a layout load), where ``finish_live_presence`` asks for the expanded view later and no monitor
+        Settings exit, a layout load), where ``DisplaysRenewal.finish`` asks for the expanded view later and no monitor
         is bound (a start binds them before its snapshot)."""
         manager = self._live()
         if manager._quick_visualizer_owner is not None:

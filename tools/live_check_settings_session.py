@@ -2057,7 +2057,7 @@ def _product_growth(censuses) -> dict:
 
 def _collection_behind_closed_gates(event: dict, cycles) -> bool:
     """The kept close's collection ran after its exit fade-out ended and before its exit reveal started (``resume`` in
-    ``engine/settings_session.py``, then ``finish_live_presence``), so a GUI pause there shows nothing. False without
+    ``engine/settings_session.py``, then ``DisplaysRenewal.finish``), so a GUI pause there shows nothing. False without
     both edges (no fade-out, an older state file): the shown limit applies."""
     start, end = event.get("perf_ns"), event.get("end_perf_ns")
     if start is None or end is None:

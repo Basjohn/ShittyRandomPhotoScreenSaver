@@ -1,7 +1,7 @@
 """L2-b, the REAL bodies of the display manager's live entries, over a real offscreen manager with two displays.
 
-The close-path tests fake the manager; these run `apply_live_card_chrome`,
-`apply_live_family_appearance`, `apply_live_hud_presentation` and `ExpandedOverlays.publish` as written. Two Quick units are built from the one offscreen screen (the suite's
+The close-path tests fake the manager; these run `DisplaysLook` and
+`ExpandedOverlays.publish` as written. Two Quick units are built from the one offscreen screen (the suite's
 screen list is widened to two entries, the way the cutover tests build units); a widget is retired on one of them to
 get "bound on one display only". Values are moved from the canonical defaults, never pinned.
 """
@@ -87,10 +87,10 @@ def test_the_family_apply_runs_on_every_display_and_follows_the_store(two_displa
     manager = two_displays
     plan = _plan_for(settings_manager, "widgets.clock", "bg_color", _moved_colour("widgets.clock.bg_color"))
     assert {"clock", "clock2", "clock3"} <= set(plan.target_family_ids)
-    manager.replace_widgets_snapshots()
+    manager.look.take_snapshots()
     before = {(i, w): unit.presenter.presentation_for_widget_id(w).model.config
               for i, unit in enumerate(manager.displays) for w in ("clock", "clock2")}
-    assert manager.apply_live_family_appearance(plan.target_family_ids) >= 2 * 2          # clock and clock2, both displays
+    assert manager.look.apply_to_cards(plan.target_family_ids) >= 2 * 2          # clock and clock2, both displays
     for (i, widget_id), old in before.items():
         # the inheriting secondary moved with its base, on each display
         assert manager.displays[i].presenter.presentation_for_widget_id(widget_id).model.config != old, (i, widget_id)
@@ -103,9 +103,9 @@ def test_a_widget_bound_on_one_display_only_is_applied_where_it_is_and_skipped_e
     assert "reddit2" in first.presenter.bound_widget_ids and "reddit2" not in second.presenter.bound_widget_ids
     plan = _plan_for(settings_manager, "widgets.reddit", "bg_color", _moved_colour("widgets.reddit.bg_color"))
     assert "reddit2" in plan.target_family_ids
-    manager.replace_widgets_snapshots()
+    manager.look.take_snapshots()
     stale = [u.presenter.presentation_for_widget_id("reddit").model.config for u in manager.displays]
-    manager.apply_live_family_appearance(plan.target_family_ids)         # no error for the display that has no reddit2
+    manager.look.apply_to_cards(plan.target_family_ids)         # no error for the display that has no reddit2
     for unit, old in zip(manager.displays, stale):
         assert unit.presenter.presentation_for_widget_id("reddit").model.config != old
     assert second.presenter.presentation_for_widget_id("reddit2") is None
@@ -123,9 +123,9 @@ def test_a_global_apply_over_a_bound_family_without_an_entry_is_refused_and_touc
     models = {u: u.presenter.presentation_for_widget_id("clock").model for u in manager.displays}
     styles = {u: m.style for u, m in models.items()}
     settings_manager.set("widgets.global.widget_opacity_adjust", 0.2)
-    manager.replace_widgets_snapshots()
+    manager.look.take_snapshots()
     with pytest.raises(LiveApplyUnavailable):
-        manager.apply_live_family_appearance(None)
+        manager.look.apply_to_cards(None)
     assert all(models[u].style == styles[u] for u in models)
 
 
@@ -135,16 +135,16 @@ def test_the_card_chrome_follows_the_snapshot_on_every_live_display_and_a_refusi
     manager = two_displays
     material = next(m for m in SURFACE_MATERIALS if m not in {NORMAL, "inherit", "theme"})
     settings_manager.set("widgets.global.surface_material", material)
-    manager.replace_widgets_snapshots()
-    manager.apply_live_card_chrome()
+    manager.look.take_snapshots()
+    manager.look.apply_chrome()
     for unit in manager.displays:
         assert unit.runtime.scene_controller._scene_root.property("contextMenuSurfaceMaterial") == material
     settings_manager.set("widgets.global.surface_material", NORMAL)
-    manager.replace_widgets_snapshots()
+    manager.look.take_snapshots()
     monkeypatch.setattr(manager.displays[1].runtime.scene_controller, "apply_context_menu_shadow_style",
                         lambda _value: False)
     with pytest.raises(RuntimeError):
-        manager.apply_live_card_chrome()
+        manager.look.apply_chrome()
 
 
 def test_a_display_removed_during_the_session_is_skipped_by_every_apply(two_displays, settings_manager, monkeypatch):
@@ -158,13 +158,13 @@ def test_a_display_removed_during_the_session_is_skipped_by_every_apply(two_disp
                         lambda _v: calls.append("scene") or True)
     monkeypatch.setattr(victim.runtime.auxiliary_controller, "set_dimming", lambda *a: calls.append("hud") or True)
     settings_manager.set("accessibility.dimming.enabled", True)
-    manager.replace_widgets_snapshots()
+    manager.look.take_snapshots()
     with monkeypatch.context() as scoped:
         scoped.setattr(QuickDisplayUnit, "is_retired", property(lambda unit: unit is victim))
         assert manager._live_quick_units() == (first,)
-        manager.apply_live_card_chrome()
-        manager.apply_live_hud_presentation()
-        applied_here = manager.apply_live_family_appearance(None)
+        manager.look.apply_chrome()
+        manager.look.apply_hud()
+        applied_here = manager.look.apply_to_cards(None)
     assert calls == []
     assert isinstance(applied_here, int)
     assert first.runtime.auxiliary_controller.state.dimming_enabled is True
@@ -180,17 +180,18 @@ def test_the_hud_apply_follows_the_store_and_a_dimming_change_refreshes_the_menu
     assert [checked(u) for u in manager.displays] == [initial, initial]
     settings_manager.set("accessibility.dimming.enabled", not initial)
     settings_manager.set("accessibility.dimming.opacity", 40)
-    manager.apply_live_hud_presentation()                                    # no refresh asked: the menu is still stale
+    manager.look.apply_hud()                                                 # the menus are asked on their own
     for unit in manager.displays:
         state = unit.runtime.auxiliary_controller.state
         assert state.dimming_enabled is (not initial) and state.dimming_opacity == pytest.approx(0.4)
     assert [checked(u) for u in manager.displays] == [initial, initial]
-    manager.apply_live_hud_presentation(refresh_menus=True)
+    plan = live.LiveApplyPlan(frozenset({live.HUD_DIMMING}), frozenset(), ())
+    assert live.apply_live_appearance(manager, plan, lambda: None) is None
     assert [checked(u) for u in manager.displays] == [not initial, not initial]
 
 
 def test_a_fresh_binds_auxiliary_order_is_the_original(two_displays, monkeypatch):
-    """The split of `_configure_quick_auxiliary` leaves a fresh bind's order as it was on main: dimming, pixel shift,
+    """`DisplaysLook.configure` keeps a fresh bind's order: dimming, pixel shift,
     halo, glow, then the card chrome."""
     manager = two_displays
     unit = manager.displays[0]
@@ -200,9 +201,9 @@ def test_a_fresh_binds_auxiliary_order_is_the_original(two_displays, monkeypatch
     monkeypatch.setattr(auxiliary, "configure_pixel_shift", lambda *a: seen.append("pixel_shift") or True)
     monkeypatch.setattr(auxiliary, "set_halo_shape", lambda *a: seen.append("halo") or True)
     monkeypatch.setattr(unit.runtime.input_controller, "configure_widget_glow", lambda **k: seen.append("glow") or True)
-    monkeypatch.setattr(manager, "_apply_quick_card_chrome", lambda u: seen.append("chrome") or [])
-    manager._configure_quick_auxiliary(unit)
-    assert seen == ["dimming", "pixel_shift", "halo", "glow", "chrome"]      # `git show main:engine/display_manager.py`
+    monkeypatch.setattr(manager.look, "_apply_chrome", lambda u: seen.append("chrome") or [])
+    manager.look.configure(unit)
+    assert seen == ["dimming", "pixel_shift", "halo", "glow", "chrome"]
 
 
 # --- the Visualizer: activation, completion, overlays ----------------------------------------------------------------------

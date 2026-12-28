@@ -18,7 +18,7 @@ from core.settings.session_changes import ABSENT
 from engine import settings_live_apply as live
 from engine import settings_session as s
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (the journal tests' rig fixture)
-from tests._display_manager_doubles import paused_edges
+from tests._display_manager_doubles import bare_display_manager, paused_edges
 
 
 # --- the classifier ----------------------------------------------------------------------------------------------------
@@ -138,9 +138,9 @@ def test_the_applier_reads_groups_never_key_names(monkeypatch):
     assert plan is not None and plan.groups == {live.CHROME}, why
     calls: list[str] = []
     manager = SimpleNamespace(
-        replace_widgets_snapshots=lambda: calls.append("snapshot"),
-        apply_live_card_chrome=lambda: calls.append("chrome"),
-        apply_live_family_appearance=lambda ids=None: calls.append("families"))
+        look=SimpleNamespace(take_snapshots=lambda: calls.append("snapshot"),
+                             apply_chrome=lambda: calls.append("chrome"),
+                             apply_to_cards=lambda ids=None, theme_changed=False: calls.append("families")))
     assert live.apply_live_appearance(manager, plan, lambda: calls.append("resume")) is None
     assert calls == ["snapshot", "chrome", "families", "resume"]
 
@@ -163,17 +163,16 @@ def live_rig(rig):  # noqa: F811
     """The journal rig with a display manager that records the ORDER of everything the close asks of it."""
     order: list[str] = []
     manager = rig.engine.display_manager
-    manager.replace_widgets_snapshots = lambda: order.append("snapshot")
-    manager.apply_live_card_chrome = lambda: order.append("chrome")
-    manager.apply_live_family_appearance = lambda ids=None, **kw: order.append(("families", None if ids is None else sorted(ids)))
-    manager.apply_live_theme_typography = lambda: order.append("typography")
+    manager.look = SimpleNamespace(
+        take_snapshots=lambda: order.append("snapshot"), apply_chrome=lambda: order.append("chrome"),
+        apply_typography=lambda: order.append("typography"), apply_hud=lambda: order.append("hud"),
+        apply_to_cards=lambda ids=None, **kw: order.append(("families", None if ids is None else sorted(ids))))
     # The kept close is the gentle partial rebuild: the renewal replaces every family instance and the Visualizer from
     # the store, so no restyle, activation or mode request is issued for them; `finish` follows the unpark.
-    manager.renew_live_presentation = lambda fade: order.append("renew") or ()
-    manager.finish_live_presence = lambda admitted: order.append("finish")
+    manager.renewal = SimpleNamespace(renew=lambda fade: bool(order.append("renew")),
+                                      finish=lambda has_visualizer: order.append("finish"))
     manager.expanded_overlays = SimpleNamespace(publish=lambda: order.append("overlays"))
-    manager.apply_live_hud_presentation = lambda refresh_menus=False: order.append(("hud", refresh_menus))
-    manager.apply_live_context_menus = lambda: order.append("menus")
+    manager.context_menus = SimpleNamespace(refresh_all=lambda: order.append("menus"))
     manager.pause.apply_pause_state = paused_edges(
         lambda on: order.append("park" if on else "unpark") or rig.park.append(bool(on)) or True)
     rig.order = order
@@ -209,7 +208,7 @@ def test_an_appearance_only_session_keeps_the_generation_and_applies_in_order(li
     _close(rig)
     assert rig.stops == [] and rig.engine.display_manager is manager        # the same generation, never stopped
     # The renewal replaces the families (no restyle stage); the scene stages still run before it; dimming: menus refresh.
-    assert rig.order == ["park", "snapshot", "chrome", "renew", "unpark", "finish", ("hud", True)]
+    assert rig.order == ["park", "snapshot", "chrome", "renew", "unpark", "finish", "hud", "menus"]
     assert rig.engine._settings_session is None and rig.engine._settings_dialog_active is False
 
 
@@ -234,7 +233,7 @@ def test_a_visualizer_look_edit_is_carried_by_the_renewal_and_issues_no_activati
     rig.manager.set("input.halo_shape", "synth")
     _close(rig)
     assert rig.stops == []
-    assert rig.order == ["park", "snapshot", "renew", "unpark", "finish", "overlays", ("hud", False)]
+    assert rig.order == ["park", "snapshot", "renew", "unpark", "finish", "overlays", "hud"]
 
 
 def test_a_halo_only_session_does_not_refresh_menus(live_rig):
@@ -242,7 +241,7 @@ def test_a_halo_only_session_does_not_refresh_menus(live_rig):
     rig.open()
     rig.manager.set("input.halo_shape", "synth")
     _close(rig)
-    assert rig.order == ["park", "snapshot", "renew", "unpark", "finish", ("hud", False)]
+    assert rig.order == ["park", "snapshot", "renew", "unpark", "finish", "hud"]
 
 
 def test_an_unknown_key_rebuilds_and_nothing_is_applied(live_rig):
@@ -373,11 +372,10 @@ def test_an_apply_failure_rebuilds_and_is_logged_once(live_rig, caplog, monkeypa
     elif where == "overlays":
         manager.expanded_overlays.publish = boom
     else:
-        attribute = {"snapshot": "replace_widgets_snapshots", "chrome": "apply_live_card_chrome",
-                     "renewal": "renew_live_presentation", "finish": "finish_live_presence",
-                     "hud": "apply_live_hud_presentation",
-                     "menus": "apply_live_context_menus"}[where]
-        setattr(manager, attribute, boom)
+        owner, part = {"snapshot": (manager.look, "take_snapshots"), "chrome": (manager.look, "apply_chrome"),
+                       "renewal": (manager.renewal, "renew"), "finish": (manager.renewal, "finish"),
+                       "hud": (manager.look, "apply_hud"), "menus": (manager.context_menus, "refresh_all")}[where]
+        setattr(owner, part, boom)
     rig.open()
     _every_close_stage_edits(rig)
     with caplog.at_level("INFO"):
@@ -653,38 +651,34 @@ def test_every_family_of_a_global_apply_is_checked_before_the_first_is_touched(q
 
 @pytest.mark.qt
 def test_the_scene_chrome_entries_follow_the_new_snapshot(qt_app):
-    """`DisplayManager._apply_quick_card_chrome` over a real scene: the menu and Visualizer frame material follow."""
-    from engine.display_manager import DisplayManager
+    """`DisplaysLook` over a real scene: the menu and Visualizer frame material follow."""
     from rendering.quick.widgets.surface_material import SURFACE_MATERIALS, NORMAL
     from tests.test_qtquick_family_binder import _make_runtime
     runtime, factory = _make_runtime(qt_app, 905)
     try:
         material = next(m for m in SURFACE_MATERIALS if m not in {NORMAL, "inherit", "theme"})
-        manager = DisplayManager.__new__(DisplayManager)
-        manager._shadow_values_snapshot = _shadows()
+        manager = bare_display_manager(_shadow_values_snapshot=_shadows())
         unit = SimpleNamespace(runtime=runtime)
         manager._widgets_config_snapshot = {"global": {"surface_material": NORMAL}}
-        assert manager._apply_quick_card_chrome(unit) and all(manager._apply_quick_card_chrome(unit))
+        assert manager.look._apply_chrome(unit) and all(manager.look._apply_chrome(unit))
         root = runtime.scene_controller._scene_root
         manager._widgets_config_snapshot = {"global": {"surface_material": material}}
-        assert all(manager._apply_quick_card_chrome(unit))
+        assert all(manager.look._apply_chrome(unit))
         assert root.property("contextMenuSurfaceMaterial") == material
         manager._widgets_config_snapshot = {"global": {"surface_material": NORMAL}}
-        assert all(manager._apply_quick_card_chrome(unit))
+        assert all(manager.look._apply_chrome(unit))
         assert root.property("contextMenuSurfaceMaterial") == NORMAL
     finally:
         _close_runtime(qt_app, runtime, factory)
 
 
 def test_the_manager_replaces_its_snapshot_and_never_edits_the_held_one(settings_manager):
-    from engine.display_manager import DisplayManager
-    manager = DisplayManager.__new__(DisplayManager)
-    manager.settings_manager = settings_manager
+    manager = bare_display_manager(settings_manager=settings_manager)
     held = {"global": {"widget_opacity_adjust": 0.0}}
     manager._widgets_config_snapshot = held
     manager._shadow_values_snapshot = {}
     settings_manager.set("widgets.global.widget_opacity_adjust", 0.3)
-    manager.replace_widgets_snapshots()
+    manager.look.take_snapshots()
     assert manager._widgets_config_snapshot is not held
     assert held == {"global": {"widget_opacity_adjust": 0.0}}
     assert manager._widgets_config_snapshot["global"]["widget_opacity_adjust"] == 0.3

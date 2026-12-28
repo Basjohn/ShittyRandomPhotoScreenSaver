@@ -42,8 +42,8 @@ def _renew(rig, settings, **media):
     """What the end of a Settings session does to the running displays, after *media* was changed in it."""
     for leaf, value in media.items():
         settings.set(f"widgets.media.{leaf}", value)
-    rig.manager.replace_widgets_snapshots()
-    rig.manager.renew_live_presentation(SETTINGS_EXIT)
+    rig.manager.look.take_snapshots()
+    rig.manager.renewal.renew(SETTINGS_EXIT)
 
 
 @pytest.mark.parametrize("card", ["ALL", None], ids=["with_a_card", "without_a_card"])
@@ -212,8 +212,8 @@ def test_with_the_media_family_off_there_is_neither_a_visualizer_nor_a_runtime(s
     rig = stage(card=None)
     rig.say(_track(PLAYING))
     settings_manager.set("widgets.family_activation.media", False)
-    rig.manager.replace_widgets_snapshots()
-    rig.manager.renew_live_presentation(SETTINGS_EXIT)
+    rig.manager.look.take_snapshots()
+    rig.manager.renewal.renew(SETTINGS_EXIT)
     assert rig.owner is None and shared_media_owner_count() == 0
 
 

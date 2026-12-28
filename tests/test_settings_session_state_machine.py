@@ -150,9 +150,9 @@ class _Rig:
             # R-279: the display windows' band edge (out of the topmost band while the session's windows are held).
             set_settings_session_lowered=lambda on: rig.calls.append(("band", bool(on))) or 1,
             # The kept close is the gentle partial rebuild: a snapshot, the renewal, the unpark, then finish.
-            replace_widgets_snapshots=lambda: rig.stages.append("snapshot"),
-            renew_live_presentation=lambda fade: rig.stages.append("renew") or (),
-            finish_live_presence=lambda admitted: rig.stages.append("finish"))
+            look=SimpleNamespace(take_snapshots=lambda: rig.stages.append("snapshot")),
+            renewal=SimpleNamespace(renew=lambda fade: bool(rig.stages.append("renew")),
+                                    finish=lambda has_visualizer: rig.stages.append("finish")))
         policy = SimpleNamespace(
             thaw_for_runtime_retirement=lambda: rig.stages.append("thaw") or True,
             collect_renewed_generation=lambda: rig.stages.append("collect") or setattr(

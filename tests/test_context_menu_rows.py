@@ -362,11 +362,11 @@ def test_a_row_turned_off_in_settings_leaves_every_menu_and_the_close_keeps_the_
     _close(m.rig)
     assert m.rig.stops == []                                                              # no rebuild for it
     # A write of the value already stored is no change: no menu is composed for it.
-    from engine import context_menus
+    from engine.context_menus import rows
 
     composed = []
-    real = context_menus.build_quick_context_menu_entries
-    monkeypatch.setattr(context_menus, "build_quick_context_menu_entries",
+    real = rows.build_quick_context_menu_entries
+    monkeypatch.setattr(rows, "build_quick_context_menu_entries",
                         lambda **facts: composed.append(True) or real(**facts))
     m.rig.manager.set(HIDDEN_ROWS_KEY, ["images"])
     _deliver()

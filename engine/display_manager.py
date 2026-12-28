@@ -19,7 +19,9 @@ from core.resources.manager import ResourceManager
 from core.settings.default_contract import require_canonical_default
 from engine.clock_mode import store_clock_mode
 from engine.context_menus import ContextMenus
+from engine.displays_look import DisplaysLook
 from engine.displays_pause import DisplaysPause
+from engine.displays_renewal import DisplaysRenewal
 from engine.edit_state import takeover_coordinator
 from engine.expanded_overlays import ExpandedOverlays
 from engine.expanded_view import ExpandedView
@@ -30,7 +32,7 @@ from engine.monitor_watch import MonitorWatch
 from engine.layout_edit import LayoutEdit
 from engine.link_routes import leave_after_link, open_page, open_steam, while_current
 from engine.paused_overlay import PausedOverlay
-from engine.renewal_fades import RenewalFade, RenewalFades
+from engine.renewal_fades import RenewalFades
 from engine.startup_reveal import StartupReveal
 from engine.transition_warmup import TransitionWarmup
 from engine.visualizer_admission import VisualizerAdmission
@@ -105,12 +107,9 @@ class DisplayManager(QObject):
     minimize_requested = Signal()
     # An open Settings session's display windows out of the topmost band (set_settings_session_lowered, R-279).
     _settings_session_lowered = False
-    _renewal_fades: RenewalFades | None = None      # the fades around a renewal (``renewal_fades``)
     # The stored widgets (frozen) the displays still show while a layout load's write waits to reach them; None: they
     # show the store (``engine.layout_load``).
     layout_shown: Mapping[str, Any] | None = None
-    _paused_overlay: PausedOverlay | None = None    # what a pause looks like (``paused_overlay``)
-    _startup_reveal: StartupReveal | None = None    # how the displays come up (``startup_reveal``)
     settings_target_requested = Signal(str)  # runtime widget -> semantic Settings target
     # The exact DisplayManager identity is a pointer-width Python integer.
     custom_layout_reload_requested = Signal(str, int, object)
@@ -119,7 +118,6 @@ class DisplayManager(QObject):
     def __init__(
         self,
         display_mode: DisplayMode = DisplayMode.FILL,
-        same_image_mode: bool = True,
         settings_manager=None,
         resource_manager: ResourceManager | None = None,
         thread_manager=None,
@@ -131,7 +129,6 @@ class DisplayManager(QObject):
         
         Args:
             display_mode: Display mode for all screens
-            same_image_mode: True = same image on all screens, False = different images
             settings_manager: SettingsManager for widget configuration
         """
         super().__init__()
@@ -149,7 +146,6 @@ class DisplayManager(QObject):
         self._retired = False
         
         self.display_mode = display_mode
-        self.same_image_mode = same_image_mode
         self.settings_manager = settings_manager
         self._resource_manager: ResourceManager | None = (
             resource_manager or ResourceManager.get_or_create_app_shared()
@@ -200,6 +196,9 @@ class DisplayManager(QObject):
         self.expanded_view, self.expanded_overlays = ExpandedView(self), ExpandedOverlays(self)
         self.hover_edit_glyphs = HoverEditGlyphs(self)
         self.context_menus, self.layout_slots, self.pause = ContextMenus(self), LayoutSlots(self), DisplaysPause(self)
+        self.look, self.renewal = DisplaysLook(self), DisplaysRenewal(self)
+        self.startup_reveal, self.paused_overlay = StartupReveal(self), PausedOverlay(self)
+        self.renewal_fades = RenewalFades(self)
         # Plan 1D.12 C: the Visualizer modes whose 3D control hint has played. The engine hands each generation its
         # session's one set (set_control_hint_memory); this default serves a manager used alone.
         self._control_hint_shown_modes: set[str] = set()
@@ -207,7 +206,7 @@ class DisplayManager(QObject):
         
         self.monitor_watch = MonitorWatch(self)
         
-        logger.info("DisplayManager initialized (mode=%s, same_image=%s)" % (display_mode, same_image_mode))
+        logger.info("DisplayManager initialized (mode=%s)", display_mode)
 
     def track_runtime_signal_connection(
         self,
@@ -293,27 +292,6 @@ class DisplayManager(QObject):
             always_on_top=always_on_top,
         )
 
-    def _interaction_mode_enabled(self) -> bool:
-        from core.product import effective_interaction_mode
-
-        manager = self.settings_manager
-        return effective_interaction_mode(manager is not None and manager.get_bool("input.interaction_mode"))
-
-    def _set_quick_interaction_mode_enabled(self, enabled: bool) -> None:
-        """Push one Settings/context-menu interaction change to live Quick inputs."""
-
-        normalized = bool(enabled)
-        for display in tuple(self.displays):
-            if not isinstance(display, QuickDisplayUnit) or display.is_retired:
-                continue
-            try:
-                display.runtime.input_controller.set_interaction_mode_enabled(
-                    normalized
-                )
-            except RuntimeError:
-                # A replacement generation can retire between snapshot and push.
-                continue
-
     def _quick_custom_layout_active(self) -> bool:
         # Edit's own keys (undo, lock, Save/Cancel) belong to Edit, never to a direct gesture.
         return bool(self._quick_custom_layout_owner.is_editing)
@@ -334,283 +312,6 @@ class DisplayManager(QObject):
             callback(*values)
 
         self._route_quick_visualizer_input(unit, touched, *args)
-
-    def _configure_quick_auxiliary(self, unit: QuickDisplayUnit) -> None:
-        """Apply canonical generation-scoped auxiliary state once before show."""
-
-        if self.settings_manager is None:
-            return
-        # The fresh-bind order, unchanged by the live entries' extraction: dimming, pixel shift, halo and glow, chrome.
-        self._apply_quick_hud_presentation(unit)
-        self._apply_quick_card_chrome(unit)
-
-    def _apply_quick_hud_presentation(self, unit: QuickDisplayUnit) -> list[bool]:
-        """Dimming, pixel shift, halo shape, widget glow and the PAUSED look from the store (one display), in the fresh bind's order.
-        Re-callable: the controllers' setters compare before they publish, and an identical pixel-shift configuration
-        neither stops nor restarts its timer. Returns each setter's answer, the PAUSED look's included (False: a closed
-        admission, not applied)."""
-
-        return (self._apply_quick_dimming(unit) + self._apply_quick_pixel_shift(unit)
-                + self._apply_quick_halo_and_glow(unit) + self.paused_overlay.apply_look(unit)
-                + self._apply_quick_overlay_controls(unit))
-
-    def _apply_quick_overlay_controls(self, unit: QuickDisplayUnit) -> list[bool]:
-        """The overlay control glyphs on one display (Pause_Controls_and_Hidden_Work decisions 6 and 7): the product's
-        set (the display window policy's role), their tooltips and the active Widget Theme's ``overlay.control.glyph``
-        colour, and whether they are held back (``DisplaysPause.glyphs_refused``). Re-callable."""
-        from rendering.quick.display_look import apply_overlay_controls
-
-        controller = unit.runtime.scene_controller
-        applied = [apply_overlay_controls(controller, self._quick_window_policy().role)]
-        controller.set_overlay_controls_held(self.pause.glyphs_refused)
-        controller.set_hover_edit_held(self.layout_edit.refused)
-        return applied
-
-    def _apply_quick_pixel_shift(self, unit: QuickDisplayUnit) -> list[bool]:
-        settings = self.settings_manager
-        if settings is None:
-            return []
-        try:
-            rate = int(settings.get("accessibility.pixel_shift.rate"))
-        except (TypeError, ValueError):
-            from core.settings.default_contract import require_canonical_default
-
-            rate = int(require_canonical_default("accessibility.pixel_shift.rate", settings.get_application_name()))
-        return [unit.runtime.auxiliary_controller.configure_pixel_shift(
-            settings.get_bool("accessibility.pixel_shift.enabled"), rate)]
-
-    def _apply_quick_dimming(self, unit: QuickDisplayUnit) -> list[bool]:
-        settings, key = self.settings_manager, "accessibility.dimming.opacity"
-        if settings is None:
-            return []
-        try:
-            percent = max(10, min(90, int(settings.get(key))))
-        except (TypeError, ValueError):
-            percent = int(require_canonical_default(key, settings.get_application_name()))
-        answer = unit.runtime.auxiliary_controller.set_dimming(
-            settings.get_bool("accessibility.dimming.enabled"), percent / 100.0)
-        return [bool(answer) if isinstance(answer, bool) else True]
-
-    def apply_live_dimming(self) -> None:
-        for unit in self._live_quick_units():
-            self._apply_quick_dimming(unit)
-
-    def _apply_quick_halo_and_glow(self, unit: QuickDisplayUnit) -> list[bool]:
-        settings = self.settings_manager
-        if settings is None:
-            return []
-        from rendering.quick.display_look import apply_halo_and_glow
-
-        return apply_halo_and_glow(unit.runtime, settings)
-
-    def _apply_quick_card_chrome(self, unit: QuickDisplayUnit) -> list[bool]:
-        """The context menu's shadow, palette and surface material and the Visualizer's frame material from this
-        generation's snapshots (one display). The scene entries compare before they set. Returns each entry's answer."""
-
-        from rendering.quick.display_look import apply_card_chrome
-
-        return apply_card_chrome(unit.runtime.scene_controller, self._widgets_config_snapshot,
-                                 self._shadow_values_snapshot)
-
-    # Live appearance apply (L2-b): the Settings session's close hands the kept generation a new snapshot --------------
-    def replace_widgets_snapshots(self) -> None:
-        """Replace the widgets snapshot and the shadow values with a new projection of the store (never an in-place
-        edit of the held one: the geometry resolvers and the Visualizer binding read the attribute on every call)."""
-
-        from core.settings.models import ShadowSettings
-
-        settings = self.settings_manager
-        if settings is None:
-            raise RuntimeError("no Settings authority to project a new snapshot from")
-        self._widgets_config_snapshot = settings.get_widgets_map()
-        self._shadow_values_snapshot = asdict(ShadowSettings.from_settings(settings))
-
-    def apply_live_card_chrome(self) -> None:
-        """Re-project the menu and Visualizer frame chrome on every display. Raises when a scene refuses."""
-
-        for unit in self._live_quick_units():
-            if False in self._apply_quick_card_chrome(unit):
-                raise RuntimeError("a scene refused the card chrome (its admission is closed)")
-        owner = self._quick_visualizer_owner
-        if owner is not None and not owner.is_retired:
-            from widgets.spotify_visualizer.visualizer_host_binding import resolve_visualizer_card_shadow_kwargs
-
-            owner.apply_card_chrome(resolve_visualizer_card_shadow_kwargs(
-                self._widgets_config_snapshot, self._shadow_values_snapshot))
-
-    def apply_live_theme_typography(self) -> None:
-        """Commit shared Quick text inputs at the close; geometry keeps its existing signal owner."""
-        for unit in self._live_quick_units():
-            unit.runtime.scene_controller.apply_widget_theme_typography()
-
-    def apply_live_family_appearance(self, widget_ids=None, *, theme_changed: bool = False) -> int:
-        """Present every display's bound families with the current snapshots (``widget_ids``: only those; None: all).
-        Raises ``LiveApplyUnavailable`` (family_binder) when a family cannot be presented faithfully. Returns the count."""
-
-        applied = 0
-        for unit in self._live_quick_units():
-            if theme_changed:
-                applied += len(unit.presenter.apply_live_appearance(
-                    self._widgets_config_snapshot, self._shadow_values_snapshot, widget_ids, theme_changed=True))
-            else:
-                applied += len(unit.presenter.apply_live_appearance(
-                    self._widgets_config_snapshot, self._shadow_values_snapshot, widget_ids))
-        return applied
-
-    def apply_live_hud_presentation(self, refresh_menus: bool = False) -> None:
-        """Re-project dimming, pixel shift, halo and widget glow on every display. The controllers' setters answer "changed", not
-        "applied", so only an exception (a refused value) is a failure here. ``refresh_menus``: the context menus show
-        the dimming check, so a dimming change refreshes them as the menu's own toggle does."""
-
-        for unit in self._live_quick_units():
-            self._apply_quick_hud_presentation(unit)
-        if refresh_menus:
-            self.context_menus.refresh_all()
-
-    def apply_live_stacking(self) -> None:
-        """L7-a: the stacking switch from the current widgets snapshot (as a bind reads it) on every live display's
-        presenter (``QuickDisplayPresenter.set_stacking_enabled``)."""
-
-        from core.settings.default_contract import require_canonical_default
-
-        snapshot = self._widgets_config_snapshot if isinstance(self._widgets_config_snapshot, Mapping) else {}
-        global_config = snapshot.get("global", {})
-        if not isinstance(global_config, Mapping):
-            global_config = {}
-        enabled = bool(global_config.get("stacking_enabled",
-                                         require_canonical_default("widgets.global.stacking_enabled")))
-        for unit in self._live_quick_units():
-            unit.presenter.set_stacking_enabled(enabled)
-
-    def apply_live_interaction_mode(self) -> None:
-        """Push the stored Interaction Mode (the effective one: the Dashboard forces it on) to every live display's input
-        controller and rebuild the menus, as the context menu's own toggle does (L7-a)."""
-
-        self._set_quick_interaction_mode_enabled(self._interaction_mode_enabled())
-        self.context_menus.refresh_all()
-
-    def apply_live_context_menus(self) -> None:
-        """Rebuild every display's context menu rows from the store (the transition rows list the activated
-        transitions), as the menu's own transition selection does."""
-
-        self.context_menus.refresh_all()
-
-    def _reconcile_live_families(self) -> None:
-        """A renewal's families (``renew_live_presentation``): on every live display, every bound instance
-        is retired through the presenter's Edit-disable route and every instance the snapshot admits there
-        (``admitted_widget_ids``, a fresh bind's set) is admitted anew through its per-display two-phase batch
-        (``admit_live_family_widgets``), then its committed payloads are hydrated as a fresh bind does. Nothing of the
-        old presentation is kept.
-
-        Every display's retirements run before any display's admissions: a family on two or more displays shares one
-        runtime owner per generation (Gmail, System Stats, Media, the Feeds and Steam leases), which retires with its last
-        lease, so the admissions build it from the snapshot as a fresh start does instead of joining the owner another
-        display's old lease kept alive, with its first config (L7-a). Any refusal raises (``LiveApplyUnavailable`` or
-        ``RuntimeError``): the caller rebuilds. (Before L7-b it could also be scoped to a plan's flipped families and
-        instances; every close renews, so nothing reached that scope.)
-        """
-
-        snapshot, shadows = self._widgets_config_snapshot, self._shadow_values_snapshot
-        changed = False
-        admissions: list[tuple[Any, list[str], list[str]]] = []
-        for unit in self._live_quick_units():
-            presenter = unit.presenter
-            bound = list(presenter.bound_widget_ids)
-            wanted = list(presenter.admitted_widget_ids(snapshot))      # asked first: an invalid binder refuses untouched
-            for widget_id in bound:
-                if not presenter.retire_live_family_widget(widget_id):
-                    raise RuntimeError(f"{widget_id} was not retired on screen {unit.screen_index}")
-                changed = True
-            admissions.append((unit, bound, wanted))
-        for unit, bound, admitted in admissions:
-            if admitted:
-                unit.presenter.admit_live_family_widgets(admitted, snapshot, shadows)
-                apply_quick_committed_payloads(unit, snapshot, widget_ids=admitted)
-                changed = True
-            logger.info("[RENEWAL] Presentation renewal screen=%s retired=%s admitted=%s",
-                        unit.screen_index, bound, admitted)
-        if changed:
-            self.context_menus.refresh_all()
-
-    def apply_live_geometry(self) -> None:
-        """The geometry stage after a renewal: the stored committed payloads and layout through the
-        retained payload and layout owners on every display, and the Visualizer's stored layout.
-
-        The renewal has just admitted every instance and the Visualizer from this snapshot, on the displays a fresh
-        start chooses (the Visualizer through the start-up's own unit choice), so this stage admits, retires and moves
-        nothing. (Before L7-b it could also reconcile moved instances and transfer or retire a Visualizer kept through
-        the close; every close renews, so nothing reached those branches.)"""
-
-        snapshot = self._widgets_config_snapshot
-        self.layout_edit.rest_authored_layout()
-        for unit in self._live_quick_units():
-            apply_quick_committed_payloads(unit, snapshot, reset_missing=unit.presenter.custom_widget_ids)
-            unit.presenter.refresh_live_geometry(snapshot)
-        owner = self._quick_visualizer_owner
-        if owner is not None:
-            owner.refresh_stored_layout()
-        self.layout_edit.resume_authored_layout()
-
-    def finish_live_presence(self, admitted: tuple[str, ...]) -> None:
-        """What a fresh start does for an admitted owner once it runs: the Visualizer's expanded-display intent is
-        evaluated after the unpark (a restore issued while parked would wait on a clock that is not running). After a
-        renewal (``renew_live_presentation``) its coordinated reveal then starts: a restored takeover has covered
-        its display again behind the closed gate, so its widgets never show."""
-
-        from engine.settings_live_apply import VISUALIZER_PRESENCE
-
-        if VISUALIZER_PRESENCE in admitted:
-            self.expanded_view.visualizer_ready()
-        self.renewal_fades.start_reveal()
-
-    @property
-    def startup_reveal(self) -> StartupReveal:
-        """How this generation's displays come up (``engine.startup_reveal``)."""
-
-        if self._startup_reveal is None:
-            self._startup_reveal = StartupReveal(self)
-        return self._startup_reveal
-
-    @property
-    def paused_overlay(self) -> PausedOverlay:
-        """What a pause looks like on this generation's displays (``engine.paused_overlay``)."""
-
-        if self._paused_overlay is None:
-            self._paused_overlay = PausedOverlay(self)
-        return self._paused_overlay
-
-    @property
-    def renewal_fades(self) -> RenewalFades:
-        """This generation's fades around a renewal (``engine.renewal_fades``)."""
-
-        if self._renewal_fades is None:
-            self._renewal_fades = RenewalFades(self)
-        return self._renewal_fades
-
-    def renew_live_presentation(self, fade: RenewalFade) -> tuple[str, ...]:
-        """The gentle partial rebuild (operator, 6 Dec: "reinits everything but the compositor with a gentle fade in") of
-        the Settings exit and of a layout load, whose ``fade`` it is: from the current snapshot every family instance on
-        every live display is retired and admitted anew (``_reconcile_live_families``) and the Visualizer
-        is retired and admitted fresh, out first and in last (L3-a's order: it never shows a retired Media card). The
-        display windows, wallpaper, photo transitions, image sources and runtime data services stay.
-
-        The start-up reveal gate closes first on every display (``RenewalFades.close_gates``), so the renewed widgets and
-        Visualizer are admitted behind it and an Expanded Visualizer takeover's uncover at the retirement never shows;
-        ``finish_live_presence`` starts its reveal (and what lifts PAUSED, at the Settings exit). Returns what was admitted, for
-        ``finish_live_presence``. Raises when an owner refuses (the caller takes the full rebuild, which replaces
-        whatever was renewed). Each caller has checked that this is its own live generation."""
-
-        from engine.settings_live_apply import VISUALIZER_PRESENCE
-
-        units = list(self._live_quick_units())
-        self.renewal_fades.close_gates(fade)
-        if self._quick_visualizer_owner is not None and not self.visualizer_admission.leave():
-            raise RuntimeError("the Visualizer owner refused its retirement")
-        self._reconcile_live_families()
-        admitted = (VISUALIZER_PRESENCE,) if self.visualizer_admission.admit(units, renewed=True) else ()
-        logger.info("[RENEWAL] Presentation renewed displays=%d visualizer=%s", len(units),
-                    self.visualizer_admission.refusal or self.visualizer_admission.result)
-        return admitted
 
     def _route_quick_media_transport(self, source: QuickDisplayUnit, key: str) -> bool:
         """Route a shortcut to one live Media owner, regardless of focused screen.
@@ -1170,7 +871,7 @@ class DisplayManager(QObject):
                 scene_factory=factory,
                 window_policy=self._quick_window_policy(),
                 ctrl_coordinator=self._quick_ctrl_coordinator,
-                interaction_mode_enabled=self._interaction_mode_enabled(),
+                interaction_mode_enabled=self.look.is_interactive(),
                 custom_layout_active_provider=self._quick_custom_layout_active,
                 adapters=self._quick_ordinary_family_adapters(),
             )
@@ -1211,7 +912,7 @@ class DisplayManager(QObject):
                 display,
                 self._widgets_config_snapshot,
             )
-            self._configure_quick_auxiliary(display)
+            self.look.configure(display)
             self.context_menus.refresh(display)
             if not self.pause.power_on:
                 display.runtime.set_display_power(False)
@@ -1412,30 +1113,6 @@ class DisplayManager(QObject):
         if display is None:
             raise IndexError(f"no selected display for screen index {screen_index}")
         return self.image_batch.present(display, presentation_image, image_path)
-    
-    def show_error(self, message: str, screen_index: Optional[int] = None) -> None:
-        """
-        Show error message on display(s).
-        
-        Args:
-            message: Error message
-            screen_index: Specific screen, or None for all screens
-        """
-        if screen_index is not None:
-            display = self._display_for_screen_index(screen_index)
-            if display is not None:
-                logger.error(
-                    "[DISPLAY] Runtime error for screen %s: %s",
-                    screen_index,
-                    message,
-                )
-        else:
-            for display in self.displays:
-                logger.error(
-                    "[DISPLAY] Runtime error for screen %s: %s",
-                    getattr(display, "screen_index", "?"),
-                    message,
-                )
     
     def clear_all(self) -> None:
         """Clear all displays (removes image but keeps windows visible)."""
@@ -1653,10 +1330,6 @@ class DisplayManager(QObject):
 
         return qobjects, python_owners
     
-    def get_screen_count(self) -> int:
-        """Get number of detected screens."""
-        return len(QGuiApplication.screens())
-    
     def has_running_transition(self) -> bool:
         """Return True if any display currently has a running transition."""
 
@@ -1679,8 +1352,7 @@ class DisplayManager(QObject):
         # What PAUSED has running (a session's fade and its input hold too), the exit's fade-out and its reveal end with
         # the generation they belong to.
         self.paused_overlay.end()
-        if self._renewal_fades is not None:
-            self._renewal_fades.end()
+        self.renewal_fades.end()
         self._display_startup_generation += 1
         self._display_startup_ready_expected = set()
         self._display_startup_ready_seen = set()

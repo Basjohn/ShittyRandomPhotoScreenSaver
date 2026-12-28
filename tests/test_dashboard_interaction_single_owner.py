@@ -17,7 +17,6 @@ pytestmark = pytest.mark.qt
 
 def _surfaces(manager):
     """(Display tab locked, Display tab shows on, Display tab saves, Guided Setup locked, its summary, runtime)."""
-    from engine.display_manager import DisplayManager
     from tests._display_manager_doubles import bare_display_manager
     from ui.onboarding.basic_pages import InteractionPage
     from ui.onboarding.state import current_setup_summary
@@ -37,7 +36,7 @@ def _surfaces(manager):
     guided = not page.group.button(0).isEnabled()
     page.deleteLater()
     summary = current_setup_summary(manager)
-    runtime = DisplayManager._interaction_mode_enabled(bare_display_manager(settings_manager=manager))
+    runtime = bare_display_manager(settings_manager=manager).look.is_interactive()
     return locked, shown_on, saved_on, guided, bool(summary.get("interaction")), runtime
 
 

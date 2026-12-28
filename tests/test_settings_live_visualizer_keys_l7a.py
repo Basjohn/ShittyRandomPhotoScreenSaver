@@ -165,7 +165,7 @@ def test_negative_control_an_owner_holding_the_session_start_activation_cycles_o
 def test_negative_control_an_owner_admitted_from_the_session_start_snapshot_runs_the_disabled_mode(vrig):
     m = vrig
     running, _stale_next, _start = _disable_the_running_mode(m)
-    m.monkeypatch.setattr(type(m.manager), "replace_widgets_snapshots", lambda self: None)
+    m.monkeypatch.setattr(type(m.manager.look), "take_snapshots", lambda self: None)
     _close(m.rig)
     assert _running(m).controller.mode_id == running
     with pytest.raises(AssertionError):

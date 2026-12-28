@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from engine import engine_handlers as h
-from engine import layout_load, presentation_renewal
+from engine import layout_load
 from engine.pause_owner import PAUSE_USER
 from engine.renewal_fades import LAYOUT_LOAD
 from tests._display_manager_doubles import settings_exit_lengths
@@ -161,7 +161,7 @@ def test_every_switch_keeps_the_windows_and_equals_a_fresh_start(lrig, before, a
 
 def test_negative_control_without_the_snapshot_the_old_layout_comes_back(lrig):
     m = lrig
-    m.monkeypatch.setattr(m.manager, "replace_widgets_snapshots", lambda: None)
+    m.monkeypatch.setattr(m.manager.look, "take_snapshots", lambda: None)
     _load(m, "2")
     with pytest.raises(AssertionError):
         _assert_a_fresh_starts_layout(m)
@@ -170,7 +170,7 @@ def test_negative_control_without_the_snapshot_the_old_layout_comes_back(lrig):
 def test_negative_control_without_the_geometry_stage_an_authored_slot_after_custom_differs(lrig):
     m = lrig
     _load(m, "3")
-    m.monkeypatch.setattr(m.manager, "apply_live_geometry", lambda: None)
+    m.monkeypatch.setattr(m.manager.renewal, "place", lambda: None)
     _load(m, "1")
     with pytest.raises(AssertionError):
         _assert_a_fresh_starts_layout(m)
@@ -446,7 +446,7 @@ def test_a_renewal_that_fails_is_the_logged_rebuild_behind_the_closed_gates(lrig
     m = lrig
     continued = _rebuilds(m, monkeypatch)
     if fault == "refused":
-        monkeypatch.setattr(m.manager, "_reconcile_live_families", lambda: (_ for _ in ()).throw(RuntimeError("injected")))
+        monkeypatch.setattr(m.manager.renewal, "_renew_cards", lambda units: (_ for _ in ()).throw(RuntimeError("injected")))
     else:
         monkeypatch.setattr(layout_load, "renew_presentation", lambda *_a, **_k: (_ for _ in ()).throw(OSError("injected")))
     with caplog.at_level(logging.WARNING, logger="engine"):
@@ -476,7 +476,7 @@ def test_a_settings_request_kept_for_a_load_that_rebuilds_is_dropped(lrig, monke
     m.rig.drain()
     h.on_settings_requested(m.rig.engine)
     assert m.rig.engine._settings_request_after_close == ""
-    monkeypatch.setattr(m.manager, "_reconcile_live_families", lambda: (_ for _ in ()).throw(RuntimeError("injected")))
+    monkeypatch.setattr(m.manager.renewal, "_renew_cards", lambda units: (_ for _ in ()).throw(RuntimeError("injected")))
     _fade_out(m)
     assert m.rig.stops == REBUILD and m.rig.engine._settings_request_after_close is None
 

@@ -175,14 +175,14 @@ def test_negative_control_without_any_overlays_publish_the_scene_keeps_the_old_c
 
 def test_negative_control_an_overlays_publish_before_the_unpark_styles_a_parked_owner(rrig, monkeypatch):
     m = rrig
-    real_renew = type(m.manager).renew_live_presentation
+    real_renew = type(m.manager.renewal).renew
 
-    def early(manager_, fade):
-        admitted = real_renew(manager_, fade)
-        manager_.expanded_overlays.publish()                                # before the close's unpark
+    def early(renewal, fade):
+        admitted = real_renew(renewal, fade)
+        m.manager.expanded_overlays.publish()                                # before the close's unpark
         return admitted
 
-    monkeypatch.setattr(type(m.manager), "renew_live_presentation", early)
+    monkeypatch.setattr(type(m.manager.renewal), "renew", early)
     _overlay_session(m)
     new = m.manager._quick_visualizer_owner
     assert new.styles and new.styles[0][1] is True                           # the style reached a parked owner

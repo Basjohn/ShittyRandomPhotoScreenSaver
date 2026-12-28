@@ -995,7 +995,6 @@ class ScreensaverEngine(QObject):
             display_mode_str = self.settings_manager.get('display.mode')
             display_mode = DisplayMode.from_string(display_mode_str)
             
-            same_image = self.settings_manager.get('display.same_image_all_monitors')
             
             # One event-driven refresh/transition admission authority for this
             # runtime generation; no new timer or source-presentation owner.
@@ -1015,7 +1014,6 @@ class ScreensaverEngine(QObject):
             # Create display manager (inject core managers)
             self.display_manager = DisplayManager(
                 display_mode=display_mode,
-                same_image_mode=same_image,
                 settings_manager=self.settings_manager,
                 resource_manager=self.resource_manager,
                 thread_manager=self.thread_manager,
@@ -1774,7 +1772,6 @@ class ScreensaverEngine(QObject):
                 logger.warning("[FALLBACK] No image from queue")
                 # No first frame can follow; this is not a wedged generation.
                 self._end_replacement_watchdog("no_image")
-                self.display_manager.show_error("No images available")
                 with self._loading_lock:
                     self._loading_in_progress = False
                 try:

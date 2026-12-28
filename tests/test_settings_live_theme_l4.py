@@ -149,7 +149,7 @@ def test_resolved_theme_is_held_until_close_and_keeps_the_generation(live_rig, r
     assert manager._runtime_generation == generation
     # The theme's typography and chrome still apply; the families are replaced by the renewal, not restyled.
     assert live_rig.order == ["park", "snapshot", "typography", "chrome", "renew", "unpark", "finish",
-                              "overlays", ("hud", False)]
+                              "overlays", "hud"]
     assert "activation" not in live_rig.order
 
 
@@ -158,8 +158,10 @@ def test_theme_failure_names_its_stage_and_uses_existing_logged_rebuild(live_rig
     def fail(*args, **kwargs):
         raise RuntimeError("injected theme owner failure")
 
-    setattr(live_rig.live_manager, {"typography": "apply_live_theme_typography", "chrome": "apply_live_card_chrome",
-                                   "renewal": "renew_live_presentation"}[stage], fail)
+    manager = live_rig.live_manager
+    owner, part = {"typography": (manager.look, "apply_typography"), "chrome": (manager.look, "apply_chrome"),
+                   "renewal": (manager.renewal, "renew")}[stage]
+    setattr(owner, part, fail)
     live_rig.open()
     set_active_widget_theme(_light_theme())
     with caplog.at_level("WARNING"):
@@ -325,7 +327,7 @@ def test_store_only_theme_write_settles_through_canonical_activation_before_pres
                                        "custom": appearance_to_text(edited)})
     assert get_active_widget_theme() == DEFAULT_DARK_WIDGET_THEME
     seen = []
-    live_rig.live_manager.apply_live_theme_typography = lambda: seen.append(get_active_widget_theme())
+    live_rig.live_manager.look.apply_typography = lambda: seen.append(get_active_widget_theme())
     _close(live_rig)
     assert live_rig.stops == []
     assert seen == [get_active_widget_theme()]

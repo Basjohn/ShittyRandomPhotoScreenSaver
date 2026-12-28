@@ -35,9 +35,8 @@ from tests.test_settings_live_visualizer_presence_l3b import _running, real_owne
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
 
 #: Every stage the close can run, in the apply's order (the unpark is the session's resume).
-_STAGES = ("apply_live_theme_typography", "apply_live_card_chrome", "renew_live_presentation", "apply_live_geometry",
-           "pause.apply_pause_state", "finish_live_presence", "expanded_overlays.publish",
-           "apply_live_hud_presentation", "apply_live_context_menus")
+_STAGES = ("look.apply_typography", "look.apply_chrome", "renewal.renew", "renewal.place", "pause.apply_pause_state",
+           "renewal.finish", "expanded_overlays.publish", "look.apply_hud", "context_menus.refresh_all")
 
 
 @pytest.fixture
@@ -72,8 +71,8 @@ def _record_stages(m, monkeypatch):
     """Each close-time stage as it returns: (stage, lane gates, Visualizer gates, PAUSED, dimming)."""
     seen: list = []
     for name in _STAGES:
-        owner_name, _, part = name.rpartition(".")
-        owner = getattr(m.manager, owner_name) if owner_name else m.manager
+        owner_name, part = name.split(".")
+        owner = getattr(m.manager, owner_name)
         real = getattr(owner, part)
 
         def recording(*args, _name=name, _real=real, **kwargs):
@@ -125,7 +124,7 @@ def test_every_close_time_stage_lands_behind_the_closed_gates_and_the_held_pause
     for stage, lanes, visualizer, paused, _dim in seen:
         assert lanes == {0.0} and visualizer == {0.0} and paused == {1.0}, stage
     dims = [dim for *_, dim in seen]
-    hud = _STAGES.index("apply_live_hud_presentation")
+    hud = _STAGES.index("look.apply_hud")
     assert all(dim == before for dim in dims[:hud]) and dims[hud] == {wanted / 100}     # one step, behind PAUSED
     assert m.manager.renewal_fades._reveal is not None
     _finish_the_reveal(m, hold, length)
@@ -140,13 +139,13 @@ def test_negative_control_a_stage_run_after_the_reveal_is_seen_with_the_lanes_op
     _held_for_the_close(m)
     seen = _record_stages(m, monkeypatch)
     deferred: list = []
-    real = m.manager.apply_live_hud_presentation
-    monkeypatch.setattr(m.manager, "apply_live_hud_presentation", lambda *a, **k: deferred.append((a, k)))
+    real = m.manager.look.apply_hud
+    monkeypatch.setattr(m.manager.look, "apply_hud", lambda *a, **k: deferred.append((a, k)))
     _close(m.rig)
     assert m.rig.stops == [] and deferred and m.manager.renewal_fades._reveal is None
     real(*deferred[0][0], **deferred[0][1])
     stage, lanes, _visualizer, paused, _dim = seen[-1]
-    assert stage == "apply_live_hud_presentation" and lanes == {1.0} and paused == {0.0}
+    assert stage == "look.apply_hud" and lanes == {1.0} and paused == {0.0}
 
 
 # --- the Expanded overlays: the renewed owner already has them -----------------------------------------------------------
@@ -192,15 +191,15 @@ def _record_close_restyles(m, monkeypatch, *, admission_publishes=True):
         publish()
         in_stage.clear()
 
-    for name in ("renew_live_presentation", "finish_live_presence"):
-        def admission(*args, _real=getattr(manager, name)):
+    for name in ("renew", "finish"):
+        def admission(*args, _real=getattr(manager.renewal, name)):
             admitting.append(1)
             try:
                 return _real(*args)
             finally:
                 admitting.pop()
 
-        monkeypatch.setattr(manager, name, admission)
+        monkeypatch.setattr(manager.renewal, name, admission)
     monkeypatch.setattr(overlays, "apply_display_style", recording_refresh)
     monkeypatch.setattr(overlays, "publish", recording_publish)
     return restyles

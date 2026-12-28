@@ -183,13 +183,13 @@ class ContextMenus:
                 return reset
             case "toggle_dimming" if payload in _SWITCHED:
                 self._store("accessibility.dimming.enabled", _SWITCHED[payload])
-                manager.apply_live_dimming()
+                manager.look.apply_dimming()
                 self.refresh_all()
             case "toggle_interaction" if payload in _SWITCHED:
                 from core.product import effective_interaction_mode
 
                 self._store("input.interaction_mode", effective_interaction_mode(_SWITCHED[payload]))
-                manager.apply_live_interaction_mode()
+                manager.look.apply_interaction_mode()
             case _:
                 return False
         return True

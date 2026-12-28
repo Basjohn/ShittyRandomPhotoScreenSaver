@@ -1,6 +1,6 @@
 """The fades around a presentation renewal: one owner for the Settings exit and a layout load.
 
-A renewal (``DisplayManager.renew_live_presentation``) replaces the widgets and the Visualizer of the kept display
+A renewal (``engine.displays_renewal``) replaces the widgets and the Visualizer of the kept display
 generation; the windows, the wallpaper and its transitions stay. Around it, on the start-up reveal's own coordinator
 (``QuickStartupRevealCoordinator``: one eased scalar for every display's reveal gate, no other timer):
 

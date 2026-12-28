@@ -38,8 +38,8 @@ def _shown(m, *reasons):
 
 def _admit_clicks(m, on=True):
     """Interaction mode, as the Display tab or the context menu sets it, pushed to every display's input."""
-    m.manager._set_quick_interaction_mode_enabled(on)
     for unit in m.manager.displays:
+        unit.runtime.input_controller.set_interaction_mode_enabled(on)
         unit.runtime.scene_controller.apply_input_state(unit.runtime.input_controller.input_state)
 
 

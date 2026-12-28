@@ -54,7 +54,7 @@ D1 session (the lead's: bounded, Display 1, recorded music, the operator's wallp
   over the displays and each shows a taskbar button with the SRPSS icon; the displays show none.
 - [ ] Live Settings natively: the opening before the first reveal (lifetime, freeze); live Style Overrides and theme
   changes reach the Visualizer and Context Menu material in the current display generation
-  (`_configure_quick_auxiliary`), the global opacity override included.
+  (`engine/displays_look.py`), the global opacity override included.
 - [ ] Mode switches: on the engine worker no ghost of the outgoing mode after its fade-out (R-184: Sphere, Extruded
   Spectrum, Waveform Ribbon); inside Edit after the small card's arrow move, Extruded Spectrum (or Sphere) fades in on
   the card (R-280).

@@ -1,8 +1,8 @@
 """L7-a: Interaction Mode no longer takes the full rebuild at the Settings exit. It lives on each display's input
 controller, which the renewal keeps: the apply pushes the effective mode (the Dashboard forces it on) to every one and
-rebuilds the menus, as the context menu's own toggle does (``DisplayManager.apply_live_interaction_mode``), per edit and
+rebuilds the menus, as the context menu's own toggle does (``DisplaysLook.apply_interaction_mode``), per edit and
 again before the close's renewal admits the cards under it. Equal to a fresh start: every input controller and every
-menu's Interaction row carry ``_interaction_mode_enabled()``, what a fresh start builds them with.
+menu's Interaction row carry ``DisplaysLook.is_interactive``, what a fresh start builds them with.
 
 The real display manager (two offscreen displays, never shown) through the real session over a real store, in the
 saver and the Dashboard profile. Control: without the entry the close rebuilds.
@@ -61,7 +61,7 @@ def test_interaction_mode_reaches_every_kept_input_and_menu_and_the_close_keeps_
     wanted = _flip_in_a_session(m)
     effective = True if dashboard else wanted
     assert m.rig.stops == []
-    assert m.manager._interaction_mode_enabled() is effective
+    assert m.manager.look.is_interactive() is effective
     assert [controller.is_interaction_mode_enabled() for controller in _controllers(m)] == [effective] * 2
     assert flags and flags[-len(m.manager.displays):] == [effective] * len(m.manager.displays)
 
