@@ -68,8 +68,8 @@ builders' next tasks always comes from the second line. If the week's usage runs
   1. [ ] **[Dead code](Docs/Tasks/DeadCode.md)** (operator, 27 Dec: "much more valuable than the plan had it"): it
      clears the ground for the player. It fills all the time the lead has beside orders, audits and merges, and holds up
      no builder.
-  2. [~] [Ice Passage's bubbles](Docs/Tasks/SideDefects.md#ice-passage-breath) (operator, 27 Dec): the judder on the way
-     down and the push that was over too soon are cured; it waits for the operator's eye.
+  2. [ ] [Raised parts of Settings without the material](Docs/Tasks/SideDefects.md#material-audit) (operator, 28 Dec):
+     every page looked at, buttons and folding heads first.
   3. [ ] Every `[~]` that only waited for the operator's look is judged by the Visual Auditor and the lead: what passes
      is closed, what does not becomes a box. Among them: [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md), [Crescent
      Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md),
@@ -158,9 +158,10 @@ The steps keep their numbers, because other pages name them.
     and held against what chapter 03 and the design promise. [24 of its 30 parts are
     built](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-count); what is missing is named there. The
     readers of the files' formats were run and not read again.
-  - [ ] What is missing of the core, one at a time: the limiter between two samples, with the
-    [four small things](Docs/Tasks/SideDefects.md#aac-small-things); a file's title, artist and picture, before the
-    library. Vocal Boost waits for the operator's ear, the beat map for the player, the network for radio.
+  - [ ] What is missing of the core, one at a time: the limiter between two samples, with the [four small
+    things](Docs/Tasks/SideDefects.md#aac-small-things); a file's title, artist and picture, before the library. Vocal
+    Boost's strength is settled by measuring (operator, 28 Dec), the beat map waits for the player, the network for
+    radio.
   - [ ] The player starts at -10 dB the first time, later where it was left (lead, 27 Dec, from the operator's own run).
   - [ ] Steps 5 to 11.
 
