@@ -84,7 +84,8 @@ The number is the one code comments cite ("settings proposal 3"). 7 was withdraw
 - **A page of several stored sections** (Clock, Reddit): one spec for each section, and the further ones stand as rows
   of the first (`WidgetSettings.sections`). Each shows, reads and stores its own keys alone; what one takes from another
   is the card's to know, never a second stored copy. Each card is on by its own tick alone; what they share stays on the
-  page while any of them is on (`while_on`).
+  page while any of them is on (`while_on`). Where Edit places them together (the clocks: `position_settings_key` of
+  their runtime descriptors), the first one's position box says Custom and leads back, and the others' only say so.
 - **Cards under one switch that is no card itself** (Steam's): `shared_switch_section` of their family in
   `widget_family_catalog.py`. A tick writes its own value and no other; whoever asks whether a widget is on
   asks `capability_activation.is_widget_switched_on`, never the stored `enabled`.

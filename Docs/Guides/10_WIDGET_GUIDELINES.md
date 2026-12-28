@@ -108,7 +108,8 @@ architecture](../Architecture/Settings_Architecture.md)'s, read before a setting
 - **its tests:** `tests/test_widget_specs.py` tries every spec there is. A file of the widget's own holds what only it
   has.
 
-Rows that one control hides or greys stand together in `Rows` (`when`, `enabled_when`); one control that another one
+Rows that one control hides or greys stand together in `Rows` (`when`, `enabled_when`; `or_when` shows them all the
+same); one control that another one
 greys says so itself (`enabled_when`), and Edit's own greying of a size is never undone by it. `Strength` is a colour
 and its percent on one row, `Margin` the distance from the edge, two controls in brackets stand side by side.
 `Text` is a line the user writes, `Note` words that stand on the page (`look`: `info`, `good`, `aside`; `wraps`), and

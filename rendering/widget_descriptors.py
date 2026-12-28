@@ -555,7 +555,7 @@ WIDGET_CUSTOM_RESIZE_LOCK_DESCRIPTORS: tuple[WidgetCustomResizeLockDescriptor, .
 
 
 WIDGET_CUSTOM_POSITION_OPTION_DESCRIPTORS: tuple[WidgetCustomPositionOptionDescriptor, ...] = (
-    *(WidgetCustomPositionOptionDescriptor(section.widget_id, section.control_attr("position")) for section in CLOCK.sections),
+    WidgetCustomPositionOptionDescriptor("clock", "clock_position"),
     WidgetCustomPositionOptionDescriptor("weather", "weather_position"),
     WidgetCustomPositionOptionDescriptor("media", "media_position"),
     WidgetCustomPositionOptionDescriptor("reddit", "reddit_position"),
@@ -2405,11 +2405,6 @@ def _read_preview_attr(owner: Any, field: WidgetPreviewFieldDescriptor) -> Any:
             return widget.value()
         if field.reader == "current_text":
             return widget.currentText()
-        if field.reader == "current_data":
-            value = widget.currentData()
-            return _NOTHING_SAID if value in (None, "") else value
-        if field.reader == "current_text_int":
-            return int(widget.currentText())
         if field.reader == "text":
             return widget.text()
         return widget
