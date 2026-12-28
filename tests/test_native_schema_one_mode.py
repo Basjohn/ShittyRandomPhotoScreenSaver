@@ -231,8 +231,10 @@ def test_a_mode_asked_for_is_told_to_the_engine_at_once_and_a_failure_costs_no_s
     link._send = lambda message, payload, **ways: sent.append((message, payload, ways))
     link._report_lost = lambda failure: pytest.fail("a head start that fails ended the session")
     link._closed = False
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
-    owner._worker, owner._thread_manager, owner._preparation_held = link, None, False
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
+    owner._worker = link
     owner._prepare_requested_mode("sphere", "sphere")
     assert sent == []                                        # the mode in use has all it needs
     owner._prepare_requested_mode("sphere", "bubble")

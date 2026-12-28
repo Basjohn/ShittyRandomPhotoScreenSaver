@@ -363,7 +363,9 @@ def test_missing_profile_selects_baseline_instead_of_copying_outgoing_3d_pose():
         def hydrate_committed_layout_metrics(self, extent, rotations) -> None:
             self.hydrated = (extent, rotations)
 
-    owner = object.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._controller = _Controller()
     owner._committed_layout_rect = (40.0, 50.0, 700.0, 160.0)
     owner._committed_layout_extent = (700.0, 160.0)
@@ -792,7 +794,9 @@ def test_hidden_mode_preflight_failure_preserves_running_outgoing_logical_owner(
         ensure_engine=lambda: calls.append("ensure_engine"),
         stop_logical_runtime=lambda: calls.append("stop_logical_runtime"),
     )
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._controller = controller
     owner._pending_mode_activation = {"kind": "mode", "mode": "shockwave_grid"}
     owner._mode_transition_phase = "fading_out"
@@ -898,7 +902,9 @@ def test_visualizer_mode_deadline_is_one_shot_and_never_resurrects_a_retired_own
 
     scheduled = []
     reported = []
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._retired = False
     owner._mode_transition_phase = "waiting_target"
     owner._transition_request_serial = 13
@@ -927,7 +933,9 @@ def test_stalled_outgoing_fade_cancels_uncommitted_switch_without_reconstruction
     scheduled = []
     recovered = []
     presented = []
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._retired = False
     owner._mode_transition_phase = "fading_out"
     owner._mode_transition_started_at = 10.0
@@ -1004,7 +1012,9 @@ def test_mode_activation_sync_exception_requests_one_reload_not_repeating_wake_e
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
     requested = []
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._retired = False
     owner._sync = SimpleNamespace(sync_latest=lambda: (_ for _ in ()).throw(RuntimeError("source dead")))
     owner._mode_transition_phase = "fading_out"
@@ -1026,7 +1036,9 @@ def test_mode_completion_persistence_exception_never_reports_idle_success():
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
     requested = []
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._retired = False
     owner._sync = SimpleNamespace(sync_latest=lambda: True)
     owner._mode_transition_phase = "fading_in"

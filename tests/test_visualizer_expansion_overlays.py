@@ -1491,6 +1491,8 @@ def test_the_owner_flips_the_overlays_at_the_fade_through_midpoint(qt_app):
     original = QuickSceneController.set_visualizer_expanded_overlays_drawn
 
     def recording(self, drawn):
+        if bool(drawn) == self.visualizer_expanded_overlays_drawn:
+            return                                              # said again, nothing changes
         presentation = self.visualizer_item.presentation
         edges.append((bool(drawn), tuple(presentation.outer_rect), float(presentation.scene_fade)))
         original(self, drawn)

@@ -130,10 +130,13 @@ def test_the_owner_hands_over_the_settings_its_presentation_holds(monkeypatch):
     state._extruded_bubble_kelp = not state._extruded_bubble_kelp
     asked = []
     monkeypatch.setattr(native_route, "prepare_mode", lambda *a: asked.append(a) or False)
-    owner = object.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._controller = controller
     pool = object()
-    owner._prepare_first_mode(pool)
+    controller.thread_manager = pool
+    owner._prepare_first_mode()
     (mode, given, parameters), = asked
     assert (mode, given) == ("extruded_bubble", pool)
     assert parameters["extruded_bubble_kelp"] == state._extruded_bubble_kelp

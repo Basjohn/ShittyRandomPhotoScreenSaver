@@ -18,7 +18,9 @@ from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDispl
 
 
 def _owner(generation: str, reported: list) -> QuickDisplayVisualizerOwner:
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._host = SimpleNamespace(runtime_generation=generation)
     owner._retired = False
     owner._started = True

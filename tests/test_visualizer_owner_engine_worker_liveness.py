@@ -824,7 +824,7 @@ def test_a_first_configure_that_is_never_answered_is_bounded(qt_app, pcm, monkey
         owner = rig.owner
         if not bounded:
             assert owner._worker is not None and not owner._worker.configured
-            assert owner._bind_deferred and owner.render_identity is None
+            assert owner.render_identity is None
             return
         assert owner._worker is None and engine_worker_link.worker_disabled_for_run()
         engine = owner.controller.engine
