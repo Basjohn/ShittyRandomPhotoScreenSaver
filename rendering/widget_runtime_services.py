@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Optional
 
 from core.settings.default_contract import require_canonical_default
+from core.settings.widget_settings import REDDIT
 
 
 @dataclass(frozen=True)

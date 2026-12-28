@@ -16,7 +16,7 @@ from typing import Any, TYPE_CHECKING
 
 from PySide6.QtCore import Qt, SignalInstance
 from PySide6.QtGui import QColor, QFont
-from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QGroupBox, QLabel, QLineEdit, QSlider, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QGroupBox, QLabel, QLineEdit, QSlider, QSpinBox, QToolButton, QVBoxLayout, QWidget
 
 from core.settings.controls import Choice, Colour, FontFamily, Slider, Text, Toggle, control_condition
 from core.settings.widget_settings import (
@@ -142,7 +142,7 @@ class SpecPage:
         self._ruled: list[tuple[QWidget, tuple, tuple]] = []
         self._sections: list[SpecPage] = []
         self._rows: QWidget | None = None
-        self._kept: list[tuple[QWidget, tuple[str, ...]]] = []      # the headings with a rule, each with its sections
+        self._headings: list[tuple[QToolButton, QWidget, tuple[str, ...]]] = []     # with its rows and who keeps it
         self._reasons: list[tuple[QWidget, QLabel]] = []
         setattr(tab, spec.page_attr, self)
         if among is None:
@@ -171,22 +171,12 @@ class SpecPage:
         if any(isinstance(row, Folded) for row in spec.rows):   # headings stand further apart than rows
             rows.setContentsMargins(0, 0, 0, spec.foot)
             rows.setSpacing(12)
-        ruled = any(isinstance(row, Folded) and row.while_on is not None for row in spec.rows)
         for row in spec.rows:
             if isinstance(row, Folded):
-                self._add_folded(self._kept_for(rows, row) if ruled else rows, row)
+                self._add_folded(rows, row)
             else:
                 self._add_row(rows, row)
         root.addWidget(self._rows)
-
-    def _kept_for(self, rows: QVBoxLayout, folded: Folded) -> QVBoxLayout:
-        """A place of its own for a heading that goes and stays by itself (``Folded.while_on``)."""
-        host = QWidget()
-        inner = fit_nested_rows(QVBoxLayout(host))
-        inner.setSpacing(rows.spacing())
-        rows.addWidget(host)
-        self._kept.append((host, (self.spec.widget_id,) if folded.while_on is None else folded.while_on))
-        return inner
 
     def make(self, control: Control) -> Field:
         """The control's widget, greyed as its spec says."""
@@ -238,6 +228,7 @@ class SpecPage:
         for row in folded.rows:
             self._add_row(inner, row)
         finalize_bucket_body(toggle, body)
+        self._headings.append((toggle, body, (widget_id,) if folded.while_on is None else folded.while_on))
 
     def _add_half(self, half: QVBoxLayout, control: Control) -> None:
         """A switch has its words itself; anything else stands behind a label."""
@@ -259,11 +250,11 @@ class SpecPage:
         elif isinstance(row, Line):
             line, _label = add_aligned_row(rows, row.label)
             line.addWidget(self._add(self.spec.switch.key, _field(self.spec.switch)))
-            for label, key, field in (("Position:", "position", self._position()), ("Display:", "monitor", self._monitor()),
-                                      (row.control.label, row.control.key, self.make(row.control))):
+            for label, key, field in (("Position:", "position", self._position()), ("Display:", "monitor", self._monitor())):
                 line.addWidget(create_inline_label(label))
                 line.addWidget(self._add(key, field))
             line.addStretch()
+            self._add_labelled(rows, row.control.label, row.control.key, self.make(row.control))
         elif isinstance(row, Note):
             words, (style, besides) = QLabel(row.words), _NOTE_LOOKS[row.look]
             words.setWordWrap(row.wraps)
@@ -357,9 +348,11 @@ class SpecPage:
         on = self.on
         if self._rows is not None:
             sections = {page.spec.widget_id: page.on for page in (self, *self._sections)}
-            kept = [not names or any(sections[name] for name in names) for _host, names in self._kept]
-            for (host, _names), shown in zip(self._kept, kept, strict=True):
-                host.setVisible(shown)
+            kept = [not names or any(sections[name] for name in names) for _heading, _body, names in self._headings]
+            if any(kept):
+                for (heading, body, _names), shown in zip(self._headings, kept, strict=True):
+                    heading.setVisible(shown)
+                    body.setVisible(shown and heading.isChecked())
             self._rows.setVisible(on or any(kept))
         for switch, reason in self._reasons:
             switch.setEnabled(on)

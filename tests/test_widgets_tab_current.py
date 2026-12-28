@@ -20,6 +20,7 @@ import uuid
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QLabel, QPushButton, QToolButton
 
+from core.settings.capability_activation import is_widget_switched_on
 from core.settings.widget_family_catalog import get_widget_family_descriptors
 from ui.tabs.widgets_tab import WidgetsTab
 from ui.tabs import shared_styles
@@ -1326,7 +1327,6 @@ class TestWidgetsTab:
         try:
             assert tab.clock_page.field("color").said() == list(require_canonical_default("widgets.clock.color"))
             assert tab.media_page.field("color").said() == list(require_canonical_default("widgets.media.color"))
-            assert isinstance(tab._reddit_color, QColor)
             assert isinstance(tab._gmail_color, QColor)
         finally:
             tab.deleteLater()

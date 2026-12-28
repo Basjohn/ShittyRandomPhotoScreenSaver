@@ -101,10 +101,9 @@ def test_widget_settings_section_descriptors_capture_saver_routing():
 
     assert clock.resolve_saver() is None                        # a page with a spec stores what was changed itself
     assert clock.persisted_widget_keys == ("clock", "clock2", "clock3")
-    assert reddit.saver_module == "ui.tabs.widgets_tab_reddit"
-    assert reddit.saver_name == "save_reddit_settings"
+    assert reddit.resolve_saver() is None
     assert reddit.persisted_widget_keys == ("reddit", "reddit2")
-    assert "reddit_provider_combo" in reddit.signal_block_attrs
+    assert "reddit_provider" in reddit.signal_block_attrs
     assert defaults.saver_module == "ui.tabs.widgets_tab_defaults"
     assert defaults.saver_name == "save_defaults_settings"
     assert defaults.persisted_widget_keys == ("shadows", "global")
@@ -503,7 +502,6 @@ def test_widget_default_init_descriptors_cover_standard_widgets_tab_attrs():
     descriptors = get_widget_default_init_descriptors()
     attr_names = {item.attr_name for item in descriptors}
 
-    assert "_reddit_color" in attr_names
     assert "_gmail_color" in attr_names
 
 

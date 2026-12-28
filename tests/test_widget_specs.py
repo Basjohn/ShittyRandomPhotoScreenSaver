@@ -8,7 +8,9 @@ from PySide6.QtWidgets import QComboBox, QToolButton
 from core.media.provider_registry import iter_media_providers
 from core.settings.controls import Choice, Colour, FontFamily, Range, Slider, Text, Toggle
 from core.settings.default_contract import require_canonical_default
-from core.settings.widget_settings import CLOCK, MEDIA, PLACE_KEYS, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, Folded
+from core.settings.widget_settings import (
+    CLOCK, MEDIA, PLACE_KEYS, REDDIT, REDDIT2, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, Folded,
+)
 from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL, get_widget_family_descriptors, get_widget_position_option_labels,
 )
@@ -94,6 +96,8 @@ def test_a_row_stores_its_one_key_and_shows_what_is_stored(tab, store, spec, con
 def test_the_rows_are_there_while_the_widget_is_on(tab, store, spec):
     page = _page(tab, spec)
     switch = getattr(tab, spec.control_attr(spec.switch.key))
+    if any(isinstance(row, Folded) and row.while_on is not None for row in spec.rows):
+        pytest.skip("this page keeps headings by a rule of its own: test_what_the_clocks_share_...")
     for on in (False, True):
         switch.setChecked(on)
         assert page._rows.isHidden() is not on
@@ -503,15 +507,16 @@ def test_medias_card_draws_what_its_page_says(tab, store, key, attr, stored):
 def _card_config(spec):
     from rendering.quick.widgets.clock import ClockPresentationConfig
     from rendering.quick.widgets.media import MediaPresentationConfig
+    from rendering.quick.widgets.reddit import RedditPresentationConfig
     from rendering.quick.widgets.weather import WeatherPresentationConfig
 
     if spec is CLOCK:
         return lambda values: ClockPresentationConfig.from_mapping("clock", values)
-    return {MEDIA: MediaPresentationConfig, WEATHER: WeatherPresentationConfig}[spec].from_mapping
+    return {MEDIA: MediaPresentationConfig, REDDIT: RedditPresentationConfig, WEATHER: WeatherPresentationConfig}[spec].from_mapping
 
 
-@pytest.mark.parametrize("spec, shared", [(MEDIA, {"controls_surface_material"}), (WEATHER, set()), (CLOCK, set())],
-                         ids=("media", "weather", "clock"))         # the bar's surface is all cards'
+@pytest.mark.parametrize("spec, shared", [(MEDIA, {"controls_surface_material"}), (WEATHER, set()), (CLOCK, set()), (REDDIT, set())],
+                         ids=("media", "weather", "clock", "reddit"))         # the bar's surface is all cards'
 def test_each_setting_reaches_its_own_place_on_the_card_and_no_other(spec, shared):
     own = {"color": "text_color", "bg_color": "background_color", "bg_opacity": "background_opacity",
            "mute_button_enabled": "system_mute_enabled", "format": "time_format", "timezone": "timezone_name"}
@@ -521,6 +526,8 @@ def test_each_setting_reaches_its_own_place_on_the_card_and_no_other(spec, share
     for control in (*spec.page_controls, *spec.offpage):
         # The family's switch, the frame every card has, and the faces by display (their own test below).
         if control.key in ("enabled", "surface_material", "display_mode_overrides"):
+            continue
+        if spec is REDDIT and control.key in ("provider", "exit_on_click"):     # its service's and its links'
             continue
         value = _another(control, first[control.key])
         now = vars(config({control.key: value}))
@@ -698,3 +705,65 @@ def test_the_words_over_the_further_clocks_are_no_row_of_the_fold(tab):
 
     words = [label for label in tab.clock_page.widget.findChildren(QLabel) if label.text().startswith("Additional Clocks (")]
     assert [label.property("settingsAnnotation") for label in words] == [True]
+
+
+@pytest.mark.parametrize("load", (False, True))
+@pytest.mark.parametrize("on", ({"clock"}, {"clock2"}, {"clock3"}, {"clock2", "clock3"}, set()), ids=lambda on: "+".join(sorted(on)) or "none")
+def test_what_the_clocks_share_stays_while_one_of_them_is_on(tab, store, on, load):
+    """The further clocks can always be reached; what is the first one's alone goes with it."""
+    page = _page(tab, CLOCK)
+    for section in CLOCK.sections:
+        if load:
+            store.set(f"widgets.{section.widget_id}.enabled", section.widget_id in on)
+        else:
+            _page(tab, section).field("enabled").show(section.widget_id in on)
+    if load:
+        tab.load_from_settings()
+
+    def shown(widget) -> bool:
+        return widget.isVisibleTo(page.widget)
+    headings = {button.text(): shown(button) for button in page.widget.findChildren(QToolButton) if button.text()}
+    assert headings.pop("Additional Clocks") and set(headings.values()) == {bool(on)}
+    own = [host for host, when, _enabled in page._ruled if when == (("enabled", (True,)),)]
+    for key in ("position", "margin", "timezone"):
+        host = next(host for host in own if host.isAncestorOf(page.field(key).widget))
+        assert host.isHidden() is ("clock" not in on), key
+
+
+@pytest.mark.parametrize("spec", CLOCK.sections[1:], ids=lambda spec: spec.widget_id)
+def test_a_further_clocks_position_is_its_own_and_moves_its_line(tab, store, spec):
+    page, others = _page(tab, spec), [section for section in CLOCK.sections if section is not spec]
+    before = [store.get(f"widgets.{section.widget_id}.position") for section in others]
+    said = page.field("position").said()
+    combo = page.field("position").widget
+    assert said == store.get(f"widgets.{spec.widget_id}.position")
+    wanted = next(text for text in get_widget_position_option_labels(spec.widget_id) if text not in (said, CUSTOM_POSITION_OPTION_LABEL))
+    combo.setCurrentText(wanted)
+    assert page.changed == {"position": wanted} and "position" in spec.stack_keys
+    tab.flush_pending_changes()
+    assert store.get(f"widgets.{spec.widget_id}.position") == wanted
+    assert [store.get(f"widgets.{section.widget_id}.position") for section in others] == before
+
+
+def test_reddits_switch_writes_one_value_and_leaves_the_second_cards_alone(tab, store):
+    for section in REDDIT.sections:
+        store.set(f"widgets.{section.widget_id}.enabled", True)
+    tab.load_from_settings()
+    told: dict = {}
+    store.settings_changed.connect(lambda changed, value: told.__setitem__(changed, value))
+    for on in (False, True):
+        told.clear()
+        _page(tab, REDDIT).field("enabled").widget.setChecked(on)
+        tab.flush_pending_changes()
+        assert told == {"widgets.reddit.enabled": on}
+        assert store.get("widgets.reddit2.enabled") is True and _page(tab, REDDIT2).on
+
+
+def test_the_second_reddit_card_takes_from_the_first_what_it_has_no_setting_for():
+    from rendering.quick.widgets.reddit import RedditPresentationConfig
+
+    first = {"font_family": "Consolas", "font_size": 33, "show_separators": False, "subreddit": "one", "limit": 7}
+    card = RedditPresentationConfig.from_widgets_mapping(
+        {"reddit": first, "reddit2": {"subreddit": "two", "limit": 9}}, widget_id="reddit2")
+    assert (card.font_family, card.font_size, card.show_separators) == ("Consolas", 33, False)
+    assert card.limit == 9 and "two" in card.subreddit

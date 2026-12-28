@@ -133,7 +133,8 @@ class Own:
 
 @dataclass(frozen=True)
 class Line:
-    """All of a section in one line behind ``label``: its switch, its position, its display and one control more."""
+    """A section in short: its switch, its position and its display in one line behind ``label``, and one control more under
+    it."""
 
     label: str
     control: Control
