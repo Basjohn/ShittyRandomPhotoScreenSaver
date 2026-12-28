@@ -10,6 +10,7 @@ from PySide6.QtQml import QQmlComponent, QQmlEngine, QQmlProperty
 from PySide6.QtQuick import QQuickItem
 
 from core.steam.games_followed_source import FollowedNewsSnapshot, FollowedNewsStory
+from tests._pointer_cues import assert_clickable_parts_show_the_hand
 from rendering.quick.widgets.games_you_follow import (
     FOLLOWED_CHILD_ROLES, GamesYouFollowPresentationModel, FollowedStoryRows,
     FollowedPresentationConfig,
@@ -99,6 +100,7 @@ def test_followed_stable_grouped_children_reflow_and_restore_without_delegate_ch
         tiles = tuple(_find_visual(item, f"followedStoryTile{n}") for n in range(8))
         assert all(obj is not None for obj in (header, group, summary, *tiles))
         assert len({id(tile) for tile in tiles}) == 8
+        assert_clickable_parts_show_the_hand(item)
         # Story content is clipped by the frame while the directional outer
         # shadow remains a sibling. Tiny CUSTOM geometry must never let text or
         # inline art paint outside its story tile.

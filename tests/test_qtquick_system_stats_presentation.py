@@ -1279,6 +1279,15 @@ def test_a_box_too_low_for_the_one_row_chosen_still_shows_it(card, held) -> None
 
 
 @pytest.mark.qt
+def test_a_card_with_rows_cannot_be_squeezed_until_no_row_is_left(card) -> None:
+    stats = card()
+    assert stats.model.set_content_extent(1, 1)
+    stats.fit()
+    row = stats.panel("Cpu")
+    assert row.isVisible() and row.height() >= 58.0 and _bottom(stats, row) <= stats.height
+
+
+@pytest.mark.qt
 def test_a_box_sized_while_nothing_was_chosen_has_its_rows_height_again(card) -> None:
     """From the low card's own size: a corner drag stores the rectangle alone, a side drag the logical box as well."""
     from PySide6.QtCore import QRect, QSize
