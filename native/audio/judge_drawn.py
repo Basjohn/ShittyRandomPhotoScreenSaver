@@ -1,8 +1,8 @@
 """The second judge of the upper half of HE-AAC's sound, by songs whose packets were drawn at random (``judge.py``).
 
 Such packets use what no encoder does, and FFmpeg is the one judge of them that shares nothing with the core. The core's test
-program draws them (``--draw``, tests/sbr_test.cpp). Beside each song lie its sound as the core makes it and, eight times over, how far
-the format's plain formulas are from themselves when they are rounded as FFmpeg rounds.
+program draws them (``--draw``, tests/sbr_test.cpp). Beside each song lies, eight times over, how far the format's plain formulas are
+from themselves when they are rounded as FFmpeg rounds.
 
 A wrong level in a quiet band drowns in the whole. So each of the filterbank's bands is judged by itself, packet by packet. What may
 differ there, and why: Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md, "How far two decoders may be apart".
@@ -29,11 +29,12 @@ def energies(data: np.ndarray, packet: int) -> np.ndarray:
     return np.add.reduceat(bands, np.arange(0, len(blocks), 2), axis=0)
 
 
-def agrees(mine: np.ndarray, other: np.ndarray, rounded: np.ndarray, packet: int) -> dict:
-    """How far the core's sound is from FFmpeg's. ``rounded``: the formulas' own differences, one round behind the other."""
+def agrees(mine: np.ndarray, other: np.ndarray, rounded: np.ndarray | None, packet: int) -> dict:
+    """How far the core's sound is from FFmpeg's. ``rounded``: the formulas' own differences, one round behind the other. An encoder's
+    file has none."""
     bands = energies(other, packet)
     apart = energies(mine - other, packet)
-    made = sum(energies(one, packet) for one in np.split(rounded, ROUNDS)) / ROUNDS
+    made = 0.0 if rounded is None else sum(energies(one, packet) for one in np.split(rounded, ROUNDS)) / ROUNDS
     loudest = bands.max(axis=(1, 2), keepdims=True)
     room = np.maximum(np.maximum(bands * BELOW_BAND, loudest * BELOW_LOUDEST), made * ABOVE_ROUNDING)
     room[~np.isfinite(room)] = np.nan  # above no number: judged, and missed
@@ -43,6 +44,16 @@ def agrees(mine: np.ndarray, other: np.ndarray, rounded: np.ndarray, packet: int
     over = np.nan_to_num(over, nan=NO_NUMBER, posinf=NO_NUMBER)
     return {"places": int(sounding.sum()), "unjudged": int((sounding & ~judged).sum()), "missed": int((over > 0).sum()),
             "over": float(over.max())}
+
+
+def louder(sound: np.ndarray, packet: int, number: int, band: int, channel: int) -> np.ndarray:
+    """One band of one packet and channel one step of a level louder, which is 1.5 dB."""
+    out, window = sound.copy(), np.hanning(2 * packet + 1)[:-1]
+    first = min(max(number * packet - packet // 2, 0), len(sound) - 2 * packet)
+    lines = np.fft.rfft(sound[first:first + 2 * packet, channel] * window)
+    lines[:band * 2 * LINES] = lines[(band + 1) * 2 * LINES:] = 0
+    out[first:first + 2 * packet, channel] += np.fft.irfft(lines) * (10 ** (1.5 / 20) - 1)
+    return out
 
 
 def judged(mine: np.ndarray, other: np.ndarray, rounded: np.ndarray, packet: int, spoiled: dict[str, np.ndarray]) -> dict:
