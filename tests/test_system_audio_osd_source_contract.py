@@ -46,19 +46,10 @@ def test_osd_uses_only_shared_audio_lease_and_one_event_owned_deadline():
     assert "import QtQuick.Effects" not in qml
 
 
-def test_settings_are_canonical_and_custom_editor_is_descriptor_routed():
-    section = _source("ui/tabs/widgets_tab_system_audio_osd.py")
+def test_edit_places_the_osd_by_its_descriptor():
     descriptors = _source("rendering/widget_descriptors.py")
-    assert 'section_id="system_audio_osd"' in descriptors
     assert 'widget_id="system_audio_osd"' in descriptors
     assert 'WidgetCustomPositionOptionDescriptor("system_audio_osd",' in descriptors
-    assert 'section_id="system_audio_osd",\n        settings_section_id="system_audio_osd"' in descriptors
-    assert '"text_position": _selected_text_position(' in section
-    assert '"inactivity_ms": int(' in section
-    assert '"preferred_width": int(' in section
-    assert '"preferred_height": int(' in section
-    for forbidden in ('os.environ', 'setenv(', 'getenv(', 'QTimer(', 'GetSpeakers('):
-        assert forbidden not in section
 
 
 def test_osd_has_one_foreground_lane_without_relayering_visualizers():

@@ -1,0 +1,159 @@
+"""A widget's Settings page out of its spec (``core/settings/widget_settings.py``): the rows, what they show, and which
+values the user changed. The tab stores those, each under its own key (``WidgetsTab._save_settings_now``).
+
+A control stands on the tab under ``WidgetSettings.control_attr`` too: the owners of what every page has (the note while
+Edit owns a size, the display assignment) find it there.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any, TYPE_CHECKING
+
+from PySide6.QtCore import SignalInstance
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import QCheckBox, QGroupBox, QSpinBox, QVBoxLayout, QWidget
+
+from core.settings.controls import Choice, FontFamily, Slider, Toggle
+from core.settings.widget_settings import Control, Place, WidgetSettings
+from rendering.widget_descriptors import get_widget_position_option_labels
+from ui.tabs.shared_styles import (
+    add_aligned_row, add_font_row, add_pair_row, fit_group_layout, fit_nested_rows, style_group_box,
+)
+from ui.tabs.widget_card_rows import page_around
+from ui.widgets import StyledComboBox, StyledFontComboBox
+
+if TYPE_CHECKING:
+    from ui.tabs.widgets_tab import WidgetsTab
+
+
+@dataclass(frozen=True)
+class _Field:
+    widget: QWidget
+    changed: SignalInstance
+    show: Callable[[Any], object]
+    said: Callable[[], Any]
+
+
+def _field(control: Control) -> _Field:
+    """The control's widget. A kind no widget's page has needed yet has none."""
+    if isinstance(control, Toggle):
+        check = QCheckBox(control.text)
+        check.setProperty("circleIndicator", True)
+        field = _Field(check, check.toggled, check.setChecked, check.isChecked)
+    elif isinstance(control, Slider) and control.integer and control.scale == 1:
+        box = QSpinBox()
+        box.setRange(int(control.low), int(control.high))
+        box.setSingleStep(control.step)
+        box.setSuffix(control.suffix)
+        field = _Field(box, box.valueChanged, box.setValue, box.value)
+    elif isinstance(control, Choice):
+        combo = StyledComboBox()
+        for label, value in zip(control.labels or control.choices, control.choices, strict=True):
+            combo.addItem(label, value)
+        field = _Field(combo, combo.currentIndexChanged, lambda value: combo.setCurrentIndex(combo.findData(value)),
+                       combo.currentData)
+    elif isinstance(control, FontFamily):
+        fonts = StyledFontComboBox()
+        field = _Field(fonts, fonts.currentFontChanged, lambda name: fonts.setCurrentFont(QFont(name)),
+                       lambda: fonts.currentFont().family())
+    else:
+        raise TypeError(f"no row for {type(control).__name__} {control.key!r}")
+    if control.tooltip:
+        field.widget.setToolTip(control.tooltip)
+    return field
+
+
+class SpecPage:
+    """The page of one widget. ``changed``: what the user changed and the tab has not stored yet."""
+
+    def __init__(self, spec: WidgetSettings, tab: "WidgetsTab") -> None:
+        self.spec = spec
+        self.changed: dict[str, Any] = {}
+        self._tab = tab
+        self._fields: dict[str, _Field] = {}
+        group = QGroupBox(spec.title)
+        style_group_box(group)
+        self.widget = page_around(group)
+        root = fit_group_layout(QVBoxLayout(group))
+        root.addWidget(self._add(spec.switch.key, _field(spec.switch)))
+        self._rows = QWidget()
+        rows = fit_nested_rows(QVBoxLayout(self._rows))
+        for row in spec.rows:
+            self._add_row(rows, row)
+        root.addWidget(self._rows)
+        self.load({})
+        self._fields[spec.switch.key].widget.toggled.connect(self._rows.setVisible)
+        for key, field in self._fields.items():
+            field.changed.connect(lambda *_said, key=key: self._changed(key))
+
+    def _add(self, key: str, field: _Field) -> QWidget:
+        self._fields[key] = field
+        setattr(self._tab, self.spec.control_attr(key), field.widget)
+        return field.widget
+
+    def _add_labelled(self, layout: QVBoxLayout, label: str, key: str, field: _Field) -> None:
+        line, _label = add_aligned_row(layout, label)
+        line.addWidget(self._add(key, field))
+        line.addStretch()
+
+    def _add_row(self, rows: QVBoxLayout, row) -> None:
+        if isinstance(row, Place):
+            position_half, display_half = add_pair_row(rows)
+            self._add_labelled(position_half, "Position:", "position", self._position())
+            self._add_labelled(display_half, "Display:", "monitor", self._monitor())
+        elif not isinstance(row, tuple):
+            self._add_labelled(rows, row.label, row.key, _field(row))
+        elif isinstance(row[0], FontFamily):
+            add_font_row(rows, *(self._add(control.key, _field(control)) for control in row))
+        else:
+            for half, control in zip(add_pair_row(rows), row, strict=True):
+                self._add_labelled(half, control.label, control.key, _field(control))
+
+    def _position(self) -> _Field:
+        combo = StyledComboBox()
+        combo.addItems(list(get_widget_position_option_labels(self.spec.widget_id)))
+        return _Field(combo, combo.currentTextChanged, lambda value: self._tab._set_combo_text(combo, str(value)),
+                      combo.currentText)
+
+    def _monitor(self) -> _Field:
+        combo = StyledComboBox()
+        combo.addItems(["ALL", "1", "2", "3"])
+        return _Field(combo, combo.currentTextChanged, lambda value: self._tab._set_combo_text(combo, str(value)),
+                      lambda: self._tab._monitor_value_from_combo(self.spec.widget_id, combo))
+
+    def load(self, widgets: Mapping[str, Any]) -> None:
+        """Show what ``widgets`` holds, each value admitted. What was changed and not stored is given up."""
+        widget_id = self.spec.widget_id
+        stored = widgets.get(widget_id)
+        stored = stored if isinstance(stored, Mapping) else {}
+        values = self.spec.read(widgets)
+        for key, field in self._fields.items():
+            field.show(values[key] if key in values else stored.get(key, self._tab._widget_default(widget_id, key)))
+        self._rows.setVisible(values[self.spec.switch.key])
+        self.changed.clear()
+
+    def _changed(self, key: str) -> None:
+        if self._tab._loading:
+            return
+        self.changed[key] = self._fields[key].said()
+        self._tab._save_settings()
+
+    def stored(self, values: Mapping[str, Any]) -> None:
+        """``values`` are in the store now; what was changed again meanwhile still is not."""
+        for key, value in values.items():
+            if key in self.changed and self.changed[key] == value:
+                del self.changed[key]
+
+
+def build_spec_page(spec: WidgetSettings, tab: "WidgetsTab") -> QWidget:
+    page = SpecPage(spec, tab)
+    setattr(tab, spec.page_attr, page)
+    return page.widget
+
+
+def load_spec_page(spec: WidgetSettings, tab: "WidgetsTab", widgets: Mapping[str, Any]) -> None:
+    getattr(tab, spec.page_attr).load(widgets)
+
+
+__all__ = ["SpecPage", "build_spec_page", "load_spec_page"]

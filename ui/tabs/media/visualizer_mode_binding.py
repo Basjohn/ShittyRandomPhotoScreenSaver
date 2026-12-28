@@ -90,7 +90,7 @@ def family_controls(mode_id: str, family: str | None = None) -> tuple:
 def load_visualizer_family_values(tab, spotify_vis_config: Mapping[str, Any] | None) -> None:
     """Hold every owning mode's Bar Appearance and Rainbow values from ``spotify_vis_config`` (canonical defaults
     for missing ones), admitted by their spec controls as the model admits them."""
-    from core.settings.visualizer_mode_settings import read_control_value
+    from core.settings.controls import read_control_value
     config = spotify_vis_config if isinstance(spotify_vis_config, Mapping) else {}
     cache = getattr(tab, FAMILY_CACHE_ATTR, None)
     if not isinstance(cache, dict):

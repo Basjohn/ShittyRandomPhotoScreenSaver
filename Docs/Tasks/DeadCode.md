@@ -81,16 +81,22 @@ below.
     and dropped every stored value its page had no control for.
 
   In this order, each step merged and audited by itself:
-  1. [~] The save first, without any spec (28 Dec): a page remembers what its controls said and stores what differs,
+  1. [x] The save first, without any spec (28 Dec): a page remembers what its controls said and stores what differs,
      each value under its own key, in one `change_set()`. No copy (`widget_tick` and `widget_place` in `CONTRACTS`); a
      tick with every page visited takes 4 ms on the GUI thread instead of 9. Chosen over binding 220 controls to their
      keys by hand, which steps 2 and 3 would have done again. Until its page has a spec the tab still reads the controls
      of the pages it has built (about 1 ms); that and `save_*_settings` go page by page.
-  2. [ ] One spec for a widget: the control kinds of `visualizer_mode_settings.py` (`Toggle`, `Slider`, `Choice`,
-     `Colour`, `Range`), not a second set. From it come the page's row, its load and its write, the model's fields, the
-     reader's defaults and the exit's entries. First System Audio OSD (17 keys).
-  3. [ ] The other pages, one at a time, Media first, then the small ones, Gmail and Steam last. Each widens
-     `test_settings_one_declaration.py` by its section and deletes its hand-written half.
+  2. [~] One spec for a widget (28 Dec), first System Audio OSD's 17 keys: `core/settings/widget_settings.py`. The
+     control kinds moved out of `visualizer_mode_settings.py` into `core/settings/controls.py`, for both to use. From
+     the spec come the page (`ui/tabs/spec_page.py`; the widget's own page file is gone), the values its card reads, the
+     note while Edit owns its size, and what the close of Settings renews. A control stores its own key. The page is the
+     old one to the pixel.
+  3. [ ] The other pages, one at a time: System Stats next, for it brings the kinds that every page has (buckets, ticks
+     in columns, the surface material, the stack's note); then Media, the small ones, Gmail and Steam last. Each deletes
+     its page file and its lines in `engine/settings_live_apply.py`. With the last one go `ui/tabs/page_values.py` and
+     the loader and saver fields of `WidgetSettingsSectionDescriptor`.
+  4. [ ] The transitions' spec has a second set of the same kinds (`core/settings/transition_settings.py`): it takes
+     `controls.py`'s.
 
   Stored names never change, nothing migrates, no page looks different, and the card's running look follows an edit as
   before. After the display manager. The player [waits for it in three

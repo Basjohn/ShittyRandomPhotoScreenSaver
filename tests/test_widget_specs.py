@@ -1,0 +1,167 @@
+"""A widget's Settings, declared once (``core/settings/widget_settings.py``; Docs/Tasks/DeadCode.md, 5b step 2): its page, the
+card's reading and what the close of Settings renews all come from the one spec. Held for every widget that has one."""
+from __future__ import annotations
+
+import pytest
+
+from core.settings.controls import Choice, Colour, FontFamily, Slider, Toggle
+from core.settings.default_contract import require_canonical_default
+from core.settings.widget_settings import PLACE_KEYS, WIDGET_SETTINGS
+from rendering.widget_descriptors import get_widget_family_descriptors
+from ui.tabs.spec_page import SpecPage
+from ui.tabs.widgets_tab import WidgetsTab
+
+SPECS = list(WIDGET_SETTINGS.values())
+ROWS = [(spec, control) for spec in SPECS for control in spec.page_controls]
+NAMES = [f"{spec.widget_id}.{control.key}" for spec, control in ROWS]
+
+
+def _another(control, value):
+    """A value of the control that is not ``value``."""
+    if isinstance(control, Toggle):
+        return not value
+    if isinstance(control, Choice):
+        return next(choice for choice in control.choices if choice != value)
+    if isinstance(control, FontFamily):
+        return "Consolas" if value != "Consolas" else "Arial"
+    return control.low if value != control.low else control.high
+
+
+@pytest.fixture
+def store(qt_app, tmp_path):
+    from core.settings.settings_manager import SettingsManager
+
+    manager = SettingsManager(organization="SRPSSFocusedTests", application="WidgetSpecs", storage_base_dir=tmp_path / "p")
+    for family in get_widget_family_descriptors():
+        manager.set(f"widgets.family_activation.{family.family_id}", True)
+    yield manager
+    assert manager.flush(timeout=5.0)
+
+
+@pytest.fixture
+def tab(store):
+    made = WidgetsTab(store)
+    made.ensure_all_sections_built()
+    yield made
+    made.deleteLater()
+
+
+def _page(tab, spec) -> SpecPage:
+    return getattr(tab, spec.page_attr)
+
+
+@pytest.mark.parametrize("spec, control", ROWS, ids=NAMES)
+def test_a_row_stores_its_one_key_and_shows_what_is_stored(tab, store, spec, control):
+    key, page, field = f"widgets.{spec.widget_id}.{control.key}", _page(tab, spec), _page(tab, spec)._fields[control.key]
+    first = store.get(key)
+    assert field.said() == control.admit(first, first)
+    told: dict = {}
+    store.settings_changed.connect(lambda changed, value: told.__setitem__(changed, value))
+    wanted = _another(control, field.said())
+    field.show(wanted)                                      # as a hand on the control does: the signal tells the page
+    assert page.changed == {control.key: wanted}
+    tab.flush_pending_changes()
+    assert told == {key: wanted} and store.get(key) == wanted and page.changed == {}
+
+    store.set(key, first)                                   # from elsewhere: the page follows and owes nothing
+    tab.load_from_settings()
+    assert field.said() == control.admit(first, first) and page.changed == {}
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.widget_id)
+def test_the_rows_are_there_while_the_widget_is_on(tab, store, spec):
+    page = _page(tab, spec)
+    switch = getattr(tab, spec.control_attr(spec.switch.key))
+    for on in (False, True):
+        switch.setChecked(on)
+        assert page._rows.isHidden() is not on
+        store.set(f"widgets.{spec.widget_id}.{spec.switch.key}", not on)
+        tab.load_from_settings()                            # signals are silent there
+        assert page._rows.isHidden() is on
+
+
+def test_a_write_that_failed_is_tried_again_and_a_later_change_is_not_lost(tab, store, monkeypatch):
+    spec = SPECS[0]
+    page = _page(tab, spec)
+    control = next(control for control in spec.page_controls if isinstance(control, Slider))
+    field, key = page._fields[control.key], f"widgets.{spec.widget_id}.{control.key}"
+    field.show(control.low)
+    real = store.set
+
+    def full(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(store, "set", full)
+    with pytest.raises(OSError):
+        tab._save_settings_now()
+    assert page.changed == {control.key: control.low}
+
+    def changed_meanwhile(name, value):
+        real(name, value)
+        if value == control.low:
+            field.show(control.high)
+
+    monkeypatch.setattr(store, "set", changed_meanwhile)
+    tab._save_settings_now()
+    assert store.get(key) == control.low and page.changed == {control.key: control.high}
+    tab._save_settings_now()
+    assert store.get(key) == control.high and page.changed == {}
+
+
+def test_a_refused_revert_gives_back_the_dropped_change(tab, store):
+    spec = SPECS[0]
+    switch, key = getattr(tab, spec.control_attr("enabled")), f"widgets.{spec.widget_id}.enabled"
+    before = store.get(key)
+    switch.setChecked(not before)
+    assert tab.cancel_pending_changes() and store.get(key) is before
+    tab.flush_pending_changes(force=True)
+    assert store.get(key) is not before
+
+
+def test_a_page_that_went_with_its_family_owes_nothing_and_stands_anew(store):
+    spec = SPECS[0]
+    tab = WidgetsTab(store, lazy_sections=True, initial_view_state={"subtab_id": spec.widget_id})
+    try:
+        getattr(tab, spec.control_attr("enabled")).setChecked(not store.get(f"widgets.{spec.widget_id}.enabled"))
+        assert _page(tab, spec).changed
+        tab._retire_widget_section(spec.widget_id)
+        assert not hasattr(tab, spec.page_attr) and not any(hasattr(tab, name) for name in spec.control_attrs)
+        assert tab._spec_pages() == []
+        tab._build_lazy_subtab_content(tab._widget_section_index(spec.widget_id))
+        assert _page(tab, spec).changed == {}
+    finally:
+        tab.deleteLater()
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.widget_id)
+def test_anything_a_file_can_hold_is_read_as_a_value_of_its_kind(spec):
+    good = spec.read({})
+    assert good == {key: value for key, value in require_canonical_default(f"widgets.{spec.widget_id}").items()
+                    if key not in PLACE_KEYS}
+    assert spec.read({spec.widget_id: "broken"}) == good
+    for broken in (None, "", "rubbish", [], [1], {"a": 1}, float("nan"), float("inf")):
+        for key, value in spec.read({spec.widget_id: dict.fromkeys(good, broken)}).items():
+            assert type(value) is type(good[key]), key
+    for control in (*spec.page_controls, *spec.offpage):
+        if isinstance(control, Slider):
+            for far, end in ((control.low - 1000, control.low), (control.high + 1000, control.high)):
+                assert spec.read({spec.widget_id: {control.key: far}})[control.key] == end
+        elif isinstance(control, Colour):
+            assert spec.read({spec.widget_id: {control.key: [300, -4, 7, 9]}})[control.key] == [255, 0, 7, 9]
+
+
+def test_a_kind_no_page_has_a_row_for_is_refused_and_not_drawn_wrongly(qt_app):
+    from ui.tabs.spec_page import _field
+
+    for control in (Colour("c", "C", "C"), Slider("s", "S", 0.0, 1.0)):
+        with pytest.raises(TypeError):
+            _field(control)
+
+
+@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.widget_id)
+def test_the_close_of_settings_renews_the_card_for_what_it_reads(spec):
+    from engine.settings_live_apply import APPEARANCE_TABLE, FAMILY_PRESENCE, GEOMETRY, RENEWED_FAMILY_READ
+
+    table = APPEARANCE_TABLE[f"widgets.{spec.widget_id}"]
+    groups = {key: RENEWED_FAMILY_READ for key in spec.read({})} | dict.fromkeys(PLACE_KEYS, GEOMETRY)
+    assert {key: table[key] for key in spec.keys} == groups | {spec.switch.key: FAMILY_PRESENCE}

@@ -296,7 +296,8 @@ def _apply_spec_controls(host: Any, kwargs: Dict[str, Any], *, logical: bool) ->
 
 def _store_spec_controls(host: Any, kwargs: Dict[str, Any], *, logical: bool) -> None:
     from core.settings.visualizer_mode_settings import iter_mode_settings
-    from core.settings.visualizer_mode_settings import control_runtime_attr, control_runtime_value, read_control_value
+    from core.settings.controls import read_control_value
+    from core.settings.visualizer_mode_settings import control_runtime_attr, control_runtime_value
 
     for spec in iter_mode_settings():
         for control in (spec.logical_controls() if logical else spec.presentation_controls()):
