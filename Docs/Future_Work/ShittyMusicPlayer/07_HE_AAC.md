@@ -211,8 +211,10 @@ behind it, which today only tells us to refuse. New are, for each channel:
 
 Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 4 are built, audited and judged on both
 systems** (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and 52191089258 for Linux, with the memory checker and all
-672 controls). Steps 5 and 6 are built. Five files of Linux' encoders broke a limit of the judge's; it was [FFmpeg's
-rounding](#the-five-files-in-which-loud-music-stops), and no fault of ours.
+672 controls). Steps 5 and 6 are built and judged on both systems (28 Dec, `21f496ec0`: runs 52213380533 for Windows,
+354 files, and 52213384632 for Linux, 475 files, with the memory checker and all 697 controls). Five files of Linux'
+encoders had broken a limit of the judge's; it was [FFmpeg's rounding](#the-five-files-in-which-loud-music-stops), and
+no fault of ours.
 
 - [x] **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
       FFmpeg may give two equal sides, and `he_aac_v2` (audit, 1 and 8). Beside Apple's and Fraunhofer's encoders comes
@@ -447,7 +449,7 @@ lowest, -72 dB.
 
 | File | Beyond the fixed limits | FFmpeg there lies below the mean of what roundings make of the file, by at least | Places that then prove nothing |
 | --- | --- | --- | --- |
-| `fdk_he_longer.m4a` | packet 359: 4 places by up to 5.3 dB | 5.5 dB | 0.15 % |
+| `fdk_he_longer.m4a` | packet 359, by the judge's count from the song's beginning 356: 4 places by up to 5.3 dB | 5.5 dB | 0.15 % |
 | `xaac_he_mono.aac` | packet 52: 7 by 14.1 | 6.3 | 0.15 % |
 | `xaac_he_64.aac` | packet 55: 5 by 1.0 | 6.3 | 0.60 % |
 | `xaac_he_48.aac` | packet 50: 1 by 1.7, and eleven samples in packet 49, the furthest 4.07 × 10⁻⁶ | 15.7, and in the samples 4.9 | 0.71 % |
