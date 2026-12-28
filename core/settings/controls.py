@@ -351,6 +351,22 @@ class FontFamily:
         return name or str(default)
 
 
+@dataclass(frozen=True)
+class Text:
+    """A line the user writes, without the blanks around it; an empty one is the default. ``placeholder`` stands in the
+    empty field. ``helped_by``: ``module:class`` that is given the field and offers what fits while it is written."""
+
+    key: str
+    label: str
+    placeholder: str = ""
+    tooltip: str = ""
+    helped_by: str = ""
+
+    def admit(self, value: object, default: object) -> str:
+        written = isinstance(value, (str, int, float)) and not isinstance(value, bool)
+        return (str(value).strip() if written else "") or str(default)
+
+
 def control_condition(control: object, attribute: str = "when") -> tuple:
     """A control's ``when`` (or ``enabled_when``) as terms that must all hold: ((key, (accepted values...)), ...)."""
     when = getattr(control, attribute, None)
@@ -369,5 +385,5 @@ def read_control_value(control: object, read_value, default: object) -> object:
     return read_value(control.key, default)
 
 
-__all__ = ["Bucket", "Choice", "Colour", "EnabledWhen", "FontFamily", "Predicate", "Range", "Slider", "Toggle", "When",
+__all__ = ["Bucket", "Choice", "Colour", "EnabledWhen", "FontFamily", "Predicate", "Range", "Slider", "Text", "Toggle", "When",
            "control_condition", "finite_number", "read_control_value"]

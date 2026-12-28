@@ -132,21 +132,24 @@ below.
   3. [ ] The other pages, one at a time.
      - [x] System Stats (28 Dec, audited), the old page to the pixel. It brought what most pages have: headings that
        fold (`Folded`), ticks in columns (`Checks`), the surface material, the line that says what the card runs into
-       (`Place(stacks=...)` names the keys that change its size), a switch that stays greyed while the widget is off (`WhileOff`). Eight stored settings of
-       five widgets that no card reads go with it, [by their own step at the
+       (`Place(stacks=...)` names the keys that change its size), a switch that stays greyed while the widget is off
+       (`WhileOff`). Eight stored settings of five widgets that no card reads go with it, [by their own step at the
        load](../Architecture/Persisted_Input_Compatibility.md).
      - [x] Media (28 Dec), the old page to the pixel, but for two hand-edited cases: an opacity beyond 100 % reads 100
        %, and a fraction where a whole number belongs is rounded, on the page and on the card alike. It brought colours,
        percents and decimals, the margin's row, rows that another one hides or greys (`Rows`), and a place for the
        widget's own code (`Own`). Its card, player, logo, name and size in the corner's line read the spec, and its
        bar's surface has one key with a default ([the move](../Architecture/Persisted_Input_Compatibility.md)).
+     - [x] Weather (28 Dec), the old page to the pixel, but for its margin: the old page never read the stored one and
+       showed the default. It brought a line of text (`Text`, which `helped_by` gives its completer) and words that
+       stand on the page (`Note`). `detail_icon_size` has no row: the card draws at least 30 px, so only a hand edit
+       above that shows.
      - [ ] Then the small ones, Gmail and Steam last. Each deletes its page file and its lines in
        `engine/settings_live_apply.py`. What they still need of the spec, each with the first page that has it: more
-       than one stored section on a page (Clock, Reddit, Steam, Feeds), a line of text (Weather's place, a subreddit, a
-       feed's name and address, Gmail's label), and buttons (Clock's Auto-Detect, a feed's Test, the accounts and
-       dialogs of Gmail and Steam). The surface material's list and its tooltip stand twice, in the spec and in the
-       shared row, until every page has moved. With the last one go `ui/tabs/page_values.py` and the loader and saver
-       fields of `WidgetSettingsSectionDescriptor`.
+       than one stored section on a page (Clock, Reddit, Steam, Feeds), and buttons (Clock's Auto-Detect, a feed's Test,
+       the accounts and dialogs of Gmail and Steam). The surface material's list and its tooltip stand twice, in the
+       spec and in the shared row, until every page has moved. With the last one go `ui/tabs/page_values.py` and the
+       loader and saver fields of `WidgetSettingsSectionDescriptor`.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
      `controls.py`'s.
 

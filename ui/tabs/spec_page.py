@@ -13,16 +13,16 @@ from typing import Any, TYPE_CHECKING
 
 from PySide6.QtCore import Qt, SignalInstance
 from PySide6.QtGui import QColor, QFont
-from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QGroupBox, QLabel, QSlider, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QGroupBox, QLabel, QLineEdit, QSlider, QSpinBox, QVBoxLayout, QWidget
 
-from core.settings.controls import Choice, Colour, FontFamily, Slider, Toggle, control_condition
+from core.settings.controls import Choice, Colour, FontFamily, Slider, Text, Toggle, control_condition
 from core.settings.widget_settings import (
-    Checks, Control, Folded, Margin, Own, Place, Rows, Strength, WhileOff, WidgetSettings,
+    Checks, Control, Folded, Margin, Note, Own, Place, Rows, Strength, WhileOff, WidgetSettings,
 )
 from rendering.widget_descriptors import get_widget_position_option_labels
 from ui.tabs.shared_styles import (
     STATUS_LABEL_STYLE, NoWheelSlider, add_aligned_row, add_check_columns, add_colour_strength_row, add_font_row, add_pair_row, add_row_note, apply_shared_label_style,
-    build_bucket_toggle, finalize_bucket_body, fit_group_layout, fit_nested_rows, style_group_box,
+    bind_shared_styles, build_bucket_toggle, finalize_bucket_body, fit_group_layout, fit_nested_rows, style_group_box,
 )
 from ui.styled_popup import ColorSwatchButton
 from ui.tabs.widget_card_rows import page_around
@@ -92,6 +92,13 @@ def _field(control: Control) -> Field:
         fonts = StyledFontComboBox()
         field = Field(fonts, fonts.currentFontChanged, lambda name: fonts.setCurrentFont(QFont(name)),
                        lambda: fonts.currentFont().family())
+    elif isinstance(control, Text):
+        line = QLineEdit()
+        line.setPlaceholderText(control.placeholder)
+        if control.helped_by:
+            module, _, name = control.helped_by.partition(":")
+            getattr(import_module(module), name)(line)          # it belongs to the field
+        field = Field(line, line.textChanged, line.setText, lambda: line.text().strip())
     else:
         raise TypeError(f"no row for {type(control).__name__} {control.key!r}")
     if control.tooltip:
@@ -194,6 +201,10 @@ class SpecPage:
                 self._add_row(inner, one)
             rows.addWidget(host)
             self._ruled.append((host, control_condition(row), control_condition(row, "enabled_when")))
+        elif isinstance(row, Note):
+            words = QLabel(row.words)
+            bind_shared_styles(words, row.style, base_style="")
+            rows.addWidget(words)
         elif isinstance(row, Own):
             module, _, name = row.built_by.partition(":")
             self._add(row.control.key, getattr(import_module(module), name)(self, rows, row.control))

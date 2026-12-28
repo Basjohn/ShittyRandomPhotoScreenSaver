@@ -21,7 +21,7 @@ from core.settings.widget_family_catalog import (
     get_widget_family_descriptor,
     get_widget_family_descriptors,  # noqa: F401 - compatibility re-export
 )
-from core.settings.widget_settings import MEDIA, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WidgetSettings
+from core.settings.widget_settings import MEDIA, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER, WidgetSettings
 from rendering.games_followed_child_roles import FOLLOWED_CHILD_ROLES
 from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM, FEED_CUSTOM_CHILD_ROLES
 from core.feeds.config import CUSTOM_FEED_WIDGET_IDS, FEED_WIDGET_IDS, FEEDS_FAMILY_KEY
@@ -269,28 +269,7 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
             "clock3_enabled", "clock3_timezone", "clock3_monitor_combo",
         ),
     ),
-    WidgetSettingsSectionDescriptor(
-        section_id="weather",
-        button_label="Weather",
-        button_attr_name="_btn_weather",
-        container_attr_name="_weather_container",
-        builder_module="ui.tabs.widgets_tab_weather",
-        builder_name="build_weather_ui",
-        loader_module="ui.tabs.widgets_tab_weather",
-        loader_name="load_weather_settings",
-        loader_guard_attrs=("weather_enabled",),
-        saver_module="ui.tabs.widgets_tab_weather",
-        saver_name="save_weather_settings",
-        saver_guard_attrs=("weather_enabled",),
-        persisted_widget_keys=("weather",),
-        signal_block_attrs=(
-            "weather_enabled", "weather_location", "weather_position",
-            "weather_font_combo", "weather_font_size", "weather_show_forecast",
-            "weather_show_five_day_forecast",
-            "weather_show_background", "weather_bg_opacity", "weather_border_opacity",
-            "weather_margin", "weather_monitor_combo",
-        ),
-    ),
+    _spec_section(WEATHER, button_label="Weather"),
     _spec_section(MEDIA, button_label="Media", built_with=("defaults",)),
     WidgetSettingsSectionDescriptor(
         section_id="visualizers",
@@ -556,14 +535,7 @@ WIDGET_CUSTOM_RESIZE_LOCK_DESCRIPTORS: tuple[WidgetCustomResizeLockDescriptor, .
         control_attrs=("clock_font_size", "clock_calendar_font_size"),
         anchor_attr="clock_font_size",
     ),
-    WidgetCustomResizeLockDescriptor(
-        section_id="weather",
-        settings_section_id="weather",
-        widget_ids=("weather",),
-        position_combo_attrs=("weather_position",),
-        control_attrs=("weather_font_size", "weather_icon_size"),
-        anchor_attr="weather_font_size",
-    ),
+    _spec_resize_lock(WEATHER),
     _spec_resize_lock(MEDIA),
     WidgetCustomResizeLockDescriptor(
         section_id="reddit",
@@ -2554,11 +2526,8 @@ class WidgetDefaultInitDescriptor:
 
 WIDGET_DEFAULT_INIT_DESCRIPTORS: tuple[WidgetDefaultInitDescriptor, ...] = (
     WidgetDefaultInitDescriptor("_clock_color", "clock", "color", "color"),
-    WidgetDefaultInitDescriptor("_weather_color", "weather", "color", "color"),
     WidgetDefaultInitDescriptor("_clock_border_color", "clock", "border_color", "color"),
     WidgetDefaultInitDescriptor("_clock_bg_color", "clock", "bg_color", "color"),
-    WidgetDefaultInitDescriptor("_weather_bg_color", "weather", "bg_color", "color"),
-    WidgetDefaultInitDescriptor("_weather_border_color", "weather", "border_color", "color"),
     # NOTE: the Visualizer's shared Bar Appearance colours are per-mode spec controls held in the Visualizers
     # page's value cache (``visualizer_mode_binding.FAMILY_CACHE_ATTR``), never seeded here.
     WidgetDefaultInitDescriptor("_reddit_color", "reddit", "color", "color"),
@@ -2635,21 +2604,7 @@ WIDGET_STACK_PREVIEW_DESCRIPTORS: tuple[WidgetStackPreviewDescriptor, ...] = (
             WidgetPreviewFieldDescriptor("monitor", "clock3_monitor_combo", "current_text"),
         ),
     ),
-    WidgetStackPreviewDescriptor(
-        widget_id="weather",
-        widget_type_key="weather",
-        status_attr_name="weather_stack_status",
-        position_attr_name="weather_position",
-        monitor_attr_name="weather_monitor_combo",
-        fields=(
-            WidgetPreviewFieldDescriptor("enabled", "weather_enabled", "checked"),
-            WidgetPreviewFieldDescriptor("position", "weather_position", "current_text"),
-            WidgetPreviewFieldDescriptor("monitor", "weather_monitor_combo", "current_text"),
-            WidgetPreviewFieldDescriptor("font_size", "weather_font_size", "value"),
-            WidgetPreviewFieldDescriptor("show_forecast", "weather_show_forecast", "checked"),
-            WidgetPreviewFieldDescriptor("show_five_day_forecast", "weather_show_five_day_forecast", "checked"),
-        ),
-    ),
+    _spec_stack_preview(WEATHER),
     _spec_stack_preview(MEDIA),
     WidgetStackPreviewDescriptor(
         widget_id="reddit",

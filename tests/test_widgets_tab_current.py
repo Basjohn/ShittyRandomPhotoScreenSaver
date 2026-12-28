@@ -992,15 +992,7 @@ class TestWidgetsTab:
         finally:
             tab.deleteLater()
 
-    def test_weather_empty_location_stays_explicit(self, qt_app, settings_manager, monkeypatch):
-        import ui.tabs.widgets_tab_weather as weather_tab_module
-
-        monkeypatch.setattr(
-            weather_tab_module,
-            "get_local_timezone",
-            lambda: "Africa/Blantyre",
-            raising=False,
-        )
+    def test_weather_empty_location_stays_explicit(self, qt_app, settings_manager):
         settings_manager.set("widgets.weather.location", "")
 
         tab = WidgetsTab(
@@ -1332,7 +1324,6 @@ class TestWidgetsTab:
         tab = WidgetsTab(settings_manager)
         try:
             assert isinstance(tab._clock_color, QColor)
-            assert isinstance(tab._weather_color, QColor)
             assert tab.media_page.field("color").said() == list(require_canonical_default("widgets.media.color"))
             assert isinstance(tab._reddit_color, QColor)
             assert isinstance(tab._gmail_color, QColor)
@@ -1440,7 +1431,7 @@ def test_widget_bucket_toggles_follow_canonical_bucket_state(qt_app, settings_ma
         canonical = require_canonical_default("ui.widget_bucket_states")
         checks = (
             (tab._clock_controls_container, "Time Content", "clock:time"),
-            (tab._weather_controls_container, "Location & Layout", "weather:source_layout"),
+            (tab.weather_page.widget, "Location & Layout", "weather:source_layout"),
             (tab.media_page.widget, "Provider & Layout", "media:provider_layout"),
             (tab._reddit_controls_container, "Reddit 1", "reddit:reddit1"),
             (tab._reddit_controls_container, "Link Behavior", "reddit:interaction"),

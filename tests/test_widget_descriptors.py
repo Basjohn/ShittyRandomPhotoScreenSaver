@@ -505,7 +505,6 @@ def test_widget_default_init_descriptors_cover_standard_widgets_tab_attrs():
     attr_names = {item.attr_name for item in descriptors}
 
     assert "_clock_color" in attr_names
-    assert "_weather_color" in attr_names
     assert "_reddit_color" in attr_names
     assert "_gmail_color" in attr_names
 

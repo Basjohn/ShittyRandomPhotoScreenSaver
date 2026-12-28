@@ -483,8 +483,6 @@ _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
                                        "separator_thickness", "show_date", "show_day_of_week", "show_separator"},
     "clock2": _CLOCK_INSTANCE_LEAVES,
     "clock3": _CLOCK_INSTANCE_LEAVES,
-    "weather": frozenset({"detail_icon_size", "icon_alignment", "icon_size", "location", "show_condition_icon",
-                          "show_details_row", "show_five_day_forecast", "show_forecast"}),
     "reddit": frozenset({"exit_on_click", "limit", "provider", "show_refresh_spiral", "show_separators", "subreddit"}),
     "reddit2": frozenset({"limit", "subreddit"}),
     "gmail": frozenset({

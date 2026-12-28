@@ -6,9 +6,9 @@ import pytest
 from PySide6.QtWidgets import QToolButton
 
 from core.media.provider_registry import iter_media_providers
-from core.settings.controls import Choice, Colour, FontFamily, Range, Slider, Toggle
+from core.settings.controls import Choice, Colour, FontFamily, Range, Slider, Text, Toggle
 from core.settings.default_contract import require_canonical_default
-from core.settings.widget_settings import MEDIA, PLACE_KEYS, SYSTEM_STATS, WIDGET_SETTINGS, Folded, Kept
+from core.settings.widget_settings import MEDIA, PLACE_KEYS, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, Folded, Kept
 from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL, get_widget_family_descriptors, get_widget_position_option_labels,
 )
@@ -30,6 +30,8 @@ def _another(control, value):
         return "Consolas" if value != "Consolas" else "Arial"
     if isinstance(control, Colour):
         return [10, 20, 30, 40] if value != [10, 20, 30, 40] else [9, 9, 9, 9]
+    if isinstance(control, Text):
+        return "Lima" if value != "Lima" else "Oslo"
     if isinstance(control, Kept):                           # the one there is: Media's player
         return next(player.provider_id for player in iter_media_providers() if player.provider_id != value)
     return control.low if value != control.low else control.high
@@ -488,23 +490,31 @@ def test_medias_card_draws_what_its_page_says(tab, store, key, attr, stored):
     assert store.get(f"widgets.media.{key}") == stored
 
 
-def test_each_of_medias_settings_reaches_its_own_place_on_the_card_and_no_other():
+def _card_config(spec):
     from rendering.quick.widgets.media import MediaPresentationConfig
+    from rendering.quick.widgets.weather import WeatherPresentationConfig
 
+    return {MEDIA: MediaPresentationConfig, WEATHER: WeatherPresentationConfig}[spec]
+
+
+@pytest.mark.parametrize("spec, shared", [(MEDIA, {"controls_surface_material"}), (WEATHER, set())],   # the bar's: all cards'
+                         ids=("media", "weather"))
+def test_each_setting_reaches_its_own_place_on_the_card_and_no_other(spec, shared):
     own = {"color": "text_color", "bg_color": "background_color", "bg_opacity": "background_opacity",
            "mute_button_enabled": "system_mute_enabled"}
-    first, plain = MEDIA.read({}), vars(MediaPresentationConfig.from_mapping({}))
+    config = _card_config(spec)
+    first, plain = spec.read({}), vars(config.from_mapping({}))
     moved_by: dict[str, str] = {}
-    for control in (*MEDIA.page_controls, *MEDIA.offpage):
+    for control in (*spec.page_controls, *spec.offpage):
         if control.key in ("enabled", "surface_material"):      # the family's switch, and the frame every card has
             continue
         value = _another(control, first[control.key])
-        now = vars(MediaPresentationConfig.from_mapping({control.key: value}))
+        now = vars(config.from_mapping({control.key: value}))
         place = own.get(control.key, control.key.replace("spotify_volume", "app_volume"))
         assert now[place] == (tuple(value) if isinstance(control, Colour) else value), control.key
         for field in (field for field in now if now[field] != plain[field]):
             assert moved_by.setdefault(field, control.key) == control.key, field
-    assert set(plain) - set(moved_by) == {"widget_id", "controls_surface_material"}         # the bar's is a shared choice
+    assert set(plain) - set(moved_by) == {"widget_id", *shared}
 
 
 def test_every_reader_of_medias_player_takes_the_one_reading():
@@ -527,3 +537,56 @@ def test_an_own_style_of_a_broken_value_is_what_the_card_draws():
     assert said["widgets.roles.media.volume.outline.width"] == 8.0
     assert "widgets.roles.media.volume.outline.width" not in dict(
         _general_styles({"media": {"spotify_volume_border_width_px": "rubbish"}}))
+
+
+@pytest.mark.parametrize("key, stored", [
+    *(("font_size", value) for value in (4, 9, 19.6, "21", 100, 900, "wide")),
+    *(("icon_size", value) for value in (1, 140.5, 200, 900, None)),
+    *(("icon_alignment", value) for value in ("left", " RIGHT ", "NONE", 7)),
+    *(("location", value) for value in ("  Cape Town ", "", None, 90210, ["Lima"], "S\u00e3o Paulo")),
+])
+def test_weathers_card_draws_what_its_page_says(tab, store, key, stored):
+    from rendering.quick.widgets.weather import WeatherPresentationConfig
+
+    store.set(f"widgets.weather.{key}", stored)
+    widgets = store.get("widgets")
+    tab.load_from_settings()
+    drawn = getattr(WeatherPresentationConfig.from_widgets_mapping(widgets), key)
+    control = next(control for control in WEATHER.page_controls if control.key == key)
+    shown = max(control.low, min(control.high, drawn)) if isinstance(control, Slider) else drawn
+    assert drawn == WEATHER.value(widgets, key) and tab.weather_page.field(key).said() == shown
+    tab.flush_pending_changes(force=True)
+    assert store.get(f"widgets.weather.{key}") == stored                # reading writes nothing
+
+
+def test_a_written_line_is_stored_without_the_blanks_around_it_and_stays_as_it_is_being_written(tab, store):
+    line = tab.weather_location
+    line.setText("Cape ")
+    tab.flush_pending_changes()
+    assert store.get("widgets.weather.location") == "Cape" and line.text() == "Cape "
+    line.setText("Cape Town")
+    tab.flush_pending_changes()
+    assert store.get("widgets.weather.location") == "Cape Town"
+
+
+def test_weathers_icon_row_and_card_colours_go_with_their_switches(tab, store):
+    page = tab.weather_page
+    for load in (False, True):
+        for shown in (False, True):
+            if load:
+                store.set_many({f"widgets.weather.{key}": shown for key in ("show_condition_icon", "show_background")})
+                tab.load_from_settings()
+            else:
+                for key in ("show_condition_icon", "show_background"):
+                    page.field(key).show(shown)
+                tab.flush_pending_changes()
+            for key in ("icon_alignment", "icon_size", "bg_color", "border_opacity"):
+                hosts = [host for host, when, _enabled in page._ruled if when and host.isAncestorOf(page.field(key).widget)]
+                assert [host.isHidden() for host in hosts] == [not shown], key
+
+
+def test_a_stored_margin_is_what_weathers_page_shows(tab, store):
+    """The old page never read it: its box stood on the default whatever was stored."""
+    store.set("widgets.weather.margin", 111)
+    tab.load_from_settings()
+    assert tab.weather_page.field("margin").said() == 111 and tab.weather_page.changed == {}

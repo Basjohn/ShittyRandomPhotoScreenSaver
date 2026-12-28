@@ -18,7 +18,7 @@ from types import MappingProxyType
 from typing import Any, Union
 
 from core.gpu_load import GPU_LOAD_EXPLAINED
-from core.settings.controls import Choice, Colour, EnabledWhen, FontFamily, Range, Slider, Toggle, When
+from core.settings.controls import Choice, Colour, EnabledWhen, FontFamily, Range, Slider, Text, Toggle, When
 from core.settings.default_contract import frozen_canonical_default
 from core.settings.surface_materials import INHERIT, SURFACE_MATERIALS, SURFACE_MATERIAL_LABELS
 
@@ -36,7 +36,7 @@ class Kept:
         return getattr(import_module(module), name)(value, default=str(default))
 
 
-Control = Union[Slider, Toggle, Choice, Colour, Range, FontFamily, Kept]
+Control = Union[Slider, Toggle, Choice, Colour, Range, FontFamily, Text, Kept]
 
 
 @dataclass(frozen=True)
@@ -52,6 +52,14 @@ class Place:
 #: What the placement owners read of a card: the two that ``Place`` shows, and the margin from the display's edge, which
 #: has a row where the page has a ``Margin``.
 PLACE_KEYS = ("position", "monitor", "margin")
+
+@dataclass(frozen=True)
+class Note:
+    """Words that stand on the page, in one of the shared label styles (``ui/tabs/shared_styles.py``)."""
+
+    words: str
+    style: str = "INFO_LABEL_STYLE"
+
 
 @dataclass(frozen=True)
 class Checks:
@@ -88,8 +96,8 @@ class Own:
     words: tuple[str, ...] = ()
 
 
-#: One row of a page: a control, or two that belong together side by side.
-Row = Union[Place, Margin, Control, tuple[Control, Control], Checks, Strength, Own]
+#: One row of a page: words, a control, or two that belong together side by side.
+Row = Union[Place, Margin, Note, Control, tuple[Control, Control], Checks, Strength, Own]
 
 
 @dataclass(frozen=True)
@@ -132,7 +140,7 @@ def _controls_of(rows: tuple[Row | Rows | Folded, ...]) -> Iterator[Control]:
             yield from row.toggles
         elif isinstance(row, tuple):
             yield from row
-        elif not isinstance(row, (Place, Margin)):
+        elif not isinstance(row, (Place, Margin, Note)):
             yield row
 
 
@@ -400,9 +408,49 @@ MEDIA = WidgetSettings(
     foot=12,
 )
 
-WIDGET_SETTINGS: Mapping[str, WidgetSettings] = MappingProxyType(
-    {spec.widget_id: spec for spec in (MEDIA, SYSTEM_AUDIO_OSD, SYSTEM_STATS)})
+WEATHER = WidgetSettings(
+    "weather",
+    "Weather Widget",
+    Toggle("enabled", "", "Enable Weather Widget"),
+    rows=(
+        Folded("source_layout", "Location & Layout", (
+            Note("\u2713 Uses Open-Meteo API (Free, No API Key Required)", "STATUS_SUCCESS_LABEL_STYLE"),
+            Text("location", "Location:", "City name...", helped_by="ui.widgets.geocode_completer:GeocodeCompleter"),
+            Place(stacks=("font_size", "show_forecast")),
+            (FontFamily("font_family", "Font"), _number("font_size", "Font Size", 12, 72, reads=(8, 256), accelerated=True)),
+            Margin(_number("margin", "Margin:", 0, 200, tooltip="Distance from screen edge in pixels")),
+        )),
+        Folded("content", "Forecast Content", (
+            Checks("", (
+                Toggle("show_forecast", "", "Show Forecast Line", "Display tomorrow's forecast below current weather"),
+                Toggle("show_five_day_forecast", "", "Show 5-Day Forecast",
+                       "Show five daily icons and short weekday labels when the card has vertical room"),
+                Toggle("show_details_row", "", "Show Details (Rain/Humidity/Wind)", "Display weather detail metrics with icons"),
+                Toggle("show_condition_icon", "", "Show Weather Icon",
+                       "Display weather condition icon (clear, cloudy, rain, etc.)"),
+            )),
+            Rows((
+                (Choice("icon_alignment", "Icon Position:", ("LEFT", "RIGHT"), uppercase=True, labels=("Left", "Right")),
+                 _number("icon_size", "Icon Size:", 32, 192, reads=(32, 256))),
+            ), when=("show_condition_icon", True)),
+        )),
+        Folded("appearance", "Appearance", (
+            Colour("color", "Text Colour:", "Choose Weather Text Colour"),
+            (Toggle("show_background", "", "Show Background Frame"), _surface_material()),
+            Rows((
+                _strength("Background", "Weather", "bg_color", "bg_opacity"),
+                _strength("Border", "Weather", "border_color", "border_opacity"),
+            ), when=("show_background", True)),
+        )),
+    ),
+    offpage=(_number("detail_icon_size", "Detail Icon Size", 8, 96),),
+    sizes=("font_size", "icon_size"),
+    foot=12,
+)
 
-__all__ = ["Checks", "Control", "Folded", "Kept", "MEDIA", "Margin", "Own", "PLACE_KEYS", "Place", "Row", "Rows", "Strength",
+WIDGET_SETTINGS: Mapping[str, WidgetSettings] = MappingProxyType(
+    {spec.widget_id: spec for spec in (MEDIA, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER)})
+
+__all__ = ["Checks", "Control", "Folded", "Kept", "MEDIA", "Margin", "Note", "Own", "PLACE_KEYS", "Place", "Row", "Rows", "Strength",
            "SYSTEM_AUDIO_OSD", "SYSTEM_STATS",
-           "WIDGET_SETTINGS", "WhileOff", "WidgetSettings"]
+           "WEATHER", "WIDGET_SETTINGS", "WhileOff", "WidgetSettings"]
