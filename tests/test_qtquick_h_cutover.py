@@ -372,6 +372,11 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
             self.custom_presets = {}
             self.save_calls = 0
 
+        prepare_visualizer_section_for_write = None         # each step is resolved at the click, from the whole section
+
+        def take_prepared_visualizer_preset_step(self, mode, direction):
+            return None
+
         def get_widgets_map(self):
             return deepcopy(self.widgets)
 
