@@ -274,9 +274,9 @@ the run. That explains, it does not judge.
 - Concrete Rain keeps settings of its own in its store, and each key waits for a finished street.
 - Extruded Bubble has 19 keys: every ice key holds the ice's other parts at none, and `near_layer` has a wide lens and
   great bubbles.
-- The weakest keys: Neon Lake's nebula and star glow (few pixels) and Extruded Bubble's `clear_glass` (soft). Two looks
-  are stored with a fault that is to be smoothed ([side defects](../Tasks/SideDefects.md)): the stepped edge of a
-  ribbon's sheet and the stepped inner ring of a near bubble. Their keys are taken again with it.
+- The weakest keys: Neon Lake's nebula and star glow (few pixels) and Extruded Bubble's `clear_glass` (soft). One look
+  is stored with a fault that is to be smoothed ([side defects](../Tasks/SideDefects.md)): the stepped inner ring of a
+  near bubble. Its key is taken again with it.
 - Waveform may differ by one level at two pixels of single frames, about one play in four. That is accepted.
 
 ## 12. Stores taken again

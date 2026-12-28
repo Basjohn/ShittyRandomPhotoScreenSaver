@@ -33,6 +33,9 @@ Admitted 23 Dec 2026, waits for its
 - [ ] **Gate M5:** both ways of the [switch](#42-source-and-media-provider-arbitration), library commands target SMP,
       Windows key handler has exactly one recipient, no feedback loops/stale sessions.
 
+- [ ] The descriptor says whether the volume belongs to the program that plays (`core/media/provider_registry.py`): the
+  player's own is the first besides the browser. Today the name `spotify_browser` is compared in five files (`git grep
+  spotify_browser -- core widgets`); they read the field instead ([A9](../../Audits/Code_Audit_Python_2026-12-24.md)).
 - [ ] Trace the provider descriptor to `core/media/media_controller.py`, `widgets/media_runtime.py` and
   `rendering/quick/widgets/media.py`. Keep the [M3 analysis choice](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md)
   independent of the Media control target. Verify the [provider glyph](Library.md) and unsupported volume states.

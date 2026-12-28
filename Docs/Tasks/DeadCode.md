@@ -56,6 +56,10 @@ below.
   manager holds, as `engine/pause_owner.py` is. The [player's
   plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
   before its first window. The Visualizer's owner has 3,427 lines.
+- [ ] **7. Harness code in the drawing core's product module,** about 2,700 lines and 40 entries that no product path
+  reaches ([finding 13](../Audits/Code_Audit_Native_Core_2026-12-24.md)). First step, with a build that is due anyway:
+  they move into files of their own. Whether the frozen build leaves them out is weighed then, for what ships would no
+  longer be the very file the checks ran.
 - [ ] **6. With the next build of the drawing core, not alone.** `u_ghost_alpha` in Spline Curve's shader
   (`devcurve.frag`, `DEVCURVE_UNWRITTEN_MEMBERS` in `rendering/quick/visualizer/implementations/devcurve.py`): nobody
   writes it; the mode's pixel keys are taken anew with it. And eight comments that name pages which have moved.

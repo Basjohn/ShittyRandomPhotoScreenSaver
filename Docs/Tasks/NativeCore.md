@@ -115,9 +115,10 @@ live plan's.
   - [ ] Guard: a Waveform tick in each of those hosts has a view span (negative control: today's hosts have none).
 - [ ] N0.6 D6's proof (the record is in `Docs/Historical_Work/Native_Core_P3_Decisions_History.md`, "From D6"; evidence
   `.artifacts/evidence/native_core/n06/`). The validation layer (Khronos's Windows build) is given to the harness
-  process alone with `--layer-path`: no registry entry, nothing persistent. Validation is clean apart from Qt 6.12.0's
-  own defects A, B and D, each excused only by its id, text and Qt caller (`native/core/python/vk_validation.py`; owners
-  in `Native_Core_N06_N07_Qt_Facts.md` section I); defect C is avoided by priming targets and never excused. Owed:
+  process alone with `--layer-path`: no registry entry, nothing persistent. Validation is clean apart from Qt's own
+  defects B and D, each excused only by its id, text and Qt caller, and only where the harness cannot avoid it
+  (`native/core/python/vk_validation.py`; owners in `Native_Core_N06_N07_Qt_Facts.md` section I); defect C is avoided by
+  priming targets and never excused. Owed:
   - [ ] A Qt 6.12.1 native-mode check on Display 1 (1B.14's D1 session) with the explicit validation layer. Runtime
     pins, venv and module are upgraded; no bump or build is pending. Host/composite receipts:
     `.artifacts/evidence/native_core/n2_2/20261201_qt6121_host/`, `n2_4/20261201_qt6121_composite/`. Settings runs
@@ -185,8 +186,8 @@ and shader texts the product imports, and nothing in it is deleted as old.
     removes it, then fix what the scopes show: if Vulkan's 4K 4x minus 1x reaches the Python path's or below with exact
     parity and clean validation, done; otherwise the figure and cause go to the lead with the operator's look question
     (4K defaulting to fewer samples).
-- [ ] N3.3 leftovers: checkpoint audit 5's findings left to the plan (`git show 66e64a363:Docs/Future_Work/Checkpoint_Audits_Nov15.md`, "Checkpoint audit 5")
-  (still open in source):
+- [ ] N3.3 leftovers: checkpoint audit 5's findings left to the plan
+  (`git show 66e64a363:Docs/Future_Work/Checkpoint_Audits_Nov15.md`, "Checkpoint audit 5") (still open in source):
   - [ ] L2, a trigger consumed by a record that dispatches nothing: `ModeContent::decideDispatches` advances
     `lastTrigger`, `dispatches` and the fresh key before `recordCompute` may skip the entry (no pipeline, a group count
     of 0, groups past the device's limit). Decide the groups and the pipeline in `decideDispatches` and advance only an

@@ -235,8 +235,8 @@ per-value families. Family font and artwork Settings stay active; `CUSTOM` geome
 
 ### Optional side-axis content reflow
 
-Opt into `content_extent_axes` only where width or height playroom clearly helps. Weather, Media, Reddit/Reddit2, Gmail,
-Achievement Pulse, Abandonment Issues, Friend Pulse and System Stats use the shared path; no family-local resize mode or
+Opt into `content_extent_axes` only where width or height playroom clearly helps. The families that do
+(`git grep content_extent_axes rendering/widget_descriptors.py`) use the shared path; no family-local resize mode or
 Settings width. Clock is variant-aware and the Visualizer has its own viewport contract.
 
 - A side handle changes one logical axis at the current uniform scale; the selected parent's [diagonal

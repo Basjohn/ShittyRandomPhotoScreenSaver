@@ -353,6 +353,9 @@ Without the compositor the Visualizer still draws through the production native 
 to host it. The precedent exists: the Studio's `NativeStudioViewport` (`ui/studio/native_viewport.py`) draws the
 production route in its own core-hosted Qt Quick window.
 
+- [ ] First, one record describes a mode (`NativeModeDescription`, made in the mode's own module) in place of nine
+  tables and the forwarding functions in `native_route.py` ([finding
+  10](../../Audits/Code_Audit_Native_Core_2026-12-24.md)): a host then reads the route and no mode.
 - [ ] One host-neutral Visualizer surface item carries the native route, its packet reader and the viewport. Every
   host places that item: the display scene, Expanded, the Studio (its own instance, as today), SMP docked, SMP
   immersive, Pop Out and the mini player's strip. The item, not the host, owns attach, quiesce and detach.
@@ -421,8 +424,8 @@ are a condition of acceptance.
 - **Earlier desktop idea:** one dock/split layout model with semantic slots (left/centre/right/bottom, nested
   splitters, tabbed stacks), drag-to-dock with a live preview, detach to a floating panel, hide/restore from a
   View menu, per-monitor placement, DPI-aware restore by semantic slot and normalised geometry (never last pixel
-  rect alone), compact/full/immersive presets that are themselves saved layouts. Three user layout slots plus a
-  default, like the saver's Layout Slots, with import/export.
+  rect alone), compact/full/immersive presets that are themselves saved layouts. The user's layout slots are the
+  saver's own (`core/settings/layout_slots.py`, ten of them) plus a default, with import/export.
 - **Beyond MusicBee:** any panel can float on another monitor; the Visualizer can be docked into any slot or
   popped out always-on-top; panels remember a per-layout size and a per-monitor position; a layout can hide the
   transport and run from media keys; a layout switch never resets audio, queue, SMTC or the visualizer clock

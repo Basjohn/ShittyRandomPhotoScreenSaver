@@ -68,10 +68,10 @@ permit, invisible one-axis side zones; a descriptor may restrict corners for a c
 advertise left/top resize. Current roles and axes are the family descriptor's, not this guide's prose. What the
 descriptors must keep:
 
-- **Media:** header, one atomic title/artist/album crossfade block, optional playback-state text, artwork, seek bar,
-  app-volume bar, one grouped `transport_controls` and a separate uniform `mute_button` (so the non-uniform bar cannot
-  squash it). Previous, play-pause and next are never persisted individually. Transport and mute bypass only hard peer
-  collision with each other.
+- **Media:** header, the title and album block, the artist line (a role of its own; both crossfade together), optional
+  playback-state text, artwork, seek bar, app-volume bar, one grouped `transport_controls` and a separate uniform
+  `mute_button` (so the non-uniform bar cannot squash it). Previous, play-pause and next are never persisted
+  individually. Transport and mute bypass only hard peer collision with each other.
 - **Achievement Pulse:** artwork (freeform X/Y), status, name, list and grouped badge/shelf; badge and progress circle
   stay uniform.
 - **Abandonment Issues:** `artwork`, `backlog_block`, `game_name`, `flavour_text`, `last_visit`, `shelf_group` and

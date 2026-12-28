@@ -190,7 +190,7 @@ construction path; it gave identical digests for all nine modes of the day acros
   publish down a pipe and the reader's thread coalesces (`wake_channel.py`; POSIX uses a named pipe the session opens).
   Never a poll.
 - **Hidden reads inside the tick:** everything the tick reads from the owner or widget is a control input; an engine
-  read that is missing fails with `SnapshotContractError`. A retained frame needs a drop edge
+  read that is missing fails loudly. A retained frame needs a drop edge
   (`VisualizerRenderItem.drop_retained_frame`, R-184).
 - **One owner per state:** the main process keeps no stale tick-side copy.
 - **Liveness:** the heartbeat checks that the cadence still steps, not only that the process answers

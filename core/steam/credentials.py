@@ -227,19 +227,9 @@ def save_credentials(
 
     path = credentials_path or get_steam_credentials_file(profile)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_name(f"{path.name}.tmp")
     try:
-        if IS_LINUX:
-            atomic_write_bytes(path, encrypted)
-        else:
-            tmp_path.write_bytes(encrypted)
-            tmp_path.replace(path)
+        atomic_write_bytes(path, encrypted)
     except Exception as exc:
-        if not IS_LINUX:
-            try:
-                tmp_path.unlink(missing_ok=True)
-            except Exception:
-                pass
         logger.exception("[STEAM] Failed to write encrypted Steam credentials")
         raise SteamCredentialError("Failed to write Steam credentials") from exc
 
@@ -404,12 +394,7 @@ def write_credential_metadata(
         "api_key_fingerprint": safe_fingerprint(credential.api_key),
         "updated_at": float(credential.updated_at if credential.updated_at is not None else time.time()),
     }
-    if IS_LINUX:
-        atomic_write_text(path, json.dumps(payload, indent=2, sort_keys=True))
-    else:
-        tmp_path = path.with_name(f"{path.name}.tmp")
-        tmp_path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-        tmp_path.replace(path)
+    atomic_write_text(path, json.dumps(payload, indent=2, sort_keys=True))
     return path
 
 

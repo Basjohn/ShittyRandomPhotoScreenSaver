@@ -112,20 +112,19 @@ and features must be very gentle on SSDs but still get the job done."
   fade-in rather than a pop, no stale frame, the beat engine re-admitted. Exactly one Visualizer and one beat engine may
   exist at every instant, including across the open/close edges; never a second instance for a Settings preview. The
   parking, the dimmed look and the return are [Idle or
-  Pause's](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) (decision 22, in main since 26 Dec), except
-  that a Settings session keeps the Visualizer's session warm (`visualizer_park.py`). A setting changed in Settings that
-  the Visualizer reads applies on resume through the normal reapply path. Acceptance:
+  Pause's](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) (decision 22, in main since 26 Dec), and the
+  close is the saver's: [every kept close renews the Visualizer](../../Contracts.md) from the store behind the closed
+  gates, so a setting changed meanwhile is simply there. It never resumes warm. Acceptance:
   - repeated open/close cycles with music playing (Visualizer on, every mode family 2D and 3D) keep the media state;
   - a dormancy proof while Settings is open (overhead benchmark: Visualizer rendering/Python calls 0);
-  - a resume-parity capture (the first frames after close match an uninterrupted run, within the mode's own replay
-    tolerance);
+  - a capture over the close: no old or empty frame, the same mode, preset and camera, a fade in and no pop. The first
+    frames are those of a new session, not of an uninterrupted run;
   - a negative control: the Visualizer left ticking while Settings is open fails the dormancy check.
 
 **Distinguish display sleep from Settings.** Both park the Visualizer with its analysis, and neither touches playback.
-Display sleep also parks all presentation and ends the Visualizer's session; a player Settings session keeps the session
-warm and the Media widget visible. For overlap, exercise both event orders. Closing one scope cannot release the other's
-hold. Compare resumed frames at equivalent audio positions, recording the intended discontinuity policy before judging
-parity.
+Display sleep also parks all presentation and ends the Visualizer's session; a player Settings session parks it warm
+until the close renews it, and keeps the Media widget visible. For overlap, exercise both event orders. Closing one
+scope cannot release the other's hold. What comes back is a new session in both cases.
 
 ### 0A.7 Performance budgets
 

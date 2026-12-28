@@ -218,7 +218,7 @@ What the builds must keep (Build Runner owns execution; Contracts "Products" say
   depends on them), NumPy, and `opengl32sw.dll` until a frozen probe proves it unneeded. A new cut needs a fresh build
   report and runtime acceptance of the surface it touches.
 - **Installers:** the two `.iss` files are self-contained, need Inno Setup 6.7.2, delete the previous `Setup_*.exe`
-  first, and own one installer look (`modern dark slate includetitlebar hidebevels`); `SRPSS.ico` is the one brand
+  first, and own one installer look (`modern dark includetitlebar hidebevels`); `SRPSS.ico` is the one brand
   asset, listed first in `[Files]`.
 
 ## The native core module (job `native_module`)

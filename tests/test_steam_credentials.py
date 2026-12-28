@@ -288,3 +288,22 @@ def test_credential_metadata_routes_cache_without_decrypting_credentials(tmp_pat
     assert metadata is not None
     assert metadata.profile_cache_key == derive_profile_cache_key(SENTINEL_PROFILE)
     assert SENTINEL_PROFILE not in metadata.profile_cache_key
+
+
+def test_a_save_that_fails_leaves_the_stored_key_whole_and_nothing_beside_it(tmp_path, monkeypatch) -> None:
+    import os
+
+    path, meta = tmp_path / "credentials.bin", tmp_path / "credential_meta.json"
+    credential = SteamCredentialPayload(api_key=SENTINEL_KEY, profile_identifier=SENTINEL_PROFILE)
+    save_credentials(credential, encrypt_func=lambda _data: PROTECTED_PREFIX + b"first", credentials_path=path,
+                     meta_path=meta)
+
+    def refused(*_args):
+        raise OSError("the disk is full")
+
+    monkeypatch.setattr(os, "replace", refused)
+    with pytest.raises(SteamCredentialError):
+        save_credentials(credential, encrypt_func=lambda _data: PROTECTED_PREFIX + b"second", credentials_path=path,
+                         meta_path=meta)
+    assert path.read_bytes() == PROTECTED_PREFIX + b"first"
+    assert {each.name for each in tmp_path.iterdir()} == {path.name, meta.name}

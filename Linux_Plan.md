@@ -153,6 +153,9 @@ implicit API switch or a photo-only route passing as native success.
   bus and gnome-keyring) runs from source with the pinned venv. No frozen Linux product has loaded secretstorage,
   jeepney and cryptography or held a key. Proof: a credential leg in the packaged probe (`tools/linux_product_proof.py`)
   that round-trips one test key against a private gnome-keyring, at the next Linux build.
+- [ ] Pause When Idle and Auto-Resume have no idle time of the PC on Linux: `core/user_activity.py` gives no answer
+  there and only the saver's own window counts. A probe of its own (Mutter's IdleMonitor, or the compositor's idle
+  notice) gives the same behaviour as on Windows.
 - [ ] Optional: KWin/picom blur-behind for Glass on desktops that offer it (refines the opaque underlay).
 - [ ] Window Motion (Spec.md "Window Motion"): on WSL2 (WSLg, Wayland) at the next Linux boundary, on the operator's
   yes: the Studio's content-ready reveal and fades run in-scene; Settings fades where the compositor honours window

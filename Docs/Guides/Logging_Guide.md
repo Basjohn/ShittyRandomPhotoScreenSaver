@@ -187,6 +187,8 @@ Current intended retention profile:
 | `screensaver_usage.log` | active + 5 backups + the run's first file ≈ 14 MiB | active + 11 backups + the run's first file ≈ 26 MiB |
 | `screensaver_lifecycle.log` | active + 5 backups ≈ 12 MiB | active + 11 backups ≈ 24 MiB |
 | `screensaver_verbose.log` | active + 3 backups ≈ 8 MiB | same chunk/backup shape |
+| `worker_visualizer.log` (the Visualizer's own process) | active + 5 backups ≈ 12 MiB | same |
+| `native_faults.log` (crashes in native code, `core/logging/crash_capture.py`) | active + 5 backups ≈ 6 MiB | same |
 
 The purpose of extra Diagnostic retention is long soak/frozen-runtime reconstruction,
 not performance comparison.

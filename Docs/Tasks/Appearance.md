@@ -78,13 +78,11 @@ below own the status.
       `rendering/quick/widgets/theme_projection.py:34-77`; `core/settings/surface_borders.py`).
     - Every built-in theme declares bordered, so the default look does not change, and an existing user's stored
       choice maps to its explicit state.
-    - This replaces `Docs/Architecture/Settings_Theme_Architecture.md` line 71's rule that Settings borderless is
-      separate from theme identity.
   - [~] **Style Overrides move** from Widgets > General to the Themes page's second pill, beside the other overrides
         (operator, 11 Dec; built 22 Dec, `ui/tabs/style_overrides.py`).
   - [~] **Guided Setup's Borderless step gets a third choice, "Let My Theme Decide", with no preview** (operator, 11
     Dec; built 22 Dec, the Ready summary names it). The two existing choices keep their stills
-    (`ui/onboarding/basic_pages.py:439-514`, `Docs/Reference/Guided_Setup.md` lines 51-55). The Ready summary and step
+    (`ui/onboarding/basic_pages.py:439-514`, `Docs/Reference/Guided_Setup.md`). The Ready summary and step
     label boxes in the QoL list name three choices once this lands.
   - [~] The overlay roles seeded in the QoL round (`overlay.control.*`, `overlay.paused`) move into the unified theme
     with the other roles; their defaults stay today's look.
