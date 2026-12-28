@@ -160,10 +160,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   (`build_bucket_toggle`'s callers); it should go from a header into its own body. (3) The pages' and the sidebar's push
   buttons have no `:focus` rule either, so Tab is lost to the eye on them: only segmented choices, switches and, since
   28 Dec, the window's buttons show it. Cure: the window buttons' focus edge for all. Owner: the lead.
-- [ ] **A screen reader hears a segmented choice's name and never which one is chosen.** `SegmentedChoice`
-      (`ui/widgets/segmented_choice.py`) is one painted widget without a value for assistive tools: every quality row in
-      Settings, and Guided Setup's picture fit and 3D Quality since. Cure: an accessible interface with one radio button
-      per segment. Owner: the lead.
 - [ ] **Onboarding media disagree with their generator.** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
@@ -171,10 +167,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       first.
 - [ ] **Letters show through Guided Setup's picture of Spectrum.** The preview has another
   text's lettering behind it. Owner: whoever takes those pictures next.
-- [ ] **One step of the Studio's warm-up holds Settings for 0.15 to 0.2 s.** `ui/studio/warm_up.py` imports
-  `rendering.quick.visualizer.native_route` with 47 modules in one idle slice, some 0.8 s after the window is there: a
-  fade that runs then jumps to its middle. Cure: its larger imports as steps of their own before it
-  (`rendering.native.extruded_spectrum_values`, 70 to 100 ms, likewise). Owner: the lead.
 - [ ] **Two small losses while a paused Visualizer wakes.** A Save that still waits when another pause comes is
   dropped, because that pause cancels Edit; and a layout slot saved from an open Edit in the first second answers "Not
   saved". Fix: the Save is done before the pause takes the card, and the slot waits for the card. Owner: the lead.
@@ -284,10 +276,12 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       plays to its end since 26 December; an AIFF is called damaged, or plays nothing and counts as played
       (`native/audio/src/containers/pcm_file.cpp`, `AiffFile::open`). Rare: such programs mostly write WAV. Owner:
       whoever touches that reader next.
-- [ ] **The module's workflow builds any commit that GitHub finds by its number.** That is also one of a
-      stranger's copy of the repository, if its number is given by mistake (`audio-module.yml`, "Validate inputs", and
-      the product workflows). `audio-search.yml` asks since 26 December whether the commit lies on a branch of ours;
-      the same four lines would do there. Only the lead starts them. Owner: whoever touches those workflows next.
+- [ ] **Two workflows still build any commit that GitHub finds by its number**, also one of a stranger's copy of the
+      repository, if its number is given by mistake: `audio-module.yml` and `native-module-linux.yml`. The others ask
+      whether it lies on a branch of ours (28 Dec). These two are a part of the stored builds' identity, so their four
+      lines go in with the next change that builds the module anyway, and their names out of `owed` in
+      `tests/test_github_remote_build.py`. Build Runner itself only ever sends a branch's commit. Owner: whoever makes
+      that change.
 - [ ] **The audio core's tests do not compile with GCC 13 and newer.** Two of its new warnings
       are wrong about older lines (`Writer::text` in `native/audio/tests/support.h`, called by `makeWav`: "writing 1
       byte into a region of size 0"; `loudness_test.cpp` 94 and 198: "possibly dangling reference"), and warnings are
@@ -329,21 +323,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.
   `test_native_gl_warm.py` is mended; its nine live tests pass in Debian at the first try. Owner: the next builder with
   a Linux run.
-- [ ] **The Reddit helper is packed with 918 of our own files.** The packer's analysis follows a late import
-      out of what the helper needs into most of the product, so its exe is 14 MB; it also carried PyOpenGL's DLLs until
-      that left the product. Cure: find the import that leads out and name it as excluded, or move what the helper needs
-      out of its module. Owner: the lead.
-- [ ] **An old folder stays on disk.** Nothing writes or clears `<LOCALAPPDATA>/SRPSS/gl_program_cache/` since
-      the product compiles no OpenGL program of its own; it holds up to 64 MB. Cure: one removal at a start or by the
-      installer. Owner: the lead.
 - [ ] <a id="documents"></a>**The documents have outgrown their readers.** The operator chose a read-only audit of
   every document but the historical records, then one area after the other: each rule kept in one place,
   finished history out. The audit is being carried out (27 Dec). Owner: the lead.
 - [ ] The small core changes of 24-26 Dec were merged without their closing gate: run the native core build, module,
   host, timer, upscale-step and run-drawable test files on the current module, draw one frame of each mode and look.
-- [ ] Importing a settings file saves its theme before the settings themselves are known to fit
-      (`ui/appearance_transport.py`, called in `core/settings/sst_io.py`). If that then fails, the import says so but
-      the theme stays in the user's list. Cure: save and admit it once the settings are in.
 - [ ] `tools/ordinary_widget_resize_capture.py` shows a real window on the main screen and writes "OpenGL" into its
       ledger whatever drew: it takes a hidden host and records the backend in use. Until then only the lead runs it.
 - [ ] `native/core/python/transition_references.py` finds its references only in a scratch folder on D:. They move to

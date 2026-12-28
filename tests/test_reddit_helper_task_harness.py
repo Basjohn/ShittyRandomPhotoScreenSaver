@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import sys
 
 import pytest
@@ -102,3 +103,34 @@ def test_helper_packaging_is_installer_laid_ondir_not_self_extracting_onefile():
     assert '"--onefile"' not in build_script
     assert r"release\reddit_helper\*" in installer
     assert "recursesubdirs createallsubdirs" in installer
+
+
+def test_the_helper_reaches_nothing_of_the_screensaver():
+    """The packer follows every import, also one inside a function or for a type checker: one of them once led through
+    ``core.dashboard`` to 926 of our files, and the exe weighed 14 MB."""
+    def file_of(name: str) -> Path | None:
+        path = REPO_ROOT.joinpath(*name.split("."))
+        return next((one for one in (path.with_suffix(".py"), path / "__init__.py") if one.is_file()), None)
+
+    waiting, reached = [("helpers.reddit_helper_worker", "")], {}
+    while waiting:
+        name, asker = waiting.pop()
+        path = file_of(name)
+        if path is None or name in reached:
+            continue
+        reached[name] = asker
+        package = name if path.name == "__init__.py" else name.rpartition(".")[0]
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8-sig"))):
+            if isinstance(node, ast.Import):
+                found = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                near = package.split(".")[:len(package.split(".")) - node.level + 1] if node.level else []
+                base = ".".join([*near, *filter(None, [node.module])])
+                found = [base, *(f"{base}.{alias.name}" for alias in node.names)]
+            else:
+                continue
+            waiting += [(".".join(one.split(".")[:length]), name) for one in found for length in range(1, one.count(".") + 2)]
+    assert {"core.logging.logger", "core.feeds.magnet"} <= set(reached)
+    led_out = {name: asker for name, asker in reached.items() if name.split(".")[0] not in ("core", "helpers")
+               or name.startswith(("core.dashboard", "core.settings"))}
+    assert led_out == {}

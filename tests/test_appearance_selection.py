@@ -300,6 +300,25 @@ def test_a_users_theme_travels_with_the_snapshot(settings, pack, tmp_path):
     assert "document" not in (other.get("appearance") or {})
 
 
+@pytest.mark.parametrize("merge", (True, False))
+def test_a_file_that_does_not_fit_leaves_no_theme_behind(settings, pack, tmp_path, merge):
+    """The import says it failed, so nothing of the file may stay, its theme no more than its settings."""
+    theme, _path = mine(settings)
+    activate_persisted_appearance(settings)
+    select_appearance(settings, theme.theme_id)
+    file = tmp_path / "out.sst"
+    assert settings.export_to_sst(str(file))
+    document = json.loads(file.read_text(encoding="utf-8"))
+    document["snapshot"]["widgets"] = "not a section"
+    file.write_text(json.dumps(document), encoding="utf-8")
+
+    other = profile(tmp_path, "other")
+    activate_persisted_appearance(other)
+    folder, before = appearance_folders(other).user, read_appearance_state(other)
+    assert other.import_from_sst(str(file), merge=merge) is False
+    assert not folder.exists() and read_appearance_state(other) == before
+
+
 def test_an_imported_theme_never_replaces_a_file_its_user_edited(settings, tmp_path):
     theme, path = mine(settings)
     activate_persisted_appearance(settings)

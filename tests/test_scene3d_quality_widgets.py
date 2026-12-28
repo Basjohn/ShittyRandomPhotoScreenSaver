@@ -59,6 +59,21 @@ def test_a_disabled_option_is_skipped_and_says_why_and_a_marker_names_the_recomm
         SegmentedChoice([("A", "A")])
 
 
+def test_a_screen_reader_is_told_which_option_is_chosen(qt_app):
+    """However it was chosen: by a key, by the pointer, or by the stored value shown."""
+    choice = SegmentedChoice([("Native", "Native"), ("DLSS", "DLSS"), ("FSR", "FSR")])
+    assert choice.accessibleDescription() == "Native, 1 of 3"
+    choice.set_value("FSR")
+    assert choice.accessibleDescription() == "FSR, 3 of 3"
+    QTest.keyClick(choice, Qt.Key.Key_Left)
+    assert (choice.value(), choice.accessibleDescription()) == ("DLSS", "DLSS, 2 of 3")
+    choice.resize(300, 32)
+    QTest.mouseClick(choice, Qt.MouseButton.LeftButton, pos=QPoint(20, 16))
+    assert (choice.value(), choice.accessibleDescription()) == ("Native", "Native, 1 of 3")
+    choice.set_value("not one of them")
+    assert choice.accessibleDescription() == "Native, 1 of 3"
+
+
 def test_both_controls_paint_their_outline_and_leave_the_corners_clear(qt_app):
     for widget in (ToggleSwitch(), SegmentedChoice([("a", "A"), ("b", "B")])):
         widget.resize(widget.sizeHint())

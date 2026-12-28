@@ -91,6 +91,15 @@ below.
   - Fields: nobody reads `CacheClearResult.selected_ids`, `LogicalPublication.produced_ts` and
     `QuickBootstrapState.surface_preferences`. Not judged yet: the rest of the list (`deadfields.txt`, some fifty names)
     in `.artifacts/handover/only_tests_20261228/`, whose script makes it anew.
+- [ ] <a id="dead-names-guard"></a>**Then the fourth guard rail** (operator's yes, 28 Dec), once the list above is
+  empty: a test that fails when a product function, class or constant is named nowhere but where it is made and in
+  tests. A first count takes 6 seconds and finds 78 names, 51 of them in tests (`asked.py` in
+  `.artifacts/handover/only_tests_20261228/`). A method that Qt or Python calls by itself is known by the class it
+  overrides, never by a list of names.
+- [ ] <a id="shape-lists"></a>**What the shape guards still list** (`LARGE` and `REACHES_UP` in
+  `tests/test_product_shape.py`), each with the next real change to its file, never for the number's sake. Box 5 has the
+  large owners. Of the 46 times that `core` asks something above it, 12 are `core/visualizer_engine`: it is the engine
+  worker's program and stands in the wrong folder; before it moves, find out which stored proof names its path.
 - [ ] <a id="test-audit"></a>**After that audit, once: the tests and the tools** (operator, 28 Dec: "given how much dead
   code you've removed I am suspicious much of it probably just kept dead code asserted"). One usual auditor, high
   effort, which only reports. In this order: tests that hold nothing a user or the code depends on (what is gone, a
