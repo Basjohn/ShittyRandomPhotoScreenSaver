@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import inspect
 import json
 import os
 from pathlib import Path
@@ -145,10 +146,10 @@ def test_runtime_is_a_narrow_qobject_owner_with_queued_window_retirement():
     assert source.index("self.scene_controller.quiesce_for_retirement()") < source.index(
         "self.window.queue_close()"
     )
-    assert source.index("not self._scene_readiness.qml_objects_retired") < source.index(
-        "window.deleteLater()"
-    )
-    assert "window.isSceneGraphInitialized()" in source
+    # A window that has drawn goes only when its scene is gone (``abandon`` ends one that was never shown).
+    retires = inspect.getsource(QuickDisplayRuntime._maybe_queue_window_deletion)
+    for waited_for in ("not self._scene_readiness.qml_objects_retired", "window.isSceneGraphInitialized()"):
+        assert retires.index(waited_for) < retires.index("window.deleteLater()")
     for forbidden in (
         "QWidget",
         "QQuickWidget",
