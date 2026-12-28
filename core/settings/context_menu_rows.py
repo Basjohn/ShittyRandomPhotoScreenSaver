@@ -14,6 +14,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from core.settings.runtime_keys import runtime_key
+
 HIDDEN_ROWS_KEY = "input.context_menu_hidden_rows"
 
 
@@ -37,17 +39,17 @@ CONTEXT_MENU_SECTIONS: tuple[tuple[ContextMenuRow, ...], ...] = (
     (
         ContextMenuRow("images", "Images",
                        "Previous and next image, save the one on screen, or ban it.",
-                       "Z and X still change the image."),
+                       f"{runtime_key('image').said} still change the image."),
     ),
     (
         ContextMenuRow("transition", "Change Transition",
-                       "Pick one transition or Random.", "C still goes through them."),
+                       "Pick one transition or Random.", f"{runtime_key('transition').said} still goes through them."),
         ContextMenuRow("visualizer", "Change Visualizer",
                        "Switch the Visualizer's mode.", needs="a Visualizer"),
         ContextMenuRow("preset", "Select Preset",
                        "Switch the running Visualizer's preset.", needs="a Visualizer mode with presets"),
         ContextMenuRow("layout_slot", "Select Layout Slot",
-                       "Load a saved widget layout.", "The number keys still load slots.", needs="a saved slot"),
+                       "Load a saved widget layout.", f"The keys {runtime_key('slot_load').said} still load slots.", needs="a saved slot"),
     ),
     (
         ContextMenuRow("card_settings", "Card Settings (over a card)",
@@ -56,14 +58,14 @@ CONTEXT_MENU_SECTIONS: tuple[tuple[ContextMenuRow, ...], ...] = (
         ContextMenuRow("settings", "Settings", "Open Settings over the saver."),
         ContextMenuRow("layout", "Edit Widget Layout",
                        "Move and resize widgets on the saver.", "While editing, this is Save, Cancel and Reset instead."),
-        ContextMenuRow("pause", "Pause / Resume", "Pause the saver, or resume a paused one.", "P does the same."),
+        ContextMenuRow("pause", "Pause / Resume", "Pause the saver, or resume a paused one.", f"{runtime_key('pause').said} does the same."),
     ),
     (
         ContextMenuRow("dimming", "Background Dimming", "Darken the picture behind your widgets."),
         ContextMenuRow("interaction", "Interaction Mode", "Keep widgets clickable without holding Ctrl."),
     ),
     (
-        ContextMenuRow("exit", "Exit Screensaver", "Close the saver.", "Esc still does."),
+        ContextMenuRow("exit", "Exit Screensaver", "Close the saver.", f"{runtime_key('exit').said} still does."),
     ),
 )
 

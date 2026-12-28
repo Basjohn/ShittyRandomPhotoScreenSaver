@@ -185,9 +185,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       (`ui/widgets/segmented_choice.py`) is one painted widget without a value for assistive tools: every quality row in
       Settings, and Guided Setup's picture fit and 3D Quality since. Cure: an accessible interface with one radio button
       per segment. Owner: the lead.
-- [ ] <a id="about-keys"></a>**About lists five keys and leaves out the rest.** Missing: Z and X (image), C
-  (transition), P (pause) and the number keys (layout slots), which the menu's own rows name
-  (`core/settings/context_menu_rows.py`, `ui/settings_about_tab.py`). Cure: one table both read. Owner: the lead.
 - [ ] **A System Stats card with nothing to show is an empty card.** With CPU, memory, uptime and network off
   and the GPU's row off too, or on where no card can be read, the header stands over an empty box of full height
   (`SystemStatsPresentation.qml`, `rowsHeight` holds four rows whatever is shown). Older than the GPU row, which only
