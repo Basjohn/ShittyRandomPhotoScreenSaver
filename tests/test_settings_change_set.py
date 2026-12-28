@@ -529,7 +529,7 @@ def dialog_manager(tmp_path):
     manager = SettingsManager(application="change_set_dialog", storage_base_dir=tmp_path)
     modes = [d.mode_id for d in iter_visualizer_mode_descriptors()]
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
-    config.update({"enabled": True, "visualizers_enabled": True, "mode": modes[0],
+    config.update({"enabled": True, "mode": modes[0],
                    "mode_activation": build_visualizer_mode_activation(modes)})
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config

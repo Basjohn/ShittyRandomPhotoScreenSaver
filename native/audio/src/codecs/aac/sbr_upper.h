@@ -57,6 +57,7 @@ public:
     void reset(); // the next packet comes from another place
 
     bool there() const { return there_; } // the packet had an upper half that made sense
+    bool begun() const { return reader_.divided(); } // some header has come
     bool known(uint32_t channel) const { return there_ && reader_.side(channel).known; } // its levels need no packet before it
     bool spatial() const { return there_ && reader_.spatial(); }
 

@@ -10,12 +10,15 @@ already have upmixing which is the same concept no?"
 
 **The result.**
 
-- **v1 can be built.** Nothing that was read stands in its way any more, in the United States or in Europe.
-- **A v2 file plays in mono with all its frequencies,** as the format itself provides for a v1 decoder, and says so.
+- **v1 plays** `[~]` (28 Dec): [what was found on the way](#what-steps-5-and-6-found). Nothing that was read of the
+  patents stands in its way any more, in the United States or in Europe.
+- **A v2 file will play in mono with all its frequencies** from step 7 on, as the format itself provides for a v1
+  decoder, and will say so. Until then one that announces itself, in its description or in the first five packets, is
+  refused in words. One that becomes v2 later plays, and says at its end that both sides were played as one.
 - **v2's stereo in the format's own way waits until 10 December 2028,** when the last of three United States patents
   ends.
-- **A way of our own has room, but only for the places:** how much louder one side is, for each band of frequencies. The
-  width of the sound has none until then. Whether that half is worth hearing is a question for the ear, after v1.
+- **v2's stereo comes from a way of our own** (operator, 28 Dec: "Our upmix method is fine"), for the places: how much
+  louder one side is, for each band of frequencies. The width of the sound has no room until then.
 - **Radio can list only what plays.** The open directory names each station's codec, and 85 % need no HE-AAC.
 
 ## Index
@@ -25,7 +28,8 @@ already have upmixing which is the same concept no?"
   - [Which of libxaac's files are read](#which-of-libxaacs-files-are-read)
 - [What it stands on, and what is new](#what-it-stands-on-and-what-is-new)
 - [The order of commits](#the-order-of-commits)
-  - [What steps 1 to 4 found](#what-steps-1-to-4-found)
+    - [What steps 1 to 4 found](#what-steps-1-to-4-found)
+  - [What steps 5 and 6 found](#what-steps-5-and-6-found)
 - [The proof](#the-proof)
   - [How far two decoders may be apart](#how-far-two-decoders-may-be-apart)
 - [What the app gains](#what-the-app-gains)
@@ -71,14 +75,17 @@ United States patents, without saying which part of the family each covers; most
   Dolby's 8983834 and Philips' 9992599 do and run until 2032 and 2031; both ask for more than one packed channel. The
   office's files, where an owner may have given up a part of the time, were not read, nor what was declared to ISO and
   ETSI, nor who is in no pool, but for 28 patents that were looked up by name.
-- **Owed before step 6:** the dates of the rest, a hundred a day as the site allows, and the claims of any that goes
-  back to 2005 or earlier.
+- **Settled by the operator, 28 Dec:** "We've already cleared the patents", and "Our upmix method is fine". The reading
+  is over, nobody takes up the unread dates again, and no release waits for them. The table stays as what was read: the
+  format's own stereo for v2 is not built before the dates in it, and ours takes its place.
 - **What follows for the code.** Only what the text of 2003 itself says: the full filterbank, and not the later ways to
-  save work in it (7711552, 7917561 and their family run until 2027 to 2030). An audit holds the built code against this
-  table before step 6 is merged (audit, 2). What a newer encoder puts into the same
-  place for xHE-AAC's tools is skipped. **A way of our own has less cover than the format's:** what was published in
-  2004 cannot be patented later, but a new idea can meet a new patent. 9591425 and its family (Philips, filed 2009) hold
-  one that is near: to foretell the difference of the two sides from the one channel.
+  save work in it (7711552, 7917561 and their family run until 2027 to 2030). **The built code was held against this
+  table** (lead, 28 Dec, `sbr_filterbank.cpp`, `sbr_upper.cpp`): both filterbanks work out all of their bands as complex
+  numbers, so there is neither the simpler one nor one that is complex in part; the filter that takes tones out finds
+  its weights in the very band it is used on, and no setting for one is read from the file; v2 is refused. What a newer
+  encoder puts into the same place for xHE-AAC's tools is skipped. **A way of our own has less cover than the
+  format's:** what was published in 2004 cannot be patented later, but a new idea can meet a new patent. 9591425 and its
+  family (Philips, filed 2009) hold one that is near: to foretell the difference of the two sides from the one channel.
 
 ## What could be worked from
 
@@ -174,43 +181,45 @@ behind it, which today only tells us to refuse. New are, for each channel:
   | the phase of the added tones | four steps, and a packet has 32 | the same in every packet |
   | the header | until another one comes | the codec keeps each header with the packet it came in; there are one or two in a song |
 
-- **So a jump is exact** where the header has not changed and the levels stand alone within the run-up. How long that
-  must be is measured on the encoders' files, and so is what it costs: sixteen packets are some 5 ms. Elsewhere the
-  upper half may differ for a moment. It never leaves a gap and never calls a sound file damaged, because the lower half
-  stands by itself. The search compares exactly this and nothing more.
-- **Both readers take the run-up from the codec.** Today only the MP4 reader does; the ADTS reader goes back two
-  packets, whatever the codec asks for (`frame_file.cpp`, `seek`; audit, 3). A test jumps in an ADTS file whose header
-  is rare.
+- **So a jump is exact** where the header has not changed and the levels stand alone within the run-up. It is 48
+  packets, [measured on the encoders' files](#what-steps-5-and-6-found). Elsewhere the upper half may differ for a
+  moment. It never leaves a gap and never calls a sound file damaged, because the lower half stands by itself. The
+  search compares exactly this and nothing more.
+- **Both readers take the run-up from the codec** (audit, 3). A test jumps in an ADTS file whose header is rare.
 - **What is damaged costs only itself** (audit, 5). A packet is damaged where its lower half is, by AAC-LC's rules. An
   upper half that makes no sense, ends beyond its element or leaves more of it than the fill to a byte is left empty,
   and the lower half plays. A header counts only when it comes in a packet that was read to its very end. It is never
   dropped: another one takes its place.
 - **Who doubles the rate** (audit, 6). A description that says so decides alone. Where it does not, the readers hand
   over the first five packets instead of two, and two of them must have an upper half that was read to its end; of a
-  file with one packet, that one. So one damaged packet decides in neither direction. Before the first header the upper
-  half is empty, and the rate is the full one from the start.
+  file with one packet, that one. So one damaged packet decides in neither direction. A packet that comes before the
+  first header counts, too, though nobody can read its upper half yet. Before the first header the upper half is empty,
+  and the rate is the full one from the start.
 - **An upper half that appears in a stream already playing,** as when a radio station goes over from a talk to music:
   two packets in a row must have one. Then the part ends before the first of them, and a new one opens there at twice
   the rate, [as in every song of several parts](06_Audio_Core_Design.md#a-song-of-several-parts). It is opened one
-  packet early, so that nothing is missing at the join. An ADTS file can begin anywhere, so it goes there; an MP4 file
-  has one description for all of its packets, and there the state says that the upper half is not played. The other way
-  round nothing needs to change: the upper half is empty. If this costs more at step 6 than it is worth before there is
-  radio, the state says it for both, and the rest is written down for radio.
+  packet early, so that nothing is missing at the join. The other way round nothing needs to change: the upper half is
+  empty. **Not built:** it needs a way from the codec back to the reader, and only radio has such a stream. Until then
+  the lower half plays, and the song's end says so, in both readers. The same holds for v2 that shows only later: it
+  plays in mono and says so.
 - **Which unit a file counts in** (audit, 10) is seen from the track's own units beside the rate that is heard. Equal:
   all of its counts are full ones. Half: Apple's way, table, last packet and iTunes' note count in the lower half's rate
   (the kept `he_aac.m4a`: 57 packets of 1024, and the note says 2112 + 55,125 + 1131, together the same 58,368), and all
-  of them are scaled. The table's times are kept in both cases. Today the reader throws them away where the units are
-  not the rate, and with them the short last packet. The new filterbank delays the sound as well; whether an encoder's
-  note already counts that is measured. A fault here would be heard as a click or a gap at a join.
+  of them are scaled. The table's times are kept in both cases. The new filterbank delays the sound as well, by 962
+  frames, and [who counts that](#what-steps-5-and-6-found) was measured. A fault here would be heard as a click or a gap
+  at a join.
 - **Where the rate is not to be doubled** (a lower half above 24 kHz that says so), the same filterbank gives 32 bands
   back.
 - **Refused as before:** packets of 960 frames (digital radio), coupled channels, xHE-AAC, each with its name.
 
 ## The order of commits
 
-Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 4 are built, audited and judged on both
-systems** (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and 52191089258 for Linux, with the memory checker and all
-672 controls). Nothing plays HE-AAC yet: every such file is refused as before.
+Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 6 are built, audited and judged on both
+systems.** Steps 1 to 4 (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and 52191089258 for Linux, with the memory
+checker and all 672 controls), steps 5 and 6 (28 Dec, `1e7dab641`, after the audit: runs 52232180278 for Windows, 354
+files, and 52232186226 for Linux, 475 files, with the memory checker and all 702 controls). Five files of Linux'
+encoders had broken a limit of the judge's; it was [FFmpeg's rounding](#the-five-files-in-which-loud-music-stops), and
+no fault of ours.
 
 - [x] **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
       FFmpeg may give two equal sides, and `he_aac_v2` (audit, 1 and 8). Beside Apple's and Fraunhofer's encoders comes
@@ -231,15 +240,17 @@ systems** (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and 52191089258 for
       with us (audit, 9). The limit is computed and written down before our decoder is measured. Still nothing reaches
       the player. *Found:* 1.4 × 10⁻¹² of the loudest from the formulas, and all 54 songs [agree with
       FFmpeg](#how-far-two-decoders-may-be-apart).
-- [ ] **5 and 6, one commit: v1 plays** (audit, 1). The two counts of time in both readers, with the length, the join,
-      the jump and the first five packets, and the refusal goes. The judge compares samples, in stereo, mono and six
-      channels. **v2 stays refused,** announced or found in its packets, with a sentence of its own. Before it is
-      merged, the code is held against the patents' table, and the dates that were not read are there.
+- [x] **5 and 6: v1 plays** (audit, 1). The two counts of time in both readers, with the length, the join, the jump and
+      the first five packets, and the refusal goes. The judge compares samples, in stereo, mono and six channels. **v2
+      stays refused** with a sentence of its own where the description announces it or at least two of the first five
+      packets do. Later ones are played in mono, and the song's end says that it became HE-AAC v2 on its way.
 - [ ] **7. v2 in mono.** The state and the measurement get the field `not_played`, `"stereo"` here and empty elsewhere
       (audit, 11). It is known from the opening on and is never a fault nor how a song ends; Settings' check of a mail
       sound can say it, too. The ABI rises. The mail sound and every speaker get such a song like any mono one. **The
-      next release waits for this step,** not for 6, because a mail sound in v2 is heard today.
-- [ ] **8. For the lead and the operator, after hearing 7:** the places, or mono until 10 December 2028.
+      next release waits for this step,** not for 6, because a mail sound in v2 is heard today. With it goes a side
+      defect of every AAC file: while it plays, `next()` (`containers/mp4_file.cpp`) loads a packet as large as the
+      file's table claims, up to the file's size; the look at the first packets stops at 6,144 bytes already.
+- [ ] **8. The places, by a way of our own** (operator, 28 Dec), after 7, and heard beside the mono before it lands.
 
 ### What steps 1 to 4 found
 
@@ -280,6 +291,67 @@ systems** (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and 52191089258 for
   tests have the last two. And in the lower half window shapes in an order that the standard forbids, and pulses in
   bands that are not there: decoders need not agree on them. AAC-LC's own tests have both.
 
+### What steps 5 and 6 found
+
+- **The two counts.** iTunes' note leaves out the 962 frames by which the upper half's filterbank is late (481 where the
+  rate is not doubled). Whoever believes it as it stands, as FFmpeg does, begins 22 ms late and loses as much at the
+  end. Ours begins and ends with the original, to the frame:
+
+  | What the file says | What is added |
+  | --- | --- |
+  | iTunes' note, in either count | 962, at the beginning and to the end that the table tells |
+  | an edit list, and everything counted in the lower half's frames | the same: it is iTunes' way, too |
+  | an edit list in frames of the whole sound | nothing: its writer has measured the finished sound |
+
+  Proven on Apple's files and on files that FFmpeg's own writer made of their packets, in both counts, with an end told
+  by the table and by the edit. fdkaac counts as iTunes does, in its note and in its edit list, mostly in the lower
+  half's frames. Its delay is 5,056.8 frames, and in units of two it says 4,096 beside the filterbank's, so ours begins
+  1.1 to 1.3 frames early there, at the end as well, and no further from the truth than the file. With fdkaac's own
+  option `--include-sbr-delay` the delay is in the number already, and nothing in the file says so: such a song loses
+  its first 22 ms. FFmpeg's libfdk files count whole frames and are right.
+- **The run-up of a jump is 48 packets,** 2.2 seconds at 44.1 kHz. So many the hungriest packet needs before it, to be
+  the same to the bit:
+
+  | Files | Packets |
+  | --- | --- |
+  | Apple's, three files | 15 and 16 |
+  | the published ones: stereo and six channels, not doubled | 23, 38 |
+  | fdkaac's, sixteen files, one of them of 30 seconds | 12 to 18 |
+  | libxaac's, six files, one of them of 30 seconds | 4 to 10 |
+
+  A file that needs more would have a dull moment behind a jump, no gap and no wrong sound. The judge jumps to fifty
+  places in each file and tells the need of each.
+- **What it costs** (the module's own optimisation, one core of the operator's machine while it was in use):
+
+  | | a minute of sound | to open | a jump, the longest |
+  | --- | --- | --- | --- |
+  | AAC-LC, stereo (Apple, 44.1 kHz) | 77 ms | 0.07 ms | 0.06 ms, 0.10 |
+  | HE-AAC, stereo, the same music | 162 ms | 0.05 ms | 2.8 ms, 5.9 |
+  | AAC-LC, six channels (Apple, 48 kHz) | 200 ms | 0.13 ms | 0.17 ms, 0.26 |
+  | HE-AAC, six channels (published) | 438 ms | 0.07 ms | 14.5 ms, 16.7 |
+
+  So a song of four minutes is measured in 0.65 seconds of a core, and playing takes a quarter of a percent of one, in
+  six channels three quarters.
+- **AAC-LC is what it was,** once more: 202 files, and 1,536 that were damaged, give the same samples as before and the
+  same words. None of them is taken for HE-AAC. A jump in an ADTS file goes back one packet now instead of two and costs
+  0.075 ms instead of 0.105. The test noticed a fault on the way: five packets were asked what an encoder leaves behind
+  each, and one of them that happened to end cleanly made damage of all the others.
+- **What a user hears of a damaged file.** A damaged upper half: its packet is dull for 46 ms. A damaged packet: that
+  one and the two behind it are silent, 139 ms, faded out and in. One that is far too loud: four. If the packet with the
+  only header is lost, the song stays dull until the next header.
+- **What a file may say oddly.** A second rate in the description that is neither the lower half's nor twice it counts
+  as twice, which is right for the packets; FFmpeg does so for most such numbers, and for some it plays noise. Two upper
+  halves behind one element: the last counts. No encoder writes that, and FFmpeg mixes both into nonsense, so nobody can
+  judge it.
+- **One place is beyond the limit for single samples:** the published song in six channels, 2⁻¹⁸·⁶ against 2⁻¹⁹, in 29
+  of its 9.3 million samples. They lie in three packets, in bands copied from a tonal one whose tone was taken out: the
+  good reason that is known [below](#how-far-two-decoders-may-be-apart). The limit stays. That song is held to the sound
+  of the format's own decoder instead, and to FFmpeg's in every band. Just there a band that is half a decibel too loud
+  in one packet and one channel is noticed by both, by six times what may differ and more, and so is one sample of
+  delay.
+- **The search that learns** tried 211,000 files in ten minutes and found nothing. A fault that was planted it found 102
+  times in one.
+
 **v2's places, if they are wanted.** The operator's thought is right in one half: the file says for each band how much
 louder one side is, and splitting a sound by frequency is what [our
 upmixing](06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) does. The other half does not carry over. Our
@@ -302,7 +374,7 @@ claims, 7725324 first.
 | Joins | a song cut in two by each encoder joins without a gap; what lies before the song is found from the files' computed music, not believed |
 | Damage | [by chance](06_Audio_Core_Design.md#damaged-files-made-by-chance) and by [the search that learns](06_Audio_Core_Design.md#the-search-that-learns), which gets the new files to begin with. A damaged upper half costs the upper half of its packet |
 | Units | a file of each kind: units equal to the rate, half of it, with and without a note, with and without an edit list |
-| Controls | each new check gets one, as everywhere. The judge must notice a place in the noise's table that is off by one, the first band of every packet one level step higher, and a sample of delay. That it hears one step in a single quiet band, 60 dB below a loud one, is shown with two tones in `tests/test_audio_module_build.py` |
+| Controls | each new check gets one, as everywhere. The judge must notice in the drawn songs a place in the noise's table that is off by one, the first band of every packet one level step higher, and a sample of delay. Where the track cuts an encoder's file is held against the original: Apple's to half a frame, with one frame more and one less as its controls. fdkaac's files that count in units of two begin 1.1 to 1.3 frames early by what they say themselves and may be up to 1.5 early, so there one frame is not noticed. That it hears one step in a single quiet band, 60 dB below a loud one, is shown with two tones in `tests/test_audio_module_build.py` |
 | Loudness | the measured height is FFmpeg's within the 0.1 LU of the rest |
 
 ### How far two decoders may be apart
@@ -351,10 +423,11 @@ at the furthest); nothing here is taken from it.
   Its energy lies more than x times above the mean of eight others with a chance of (1 + x ÷ 8)⁻⁸. The 54 songs have 81
   channels of 40 packets and at most 64 bands, 207,360 such places. That a right decoder passes at all of them in 999 of
   1000 cases takes 19.0 dB; at 20 it fails once in 5,300.
-- **Where that room comes within 25 dB of the band,** the place is not judged. One level step is 1.5 dB and differs by
-  15 dB below the band; a noise index that is off by one differs by 3 dB above it. A limit so near would prove nothing.
-  The judge counts these places and tells each song's share; more than 5 % of all places with sound in them is a
-  failure, for then the songs prove too little.
+- **Where that room comes within 25 dB of the band,** the place proves nothing about its level. One level step is 1.5 dB
+  and differs by 15 dB below the band; a noise index that is off by one differs by 3 dB above it. The place is held to
+  its room all the same (until 28 Dec it was left out; all 54 songs agree with it, too). The judge counts these places
+  and tells each song's share; more than 5 % of all places with sound in them is a failure, for then the songs prove too
+  little.
 - **Where nothing is, nothing may be:** a band more than 95 dB below the loudest one counts as empty. It is held to the
   same room and is in no share.
 - **What came out** (28 Dec, 54 songs): FFmpeg is nowhere nearer than 19.5 dB to what may differ. 147,934
@@ -362,13 +435,56 @@ at the furthest); nothing here is taken from it.
   places and at most so far over the limit: the noise's table one place later 1,686 and 71 dB, the first
   band of every packet a level step higher 477 and 52 dB, one sample late in every song, at least 58 dB. Of 270 songs
   drawn once by hand all agree, the nearest 19 dB away.
-- **An encoder's file has no such second making.** If one breaks the limits, the place is looked at and written down
-  here, and the limit stays. One good reason is known: where a pure tone is copied upwards and its own tone is taken
-  out, what is left is nearly nothing, and it is then brought up to its level with all of its rounding.
+- **What came out for the encoders' files** (28 Dec): sixteen of fdkaac's, six of libxaac's, Apple's and one of FFmpeg's
+  writer: 3.7 × 10⁻⁸ in the mean and 1.2 × 10⁻⁶ at the furthest. **Five files are beyond a fixed limit,** in 18 places
+  of all their bands and in eleven samples: [why](#the-five-files-in-which-loud-music-stops). The pieces must lie on the
+  song's packets: laid from the song's first frame on, one of Apple's mono files seemed to miss by 0.8 dB what it keeps
+  by 2.1.
+- **An encoder's file is asked itself.** If one breaks a fixed limit, the test program computes what roundings make of
+  that very file, and it may differ by 20 dB more than that, in a band and in a single sample. How, and what is asked of
+  it: [below](#the-five-files-in-which-loud-music-stops). The published songs have only the fixed limits. In them one
+  good reason is known: where a pure tone is copied upwards and its own tone is taken out, what is left is nearly
+  nothing, and it is then brought up to its level with all of its rounding.
 
-**Its cost** is counted and not yet measured: about five million multiplications a second in stereo, half a percent of
-one core, and half of AAC-LC's own work falls away, because the lower half has half the rate. Measuring a song of four
-minutes should stay below two seconds. It is measured at step 6. What the module grows by is shown there, too.
+#### The five files in which loud music stops
+
+In each file all places lie in one packet, 48 to 101 dB softer than loud music that stopped one or two packets before it
+or begins in the next. "120 dB below the loudest band of that packet" does not know the neighbour, but FFmpeg's rounding
+of the loud packet reaches into the quiet one, because each block of the lower half sounds on into the next packet, and
+each filterbank looks back. In none of the five packets is a tone taken out or added; every level stands at the format's
+lowest, -72 dB.
+
+| File | Beyond the fixed limits | FFmpeg there lies below the mean of what roundings make of the file, by at least | Places that then prove nothing |
+| --- | --- | --- | --- |
+| `fdk_he_longer.m4a` | packet 359, by the judge's count from the song's beginning 356: 4 places by up to 5.3 dB | 5.5 dB | 0.15 % |
+| `xaac_he_mono.aac` | packet 52: 7 by 14.1 | 6.3 | 0.15 % |
+| `xaac_he_64.aac` | packet 55: 5 by 1.0 | 6.3 | 0.60 % |
+| `xaac_he_48.aac` | packet 50: 1 by 1.7, and eleven samples in packet 49, the furthest 4.07 × 10⁻⁶ | 15.7, and in the samples 4.9 | 0.71 % |
+| `xaac_he_32.aac` | packet 37: 1 by 0.4 | 5.8 | 0.05 % |
+
+- **It is not ours.** The same packets, computed by the plain formulas of the test in float64 from the same lower half,
+  give the core's sound in all five files, no further off than 2.98 × 10⁻⁸: the one rounding to 32 bits at the end.
+  FFmpeg's lies up to 4.07 × 10⁻⁶ from both.
+- **The single sample is a filter of the lower half** (TNS): one of order 6 that raises its lines by 16 dB. The same
+  filter with weights and sums of 32 bits, over our own numbers, makes the same burst of twenty samples: likeness 0.996,
+  height 1.00, at the same frame. The weights alone make it 4.18 × 10⁻⁶.
+- **How a file is asked** (`tests/rounded.cpp`, `--rounded`). The core's readers read it, everything behind them are the
+  plain formulas. Eight times over, a rounding is put in where it arises, 2.7 × 10⁻⁷ each time: of every line that is
+  read; of the lines a filter looks back on, and of its weights; of a block's mean, onto its lines, so that it lies
+  under the block's own window; and of the mean over the 320 samples that a step of the filterbank sees. The sums over
+  38 steps are rounded as for the drawn songs. What then differs from the exact sound is this file's own rounding.
+- **What it may excuse.** A band or a sample may be 20 dB above the mean of the eight, as in the drawn songs, and no
+  more. The mean over the file has no such room. The core itself must be the formulas' sound but for one rounding of 32
+  bits, or the file is refused. More than 5 % of places that prove nothing refuse it, too. And in the very packet that
+  needed it, one level step in the softest band that still proves something must be heard.
+- **It fits.** Wherever this room counts, FFmpeg is at most 1.2 dB above the mean of the eight and half the time 10 dB
+  below it. The drawn songs' simpler measure, by the loudest sample of three packets, would excuse the five files as
+  well, but it is 25 to 78 dB too large there, and up to 7 % of the places would prove nothing. Three files in six
+  channels, made here a second longer than the runner's, broke the fixed limits in 31 places and pass in the same way.
+- **Only who breaks a limit is asked:** it takes a second for four seconds of sound.
+
+**Its cost** was counted before it was measured: half a percent of one core in stereo, and less than two seconds to
+measure a song of four minutes. [It is half of that](#what-steps-5-and-6-found).
 
 **Linux at par:** nothing of it knows the system. Both systems build and test the same files with the same judge, as
 now.

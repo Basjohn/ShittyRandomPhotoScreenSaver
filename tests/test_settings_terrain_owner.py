@@ -677,7 +677,7 @@ def test_a_one_file_profile_owes_all_three_owners(tmp_path, monkeypatch):
 
 
 # ----------------------------------------------------------------------------------------------------- the tab switch
-def test_a_tab_switch_is_one_change_set_one_revision_and_a_repeat_moves_nothing(tmp_path):
+def test_where_settings_was_is_one_change_set_one_revision_and_a_repeat_moves_nothing(tmp_path):
     from types import SimpleNamespace
 
     from core.settings import SettingsManager
@@ -686,17 +686,17 @@ def test_a_tab_switch_is_one_change_set_one_revision_and_a_repeat_moves_nothing(
     manager = SettingsManager(organization="Test", application=f"TabSwitch_{os.getpid()}", storage_base_dir=tmp_path)
     try:
         legacy = list(SettingsDialog._LEGACY_TAB_INDEX_KEYS)
-        keys = [legacy[0], legacy[1]]
-        fake = SimpleNamespace(_tab_keys=keys, _settings=manager, _LEGACY_TAB_INDEX_KEYS=legacy)
+        fake = SimpleNamespace(_settings=manager, _LEGACY_TAB_INDEX_KEYS=legacy, _page_to_remember=legacy[1],
+                               _tab_state_cache={legacy[1]: {"view_state": {"a": 1}}})
         store = manager._settings
-        manager.set("ui.last_tab_key", keys[0])
+        manager.set("ui.last_tab_key", legacy[0])
         manager.set("ui.last_tab_index", 0)
         before = store.state_revision
-        SettingsDialog._save_last_tab(fake, 1)
-        assert store.state_revision == before + 1                      # key and index in one revision
-        assert manager.get("ui.last_tab_key") == keys[1] and manager.get("ui.last_tab_index") == 1
-        assert set(store.last_change_set.keys) >= {"ui.last_tab_key", "ui.last_tab_index"}
-        SettingsDialog._save_last_tab(fake, 1)                         # the same tab again
+        SettingsDialog._store_where_it_was(fake)
+        assert store.state_revision == before + 1                      # all of it in one revision
+        assert manager.get("ui.last_tab_key") == legacy[1] and manager.get("ui.last_tab_index") == 1
+        assert set(store.last_change_set.keys) >= {"ui.last_tab_key", "ui.last_tab_index", "ui.tab_state"}
+        SettingsDialog._store_where_it_was(fake)                       # the same place again
         assert store.state_revision == before + 1
     finally:
         manager.flush(timeout=5.0)

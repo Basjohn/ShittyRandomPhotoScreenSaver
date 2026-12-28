@@ -54,7 +54,7 @@ def settings_tab(qt_app, tmp_path, monkeypatch):
     manager = SettingsManager(organization="SRPSSFocusedTests", application="StudioModeSwitchBindings",
                               storage_base_dir=tmp_path / "profile")
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
-    config.update({"enabled": True, "visualizers_enabled": True, "mode": FIRST,
+    config.update({"enabled": True, "mode": FIRST,
                    "mode_activation": build_visualizer_mode_activation([FIRST, SECOND])})
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config

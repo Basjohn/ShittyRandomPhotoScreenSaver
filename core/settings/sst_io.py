@@ -37,6 +37,7 @@ from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
 from core.settings.transition_retired import strip_retired_transition_settings
 from core.settings.structured_input_compat import normalize_legacy_structured_mapping_shape
 from core.settings.visualizer_migrations import (
+    migrate_layout_slots_to_one_switch,
     migrate_visualizer_custom_cache,
     migrate_visualizer_section,
     name_unnamed_custom_choices,
@@ -602,7 +603,8 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
                     section.setdefault(leaf, value)     # own copy: folded holds a dict() copy of every widget section
                 else:
                     folded[key] = value
-        widgets = normalized["widgets"] = bridge_steam_switch(folded, a_file=True)[0]
+        widgets = normalized["widgets"] = migrate_layout_slots_to_one_switch(
+            bridge_steam_switch(folded, a_file=True)[0])
     if isinstance(widgets, Mapping) and isinstance(widgets.get("spotify_visualizer"), Mapping):
         section = name_unnamed_custom_choices(migrate_visualizer_section(widgets["spotify_visualizer"]),
                                               normalized.get("visualizer_custom_presets"))

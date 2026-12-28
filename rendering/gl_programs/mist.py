@@ -66,13 +66,3 @@ vec3 mistOver(vec3 surface, vec3 backdrop, vec3 world) {
 """
 
 FOG_OFF = dict(uFogVolume=FOG_TEXTURE_UNIT, uFogRange=(1., 2., 1., 0.))
-
-
-def mist_uniforms(centre_xz=(0., 0.), radii_xz=(30., 3.), falloff=.6, floor_thickening=1.5, thickening_height=1.5,
-                  low_glow=0.):
-    """Uniform values for MIST_GLSL; falloff 0 turns the mist off."""
-    values = (*centre_xz, *radii_xz, falloff, floor_thickening, thickening_height)
-    if (any(v != v for v in values) or min(radii_xz) <= 0 or falloff < 0 or floor_thickening < 0 or thickening_height < 0
-            or not low_glow >= 0):
-        raise ValueError('Mist needs finite positive radii and non-negative shape values')
-    return dict(uMist=(*centre_xz, *radii_xz), uMistShape=(falloff, floor_thickening, thickening_height, float(low_glow)))

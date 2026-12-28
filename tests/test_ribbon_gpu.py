@@ -8,7 +8,7 @@ from OpenGL import GL as gl
 from core.ribbon_geometry import PathSample
 from core.ribbon_packet import pack_ribbons
 from core.settings.framed_camera import perspective_matrix
-from rendering.gl_programs.ribbon import BOW_STATIONS, BOW_STRIPS
+from core.ribbon_geometry import BOW_STATIONS, BOW_STRIPS
 from tools.gl_reference import gl_query
 from tools.gl_reference.ribbon import RibbonPrimitive
 from tools.labs.render_target import OffscreenRenderTarget

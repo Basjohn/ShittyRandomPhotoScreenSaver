@@ -113,7 +113,7 @@ bool AacChannel::read(Bits &in, const AacBands &all, const AacWindows *shared)
             pulses_[i] = { uint16_t(at), uint8_t(in.read(4)) };
         }
     }
-    filters_.clear();
+    filters.clear();
     if (in.read(1) && !readFilters(in, all))
         return false;
     if (in.read(1)) // gain control: not in this profile
@@ -200,7 +200,7 @@ bool AacChannel::readFilters(Bits &in, const AacBands &all)
                     filter.weights[k] = turn;
                 }
                 if (filter.size > 0)
-                    filters_.push_back(filter);
+                    filters.push_back(filter);
             }
             top = bottom;
         }
@@ -253,7 +253,7 @@ void AacChannel::addNoise(const AacBands &all, uint64_t seed)
 
 void AacChannel::shape()
 {
-    for (const Filter &filter : filters_) {
+    for (const Filter &filter : filters) {
         const ptrdiff_t step = filter.down ? -1 : 1;
         double *at = spectrum + filter.from + (filter.down ? filter.size - 1 : 0);
         for (uint32_t i = 0; i < filter.size; ++i, at += step)

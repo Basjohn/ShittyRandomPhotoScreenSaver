@@ -113,7 +113,7 @@ def test_real_tab_holds_no_hidden_control_value_and_keeps_their_stored_values_on
         key = f"{mode}_{suffix}"
         wanted[key] = _other(_spec(mode).control(key), getattr(defaults, key))
     settings_manager.set("widgets", {"spotify_visualizer": {
-        "enabled": True, "visualizers_enabled": True, "mode": mode,
+        "enabled": True, "mode": mode,
         "mode_activation": build_visualizer_mode_activation([mode]),
         f"preset_{mode}": get_custom_preset_index(mode), **wanted}})
     dialog = QDialog()

@@ -479,10 +479,10 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       with its asker told when a pause, Settings or dark displays park it, or it retires. A click is judged when it is
       made. It never freezes while something waits, and a Cancel given up closes Edit at once.
     - **The setting.** `widgets.spotify_visualizer.when_nothing_plays`, `idle` (default) or `pause`: one key for every
-      mode, a shared key of the Visualizer section, no preset's. Visualizers, Setup, and once Guided Setup's Visualizer
-      page ask it with one control (`ui/widgets/nothing_plays_choice.py`), each on the line of the enable tick: a line
-      of its own made Setup scroll at the smallest window. In Guided Setup it starts the right-hand column, over the
-      mode's name. Both pages say what Pause looks like, since the word alone reads like pausing the music.
+      mode, a shared key of the Visualizer section, no preset's. The Visualizers page's head, and once Guided Setup's
+      Visualizer page, ask it with one control (`ui/widgets/nothing_plays_choice.py`), each on the line of the enable
+      tick: a line of its own made Setup scroll at the smallest window. In Guided Setup it starts the right-hand column,
+      over the mode's name. Both pages say what Pause looks like, since the word alone reads like pausing the music.
     - **Measured beside a pause** (median of five, real helper): from play to the first moving frame 1278 and 1271 ms
       for Spectrum on the engine worker, 1254 and 1250 for the Sphere, 280 and 279 in process. Frozen: no step, no
       presentation, and the helper gone. Memory is level over forty rounds.

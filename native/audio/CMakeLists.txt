@@ -250,6 +250,7 @@ add_executable(srpss_audio_tests
     tests/pcm_test.cpp
     tests/pretended.cpp
     tests/ring_test.cpp
+    tests/rounded.cpp
     tests/sbr_test.cpp
     tests/patience_test.cpp
     tests/shortage_test.cpp

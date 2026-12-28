@@ -90,7 +90,7 @@ def _settings_cache(manager, mode, wild):
     from ui.settings_dialog import SettingsDialog
     widgets = thaw(manager.get("widgets", {}))
     section = dict(widgets["spotify_visualizer"])
-    section.update({"enabled": True, "visualizers_enabled": True, "mode": mode,
+    section.update({"enabled": True, "mode": mode,
                     "mode_activation": build_visualizer_mode_activation([mode]),
                     f"preset_{mode}": get_custom_preset_index(mode), **wild})
     widgets["spotify_visualizer"] = section

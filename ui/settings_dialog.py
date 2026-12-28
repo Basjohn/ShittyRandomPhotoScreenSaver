@@ -740,6 +740,7 @@ class SettingsDialog(QDialog):
         # a tolerated legacy schema member but is intentionally ignored.
         self._tab_keys = [descriptor.key for descriptor in self._tab_descriptors]
         self._tab_state_cache: Dict[str, Dict[str, Any]] = {}
+        self._page_to_remember: str | None = None       # the tab last chosen; written at the close
         self._tab_scroll_widgets: Dict[int, Optional[QScrollArea]] = {}
         self._tab_button_by_key: Dict[str, TabButton] = {}
         stored_states = self._settings.get('ui.tab_state', {})
@@ -1284,7 +1285,7 @@ class SettingsDialog(QDialog):
 
     def _reload_visualizers_tab_after_layout_write(self) -> None:
         """Layout wrote whether the Visualizer shows (a slot, or a card taken off or put on in Arrange): a tab built
-        earlier follows it, or its next save wrote its old Enable Beat Visualizer back. Its next entry comes back to the
+        earlier follows it, or its next save wrote its old Enable Visualizer back. Its next entry comes back to the
         page one left."""
         self._reload_built_tab("visualizers")
 
@@ -1704,7 +1705,7 @@ class SettingsDialog(QDialog):
         self._reset_scroll_for_tab(index, current_widget)
         self._style_tab_widget(current_widget)
         if remember:
-            self._save_last_tab(index)
+            self._page_to_remember = self._tab_key_for_index(index)
         logger.debug(f"Switched to tab {index}")
 
     def _apply_application_font(self) -> None:
@@ -1760,12 +1761,10 @@ class SettingsDialog(QDialog):
                 self._tab_state_cache[key] = entry
             elif key in self._tab_state_cache:
                 self._tab_state_cache.pop(key, None)
-            self._save_tab_state_cache()
             return
         entry = dict(self._tab_state_cache.get(key, {}))
         entry['view_state'] = view_state
         self._tab_state_cache[key] = entry
-        self._save_tab_state_cache()
 
     def _restore_tab_view_state(self, index: int, widget: Optional[QWidget], *, entering: bool = False) -> None:
         """Restore a tab's remembered page. On the tab's first entry of this visit to Settings (``entering``: a tab
@@ -1802,13 +1801,6 @@ class SettingsDialog(QDialog):
         except Exception:
             logger.debug("Failed to restore tab view state for tab %s", key, exc_info=True)
 
-    def _save_tab_state_cache(self) -> None:
-        try:
-            self._settings.set('ui.tab_state', dict(self._tab_state_cache))
-            self._settings.save()
-        except Exception:
-            logger.debug("Failed to persist tab state cache", exc_info=True)
-
     def _tab_key_for_index(self, index: int) -> str:
         if 0 <= index < len(self._tab_keys):
             return self._tab_keys[index]
@@ -1830,21 +1822,15 @@ class SettingsDialog(QDialog):
         if scroll is not None:
             scroll.verticalScrollBar().setValue(0)
 
-    def _save_last_tab(self, index: int) -> None:
-        if index < 0 or index >= len(self._tab_keys):
-            return
-        key = self._tab_keys[index]
-        try:
-            # One change set: one revision and one write for a tab switch (two calls made two). The legacy index
-            # keeps its pre-Themes meaning (read only when no key exists); a content-stack position would vary by
-            # profile.
-            values: Dict[str, Any] = {'ui.last_tab_key': key}
-            if key in self._LEGACY_TAB_INDEX_KEYS:
+    def _store_where_it_was(self) -> None:
+        """The page it closes on and what each tab showed, in one write: going from page to page writes nothing."""
+        values: Dict[str, Any] = {'ui.tab_state': dict(self._tab_state_cache)}
+        key = self._page_to_remember
+        if key is not None:
+            values['ui.last_tab_key'] = key
+            if key in self._LEGACY_TAB_INDEX_KEYS:      # as it was before the Themes page: read only without a key
                 values['ui.last_tab_index'] = self._LEGACY_TAB_INDEX_KEYS.index(key)
-            self._settings.set_many(values)
-            self._settings.save()
-        except Exception:
-            logger.debug("Failed to persist last Settings tab", exc_info=True)
+        self._settings.set_many(values)
 
     def _initial_view_state_for_tab(self, tab_key: str) -> Dict[str, Any] | None:
         """Resolve one lazy tab's initial view without creating a second owner."""
@@ -2061,8 +2047,9 @@ class SettingsDialog(QDialog):
             current_index = self.content_stack.currentIndex()
             if current_index >= 0:
                 self._capture_tab_view_state(current_index)
+            self._store_where_it_was()
         except Exception:
-            logger.debug("Failed to capture tab state on close", exc_info=True)
+            logger.debug("Failed to remember the page on close", exc_info=True)
         
         # First let already-built tabs commit any tab-local coalesced edits.
         self.settle_pending_tab_saves()

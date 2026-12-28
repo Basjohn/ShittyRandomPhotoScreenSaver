@@ -91,10 +91,6 @@ def test_later_slots_inherit_the_custom_1_header_theme_roles():
 
 
 def test_settings_feeds_section_builds_and_round_trips_all_four_slots(qt_app, settings_manager):
-    from rendering.widget_descriptors import (
-        apply_widget_section_save_results,
-        collect_widget_section_save_results,
-    )
     from ui.tabs.widgets_tab import WidgetsTab
     from ui.tabs.widgets_tab_feeds import feed_slot_attr, load_feeds_settings, save_feeds_settings
 
@@ -130,9 +126,7 @@ def test_settings_feeds_section_builds_and_round_trips_all_four_slots(qt_app, se
         assert [by_id[key]["name"] for key in by_id] == ["One", "Two", "Three", "Four"]
 
         # The descriptor layer accepts the tuple shape and writes every slot.
-        results = collect_widget_section_save_results(tab, {})
-        config: dict = {}
-        apply_widget_section_save_results(config, results)
+        config = {key.removeprefix("widgets."): said for key, said in tab._collect_page_values(("feeds",)).items()}
         for key in by_id:
             assert config[key]["name"] == by_id[key]["name"]
     finally:

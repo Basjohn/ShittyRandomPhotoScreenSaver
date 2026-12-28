@@ -73,7 +73,8 @@ our visualizers make us especially unique."
 - **Unplugged headphones pause** and keep the place, also on "system default". A default the user changes is followed
   without a pause.
 - **Linux plays through the PulseAudio interface first**, which PipeWire serves too.
-- **Skins come after the player's release.**
+- **Skins are deferred until the operator says otherwise** (28 Dec; before that, "after the player's release"). They are
+  in no step below. What the player looks like comes from the one theme, and that is to look as good as it can.
 
 **The audio core is ours, and FFmpeg is its judge.** The operator will not hear at 90 % that FFmpeg is the wall, and
 asked: "could we not use FFMpeg as a matching bar for known formats and cover parity that way if it should be byte
@@ -85,7 +86,7 @@ unpacked: [03, who does what](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#
 ## 0A. Prerequisites, the `--smp` gate, phase ladder, owners and budgets (7 Nov review)
 
 The November prerequisites are evidence questions at re-entry. Keep the current-product Appearance Theme
-and Theme Studio independent of SMP; skins extend that same Studio only after the player's release.
+and Theme Studio independent of SMP.
 
 ### 0A.3 Phase ladder with entry and exit gates
 
@@ -109,8 +110,28 @@ The third column has the older names, for older notes.
 | 10. Mode switching | Inside the running app: the displays retire and the player's window is built, and the way back ([one program on the screen, one for the music](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026)) | new |
 | 11. The SMP product | Installer, file types, one instance, power, tray; the gate opens on the operator's word | M9, [release](Verification.md#release) |
 | Later | Tag writing, online lookup, lyrics, audiobooks, Pop Out; after tag writing [moods](Library.md#55-moods), and then [Shuffle By](Library.md#54-shuffle-by) genre, group or mood | M10, [library](Library.md) |
-| Second last | Radio and podcasts (operator, 23 Dec: "last in that plan, or second last if we count skins") | new, [library](Library.md) |
-| Last | Skins | M10, [skins](05_Theme_Skin_Studio.md) |
+| Last | Radio and podcasts (operator, 23 Dec: "last in that plan, or second last if we count skins") | new, [library](Library.md) |
+| Deferred | Skins, until the operator says otherwise (28 Dec) | M10, [skins](05_Theme_Skin_Studio.md) |
+
+**What of the app has to stand first** (operator, 28 Dec: "Wouldn't landing the widget spec be smart before the library
+or the full player?"):
+- **Before step 5,** whose face is today's Media card: the [widgets' settings
+  spec](../../Tasks/DeadCode.md#widget-specs) itself, proven on one small widget, and the Media page moved onto it.
+- **Before step 6:** the same table of controls serves the player's own settings (key, kind, range, default, words), so
+  that the library's keys are declared once from the start ([Settings, point
+  5](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)).
+- **Before step 7,** which adds the Library & Playlists widget: every other widget's page.
+
+<a id="what-is-a-widget"></a>**What is a widget, and what is not:**
+
+| What | On the Dashboard | In the player's own app |
+| --- | --- | --- |
+| Small player | a widget: today's Media card, in Edit, slots and Arrange like every other | the same card in a small window on the real desktop. It snaps to edges, can be sized at any time, and its parts are arranged behind the lock. There is no compositor there, so it is in no slot and no Arrange of the widgets |
+| Library and Playlist | one widget with two panes, each moved and sized by itself (step 7) | two sections of the full player |
+| Full player | not a widget: a view that fills one display, as the full-display Visualizer does, with [a layout of its own](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal) (sections that share the space, with no gap and no overlap) | the same view in a window, with the same layout |
+
+What they share is one implementation of each part, one theme and one set of handles; the widgets' stored layout and the
+full player's never write each other.
 
 A step brings its settings' keys, defaults, store and tests. The rows a user sees come with the player's first Settings
 tab in step 7 ([when](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026));
@@ -140,7 +161,7 @@ state](Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-
   rest. It comes with step 5's first code.
 - [ ] **The listener's files are read only** until tag writing has its own step with undo and backups. Before that no
   code path of the player can write into a music folder, and a test proves it.
-- [ ] **What could be dropped without hurting the player,** should it ever have to be: skins, Pop Out, online lookup,
+- [ ] **What could be dropped without hurting the player,** should it ever have to be: Pop Out, online lookup,
       radio and podcasts. Only the operator drops one.
 
 ## 10. Strict milestone ladder and completion criteria

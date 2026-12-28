@@ -225,7 +225,7 @@ void Track::advance()
     if (wanted >= end) {
         container_->correct(contents_);
         bound();
-        return finish(contents_.missing);
+        return finish(contents_.missing.failed() ? contents_.missing : codec_->missing());
     }
     for (;;) {
         take();
@@ -241,7 +241,7 @@ void Track::advance()
             const bool all = position_ + int64_t(ready_) >= contents_.frames;
             if (all && trouble_.failed())
                 contents_.missing = trouble_; // or the next time it would end as if nothing had been wrong
-            return finish(trouble_.failed() ? trouble_ : all ? contents_.missing : cutShort());
+            return finish(trouble_.failed() ? trouble_ : !all ? cutShort() : contents_.missing.failed() ? contents_.missing : codec_->missing());
         }
         if (step_ == Step::Packet) {
             guessed_ = guessed_ || packet_.guessed;
@@ -310,7 +310,7 @@ Reason Track::weigh()
         = wide ? wrongFrames<double>(block_, format.channels, most) : wrongFrames<float>(block_, format.channels, most);
     if (wrong.size() > (stored ? kMostWrong : 0)) {
         codec_->reset(); // what it remembers of this packet is wrong too
-        wary_ = codec_->runUp(); // until then it may only be quieter because it began anew
+        wary_ = codec_->soft(); // until then it may only be quieter because it began anew
         return damagedHere();
     }
     for (const uint32_t i : wrong) {

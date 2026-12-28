@@ -58,7 +58,7 @@ def profile(tmp_path):
     def build(chosen_mode, *, on_custom=True, name="two_owners", slot=None):
         manager = SettingsManager(application=name, storage_base_dir=tmp_path / name)
         config = deepcopy(require_canonical_default(SECTION))
-        config.update({"enabled": True, "visualizers_enabled": True, "mode": chosen_mode,
+        config.update({"enabled": True, "mode": chosen_mode,
                        "mode_activation": build_visualizer_mode_activation(MODES)})
         config.update({f"preset_{mode}": get_custom_preset_index(mode) if on_custom else 0 for mode in MODES})
         widgets = thaw(manager.get("widgets", {}))
@@ -422,7 +422,7 @@ def _to_another_tab(dialog, _tab):
 
 
 def _visualizers_off(_dialog_, tab):
-    tab.visualizers_enabled.setChecked(False)
+    tab.vis_enabled_checkbox.setChecked(False)
     assert tab.get_view_state()["page"] == "mode"          # the page stays the stack's current one, hidden
 
 
@@ -435,7 +435,7 @@ def _into_guided_setup(dialog, _tab):
 def test_closing_anywhere_else_leaves_the_chosen_one(opened, leave):
     dialog, tab, manager = opened("bubble", "spectrum")
     leave(dialog, tab)
-    tab.flush_pending_changes()                             # Enable Visualizers is a save of the page
+    tab.flush_pending_changes()                             # Enable Visualizer is a save of the page
     before = _elsewhere(manager)
     dialog.close()
     assert manager.get(MODE_KEY) == "bubble" and _elsewhere(manager) == before
@@ -658,7 +658,7 @@ def test_a_page_put_back_right_after_an_edit_saves_the_edit_first(opened):
 
 
 def test_a_visualizer_a_slot_switched_off_stays_off_at_the_tabs_next_save(opened):
-    """The tab's Enable Beat Visualizer was read before the slot; a save writes what it shows."""
+    """The tab's Enable Visualizer was read before the slot; a save writes what it shows."""
     dialog, tab, manager = opened("bubble", slot={"enabled": False})
     assert tab.vis_enabled_checkbox.isChecked()
     _slot_applied(dialog, manager)

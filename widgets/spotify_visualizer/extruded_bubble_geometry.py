@@ -13,6 +13,7 @@ from typing import NamedTuple
 from core.constants.extruded_bubble_world import (
     WORLD_UNIT, WORLD_CENTER, WORLD_HALF, WORLD_MARGIN, WATER_SURFACE_Y,
 )
+from core.extruded_shelf import WATER_SEEN, on_shelf
 
 
 class OpenWater(NamedTuple):
@@ -26,6 +27,11 @@ class OpenWater(NamedTuple):
     broad: float
     most: float
     stand: tuple[float, float]
+
+
+def open_water(parameters) -> OpenWater | None:
+    """The water over the sunlit shelf, which bubbles rise from all of; None for a scene off it."""
+    return OpenWater(*WATER_SEEN) if on_shelf(parameters) else None
 
 
 def stream_basis(direction):

@@ -364,13 +364,15 @@ def mark_label_annotation(label: QLabel, annotation: bool = True) -> None:
 
 
 def _shared_label_style_role(style_sheet: str) -> str | None:
-    """Identify a current shared label style when the mapping is unambiguous."""
+    """Which shared label style ``style_sheet`` is: the very object, else the one that reads the same.
 
-    matches = [
-        name
-        for name in _SHARED_LABEL_STYLE_ROLES
-        if globals().get(name) == style_sheet
-    ]
+    Where a theme gives two of them one colour they read the same, and a label built then would stay as it is in every
+    later theme."""
+
+    for name in _SHARED_LABEL_STYLE_ROLES:
+        if globals().get(name) is style_sheet:
+            return name
+    matches = [name for name in _SHARED_LABEL_STYLE_ROLES if globals().get(name) == style_sheet]
     return matches[0] if len(matches) == 1 else None
 
 

@@ -230,7 +230,7 @@ class _OwnerHost:
         host.runtime = self.owner._host
         caller = _Caller([host])
         # The section the session's offline request resolves too (``offline_activation_request``: mode and preset).
-        caller.widgets["spotify_visualizer"] = {"enabled": True, "visualizers_enabled": True, "mode": mode,
+        caller.widgets["spotify_visualizer"] = {"enabled": True, "mode": mode,
                                                 f"preset_{mode}": preset}
         services = replace(
             caller.services(), thread_manager=lambda: _THREAD_MANAGER, settings_session_paused=lambda: not display_on,

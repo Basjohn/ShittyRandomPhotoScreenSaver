@@ -500,8 +500,8 @@ seam: `family_binder` passes every ordinary family's style through `with_surface
 visual style), which also resolves the active Widget Theme's `card.text` as the legibility reference.
 
 Every card family declares `surface_material: inherit` in canonical defaults (Clock, Weather, Media, Reddit, Gmail,
-System Stats, every Feed, and the four Steam cards), so a page save keeps it (`_widget_save_base` preserves canonical
-keys a page does not expose). Each family page shows a **Surface Material** row beside its background controls
+System Stats, every Feed, and the four Steam cards), and a page stores only what the user
+changed on it, so it stays. Each family page shows a **Surface Material** row beside its background controls
 (`ui/tabs/widget_surface_material_row.py`: Inherit plus the six materials), loaded and saved through the existing
 descriptor load and save edges. Clock 2/3 and Reddit 2 follow their first card's appearance, so they resolve through
 `clock` and `reddit`. The System Volume OSD stays Normal. The retired

@@ -129,23 +129,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
       in all light themes and give them the contrast the other themes have. Owner: the next theme round.
-- [ ] <a id="clear-glass"></a>**Words on clear glass smear or vanish over something bright.** Today's shadow is a hard,
-  offset copy of the words: over a dark wallpaper it does no harm, over a bright one the sidebar, the headings and the
-  window's title look smeared, and the small quiet words vanish over white (1.3 to 1 in Ghost). In 32 of the 34 Glass
-  themes and 23 of the 28 Acrylic ones the page's own panel has no cover at all. Decided by the lead on the pictures
-  (`.artifacts/evidence/settings/readable/20261228_second/`, "clear_glass"):
-  - the tighter, lighter shadow (variant 1) for the window's title, the headings, the titles of groups and the sidebar's
-    words; the window's buttons have it since 28 Dec;
-  - for the small words neither a shadow (they clot, and tick boxes paint their own words) nor more cover behind the
-    whole page (it turns 55 themes grey), but more cover in the *panels* they stand on, until the quiet words hold 3 to
-    1 over any desktop: the page around them stays clear, over a dark wallpaper hardly anything changes. Drawn and shown
-    to the operator on 28 Dec; it is built on their yes.
-  Windows' own blur is only imitated in the pictures: look at the real window over a white one before this closes.
-  Owner: the lead.
-- [ ] **Going from page to page in Settings writes the settings file every time.** Only to remember the page
-      (`ui.tab_state`, `_save_tab_state_cache` in `ui/settings_dialog.py`): 42 KB by the writer thread, never the GUI
-      thread, so nothing is felt; but it wakes the disk for each click. Cure: it is set in memory as now and saved when
-      Settings closes or hides. Owner: the lead, with [the widgets' save](DeadCode.md#widget-specs).
+- [ ] <a id="blind-look"></a>**Small flaws two blind looks at Settings found (28 Dec).** Mended: cut shadows (two
+      buttons at the right end of a row, one stretched over its page, the last heading of Layout), the label "Show
+      Screensaver On:", two headings in capitals. Left: over a white desktop Ghost's chosen page in the sidebar is
+      hardly darker than the others. Owner: the lead, with the focus edge of the push buttons.
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
@@ -191,8 +178,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] **Two small losses while a paused Visualizer wakes.** A Save that still waits when another pause comes is
   dropped, because that pause cancels Edit; and a layout slot saved from an open Edit in the first second answers "Not
   saved". Fix: the Save is done before the pause takes the card, and the slot waits for the card. Owner: the lead.
-- [ ] **Reddit cards show the raw `requests` error to the user** (proxy and connection errors; seen in Linux suite runs,
-  not rechecked).
 
 ## Start, transitions and shaders
 

@@ -378,7 +378,6 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
                 "abandonment_issues": {"enabled": False},
                 "spotify_visualizer": {
                     "enabled": True,
-                    "visualizers_enabled": True,
                     "monitor": "ALL",
                     "mode": "bubble",
                     # Cycling admits only enabled modes; pin the set this test

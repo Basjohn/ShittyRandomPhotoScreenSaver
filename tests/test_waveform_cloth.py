@@ -9,7 +9,7 @@ from core.ribbon_packet import KNOT_ROWS
 from core.ribbon_ring import RibbonRing
 from core.ribbon_style import RibbonMaterial
 from core.waveform_ribbon_dynamics import Gather, PACKET_FLOOR_HEIGHT, RIBBON_CAPACITY, _PacketTerms
-from rendering.gl_programs.ribbon import BOW_STATIONS, BOW_STRIPS, CLOTH_STATIONS, CLOTH_STRIPS
+from core.ribbon_geometry import BOW_STATIONS, BOW_STRIPS, CLOTH_STATIONS, CLOTH_STRIPS
 from tests.test_waveform_ribbon_dynamics import controls, primed
 
 FOLDED = Gather(amount=1., open=.7, spacing=11., turn=1., sink=1., variety=1., lean=.6, fan=.8, arch=1.)

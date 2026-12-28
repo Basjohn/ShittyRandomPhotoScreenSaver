@@ -3,14 +3,13 @@
 One shared control for every card family page: **Inherit** (the baseline set in
 Themes -> Style Overrides, by default the active Widget Theme's material) or an
 explicit material that beats it. The value is the
-canonical ``widgets.<section>.surface_material`` key, so a page save keeps it even when the row
-is not built; the row joins the WidgetsTab's existing descriptor load and save paths through
+canonical ``widgets.<section>.surface_material`` key; the row joins the WidgetsTab's existing descriptor load and save paths through
 ``sync_surface_material_rows`` and ``apply_surface_material_rows``. No timer, no Settings read
 outside those edges.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, MutableMapping
+from collections.abc import Iterable, Mapping, MutableMapping
 from typing import Any
 
 from PySide6.QtCore import QSignalBlocker
@@ -71,6 +70,13 @@ def sync_surface_material_rows(tab: Any, widgets_config: Mapping[str, Any]) -> N
         loaded.add(section)
 
 
+def drop_surface_material_rows(tab: Any, sections: Iterable[str]) -> None:
+    """Their page is gone, and its choices with it: one that stayed here would fail the next page's load."""
+    for section in sections:
+        getattr(tab, "_surface_material_rows", {}).pop(section, None)
+        getattr(tab, "_surface_material_loaded", set()).discard(section)
+
+
 def apply_surface_material_rows(tab: Any, section_results: MutableMapping[str, Any]) -> None:
     """Save edge: write each loaded row into its section's save result (only built + loaded rows)."""
 
@@ -84,4 +90,5 @@ def apply_surface_material_rows(tab: Any, section_results: MutableMapping[str, A
             combo.currentData(), allow_inherit=True) or INHERIT
 
 
-__all__ = ["add_surface_material_row", "apply_surface_material_rows", "sync_surface_material_rows"]
+__all__ = ["add_surface_material_row", "apply_surface_material_rows", "drop_surface_material_rows",
+           "sync_surface_material_rows"]

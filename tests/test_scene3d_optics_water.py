@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from rendering.gl_programs import scene3d_optics as optics
+from core.water_sun import water_sun_below
 from rendering.gl_programs import scene3d_water as water
 from tests.test_scene3d_glsl_mirrors import _check, probe  # noqa: F401  (module-scoped GL probe)
 
@@ -230,7 +231,7 @@ def test_the_window_and_the_sun_below_equal_their_mirror_and_their_physics(probe
     assert gpu[0][3] > gpu[1][3] > gpu[2][3] > 0.0 and gpu[3][3] == 0.0              # dims to the edge, closed past it
     assert gpu[2][0] > gpu[1][0] > 0.0                                               # leaving ever flatter
     for sun in ((0.0, 0.62, -1.0), (0.3, 1.0, 0.2), (0.0, 1.0, 0.0)):
-        cpu = water.water_sun_below(sun)
+        cpu = water_sun_below(sun)
         got = probe.run(f"FragColor = vec4(waterSunBelow(vec3{sun}), 0.0);", [[(0.0, 0.0, 0.0, 0.0)]], DECL)[0][:3]
         assert tuple(got) == _pytest.approx(cpu, abs=1e-5)
         elevation_air = math.atan2(sun[1], math.hypot(sun[0], sun[2]))

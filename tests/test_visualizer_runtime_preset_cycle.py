@@ -64,7 +64,6 @@ def test_custom_snapshot_excludes_widget_route_and_geometry(mode: str) -> None:
         {
             "mode": mode,
             "enabled": True,
-            "visualizers_enabled": True,
             "position": "Custom",
             "monitor": "2",
             "custom_x": 123,
@@ -79,7 +78,6 @@ def test_custom_snapshot_excludes_widget_route_and_geometry(mode: str) -> None:
     assert snapshot["mode"] == mode
     assert not {
         "enabled",
-        "visualizers_enabled",
         "position",
         "monitor",
         "custom_x",
@@ -176,7 +174,6 @@ def test_custom_roundtrip_preserves_live_widget_admission_and_route() -> None:
             "mode": mode,
             get_preset_key(mode): 0,
             "enabled": True,
-            "visualizers_enabled": True,
             "position": "Custom",
             "monitor": "2",
         }
@@ -188,7 +185,6 @@ def test_custom_roundtrip_preserves_live_widget_admission_and_route() -> None:
             "monitor": "ALL",
             "position": "Top Left",
             "enabled": False,
-            "visualizers_enabled": False,
         }
     }
 
@@ -208,11 +204,9 @@ def test_custom_roundtrip_preserves_live_widget_admission_and_route() -> None:
     assert target["position"] == "Custom"
     assert target["monitor"] == "2"
     assert target["enabled"] is True
-    assert target["visualizers_enabled"] is True
     assert "monitor" not in cache[mode]
     assert "position" not in cache[mode]
     assert "enabled" not in cache[mode]
-    assert "visualizers_enabled" not in cache[mode]
 
 
 def test_missing_mode_cache_seeds_from_raw_section_before_first_mutation() -> None:

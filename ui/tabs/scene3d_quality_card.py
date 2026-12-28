@@ -44,6 +44,7 @@ from core.settings.surface_borders import settings_corner_radius
 from rendering.gl_programs.scene3d import SCENE3D_DETAIL_NAMES
 from ui.tabs import shared_styles
 from ui.widgets.continuous_border import rounded_border_path, theme_color
+from ui.widgets.material_relief import lay_panel_relief
 from ui.widgets.segmented_choice import SegmentedChoice
 from ui.widgets.toggle_switch import ToggleSwitch
 
@@ -83,6 +84,7 @@ class Scene3DQualityCard(QFrame):
         self._feature_controls: dict[str, QWidget] = {}       # scene3d key -> its switch / segmented row
         self._feature_notes: dict[str, QLabel] = {}
         self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setProperty("settingsPanel", True)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(*_MARGINS)
         layout.setSpacing(8)
@@ -232,6 +234,7 @@ class Scene3DQualityCard(QFrame):
         radius = settings_corner_radius(_CARD_RADIUS)
         body = QPainterPath()
         body.addRoundedRect(self.rect(), radius, radius)
+        lay_panel_relief(painter, QRectF(self.rect()), radius)
         painter.fillPath(body, theme_color("panel.subsection.surface"))
         painter.setPen(QPen(theme_color("panel.border"), _CARD_BORDER))
         painter.setBrush(Qt.BrushStyle.NoBrush)

@@ -28,9 +28,10 @@ its own logical simulation. Optional scenery has its own pages: [Kelp Habitat](K
 | Part | Where |
 | --- | --- |
 | Controls | declared in `core/settings/visualizer_mode_settings.py` (its own set), edited in the Studio (`ui/studio/extruded_bubble_adapter.py`) |
-| Simulation (CPU, the sole logical clock) | `widgets/spotify_visualizer/extruded_bubble_simulation.py`, `..._geometry.py`, `..._drift.py`, `..._wake.py` |
+| Simulation (CPU, the sole logical clock) | `widgets/spotify_visualizer/extruded_bubble_simulation.py`, `..._geometry.py`, `..._drift.py`, `..._wake.py`, `..._ice_lumps.py` |
 | Capture and fences | `widgets/spotify_visualizer/extruded_bubble_frame_runtime.py` |
 | Scene values from the snapshot (no GL) | `rendering/gl_programs/extruded_bubble_scene.py` |
+| Numbers the steps and the shaders share (no shader text) | `core/extruded_shelf.py`, `core/extruded_ice.py`, `core/constants/extruded_bubble_world.py` |
 | Shaders and native program | `rendering/gl_programs/extruded_bubble_*.py`, `rendering/native/extruded_bubble_*.py` |
 | Breathing shared with Waveform's Bead | `widgets/spotify_visualizer/large_body_breathing.py` |
 
