@@ -934,7 +934,7 @@
     "name": "he-aac, two sides: the format's way is straight in the lowest bands, too, where they are not cut",
     "file": "tests/sbr_song.h",
     "code": "straight && (whole || k >= cut)",
-    "without": "straight && k >= cut",
+    "without": "straight && (!whole || k >= cut)",
     "test": "he_aac_where_the_two_sides_of_a_file_lie_can_be_judged"
   },
   {
