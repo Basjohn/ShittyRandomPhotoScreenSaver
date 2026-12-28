@@ -10,6 +10,9 @@ namespace {
 
 constexpr int64_t kOne = int64_t(1) << 40;     // a level of 1
 constexpr double kCeiling = 1.0 - 0x1p-13;     // where a value goes that was too high: dither still fits above it
+// So high, at a frequency of 0.43 of the rate, its filter reads a tone that is at full scale (0.065 dB, computed from its
+// weights). Up to here it is not believed: a song that stays within full scale is not touched.
+constexpr double kReadsHigh = 1.0076;
 constexpr double kAheadSeconds = 0.005;
 constexpr double kQuickSeconds = 0.04; // behind a single peak the level comes back so soon
 constexpr double kSlowSeconds = 0.4;   // and so soon where the sound has been too loud for a while
@@ -112,10 +115,10 @@ void Limiter::pass(double *frames, int64_t count, const uint8_t *exact, uint8_t 
         tops_[late + i] = highest;
         exact_[late + i] = exact && exact[i];
     }
-    between_.feed(frames, count, gaps_.data(), 1.0);
+    between_.feed(frames, count, gaps_.data(), kReadsHigh);
     double most = 0.0; // of those frames whose turn it is, and of what lies behind each
     for (size_t i = 0; i < size_t(count); ++i) {
-        if (!exact_[i])
+        if (!exact_[i] && gaps_[i] > kReadsHigh)
             tops_[i] = std::max(tops_[i], double(gaps_[i]));
         most = std::max(most, tops_[i]);
     }

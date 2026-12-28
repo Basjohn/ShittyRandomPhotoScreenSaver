@@ -5182,8 +5182,8 @@
   {
     "name": "limiter: what is to stay as it is stays",
     "file": "src/sound/limiter.cpp",
-    "code": "        if (!exact_[i])\n",
-    "without": "",
+    "code": "if (!exact_[i] && gaps_[i] > kReadsHigh)",
+    "without": "if (gaps_[i] > kReadsHigh)",
     "test": "alone_with_a_device_a_loud_song_keeps_its_own_numbers_and_with_the_smallest_change_it_does_not_pass_full_scale"
   },
   {
@@ -5304,5 +5304,12 @@
     "code": "finish_ && next_ && next_->take.number == taken_ && !isHeard();",
     "without": "finish_ && next_ && next_->take.number != taken_ && !isHeard();",
     "test": "a_song_whose_sound_is_changed_in_the_moment_it_begins_does_not_begin_twice"
+  },
+  {
+    "name": "limiter: what its filter reads too high is not believed",
+    "file": "src/sound/limiter.cpp",
+    "code": "constexpr double kReadsHigh = 1.0076;",
+    "without": "constexpr double kReadsHigh = 1.0;",
+    "test": "what_lies_between_two_samples_stays_within_full_scale"
   }
 ]

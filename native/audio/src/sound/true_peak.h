@@ -7,7 +7,7 @@ namespace srpss_audio {
 
 // How high a sound goes between its samples too, by the method of ITU-R BS.1770-4, annex 2: the values at four times 48 kHz,
 // or as near to that as the rate goes. The weights are our own (lowPass), 24 for each place where the standard's example has
-// 12: they read at most 0.03 dB too much. The one owner of this for the pass that measures a song and for the limiter.
+// 12: they read a tone at most 0.07 dB too high. The one owner of this for the pass that measures a song and for the limiter.
 class TruePeak {
 public:
     static constexpr int64_t kMostFed = 4096; // frames at once

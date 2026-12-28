@@ -80,6 +80,11 @@ REFERENCE = 0.51, 1.51
 FURTHER, LOUDNESS = 20, 0.5
 
 
+#: What the limiter does to each file on a shared device: percent of its frames, decibels at the deepest, milliseconds at the longest.
+#: First as if only the samples counted, then as it is.
+TURNED: dict[str, list[list[float]]] = {}
+
+
 @dataclass
 class Unpacked:
     rate: int
@@ -102,7 +107,10 @@ def asked(program: Path, file: Path, scratch: Path, jumps: int = 0, again: Path 
                           capture_output=True, text=True, errors="replace")
     if done.returncode:
         raise ValueError(f"the core's program ends with {done.returncode}: {(done.stdout + done.stderr).strip()[:500]}")
-    return json.loads(done.stdout)
+    told = json.loads(done.stdout)
+    if told.get("turned"):
+        TURNED[file.name] = told["turned"]
+    return told
 
 
 def ours(program: Path, file: Path, scratch: Path, jumps: int, is_aac: bool, is_cut: bool = False, *, not_played: str = "", says: str = "") -> Unpacked:
@@ -786,7 +794,7 @@ def main() -> int:
                 two = theirs(whole.path, is_all=True).data.astype(np.float64)[first:]
                 figures["beside FFmpeg"] = found = two_sides(mine.data[:len(two)].astype(np.float64), two[:len(mine.data)], 2048, noticed)
                 figures["wrong"] += found.pop("wrong")
-                sound = ours(program, whole.path, scratch, 0, False, not_played="width")
+                sound = ours(program, whole.path, scratch, 40, False, not_played="width")
                 figures["in two"] = found = in_two(program, whole.path, scratch, sound.data, copies, first, noticed)
                 figures["wrong"] += [f"in two channels: {one}" for one in found.pop("wrong")]
             if opus and not other.speech and (verdict := opus_quality(compare, mine.data, theirs(file.path).data, scratch)):
@@ -845,7 +853,7 @@ def main() -> int:
     ok = (bool(results) and good == len(results) and not maker.problems and not unproven
           and (args.absent_allowed or not maker.absent))
     args.json.write_text(json.dumps({"ok": ok, "versions": maker.versions, "problems": maker.problems,
-                                     "absent": maker.absent, "files": results,
+                                     "absent": maker.absent, "files": results, "turned down": TURNED,
                                      "shown to notice faults in": sorted(spoiled)}, indent=2) + "\n", encoding="utf-8")
     print(f"{good} of {len(results)} files agree; {len(maker.problems)} could not be made, {len(maker.absent)} did not come; "
           f"faults noticed in {sorted(spoiled)}")

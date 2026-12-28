@@ -1,10 +1,10 @@
 // Nothing passes full scale, and what stays within it is not touched: the limiter alone, behind a reel, and in the player.
 #include "../src/engine/finish.h"
+#include "../src/measure.h"
 #include "../src/sound/filters.h"
 #include "../src/sound/limiter.h"
 #include "../src/sound/true_peak.h"
-#include "numbers.h"
-#include "player.h"
+#include "alone.h"
 #include "pretended.h"
 
 using namespace srpss_audio;
@@ -37,14 +37,6 @@ Limited limited(Numbers sound, uint32_t channels, uint32_t rate, uint64_t seed =
     out.sound.assign(sound.begin() + ptrdiff_t(limiter.ahead() * channels), sound.end());
     out.changed.erase(out.changed.begin(), out.changed.begin() + ptrdiff_t(limiter.ahead()));
     return out;
-}
-
-double highestOf(const Numbers &sound)
-{
-    double most = 0;
-    for (const double value : sound)
-        most = larger(most, std::abs(value));
-    return most;
 }
 
 // A song in 16 bits that reaches full scale all the time.
@@ -189,7 +181,7 @@ TEST(what_lies_between_two_samples_stays_within_full_scale)
         const double places = rate < 80000 ? 4 : rate < 160000 ? 2 : 1;
         const auto unseen = [&](double part) { return -decibels(std::cos(kTurn / 2.0 * part / places)) + (part < 0.42 ? decibels(kReads) : 0.72); };
         double before = -200, after = -200, nearest = -200;
-        for (const double frequency : { 100.0, 0.125 * rate, 0.25 * rate, 1000.0, 5000.0, 10000.0, 12000.0, 15000.0, 18000.0, 20000.0 }) {
+        for (const double frequency : { 100.0, 0.125 * rate, 0.25 * rate, 1000.0, 5000.0, 10000.0, 12000.0, 15000.0, 18000.0, 0.4266 * rate, 20000.0 }) {
             const double part = frequency / rate;
             if (part > 0.46 || frequency > 20000.0)
                 continue;
@@ -197,6 +189,10 @@ TEST(what_lies_between_two_samples_stays_within_full_scale)
                 Numbers sound;
                 for (int64_t i = 0; i < int64_t(rate); ++i)
                     sound.push_back(1.41 * std::cos(kTurn * part * (double(i) + phase)));
+                Numbers clean; // it ends slowly: a tone that is cut off rings, and rises
+                for (int64_t i = 0; i < int64_t(rate) / 5; ++i)
+                    clean.push_back(sound[size_t(i)] / 1.41001 * std::min({ 1.0, double(i) / (0.02 * rate), double(int64_t(rate) / 5 - i) / (0.02 * rate) }));
+                CHECK(limited(clean, 1, rate).sound == clean);
                 const auto height = [&](bool exact) {
                     const Numbers got = limited(sound, 1, rate, 1, exact).sound;
                     CHECK(highestOf(got) <= 1.0);
@@ -297,12 +293,11 @@ TEST(alone_with_a_device_a_loud_song_keeps_its_own_numbers_and_with_the_smallest
     CHECK(played(song, true, stream(SampleType::S16), nothing).sound == own);
 
     const auto wish = [](Wishes wishes) { return [wishes](Player &player) { player.sound(wishes); }; };
-    Wishes more, curve, room, night;
+    Wishes more, curve, room;
     more.leveling = Leveling::Track;
     curve.equalizer.sliders = std::vector<double>(10, 0.0);
     curve.equalizer.sliders[2] = 0.1;
     room.room.balance = 0.01;
-    night.night = true;
     // Not the last ones: a song that ends at full scale rings there, and what comes behind it is silence.
     const auto within = [&](const Out &out, const char *what) {
         const Case at(what);
@@ -317,6 +312,42 @@ TEST(alone_with_a_device_a_loud_song_keeps_its_own_numbers_and_with_the_smallest
     within(played(song, true, format, wish(room)), "the balance");
     within(played(song, true, format, [](Player &player) { player.volume(0.9999); }), "the volume");
     within(played(song, true, other, nothing), "another rate");
+}
+
+TEST(alone_with_a_device_night_mode_and_a_crossfade_do_not_pass_full_scale_where_they_change_a_loud_song)
+{
+    // Eight seconds that are soft and eight that are as loud as it goes. Night Mode knows how high the song goes between its samples.
+    Sound song = corners(16);
+    for (size_t i = 0; i < song.samples.size() / 2; ++i)
+        song.samples[i] = song.samples[i] * 2 / 5;
+    const Bytes file = makeWav(song);
+    MemoryReader reader(file);
+    const std::atomic<bool> goOn { false };
+    const auto found = measure(reader, 100, goOn);
+    Player player(stream(SampleType::F32), true);
+    Wishes night;
+    night.night = true;
+    player.sound(night);
+    player.track(file, 1, 0, measuredAs(*found->loudness, found->peak), found->line);
+    player.send(Kind::Play);
+    player.run(12 * kSecond);
+    const Numbers loud = numbers(player.run(3 * kSecond), SampleType::F32);
+    CHECK(!player.state().pure);
+    const double height = heightOf(loud, 2);
+    note("a loud place is " + shown(decibels(highestOf(loud) * 32768.0 / 32767.0), 2) + " dB high at night");
+    CHECK(highestOf(loud) < 0.999 && height > 0.9 && height <= kReads);
+    player.clean();
+
+    Player other(stream(SampleType::F32), true);
+    other.sound({ Leveling::Off, 0.0, Join::Kind::Crossfade, 1.0 });
+    other.track(makeWav(corners(3)), 1);
+    other.next(makeWav(corners(3)), 2, 1);
+    other.send(Kind::Play);
+    const Numbers all = numbers(other.run(5 * kSecond), SampleType::F32), own = numbersOf(corners(5));
+    const Numbers both(all.begin() + (2 * kSecond + 100) * 2, all.begin() + (3 * kSecond - 100) * 2);
+    CHECK(heightOf(both, 2) > 0.9 && heightOf(both, 2) <= kReads);
+    CHECK(std::equal(all.begin(), all.begin() + (2 * kSecond - 240) * 2, own.begin()));
+    other.clean();
 }
 
 // What is mixed ahead for a device of our own must not be heard on one that others use, not for its first moment either, nor at
@@ -404,7 +435,9 @@ TEST(what_is_changed_while_a_loud_song_plays_alone_with_a_device_does_not_click)
     for (size_t i = 2; i < got.size(); ++i)
         steepest = larger(steepest, std::abs(got[i] / own[i] - got[i - 2] / own[i - 2]));
     note("the level moves by at most " + shown(steepest * 1e4, 2) + " ten-thousandths from frame to frame");
-    CHECK(steepest < 1.0 / 1440.0); // as in the fade of 30 ms that every change has
+    // Over the 30 ms of every change it goes from the song's own level to the one that brings the highest place to full scale, and the
+    // volume by its ten-thousandth.
+    CHECK(steepest <= (1.0 - 1.0 / (heightOf(Numbers(own.begin(), own.begin() + kSecond), 2) * kReads)) / 1440.0 + 0.0001);
     CHECK_SAME(player.state().stalls, uint64_t(0));
     player.clean();
 }
