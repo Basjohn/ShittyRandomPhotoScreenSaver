@@ -85,6 +85,10 @@ jobs:
       - name: Validate inputs
         run: |
           if ($env:COMMIT -notmatch '^[0-9a-f]{40}$') { throw "commit must be a full 40-character SHA: $env:COMMIT" }
+          # Whoever copies this repository can bring a commit to GitHub that is found by its number here too. Only one that
+          # lies on a branch of this repository is built. Commits alone are fetched for that.
+          git clone --quiet --bare --filter=tree:0 "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY" "$env:RUNNER_TEMP\branches"
+          if (-not (git -C "$env:RUNNER_TEMP\branches" for-each-ref --contains $env:COMMIT refs/heads)) { throw 'the commit lies on no branch of this repository' }
           if ($env:SRPSS_BUILD_RUN_ID -notmatch '^\d{8}_\d{6}_\d{6}$') { throw "token must be yyyyMMdd_HHmmss_ffffff" }
           if ($env:TARGET -notin @('screensaver', 'dashboard')) { throw "unknown target: $env:TARGET" }
 
