@@ -304,7 +304,7 @@ def test_the_judge_asks_that_a_file_says_what_of_it_is_not_played(judges, monkey
         monkeypatch.setattr(judges, "asked", lambda *_a: {**told, "not_played": said, "measured": {"frames": 9, "not_played": measured}, **more})
         return lambda **wanted: judges.ours(Path("program"), Path("song"), tmp_path / "raw", 0, False, **wanted)
 
-    assert unpack("stereo", "stereo")(not_played="stereo").told == 9
+    assert unpack("width", "width")(not_played="width").told == 9
     for said, measured, wanted in (("", "", "stereo"), ("stereo", "", "stereo"), ("stereo", "stereo", "")):
         with pytest.raises(ValueError, match="not played"):
             unpack(said, measured)(not_played=wanted)

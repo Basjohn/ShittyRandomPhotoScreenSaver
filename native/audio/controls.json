@@ -695,8 +695,8 @@
   {
     "name": "he-aac: a file that already has two sides has them",
     "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "second_ = channels_.size() == 1 && (second_",
-    "without": "second_ = (second_",
+    "code": "second_ = high_ && channels_.size() == 1 && (second_",
+    "without": "second_ = high_ && (second_",
     "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
@@ -1549,8 +1549,8 @@
   {
     "name": "sbr: the noise begins again under a new header",
     "file": "src/codecs/aac/sbr_upper.cpp",
-    "code": "since_[c] = since(after(packet)[-1], packet, c);\n        tone_[c] = after(packet)[-1].tone[c] + since_[c];",
-    "without": "since_[c] = since(after(packet)[-1], packet, c);\n        since_[c] = tone_[c] = after(packet)[-1].tone[c] + since_[c];",
+    "code": "since_[c] = since(header, packet, c);\n        tone_[c] = header.tone[c] + since_[c];",
+    "without": "since_[c] = since(header, packet, c);\n        since_[c] = tone_[c] = header.tone[c] + since_[c];",
     "test": "sbr_the_upper_half_is_what_the_formulas_give"
   },
   {
@@ -1752,8 +1752,8 @@
   {
     "name": "sbr: a jump onto a header finds it as new as it was",
     "file": "src/codecs/aac/sbr_upper.cpp",
-    "code": "const auto known = after(packet - 1);",
-    "without": "const auto known = after(packet);",
+    "code": "const auto known = after(headers_, packet - 1);",
+    "without": "const auto known = after(headers_, packet);",
     "test": "sbr_after_a_jump_the_upper_half_goes_on_as_before"
   },
   {

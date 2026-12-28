@@ -679,7 +679,7 @@ def main() -> int:
             opus = file.judge == "opus"
             cut = file.judge == "cut"
             mine = ours(program, file.path, scratch, 0 if opus or cut else 40 if file.judge in HIGH else 8, file.judge in ("aac", *HIGH), cut,
-                        not_played="stereo" if file.judge == "he_aac_v2" else "")
+                        not_played="width" if file.judge == "he_aac_v2" else "")
             if file.judge in HIGH:
                 mine = replace(mine, rounds=cache(partial(rounded, program, file.path, scratch, mine.data.shape[1])))
             if cut and not file.frames:  # not one whole packet: nothing to compare

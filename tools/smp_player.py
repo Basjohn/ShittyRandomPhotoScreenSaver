@@ -232,6 +232,7 @@ def facts(state: dict[str, Any], measured: dict[str, Any] | None) -> str:
     if not form["rate"]:
         return " · ".join(["Opening…"] + waiting) if state["phase"] == "opening" else ""
     channels = {1: "mono", 2: "stereo"}.get(form["channels"], f"{form['channels']} channels")
+    channels += " without its full width" if state["not_played"] == "width" else ""
     parts = [CODECS.get(state["codec"], state["codec"]), f"{form['rate'] / 1000:g} kHz"]
     if state["codec"] not in LOSSY:
         parts.append(f"{form['bits']} bit{' float' if form['type'].startswith('f') else ''}")
