@@ -383,8 +383,10 @@ host's and still open.
   - *Where it must miss:* a mono song has no middle, there it can only be a gentle lift of the voice's range; a voice
     spread wide gets little; a guitar, a snare or a synth in the middle rises with it.
   - *Trial:* on stereo songs of unlike kinds, how much the voice gains against the rest, how much a wrong instrument
-    does, and what is added to the sound. The recorded songs here are mono, so others are needed, some with the voice
-    as a track of its own, which measures it without a guess. Heard by the operator before it is built.
+    does, and what is added to the sound. The recorded songs here are mono, so others are needed, some with the voice as
+    a track of its own, which measures it without a guess. Nothing waits for the operator's ear (28 Dec: "Vocal boost
+    you should have automated no?"): the lead settles the strength from those numbers, and the operator turns it on when
+    they like.
   - *Begun 27 Dec by the lead, four of the operator's songs, 24 s of each song's fullest part:* 4 dB on what
     `surround` finds to be shared, against 4 dB on all that left and right have in common. The middle in the voice's
     range is 15 to 26 % of the whole there. At equal loudness the first gives it 2.1 to 2.9 dB and takes 1.1 to 1.9 dB
