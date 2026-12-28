@@ -37,8 +37,8 @@
   {
     "name": "track: a cut-off file says so",
     "file": "src/track.cpp",
-    "code": "return finish(trouble_.failed() ? trouble_ : all ? contents_.missing : cutShort());",
-    "without": "return finish(trouble_.failed() ? trouble_ : contents_.missing);",
+    "code": "trouble_ : !all ? cutShort() : contents_",
+    "without": "trouble_ : contents_",
     "test": "wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
   },
   {
@@ -539,6 +539,174 @@
     "test": "aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them"
   },
   {
+    "name": "he-aac: every count in the lower half's frames",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "uint64_t(units_) * 2 == rate;",
+    "without": "uint64_t(units_) * 2 == rate + 1;",
+    "test": "he_aac_the_delay_and_the_end_in_either_count"
+  },
+  {
+    "name": "he-aac: the end of the last packet in the lower half's frames",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "skipped_ *= 2, last_ *= 2, delay_ *= 2,",
+    "without": "skipped_ *= 2, delay_ *= 2,",
+    "test": "he_aac_the_delay_and_the_end_in_either_count"
+  },
+  {
+    "name": "he-aac: iTunes' note leaves out the upper half's delay",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "if (noted_ || (inLower && skipped_ > 0))",
+    "without": "if (inLower && skipped_ > 0)",
+    "test": "he_aac_the_delay_and_the_end_in_either_count"
+  },
+  {
+    "name": "he-aac: so does an edit in the lower half's frames",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "if (noted_ || (inLower && skipped_ > 0))",
+    "without": "if (noted_)",
+    "test": "he_aac_the_delay_and_the_end_in_either_count"
+  },
+  {
+    "name": "he-aac: and the end that the table tells beside them",
+    "file": "src/containers/mp4_file.cpp",
+    "code": ", last_ += last_ > 0 ? contents.late : 0;",
+    "without": ";",
+    "test": "he_aac_the_delay_and_the_end_in_either_count"
+  },
+  {
+    "name": "he-aac: an edit in whole frames is as its writer meant it",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "if (noted_ || (inLower && skipped_ > 0))",
+    "without": "if (noted_ || skipped_ > 0)",
+    "test": "he_aac_the_delay_and_the_end_in_either_count"
+  },
+  {
+    "name": "he-aac: a frame of its own gives twice what its header says",
+    "file": "src/containers/frame_file.cpp",
+    "code": "            shape_.samples *= 2;\n",
+    "without": "",
+    "test": "he_aac_a_file_gives_the_whole_song"
+  },
+  {
+    "name": "he-aac: a jump in a file of frames goes back as far as the codec asks",
+    "file": "src/containers/frame_file.cpp",
+    "code": "shape_.aac ? size_t((runUp_ + shape_.samples - 1) / shape_.samples) : 2;",
+    "without": "2;",
+    "test": "he_aac_a_jump_begins_as_far_back_as_the_codec_asks"
+  },
+  {
+    "name": "he-aac: levels that are told as differences for many packets",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "high_ ? 48 * span()",
+    "without": "high_ ? 2 * span()",
+    "test": "he_aac_a_jump_begins_as_far_back_as_the_codec_asks"
+  },
+  {
+    "name": "he-aac: one packet with an upper half is not enough",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "(high == 0 || high < enough)",
+    "without": "(high == 0)",
+    "test": "he_aac_who_doubles_the_rate"
+  },
+  {
+    "name": "he-aac: but not every packet needs one",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "(high == 0 || high < enough)",
+    "without": "(high < all)",
+    "test": "he_aac_who_doubles_the_rate"
+  },
+  {
+    "name": "he-aac: a damaged upper half is none",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "(uppers_[i].there() || (!uppers_[i].begun() && !in.read(1)))",
+    "without": "(uppers_[i].there() || in.read(1) < 2)",
+    "test": "he_aac_who_doubles_the_rate"
+  },
+  {
+    "name": "he-aac: an upper half that waits for its first header",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "(uppers_[i].there() || (!uppers_[i].begun() && !in.read(1)))",
+    "without": "(uppers_[i].there() && in.read(1) < 2)",
+    "test": "he_aac_who_doubles_the_rate"
+  },
+  {
+    "name": "he-aac: a description that says no",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "        high_ = said_ != Said::No;\n",
+    "without": "        high_ = true;\n",
+    "test": "he_aac_who_doubles_the_rate"
+  },
+  {
+    "name": "he-aac: a description that says yes",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "if (said_ == Said::Nothing && (high",
+    "without": "if (said_ != Said::No && (high",
+    "test": "he_aac_who_doubles_the_rate"
+  },
+  {
+    "name": "he-aac: an upper half that is not played is told",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "            unexpected_.note(!high_ &&",
+    "without": "            unexpected_.note(false && !high_ &&",
+    "test": "he_aac_who_doubles_the_rate"
+  },
+  {
+    "name": "he-aac: one packet with an upper half is nothing to tell",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "bool sure() const { return packets >= 2; }",
+    "without": "bool sure() const { return packets >= 1; }",
+    "test": "he_aac_who_doubles_the_rate"
+  },
+  {
+    "name": "he-aac: a rate that is not doubled, told behind what older players read",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "                makeUppers();\n            }",
+    "without": "            }",
+    "test": "he_aac_a_file_gives_the_whole_song"
+  },
+  {
+    "name": "he-aac: the second version that only the packets tell of",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "if (high_ && spatial > 0 && spatial >= enough)",
+    "without": "if (high_ && spatial > 9 && spatial >= enough)",
+    "test": "he_aac_its_second_version_is_refused_in_words"
+  },
+  {
+    "name": "he-aac: the second version told behind what older players read",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "if (in.read(11) == 0x548 && in.read(1))",
+    "without": "if (in.read(11) == 0x548 && in.read(1) && false)",
+    "test": "he_aac_its_second_version_is_refused_in_words"
+  },
+  {
+    "name": "he-aac: the second version that comes later is told",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "second_.note(high_ && isSpatial());",
+    "without": "second_.note(false);",
+    "test": "he_aac_its_second_version_is_refused_in_words"
+  },
+  {
+    "name": "he-aac: a packet leans on two before it",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "uint32_t leaning() const { return high_ ? 2 : 1; }",
+    "without": "uint32_t leaning() const { return 1; }",
+    "test": "he_aac_damage_costs_only_itself"
+  },
+  {
+    "name": "he-aac: what is too loud costs less than a jump goes back",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "    int64_t soft() const override { return span(); }\n",
+    "without": "",
+    "test": "he_aac_damage_costs_only_itself"
+  },
+  {
+    "name": "aac: a habit is told by the first two packets alone",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "!places_.empty(), first = all < 2;",
+    "without": "!places_.empty(), first = all < 9;",
+    "test": "aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged"
+  },
+  {
     "name": "aac: one packet is not enough to refuse a song",
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "if (refusal.failed() && !ends && !leaves)",
@@ -555,7 +723,7 @@
   {
     "name": "aac: an encoder that only leaves its name",
     "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "            contents.delay += kAacFrames;\n",
+    "code": "            contents.delay += span();\n",
     "without": "",
     "test": "aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them"
   },
@@ -1024,8 +1192,8 @@
   {
     "name": "aac: a jump begins one packet earlier",
     "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "int64_t runUp() const override { return kAacFrames; }",
-    "without": "int64_t runUp() const override { return 0; }",
+    "code": "high_ ? 48 * span() : span(); }",
+    "without": "high_ ? 48 * span() : 0; }",
     "test": "aac_a_jump_gives_what_a_straight_reading_gives_noise_included"
   },
   {
@@ -1078,18 +1246,11 @@
     "test": "aac_the_encoders_delay_and_the_end_come_from_every_place_that_tells_them"
   },
   {
-    "name": "aac: HE-AAC that the description tells of",
+    "name": "he-aac: the second version told in front",
     "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "in.read(5) == 5 && in.read(1))",
-    "without": "in.read(5) == 5 && in.read(1) && false)",
-    "test": "aac_other_kinds_of_it_are_refused_in_words"
-  },
-  {
-    "name": "aac: HE-AAC that only the packets tell of",
-    "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "isHigh ? highEfficiency() : Reason {};",
-    "without": "isHigh && false ? highEfficiency() : Reason {};",
-    "test": "aac_other_kinds_of_it_are_refused_in_words"
+    "code": "        if (kind == 29)\n            return secondVersion();\n        if (kind == 5) {",
+    "without": "        if (kind == 5 || kind == 29) {",
+    "test": "he_aac_its_second_version_is_refused_in_words"
   },
   {
     "name": "aac: damage that looks like another kind",
@@ -1101,15 +1262,15 @@
   {
     "name": "aac: a packet leans on the one before it",
     "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "block.hollow = alone_ && packet.frame > 0;",
+    "code": "block.hollow = lost_ > 0 && packet.frame > 0;",
     "without": "block.hollow = false;",
     "test": "aac_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on"
   },
   {
     "name": "aac: something left over is damage",
     "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "return whole || !exact_ ? Reason {} : damagedHere();",
-    "without": "return whole || true ? Reason {} : damagedHere();",
+    "code": "if (part + 1 == parts && !whole && exact_)",
+    "without": "if (part + 1 == parts && !whole && exact_ && false)",
     "test": "aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged"
   },
   {
@@ -1496,6 +1657,55 @@
     "code": "std::min(square(1.584893192), level / sum)",
     "without": "level / sum",
     "test": "sbr_the_upper_half_is_what_the_formulas_give"
+  },
+  {
+    "name": "mp4: a note that tells more than the file can hold is none",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "numbers[3] < uint64_t(packets_.size()) * 65536",
+    "without": "numbers[3] < (uint64_t(1) << 40)",
+    "test": "he_aac_the_delay_and_the_end_in_either_count"
+  },
+  {
+    "name": "mp4: a packet too large for AAC is not loaded for a look",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "if (packets_[i].size <= kMostAacPacket && load(packets_[i], packet))",
+    "without": "if (load(packets_[i], packet))",
+    "test": "aac_no_more_is_loaded_for_a_look_than_a_packet_can_have"
+  },
+  {
+    "name": "he-aac: a damaged packet tells no upper half",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "else if (!reason.failed() && high_)",
+    "without": "else if (high_)",
+    "test": "he_aac_who_doubles_the_rate"
+  },
+  {
+    "name": "sbr: under a new header a tone keeps its turn from slot to slot",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "now.tone[c] = here[-1].tone[c] + since(here[-1], packet, c) + now.begin[c];",
+    "without": "now.tone[c] = now.begin[c] = 0;",
+    "test": "sbr_tones_go_on_turning_under_a_new_header"
+  },
+  {
+    "name": "aac: a window that is off by a billionth",
+    "file": "src/codecs/aac/filterbank.cpp",
+    "code": "slope[n] = std::sin(kPi / 2 * (n + 0.5) / size);",
+    "without": "slope[n] = std::sin(kPi / 2 * (n + 0.5) / size) * (1 + 1e-9);",
+    "test": "aac_its_sound_is_what_it_was"
+  },
+  {
+    "name": "rounding: the formulas read a file as the core does",
+    "file": "tests/rounded.cpp",
+    "code": "left.spectrum[i] = l + r, right.spectrum[i] = l - r;",
+    "without": "left.spectrum[i] = l + r, right.spectrum[i] = r - l;",
+    "test": "he_aac_a_rounding_is_felt_where_it_arises"
+  },
+  {
+    "name": "rounding: it is no larger than what lies around",
+    "file": "tests/rounded.cpp",
+    "code": "std::max<ptrdiff_t>(i - reach, 0), to = std::min(i + reach + 1, count);",
+    "without": "std::max<ptrdiff_t>(i - reach * count, 0), to = std::min(i + reach * count + 1, count);",
+    "test": "he_aac_a_rounding_is_felt_where_it_arises"
   },
   {
     "name": "sbr: a jump onto a header finds it as new as it was",
@@ -4034,7 +4244,7 @@
   {
     "name": "track: a decoder that has begun anew is not believed at once",
     "file": "src/track.cpp",
-    "code": "        wary_ = codec_->runUp(); // until then",
+    "code": "        wary_ = codec_->soft(); // until then",
     "without": "        // until then",
     "test": "opus_what_would_be_far_too_loud_is_damaged"
   },

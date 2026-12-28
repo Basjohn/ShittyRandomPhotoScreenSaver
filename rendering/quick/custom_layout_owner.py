@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
-from PySide6.QtCore import QPoint, QRect, QSize
+from PySide6.QtCore import QPoint, QRect
 
 from core.logging.logger import get_logger, is_geometry_logging_enabled
 from core.settings.default_contract import require_canonical_default
@@ -32,7 +32,6 @@ from rendering.quick.column_rails import (
 from rendering.custom_child_geometry import (
     CUSTOM_CHILD_GEOMETRY_PAYLOAD_KEY,
     CustomChildSize,
-    clamp_child_geometry,
     flip_child_alignment,
     normalize_child_geometry,
     resolve_child_move_geometry,
@@ -58,21 +57,13 @@ _RETIRED_CHILD_ROLE_IDS: dict[str, frozenset[str]] = {
 
 
 from rendering.custom_layout_contract import (
-    CustomLayoutEntry,
-    canonicalize_screen_layout_bucket,
     choose_best_screen_for_global_rect,
     clamp_local_rect_to_bounds,
     get_screen_signature,
-    get_screen_signature_aliases,
-    load_custom_layout_map,
-    normalize_local_rect,
-    remove_screen_layout_entry,
     resolve_resize_edge_snap,
     resolve_snap_local_rect_for_edit,
     resolve_uniform_scale_snap,
-    set_screen_layout_entry,
     should_transfer_rect_to_screen,
-    write_custom_layout_map,
     SnapResolution,
 )
 from rendering.custom_layout_commit import commit_custom_session
@@ -107,14 +98,9 @@ from rendering.quick.custom_layout_size import (
 )
 from rendering.widget_descriptors import (
     WidgetRuntimeDescriptor,
-    get_custom_persistence_monitor_settings_key_for_widget,
-    get_custom_persistence_position_settings_key_for_widget,
     get_effective_monitor_value_for_widget,
     get_widget_runtime_descriptor,
     restore_widget_family_to_authored_layout,
-    sync_custom_layout_restore_routes,
-    widget_writes_custom_monitor_key,
-    widget_writes_custom_position_key,
 )
 from widgets.spotify_visualizer.presentation_orientation import (
     CONTENT_ROTATION_BY_MODE_PAYLOAD_KEY,
@@ -319,11 +305,6 @@ class QuickCustomLayoutOwner:
         self._fullscreen_draft_listener = fullscreen_draft_listener
         self._fullscreen_pending = False
         self._retired = False
-        self._settings_change_signal = getattr(settings_manager, "settings_changed", None)
-        if self._settings_change_signal is not None and hasattr(
-            self._settings_change_signal, "connect"
-        ):
-            self._settings_change_signal.connect(self._on_settings_changed)
 
     def _note_stored_before_write(self) -> None:
         peek = getattr(self._settings_manager, "peek_store_key", None)
@@ -541,31 +522,6 @@ class QuickCustomLayoutOwner:
         if not isinstance(global_config, Mapping):
             return default
         return bool(global_config.get("child_collision_enabled", default))
-
-    def _on_settings_changed(self, key: str, value: object) -> None:
-        """Live-refresh the global Edit-only peer collision preference.
-
-        WidgetsTab writes the structured ``widgets`` root. Updating an active
-        CUSTOM session here is event-driven and mutates only the session flag;
-        no geometry or CUSTOM payload is rewritten, and nothing runs on render
-        cadence or outside a Settings change event.
-        """
-
-        if key != "widgets" or not self._active or self._session is None:
-            return
-        widgets = value if isinstance(value, Mapping) else self._settings_manager.get_widgets_map()
-        for item in self._session.items():
-            descriptor = self._descriptors.get(item.source_key)
-            if descriptor is None or len(descriptor.custom_child_roles) <= 1:
-                continue
-            enabled = self._resolve_child_collision_enabled(
-                widgets,
-                descriptor,
-            )
-            if item.child_collision_enabled == enabled:
-                continue
-            item.child_collision_enabled = enabled
-            self._session.notify_item_changed(item)
 
     def can_start(self) -> bool:
         if self._retired or self._settings_manager is None:
@@ -1302,13 +1258,6 @@ class QuickCustomLayoutOwner:
                 )
             self._finish()
         self._retired = True
-        signal = self._settings_change_signal
-        self._settings_change_signal = None
-        if signal is not None and hasattr(signal, "disconnect"):
-            try:
-                signal.disconnect(self._on_settings_changed)
-            except (RuntimeError, TypeError):
-                pass
         self._participants_provider = lambda: ()
         self._visualizer_provider = lambda: (None, None)
         return True

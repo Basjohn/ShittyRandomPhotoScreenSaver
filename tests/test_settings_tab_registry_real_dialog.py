@@ -36,7 +36,7 @@ def manager(tmp_path):
     manager = SettingsManager(application="tab_registry", storage_base_dir=tmp_path)
     modes = [d.mode_id for d in iter_visualizer_mode_descriptors()]
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
-    config.update({"enabled": True, "visualizers_enabled": True, "mode": modes[0],
+    config.update({"enabled": True, "mode": modes[0],
                    "mode_activation": build_visualizer_mode_activation(modes)})
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
@@ -181,6 +181,7 @@ def test_an_unavailable_tab_is_absent_and_never_shifts_the_remembered_tab(manage
     assert manager.get("ui.last_tab_key") == hidden.key
     # An explicit switch is a new memory.
     dialog._switch_tab(dialog._tab_index_for_key(remembered))
+    dialog._store_where_it_was()
     assert manager.get("ui.last_tab_key") == remembered
     _destroy(dialog)
 

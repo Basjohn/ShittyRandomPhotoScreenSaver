@@ -36,13 +36,12 @@ _SWITCH = f"{_SECTION}.enabled"
 
 def _capable(settings) -> None:
     """Everything a fresh start's admission reads except the section's own switch (setup writes, before any session):
-    the Visualizer family and the families it requires activated, both of the section's switches on."""
+    the Visualizer family and the families it requires activated, the section's switch on."""
     from core.settings.widget_family_catalog import get_widget_family_descriptor
 
     descriptor = get_widget_family_descriptor("visualizers")
     for family_id in ("visualizers", *descriptor.required_family_ids):
         settings.set(f"widgets.family_activation.{family_id}", True)
-    settings.set(f"{_SECTION}.visualizers_enabled", True)
     settings.set(_SWITCH, True)
     # Routed to a display this rig has (the first participant; a numbered route binds a monitor identity this
     # offscreen rig does not carry).
@@ -180,9 +179,8 @@ def test_the_section_switch_and_the_family_activation_classify_as_presence(real_
     rig, _manager = real_rig
     _capable(rig.manager)
     section = dict(rig.manager.get(_SECTION))
-    for leaf in live.VISUALIZER_PRESENCE_LEAVES:
-        plan, why = live.classify_changes({_SECTION: (section, {**section, leaf: False})})
-        assert plan is not None and plan.groups == {live.VISUALIZER_PRESENCE}, why
+    plan, why = live.classify_changes({_SECTION: (section, {**section, live.VISUALIZER_PRESENCE_LEAF: False})})
+    assert plan is not None and plan.groups == {live.VISUALIZER_PRESENCE}, why
     activation = dict(rig.manager.get("widgets.family_activation"))
     plan, why = live.classify_changes({"widgets.family_activation": (activation, {**activation, "visualizers": False})})
     assert plan is not None and plan.groups == {live.VISUALIZER_PRESENCE}, why

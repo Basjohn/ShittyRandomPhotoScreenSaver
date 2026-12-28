@@ -172,7 +172,7 @@ def main(argv=None) -> int:
         settings.set("appearance.selected_id", entry.theme_id)
         settings.set("scene3d.waveform_ribbon_vrs", "Off")        # one switch Off, one On: both states in the crops
         config = deepcopy(settings.get("widgets.spotify_visualizer"))
-        config.update(mode="extruded_bubble", enabled=True, visualizers_enabled=True,
+        config.update(mode="extruded_bubble", enabled=True,
                       mode_activation=build_visualizer_mode_activation(["extruded_bubble"]))
         settings.set("widgets.spotify_visualizer", config)
         dialog = SettingsDialog(settings,

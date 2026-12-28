@@ -283,7 +283,7 @@ def studio_on(qt_app, settings_manager):
     def make_tab(mode, preset_index=None):
         if preset_index is not None:          # None: a fresh tab on the settings as they are now
             settings_manager.set("widgets", {"spotify_visualizer": {
-                "enabled": True, "visualizers_enabled": True, "mode": mode,
+                "enabled": True, "mode": mode,
                 "mode_activation": build_visualizer_mode_activation([mode]),
                 f"preset_{mode}": preset_index}})
         dialog = QDialog()

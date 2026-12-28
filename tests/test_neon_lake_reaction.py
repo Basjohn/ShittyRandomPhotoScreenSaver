@@ -96,7 +96,7 @@ class _SurfaceProbe:
         # Terrain Reaction: ``movement`` is its strength (0 = off), ``level`` every lane's drive.
         from core.settings.default_contract import require_canonical_default
         from rendering.gl_programs.neon_terrain_reaction import REACTION_SAMPLES, bake_terrain_shaper
-        from rendering.gl_programs.steady_clock import steady
+        from core.steady_clock import steady
         tables = bake_terrain_shaper(
             shaper or require_canonical_default("widgets.spotify_visualizer.shockwave_grid_terrain_shaper"))
         gl.glUniform4f(uniform("uReaction"), movement, *amounts)

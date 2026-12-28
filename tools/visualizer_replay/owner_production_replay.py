@@ -212,7 +212,7 @@ def production_owner_replay(clip: Any, mode: str, *, preset: int = 0, generation
         "family_activation": {"media": True, "visualizers": True},
         "media": {"enabled": True, "position": "Top Left", "monitor": "1"},
         # The mode switched on (Settings' Mode Activation: the binding would otherwise substitute an enabled mode).
-        "spotify_visualizer": {"enabled": True, "visualizers_enabled": True, "mode": mode, f"preset_{mode}": preset,
+        "spotify_visualizer": {"enabled": True, "mode": mode, f"preset_{mode}": preset,
                                "mode_activation": {mode: True}},
     }
     record: dict = {"owner": None, "unit": None}

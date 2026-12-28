@@ -18,6 +18,8 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from core.extruded_shelf import on_shelf
+
 #: A frame's numbers: how frozen the passage wants the glass (0 quiet .. 1 loud), how loud the highs are held, how far the
 #: sparkle has run, how far the ice has come into sight since it came on, how many steps of making it are due, and how long
 #: the lumps have turned (s, at Chunk Rotation 1).
@@ -55,6 +57,28 @@ def own_way(across: float, deep: float, lumps: bool) -> tuple[float, float]:
     way = math.floor(turn)
     angle = ((way + 0.5 * (turn - way) + (0.5 if lumps else 0.0)) / WAYS - WINDS * out) * math.tau
     return out * math.cos(angle), out * math.sin(angle)
+
+
+def ice_parts(parameters) -> tuple[str, ...]:
+    """The parts of the ice this scene draws ("frost", "sheet", "lumps", "dust"): one at 0 is not in the program at all."""
+    if not bool(parameters["extruded_bubble_ice"]):
+        return ()
+    # Ice lies on a surface in sight, and not on the sunlit shelf's, whose water is its own.
+    water = parameters["extruded_bubble_light_type"] == "Sunlit Surface" and not on_shelf(parameters)
+    return (*(("frost",) if max(float(v) for v in parameters["extruded_bubble_frost"]) > 0.0 else ()),
+            *(("sheet",) if float(parameters["extruded_bubble_ice_sheet"]) > 0.0 and water else ()),
+            *(("lumps",) if max(float(v) for v in parameters["extruded_bubble_ice_chunks"]) > 0.0 else ()),
+            *(("dust",) if float(parameters["extruded_bubble_ice_dust"]) > 0.0 else ()))
+
+
+def ice_leads(parameters) -> bool:
+    """Whether one bubble leads and the rest keep clear of it (the simulation's ``led``): where one can, and One Bubble Leads is on."""
+    return bool(parameters["extruded_bubble_leader"]) and ice_ordered(parameters)
+
+
+def ice_ordered(parameters) -> bool:
+    """Whether the scene can have the ice scene's order: ice on or in the water, and bubbles all through it."""
+    return bool({"sheet", "lumps"} & {*ice_parts(parameters)}) and str(parameters["extruded_bubble_emission_geometry"]) == "SCENE"
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,4 +197,5 @@ class IceClock:
         return (self._frozen, self._highs, self._run, part * part * (3.0 - 2.0 * part), float(steps), self._turned)
 
 
-__all__ = ["COMES", "CREEPS", "DRAWS_BACK", "FROST_STEPS", "GROWS_OVER", "IceClock", "IceControls", "JOINS", "NUMBERS", "PAIRS", "STEPS_A_SECOND"]
+__all__ = ["COMES", "CREEPS", "DRAWS_BACK", "FROST_STEPS", "GROWS_OVER", "IceClock", "IceControls", "JOINS", "NUMBERS", "PAIRS", "STEPS_A_SECOND",
+           "ice_leads", "ice_ordered", "ice_parts"]

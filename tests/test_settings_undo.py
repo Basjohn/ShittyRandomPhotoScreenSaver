@@ -31,7 +31,7 @@ def dialog(tmp_path):
     QApplication.instance() or QApplication([])
     manager = SettingsManager(application="settings_undo", storage_base_dir=tmp_path)
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
-    config.update({"enabled": True, "visualizers_enabled": True, "mode": "extruded_bubble",
+    config.update({"enabled": True, "mode": "extruded_bubble",
                    "mode_activation": build_visualizer_mode_activation(["extruded_bubble"])})
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config

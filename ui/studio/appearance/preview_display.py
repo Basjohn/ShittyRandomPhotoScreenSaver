@@ -3,7 +3,7 @@
 One product display unit (``rendering.quick.display_unit``: its scene, its cards, their layout), whose window is never
 shown: the scene's root item is handed to the native core's hidden host, which renders it at the stage's pixels. The
 cards are the product's own with made-up content (``rendering.quick.widgets.sample_content``); a theme reaches them on
-the routes a live theme change takes on a running display (``DisplayManager.apply_live_*``).
+the routes a live theme change takes on a running display (``engine/displays_look.py``).
 """
 from __future__ import annotations
 

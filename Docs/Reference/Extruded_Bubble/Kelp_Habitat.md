@@ -34,8 +34,10 @@ why.
 | Fixed Light Place: surface, rays, murk; the clear glass | `rendering/gl_programs/extruded_bubble_water_glsl.py` (`waveletSurface`, `placedShafts`, `placedMurk`); `extruded_bubble_shade_glsl.py` (`clearGlass`) |
 | Packs (`eb_kelp_*.qsb`, `eb_shafts_kelp`, `eb_*_clear*`), member names (one name, `habitat`, for all four draws) | `rendering/native/extruded_bubble_shaders.py`; bake with `tools/eb_native_shaders.py --write` |
 | Passes, buffers, images, the variants | `rendering/native/extruded_bubble_program.py` (`variant_of`: samples, habitat, clear bubbles) |
-| Settings to values, the layout key, the current, the lens | `rendering/native/extruded_bubble_values.py` (`kelp_layout`, `kelp_current`, `kelp_counts`, `_placed_light`) |
-| The sunlit shelf: its texts, its net of light, its slabs; its settings, sun, map and passes | `rendering/gl_programs/extruded_bubble_shelf.py`, `extruded_bubble_shelf_net.py`, `extruded_bubble_shelf_slabs.py`; `rendering/native/extruded_bubble_shelf.py` (`shelf_shadow` says whether a scene stands on it, `shelf_of` reads the rest) |
+| Settings to values, the layout key, the current | `rendering/native/extruded_bubble_values.py` (`kelp_layout`, `kelp_current`, `kelp_counts`, `_placed_light`) |
+| The camera as the bubbles meet it | `rendering/gl_programs/extruded_bubble_scene.py` (`eye_of`) |
+| The sunlit shelf: its texts, its net of light, its slabs; its settings, sun, map and passes | `rendering/gl_programs/extruded_bubble_shelf.py`, `extruded_bubble_shelf_net.py`, `extruded_bubble_shelf_slabs.py`; `rendering/native/extruded_bubble_shelf.py` (`shelf_of`) |
+| Whether a scene stands on the shelf, its ground and the water over it, for the steps too | `core/extruded_shelf.py` (`shelf_shadow`, `ledge`, `open_water`) |
 | Record fields, and their version (`VERSION`) | `core/visualizer_engine/extruded_bubble_native_schema.py` |
 | Tests | `tests/test_extruded_bubble_kelp.py`, `tests/test_extruded_bubble_shelf.py`, `tests/test_extruded_bubble_shelf_current.py`, `tests/test_native_eb_shaders.py`, `tests/test_eb_native_placement.py` |
 

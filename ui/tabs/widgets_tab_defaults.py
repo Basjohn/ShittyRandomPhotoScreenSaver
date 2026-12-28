@@ -20,7 +20,6 @@ from PySide6.QtWidgets import (
 )
 
 from core.settings.shadow_direction import (
-    DEFAULT_SHADOW_DIRECTION,
     ShadowDirection,
     resolve_shadow_direction,
 )
@@ -573,6 +572,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     shared_styles.apply_shared_label_style(tab.cache_clear_status_label, "INFO_LABEL_STYLE")
     cache_button_row.addWidget(tab.cache_clear_status_label, 1)
     tab.clear_selected_caches_btn = OutlinedButton("Clear Selected Caches", role="secondary")
+    tab.clear_selected_caches_btn.setProperty("endsItsRow", True)
     tab.clear_selected_caches_btn.setToolTip(CLEAR_SELECTED_CACHES_TIP)
     tab.clear_selected_caches_btn.clicked.connect(lambda: _on_clear_selected_caches(tab))
     cache_button_row.addWidget(tab.clear_selected_caches_btn)
@@ -665,51 +665,20 @@ def collect_general_input_settings(tab: WidgetsTab) -> dict[str, bool]:
 
 
 def save_defaults_settings(tab: WidgetsTab) -> tuple[dict[str, object], dict[str, object]]:
-    """Build General-section persistence payloads for shadows/global settings.
-
-    The General page owns only the enable toggles, darkness/blur/extra-offset and
-    the global direction. It must never erase other canonical or unknown-future
-    ``widgets.shadows`` keys, so it merges its edits onto the existing persisted
-    mapping rather than returning a partial one. The retired ``offset`` pair is
-    dropped here and never re-persisted.
-    """
-
-    existing_widgets = tab._settings.get("widgets")
-    existing_shadows = (
-        existing_widgets.get("shadows", {}) if isinstance(existing_widgets, Mapping) else {}
-    )
-    shadows_config: dict[str, object] = (
-        dict(existing_shadows) if isinstance(existing_shadows, Mapping) else {}
-    )
-
-    shadows_config["enabled"] = tab.widget_shadows_enabled.isChecked()
-    shadows_config["text_enabled"] = tab.widget_text_shadows_enabled.isChecked()
-    shadows_config["soft_text_on_light_themes"] = tab.widget_soft_text_shadows_on_light_themes.isChecked()
-    shadows_config["header_enabled"] = tab.widget_header_shadows_enabled.isChecked()
-    if hasattr(tab, "widget_shadow_darkness_spin"):
-        shadows_config["frame_opacity"] = round(
-            tab.widget_shadow_darkness_spin.value() / 100.0, 2
-        )
-    if hasattr(tab, "widget_shadow_blur_spin"):
-        shadows_config["blur_radius"] = int(tab.widget_shadow_blur_spin.value())
-    if hasattr(tab, "widget_shadow_extra_offset_spin"):
-        shadows_config["frame_extra_offset"] = int(tab.widget_shadow_extra_offset_spin.value())
-    if hasattr(tab, "widget_text_shadow_darkness_spin"):
-        shadows_config["text_opacity"] = round(
-            tab.widget_text_shadow_darkness_spin.value() / 100.0, 2
-        )
-    if hasattr(tab, "widget_text_shadow_extra_offset_spin"):
-        shadows_config["text_extra_offset"] = int(tab.widget_text_shadow_extra_offset_spin.value())
-    selected_direction = getattr(tab, "_selected_shadow_direction", DEFAULT_SHADOW_DIRECTION)
-    shadows_config["direction"] = resolve_shadow_direction(selected_direction).value
-
-    # The rest of the section is Style Overrides' (the Themes page): kept as it is stored.
-    existing_global = existing_widgets.get("global", {}) if isinstance(existing_widgets, Mapping) else {}
-    global_config: dict[str, object] = dict(existing_global) if isinstance(existing_global, Mapping) else {}
-    global_config["child_collision_enabled"] = (
-        tab.widget_child_collision_enabled.isChecked()
-        if hasattr(tab, "widget_child_collision_enabled")
-        else tab._default_bool("global", "child_collision_enabled")
-    )
-    global_config["stacking_enabled"] = tab.widget_stacking_enabled.isChecked()
-    return shadows_config, global_config
+    """What the General page's controls say of ``widgets.shadows`` and ``widgets.global``; the rest of ``global`` is Style
+    Overrides' (the Themes page)."""
+    return {
+        "enabled": tab.widget_shadows_enabled.isChecked(),
+        "text_enabled": tab.widget_text_shadows_enabled.isChecked(),
+        "soft_text_on_light_themes": tab.widget_soft_text_shadows_on_light_themes.isChecked(),
+        "header_enabled": tab.widget_header_shadows_enabled.isChecked(),
+        "frame_opacity": round(tab.widget_shadow_darkness_spin.value() / 100.0, 2),
+        "blur_radius": int(tab.widget_shadow_blur_spin.value()),
+        "frame_extra_offset": int(tab.widget_shadow_extra_offset_spin.value()),
+        "text_opacity": round(tab.widget_text_shadow_darkness_spin.value() / 100.0, 2),
+        "text_extra_offset": int(tab.widget_text_shadow_extra_offset_spin.value()),
+        "direction": resolve_shadow_direction(tab._selected_shadow_direction).value,
+    }, {
+        "child_collision_enabled": tab.widget_child_collision_enabled.isChecked(),
+        "stacking_enabled": tab.widget_stacking_enabled.isChecked(),
+    }

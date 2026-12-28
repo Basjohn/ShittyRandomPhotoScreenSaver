@@ -13,7 +13,6 @@ from core.logging.logger import (
     get_logger,
     is_perf_metrics_enabled,
 )
-from core.resources.manager import ResourceManager
 from core.settings.default_contract import require_canonical_default
 from engine.context_menus import ContextMenus
 from engine.display_connections import connect_display
@@ -102,7 +101,6 @@ class DisplayManager(QObject):
         self,
         display_mode: DisplayMode = DisplayMode.FILL,
         settings_manager=None,
-        resource_manager: ResourceManager | None = None,
         thread_manager=None,
         runtime_generation: int | None = None,
         desktop_startup_crossfade_enabled: bool = False,
@@ -123,9 +121,6 @@ class DisplayManager(QObject):
 
         self.display_mode = display_mode
         self.settings_manager = settings_manager
-        self._resource_manager: ResourceManager | None = (
-            resource_manager or ResourceManager.get_or_create_app_shared()
-        )
         self._thread_manager = thread_manager
         self._process_supervisor = None
         self._runtime_signal_connections: list[tuple[str, Any]] = []
@@ -1092,7 +1087,6 @@ class DisplayManager(QObject):
         self.layout_slots.previews.retire()
         self.settings_manager = None
         self._thread_manager = None
-        self._resource_manager = None
         self._retire_manager_when_quick_complete = True
         if self._retiring_quick_units:
             return

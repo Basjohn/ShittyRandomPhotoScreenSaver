@@ -44,7 +44,7 @@ justify reuse here. Before each step:
   library, media session).
 - Revalidate the decoded-PCM/native-core seams in document 03. The endpoint volume/mute owner establishes no PCM
   selector. No current audio source, decoder, library, player service or speculative interface is required.
-- The player's panels are card families of the one theme, and skins wait until after the release ([document
+- The player's panels are card families of the one theme, and skins are deferred ([document
   05](05_Theme_Skin_Studio.md)). Existing Media/Now Playing and source/provider ownership remain reusable for current
   product reasons, without new future-only machinery.
 - Native surface-field primitives may later serve player visuals; that prospective consumer does not justify current

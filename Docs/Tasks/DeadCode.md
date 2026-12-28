@@ -63,6 +63,19 @@ below.
 - [ ] **The bridge for old Media Center Feeds snapshots** (`core/feeds/mc_snapshot_bridge.py`, 111 lines and its tests):
   [its page](../Architecture/Persisted_Input_Compatibility.md) gave it until one release after 5.0.8, and 5.2.1 is out.
   Only the operator closes such a horizon, so it goes on their word.
+- [ ] <a id="manager-audit"></a>**After box 5, once:** the auditor of complex work reads `engine/display_manager.py`
+  whole, on extra effort (operator, 28 Dec: "ONLY Once completely done with display manager's dead code"). That is when
+  every part with an owner of its own is out of it and merged, and nothing in it is without a caller. Then its findings,
+  and the search for dead code goes on elsewhere.
+- [ ] <a id="test-audit"></a>**After that audit, once: the tests and the tools** (operator, 28 Dec: "given how much dead
+  code you've removed I am suspicious much of it probably just kept dead code asserted"). One usual auditor, high
+  effort, which only reports. In this order: tests that hold nothing a user or the code depends on (what is gone, a
+  file's wording, a second copy of the code they test); tests that break when nothing is wrong; tests that say the same
+  as another, or take far more machinery than what they guard; the slowest, with their times out of the kept logs,
+  beside [Hygiene's list](Hygiene.md). The tools in the same sweep: which no page, build, test or workflow names, which
+  cannot start any more, which do what another does. Each finding with its proof: what still catches the fault when the
+  test is gone. The lead checks each and cuts in batches; a guard with a story behind it (`Docs/Historical_Bugs/`)
+  stays.
 - [ ] <a id="widget-specs"></a>**5b. The ordinary widgets get a settings spec, and a tick writes one value.** The chain,
   the frozen values and the one writer serve every setting; the one declaration (rule 6 of the [Settings
   architecture](../Architecture/Settings_Architecture.md)) covers only the Visualizer (996 of 2,030 defaults) and 3D
@@ -70,25 +83,26 @@ below.
   - *By hand.* The Media card's mute switch stands in its default, its model (three times), its reader, its descriptor,
     a list of leaves for the exit, and its page (built, loaded, saved). A key forgotten in one of them stays unseen:
     `media_controls_surface_mode` has no default to this day ([SideDefects](SideDefects.md)).
-  - *The whole for one.* Measured 28 Dec: one tick on a widget's page makes 4 to 5 copies of the whole widgets section
-    and one normalisation, 1 to 15 ms on the GUI thread, because `WidgetsTab._save_settings_now` takes the root, reads
-    every visited page's controls back into it and writes the root. A tick elsewhere in Settings, a click in the context
-    menu and a change of page make none.
+  - *The whole for one:* gone with step 1. A tick made 4 to 5 copies of the whole widgets section and one normalisation,
+    and dropped every stored value its page had no control for.
 
   In this order, each step merged and audited by itself:
-  1. [ ] The save first, without any spec: a control that changes writes its own key (`widgets.<id>.<key>`), a slider
-     when it is let go; `_save_settings_now` and the pages' `save_*_settings` go. Several keys at once are one
-     `change_set()`. Two lines join `CONTRACTS`: a widget's tick, and a slider's end, both without a copy or a
-     normalisation. To settle on the way: what the root's write did beside it (`sync_custom_layout_restore_routes`, the
-     family activation, the material rows) runs where its own key changes.
+  1. [~] The save first, without any spec (28 Dec): a page remembers what its controls said and stores what differs,
+     each value under its own key, in one `change_set()`. No copy (`widget_tick` and `widget_place` in `CONTRACTS`); a
+     tick with every page visited takes 4 ms on the GUI thread instead of 9. Chosen over binding 220 controls to their
+     keys by hand, which steps 2 and 3 would have done again. Until its page has a spec the tab still reads the controls
+     of the pages it has built (about 1 ms); that and `save_*_settings` go page by page.
   2. [ ] One spec for a widget: the control kinds of `visualizer_mode_settings.py` (`Toggle`, `Slider`, `Choice`,
      `Colour`, `Range`), not a second set. From it come the page's row, its load and its write, the model's fields, the
      reader's defaults and the exit's entries. First System Audio OSD (17 keys).
-  3. [ ] The other pages, one at a time, the largest last (Media, Gmail, Steam). Each widens
+  3. [ ] The other pages, one at a time, Media first, then the small ones, Gmail and Steam last. Each widens
      `test_settings_one_declaration.py` by its section and deletes its hand-written half.
 
   Stored names never change, nothing migrates, no page looks different, and the card's running look follows an edit as
-  before. After the display manager, before the player's first window, so that the player's page starts from a spec.
+  before. After the display manager. The player [waits for it in three
+  places](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates):
+  the spec and the Media page before its step 5, the table for the player's own settings before step 6, every page
+  before step 7.
 - [ ] **6. With the next build of the drawing core, not alone.** `u_ghost_alpha` in Spline Curve's shader
   (`devcurve.frag`, `DEVCURVE_UNWRITTEN_MEMBERS` in `rendering/quick/visualizer/implementations/devcurve.py`): nobody
   writes it; the mode's pixel keys are taken anew with it. And eight comments that name pages which have moved.

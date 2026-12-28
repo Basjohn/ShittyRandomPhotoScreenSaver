@@ -14,7 +14,7 @@ from core.constants.extruded_bubble_world import SNOW_FULL
 from core.settings.framed_camera import effective_aperture_scale
 from rendering.gl_programs.extruded_bubble_scene import SURFACE_Y
 from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
-from rendering.gl_programs.steady_clock import steady
+from core.steady_clock import steady
 from widgets.spotify_visualizer.extruded_bubble_simulation import MAX_BUBBLES, idle_activity as _idle_activity
 from widgets.spotify_visualizer.extruded_bubble_material_paths import CHAINS_PER_STEP
 from widgets.spotify_visualizer.extruded_bubble_geometry import WORLD_CENTER, WORLD_HALF, WORLD_UNIT

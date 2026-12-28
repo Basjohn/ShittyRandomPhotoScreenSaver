@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from dataclasses import replace
+
 import pytest
 
 from ui.settings_surface_composition import FIELD_STACKS, STATUS_TEXT_ROLES, STATUS_TEXT_STACKS, _surface
@@ -57,7 +59,8 @@ def test_status_words_reach_the_text_bar(theme):
 
 
 def test_a_theme_that_already_reads_well_keeps_its_own_status_colours():
-    theme = DEFAULT_DARK_SETTINGS_THEME
+    """Where no panel covers for its words: on one that does they are raised with them (``test_words_on_clear_glass``)."""
+    theme = replace(DEFAULT_DARK_SETTINGS_THEME, values={**DEFAULT_DARK_SETTINGS_THEME.values, "panel.backing": 0.0})
     for kind, role in STATUS_TEXT_ROLES.items():
         assert theme.status_text(kind).as_tuple()[:3] == theme.colors[role].as_tuple()[:3]
     with pytest.raises(KeyError):
@@ -80,6 +83,32 @@ def test_a_link_in_a_note_is_as_readable_as_the_text_and_follows_the_theme(qt_ap
     finally:
         set_active_settings_theme(before)
         note.deleteLater()
+
+
+def test_a_label_built_while_two_styles_look_alike_still_follows_the_next_theme(qt_app):
+    """"Show Screensaver On:" kept the ink of the theme it was built in: there, words that are switched off had the
+    colour of the others, so nobody could tell from its style which of the two it was (28 Dec)."""
+    from dataclasses import replace
+
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+    from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
+    from ui.tabs import shared_styles
+
+    before, page = get_active_settings_theme(), QWidget()
+    opaque = replace(before, backdrop=replace(before.backdrop, mode="off"))
+    alike = replace(opaque, colors={**opaque.colors, "text.disabled": opaque.colors["text.primary"]})
+    try:
+        set_active_settings_theme(alike)
+        assert shared_styles.FORM_ROW_LABEL_STYLE == shared_styles.FORM_ROW_LABEL_STYLE_DISABLED
+        usual = shared_styles.add_section_label(QVBoxLayout(page), "A row")
+        off = shared_styles.add_section_label(page.layout(), "A row that is off", disabled=True)
+        light = next(theme for theme in _themes() if _own_desktop(theme) == 255)
+        set_active_settings_theme(light)
+        assert usual.styleSheet() == shared_styles.FORM_ROW_LABEL_STYLE != shared_styles.FORM_ROW_LABEL_STYLE_DISABLED
+        assert off.styleSheet() == shared_styles.FORM_ROW_LABEL_STYLE_DISABLED
+    finally:
+        set_active_settings_theme(before)
+        page.deleteLater()
 
 
 def test_a_status_line_follows_the_theme_while_it_is_shown(qt_app):

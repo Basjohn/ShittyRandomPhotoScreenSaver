@@ -125,8 +125,13 @@ def test_a_mode_turned_off_is_left_out_and_without_visualizers_all_are(opened, s
     settings_manager.set(f"{SECTION}.mode_activation",
                          {**settings_manager.get(f"{SECTION}.mode_activation"), gone: False})
     qtbot.waitUntil(lambda: gone in ahead.orders[-1].off)
+    everything = set(VISUALIZER_MODE_IDS)
+    settings_manager.set(f"{SECTION}.enabled", False)
+    qtbot.waitUntil(lambda: set(ahead.orders[-1].off) == everything)
+    settings_manager.set(f"{SECTION}.enabled", True)
+    qtbot.waitUntil(lambda: set(ahead.orders[-1].off) != everything)
     settings_manager.set("widgets.family_activation.visualizers", False)
-    qtbot.waitUntil(lambda: set(ahead.orders[-1].off) == set(VISUALIZER_MODE_IDS))
+    qtbot.waitUntil(lambda: set(ahead.orders[-1].off) == everything)
 
 
 def test_the_close_lets_go_and_asks_no_power_any_more(opened, settings_manager, qtbot):

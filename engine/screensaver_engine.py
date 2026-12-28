@@ -1015,7 +1015,6 @@ class ScreensaverEngine(QObject):
             self.display_manager = DisplayManager(
                 display_mode=display_mode,
                 settings_manager=self.settings_manager,
-                resource_manager=self.resource_manager,
                 thread_manager=self.thread_manager,
                 runtime_generation=self._runtime_generation,
                 desktop_startup_crossfade_enabled=(self._runtime_generation == 0),

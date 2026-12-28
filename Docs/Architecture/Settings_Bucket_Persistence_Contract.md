@@ -44,7 +44,7 @@ or not yet built has loaded nothing.
   Building a tab, by the warm queue or a programmatic access, restores the remembered page only and constructs no mode
   body; a reload of the tabs after Reset, Import, Revert or Guided Setup makes the next entry a first one again, and so
   does a tab that says its page is outdated, `entry_outdated`: the chosen Visualizer was changed elsewhere since). The
-  Visualizers tab's rule: it opens on the chosen Visualizer's page (the family admitted, Enable Visualizers on, its mode
+  Visualizers tab's rule: it opens on the chosen Visualizer's page (the family admitted, Enable Visualizer on, its mode
   enabled and drawable), whose preset row shows the mode's current preset; otherwise on its remembered page (operator, 7
   Dec), or on Setup when that is another mode's page. The chosen Visualizer is the stored one
   (`widgets.spotify_visualizer.mode`), never the tab's page selection (8 Dec: Bubble opened over a live Neon Lake). A
@@ -266,8 +266,8 @@ read every v3 `main` as a one-file profile and set its Visualizer file aside).
   still holds carved leaves is read as is and both owners are owed, so the next flush moves them in one commit; where
   both files hold a leaf the terrain file wins. Accepted limit: a sculpt made in an older build after a newer one wrote
   the terrain file is lost at the next flush.
-- Switching Settings tabs writes `ui.last_tab_key` and `ui.last_tab_index` as one change set: one write, none when
-  neither changed.
+- Going from page to page in Settings writes nothing. Its close writes where it was (`ui.last_tab_key`,
+  `ui.last_tab_index`, `ui.tab_state`) as one change set: one write, none when nothing changed.
 
 ## Scoped camera saves and notice readers
 

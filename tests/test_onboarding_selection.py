@@ -558,3 +558,23 @@ def test_a_row_toggles_only_on_its_circle_and_its_name_selects_it(qapp, settings
     finally:
         page.close()
         page.deleteLater()
+
+
+def test_the_visualizers_list_grows_with_the_window_up_to_its_last_row(qapp, settings) -> None:
+    """It stood at one height and scrolled after six of ten, with the room below it empty."""
+    page = VisualizerPage(settings)
+    try:
+        page.refresh()
+        page.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        page.show()
+        heights, smallest = [], page.minimumSizeHint().height()
+        for height in (smallest, smallest + 60, smallest + 120, 1400, 1800):
+            page.resize(900, height)
+            qapp.processEvents()
+            heights.append((page.rows.height(), page.rows.verticalScrollBar().maximum()))
+        shown = [height for height, _hidden in heights]
+        assert shown == sorted(shown) and shown[0] < shown[2] < shown[3] and heights[0][1] > 0
+        assert shown[3] == shown[4] and heights[3][1] == 0              # the last row, and not a pixel below it
+    finally:
+        page.close()
+        page.deleteLater()

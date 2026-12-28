@@ -1,11 +1,10 @@
-"""Media + Beat Visualizer section for widgets tab.
+"""Media + Visualizer section for widgets tab.
 
 Extracted from widgets_tab.py to reduce monolith size.
-Contains UI building, settings loading/saving for Media widget and the Beat Visualizer.
+Contains UI building, settings loading/saving for Media widget and the Visualizer.
 """
 from __future__ import annotations
 
-import time
 from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import (
@@ -79,21 +78,12 @@ def _update_media_enabled_visibility(tab) -> None:
         container.setVisible(bool(enabled))
 
 
-def _update_spotify_vis_enabled_visibility(tab) -> None:
-    """Show/hide all visualizer controls based on the Beat Visualizer toggle."""
-    enabled_box = getattr(tab, 'vis_enabled_checkbox', None)
-    enabled = enabled_box is not None and enabled_box.isChecked()
-    container = getattr(tab, '_vis_controls_container', None)
-    if container is not None:
-        container.setVisible(bool(enabled))
-
-
 def _update_visualizers_enabled_visibility(tab) -> None:
-    """Gate the entire Visualizers section off the top-level toggle."""
-    enabled = getattr(tab, 'visualizers_enabled', None) and tab.visualizers_enabled.isChecked()
-    container = getattr(tab, '_visualizers_controls_container', None)
-    if container is not None:
-        container.setVisible(bool(enabled))
+    """Enable Visualizer off hides what is about the Visualizer: all below its line, and When Nothing Plays on it."""
+    enabled = getattr(tab, 'vis_enabled_checkbox', None) and tab.vis_enabled_checkbox.isChecked()
+    for gated in (getattr(tab, '_visualizers_controls_container', None), getattr(tab, '_nothing_plays_row', None)):
+        if gated is not None:
+            gated.setVisible(bool(enabled))
 
 
 def _update_media_bg_visibility(tab) -> None:
@@ -1054,11 +1044,6 @@ def load_visualizer_settings(
     # Stashed before mode selection so the construct-on-select path below
     # can hydrate a freshly-built body from exactly this resolved config.
     tab._vis_loaded_config = spotify_vis_config
-    if hasattr(tab, 'visualizers_enabled'):
-        tab.visualizers_enabled.setChecked(
-            tab._config_bool(
-                'spotify_visualizer', spotify_vis_config, 'visualizers_enabled')
-        )
     tab.vis_enabled_checkbox.setChecked(
         tab._config_bool('spotify_visualizer', spotify_vis_config, 'enabled')
     )
@@ -1091,7 +1076,6 @@ def load_visualizer_settings(
     load_visualizer_preset_indices(tab, spotify_vis_config)
     load_visualizer_family_values(tab, spotify_vis_config)
 
-    _update_spotify_vis_enabled_visibility(tab)
     _update_visualizers_enabled_visibility(tab)
 
 
@@ -1134,13 +1118,6 @@ def save_media_settings(tab: WidgetsTab) -> dict:
         'show_album': tab.media_show_album.isChecked(),
         'show_playback_state': tab.media_show_playback_state.isChecked(),
         'show_controls': tab.media_show_controls.isChecked(),
-        # Legacy field retained while the shared General override migrates into
-        # widgets.global. Do not let Media's lazy saver overwrite General's choice.
-        'controls_surface_material': str(
-            ((tab._settings.get('widgets') or {}).get('media') or {}).get(
-                'controls_surface_material', tab._default_str('media', 'controls_surface_material')
-            )
-        ),
         'playback_progress_enabled': tab.media_playback_progress_enabled.isChecked(),
         'playback_progress_height': tab.media_playback_progress_height.value(),
         'playback_progress_track_color': _qcolor_to_list(tab._media_progress_track_color),
@@ -1163,11 +1140,6 @@ def save_visualizer_settings(tab: "VisualizerSettingsContextMixin") -> dict:
     follow that one, so the normaliser derives them."""
     current_mode = collect_visualizer_mode_selection(tab)
     spotify_vis_config = {
-        'visualizers_enabled': (
-            tab.visualizers_enabled.isChecked()
-            if hasattr(tab, 'visualizers_enabled')
-            else tab._default_bool('spotify_visualizer', 'visualizers_enabled')
-        ),
         'enabled': tab.vis_enabled_checkbox.isChecked(),
     }
 

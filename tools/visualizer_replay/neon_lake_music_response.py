@@ -364,7 +364,7 @@ class _LandHeights:
     def _values(self, mode_state, reaction=True):
         from rendering.gl_programs.neon_lake_basin_program import NEON_DEFAULTS
         from rendering.gl_programs.shockwave_grid_program import SHOCKWAVE_EVENTS, shockwave_event_records
-        from rendering.gl_programs.steady_clock import steady
+        from core.steady_clock import steady
         from rendering.quick.visualizer.implementations import shockwave_grid as renderer
         from rendering.quick.visualizer.implementation_values import parameter
 

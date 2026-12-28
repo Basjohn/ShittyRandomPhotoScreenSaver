@@ -19,13 +19,10 @@ box leaves this page. New ideas are collected in [QoL Suggestions](../QoLSuggest
 
 What a user would feel most, first. Each line leads to its box.
 
-1. [Words that vanish on clear glass](SideDefects.md#clear-glass).
-2. [Find a setting](#find-a-setting).
-3. [One switch for the Visualizer, not two](#one-switch).
-4. [The engine moves Extruded Bubble without reading its shaders](#numbers-without-shaders).
-5. [Presets by picture, in one's own order](#presets-by-picture).
-6. [A run on OpenGL says so where one sees it](#opengl-says-so).
-7. [Steam: last seen, players now, release and discount](#steam-lines).
+1. [Find a setting](#find-a-setting).
+2. [Presets by picture, in one's own order](#presets-by-picture).
+3. [A run on OpenGL says so where one sees it](#opengl-says-so).
+4. [Steam: last seen, players now, release and discount](#steam-lines).
 
 ## Rules of this round
 
@@ -118,26 +115,30 @@ What a user would feel most, first. Each line leads to its box.
 
 ## To build
 
-- [ ] <a id="numbers-without-shaders"></a>**The engine moves Extruded Bubble without reading its shaders.** Asked for
-  that mode, the engine's process loads for 175 ms, and 60 to 90 of them turn shader text into its portable form
-  (`portable_family` in `rendering/gl_programs/extruded_bubble_program.py`, brought in by `extruded_bubble_habitat.py`,
-  `_shelf.py` and `_ice_lumps.py` for a few numbers). Since 28 Dec that happens while the old picture fades out: the
-  empty time before the new one fell from 173 to 33 ms, but the fading picture stands still once for 65 ms. Cure: the
-  numbers a step needs live in modules without shader text, and the registry's `first_step_modules` name those. In the
-  same way a record's module loads more than the record needs (Extruded Bubble 188 ms, Waveform 125, Neon Lake 87,
-  Sphere 31), which every start pays. Measured by `tip_worker.py`
-  (`.artifacts/handover/retired/agent-a7a703c8d81051348/probe/`); done when a test holds that the engine's steps import
-  no `*_glsl` module.
+- [~] <a id="numbers-without-shaders"></a>**The engine moves Extruded Bubble without reading its shaders.** Asked for
+  that mode, the engine's process loads 18 ms (it was 140), so the fading picture's longest stand is 19 ms, not 68,
+  beside 13 in ordinary running. The numbers its steps need live in modules without shader text
+  (`core/extruded_shelf.py`, `extruded_ice.py`, `steady_clock.py`, `sky_lattice.py`, `water_sun.py`;
+  `widgets/spotify_visualizer/extruded_bubble_ice_lumps.py`), and the registry's `first_step_modules` name those.
+  `tests/test_steps_load_no_shaders.py` runs real steps of every mode and refuses `portable` and any shader text but the
+  few pieces it names (Neon Lake's steps still hold its sky's).
+  - *Measured* 28 Dec, before and after in turn, medians of 8 clicks and 6 loads, each a new process, compiled modules,
+    beside other runs, the engine's process alone; not in the running saver. Neon Lake's step load went from 8.9 to
+    11.4 ms.
+  - *The records,* which the interface's process loads once a mode, in ms with Bubble drawn already, and in brackets
+    from a bare process: Waveform 36 (94), it was 69 (125). Unchanged, since their field lists are read out of the
+    shader text: Extruded Bubble 117 (348), 78 of it the text; Neon Lake 48 (271), 23; Sphere 12 (238), 3; Extruded
+    Spectrum 10 (98), 3. **They stay so (28 Dec):** a click pays it only where the modes were not loaded ahead yet, and
+    a generated table of fields would be one more file to keep in step.
 - [ ] <a id="find-a-setting"></a>**Find a setting.** One box at the top of Settings that jumps to the control and marks
   it; well over a hundred pages and folders have none. Area: `ui/settings_dialog.py`; the labels are known
   (`visualizer_mode_settings.py`, the widgets' specs).
-- [ ] <a id="one-switch"></a>**One switch for the Visualizer, not two.** "Enable Visualizers" (`visualizers_enabled`)
-  stands above "Enable Beat Visualizer" (`enabled`) in Setup, and the family has a third on the Widgets page. Find who
-  reads which, keep one with the family's, and carry the stored value over by a migration: the kept one is on only where
-  both were, saved layouts included, so no Visualizer comes back by an update ([Settings
-  architecture](../Architecture/Settings_Architecture.md)). Setup gets the free line, and with it Guided Setup's list of
-  modes no longer scrolls after six. Area: `ui/tabs/visualizers_tab.py`, `core/settings/capability_activation.py`,
-  `ui/onboarding/selection_pages.py`.
+- [~] <a id="one-switch"></a>**One switch for the Visualizer, not two.** `enabled` stays, "Enable Visualizers"
+  (`visualizers_enabled`) is gone: one tick at the head of the Visualizers page, the same in Guided Setup, a loaded
+  layout and an imported file; the family's own on the Widgets page stays. On only where both were
+  ([what older files become](../Architecture/Persisted_Input_Compatibility.md)). With it off the page's lines stay in
+  place. Guided Setup's list still scrolls after six modes ([side defects](SideDefects.md)). Audited; not tried in a
+  live saver.
 - [ ] <a id="presets-by-picture"></a>**Presets by picture, in the order one likes.** Small pictures in place of the
   names on the slider, dragged into order; Preset Repair's Reindex is then not needed for that. A shipped preset's order
   is the operator's to set, a user's own order is a setting. Area: `ui/tabs/media/preset_slider.py`, the menu's Select

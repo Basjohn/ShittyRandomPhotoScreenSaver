@@ -207,6 +207,43 @@ def test_control_another_programs_window_stays_under_a_display_left_topmost(qtbo
         browser.destroy()
 
 
+@pytest.mark.parametrize("ignored,moved", [(0, True), (2, True), (99, False)])
+def test_the_band_is_asked_for_until_the_window_is_in_it(monkeypatch, ignored, moved):
+    """Windows accepts a move and now and then does nothing (28 Dec: 6 of 100 while other programs order windows)."""
+    from types import SimpleNamespace
+
+    from core.windows import window_band
+
+    asked, band = [], [window_band._WS_EX_TOPMOST]
+
+    def ask(_hwnd, after, *_rest):
+        asked.append(after)
+        if len(asked) > ignored:
+            band[0] = window_band._WS_EX_TOPMOST if after == window_band._HWND_TOPMOST else 0
+        return 1
+
+    monkeypatch.setattr(window_band.sys, "platform", "win32")
+    monkeypatch.setattr(window_band, "_user32", lambda: SimpleNamespace(
+        SetWindowPos=ask, GetWindowLongPtrW=lambda *_args: band[0]))
+    assert window_band.set_topmost(1, False) is moved
+    assert len(asked) == (ignored + 1 if moved else window_band._TRIES)
+    assert (band[0] == 0) is moved
+
+
+def test_a_return_that_failed_is_still_owed(monkeypatch):
+    from types import SimpleNamespace
+
+    from core.windows import window_band
+    from rendering.quick.window import QuickDisplayWindow
+
+    answers, asked = [True, False, True], []
+    monkeypatch.setattr(window_band, "set_topmost", lambda _hwnd, topmost: asked.append(topmost) or answers.pop(0))
+    stub = SimpleNamespace(flags=QuickWindowPolicy().flags, isVisible=lambda: True, winId=lambda: 1)
+    edges = [QuickDisplayWindow.set_settings_session_lowered(stub, lowered) for lowered in (True, False, False, False)]
+    assert edges == [True, False, True, False]
+    assert asked == [False, True, True]                 # asked again once, and not after it came back
+
+
 def test_a_display_window_kept_in_the_normal_band_is_not_moved(qtbot):
     from types import SimpleNamespace
 

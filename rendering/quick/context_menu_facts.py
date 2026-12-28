@@ -102,7 +102,7 @@ def _stored_visualizer_facts(settings: Any, preset_rows: QuickPresetMenuRows) ->
     section = widgets.get("spotify_visualizer") if isinstance(widgets, Mapping) else None
     mode = None
     if (isinstance(section, Mapping) and is_widget_family_effective(widgets, "visualizers")
-            and section.get("enabled") and section.get("visualizers_enabled")):
+            and section.get("enabled")):
         mode = resolve_backend_mode(section.get("mode"), section.get("mode_activation"))
     if mode is None:
         return {"visualizer_modes": (), "current_visualizer": "", "visualizer_available": False}

@@ -50,9 +50,10 @@ class File:
     md5: str = ""     # published: of the samples as 32 bit numbers
     says: str = ""    # what the core must say of it, word by word
     gaps: list[list[int]] = field(default_factory=list)   # vectors: where the core must be silent because a frame is broken
-    references: list[Path] = field(default_factory=list)  # vectors: the reference's own sound of each part; drawn: the core's sound,
-                                                          # how far roundings move it, and spoiled ones that must be refused
-    packet: int = 0   # drawn: frames in a packet
+    references: list[Path] = field(default_factory=list)  # vectors, he_reference: the reference's own sound of each part; drawn: how
+                                                          # far roundings move the song, and spoiled ones that must be refused
+    packet: int = 0   # drawn, he_reference: frames in a packet
+    original: np.ndarray | None = None  # HE-AAC: frames by channels, full scale being 1
 
 
 @dataclass
@@ -69,6 +70,10 @@ class Music:
     @property
     def is_float(self) -> bool:
         return self.data.dtype.kind == "f"
+
+    def whole(self) -> np.ndarray:
+        """With full scale at 1."""
+        return self.data / (1 if self.is_float else 2 ** (self.bits - 1))
 
     def stored(self) -> np.ndarray:
         """As the core holds it: 16 or 32 bits with full scale at the type's full scale."""
@@ -172,6 +177,40 @@ def with_ffmpeg(path: Path, codec: str, sound: Music, *, container: str | None =
     return path
 
 
+def told_by_mp4(data: bytes) -> dict:
+    """In which units an MP4 file counts, and what its list of edits says in them: from where on and, in the whole file's own, how much."""
+    found, places = {}, [(0, len(data))]
+    while places:
+        at, end = places.pop()
+        while at + 8 <= end and (size := int.from_bytes(data[at:at + 4])) >= 8:
+            kind = data[at + 4:at + 8]
+            found[kind] = data[at + 8:at + size]
+            if kind in (b"moov", b"trak", b"mdia", b"edts"):
+                places.append((at + 8, at + size))
+            at += size
+    edits = found.get(b"elst", bytes(8))
+    if edits[0]:  # numbers of 64 bits
+        return {"units": "long", "edits": "long"}
+    pieces = [edits[at:at + 12] for at in range(8, len(edits) - 11, 12)]
+    return {"units": int.from_bytes(found[b"mdhd"][12:16]), "edits": [[int.from_bytes(one[4:8], signed=True), int.from_bytes(one[:4])] for one in pieces]}
+
+
+def with_edits(path: Path, source: Path, sound: Music, delay: int) -> Path:
+    """HE-AAC's packets as FFmpeg writes them into an MP4 file for libfdk: counted in frames of the whole sound, ``delay`` of which
+    lie before its beginning."""
+    with av.open(str(source)) as opened, av.open(str(path), "w", format="ipod") as out:
+        stream = out.add_stream_from_template(opened.streams.audio[0])
+        left = delay + len(sound.data)
+        for number, packet in enumerate(opened.demux(opened.streams.audio[0])):
+            if not packet.size or left <= 0:
+                break
+            packet.time_base, packet.pts, packet.dts = Fraction(1, sound.rate), number * 2048 - delay, number * 2048 - delay
+            packet.duration, packet.stream = min(2048, left), stream
+            left -= 2048
+            out.mux(packet)
+    return path
+
+
 class Maker:
     """Makes the files one after another, and keeps going when one cannot be made: that is told, not hidden."""
 
@@ -196,7 +235,8 @@ class Maker:
         original = hashlib.sha256(sound.stored().tobytes()).hexdigest() if judge == "same" else ""
         told = (path.suffix == ".m4a" and judge == "aac" and name.startswith(("ffmpeg", "fdk"))
                 and len(sound.data) * 1000 % sound.rate == 0)  # an edit list counts in milliseconds
-        self.files.append(File(name, path, encoder, judge, original, len(sound.data) if told else -1))
+        self.files.append(File(name, path, encoder, judge, original, len(sound.data) if told else -1,
+                               original=sound.whole() if judge.startswith("he_aac") else None))
 
     def ffmpeg(self, name: str, codec: str, judge: str, sound: Music, **settings) -> None:
         self.add(name, f"FFmpeg, {codec}", judge, sound, lambda path: with_ffmpeg(path, codec, sound, **settings))
@@ -309,6 +349,10 @@ def make_everywhere(maker: Maker) -> None:
                          speakers=speakers, bit_rate=64000 * channels, options=exact)
     for ending in ("m4a", "aac"):
         maker.ffmpeg(f"ffmpeg_aac_noise.{ending}", "aac", "aac", mono, bit_rate=32000)
+    # In a file of frames Apple's encoder begins 5186 of them late: twice its 2112, and by what the upper half's filterbank adds.
+    short = music(44100, 2, 16, 2.5)
+    maker.add("ffmpeg_he_edits.m4a", "afconvert, in FFmpeg's own MP4 file", "he_aac", short,
+              lambda path: with_edits(path, OUTSIDE.with_name("apple") / "he_aac_adts.aac", short, 5186))
     if sys.platform == "win32":
         for rate in (96000, 192000):
             maker.ffmpeg(f"microsoft_aac_{rate // 1000}.m4a", "aac_mf", "aac", cd, bit_rate=rate)
@@ -399,14 +443,14 @@ def make_with_programs(maker: Maker) -> None:
 def make_high_efficiency(maker: Maker, cd: Music, whole: Music, round_: Music) -> None:
     """HE-AAC by Fraunhofer's encoder and libxaac's. Apple's files are kept (apple_files.py). A file says in one of three
     ways that it is HE-AAC, or not at all, and an ADTS file never does."""
-    one, low, slow = music(44100, 1, 16), music(32000, 2, 16), music(22050, 1, 16)
+    one, low, slow, longer = music(44100, 1, 16), music(32000, 2, 16), music(22050, 1, 16), music(44100, 2, 16, 30.0)
     for name, judge, sound, options in (
             ("he_24.m4a", "he_aac", low, ["-b", "24"]), ("he_48.m4a", "he_aac", cd, ["-b", "48"]),
             ("he_64.m4a", "he_aac", whole, ["-b", "64"]), ("he_80.aac", "he_aac", cd, ["-b", "80", "-f", "2"]),
             ("he_vbr.m4a", "he_aac", cd, ["-m", "2"]), ("he_48.aac", "he_aac", cd, ["-b", "48", "-f", "2"]),
             ("he_silent.m4a", "he_aac", cd, ["-b", "48", "-s", "0"]), ("he_behind.m4a", "he_aac", cd, ["-b", "48", "-s", "1"]),
             ("he_in_front.m4a", "he_aac", cd, ["-b", "48", "-s", "2"]), ("he_edits.m4a", "he_aac", cd, ["-b", "48", "-G", "1"]),
-            ("he_round.m4a", "he_aac", round_, ["-b", "160"]), ("he_round.aac", "he_aac", round_, ["-b", "160", "-f", "2"]),
+            ("he_longer.m4a", "he_aac", longer, ["-b", "48"]), ("he_round.m4a", "he_aac", round_, ["-b", "160"]), ("he_round.aac", "he_aac", round_, ["-b", "160", "-f", "2"]),
             ("he_mono.m4a", "he_aac_mono", one, ["-b", "24"]), ("he_mono.aac", "he_aac_mono", one, ["-b", "32", "-f", "2"]),
             ("he_mono_22k.m4a", "he_aac_mono", slow, ["-b", "16"]),
             ("he2_24.m4a", "he_aac_v2", cd, ["-b", "24"]), ("he2_32.aac", "he_aac_v2", whole, ["-b", "32", "-f", "2"])):
@@ -414,7 +458,7 @@ def make_high_efficiency(maker: Maker, cd: Music, whole: Music, round_: Music) -
         maker.program(f"fdk_{name}", judge, sound, "fdkaac", "-S", "-p", kind, *options, "-o", "OUT", "IN")
     for name, judge, sound, bits in (
             ("he_48", "he_aac", cd, 48000), ("he_64", "he_aac", whole, 64000), ("he_32", "he_aac", low, 32000),
-            ("he_round", "he_aac", round_, 192000), ("he_mono", "he_aac_mono", one, 32000), ("he2_32", "he_aac_v2", cd, 32000)):
+            ("he_longer", "he_aac", longer, 48000), ("he_round", "he_aac", round_, 192000), ("he_mono", "he_aac_mono", one, 32000), ("he2_32", "he_aac_v2", cd, 32000)):
         maker.program(f"xaac_{name}.aac", judge, sound, "xaacenc", "-ifile:IN", "-ofile:OUT",
                       f"-br:{bits}", f"-aot:{29 if judge == 'he_aac_v2' else 5}", "-adts:1")
 
@@ -448,7 +492,7 @@ def make_drawn(maker: Maker, program: Path) -> None:
         maker.problems.append(f"the drawn songs: {exc} {str(getattr(exc, 'stdout', ''))[-300:]}")
         return
     for name, about in songs.items():
-        sounds = [name.split(".")[0], name.split(".")[0] + "_rounded", *about.get("spoiled", [])]
+        sounds = [name.split(".")[0] + "_rounded", *about.get("spoiled", [])]
         if maker.only in name:
             maker.files.append(File(name, maker.folder / name, "drawn at random", "drawn", rate=about["rate"], packet=about["packet"],
                                     references=[maker.folder / f"{one}.raw" for one in sounds]))
@@ -513,7 +557,7 @@ def fetch_outside(maker: Maker) -> None:
         if all(found):
             maker.files.append(File(name, found[0], "outside", about["judge"], frames=about.get("frames", -1),
                                     md5=about.get("md5", ""), says=about.get("says", ""), gaps=about.get("gaps", []),
-                                    references=found[1:]))
+                                    references=found[1:], packet=about.get("packet", 0)))
 
 
 def make(folder: Path, only: str, program: Path) -> Maker:

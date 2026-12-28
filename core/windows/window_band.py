@@ -19,6 +19,7 @@ _HWND_NOTOPMOST = -2
 _SWP_NOSIZE = 0x0001
 _SWP_NOMOVE = 0x0002
 _SWP_NOACTIVATE = 0x0010
+_TRIES = 5
 
 
 def _user32():
@@ -43,8 +44,17 @@ def is_topmost(hwnd: int) -> bool:
 
 def set_topmost(hwnd: int, topmost: bool) -> bool:
     """Move the native window into the topmost band (at its top) or out of it (to the top of the normal band), with its
-    owned windows, as Windows moves them; never moved, resized or activated. True when Windows accepted it."""
+    owned windows, as Windows moves them; never moved, resized or activated. True when it is in that band afterwards.
+
+    Windows says yes and leaves the window where it was in about 6 of 100 requests while several programs order their
+    windows at once (28 Dec 2026); waiting does not bring the change, asking again does."""
     if sys.platform != "win32" or not hwnd:
         return False
     after = _HWND_TOPMOST if topmost else _HWND_NOTOPMOST
-    return bool(_user32().SetWindowPos(int(hwnd), after, 0, 0, 0, 0, _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE))
+    user32 = _user32()
+    for _ in range(_TRIES):
+        if not user32.SetWindowPos(int(hwnd), after, 0, 0, 0, 0, _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE):
+            return False
+        if is_topmost(hwnd) == topmost:
+            return True
+    return False

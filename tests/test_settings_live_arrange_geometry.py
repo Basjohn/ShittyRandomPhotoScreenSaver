@@ -228,7 +228,7 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
     m.monkeypatch.setattr(QGuiApplication, "screens", staticmethod(lambda: physical))
     settings = m.rig.manager
     for key, value in {"family_activation.visualizers": True, "spotify_visualizer.enabled": True,
-                       "spotify_visualizer.visualizers_enabled": True, "spotify_visualizer.mode": "spectrum",
+                       "spotify_visualizer.mode": "spectrum",
                        "spotify_visualizer.monitor": "ALL", "media.monitor": "ALL"}.items():
         settings.set(f"widgets.{key}", value)
     m.manager.look.take_snapshots()

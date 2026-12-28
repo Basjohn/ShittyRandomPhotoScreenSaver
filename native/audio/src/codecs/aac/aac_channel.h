@@ -35,6 +35,13 @@ struct AacWindows {
 // the other, 128 numbers each.
 class AacChannel {
 public:
+    struct Filter { // of TNS, over some of a block's lines
+        uint16_t from, size;
+        uint8_t order;
+        bool down;
+        double weights[12];
+    };
+
     enum Book : uint8_t { Empty = 0, Escape = 11, Reserved = 12, Noise = 13, Against = 14, With = 15 };
 
     // `shared`: the windows a pair has in common. False: damaged.
@@ -58,21 +65,14 @@ public:
     uint8_t books[8][kAacMostBands] = {};
     int16_t factors[8][kAacMostBands] = {}; // a scale factor, the loudness of noise, or a place between two speakers
     double spectrum[kAacFrames] = {};
+    std::vector<Filter> filters; // for shape()
 
 private:
-    struct Filter {
-        uint16_t from, size;
-        uint8_t order;
-        bool down;
-        double weights[12];
-    };
-
     bool readBooks(Bits &in);
     bool readFactors(Bits &in, int32_t first);
     bool readFilters(Bits &in, const AacBands &all);
     bool readSpectrum(Bits &in, const AacBands &all);
 
-    std::vector<Filter> filters_;
     struct {
         uint16_t at;
         uint8_t height;

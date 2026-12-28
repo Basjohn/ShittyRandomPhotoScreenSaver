@@ -685,7 +685,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     Returns the Gmail container widget.
     """
-    from ui.tabs.widgets_tab import NoWheelSlider
+    from ui.tabs.shared_styles import NoWheelSlider
 
     gmail_group = QGroupBox("Gmail Widget")
     style_group_box(gmail_group)

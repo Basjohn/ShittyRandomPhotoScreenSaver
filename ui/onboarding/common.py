@@ -144,6 +144,11 @@ class CheckList(OutlinedListWidget):
         self.setItemWidget(item, check)
         check.toggled.connect(lambda value: self._toggle_item(item, value))
 
+    def height_of_all_rows(self) -> int:
+        """What a list of one column needs to show its last row without scrolling."""
+        margins = self.contentsMargins()
+        return sum(self.sizeHintForRow(row) for row in range(self.count())) + margins.top() + margins.bottom()
+
     def _toggle_item(self, item, checked):
         control = self.itemWidget(item)
         if control is not None and not control.isEnabled():

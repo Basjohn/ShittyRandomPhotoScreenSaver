@@ -45,7 +45,7 @@ def test_what_the_course_says_of_a_body_is_where_the_field_took_it(kind):
 
 def test_the_course_forgets_only_what_no_lump_asks_and_no_number_of_it_grows():
     """A lump that set out long ago is where it was a moment ago, and a day of it is as fine for the shader as a minute."""
-    from rendering.gl_programs.extruded_bubble_ice_lumps import _lumps_of
+    from widgets.spotify_visualizer.extruded_bubble_ice_lumps import _lumps_of
 
     _along, _side, _deep, whole, pace, *_rest = _lumps_of((18.0, 8.0, 18.0))          # the longest way through the water
     slowest = 1.0 / pace.min()
@@ -64,7 +64,7 @@ def test_the_course_forgets_only_what_no_lump_asks_and_no_number_of_it_grows():
 @pytest.mark.parametrize("share, way", [(1.0, 1.0), (0.0, 0.0), (-1.0, -1.0)])
 def test_the_lumps_follow_their_own_share_of_drift(share, way):
     from tests.test_extruded_bubble_ice_scene import _voyage
-    from rendering.gl_programs.extruded_bubble_ice_lumps import LumpsUnderWay
+    from widgets.spotify_visualizer.extruded_bubble_ice_lumps import LumpsUnderWay
 
     def aside(made, _there):
         lumps = [LumpsUnderWay((18.0, 0.78 * 8.0, 0.0), 1.0, all_of_them=True).at(made._travel, course)[0][0] for course in (None, made._course)]
@@ -147,7 +147,7 @@ def test_a_soft_tail_leans_as_its_dust_does():
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 @pytest.mark.parametrize("kind", ("right", "wander", "swirl_ccw"))
 def test_drawn_a_drifting_lump_is_where_the_bubbles_take_it_to_be(drawn, monkeypatch, kind):
-    from rendering.gl_programs import extruded_bubble_ice_lumps as ice
+    from widgets.spotify_visualizer import extruded_bubble_ice_lumps as ice
     from tests import test_extruded_bubble_ice_scene as scene
 
     here, without = [], []
