@@ -260,7 +260,7 @@ def test_the_overlays_apply_publishes_every_option_not_only_the_display_style(tw
     heard: list = []
     admit_double(manager, SimpleNamespace(
         is_retired=False, controller=SimpleNamespace(mode_id=_two_modes()[0]),
-        set_expanded_display_style=lambda style: heard.append(style) or True), manager.displays[0])
+        full_display=SimpleNamespace(set_expanded_display_style=lambda style: heard.append(style) or True)), manager.displays[0])
     size = int(require_canonical_default("widgets.spotify_visualizer.fullscreen_overlays.font_size"))
     settings_manager.set("widgets.spotify_visualizer.fullscreen_overlays.font_size", size + 6)
     scene = manager.displays[0].runtime.scene_controller
@@ -283,7 +283,7 @@ def test_the_routes_overlay_publish_runs_only_when_the_shared_slice_changed(two_
     manager = two_displays
     admit_double(manager, SimpleNamespace(
         is_retired=False, controller=SimpleNamespace(mode_id=_two_modes()[0]),
-        set_expanded_display_style=lambda _style: True), manager.displays[0])
+        full_display=SimpleNamespace(set_expanded_display_style=lambda _style: True)), manager.displays[0])
     published: list = []
     real = manager.expanded_overlays.publish
     manager.expanded_overlays.publish = lambda: published.append(1) or real()
