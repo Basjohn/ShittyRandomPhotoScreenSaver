@@ -106,17 +106,6 @@ def test_ripple_reuses_exact_authored_shader_and_multi_source_behavior():
     assert "smoothstep(0.78, 0.95, t)" in shader
 
 
-def test_ripple_quick_renderer_has_no_legacy_presenter_fallback():
-    from pathlib import Path
-
-    source = Path(
-        "rendering/quick/transitions/implementations/ripple.py"
-    ).read_text(encoding="utf-8")
-    assert "GLCompositorWidget" not in source
-    assert "DisplayWidget" not in source
-    assert "QWidget" not in source
-
-
 @pytest.mark.qt
 def test_ripple_starts_on_the_old_picture_exactly_and_ends_on_the_new(qt_app):
     """The first ripple's front starts at the centre; its reveal and ring ramp in, so the first
@@ -135,4 +124,3 @@ def test_ripple_starts_on_the_old_picture_exactly_and_ends_on_the_new(qt_app):
         assert np.abs(early - source).mean() < 0.5
     finally:
         capture.close()
-

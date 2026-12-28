@@ -4,6 +4,7 @@ A source test cannot catch 'Cannot assign to non-existent property wrapMode';
 load the real file through the same QQmlComponent path as QuickSceneFactory.
 """
 from __future__ import annotations
+from tests._pointer_cues import assert_clickable_parts_show_the_hand
 from tests._invisible_windows import keep_off_screen  # real but never on screen
 
 from pathlib import Path
@@ -248,6 +249,7 @@ def test_f3_feed_grid_uses_local_artwork_and_geometry_visible_admission(qt_app, 
         first = visual(root, "feedGridArtwork0")
         frame = visual(root, "feedGridArtworkFrame0")
         assert first is not None and frame is not None
+        assert_clickable_parts_show_the_hand(root)
         assert frame.isVisible()
         assert Path(QUrl(first.property("source")).toLocalFile()) == files[0]
         root.setHeight(620.0)  # All three image-capable rows visible; third art is missing.

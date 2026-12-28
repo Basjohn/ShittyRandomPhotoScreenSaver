@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 from core.settings.default_contract import require_canonical_default
+from tests._pointer_cues import assert_clickable_parts_show_the_hand
 from tests._invisible_windows import keep_off_screen  # real but never on screen
 from PySide6.QtCore import QObject, QSize, QUrl
 from PySide6.QtGui import QColor
@@ -701,6 +702,7 @@ def test_real_gmail_runtime_drives_registered_scene_host_actions_and_state_in_pl
 
         _run_runtime_task(manager.pop("gmail_startup_cache"))
         qt_app.processEvents()
+        assert_clickable_parts_show_the_hand(item)
         first_row = _find_visual_item(item, "gmailMessageRow_0")
         assert first_row is not None
         assert model.viewState == "ready"

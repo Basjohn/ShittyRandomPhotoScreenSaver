@@ -1,4 +1,5 @@
 from __future__ import annotations
+from tests._pointer_cues import assert_clickable_parts_show_the_hand
 from tests._invisible_windows import keep_off_screen  # real but never on screen
 
 from dataclasses import replace
@@ -614,6 +615,7 @@ def test_friend_pulse_qml_builds_centered_dynamic_avatar_grid(qt_app) -> None:
         QMetaObject.invokeMethod(grid, "forceLayout")
         qt_app.processEvents()
         assert int(grid.property("count")) == 3
+        assert_clickable_parts_show_the_hand(item)
         tiles = {
             name: _find_visual_item(item, name)
             for name in (

@@ -71,10 +71,11 @@ exceptions and the review: [Test Durability](Guides/Test_Durability.md), [Guardr
 ## 1.2 Qt delivery and painted geometry
 
 A green geometry or source suite does not show which MouseArea takes a click or what is painted. Input is proved with
-real press and release events in a `QQuickWindow`, geometry with the painted rectangles after the shared presentation
-scale (never a QML source literal or a logical-gap assertion), QML warnings by capturing real construction. Source-only
-checks cannot certify signal delivery, pointer grabs, lifetime, rendering or drag latency. Screen pixels, DPI on real
-hardware, OS mouse routing and two real displays need a bounded physical check when that seam changes.
+real press and release events in a `QQuickWindow` (a card's hand pointer: `tests/_pointer_cues.py`), geometry with the
+painted rectangles after the shared presentation scale (never a QML source literal or a logical-gap assertion), QML
+warnings by capturing real construction. Source-only checks cannot certify signal delivery, pointer grabs, lifetime,
+rendering or drag latency. Screen pixels, DPI on real hardware, OS mouse routing and two real displays need a bounded
+physical check when that seam changes.
 
 ## Shared paint/Edit parity acceptance
 
@@ -454,10 +455,10 @@ Names are under `tests/`. A `*` stands for a family.
 | Resources, qrc, builds, GitHub remote | `test_qt_resource_assets.py`, `test_widget_theme_link_and_asset_contract.py`, `test_qrc_regeneration.py`, `test_build_runner_cancellation.py`, `test_github_remote_build.py`, `test_earlier_build.py`, `test_build_linux_declarations.py`, `test_build_closeout_contract.py`, `test_frozen_build_audit.py`, `test_nuitka_worker_qt_plugin.py`, `test_audio_module_build.py`, `test_clock_timezone_resolution.py` |
 | Edit input and painted geometry | `test_qtquick_edit_pointer_delivery.py`, `test_qtquick_reddit_presentation.py` |
 | Shared paint/Edit parity | `test_qtquick_child_mapped_geometry.py`, `test_live_normalization_role_lifetime_contract.py`, `test_custom_layout_guides_contract.py`, `test_qtquick_other_family_owner_save_reopen.py`, `test_qtquick_media_presentation.py`, `test_column_rails_contract.py`, `test_qtquick_gmail_presentation.py`, `test_qtquick_custom_layout_owner.py`, `test_qtquick_normal_runtime_publication_churn.py`, `test_system_stats_reflow_contract.py`, `test_qml_reflow_loop_contract.py` |
-| Child geometry and owner lifecycle | `test_qtquick_child_persist_floor_regression.py`, `test_qtquick_edit_noop_publication.py`, `test_qtquick_reddit_child_committed_reopen_scene.py`, `test_qtquick_achievement_pulse_presentation.py`, `test_reddit_spacing_contract.py`, `test_qtquick_input_controller.py`, `test_media_content_extent_contract.py`, `test_qtquick_child_edit_off_dependency_contract.py`, `test_quick_child_paint_containment_contract.py`, `test_qtquick_clock_presentation.py`, `test_clock_applied_edit_transform_contract.py` |
+| Child geometry and owner lifecycle | `test_qtquick_child_persist_floor_regression.py`, `test_qtquick_edit_noop_publication.py`, `test_qtquick_reddit_child_committed_reopen_scene.py`, `test_qtquick_achievement_pulse_presentation.py`, `test_qtquick_input_controller.py`, `test_media_content_extent_contract.py`, `test_qtquick_child_edit_off_dependency_contract.py`, `test_quick_child_paint_containment_contract.py`, `test_qtquick_clock_presentation.py`, `test_clock_applied_edit_transform_contract.py` |
 | CUSTOM, resize normalization, slots, child lock | `test_qtquick_resize_normalization.py`, `test_widget_auto_shrink.py`, `test_qtquick_family_size_policy.py`, `test_qtquick_geometry_resolver.py`, `test_qtquick_custom_layout_overlay.py`, `test_qtquick_child_lock_scene.py`, `test_qtquick_friend_pulse_presentation.py`, `test_layout_slots.py`, `test_layout_slot_previews.py` |
 | Guided Setup | `test_onboarding_flow.py` |
-| Settings, defaults and migrations | `test_defaults_schema_authority.py`, `test_storage_paths.py`, `test_settings_manager.py`, `test_settings_one_declaration.py`, `test_settings_bucket_tree.py`, `test_settings_preparation.py`, `test_settings_percent_slider_round_trip.py`, `test_display_tab.py`, `test_window_motion_settings.py`, `test_settings_live_arrange_geometry.py`, `test_border_choice_input_compat.py` |
+| Settings, defaults and migrations | `test_defaults_schema_authority.py`, `test_storage_paths.py`, `test_settings_manager.py`, `test_settings_one_declaration.py`, `test_settings_bucket_tree.py`, `test_settings_preparation.py`, `test_settings_percent_slider_round_trip.py`, `test_settings_slider_commit_contract.py`, `test_display_tab.py`, `test_window_motion_settings.py`, `test_settings_live_arrange_geometry.py`, `test_border_choice_input_compat.py` |
 | Appearance, Widget and Settings themes | `test_settings_live_theme_l4.py`, `test_settings_live_theme_dialog_l4.py`, `test_appearance_selection.py`, `test_appearance_conversion.py`, `test_settings_undo_store_steps.py`, `test_settings_theme_input_compat.py`, `test_widget_theme_input_compat.py`, `test_widget_theme_no_material_contract.py`, `test_widget_theme_surface_material.py`, `test_surface_materials.py`, `test_ship_theme.py` |
 | Theme Studio | `test_theme_studio_*.py` |
 | Settings window motion and end of process | `test_settings_window_motion.py`, `test_window_motion_slide_path.py`, `test_window_edge_see_through_corners.py`, `test_process_end.py` |
@@ -479,6 +480,8 @@ Names are under `tests/`. A `*` stands for a family.
 | Studios (shared shell, pages, jobs) | `test_studio_*.py`, `test_visualizer_studio_parity.py`, `test_waveform_studio_*.py` |
 | Fullscreen and Expanded Visualizer | `test_visualizer_expansion_*.py`, `test_expanded_display_style_switch.py`, `test_expanded_visualizer_covered_crossfade.py` |
 | Transitions | `test_qtquick_*transition*.py`, `test_qtquick_glass_shatter.py`, `test_qtquick_tile_departure.py`, `test_qtquick_glass_layers.py`, `test_qtquick_block_spins_edge_glass.py`, `test_transition_direction_labels.py`, `test_transition_warmup.py`, `test_transition_settings_spec.py`, `test_tendril_retirement.py`, `test_qtquick_beam.py`, `test_qtquick_cube_turn.py`, `test_qtquick_liquid_lens.py`, `test_qtquick_membrane.py`, `test_qtquick_surface_tension.py`, `test_qtquick_chromatic_shear.py`, `test_qtquick_depth_cascade.py`, `test_qtquick_capillary_bloom.py`, `test_qtquick_edge_bloom.py`, `test_qtquick_vhs.py`, `test_qtquick_volumetric_dissolve.py`, `test_qtquick_jigsaw.py`, `test_qtquick_disintegrate.py`, `test_qtquick_page_curl.py`, `test_qtquick_blinds_slats.py`, `test_qtquick_crumble_volume.py`, `test_qtquick_melt_surface.py`, `test_qtquick_organic_transition_renderers.py`, `test_refraction.py`, `test_sheet_fold.py`, `test_meniscus_field.py`, `test_spectral.py`, `test_depth_cards.py`, `test_propagation_field.py`, `test_photo_colour.py`, `test_release_media_transition_loop.py` |
+| Artwork (fades, frames, an offline friend without colour) | `test_qtquick_artwork_fade_contract.py`, `test_qtquick_artwork_frame_containment.py` |
+| Gmail's REST client | `test_gmail_client.py` |
 | System audio and Media services | `test_core_audio_callback_native_probe.py`, `test_audio_shared_source.py`, `test_audio_event_qt_bridge.py`, `test_audio_event_session.py`, `test_system_mute_runtime.py`, `test_media_generation_recreation.py` |
 | SMP (player, sound) | `test_smp_*.py`, `test_admin_drops.py` |
 | The app's own two sounds | `test_app_sounds.py`, `test_smp_no_sound_here.py`, `test_application_kernel.py` |
