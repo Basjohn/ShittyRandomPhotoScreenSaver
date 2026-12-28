@@ -137,7 +137,9 @@ below.
   test is gone. The lead checks each and cuts in batches; a guard with a story behind it (`Docs/Historical_Bugs/`)
   stays. Already suspected: `test_startup_desktop_qpixmap_exception_has_one_production_callsite`,
   `test_runtime_is_a_narrow_qobject_owner_with_queued_window_retirement` (both read source text),
-  `test_native_record_identity.py` (3.5 minutes alone), `tools/ordinary_widget_resize_capture.py`.
+  `test_native_record_identity.py` (3.5 minutes alone), `tools/ordinary_widget_resize_capture.py`,
+  `test_a_worker_paced_session_in_the_worker_process_for_every_mode` (28 Dec: two modes missed its pace beside other
+  runs, none alone).
 - [ ] <a id="widget-specs"></a>**5b. The ordinary widgets get a settings spec, and a tick writes one value.** The chain,
   the frozen values and the one writer serve every setting; the one declaration (rule 6 of the [Settings
   architecture](../Architecture/Settings_Architecture.md)) covers only the Visualizer (996 of 2,030 defaults) and 3D
