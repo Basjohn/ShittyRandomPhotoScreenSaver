@@ -2158,7 +2158,7 @@ class ScreensaverEngine(QObject):
     def _image_on_display(self, screen_index: int) -> Optional[ImageMetadata]:
         """The image currently shown on one display (per-display history first)."""
         history = self._display_image_history
-        return (history[-1].get(int(screen_index)) if history else None) or self._current_image
+        return history[-1].get(int(screen_index)) if history else self._current_image
 
     def _on_ban_image_requested(self, screen_index: int) -> None:
         """Persistent context action. Advance through the existing image transaction."""

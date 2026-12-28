@@ -447,7 +447,7 @@ class DisplayManager(QObject):
         try:
             self.visualizer_admission.admit(pending_displays)
         except Exception:
-            logger.exception("[SPOTIFY_VIS] No Visualizer could be built; the displays start without one")
+            logger.exception("[SPOTIFY_VIS] The Visualizer's start failed; the displays start all the same")
         if self._desktop_startup_crossfade_enabled:     # a run's first generation; a replacement's displays show at once
             self.startup_reveal.seed_from_desktop(pending_displays)
         self.startup_reveal.prime()

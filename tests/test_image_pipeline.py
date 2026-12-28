@@ -629,13 +629,14 @@ def test_what_a_display_showed_is_kept_by_its_screen_and_shown_there_again(monke
     from engine.screensaver_engine import ScreensaverEngine
 
     left, right = (SimpleNamespace(local_path=rf"C:\\wall\\{name}.jpg", url=None) for name in ("left", "right"))
-    engine = SimpleNamespace(_display_image_history=[], _current_image=None)
-    pipeline._record_display_history(engine, [SimpleNamespace(screen_index=1), SimpleNamespace(screen_index=2)], [left, right])
+    engine = SimpleNamespace(_display_image_history=[], _current_image=left)
+    two = [SimpleNamespace(screen_index=1), SimpleNamespace(screen_index=2)]
+    pipeline._record_display_history(engine, two, [left, right], {0, 1})
     assert [ScreensaverEngine._image_on_display(engine, screen) for screen in (0, 1, 2)] == [None, left, right]
 
     asked, tasks = [], []
     manager = SimpleNamespace(snapshot_processing_descriptors=lambda: tuple(
-        SimpleNamespace(screen_index=screen) for screen in (0, 2, 1)))              # a monitor came, and the order changed
+        SimpleNamespace(screen_index=screen) for screen in (2, 1, 0)))              # a monitor came, and the order changed
     monkeypatch.setattr(pipeline, "_snapshot_display_processing_targets", lambda _manager: _manager.snapshot_processing_descriptors())
     monkeypatch.setattr(pipeline, "image_processing_authority_available", lambda _engine: True)
     monkeypatch.setattr(pipeline, "_get_display_quality_settings", lambda _engine: ("lanczos", False))
@@ -645,7 +646,18 @@ def test_what_a_display_showed_is_kept_by_its_screen_and_shown_there_again(monke
     engine.thread_manager = SimpleNamespace(submit_compute_task=lambda task, **_how: tasks.append(task))
     assert load_and_display_image_async_with_metas(engine, engine._display_image_history[-1])
     tasks[0]()
-    assert asked == [[left, right, left]] and list(engine._display_image_history[-1]) == [1, 2]
+    assert asked == [[right, left, left]]           # the one that came gets the first one's, and has it from now on
+    assert [ScreensaverEngine._image_on_display(engine, screen) for screen in (0, 1, 2)] == [left, left, right]
+
+
+def test_a_display_whose_picture_failed_keeps_the_one_it_shows():
+    from engine import image_pipeline as pipeline
+
+    engine = SimpleNamespace(_display_image_history=[])
+    three = [SimpleNamespace(screen_index=screen) for screen in (0, 1, 2)]
+    pipeline._record_display_history(engine, three, ["a", "b", "never shown"], {0, 1})
+    pipeline._record_display_history(engine, three, ["c", "broken", "d"], {0, 2})
+    assert engine._display_image_history == [{0: "a", 1: "b"}, {0: "c", 1: "b", 2: "d"}]
 
 
 def test_normal_async_worker_authority_failure_does_not_advance_retry_queue(monkeypatch):

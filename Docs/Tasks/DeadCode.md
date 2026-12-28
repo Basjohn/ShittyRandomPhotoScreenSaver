@@ -66,7 +66,7 @@ below.
 - [x] <a id="manager-audit"></a>**After box 5, once: `engine/display_manager.py` read whole** by the auditor of complex
   work (operator, 28 Dec). It found six faults that one display of several brings on the others, or that need three
   displays; all are mended (`tests/test_display_faults.py`, each broken once to see its test fail). The displays' end
-  was right. Report: `.artifacts/handover/audits_20261228/agent-a6c121c1fc29a891c/handover/REPORT.md`.
+  was right.
 - [ ] <a id="after-the-manager"></a>**What that audit found needless, in this order:**
   1. The Visualizer's record (`_quick_visualizer_owner`, `_quick_visualizer_unit`) moves from the manager into
      `engine/visualizer_admission.py`, its only writer, under public names. 58 of the 239 reads of the manager's private

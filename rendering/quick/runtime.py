@@ -115,6 +115,24 @@ class QuickDisplayRuntime(QObject):
             screen=screen,
             policy=window_policy,
         )
+        try:
+            self._build(scene_factory, interaction_mode_enabled, ctrl_state_publisher, custom_layout_active_provider,
+                        widget_runtime_manager)
+        except BaseException:
+            self.abandon()
+            raise
+
+    def abandon(self) -> None:
+        """This display could not be finished, and nobody will retire it. Qt ends its window on this thread; left to
+        Python's collector it would end on whichever thread that runs (R-318)."""
+        self._window.queue_close()
+        self._window.deleteLater()
+
+    def _build(self, scene_factory: QuickSceneFactory, interaction_mode_enabled: bool,
+               ctrl_state_publisher: Callable[[bool], None] | None,
+               custom_layout_active_provider: Callable[[], bool] | None,
+               widget_runtime_manager: WidgetRuntimeManager | None) -> None:
+        """Everything behind the window, in the order in which the parts need each other."""
         self._display_identity = self._window.display_identity
         self._binding_loss: QuickDisplayBindingLoss | None = None
         self._input: QuickInputController | None = QuickInputController(

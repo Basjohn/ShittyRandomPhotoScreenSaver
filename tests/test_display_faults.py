@@ -3,6 +3,7 @@ stand in for several). No window is shown."""
 from __future__ import annotations
 
 import gc
+import importlib
 from itertools import count as counted
 from types import SimpleNamespace
 import weakref
@@ -10,10 +11,12 @@ import weakref
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtGui import QGuiApplication
+from shiboken6 import isValid
 
 from core.threading.manager import ThreadManager
 from engine import display_manager as module
 from engine.displays_look import DisplaysLook
+from engine.layout_slot_previews import LayoutSlotPreviews
 from rendering.quick.display_unit import QuickDisplayUnit
 from rendering.quick.window import QuickDisplayWindow
 
@@ -142,8 +145,8 @@ def test_a_display_that_cannot_be_finished_leaves_nothing_behind(displays_on, sh
         return then_refuse
 
     monkeypatch.setattr(module, "create_quick_display_unit", remember)
-    if fails_in == "its connections":
-        monkeypatch.setattr(module, "connect_display", failing(module.connect_display, lambda _m, unit, _g: unit.screen_index))
+    if fails_in == "its connections":                   # half of them made
+        monkeypatch.setattr(LayoutSlotPreviews, "attach", failing(LayoutSlotPreviews.attach, lambda _slots, unit: unit.screen_index))
     elif fails_in == "its cards":
         monkeypatch.setattr(QuickDisplayUnit, "bind_families", failing(QuickDisplayUnit.bind_families,
                                                                        lambda unit: unit.screen_index))
@@ -156,11 +159,36 @@ def test_a_display_that_cannot_be_finished_leaves_nothing_behind(displays_on, sh
         assert list(manager._retiring_quick_units) == [1]       # the end of these displays waits for it
         _settle()
         assert not manager._retiring_quick_units and len(_windows(manager)) == 1
-        assert built[0]() is not None and built[1]() is None
+        assert isValid(built[0]()) and not (built[1]() and isValid(built[1]()))     # pytest's log may hold its shell
         manager.cleanup()
         manager.retire_runtime()
         _settle(200)
         assert _windows(manager) == []
+    finally:
+        gc.enable()
+
+
+@pytest.mark.parametrize("part", ["runtime.QuickTransitionController", "display_unit.QuickDisplayPresenter"])
+def test_a_display_that_fails_while_it_is_put_together_leaves_no_window(displays_on, shows, monkeypatch, part) -> None:
+    """Nobody has it yet, so nobody could retire it."""
+    file, name = part.split(".")
+    place = importlib.import_module(f"rendering.quick.{file}")
+    real, made = getattr(place, name), []
+
+    def second_refuses(*args, **kwargs):
+        made.append(True)
+        if len(made) == 2:
+            raise RuntimeError("this display cannot be put together")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(place, name, second_refuses)
+    gc.disable()
+    try:
+        manager = displays_on(2)
+        assert manager.initialize_displays() == 1
+        assert manager._quick_ctrl_coordinator.listener_count == 1 and not manager._retiring_quick_units
+        _settle()
+        assert len(_windows(manager)) == 1
     finally:
         gc.enable()
 

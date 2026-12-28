@@ -487,7 +487,12 @@ def create_quick_display_unit(
         ctrl_key,
         runtime.input_controller.set_shared_ctrl_held,
     )
-    presenter = QuickDisplayPresenter(runtime, adapters=adapters)
+    try:
+        presenter = QuickDisplayPresenter(runtime, adapters=adapters)
+    except BaseException:
+        ctrl_coordinator.forget(ctrl_key)
+        runtime.abandon()
+        raise
     return QuickDisplayUnit(
         runtime=runtime,
         presenter=presenter,
