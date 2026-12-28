@@ -314,6 +314,40 @@ def _words_on_glass(colors, native, ring):
     colors["@text.halo"] = Rgba(pole, pole, pole, round(255 * ring) if lost else 0)
 
 
+def _carried_by_a_shadow(edge, ink):
+    """The focus edge where a tight shadow of the pole opposite to ``ink`` carries it: ``edge`` if that shadow can."""
+    return edge if edge.a and _is_light_ink(edge) == _is_light_ink(ink) else ink
+
+
+# What a push button of Settings can be filled with where the keyboard stands on it, and the ink on it: the sidebar's
+# pages, and every other one; at rest and chosen.
+_PILL = (*_CONTENT, "navigation.subtab.surface")
+FOCUS_GROUNDS = {
+    ("page", False): ("navigation.tab.text", ((*_SIDEBAR, "navigation.tab.surface"),)),
+    ("page", True): ("navigation.tab.selected_text", ((*_SIDEBAR, "navigation.tab.selected_surface"),)),
+    ("button", False): ("control.button.text", (
+        *((*parent, "control.button.surface") for parent in (_CONTENT, _GROUP, _SUBSECTION, _SIDEBAR)), _PILL,
+        (*_GROUP, "control.mode.surface"), (*_SUBSECTION, "control.mode.surface"),
+        (*_GROUP, "control.setup_action.surface"), (*_CONTENT, "about.card.surface", "about.link.surface"))),
+    ("button", True): ("navigation.subtab.text", (
+        (*_CONTENT, "navigation.subtab.selected_surface"), (*_GROUP, "control.mode.checked_surface"),
+        (*_SUBSECTION, "control.mode.checked_surface"))),
+}
+
+
+def focus_edge(colors, native, kind, chosen):
+    """(the edge of keyboard focus on a push button, the tight shadow around it) on the composed ``colors``: the look the
+    window's buttons have. Asked for when the keyboard first comes to such a button."""
+    ink, stacks = FOCUS_GROUNDS[kind, chosen]
+    fills = [(_surface(native, colors, stack, desktop), TITLEBAR_STROKE_FLOOR) for stack in stacks for desktop in (0, 255)]
+    edge, clear = colors["control.mode.checked_border"], Rgba(0, 0, 0, 0)
+    seen = _correct_ink(edge, fills, state_ink=True)
+    if min(contrast_ratio(composite_over(seen, fill), fill) for fill, _floor in fills) >= TITLEBAR_STROKE_FLOOR:
+        return seen, clear
+    pole = 0 if _is_light_ink(colors[ink]) else 255
+    return _carried_by_a_shadow(edge, colors[ink]), Rgba(pole, pole, pole)
+
+
 def _titlebar_buttons(colors, native):
     ink = colors["window.titlebar.text"]
     bare = _worst_contrast(native, colors, ink, colors["window.titlebar.button.surface"])
@@ -324,7 +358,7 @@ def _titlebar_buttons(colors, native):
     # Keyboard focus: the edge the theme's choices and switches draw. Where the shadow has to carry it, it is one the
     # shadow can carry; elsewhere it is held to the strokes' floor on the glass itself.
     if bare < TITLEBAR_STROKE_FLOOR:
-        colors["@titlebar.button.focus"] = edge if edge.a and _is_light_ink(edge) == _is_light_ink(ink) else ink
+        colors["@titlebar.button.focus"] = _carried_by_a_shadow(edge, ink)
     else:
         fills = [(composite_over(colors["window.titlebar.button.surface"], _surface(native, colors, _SHELL, desktop)),
                   TITLEBAR_STROKE_FLOOR) for desktop in (0, 255)]

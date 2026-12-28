@@ -17,6 +17,7 @@ from core.threading.manager import ThreadManager
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.settings_theme_spec import SettingsThemeSpec
 from ui.widgets import control_shadow
+from ui.widgets.keyboard_focus import show_keyboard_focus
 
 logger = get_logger(__name__)
 
@@ -57,6 +58,7 @@ def _popup_body(window: QDialog, theme: SettingsThemeSpec, *, fill: str = "popup
     blur, right, down = cast.blur_radius, cast.offset_x, cast.offset_y
     layout.setContentsMargins(*(_shadow_room(reach) for reach in (blur - right, blur - down, blur + right, blur + down)))
     layout.addWidget(body)
+    show_keyboard_focus(window)
     return body
 
 

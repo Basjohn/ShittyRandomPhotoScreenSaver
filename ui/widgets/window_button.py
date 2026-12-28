@@ -88,6 +88,27 @@ def fill_role(kind: str, *, over: bool, pressed: bool) -> str:
     return "window.titlebar.button." + ("pressed" if pressed else "hover" if over else "surface")
 
 
+def paint_focus_edge(painter: QPainter, body: QRectF, radius: float, dots: float, color: QColor, halo: QColor) -> None:
+    """The edge of keyboard focus inside ``body``; all in device pixels, ``dots`` of them to a logical one."""
+    line = round(_FOCUS * dots)
+    inset = round(_FOCUS_INSET * dots) + line / 2
+    edge = QPainterPath()
+    edge.addRoundedRect(body.adjusted(inset, inset, -inset, -inset), radius, radius)
+    _strokes(painter, edge, line, dots, color, halo)
+
+
+def into_device_pixels(painter: QPainter, body: QRectF) -> tuple[float, QRectF]:
+    """From here on ``painter`` counts in device pixels. How many make a logical one, and the whole ones inside ``body``:
+    no edge drawn along them is half of one or cut off."""
+    logical = painter.deviceTransform()
+    dots = logical.m11()
+    x, y = math.ceil(logical.dx() + body.x() * dots - .01), math.ceil(logical.dy() + body.y() * dots - .01)
+    wide = math.floor(logical.dx() + body.right() * dots + .01) - x
+    high = math.floor(logical.dy() + body.bottom() * dots + .01) - y
+    painter.setWorldTransform(QTransform.fromScale(1 / dots, 1 / dots).translate(-logical.dx(), -logical.dy()), True)
+    return dots, QRectF(x, y, wide, high)
+
+
 def paint_window_button(painter: QPainter, width: float, height: float, kind: str, *, over: bool = False,
                         pressed: bool = False, focused: bool = False, restores: bool = False,
                         on_glass: bool = True) -> None:
@@ -100,13 +121,8 @@ def paint_window_button(painter: QPainter, width: float, height: float, kind: st
 
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    # Everything below is in device pixels: the whole ones inside the button, so that no edge is half of one or cut off.
-    logical = painter.deviceTransform()
-    dots = logical.m11()
-    x, y = math.ceil(logical.dx() - .01), math.ceil(logical.dy() - .01)
-    wide = math.floor(logical.dx() + width * dots + .01) - x
-    high = math.floor(logical.dy() + height * dots + .01) - y
-    painter.setWorldTransform(QTransform.fromScale(1 / dots, 1 / dots).translate(-logical.dx(), -logical.dy()), True)
+    dots, whole = into_device_pixels(painter, QRectF(0, 0, width, height))
+    x, y, wide, high = (int(part) for part in whole.getRect())
     fill, halo = theme.color(fill_role(kind, over=over, pressed=pressed)).as_tuple(), look("halo")
     if not on_glass:
         halo.setAlpha(0)
@@ -128,12 +144,8 @@ def paint_window_button(painter: QPainter, width: float, height: float, kind: st
         _strokes(painter, strokes.translated(offset), stroke, dots, QColor(*cast.color.as_tuple()), halo)
     _strokes(painter, strokes, stroke, dots, look("text"), halo)
     if focused:
-        line = round(_FOCUS * dots)
-        inset = round(_FOCUS_INSET * dots) + line / 2
-        radius = max(0.0, (settings_corner_radius(4, 10) - 1) * dots)
-        edge = QPainterPath()
-        edge.addRoundedRect(QRectF(x, y, wide, high).adjusted(inset, inset, -inset, -inset), radius, radius)
-        _strokes(painter, edge, line, dots, look("focus"), look("halo"))
+        paint_focus_edge(painter, whole, max(0.0, (settings_corner_radius(4, 10) - 1) * dots), dots, look("focus"),
+                         look("halo"))
     painter.restore()
 
 
@@ -162,4 +174,5 @@ class WindowButton(QPushButton):
         painter.end()
 
 
-__all__ = ["WindowButton", "fill_role", "material_box", "paint_window_button"]
+__all__ = ["WindowButton", "fill_role", "into_device_pixels", "material_box", "paint_focus_edge",
+           "paint_window_button"]

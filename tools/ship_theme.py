@@ -25,13 +25,15 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+from tools.showcase_match import oklab  # noqa: E402
 from tools.theme_legibility import settings_material_base, theme_legibility  # noqa: E402
 from ui.appearance_catalog import SHIPPED_ID_PREFIX, appearance_filename, plain_name, shipped_appearance_id  # noqa: E402
 from ui.appearance_projection import project_appearance  # noqa: E402
 from ui.appearance_theme import AppearanceTheme, ThemeFileError, load_appearance_file, save_appearance_file  # noqa: E402
-from ui.settings_surface_composition import SETTINGS_SHADOW_STACKS  # noqa: E402
+from ui.settings_surface_composition import FIELD_STACKS, SETTINGS_SHADOW_STACKS  # noqa: E402
 from ui.settings_theme_spec import Rgba, SettingsThemeSpec, material_tag, strip_material_tag  # noqa: E402
-from ui.theme_semantics import composite_over, relative_luminance, settings_theme_is_light  # noqa: E402
+from ui.theme_semantics import (  # noqa: E402
+    composite_over, contrast_ratio, relative_luminance, settings_theme_is_light)
 
 STYLE_TAG = re.compile(r"\S \[(Single|Two-Tone|Three-Tone|Complex)\]$")
 #: Windows whose material decides what their text is read against, whatever the desktop shows.
@@ -54,6 +56,19 @@ _BRIGHT = Rgba(150, 150, 150, 255)
 #: The hard shadows, of controls and panels; words and the blurred one of a popup are thinner than their strength says.
 _HARD_SHADOWS = ("button.pill", "input.spin_combo", "navigation.tab", "bucket.closed", "bucket.open", "panel.group", "shell.panel")
 _PAGE = ("window.dialog_glass", "content.surface")
+#: What is chosen among its neighbours: its fill, theirs, and where they stand. The pills also stand in the window that picks
+#: the wallpaper pools, whose body is solid.
+_CHOICES = (("navigation.tab.selected_surface", "navigation.tab.surface", ("window.dialog_glass", "navigation.sidebar.surface")),
+            ("navigation.subtab.selected_surface", "navigation.subtab.surface", _PAGE),
+            ("navigation.subtab.selected_surface", "navigation.subtab.surface", None))
+#: How far the chosen fill is from the others in Oklab, over a white, a black and a coloured desktop. A tenth is the aim; a
+#: chosen page must also carry its words at 4.5:1 over all three, which leaves the hardest themes a little over this.
+CHOICE_STEP = 0.08
+_CHOICE_DESKTOPS = {"white": Rgba(255, 255, 255, 255), "black": Rgba(0, 0, 0, 255), "blue": Rgba(40, 110, 200, 255)}
+#: The dots of a field that is pointed at, has the focus or is pressed, on every fill it has then: WCAG's least for things
+#: that are not text, which the resting dot has by ``_readable_steppers``.
+DOT_CONTRAST = 3.0
+_FIELD_FILLS = ("control.input.surface", "control.input.hover_surface", "control.input.focus_surface")
 
 
 class ShipRefusal(ValueError):
@@ -128,11 +143,37 @@ def shadow_faults(window: SettingsThemeSpec) -> list[str]:
     return faults
 
 
+def choice_step(window: SettingsThemeSpec, chosen: str, other: str, stack: tuple[str, ...] | None, desktop: Rgba) -> float:
+    """How far apart the fills ``chosen`` and ``other`` look on ``stack`` (None: a popup's solid body) over ``desktop``."""
+    ground = replace(window.color("popup.container.surface"), a=255) if stack is None else _surface(window, stack, desktop)
+    first, second = (oklab([fill.r, fill.g, fill.b])
+                     for fill in (composite_over(window.color(role), ground) for role in (chosen, other)))
+    return float(((first - second) ** 2).sum() ** .5)
+
+
+def choice_faults(window: SettingsThemeSpec) -> list[str]:
+    """What is chosen, pointed at or has the focus, and can hardly be told from what is not."""
+    faults = []
+    for chosen, other, stack in _CHOICES:
+        for name, desktop in _CHOICE_DESKTOPS.items():
+            step = choice_step(window, chosen, other, stack, desktop)
+            if step < CHOICE_STEP:
+                faults.append(f"{chosen} is {step:.3f} from {other} over a {name} desktop, and {CHOICE_STEP} is the least")
+    for state in ("hover_surface", "pressed_surface"):
+        dot = window.color(f"control.stepper.{state}")
+        fields = [_surface(window, (*stack[:-1], fill), desktop) for stack in FIELD_STACKS for fill in _FIELD_FILLS
+                  for desktop in _CHOICE_DESKTOPS.values()]
+        seen = min(contrast_ratio(composite_over(dot, field), field) for field in fields)
+        if seen < DOT_CONTRAST:
+            faults.append(f"control.stepper.{state} is {seen:.2f}:1 on its field, and {DOT_CONTRAST:.0f}:1 is the least")
+    return faults
+
+
 def pack_faults(theme: AppearanceTheme) -> list[str]:
     """What every shipped theme holds and this one does not."""
     window, cards = project_appearance(theme)
     mode = window.backdrop.mode
-    faults = legibility_faults(theme)[0] + shadow_faults(window)
+    faults = legibility_faults(theme)[0] + shadow_faults(window) + choice_faults(window)
     if (cards.surface_material or "off") != mode:
         faults.append(f"the window is {mode} and the cards are {cards.surface_material or 'normal'}: a shipped theme has "
                       "one material")
