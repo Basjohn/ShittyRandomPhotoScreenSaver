@@ -84,6 +84,7 @@ class Scene3DQualityCard(QFrame):
         self._feature_controls: dict[str, QWidget] = {}       # scene3d key -> its switch / segmented row
         self._feature_notes: dict[str, QLabel] = {}
         self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setProperty("settingsPanel", True)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(*_MARGINS)
         layout.setSpacing(8)

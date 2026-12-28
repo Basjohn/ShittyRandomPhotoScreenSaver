@@ -8,14 +8,15 @@ from __future__ import annotations
 import math
 import re
 import weakref
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional, Sequence, Tuple, Type
 
 from PySide6.QtCore import QObject, QPoint, QPointF, QEvent, QRectF, QTimer, Qt, QSize
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QTransform
+from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetricsF, QImage, QPainter, QPainterPath, QTransform
 from PySide6.QtWidgets import (
     QAbstractButton,
     QAbstractSpinBox,
+    QCheckBox,
     QComboBox,
     QGraphicsDropShadowEffect,
     QGraphicsEffect,
@@ -24,6 +25,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QStyle,
+    QStyleOptionButton,
     QStyleOptionComboBox,
     QStyleOptionGroupBox,
     QToolButton,
@@ -73,6 +75,8 @@ class ShadowConfig:
     )
     #: Words on clear glass: a tight shadow of this colour around them, in place of the cast one.
     halo: QColor | None = None
+    #: Words that cast nothing on other glass: a panel's title, the small lines between the panels.
+    halo_only: bool = False
 
 
 def _theme_shadow_config(
@@ -553,9 +557,9 @@ class _HardShadowHelper(QObject):
         if overlay is None:
             return
         offset = self.config.offset
-        pad_x = max(2, int(math.ceil(max(0.0, float(offset.x())))) + 2)
-        pad_y = max(2, int(math.ceil(max(0.0, float(offset.y())))) + 2)
         before = self.before()
+        pad_x = max(before, int(math.ceil(max(0.0, float(offset.x())))) + 2)
+        pad_y = max(before, int(math.ceil(max(0.0, float(offset.y())))) + 2)
         geom = owner.geometry()
         overlay.setGeometry(geom.x() - before, geom.y() - before, geom.width() + pad_x + before,
                             geom.height() + pad_y + before)
@@ -587,7 +591,7 @@ class _TextShadowOverlay(QWidget):
             return
         halo = helper.config.halo
         text, text_rect, flags = _drawn_words(owner)
-        if not text or halo is None and isinstance(owner, QGroupBox):       # a panel's title casts nothing of its own
+        if not text or halo is None and helper.config.halo_only:
             return
         color = QColor(helper.config.color)
         if not owner.isEnabled():
@@ -596,6 +600,18 @@ class _TextShadowOverlay(QWidget):
         painter = QPainter(self)
         if halo is not None:
             text_rect.translate(helper.before(), helper.before())
+            if helper.config.halo_only and (isinstance(owner, QCheckBox) or QFontInfo(owner.font()).pixelSize() < _SMALL_WORDS):
+                strip = QFontMetricsF(owner.font()).boundingRect(text_rect, flags, text)
+                if isinstance(owner, QCheckBox):
+                    strip.setLeft(helper.before())
+                strip.adjust(-_STRIP_X, -_STRIP_Y, _STRIP_X, _STRIP_Y)
+                path = QPainterPath()
+                radius = min(_corner(8.0), strip.height() / 2)
+                path.addRoundedRect(strip, radius, radius)
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                painter.fillPath(path, QColor(*get_active_settings_theme().color("panel.group.surface").as_tuple()))
+                painter.end()
+                return
             strength = halo.alphaF() * (1.0 if owner.isEnabled() else helper.config.disabled_alpha_scale)
             painter.drawImage(0, 0, self._ringed(text, text_rect, flags, owner.font(), halo, strength))
             painter.end()
@@ -632,6 +648,9 @@ class _TextShadowOverlay(QWidget):
 
 #: (how far from a word, how strong) of each ring of its tight shadow, and the places of a ring.
 _TEXT_HALO = ((2.0, .08), (1.0, .20))
+#: Smaller words than this (pixels) and a tick get a strip of the panels' own glass: a ring would smudge every letter.
+_SMALL_WORDS = 13
+_STRIP_X, _STRIP_Y = 8.0, 4.0
 _ALL_AROUND = ((1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7))
 
 
@@ -646,6 +665,12 @@ def _drawn_words(owner: QWidget) -> tuple[str, QRectF, int]:
         metrics, mnemonic = owner.fontMetrics(), Qt.TextFlag.TextShowMnemonic
         rect.setSize(rect.size().expandedTo(QSize(metrics.size(mnemonic, owner.title() + " ").width(), metrics.height())))
         return owner.title(), QRectF(rect), int(Qt.AlignmentFlag.AlignCenter | mnemonic)
+    if isinstance(owner, QCheckBox):
+        option = QStyleOptionButton()
+        owner.initStyleOption(option)
+        rect = owner.style().subElementRect(QStyle.SubElement.SE_CheckBoxContents, option, owner)
+        return owner.text(), QRectF(rect), int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                                               | Qt.TextFlag.TextShowMnemonic)
     text_rect = QRectF(owner.contentsRect())
     margin = max(0, int(owner.margin()))
     if margin:
@@ -683,7 +708,7 @@ class _TextShadowHelper(_HardShadowHelper):
     )
 
     def before(self) -> int:
-        return 0 if self.config.halo is None else 3
+        return 0 if self.config.halo is None else 9
 
     def reconfigure(self, config: ShadowConfig) -> None:
         self.config = config
@@ -965,7 +990,23 @@ def _heading_shadow_config(label: QLabel) -> ShadowConfig | None:
         return PAGE_TEXT_SHADOW
     if size_px >= 15.0:
         return SECTION_TEXT_SHADOW
-    return None
+    return replace(SECTION_TEXT_SHADOW, halo_only=True) if _wants_halo(label) and _stands_on_glass(label) else None
+
+
+def _wants_halo(widget: QWidget) -> bool:
+    """In a theme of clear glass, and from then on: another theme's turns it off by its config."""
+    return SECTION_TEXT_SHADOW.halo is not None or hasattr(widget, "_settings_text_shadow_helper")
+
+
+def _stands_on_glass(label: QWidget) -> bool:
+    """Whether nothing but the page of Settings lies under ``label``: no button and no panel (a group box, or what says
+    so itself: ``settingsPanel``). A page is styled before it stands in the window."""
+    parent = label.parentWidget()
+    while parent is not None and parent.objectName() != "contentArea":
+        if isinstance(parent, (QGroupBox, QAbstractButton)) or parent.property("settingsPanel"):
+            return False
+        parent = parent.parentWidget()
+    return True
 
 
 def _reserve_flow_shadow_clearance(widget: QWidget, config: ShadowConfig) -> None:
@@ -1081,9 +1122,12 @@ def _style_one_widget(
             # in the previous screenshots.
             attach_text_shadow(widget, config, replace_existing=True)
 
+    if isinstance(widget, QCheckBox) and _wants_halo(widget) and _stands_on_glass(widget):
+        attach_text_shadow(widget, replace(SECTION_TEXT_SHADOW, halo_only=True), replace_existing=True)
+
     if isinstance(widget, QGroupBox):
-        if SECTION_TEXT_SHADOW.halo is not None or hasattr(widget, "_settings_text_shadow_helper"):
-            attach_text_shadow(widget, SECTION_TEXT_SHADOW, replace_existing=False)
+        if _wants_halo(widget):
+            attach_text_shadow(widget, replace(SECTION_TEXT_SHADOW, halo_only=True), replace_existing=True)
         attach_cast_shadow(
             widget,
             GROUP_FRAME_SHADOW,

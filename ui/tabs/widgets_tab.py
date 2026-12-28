@@ -916,6 +916,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         )
         blurb.setWordWrap(True)
         blurb.setStyleSheet(STATUS_LABEL_STYLE)
+        blurb.setContentsMargins(10, 4, 10, 6)      # in line with the panel's title; room for its strip on clear glass
         layout.addWidget(blurb)
 
         widgets_config = self._settings.get('widgets')

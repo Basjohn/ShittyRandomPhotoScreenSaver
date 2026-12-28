@@ -3,7 +3,7 @@
 smoke on Smoked, and a lit edge. The blurred glass under it is the window's own."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from functools import lru_cache
 
 from PySide6.QtCore import QRectF
@@ -35,11 +35,11 @@ BUTTON_RELIEF = {
 #: A panel's lies under its fill, which lets a third to a half of it through. So the words lose nothing by it: over a
 #: bright desktop only the shade shows and over a dark one only the light, never past the desktop the fill reckons with.
 PANEL_RELIEF = {
-    "glass": Relief(edge=.90, sheen=.30, shade=.36),
-    "acrylic": Relief(edge=.60, sheen=.16, shade=.28, grain=.11),
-    "frosted": Relief(edge=.60, sheen=.10, shade=.20, haze=.06, grain=.10),
+    "glass": Relief(edge=.80, sheen=.17, shade=.34),
+    "acrylic": Relief(edge=.55, sheen=.12, shade=.26, grain=.055),
+    "frosted": Relief(edge=.55, sheen=.08, shade=.20, haze=.06, grain=.06),
     "mica": Relief(edge=.40, sheen=.08, shade=.24),
-    "smoked": Relief(edge=.45, sheen=.12, shade=.32, grain=.06),
+    "smoked": Relief(edge=.45, sheen=.10, shade=.32, grain=.04),
     "off": Relief(edge=0.0),
 }
 
@@ -118,14 +118,20 @@ def lay_relief(painter: QPainter, rect: QRectF, radius: float, relief: Relief, *
         painter.fillPath(outer.subtracted(inner), lit)
 
 
-def lay_panel_relief(painter: QPainter, frame: QRectF, radius: float, *, border: float = 1.0) -> None:
+_THROUGH_A_FILL = .42           # what a covering panel's fill lets through
+
+
+def lay_panel_relief(painter: QPainter, frame: QRectF, radius: float, *, border: float = 1.0, over: bool = False) -> None:
     """The active theme's material on a panel, under its fill and inside its border. Only panels that cover for their
-    words wear it (``@panel.relief``, ``ui/settings_surface_composition.py``); every other one stays as its theme has it."""
+    words wear it (``@panel.relief``, ``ui/settings_surface_composition.py``); every other one stays as its theme has it.
+    ``over``: the style sheet has laid the fill already, so the relief comes on it, as faint as it would show through."""
     theme = get_active_settings_theme()
     if theme.derived_color("panel.relief").a:
-        lay_relief(painter, frame.adjusted(border, border, -border, -border), max(0.0, radius - border),
-                   PANEL_RELIEF.get(theme.backdrop.mode, PANEL_RELIEF["off"]), line=1.0,
-                   dots=painter.deviceTransform().m11())
+        relief = PANEL_RELIEF.get(theme.backdrop.mode, PANEL_RELIEF["off"])
+        if over:
+            relief = Relief(*(getattr(relief, part.name) * _THROUGH_A_FILL for part in fields(relief)))
+        lay_relief(painter, frame.adjusted(border, border, -border, -border), max(0.0, radius - border), relief,
+                   line=1.0, dots=painter.deviceTransform().m11())
 
 
 __all__ = ["BUTTON_RELIEF", "PANEL_RELIEF", "Relief", "lay_panel_relief", "lay_relief"]

@@ -236,6 +236,7 @@ class PopupSurface(QWidget):
     def __init__(self, parent=None, *, fill: str = "popup.container.surface") -> None:
         super().__init__(parent)
         self._fill = fill
+        self.setProperty("settingsPanel", True)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
     def paintEvent(self, _event) -> None:  # type: ignore[override]
