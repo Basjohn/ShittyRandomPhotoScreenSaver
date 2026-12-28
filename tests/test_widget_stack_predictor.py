@@ -247,3 +247,40 @@ def test_predicting_leaves_the_settings_and_the_defaults_as_they_were():
     _, message = get_position_status_for_widget(settings, WidgetType.WEATHER, "Top Left", "ALL", defaults=defaults)
     assert message
     assert (settings, defaults) == before
+
+
+def test_the_line_on_a_page_counts_the_cards_of_pages_that_were_never_opened(qt_app, settings_manager) -> None:
+    """Settings builds a page when it is first opened: for the other cards what is stored counts, never their defaults;
+    where a page stands, what it says counts before it is stored."""
+    from core.settings.default_contract import require_canonical_default
+    from rendering.widget_descriptors import build_widget_stack_preview_config, get_widget_stack_preview_descriptors
+    from ui.tabs.widgets_tab import WidgetsTab
+
+    for descriptor in get_widget_stack_preview_descriptors():      # every key handed over is one the section stores
+        assert {field.key for field in descriptor.fields} <= set(require_canonical_default(f"widgets.{descriptor.widget_id}"))
+
+    for widget_id in ("weather", "gmail", "reddit"):
+        settings_manager.set(f"widgets.family_activation.{widget_id}", True)
+        settings_manager.set(f"widgets.{widget_id}.monitor", "1")
+        settings_manager.set(f"widgets.{widget_id}.position", "Top Center")
+    settings_manager.set("widgets.weather.enabled", True)
+    settings_manager.set("widgets.gmail.enabled", True)
+    settings_manager.set("widgets.reddit.enabled", False)
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "weather"})
+    try:
+        assert not hasattr(tab, "gmail_enabled")
+        line = tab.weather_stack_status
+        assert "Gmail" in line.text() and "Reddit" not in line.text()
+        settings_manager.set("widgets.gmail.position", "Bottom Left")
+        tab._update_stack_status()
+        assert "Gmail" not in line.text()
+
+        settings_manager.set("widgets.gmail.position", "Top Center")
+        tab.weather_position.setCurrentText("Bottom Right")       # said by the page, not stored yet
+        assert settings_manager.get("widgets.weather.position") == "Top Center"
+        preview = build_widget_stack_preview_config(tab)
+        assert preview["weather"]["position"] == "Bottom Right" and "Gmail" not in line.text()
+        assert settings_manager.get("widgets")["weather"]["position"] == "Top Center"      # reading changes nothing
+    finally:
+        tab.deleteLater()
+        qt_app.processEvents()

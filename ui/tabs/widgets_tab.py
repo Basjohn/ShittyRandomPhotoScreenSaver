@@ -1480,22 +1480,12 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             logger.debug("Stack status update failed: %s", e, exc_info=True)
     
     def _build_current_widgets_config(self) -> dict:
-        """Build widgets config dict from current UI state.
-        
-        This creates a config dict that mirrors what would be saved,
-        but from current UI values (before save).
-        """
+        """The ``widgets`` settings as they would be saved now."""
         config = build_widget_stack_preview_config(self)
 
-        # Spotify Visualizer
-        stored_widgets = self._settings.get("widgets") or {}
-        base_visualizer = {}
-        if isinstance(stored_widgets, Mapping):
-            candidate = stored_widgets.get("spotify_visualizer", {})
-            if isinstance(candidate, Mapping):
-                base_visualizer = dict(candidate)
-        config['spotify_visualizer'] = self._build_current_spotify_visualizer_config(base_visualizer)
-        
+        visualizer = config.get("spotify_visualizer")
+        config["spotify_visualizer"] = self._build_current_spotify_visualizer_config(
+            dict(visualizer) if isinstance(visualizer, Mapping) else {})
         return config
 
     def _schedule_owned_single_shot(self, delay_ms: int, callback):

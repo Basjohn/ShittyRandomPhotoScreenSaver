@@ -2543,33 +2543,21 @@ def get_layout_edit_runtime_descriptors() -> tuple[WidgetRuntimeDescriptor, ...]
 
 @dataclass(frozen=True)
 class WidgetPreviewFieldDescriptor:
-    """Descriptor for one settings-preview field read from WidgetsTab controls.
-
-    The descriptor describes projection only. Missing/unreadable controls repair
-    through the canonical widget section instead of a copied field literal.
-    """
+    """What a control of a Widgets page says before it is stored: the key it stands for, and how to read it."""
 
     key: str
     attr_name: str
     reader: str = "raw"
-    canonical_key: str | None = None
 
 
-def _canonical_preview_value(owner: Any, widget_id: str, field: WidgetPreviewFieldDescriptor) -> Any:
-    resolver = getattr(owner, "_widget_default", None)
-    if not callable(resolver):
-        raise RuntimeError("WidgetsTab preview owner has no canonical-default resolver")
-    return resolver(widget_id, field.canonical_key or field.key)
+_NOTHING_SAID = object()
 
 
-def _read_preview_attr(
-    owner: Any,
-    widget_id: str,
-    field: WidgetPreviewFieldDescriptor,
-) -> Any:
+def _read_preview_attr(owner: Any, field: WidgetPreviewFieldDescriptor) -> Any:
+    """What the control says, or ``_NOTHING_SAID``: its page is not built, or is gone."""
     widget = getattr(owner, field.attr_name, None)
     if widget is None:
-        return _canonical_preview_value(owner, widget_id, field)
+        return _NOTHING_SAID
     try:
         if field.reader == "checked":
             return bool(widget.isChecked())
@@ -2579,11 +2567,7 @@ def _read_preview_attr(
             return widget.currentText()
         if field.reader == "current_data":
             value = widget.currentData()
-            return (
-                _canonical_preview_value(owner, widget_id, field)
-                if value in (None, "")
-                else value
-            )
+            return _NOTHING_SAID if value in (None, "") else value
         if field.reader == "current_text_int":
             return int(widget.currentText())
         if field.reader == "text":
@@ -2591,8 +2575,8 @@ def _read_preview_attr(
         if field.reader == "clock_display_mode":
             return "analog" if bool(widget.isChecked()) else "digital"
         return widget
-    except Exception:
-        return _canonical_preview_value(owner, widget_id, field)
+    except (RuntimeError, ValueError):                      # a deleted page's control; a combo without a number
+        return _NOTHING_SAID
 
 
 @dataclass(frozen=True)
@@ -2607,11 +2591,10 @@ class WidgetStackPreviewDescriptor:
     fields: tuple[WidgetPreviewFieldDescriptor, ...]
     family_enabled_attr_name: str | None = None
 
-    def build_preview_section(self, owner: Any) -> Dict[str, Any]:
-        return {
-            field.key: _read_preview_attr(owner, self.widget_id, field)
-            for field in self.fields
-        }
+    def said_by(self, owner: Any) -> Dict[str, Any]:
+        """What this widget's page says, where it stands."""
+        said = {field.key: _read_preview_attr(owner, field) for field in self.fields}
+        return {key: value for key, value in said.items() if value is not _NOTHING_SAID}
 
 
 @dataclass(frozen=True)
@@ -2685,12 +2668,7 @@ WIDGET_STACK_PREVIEW_DESCRIPTORS: tuple[WidgetStackPreviewDescriptor, ...] = (
             WidgetPreviewFieldDescriptor("monitor", "clock_monitor_combo", "current_text"),
             WidgetPreviewFieldDescriptor("font_size", "clock_font_size", "value"),
             WidgetPreviewFieldDescriptor("show_seconds", "clock_seconds", "checked"),
-            WidgetPreviewFieldDescriptor(
-                "show_timezone_label",
-                "clock_show_tz",
-                "checked",
-                canonical_key="show_timezone",
-            ),
+            WidgetPreviewFieldDescriptor("show_timezone", "clock_show_tz", "checked"),
             WidgetPreviewFieldDescriptor("show_day_of_week", "clock_show_day_of_week", "checked"),
             WidgetPreviewFieldDescriptor("show_date", "clock_show_date", "checked"),
             WidgetPreviewFieldDescriptor("show_separator", "clock_show_separator", "checked"),
@@ -2914,16 +2892,19 @@ def get_widget_default_init_descriptors() -> tuple[WidgetDefaultInitDescriptor, 
     return WIDGET_DEFAULT_INIT_DESCRIPTORS
 
 
-def build_widget_stack_preview_config(owner: Any) -> Dict[str, Dict[str, Any]]:
-    """Build the descriptor-owned WidgetsTab stack-preview config mapping: each card's section and the switch its family
-    shares, so ``is_widget_switched_on`` answers from it as from the stored settings."""
+def build_widget_stack_preview_config(owner: Any) -> Dict[str, Any]:
+    """The ``widgets`` settings as they will be: what is stored, and over it what the pages that stand say. Settings
+    builds a page when it is first opened, so for most cards the stored values are all there is."""
 
-    config = {
-        descriptor.widget_id: descriptor.build_preview_section(owner)
-        for descriptor in get_widget_stack_preview_descriptors()
-    }
-    config["steam"] = {"enabled": _read_preview_attr(
-        owner, "steam", WidgetPreviewFieldDescriptor("enabled", "steam_enabled", "checked"))}
+    stored = owner._settings.get("widgets")
+    config = dict(stored) if isinstance(stored, Mapping) else {}
+    said = {descriptor.widget_id: descriptor.said_by(owner) for descriptor in get_widget_stack_preview_descriptors()}
+    said["steam"] = {"enabled": _read_preview_attr(owner, WidgetPreviewFieldDescriptor("enabled", "steam_enabled", "checked"))}
+    if said["steam"]["enabled"] is _NOTHING_SAID:
+        del said["steam"]
+    for widget_id, values in said.items():
+        section = config.get(widget_id)
+        config[widget_id] = {**(section if isinstance(section, Mapping) else {}), **values}
     return config
 
 
