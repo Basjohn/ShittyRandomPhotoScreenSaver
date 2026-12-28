@@ -675,7 +675,7 @@ class TestEngineState:
         monkeypatch.setattr(engine, "_build_image_queue", lambda: True)
         monkeypatch.setattr(engine, "_initialize_cache_prefetcher", lambda: calls.append("cache") or None)
         monkeypatch.setattr(engine, "_initialize_display", lambda: calls.append("display") or True)
-        monkeypatch.setattr(engine, "_schedule_prefetch", lambda: calls.append("prefetch"))
+        monkeypatch.setattr("engine.image_pipeline.schedule_prefetch", lambda _engine: calls.append("prefetch"))
         monkeypatch.setattr(engine, "_setup_rotation_timer", lambda: None)
         monkeypatch.setattr(engine, "_subscribe_to_events", lambda: None)
         monkeypatch.setattr(engine, "_start_rss_background_refresh_if_needed", lambda: None)

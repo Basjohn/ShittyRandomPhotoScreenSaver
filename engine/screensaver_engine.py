@@ -895,13 +895,6 @@ class ScreensaverEngine(QObject):
             logger.error("[CACHE] Cache/prefetch initialization failed: %s: %s", type(e).__name__, e)
             raise
 
-    def _schedule_prefetch(self) -> None:
-        """Delegates to engine.image_pipeline."""
-        if self._display_selection_suspended():
-            return
-        from engine.image_pipeline import schedule_prefetch
-        schedule_prefetch(self)
-
     def _on_transition_batch_idle(self) -> None:
         """Only the last finalized display releases deferred feed admissions."""
         gate = self._refresh_transition_gate

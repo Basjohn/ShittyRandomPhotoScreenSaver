@@ -254,11 +254,6 @@ class OrderedSettingsPersistence:
                     tickets.extend(request.tickets)
         return self._wait_tickets(tickets, timeout=timeout)
 
-    def flush_all(self, *, timeout: float = 5.0) -> bool:
-        with self._condition:
-            tickets = self._outstanding_tickets_locked()
-        return self._wait_tickets(tickets, timeout=timeout)
-
     def close(self, *, timeout: float = 5.0) -> dict[str, Any]:
         started_ns = time.perf_counter_ns()
         with self._condition:
@@ -412,7 +407,7 @@ class OrderedSettingsPersistence:
             for ticket in request.tickets:
                 ticket._complete(success=success, error=error)
             with self._condition:
-                # Keep the request discoverable by flush_path()/flush_all()
+                # Keep the request discoverable by flush_path()
                 # until every acknowledgement is visible.  Otherwise a flush
                 # racing the disk-write -> ticket handoff could return early.
                 self._inflight = None
@@ -687,14 +682,6 @@ def flush_settings_path(path: Path, *, timeout: float = 5.0) -> bool:
     if controller is None:
         return True
     return controller.flush_path(path, timeout=timeout)
-
-
-def flush_settings_persistence(*, timeout: float = 5.0) -> bool:
-    with _CONTROLLER_LOCK:
-        controller = _CONTROLLER
-    if controller is None:
-        return True
-    return controller.flush_all(timeout=timeout)
 
 
 def flush_and_close_settings_persistence(

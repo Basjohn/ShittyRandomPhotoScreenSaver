@@ -45,11 +45,6 @@ class SharedCtrlCoordinator:
     def unsubscribe(self, display_key: object) -> None:
         self._listeners.pop(display_key, None)
 
-    def is_display_held(self, display_key: object) -> bool:
-        """Return one display's last-published Ctrl-held contribution."""
-
-        return bool(self._by_display.get(display_key, False))
-
     def forget(self, display_key: object) -> None:
         """Drop one retired display from both contribution and listener sets."""
 

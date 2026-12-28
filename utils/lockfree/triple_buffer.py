@@ -49,8 +49,3 @@ class TripleBuffer(Generic[T]):
             return None
         self._consumed = latest[0]
         return latest[1]
-
-    def has_pending(self) -> bool:
-        """Check if there's new data that hasn't been consumed yet."""
-        latest = self._latest
-        return latest is not None and latest[0] != self._consumed

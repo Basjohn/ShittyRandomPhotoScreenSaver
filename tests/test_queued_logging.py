@@ -492,7 +492,7 @@ def test_setup_owns_outputs_behind_one_ingress_and_reentry_drains_old_writer(
     assert first_controller is not None
     assert len(logging.getLogger().handlers) == 1
     assert isinstance(logging.getLogger().handlers[0], logger_mod._QueuedLogHandler)
-    assert {Path(handler.baseFilename).name for handler in logger_mod.get_logging_output_handlers()} == {
+    assert {Path(handler.baseFilename).name for handler in first_controller.output_handlers} == {
         "screensaver.log"
     }
     logging.getLogger("test.reentry").info("first-writer-record")
@@ -553,7 +553,7 @@ def test_bounded_flush_makes_accepted_records_visible_without_closing(
     assert "visible before close" in (tmp_path / "screensaver.log").read_text(
         encoding="utf-8"
     )
-    assert logger_mod.get_logging_queue_metrics()["active"] is True
+    assert logger_mod._ACTIVE_LOGGING_CONTROLLER.metrics()["active"] is True
 
 
 def test_closing_warning_sink_keeps_late_warning_main_visible(

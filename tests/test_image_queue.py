@@ -60,7 +60,6 @@ def test_image_queue_initialization():
     assert queue.history_size == 20
     assert queue.size() == 0
     assert queue.total_images() == 0
-    assert queue.is_empty() is True
 
 
 def test_add_images_no_shuffle(sample_images):
@@ -72,7 +71,6 @@ def test_add_images_no_shuffle(sample_images):
     assert count == 10
     assert queue.total_images() == 10
     assert queue.size() == 10
-    assert queue.is_empty() is False
 
 
 def test_add_images_with_shuffle(sample_images):
@@ -253,7 +251,6 @@ def test_clear_queue(sample_images):
     
     assert queue.size() == 0
     assert queue.total_images() == 0
-    assert queue.is_empty() is True
     assert queue.current() is None
     assert len(queue.get_history()) == 0
 

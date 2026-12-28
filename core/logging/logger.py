@@ -2513,26 +2513,6 @@ def _inactive_logging_metrics() -> dict[str, int | float | bool]:
     }
 
 
-def get_logging_queue_metrics() -> dict[str, int | float | bool]:
-    """Return a passive snapshot of the process-owned logging queue."""
-
-    with _LOGGING_CONTROLLER_LOCK:
-        controller = _ACTIVE_LOGGING_CONTROLLER
-    if controller is None:
-        return _inactive_logging_metrics()
-    return controller.metrics()
-
-
-def get_logging_output_handlers() -> tuple[logging.Handler, ...]:
-    """Expose writer-owned outputs for bounded diagnostics and configuration tests."""
-
-    with _LOGGING_CONTROLLER_LOCK:
-        controller = _ACTIVE_LOGGING_CONTROLLER
-    if controller is None:
-        return ()
-    return controller.output_handlers
-
-
 def flush_logging(timeout_seconds: float = _LOG_FLUSH_TIMEOUT_SECONDS) -> bool:
     """Boundedly flush records accepted so far while keeping logging active."""
 
@@ -3387,9 +3367,3 @@ def is_feeds_logging_enabled() -> bool:
     """Return True when FEEDS diagnostics are enabled."""
 
     return _FEEDS_LOGGING_ENABLED
-
-
-def is_studio_logging_enabled() -> bool:
-    """Return True when the Visualizer Studio lifecycle sidecar is enabled."""
-
-    return _STUDIO_LOGGING_ENABLED

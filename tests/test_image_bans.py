@@ -147,7 +147,6 @@ def test_all_banned_zero_retry_even_after_source_add(tmp_path):
     queue = ImageQueue(shuffle=True)
     queue.set_image_ban_predicate(store.is_banned)
     queue.add_images(images)
-    assert queue.is_empty()
     assert queue.next() is None
     assert queue.preview_upcoming(4) == []
     assert len(queue._history) == 0
