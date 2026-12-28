@@ -11,11 +11,10 @@ Per-widget UI, load, and save logic is delegated to extraction modules:
   widgets_tab_clock.py, widgets_tab_weather.py, widgets_tab_media.py,
   widgets_tab_reddit.py
 """
-import os
 import time
 from typing import Optional, Dict, Any, Mapping
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+    QWidget, QVBoxLayout, QLabel,
     QComboBox, QPushButton, QCheckBox,
     QScrollArea, QButtonGroup, QGroupBox,
 )
@@ -28,10 +27,9 @@ from core.logging.logger import get_logger, is_perf_metrics_enabled
 from core.settings.defaults import get_default_settings
 from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL,
-    apply_widget_section_save_results,
     build_widget_stack_preview_config,
     collect_widget_section_containers,
-    collect_widget_section_save_results,
+    collect_widget_page_values,
     collect_widget_section_signal_block_targets,
     collect_widget_section_signal_block_targets_for_sections,
     collect_widget_stack_status_targets,
@@ -47,7 +45,6 @@ from rendering.widget_descriptors import (
     get_widget_runtime_descriptor,
     get_widget_settings_section_descriptor,
     get_widgets_tab_settings_section_descriptors,
-    get_widget_stack_preview_descriptors,
     has_saved_custom_layout_for_widget,
     is_custom_position_selected_for_widget,
     load_widget_section,
@@ -58,14 +55,14 @@ from rendering.widget_descriptors import (
     sync_custom_layout_restore_routes,
 )
 from core.settings.capability_activation import (
+    WIDGET_FAMILY_ACTIVATION_KEY,
     is_widget_family_activated,
     normalize_widget_capability_state,
     set_widget_family_activated,
 )
+from rendering.custom_layout_contract import CUSTOM_LAYOUT_RESTORE_SETTINGS_KEY
 from ui.tabs import shared_styles
 from ui.tabs.shared_styles import (
-    NAV_TAB_FONT_STYLE,
-    NAV_TAB_FONT_STYLE_ACTIVE,
     STATUS_LABEL_STYLE,
     style_group_box,
     NoWheelSlider,  # noqa: F401 — re-exported
@@ -79,8 +76,8 @@ from core.settings.ui_bucket_state import (
     set_active_widget_bucket_path,
     set_single_open_bucket_state,
     sparse_open_bucket_states,
-    widget_bucket_scope,
 )
+from ui.tabs.page_values import PageValues
 from ui.tabs.visualizer_settings_context import VisualizerSettingsContextMixin
 
 _WIDGET_MODULE_ROW_MIN_WIDTH = 220
@@ -146,7 +143,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         self._subtab_content_built: set[int] = set()
         self._subtab_content_building: set[int] = set()
         self._hydrated_widget_sections: set[str] = set()
-        self._blocked_unhydrated_save_sections: set[str] = set()
+        self._page_values = PageValues()
         self._subtab_host_layouts: list[QVBoxLayout | None] = []
         self._custom_resize_lock_notice_labels: Dict[str, QLabel] = {}
         self._family_activation_checkboxes: Dict[str, QCheckBox] = {}
@@ -176,7 +173,6 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         if not section:
             return
         self._hydrated_widget_sections.add(section)
-        self._blocked_unhydrated_save_sections.discard(section)
         try:
             logger.debug(
                 "[WIDGETS_HYDRATION] phase=load_complete section=%s hydrated=true",
@@ -193,31 +189,19 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             return True
         return section in getattr(self, "_hydrated_widget_sections", set())
 
-    def _get_hydrated_widget_save_descriptors(self):
-        """Return sections that normal save orchestration is allowed to collect."""
-        return tuple(
-            descriptor
-            for descriptor in self._widget_section_descriptors
-            if self._can_save_widget_section(descriptor.section_id)
-        )
+    def _collect_page_values(self, section_ids=None) -> Dict[str, Any]:
+        """What the controls of the loaded pages say (of ``section_ids`` alone where given): dotted key -> value."""
+        pages = {f"widgets.{key}": value for key, value in collect_widget_page_values(self, tuple(
+            descriptor for descriptor in self._widget_section_descriptors
+            if (section_ids is None or descriptor.section_id in section_ids)
+            and self._can_save_widget_section(descriptor.section_id))).items()}
+        if "widgets.global" in pages:
+            from ui.tabs.widgets_tab_defaults import collect_general_input_settings
+            pages.update(collect_general_input_settings(self))
+        if section_ids is None and self._family_activation_checkboxes:
+            pages[f"widgets.{WIDGET_FAMILY_ACTIVATION_KEY}"] = self._family_activation()
+        return pages
 
-    def _log_widget_hydration_blocked_save(self, section_id: str) -> None:
-        section = str(section_id or "").strip()
-        if not section:
-            return
-        blocked = getattr(self, "_blocked_unhydrated_save_sections", set())
-        if section in blocked:
-            return
-        blocked.add(section)
-        self._blocked_unhydrated_save_sections = blocked
-        try:
-            logger.warning(
-                "[WIDGETS_HYDRATION][WARNING] blocked_save_from_unhydrated_section=%s",
-                section,
-            )
-        except Exception:
-            pass
-    
     def load_from_settings(self) -> None:
         """Reload controls and retire stale accordion caches after reset/import."""
         latest_widgets = self._load_widget_bucket_states()
@@ -262,33 +246,6 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
                     descriptor.section,
                     descriptor.key)
             setattr(self, descriptor.attr_name, value)
-
-    def _widget_save_base(self, section: str) -> Dict[str, Any]:
-        """Preserve supported stored fields a hydrated page does not expose.
-
-        Canonical membership excludes retired/unknown keys; the page then replaces
-        its actual controls. Read current storage so reset/import cannot be undone
-        by a stale hidden-value cache.
-        """
-        defaults = self._widget_defaults.get(section)
-        if not isinstance(defaults, Mapping):
-            raise KeyError(f"Canonical widget defaults are missing widgets.{section}")
-        current = self._settings.get(f"widgets.{section}")
-        if not isinstance(current, Mapping):
-            current = {}
-        return {key: current.get(key, value) for key, value in defaults.items()}
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-
-    # --- Visualizer advanced toggle persistence helpers -------------------
 
     _GMAIL_BUCKET_STATE_KEY = "ui.gmail_bucket_states"
     _WIDGET_BUCKET_STATE_KEY = "ui.widget_bucket_states"
@@ -1126,7 +1083,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             self._subtab_content_built.discard(idx)
             self._subtab_content_building.discard(idx)
         self._hydrated_widget_sections.discard(section_id)
-        self._blocked_unhydrated_save_sections.discard(section_id)
+        self._page_values.forget(*(f"widgets.{key}" for key in descriptor.persisted_widget_keys))
         # Delete control/guard attributes so the descriptor-driven load/save/
         # build guards (all hasattr-based) see the section as unbuilt again.
         stale_attrs = (
@@ -1187,17 +1144,13 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         self._apply_family_dependency_state()
         self._apply_family_pill_visibility()
 
-    def _apply_family_activation_to_config(self, widgets_config: dict) -> dict:
-        """The widgets config with the SETUP activation checkbox states written into it (a new top level).
-
-        Applies the neutral capability dependency normalization so an invalid
-        combination (e.g. Visualizers on while Media off) is repaired before
-        persistence rather than deferred to a later load/runtime seam.
-        """
-        checkboxes = getattr(self, "_family_activation_checkboxes", {})
-        for family_id, checkbox in checkboxes.items():
-            widgets_config = set_widget_family_activated(widgets_config, family_id, bool(checkbox.isChecked()))
-        return normalize_widget_capability_state(widgets_config) or widgets_config
+    def _family_activation(self) -> Dict[str, bool]:
+        """The widget families as the SETUP ticks have them, a family without what it needs switched off (Visualizers
+        without Media)."""
+        widgets: Mapping[str, Any] = {}
+        for family_id, checkbox in self._family_activation_checkboxes.items():
+            widgets = set_widget_family_activated(widgets, family_id, checkbox.isChecked())
+        return (normalize_widget_capability_state(widgets) or widgets)[WIDGET_FAMILY_ACTIVATION_KEY]
 
     def resolve_leave_display_routes(self, on_switched=None) -> bool:
         """Leaving the current widget page: settle its widgets that only a disabled display
@@ -1319,6 +1272,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             self._update_stack_status()
         except Exception as e:
             logger.debug("[WIDGETS_TAB] Exception suppressed: %s", e)
+        self._page_values.remember(self._collect_page_values())
 
     def _load_widget_sections_by_id(self, *section_ids: str) -> None:
         """Hydrate only the requested descriptor-owned sections from settings."""
@@ -1382,6 +1336,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             self._update_stack_status()
         except Exception as e:
             logger.debug("[WIDGETS_TAB] Exception suppressed: %s", e)
+        self._page_values.remember(self._collect_page_values(ordered_ids))
 
     _SAVE_COALESCE_MS = 200
 
@@ -1416,7 +1371,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             handle.cancel()
             self._save_coalesce_handle = None
         if (force or getattr(self, "_save_coalesce_pending", False)) and not getattr(self, "_loading", False):
-            self._save_settings_now()
+            self._save_settings_now(everything=force)
 
     def cancel_pending_changes(self) -> bool:
         """Drop a coalesced edit that has not reached the store (Revert Changes, before its write-back). True when an
@@ -1430,103 +1385,27 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         self._save_coalesce_pending = False
         return was_pending
 
-    def _save_settings_now(self, token: int | None = None) -> None:
-        """Perform the actual settings save (called by coalesce timer)."""
-        if token is not None and token != getattr(self, "_save_coalesce_token", 0):
+    def _save_settings_now(self, token: int | None = None, *, everything: bool = False) -> None:
+        """Store what the user changed on these pages (called by the coalesce timer), each value under its own key.
+        ``everything``: whatever the controls say otherwise than the store."""
+        if token is not None and token != self._save_coalesce_token:
             return
         self._save_coalesce_pending = False
-        if getattr(self, "_loading", False):
+        if self._loading:
             return
-
-        try:
-            logger.debug("[WIDGETS_TAB] _save_settings_now start")
-            logger.debug(
-                "[WIDGETS_HYDRATION] phase=save_start built_sections=%s hydrated_sections=%s",
-                sorted(
-                    self._widget_section_descriptors[idx].section_id
-                    for idx in getattr(self, "_subtab_content_built", set())
-                    if 0 <= idx < len(self._widget_section_descriptors)
-                ),
-                sorted(getattr(self, "_hydrated_widget_sections", set())),
-            )
-        except Exception as e:
-            logger.debug("[WIDGETS_TAB] Exception suppressed: %s", e)
-
-        # The Save changes sections in place: its own copy of the root (``get_widgets_map``).
-        existing_widgets = self._settings.get_widgets_map()
-
-        save_descriptors = self._get_hydrated_widget_save_descriptors()
-        section_results = collect_widget_section_save_results(
-            self,
-            existing_widgets,
-            save_descriptors,
-        )
-        visualizers_hydrated = any(
-            descriptor.section_id == "visualizers"
-            for descriptor in save_descriptors
-        )
-        from ui.tabs.widget_surface_material_row import apply_surface_material_rows
-
-        apply_surface_material_rows(self, section_results)
-
-        apply_widget_section_save_results(
-            existing_widgets,
-            section_results,
-            exclude_keys=("spotify_visualizer",),
-            descriptors=save_descriptors,
-        )
-
-        clock_config = existing_widgets.get('clock', {})
-        weather_config = existing_widgets.get('weather', {})
-        media_config = existing_widgets.get('media', {})
-        reddit_config = existing_widgets.get('reddit', {})
-
-        spotify_vis_config, current_vis_mode, current_preset_index = (
-            self._merge_visualizer_section_save(
-                existing_widgets,
-                section_results.get('spotify_visualizer', {}),
-                hydrated=visualizers_hydrated,
-            )
-        )
-
-        try:
-            logger.debug(
-                "[WIDGETS_TAB] Saving widgets config: "
-                "clock.enabled=%s, shadows=%s/%s/%s, reddit.limit=%s, reddit.enabled=%s",
-                clock_config.get('enabled'),
-                existing_widgets.get('shadows', {}).get('enabled') if isinstance(existing_widgets.get('shadows'), dict) else None,
-                existing_widgets.get('shadows', {}).get('text_enabled') if isinstance(existing_widgets.get('shadows'), dict) else None,
-                existing_widgets.get('shadows', {}).get('header_enabled') if isinstance(existing_widgets.get('shadows'), dict) else None,
-                reddit_config.get('limit'),
-                reddit_config.get('enabled'),
-            )
-        except Exception as e:
-            logger.debug("[WIDGETS_TAB] Exception suppressed: %s", e)
-
-        # Persist application-level family capability activation (SETUP page).
-        # SETUP is always built, so this never depends on lazy hydration and can
-        # never overwrite a hidden family's stored per-instance settings.
-        existing_widgets = self._apply_family_activation_to_config(existing_widgets)
-
-        sync_custom_layout_restore_routes(existing_widgets)
-        try:
-            logger.debug(
-                "[WIDGETS_HYDRATION] phase=save_commit hydrated_sections=%s media_enabled=%s "
-                "visualizer_enabled=%s visualizer_mode=%s visualizer_preset=%s",
-                sorted(getattr(self, "_hydrated_widget_sections", set())),
-                existing_widgets.get("media", {}).get("enabled") if isinstance(existing_widgets.get("media"), dict) else None,
-                spotify_vis_config.get("enabled"),
-                current_vis_mode,
-                current_preset_index,
-            )
-        except Exception:
-            pass
-        if any(descriptor.section_id == "defaults" for descriptor in save_descriptors):
-            from ui.tabs.widgets_tab_defaults import collect_general_input_settings
-            for key, value in collect_general_input_settings(self).items():
-                self._settings.set(key, value)
-        self._settings.set('widgets', existing_widgets)
-        self._settings.save()
+        pages = self._collect_page_values()
+        changed = self._page_values.changed(pages, self._settings.get, everything=everything)
+        self._page_values.remember(pages)
+        if changed:
+            logger.debug("[WIDGETS_TAB] Saving %s", ", ".join(changed))
+            with self._settings.change_set():
+                for key, value in changed.items():
+                    self._settings.set(key, value)
+                if any(key.endswith((".position", ".monitor")) for key in changed):
+                    # What Reset gives back to a card that Edit has placed: its last place on this page.
+                    routes = sync_custom_layout_restore_routes(self._settings.get_widgets_map_to_write())
+                    self._settings.set(f"widgets.{CUSTOM_LAYOUT_RESTORE_SETTINGS_KEY}", routes[CUSTOM_LAYOUT_RESTORE_SETTINGS_KEY])
+            self._settings.save()
         self._refresh_custom_resize_lock_state()
 
     def _populate_timezones_for_combo(self, combo) -> None:

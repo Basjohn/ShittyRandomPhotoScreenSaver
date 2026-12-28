@@ -597,10 +597,6 @@ def test_news_cards_inherit_the_custom_1_header_theme_roles():
 
 
 def test_settings_news_cards_round_trip_publisher_choices(qt_app, settings_manager):
-    from rendering.widget_descriptors import (
-        apply_widget_section_save_results,
-        collect_widget_section_save_results,
-    )
     from ui.tabs.widgets_tab import WidgetsTab
     from ui.tabs.widgets_tab_feeds import (
         feed_attr,
@@ -650,9 +646,7 @@ def test_settings_news_cards_round_trip_publisher_choices(qt_app, settings_manag
             require_canonical_default("widgets.feeds_news_us.enabled")
         )
 
-        results = collect_widget_section_save_results(tab, {})
-        config: dict = {}
-        apply_widget_section_save_results(config, results)
+        config = {key.removeprefix("widgets."): said for key, said in tab._collect_page_values(("feeds",)).items()}
         assert config["feeds_news_world"]["providers"] == ["bbc_world", "npr_world"]
         assert config[FEEDS_FAMILY_KEY] == {"refresh_minutes": 30}
 

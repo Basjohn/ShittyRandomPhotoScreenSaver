@@ -73,17 +73,15 @@ below.
   - *By hand.* The Media card's mute switch stands in its default, its model (three times), its reader, its descriptor,
     a list of leaves for the exit, and its page (built, loaded, saved). A key forgotten in one of them stays unseen:
     `media_controls_surface_mode` has no default to this day ([SideDefects](SideDefects.md)).
-  - *The whole for one.* Measured 28 Dec: one tick on a widget's page makes 4 to 5 copies of the whole widgets section
-    and one normalisation, 1 to 15 ms on the GUI thread, because `WidgetsTab._save_settings_now` takes the root, reads
-    every visited page's controls back into it and writes the root. A tick elsewhere in Settings, a click in the context
-    menu and a change of page make none.
+  - *The whole for one:* gone with step 1. A tick made 4 to 5 copies of the whole widgets section and one normalisation,
+    and dropped every stored value its page had no control for.
 
   In this order, each step merged and audited by itself:
-  1. [ ] The save first, without any spec: a control that changes writes its own key (`widgets.<id>.<key>`), a slider
-     when it is let go; `_save_settings_now` and the pages' `save_*_settings` go. Several keys at once are one
-     `change_set()`. Two lines join `CONTRACTS`: a widget's tick, and a slider's end, both without a copy or a
-     normalisation. To settle on the way: what the root's write did beside it (`sync_custom_layout_restore_routes`, the
-     family activation, the material rows) runs where its own key changes.
+  1. [~] The save first, without any spec (28 Dec): a page remembers what its controls said and stores what differs,
+     each value under its own key, in one `change_set()`. No copy (`widget_tick` and `widget_place` in `CONTRACTS`); a
+     tick with every page visited takes 4 ms on the GUI thread instead of 9. Chosen over binding 220 controls to their
+     keys by hand, which steps 2 and 3 would have done again. Until its page has a spec the tab still reads the controls
+     of the pages it has built (about 1 ms); that and `save_*_settings` go page by page.
   2. [ ] One spec for a widget: the control kinds of `visualizer_mode_settings.py` (`Toggle`, `Slider`, `Choice`,
      `Colour`, `Range`), not a second set. From it come the page's row, its load and its write, the model's fields, the
      reader's defaults and the exit's entries. First System Audio OSD (17 keys).

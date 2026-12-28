@@ -1,0 +1,162 @@
+"""A tick on a widget's page stores that tick (Docs/Tasks/DeadCode.md, 5b step 1). Before, every save read all visited
+pages back into the whole widgets section and wrote it: four copies and a normalisation for one switch, and a stored value
+the page had no control for was gone."""
+from __future__ import annotations
+
+import pytest
+
+from rendering.widget_descriptors import get_widget_family_descriptors
+from tests._settings_cost_counters import KINDS
+from ui.tabs.page_values import PageValues
+from ui.tabs.widgets_tab import WidgetsTab
+
+PAGES = [family.settings_section_id for family in get_widget_family_descriptors() if family.family_id != "visualizers"]
+
+
+@pytest.fixture
+def store(qt_app, tmp_path):
+    from core.settings.settings_manager import SettingsManager
+
+    manager = SettingsManager(organization="SRPSSFocusedTests", application="WidgetWrites", storage_base_dir=tmp_path / "p")
+    for family in get_widget_family_descriptors():
+        manager.set(f"widgets.family_activation.{family.family_id}", True)
+    yield manager
+    assert manager.flush(timeout=5.0)
+
+
+@pytest.fixture
+def tab(store):
+    made = WidgetsTab(store)
+    yield made
+    made.deleteLater()
+
+
+@pytest.fixture
+def written(store):
+    """Every notice of the store since it was asked last: key -> value."""
+    told: dict = {}
+    store.settings_changed.connect(lambda key, value: told.__setitem__(key, value))
+
+    def since() -> dict:
+        found = dict(told)
+        told.clear()
+        return found
+    return since
+
+
+def test_looking_at_every_page_writes_nothing(tab, written):
+    tab._save_settings_now()
+    tab.load_from_settings()
+    tab.flush_pending_changes()
+    assert written() == {}
+
+
+@pytest.mark.parametrize("control, key", [
+    ("clock_seconds", "widgets.clock.show_seconds"), ("clock2_enabled", "widgets.clock2.enabled"),
+    ("weather_show_forecast", "widgets.weather.show_forecast"), ("media_show_album", "widgets.media.show_album"),
+    ("reddit_show_separators", "widgets.reddit.show_separators"), ("gmail_group_threads", "widgets.gmail.group_threads"),
+    ("feeds_custom1_show_images", "widgets.feeds_custom_1.show_images"),
+    ("steam_show_connection_info_icon", "widgets.steam.show_connection_info_icon"),
+    ("system_stats_show_uptime", "widgets.system_stats.show_uptime"),
+    ("system_audio_osd_enabled", "widgets.system_audio_osd.enabled"),
+    ("widget_stacking_enabled", "widgets.global.stacking_enabled"), ("widget_shadows_enabled", "widgets.shadows.enabled"),
+    ("always_show_glyphs_check", "input.always_show_glyphs"),
+])
+def test_a_tick_stores_its_one_value(tab, store, written, control, key):
+    tick = getattr(tab, control)
+    tick.setChecked(not tick.isChecked())
+    tab.flush_pending_changes()
+    assert written() == {key: tick.isChecked()} and store.get(key) is tick.isChecked()
+    tick.setChecked(not tick.isChecked())
+    tab.flush_pending_changes()
+    assert written() == {key: tick.isChecked()}
+
+
+def test_what_was_stored_elsewhere_meanwhile_is_not_taken_back(tab, store):
+    """A page visited earlier showed the old value and wrote it back with the next tick anywhere."""
+    size = store.get("widgets.weather.font_size")
+    store.set("widgets.weather.font_size", size + 3)
+    store.set("widgets.weather.somebody_elses", {"kept": [1, 2]})
+    tab.clock_seconds.setChecked(not tab.clock_seconds.isChecked())
+    tab.weather_show_forecast.setChecked(not tab.weather_show_forecast.isChecked())
+    tab.flush_pending_changes()
+    assert store.get("widgets.weather.font_size") == size + 3
+    assert store.get("widgets.weather.somebody_elses") == {"kept": [1, 2]}
+
+
+def test_a_value_the_control_only_shows_rounded_stays_until_it_is_moved(store):
+    store.set("widgets.weather.bg_opacity", .333)
+    tab = WidgetsTab(store)
+    try:
+        tab.weather_show_forecast.setChecked(not tab.weather_show_forecast.isChecked())
+        tab.flush_pending_changes()
+        assert store.get("widgets.weather.bg_opacity") == .333
+        tab.weather_bg_opacity.setValue(40)
+        tab.flush_pending_changes()
+        assert store.get("widgets.weather.bg_opacity") == .4
+    finally:
+        tab.deleteLater()
+
+
+def test_a_new_place_is_also_what_reset_gives_back(tab, store, written):
+    combo = tab.weather_position
+    chosen = next(combo.itemText(at) for at in range(combo.count())
+                  if combo.itemText(at) not in (combo.currentText(), "Custom"))
+    combo.setCurrentText(chosen)
+    tab.flush_pending_changes()
+    told = written()
+    assert told.pop("widgets.weather.position") == chosen and set(told) <= {"widgets.custom_layout_restore"}
+    assert store.get("widgets.custom_layout_restore")["widgets"]["weather"]["position"] == chosen
+    tab.weather_monitor_combo.setCurrentText("2")
+    tab.flush_pending_changes()
+    assert store.get("widgets.custom_layout_restore")["widgets"]["weather"]["monitor"] == "2"
+    bound = store.get("widgets.monitor_bindings", {}).get("weather")
+    assert bound is None or bound["monitor"] == "2"
+
+
+def test_media_switched_off_takes_the_visualizers_along(tab, store, written):
+    boxes = tab._family_activation_checkboxes
+    boxes["media"].setChecked(False)
+    tab.flush_pending_changes()
+    assert written() == {"widgets.family_activation.media": False, "widgets.family_activation.visualizers": False}
+
+
+def test_a_refused_revert_gives_back_what_it_dropped(tab, store, written):
+    tick = tab.weather_show_forecast
+    before = tick.isChecked()
+    tick.setChecked(not before)
+    tab.flush_pending_changes()                                 # stored, and remembered
+    store.set("widgets.weather.show_forecast", before)          # the revert wrote it back, and was refused
+    written()
+    tab.flush_pending_changes(force=True)
+    assert store.get("widgets.weather.show_forecast") is not before and "widgets.weather.show_forecast" in written()
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_a_page_built_again_has_changed_nothing(store, written, page):
+    tab = WidgetsTab(store, lazy_sections=True, initial_view_state={"subtab_id": page})
+    try:
+        tab._retire_widget_section(page)
+        tab._build_lazy_subtab_content(tab._widget_section_index(page))
+        written()
+        tab._save_settings_now()
+        assert written() == {}
+    finally:
+        tab.deleteLater()
+
+
+def test_a_page_never_remembered_is_compared_with_the_store():
+    stored = {"widgets.a": {"on": True, "size": 3}, "widgets.b": None}
+    said = {"widgets.a": {"on": False, "size": 3}, "widgets.b": {"on": True}}
+    values = PageValues()
+    assert values.changed(said, stored.get) == {"widgets.a.on": False, "widgets.b": {"on": True}}
+    values.remember(said)
+    assert values.changed(said, stored.get) == {}
+    assert values.changed(said, stored.get, everything=True) == {"widgets.a.on": False, "widgets.b": {"on": True}}
+    values.forget("widgets.a")
+    assert values.changed(said, stored.get) == {"widgets.a.on": False}
+
+
+def test_the_cost_kinds_are_the_contracts_own():
+    from tests.test_settings_visualizer_route_write_cost import CONTRACTS
+    assert set(CONTRACTS["widget_tick"]) == set(KINDS) and CONTRACTS["widget_tick"]["section_copies"] == 0
