@@ -67,7 +67,7 @@ below.
   work (operator, 28 Dec). It found six faults that one display of several brings on the others, or that need three
   displays; all are mended (`tests/test_display_faults.py`, each broken once to see its test fail). The displays' end
   was right.
-- [ ] <a id="after-the-manager"></a>**What that audit found needless, in this order:**
+- [x] <a id="after-the-manager"></a>**What that audit found needless** (28 Dec, audited):
   1. [x] The Visualizer's record is `engine/visualizer_admission.py`'s, its only writer: one record, read as
      `visualizer` and `display`. The player's hand-over [builds on it](../Future_Work/ShittyMusicPlayer/Hosts.md).
   2. [x] The widgets the displays show are [the store's frozen
@@ -75,7 +75,7 @@ below.
      cured a turn saved in Fullscreen Edit that a change of the mode took back.
   3. [x] The displays' power stands in `pause.state` alone, and which screens have had a wallpaper in `current_images`;
      the three `getattr` guards are gone, and so is the coordinator's own end (`owner_retired` says it).
-  4. [ ] Proof: the breaks, the near files as one run and two hidden runs.
+  4. [x] 171 near files, 30 breaks, two hidden runs. The manager has 999 lines.
 - [ ] <a id="only-tests"></a>**What only tests ask for, left after the cut of 28 Dec:**
   - `anchored_allocation` (`rendering/native/scene_targets.py`): R-271's test holds this copy to itself, so it would
     miss the bug's return. The core offers its rule beside `scene_target_next_allocation`, the test asks that, and the
