@@ -8,9 +8,9 @@
 
 (3, one declaration for a widget's settings: ``tests/test_settings_one_declaration.py``.)
 
-Facts are counted here, never words, and nothing is imported. When one of these fails, the code moves to where it
-belongs. A higher number needs the lead's word and its reason beside it; when a file has become smaller, its number
-follows it down.
+Facts are counted here, never words, and nothing is imported. When one of these fails, look first whether the code
+belongs elsewhere. If it belongs where it is, no design is bent to satisfy a number: say so in the report and leave this
+red; the lead raises it, with the reason beside it. When a file has become much smaller, its number follows it down.
 """
 from __future__ import annotations
 
@@ -123,7 +123,7 @@ def size_faults(lines: dict[str, int], large: dict[str, int]) -> list[str]:
         if name in TABLES:
             continue
         if count > large.get(name, LIMIT):
-            faults.append(f"{name}: {count} lines, at most {large.get(name, LIMIT)}: give what is new a module of its own")
+            faults.append(f"{name}: {count} lines, at most {large.get(name, LIMIT)}: does what is new belong in a module of its own? If not, tell the lead why")
         elif name in large and (count <= LIMIT or count < large[name] - SLACK):
             faults.append(f"{name}: only {count} lines now: " + ("take it out of LARGE" if count <= LIMIT else "lower its number"))
     return faults + [f"{name}: gone, take it out of LARGE" for name in sorted(large.keys() - lines.keys())]

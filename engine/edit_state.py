@@ -70,9 +70,3 @@ def keep_visualizer_awake_for_edit(manager: Any) -> None:
     owner = manager._quick_visualizer_owner
     if owner is not None and not owner.is_retired:
         owner.keep_awake("edit", manager._quick_custom_layout_owner.is_active)
-
-
-def visualizer_waking(manager: Any) -> bool:
-    """It was woken from standing still and is not fully shown yet: Save and Cancel wait for that."""
-    owner = manager._quick_visualizer_owner
-    return owner is not None and not owner.is_retired and owner.returning

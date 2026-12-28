@@ -783,7 +783,7 @@ class QuickCustomLayoutOwner:
         # session in place until the existing activation completion edge.
         owner, _unit = self._visualizer_provider()
         phase = getattr(owner, "_mode_transition_phase", "idle") if owner is not None else "idle"
-        if phase != "idle" and not closing:
+        if phase != "idle" and not closing and not getattr(owner, "returning", False):
             logger.warning(
                 "[CUSTOM_LAYOUT] Refused Cancel during Visualizer activation "
                 "phase=%s; session remains active", phase,
@@ -890,9 +890,10 @@ class QuickCustomLayoutOwner:
         # must not be persisted or promoted against the old retained renderer.
         # This gate comes BEFORE commit_custom_session/settings.save; the strict
         # retained-runtime coherence check below remains unchanged.
+        # A Visualizer that only wakes (``returning``) is the same one in the same place: its record is what is saved.
         owner, _visualizer_unit = self._visualizer_provider()
         phase = getattr(owner, "_mode_transition_phase", "idle") if owner is not None else "idle"
-        if phase != "idle":
+        if phase != "idle" and not getattr(owner, "returning", False):
             logger.warning(
                 "[CUSTOM_LAYOUT] Refused Save during Visualizer activation "
                 "phase=%s; Edit session and Settings remain intact", phase,

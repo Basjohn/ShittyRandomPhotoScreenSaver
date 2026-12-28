@@ -9,7 +9,7 @@ import weakref
 
 from core.logging.logger import get_logger
 from core.settings.layout_slots import apply_layout_slot, save_layout_slot
-from engine.edit_state import fullscreen_edit_open, keep_visualizer_awake_for_edit, visualizer_waking
+from engine.edit_state import fullscreen_edit_open, keep_visualizer_awake_for_edit
 from engine.layout_slot_previews import LayoutSlotPreviews
 
 logger = get_logger(__name__)
@@ -76,8 +76,7 @@ class LayoutSlots:
                 logger.info("[LAYOUT_SLOT] Empty or invalid Quick layout slot load: %s", slot_id)
                 return False
             if manager._quick_custom_layout_owner.is_active:
-                # At once, also while the Visualizer wakes: a Cancel done later would put the old places back.
-                manager.layout_edit.cancel(closing=visualizer_waking(manager))
+                manager.layout_edit.cancel()
             settings.set_widgets_map(widgets, emit_change=False)
             settings.save()
             logger.info("[LAYOUT_SLOT] Loaded Quick layout slot %s", slot_id)
