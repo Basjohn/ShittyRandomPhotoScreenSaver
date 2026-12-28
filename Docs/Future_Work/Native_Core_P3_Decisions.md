@@ -174,11 +174,11 @@ No `double` in any shader on any backend; no device feature is asked, so no devi
    (`precise`, `fma`), about 48 significant bits for a float32 result. The error stays about 2.4e-7 of the longest span
    from one hour to 24 hours, where plain float32 reaches 3 % of a span after a day.
 
-The bar is the float64 reference (`MaterialDriftReference`): chain decisions equal as integers on every tick, outputs
-within 1e-4 at one and eight hours, no dispatch without a new step. The pair arithmetic is first proved in NumPy
-float32 (`tests/test_extruded_bubble_drift_precision.py`). A compiler that drops `precise` would break (3): a check of
-64 known cases exists (`eb_drift_pair_check.comp`, D16 point 8) and runs in the harness
-(`eb_core_check.py --rounds readback`), not in the product.
+The bar is the float64 reference (`MaterialDriftReference` in `tests/_extruded_bubble_drift_reference.py`): chain
+decisions equal as integers on every tick, outputs within 1e-4 at one and eight hours, no dispatch without a new step.
+The pair arithmetic is first proved in NumPy float32 (`tests/test_extruded_bubble_drift_precision.py`). A compiler that
+drops `precise` would break (3): a check of 64 known cases exists (`eb_drift_pair_check.comp`, D16 point 8) and runs in
+the harness (`eb_core_check.py --rounds readback`), not in the product.
 
 Rejected: a `double` path beside a second path (two solvers, a lesser face); all drift in the worker (about 4 MB a
 revision); a rebased float32 quotient (rounding at every rebase, nothing to compare against).

@@ -99,21 +99,11 @@ def _patches(clock: _PhaseClock, counts: list[dict[str, float]]):
     from widgets.spotify_visualizer.quick_presentation_sync import QuickVisualizerPresentationSync
     from widgets.spotify_visualizer.render_state import ExtrudedBubbleFrame
 
-    families: dict[int, str] = {}
-
     def cloud_geometry(controls, direction, across, depth_axis, weights, family, count):
         start = time.perf_counter()
         geometry = material_cloud(controls, direction, across, depth_axis, weights, family, count)
         clock.add(f"drift.{family}.geometry", (time.perf_counter() - start) * 1000.0)
-        families[id(geometry)] = family
         return geometry
-
-    def offsets_advance(self, geometry, *args, **kwargs):
-        start = time.perf_counter()
-        try:
-            return offsets_original(self, geometry, *args, **kwargs)
-        finally:
-            clock.add(f"drift.{families.get(id(geometry), 'cloud')}.advance", (time.perf_counter() - start) * 1000.0)
 
     def logical_tick(state):
         clock.begin_tick()
@@ -135,7 +125,6 @@ def _patches(clock: _PhaseClock, counts: list[dict[str, float]]):
         return result
 
     material_cloud = material.cloud_geometry
-    offsets_original = material.ProceduralOffsets.advance
     tick_original = driver.logical_tick
     snapshot_original = simulation.ExtrudedBubbleSimulation._snapshot
     table = dict(capture._BUILTIN_MODE_CAPTURE)
@@ -164,9 +153,6 @@ def _patches(clock: _PhaseClock, counts: list[dict[str, float]]):
         patch.object(WakeField, "flow", clock.wrap("sim.snapshot.wakes.flow", WakeField.flow)),
         patch.object(material, "chain_geometry", clock.wrap("drift.chains.geometry", material.chain_geometry)),
         patch.object(material, "cloud_geometry", cloud_geometry),
-        patch.object(material.MaterialPaths, "advance",
-                     clock.wrap("drift.chains.advance", material.MaterialPaths.advance)),
-        patch.object(material.ProceduralOffsets, "advance", offsets_advance),
         patch.object(LatestStateMailbox, "publish", clock.wrap("publish.mailbox", LatestStateMailbox.publish)),
         patch.object(QuickVisualizerPresentationSync, "sync_latest",
                      clock.wrap("gui.quick_sync", QuickVisualizerPresentationSync.sync_latest)),
@@ -180,8 +166,7 @@ _SELF = {
     "capture": ("capture.settings_read", "capture.controls", "sim", "capture.render_parameters",
                 "capture.frame_validation"),
     "sim": ("sim.collide", "sim.free_drift", "sim.snapshot"),
-    "sim.free_drift": ("drift.chains.geometry", "drift.chains.advance", "drift.snow.geometry", "drift.snow.advance",
-                       "drift.specks.geometry", "drift.specks.advance"),
+    "sim.free_drift": ("drift.chains.geometry", "drift.snow.geometry", "drift.specks.geometry"),
     "sim.snapshot": ("sim.snapshot.wakes",),
 }
 

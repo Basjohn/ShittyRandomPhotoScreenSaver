@@ -116,7 +116,8 @@ def test_resolved_emission_lifts_and_settings_release_tails_always_have_complete
     from rendering.gl_programs.scene3d import SCENE3D_DETAIL_TIERS
     controls=ExtrudedBubbleControls(large_count=(0,0),mid_count=(0,0),emission=(0.,.35),
         stream_path=(0.,-1.,0.,0.,1.,0.),drift_snow=(1.,1.),drift_specks=(1.,1.))
-    from widgets.spotify_visualizer.extruded_bubble_drift_log import MaterialDriftReference, STEP_INDEX, unpack_steps
+    from tests._extruded_bubble_drift_reference import MaterialDriftReference
+    from widgets.spotify_visualizer.extruded_bubble_drift_log import STEP_INDEX, unpack_steps
     sim=ExtrudedBubbleSimulation(290)
     reference=MaterialDriftReference()
     def offsets(state):

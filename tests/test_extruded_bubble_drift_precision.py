@@ -19,8 +19,9 @@ import pytest
 
 from core.constants.extruded_bubble_world import WORLD_UNIT
 from widgets.spotify_visualizer import extruded_bubble_drift as drift
+from tests._extruded_bubble_drift_reference import MaterialDriftReference
 from widgets.spotify_visualizer.extruded_bubble_drift_log import (
-    KNOT_DECISION, STEP_INDEX, MaterialDriftReference, float_pair, newest_knots, reduced_angles, seed_heads,
+    KNOT_DECISION, STEP_INDEX, float_pair, newest_knots, reduced_angles, seed_heads,
     unpack_steps,
 )
 from widgets.spotify_visualizer.extruded_bubble_material_paths import PATH_NODES

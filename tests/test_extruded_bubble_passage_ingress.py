@@ -99,7 +99,7 @@ def test_live_equivalent_pcm_drives_zero_minimum_ranges_and_releases_without_sha
         released = window(15., 16., field)
         assert loud > quiet + minimum_lift, (block, field, quiet, loud, released)
         assert released < quiet + .10, (block, field, quiet, loud, released)
-    from widgets.spotify_visualizer.extruded_bubble_drift_log import MaterialDriftReference
+    from tests._extruded_bubble_drift_reference import MaterialDriftReference
     reference = MaterialDriftReference()
     active_paths = []
     assert len(snapshots) == len(frames)

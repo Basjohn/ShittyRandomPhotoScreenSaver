@@ -157,7 +157,7 @@ def test_each_program_takes_the_reference_in_its_own_matrixs_frame():
     carries its frame's reference, so a ribbon and a bead beside it draw at one depth's x."""
     from rendering.gl_programs import ribbon, ribbon_bursts, waveform_beads
     packet, world = ribbon.AXIAL_CLIP_PACKET_GLSL, ribbon.AXIAL_CLIP_WORLD_GLSL
-    for text in (ribbon.RIBBON_VERTEX, ribbon.RIBBON_CONTINUOUS_VERTEX, ribbon.RIBBON_STRAY_VERTEX):
+    for text in (ribbon.RIBBON_VERTEX, ribbon.RIBBON_CONTINUOUS_VERTEX, ribbon.FREE_STRAND["vertex"]):
         assert packet in text and world not in text
     for text in (ribbon_bursts.VERTEX, waveform_beads.GLASS_VERTEX, waveform_beads.GLASS_FRAGMENT,
                  waveform_beads.HALO_VERTEX):

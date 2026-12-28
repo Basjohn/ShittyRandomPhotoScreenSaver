@@ -196,8 +196,6 @@ class TransientBus:
     Read ``snapshot()`` from the UI thread to get the latest transient state.
     """
 
-    # Ring buffer capacity for onset events
-    _RING_CAPACITY: int = 8
     # How many published onsets ``recent_onsets`` keeps (a consumer reading at its own
     # cadence never falls this far behind: onsets are at least ``min_onset_gap_s`` apart).
     PUBLISHED_ONSETS: int = 16
@@ -241,11 +239,6 @@ class TransientBus:
         self._onset_type: str = ""
         self._onset_strength: float = 0.0
 
-        # Onset ring buffer
-        self._onset_ring: List[OnsetEvent] = [
-            OnsetEvent() for _ in range(self._RING_CAPACITY)
-        ]
-        self._onset_ring_head: int = 0
         # Published onsets (replaced, never mutated) and the running loudness.
         self._recent_onsets: tuple[MusicalOnset, ...] = ()
         self._loudness_reference: float = 0.0
@@ -395,15 +388,6 @@ class TransientBus:
                     else:
                         self._onset_type = "snare"
 
-                    # Push to ring buffer
-                    evt = self._onset_ring[self._onset_ring_head]
-                    evt.timestamp = now
-                    evt.event_type = self._onset_type
-                    evt.strength = self._onset_strength
-                    self._onset_ring_head = (
-                        self._onset_ring_head + 1
-                    ) % self._RING_CAPACITY
-
                     # Publish it (one tuple replacement: readers never see a partial event).
                     level, presence = self._musical_level if loudness is not None else (0.0, 0.0)
                     self._recent_onsets = self._recent_onsets[1 - self.PUBLISHED_ONSETS:] + (MusicalOnset(
@@ -478,31 +462,6 @@ class TransientBus:
             self._scheduler = TransientEventScheduler()
         return self._scheduler
 
-    def get_recent_onsets(self, max_age_s: float = 0.5) -> List[OnsetEvent]:
-        """Return onset events from the ring buffer within max_age_s."""
-        now = authored_now()
-        cutoff = now - max_age_s
-        results = []
-        for evt in self._onset_ring:
-            if evt.timestamp > cutoff and evt.event_type:
-                results.append(OnsetEvent(
-                    timestamp=evt.timestamp,
-                    event_type=evt.event_type,
-                    strength=evt.strength,
-                ))
-        results.sort(key=lambda e: e.timestamp, reverse=True)
-        return results
-
-    def get_kick_count(self, window_s: float = 0.3) -> int:
-        """Count kick events in the last window_s seconds."""
-        now = authored_now()
-        cutoff = now - window_s
-        count = 0
-        for evt in self._onset_ring:
-            if evt.timestamp > cutoff and evt.event_type == "kick":
-                count += 1
-        return count
-
     # ------------------------------------------------------------------
     # Reset
     # ------------------------------------------------------------------
@@ -535,21 +494,8 @@ class TransientBus:
         self._onset_strength = 0.0
         self._last_onset_ts = 0.0
         self._frame_count = 0
-        for evt in self._onset_ring:
-            evt.timestamp = 0.0
-            evt.event_type = ""
-            evt.strength = 0.0
-        self._onset_ring_head = 0
         if self._scheduler is not None:
             self._scheduler.reset()
-
-    # ------------------------------------------------------------------
-    # Configuration
-    # ------------------------------------------------------------------
-
-    def set_threshold_k(self, k: float) -> None:
-        """Adjust adaptive threshold sensitivity (lower = more sensitive)."""
-        self._threshold_k = max(0.5, min(4.0, float(k)))
 
 
 # ---------------------------------------------------------------------------
@@ -697,18 +643,6 @@ class TransientEventScheduler:
                 strength=best.event.strength,
             )
         return None
-
-    def has_recent(self, event_type: str, max_age_s: float = 0.2) -> bool:
-        """Return True if any event of *event_type* exists within *max_age_s*."""
-        now = authored_now()
-        cutoff = now - max_age_s
-        for entry in self._ring:
-            if (
-                entry.event.event_type == event_type
-                and entry.event.timestamp > cutoff
-            ):
-                return True
-        return False
 
     # ------------------------------------------------------------------
     # Lifecycle
