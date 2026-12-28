@@ -1828,8 +1828,8 @@ event](#how-python-is-woken) and says whose sound the Visualizers hear (`QuickDi
 `state["ring"]`, and anew whenever another name stands there).
 
 **The controls run on five machines side by side,** each on every fifth of them, and a last job puts the five lists
-together: it fails unless every control was tried exactly once. The slowest took 30 of its 60 minutes (28 Dec, 759
-controls). GitHub's machines differ by more than half among themselves: the build beside them takes 32 minutes on a fast
+together: it fails unless every control was tried exactly once. The slowest took 36 of its 60 minutes (28 Dec, 763
+controls). GitHub's machines differ by more than half among themselves: the build beside them takes 27 minutes on a fast
 one and was stopped at 40 on a slow one, so all have 60 now. When three quarters are used up, raise the number of parts
 in the workflow; nothing else has to change.
 
