@@ -507,9 +507,7 @@ WSL testing and isolated source staging: `Docs/Guides/Linux_Guide.md` §10. Wind
 | `tools/hardware_ingress_validator.py` | U-05 hardware ingress validation of a launched Dashboard. | OP | layout `input/hardware_ingress` | |
 | `tools/media_key_reality_harness.py`, `media_key_matrix_harness.py`, `media_key_matrix_compare.py` | Media/key routing investigations for Dashboard: observer-backed reality harness; the matrix harness; and the compare runner. | OP | layout `media/` | |
 | `tools/gsm_tc_spotify_video_probe.py` | Standalone Spotify GSMTC live-thumbnail cadence probe. | OP | stdout/frames | |
-| `tools/steam_followed_g0_probe.py` | Read-only Steam followed-games feasibility probe (network): `--probe \| --news-probe` (one required). Never a live-network test. | OP | stdout | `test_steam_games_followed_g0.py` |
 | `tools/feed_probe.py` | Native feed probe for CUSTOM addresses and the shipped NEWS publishers (network). | OP | `--json` | Feeds.md |
-| `tools/system_stats_s0_probe.py` | Non-product System Stats S0 source measurement. | OP / LEAD | `--out` | System_Stats_Widget.md |
 | `tools/reddit_helper_task_harness.py` | The Reddit helper's Windows Task Scheduler contract. No live Reddit; the actions touch Task Scheduler and ACLs. | OP | stdout | `test_reddit_helper_task_harness.py` |
 
 ## 14. Labs and archive (`tools/labs/`; sidecars, never imported by production)
@@ -525,7 +523,7 @@ Lab gates and plans: [Docs/Historical_Work/Waveform_Ribbon_Lab_Plan.md](../Histo
 | `tools/labs/waveform_ribbon_preflight.py` | WR-00 reference custody and projection fixtures. | layout | `test_waveform_ribbon_preflight.py` |
 | `tools/labs/waveform_ribbon_music_bakeoff.py` | Audio-synchronised full-reactivity comparison on recorded PCM. | layout | |
 | `tools/labs/waveform_ribbon_reactivity.py`, `waveform_ribbon_recorded_input.py`, `ribbon_lighting.py`, `render_target.py` | Lab-only deterministic sources and head dynamics; the adapter over the recorded-PCM authority; optical reduction of ribbon history; the shared context-owned offscreen target. | none | `test_waveform_ribbon_reactivity.py`, `test_ribbon_lighting.py` |
-| `tools/labs/ribbon_frame_probe.py`, `ribbon_path_probe.py` | Early WR probes: CPU width-frame cards `[--output DIR]`; WR-01a CPU geometry `[--output DIR]`. See Candidates. | layout | |
+| `tools/labs/ribbon_frame_probe.py` | An early Waveform probe: CPU width-frame cards `[--output DIR]`. See Candidates. | layout | |
 | `tools/gl_reference/` | The old Python OpenGL drawing stage: the scene target, its passes, Waveform's scene, the link helper (`gl_resources`) and the offscreen context. | none | `test_product_imports_no_pyopengl.py` |
 | `tools/labs/extruded_bubble_lab.py` | EB composition lab (section 4A primitives per operator mock, beside the mocks). No argparse. | `Docs/Reference/Extruded_Bubble/` target paths | |
 | `tools/labs/extruded_bubble_references.py` | Resolves the current EB target paths from their sole asset registry, before GL. Library. | none | `test_extruded_bubble_references.py` |
@@ -560,7 +558,7 @@ found on 12 Nov 2026, counting an import or a path mention as a caller. "Newer" 
 | `tools/check_ui_parity.py` | Static Settings-UI parity scan; no test and no caller; real-dialog tests replaced stub-host checks. | tests that open the real `SettingsDialog` | medium |
 | `tools/extruded_bubble_source_audit.py` | Read-only diagnostic whose violations were its documented purpose; EB is accepted; no test, only TestSuite notes. | `visualizer_replay/extruded_bubble_forensics.py` | low (documented as a diagnostic) |
 | `tools/visualizer_replay/cadence_parity.py`, `eb_collision_probe.py`, `eb_chain_population_probe.py`, `extruded_bubble_coverage_probe.py`, `extruded_bubble_held_bands.py`, `extruded_bubble_traces.py` | EB/Bubble one-question probes with no test; mentioned only in Harness_Index's forensic list and the EB investigation record; EB is accepted ("reused only when a concrete regression is reopened"). | `extruded_bubble_forensics.py`, `bubble_response_comparison.py` | low |
-| `tools/labs/ribbon_frame_probe.py`, `ribbon_path_probe.py` | Early WR-01a probes (CPU cards) from before the production Waveform mode; no test; `Ribbon_Path.md` only. | `tools/labs/waveform_ribbon_lab.py` | low |
+| `tools/labs/ribbon_frame_probe.py` | An early probe (CPU cards) from before the production Waveform mode; no test; `Ribbon_Path.md` only. | `tools/labs/waveform_ribbon_lab.py` | low |
 | `tools/qtquick_*_smoke.py` for Abandonment, Achievement Pulse, Clock, Gmail, Media, Reddit, Weather, Friend/System Stats (8 tools) | No test; each opens a real window; the hidden `card_surface_capture` and `surface_material_capture` render the same cards without one (`ordinary_widget_resize_capture` shows a real window: lead only). Keep while retained-state sheets are wanted. | hidden captures in section 8 | low |
 | `tools/hardware_ingress_validator.py`, `media_key_reality_harness.py`, `media_key_matrix_harness.py`, `media_key_matrix_compare.py` | Four overlapping U-05 harnesses (same scenarios, same flags); no test and no doc. | one of them, the lead's choice | low |
 | `tools/native_schema_check.py` | Spectrum-only native schema parity that `native/core/python/packet_reader_check.py`'s `parity` round repeats through the C++ reader (its docstring says "as tools/native_schema_check.py"); no test imports it; the Python half is covered by `test_native_packet_reader_sources.py`. | `packet_reader_check.py` | low |

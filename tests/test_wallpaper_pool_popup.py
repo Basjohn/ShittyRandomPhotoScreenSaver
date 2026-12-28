@@ -15,7 +15,6 @@ def settings(tmp_path):
 
 
 def test_selection_roundtrip_preserves_custom_urls_folders_and_profile_reset(qt_app, settings, tmp_path):
-    from core.settings.models import SourceSettings
     from core.sources.readiness import has_image_sources
     custom = ["https://custom.invalid/authored?private=kept"]
     settings.set("sources.rss_feeds", custom)
@@ -23,7 +22,6 @@ def test_selection_roundtrip_preserves_custom_urls_folders_and_profile_reset(qt_
     selection = WallpaperPoolSelection(True, ("nasa.space", "konachan.safe"), "popular")
     write_pool_selection(settings, selection)
     assert read_pool_selection(settings) == selection
-    assert SourceSettings.from_settings(settings).wallpaper_pools == selection.to_dict()
     settings.save()
     from core.settings.settings_manager import SettingsManager
     reopened = SettingsManager(organization="SC4Tests", application="PoolPopup", storage_base_dir=tmp_path)

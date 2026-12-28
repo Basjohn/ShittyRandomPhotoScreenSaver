@@ -1,59 +1,22 @@
 # Shared ribbon path and width-frame CPU reference
 
-`core/ribbon_geometry.py` owns the bounded CPU history/interpolation reference for future S3D-1 strips.
-`tools/labs/ribbon_path_probe.py` consumes it to produce CPU XY cards and traces. It is not a renderer or
-simulation. The production Waveform Ribbon is built on the packet and the program below.
+The strip of the production Waveform Ribbon: what a sample may be (`core/ribbon_geometry.py`), its frames
+(`core/ribbon_frames.py`), the packet (`core/ribbon_packet.py`), the incremental producer (`core/ribbon_ring.py`) and
+the program (`rendering/gl_programs/ribbon.py`).
 
-## Admission, ownership and capacity
+## What a sample may be, and the curve through them
 
-One `RibbonHistory` owns one preallocated float64 ring, capacity 2–256. Its eight-float record is
-`coordinate, x, y, z, half_width, twist, reserved0, reserved1`; both reserved fields are zero. At capacity256
-the numeric payload is 16,384 bytes, excluding Python/NumPy owner overhead. Diagnostic `records()` returns
-an owned chronological copy, not a writable view or GPU upload ABI. Evaluation also allocates reference
-temporaries; this is not a proposed per-vertex production CPU loop.
-
-Samples must be finite, with strictly increasing coordinates, positive half-width, positions/width within
-1e6 world units, absolute unwrapped twist within 1e6 radians and absolute coordinate within 1e12. These are
-reference arithmetic limits, not product Settings clamps. Duplicate/reversed coordinates fail loudly; position
-reversal and repeated positions are valid. A complete input batch is admitted before mutation and cannot
-exceed capacity. Full rings evict the oldest record without renumbering retained coordinates. `clear()` zeros
-and reuses storage and increments `epoch`; persistent marks are identified by `(history owner, epoch, coordinate)`.
-The consuming owner controls lifetime and drops the plain CPU object on retirement; no timers or subscriptions exist.
-
-There is no population allocator yet. Maximum active ribbons, GPU stride/local coordinate precision/rebasing,
-longitudinal tessellation, total vertex/index caps and the SSBO ring/fence contract must be fixed before WR-02
-allocations. Float64 CPU records must not be cast to float32 and assumed to preserve large absolute phases.
-
-## Continuous coordinate and interpolation
-
-For the proposed musical history, coordinates represent caller-supplied logical sample times, not distance,
-point number divided by count, or renderer wall time. Callers admit their signal on an explicit sampling lattice.
-Changing submission batch boundaries for identical admitted knots is invariant; different dt observations of
-an arbitrary curved trajectory are not assumed equivalent. No second sampling clock/resampler is introduced.
-
-Evaluation locates the segment using its absolute coordinate. Geometry follows centripetal Catmull-Rom with
-sqrt(chord-length) intervals, following the EB wake's numerical lesson without importing its water physics.
-Repeated central points give an exactly constant segment. Exact endpoints reproduce their knots. Missing outer
-controls are linearly extrapolated; empty history evaluates to None and one point to that point. Fewer than two
-distinct positions cannot establish a strip tangent/visible strip; consumers must wait for valid support.
-
-Four-knot-supported interior segments are stable across insertion/eviction. The newest and oldest boundary
-segments are provisional because their outer support changes; consumers must budget guard knots before
-claiming edge continuity. Expired/outside coordinates raise rather than pinning to a new endpoint. Half-width
-interpolates linearly and stays positive; twist interpolates as an unwrapped angle, preserving authored turns.
-
-## Evidence and remaining work
-
-Focused tests falsify segment-share sliding, batch-partition changes, partial invalid-batch mutation, uniform
-spline overshoot on unequal spacing, stale storage after clear, and nonfinite repeated/reversing paths.
-Run `.venv\Scripts\python.exe tools/labs/ribbon_path_probe.py --output .artifacts/evidence/ribbon_path/<new-run>`.
-The receipt records actual payload size, retained knots, evaluated positions and producer/core hashes. Cards are
-CPU XY plots, not GPU/scene fidelity evidence. Output directories are never silently overwritten.
-
-WR-01b CPU width frames and station construction are implemented in `core/ribbon_frames.py`; see below. WR-02a now
-supplies an independent oriented GPU strip prototype; see the admitted scope below. `core/ribbon_ring.py` is the
-incremental per-tick producer (below). Broader GPU coverage, OIT/defocus and full cost acceptance remain open. Scene
-composition, real audio, reflection and artistic acceptance remain later gates.
+- A `PathSample` is finite, with a positive half-width. Bounds: position and width 1e6 world units, unwrapped twist 1e6
+  radians, absolute coordinate 1e12. They are limits of the arithmetic, not of a setting. Anything else is refused by
+  name.
+- A coordinate is the caller's logical sample time, on its own sampling lattice: never a distance, a share of the point
+  count or the renderer's clock. Coordinates rise strictly; positions may repeat or turn back.
+- The curve is centripetal Catmull-Rom (intervals by the root of the chord). Repeated points give a constant piece,
+  exact ends give their knots, missing outer supports are extrapolated in a line, and fewer than two different positions
+  make no strip. Half-width runs linearly and stays positive; twist runs as an unwrapped angle, so whole turns survive.
+- A piece with its four knots does not move when one is added or let go. The newest and the oldest piece still do: a
+  consumer keeps guard knots before it claims a still edge.
+- 64-bit coordinates are never cast to 32 bit as they are: large absolute phases would be lost.
 
 ## Width frames, stations and continuation (WR-01b)
 

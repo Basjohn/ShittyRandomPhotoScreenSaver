@@ -38,9 +38,7 @@ from widgets.steam_achievement_preparation import (  # noqa: E402
 from widgets.steam_card_models import (  # noqa: E402
     SteamCardViewModel,
     build_mock_steam_view_model,
-    with_long_title,
     with_stale_connection_info,
-    with_unavailable_state,
 )
 import sys as _sys  # noqa: E402
 from pathlib import Path as _Path  # noqa: E402
@@ -48,6 +46,63 @@ if str(_Path(__file__).resolve().parents[1]) not in _sys.path:
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
 from tools import artifact_paths  # noqa: E402
 from tools import evidence_media  # noqa: E402
+
+
+def with_long_title(model: SteamCardViewModel) -> SteamCardViewModel:
+    """Return a long-title variant for deterministic layout bars."""
+
+    return SteamCardViewModel(
+        card_id=model.card_id,
+        appid=model.appid,
+        header=model.header,
+        title=(
+            f"{model.title}: A Very Long Localized Title That Must Scale "
+            "Without Reauthoring Content"
+        ),
+        subtitle=f"{model.subtitle} with extra localized context that remains authored content.",
+        metric_label=model.metric_label,
+        metric_value=model.metric_value,
+        status=model.status,
+        accent=model.accent,
+        fields=model.fields,
+        latest_unlocks=model.latest_unlocks,
+        latest_unlock_icon_url=model.latest_unlock_icon_url,
+        state=model.state,
+        action_text=model.action_text,
+        action_label=model.action_label,
+        settings_target=model.settings_target,
+        show_connection_info=model.show_connection_info,
+        connection_info_target=model.connection_info_target,
+        connection_info_tooltip=model.connection_info_tooltip,
+        cache_age_seconds=model.cache_age_seconds,
+    )
+
+
+def with_unavailable_state(model: SteamCardViewModel) -> SteamCardViewModel:
+    """Return an unavailable/private fixture without changing authored fields."""
+
+    return SteamCardViewModel(
+        card_id=model.card_id,
+        appid=model.appid,
+        header=model.header,
+        title=model.title,
+        subtitle="Private or unavailable source; showing cache-safe fixture state.",
+        metric_label="State",
+        metric_value="Private",
+        status="Unavailable fixture",
+        accent=model.accent,
+        fields=model.fields,
+        latest_unlocks=model.latest_unlocks,
+        latest_unlock_icon_url=model.latest_unlock_icon_url,
+        state="unavailable",
+        action_text=model.action_text,
+        action_label=model.action_label,
+        settings_target=model.settings_target,
+        show_connection_info=model.show_connection_info,
+        connection_info_target=model.connection_info_target,
+        connection_info_tooltip=model.connection_info_tooltip,
+        cache_age_seconds=model.cache_age_seconds,
+    )
 
 
 def _config(**overrides) -> AchievementPulsePresentationConfig:
@@ -159,9 +214,7 @@ def run(output_dir: Path) -> dict[str, object]:
     from widgets.steam_achievement_preparation import AchievementPulsePreparedPresentation
     from widgets.steam_card_models import (
         build_mock_steam_view_model,
-        with_long_title,
         with_stale_connection_info,
-        with_unavailable_state,
     )
 
     from tools.tool_backend import start_tool_backend
@@ -323,7 +376,6 @@ def run(output_dir: Path) -> dict[str, object]:
     manifest_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     payload["manifest"] = str(manifest_path.resolve())
     return payload
-
 
 
 def _run_published(output_dir: Path) -> dict[str, object]:

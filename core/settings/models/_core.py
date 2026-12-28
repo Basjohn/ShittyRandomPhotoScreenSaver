@@ -7,13 +7,7 @@ from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 from core.settings.default_contract import require_canonical_default
 
-from core.settings.models._enums import (
-    DisplayMode,
-    TransitionType,
-    WidgetPosition,
-    normalize_widget_position,
-    parse_widget_position,
-)
+from core.settings.models._enums import DisplayMode, TransitionType
 
 if TYPE_CHECKING:
     from core.settings.settings_manager import SettingsManager
@@ -175,82 +169,6 @@ class InputSettings:
 
 
 @dataclass
-class CacheSettings:
-    """Cache settings projected from canonical product defaults."""
-
-    prefetch_ahead: int = int(require_canonical_default("cache.prefetch_ahead"))
-    max_items: int = int(require_canonical_default("cache.max_items"))
-    max_memory_mb: int = int(require_canonical_default("cache.max_memory_mb"))
-    max_concurrent: int = int(require_canonical_default("cache.max_concurrent"))
-
-    @classmethod
-    def from_settings(cls, settings: "SettingsManager") -> "CacheSettings":
-        return cls(
-            prefetch_ahead=int(settings.get("cache.prefetch_ahead")),
-            max_items=int(settings.get("cache.max_items")),
-            max_memory_mb=int(settings.get("cache.max_memory_mb")),
-            max_concurrent=int(settings.get("cache.max_concurrent")),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return {
-            "cache.prefetch_ahead": self.prefetch_ahead,
-            "cache.max_items": self.max_items,
-            "cache.max_memory_mb": self.max_memory_mb,
-            "cache.max_concurrent": self.max_concurrent,
-        }
-
-
-@dataclass
-class SourceSettings:
-    """Image-source settings projected from canonical product defaults."""
-
-    folders: List[str] = field(default_factory=lambda: require_canonical_default("sources.folders"))
-    rss_feeds: List[str] = field(default_factory=lambda: require_canonical_default("sources.rss_feeds"))
-    wallpaper_pools: Dict[str, Any] = field(default_factory=lambda: require_canonical_default("sources.wallpaper_pools"))
-    online_order: List[str] = field(default_factory=lambda: require_canonical_default("sources.online_order"))
-    rss_save_to_disk: bool = bool(require_canonical_default("sources.rss_save_to_disk"))
-    rss_save_directory: str = str(require_canonical_default("sources.rss_save_directory"))
-    rss_rotating_cache_size: int = int(require_canonical_default("sources.rss_rotating_cache_size"))
-    rss_background_cap: int = int(require_canonical_default("sources.rss_background_cap"))
-    rss_refresh_minutes: int = int(require_canonical_default("sources.rss_refresh_minutes"))
-    rss_stale_minutes: int = int(require_canonical_default("sources.rss_stale_minutes"))
-    local_ratio: int = int(require_canonical_default("sources.local_ratio"))
-
-    @classmethod
-    def from_settings(cls, settings: "SettingsManager") -> "SourceSettings":
-        from sources.rss.pools import read_online_order, read_pool_selection
-        return cls(
-            folders=list(settings.get("sources.folders")),
-            rss_feeds=list(settings.get("sources.rss_feeds")),
-            wallpaper_pools=read_pool_selection(settings).to_dict(),
-            online_order=list(read_online_order(settings)),
-            rss_save_to_disk=bool(settings.get("sources.rss_save_to_disk")),
-            rss_save_directory=str(settings.get("sources.rss_save_directory")),
-            rss_rotating_cache_size=int(settings.get("sources.rss_rotating_cache_size")),
-            rss_background_cap=int(settings.get("sources.rss_background_cap")),
-            rss_refresh_minutes=int(settings.get("sources.rss_refresh_minutes")),
-            rss_stale_minutes=int(settings.get("sources.rss_stale_minutes")),
-            local_ratio=int(settings.get("sources.local_ratio")),
-        )
-
-    def to_dict(self) -> Dict[str, Any]:
-        return {
-            "sources.folders": list(self.folders),
-            "sources.rss_feeds": list(self.rss_feeds),
-            **{f"sources.wallpaper_pools.{key}": value for key, value in self.wallpaper_pools.items()},
-            "sources.online_order": list(self.online_order),
-            "sources.rss_save_to_disk": self.rss_save_to_disk,
-            "sources.rss_save_directory": self.rss_save_directory,
-            "sources.rss_rotating_cache_size": self.rss_rotating_cache_size,
-            "sources.rss_background_cap": self.rss_background_cap,
-            "sources.rss_refresh_minutes": self.rss_refresh_minutes,
-            "sources.rss_stale_minutes": self.rss_stale_minutes,
-            "sources.local_ratio": self.local_ratio,
-        }
-
-
-@dataclass
 class ShadowSettings:
     """Widget shadow settings projected from canonical Widget defaults."""
 
@@ -362,68 +280,3 @@ class ShadowSettings:
             "widgets.shadows.frame_extra_offset": self.frame_extra_offset,
             "widgets.shadows.text_extra_offset": self.text_extra_offset,
         }
-
-
-@dataclass
-class ClockWidgetSettings:
-    """Clock widget model using only the canonical current clock schema."""
-
-    enabled: bool = bool(require_canonical_default("widgets.clock.enabled"))
-    monitor: Any = require_canonical_default("widgets.clock.monitor")
-    shared_tick: bool = bool(require_canonical_default("widgets.clock.shared_tick"))
-    position: WidgetPosition = parse_widget_position(require_canonical_default("widgets.clock.position"))
-    format: str = str(require_canonical_default("widgets.clock.format"))
-    show_seconds: bool = bool(require_canonical_default("widgets.clock.show_seconds"))
-    timezone: str = str(require_canonical_default("widgets.clock.timezone"))
-    show_timezone: bool = bool(require_canonical_default("widgets.clock.show_timezone"))
-    show_day_of_week: bool = bool(require_canonical_default("widgets.clock.show_day_of_week"))
-    show_date: bool = bool(require_canonical_default("widgets.clock.show_date"))
-    show_separator: bool = bool(require_canonical_default("widgets.clock.show_separator"))
-    separator_thickness: int = int(require_canonical_default("widgets.clock.separator_thickness"))
-    calendar_layout: str = str(require_canonical_default("widgets.clock.calendar_layout"))
-    calendar_font_size: int = int(require_canonical_default("widgets.clock.calendar_font_size"))
-    font_family: str = str(require_canonical_default("widgets.clock.font_family"))
-    font_size: int = int(require_canonical_default("widgets.clock.font_size"))
-    color: List[int] = field(default_factory=lambda: require_canonical_default("widgets.clock.color"))
-    show_background: bool = bool(require_canonical_default("widgets.clock.show_background"))
-    bg_color: List[int] = field(default_factory=lambda: require_canonical_default("widgets.clock.bg_color"))
-    bg_opacity: float = float(require_canonical_default("widgets.clock.bg_opacity"))
-    border_color: List[int] = field(default_factory=lambda: require_canonical_default("widgets.clock.border_color"))
-    border_opacity: float = float(require_canonical_default("widgets.clock.border_opacity"))
-    display_mode: str = str(require_canonical_default("widgets.clock.display_mode"))
-    show_numerals: bool = bool(require_canonical_default("widgets.clock.show_numerals"))
-    analog_face_shadow: bool = bool(require_canonical_default("widgets.clock.analog_face_shadow"))
-
-    @classmethod
-    def from_settings(cls, settings: "SettingsManager", prefix: str = "widgets.clock") -> "ClockWidgetSettings":
-        position = normalize_widget_position(
-            settings.get(f"{prefix}.position"),
-            parse_widget_position(require_canonical_default(f"{prefix}.position")),
-        )
-        return cls(
-            enabled=bool(settings.get(f"{prefix}.enabled")),
-            monitor=settings.get(f"{prefix}.monitor"),
-            shared_tick=bool(settings.get(f"{prefix}.shared_tick")),
-            position=position,
-            format=str(settings.get(f"{prefix}.format")),
-            show_seconds=bool(settings.get(f"{prefix}.show_seconds")),
-            timezone=str(settings.get(f"{prefix}.timezone")),
-            show_timezone=bool(settings.get(f"{prefix}.show_timezone")),
-            show_day_of_week=bool(settings.get(f"{prefix}.show_day_of_week")),
-            show_date=bool(settings.get(f"{prefix}.show_date")),
-            show_separator=bool(settings.get(f"{prefix}.show_separator")),
-            separator_thickness=int(settings.get(f"{prefix}.separator_thickness")),
-            calendar_layout=str(settings.get(f"{prefix}.calendar_layout")),
-            calendar_font_size=int(settings.get(f"{prefix}.calendar_font_size")),
-            font_family=str(settings.get(f"{prefix}.font_family")),
-            font_size=int(settings.get(f"{prefix}.font_size")),
-            color=list(settings.get(f"{prefix}.color")),
-            show_background=bool(settings.get(f"{prefix}.show_background")),
-            bg_color=list(settings.get(f"{prefix}.bg_color")),
-            bg_opacity=float(settings.get(f"{prefix}.bg_opacity")),
-            border_color=list(settings.get(f"{prefix}.border_color")),
-            border_opacity=float(settings.get(f"{prefix}.border_opacity")),
-            display_mode=str(settings.get(f"{prefix}.display_mode")),
-            show_numerals=bool(settings.get(f"{prefix}.show_numerals")),
-            analog_face_shadow=bool(settings.get(f"{prefix}.analog_face_shadow")),
-        )

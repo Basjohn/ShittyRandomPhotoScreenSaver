@@ -240,7 +240,6 @@ DRAWN_ON_LOOKAHEAD = 3.*TROUGH_ATTACK
 # passage (the former top of the shift; unchanged when the dynamic limit rose).
 # Tilt Shift: while the lift moves, the side the history travels toward leads by TILT_LEAD seconds of lift velocity
 # (bounded softly to TILT_MAX world units each side), so it rises first and settles first. History travels toward -x.
-HEIGHT_MODES = ('Dynamic Height Shift', 'Static Height')
 # A Travel Direction change fades every ribbon, spark and strand out over DIRECTION_FADE seconds (smoothstep, as a count
 # change shrinks and dims a ribbon), swaps the published direction while they are gone, then fades them back in over
 # the same time: never a mirrored pop. The history itself is untouched (it lives on its own axis).

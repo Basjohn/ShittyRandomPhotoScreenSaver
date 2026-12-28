@@ -25,26 +25,6 @@ from ui.widget_visual_roles import resolve_widget_visual_color
 _CONTEXT_MENU_SHADOW_BASE = (4.0, 4.0)
 
 
-def _bounded_float(value: object, default: float, low: float, high: float) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        parsed = float(default)
-    return max(low, min(high, parsed))
-
-
-def _as_bool(value: object, default: bool) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in {"true", "1", "yes", "on"}:
-            return True
-        if normalized in {"false", "0", "no", "off"}:
-            return False
-    return default if value is None else bool(value)
-
-
 def _shadow_rgba(value: object) -> tuple[int, int, int, int]:
     if isinstance(value, QColor):
         color = QColor(value)

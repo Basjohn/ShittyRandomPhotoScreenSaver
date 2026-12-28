@@ -24,7 +24,7 @@ PRODUCT = ("core", "engine", "helpers", "rendering", "smp", "sources", "ui", "ut
 KEPT: dict[str, tuple[str, ...]] = {
     "a tool or a build step runs it by name": (
         "core.build_qml_contract", "core.scene_geometry", "core.settings.defaults_authority_audit",
-        "core.settings.defaults_snapshot_builder", "core.steam.games_followed_news_probe",
+        "core.settings.defaults_snapshot_builder",
     ),
     "started as its own process (python -m, ``ui/studio/engine_answers.py``)": (
         "ui.studio.devcurve_recorded_inputs", "ui.studio.extruded_spectrum_recorded_inputs",

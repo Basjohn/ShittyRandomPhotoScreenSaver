@@ -39,7 +39,6 @@ from core.authored_clock import authored_now
 logger = get_logger(__name__)
 
 _IDLE_BUBBLE_DT_SCALE = 0.50
-_IDLE_LINE_MODE_DT_SCALE = 0.80
 
 
 def _ensure_fresh_generation_state(widget: Any) -> None:
@@ -1101,9 +1100,6 @@ def consume_engine_bars(widget: Any, now_ts: float) -> tuple[bool, bool]:
 # ------------------------------------------------------------------
 
 
-
-
-
 # ------------------------------------------------------------------
 # Audio latency metrics
 # ------------------------------------------------------------------
@@ -1279,9 +1275,6 @@ def log_audio_latency_metrics(
 # ------------------------------------------------------------------
 # Main tick entry point
 # ------------------------------------------------------------------
-
-
-
 
 
 def _publish_logical_state(

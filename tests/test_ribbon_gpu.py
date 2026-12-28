@@ -1,3 +1,4 @@
+import math
 import numpy as np
 import pytest
 
@@ -11,6 +12,38 @@ from rendering.gl_programs.ribbon import BOW_STATIONS, BOW_STRIPS
 from tools.gl_reference import gl_query
 from tools.gl_reference.ribbon import RibbonPrimitive
 from tools.labs.render_target import OffscreenRenderTarget
+
+
+def centripetal_point(p0, p1, p2, p3, u: float) -> tuple[float, float, float]:
+    """Barry-Goldman reference with the EB wake's sqrt(distance) knot rule.
+
+    Repeated points have a positive knot interval, as in the admitted EB shader.
+    This is a reference for new strips; existing EB arithmetic is untouched.
+    """
+    points = tuple(tuple(float(v) for v in p) for p in (p0, p1, p2, p3))
+    if any(len(p) != 3 or not all(math.isfinite(v) for v in p) for p in points) or not math.isfinite(u) or not 0 <= u <= 1:
+        raise ValueError('Finite 3D spline points and u in [0,1] required')
+    p0, p1, p2, p3 = points
+    if u == 0 or p1 == p2:
+        return p1
+    if u == 1:
+        return p2
+    t1 = math.sqrt(max(math.dist(p0, p1), 1e-6))
+    t2 = t1 + math.sqrt(max(math.dist(p1, p2), 1e-6))
+    t3 = t2 + math.sqrt(max(math.dist(p2, p3), 1e-6))
+    t = t1 + u * (t2 - t1)
+    def mix(a, b, f):
+        return tuple(x + (y - x) * f for x, y in zip(a, b))
+    a1 = mix(p0, p1, t / t1)
+    a2 = mix(p1, p2, (t - t1) / (t2 - t1))
+    a3 = mix(p2, p3, (t - t2) / (t3 - t2))
+    b1 = mix(a1, a2, t / t2)
+    b2 = mix(a2, a3, (t - t1) / (t3 - t1))
+    result = mix(b1, b2, (t - t1) / (t2 - t1))
+    if not all(math.isfinite(v) for v in result):
+        raise ValueError('Spline evaluation exceeded finite arithmetic range')
+    return result
+
 
 pytestmark = pytest.mark.qt
 
@@ -198,7 +231,6 @@ def test_native_large_world_translation_preserves_geometry(qt_app):
 
 
 def test_native_curved_twisted_strip_follows_cpu_centripetal_centres(qt_app):
-    from core.ribbon_geometry import centripetal_point
     points = [(-1.5, 0., -10.), (-.5, 1., -10.), (.5, -1., -10.), (1.5, 0., -10.)]
     samples = [PathSample(i, p, .08, .4+i*.3) for i, p in enumerate(points)]
     target = OffscreenRenderTarget(320, 240)

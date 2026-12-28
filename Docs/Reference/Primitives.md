@@ -65,8 +65,8 @@ Rules (owned here; item 8b's standing rules link to them):
 
 ### What keeps a primitive cheap and rich
 
-From the [waste audit](../Historical_Work/Vulkan_Waste_Audit.md) of 21 Dec 2026: ten takes at native 4K, two samples, on an RTX
-4090 near 2,700 MHz. A whole mode costs 1.7 to 4.1 ms there. Read it before a primitive's sheet is written.
+From the [waste audit](../Historical_Work/Vulkan_Waste_Audit.md) of 21 Dec 2026: ten takes at native 4K, two samples, on
+an RTX 4090 near 2,700 MHz. A whole mode costs 1.7 to 4.1 ms there. Read it before a primitive's sheet is written.
 
 **What things cost**
 
@@ -197,18 +197,18 @@ uniform-name list per program (Lessons). Native status: built (D15, N3.2, ABI 18
 
 <a id="e3"></a>
 ### E3. Scene target (colour, depth, post-process attachments)
-`tools/gl_reference/target.py` (`SceneTarget`; 51 definitions). A multisampled colour and depth target for any
-pixel rect, composited back through the item quad with no resolve blit. Opt-in attachments: RG16F velocity (motion
-blur), overlay scope with emission for bloom, depth texture plus mid-scope `background()` capture, weighted-blended OIT,
-HDR with an ACES tone map, and a shaft-source attachment. Consumers: Blinds, Block Spins, Crumble, Cube Turn, Depth
-Cascade, Disintegrate, Exploding Tiles, Glass Shatter, Jigsaw, Membrane, Page Curl, Pixel Accretion, Volumetric Dissolve
+`tools/gl_reference/target.py` (`SceneTarget`; 51 definitions). A multisampled colour and depth target for any pixel
+rect, composited back through the item quad with no resolve blit. Opt-in attachments: RG16F velocity (motion blur),
+overlay scope with emission for bloom, depth texture plus mid-scope `background()` capture, weighted-blended OIT, HDR
+with an ACES tone map, and a shaft-source attachment. Consumers: Blinds, Block Spins, Crumble, Cube Turn, Depth Cascade,
+Disintegrate, Exploding Tiles, Glass Shatter, Jigsaw, Membrane, Page Curl, Pixel Accretion, Volumetric Dissolve
 (transitions); Oscilloscope, Neon Lake, Extruded Bubble, Extruded Spectrum, Sphere, Waveform Ribbon (modes). Native
 consumer: Bubble (N5.1), its ambient target (RGBA8 coverage plus RGBA16F light, an explicit size that follows its
 content, held at the smallest bucket while the ambience is off) sampled by its card pass; the Oscilloscope (N5.1,
 registered and offered on Vulkan 21 Nov), N3.4's first consumer: a surface-sized single-sample overlay target (RGBA8
 colour, with Glow an RGBA16F emission) drawn by an instanced beam over a storage stream, then the bloom and the glow
-composite, or at Glow 0 the plain overlay composite (a program variant chosen at the Settings edge; D12 "Rules the first product modes set").
-Tests: `test_scene3d_target.py` (G1, G3A, shafts, scale, lifetime), `test_scene3d_dsa_targets.py`.
+composite, or at Glow 0 the plain overlay composite (a program variant chosen at the Settings edge; D12 "Rules the first
+product modes set"). Tests: `test_scene3d_target.py` (G1, G3A, shafts, scale, lifetime), `test_scene3d_dsa_targets.py`.
 Native: N3.1 (D14, `native/core/src/scene_targets.*`, ABI 17: targets as program data, sampled D32F depth, the capture
 step, MRT with per-attachment blends, one sampling request owner `scene3d.scene_samples` and the core's clamp; proved
 single-sampled on both backends by `scene_target_check.py`, multisampled through the core's nearest resolve, D14 point
@@ -333,8 +333,8 @@ fixed cost of about 0.1 ms CPU submit (about 20 calls); the two paths are close 
 <a id="e12"></a>
 ### E12. Ribbon, strip and event sparks
 `tools/gl_reference/ribbon.py` (`RibbonPrimitive`, `ribbon_grade`), `ribbon_bursts.py` (`RibbonBurstRenderer`), with
-`core/ribbon_geometry.py`, `core/ribbon_frames.py`, `core/ribbon_packet.py` (bounded absolute-coordinate history,
-centripetal interpolation, camera-facing width) and the GLSL in `rendering/gl_programs/ribbon.py`. An oriented SSBO
+`core/ribbon_geometry.py`, `core/ribbon_frames.py`, `core/ribbon_packet.py` (a sample's bounds, camera-facing
+width, the packet) and the GLSL in `rendering/gl_programs/ribbon.py`. An oriented SSBO
 strip with a body pass (inside `transparent_writes`) and a light pass (inside `emission_writes`), strays, cohorts and
 sparks. Consumer: Waveform Ribbon (through `tools/gl_reference/waveform.py`). Tests: `test_ribbon_gpu.py`,
 `test_ribbon_material.py`, `test_ribbon_bursts.py`, `test_ribbon_continuation*.py`. Native: **N4.b** (S3D-1; N4.b's
@@ -488,7 +488,9 @@ Tiles' particles) and of N3.2 (instanced quads in place of `gl_PointSize`). Note
 draw, not a missing feature (Decisions D5.6 row 11). Native status: built as instanced quads (D15 point 5); no separate
 shared pass exists (N4.l). First product consumer of the instanced quads: Bubble (N5.1), its ambient points and
 hero-circle mask as two instance streams from its record (`native_route.bubble_program`); the second: the Oscilloscope's
-beam, one instanced quad a segment over a storage stream of the traces' points (`native_route.oscilloscope_program`; D12 "Rules the first product modes set"). Oscilloscope"). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e2).
+beam, one instanced quad a segment over a storage stream of the traces' points (`native_route.oscilloscope_program`; D12
+"Rules the first product modes set"). Oscilloscope"). Port rules and proof:
+[playbook](../Guides/Native_Port_Playbook.md#pb-e2).
 
 <a id="e24"></a>
 ### E24. Heightfields and terrain sampling
@@ -689,7 +691,8 @@ proof of reactivity. Operator signs off live music response and editable authore
   modulation strength, sensitivity, attack/decay/recovery, speed or lag and event emphasis only as appropriate to that
   physical component; don't duplicate native DSP or mask the mode's existing musical output. Continuous motion should
   have inertia, no pops, strobe, clipping or reset on the next beat. Quality is no Studio control: caps and detail steps
-  come from [3D Quality](../Future_Work/Scene3D_Quality_Architecture.md#3-architecture-tier-authority-and-feature-registry).
+  come from [3D
+  Quality](../Future_Work/Scene3D_Quality_Architecture.md#3-architecture-tier-authority-and-feature-registry).
 - **Visual fidelity bar:** no static substitute for a reactive element, geometry made of conspicuous
   camera-facing cards, identical repeated pattern, broken attachment/contact, depth/sort flicker,
   shimmery aliasing, disconnected reflection/shadow, foreground clipping, overly uniform noise,

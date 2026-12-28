@@ -29,9 +29,6 @@ from core.steam.cache import (
     SteamCacheRecord, cache_path_for_profile_key, get_steam_source_refresh_lock,
     read_cache_record, write_cache_record,
 )
-from core.steam.games_followed_probe import (
-    fetch_followed_appids_for_news_probe, normalize_followed_appids,
-)
 from core.steam.backend import MAX_RESPONSE_BYTES
 from core.steam.credentials import derive_profile_cache_key
 from core.steam.links import news_article_target
@@ -42,6 +39,7 @@ logger = get_logger(__name__)
 
 CACHE_KEY = "games_you_follow_news"
 CACHE_PAYLOAD_VERSION = 1
+MAX_FOLLOWED_GAMES = 4096                          # what an answer may hold, not how many are asked for news
 MAX_NEWS_APPS_PER_REFRESH = 4
 MAX_NEWS_ITEMS_PER_APP = 8
 MAX_SELECTED_STORIES = 8
@@ -65,6 +63,40 @@ _RETRYABLE_FAILURES = frozenset({
     SteamResultStatus.PRIVATE.value,
     SteamResultStatus.INVALID_RESPONSE.value,
 })
+
+
+def normalize_followed_appids(payload: Mapping[str, Any]) -> tuple[int, ...] | None:
+    """Accept only the documented response/appids shape; never infer empty."""
+    response = payload.get("response")
+    if not isinstance(response, Mapping):
+        return None
+    rows = response.get("appids")
+    if not isinstance(rows, list) or len(rows) > MAX_FOLLOWED_GAMES:
+        return None
+    result: list[int] = []
+    seen: set[int] = set()
+    for appid in rows:
+        if type(appid) is not int or not 0 < appid <= 0xFFFFFFFF or appid in seen:
+            return None
+        seen.add(appid)
+        result.append(appid)
+    return tuple(result)
+
+
+def fetch_followed_appids(
+    steamid: str,
+    *,
+    opener: Callable[..., Any] | None = None,
+) -> tuple[str, tuple[int, ...] | None]:
+    """One follow request; the private IDs stay in the caller's stack."""
+    endpoint = build_endpoint(SteamSourceId.GAMES_FOLLOWED, steamid=steamid)
+    result = fetch_json(endpoint, opener=opener)
+    if result.status is not SteamResultStatus.SUCCESS:
+        return result.status.value, None
+    appids = normalize_followed_appids(result.payload or {})
+    if appids is None:
+        return SteamResultStatus.INVALID_RESPONSE.value, None
+    return ("confirmed_nonempty" if appids else "confirmed_empty"), appids
 
 
 @dataclass(frozen=True)
@@ -724,7 +756,7 @@ class FollowedNewsSource:
             elif recent_membership is not None:
                 followed, membership_checked_at = recent_membership
             if followed is None:
-                status, followed = fetch_followed_appids_for_news_probe(steamid, opener=opener)
+                status, followed = fetch_followed_appids(steamid, opener=opener)
                 if status != "confirmed_nonempty" and status != "confirmed_empty":
                     return self._finish_failure(handle, previous, status)
                 assert followed is not None

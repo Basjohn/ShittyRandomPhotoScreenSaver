@@ -147,7 +147,7 @@ NARROW = tuple(0.8 for _ in range(37))          # 37 bars across the card: each 
 
 # ------------------------------------------------------------------------------------------- cost at rest
 def test_the_renderer_fetches_every_decoration_input_it_resolves():
-    """At rest the renderer compares the raw decoration inputs fetched in one call (``_DECOR_SOURCES``): every
+    """The native schema is built from the declared decoration inputs (``input_names``): every
     parameter the resolver reads must be in that fetch, or a change to it would go unseen."""
     from rendering.quick.visualizer.implementations import spectrum as owner
 
@@ -168,7 +168,7 @@ def test_the_renderer_fetches_every_decoration_input_it_resolves():
 
     parameters = Recording()
     owner.resolve_spectrum_decor_uniforms(parameters, 1.0)
-    assert parameters.read and parameters.read <= set(owner._DECOR_SOURCES)
+    assert parameters.read and parameters.read <= set(owner.input_names(source="parameters", decor=True))
 
 
 # ------------------------------------------------------------------------------------- Bar Fill ghosts (8 Nov)

@@ -512,8 +512,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
 - **AUTO-PAUSE** (`engine/auto_pause.py`, `accessibility.pause.auto_*`; decisions 9, 12, 18, 19): the time trigger fires
   once per run and does not re-pause after a manual resume. Switching the master or one trigger off clears its reason,
   live. The rotation timer keeps running while paused and stops only with the displays' power. The keys are read from
-  the store (`SettingsManager.to_bool` for switches), not from the `AccessibilitySettings` dataclass, which is no
-  runtime read path.
+  the store (`SettingsManager.to_bool` for switches).
 - **The PAUSED look** (decisions 5 and 10; `rendering/quick/paused_look.py`, `DisplayScene.qml` `pausedIndicator`): one
   `Rectangle` border (no seams). Precedence: the user's stored value when it differs from the default, over the Widget
   Theme role (`overlay.paused.text`, `overlay.paused.border`), over the default. The Accessibility Pause section is

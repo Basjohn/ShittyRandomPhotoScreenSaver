@@ -13,7 +13,6 @@ from core.settings.default_contract import require_canonical_default
 from core.steam.models import SteamResult
 
 
-RECENT_SELECTIONS: tuple[str, ...] = ("most_recent", "recent_2", "recent_3", "recent_4", "recent_5")
 _ACHIEVEMENT_DEFAULTS = require_canonical_default("widgets.achievement_pulse")
 if not isinstance(_ACHIEVEMENT_DEFAULTS, Mapping):
     raise TypeError("Canonical Achievement Pulse defaults must be a mapping")

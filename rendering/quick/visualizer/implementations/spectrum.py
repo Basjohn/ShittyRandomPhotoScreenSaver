@@ -63,12 +63,6 @@ def resolve_spectrum_decor_uniforms(
     )
 
 
-# Every frame parameter ``resolve_spectrum_decor_uniforms`` reads, fetched in ONE C call so a frame whose decoration
-# did not change costs no per-option Python work (the options are default-off; at rest they must cost nothing).
-# The names are the frame-input declaration's (``spectrum_frame_inputs``), the one list the native schema is built
-# from (N2.3).
-_DECOR_SOURCES = input_names(source="parameters", decor=True)
-_decor_sources = operator.itemgetter(*_DECOR_SOURCES)
 # The parameters read on every frame, likewise fetched in one call and only through the declaration.
 _PER_FRAME_PARAMETERS = input_names(source="parameters", per_frame=True)
 _per_frame_parameters = operator.itemgetter(*_PER_FRAME_PARAMETERS)
@@ -80,16 +74,6 @@ def _read_per_frame_parameters(parameters) -> dict[str, object]:
     except KeyError:
         # The required-parameter contract names the missing one.
         return {name: parameter(parameters, name) for name in _PER_FRAME_PARAMETERS}
-
-
-_DECOR_UNIFORMS = (
-    "u_ghost_custom_mix", "u_ghost_color", "u_ghost_fill_mix", "u_ghost_gradient_mix", "u_ghost_tip_color",
-    "u_gloss", "u_fill_gradient_mix", "u_fill_tip_color", "u_peak_cap_mix", "u_peak_cap_color", "u_peak_cap_thickness",
-    "u_pattern", "u_pattern_shared", "u_pattern_mix", "u_pattern_color", "u_pattern_scale",
-)
-
-
-_RIM_UNIFORMS = ("u_spectrum_glow_sharpness", "u_spectrum_glow_left", "u_spectrum_glow_right")
 
 
 def _rim_values(inputs) -> dict[str, float]:
@@ -230,7 +214,6 @@ def compute_quick_spectrum_layout(
         segment_count=segments,
         height_scale=compute_spectrum_height_scale(extent_height),
     )
-
 
 
 #: The members the native core computes per frame from the record (``kSpectrumFrameMembers`` in
