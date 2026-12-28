@@ -204,7 +204,7 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     # The global ``duration_ms``: the Transitions tab's alone (each transition has its own duration).
     "transitions.duration_ms": DIALOG_READ,
     # L7-a: 3D Detail (``core.settings.scene3d_quality``). The transitions' tier is read by every transition request; the
-    # general tier, the Visualizers' and each 3D mode's by the Visualizer's admission (``_visualizer_presentation_kwargs``;
+    # general tier, the Visualizers' and each 3D mode's by the Visualizer's admission (``presentation_values``;
     # transition requests read the general one too), which the renewal runs.
     "scene3d.transitions_detail": TRANSITION_READ,
     **{f"scene3d.{leaf}": VISUALIZER_ADMISSION_READ for leaf in _scene3d_leaves() if leaf != "transitions_detail"},
@@ -227,7 +227,7 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     "input.interaction_mode": INTERACTION,
     # L3-d: each mode's Custom cache, which the Visualizers tab writes beside a Custom edit. Nothing presents it: an
     # activation and a fresh start read the section, and the runtime preset cycle reads the cache from the store when
-    # it runs (``DisplayManager._request_quick_visualizer_preset_change``).
+    # it runs (``VisualizerChange.request_preset``).
     **{f"{VISUALIZER_CUSTOM_STORAGE_KEY}.{mode_id}": VISUALIZER_STORE_READ for mode_id in VISUALIZER_MODE_IDS},
     # L3-c: every ``sources`` key the engine's source initialisation reads (folders and feeds, the pools, the local
     # share, the RSS cache, save, refresh and staleness values): one in-place rebuild of the sources at the close. The

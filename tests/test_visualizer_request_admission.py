@@ -1,6 +1,6 @@
 """Deepest current request-admission gate at the DisplayManager seam.
 
-``_request_quick_visualizer_mode`` must itself refuse a canonical, dev-active but
+``VisualizerChange.request_mode`` must itself refuse a canonical, dev-active but
 *disabled* (false in ``mode_activation``) mode for a normal runtime/UI request,
 without routing to it or re-enabling it. An enabled mode must pass the guard into
 activation. Startup/stale-persisted substitution is handled separately by the
@@ -59,7 +59,7 @@ def test_request_rejects_disabled_mode_without_activation():
 
     # oscilloscope is dev-active and canonical but NOT enabled -> rejected before
     # any activation/model build, and the owner is never asked to change mode.
-    assert mgr._request_quick_visualizer_mode("oscilloscope") is False
+    assert mgr.visualizer_change.request_mode("oscilloscope") is False
     assert owner.request_calls == []
 
 
@@ -80,13 +80,13 @@ def test_semantic_cycle_consumes_owned_hit_and_reports_refusal_once(monkeypatch,
         requested.append(target)
         return accepted
 
-    monkeypatch.setattr(manager, "_request_quick_visualizer_mode", request)
+    monkeypatch.setattr(manager.visualizer_change, "request_mode", request)
     if expanded:
         manager._expanded_display_coordinator = SimpleNamespace(
             mode_cycle_requested=lambda order, forward: forward(order[0]))
     admission = QuickVisualizerDoubleClickAdmission(region_contains=lambda _pos: True,
                                                      is_active=lambda: True,
-                                                     cycle_mode=manager._cycle_quick_visualizer_mode)
+                                                     cycle_mode=manager.visualizer_change.cycle_mode)
     caplog.set_level(logging.INFO)
     assert admission.handles_semantic_double_click_at(object()) is True           # so the next image is not asked for
     assert requested == ["bubble"]
@@ -112,7 +112,7 @@ def test_request_admits_enabled_mode_into_activation(monkeypatch):
     )
 
     with pytest.raises(_ReachedActivation):
-        mgr._request_quick_visualizer_mode("bubble")
+        mgr.visualizer_change.request_mode("bubble")
 
 
 def test_request_absent_activation_follows_canonical_mode_defaults(monkeypatch):
@@ -136,9 +136,9 @@ def test_request_absent_activation_follows_canonical_mode_defaults(monkeypatch):
     for mode in VISUALIZER_MODE_IDS:
         if mode in enabled:
             with pytest.raises(_ReachedActivation):
-                mgr._request_quick_visualizer_mode(mode)
+                mgr.visualizer_change.request_mode(mode)
         else:
-            assert mgr._request_quick_visualizer_mode(mode) is False
+            assert mgr.visualizer_change.request_mode(mode) is False
 
 
 def test_cross_profile_request_preserves_active_custom_edit_until_hidden_activation(monkeypatch):
@@ -167,7 +167,7 @@ def test_cross_profile_request_preserves_active_custom_edit_until_hidden_activat
 
     monkeypatch.setattr(visualizer_presets, "resolve_visualizer_activation_payload", resolve)
     with pytest.raises(_ReachedActivation):
-        mgr._request_quick_visualizer_mode("extruded_spectrum")
+        mgr.visualizer_change.request_mode("extruded_spectrum")
     assert owner.request_calls == []
 
 
@@ -191,7 +191,7 @@ def test_cross_profile_request_finishes_direct_save_before_target_activation(mon
         raise _ReachedActivation
     monkeypatch.setattr(visualizer_presets, "resolve_visualizer_activation_payload", resolve)
     with pytest.raises(_ReachedActivation):
-        mgr._request_quick_visualizer_mode("spectrum")
+        mgr.visualizer_change.request_mode("spectrum")
     assert boundaries == ["save_original_profile", "target_activation"]
 
 
@@ -205,4 +205,4 @@ def test_same_profile_request_can_activate_without_finishing_edit(monkeypatch):
         pass
     monkeypatch.setattr(visualizer_presets, "resolve_visualizer_activation_payload", lambda _section: (_ for _ in ()).throw(_ReachedActivation()))
     with pytest.raises(_ReachedActivation):
-        mgr._request_quick_visualizer_mode("bubble")
+        mgr.visualizer_change.request_mode("bubble")

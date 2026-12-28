@@ -242,7 +242,7 @@ def test_the_ordinary_completion_runs_the_shared_work_and_announces_to_a_takeove
     persisted: list = []
     manager.settings_manager.replace_visualizer_runtime_preset_state = lambda config, presets: persisted.append(config)
     manager.visualizer_view._unsaved = (owner, "x", {"a": 1.0})
-    manager._complete_quick_visualizer_preset_change(mode, expected_owner=owner, target=target)
+    manager.visualizer_change.preset_completed(mode, expected_owner=owner, target=target)
     assert len(persisted) == 1 and manager.visualizer_view._unsaved is None
     assert seen == ["menus", "envelope", "announce", "mode_activated"]
 

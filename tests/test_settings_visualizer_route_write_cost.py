@@ -568,7 +568,7 @@ def _saver(store: SettingsManager, mode: str):
                                  _thread_manager=compute,
                                  _quick_custom_layout_owner=SimpleNamespace(is_direct=False, is_active=False))
     for part, name in ((saver, "_refresh_all_quick_context_menus"), (saver.visualizer_edit_frame, "refresh"),
-                       (saver, "_announce_quick_visualizer_activation_to_takeover"),
+                       (saver.visualizer_change, "_tell_takeover"),
                        (saver.visualizer_view, "publish_admission")):
         setattr(part, name, lambda *_args, **_kwargs: None)
     return saver, owner, compute
@@ -580,13 +580,13 @@ def _preset_click(store, saver, owner, compute, mode, direction, costs, *, prepa
     from core.settings.visualizer_presets import get_active_preset_index, get_custom_preset_index
     compute.run()
     if prepared:
-        saver._prepare_quick_visualizer_next_steps()
+        saver.visualizer_next_steps.prepare()
         compute.run()
     else:
         settings_manager_module._VISUALIZER_PREPARED_STEPS.pop(store._settings, None)
     source = get_active_preset_index(store, mode)
     before = costs.snapshot()
-    assert saver._request_quick_visualizer_preset_change(direction, index=index) is True
+    assert saver.visualizer_change.request_preset(direction, index=index) is True
     owner.complete()
     spent = costs.since(before, own=(mode,))
     target = owner.requests[-1]["resolved_activation"].preset_index
@@ -696,12 +696,12 @@ def _mode_pairs():
 def _mode_click(store, saver, owner, compute, target, costs, *, prepared: bool):
     compute.run()
     if prepared:
-        saver._prepare_quick_visualizer_next_steps()
+        saver.visualizer_next_steps.prepare()
         compute.run()
     else:
         settings_manager_module._VISUALIZER_ACTIVATION_MEMOS.pop(store._settings, None)
     before = costs.snapshot()
-    assert saver._request_quick_visualizer_mode(target) is True
+    assert saver.visualizer_change.request_mode(target) is True
     owner.complete()
     spent = costs.since(before, own=(target,))
     compute.run()

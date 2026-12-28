@@ -296,17 +296,18 @@ def test_mode_completion_promotes_only_the_authored_legacy_claim_and_preserves_s
         _legacy_layout_profile=EXTRUDED,
         _legacy_layout_source_variant="freeform_3d",
     )
-    manager = SimpleNamespace(
+    from tests._display_manager_doubles import bare_display_manager
+    manager = bare_display_manager(
         settings_manager=settings,
         _quick_visualizer_owner=owner,
         _widgets_config_snapshot=deepcopy(widgets),
         _refresh_all_quick_context_menus=lambda: None,
         visualizer_view=SimpleNamespace(publish_admission=lambda: None),
         visualizer_edit_frame=SimpleNamespace(refresh=lambda: None),
-        _prepare_quick_visualizer_next_steps=lambda: None,
+        visualizer_next_steps=SimpleNamespace(prepare=lambda: None),
     )
 
-    DisplayManager._complete_quick_visualizer_mode_change(manager, "shockwave_grid")
+    manager.visualizer_change.mode_completed("shockwave_grid")
     variants = load_custom_layout_map(settings.widgets)["displays"][signature]["spotify_visualizer"]
     assert set(variants) == {EXTRUDED, SPHERE}
     assert variants[EXTRUDED]["rect"]["x"] == .11
@@ -688,7 +689,7 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
         before_settings = deepcopy(manager._widgets_config_snapshot); profile_scale = {}
         for mode in mode_cycle:
             previous_lookups = len(lookups); target_profile = get_visualizer_layout_profile(mode)
-            assert manager._request_quick_visualizer_mode(mode)
+            assert manager.visualizer_change.request_mode(mode)
             assert len(lookups) == previous_lookups
             owner._mode_transition_fade = 0.; owner._activate_pending_mode(10.)
             assert owner._mode_transition_phase == "waiting_target" and owner._mode_transition_fade == 0.

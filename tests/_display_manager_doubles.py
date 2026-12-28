@@ -85,7 +85,9 @@ def bare_display_manager(**attributes: Any):
     from engine.hover_edit_glyphs import HoverEditGlyphs
     from engine.image_batch import ImageBatch
     from engine.transition_warmup import TransitionWarmup
+    from engine.visualizer_change import VisualizerChange
     from engine.visualizer_edit_frame import VisualizerEditFrame
+    from engine.visualizer_next_steps import VisualizerNextSteps
     from engine.visualizer_view import VisualizerView
 
     manager = DisplayManager.__new__(DisplayManager)
@@ -94,6 +96,7 @@ def bare_display_manager(**attributes: Any):
         setattr(manager, name, builder())
     manager.image_batch, manager.transition_warmup = ImageBatch(manager), TransitionWarmup(manager)
     manager.visualizer_view, manager.visualizer_edit_frame = VisualizerView(manager), VisualizerEditFrame(manager)
+    manager.visualizer_change, manager.visualizer_next_steps = VisualizerChange(manager), VisualizerNextSteps(manager)
     manager.hover_edit_glyphs = HoverEditGlyphs(manager)
     manager.monitor_watch = SimpleNamespace(kept_identities=None, stop=lambda: None)      # the real one follows the app
     for name, value in attributes.items():

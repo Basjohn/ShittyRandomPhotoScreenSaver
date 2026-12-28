@@ -652,7 +652,7 @@ def test_b_a_menu_switch_keeps_its_quiet_restore(mrig):
     equal, with no reconstruction."""
     m = mrig
     owner = _use_real_owner(m, other_profile=True)
-    assert m.manager._request_quick_visualizer_mode(m.target)
+    assert m.manager.visualizer_change.request_mode(m.target)
     _refused_preflight(owner)
     assert m.reloads == [] and owner._mode_transition_phase == "idle"
     assert m.running == m.rig.manager.get(_MODE)              # the store still names the outgoing mode
@@ -683,7 +683,7 @@ def _contract_failure(owner):
 def test_c_a_menu_switch_on_a_broken_worker_contract_is_held_failed_as_before(mrig):
     m = mrig
     owner = _use_real_owner(m)
-    assert m.manager._request_quick_visualizer_mode(m.target)
+    assert m.manager.visualizer_change.request_mode(m.target)
     pending = owner._pending_mode_activation
     _contract_failure(owner)
     assert m.reloads == [] and owner._mode_transition_phase == "failed"

@@ -77,9 +77,9 @@ def _two_modes_off(store) -> tuple[str, str, dict, dict]:
 
 def _cycle_target(m) -> list[str]:
     targets: list[str] = []
-    m.monkeypatch.setattr(type(m.manager), "_request_quick_visualizer_mode",
-                          lambda self, target, **_kwargs: targets.append(str(target)) or True)
-    m.manager._cycle_quick_visualizer_mode()
+    m.monkeypatch.setattr(m.manager.visualizer_change, "request_mode",
+                          lambda target, **_kwargs: targets.append(str(target)) or True)
+    m.manager.visualizer_change.cycle_mode()
     return targets
 
 

@@ -691,7 +691,7 @@ def test_preset_completion_drops_replaced_and_retired_visualizer_owners(
     )
     try:
         manager._quick_visualizer_owner = replacement_owner
-        manager._complete_quick_visualizer_preset_change(
+        manager.visualizer_change.preset_completed(
             "bubble",
             expected_owner=expected_owner,
             target=target,
@@ -699,7 +699,7 @@ def test_preset_completion_drops_replaced_and_retired_visualizer_owners(
 
         expected_owner.is_retired = True
         manager._quick_visualizer_owner = expected_owner
-        manager._complete_quick_visualizer_preset_change(
+        manager.visualizer_change.preset_completed(
             "bubble",
             expected_owner=expected_owner,
             target=target,

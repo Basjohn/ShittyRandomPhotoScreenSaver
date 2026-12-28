@@ -127,7 +127,7 @@ def _saver(store: SettingsManager, mode: str, monkeypatch):
     owner = _Owner(mode)
     manager = bare_display_manager(_quick_visualizer_owner=owner.double, settings_manager=store)
     finished: list[bool] = []
-    monkeypatch.setattr(manager, "_finish_quick_visualizer_activation", lambda: finished.append(True))
+    monkeypatch.setattr(manager.visualizer_change, "settled", lambda: finished.append(True))
     saves: list[bool] = []
     real = store.replace_visualizer_runtime_preset_state
     monkeypatch.setattr(store, "replace_visualizer_runtime_preset_state",

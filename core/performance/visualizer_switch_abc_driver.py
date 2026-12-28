@@ -519,7 +519,7 @@ def install_abc_driver_if_enabled(
         if display_manager is None:
             return False
         return bool(
-            display_manager._request_quick_visualizer_mode(
+            display_manager.visualizer_change.request_mode(
                 target, completion_observer=on_complete
             )
         )

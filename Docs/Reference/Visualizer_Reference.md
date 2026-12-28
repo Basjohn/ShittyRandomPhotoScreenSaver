@@ -829,7 +829,7 @@ snapshot from the raw section and normalizes the result).
 order, curated then Custom, the stored one checked and the ones this run cannot draw disabled. A pick goes through the
 menu's admitted-action path (an open, live generation and an enabled row naming the running mode; the shared
 click-through guard) and a pick-time check that this run draws the preset (`preset_unmet_reason`, as the rows), then the
-same-mode preset activation the step uses (`DisplayManager._request_quick_visualizer_preset_change`,
+same-mode preset activation the step uses (`VisualizerChange.request_preset`,
 `QuickDisplayVisualizerOwner.request_preset_change`): one retained activation, no route close or reopen, persisted on
 completion with the Custom cache. The rows come from the preset owner's cached catalogue and are rebuilt only when the
 catalogue (`catalogue_token`), the mode, the stored preset or the run's abilities change (`quick_backend_abilities`: a

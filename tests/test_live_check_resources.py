@@ -220,19 +220,23 @@ def _fake_engine_classes(*, completes: bool):
         def __init__(self) -> None:
             controller = SimpleNamespace(mode_id="spectrum", settings_model=SimpleNamespace(mode_activation=None))
             self._quick_visualizer_owner = visualizer_owner_double(controller)
-            self.cycles = 0
+            self.visualizer_change = _Change(self)
 
-        def _cycle_quick_visualizer_mode(self) -> None:
+    class _Change:
+        def __init__(self, manager) -> None:
+            self.manager, self.cycles = manager, 0
+
+        def cycle_mode(self) -> None:
             self.cycles += 1
-            target = next_visualizer_mode_id(self._quick_visualizer_owner.controller.mode_id, None)
+            target = next_visualizer_mode_id(self.manager._quick_visualizer_owner.controller.mode_id, None)
             if completes:
                 QTimer.singleShot(20, lambda: self._presented(target))
 
         def _presented(self, mode: str) -> None:
-            self._quick_visualizer_owner.controller.mode_id = mode
-            self._complete_quick_visualizer_mode_change(mode)
+            self.manager._quick_visualizer_owner.controller.mode_id = mode
+            self.mode_completed(mode)
 
-        def _complete_quick_visualizer_mode_change(self, mode_id: str) -> None:
+        def mode_completed(self, mode_id: str) -> None:
             return None
 
     class _Engine(QObject):
@@ -254,7 +258,7 @@ def _fake_engine_classes(*, completes: bool):
         def _get_state(self):
             return SimpleNamespace(name="RUNNING")
 
-    return _Engine, _Manager
+    return _Engine, _Change
 
 
 @pytest.mark.qt
@@ -262,10 +266,10 @@ def test_mode_switches_run_one_at_a_time_through_the_cycle_gesture_and_record_ea
         qt_app, qtbot, monkeypatch, tmp_path):
     from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
 
-    engine_class, manager_class = _fake_engine_classes(completes=True)
+    engine_class, change_class = _fake_engine_classes(completes=True)
     driver = mode_switch.ModeSwitchDriver([0.05, 0.06, 0.07], began=time.monotonic(),
                                           state_path=tmp_path / "mode_switch.json", timeout_ms=5000)
-    driver.install(engine_class=engine_class, manager_class=manager_class, patch=monkeypatch.setattr)
+    driver.install(engine_class=engine_class, change_class=change_class, patch=monkeypatch.setattr)
     engine = engine_class()
     assert engine.initialize()
     engine._freeze_revealed_generation()                       # the generation revealed: switches are admitted
@@ -276,7 +280,7 @@ def test_mode_switches_run_one_at_a_time_through_the_cycle_gesture_and_record_ea
         expected = next_visualizer_mode_id(expected, None)
         assert record["completed_mode"] == record["expected_mode"] == expected
         assert record["completed_wall"] >= record["fired_wall"]
-    assert engine.display_manager.cycles == 3
+    assert engine.display_manager.visualizer_change.cycles == 3
     engine.stop(reason="cli_exit_after")
     summary = mode_switch.analyse_mode_switches(json.loads((tmp_path / "mode_switch.json").read_text("utf-8")),
                                                 times=[0.05, 0.06, 0.07], returncode=0)
@@ -296,9 +300,9 @@ def test_memory_classification_runs_at_each_completed_switch_when_asked(qt_app, 
 
     observed = []
     probe = SimpleNamespace(observe=lambda engine, *, index: observed.append((engine, index)))
-    engine_class, manager_class = _fake_engine_classes(completes=True)
+    engine_class, change_class = _fake_engine_classes(completes=True)
     driver = mode_switch.ModeSwitchDriver([0.05, 0.06], began=time.monotonic(), timeout_ms=5000, memory_probe=probe)
-    driver.install(engine_class=engine_class, manager_class=manager_class, patch=monkeypatch.setattr)
+    driver.install(engine_class=engine_class, change_class=change_class, patch=monkeypatch.setattr)
     engine = engine_class()
     engine.initialize()
     engine._freeze_revealed_generation()
@@ -310,9 +314,9 @@ def test_memory_classification_runs_at_each_completed_switch_when_asked(qt_app, 
 
 @pytest.mark.qt
 def test_a_mode_switch_that_never_completes_fails_the_run(qt_app, qtbot, monkeypatch, tmp_path):
-    engine_class, manager_class = _fake_engine_classes(completes=False)
+    engine_class, change_class = _fake_engine_classes(completes=False)
     driver = mode_switch.ModeSwitchDriver([0.05], began=time.monotonic(), timeout_ms=100)
-    driver.install(engine_class=engine_class, manager_class=manager_class, patch=monkeypatch.setattr)
+    driver.install(engine_class=engine_class, change_class=change_class, patch=monkeypatch.setattr)
     engine = engine_class()
     engine.initialize()
     engine._freeze_revealed_generation()
@@ -366,7 +370,7 @@ def _cycling_manager(phase):
                                    _widgets_config_snapshot={"spotify_visualizer": {"mode_activation": _RUN_ACTIVATION}},
                                    _quick_visualizer_owner=visualizer_owner_double(controller))
     requested: list[str] = []
-    manager._request_quick_visualizer_mode = lambda target, **_kw: requested.append(str(target)) or True
+    manager.visualizer_change.request_mode = lambda target, **_kw: requested.append(str(target)) or True
     if phase is not None:
         manager._expanded_display_coordinator = _ReducerCoordinator(
             phase, lambda mode: DisplayManager._expanded_display_mode_capable(manager, mode))
@@ -381,7 +385,7 @@ def test_the_switch_expects_the_mode_the_production_cycle_requests(phase_name):
 
     phase = getattr(Phase, phase_name) if phase_name else None
     manager, requested = _cycling_manager(phase)
-    DisplayManager._cycle_quick_visualizer_mode(manager)             # the production gesture
+    manager.visualizer_change.cycle_mode()             # the production gesture
     expected, expanded = mode_switch.expected_cycle_mode(manager, "devcurve", _RUN_ACTIVATION)
     assert requested == [expected]
     assert expanded is (phase is Phase.EXPANDED)
@@ -400,7 +404,7 @@ def test_the_old_expectation_disagrees_when_a_mode_is_incapable(monkeypatch):
     monkeypatch.setattr(DisplayManager, "_expanded_display_mode_capable",
                         lambda self, mode: mode != "sphere" and original(self, mode))
     manager, requested = _cycling_manager(Phase.EXPANDED)
-    DisplayManager._cycle_quick_visualizer_mode(manager)
+    manager.visualizer_change.cycle_mode()
     assert requested != [next_visualizer_mode_id("devcurve", _RUN_ACTIVATION)]
 
 

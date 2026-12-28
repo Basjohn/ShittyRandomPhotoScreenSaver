@@ -877,7 +877,7 @@ def test_after_retire_nothing_is_called():
 
 
 _MANAGER_METHODS = ("_expanded_display", "_visualizer_section", "_visualizer_setting",
-                    "_expanded_display_mode_capable", "_cycle_quick_visualizer_mode",
+                    "_expanded_display_mode_capable",
                     "_expanded_display_requested", "_persist_expanded_display_requested",
                     "_quick_custom_layout_session_active", "_expanded_display_ready",
                     # M3b: the coordinator's creation publishes the full-display overlays' inputs to the scene.
@@ -896,6 +896,7 @@ _MANAGER_METHODS = ("_expanded_display", "_visualizer_section", "_visualizer_set
 def _manager(mode: str, *, requested: bool):
     """The display manager's Expanded Visualizer methods on a plain host (the QObject needs a whole runtime)."""
     from engine.display_manager import DisplayManager
+    from engine.visualizer_change import VisualizerChange
 
     members = {name: getattr(DisplayManager, name) for name in _MANAGER_METHODS}
     # The live units are the plain host's displays (the production filter is a type check on the Quick unit).
@@ -922,6 +923,7 @@ def _manager(mode: str, *, requested: bool):
         _quick_visualizer_media_model=None,
     )
     manager.overlay_publications = overlays
+    manager.visualizer_change = VisualizerChange(manager)
     return manager, owner, published
 
 
@@ -971,12 +973,12 @@ def test_the_display_managers_double_click_cycles_through_the_takeover(monkeypat
     manager._expanded_display_ready()
     assert manager._expanded_display_coordinator.phase is Phase.EXPANDED
     requested = []
-    manager._request_quick_visualizer_mode = lambda target, **kw: requested.append((target, kw)) or True
-    manager._cycle_quick_visualizer_mode()
+    manager.visualizer_change.request_mode = lambda target, **kw: requested.append((target, kw)) or True
+    manager.visualizer_change.cycle_mode()
     capable = CAPABLE_SET
     assert len(requested) == 1
     target, kwargs = requested[0]
-    assert target in capable - {CAPABLE} and kwargs == {"_through_takeover": False}
+    assert target in capable - {CAPABLE} and kwargs == {"through_takeover": False}
     assert owner.calls == [(True, False)]                     # only the restore: the cycle never collapsed
 
 
