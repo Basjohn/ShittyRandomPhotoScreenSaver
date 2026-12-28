@@ -42,7 +42,7 @@ public:
                 contents.loudness = notes.found();
                 // AAC's description does not say everything: the codec looks at the first packets, too.
                 std::vector<uint8_t> packet;
-                for (size_t i = 0; contents.codec == CodecId::Aac && i < std::min<size_t>(packets_.size(), 2); ++i)
+                for (size_t i = 0; contents.codec == CodecId::Aac && i < std::min<size_t>(packets_.size(), 5); ++i)
                     if (load(packets_[i], packet))
                         addPacket(contents.setup, packet);
                 return {};
@@ -80,6 +80,12 @@ public:
         if (usual < 0)
             return reader_.failed() ? cannotRead() : damaged("The beginning of the sound is damaged.");
         const uint32_t rate = contents.format.rate;
+        if (contents.doubled && uint64_t(units_) * 2 == rate) { // everything in this file counts the lower half's frames
+            units_ = rate;
+            skipped_ *= 2, last_ *= 2, delay_ *= 2, frames_ *= 2;
+            for (Entry &entry : packets_)
+                entry.frame *= 2;
+        }
         if (units_ != rate) {
             skipped_ = units_ ? int64_t(double(skipped_) * rate / units_ + 0.5) : 0;
             for (size_t i = 0; i < there; ++i)

@@ -1,26 +1,36 @@
-// AAC, the profile called LC, unpacked by our own code after ISO/IEC 14496-3. In this order: aac_channel.cpp brings a channel
-// from bits to its spectrum, this file joins pairs and knows which channel belongs to which speaker, filterbank.cpp makes
-// sound of it.
+// AAC, the profile called LC, and HE-AAC in its first version, unpacked by our own code after ISO/IEC 14496-3. In this order:
+// aac_channel.cpp brings a channel from bits to its spectrum, this file joins pairs and knows which channel belongs to which
+// speaker, filterbank.cpp makes sound of it. In HE-AAC that is the lower half of the sound, at half the rate, and sbr_upper.cpp
+// makes the whole of it. The upper half stands behind each channel or pair, where older players find nothing they know.
 //
 // The format has no checksum. Damage is noticed where the bits make no sense any more, where a packet's sound does not end
 // where the packet does, and where it would be far louder than any music is.
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <optional>
 
 #include "../codec.h"
 #include "aac_channel.h"
+#include "sbr_upper.h"
 
 namespace srpss_audio {
 
 namespace {
 
-Reason highEfficiency() { return unsupported("HE-AAC is not supported yet."); }
+Reason secondVersion() { return unsupported("HE-AAC v2 is not supported yet."); }
 Reason otherKind() { return unsupported("This kind of AAC is not supported."); }
 Reason otherSpeakers() { return unsupported("The file's arrangement of speakers is not supported."); }
 
 // What a packet consists of.
 enum Element : uint32_t { Single = 0, Pair = 1, Coupling = 2, Subwoofer = 3, Data = 4, Program = 5, Fill = 6, End = 7 };
+
+// What a packet says about the upper half of an element's sound, not read yet.
+struct UpperBits {
+    Bits in; // behind the four bits that say what it is
+    uint64_t end;
+    bool checked;
+};
 
 // An element with sound in it, and its speakers.
 struct Place {
@@ -28,6 +38,7 @@ struct Place {
     uint32_t speakers[2];
     uint8_t tag = 0; // the number the element carries, where a file says it
     bool filled = false;
+    std::optional<UpperBits> upper {};
 };
 
 constexpr Place kCenter { Single, { FrontCenter } }, kRear { Single, { BackCenter } }, kLow { Subwoofer, { LowFrequency } },
@@ -54,7 +65,7 @@ std::vector<Place> arrangement(uint32_t number)
 class AacCodec final : public Codec {
 public:
     // The setup: 1 if the packets have ADTS headers, two bytes with the length of the description, the description, and the
-    // first two packets.
+    // first five packets.
     Reason open(Contents &contents) override
     {
         const std::vector<uint8_t> &setup = contents.setup;
@@ -72,10 +83,11 @@ public:
         // FAAC tells its delay nowhere, but writes its name into its first packet.
         static constexpr char kFaac[] = "libfaac";
         if (std::search(setup.begin() + ptrdiff_t(3 + size), setup.end(), kFaac, kFaac + 7) != setup.end()) {
-            contents.delay += kAacFrames;
-            contents.frames = std::max<int64_t>(contents.frames - kAacFrames, 0);
+            contents.delay += span();
+            contents.frames = std::max<int64_t>(contents.frames - span(), 0);
         }
-        contents.format = { rate_, uint32_t(std::popcount(layout_)), layout_, SampleType::F32, 32, false };
+        contents.doubled = span() > kAacFrames;
+        contents.format = { contents.doubled ? 2 * rate_ : rate_, uint32_t(std::popcount(layout_)), layout_, SampleType::F32, 32, false };
         return {};
     }
 
@@ -83,40 +95,57 @@ public:
     {
         for (AacFilterbank &bank : banks_)
             bank.reset();
-        alone_ = true;
+        for (SbrElement &upper : uppers_)
+            upper.reset();
+        lost_ = leaning();
     }
 
     Reason decode(const Packet &packet, Block &block) override
     {
         if (packet.fresh)
             reset();
-        block.hollow = alone_ && packet.frame > 0; // it leans on a packet that was not there
+        block.hollow = lost_ > 0 && packet.frame > 0; // it leans on a packet that was not there
         Reason reason = unpack(packet, block);
         if (opened_ && reason.fault == Fault::Unsupported) // damage can look like anything
             reason = damagedHere();
-        alone_ = reason.failed();
-        if (alone_ || block.hollow)
+        lost_ = reason.failed() ? leaning() : packet.frame > 0 ? lost_ - std::min(lost_, partsOf(packet)) : 0;
+        if (reason.failed() || block.hollow)
             block.frames = 0;
         return reason;
     }
 
-    int64_t span(const uint8_t *, size_t n, int64_t &) const override { return n > 0 ? int64_t(kAacFrames) : -1; }
-    int64_t runUp() const override { return kAacFrames; }
+    int64_t span(const uint8_t *, size_t n, int64_t &) const override { return n > 0 ? span() : -1; }
+    // An upper half's levels may be told as differences to the packet before, and encoders begin anew every second or two: the
+    // furthest packet of the published files needs 38 before it. The filter that takes out the lower half's own tones has
+    // forgotten where it began long before that.
+    int64_t runUp() const override { return high_ ? 48 * span() : span(); }
+    int64_t soft() const override { return span(); }
+    Reason missing() const override
+    {
+        return late_ < 2 ? Reason {} : unsupported("The file becomes HE-AAC on its way. Of that only the lower half of the sound was played.");
+    }
 
 private:
-    // The first packets tell what the description does not: that there is more than this profile, who the speakers are, and
-    // whether this encoder leaves something behind the sound. One of them may be damaged and look like anything, so a packet
-    // that can be read counts for more than one that would be refused.
+    // Frames of the finished sound that one packet gives.
+    int64_t span() const { return high_ && !halved_ ? 2 * kAacFrames : kAacFrames; }
+    // How many packets before a packet it needs to sound right. The filterbank of the whole sound is late by half a packet.
+    uint32_t leaning() const { return high_ ? 2 : 1; }
+    uint32_t partsOf(const Packet &packet) const { return framed_ && packet.data.size() > 6 ? (packet.data[6] & 3) + 1u : 1u; }
+
+    // The first packets tell what the description does not: that there is an upper half, or even more than that, who the
+    // speakers are, and whether this encoder leaves something behind the sound. One of them may be damaged and look like
+    // anything, so a packet that can be read counts for more than one that would be refused, and an upper half has to be in two.
     Reason lookAt(const std::vector<uint8_t> &setup, size_t at)
     {
         bool ends = false, leaves = false; // some packet ends where its sound ends, or could be read but for what is behind it
+        uint32_t all = 0, high = 0, spatial = 0;
         Reason refusal;
-        while (at + 4 < setup.size()) {
-            Packet packet;
+        high_ = said_ != Said::No;
+        Packet packet;
+        for (packet.fresh = true; at + 4 < setup.size(); packet.fresh = false, ++all) {
             Block block;
             const size_t size = std::min<size_t>(be32(setup.data() + at), setup.size() - at - 4);
             packet.data.assign(setup.begin() + ptrdiff_t(at + 4), setup.begin() + ptrdiff_t(at + 4 + size));
-            packet.fresh = true;
             at += 4 + size;
             const bool known = !places_.empty();
             Reason reason = decode(packet, block);
@@ -131,23 +160,40 @@ private:
                 places_.clear(), byTag_ = false;
             if (reason.fault == Fault::Unsupported)
                 refusal = std::move(reason);
+            else if (!reason.failed() && high_)
+                high += hasUpper(), spatial += std::any_of(uppers_.begin(), uppers_.end(), [](const SbrElement &upper) { return upper.spatial(); });
+            packet.frame += partsOf(packet) * span();
         }
         exact_ = ends || !leaves;
         if (refusal.failed() && !ends && !leaves)
             return refusal;
+        const uint32_t enough = std::min(all, 2u);
+        if (high_ && spatial > 0 && spatial >= enough)
+            return secondVersion();
+        if (said_ == Said::Nothing && (high == 0 || high < enough))
+            high_ = false;
         return places_.empty() ? damaged("The beginning of the file is damaged.") : Reason {};
+    }
+
+    // Whether the packet that was read last has an upper half that makes sense, or one that nobody can read before the first
+    // header has come.
+    bool hasUpper() const
+    {
+        for (size_t i = 0; i < places_.size(); ++i)
+            if (places_[i].upper && (uppers_[i].there() || !uppers_[i].begun()))
+                return true;
+        return false;
     }
 
     Reason unpack(const Packet &packet, Block &block)
     {
         const uint8_t *p = packet.data.data();
         size_t size = packet.data.size(), head = 0;
-        uint32_t parts = 1;
+        const uint32_t parts = partsOf(packet);
         bool checked = false;
         if (framed_) {
             if (size < 9)
                 return damagedHere();
-            parts = (p[6] & 3) + 1;
             checked = !(p[1] & 1);
             head = 7 + (checked ? 2 * parts : 0); // with a checksum also the places of the other parts
         }
@@ -159,22 +205,38 @@ private:
             if (Reason reason = readElements(in, (uint64_t(packet.frame) + part + 1) << 8); reason.failed())
                 return reason;
             head = in.bytes() + (checked && parts > 1 ? 2 : 0);
-            play(block, part, parts);
+            const bool whole = head <= size && Bits(p + head, size - head).done(); // nothing is left over
+            if (part + 1 == parts && !whole && exact_)
+                return damagedHere();
+            // Only now: an upper half's header holds until another one comes.
+            play(block, part, parts, packet.frame / span() + part);
         }
-        const bool whole = head <= size && Bits(p + head, size - head).done(); // nothing is left over
-        return whole || !exact_ ? Reason {} : damagedHere();
+        return {};
     }
 
     Reason readDescription(Bits &in)
     {
-        uint32_t kind = in.read(5);
-        if (kind == 31)
-            kind = 32 + in.read(6);
-        const uint32_t rateCode = in.read(4);
-        rate_ = rateCode == 15 ? in.read(24) : rateCode < std::size(kAacRates) ? kAacRates[rateCode].rate : 0;
+        const auto readKind = [&in] {
+            const uint32_t kind = in.read(5);
+            return kind == 31 ? 32 + in.read(6) : kind;
+        };
+        const auto readRate = [&in] {
+            const uint32_t code = in.read(4);
+            return code == 15 ? in.read(24) : code < std::size(kAacRates) ? kAacRates[code].rate : 0;
+        };
+        const auto sayHigh = [&] { // the whole sound's rate follows, which is twice this one or the same
+            said_ = Said::Yes;
+            halved_ = readRate() == rate_;
+        };
+        uint32_t kind = readKind();
+        rate_ = readRate();
         const uint32_t speakers = in.read(4);
-        if (kind == 5 || kind == 29)
-            return highEfficiency();
+        if (kind == 29)
+            return secondVersion();
+        if (kind == 5) {
+            sayHigh();
+            kind = readKind();
+        }
         if (kind != 2)
             return otherKind();
         if (rate_ < kLeastRate || rate_ > kMostRate)
@@ -191,8 +253,15 @@ private:
         else if (!framed_)
             reason = useProgram(in);
         // Older players skip what follows and play the dull base.
-        if (!reason.failed() && in.read(11) == 0x2B7 && in.read(5) == 5 && in.read(1))
-            return highEfficiency();
+        if (!reason.failed() && said_ == Said::Nothing && in.read(11) == 0x2B7 && readKind() == 5) {
+            said_ = Said::No;
+            if (in.read(1)) {
+                sayHigh();
+                if (in.read(11) == 0x548 && in.read(1))
+                    return secondVersion();
+                makeUppers();
+            }
+        }
         return reason;
     }
 
@@ -260,18 +329,27 @@ private:
         layout_ = layout;
         channels_.resize(size_t(std::popcount(layout)));
         banks_.resize(channels_.size());
+        makeUppers();
         return {};
+    }
+
+    void makeUppers()
+    {
+        uppers_.clear();
+        for (const Place &place : places_)
+            uppers_.emplace_back(2 * rate_, place.kind == Pair ? 2u : 1u, halved_);
     }
 
     uint32_t channelOf(uint32_t speaker) const { return uint32_t(std::popcount(layout_ & (speaker - 1))); }
 
-    // One packet's elements, up to the spectrum of every channel. That it is HE-AAC is only believed where the rest of the
-    // packet makes sense.
+    // One packet's elements, up to the spectrum of every channel. What it says of their upper halves is kept: it counts only
+    // where the rest of the packet makes sense.
     Reason readElements(Bits &in, uint64_t seed)
     {
+        Place *before = nullptr; // the element that was read last
         bool isHigh = false;
         for (Place &place : places_)
-            place.filled = false;
+            place.filled = false, place.upper = {};
         for (;;) {
             const uint32_t kind = in.read(3);
             if (in.past())
@@ -279,14 +357,23 @@ private:
             if (kind == End) {
                 in.align();
                 const bool all = std::all_of(places_.begin(), places_.end(), [](const Place &place) { return place.filled; });
-                return !all || places_.empty() ? damagedHere() : isHigh ? highEfficiency() : Reason {};
+                if (!all || places_.empty())
+                    return damagedHere();
+                if (late_ < 2 && !high_ && said_ == Said::Nothing)
+                    late_ = isHigh ? late_ + 1 : 0; // one alone may be damage
+                return {};
             }
             if (kind == Coupling)
                 return otherKind();
             if (kind == Fill) {
                 uint32_t count = in.read(4);
                 count += count == 15 ? in.read(8) - 1 : 0;
-                isHigh = isHigh || (count > 0 && (in.peek(4) == 13 || in.peek(4) == 14)); // the upper half of HE-AAC's sound
+                const uint32_t what = count > 0 ? in.peek(4) : 0;
+                if (before && (what == 13 || what == 14)) { // the upper half of HE-AAC's sound, the second with a checksum
+                    before->upper = { in, in.at() + uint64_t(count) * 8, what == 14 };
+                    before->upper->in.skip(4);
+                    isHigh = true;
+                }
                 in.skip(uint64_t(count) * 8);
             } else if (kind == Data) {
                 in.skip(4);
@@ -311,6 +398,7 @@ private:
                 if (place == places_.end())
                     return damagedHere();
                 place->filled = true;
+                before = &*place;
                 AacChannel &one = channels_[channelOf(place->speakers[0])];
                 seed += 2;
                 if (kind == Pair ? !readPair(in, one, channels_[channelOf(place->speakers[1])], seed) : !readSingle(in, one, seed))
@@ -383,28 +471,42 @@ private:
         return false;
     }
 
-    // Spectra become sound.
-    void play(Block &block, uint32_t part, uint32_t parts)
+    // Spectra become sound. `number`: which packet of the song it is.
+    void play(Block &block, uint32_t part, uint32_t parts, int64_t number)
     {
-        const auto count = uint32_t(channels_.size());
-        float *const to = block.room<float>(parts * kAacFrames, count) + size_t(part) * kAacFrames * count;
-        double sound[kAacFrames];
-        for (uint32_t c = 0; c < count; ++c) {
-            const AacWindows &windows = channels_[c].windows;
-            banks_[c].run(channels_[c].spectrum, windows.blocks, windows.kbd, sound);
-            for (uint32_t i = 0; i < kAacFrames; ++i)
-                to[size_t(i) * count + c] = float(sound[i]);
+        const auto count = uint32_t(channels_.size()), frames = uint32_t(span());
+        float *const to = block.room<float>(parts * frames, count) + size_t(part) * frames * count;
+        double sound[kAacFrames], whole[2 * kAacFrames];
+        for (size_t place = 0; place < places_.size(); ++place) {
+            const std::optional<UpperBits> &upper = places_[place].upper;
+            if (high_)
+                uppers_[place].read(number, upper ? &upper->in : nullptr, upper ? upper->end : 0, upper && upper->checked);
+            for (uint32_t side = 0; side < (places_[place].kind == Pair ? 2u : 1u); ++side) {
+                const uint32_t c = channelOf(places_[place].speakers[side]);
+                const AacWindows &windows = channels_[c].windows;
+                banks_[c].run(channels_[c].spectrum, windows.blocks, windows.kbd, sound);
+                if (high_)
+                    uppers_[place].run(side, sound, whole);
+                const double *const from = high_ ? whole : sound;
+                for (uint32_t i = 0; i < frames; ++i)
+                    to[size_t(i) * count + c] = float(from[i]);
+            }
         }
     }
 
     bool framed_ = false; // the packets have headers
-    uint32_t rate_ = 0, layout_ = 0;
+    enum class Said : uint8_t { Nothing, No, Yes } said_ = Said::Nothing; // by the description: whether there is an upper half
+    bool high_ = false;   // there is one
+    bool halved_ = false; // and it does not double the rate, because the file says so
+    uint32_t late_ = 0;   // packets in a row that have one though none was to be expected; two are believed
+    uint32_t rate_ = 0, layout_ = 0; // the rate of the lower half
     AacBands bands_ { 44100 };
     std::vector<Place> places_;
     bool byTag_ = false; // elements are found by their number; otherwise they come in the order of the places
     std::vector<AacChannel> channels_;
     std::vector<AacFilterbank> banks_;
-    bool alone_ = true;   // the packet before the next one is not there
+    std::vector<SbrElement> uppers_; // of each place
+    uint32_t lost_ = 1;   // of the packets that the next one leans on
     bool opened_ = false;
     bool exact_ = true;   // packets end where their sound ends
 };
