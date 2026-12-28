@@ -37,6 +37,9 @@ before weakening the contract.
       picture stays the old one, in every check and in the build.
 - [ ] No shader is handed the time, or how far something has come, as one float: after a day it moves in jumps. It gets
       a clock and a pace (`rendering/gl_programs/steady_clock.py`; `tests/test_steady_clock.py` reads the texts).
+- [ ] A number that steps and shaders share lives in a module without shader text (`core/steady_clock.py` is one), which
+      both import: no step loads a `*_glsl` module or turns shader text into its portable form
+      (`tests/test_steps_load_no_shaders.py`).
 - [ ] **A mode is judged in motion and while it is handled.** Before a new or reworked look is accepted, film
       neighbouring frames of a loud passage, a quiet one and the start and stop of the music, and of what a user does
       with it: turn the camera slowly, fast and to both ends, zoom, drag the card's edge, change the preset. Look at

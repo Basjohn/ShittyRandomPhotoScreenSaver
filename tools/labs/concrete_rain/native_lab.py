@@ -61,7 +61,7 @@ def main() -> int:
     import probe_rings
     from compute_passes import SceneSpec
     from rendering.gl_programs.concrete_water import STRIKES, lens
-    from rendering.gl_programs.steady_clock import steady
+    from core.steady_clock import steady
     from rendering.native import concrete_rain_program as rain, load
     from PIL import Image
 

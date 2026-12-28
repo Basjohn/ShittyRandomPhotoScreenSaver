@@ -21,6 +21,8 @@ from ui.studio.appearance.preview_views import DISABLED, HOVER, PRESSED, REST, p
 
 ROOT = Path(__file__).resolve().parents[1]
 VIEW = preview_view("settings")
+#: What only a theme of clear glass shows on a page.
+ON_CLEAR_GLASS = {"settings.roles.panel.backing", "settings.roles.text.ring", "settings.colors.panel.group.surface"}
 
 
 def request(page: str, state: str = REST, size: tuple = (1300, 780)) -> ViewRequest:
@@ -32,6 +34,7 @@ def solid_values() -> dict:
     values = dict(d.draft_values(a_theme()))
     values[BACKDROP] = {"mode": "off", "tint": [0, 0, 0, 0]}
     values["settings.roles.window.opacity"] = 0.0
+    values["settings.roles.text.ring"] = 0.0            # its words have the colour of what they stand on: a ring to all
     for key, value in values.items():
         if key.startswith("settings.colors."):
             values[key] = [40, 60, 80, 255] if state_of(key) == REST else [90, 60, 40, 255]
@@ -102,9 +105,10 @@ def test_every_listed_part_is_on_a_page_in_the_state_it_is_of(window):
             found.setdefault(keys[at - 1], set()).add(state)
     assert set(found) <= listed
     left = sorted(key for key in listed if state_of(key) not in found.get(key, ()))
+    see_through = {**d.draft_values(a_theme()), BACKDROP: {"mode": "glass", "tint": [0, 0, 0, 0]}}
     assert not [key for key in left if searched(
-        window, find_parts, [request(page.page_id, state_of(key)) for page in VIEW.pages], values, (key,), on_stage=None
-    )[0] is None]
+        window, find_parts, [request(page.page_id, state_of(key)) for page in VIEW.pages],
+        see_through if key in ON_CLEAR_GLASS else values, (key,), on_stage=None)[0] is None]
 
 
 def test_what_is_not_listed_changes_no_page_in_any_state(window):

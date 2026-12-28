@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme import BUCKET_LARGE_PADDING, BUCKET_PADDING
 from ui.settings_theme_runtime import get_active_settings_theme
+from ui.widgets.material_relief import lay_panel_relief
 
 
 def theme_color(token: str) -> QColor:
@@ -191,19 +192,20 @@ def paint_content_frame(widget: QWidget, *, veil: bool = False) -> None:
 
     Themes paint the content surface fully transparent over Glass/Acrylic, so a
     bright desktop behind the window can wash text out.  The veil is 20% black
-    behind light text or 20% white behind dark text, clipped inside the border.
+    behind light text or 20% white behind dark text, clipped inside the border;
+    on glass too clear for that it is what the panels of Settings have
+    (``@content.veil``, ``ui/settings_surface_composition.py``).
     """
     painter = QPainter(widget)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     if veil:
-        text = theme_color("panel.group.text")
-        light_text = text.lightnessF() >= 0.5
         inset = CONTENT_BORDER_WIDTH
         inner = QRectF(widget.rect()).adjusted(inset, inset, -inset, -inset)
         radius = max(0.0, content_radius() - inset)
         path = QPainterPath()
         path.addRoundedRect(inner, radius, radius)
-        painter.fillPath(path, QColor(0, 0, 0, 51) if light_text else QColor(255, 255, 255, 51))
+        lay_panel_relief(painter, inner, radius, border=0.0)
+        painter.fillPath(path, QColor(*get_active_settings_theme().derived_color("content.veil").as_tuple()))
     stroke_rounded_border(widget, theme_color("panel.border"), CONTENT_BORDER_WIDTH, content_radius(), painter)
     painter.end()
 
@@ -234,6 +236,7 @@ class PopupSurface(QWidget):
     def __init__(self, parent=None, *, fill: str = "popup.container.surface") -> None:
         super().__init__(parent)
         self._fill = fill
+        self.setProperty("settingsPanel", True)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
     def paintEvent(self, _event) -> None:  # type: ignore[override]

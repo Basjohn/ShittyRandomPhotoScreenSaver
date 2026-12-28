@@ -16,7 +16,7 @@ The material knows widths, strands and light, never music: callers feed per-knot
 per-ribbon colours, and choose the knobs. Strands and rims are box-filtered over the pixel footprint and fade
 to their average density once sub-pixel to limit crawling under slow motion.
 """
-from core.ribbon_geometry import MAX_PATH_SAMPLES
+from core.ribbon_geometry import BOW_STATIONS, CLOTH_STATIONS, MAX_PATH_SAMPLES
 from core.waveform_ribbon_dynamics import PULSE_GRID
 from rendering.gl_programs.conventions import SRPSS_TARGET_CLIP_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_VERTEX_GLSL
 from rendering.gl_programs.mist import MIST_GLSL
@@ -119,13 +119,6 @@ vec2 floorGiveGradient(vec2 xz) {
 }
 """
 
-# How many flat pieces stand for the curve, across the sheet and from knot to knot (a quarter of a unit). A piece lies off
-# the curve by its length squared over eight times the curve's radius. A curled sheet of cloth rolls over tightly: with 24
-# across its outline on a pale floor went in bumps of 2 to 4 pixels at 4K; along it, a crest half a unit round is 1.2 pixels
-# off with two stations and half a pixel with three. A bowed sheet of light bends far less across: 16 lie within a third of a
-# pixel where 8 were nearly four off, and four stations are enough along it: as many pieces as the eight by eight of before.
-CLOTH_STRIPS, CLOTH_STATIONS = 48, 3
-BOW_STRIPS, BOW_STATIONS = 16, 4
 _RIBBON_SURFACE_GLSL = FLOOR_GIVE_GLSL + AXIAL_CLIP_PACKET_GLSL + f"const int CLOTH_STATIONS={CLOTH_STATIONS}, BOW_STATIONS={BOW_STATIONS};\n" + """
 struct Knot { vec4 p; vec4 q; vec4 tangent; vec4 side; vec4 tint; };  // tint: colour and its share
 uniform vec3 uSurface;     // camber in half-widths; transverse subdivision count; how far the camber is a round curl

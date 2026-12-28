@@ -215,11 +215,11 @@ than complimenting them. It is messy. The surface ice is low quality and low lig
   the picture's width; the next one is under way before it leaves. A smaller bubble may be seen only so much smaller,
   also near the eye (`held_small`, `leads`). Bubbles and lumps go on ways of their own round the stream (`own_way`),
   each at the roomiest place.
-- **The lumps** (`extruded_bubble_ice_lumps.py`), up to 72, are melting ice from a grain to nearly the size of the
-  bubble that leads, worn round and uneven, so no outline runs straight. They are pale and clear: a piece as small as
-  this takes hardly any light away (`PALE`), so it is lighter than the water behind it. The heart is milk, the sides
-  show the water, the ridges of the few wide cups and the rim are thin and white, and all of it is brighter toward the
-  sun. A quarter turn takes 3 to 7 seconds.
+- **The lumps** (`rendering/gl_programs/extruded_bubble_ice_lumps.py`), up to 72, are melting ice from a grain to nearly
+  the size of the bubble that leads, worn round and uneven, so no outline runs straight. They are pale and clear: a
+  piece as small as this takes hardly any light away (`PALE`), so it is lighter than the water behind it. The heart is
+  milk, the sides show the water, the ridges of the few wide cups and the rim are thin and white, and all of it is
+  brighter toward the sun. A quarter turn takes 3 to 7 seconds.
 - **The water a lump moves** (`ice_troughs`) is a trough behind it that winds and closes. It bends the water, its rays
   and its surface, read from a copy taken before any lump or dust is drawn (`ice_water`), so it never shows a lump or a
   grain a second time, and it darkens nothing.
@@ -318,8 +318,9 @@ generally good. It is made of values, and none of them may bring a bubble near t
   come as in a scene without ice. Switched while bubbles are under way, only the next ones follow it (`ice_leads`).
 - **Nothing large stands in anything else,** as the home view sees it (`_led_place`, `_led_rooms`): each bubble takes
   the roomiest of fourteen places, by how large it and all others, lumps too, are seen on their whole way at their
-  fullest, or waits. `LumpsUnderWay` is the lumps' path on the CPU, held to the shader's by a drawn test. The first
-  water is chosen over some fifteen steps (`_LED_FILL`), the one that leads first.
+  fullest, or waits. `LumpsUnderWay` (`widgets/spotify_visualizer/extruded_bubble_ice_lumps.py`) is the lumps' path on
+  the CPU, held to the shader's by a drawn test. The first water is chosen over some fifteen steps (`_LED_FILL`), the
+  one that leads first.
 
 **Measured** (26 Dec, recorded songs): one bubble leads in 89 % of 153 moments. Rest to loud the stream runs at .23 to
 1.71 of its pace, a large bubble has .54 to 1.39 of its size, a small one .67 to 1.63; the ice goes from bare to about

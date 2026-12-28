@@ -23,6 +23,8 @@ import zlib
 from collections.abc import Mapping
 from typing import Any
 
+from core.extruded_ice import ice_parts
+from core.extruded_shelf import ledge, on_shelf
 from rendering.native.extruded_bubble_shaders import (
     HABITAT, PROBE_DEEPEST, PROGRAMS, SAME_STATE, block_layout, member_name)
 
@@ -254,7 +256,6 @@ def _placed_light(knobs: dict, parameters) -> dict:
     Opening Width widens its patch of the surface. A wider one lies under a farther light: its rays run more alike, and the
     glass sees it from farther off along the axis, so each bubble's glint stands at its rim, as under the open sky."""
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE, PLACE_WIDTH
-    from rendering.native.extruded_bubble_shelf import on_shelf
 
     # The sunlit shelf always has the far sun.
     if knobs["mode"] != "surface" or not _own(parameters, "light_fixed") or on_shelf(parameters):
@@ -357,9 +358,8 @@ def near_layer_holds(shells, clusters, pose: Mapping[str, Any], tan, knobs: Mapp
     return False
 
 
-#: How much of the picture's height a bubble of the ice scene covers at most: its largest are far larger than the rest.
-ICE_WIDEST = 0.36
-#: And a bead: a string's or a trail's keeps the size it has in the middle distance.
+#: How much of the picture's height a bead of the ice scene covers at most: a string's or a trail's keeps the size it has in
+#: the middle distance.
 ICE_BEAD_WIDEST = 0.013
 #: A string of beads begins to fade so far under the lowest of the floes (units), and is gone where that hangs.
 ICE_STRINGS_FADE = 3.0
@@ -376,37 +376,6 @@ def beads_under_ice(parameters, tangent: float) -> tuple[float, float, float]:
         return (0.0, 0.0, 0.0)
     gone = WATER_SURFACE_Y - SHEET_DEEP if "sheet" in iced else 1e6      # without floes only the box ends them
     return (gone - ICE_STRINGS_FADE, gone, ICE_BEAD_WIDEST * tangent)
-
-
-def _hold(parameters) -> tuple[float, float]:
-    """How much of the picture's height a bubble of this scene covers at most near the eye, and the steady radius that may be seen
-    that wide (``extruded_bubble_lens.held_share``); (0, 0) where none is held."""
-    from rendering.native.extruded_bubble_shelf import WIDEST_SEEN, on_shelf
-
-    if on_shelf(parameters):
-        return WIDEST_SEEN, 0.0
-    if not {"sheet", "lumps"} & {*ice_parts(parameters)}:
-        return 0.0, 0.0
-    if not ice_ordered(parameters):          # led or not: the switch moves no bubble that is there
-        return ICE_WIDEST, 0.0
-    from widgets.spotify_visualizer.extruded_bubble_simulation import LEADS
-
-    return ICE_WIDEST, LEADS * max(0.5, min(2.0, float(_own(parameters, "large_size"))))
-
-
-def _eye(parameters, at, turned, tan) -> Any:
-    from rendering.gl_programs.extruded_bubble_scene import lens_of
-    from widgets.spotify_visualizer.extruded_bubble_lens import Eye
-
-    return Eye(tuple(at), tuple(turned[0:3]), tuple(turned[3:6]), tuple(turned[6:9]), float(tan[0]), float(tan[1]), *lens_of(parameters), *_hold(parameters))
-
-
-def eye_of(parameters, aspect: float, aperture: float) -> Any:
-    """The camera a card of pixel ``aspect`` and ``aperture`` is drawn with, for the simulation (``extruded_bubble_lens.Eye``)."""
-    from rendering.gl_programs.extruded_bubble_scene import parameter_camera
-
-    turned, _view, at, tan, _projection = parameter_camera(parameters, aspect, aperture)
-    return _eye(parameters, at, turned, tan)
 
 
 def _held_small(eye: Any, shells, clusters, wakes) -> tuple:
@@ -482,8 +451,6 @@ def kelp_layout_values(parameters) -> dict[str, Any]:
 def kelp_layout(parameters) -> int:
     """One number for the settled habitat (the record's ``kelp_layout``, the entries' trigger): it changes with what they
     work from and with nothing else, and is one number while the habitat is off."""
-    from rendering.native.extruded_bubble_shelf import on_shelf
-
     if not _kelp(parameters, ""):
         return 0
     from_ = tuple(kelp_layout_values(parameters).items())
@@ -495,7 +462,7 @@ def kelp_layout(parameters) -> int:
 def kelp_sway(state: Any) -> tuple[float, float]:
     """The sway's phase as a clock: the scene's own (music-owned, still in silence but for Idle). One pace whatever the
     current: a pace of its own would throw it, long run up, at each move of the slider."""
-    from rendering.gl_programs.steady_clock import steady
+    from core.steady_clock import steady
 
     return steady(float(state.motion_phase) * 0.6)
 
@@ -511,15 +478,13 @@ def kelp_current(parameters, state: Any) -> tuple[float, float, float]:
 
 def kelp_blurs(parameters) -> bool:
     """Near Kelp, Blurs: what stands near the eye keeps its place and the lens spreads it (the shelf's stand withers)."""
-    from rendering.native.extruded_bubble_shelf import on_shelf
-
     return _kelp(parameters, "_near") == "Blurs" and not on_shelf(parameters)
 
 
 def kelp_counts(parameters) -> dict[str, int]:
     """The plants and leaves Kelp Density draws, whole stands at a time (the last one part grown)."""
     from rendering.gl_programs import extruded_bubble_habitat as kelp
-    from rendering.native.extruded_bubble_shelf import on_shelf, shelf_counts
+    from rendering.native.extruded_bubble_shelf import shelf_counts
 
     if on_shelf(parameters):
         return shelf_counts(parameters)
@@ -550,7 +515,7 @@ def lantern_glass(shells, clusters):
 def lantern_values(numbers: tuple, glass: int) -> dict[str, tuple]:
     """The record's lantern fields from the frame's numbers (none while they are off: all zero)."""
     from core.abyssal_lanterns import NUMBERS
-    from rendering.gl_programs.steady_clock import steady
+    from core.steady_clock import steady
 
     held = tuple(numbers) or (0.0,) * NUMBERS
     if len(held) != NUMBERS:
@@ -625,30 +590,6 @@ def ice_wakes(state: Any, shells, clusters):
     return rows[(rows[:, 3] > 0.0) & (rows[:, 5] > 0.0)]
 
 
-def ice_parts(parameters) -> tuple[str, ...]:
-    """The parts of the ice this scene draws ("frost", "sheet", "lumps", "dust"): one at 0 is not in the program at all."""
-    from rendering.native.extruded_bubble_shelf import on_shelf
-
-    if not bool(_own(parameters, "ice")):
-        return ()
-    # Ice lies on a surface in sight, and not on the sunlit shelf's, whose water is its own.
-    water = _own(parameters, "light_type") == "Sunlit Surface" and not on_shelf(parameters)
-    return (*(("frost",) if max(float(v) for v in _own(parameters, "frost")) > 0.0 else ()),
-            *(("sheet",) if float(_own(parameters, "ice_sheet")) > 0.0 and water else ()),
-            *(("lumps",) if max(float(v) for v in _own(parameters, "ice_chunks")) > 0.0 else ()),
-            *(("dust",) if float(_own(parameters, "ice_dust")) > 0.0 else ()))
-
-
-def ice_leads(parameters) -> bool:
-    """Whether one bubble leads and the rest keep clear of it (the simulation's ``led``): where one can, and One Bubble Leads is on."""
-    return bool(_own(parameters, "leader")) and ice_ordered(parameters)
-
-
-def ice_ordered(parameters) -> bool:
-    """Whether the scene can have the ice scene's order: ice on or in the water, and bubbles all through it."""
-    return bool({"sheet", "lumps"} & {*ice_parts(parameters)}) and str(_own(parameters, "emission_geometry")) == "SCENE"
-
-
 def glass_atmosphere(parameters) -> float:
     """Atmosphere as the bubbles have it: frosted glass is clear glass, whole."""
     from rendering.gl_programs.extruded_bubble_shade_glsl import EB_CLEAR_WHOLE
@@ -662,7 +603,7 @@ def ice_values(numbers: tuple, travel: float) -> dict[str, Any]:
     stream has come and how long the lumps have turned, each a steady clock; and the steps of making the frost and the
     sheet that are due (their entries' trigger)."""
     from core.extruded_ice import NUMBERS
-    from rendering.gl_programs.steady_clock import steady
+    from core.steady_clock import steady
 
     held = tuple(numbers) or (0.0,) * NUMBERS
     if len(held) != NUMBERS:
@@ -780,14 +721,14 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     import numpy as np
 
     from rendering.gl_programs.extruded_bubble_scene import (
-        SPECKS_FULL, bubble_instances, cluster_instances, glint_proxies, ray_motion, ray_strength, screen_streak,
+        SPECKS_FULL, bubble_instances, cluster_instances, eye_at, glint_proxies, ray_motion, ray_strength, screen_streak,
         speck_amount, wake_instances)
     from rendering.gl_programs.extruded_bubble_ice_lumps import FREE_BUBBLES, WAKE_GRAINS
-    from rendering.gl_programs.steady_clock import steady
+    from core.steady_clock import steady
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
     from rendering.quick.visualizer.implementations.extruded_bubble_drift_solver import drift_layout
-    from rendering.native.extruded_bubble_shelf import on_shelf, paled, surface_fields, surface_travel
+    from rendering.native.extruded_bubble_shelf import paled, surface_fields, surface_travel
     from widgets.spotify_visualizer.extruded_bubble_geometry import scene_source_face_weights, stream_basis
     from widgets.spotify_visualizer.extruded_bubble_material_paths import chain_draw_count
 
@@ -803,7 +744,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     clusters = cluster_instances(state.bubbles, state.clusters, away, state.ice_joins)
     pose, view_pose, speck_pose, tan = _pose_values(parameters, scene, geometry)
     wakes = came = wake_instances(state.wakes)
-    eye = _eye(parameters, pose["uEye"], pose["uViewToWorld"], tan)
+    eye = eye_at(parameters, pose["uEye"], pose["uViewToWorld"], tan)
     if eye.held > 0.0:                                       # no bubble of the ice scene fills the view (operator, 23 Dec)
         shells, clusters, wakes = _held_small(eye, shells, clusters, wakes)
     if on_shelf(parameters):                                 # and the shelf's are as pale as they are far
@@ -942,7 +883,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
     from rendering.gl_programs.scene3d_defocus import DEFOCUS_TAPS
     from rendering.gl_programs.scene3d_probe import scene3d_probe_face_rotation, scene3d_probe_projection
     from rendering.gl_programs.extruded_bubble_scene import camera
-    from rendering.native.extruded_bubble_shelf import CHAINS_RISE_IN, ledge, ledge_edge, on_shelf, surface_way
+    from rendering.native.extruded_bubble_shelf import CHAINS_RISE_IN, ledge_edge, surface_way
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
     from widgets.spotify_visualizer.extruded_bubble_geometry import WORLD_CENTER, WORLD_HALF, WORLD_UNIT
@@ -1128,7 +1069,7 @@ def _kelp_look(parameters, knobs: dict) -> dict[str, Any]:
         light = tuple(float(v) * rise for v in below)
     colour = [max(0.0, min(255.0, float(c))) / 255.0 for c in list(_kelp(parameters, "_colour"))[:3]]
     from rendering.gl_programs.extruded_bubble_light_grid import PLACE_RISE
-    from rendering.native.extruded_bubble_shelf import current_way, on_shelf, shelf_density
+    from rendering.native.extruded_bubble_shelf import current_way, shelf_density
     from widgets.spotify_visualizer.extruded_bubble_geometry import WATER_SURFACE_Y
 
     shelf = on_shelf(parameters)
