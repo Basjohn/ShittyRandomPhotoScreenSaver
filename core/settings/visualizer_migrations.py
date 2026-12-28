@@ -199,9 +199,11 @@ def _drop_second_switch(data: Dict[str, Any], prefix: str = PREFIX) -> Dict[str,
 
 
 def migrate_layout_slots_to_one_switch(widgets: Mapping[str, Any], *, prefix: str = PREFIX) -> Mapping[str, Any]:
-    """The ``widgets`` root with its saved layouts read as they were shown: a layout holds the Visualizer's own switch
-    alone, so with the second one off none of them showed it, and loading one must not bring it back. Asked before the
-    section itself is migrated, which takes the second switch away. The argument itself where nothing changes."""
+    """The ``widgets`` root with its saved layouts working as they did. The second switch stood above them all: off, no
+    layout brought the Visualizer back, and turned on again it was there in each that held it. So with it off a layout
+    that says "on" says nothing of it from now on, and loading it leaves the Visualizer as it is; one that says "off"
+    still turns it off. Asked before the section itself is migrated, which takes the second switch away. The argument
+    itself where nothing changes."""
     section, stored = widgets.get("spotify_visualizer"), widgets.get("layout_slots")
     slots = stored.get("slots") if isinstance(stored, Mapping) else None
     if not isinstance(slots, Mapping):
@@ -214,8 +216,8 @@ def migrate_layout_slots_to_one_switch(widgets: Mapping[str, Any], *, prefix: st
         if not isinstance(saved, Mapping):
             continue
         migrated = _one_switch(dict(saved), prefix)
-        if hidden and "enabled" in migrated:
-            migrated["enabled"] = False
+        if hidden and normalize_bool(migrated.get("enabled"), False):
+            del migrated["enabled"]
         if migrated != dict(saved):
             changed[slot_id] = {**slot, "widgets": {**sections, "spotify_visualizer": migrated}}
     if not changed:

@@ -111,7 +111,43 @@ def test_a_visualizer_turned_on_after_the_update_stays_on(qt_app, tmp_path):
     again = _manager(tmp_path)
     assert again.get(SWITCH) is True
     slots = {slot: apply_layout_slot(again.get("widgets"), slot)["spotify_visualizer"]["enabled"] for slot in "12"}
-    assert slots == {"1": False, "2": True}
+    assert slots == {"1": True, "2": True}
+
+
+@pytest.mark.parametrize("second", (True, False))
+def test_layouts_neither_bring_the_visualizer_back_nor_take_it_away_again(qt_app, tmp_path, second):
+    """Three layouts, one of them without the Visualizer. Whoever had it off by the second switch finds it off whatever
+    they load; one tick, and it is in the layouts that held it, as it was with two switches."""
+    from core.settings.layout_slots import layout_slot_cards, stored_layout_slot
+
+    manager = _manager(tmp_path)
+    widgets = thaw(manager.get("widgets"))
+    for slot, kept in (("1", True), ("2", False), ("3", True)):
+        widgets["spotify_visualizer"] = _older(widgets["spotify_visualizer"], kept, second)
+        widgets = save_layout_slot(widgets, slot)
+    manager._settings.setValue("widgets", widgets)
+    assert manager.flush(timeout=5.0)
+
+    def loaded(current):
+        return [apply_layout_slot(current.get("widgets"), slot)["spotify_visualizer"]["enabled"] for slot in "123"]
+
+    after = _manager(tmp_path)
+    assert after.get(SWITCH) is second
+    assert loaded(after) == [second, False, second]
+    shown = [any(card == "spotify_visualizer" for card, _section in layout_slot_cards(stored_layout_slot(after.get("widgets"), slot)))
+             for slot in "123"]
+    assert shown == [second, False, second]                     # what the menu says of a layout is what it did
+    after.set(SWITCH, True)
+    assert loaded(after) == [True, False, True]
+    assert after.flush(timeout=5.0)
+    assert loaded(_manager(tmp_path)) == [True, False, True]    # and the next start leaves them alone
+
+
+def test_the_second_switch_is_refused_where_only_new_values_come():
+    from core.settings.visualizer_migrations import LEGACY_VISUALIZER_KEYS
+
+    assert SECOND in LEGACY_VISUALIZER_KEYS
+    assert find_legacy_visualizer_input({SECOND: True}) and find_legacy_visualizer_input({f"{PREFIX}.{SECOND}": False})
 
 
 @pytest.mark.parametrize("merge", (True, False))

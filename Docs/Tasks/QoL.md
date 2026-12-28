@@ -131,13 +131,12 @@ What a user would feel most, first. Each line leads to its box.
 - [ ] <a id="find-a-setting"></a>**Find a setting.** One box at the top of Settings that jumps to the control and marks
   it; well over a hundred pages and folders have none. Area: `ui/settings_dialog.py`; the labels are known
   (`visualizer_mode_settings.py`, the widgets' specs).
-- [ ] <a id="one-switch"></a>**One switch for the Visualizer, not two.** "Enable Visualizers" (`visualizers_enabled`)
-  stands above "Enable Beat Visualizer" (`enabled`) in Setup, and the family has a third on the Widgets page. Find who
-  reads which, keep one with the family's, and carry the stored value over by a migration: the kept one is on only where
-  both were, saved layouts included, so no Visualizer comes back by an update ([Settings
-  architecture](../Architecture/Settings_Architecture.md)). Setup gets the free line, and with it Guided Setup's list of
-  modes no longer scrolls after six. Area: `ui/tabs/visualizers_tab.py`, `core/settings/capability_activation.py`,
-  `ui/onboarding/selection_pages.py`.
+- [~] <a id="one-switch"></a>**One switch for the Visualizer, not two.** `enabled` stays, "Enable Visualizers"
+  (`visualizers_enabled`) is gone: one tick at the head of the Visualizers page, the same in Guided Setup, a loaded
+  layout and an imported file; the family's own on the Widgets page stays. On only where both were
+  ([what older files become](../Architecture/Persisted_Input_Compatibility.md)). With it off the page's lines stay in
+  place. Guided Setup's list still scrolls after six modes ([side defects](SideDefects.md)). Audited; not tried in a
+  live saver.
 - [ ] <a id="presets-by-picture"></a>**Presets by picture, in the order one likes.** Small pictures in place of the
   names on the slider, dragged into order; Preset Repair's Reindex is then not needed for that. A shipped preset's order
   is the operator's to set, a user's own order is a setting. Area: `ui/tabs/media/preset_slider.py`, the menu's Select
