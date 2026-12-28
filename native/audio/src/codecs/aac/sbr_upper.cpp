@@ -52,7 +52,6 @@ void SbrUpper::run(const double *low, const SbrReader &reader, const SbrSide *si
     for (uint32_t step = kEarly; step < kEarly + kSbrSteps; ++step)
         std::fill(low_[step] + from, low_[step] + kSbrLowBands, Complex {});
 
-    std::fill_n(all[0], kSbrSteps * kSbrBands, Complex {});
     for (uint32_t step = 0; step < kSbrSteps; ++step) {
         std::copy_n(low_[step + kBack], step < lateSteps_ ? from_ : from, all[step]);
         if (step < lateSteps_)

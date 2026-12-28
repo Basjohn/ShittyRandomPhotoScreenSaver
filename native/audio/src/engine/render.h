@@ -93,6 +93,7 @@ public:
 
     // Anyone's. The next period begins to follow them.
     void volume(double level); // 1 is full. Upwards it takes its time (Volume)
+    bool full() const { return volume_.load() * output_.loudest() == 1.0; } // the volume changes nothing
     void mute(bool on) { muted_.store(on); }
     void pause(bool on) { paused_.store(on); } // on: it fades out and stands, even if Play is wanted
 

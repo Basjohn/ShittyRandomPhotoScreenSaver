@@ -85,6 +85,8 @@ public:
     virtual uint32_t held() { return 0; }     // the most frames that are given and not yet heard
     virtual double loudest() { return 1.0; }  // everything is made this much quieter
     virtual double firstVolume() { return 1.0; } // the player's, until its user says otherwise
+    // The stream is ours alone; while none is open, the next one. open() gives a stream like that or none.
+    virtual bool alone() { return false; }
     virtual void enter() { }                  // the render thread begins to feed a stream
     virtual void leave() { }
     virtual void listen(Bell *) { }           // is rung when the devices change
@@ -99,7 +101,8 @@ public:
 class MemoryOutput final : public Output {
 public:
     // With a format it is like a shared device, whose stream is the same for every track. Without one it takes them all.
-    explicit MemoryOutput(const Format &fixed = {}) : fixed_(fixed) { }
+    // `alone`: a device that has one format can be ours alone, too. One that takes all of them always is.
+    explicit MemoryOutput(const Format &fixed = {}, bool alone = false) : fixed_(fixed), alone_(alone || !fixed.rate) { }
 
     Format likely(const Format &wish) override { return fixed_.rate ? fixed_ : wish; }
     Reason open(const Format &wish, Format &given) override;
@@ -111,6 +114,7 @@ public:
     Moment heard(int64_t given) override;
     void wake() override;
     int64_t now() override;
+    bool alone() override { return alone_; }
 
     // The test's side. Moves the clock on by `frames` and returns when the render thread has delivered them all; while
     // the output is stopped, time passes and nothing is wanted.
@@ -126,6 +130,7 @@ private:
     int64_t time() const;
 
     const Format fixed_;
+    const bool alone_;
     std::mutex mutex_; // its own, not the core's counted one: waiting for the output is the render thread's one wait
     std::condition_variable wanted_, given_;
     std::vector<uint8_t> bytes_;

@@ -119,6 +119,7 @@ add_library(srpss_audio OBJECT
     src/sound/speakers.cpp
     src/sound/staging.cpp
     src/sound/surround.cpp
+    src/sound/true_peak.cpp
     src/sound/weighing.cpp
     src/track.cpp)
 target_compile_options(srpss_audio PRIVATE ${_options})
