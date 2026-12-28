@@ -190,7 +190,7 @@ class QuickDisplayWindow(QQuickWindow):
         programs come over it. Native only (the Qt hint stays, nothing is re-created, moved or activated); a window
         without the hint (its home band is the normal one, the return never raises it) or another platform changes
         nothing. The open lowers a visible window only; the close returns exactly the windows the open lowered, hidden
-        since or not (Qt's show never restores the band: 8 Dec audit). True when the band was set."""
+        since or not (Qt's show never restores the band: 8 Dec audit). True when the window is in its new band."""
         if not self.flags() & Qt.WindowType.WindowStaysOnTopHint:
             return False
         if lowered and not self.isVisible():
@@ -200,7 +200,8 @@ class QuickDisplayWindow(QQuickWindow):
         from core.windows.window_band import set_topmost
 
         moved = set_topmost(int(self.winId()), not lowered)
-        self._settings_session_band_lowered = bool(lowered and moved)
+        if moved:                                       # a return that failed is still owed
+            self._settings_session_band_lowered = lowered
         return moved
 
     @property

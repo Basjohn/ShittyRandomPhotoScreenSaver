@@ -134,12 +134,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   stands 5 pixels above the first of its choices; the heading LAYOUT is in capitals and no other page's is; over a white
   desktop Ghost's chosen page in the sidebar is hardly darker than the others. Owner: the lead, with the focus edge of
   the push buttons.
-- [ ] **The saver's window may stay under other programs after Settings closes** (seen once, 28 Dec, in a loaded run of
-  `tests/test_settings_owner_band.py`; alone it passes). Windows accepted the move to the topmost band and the window
-  was not in it. `set_topmost` (`core/windows/window_band.py`) passes on that yes without looking, and
-  `QuickDisplayWindow.set_settings_session_lowered` then forgets that it owes the return. Cure: it answers with the band
-  the window is in, asks a second time if that is the wrong one, and the window remembers what is still owed. Owner: the
-  lead.
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
