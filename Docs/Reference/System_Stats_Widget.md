@@ -216,6 +216,8 @@ sampler; a sample never republishes child geometry.
 
 ## 12. Settings
 
+Declared in `core/settings/widget_settings.py` (`SYSTEM_STATS`), which its page, card and sampler read.
+
 Family activation, Enabled, Position/Monitor, ordinary font controls, default-on CPU, Memory, Uptime, Network and GPU
 Load checkboxes (they decide what is sampled and rendered, inside the one pulse; panel selection persists while cards
 are hidden), one Update Interval (10 s to one hour) and Show Over Fullscreen Visualizer (off). Expose no worker
