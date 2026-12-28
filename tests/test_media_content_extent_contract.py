@@ -387,12 +387,10 @@ def test_media_custom_child_geometry_stays_on_retained_payload_owner_and_narrow_
 
 
 def test_media_custom_settings_lock_matches_child_geometry_authority() -> None:
-    descriptors = _text("rendering/widget_descriptors.py")
-    block = descriptors.split('section_id="media"', 1)[1].split(
-        'section_id="reddit"', 1
-    )[0]
-    assert '"media_artwork_size"' in block
-    assert '"media_playback_progress_height"' in block
+    from rendering.widget_descriptors import get_widget_custom_resize_lock_descriptors
+
+    locked = next(lock for lock in get_widget_custom_resize_lock_descriptors() if lock.section_id == "media")
+    assert {"media_artwork_size", "media_playback_progress_height"} <= set(locked.control_attrs)
 
 
 def test_media_metadata_compaction_preserves_orientation_specific_visual_anchor() -> None:
