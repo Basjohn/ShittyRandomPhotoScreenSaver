@@ -121,6 +121,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
     their cast, with "Move To Custom" and a last letter; 1202 wins. The Reddit page's Shared Provider is cut at its
     foot. Default Dark's slider cannot be seen (1.1 to 1.8 to 1). About's banner casts on the first line under it, and
     its three dots look switched off.
+  - [ ] **Ordered by the operator, 28 Dec:** "Pill alignment and material would also be good to have inside each tab
+    page. Alignment in general and good use of space is always a win." One pill (size, weight, gap, material) on every
+    page; headings and cards on the same left and right edges; empty space put to use. Before and after go to the
+    operator, then it is merged. Branch `lead-pages`.
   - [ ] **One look for one job:** folding heads as ordinary buttons (32 px, 13 px bold, the theme's edge); tabs of 32 px
     bold on every page (3D Quality and Visualizers have 44 px pills, Transitions thin letters); one Open Studio; one
     switch; page headings at one place; the cards of 3D Quality built as the others are.
