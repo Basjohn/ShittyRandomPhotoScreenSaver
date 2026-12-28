@@ -3,7 +3,9 @@
 The rules and traps of the native core's primitives, for a builder of a new mode, effect or primitive. It decides
 nothing: what it cites wins when the two differ. "Decisions" means `Docs/Future_Work/Native_Core_P3_Decisions.md` (D12
 to D17), "Audit n" one of the checkpoint audits (closed reports in git history), "Research Qn / section n"
-`Docs/Future_Work/Native_Core_QRhi_Research_N3.md` (facts about Qt 6.12), "Lessons" `Docs/Reference/Transitions.md`.
+`Docs/Future_Work/Native_Core_QRhi_Research_N3.md` (facts about Qt 6.12), "Lessons" [3D foundation
+lessons](../Reference/Transitions.md#3d-foundation-lessons-binding) and [What binds a pass and its
+resources](../Reference/Scene3D_Resources.md#what-binds-a-pass-and-its-resources).
 
 ## How to use it
 
@@ -315,7 +317,7 @@ motion.
   `apiVersion`); a 3D texture cannot be multisampled; the fog's steady share must never be eroded (`Primitives.md`
   E15); the shaft source downsample reads a multisampled texture (resolve it first).
 - Extruded Bubble's shaft blur uses two targets with matching content and allocation sizes. Each blur tap and the
-  backdrop's final read clamp to content texel centres. 
+  backdrop's final read clamp to content texel centres.
 - Proof: standard plus the 3D slice-by-slice readback proved in N3.3 (D16 "3D storage images").
 
 <a id="pb-e5"></a>
