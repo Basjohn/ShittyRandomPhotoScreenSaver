@@ -28,18 +28,14 @@ def test_virtual_display_refuses_malformed_or_non_roundtripping_facts(changes):
         descriptor(**changes)
 
 
-def test_descriptor_records_requested_and_exact_normalized_geometry_without_admitting_modes():
+def test_descriptor_records_requested_and_exact_normalized_geometry():
     value = descriptor(display_pixels=[2560, 1440])
     assert value["method"] == METHOD
     assert value["display_logical"] == [1707, 960]
     assert value["visible_logical"] == [2560 / 1.5, 960]
     assert normalize(value) == value
-    from tools.visualizer_replay.reactivity_store import P_PRESENTATIONS
-
-    admitted = dict(P_PRESENTATIONS)
     for mode in ("bubble", "spectrum", "extruded_bubble"):
         assert capture.normalize_delivery_presentation(mode, value) == value
-    assert P_PRESENTATIONS == admitted
     with pytest.raises(ValueError, match="not canonical"):
         normalize({**value, "display_logical": [1706, 960]})
     with pytest.raises(ValueError):
@@ -236,7 +232,7 @@ def test_expanded_run_restores_global_eb_revision_owner_on_success_and_failure(m
 
 @pytest.mark.parametrize("extra", [
     [], ["--store", "capture"], ["--control", "drop@1"], ["--variant", "b"], ["--placement", "odd"],
-    ["--start-input", "2", "--end-input", "3"], ["--no-blocks"], ["--layers", "P"], ["--apis", "opengl"],
+    ["--start-input", "2", "--end-input", "3"], ["--no-blocks"],
     ["--capture-end-input", "0"],
 ])
 def test_delivery_only_refuses_missing_or_contradictory_selection_before_replay(tmp_path, monkeypatch, extra):

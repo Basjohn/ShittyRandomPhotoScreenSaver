@@ -209,9 +209,8 @@ def test_stored_cannot_silently_broaden_explicit_selection(tmp_path, capsys, mon
     assert "--stored selects the full mode material" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("selector", [["--window", "selected"], ["--role", "role"], ["--layers", "P"],
-                                      ["--apis", "vulkan"], ["--store-dir", "selected"],
-                                      ["--scratch", "selected"], ["--milestone-reason", "reason"]])
+@pytest.mark.parametrize("selector", [["--window", "selected"], ["--role", "role"],
+                                      ["--store-dir", "selected"], ["--milestone-reason", "reason"]])
 def test_acceptance_selectors_without_store_cannot_silently_run_full_diagnostics(tmp_path, capsys, monkeypatch, selector):
     monkeypatch.setattr(identity.artifact_paths, "evidence_arg", lambda value: value)
     with pytest.raises(SystemExit) as result:

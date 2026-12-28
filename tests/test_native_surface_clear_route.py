@@ -5,8 +5,7 @@
   every record; on Vulkan since ABI 96, behind a barrier of its own (rule B). ``stage_control``'s ``surface_clear_draw``
   takes the draw again (the negative control); the clears are counted by route in ``composite_live``. A multisampled scene
   target is still drawn clear on Vulkan.
-- ``transition_route_check.py --cost`` times the Python presenter on the product route on the same frames as the native
-  layer (``python_product_frame_gpu``), and Crossfade's clear-route control judges pixels and counts.
+- ``transition_route_check.py --cost``: Crossfade's clear-route control judges pixels and counts.
 
 Each negative control is the pre-change form, seen failing. The drawn proof is the cost round on the built module.
 """

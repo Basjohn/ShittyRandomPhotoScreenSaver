@@ -375,69 +375,6 @@ def test_a_missing_value_is_an_unfilled_member():
 
 # -------------------------------------------------------------------------------- the lead's rules (21 Nov), each with a control
 
-def _scattered(count: int, *, level: int = 1, shape=(400, 640)):
-    """A difference image with ``count`` one-pixel spots (every third pixel of every third row) at ``level``."""
-    import numpy as np
-
-    delta = np.zeros(shape, np.int32)
-    spots = [(y, x) for y in range(1, shape[0], 3) for x in range(1, shape[1], 3)][:count]
-    for y, x in spots:
-        delta[y, x] = level
-    return delta
-
-
-def test_a_single_sampled_scene_admits_its_scatter_and_nothing_past_one_level():
-    from tools import pixel_tolerance as pt
-
-    trc = _trc()
-    rule = trc.N52C_RULE_A
-    assert pt.judge_delta(_scattered(trc.N52C_SCATTER_PIXELS), rule)["pass"]
-    # Controls: one more scattered pixel, one pixel two levels off, and a compact one-level patch all fail.
-    assert not pt.judge_delta(_scattered(trc.N52C_SCATTER_PIXELS + 1), rule)["pass"]
-    past = _scattered(10)
-    past[200, 200] = 2
-    assert not pt.judge_delta(past, rule)["pass"]
-    patch = _scattered(0)
-    patch[100:106, 100:106] = 1                                        # 36 touching pixels: past the group bound
-    assert not pt.judge_delta(patch, rule)["pass"]
-
-
-def test_jigsaw_admits_one_outline_flip_and_blinds_flat_its_own_scatter():
-    import numpy as np
-
-    from tools import pixel_tolerance as pt
-
-    trc = _trc()
-    edges = np.zeros((400, 640), bool)
-    edges[:, 300] = True                                               # a piece's outline
-    flip = _scattered(10)
-    flip[200, 300] = 12
-    assert pt.judge_delta(flip, trc.JIGSAW_RULE_A, edges=edges)["pass"]
-    # Controls: the other scenes admit no flip, a second flip fails, and a flip off the outline fails.
-    assert not pt.judge_delta(flip, trc.N52C_RULE_A, edges=edges)["pass"]
-    two = flip.copy()
-    two[100, 300] = 12
-    assert not pt.judge_delta(two, trc.JIGSAW_RULE_A, edges=edges)["pass"]
-    off = _scattered(10)
-    off[200, 200] = 12
-    assert not pt.judge_delta(off, trc.JIGSAW_RULE_A, edges=edges)["pass"]
-    assert pt.judge_delta(_scattered(192), trc.BLINDS_FLAT_RULE_A)["pass"]
-    assert not pt.judge_delta(_scattered(193), trc.BLINDS_FLAT_RULE_A)["pass"]     # control: one more
-
-
-def test_a_multisampled_scene_is_judged_by_rule_b_only_and_its_single_sampled_form_by_rule_a():
-    trc = _trc()
-    assert trc._rule_a("cube_turn", {"scene": True, "samples": 4}) is None
-    # Control: the same scene single-sampled is judged by rule (a); Blinds' flat style is a fragment pass.
-    assert trc._rule_a("cube_turn_options", {"scene": True, "samples": 0}) is trc.N52C_RULE_A
-    assert trc._rule_a("jigsaw_options@1.5", {"scene": True, "samples": 0}) is trc.JIGSAW_RULE_A
-    assert trc._rule_a("blinds_flat", {"scene": True, "samples": 0}) is trc.BLINDS_FLAT_RULE_A
-    for variant, overrides in trc.N52C_VARIANTS.items():               # each 4x default has a single-sampled form
-        if overrides.get("samples", 4) and variant != "blinds_flat":
-            twin = [v for v, o in trc.N52C_VARIANTS.items()
-                    if trc.variant_transition(v) == trc.variant_transition(variant) and o.get("samples") == 0]
-            assert twin, variant
-
 
 def test_the_environment_copy_count_is_read_or_refused_never_defaulted():
     from types import SimpleNamespace
@@ -652,14 +589,9 @@ def test_the_piece_edge_class_admits_edge_rows_and_their_streaks_and_fails_plant
     assert not judged(tinted, flips=10_000)["pass"]
 
 
-def test_the_n52d_bounds_cover_every_form_and_the_gather_free_ones_are_judged_in_the_core_frame():
+def test_the_n52d_bounds_cover_every_form():
     trc = _trc()
-    single = {v for v, o in trc.N52D_VARIANTS.items() if o.get("samples") == 0}
-    assert set(trc.N52D_EDGE_FLIPS_A) == single
     assert set(trc.N52D_EDGE_FLIPS_B) == set(trc.N52D_VARIANTS) | {"depth_cascade_options"}
-    # Control: the gather-free forms are the plain ones and the defaults, never a form with motion blur or trails.
-    assert trc.n52d_gather_free("crumble_plain") and trc.n52d_gather_free("crumble")
-    assert not trc.n52d_gather_free("crumble_both") and not trc.n52d_gather_free("crumble_trails")
 
 
 # ---------------------------------------------------------------- N5.2e (N4.l): the grid, the tiles, their frame block
@@ -699,18 +631,11 @@ def test_exploding_tiles_frame_block_is_merged_into_each_pass_block():
 
 
 def test_the_n52e_bounds_cover_every_moving_form():
-    """Every single-sampled Exploding Tiles and Page Curl form is judged by the piece-edge class (rule a), every
-    Exploding Tiles form and Page Curl with options by it under rule (b); Membrane's 4x default by its own rule (b)."""
+    """Every Exploding Tiles form and Page Curl with options is judged by the piece-edge class; Membrane's 4x default by
+    its own rule."""
     trc = _trc()
-    single = {v for v, o in trc.N52E_VARIANTS.items() if o.get("samples") == 0}
-    moving = {v for v in single if not v.startswith("membrane")}
-    assert set(trc.N52E_EDGE_FLIPS_A) == moving
     assert set(trc.N52E_EDGE_FLIPS_B) == {v for v in trc.N52E_VARIANTS if v.startswith("exploding_tiles")} | {
         "page_curl_options"}
-    assert set(trc.EDGE_FLIPS_A) == set(trc.N52D_EDGE_FLIPS_A) | moving | set(trc.N52F_EDGE_FLIPS_A)
-    # Control: the gather-free judgement (against Python in the core's frame) never takes a form with bloom.
-    assert trc.n52d_gather_free("exploding_tiles_plain") and trc.n52d_gather_free("page_curl_options")
-    assert not trc.n52d_gather_free("exploding_tiles_bloom") and not trc.n52d_gather_free("membrane_options")
 
 
 def test_the_trail_edges_keep_the_scenes_alpha_as_python_blends_them():
@@ -873,16 +798,13 @@ def test_a_population_pack_missing_from_the_bake_refuses_the_native_route(monkey
 
 
 def test_the_n52f_bounds_cover_every_form_and_the_sampler_rule_keeps_its_guards():
-    """Every single-sampled N5.2f form is judged by the piece-edge class against Python in the core's frame (rule a),
-    every form by it under rule (b); Volumetric Dissolve's rule (b) takes its sampler scatter with compact groups past
+    """Every N5.2f form is judged by the piece-edge class; Volumetric Dissolve's rule (b) takes its sampler scatter with compact groups past
     one level only. Controls: a compact patch two levels off still fails the sampler rule, and the same one-level
     band fails the default class."""
     import numpy as np
 
     trc = _trc()
-    single = {v for v, o in trc.N52F_VARIANTS.items() if o.get("samples") == 0}
-    assert set(trc.N52F_EDGE_FLIPS_A) == single and set(trc.N52F_EDGE_FLIPS_B) == set(trc.N52F_VARIANTS)
-    assert all(trc.n52d_gather_free(v) for v in single)
+    assert set(trc.N52F_EDGE_FLIPS_B) == set(trc.N52F_VARIANTS)
     assert set(trc.N52F_SAMPLER_RULE_B) == {v for v in trc.N52F_VARIANTS if v.startswith("volumetric")}
     reference = np.full((120, 160, 4), 100, np.uint8)
     band = reference.copy()

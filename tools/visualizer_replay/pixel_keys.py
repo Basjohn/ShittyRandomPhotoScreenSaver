@@ -207,13 +207,18 @@ FEATURES: dict[str, dict[str, Key]] = {
 
 def packs_sum(mode: str) -> str:
     """One sum over the mode's own shader packs and the core's ABI: what a stored proof was last held against."""
-    from rendering.native.loader import EXPECTED_ABI
-
     folder = SHADERS / mode
     files = sorted(p for p in (folder.iterdir() if folder.is_dir() else SHADERS.glob(f"{mode}*"))
                    if p.suffix in (".qsb", ".spv"))
     if not files:
         raise ValueError(f"{mode}: no shader packs in {SHADERS}")
+    return files_sum(files)
+
+
+def files_sum(files: list[Path]) -> str:
+    """One sum over these packs, by name and content, and the core's ABI."""
+    from rendering.native.loader import EXPECTED_ABI
+
     total = hashlib.sha256(f"abi {EXPECTED_ABI}".encode())
     for path in files:
         total.update(path.name.encode() + hashlib.sha256(path.read_bytes()).digest())

@@ -40,10 +40,10 @@ def _store(tmp_path, monkeypatch, provenances):
     current = identity.material_identities(MODE, items, manifest)
     earlier = identity.material_identities(MODE, items, manifest, legacy=True)
     store = tmp_path / 'store'
-    file = rs.path(MODE, 'L', store=store)
+    file = rs.path(MODE, store)
     for index, item in enumerate(items):
         key = rs.material_key(item)
-        rs.store_run(file, mode=MODE, layer='L', api=None, key=key, drawn_on=quick_backend_api(),
+        rs.store_run(file, mode=MODE, key=key, drawn_on=quick_backend_api(),
                      entry={'inputs': 2, 'columns': {'record': rs.ZERO * 2},
                             'provenance': provenances(index, current[key], earlier[key]),
                             'module': {'abi': 57, 'sha256': 'old-module'}})
@@ -57,8 +57,7 @@ def _readmit(tmp_path, items, store, replay_passes=True, calls=None):
         return {'pass': replay_passes, 'elapsed_s': 0}
     identity._baseline_runs, original = fake, identity._baseline_runs
     try:
-        return identity.readmit_provenance(MODE, items, out=tmp_path / 'out', module_dir=tmp_path, store=store,
-                                           layers=('L',))
+        return identity.readmit_provenance(MODE, items, out=tmp_path / 'out', module_dir=tmp_path, store=store)
     finally:
         identity._baseline_runs = original
 
