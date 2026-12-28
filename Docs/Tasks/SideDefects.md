@@ -129,21 +129,17 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
       in all light themes and give them the contrast the other themes have. Owner: the next theme round.
-- [ ] <a id="clear-glass"></a>**Ghost's own window buttons vanish over a bright wallpaper.** Minimise, maximise and
-      close are white strokes on clear glass with nothing behind them. Cure: the surface the mode buttons have there.
-      Pictures: `.artifacts/evidence/settings/shader_strip/20261226_strip`. Owner: the next theme round.
-- [ ] **Words in Ghost's sidebar look smeared over a bright wallpaper.** The shadow of the words, not of the buttons, is
-  strong there against a pale panel. Look at the text shadows of the clear-glass themes over a bright desktop (`text.*`
-  in `SETTINGS_SHADOW_STACKS`). Owner: the lead.
+- [ ] **Keyboard focus on the window's buttons cannot be seen, in any theme.** Minimise, maximise and close have no
+  `:focus` rule (`ui/settings_theme.py`). Cure: the focus edge the theme's other buttons have. Owner: the builder of the
+  readable Settings, second half.
+- [ ] <a id="clear-glass"></a>**Words in Ghost's sidebar look smeared over a bright wallpaper.** The shadow of the
+  words, not of the buttons, is strong there against a pale panel. Look at the text shadows of the clear-glass themes
+  over a bright desktop (`text.*` in `SETTINGS_SHADOW_STACKS`). Owner: the lead.
 - [ ] **The quiet words of Settings and Guided Setup vanish when something plain white lies behind clear glass.** The
   panel covers a third, so over white it is 178 and the words (`text.secondary`, 170) stand at about 1.1 to 1, white
   words at about 2 to 1. Over real wallpapers both read well. First a look at the real window over a white one, because
   what Windows adds to the glass is not in the pictures; then the panel's cover follows how bright it is behind it,
   never the words' colour alone. Owner: the lead, with the entry above.
-- [ ] **Usage Ratio on the Sources page is hard to read in some themes.** Its frame takes the theme's accent fill and
-  its two figures keep the page's text colour: 2.6 to 1 in Alpine Observatory, where text needs 4.5. The frame also
-  stays as bright while the control is off. Fix: the figures take a text role checked on the frame's own fill
-  (`ui/tabs/sources_tab.py`, `ratioFrame`). Owner: the lead.
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
@@ -173,9 +169,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       (`ui/widgets/segmented_choice.py`) is one painted widget without a value for assistive tools: every quality row in
       Settings, and Guided Setup's picture fit and 3D Quality since. Cure: an accessible interface with one radio button
       per segment. Owner: the lead.
-- [ ] <a id="about-keys"></a>**About lists five keys and leaves out the rest.** Missing: Z and X (image), C
-  (transition), P (pause) and the number keys (layout slots), which the menu's own rows name
-  (`core/settings/context_menu_rows.py`, `ui/settings_about_tab.py`). Cure: one table both read. Owner: the lead.
 - [ ] **A System Stats card with nothing to show is an empty card.** With CPU, memory, uptime and network off
   and the GPU's row off too, or on where no card can be read, the header stands over an empty box of full height
   (`SystemStatsPresentation.qml`, `rowsHeight` holds four rows whatever is shown). Older than the GPU row, which only

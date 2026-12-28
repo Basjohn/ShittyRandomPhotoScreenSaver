@@ -277,6 +277,71 @@ def status_ink(raw, colors, native, kind):
 
 BUCKET_RAIL_ROLE = "@bucket.rail"
 
+# The window's buttons (minimise, maximise, close) lie on the window's glass with nothing under them. Where the glass lets
+# so much of the desktop through that their strokes fall under this contrast (WCAG's for things that are not text) over a
+# white or a black one, they take what the mode buttons on the same glass have: that surface, its edge and its ink. In
+# every other theme they are drawn from their own roles.
+TITLEBAR_STROKE_FLOOR = 3.0
+# What a state's fill keeps from the plate it replaces: there the pointer has to change something one sees.
+PLATE_STATE_STEP = 1.35
+
+
+def _worst_contrast(native, colors, one, other):
+    """The least contrast of two fills on the window's glass, or of an ink on a fill (``one`` drawn over ``other``)."""
+    return min(contrast_ratio(composite_over(one, surface), surface)
+               for surface in (composite_over(other, _surface(native, colors, _SHELL, pole)) for pole in (0, 255)))
+
+
+def _titlebar_buttons(colors, native):
+    ink, bare = colors["window.titlebar.text"], colors["window.titlebar.button.surface"]
+    states = {"hover": "window.titlebar.button.hover", "pressed": "window.titlebar.button.pressed",
+              "close_hover": "window.titlebar.close.hover"}
+    on_plate = _worst_contrast(native, colors, ink, bare) < TITLEBAR_STROKE_FLOOR
+    look = {"surface": bare, "border": Rgba(0, 0, 0, 0), "text": ink}
+    for state, role in states.items():
+        look[state], look[f"{state}_text"] = colors[role], ink
+    if on_plate:
+        plate, ink = colors["control.mode.surface"], colors["control.mode.text"]
+        look.update(surface=plate, border=colors["control.mode.border"], text=ink)
+        states.update(hover=CONTROL_STATE_SURFACES["hover"], pressed=CONTROL_STATE_SURFACES["checked"])
+        for state in states:
+            authored = colors[states[state]]
+            authored = fill = Rgba(authored.r, authored.g, authored.b, max(authored.a, plate.a))
+            for step in range(1, 101):              # the theme's own colour, or the least move toward the ink that shows
+                if _worst_contrast(native, colors, Rgba(fill.r, fill.g, fill.b), plate) >= PLATE_STATE_STEP:
+                    break
+                fill = Rgba(*(round(c + (i - c) * step / 100) for c, i in zip(authored.as_tuple()[:3], ink.as_tuple()[:3])),
+                            authored.a)
+            under = [(composite_over(fill, _surface(native, colors, _SHELL, pole)), TITLEBAR_STROKE_FLOOR) for pole in (0, 255)]
+            look[state], look[f"{state}_text"] = fill, _correct_ink(ink, under, state_ink=True)
+    colors.update((f"@titlebar.button.{part}", color) for part, color in look.items())
+
+
+# Usage Ratio on the Sources page: a frame with a slider and two figures, straight on the page. The figures hold the text
+# bar on the frame's own fill, on and off. A theme may give the frame any fill for "off", and many give it their accent,
+# which made it the loudest thing on the page: it is drawn no further than this from the fill it has while it is on, and its
+# edge no further from that fill than a switched-off field's.
+RATIO_ON, RATIO_OFF = "sources.ratio.surface", "sources.ratio.disabled_surface"
+RATIO_OFF_STEP = 1.5
+
+
+def _toward(color, target, most):
+    """``color``, or the least move toward ``target`` that brings it within ``most`` of it; its own alpha."""
+    for step in range(101):
+        moved = Rgba(*(round(c + (t - c) * step / 100) for c, t in zip(color.as_tuple()[:3], target.as_tuple()[:3])), color.a)
+        if contrast_ratio(Rgba(moved.r, moved.g, moved.b), Rgba(target.r, target.g, target.b)) <= most:
+            break
+    return moved
+
+
+def _ratio_frame(raw, colors, native):
+    off = _toward(colors[RATIO_OFF], colors[RATIO_ON], RATIO_OFF_STEP)
+    look = {"off_surface": off, "off_border": _toward(colors["sources.ratio.disabled_border"], off, SWITCHED_OFF_FRAMES[0][1])}
+    for part, ink, fill in (("text", colors["text.primary"], colors[RATIO_ON]), ("off_text", raw["text.disabled"], off)):
+        look[part] = _correct_ink(ink, [(composite_over(fill, _surface(native, colors, _CONTENT, pole)), 4.5)
+                                        for pole in (0, 255)])
+    colors.update((f"@sources.ratio.{part}", color) for part, color in look.items())
+
 
 def project_settings_composition(theme, adjustment, *, borderless=False):
     """One finite derived colour/native map per immutable theme and override.
@@ -298,6 +363,8 @@ def project_settings_composition(theme, adjustment, *, borderless=False):
     # pressed colours are the theme's own unless Borderless moved a fill).
     _readable_steppers(colors, native, [role for role in STEPPER_FIELD_ROLES if colors.get(role) is not None],
                        roles=RESTING_STEPPER_ROLES)
+    _titlebar_buttons(colors, native)
+    _ratio_frame(theme.colors, colors, native)
     return colors, native
 
 

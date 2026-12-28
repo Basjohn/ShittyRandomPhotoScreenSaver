@@ -350,6 +350,11 @@ class SettingsThemeSpec:
         self._ensure_surface_projection_epoch()
         return self._surface_projection_cache["@bucket.rail"]
 
+    def derived_color(self, name: str) -> Rgba:
+        """A colour the composition derives for one control and no theme holds (``titlebar.button.text``)."""
+        self._ensure_surface_projection_epoch()
+        return self._surface_projection_cache[f"@{name}"]
+
     def status_text(self, kind: str) -> Rgba:
         """The theme's success, warning or error colour as words on its panels (its own roles are for icons)."""
         self._ensure_surface_projection_epoch()
