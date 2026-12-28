@@ -112,7 +112,7 @@ def test_the_word_limits_say_off_and_what_a_column_set_in_edit_does(tab) -> None
 
 def test_the_sound_is_tried_with_what_the_page_says_and_a_silent_one_says_why(tab, monkeypatch) -> None:
     tried, said = [], []
-    monkeypatch.setattr(gmail_rows, "app_sounds", lambda: SimpleNamespace(
+    monkeypatch.setattr("core.audio.app_sounds.app_sounds", lambda: SimpleNamespace(
         mail=lambda path, volume, why: (tried.append((path, volume)), why("no sound here"))))
     monkeypatch.setattr(gmail_rows.StyledPopup, "show_warning", staticmethod(lambda _owner, _title, words: said.append(words)))
     tab.page.field("sound_file_path").widget.setText("  some/where.ogg ")

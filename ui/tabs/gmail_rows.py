@@ -10,7 +10,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QLabel, QLineEdit, QVBoxLayout, QWidget
 from shiboken6 import Shiboken
 
-from core.audio.app_sounds import FILES, app_sounds
 from ui.styled_popup import StyledPopup
 from ui.tabs.shared_styles import NoWheelSlider, add_aligned_row
 from ui.widgets.outlined_button import OutlinedButton
@@ -63,6 +62,8 @@ def add_sound_file(page: "SpecPage", rows: QVBoxLayout, control: "Text") -> "Fie
 
 def browse_sound(owner: QWidget, file: QLineEdit) -> None:
     """Choose the sound's file, and say at once if it cannot be played."""
+    from core.audio.app_sounds import FILES, app_sounds
+
     chosen = Path(file.text()) if file.text() else None
     path, _filter = QFileDialog.getOpenFileName(
         owner, "Choose Notification Sound", str(chosen.parent) if chosen and chosen.exists() else "",
@@ -73,6 +74,8 @@ def browse_sound(owner: QWidget, file: QLineEdit) -> None:
 
 
 def try_sound(owner: QWidget, path: str, volume: int) -> None:
+    from core.audio.app_sounds import app_sounds
+
     app_sounds().mail(path, volume, partial(_say_of_sound, owner))
 
 

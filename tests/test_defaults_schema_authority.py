@@ -541,7 +541,7 @@ def test_resolved_runtime_consumers_do_not_rebuild_product_defaults() -> None:
         assert 'shadow_values.get("text_opacity"), 0.33' not in consumer
 
     gmail_runtime = _text("widgets/gmail_runtime.py")
-    assert '_gmail_default("sound_volume_percent")' in gmail_runtime
+    assert 'sound_volume_percent: int = _by_default("sound_volume_percent")' in gmail_runtime
     assert 'sound_volume_percent: int = 50' not in gmail_runtime
 
 

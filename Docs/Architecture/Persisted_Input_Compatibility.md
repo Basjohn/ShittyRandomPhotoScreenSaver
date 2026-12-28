@@ -110,7 +110,9 @@ without the safe path below.
   Reddit 2 from then on. A stored `reddit2.enabled` stays as it is and counts alone; where the page of then stored it as
   off together with Reddit 1, it stays off until the user ticks it. Since the Feeds' spec it drops `refresh_minutes` of
   each Feed card: they refresh together, by `feeds.refresh_minutes`, and no version of the cards' own number counted
-  since that one is there.
+  since that one is there. Since Gmail's it drops `gmail.min_width` and `gmail.sender_column_width`, the names before
+  `width` and `sender_subject_ratio`: its page alone still looked at them, and never got to, because the defaults had
+  filled the present ones in. `gmail.account_slot` is stored as a number since then; the text it was reads the same.
   Tests: `tests/test_retired_widget_leaves.py`.
 - **The Media bar's surface has one key (28 Dec 2026).** `widgets.media.controls_surface_material` counted wherever
   `widgets.global.media_controls_surface_mode` was absent, so it was migrated at every read. The present key has its
@@ -442,6 +444,9 @@ without the safe path below.
   what Settings then remembers is one editing path
   ([Settings bucket persistence](Settings_Bucket_Persistence_Contract.md)). Do not complicate it to reject harmless old
   `false` members.
+- **Gmail's headings (29 Dec 2026).** `ui.gmail_bucket_states` remembered the one open heading of Gmail's page. It
+  stands in `ui.widget_bucket_states` like every other page's now (`gmail:layout`); the old map is dropped the first
+  time Settings opens (`RETIRED_DISCLOSURE_KEYS`), and the page opens closed that once.
 - **Retired Visualizer disclosure schemas (7 Nov, AC-23).** `ui.visualizer_adv_states`,
   `ui.visualizer_tech_states` and `ui.visualizer_tech_bucket_states` (and the `:rainbow` / `:bar_appearance` members
   of `ui.visualizer_bucket_states`) had no live builder. Canonical defaults no longer declare them; an old profile's

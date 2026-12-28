@@ -372,7 +372,7 @@ def test_settings_first_bootstrap_disables_actions_until_ready(
     backend.get_bootstrap_thread_manager = _QueuedIoManager
     refreshes: list[QWidget] = []
     monkeypatch.setattr(gmail_account, "_get_gmail_backend", lambda: backend)
-    monkeypatch.setattr(gmail_account.GmailAccount, "_refresh", refreshes.append)
+    monkeypatch.setattr(gmail_account.GmailAccount, "_refresh", lambda account: refreshes.append(account))
     account = gmail_account.GmailAccount()
     account._begin_bootstrap()
     assert account.isEnabled() is False
@@ -420,7 +420,7 @@ def test_settings_shutdown_cannot_cancel_process_owned_bootstrap(
         staticmethod(lambda func, *args: ui_deliveries.append((func, args))),
     )
     monkeypatch.setattr(gmail_account, "_get_gmail_backend", lambda: backend)
-    monkeypatch.setattr(gmail_account.GmailAccount, "_refresh", refreshes.append)
+    monkeypatch.setattr(gmail_account.GmailAccount, "_refresh", lambda account: refreshes.append(account))
 
     tab = gmail_account.GmailAccount()
     tab._begin_bootstrap()

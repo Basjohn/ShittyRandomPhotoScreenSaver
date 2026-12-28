@@ -105,7 +105,7 @@ def test_widget_settings_section_descriptors_capture_saver_routing():
     assert defaults.persisted_widget_keys == ("shadows", "global")
     assert defaults.bootstrap_in_lazy_mode is True
     assert "gmail_enabled" in gmail.signal_block_attrs
-    assert "gmail_sound_volume" in gmail.signal_block_attrs
+    assert "gmail_sound_volume_percent" in gmail.signal_block_attrs
 
 
 def test_widget_settings_section_descriptors_expose_default_selected_section():
