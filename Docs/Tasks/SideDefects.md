@@ -167,9 +167,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       first.
 - [ ] **Letters show through Guided Setup's picture of Spectrum.** The preview has another
   text's lettering behind it. Owner: whoever takes those pictures next.
-- [ ] **Two small losses while a paused Visualizer wakes.** A Save that still waits when another pause comes is
-  dropped, because that pause cancels Edit; and a layout slot saved from an open Edit in the first second answers "Not
-  saved". Fix: the Save is done before the pause takes the card, and the slot waits for the card. Owner: the lead.
 
 ## Start, transitions and shaders
 
