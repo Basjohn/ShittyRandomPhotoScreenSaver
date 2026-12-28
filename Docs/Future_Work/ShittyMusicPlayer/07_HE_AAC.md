@@ -212,21 +212,21 @@ Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 4 are
 systems** (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and 52191089258 for Linux, with the memory checker and all
 672 controls). Nothing plays HE-AAC yet: every such file is refused as before.
 
-- [~] **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
+- [x] **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
       FFmpeg may give two equal sides, and `he_aac_v2` (audit, 1 and 8). Beside Apple's and Fraunhofer's encoders comes
       libxaac's, pinned as its tables are, if its program builds on the runner: v1, v2, mono and six channels. Its
       decoder is no judge, because the rules were read in it. All these files are still refused at that point, and the
       judge must say so. *Found:* libxaac's encoder builds on the runner and makes all six kinds; 27 files of the three
       encoders are refused.
-- [~] **2. The filterbank alone.** Both halves behind each other must give the sound back, as well as the format's own
+- [x] **2. The filterbank alone.** Both halves behind each other must give the sound back, as well as the format's own
       window allows; the figure is computed from the window first. Each half is held to the plain sums. No packet is
       read yet. *Found:* 1.7 × 10⁻¹³ of full scale from the sums; the sound comes back within the 0.0026 that the window
       alone allows.
-- [~] **3. The reading.** Packets are drawn at random with every tool in every mixture, as for AAC-LC, and read back; a
+- [x] **3. The reading.** Packets are drawn at random with every tool in every mixture, as for AAC-LC, and read back; a
       wrong checksum, a border outside the band and a code that does not exist leave the upper half empty and nothing
       else. *Found:* all 81,129 headers that can be divide the bands as the formulas do. Of 13,160 damaged packets 9,327
       were refused whole; the others made sense by chance and stay within what a packet can say.
-- [~] **4. The upper half.** The same random packets against the formulas written down plainly in the test, slow and in
+- [x] **4. The upper half.** The same random packets against the formulas written down plainly in the test, slow and in
       float64. And the test program writes them as ADTS files, which FFmpeg unpacks: the one judge that shares nothing
       with us (audit, 9). The limit is computed and written down before our decoder is measured. Still nothing reaches
       the player. *Found:* 1.4 × 10⁻¹² of the loudest from the formulas, and all 54 songs [agree with
