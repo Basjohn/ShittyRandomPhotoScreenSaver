@@ -188,8 +188,7 @@ scope cannot release the other's hold. What comes back is a new session in both 
   and reject stale actions. Exercise close and restart with a missing audio device. Retain a tested migration and
   restoration path.
 - [ ] Review [release activation](Reentry.md), approval and unsupported capabilities explicitly before lifting `--smp`.
-  Recheck dormant cost after the change, including profiles where a family remains off. The [authoring of
-  skins](05_Theme_Skin_Studio.md) follows release.
+  Recheck dormant cost after the change, including profiles where a family remains off.
 
 ## 11. Automated test/verification matrix (names below are PLANNED)
 
@@ -235,7 +234,7 @@ installer, audible playback or product changes.
 
 | Additional planned proof | Required assertions | Step |
 | --- | --- | --- |
-| Scoped skin loader | Invalid ZIP or asset rejected atomically, opted-out targets unchanged, no action or geometry changes | after the release |
+| Scoped skin loader | Invalid ZIP or asset rejected atomically, opted-out targets unchanged, no action or geometry changes | deferred, with [skins](05_Theme_Skin_Studio.md) |
 | Full mode layout | Generated edits tile without overlap or duplication, parity with Arrange and reversible folding | 8 |
 | Studio exchange | Gesture history, preview isolation, deterministic export and clean production reimport | after the release |
 
