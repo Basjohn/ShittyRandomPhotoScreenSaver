@@ -146,6 +146,8 @@ def test_a_live_childs_python_threads_are_measured_and_named_from_the_parent():
 def _sleeping_worker(request_queue, response_queue):
     import time
 
+    if response_queue is not None:
+        response_queue.put("up")
     time.sleep(2.5)
 
 
@@ -157,9 +159,12 @@ def test_the_worker_samples_itself_over_the_saver_window(tmp_path):
     from tools.cpu_attribution import WorkerHandoff
 
     handoff = WorkerHandoff(tmp_path, (0.0, 1.0))
-    handoff.mark_revealed()
-    child = multiprocessing.get_context("spawn").Process(target=handoff.wrap(_sleeping_worker), args=(None, None))
+    spawn = multiprocessing.get_context("spawn")
+    said = spawn.Queue()
+    child = spawn.Process(target=handoff.wrap(_sleeping_worker), args=(None, said))
     child.start()
+    assert said.get(timeout=60) == "up"             # a process takes longer than the window to start on a busy machine
+    handoff.mark_revealed()
     child.join(timeout=60)
     assert child.exitcode == 0
     report = json.loads((tmp_path / f"cpu_attribution_worker_{child.pid}.json").read_text(encoding="utf-8"))
