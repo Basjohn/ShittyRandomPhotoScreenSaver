@@ -81,17 +81,27 @@ This page owns the core's shape. Chapter 03 owns what it must be able to do, `Ve
 for sound and drives. Nothing here is a setting or a screen. Accepted by the lead on 23 December 2026, with seven points
 that are worked in; `[~]` until it is built.
 
-Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
-the containers and codecs of the table below, HE-AAC v2 excepted, what a running stream needs (our own resampler,
-speaker maps and dither), [ReplayGain](#loudness), the [one pass that measures a song](#measuring-a-song), [gapless
-joins and fades](#from-one-track-to-the-next), the [equalizer](#the-equalizer), the [speakers with upmixing and
-crossfeed](#the-speakers-one-stage-behind-the-ring), the [limiter](#the-limiter), the [ring for the
-Visualizers](#5-the-ring-for-the-visualizers) with its Python reader, the [event that wakes
-Python](#how-python-is-woken), and the outputs of Windows and Linux: everything they decide is proven on devices that
-are only pretended, and the first readings on a real one are of [27 Dec](#the-operators-listening) ([what is still
-owed](#owed-on-a-real-device)). To listen to it there is a [small test player](#11-both-systems), `tools/smp_player.py`.
-The Visualizers' own side of the ring is built too ([what they hear](#what-the-visualizers-hear)), and so is [Night
-Mode](#night-mode). Whoever builds something more begins at [For the next builder](#14-for-the-next-builder).
+**What the core offers** (from its interface, its files and some of its headers, 28 December, 21,700 lines), all of it
+`[~]`. Its parts are still to be [examined one by one](../../../Current_Plan.md#1-order-of-work-strict); until then this
+table says what is there and not how good it is:
+
+| What | How far |
+| --- | --- |
+| Formats | the [table below](#what-each-format-does-at-its-edges), HE-AAC v1 with it; every rate, width and number of channels they hold, converted by our own resampler and dither where the device wants another |
+| Playing | track, play, pause, seek, stop, volume, mute; [gapless, fade and crossfade](#from-one-track-to-the-next) |
+| Loudness | [ReplayGain](#loudness) per track or album from every kind of tag, the [one pass that measures a song](#measuring-a-song) for those without, an album's loudness, the [limiter](#the-limiter) |
+| Sound | [equalizer](#the-equalizer) with 10, 15 or 31 sliders or free bands; [speakers](#the-speakers-one-stage-behind-the-ring) up to 7.1 with level, distance, crossover and upmixing; balance, mono, swapped sides, crossfeed for headphones; [Night Mode](#night-mode) |
+| Devices | Windows shared and alone, Linux shared, follow the default, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects). First readings on a real one: [27 Dec](#the-operators-listening); [still owed](#owed-on-a-real-device) |
+| Visualizers | the [ring](#5-the-ring-for-the-visualizers) half a second ahead, its Python reader and [what they hear](#what-the-visualizers-hear) |
+| Host | the [event that wakes Python](#how-python-is-woken) and a [small test player](#11-both-systems), `tools/smp_player.py` |
+
+**What is not in the code:** HE-AAC v2 (being built, [page 07](07_HE_AAC.md#the-order-of-commits)); [Vocal
+Boost](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), of which there is a trial
+only (the test player's curve "Voices" is a setting of the equalizer and lifts everything in the voice's range); the
+[beat map](#a-beat-map-per-song); reading from the network, which radio needs last of all; DSD, ASIO and PipeWire
+without its Pulse side, which nothing here promises. The player that uses all this, with its queue, settings and saved
+state, is not begun (`smp/` holds the ring's reader). Whoever builds something more begins at [For the next
+builder](#14-for-the-next-builder).
 
 ## The path of a sample
 
@@ -1950,7 +1960,7 @@ parts of one song may have unlike channels. A stage that must know what a song h
 | **DSD without conversion** needs DoP or a driver of its own | the format carries it; drivers decide | the first DSD step finds out |
 | **ASIO** has its own licence terms | not read yet | an output of its own if exclusive WASAPI is not enough |
 | **AAC** without delay data | such a file has to join by the usual delay of its encoder | our own decoder, MP4 reader and count around it |
-| **v2 of HE-AAC in stereo:** the format's own way is under United States patents until 9 December 2028 | claims and dates [read 27 Dec](07_HE_AAC.md#the-patents); v1 is free of what was read | mono with all frequencies; perhaps the places by a way of our own |
+| **v2 of HE-AAC in stereo:** the format's own way is under United States patents until 9 December 2028 | claims and dates [read 27 Dec](07_HE_AAC.md#the-patents); v1 is free of what was read | mono with all frequencies, then the places by a way of our own (operator, 28 Dec) |
 | **Rare formats** (TAK, TTA and the like; WMA is dropped) | each needs a container reader and a codec | our own or a plain refusal, one by one, when a format is wanted |
 | **The media host is Python** | a stopped Python delays commands, never sound | the engine plays on, also through the next track it already has |
 | **A seek or equalizer change takes the lead back** | a Visualizer that looked ahead must let go of about 0.5 s | the revision number |

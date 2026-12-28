@@ -572,6 +572,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     shared_styles.apply_shared_label_style(tab.cache_clear_status_label, "INFO_LABEL_STYLE")
     cache_button_row.addWidget(tab.cache_clear_status_label, 1)
     tab.clear_selected_caches_btn = OutlinedButton("Clear Selected Caches", role="secondary")
+    tab.clear_selected_caches_btn.setProperty("endsItsRow", True)
     tab.clear_selected_caches_btn.setToolTip(CLEAR_SELECTED_CACHES_TIP)
     tab.clear_selected_caches_btn.clicked.connect(lambda: _on_clear_selected_caches(tab))
     cache_button_row.addWidget(tab.clear_selected_caches_btn)
