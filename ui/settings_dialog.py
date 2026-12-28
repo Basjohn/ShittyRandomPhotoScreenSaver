@@ -188,6 +188,9 @@ class CustomTitleBar(QWidget):
         self.close_btn.setFixedSize(40, 30)
         self.close_btn.clicked.connect(self.close_clicked.emit)
         
+        for button in (self.minimize_btn, self.maximize_btn, self.close_btn):
+            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)      # a click leaves no focus edge behind
+
         # Layout
         layout.addWidget(self.title_label)
         layout.addStretch()
@@ -2839,6 +2842,7 @@ class SettingsDialog(QDialog):
             # starts at opacity 0, Slide past its edge (never from a maximized Settings).
             self._window_motion.prepare_show(slide_allowed=not self._is_maximized)
             self._round_native_corners()
+            self.setFocus(Qt.FocusReason.OtherFocusReason)      # else Qt gives it to Minimise, and Space minimises
         super().showEvent(event)
         _record_diagnostic_stage("settings_show_event_after_super")
         # Clear the construction-time activation guard so the window can

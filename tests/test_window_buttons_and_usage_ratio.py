@@ -61,6 +61,62 @@ def test_the_windows_buttons_are_seen_over_any_desktop(theme):
         assert _worst(theme, _SHELL, Rgba(fill.r, fill.g, fill.b), look["surface"]) >= PLATE_STATE_STEP - ROUNDING, state
 
 
+@pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
+def test_keyboard_focus_is_seen_on_the_windows_buttons_and_nothing_moves(qt_app, theme):
+    """On the drawn buttons: an edge on all four sides that stands out over any desktop, and the same strokes inside it."""
+    from PySide6.QtCore import Qt
+    from ui.settings_dialog import CustomTitleBar
+
+    edge = theme.derived_color("titlebar.button.focus")
+    assert _worst(theme, _SHELL, edge, theme.derived_color("titlebar.button.surface")) >= TITLEBAR_STROKE_FLOOR - ROUNDING
+    # ``:focus`` needs the active window; the same rules are drawn here by a property, on a bar that is never shown.
+    sheet = _build_custom_styles(theme)
+    assert "#titleBarButton:focus, #titleBarCloseButton:focus {" in sheet
+    bar = CustomTitleBar()
+    try:
+        shots = []
+        for style in (sheet, sheet.replace(":focus", "")):
+            bar.setStyleSheet(style)
+            bar.resize(600, 40)
+            shots.append([])
+            for button in (bar.minimize_btn, bar.maximize_btn, bar.close_btn):
+                assert not button.focusPolicy() & Qt.FocusPolicy.ClickFocus        # a click leaves no edge behind
+                image = button.grab().toImage()
+                shots[-1].append((button.geometry(), image))
+        for (place, resting), (focused_place, focused) in zip(*shots):
+            assert place == focused_place
+            wide, high = resting.width(), resting.height()
+            for depth in ([(wide // 2, d) for d in range(3)], [(wide // 2, high - 1 - d) for d in range(3)],
+                          [(d, high // 2) for d in range(3)], [(wide - 1 - d, high // 2) for d in range(3)]):
+                # Two pixels deep at least, also where the plate rests in an edge of nearly that colour.
+                seen = [contrast_ratio(*(Rgba(*image.pixelColor(*at).getRgb()[:3]) for image in (focused, resting)))
+                        for at in depth]
+                bare = [image.pixelColor(*at).alpha() != focused.pixelColor(*at).alpha() for at in depth for image in (resting,)]
+                assert sum(ratio >= PLATE_STATE_STEP or fresh for ratio, fresh in zip(seen, bare)) >= 2
+            inside = range(8, wide - 8), range(5, high - 5)
+            assert all(focused.pixel(x, y) == resting.pixel(x, y) for x in inside[0] for y in inside[1])
+            assert len({resting.pixel(x, y) for x in inside[0] for y in inside[1]}) > 1        # the strokes are in there
+    finally:
+        bar.deleteLater()
+
+
+def test_settings_opens_with_no_window_button_in_focus(qt_app, settings_manager):
+    from PySide6.QtCore import QCoreApplication
+    from ui.settings_dialog import SettingsDialog
+
+    settings_manager.set("sources.folders", ["C:/Wallpapers"])
+    dialog = SettingsDialog(settings_manager)
+    try:
+        dialog.show()
+        dialog.activateWindow()
+        QCoreApplication.processEvents()
+        bar = dialog.title_bar
+        assert dialog.focusWidget() not in (bar.minimize_btn, bar.maximize_btn, bar.close_btn)
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+
+
 def test_both_kinds_of_theme_are_shipped_and_only_one_draws_an_edge():
     bare, plated = [], []
     for theme in _themes():

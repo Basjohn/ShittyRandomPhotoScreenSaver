@@ -638,7 +638,9 @@ place they stand in, computed when first asked for; `shared_styles.show_status` 
   fall under 3:1 over a white or a black desktop (`TITLEBAR_STROKE_FLOOR`: clear Glass, most dark Acrylics), minimise,
   maximise and close take the mode buttons' surface, edge and ink. Under the pointer and pressed the fill is the mode
   buttons' too (close keeps the theme's own), moved toward the ink as far as it takes to differ from the plate
-  (`PLATE_STATE_STEP`). In every other theme they are drawn from `window.titlebar.*`, without an edge.
+  (`PLATE_STATE_STEP`). In every other theme they are drawn from `window.titlebar.*`, without an edge. Keyboard focus
+  is the 2 px edge of the theme's choices and switches (`control.mode.checked_border`), held to the strokes' floor; the strokes' ink where the plate rests in that colour, and 3 px where that is the same too. Only
+  Tab focuses them, and a Settings that opens has the focus on the window itself, so no edge is seen until Tab is used.
 - *Usage Ratio on the Sources page* (`sources.ratio.*`, `_ratio_frame`). Its two figures hold 4.5:1 on the frame's own
   fill, on and off. Off, the frame's fill keeps within `RATIO_OFF_STEP` of the one it has while on and its edge steps
   back like a switched-off field's: many themes give "off" their accent, which was the loudest thing on the page. The
