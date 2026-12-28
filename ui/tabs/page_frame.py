@@ -11,6 +11,7 @@ from typing import NamedTuple
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QLabel, QScrollArea, QScrollBar, QVBoxLayout, QWidget
 
+from ui.flow_layout import FlowContainer
 from ui.tabs import shared_styles
 
 PAGE_MARGIN = 24
@@ -71,6 +72,13 @@ def build_page_frame(tab: QWidget, title: str, words: str = "", *, roles: tuple[
     return PageFrame(scroll, layout)
 
 
+def pill_row() -> FlowContainer:
+    """What a page's pills stand in: in columns, between the same edges as the boxes below them."""
+    row = FlowContainer(h_spacing=8, v_spacing=8, columns=True)
+    row.flow.setContentsMargins(0, 0, CAST_ROOM, 0)
+    return row
+
+
 def page_around(*boxes: QWidget) -> QWidget:
     """What holds a page's boxes, with room for their shadows from the start: room given only once they are styled comes
     after they were laid out. Call it while a box is still empty: a filled one is styled again, widget by widget, when it
@@ -85,4 +93,4 @@ def page_around(*boxes: QWidget) -> QWidget:
 
 
 __all__ = ["CAST_ROOM", "PAGE_MARGIN", "PAGE_SPACING", "PageBar", "PageFrame", "build_page_frame", "fit_page_layout",
-           "page_around", "page_scroll"]
+           "page_around", "page_scroll", "pill_row"]

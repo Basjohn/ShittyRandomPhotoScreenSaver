@@ -10,8 +10,7 @@ from collections.abc import Callable, Sequence
 
 from PySide6.QtWidgets import QButtonGroup, QGroupBox, QScrollArea, QVBoxLayout, QWidget
 
-from ui.flow_layout import FlowContainer
-from ui.tabs.page_frame import page_around
+from ui.tabs.page_frame import page_around, pill_row
 from ui.widgets.nav_pill import NavPill
 
 
@@ -29,7 +28,7 @@ class SectionPills:
                              sections: Sequence[tuple[str, str, Callable[[], QWidget]]]) -> None:
         """Add the pills and then every section's page to ``layout``; the first section shows. ``sections``: each one's
         key (its remembered name), pill label and page builder."""
-        nav = FlowContainer(h_spacing=8, v_spacing=8)
+        nav = pill_row()
         self._section_scroll = scroll
         self._section_group = QButtonGroup(self)
         self._section_group.setExclusive(True)

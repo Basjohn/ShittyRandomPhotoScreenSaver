@@ -61,7 +61,7 @@ from core.settings.capability_activation import (
 )
 from rendering.custom_layout_contract import CUSTOM_LAYOUT_RESTORE_SETTINGS_KEY
 from ui.tabs import shared_styles
-from ui.tabs.page_frame import build_page_frame
+from ui.tabs.page_frame import build_page_frame, pill_row
 from ui.tabs.shared_styles import (
     STATUS_LABEL_STYLE,
     style_group_box,
@@ -716,7 +716,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         # Subtab-style toggle buttons (Setup / Clocks / Weather / ...). A
         # responsive FlowLayout wraps the pills onto extra rows instead of
         # clipping at narrower Settings widths.
-        subtab_container = FlowContainer(h_spacing=8, v_spacing=8)
+        subtab_container = pill_row()
         self._subtab_group = QButtonGroup(self)
         self._subtab_group.setExclusive(True)
 

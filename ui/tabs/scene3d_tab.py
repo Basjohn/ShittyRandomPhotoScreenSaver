@@ -22,8 +22,7 @@ from core.settings.defaults import get_default_setting
 from core.settings.scene3d_quality import SCENE3D_SECTION, scene3d_entry_key
 from core.settings.scene3d_quality_features import QUALITY_FEATURES, mode_quality_features, scene3d_feature_key
 from core.settings.settings_manager import SettingsManager
-from ui.flow_layout import FlowContainer
-from ui.tabs.page_frame import CAST_ROOM, build_page_frame, page_around
+from ui.tabs.page_frame import CAST_ROOM, build_page_frame, page_around, pill_row
 from ui.tabs.scene3d_quality_card import Scene3DQualityCard, family_card, general_card, mode_card
 from ui.widgets.nav_pill import NavPill
 
@@ -136,7 +135,7 @@ class Scene3DTab(QWidget):
     def _setup_ui(self) -> None:
         _scroll, layout = build_page_frame(
             self, "3D Quality", "How much quality 3D transitions and 3D Visualizers draw with, for this computer.")
-        nav = FlowContainer(h_spacing=8, v_spacing=8)
+        nav = pill_row()
         self._nav_group = QButtonGroup(self)
         self._nav_group.setExclusive(True)
         self._nav_buttons: dict[str, QPushButton] = {}

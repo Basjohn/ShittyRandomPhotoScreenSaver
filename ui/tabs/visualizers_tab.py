@@ -39,9 +39,8 @@ from core.threading.manager import ThreadManager
 from rendering.widget_descriptors import (
     get_widget_settings_section_descriptor,
 )
-from ui.flow_layout import FlowContainer
 from ui.tabs import shared_styles
-from ui.tabs.page_frame import PAGE_SPACING, build_page_frame
+from ui.tabs.page_frame import PAGE_SPACING, build_page_frame, pill_row
 from ui.tabs.media.visualizer_mode_binding import load_visualizer_family_values
 from ui.tabs.visualizer_settings_context import (
     DEFAULT_VISUALIZER_MODE,
@@ -209,7 +208,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         root.addWidget(self._visualizers_controls_container, 1)
         root.addStretch()       # with the controls hidden it takes the free room: the tick stays where it was clicked
 
-        self._nav_flow = FlowContainer(h_spacing=8, v_spacing=8)
+        self._nav_flow = pill_row()
         self._nav_group = QButtonGroup(self)
         self._nav_group.setExclusive(True)
 

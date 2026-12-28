@@ -42,7 +42,7 @@ from rendering.transition_registry import (
 )
 from core.settings.controls import name_of, names_beside
 from ui.tabs import shared_styles
-from ui.tabs.page_frame import build_page_frame
+from ui.tabs.page_frame import build_page_frame, pill_row
 from ui.tabs.shared_styles import (
     style_group_box,
     add_aligned_row_widget as shared_add_aligned_row_widget,
@@ -51,7 +51,6 @@ from ui.tabs.shared_styles import (
 )
 from ui.styled_popup import ColorSwatchButton, StyledColorPicker
 from ui.widgets import StyledComboBox
-from ui.flow_layout import FlowContainer
 from ui.widgets.bucket_tree import RailLine
 from ui.widgets.nav_pill import NavPill
 from ui.widgets.outlined_button import OutlinedButton
@@ -359,7 +358,7 @@ class TransitionsTab(QWidget):
 
         # Pill/subtab navigation: SETUP first, then one pill per transition.
         # A responsive FlowLayout wraps pills onto extra rows instead of clipping.
-        nav_container = FlowContainer(h_spacing=8, v_spacing=8)
+        nav_container = pill_row()
         self._nav_group = QButtonGroup(self)
         self._nav_group.setExclusive(True)
         self._nav_buttons = {}
