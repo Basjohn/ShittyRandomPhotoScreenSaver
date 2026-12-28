@@ -233,7 +233,6 @@ window, render control and device that frame holds, and the process ends itself 
 | `tools/visualizer_replay/owner_production_replay.py` | The owner's own configure-and-start path replayed over a shipped clip. | ANY | `--out` | `test_visualizer_owner_production_path.py` |
 | `tools/visualizer_replay/engine_main_cost.py` | The in-process tick's and DSP's cost per tick per mode (P2b decision record). | ANY | layout | Native_Core_P2_Engine_Design.md |
 | `tools/visualizer_replay/live_engine_cost.py` | What P2b removes from the main process, measured on the live engine. | ANY (it measures; no load) | layout | same |
-| `tools/visualizer_replay/engine_read_audit.py` | Which beat-engine attributes the logical tick reads, per mode (the live-input surface). Module, no CLI. | ANY | stdout | same |
 | `tools/visualizer_replay/live_audio.py` | `recorded_pcm` and `RecordedLoopback`: a recording's native PCM played into the worker's capture callback in real time, never a device. | LIB | none | gates above |
 | `tools/card_clip_contract.py` | The Visualizer card's clip contract read off rendered frames, one reading for every renderer that composites into the card: three frames judged against the hidden read, within `TOLERANCE` levels. | LIB | none | `test_visualizer_card_clip_contract.py`, `test_native_core_composite.py`; Harness_Index §13 |
 | `tools/native_frame_abi_header.py` | Writes the frame packet ABI and the native frame schemas as `native/core/src/frame_abi_generated.h` for the C++ packet reader; the Python modules stay the single source. | ANY | the header (without `--check`) | `test_native_packet_reader_sources.py`; Harness_Index §13 |
@@ -493,7 +492,6 @@ WSL testing and isolated source staging: `Docs/Guides/Linux_Guide.md` §10. Wind
 |---|---|---|---|---|
 | `tools/cursor_exit_native_harness.py` | Native reproduction of "the cursor keeps its changed shape after exit" (windows, real pointer). | OP | stdout | `test_qtquick_exit_native_arrow.py`; Contracts.md |
 | `tools/cursor_exit_observer.py` | What Windows itself shows as the cursor while the saver exits (windowless observer). | OP | layout `input/cursor_exit` | `test_cursor_exit_observer.py` |
-| `tools/gsm_tc_spotify_video_probe.py` | Standalone Spotify GSMTC live-thumbnail cadence probe. | OP | stdout/frames | |
 | `tools/feed_probe.py` | Native feed probe for CUSTOM addresses and the shipped NEWS publishers (network). | OP | `--json` | Feeds.md |
 | `tools/reddit_helper_task_harness.py` | The Reddit helper's Windows Task Scheduler contract. No live Reddit; the actions touch Task Scheduler and ACLs. | OP | stdout | `test_reddit_helper_task_harness.py` |
 
