@@ -74,14 +74,14 @@ class _Stack:
         self.authored: list[bool] = []
         self.manager = bare_display_manager(
             _retired=False, displays=[self.unit], settings_manager=self.settings,
-            visualizer_on=self.unit, visualizer=self.owner, _widgets_config_snapshot={},
+            visualizer_on=self.unit, visualizer=self.owner, shown_widgets={},
             layout_edit=dict(rest_authored_layout=lambda: self.authored.append(False),
                              resume_authored_layout=lambda: (self.manager.layout_edit._authored_layout_stored()
                                                              and self.authored.append(True))))
         self.edit = QuickCustomLayoutOwner(
             settings_manager=self.settings, participants_provider=lambda: (self.unit,),
             visualizer_provider=lambda: (self.owner, self.unit), reload_request=self.reloads.append,
-            live_config_commit=self.manager._commit_quick_custom_layout_config_snapshot)
+            live_config_commit=self.manager._layout_write_is_shown)
         self.manager._quick_custom_layout_owner = self.edit
         self.scene = self.runtime.scene_controller
         self.scene.apply_input_state(QuickInputState(screen_index=0, runtime_generation=1307,

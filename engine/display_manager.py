@@ -3,9 +3,8 @@ their end, and the pictures handed to them. What else a display can do is one pa
 ``engine.display_connections`` ties what a display asks for to the part that does it."""
 import logging
 import weakref
-from copy import deepcopy
 from dataclasses import asdict
-from typing import Any, Mapping
+from typing import Any
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QGuiApplication
 
@@ -17,7 +16,7 @@ from core.settings.default_contract import require_canonical_default
 from core.threading.manager import ThreadManager
 from engine.context_menus import ContextMenus
 from engine.display_connections import connect_display
-from engine.displays_look import DisplaysLook
+from engine.displays_look import LAYOUT_WRITE, DisplaysLook
 from engine.displays_pause import DisplaysPause
 from engine.displays_renewal import DisplaysRenewal
 from engine.edit_state import takeover_coordinator
@@ -93,9 +92,6 @@ class DisplayManager(QObject):
     minimize_requested = Signal()
     # An open Settings session's display windows out of the topmost band (set_settings_session_lowered, R-279).
     _settings_session_lowered = False
-    # The stored widgets (frozen) the displays still show while a layout load's write waits to reach them; None: they
-    # show the store (``engine.layout_load``).
-    layout_shown: Mapping[str, Any] | None = None
     settings_target_requested = Signal(str)  # runtime widget -> semantic Settings target
     # The exact DisplayManager identity is a pointer-width Python integer.
     custom_layout_reload_requested = Signal(str, int, object)
@@ -142,14 +138,14 @@ class DisplayManager(QObject):
             visualizer_provider=lambda: (self.visualizer_admission.visualizer, self.visualizer_admission.display),
             reload_request=self._request_custom_layout_runtime_reload,
             visualizer_unit_transfer=self.visualizer_admission.move_to,
-            live_config_commit=self._commit_quick_custom_layout_config_snapshot,
+            before_write=lambda: self.look.hold(LAYOUT_WRITE),
+            live_config_commit=self._layout_write_is_shown,
             visualizer_leave=self.visualizer_admission.leave,
             # Fullscreen Edit (M3c): Settings waits while its draft is unsaved; the menus show it.
             fullscreen_draft_listener=lambda _pending: self.context_menus.refresh_all(),
         )
         self._retiring_quick_units: dict[int, QuickDisplayUnit] = {}
         self._retire_manager_when_quick_complete = False
-        self._widgets_config_snapshot: dict[str, Any] = {}
         self._shadow_values_snapshot: dict[str, Any] = {}
         self.current_images: dict[int, str] = {}  # screen_index -> image_path
         self._display_startup_generation = 0
@@ -260,26 +256,19 @@ class DisplayManager(QObject):
             always_on_top=always_on_top,
         )
 
-    def _commit_quick_custom_layout_config_snapshot(
-        self, widgets: Mapping[str, object]
-    ) -> None:
-        """Advance retained widget-config truth after an in-generation Edit Save."""
+    def _layout_write_is_shown(self) -> None:
+        """An Edit's Save is on the running displays already."""
 
         if self._retired:
             raise RuntimeError("cannot commit CUSTOM config into a retired manager")
-        if not isinstance(widgets, Mapping):
-            raise TypeError("CUSTOM live config commit requires a mapping")
-        self._widgets_config_snapshot = deepcopy(dict(widgets))
+        self.look.release(LAYOUT_WRITE)
         if (shown_on := self.visualizer_admission.display) is not None:     # the Save may have closed its Media card
             self.expanded_overlays.bind_media(shown_on)
 
-    def _request_custom_layout_runtime_reload(self, request_kind: str, *, shown: Any = None) -> None:
-        """Publish one manager-identity-fenced runtime layout reload request. ``shown``: the stored widgets before the
-        write that asks for it, which the displays still show (Edit's Save and Reset keep their own); of several
-        requests before the displays follow, the first one's (``engine.layout_load``)."""
+    def _request_custom_layout_runtime_reload(self, request_kind: str) -> None:
+        """Publish one manager-identity-fenced runtime layout reload request."""
 
-        if self.layout_shown is None:
-            self.layout_shown = shown if shown is not None else self._quick_custom_layout_owner.take_stored_before_write()
+        self.look.wait_for_load()
         generation = self._runtime_generation
         self.custom_layout_reload_requested.emit(
             str(request_kind),
@@ -415,7 +404,6 @@ class DisplayManager(QObject):
         else:
             from core.settings.models import ShadowSettings
 
-            self._widgets_config_snapshot = {}
             # Headless/focused construction still receives the same canonical
             # resolved shadow contract; downstream Quick consumers are strict.
             self._shadow_values_snapshot = asdict(ShadowSettings())
@@ -473,14 +461,11 @@ class DisplayManager(QObject):
 
         A section read used to copy the whole section (every mode's settings, presets and references): ~14 ms a read on
         a real profile, asked once per candidate mode for ``mode_activation`` by the double-click cycle (audit G3a part
-        1). A manager that has no value (None) falls back to the engine's snapshot, as the section read did."""
+        1)."""
 
         settings = self.settings_manager
         value = None if settings is None else settings.get(f"widgets.spotify_visualizer.{key}")
-        if value is None:
-            snapshot = self._widgets_config_snapshot.get("spotify_visualizer", {})
-            value = snapshot.get(key, default) if isinstance(snapshot, Mapping) else default
-        return value
+        return default if value is None else value
 
     def _live_quick_units(self) -> tuple[QuickDisplayUnit, ...]:
         return tuple(display for display in self.displays
@@ -512,19 +497,19 @@ class DisplayManager(QObject):
             self._quick_readiness_by_screen[display.screen_index] = display.runtime.scene_readiness
             screen = screens[int(screen_index)]
             display.bind_families(
-                widgets_config=self._widgets_config_snapshot,
+                widgets_config=self.look.widgets,
                 shadow_values=self._shadow_values_snapshot,
                 thread_manager=self._thread_manager,
                 committed_rect_resolver=lambda widget_id, live_screen=screen: (
                     resolve_quick_committed_geometry(
-                        self._widgets_config_snapshot,
+                        self.look.widgets,
                         live_screen,
                         widget_id,
                     )
                 ),
                 committed_entry_resolver=lambda widget_id, live_screen=screen: (
                     resolve_quick_committed_entry(
-                        self._widgets_config_snapshot,
+                        self.look.widgets,
                         live_screen,
                         widget_id,
                     )
@@ -532,7 +517,7 @@ class DisplayManager(QObject):
                 committed_variant_state_resolver=(
                     lambda widget_id, variant, live_screen=screen: (
                         resolve_quick_committed_variant_state(
-                            self._widgets_config_snapshot,
+                            self.look.widgets,
                             live_screen,
                             widget_id,
                             geometry_variant=variant,
@@ -542,10 +527,7 @@ class DisplayManager(QObject):
                     )
                 ),
             )
-            apply_quick_committed_payloads(
-                display,
-                self._widgets_config_snapshot,
-            )
+            apply_quick_committed_payloads(display, self.look.widgets)
             self.look.configure(display)
             self.context_menus.refresh(display)
             if not self.pause.power_on:

@@ -896,7 +896,7 @@ def _manager(mode: str, *, requested: bool):
     section = {"mode": mode, "expanded_display_requested": requested}
     manager = bare_display_manager(
         visualizer=owner, visualizer_on=unit, displays=[unit],
-        _widgets_config_snapshot={"spotify_visualizer": section},
+        shown_widgets={"spotify_visualizer": section},
         _quick_custom_layout_owner=SimpleNamespace(is_active=False), overlay_publications=overlays)
     # The stand-in displays count as Quick ones (the manager's own filter asks for the real class).
     manager._live_quick_units = lambda: tuple(unit for unit in manager.displays if not unit.is_retired)
@@ -921,7 +921,7 @@ def test_a_capable_visualizer_gets_one_coordinator_at_admission(mode, requested,
     from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, build_visualizer_mode_activation
 
     manager, owner, published = _manager(mode, requested=requested)
-    manager._widgets_config_snapshot["spotify_visualizer"]["mode_activation"] = build_visualizer_mode_activation(
+    manager.look.widgets["spotify_visualizer"]["mode_activation"] = build_visualizer_mode_activation(
         VISUALIZER_MODE_IDS)
     manager.expanded_view.visualizer_ready()
     coordinator = manager._expanded_display_coordinator

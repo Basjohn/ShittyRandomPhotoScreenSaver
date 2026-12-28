@@ -97,7 +97,7 @@ class _Rig:
         self.layout = QuickCustomLayoutOwner(
             settings_manager=self.settings, participants_provider=lambda: self.units,
             visualizer_provider=lambda: (self.owner, self.current["unit"]), reload_request=self.reloads.append,
-            visualizer_unit_transfer=self._transfer, live_config_commit=lambda _widgets: None)
+            visualizer_unit_transfer=self._transfer, live_config_commit=lambda: None)
         _configure_visualizer(self.owner, playing=True)
         self.owner.set_authored_outer_origin(100., 100.)
         self.owner.bind(engine_generation=3, activation_id=5)

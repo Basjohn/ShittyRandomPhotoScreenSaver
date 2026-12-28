@@ -178,7 +178,7 @@ def test_first_edit_entry_preserves_visible_visualizer_origin(qt_app):
         visualizer_provider=lambda: (visualizer, unit), reload_request=lambda _kind: None)
     manager = bare_display_manager(
         displays=[unit], settings_manager=settings, _quick_custom_layout_owner=layout,
-        visualizer=visualizer, visualizer_on=unit, _widgets_config_snapshot=widgets,
+        visualizer=visualizer, visualizer_on=unit, shown_widgets=widgets,
         context_menus=dict(refresh_all=lambda: None))
     try:
         _configure_visualizer(visualizer, playing=True)
@@ -576,7 +576,7 @@ def test_single_quick_custom_owner_cancel_restores_same_retained_item(qt_app) ->
         participants_provider=lambda: (unit,),
         visualizer_provider=lambda: (None, None),
         reload_request=reloads.append,
-        live_config_commit=lambda widgets: None,
+        live_config_commit=lambda: None,
     )
     try:
         presentation = unit.presenter.presentation_for_widget_id("clock")
@@ -630,7 +630,7 @@ def test_single_quick_custom_owner_save_commits_geometry_size_and_enabled(
         participants_provider=lambda: (unit,),
         visualizer_provider=lambda: (None, None),
         reload_request=reloads.append,
-        live_config_commit=lambda widgets: None,
+        live_config_commit=lambda: None,
     )
     try:
         assert owner.start() is True
@@ -717,7 +717,7 @@ def test_quick_custom_save_keeps_moved_content_entry_live_in_same_generation(
         participants_provider=lambda: (unit,),
         visualizer_provider=lambda: (None, None),
         reload_request=lambda _kind: pytest.fail("Save must not recreate a healthy runtime"),
-        live_config_commit=lambda widgets: None,
+        live_config_commit=lambda: None,
     )
     try:
         assert owner.start() is True
@@ -1099,14 +1099,14 @@ def test_live_promotion_retires_visualizer_through_manager_owned_presence_seam()
         _bindings={},
         _visualizer_provider=lambda: (object(), object()),
         _visualizer_leave=lambda: retired.append(False) or True,
-        _live_config_commit=lambda widgets: snapshot_commits.append(widgets),
+        _live_config_commit=lambda: snapshot_commits.append("shown"),
     )
     widgets = {"spotify_visualizer": {"enabled": False}}
 
     QuickCustomLayoutOwner._promote_live_geometry_commit(owner, widgets)
 
     assert retired == [False]
-    assert snapshot_commits == [widgets]
+    assert snapshot_commits == ["shown"]
 
 def test_cross_display_transfer_coherence_gate_is_fail_safe() -> None:
     """Interactive Save may live-commit a cross-display Visualizer move only when
@@ -1431,7 +1431,7 @@ def test_routed_ordinary_custom_transfer_moves_same_item_cancel_and_save(qt_app)
         participants_provider=lambda: routes,
         visualizer_provider=lambda: (None, None),
         reload_request=reloads.append,
-        live_config_commit=lambda widgets: None,
+        live_config_commit=lambda: None,
     )
     source_host = units[0].runtime.scene_controller.ordinary_widget_host
     target_host = units[1].runtime.scene_controller.ordinary_widget_host

@@ -22,7 +22,7 @@ from core.settings.visualizer_mode_registry import (
     get_visualizer_layout_profile,
     iter_all_visualizer_mode_descriptors,
 )
-from tests._display_manager_doubles import admit_double
+from tests._display_manager_doubles import show_widgets, admit_double
 
 # The registry owns the extensible mode catalogue.  These explicit profile
 # names are fixture identities, not a second catalogue of active modes.
@@ -300,7 +300,7 @@ def test_mode_completion_promotes_only_the_authored_legacy_claim_and_preserves_s
     manager = bare_display_manager(
         settings_manager=settings,
         visualizer=owner,
-        _widgets_config_snapshot=deepcopy(widgets),
+        shown_widgets=deepcopy(widgets),
         context_menus=dict(refresh_all=lambda: None),
         visualizer_view=SimpleNamespace(publish_admission=lambda: None),
         visualizer_edit_frame=SimpleNamespace(refresh=lambda: None),
@@ -469,7 +469,7 @@ def test_transferred_manager_resolves_target_profile_on_current_display():
         "spotify_visualizer": {EXTRUDED: _entry(.5, .3, .4, .5)},
     }
     manager = bare_display_manager(_retired=False, displays=[source, target], visualizer=owner,
-                                   visualizer_on=source, _widgets_config_snapshot=widgets,
+                                   visualizer_on=source, shown_widgets=widgets,
                                    _quick_custom_layout_owner=SimpleNamespace(is_editing=False))
     assert manager.visualizer_admission.layout_profile("extruded_spectrum")[0] == (120., 80., 360., 160.)
     assert manager.visualizer_admission.move_to(target)
@@ -589,7 +589,7 @@ def test_runtime_edit_save_touches_only_active_profile_and_preserves_all_sibling
         engine_factory=lambda _count: _LiveCommitEngine(), card_shadow_kwargs=neutral_card_shadow_kwargs())
     unit.attach_visualizer_owner(owner); settings = _Settings(widgets); reloads = []
     layout = QuickCustomLayoutOwner(settings_manager=settings, participants_provider=lambda: (unit,),
-        visualizer_provider=lambda: (owner, unit), reload_request=reloads.append, live_config_commit=lambda _widgets: None)
+        visualizer_provider=lambda: (owner, unit), reload_request=reloads.append, live_config_commit=lambda: None)
     monkeypatch.setattr(owner, "_start_logical_runtime", lambda **_kwargs: None)
     monkeypatch.setattr(runtime_input, "suppress_runtime_pointer_input", lambda *_args, **_kwargs: None)
     try:
@@ -670,7 +670,7 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
         scene_factory=factory, window_policy=QuickWindowPolicy(always_on_top=False, blank_cursor=False),
         ctrl_coordinator=SharedCtrlCoordinator(), adapters=())
     from tests._display_manager_doubles import bare_display_manager
-    manager = bare_display_manager(displays=[unit]); manager._widgets_config_snapshot = deepcopy(widgets)
+    manager = bare_display_manager(displays=[unit]); show_widgets(manager, deepcopy(widgets))
     manager.settings_manager = _Settings(widgets); admit_double(manager, manager.visualizer_admission.visualizer, unit)
     manager._quick_custom_layout_owner = SimpleNamespace(is_editing=False, is_direct=False, is_active=False)
     engine = _ManagerVisualizerEngine()
@@ -686,7 +686,7 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
         owner.configure_committed_layout(local_rect=poses[PLANAR][0], viewport_extent=poses[PLANAR][1])
         owner.bind(engine_generation=17, activation_id=23); owner._apply_resolved_presentation(owner._resolve_current_presentation()); owner.start()
         retained_item = unit.runtime.scene_controller.visualizer_item; current_profile = PLANAR
-        before_settings = deepcopy(manager._widgets_config_snapshot); profile_scale = {}
+        before_settings = deepcopy(manager.look.widgets); profile_scale = {}
         for mode in mode_cycle:
             previous_lookups = len(lookups); target_profile = get_visualizer_layout_profile(mode)
             assert manager.visualizer_change.request_mode(mode)
@@ -708,7 +708,7 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
             owner._mode_transition_phase = "idle"; owner._pending_mode_activation = None
             current_profile = target_profile
         assert all(fade == 0 for _, fade in lookups)
-        assert manager._widgets_config_snapshot == before_settings
+        assert manager.look.widgets == before_settings
         assert engine.acquire_count == 1
     finally:
         unit.retire(); factory.deleteLater(); qt_app.processEvents()

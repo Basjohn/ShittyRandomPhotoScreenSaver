@@ -76,7 +76,7 @@ def rig(qt_app, monkeypatch):
     owner, settings = _Owner(), _Settings()
     manager = bare_display_manager(
         visualizer=owner, settings_manager=settings,
-        _widgets_config_snapshot={"spotify_visualizer": {"mode": "spectrum"}},
+        shown_widgets={"spotify_visualizer": {"mode": "spectrum"}},
         context_menus={"refresh_all": says("menus")},
         visualizer_view={"publish_admission": says("admission"), "drop_unsaved": says("view"), "finish": says("finish")},
         visualizer_edit_frame={"refresh": says("frame")}, visualizer_next_steps={"prepare": says("next")},
@@ -135,7 +135,7 @@ def test_a_completed_mode_is_stored_and_everything_that_shows_it_is_told(rig):
     rig.manager._expanded_display_coordinator = _coordinator(rig.told)
     rig.change.mode_completed("bubble")
     assert rig.settings.said == [("set", "widgets.spotify_visualizer.mode", "bubble"), ("save",)]
-    assert rig.manager._widgets_config_snapshot["spotify_visualizer"]["mode"] == "bubble"
+    assert rig.manager.look.widgets["spotify_visualizer"]["mode"] == "bubble"
     assert rig.told == ["menus", "admission", "frame", "next", "name", "expanded"]
 
 
@@ -172,7 +172,7 @@ def test_a_completed_preset_is_stored_and_becomes_the_held_settings(rig):
     target = _target()
     rig.change.preset_completed("spectrum", expected_owner=rig.owner, target=target)
     assert rig.settings.said == [("preset", target.visualizer_config, target.custom_presets)]
-    held = rig.manager._widgets_config_snapshot["spotify_visualizer"]
+    held = rig.manager.look.widgets["spotify_visualizer"]
     assert held["mode"] == "spectrum" and list(held["bars"]) == [1, 2]
     held["mode"] = "bubble"                                     # its own top level: the target keeps its own
     assert target.visualizer_config["mode"] == "spectrum"
@@ -212,7 +212,7 @@ def older(rig, monkeypatch):
 
     def stored(*variants, mode="spectrum"):
         rig.settings.section["mode"] = mode
-        rig.manager._widgets_config_snapshot["custom_layout"] = {
+        rig.manager.look.widgets["custom_layout"] = {
             "displays": {"one": {"spotify_visualizer": dict.fromkeys(variants, {})}}}
     return SimpleNamespace(claimed=claimed, stored=stored)
 
@@ -226,7 +226,7 @@ def test_an_older_place_goes_to_the_profile_that_used_it(rig, older, mode, varia
     assert older.claimed == ([(f"profile of {mode}", source)] if source else [])
     if source:
         assert rig.settings.said[0] == ("widgets", {"emit_change": False})      # nobody reloads for it
-        assert rig.manager._widgets_config_snapshot["custom_layout"] == {"moved": source}
+        assert rig.manager.look.widgets["custom_layout"] == {"moved": source}
 
 
 def test_the_owners_own_marks_count_first_and_go_once_they_are_stored(rig, older, monkeypatch):

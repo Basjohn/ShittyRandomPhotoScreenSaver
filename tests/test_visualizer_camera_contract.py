@@ -69,7 +69,7 @@ def manager(qt_app, tmp_path):
     from core.settings import SettingsManager
     from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
     settings = SettingsManager(application=f"CameraContract_{uuid.uuid4().hex}", storage_base_dir=tmp_path)
-    manager = bare_display_manager(settings_manager=settings, _widgets_config_snapshot={})
+    manager = bare_display_manager(settings_manager=settings, shown_widgets={})
     manager.visualizer_edit_frame.refresh = lambda *a: None
     manager.context_menus.refresh_all = lambda: None
     manager.visualizer_view.can_orbit = lambda: True

@@ -95,14 +95,14 @@ def vrig(real_rig, monkeypatch):  # noqa: F811
 
 def _admit_at_start(m):
     """The generation's Visualizer as a fresh start admits it from the current store (setup, before any session)."""
-    m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
+    m.manager.look.follow()
     assert m.manager.visualizer_admission.admit(list(m.manager._live_quick_units())) is True
     return m.manager.visualizer_admission.visualizer
 
 
 def _start_off(m):
     m.rig.manager.set(_SWITCH, False)
-    m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
+    m.manager.look.follow()
     assert m.manager.visualizer_admission.visualizer is None
 
 
@@ -139,21 +139,22 @@ def _fresh_start_refuses(m) -> bool:
     def _build(*_args, **_kwargs):
         raise _Built
 
-    admission, snapshot = m.manager.visualizer_admission, m.manager._widgets_config_snapshot
+    admission, look = m.manager.visualizer_admission, m.manager.look
+    behind = look._held, look._ahead
     admitted = admission.visualizer, admission.display
     with m.monkeypatch.context() as patch:
         import widgets.spotify_visualizer.quick_display_visualizer_owner as owner_module
 
         patch.setattr(owner_module, "QuickDisplayVisualizerOwner", _build)
         admit_double(m.manager)
-        m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
+        look._held, look._ahead = None, set()
         try:
             return m.manager.visualizer_admission.binding.construct(_expected_unit(m)) is False
         except _Built:
             return False
         finally:
             admit_double(m.manager, *admitted)
-            m.manager._widgets_config_snapshot = snapshot
+            look._held, look._ahead = behind
 
 
 def _assert_the_store_runs(m):
@@ -501,7 +502,7 @@ def _unit_retire_would_succeed(unit) -> bool:
 @pytest.mark.parametrize("point", _RAISE_POINTS)
 def test_s1_a_construct_raising_after_the_attach_releases_the_unit(vrig, point):
     m = vrig
-    m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
+    m.manager.look.follow()
     _raise_at(m, point)
     with pytest.raises(RuntimeError, match="synthetic failure"):
         m.manager.visualizer_admission.admit(list(m.manager._live_quick_units()))
@@ -578,7 +579,7 @@ def test_failed_real_construct_keeps_existing_ownership_until_retry(real_owner_r
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
     m = real_owner_rig
-    m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
+    m.manager.look.follow()
     pause = bound_pause_owner(m.manager)
     pause.set_reason(PAUSE_SETTINGS_SESSION, True)
 

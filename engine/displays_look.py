@@ -3,7 +3,7 @@ for each change that Settings, the menu or a layout load made (``engine.settings
 order). Every setter compares before it does anything, so all of it can be asked again. GUI thread only."""
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 import weakref
@@ -14,22 +14,71 @@ if TYPE_CHECKING:
     from rendering.quick.display_unit import QuickDisplayUnit
 
 
+#: What puts the store ahead of the displays (``DisplaysLook.hold``): a layout's write as it runs, the load that brings it
+#: onto the displays, and an open Settings session.
+LAYOUT_WRITE, WAITING_LOAD, OPEN_SETTINGS = "layout write", "layout load", "open Settings"
+
+
 class DisplaysLook:
     """One manager's displays, as the settings want them."""
 
     def __init__(self, manager: Any) -> None:
         self._manager_ref = weakref.ref(manager)
+        self._ahead: set[str] = set()                       # why the store is ahead of the displays now
+        self._held: Mapping[str, Any] | None = None         # and the stored widgets they still show then
+
+    # The widgets they show --------------------------------------------------------------------------------------------
+    @property
+    def widgets(self) -> Mapping[str, Any]:
+        """The stored widgets the displays show, to read only: the store's own frozen root, with whatever a click or a
+        finished change of the Visualizer has just stored. While the store is ahead, the root from before that."""
+        return self._stored_widgets() if self._held is None else self._held
+
+    @property
+    def held_widgets(self) -> Mapping[str, Any] | None:
+        """What they show while the store is ahead of them; None: they show the store."""
+        return self._held
+
+    def _stored_widgets(self) -> Mapping[str, Any]:
+        settings = self._manager_ref().settings_manager
+        stored = None if settings is None else settings.get("widgets", {})
+        return stored if isinstance(stored, Mapping) else {}
+
+    def hold(self, why: str) -> None:
+        """The store is about to get ahead. Of several reasons at once the first one's root counts."""
+        if self._held is None:
+            self._held = self._stored_widgets()
+        self._ahead.add(why)
+
+    def release(self, why: str) -> None:
+        self._ahead.discard(why)
+        if not self._ahead:
+            self._held = None
+
+    def wait_for_load(self) -> None:
+        """The layout just written reaches the displays by a load (``engine.layout_load``), which compares with what they
+        show until then."""
+        if LAYOUT_WRITE in self._ahead:
+            self._ahead.add(WAITING_LOAD)
+            self.release(LAYOUT_WRITE)
+
+    def follow(self) -> None:
+        """From here on the displays are built from the store, whatever held them back: the old Visualizer stores its view
+        as it goes, and the new one starts in it."""
+        self._ahead.clear()
+        self._held = None
 
     def take_snapshots(self) -> None:
-        """The stored widgets and shadows as the cards read them, whole and new. Whoever reads them asks the manager each
-        time: a change of the Visualizer or its view replaces its section in what is held, beside the store."""
+        """What the cards are made from, as it is stored now: the shadows, and while the store is ahead (an edit made in
+        open Settings) the widgets too."""
         from core.settings.models import ShadowSettings
 
         manager = self._manager_ref()
         settings = manager.settings_manager
         if settings is None:
             raise RuntimeError("no Settings authority to project a new snapshot from")
-        manager._widgets_config_snapshot = settings.get_widgets_map()
+        if self._held is not None:
+            self._held = self._stored_widgets()
         manager._shadow_values_snapshot = asdict(ShadowSettings.from_settings(settings))
 
     def configure(self, unit: QuickDisplayUnit) -> None:
@@ -90,14 +139,13 @@ class DisplaysLook:
         owner = manager.visualizer_admission.visualizer
         if owner is not None and not owner.is_retired:
             owner.apply_card_chrome(resolve_visualizer_card_shadow_kwargs(
-                manager._widgets_config_snapshot, manager._shadow_values_snapshot))
+                self.widgets, manager._shadow_values_snapshot))
 
     def _apply_chrome(self, unit: QuickDisplayUnit) -> list[bool]:
         from rendering.quick.display_look import apply_card_chrome
 
         manager = self._manager_ref()
-        return apply_card_chrome(unit.runtime.scene_controller, manager._widgets_config_snapshot,
-                                 manager._shadow_values_snapshot)
+        return apply_card_chrome(unit.runtime.scene_controller, self.widgets, manager._shadow_values_snapshot)
 
     def apply_typography(self) -> None:
         for unit in self._manager_ref()._live_quick_units():
@@ -105,7 +153,7 @@ class DisplaysLook:
 
     def apply_stacking(self) -> None:
         manager = self._manager_ref()
-        shared = manager._widgets_config_snapshot.get("global", {})
+        shared = self.widgets.get("global", {})
         stacks = bool(shared.get("stacking_enabled", require_canonical_default("widgets.global.stacking_enabled")))
         for unit in manager._live_quick_units():
             unit.presenter.set_stacking_enabled(stacks)
@@ -113,9 +161,9 @@ class DisplaysLook:
     def apply_to_cards(self, widget_ids: Collection[str] | None = None, *, theme_changed: bool = False) -> int:
         """The cards that are there take the snapshots, all of them or those named; how many did. Raises
         ``LiveApplyUnavailable`` (``family_binder``) for one that cannot without being built again."""
-        manager = self._manager_ref()
+        manager, widgets = self._manager_ref(), self.widgets
         return sum(len(unit.presenter.apply_live_appearance(
-            manager._widgets_config_snapshot, manager._shadow_values_snapshot, widget_ids, theme_changed=theme_changed))
+            widgets, manager._shadow_values_snapshot, widget_ids, theme_changed=theme_changed))
             for unit in manager._live_quick_units())
 
     # Whether they can be used -----------------------------------------------------------------------------------------
@@ -132,4 +180,4 @@ class DisplaysLook:
         manager.context_menus.refresh_all()
 
 
-__all__ = ["DisplaysLook"]
+__all__ = ["WAITING_LOAD", "LAYOUT_WRITE", "OPEN_SETTINGS", "DisplaysLook"]

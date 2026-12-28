@@ -53,7 +53,7 @@ def edit_scene(qt_app, monkeypatch):
     layout = QuickCustomLayoutOwner(
         settings_manager=settings, participants_provider=lambda: (unit,),
         visualizer_provider=lambda: (visualizer, unit), reload_request=lambda _reason: None,
-        live_config_commit=lambda _config: None,
+        live_config_commit=lambda: None,
     )
     scene = unit.runtime.scene_controller
     window = unit.runtime.window

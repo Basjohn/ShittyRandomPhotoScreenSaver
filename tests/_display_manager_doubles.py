@@ -10,6 +10,7 @@ follow the real surfaces instead of a copied list:
   every plain default ``DisplayManager.__init__`` assigns (``None``, constants, empty containers), read from its source,
   and its real owners (``engine/``), a single name of which can be replaced; its watch over the monitors is a
   stand-in. ``visualizer`` and ``visualizer_on`` stand for an admitted Visualizer and its display.
+* ``show_widgets`` (``shown_widgets`` at the making): the displays show these widgets and not the store's.
 * ``admit_double``: the same on a manager that is there already; with neither, it has no Visualizer.
 * ``scene_controller_double`` / ``input_controller_double``: a no-op for every public ``set_*`` method of the real
   ``QuickSceneController`` / ``QuickInputController``; a name the real class lacks raises, so a double never
@@ -86,7 +87,14 @@ def admit_double(manager: Any, visualizer: Any = None, display: Any = None) -> N
     manager.visualizer_admission._admitted = None if nothing else _Admitted(visualizer, display)
 
 
-def bare_display_manager(*, visualizer: Any = None, visualizer_on: Any = None, **attributes: Any):
+def show_widgets(manager: Any, widgets: Any) -> None:
+    """``manager``'s displays show ``widgets``, whatever its store says."""
+    manager.look.follow()
+    manager.look.hold("the test's own")
+    manager.look._held = widgets
+
+
+def bare_display_manager(*, visualizer: Any = None, visualizer_on: Any = None, shown_widgets: Any = None, **attributes: Any):
     """A ``DisplayManager`` built with ``__new__`` plus every plain ``__init__`` default and its real owners.
     ``attributes`` override; one named like an owner is a dict that replaces single names of it, each checked."""
     from PySide6.QtCore import QObject
@@ -142,6 +150,8 @@ def bare_display_manager(*, visualizer: Any = None, visualizer_on: Any = None, *
             setattr(manager, name, value)
     if visualizer is not None or visualizer_on is not None:
         admit_double(manager, visualizer, visualizer_on)
+    if shown_widgets is not None:
+        show_widgets(manager, shown_widgets)
     return manager
 
 
@@ -321,6 +331,7 @@ def quick_display_identity(screen_index: int, screen_key: str, geometry: tuple[i
 
 __all__ = [
     "admit_double",
+    "show_widgets",
     "bare_display_manager",
     "display_runtime_double",
     "display_unit_double",

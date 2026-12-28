@@ -14,10 +14,10 @@ from tests._display_manager_doubles import (
 
 
 def test_a_bare_manager_carries_the_plain_init_defaults_and_overrides():
-    manager = bare_display_manager(_widgets_config_snapshot={"x": 1})
+    manager = bare_display_manager(shown_widgets={"x": 1})
     # Members __init__ always assigns as plain defaults (the ones stale stubs lacked among them).
     assert manager.displays == [] and manager.visualizer_admission.visualizer is None
-    assert manager._widgets_config_snapshot == {"x": 1}
+    assert manager.look.widgets == {"x": 1}
     # Each manager gets its own containers.
     assert bare_display_manager().displays is not manager.displays
 

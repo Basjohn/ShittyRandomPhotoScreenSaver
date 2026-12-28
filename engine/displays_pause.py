@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 import weakref
 
 from core.logging.logger import get_logger
+from engine.displays_look import OPEN_SETTINGS
 from engine.pause_owner import (
     MANUAL_RESUME_REASONS, PAUSE_SAVER, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseOwner, PauseState,
 )
@@ -140,6 +141,10 @@ class DisplaysPause:
         manager = self._manager_ref()
         overlay, row = manager.paused_overlay, self.menu_row()
         self.state = state
+        if self.under_settings:             # what is stored there reaches the displays edit by edit, and at its close
+            manager.look.hold(OPEN_SETTINGS)
+        else:
+            manager.look.release(OPEN_SETTINGS)
         overlay.project_click(self.click_resumes)
         self._tell_glyphs_held()
         manager.hover_edit_glyphs.refresh_held()

@@ -147,7 +147,7 @@ def test_an_orbit_save_and_a_reset_are_narrow_reach_the_disk_and_reset_goes_home
              if key in pose_keys or spec is not None and key == spec.key("camera_position")}
     apply_presentation_vis_mode_kwargs(controller.presentation_state, flown)
     manager.visualizer_view._unsaved = (manager.visualizer_admission.visualizer, mode, {key: flown[key] for key in pose_keys})
-    manager._widgets_config_snapshot["spotify_visualizer"] = settings.get(_SECTION)   # as the runtime's start holds it
+    manager.look.widgets["spotify_visualizer"] = settings.get(_SECTION)   # as the runtime's start holds it
 
     costs.arm()
     manager.visualizer_view.save(settle_motion=False)
@@ -158,7 +158,7 @@ def test_an_orbit_save_and_a_reset_are_narrow_reach_the_disk_and_reset_goes_home
     assert _flat({key: settings.get(f"{_SECTION}.{key}") for key in flown}) == _close(live)
     on_disk = _store_file(settings)["widgets"]["spotify_visualizer"]
     assert _flat({key: on_disk[key] for key in flown}) == _close(live), f"{mode}: the orbit save did not reach the disk"
-    snapshot = manager._widgets_config_snapshot["spotify_visualizer"]
+    snapshot = manager.look.widgets["spotify_visualizer"]
     assert _flat({key: snapshot[key] for key in flown}) == _close(live)
 
     costs.arm()

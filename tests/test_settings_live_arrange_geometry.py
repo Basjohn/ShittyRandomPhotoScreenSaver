@@ -199,7 +199,7 @@ def test_control_the_geometry_stage_alone_moves_no_owner_the_renewal_places_it(v
     other = next(unit for unit in m.manager.displays if unit is not first)
     transfers = _record_transfers(m, run=False)
     _visualizer_on(m, other.screen_index)
-    m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
+    m.manager.look.follow()
     m.manager.renewal.place()
     assert transfers == [] and m.manager.visualizer_admission.visualizer is owner
     assert m.manager.visualizer_admission.display is first and first.visualizer_owner is owner

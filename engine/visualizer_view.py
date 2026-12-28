@@ -263,12 +263,7 @@ class VisualizerView:
         except Exception:
             logger.exception("[VIS_ORBIT] View write failed")
             return None
-        if not stored:
-            return None
-        section = manager._widgets_config_snapshot.get("spotify_visualizer")
-        if isinstance(section, Mapping):
-            manager._widgets_config_snapshot["spotify_visualizer"] = {**section, **stored}
-        return stored
+        return stored or None
 
     # Moving and scaling -----------------------------------------------------------------------------------------------
     def _framed(self) -> tuple[Any, Any] | None:

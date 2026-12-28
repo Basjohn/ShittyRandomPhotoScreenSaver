@@ -47,15 +47,11 @@ class ExpandedView:
             self._manager_ref()._visualizer_setting("expanded_display_requested", False))
 
     def _store_wanted(self, wanted: bool) -> None:
-        manager = self._manager_ref()
-        settings = manager.settings_manager
+        settings = self._manager_ref().settings_manager
         if settings is None:
             return
         settings.set("widgets.spotify_visualizer.expanded_display_requested", bool(wanted))
         settings.save()
-        section = manager._widgets_config_snapshot.get("spotify_visualizer")
-        if isinstance(section, dict):
-            section["expanded_display_requested"] = bool(wanted)
         logger.info("[EXPANDED_VIS] Persisted expanded_display_requested=%s", bool(wanted))
 
     # Its coordinator --------------------------------------------------------------------------------------------------

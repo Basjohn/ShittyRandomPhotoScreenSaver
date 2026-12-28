@@ -84,7 +84,7 @@ def test_two_live_saves_and_cancel_preserve_scale_and_identity(qt_app, family, t
     reloads = []
     owner = QuickCustomLayoutOwner(settings_manager=settings, participants_provider=lambda: (unit,),
         visualizer_provider=lambda: (None, None), reload_request=reloads.append,
-        live_config_commit=lambda widgets: None)
+        live_config_commit=lambda: None)
     try:
         assert unit.bind_families(widgets_config=widgets,
             shadow_values=require_canonical_default("widgets.shadows")) == (family,)
@@ -164,7 +164,7 @@ def test_two_live_saves_and_cancel_preserve_scale_and_identity(qt_app, family, t
             assert float(card.item.property("presentationScale")) == pytest.approx(.4, abs=.003)
             owner = QuickCustomLayoutOwner(settings_manager=settings,
                 participants_provider=lambda: (unit,), visualizer_provider=lambda: (None, None),
-                reload_request=reloads.append, live_config_commit=lambda widgets: None)
+                reload_request=reloads.append, live_config_commit=lambda: None)
             assert owner.start()
             assert owner.save()
             assert card.model.config == config

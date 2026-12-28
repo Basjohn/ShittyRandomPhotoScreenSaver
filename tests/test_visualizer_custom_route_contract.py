@@ -10,7 +10,7 @@ import pytest
 from engine import visualizer_admission
 from engine.display_manager import DisplayManager
 from rendering.quick.display_unit import QuickDisplayUnit
-from tests._display_manager_doubles import admit_double
+from tests._display_manager_doubles import admit_double, show_widgets
 
 
 class _Presenter:
@@ -95,7 +95,7 @@ def _manager(position: str) -> DisplayManager:
     manager._shadow_values_snapshot = asdict(ShadowSettings())
     manager.settings_manager = None        # 3D Detail tiers then resolve from General's Auto
     manager.displays = []
-    manager._widgets_config_snapshot = {
+    show_widgets(manager, {
         "family_activation": {"media": True, "visualizers": True},
         "media": {
             "enabled": True,
@@ -107,7 +107,7 @@ def _manager(position: str) -> DisplayManager:
             "position": position,
             "monitor": "2",
         },
-    }
+    })
     return manager
 
 
@@ -265,7 +265,7 @@ def test_two_live_units_keep_custom_route_independent_of_media(
 
 def test_generation_trace_records_preconstruction_reject_reason(monkeypatch) -> None:
     manager = _manager("Center")
-    manager._widgets_config_snapshot["spotify_visualizer"] = []
+    manager.look.widgets["spotify_visualizer"] = []
     participants = [_live_unit(0), _live_unit(1)]
     messages: list[str] = []
     monkeypatch.setattr(
@@ -294,7 +294,7 @@ def test_assigned_display_unavailable_suppresses_owner_without_delayed_work(
 ) -> None:
     manager = _manager(position)
     # Outside CUSTOM Media owns the effective route.
-    manager._widgets_config_snapshot['media']['monitor'] = '2'
+    manager.look.widgets['media']['monitor'] = '2'
     participants = [_live_unit(0)]
     if target_present:
         participants.append(_live_unit(1, binding_loss=SimpleNamespace(
@@ -321,8 +321,8 @@ def test_assigned_display_unavailable_suppresses_owner_without_delayed_work(
 @pytest.mark.parametrize('position', ['Custom', 'Center'])
 def test_returning_display_restores_assignment_with_one_owner(position) -> None:
     manager = _manager(position)
-    manager._widgets_config_snapshot['media']['monitor'] = '2'
-    widgets_before = deepcopy(manager._widgets_config_snapshot)
+    manager.look.widgets['media']['monitor'] = '2'
+    widgets_before = deepcopy(manager.look.widgets)
     first, assigned = _live_unit(0), _live_unit(1)
     constructed = []
 
@@ -336,7 +336,7 @@ def test_returning_display_restores_assignment_with_one_owner(position) -> None:
     assert constructed == []
     assert manager.visualizer_admission.admit([first, assigned]) is True
     assert constructed == [assigned]
-    assert manager._widgets_config_snapshot == widgets_before
+    assert manager.look.widgets == widgets_before
 
 
 def test_constructor_exception_preserves_canonical_stage_reason(monkeypatch) -> None:

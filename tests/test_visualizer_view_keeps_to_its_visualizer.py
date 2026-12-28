@@ -44,7 +44,7 @@ def at(qt_app, tmp_path, monkeypatch):
     clock = [100.0]
     monkeypatch.setattr(visualizer_view, "authored_now", lambda: clock[0])
     settings = SettingsManager(application=f"View_{uuid.uuid4().hex}", storage_base_dir=tmp_path)
-    manager = bare_display_manager(settings_manager=settings, _widgets_config_snapshot={})
+    manager = bare_display_manager(settings_manager=settings, shown_widgets={})
     manager.visualizer_edit_frame.refresh = lambda *_args: None
     manager.layout_edit.finish_gesture = lambda: None
     view, stored = manager.visualizer_view, []

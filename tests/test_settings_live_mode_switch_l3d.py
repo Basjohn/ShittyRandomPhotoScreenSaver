@@ -214,18 +214,19 @@ def _fresh_start(manager, monkeypatch) -> dict:
         def retire(self):
             self.is_retired = True
 
-    admission, snapshot = manager.visualizer_admission, manager._widgets_config_snapshot
+    admission, look = manager.visualizer_admission, manager.look
+    behind = look._held, look._ahead
     admitted = admission.visualizer, admission.display
     with monkeypatch.context() as patch:
         patch.setattr(owner_module, "QuickDisplayVisualizerOwner", _Recorder)
         admit_double(manager)
-        manager._widgets_config_snapshot = manager.settings_manager.get_widgets_map()
+        look._held, look._ahead = None, set()
         try:
             with pytest.raises(_ConstructProbe):
                 manager.visualizer_admission.binding.construct(manager.displays[0])
         finally:
             admit_double(manager, *admitted)
-            manager._widgets_config_snapshot = snapshot
+            look._held, look._ahead = behind
     return seen
 
 
@@ -300,7 +301,7 @@ def rrig(real_rig, monkeypatch):  # noqa: F811
     monkeypatch.setattr(owner_module, "QuickDisplayVisualizerOwner", _Stand)
     _capable(rig.manager)
     running, target = _modes(rig.manager)
-    manager._widgets_config_snapshot = rig.manager.get_widgets_map()
+    manager.look.follow()
     assert manager.visualizer_admission.admit(list(manager._live_quick_units())) is True
     reloads: list[str] = []
     manager.custom_layout_reload_requested.connect(lambda kind, _generation, _identity: reloads.append(kind))

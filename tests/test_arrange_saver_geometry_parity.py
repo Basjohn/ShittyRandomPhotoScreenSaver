@@ -587,7 +587,7 @@ def test_runtime_edit_and_arrange_agree_back_and_forth(qt_app, monkeypatch) -> N
         settings = _EditSettings(widgets)
         owner = QuickCustomLayoutOwner(settings_manager=settings, participants_provider=lambda: (unit,),
                                        visualizer_provider=lambda: (None, None), reload_request=lambda _k: None,
-                                       live_config_commit=lambda _w: None)
+                                       live_config_commit=lambda: None)
         assert owner.start() is True
         items = {i.model_identity: i for i in owner.session.items()}
         owner.resize_wheel(items["weather"], 120)
@@ -657,7 +657,7 @@ def test_a_system_stats_card_scaled_before_the_gpu_row_keeps_its_drawn_size(qt_a
     def edit(unit, settings):
         return QuickCustomLayoutOwner(settings_manager=settings, participants_provider=lambda: (unit,),
                                       visualizer_provider=lambda: (None, None), reload_request=lambda _k: None,
-                                      live_config_commit=lambda _w: None)
+                                      live_config_commit=lambda: None)
 
     def drawn(unit) -> tuple[float, float]:
         """The scale the card is drawn at, and the share of its rectangle it fills."""
@@ -778,7 +778,7 @@ def test_the_same_size_gesture_saves_the_same_layout_in_runtime_edit_and_arrange
         for label, (widget_id, steps) in gestures.items():
             owner = QuickCustomLayoutOwner(settings_manager=_EditSettings(saved), participants_provider=lambda: (unit,),
                                            visualizer_provider=lambda: (None, None), reload_request=lambda _k: None,
-                                           live_config_commit=lambda _w: None)
+                                           live_config_commit=lambda: None)
             assert owner.start() is True
             try:
                 item = next(i for i in owner.session.items() if i.model_identity == widget_id)
@@ -829,7 +829,7 @@ def test_a_never_placed_layout_saves_the_same_in_runtime_edit_and_arrange(qt_app
     try:
         owner = QuickCustomLayoutOwner(settings_manager=_EditSettings(widgets), participants_provider=lambda: (unit,),
                                        visualizer_provider=lambda: (None, None), reload_request=lambda _k: None,
-                                       live_config_commit=lambda _w: None)
+                                       live_config_commit=lambda: None)
         assert owner.start() is True
         try:
             edited = deepcopy(widgets)

@@ -110,7 +110,7 @@ class VisualizerAdmission:
         from rendering.quick.visualizer_admission import unit_for_visualizer
 
         manager = self._live()
-        widgets = manager._widgets_config_snapshot
+        widgets = manager.look.widgets
         if not isinstance(widgets.get("spotify_visualizer", {}), Mapping):
             return None, "invalid_visualizer_section"
         if not is_widget_family_effective(widgets, "visualizers"):
@@ -141,7 +141,7 @@ class VisualizerAdmission:
         )
 
         manager = self._live()
-        widgets = manager._widgets_config_snapshot
+        widgets = manager.look.widgets
         section, media = (value if isinstance(value := widgets.get(name, {}), Mapping) else {}
                           for name in ("spotify_visualizer", "media"))
         logger.info(
@@ -196,7 +196,7 @@ class VisualizerAdmission:
             record_unit=self._record_unit,
             live_units=lambda: live().displays,
             caller_retired=lambda: (manager := manager_ref()) is None or bool(manager._retired),
-            widgets_config=lambda: live()._widgets_config_snapshot,
+            widgets_config=lambda: live().look.widgets,
             shadow_values=lambda: live()._shadow_values_snapshot,
             thread_manager=lambda: live()._thread_manager,
             process_supervisor=lambda: live()._process_supervisor,
@@ -246,7 +246,7 @@ class VisualizerAdmission:
         from rendering.widget_runtime_services import build_playback_lease
 
         manager = self._live()          # without threads no card runs either
-        return None if manager._thread_manager is None else build_playback_lease(manager._widgets_config_snapshot)
+        return None if manager._thread_manager is None else build_playback_lease(manager.look.widgets)
 
     def _release_view(self) -> None:
         view = self._live().visualizer_view
@@ -296,7 +296,7 @@ class VisualizerAdmission:
         # An older entry belongs to the kind of mode the run started with, until a Save writes it anew; another kind
         # without one starts from its own fitted place and never from a copy of that one.
         entry = resolve_visualizer_custom_entry(
-            manager._widgets_config_snapshot, screen, target_mode,
+            manager.look.widgets, screen, target_mode,
             legacy_layout_profile=getattr(owner, "_legacy_layout_profile", None))
         if entry is None:
             return None

@@ -129,8 +129,6 @@ class ExpandedOverlays:
         if scene is None:
             return
         section = None if manager.settings_manager is None else manager.settings_manager.get("widgets.system_stats")
-        if not isinstance(section, Mapping):
-            section = manager._widgets_config_snapshot.get("system_stats")
         scene.set_visualizer_overlay_stats_model(
             self._card_model("system_stats", manager.visualizer_admission.display)
             if system_stats_overlay_wanted(section) else None)

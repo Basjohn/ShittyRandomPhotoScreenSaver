@@ -151,7 +151,7 @@ def test_a_direct_gesture_moves_and_resizes_live_and_commits_once_through_edits_
     layout = QuickCustomLayoutOwner(
         settings_manager=settings, participants_provider=lambda: (unit,),
         visualizer_provider=lambda: (visualizer, unit), reload_request=reloads.append,
-        live_config_commit=config_commits.append,             # DisplayManager's snapshot hook
+        live_config_commit=lambda: config_commits.append(1),
     )
     scene = unit.runtime.scene_controller
     try:

@@ -227,7 +227,7 @@ def test_now_playing_shows_a_media_card_that_is_there(stage):
     assert manager.expanded_overlays.media_model is scene.visualizer_overlay_media_model is models[0]
     for unit, then in zip(tuple(manager.displays), (models[1], None)):
         assert unit.presenter.retire_live_custom_layout_item("media")
-        manager._commit_quick_custom_layout_config_snapshot(manager._widgets_config_snapshot)
+        manager._layout_write_is_shown()
         assert manager.expanded_overlays.media_model is scene.visualizer_overlay_media_model is then
 
 

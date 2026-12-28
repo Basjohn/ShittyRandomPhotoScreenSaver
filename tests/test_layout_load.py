@@ -18,6 +18,7 @@ from engine import engine_handlers as h
 from engine import layout_load
 from engine.pause_owner import PAUSE_USER
 from engine.renewal_fades import LAYOUT_LOAD
+from engine.displays_look import WAITING_LOAD
 from tests._display_manager_doubles import settings_exit_lengths
 from tests.test_settings_exit_renewal import _first, _gates, _last, _paused, _presentations, _record_order
 from tests.test_settings_exit_renewal import _startup_revealed, _visit
@@ -155,7 +156,7 @@ def test_every_switch_keeps_the_windows_and_equals_a_fresh_start(lrig, before, a
     _load(m, after)
     assert [unit.runtime.window for unit in m.manager.displays] == windows
     assert [_projection(unit) for unit in m.manager.displays] != shown         # the slots do differ on screen
-    assert _gates(m) == {1.0} and _paused(m) == {0.0} and m.manager.layout_shown is None
+    assert _gates(m) == {1.0} and _paused(m) == {0.0} and WAITING_LOAD not in m.manager.look._ahead
     _assert_a_fresh_starts_layout(m)
 
 
@@ -292,7 +293,7 @@ def test_a_settings_request_during_the_fade_opens_once_the_layout_is_there(lrig)
     _reveal(m)
     m.rig.drain()
     session = m.rig.engine._settings_session
-    assert session is not None and m.manager.layout_shown is None
+    assert session is not None and WAITING_LOAD not in m.manager.look._ahead
     _close(m.rig)
     assert m.rig.stops == [] and _gates(m) == {1.0}
 
@@ -304,7 +305,7 @@ def test_settings_asked_for_before_the_load_waits_for_it_too(lrig):
     h.request_settings_requested(m.rig.engine, target="")
     _press(m, "2")
     m.rig.drain()
-    assert m.rig.engine._settings_session is not None and m.manager.layout_shown is None
+    assert m.rig.engine._settings_session is not None and WAITING_LOAD not in m.manager.look._ahead
     _close(m.rig)
     _assert_a_fresh_starts_layout(m)
 
@@ -547,7 +548,7 @@ def test_an_edit_save_that_edit_cannot_hand_over_takes_the_same_route(lrig, monk
     assert m.manager.layout_edit.start(m.manager.displays[0]) is True
     monkeypatch.setattr(owner, "_live_commit_topology_reason", lambda: "family_presence_changed")
     assert owner.save() is True and m.reloads[-1] == "save_continue"
-    assert m.manager.layout_shown is not None
+    assert WAITING_LOAD in m.manager.look._ahead
     m.rig.drain()
     _deliver()
     _assert_a_fresh_starts_layout(m)
