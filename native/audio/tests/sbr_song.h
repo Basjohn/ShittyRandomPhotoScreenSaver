@@ -335,7 +335,7 @@ private:
         DrawnUpper now;
         if (tools_.gaps && !division_.fHigh.empty() && random_.below(6) == 0) { // the next levels cannot be told as differences to these
             before_[0] = before_[1] = {}, late_[0] = late_[1] = 0;
-            iidBefore_.clear();
+            iidBefore_.clear(), iidLost_ = true;
             return now;
         }
         now.there = true;
@@ -422,10 +422,11 @@ private:
         BitWriter out;
         const bool told = !placesTold_ || (!tools_.rare && below(5) == 0);
         out.put(told, 1);
+        bool other = false; // levels of another kind than before, or the first ones: a difference in time is one to 0
         if (told) {
             const int iid = tools_.sudden >= 0 ? tools_.sudden : below(8) ? below(6) : -1, icc = tools_.sudden >= 0 ? iid : below(4) ? below(6) : -1;
-            if (iid != iidMode_)
-                iidBefore_.clear();
+            if ((other = iid != iidMode_))
+                iidBefore_.assign(iidLost_ ? 0 : 34, 0);
             if (icc != iccMode_)
                 iccBefore_.clear();
             iidMode_ = iid, iccMode_ = icc, placesMore_ = tools_.sudden < 0 && below(3) == 0, placesTold_ = true;
@@ -451,7 +452,7 @@ private:
                 }
                 return levels;
             };
-            if (iidBefore_.empty()) {
+            if (other) {
                 free = true, code = 0, now.borders = { 1 }, wanted = { drawn() };
             } else if (free) {
                 code = code < 2 ? 1 : 3;
@@ -492,7 +493,7 @@ private:
             now.bands = kBands[iidMode_ % 3], now.most = kPlaceMost[iidMode_ >= 3];
             for (int e = 0; e < envelopes; ++e)
                 put(iidBefore_, now.bands, -now.most, now.most, wanted.empty() ? std::vector<int>() : wanted[size_t(e)], kPlaceBooks[iidMode_ >= 3]),
-                    now.iid.push_back(iidBefore_);
+                    now.iid.push_back(iidBefore_), iidLost_ = false;
         }
         for (int e = 0; iccMode_ >= 0 && e < envelopes; ++e)
             put(iccBefore_, kBands[iccMode_ % 3], 0, 7, std::vector<int>(tools_.sudden < 0 ? 0 : 34), kLikenessBooks);
@@ -778,7 +779,7 @@ private:
     int modes_[2][5] = {}; // of the filter, the last one of each band of noise, of which there are five at most
     Before before_[2];
     int iidMode_ = -1, iccMode_ = -1; // of the two sides
-    bool placesTold_ = false, placesMore_ = false;
+    bool placesTold_ = false, placesMore_ = false, iidLost_ = false;
     std::vector<int> iidBefore_, iccBefore_;
 };
 
@@ -1005,18 +1006,29 @@ inline std::vector<double> raised(const std::vector<double> &core, const std::ve
 // ---- Two sides ----
 
 // What a judge must notice: the sides changed for each other, every band's place in the next one, the levels a step further to the left,
-// and those of the packet before.
-enum class Misplaced { No, Swapped, Band, Step, Late };
+// those of the packet before, and a single level of a single packet a step off.
+enum class Misplaced { No, Swapped, Band, Step, Late, One };
 
-// Both sides out of the one channel's bands. The file tells their levels as c = 10^(steps' dB / 20), so the left one's share of the power
-// is c^2 / (1 + c^2). With that as the square of an angle's cosine, the sides are sqrt(2) times its cosine and its sine of the channel,
-// and from the end of one envelope to the end of the next the angle grows by the same amount each slot.
-inline std::vector<std::vector<double>> placed(const Slots &X, const std::vector<DrawnUpper> &packets, bool halved, Misplaced fault = Misplaced::No)
+// The left side's share of the power. The file tells a level as c = 10^(steps' dB / 20), and it is c^2 / (1 + c^2).
+inline double shareOf(const DrawnPlaces &places, int step)
 {
     static constexpr double kDecibels[] = { 0, 2, 4, 7, 10, 14, 18, 25 };
     static constexpr double kFineDecibels[] = { 0, 2, 4, 6, 8, 10, 13, 16, 19, 22, 25, 30, 35, 40, 45, 50 };
+    const double c = std::pow(10, (step < 0 ? -1 : 1) * (places.most == 15 ? kFineDecibels : kDecibels)[std::abs(step)] / 20);
+    return c * c / (1 + c * c);
+}
+
+// Both sides out of the one channel's bands. With the left one's share as the square of an angle's cosine, the sides are sqrt(2) times its
+// cosine and its sine of the channel, and from the end of one envelope to the end of the next the angle grows by the same amount each
+// slot. `straight`: the format's way instead, for it is the sides that grow by the same amounts, but only in the bands it does not cut finer.
+inline std::vector<std::vector<double>> placed(const Slots &X, const std::vector<DrawnUpper> &packets, bool halved, Misplaced fault = Misplaced::No,
+                                               bool straight = false)
+{
     Slots sides[2] = { X, X };
     std::vector<double> before; // each band's angle at the end of the last envelope
+    size_t cut = 0, one = packets.size() / 2; // the single packet: from the middle on the first that tells levels
+    while (one < packets.size() && !(packets[one].places && !packets[one].places->iid.empty()))
+        ++one;
     for (size_t p = 0; p < packets.size(); ++p) {
         const DrawnUpper &packet = packets[fault == Misplaced::Late && p > 0 ? p - 1 : p];
         std::vector<int> borders;
@@ -1026,17 +1038,16 @@ inline std::vector<std::vector<double>> placed(const Slots &X, const std::vector
             borders = { 32 }, angles = { middle };
         } else if (packet.places) {
             const DrawnPlaces &places = *packet.places;
-            borders = places.borders;
+            borders = places.borders, cut = places.bands == 34 ? 5 : 3;
             for (const std::vector<int> &iid : places.iid) {
                 angles.emplace_back();
                 for (int k = 0; k < 64; ++k) {
                     double share = 0;
                     const std::vector<int> in = placesIn(fault == Misplaced::Band ? std::max(k - 1, 0) : k, places.bands);
                     for (const int b : in) {
-                        const int step = std::min(iid[size_t(b)] + (fault == Misplaced::Step), places.most);
-                        const double dB = (step < 0 ? -1 : 1) * (places.most == 15 ? kFineDecibels : kDecibels)[std::abs(step)];
-                        const double c = std::pow(10, dB / 20);
-                        share += c * c / (1 + c * c) / double(in.size());
+                        const bool other = fault == Misplaced::Step || (fault == Misplaced::One && p == one && b == places.bands / 2);
+                        const int step = iid[size_t(b)];
+                        share += shareOf(places, !other ? step : step < places.most ? step + 1 : step - (fault == Misplaced::One)) / double(in.size());
                     }
                     angles.back().push_back(std::acos(std::sqrt(share)));
                 }
@@ -1049,9 +1060,10 @@ inline std::vector<std::vector<double>> placed(const Slots &X, const std::vector
             const std::vector<double> old = before.empty() ? now : before;
             for (int n = from; n < to; ++n)
                 for (size_t k = 0; k < 64; ++k) {
-                    const double angle = old[k] + (now[k] - old[k]) * (n - from + 1) / (to - from);
-                    sides[0][p * 32 + size_t(n)][k] *= std::sqrt(2) * std::cos(angle);
-                    sides[1][p * 32 + size_t(n)][k] *= std::sqrt(2) * std::sin(angle);
+                    const double part = double(n - from + 1) / (to - from), angle = old[k] + (now[k] - old[k]) * part;
+                    const bool grows = straight && k >= cut;
+                    sides[0][p * 32 + size_t(n)][k] *= std::sqrt(2) * (grows ? std::lerp(std::cos(old[k]), std::cos(now[k]), part) : std::cos(angle));
+                    sides[1][p * 32 + size_t(n)][k] *= std::sqrt(2) * (grows ? std::lerp(std::sin(old[k]), std::sin(now[k]), part) : std::sin(angle));
                 }
             if (e < borders.size())
                 before = now;
@@ -1060,6 +1072,80 @@ inline std::vector<std::vector<double>> placed(const Slots &X, const std::vector
     }
     if (fault == Misplaced::Swapped)
         std::swap(sides[0], sides[1]);
+    return { synthesised(sides[0], halved), synthesised(sides[1], halved) };
+}
+
+// How far the format's sides can be from ours in the lowest bands. It cuts each of them into pieces with a level of their own, where ours
+// has the mean of the shares; with 34 of them a piece may have a level of the next band. What comes out is the band times the largest
+// difference of any piece's gain from ours, a bound and no sound: the pieces add up to the band. Each is made by a filter that looks six
+// slots back and six ahead.
+inline std::vector<std::vector<double>> inPieces(const Slots &X, const std::vector<DrawnUpper> &packets, bool halved)
+{
+    const size_t slots = packets.size() * 32;
+    Slots sides[2] = { Slots(slots, std::vector<Number>(64)), Slots(slots, std::vector<Number>(64)) };
+    std::vector<std::vector<double>> most[2] = { std::vector<std::vector<double>>(slots, std::vector<double>(5)), {} };
+    most[1] = most[0];
+    std::vector<double> before; // each level's share at the end of the last envelope
+    for (size_t p = 0; p < packets.size(); ++p) {
+        if (!packets[p].places) // without a level nothing changes, and before the first one all is in the middle
+            continue;
+        DrawnPlaces places = *packets[p].places;
+        if (places.bands == 0) // no levels are told, and all goes to the middle
+            places.bands = before.empty() ? 20 : int(before.size()), places.borders = { 32 }, places.iid = { std::vector<int>(size_t(places.bands)) };
+        if (!before.empty() && before.size() != size_t(places.bands)) { // from other bands: each has what lay in the same one of the filterbank
+            std::vector<double> other(size_t(places.bands));
+            for (int k = 0; k < 64; ++k)
+                for (const int b : placesIn(k, places.bands)) {
+                    const std::vector<int> in = placesIn(k, int(before.size()));
+                    other[size_t(b)] = 0;
+                    for (const int old : in)
+                        other[size_t(b)] += before[size_t(old)] / double(in.size());
+                }
+            before = other;
+        }
+        int from = 0;
+        for (size_t e = 0; e <= places.borders.size(); ++e) {
+            const bool last = e == places.borders.size();
+            const int to = last ? 32 : places.borders[e];
+            std::vector<double> now = before;
+            if (!last)
+                now.clear(), std::transform(places.iid[e].begin(), places.iid[e].end(), std::back_inserter(now), [&](int step) { return shareOf(places, step); });
+            const std::vector<double> old = before.empty() ? now : before;
+            for (int k = 0; k < (places.bands == 34 ? 5 : 3) && !now.empty(); ++k) {
+                const std::vector<int> in = placesIn(k, places.bands);
+                std::vector<int> pieces = in;
+                for (const int beside : { k - 1, k + 1 })
+                    if (places.bands == 34 && beside >= 0)
+                        for (const int b : placesIn(beside, 34))
+                            pieces.push_back(b);
+                const auto angle = [&](const std::vector<double> &shares) {
+                    double sum = 0;
+                    for (const int b : in)
+                        sum += shares[size_t(b)] / double(in.size());
+                    return std::acos(std::sqrt(sum));
+                };
+                for (int n = from; n < to; ++n) {
+                    const double part = double(n - from + 1) / (to - from), ours = std::lerp(angle(old), angle(now), part);
+                    for (const int b : pieces)
+                        for (const int side : { 0, 1 }) {
+                            const auto gain = [&](double share) { return std::sqrt(side ? 1 - share : share); };
+                            const double off = std::lerp(gain(old[size_t(b)]), gain(now[size_t(b)]), part) - (side ? std::sin(ours) : std::cos(ours));
+                            double &here = most[side][p * 32 + size_t(n)][size_t(k)];
+                            here = std::max(here, std::sqrt(2) * std::abs(off));
+                        }
+                }
+            }
+            before = now, from = to;
+        }
+    }
+    for (int side = 0; side < 2; ++side)
+        for (size_t n = 0; n < slots; ++n)
+            for (size_t k = 0; k < 5; ++k) {
+                double off = 0;
+                for (size_t at = n < 6 ? 0 : n - 6; at < std::min(n + 7, slots); ++at)
+                    off = std::max(off, most[side][at][k]);
+                sides[side][n][k] = off * X[n][k];
+            }
     return { synthesised(sides[0], halved), synthesised(sides[1], halved) };
 }
 

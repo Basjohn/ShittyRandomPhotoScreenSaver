@@ -40,10 +40,10 @@ bool isFilled(Bits in, uint64_t end)
 
 } // namespace
 
-void SbrReader::begin(const SbrHeader *header, const SbrPlacesHeader *places)
+void SbrReader::begin(const SbrHeader *header, const SbrPlacesHeader *places, bool first)
 {
     now_ = {};
-    now_.sides.begin(places);
+    now_.sides.begin(places, first);
     if (header)
         now_.header = *header, now_.divided = now_.bands.divide(*header, rate_);
 }

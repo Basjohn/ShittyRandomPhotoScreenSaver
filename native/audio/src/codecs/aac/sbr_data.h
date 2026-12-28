@@ -35,7 +35,8 @@ public:
     // `checked`: it begins with a checksum. False: it makes no sense, or no header came yet, and nothing was taken from it.
     bool read(Bits in, uint64_t end, bool checked);
     // The packets before the next one are not there, and these are the last headers that came with one of them. Null: none.
-    void begin(const SbrHeader *header, const SbrPlacesHeader *places);
+    // `first`: it is the song's first one, and nothing is missing.
+    void begin(const SbrHeader *header, const SbrPlacesHeader *places, bool first);
     void miss(); // one packet told nothing: a difference to its levels has nothing to stand on
 
     const SbrBands &bands() const { return now_.bands; }

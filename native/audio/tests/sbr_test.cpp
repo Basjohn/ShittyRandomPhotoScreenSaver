@@ -1,8 +1,8 @@
 // The upper half of HE-AAC's sound, part by part (sbr_*.cpp), against the formulas (sbr_song.h). Real encoders' files are judged
 // by FFmpeg (judge.py).
+#include "crossed.h"
 #include "mp4.h"
 #include "player.h"
-#include "sbr_song.h"
 
 #include <fstream>
 
@@ -996,12 +996,35 @@ TEST(he_aac_the_mark_of_two_sides_can_be_crossed_out)
     WholeSong song(44100, kArrangements[0], 30, 33, { .usual = true, .second = 0 });
     described(song, Tells::Behind);
     for (const Bytes &file : { song.lower.mp4(), adts(song.lower) }) {
-        int marks = 0;
-        const Bytes other = crossedOut(file, marks);
-        CHECK_SAME(marks, 30);
-        CHECK_SAME(other.size(), file.size());
+        const Crossed other = crossedOut(file);
+        CHECK(other.marks == 30 && other.ends == 30);
+        CHECK(other.one.size() == file.size() && other.alike.size() == file.size());
         proveFile(file, song, song.sides(false), 44100);
-        proveFile(other, song, song.unpacked(false), 44100);
+        proveFile(other.one, song, song.unpacked(false), 44100);
+        proveFile(other.alike, song, song.sides(false), 44100);
+    }
+}
+
+// What the judge has to know of the two sides of an encoder's file is computed from its packets alone, by the test's own reading of them.
+TEST(he_aac_where_the_two_sides_of_a_file_lie_can_be_judged)
+{
+    for (const int sudden : { -1, 1, 5 }) { // -1: every form of it, else moments a slot long and one level in each lowest band
+        const Case what("form " + std::to_string(sudden));
+        WholeSong song(44100, kArrangements[0], 24, 35, { .usual = true, .second = 0, .sudden = sudden });
+        const Placed is = placedSides(described(song, Tells::Behind).lower.mp4());
+        CHECK(is.ours.channels == 2 && is.ours.apart <= is.ours.loudest * 0x1p-24);
+        const auto most = [&](const char *name) {
+            double all = 0;
+            for (const float one : is.sounds.at(name))
+                all = larger(all, std::abs(double(one)));
+            return all / is.ours.loudest;
+        };
+        for (const char *misplaced : { "places_one_band_later", "places_one_step_to_the_left", "places_of_the_packet_before", "one_level_of_one_packet_a_step_off" })
+            if (!(most(misplaced) > (std::string(misplaced).starts_with("one_level") ? 1e-4 : 1e-3))) // one step of one band may be small
+                fail("placed", 0, std::string(misplaced) + " is only " + std::to_string(most(misplaced) * 1e6) + "e-6 of the loudest away");
+        // Where a level is reached within a slot there is no way to it, and where the pieces of a band have one level they are no pieces.
+        CHECK(sudden < 0 ? most("straight") > 1e-3 && most("pieces") > 1e-2 : most("straight") < 1e-9 && most("pieces") < 1e-9);
+        CHECK(sudden < 0 || is.finer == (sudden == 1 ? 3 : 5));
     }
 }
 

@@ -57,9 +57,10 @@ SbrPlaces SbrPlaces::middle()
     return places;
 }
 
-void SbrPlacesReader::begin(const SbrPlacesHeader *header)
+void SbrPlacesReader::begin(const SbrPlacesHeader *header, bool first)
 {
     *this = {};
+    known_ = first;
     if (header)
         header_ = *header, told_ = true;
 }
@@ -91,7 +92,8 @@ bool SbrPlacesReader::take(Bits &in, uint64_t end, SbrPlaces &places)
         if ((in.read(1) && !readCount(header.levels, header.fine)) || (in.read(1) && !readCount(header.likenesses, other)))
             return false;
         header.more = in.read(1) != 0;
-        known_ = known_ && header.levels == header_.levels && header.fine == header_.fine; // else the levels are no numbers of a kind
+        if (header.levels != header_.levels || header.fine != header_.fine) // they are no numbers of a kind
+            std::fill(std::begin(before_), std::end(before_), int8_t(0));
         header_ = header, told_ = true;
     }
     if (!told_)

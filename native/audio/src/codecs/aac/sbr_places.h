@@ -34,8 +34,8 @@ public:
     // `in` stands where the part begins, behind the number that says what it is, and `end` is where it must have ended. What makes
     // no sense (false), or leans on something that was lost, puts all in the middle.
     bool read(Bits in, uint64_t end, SbrPlaces &places);
-    void begin(const SbrPlacesHeader *header); // as SbrReader::begin()
-    void miss() { known_ = false; }            // a packet was lost: a difference to its levels has nothing to stand on
+    void begin(const SbrPlacesHeader *header, bool first); // as SbrReader::begin()
+    void miss() { known_ = false; } // a packet was lost: a difference to its levels has nothing to stand on
 
     const SbrPlacesHeader *header() const { return told_ ? &header_ : nullptr; } // null: none came yet
 
@@ -43,8 +43,8 @@ private:
     bool take(Bits &in, uint64_t end, SbrPlaces &places);
 
     SbrPlacesHeader header_;
-    bool told_ = false, known_ = false;
-    int8_t before_[34] = {}; // the levels that a difference in time is told to
+    bool told_ = false, known_ = true;
+    int8_t before_[34] = {}; // the levels that a difference in time is told to: 0 where there were none of this kind
 };
 
 // Makes the two sides. Together they always have the power of the one channel.

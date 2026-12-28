@@ -241,7 +241,7 @@ void SbrElement::read(int64_t packet, const Bits *in, uint64_t end, bool checked
         const auto known = after(headers_, packet - 1); // not its own, which would not divide anything anew
         const auto places = after(placesHeaders_, packet - 1);
         reader_.begin(known != headers_.begin() ? &known[-1].header : nullptr,
-                      places != placesHeaders_.begin() ? &places[-1].header : nullptr);
+                      places != placesHeaders_.begin() ? &places[-1].header : nullptr, packet == 0);
         jumped_ = false;
     }
     there_ = in && reader_.read(*in, end, checked);
