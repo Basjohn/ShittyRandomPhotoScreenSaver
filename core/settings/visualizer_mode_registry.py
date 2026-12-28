@@ -905,12 +905,6 @@ def get_resolved_mode_setting_keys(mode_id: str, family: str) -> dict[str, str]:
         )
     return keys
 
-def mode_has_rainbow_controls(mode_id: str) -> bool:
-    """Return whether ``mode_id`` owns canonical per-mode Rainbow settings."""
-
-    return mode_owns_setting_family(mode_id, "rainbow")
-
-
 def mode_has_shared_bar_appearance(mode_id: str) -> bool:
     """Return whether ``mode_id`` owns canonical shared bar-appearance keys.
 

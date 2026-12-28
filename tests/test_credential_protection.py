@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from core.utils.atomic_files import atomic_write_bytes
 from core.windows import dpapi
 from core import secret_service_key as keyring
 
@@ -125,11 +126,11 @@ def test_keyring_failure_never_persists(linux, collection, monkeypatch, tmp_path
         collection.create_item = rejected
     path = tmp_path / "credential.bin"
     with pytest.raises(keyring.SecretServiceUnavailable):
-        dpapi.save_encrypted(path, sentinel.encode())
+        atomic_write_bytes(path, dpapi.encrypt_user_data(sentinel.encode()))
     assert not path.exists()
     path.write_bytes(b"existing")
     with pytest.raises(keyring.SecretServiceUnavailable):
-        dpapi.save_encrypted(path, sentinel.encode())
+        atomic_write_bytes(path, dpapi.encrypt_user_data(sentinel.encode()))
     assert path.read_bytes() == b"existing"
     assert sentinel not in caplog.text
     # The log names the reason: this module's own refusals whole, a backend's exception by its type only.
@@ -171,7 +172,8 @@ def test_production_steam_and_gmail_bootstrap_roundtrip(linux, collection, tmp_p
     assert credentials.load_credentials(credentials_path=path).api_key == payload.api_key
     assert payload.api_key not in metadata.read_text()
     gmail_path = tmp_path / "imap.bin"
-    dpapi.save_encrypted(gmail_path, json.dumps({"email": "fake@example.com", "app_password": "fake_password"}).encode(), purpose="gmail-imap")
+    gmail_path.write_bytes(dpapi.encrypt_user_data(
+        json.dumps({"email": "fake@example.com", "app_password": "fake_password"}).encode(), purpose="gmail-imap"))
     assert gmail_bootstrap._load_imap_credentials(gmail_path) == ("fake@example.com", "fake_password")
     assert list(tmp_path.glob("*.tmp")) == []
 
@@ -187,13 +189,13 @@ def test_steam_availability_uses_keyring_without_reading_secrets(linux, monkeypa
 def test_linux_atomic_save_keeps_old_payload_on_replace_failure(linux, collection, tmp_path, monkeypatch):
     from core.utils import atomic_files
     path = tmp_path / "credential.bin"
-    dpapi.save_encrypted(path, b"old")
+    atomic_write_bytes(path, dpapi.encrypt_user_data(b"old"))
     previous = path.read_bytes()
     def reject(*args):
         raise PermissionError("test-owned locked target")
     monkeypatch.setattr(atomic_files.os, "replace", reject)
     with pytest.raises(PermissionError):
-        dpapi.save_encrypted(path, b"new")
+        atomic_write_bytes(path, dpapi.encrypt_user_data(b"new"))
     assert path.read_bytes() == previous
     assert len(list(tmp_path.iterdir())) == 1
 

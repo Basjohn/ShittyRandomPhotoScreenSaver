@@ -125,9 +125,6 @@ class RSSCache:
     def count(self) -> int:
         return len(self._entries)
 
-    def existing_paths(self) -> Set[str]:
-        return {str(entry.path) for entry in self._entries}
-
     def has_url(self, image_url: str) -> bool:
         key = url_key(image_url)
         return any(entry.path.stem == key for entry in self._entries)

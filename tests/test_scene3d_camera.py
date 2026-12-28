@@ -1,6 +1,5 @@
 """The shared camera: at rest the photograph fills the view exactly; when it moves,
-the overscan zoom keeps every frame edge covered (R-63: black = 0); shake is
-deterministic and bounded. GL cases draw offscreen; no window is shown.
+the overscan zoom keeps every frame edge covered (R-63: black = 0). GL cases draw offscreen; no window is shown.
 """
 from __future__ import annotations
 
@@ -38,17 +37,6 @@ def test_overscan_is_the_least_zoom_that_covers_the_view():
         assert zoom >= 1.0 and _covered(distance, offset, tilt, aspect, zoom)
         if zoom > 1.01:
             assert not _covered(distance, offset, tilt, aspect, 1.0 + (zoom - 1.0) * 0.9)
-
-
-def test_shake_is_deterministic_bounded_and_real_time():
-    first = [lib.scene3d_camera_shake(t / 60.0, 0.01, 713) for t in range(600)]
-    assert first == [lib.scene3d_camera_shake(t / 60.0, 0.01, 713) for t in range(600)]
-    assert first != [lib.scene3d_camera_shake(t / 60.0, 0.01, 714) for t in range(600)]
-    assert max(max(abs(x), abs(y)) for x, y in first) <= 0.01
-    assert lib.scene3d_camera_shake(2.0, 0.0, 713) == (0.0, 0.0)
-    # 3-7 Hz: a 60 fps frame moves it by a fraction of its span, never a jump.
-    steps = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(first, first[1:])]
-    assert max(steps) < 0.01 * 0.8
 
 
 @pytest.fixture

@@ -84,12 +84,6 @@ class Phase(str, Enum):
     RETIRING = "retiring"
 
 
-#: Phases with a transaction in flight; its completion must name ``TakeoverState.txn``.
-TRANSACTION_PHASES = frozenset({Phase.ENTER_PENDING, Phase.ENTERING, Phase.EXITING, Phase.TRANSFER_PENDING})
-#: Resting phases: nothing in flight, the scene is coherent.
-RESTING_PHASES = frozenset({Phase.DORMANT, Phase.ORDINARY, Phase.EXPANDED})
-
-
 class Outcome(str, Enum):
     APPLIED = "applied"        # the event was admitted (it may still emit no action)
     STALE = "stale"            # wrong/retired generation, activation, display or transaction: nothing changes
@@ -1037,7 +1031,7 @@ __all__ = [
     "EditExited", "EditResolutionDeclined", "EndFullscreenEdit", "EnterCommitted", "EnterFailed", "EnterPrepared", "Event",
     "ExitCommitted", "ExitFailed", "ExitReason", "ForwardModeRequest", "GenerationReady", "GlyphPressed", "HeldModeRequest",
     "ModeActivated", "ModeCycleRequested", "ModeRejected", "ModeRequested", "Origin", "Outcome", "OwnerRetired", "PersistIntent", "Phase",
-    "RESTING_PHASES", "RejectModeRequest", "RejectTransfer", "RequestEditResolution", "RetireTakeover",
-    "RollbackTransfer", "RunEnter", "SettingsOpened", "Shutdown", "Step", "TRANSACTION_PHASES", "TakeoverState",
+    "RejectModeRequest", "RejectTransfer", "RequestEditResolution", "RetireTakeover",
+    "RollbackTransfer", "RunEnter", "SettingsOpened", "Shutdown", "Step", "TakeoverState",
     "TransferCommitted", "TransferFailed", "TransferRequested", "excursion_display", "initial_state", "reduce",
 ]

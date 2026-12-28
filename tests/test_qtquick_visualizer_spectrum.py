@@ -514,11 +514,11 @@ def test_all_registered_modes_claim_viewport_resize_capability() -> None:
 
 
 def test_spectrum_shader_separates_fill_border_and_ghost_rainbow_participation() -> None:
-    from widgets.spotify_visualizer.shaders import load_fragment_shader
+    from tests._visualizer_mode_sources import flat_shader
 
     from rendering.gl_programs.portable import block_declaration, block_layout_from_glsl
 
-    source = load_fragment_shader("spectrum")
+    source = flat_shader("spectrum")
     assert source is not None
     # The switches are members of the shader's pass block (N1.6).
     fields = block_layout_from_glsl(block_declaration(source, "SpectrumDraw")).fields

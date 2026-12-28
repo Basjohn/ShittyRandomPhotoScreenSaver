@@ -1,4 +1,4 @@
-from core.settings.defaults_snapshot_builder import build_defaults_snapshot, build_sst_defaults_document  # canonical defaults, in memory
+from core.settings.defaults_snapshot_builder import build_defaults_snapshot
 """Import-free real-admission guard: one ordinary family, one source, no hidden work."""
 from pathlib import Path
 import ast

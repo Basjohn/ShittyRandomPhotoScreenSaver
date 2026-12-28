@@ -146,10 +146,10 @@ def test_settings_seed_tops_up_small_total_without_rotating_or_replacing(tmp_pat
     web = _Web({item.images[0].url: (4000, 3000) for item in items})
     coordinator = _coordinator(tmp_path, monkeypatch, {FEED_A: FeedDocument("A", "", "rss20", items)}, web, target=5)
     coordinator.warm_cache()
-    old_paths = coordinator._cache.existing_paths()
+    old_paths = {entry.path for entry in coordinator._cache._entries}
     assert len(coordinator.seed_sync()) == max(0, 5 - cached)
     assert len(web.calls) == max(0, 5 - cached)
-    assert old_paths <= coordinator._cache.existing_paths()
+    assert old_paths <= {entry.path for entry in coordinator._cache._entries}
     assert not coordinator_module._REPLACED_THIS_PROCESS
     assert not coordinator.take_retired_paths()
     if cached >= 5:

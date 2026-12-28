@@ -342,16 +342,6 @@ def perspective_matrix(tan: tuple[float, float], near: float, far: float):
             (far + near) / (near - far), -1., 0., 0., 2. * far * near / (near - far), 0.)
 
 
-def view_matrices(spec: FramedCameraSpec, turn: float, tilt: float, aspect: float, fov_y_degrees: float,
-                  near: float, far: float, *, aperture_scale: float = 1.):
-    """(view_to_world, world_to_view) column-major mat3s, (tan x, tan y), and the GL mat4 projection."""
-    view_to_world = camera_axes(spec, turn, tilt)
-    right, up, back = view_to_world[:3], view_to_world[3:6], view_to_world[6:9]
-    world_to_view = (right[0], up[0], back[0], right[1], up[1], back[1], right[2], up[2], back[2])
-    tan = viewport_tangents(fov_y_degrees, aspect, aperture_scale, spec.fov_range)
-    return view_to_world, world_to_view, tan, perspective_matrix(tan, near, far)
-
-
 def project_point(spec: FramedCameraSpec, point, eye, turn: float, tilt: float, aspect: float,
                   fov_y_degrees: float, *, axes=None, aperture_scale: float = 1.) -> tuple[float, float, float] | None:
     """Normalized device x, y (y up) and view depth of a world point; None behind the eye."""

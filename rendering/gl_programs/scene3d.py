@@ -11,7 +11,7 @@ What an effect gets from ``SCENE3D_GLSL``:
 * ``sceneRandom`` -- integer lattice hash, identical on every GPU (R-94);
 * ``sceneRotate`` / ``sceneProject`` / ``sceneProjectAt`` / ``scenePlaneUv`` -- rigid motion and
   a resting camera at any distance; ``sceneProjectCamera`` -- a moving camera (offset, tilt,
-  zoom), with ``scene3d_camera_overscan`` and ``scene3d_camera_shake`` on the CPU;
+  zoom), with ``scene3d_camera_overscan`` on the CPU;
 * ``sceneImpulse`` -- drag-limited flight: a hard start that settles into a drift;
 * ``sceneDepartureTravel`` -- the least travel that clears the frame for good,
   so departing pieces leave by construction rather than by tuning;
@@ -1109,18 +1109,6 @@ def scene3d_camera_overscan(distance: float, offset: tuple[float, float], tilt: 
         middle = (zoom_low + zoom_high) * 0.5
         zoom_low, zoom_high = (zoom_low, middle) if covered(middle) else (middle, zoom_high)
     return zoom_high
-
-
-def scene3d_camera_shake(seconds: float, amplitude: float, seed: int) -> tuple[float, float]:
-    """A deterministic handheld shake at real-time rates (about 3-7 Hz), in world units.
-
-    Stays within ``amplitude`` on each axis; the caller scales it by its own envelope
-    (zero at rest and at both endpoints) and zooms by ``scene3d_camera_overscan``.
-    """
-    phase = [scene3d_random(index, 91, seed) * 2.0 * math.pi for index in range(4)]
-    x = 0.6 * math.sin(seconds * 23.0 + phase[0]) + 0.4 * math.sin(seconds * 41.0 + phase[1])
-    y = 0.6 * math.sin(seconds * 19.0 + phase[2]) + 0.4 * math.sin(seconds * 37.0 + phase[3])
-    return x * amplitude, y * amplitude
 
 
 # ---- Orbiting views and screen-space lines (3D Visualizers: Extruded Spectrum, Shockwave Grid) ----

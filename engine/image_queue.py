@@ -185,10 +185,6 @@ class ImageQueue:
             )
             return len(images)
     
-    def get_local_ratio(self) -> int:
-        """Get current local/RSS usage ratio."""
-        return self._local_ratio
-    
     def _should_use_local(self) -> bool:
         """
         Determine if next image should come from local pool based on ratio.

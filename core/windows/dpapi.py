@@ -199,17 +199,6 @@ def decrypt_user_data(ciphertext: bytes, *, purpose: str = "generic") -> bytes:
         raise
 
 
-def save_encrypted(path: Path, data: bytes, *, purpose: str = "generic") -> None:
-    """Encrypt before touching the destination; Linux replaces atomically (0600)."""
-    payload = encrypt_user_data(data, purpose=purpose)
-    if _PLATFORM == "win32":
-        path.write_bytes(payload)
-    else:
-        from core.utils.atomic_files import atomic_write_bytes
-        atomic_write_bytes(path, payload)
-    logger.debug("[DPAPI] Saved encrypted data to %s", path)
-
-
 def load_encrypted(path: Path, *, purpose: str = "generic") -> Optional[bytes]:
     """Read and decrypt *data* from *path*."""
     if not path.exists():

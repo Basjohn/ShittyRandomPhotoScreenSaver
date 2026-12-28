@@ -105,14 +105,17 @@ def test_every_file_is_its_python_text(monkeypatch):
 def test_every_pass_names_each_member_once_across_the_program():
     from core.visualizer_engine.waveform_native_names import CORE_MEMBERS, MEMBER_SOURCES
     from core.visualizer_engine.waveform_native_schema import SHARED_MEMBERS
-    from rendering.gl_programs.waveform_shader_files import member_name, pass_members
+    from rendering.gl_programs.waveform_shader_files import PASS_FILES, _bodies, block_members, member_name
 
-    every = [(pass_id, member, member_name(pass_id, member)) for pass_id, members in pass_members().items()
+    bodies, by_pass = _bodies(), {}
+    for _name, body, pass_id in PASS_FILES:             # the stages of one pass declare the same block
+        assert by_pass.setdefault(pass_id, block_members(bodies[body])) == block_members(bodies[body]), pass_id
+    every = [(pass_id, member, member_name(pass_id, member)) for pass_id, members in by_pass.items()
              for member in members if member not in CORE_MEMBERS]
     # A core member keeps its own name in every pass (the core fills it: the drawn target's pixels).
-    assert all(member_name(pass_id, member) == member for pass_id, members in pass_members().items()
+    assert all(member_name(pass_id, member) == member for pass_id, members in by_pass.items()
                for member in members if member in CORE_MEMBERS)
-    assert {member for members in pass_members().values() for member in members} & CORE_MEMBERS
+    assert {member for members in by_pass.values() for member in members} & CORE_MEMBERS
     own = [name for pass_id, _member, name in every if name.startswith(f"{pass_id}_")]
     assert len(own) == len(set(own))
     # A shared pass (the floor's pre-pass, the Bead's) names exactly its shared pass's members, and keeps the rest its
@@ -123,13 +126,13 @@ def test_every_pass_names_each_member_once_across_the_program():
         owner, kept = SHARED_MEMBERS.get(pass_id, (None, {member}))
         source, source_member = MEMBER_SOURCES.get((pass_id, member), (owner, member))
         assert ((pass_id, member) in MEMBER_SOURCES) == (member in kept)
-        assert name == member_name(source, source_member) and name in own and source_member in pass_members()[source]
+        assert name == member_name(source, source_member) and name in own and source_member in by_pass[source]
     assert all(member_name(pass_id, member) in own for pass_id, (_owner, kept) in SHARED_MEMBERS.items()
                for member in kept if (pass_id, member) not in MEMBER_SOURCES)
     # Every name is a field name the core admits: lower case words, at most 64 characters.
     assert all(re.fullmatch(r"[a-z0-9_]{1,64}", name) for _p, _m, name in every)
     # Negative control: without the prefix the passes' members collide (the reason for the pass files).
-    bare = [member for members in pass_members().values() for member in members]
+    bare = [member for members in by_pass.values() for member in members]
     assert len(bare) > len(set(bare))
 
 

@@ -237,7 +237,7 @@ def test_off_collects_nothing_and_starts_from_rest():
 
 
 def test_the_horizon_is_where_the_curving_ground_ends_not_the_flat_plane():
-    from rendering.gl_programs.neon_lake_basin_program import orbit_view
+    from tests._neon_view import orbit_view
 
     low = trace_horizon(orbit_view(0.0, 0.15), 2.1)
     high = trace_horizon(orbit_view(0.0, 0.5), 2.1)

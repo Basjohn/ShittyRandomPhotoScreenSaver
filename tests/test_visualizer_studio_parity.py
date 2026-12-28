@@ -17,7 +17,7 @@ from core.settings.visualizer_mode_registry import (
     get_owned_mode_setting_keys,
     get_visualizer_mode_descriptor,
     iter_visualizer_mode_descriptors,
-    mode_has_rainbow_controls,
+    mode_owns_setting_family,
 )
 from core.settings.visualizer_mode_settings import (
     Choice,
@@ -62,7 +62,7 @@ def _family_keys(mode: str) -> set[str]:
     """The shared families Settings shows on the mode's page, outside its body: Rainbow wherever the mode owns it,
     and Bar Appearance (fill / border / border opacity) on a mode that draws bars."""
     keys = set()
-    if mode_has_rainbow_controls(mode):
+    if mode_owns_setting_family(mode, "rainbow"):
         keys |= set(get_owned_mode_setting_keys(mode, "rainbow").values())
     if get_visualizer_mode_descriptor(mode).draws_bars:
         keys |= set(get_owned_mode_setting_keys(mode, "shared_bar").values())
@@ -566,7 +566,7 @@ def _ground_point(controller, uv):
     """The presented-frame pixel showing grid uv ``uv`` on the drawn ground (through the production camera)."""
     import numpy as np
     from rendering.gl_programs.heightfield import heightfield_basin
-    from rendering.gl_programs.neon_terrain_surface import surface_points
+    from tests._neon_view import surface_points
     from ui.studio.shockwave_grid_adapter import terrain_view
     values = controller.evaluation_values()
     record = values["shockwave_grid_terrain"]

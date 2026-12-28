@@ -41,10 +41,6 @@ def camera_baseline(turn: float, tilt: float, scale: float = 1., pan_x: float = 
                               SPEC.surface_ceiling if surface_bound else None, axes=axes)
 
 
-def bound_camera_eye(eye):
-    return fc.bound_eye(SPEC, eye)
-
-
 def resolve_camera_position(turn: float, tilt: float, scale: float = 1., pan_x: float = 0., pan_y: float = 0.,
                             fov_y_degrees: float = 45., position_offset=(0., 0., 0.),
                             surface_bound: bool = True, *, axes=None):

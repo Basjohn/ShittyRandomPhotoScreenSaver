@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from core.settings.defaults_snapshot_builder import build_defaults_snapshot, build_sst_defaults_document  # canonical defaults, in memory
+from core.settings.defaults_snapshot_builder import build_defaults_snapshot
 
 import importlib.util
 import pytest
@@ -11,7 +11,7 @@ from core.settings.visualizer_mode_registry import (
     get_resolved_mode_setting_keys,
     get_resolved_mode_setting_profile,
     get_technical_profile_mode,
-    mode_has_rainbow_controls,
+    mode_owns_setting_family,
     mode_has_shared_bar_appearance,
     get_visualizer_mode_descriptor,
     iter_all_visualizer_mode_descriptors,
@@ -34,7 +34,7 @@ def test_sphere_declares_only_consumed_owned_technical_controls() -> None:
     descriptor = get_visualizer_mode_descriptor("sphere")
     assert descriptor.technical_controls is True
     assert descriptor.rainbow_controls is False
-    assert mode_has_rainbow_controls("sphere") is False
+    assert mode_owns_setting_family("sphere", "rainbow") is False
     assert descriptor.shared_bar_appearance is False
     assert mode_has_shared_bar_appearance("sphere") is False
     assert get_owned_mode_setting_keys("sphere", "shared_bar") == {}

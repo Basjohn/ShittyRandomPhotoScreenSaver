@@ -35,9 +35,9 @@ def test_bubble_fragment_shader_compiles(qt_app):
         surface.destroy()
         pytest.skip(f"PyOpenGL unavailable: {exc}")
 
-    from widgets.spotify_visualizer.shaders import load_fragment_shader
+    from tests._visualizer_mode_sources import flat_shader
 
-    source = load_fragment_shader("bubble")
+    source = flat_shader("bubble")
     assert source, "bubble shader source missing"
 
     shader = gl.glCreateShader(gl.GL_FRAGMENT_SHADER)

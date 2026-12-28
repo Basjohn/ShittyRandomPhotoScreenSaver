@@ -87,15 +87,6 @@ class BasinView:
         return tuple(c / norm for c in d)
 
 
-def orbit_view(turn: float, tilt: float, field=(0.0, 0.0, 1800.0, 1000.0), *, scale: float = 1.0,
-               pan=(0.0, 0.0), fov: float = 30.0, position=(0.0, 0.0, 0.0)) -> BasinView:
-    """A view from settings-unit pose values with no terrain floor (tools and contracts)."""
-    axes = fc.camera_axes(SPEC, turn, tilt)
-    eye, _offset = fc.resolve_camera_position(SPEC, turn, tilt, scale, pan[0], pan[1], fov, position, axes=axes)
-    tan = fc.viewport_tangents(fov, field[2] / field[3], 1., SPEC.fov_range)
-    return BasinView(eye, axes[:3], axes[3:6], axes[6:9], tan, tuple(field))
-
-
 # The newest eye and what it was resolved from (the terrain record by identity, the pose and floor inputs by value).
 # The camera floor reads the terrain's cells round the eye; its inputs change only with the terrain, the brush, the
 # Terrain Reaction amounts and the camera, so a frame at rest reuses the eye instead of evaluating the floor again.
@@ -2105,7 +2096,7 @@ def neon_program(name: str, grown: bool) -> tuple[str, str, str]:
     return (name + _UNGROWN_SUFFIX, *_ungrown_sources(name))
 
 
-__all__ = ["BasinView", "basin_view", "orbit_view", "NEON_VERTEX_SOURCE", "NEON_FRAGMENT_SOURCE",
+__all__ = ["BasinView", "basin_view", "NEON_VERTEX_SOURCE", "NEON_FRAGMENT_SOURCE",
            "NEON_BASIN_VERTEX_SOURCE", "NEON_BASIN_FRAGMENT_SOURCE",
            "NEON_SKY_VERTEX_SOURCE", "NEON_SKY_FRAGMENT_SOURCE", "NEON_SKYLINE_VERTEX_SOURCE", "NEON_SKYLINE_FRAGMENT_SOURCE",
            "NEON_BLOCK", "NEON_SKYLINE_BLOCK", "NEON_SKY_BLOCK", "NEON_DEFAULTS", "NEON_HEIGHT_UNIT", "NEON_OVERLAY_UNIT",
