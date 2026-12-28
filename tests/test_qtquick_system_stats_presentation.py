@@ -1156,6 +1156,136 @@ def test_a_box_saved_before_the_gpu_row_draws_the_card_it_was_saved_as(qt_app) -
     assert logical(wide, tall, {"content_extent": [700, 500]}) == [700, 500]
 
 
+NO_ROW = {f"show_{row}": False for row in ("cpu", "gpu", "memory", "uptime", "network")}
+
+
+def _line(stats) -> QQuickItem:
+    return stats.item.findChild(QQuickItem, "systemStatsEmptyLine")
+
+
+def _bottom(stats, item) -> float:
+    return item.mapToItem(stats.item, 0.0, item.height()).y()
+
+
+@pytest.mark.qt
+def test_a_card_with_no_row_chosen_says_so_and_is_as_low_as_that(card) -> None:
+    stats = card(**NO_ROW)
+    line = _line(stats)
+    assert line.isVisible() and line.opacity() == 1.0 and line.property("text")
+    assert _bottom(stats, line) < stats.height < _bottom(stats, line) + 40.0
+    with_rows = card()
+    assert not _line(with_rows).isVisible() and with_rows.height > 2 * stats.height
+
+
+@pytest.mark.qt
+def test_the_line_waits_for_the_gpus_first_reading_and_comes_only_when_there_is_none(card, driver) -> None:
+    driver(True)
+    stats = card(**{**NO_ROW, "show_gpu": True})
+    height = stats.height
+    stats.feed(_gpu_sample("warming", None, None, None))
+    stats.fit()
+    assert not _line(stats).isVisible() and stats.height == height
+    seen = []
+
+    def low() -> bool:
+        seen.append((stats.height, _line(stats).opacity()))
+        # The row is gone before the line comes: the two never stand over each other.
+        assert not (_line(stats).isVisible() and stats.panel("Gpu").isVisible() and stats.panel("Gpu").opacity() > 0.0)
+        return stats.item.property("gpuPlace") == 0.0
+
+    stats.feed(_gpu_sample("unavailable", None, None, None))
+    stats.until(low)
+    heights = [entry[0] for entry in seen]
+    assert heights == sorted(heights, reverse=True) and any(stats.height + 20 < h < height - 20 for h in heights)
+    assert _line(stats).opacity() == 1.0
+    assert _line(stats).property("text") != _line(card(**NO_ROW)).property("text")
+
+
+@pytest.mark.qt
+def test_the_line_is_never_seen_where_the_gpu_answers(card, driver) -> None:
+    driver(True)
+    stats = card(**{**NO_ROW, "show_gpu": True})
+    height = stats.height
+    stats.feed(_gpu_sample())
+
+    def shown() -> bool:
+        assert not _line(stats).isVisible() and stats.height == height
+        return stats.panel("Gpu").opacity() == 1.0
+
+    stats.until(shown)
+
+
+@pytest.mark.qt
+def test_a_box_the_user_made_is_kept_while_the_card_is_low_and_fills_in_edit(card) -> None:
+    stats = card(**NO_ROW)
+    assert stats.model.set_content_extent(700, 600)
+    stats.item.setWidth(1050.0)
+    stats.item.setHeight(900.0)
+    stats.app.processEvents()
+    low = stats.height
+    root = stats.item.findChild(QQuickItem, "overlayAuthoredRoot")
+    assert low < 190.0 and float(stats.item.property("presentationScale")) == pytest.approx(1.5)
+    assert root.mapToItem(stats.item, 0.0, 0.0).y() == pytest.approx(0.0, abs=0.01)          # at the top of its place
+    assert float(stats.item.property("cardShadowVisualY")) == 0.0                            # and its shadow with it
+    stats.item.setProperty("customLayoutInputBlocked", True)
+    stats.until(lambda: stats.height == 600.0)
+    stats.item.setProperty("customLayoutInputBlocked", False)
+    stats.until(lambda: stats.height == low)
+
+    again = card(**{**NO_ROW, "show_cpu": True})
+    assert again.model.set_content_extent(700, 600)
+    again.fit()
+    assert again.height == 600.0
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("header", ({"y_offset": 0.3}, {"anchor": "bottom_left"}, {"width_scale": 1.6, "height_scale": 1.6}))
+def test_a_header_the_user_moved_stays_whole_on_the_low_card_and_off_the_line(card, header) -> None:
+    stats = card(**NO_ROW)
+    stats.model.set_custom_child_geometry({"header": header})
+    stats.fit()
+    frame, line = stats.item.findChild(QQuickItem, "systemStatsHeaderFrame"), _line(stats)
+    top = frame.mapToItem(stats.item, 0.0, 0.0).y()
+    assert _bottom(stats, frame) <= stats.height and _bottom(stats, line) <= stats.height
+    assert _bottom(stats, line) <= top or _bottom(stats, frame) <= line.mapToItem(stats.item, 0.0, 0.0).y()
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("held", (190, 300, 400))
+def test_a_box_too_low_for_the_one_row_chosen_still_shows_it(card, held) -> None:
+    stats = card(**{**NO_ROW, "show_memory": True})
+    assert stats.model.set_content_extent(stats.model.authoredWidth, held)
+    stats.fit()
+    row = stats.panel("Ram")
+    assert row.isVisible() and row.height() >= 58.0 and _bottom(stats, row) <= held
+
+
+@pytest.mark.qt
+def test_a_box_sized_while_nothing_was_chosen_has_its_rows_height_again(card) -> None:
+    """From the low card's own size: a corner drag stores the rectangle alone, a side drag the logical box as well."""
+    from PySide6.QtCore import QRect, QSize
+    from rendering.custom_layout_contract import (CustomLayoutEntry, denormalize_local_rect, normalize_local_rect)
+    from rendering.quick.custom_layout_hydration import entry_with_its_box
+
+    screen, low = QSize(2560, 1440), card(**NO_ROW)
+    scale, wide = 1.4, low.model.authoredWidth
+    place = QRect(40, 60, round(wide * scale), round(low.height * scale))
+
+    def read(settings, payload):
+        entry = CustomLayoutEntry(widget_id="system_stats", geometry_variant="default", size_payload=payload,
+                                  rect=normalize_local_rect(place, screen))
+        found = entry_with_its_box(entry, {"system_stats": settings}, screen)
+        return denormalize_local_rect(found.rect, screen), found.size_payload["content_extent"]
+
+    for payload in ({}, {"content_extent": [wide, low.height]}):
+        rect, box = read(NO_ROW, payload)
+        assert rect == place and box[1] == pytest.approx(low.height, abs=1.0)
+        rect, box = read({}, payload)
+        assert (rect.topLeft(), rect.width()) == (place.topLeft(), place.width())
+        assert box[1] == low.model.baseAuthoredHeight
+        assert rect.height() / box[1] == pytest.approx(scale, abs=0.02)
+
+
 @pytest.mark.qt
 def test_the_tooltip_leaves_the_number_free_and_wears_the_tooltips_colours(card) -> None:
     for settings in ({}, {"show_cpu": False, "show_memory": False, "show_uptime": False, "show_network": False}):

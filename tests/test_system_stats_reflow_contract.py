@@ -40,7 +40,9 @@ def test_system_stats_uses_shared_content_extent_reflow_contract() -> None:
     assert 'content_extent_minimum_size=(440, 190)' in block
 
     model = _text("rendering/quick/widgets/system_stats.py")
-    assert "resolved_height = max(190, min(3000, resolved_height))" in model
+    assert "LEAST_ROWS_HEIGHT = 190" in model
+    assert "least = LEAST_ROWS_HEIGHT if self.enabled_metric_count or self.gpuPlaceKept else 1" in model
+    assert "resolved_height = max(least, min(3000, resolved_height))" in model
     assert "def set_content_extent(" in model
     assert "class RetainedSystemStatsPresentation(RetainedCard[SystemStatsPresentationModel])" in model
 
@@ -48,7 +50,7 @@ def test_system_stats_uses_shared_content_extent_reflow_contract() -> None:
     assert "visibleMetricCount" in qml
     assert "metricPanelHeight" in qml
     assert "Math.max(statsRoot.rowsHeight, statsRoot.cardHeight)" in qml
-    assert "rowsHeight: systemStatsModel.baseAuthoredHeight + systemStatsModel.extraRowHeight" in qml
+    assert "rowsHeight: lowered(systemStatsModel.baseAuthoredHeight + systemStatsModel.extraRowHeight" in qml
     # Reuse the canonical shared content-root transform, never guess gesture
     # type from asynchronous outer/logical width and height snapshots.
     assert "uniformScaleTransform: true" in qml

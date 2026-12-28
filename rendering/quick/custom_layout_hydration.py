@@ -18,8 +18,9 @@ from rendering.custom_layout_contract import (
     get_screen_signature_aliases,
     get_widget_layout_variant_payload,
     load_custom_layout_map,
+    normalize_local_rect,
 )
-from rendering.custom_layout_session import normalize_geometry_variant
+from rendering.custom_layout_session import normalize_geometry_variant, normalize_viewport_extent
 from rendering.quick.widgets.host import OverlayWidgetGeometry
 from rendering.widget_descriptors import is_custom_position_selected_for_widget
 
@@ -116,17 +117,25 @@ def resolve_quick_custom_entry(
 def entry_with_its_box(entry: CustomLayoutEntry, widgets: Mapping[str, Any], screen_size: Any) -> CustomLayoutEntry:
     """``entry`` with the logical box its saved rectangle stands for, where the card's own height depends on what it
     shows (System Stats' GPU row) and the user fixed the card's size without giving it a box. The saver, Edit and
-    Arrange read the entry through here, so all three keep the saved size. Nothing is written back."""
+    Arrange read the entry through here, so all three keep the saved size. A box sized while the card had nothing to show
+    gets its rows' height again, at its scale and from its top, once a row is chosen. Nothing is written back."""
 
     payload = entry.size_payload
-    if (entry.widget_id != "system_stats" or payload.get(CONTENT_SIZED_PAYLOAD_KEY) is True
-            or payload.get("content_extent") is not None):
+    if entry.widget_id != "system_stats" or payload.get(CONTENT_SIZED_PAYLOAD_KEY) is True:
         return entry
-    from rendering.quick.widgets.system_stats import saved_box_extent
+    from rendering.quick.widgets.system_stats import height_with_rows_again, saved_box_extent
 
+    held = normalize_viewport_extent(payload.get("content_extent"))
     local = clamp_local_rect_to_bounds(denormalize_local_rect(entry.rect, screen_size), screen_size)
-    extent = saved_box_extent(widgets, float(max(1, local.width())), float(max(1, local.height())))
-    return replace(entry, size_payload={**payload, "content_extent": list(extent)})
+    extent = held or saved_box_extent(widgets, float(max(1, local.width())), float(max(1, local.height())))
+    height = height_with_rows_again(widgets, extent)
+    if height is None:
+        return entry if held else replace(entry, size_payload={**payload, "content_extent": list(extent)})
+    local.setHeight(max(1, round(local.height() * height / extent[1])))
+    local = clamp_local_rect_to_bounds(local, screen_size)
+    return replace(entry, rect=normalize_local_rect(local, screen_size),
+                   size_payload={**payload, "width": local.width(), "height": local.height(),
+                                 "content_extent": [extent[0], height]})
 
 
 def resolve_committed_visualizer_rect(entry: CustomLayoutEntry, screen_size: Any) -> Any:

@@ -129,9 +129,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
       in all light themes and give them the contrast the other themes have. Owner: the next theme round.
-- [ ] **Keyboard focus on the window's buttons cannot be seen, in any theme.** Minimise, maximise and close have no
-  `:focus` rule (`ui/settings_theme.py`). Cure: the focus edge the theme's other buttons have. Owner: the builder of the
-  readable Settings, second half.
 - [ ] <a id="clear-glass"></a>**Words in Ghost's sidebar look smeared over a bright wallpaper.** The shadow of the
   words, not of the buttons, is strong there against a pale panel. Look at the text shadows of the clear-glass themes
   over a bright desktop (`text.*` in `SETTINGS_SHADOW_STACKS`). Owner: the lead.
@@ -169,11 +166,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       (`ui/widgets/segmented_choice.py`) is one painted widget without a value for assistive tools: every quality row in
       Settings, and Guided Setup's picture fit and 3D Quality since. Cure: an accessible interface with one radio button
       per segment. Owner: the lead.
-- [ ] **A System Stats card with nothing to show is an empty card.** With CPU, memory, uptime and network off
-  and the GPU's row off too, or on where no card can be read, the header stands over an empty box of full height
-  (`SystemStatsPresentation.qml`, `rowsHeight` holds four rows whatever is shown). Older than the GPU row, which only
-  adds the second way there. Cure to choose: the page keeps the last box ticked, or the card says in one line that
-  nothing is chosen. Owner: the lead.
 - [ ] **Onboarding media disagree with their generator.** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
