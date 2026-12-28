@@ -732,7 +732,7 @@ class TestWidgetsTab:
             assert tab.clock_font_size.isEnabled() is False
             assert tab.clock_calendar_font_size.isEnabled() is False
             assert tab.clock_show_separator.isChecked() is True
-            assert tab.clock_font_combo.isEnabled() is True
+            assert tab.clock_font_family.isEnabled() is True
             assert tab._custom_resize_lock_notice_labels["clock"].isHidden() is False
         finally:
             tab.deleteLater()
@@ -974,7 +974,7 @@ class TestWidgetsTab:
             assert tab.clock_position.currentText() == str(clock_defaults["position"])
             expected_format = "24 Hour" if clock_defaults["format"] == "24h" else "12 Hour"
             assert tab.clock_format.currentText() == expected_format
-            assert tab.clock_seconds.isChecked() is bool(clock_defaults["show_seconds"])
+            assert tab.clock_show_seconds.isChecked() is bool(clock_defaults["show_seconds"])
             assert tab.clock_show_background.isChecked() is bool(clock_defaults["show_background"])
             assert tab.clock_bg_opacity.value() == round(float(clock_defaults["bg_opacity"]) * 100)
             assert tab.clock_monitor_combo.currentText() == str(clock_defaults["monitor"])
@@ -1323,7 +1323,7 @@ class TestWidgetsTab:
     def test_widgets_tab_initializes_standard_default_attrs_from_descriptor_metadata(self, qt_app, settings_manager):
         tab = WidgetsTab(settings_manager)
         try:
-            assert isinstance(tab._clock_color, QColor)
+            assert tab.clock_page.field("color").said() == list(require_canonical_default("widgets.clock.color"))
             assert tab.media_page.field("color").said() == list(require_canonical_default("widgets.media.color"))
             assert isinstance(tab._reddit_color, QColor)
             assert isinstance(tab._gmail_color, QColor)
@@ -1430,7 +1430,7 @@ def test_widget_bucket_toggles_follow_canonical_bucket_state(qt_app, settings_ma
     try:
         canonical = require_canonical_default("ui.widget_bucket_states")
         checks = (
-            (tab._clock_controls_container, "Time Content", "clock:time"),
+            (tab.clock_page.widget, "Time Content", "clock:time"),
             (tab.weather_page.widget, "Location & Layout", "weather:source_layout"),
             (tab.media_page.widget, "Provider & Layout", "media:provider_layout"),
             (tab._reddit_controls_container, "Reddit 1", "reddit:reddit1"),
@@ -1446,91 +1446,16 @@ def test_widget_bucket_toggles_follow_canonical_bucket_state(qt_app, settings_ma
         tab.deleteLater()
 
 
-def test_build_current_widgets_config_uses_live_clock_preview_fields(qt_app, settings_manager):
-    tab = WidgetsTab(settings_manager)
-    try:
-        tab.clock_enabled.setChecked(True)
-        tab.clock_analog_mode.setChecked(True)
-        tab.clock_show_tz.setChecked(True)
-        tab.clock_show_day_of_week.setChecked(True)
-        tab.clock_show_date.setChecked(True)
-        tab.clock_show_separator.setChecked(True)
-        tab.clock_separator_thickness.setValue(4)
-        tab.clock_calendar_layout.setCurrentIndex(
-            tab.clock_calendar_layout.findData("two_lines")
-        )
-        tab.clock_calendar_font_size.setValue(26)
-        tab.clock_position.setCurrentText("Bottom Left")
-        tab.clock_monitor_combo.setCurrentText("ALL")
-        tab.clock_font_size.setValue(52)
-
-        built = tab._build_current_widgets_config()["clock"]
-
-        assert built["enabled"] is True
-        assert built["display_mode"] == "analog"
-        assert built["show_timezone"] is True
-        assert built["show_day_of_week"] is True
-        assert built["show_date"] is True
-        assert built["show_separator"] is True
-        assert built["separator_thickness"] == 4
-        assert built["calendar_layout"] == "two_lines"
-        assert built["calendar_font_size"] == 26
-        assert built["position"] == "Bottom Left"
-        assert built["monitor"] == "ALL"
-        assert built["font_size"] == 52
-    finally:
-        tab.deleteLater()
-
-
-
 def test_a_save_of_the_clocks_leaves_the_faces_chosen_by_double_click(qt_app, settings_manager):
     faces = {"clock": {"serial:A": "analog", "serial:B": "digital"}, "clock2": {"serial:C": "analog"}, "clock3": {}}
     for clock, chosen in faces.items():
         settings_manager.set(f"widgets.{clock}.display_mode_overrides", chosen)
     tab = WidgetsTab(settings_manager)
     try:
-        tab.clock_seconds.setChecked(not tab.clock_seconds.isChecked())
+        tab.clock_show_seconds.setChecked(not tab.clock_show_seconds.isChecked())
         tab.clock2_enabled.setChecked(not tab.clock2_enabled.isChecked())
         tab._save_settings_now()
         assert {clock: settings_manager.get(f"widgets.{clock}.display_mode_overrides") for clock in faces} == faces
-    finally:
-        tab.deleteLater()
-
-
-def test_clock_calendar_controls_are_conditioned_and_save_canonical_keys(
-    qt_app,
-    settings_manager,
-):
-    from ui.tabs.widgets_tab_clock import save_clock_settings
-
-    tab = WidgetsTab(settings_manager)
-    try:
-        tab.clock_show_day_of_week.setChecked(False)
-        tab.clock_show_date.setChecked(False)
-        assert tab._clock_calendar_controls_container.isHidden() is True
-        assert tab.clock_show_separator.isEnabled() is False
-
-        tab.clock_show_day_of_week.setChecked(True)
-        assert tab._clock_calendar_controls_container.isHidden() is False
-        assert tab._clock_calendar_layout_row.isHidden() is True
-        assert tab.clock_show_separator.isEnabled() is True
-
-        tab.clock_show_date.setChecked(True)
-        assert tab._clock_calendar_layout_row.isHidden() is False
-        tab.clock_calendar_layout.setCurrentIndex(
-            tab.clock_calendar_layout.findData("two_lines")
-        )
-        tab.clock_calendar_font_size.setValue(31)
-        tab.clock_show_separator.setChecked(True)
-        tab.clock_separator_thickness.setValue(5)
-
-        clock, _, _ = save_clock_settings(tab)
-        assert clock["show_day_of_week"] is True
-        assert clock["show_date"] is True
-        assert clock["show_separator"] is True
-        assert clock["separator_thickness"] == 5
-        assert clock["calendar_layout"] == "two_lines"
-        assert clock["calendar_font_size"] == 31
     finally:
         tab.deleteLater()
 
@@ -1541,8 +1466,8 @@ def test_widget_bucket_state_roundtrip(qt_app, settings_manager):
     try:
         sections = {descriptor.section_id: index for index, descriptor in enumerate(tab._widget_section_descriptors)}
         tab._on_subtab_changed(sections["clock"])
-        clock_time = _find_toggle(tab._clock_controls_container, "Time Content")
-        clock_layout = _find_toggle(tab._clock_controls_container, "Layout")
+        clock_time = _find_toggle(tab.clock_page.widget, "Time Content")
+        clock_layout = _find_toggle(tab.clock_page.widget, "Layout")
         assert clock_time is not None and clock_layout is not None
         clock_time.click()
         clock_layout.click()
@@ -1577,7 +1502,7 @@ def test_widget_bucket_state_roundtrip(qt_app, settings_manager):
     reloaded = WidgetsTab(settings_manager)
     try:
         for container, text, expected in (
-            (reloaded._clock_controls_container, "Layout", False),
+            (reloaded.clock_page.widget, "Layout", False),
             (reloaded.media_page.widget, "Transport Controls", False),
             (reloaded._reddit_controls_container, "Reddit 2", True),
         ):

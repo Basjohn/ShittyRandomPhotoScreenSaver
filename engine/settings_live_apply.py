@@ -474,15 +474,9 @@ RENEWED_FAMILY_LEAVES.update({
 _CARD_SURFACE_LEAVES = frozenset({"bg_color", "bg_opacity", "border_color", "border_opacity", "color", "show_background",
                                   "surface_material"})
 _HEADER_LEAVES = frozenset({"header_border_color", "header_fill_color", "header_text_color"})
-_CLOCK_INSTANCE_LEAVES = frozenset({"display_mode", "display_mode_overrides", "format", "show_numerals", "show_seconds",
-                                    "show_timezone", "timezone"})
 _FEED_CARD_LEAVES = _CARD_SURFACE_LEAVES | {"item_limit", "preferred_height", "preferred_width", "show_images",
                                             "show_subtitle", "view_mode"}
 _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
-    "clock": _CLOCK_INSTANCE_LEAVES | {"analog_face_shadow", "calendar_font_size", "calendar_layout",
-                                       "separator_thickness", "show_date", "show_day_of_week", "show_separator"},
-    "clock2": _CLOCK_INSTANCE_LEAVES,
-    "clock3": _CLOCK_INSTANCE_LEAVES,
     "reddit": frozenset({"exit_on_click", "limit", "provider", "show_refresh_spiral", "show_separators", "subreddit"}),
     "reddit2": frozenset({"limit", "subreddit"}),
     "gmail": frozenset({

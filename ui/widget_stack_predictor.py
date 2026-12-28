@@ -493,54 +493,24 @@ def build_widget_estimates(
     """Build enabled-widget estimates from current state over canonical defaults."""
     estimates: List[WidgetEstimate] = []
 
+    # Clocks 2 and 3 look like the first one and are laid out by Edit together with it; where they stand is their own.
     clock = _resolved_widget_section(settings, defaults, "clock")
-    if bool(clock["enabled"]) and str(clock["position"]).strip().lower() != "custom":
+    if str(clock["position"]).strip().lower() != "custom":
         w, h = estimate_clock_size(
-            int(clock["font_size"]),
-            bool(clock["show_seconds"]),
-            bool(clock["show_timezone"]),
-            str(clock["display_mode"]),
-            bool(clock["show_day_of_week"]),
-            bool(clock["show_date"]),
-            str(clock["calendar_layout"]),
-            int(clock["calendar_font_size"]),
+            clock["font_size"], clock["show_seconds"], clock["show_timezone"], clock["display_mode"],
+            clock["show_day_of_week"], clock["show_date"], clock["calendar_layout"], clock["calendar_font_size"],
         )
-        estimates.append(WidgetEstimate(
-            widget_type=WidgetType.CLOCK,
-            position=str(clock["position"]),
-            monitor=str(clock["monitor"]),
-            enabled=True,
-            estimated_width=w,
-            estimated_height=h,
-        ))
-
-    # Clock 2/3 have their own persisted appearance/position state. They do not
-    # expose Clock 1's calendar extensions, so those capability-only arguments
-    # remain disabled rather than borrowing another widget's product defaults.
-    for section, widget_type in (("clock2", WidgetType.CLOCK2), ("clock3", WidgetType.CLOCK3)):
-        extra_clock = _resolved_widget_section(settings, defaults, section)
-        if not bool(extra_clock["enabled"]):
-            continue
-        if str(extra_clock["position"]).strip().lower() == "custom":
-            continue
-        w, h = estimate_clock_size(
-            int(extra_clock["font_size"]),
-            bool(extra_clock["show_seconds"]),
-            bool(extra_clock["show_timezone"]),
-            str(extra_clock["display_mode"]),
-            False,
-            False,
-            "shared_line",
-            0,
-        )
-        estimates.append(WidgetEstimate(
-            widget_type=widget_type,
-            position=str(extra_clock["position"]),
-            monitor=str(extra_clock["monitor"]),
-            enabled=True,
-            estimated_width=w,
-            estimated_height=h,
-        ))
+        for section, widget_type in (("clock", WidgetType.CLOCK), ("clock2", WidgetType.CLOCK2), ("clock3", WidgetType.CLOCK3)):
+            card = _resolved_widget_section(settings, defaults, section)
+            if card["enabled"]:
+                estimates.append(WidgetEstimate(
+                    widget_type=widget_type,
+                    position=str(card["position"]),
+                    monitor=str(card["monitor"]),
+                    enabled=True,
+                    estimated_width=w,
+                    estimated_height=h,
+                ))
 
     weather = _resolved_widget_section(settings, defaults, "weather")
     if bool(weather["enabled"]) and str(weather["position"]).strip().lower() != "custom":

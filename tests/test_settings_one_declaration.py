@@ -105,7 +105,7 @@ def test_every_key_of_a_widget_with_a_spec_is_declared_once_by_it():
 
 #: The widgets whose settings are still written by hand in five places. The list only gets shorter: whoever gives one its
 #: spec takes it out, and a new widget begins with a spec (Docs/Guides/10_WIDGET_GUIDELINES.md, "Its settings").
-BY_HAND = {"abandonment_issues", "achievement_pulse", "clock", "feeds", "friend_pulse", "gmail", "reddit", "steam",
+BY_HAND = {"abandonment_issues", "achievement_pulse", "feeds", "friend_pulse", "gmail", "reddit", "steam",
            "steam_progress"}
 #: What all widgets share, and the Visualizer, whose modes have their own specs.
 NO_WIDGET = {"custom_layout", "custom_layout_restore", "family_activation", "global", "layout_slots", "monitor_bindings",

@@ -3,12 +3,12 @@ card's reading and what the close of Settings renews all come from the one spec.
 from __future__ import annotations
 
 import pytest
-from PySide6.QtWidgets import QToolButton
+from PySide6.QtWidgets import QComboBox, QToolButton
 
 from core.media.provider_registry import iter_media_providers
 from core.settings.controls import Choice, Colour, FontFamily, Range, Slider, Text, Toggle
 from core.settings.default_contract import require_canonical_default
-from core.settings.widget_settings import MEDIA, PLACE_KEYS, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, Folded, Kept
+from core.settings.widget_settings import CLOCK, MEDIA, PLACE_KEYS, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, Folded
 from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL, get_widget_family_descriptors, get_widget_position_option_labels,
 )
@@ -16,6 +16,8 @@ from ui.tabs.spec_page import SpecPage
 from ui.tabs.widgets_tab import WidgetsTab
 
 SPECS = list(WIDGET_SETTINGS.values())
+#: Those with a page: Clocks 2 and 3 stand among the first clock's rows.
+PAGES = [spec for spec in SPECS if not any(spec in page.sections[1:] for page in SPECS)]
 ROWS = [(spec, control) for spec in SPECS for control in spec.page_controls]
 NAMES = [f"{spec.widget_id}.{control.key}" for spec, control in ROWS]
 
@@ -32,7 +34,9 @@ def _another(control, value):
         return [10, 20, 30, 40] if value != [10, 20, 30, 40] else [9, 9, 9, 9]
     if isinstance(control, Text):
         return "Lima" if value != "Lima" else "Oslo"
-    if isinstance(control, Kept):                           # the one there is: Media's player
+    if control.key == "timezone":
+        return "Asia/Tokyo" if value != "Asia/Tokyo" else "UTC"
+    if control.key == "provider":
         return next(player.provider_id for player in iter_media_providers() if player.provider_id != value)
     return control.low if value != control.low else control.high
 
@@ -86,7 +90,7 @@ def test_a_row_stores_its_one_key_and_shows_what_is_stored(tab, store, spec, con
     assert field.said() == control.admit(first, first) and page.changed == {}
 
 
-@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.widget_id)
+@pytest.mark.parametrize("spec", PAGES, ids=lambda spec: spec.widget_id)
 def test_the_rows_are_there_while_the_widget_is_on(tab, store, spec):
     page = _page(tab, spec)
     switch = getattr(tab, spec.control_attr(spec.switch.key))
@@ -192,7 +196,7 @@ def test_a_control_says_what_the_spec_says(tab, spec, control):
     elif isinstance(control, Slider):
         assert (widget.minimum(), widget.maximum(), widget.singleStep(), widget.suffix()) == (
             control.low, control.high, control.step / control.scale, control.suffix)
-    elif isinstance(control, Choice):
+    elif isinstance(control, Choice) and isinstance(widget, QComboBox):       # Clock's face is a tick
         assert [widget.itemText(row) for row in range(widget.count())] == list(control.labels or control.choices)
 
 
@@ -310,6 +314,9 @@ def test_only_what_can_move_the_line_asks_for_it(tab, spec):
         _hand(page, control, _another(control, page._fields[control.key].said()))
         assert bool(said) is (control.key in spec.stack_keys), control.key
     for key, value in (("position", CUSTOM_POSITION_OPTION_LABEL), ("position", "Top Left"), ("monitor", "3"), ("monitor", "ALL")):
+        if key not in page._fields:                         # Clock 2's position is not on the page
+            assert spec.line is not None
+            continue
         said.clear()
         page._fields[key].show(value)
         assert said, key
@@ -330,8 +337,11 @@ def test_a_key_that_changes_the_cards_size_is_named_as_one(tab, monkeypatch, spe
         return [(card.widget_type, card.estimated_width, card.estimated_height) for card in cards]
 
     small = {**plain, **{control.key: control.low for control in spec.page_controls if isinstance(control, Slider)}}
-    moving = {control.key for beside in (plain, small) for control in spec.page_controls
-              for value in ((control.low, control.high) if isinstance(control, Slider) else (_another(control, plain[control.key]),))
+    choices = {control.key: _another(control, plain[control.key]) for control in spec.page_controls if isinstance(control, Choice)}
+    none = {control.key: False for control in spec.page_controls if isinstance(control, Toggle) and control is not spec.switch}
+    moving = {control.key for beside in (plain, small, {**small, **choices}, {**plain, **choices, **none})
+              for control in spec.page_controls
+              for value in ((control.low, control.high) if isinstance(control, Slider) else (_another(control, beside[control.key]),))
               if size({**beside, control.key: value}) != size(beside)}
     assert moving == spec.stack_keys - set(PLACE_KEYS)
 
@@ -491,25 +501,29 @@ def test_medias_card_draws_what_its_page_says(tab, store, key, attr, stored):
 
 
 def _card_config(spec):
+    from rendering.quick.widgets.clock import ClockPresentationConfig
     from rendering.quick.widgets.media import MediaPresentationConfig
     from rendering.quick.widgets.weather import WeatherPresentationConfig
 
-    return {MEDIA: MediaPresentationConfig, WEATHER: WeatherPresentationConfig}[spec]
+    if spec is CLOCK:
+        return lambda values: ClockPresentationConfig.from_mapping("clock", values)
+    return {MEDIA: MediaPresentationConfig, WEATHER: WeatherPresentationConfig}[spec].from_mapping
 
 
-@pytest.mark.parametrize("spec, shared", [(MEDIA, {"controls_surface_material"}), (WEATHER, set())],   # the bar's: all cards'
-                         ids=("media", "weather"))
+@pytest.mark.parametrize("spec, shared", [(MEDIA, {"controls_surface_material"}), (WEATHER, set()), (CLOCK, set())],
+                         ids=("media", "weather", "clock"))         # the bar's surface is all cards'
 def test_each_setting_reaches_its_own_place_on_the_card_and_no_other(spec, shared):
     own = {"color": "text_color", "bg_color": "background_color", "bg_opacity": "background_opacity",
-           "mute_button_enabled": "system_mute_enabled"}
+           "mute_button_enabled": "system_mute_enabled", "format": "time_format", "timezone": "timezone_name"}
     config = _card_config(spec)
-    first, plain = spec.read({}), vars(config.from_mapping({}))
+    first, plain = spec.read({}), vars(config({}))
     moved_by: dict[str, str] = {}
     for control in (*spec.page_controls, *spec.offpage):
-        if control.key in ("enabled", "surface_material"):      # the family's switch, and the frame every card has
+        # The family's switch, the frame every card has, and the faces by display (their own test below).
+        if control.key in ("enabled", "surface_material", "display_mode_overrides"):
             continue
         value = _another(control, first[control.key])
-        now = vars(config.from_mapping({control.key: value}))
+        now = vars(config({control.key: value}))
         place = own.get(control.key, control.key.replace("spotify_volume", "app_volume"))
         assert now[place] == (tuple(value) if isinstance(control, Colour) else value), control.key
         for field in (field for field in now if now[field] != plain[field]):
@@ -590,3 +604,90 @@ def test_a_stored_margin_is_what_weathers_page_shows(tab, store):
     store.set("widgets.weather.margin", 111)
     tab.load_from_settings()
     assert tab.weather_page.field("margin").said() == 111 and tab.weather_page.changed == {}
+
+
+# Three clocks, three stored sections, one page -------------------------------------------------------------------------
+
+def _clock(widgets, widget_id, display=None):
+    from rendering.quick.widgets.clock import ClockPresentationConfig
+
+    return vars(ClockPresentationConfig.from_widgets_mapping(widget_id, widgets, display_signature=display))
+
+
+def test_a_further_clock_looks_like_the_first_and_keeps_its_own_zone_and_faces():
+    first = {control.key: _another(control, CLOCK.read({})[control.key]) for control in CLOCK.page_controls}
+    widgets = {"clock": {**first, "display_mode_overrides": {"serial:A": first["display_mode"]}},
+               "clock2": {"timezone": "UTC+3", "display_mode_overrides": {"serial:A": "analog", "serial:B": " DIGITAL ", "serial:C": 7}},
+               "clock3": "broken"}
+    shown = _clock(widgets, "clock")
+    for widget_id, zone in (("clock2", "UTC+3"), ("clock3", "local")):
+        assert _clock(widgets, widget_id) == {**shown, "widget_id": widget_id, "timezone_name": zone}
+    assert [_clock(widgets, "clock2", f"serial:{name}")["display_mode"] for name in "ABC"] == ["analog", "digital", first["display_mode"]]
+
+
+@pytest.mark.parametrize("load", (False, True))
+def test_what_clocks_page_shows_follows_the_day_the_date_and_the_face(tab, store, load):
+    page = tab.clock_page
+
+    def there(key):
+        """Whether every host of the control that a rule can hide is shown."""
+        widget = page.field(key).widget
+        return not any(host.isHidden() for host, when, _enabled in page._ruled if when and host.isAncestorOf(widget))
+
+    for day in (False, True):
+        for date in (True, False):
+            for line in (True, False):
+                for face in ("digital", "analog"):
+                    said = {"show_day_of_week": day, "show_date": date, "show_separator": line, "display_mode": face}
+                    if load:
+                        store.set_many({f"widgets.clock.{key}": value for key, value in said.items()})
+                        tab.load_from_settings()
+                    else:
+                        for key, value in said.items():
+                            page.field(key).show(value)
+                    assert there("calendar_font_size") is (day or date) and there("calendar_layout") is (day and date)
+                    assert page.field("show_separator").widget.isEnabledTo(page.widget) is (day or date)
+                    assert page.field("separator_thickness").widget.isEnabledTo(page.widget) is ((day or date) and line)
+                    assert there("show_numerals") is there("analog_face_shadow") is (face == "analog")
+
+
+def test_a_timezone_that_is_not_in_the_list_is_shown_and_kept(tab, store):
+    """The button and the setup guide store the zone the system names; the old page then stood on the default."""
+    for widget_id in ("clock", "clock3"):
+        store.set(f"widgets.{widget_id}.timezone", "Africa/Nairobi")
+        tab.load_from_settings()
+        page = getattr(tab, f"{widget_id}_page")
+        assert page.field("timezone").said() == "Africa/Nairobi" and page.changed == {}
+        assert "Africa/Nairobi" in page.field("timezone").widget.currentText()
+
+
+@pytest.mark.parametrize("found", ("Europe/Paris", "Africa/Nairobi"))
+def test_auto_detect_stores_this_computers_zone_for_the_first_clock_alone(tab, store, monkeypatch, found):
+    from PySide6.QtWidgets import QPushButton
+
+    monkeypatch.setattr("ui.tabs.clock_rows.get_local_timezone", lambda: found)
+    others = {name: store.get(f"widgets.{name}.timezone") for name in ("clock2", "clock3")}
+    next(button for button in tab.clock_page.widget.findChildren(QPushButton) if button.text() == "Auto-Detect").click()
+    tab.flush_pending_changes()
+    assert store.get("widgets.clock.timezone") == found
+    assert {name: store.get(f"widgets.{name}.timezone") for name in others} == others
+
+
+def test_a_further_clock_is_counted_where_it_stands_and_as_large_as_it_is(tab, store):
+    """Its place is its own, on no page; the old page counted it in the first clock's corner, or with a size of its own."""
+    from rendering.quick.widgets.geometry_resolver import OverlayAnchor, resolve_overlay_geometry_policy
+    from rendering.widget_descriptors import build_widget_stack_preview_config
+    from ui.widget_stack_predictor import build_widget_estimates
+
+    store.set_many({"widgets.clock.enabled": True, "widgets.clock.position": "Top Left", "widgets.clock2.enabled": True,
+                    "widgets.clock2.position": "Middle Right"})
+    tab.load_from_settings()
+    widgets = build_widget_stack_preview_config(tab)
+    cards = {card.widget_type.value: card for card in build_widget_estimates(widgets, defaults=tab._widget_defaults)}
+    assert (cards["clock"].position, cards["clock2"].position) == ("Top Left", "Middle Right")
+    assert resolve_overlay_geometry_policy("clock2", widgets).anchor is OverlayAnchor.from_setting("Middle Right")
+    assert (cards["clock"].estimated_width, cards["clock"].estimated_height) == (
+        cards["clock2"].estimated_width, cards["clock2"].estimated_height)
+    tab.clock_page.field("position").show(CUSTOM_POSITION_OPTION_LABEL)             # Edit lays them out together
+    estimates = build_widget_estimates(build_widget_stack_preview_config(tab), defaults=tab._widget_defaults)
+    assert not {"clock", "clock2"} & {card.widget_type.value for card in estimates}

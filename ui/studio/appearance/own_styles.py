@@ -58,12 +58,12 @@ def _rgba(value: Any) -> tuple[int, int, int, int] | None:
 
 
 def _sections(widgets: Mapping[str, Any]) -> Iterator[tuple[str, Mapping[str, Any], Mapping[str, Any]]]:
-    """Each widget that has a style of its own: its values and its defaults. As their renderers do, Clocks 2 and 3 look
-    like the first Clock whatever they store, and Reddit 2 takes what it does not say from Reddit 1."""
+    """Each widget that has a style of its own: its values and its defaults. Clocks 2 and 3 have none; as its renderer
+    does, Reddit 2 takes what it does not say from Reddit 1."""
     for section, stored in widgets.items():
         defaults = frozen_canonical_default(f"widgets.{section}")
         if not isinstance(stored, Mapping) or not isinstance(defaults, Mapping) or "color" not in defaults \
-                or section in ("shadows", "clock2", "clock3"):
+                or section == "shadows":
             continue
         if section == "reddit2":
             base = frozen_canonical_default("widgets.reddit")

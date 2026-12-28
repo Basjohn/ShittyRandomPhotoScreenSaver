@@ -56,6 +56,17 @@ def test_they_go_and_everything_else_stays():
     assert drop_retired_widget_leaves(current) == (current, False)
 
 
+def test_a_layout_of_the_first_format_still_resets_the_faces_of_every_clock():
+    """It could not store them; that it knew Clock 2 showed by the look which goes."""
+    then = {"enabled": True, "position": "Top Left", "display_mode": "digital"}
+    widgets = {**deepcopy(DEFAULT_SETTINGS["widgets"]), "layout_slots": {"slots": {
+        "1": {"version": 1, "widgets": {name: dict(then) for name in ("clock", "clock2")}}}}}
+    for name in ("clock", "clock2", "clock3"):
+        widgets[name]["display_mode_overrides"] = {"serial:A": "analog"}
+    loaded = apply_layout_slot(drop_retired_widget_leaves(widgets)[0], "1")
+    assert [bool(loaded[name].get("display_mode_overrides")) for name in ("clock", "clock2", "clock3")] == [False, False, True]
+
+
 @pytest.mark.parametrize("widgets", (
     {}, {"clock": None, "layout_slots": None}, {"clock": "broken", "layout_slots": {"slots": []}},
     {"layout_slots": {"slots": {"1": None, "2": {"widgets": 3}, "3": {}}}}))

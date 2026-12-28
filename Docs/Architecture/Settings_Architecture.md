@@ -76,6 +76,9 @@ The number is the one code comments cite ("settings proposal 3"). 7 was withdraw
 - **A setting of a widget with a spec** (`core/settings/widget_settings.py`): its canonical default, plus one control in
   the spec. The page, what the card reads and what the close of Settings renews come from it. A widget without one gets
   its spec first ([the order](../Tasks/DeadCode.md#widget-specs)).
+- **A page of several stored sections** (Clock): one spec for each section, and the further ones stand as rows of the
+  first (`WidgetSettings.sections`). Each shows, reads and stores its own keys alone; what one takes from another is
+  the card's to know, never a second stored copy.
 - **A new mode:** its registry descriptor and key prefixes, its defaults and spec, and its model module listed in
   `VISUALIZER_MODE_MODELS`. The slice, the memo and the store need no edit.
 - **A key the spec cannot describe:** a `KeyRule` on that mode's model, a repair a `HandRule` naming its keys. Never a

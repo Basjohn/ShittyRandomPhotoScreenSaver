@@ -3,7 +3,9 @@ of them that says something, the Media bar's surface, is said by its present key
 
 The Clock's ``shared_tick`` was read into the settings model and used by nothing; no card took these sizes (System Stats,
 Achievement Pulse and Abandonment Issues say their own height, Friend Pulse counts its rows); ``metric_capacity`` could
-only be 4. Dropped where a profile is loaded and a settings file is read, from the cards of now and from every stored
+only be 4. Clocks 2 and 3 stored a look of their own and were drawn with the first clock's; Weather's ``detail_icon_size``
+stood at 16, no page, Edit or layout ever wrote another, and the card draws 30 at least. Dropped where a profile is loaded
+and a settings file is read, from the cards of now and from every stored
 layout, so that no layout brings one back and the close of Settings never meets one.
 
 Media's ``controls_surface_material`` stood in for ``global.media_controls_surface_mode`` while that was absent. A layout
@@ -19,13 +21,20 @@ from core.settings.surface_materials import INHERIT, NORMAL, card_surface_materi
 
 _BAR_SURFACE_THEN, _BAR_SURFACE = "controls_surface_material", "media_controls_surface_mode"
 
+#: Clocks 2 and 3 are drawn with the first clock's.
+_FIRST_CLOCKS = frozenset({"color", "display_mode", "font_family", "font_size", "format", "show_numerals", "show_seconds",
+                           "show_timezone"})
+
 RETIRED_WIDGET_LEAVES: Mapping[str, frozenset[str]] = MappingProxyType({
     "clock": frozenset({"shared_tick"}),
+    "clock2": _FIRST_CLOCKS,
+    "clock3": _FIRST_CLOCKS,
     "abandonment_issues": frozenset({"preferred_width", "preferred_height"}),
     "achievement_pulse": frozenset({"preferred_width", "preferred_height"}),
     "friend_pulse": frozenset({"preferred_height"}),
     "media": frozenset({_BAR_SURFACE_THEN}),
     "system_stats": frozenset({"metric_capacity", "preferred_height"}),
+    "weather": frozenset({"detail_icon_size"}),
 })
 
 
