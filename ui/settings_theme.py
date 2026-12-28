@@ -207,6 +207,7 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     font-weight: 500;
                     font-size: 14px;
                     border: 1.25px solid %(button_border)s;
+                    outline: none;  /* ui/widgets/keyboard_focus.py says where the keyboard stands */
                 }
 
                 QPushButton:hover {

@@ -120,7 +120,7 @@ class _RatioNotchBar(QWidget):
         if self.isEnabled():
             color = self.palette().color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text)
         else:
-            color = QColor(*get_active_settings_theme().derived_color("sources.ratio.off_border").as_tuple())
+            color = QColor(*get_active_settings_theme().derived_color("panel.off_line").as_tuple())
         pen = QPen(color)
         pen.setWidth(2)
         painter.setPen(pen)
@@ -734,7 +734,7 @@ class SourcesTab(QWidget):
         for figure in (self.local_ratio_label, self.rss_ratio_label):
             figure.setEnabled(both_available)
             shared_styles.apply_shared_label_style(
-                figure, "SOURCE_RATIO_FIGURE_STYLE" if both_available else "SOURCE_RATIO_OFF_FIGURE_STYLE")
+                figure, "FORM_ROW_LABEL_STYLE" if both_available else "SOURCE_RATIO_OFF_FIGURE_STYLE")
         # Closed buckets still say what is configured (same wording as Guided Setup).
         self.folders_toggle.setText(f"Folders  ·  {len(folders)}" if has_folders else "Folders")
         self.feeds_toggle.setText(

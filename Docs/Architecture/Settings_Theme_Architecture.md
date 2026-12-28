@@ -93,8 +93,24 @@ the change accepted. Preserve the existing capture/display holds.
 
 **What is chosen stands out by its fill.** The sidebar's page and the pill of the open page differ from their neighbours
 by about 0.1 (light themes) to 0.14 and more in Oklab, in the theme's own hue, and the chosen row of an open list is the
-row its menus use; text on them keeps 4.5:1. The shipped pairs were lifted to this on 22 Dec; a theme's own choice is
-not checked.
+row its menus use; text on them keeps 4.5:1. Clear glass takes much of that away again, so the shipped themes are judged
+over a white, a black and a coloured desktop, where 0.08 is the least (`choice_faults` in `tools/ship_theme.py`; a
+user's own theme is not checked). Somewhere between white and black lies a grey over which a clear fill has its
+neighbours' lightness; there the bolder name says it, and the sidebar gets no mark for that (lead, 28 Dec). The tabs of
+the window that picks the wallpaper pools are the same pills (`navigation.subtab.*`): no control may show what is chosen
+in the colour of what is pointed at. The dots of spin boxes and drop-downs hold 3:1 at rest, pointed at and pressed, on
+every fill their field has then, in a user's own theme too: the projection sees to it (`_readable_steppers`).
+
+**Where the keyboard stands** (`ui/widgets/keyboard_focus.py`). The push buttons of a page, of the sidebar and of a
+popup, and the heads that fold, get the edge the window's buttons have, inside their own border, as one overlay for each
+window that goes with the focus. It comes only with a key: a click, a window that opens or comes back, and a focus that
+Qt passes on because a button was switched off or hidden (which Qt also calls a Tab) show none, so it asks what the user
+did last on that window and never Qt's reason. The buttons keep their focus policy, because a click on one ends the
+typing beside it. Its colour is the theme's `control.mode.checked_border`, held at 3:1 on every fill such a button has,
+at rest and chosen (`FOCUS_GROUNDS`, `SettingsThemeSpec.focus_edge`); where none can hold it, a tight shadow carries the
+edge as it does the window's buttons. It is the only line that says so: Settings' style sheet switches Qt's own box off
+(`outline: none`), so a new kind of window of Settings needs `show_keyboard_focus`. A slider's handle gets the look of
+the one moved last. Switches, segmented choices and the window's buttons draw their own.
 
 Shared combo/spin controls own row alignment. User-data combos use `StyledComboBox.use_bounded_width` and `widen_popup`
 for a bounded resting control and a screen-capped list that can show longer entries; models filled later must follow
@@ -239,7 +255,8 @@ darker than what they fall on (`shadow_faults`: 6 steps of L* or more, 5 under a
 own panels, 1.5 behind words, over a middle grey and a dark desktop, the weaker counting; a panel too dark for that is
 lifted in its own hue, as eight near-black themes were on 26 Dec; and on a page that lets more than half of the desktop
 through, no hard shadow over 18 steps on a bright desktop, which there sets the strength; which shadow falls on which
-surface is `SETTINGS_SHADOW_STACKS` in `ui/settings_surface_composition.py`). To take a theme out, delete its file. The
+surface is `SETTINGS_SHADOW_STACKS` in `ui/settings_surface_composition.py`), and what is chosen or pointed at told
+clearly from the rest (`choice_faults`). To take a theme out, delete its file. The
 pack includes genuinely light/white-adjacent and silver/metal themes; the folder owns membership and count.
 
 **Materials and light themes (operator, 8 Nov 2026).** A theme's material is the window's base, not decoration under an
@@ -646,10 +663,11 @@ place they stand in, computed when first asked for; `shared_styles.show_status` 
   is the largest of whole pixels inside its button: a style sheet's began on half a pixel at 150 % and bled at its
   corners. Keyboard focus is an edge inside the button, in the colour of the theme's choices and switches; only Tab
   gives it, and a Settings that opens has the focus on the window itself.
-- *Usage Ratio on the Sources page* (`sources.ratio.*`, `_ratio_frame`). Its two figures hold 4.5:1 on the frame's own
-  fill, on and off. Off, the frame's fill keeps within `RATIO_OFF_STEP` of the one it has while on and its edge steps
-  back like a switched-off field's: many themes give "off" their accent, which was the loudest thing on the page. The
-  slider and its notches take that edge, and a line under the frame says what it needs.
+- *Usage Ratio on the Sources page* is a panel like the group boxes, with their fill, edge, corner, cast and relief
+  (operator, 28 Dec: it was a solid slab in colours of its own, `sources.ratio.*`, which nothing draws any more). A
+  panel stays as it is while what stands in it is off: the figures are its own words, dimmed (`@panel.off_text`), slider
+  and notches its edge, brought near to its fill (`@panel.off_line`), and a line under it says what it needs. A new box
+  on a page takes `SUBSECTION_DIVIDER_STYLE` and `attach_cast_shadow(panel=True)`, never colours of its own.
 
 <a id="words-over-clear-glass"></a>
 **Words over clear glass** (operator, 28 Dec: "keep it with material"). Glass and Acrylic themes that let a bright

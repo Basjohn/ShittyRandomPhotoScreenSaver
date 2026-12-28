@@ -1,4 +1,5 @@
-"""The window's buttons are seen over any desktop, and Usage Ratio's figures are read on and off, in every shipped theme.
+"""The window's buttons are seen over any desktop, and Usage Ratio is a panel whose figures are read on and off, in every
+shipped theme.
 
 White strokes on clear glass vanished over a bright wallpaper, and a switched-off Usage Ratio stood in the theme's accent
 with words of 2.2 to 1 on it. No colour is named: every expectation derives from the theme.
@@ -12,7 +13,7 @@ from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QEnterEvent, QImage, QPainter
 
 from ui.settings_surface_composition import (
-    RATIO_OFF_STEP, TITLEBAR_STROKE_FLOOR, _CONTENT, _SHELL, _surface,
+    DISABLED_TEXT_FLOOR, QUIET_WORDS_SHARE, TITLEBAR_STROKE_FLOOR, _SHELL, _SUBSECTION, _surface,
 )
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, Rgba
 from ui.theme_semantics import composite_over, contrast_ratio, relative_luminance
@@ -282,15 +283,33 @@ def test_both_kinds_of_theme_are_shipped():
 
 
 @pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
-def test_usage_ratios_figures_are_read_on_and_off_and_off_looks_off(theme):
-    on, off = theme.color("sources.ratio.surface"), theme.derived_color("sources.ratio.off_surface")
-    words = _worst(theme, _CONTENT, theme.derived_color("sources.ratio.text"), on)
-    quiet = _worst(theme, _CONTENT, theme.derived_color("sources.ratio.off_text"), off)
-    assert words >= 4.5 - ROUNDING and quiet >= 4.5 - ROUNDING
-    assert quiet < words
-    solid = [Rgba(color.r, color.g, color.b) for color in (off, on, theme.derived_color("sources.ratio.off_border"))]
-    assert contrast_ratio(solid[0], solid[1]) <= RATIO_OFF_STEP + ROUNDING          # no accent slab
-    assert contrast_ratio(solid[2], solid[0]) < 2.0                                 # and no bright edge
+def test_what_is_off_on_a_panel_is_read_and_quieter_than_what_is_on(theme):
+    words, quiet = (_worst(theme, _SUBSECTION, ink) for ink in (theme.color("text.primary"), theme.derived_color("panel.off_text")))
+    assert min(DISABLED_TEXT_FLOOR, words * QUIET_WORDS_SHARE) - ROUNDING <= quiet <= words * .9
+    fill = Rgba(*theme.color("panel.subsection.surface").as_tuple()[:3])
+    assert contrast_ratio(theme.derived_color("panel.off_line"), fill) < 2.0                    # and no bright slider
+
+
+def test_usage_ratio_is_a_panel_like_the_group_boxes(qt_app, settings_manager):
+    """It was a solid slab in colours of its own among panels that let the material through (operator, 28 Dec)."""
+    from PySide6.QtWidgets import QGroupBox, QVBoxLayout, QWidget
+    from ui.tabs import shared_styles
+    from ui.tabs.sources_tab import SourcesTab
+    from ui.widgets.control_shadow import GROUP_FRAME_SHADOW, apply_shadows_to_existing
+
+    tab, box = SourcesTab(settings_manager), QGroupBox("One")
+    try:
+        shared_styles.style_group_box(box)
+        QVBoxLayout(host := QWidget()).addWidget(box)
+        for root in (tab, host):
+            apply_shadows_to_existing(root)
+        frame = tab.ratio_frame
+        assert shared_styles.SUBSECTION_DIVIDER_STYLE in frame.styleSheet() and shared_styles.SUBSECTION_DIVIDER_STYLE in box.styleSheet()
+        ours, theirs = frame._settings_cast_shadow_helper, box._settings_cast_shadow_helper
+        assert ours.panel and theirs.panel and ours.radius == theirs.radius and ours.config == theirs.config == GROUP_FRAME_SHADOW
+    finally:
+        tab.deleteLater()
+        host.deleteLater()
 
 
 def test_the_page_draws_them_and_says_why_it_is_off(qt_app, settings_manager):
@@ -307,12 +326,11 @@ def test_the_page_draws_them_and_says_why_it_is_off(qt_app, settings_manager):
         for folders in (["C:/Wallpapers"], [], ["C:/Wallpapers"]):
             settings_manager.set("sources.folders", folders)
             tab._load_sources()
-            ink = render_qss_color(theme.derived_color("sources.ratio.text" if folders else "sources.ratio.off_text"))
+            ink = render_qss_color(theme.color("text.primary") if folders else theme.derived_color("panel.off_text"))
             for figure in (tab.local_ratio_label, tab.rss_ratio_label):
                 assert f"color: {ink};" in figure.styleSheet()
-            fill = render_qss_color(
-                theme.color("sources.ratio.surface") if folders else theme.derived_color("sources.ratio.off_surface"))
-            assert fill in tab.ratio_frame.styleSheet()
+            quiet = render_qss_color(theme.derived_color("panel.off_line"))
+            assert (quiet in tab.ratio_frame.styleSheet()) is not bool(folders)
             assert tab.ratio_slider.isEnabled() is bool(folders)
             assert tab.ratio_reason.isHidden() is bool(folders)
     finally:
