@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QEnterEvent, QImage, QPainter
 
 from ui.settings_surface_composition import (
@@ -168,9 +168,9 @@ def test_the_strokes_stand_in_the_middle_of_their_button(qt_app, in_theme, dots)
     in_theme(_clear_and_solid()[1])
     for kind in KINDS:
         image = _shot(kind, dots)
-        left, top, right, bottom = _box(image, lambda colour: colour.alpha() > 127)
+        left, top, right, bottom = _box(image, lambda colour: colour.alpha() > 127 and colour.lightness() > 127)
         assert abs(left - (image.width() - 1 - right)) <= 1 and abs(top - (image.height() - 1 - bottom)) <= 1, kind
-        assert right - left >= 8 * dots
+        assert right - left >= 10 * dots
 
 
 @pytest.mark.parametrize("clear", [True, False])
@@ -180,10 +180,20 @@ def test_a_tight_shadow_carries_the_strokes_only_where_the_glass_is_clear(qt_app
         image = _shot(kind)
         dark = [(x, y) for y in range(image.height()) for x in range(image.width())
                 if image.pixelColor(x, y).alpha() and image.pixelColor(x, y).lightness() < 60]
-        assert bool(dark) is clear
-        if clear:
-            middle = image.width() // 2, image.height() // 2
-            assert max(abs(x - middle[0]) for x, _ in dark) <= 12 and max(abs(y - middle[1]) for _, y in dark) <= 12
+        left, top, _right, _bottom = _box(image, lambda colour: colour.alpha() > 127 and colour.lightness() > 127)
+        # The title's cast falls to the lower right; the tight one lies all around.
+        assert dark and bool([1 for x, y in dark if y < top]) is clear and bool([1 for x, y in dark if x < left]) is clear
+        middle = image.width() // 2, image.height() // 2
+        assert max(abs(x - middle[0]) for x, _ in dark) <= 13 and max(abs(y - middle[1]) for _, y in dark) <= 13
+
+
+def test_on_the_studios_solid_bar_the_strokes_cast_nothing(qt_app, in_theme):
+    for theme in _clear_and_solid():
+        in_theme(theme)
+        for kind in KINDS:
+            image = _shot(kind, on_glass=False)
+            assert not [1 for y in range(image.height()) for x in range(image.width())
+                        if image.pixelColor(x, y).alpha() and image.pixelColor(x, y).lightness() < 60]
 
 
 @pytest.mark.parametrize("clear", [True, False])
@@ -224,6 +234,30 @@ def test_the_buttons_answer_the_pointer_the_keyboard_and_a_screen_reader(qt_app,
         assert drawn[-1] == ("maximize", {"restores"}) and bar.maximize_btn.accessibleName() == "Restore"
     finally:
         bar.deleteLater()
+
+
+def test_the_buttons_stand_in_line_with_the_title_and_the_page(qt_app, settings_manager):
+    """The operator, 28 Dec: "weak and misplaced"."""
+    from PySide6.QtGui import QFontMetrics
+    from ui.settings_dialog import SettingsDialog
+
+    settings_manager.set("sources.folders", ["C:/Wallpapers"])
+    dialog = SettingsDialog(settings_manager)
+    try:
+        dialog.show()
+        QCoreApplication.processEvents()
+        bar, title = dialog.title_bar, dialog.title_bar.title_label
+        words = title.contentsRect()
+        metrics = QFontMetrics(title.font())
+        baseline = words.top() + (words.height() - metrics.height()) / 2 + metrics.ascent()
+        capitals = title.mapTo(dialog, QPoint(0, 0)).y() + baseline - metrics.capHeight() / 2
+        for button in (bar.minimize_btn, bar.maximize_btn, bar.close_btn):
+            assert abs(button.mapTo(dialog, QPoint(0, 0)).y() + button.height() / 2 - capitals) <= 1
+        page = dialog.content_stack
+        assert bar.close_btn.mapTo(dialog, QPoint(40, 0)).x() == page.mapTo(dialog, QPoint(page.width(), 0)).x()
+    finally:
+        dialog.close()
+        dialog.deleteLater()
 
 
 def test_settings_opens_with_no_window_button_in_focus(qt_app, settings_manager):

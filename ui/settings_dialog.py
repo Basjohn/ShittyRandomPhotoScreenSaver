@@ -184,14 +184,18 @@ class CustomTitleBar(QWidget):
         # Layout
         layout.addWidget(self.title_label)
         layout.addStretch()
-        layout.addWidget(self.minimize_btn)
-        layout.addWidget(self.maximize_btn)
-        layout.addWidget(self.close_btn)
+        # In the middle of the title's capitals, which stand a pixel below the bar's own.
+        self._buttons = QHBoxLayout()
+        self._buttons.setContentsMargins(0, 2, 0, 0)
+        self._buttons.setSpacing(layout.spacing())
+        for button in (self.minimize_btn, self.maximize_btn, self.close_btn):
+            self._buttons.addWidget(button)
+        layout.addLayout(self._buttons)
 
     def add_status(self, widget: QWidget) -> None:
         """Into the free room left of the window's buttons, which stay where they are."""
         layout = self.layout()
-        layout.insertWidget(layout.indexOf(self.minimize_btn), widget, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.insertWidget(layout.indexOf(self._buttons), widget, 0, Qt.AlignmentFlag.AlignVCenter)
 
     def mousePressEvent(self, event):
         """Handle mouse press for window dragging."""
@@ -1128,7 +1132,7 @@ class SettingsDialog(QDialog):
             title_layout.setContentsMargins(
                 0,
                 margins.top(),
-                margins.right(),
+                margins.right() + 2,            # the last button ends where the page below it does
                 margins.bottom(),
             )
         main_layout.addWidget(self.title_bar)

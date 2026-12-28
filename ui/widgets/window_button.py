@@ -4,7 +4,8 @@ the pointer.
 The strokes are drawn, not written: a font sets "−", "□" and "×" each at its own height, so none stood in the middle.
 The box is drawn too, on whole device pixels: a style sheet's began on half a pixel at 150 % and bled past its corners.
 It is filled with the theme's own title bar colours and wears the relief of the theme's material (``RELIEF``), over the
-window's blurred glass. Where the glass is too clear for the strokes a tight shadow lies around them
+window's blurred glass. They have the title's
+weight and its cast shadow; where the glass is too clear for them a tight one lies around them instead
 (``titlebar.button.halo``)."""
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import math
 from dataclasses import dataclass
 from functools import lru_cache
 
-from PySide6.QtCore import QPoint, QRectF, Qt
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QTransform
 from PySide6.QtWidgets import QPushButton, QWidget
 
@@ -20,8 +21,9 @@ from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme_runtime import get_active_settings_theme
 
 _NAMES = {"minimize": "Minimise", "maximize": "Maximise", "close": "Close"}
-_GLYPH = 10.0                   # its side, and the strokes' width, in logical pixels
-_STROKE = 1.7
+_GLYPH = 12.0                   # its side, and the strokes' width, in logical pixels: the weight of the title's letters
+_STROKE = 2.6
+_SHADOW = .6                    # the title's own cast, this much of its way: the strokes are that much smaller
 _FOCUS, _FOCUS_INSET = 2.0, 3.0      # the edge of keyboard focus: far enough inside that its shadow is not cut off
 #: (how far it reaches past a stroke, how much of the shadow's colour), from the outside in.
 HALO_RINGS = ((3.4, .07), (2.6, .10), (1.8, .14), (1.1, .18), (.5, .20))
@@ -142,8 +144,10 @@ def fill_role(kind: str, *, over: bool, pressed: bool) -> str:
 
 
 def paint_window_button(painter: QPainter, width: float, height: float, kind: str, *, over: bool = False,
-                        pressed: bool = False, focused: bool = False, restores: bool = False) -> None:
-    """The whole button, from (0, 0) of ``painter``, in the active theme."""
+                        pressed: bool = False, focused: bool = False, restores: bool = False,
+                        on_glass: bool = True) -> None:
+    """The whole button, from (0, 0) of ``painter``, in the active theme. ``on_glass``: the bar lets the desktop through and
+    its title casts a shadow, as in Settings; the Studio's is solid and flat, and so are the strokes on it."""
     theme = get_active_settings_theme()
 
     def look(part: str) -> QColor:
@@ -159,6 +163,8 @@ def paint_window_button(painter: QPainter, width: float, height: float, kind: st
     high = math.floor(logical.dy() + height * dots + .01) - y
     painter.setWorldTransform(QTransform.fromScale(1 / dots, 1 / dots).translate(-logical.dx(), -logical.dy()), True)
     fill, halo = theme.color(fill_role(kind, over=over, pressed=pressed)).as_tuple(), look("halo")
+    if not on_glass:
+        halo.setAlpha(0)
     if fill[3]:
         painter.drawImage(QPoint(x, y), material_box(wide, high, settings_corner_radius(4, 10) * dots, fill,
                                                      theme.backdrop.mode, pressed))
@@ -170,7 +176,12 @@ def paint_window_button(painter: QPainter, width: float, height: float, kind: st
     if kind == "minimize":
         top = y + (high - stroke) // 2 - (outer - stroke) / 2
     box = QRectF(left, top, outer, outer).adjusted(stroke / 2, stroke / 2, -stroke / 2, -stroke / 2)
-    _strokes(painter, glyph_path(kind, box, restores=restores, step=round(3 * dots)), stroke, dots, look("text"), halo)
+    strokes = glyph_path(kind, box, restores=restores, step=round(4 * dots))
+    if on_glass and not halo.alpha():
+        cast = theme.shadow("text.title")
+        offset = QPointF(round(cast.offset_x * _SHADOW * dots), round(cast.offset_y * _SHADOW * dots))
+        _strokes(painter, strokes.translated(offset), stroke, dots, QColor(*cast.color.as_tuple()), halo)
+    _strokes(painter, strokes, stroke, dots, look("text"), halo)
     if focused:
         line = round(_FOCUS * dots)
         inset = round(_FOCUS_INSET * dots) + line / 2
