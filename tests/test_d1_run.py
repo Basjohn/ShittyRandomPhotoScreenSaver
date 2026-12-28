@@ -184,6 +184,7 @@ def test_the_plan_refuses_late_steps_hidden_desktop_grabs_and_unknown_settings()
 
     plan("--step", "15:grab:a", "--crop", "left-mid", "--setting", "widgets.global.card_border_width_px=5")
     for argv in (["--step", "18:grab:a"], ["--hidden", "--step", "5:screen:a"], ["--crop", "left-mid"],
+                 ["--hidden", "--step", "5:settings:open"],
                  ["--setting", "widgets.global.no_such_key=1"],
                  ["--mode", "devcurve", "--setting", "widgets.spotify_visualizer.devcurve_base_level=0.5"]):
         with pytest.raises(d1_run.Refusal):

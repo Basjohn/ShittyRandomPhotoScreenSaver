@@ -5,14 +5,13 @@ The logical tick no longer integrates the free chains, marine snow and specks. E
 the particles': each the stream's speed times its Reactivity), each family's signed drift amount, the cloud counts and
 the field basis) and keeps the last ``STEP_HISTORY`` of them. The float64 work the GPU must not do is done here,
 once per step: the field's growing phase arguments reduced mod 2 pi and the clouds' travel split into a float pair
-(fields of the step), and each free chain's knot decision (``KnotDecisions``: the reference's own ``KnotClock``), kept beside
+(fields of the step), and each free chain's knot decision (``KnotDecisions``, by the ``KnotClock``), kept beside
 the steps as ``knots`` (``chain_rows`` ``KNOT_DECISION`` records per step). Each active family carries an immutable
 ``DriftFamily`` descriptor: its stable seeded geometry, which changes only when its geometry is edited (a new
 ``revision`` that continues from the previous one) or grows. The renderer applies every step it has not applied,
 in order, to persistent per-mote state (``rendering/quick/visualizer/implementations/extruded_bubble_drift_solver``);
-nothing is read back. ``MaterialDriftReference`` integrates the same log on the CPU with the original
-``MaterialPaths`` / ``ProceduralOffsets`` and packs the payloads the renderer reads: the reference the GPU solver
-is checked against.
+nothing is read back. ``tests/_extruded_bubble_drift_reference.py`` integrates the same log on the CPU, in float64: what
+the GPU solver is checked against.
 """
 from __future__ import annotations
 
@@ -246,52 +245,6 @@ def newest_knots(steps: bytes, knots: bytes) -> tuple[bytes, bytes]:
     return newest, (knots[len(knots) - rows * KNOT_DECISION_BYTES:] if rows else b"")
 
 
-class MaterialDriftReference:
-    """CPU reference for the GPU drift solver: integrates the published log with the original
-    ``MaterialPaths`` / ``ProceduralOffsets`` and packs the payloads (chain rows, snow, specks) the renderer
-    reads. Consumes snapshots in order, applying each step once, exactly as the solver does."""
-
-    def __init__(self) -> None:
-        self.serial = 0
-        self._state: dict[str, tuple] = {}   # name -> (revision, integrator, its descriptor)
-        self.payload: dict[str, bytes] = {}
-
-    def apply(self, families, steps: bytes) -> dict[str, bytes]:
-        from widgets.spotify_visualizer.extruded_bubble_material_paths import MaterialPaths, ProceduralOffsets
-        rows = unpack_steps(steps)
-        live = {f.family: f for f in families}
-        for name in tuple(self._state):
-            if name not in live:
-                del self._state[name]
-                self.payload.pop(name, None)
-        for record in rows:
-            serial = int(record[STEP_INDEX["serial"]])
-            if serial <= self.serial:
-                continue
-            self.serial = serial
-            for name, family in live.items():
-                revision, paths, applied = self._state.get(name, (0, None, None))
-                if serial < family.first_serial:
-                    # A step of the revision this one continues from, not yet applied: on the old geometry.
-                    if paths is not None and revision == family.rebase_from:
-                        self.payload[name] = _reference_step(name, applied, paths, record)
-                    continue
-                if paths is None or (revision != family.revision and family.rebase_from != revision):
-                    paths = MaterialPaths() if name == "chains" else ProceduralOffsets()
-                self._state[name] = (family.revision, paths, family)
-                self.payload[name] = _reference_step(name, family, paths, record)
-        return {name: self.payload[name] for name in FAMILIES if name in self.payload and name in live}
-
-
-def _field(record) -> dict:
-    r = STEP_INDEX
-    return dict(kind=DRIFT_DIRECTIONS[int(record[r["kind"]])], phase=float(record[r["phase"]]),
-                direction=tuple(float(v) for v in record[r["direction_x"]:r["direction_z"] + 1]),
-                across=tuple(float(v) for v in record[r["across_x"]:r["across_z"] + 1]),
-                depth_axis=tuple(float(v) for v in record[r["depth_x"]:r["depth_z"] + 1]),
-                origin=tuple(float(v) for v in record[r["origin_x"]:r["origin_z"] + 1]))
-
-
 # One chain's knot decision for one step, as the GPU solver reads it: the shift after the step (float32, in
 # [0, 1/(PATH_NODES-3))), the phase offset after the step (float32) and how many knots the row moves (int32).
 KNOT_DECISION = np.dtype([("shift", "<f4"), ("phase_offset", "<f4"), ("moved", "<i4")])
@@ -299,10 +252,9 @@ KNOT_DECISION_BYTES = KNOT_DECISION.itemsize
 
 
 class KnotDecisions:
-    """The free chains' knot clock on the logical side: the reference's own ``KnotClock`` arithmetic, in float64,
-    run once per step over the same inputs ``MaterialPaths`` reads (``chain_inputs``). ``step`` returns the step's
+    """The free chains' ``KnotClock``, in float64, run once per step (``chain_inputs``). ``step`` returns the step's
     ``chain_rows`` decisions as ``KNOT_DECISION`` records; before any history has begun (no time or no drift yet)
-    every row holds still with no shift, as the reference does."""
+    every row holds still with no shift."""
 
     def __init__(self) -> None:
         self.clock = KnotClock()
@@ -317,8 +269,8 @@ class KnotDecisions:
 
 
 def chain_inputs(source, rows: int, travel: float, speed: float):
-    """One step's free-chain rows as ``MaterialPaths`` reads them: (base, spans, travel, speed, phases), the
-    stream's travel and speed carried per chain. The reference and the drift log's knot clock both read this."""
+    """One step's free-chain rows, (base, spans, travel, speed, phases), the stream's travel and speed carried per
+    chain."""
     base, spans, carry, phases = source
     if rows != len(base):
         base = base[:rows]   # the whole cached array when nothing is cut: the knot clock's identity fast path
@@ -326,30 +278,8 @@ def chain_inputs(source, rows: int, travel: float, speed: float):
     return base, spans, travel * carry, speed * carry, phases
 
 
-def _reference_step(name, family, paths, record) -> bytes:
-    r = STEP_INDEX
-    layer = "chain" if name == "chains" else "cloud"
-    dt, travel, speed = (float(record[r["dt"]]), float(record[r[f"{layer}_travel"]]),
-                         float(record[r[f"{layer}_speed"]]))
-    amount = float(record[r[f"amount_{name}"]])
-    if name == "chains":
-        base, spans, travel, speed, phases = chain_inputs(family.source, int(record[r["chain_rows"]]), travel, speed)
-        displacement = paths.advance(base, spans, travel, speed, phases, dt, amount=amount, **_field(record))
-        if displacement is None:
-            return b""
-        packed = np.zeros((*displacement.shape[:2], 4), dtype=np.float32)
-        packed[..., :3] = displacement
-        packed[:, 0, 3] = paths.shift; packed[:, 1, 3] = paths.phase_offset
-        return packed.tobytes()
-    count = int(record[r[f"count_{name}"]])
-    start, spans, seed, carry, phases = family.source
-    geometry = (start[:count], spans[:count], seed[:count], carry, phases[:count])
-    key = (family.revision, count)
-    return paths.advance(geometry, key, travel, speed, dt, amount=amount, **_field(record)).tobytes()
-
-
 __all__ = ["CHAIN_GEOMETRY_BYTES", "CHAIN_GEOMETRY_FLOATS", "CLOUD_GEOMETRY_BYTES", "DriftFamily", "DriftLog", "FAMILIES",
-           "KNOT_DECISION", "KNOT_DECISION_BYTES", "KnotDecisions", "MaterialDriftReference", "STEP_FIELDS",
+           "KNOT_DECISION", "KNOT_DECISION_BYTES", "KnotDecisions", "STEP_FIELDS",
            "STEP_FLOATS", "STEP_HISTORY", "STEP_INDEX", "chain_inputs", "chain_lifetime", "cloud_lifetime",
            "float_pair", "knot_starts", "newest_knots", "pack_geometry", "reduced_angles", "seed_heads",
            "unpack_steps"]

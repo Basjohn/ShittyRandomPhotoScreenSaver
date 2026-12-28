@@ -491,10 +491,7 @@ def _pending_clock_edit(dialog, manager):
     tab = dialog._get_tab_instance("widgets")
     tab.ensure_programmatic_widget_sections_built("clock")
     start = bool(manager.get("widgets.clock.enabled"))
-    tab.clock_enabled.blockSignals(True)
     tab.clock_enabled.setChecked(not start)
-    tab.clock_enabled.blockSignals(False)
-    tab._save_settings()
     assert manager.get("widgets.clock.enabled") == start
     return not start
 

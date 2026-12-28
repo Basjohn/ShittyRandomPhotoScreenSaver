@@ -5,8 +5,9 @@ import math
 import numpy as np
 
 from widgets.spotify_visualizer.extruded_bubble_drift import PHASE_RATES
+from tests._extruded_bubble_drift_reference import MaterialDriftReference
 from widgets.spotify_visualizer.extruded_bubble_drift_log import (
-    KNOT_DECISION, KNOT_DECISION_BYTES, STEP_INDEX as R, MaterialDriftReference, knot_starts, newest_knots,
+    KNOT_DECISION, KNOT_DECISION_BYTES, STEP_INDEX as R, knot_starts, newest_knots,
     unpack_steps,
 )
 from tests.test_extruded_bubble_drift_precision import long_log, HOUR

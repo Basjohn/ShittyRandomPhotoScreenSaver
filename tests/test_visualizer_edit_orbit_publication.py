@@ -96,7 +96,9 @@ def test_held_orbit_updates_from_gui_publication_and_audio_only_has_no_observer(
         visualizer_item=SimpleNamespace(presentation=presentation, retained_snapshot=lambda identity: retained[0]),
         set_visualizer_edit_content_envelope=lambda record: published.append((threading.get_ident(), record)),
     )
-    owner = object.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._controller = controller
     owner._retired = False
     owner._mode_transition_phase = "idle"

@@ -26,7 +26,8 @@ Fail closed, everything torn down on every path:
 
 * refused before anything starts (exit 2): not Windows; fewer than two displays; an index no display has; the
   chosen display is the primary (Qt's or Windows') unless ``--allow-primary`` (the lead's, rarely, for a specific check nothing else can make; never in tests or automated runs; agents never pass it); its Windows
-  monitor cannot be matched; a step after the self-exit; a ``screen`` step in a ``--hidden`` run; an unknown setting;
+  monitor cannot be matched; a step after the self-exit; a ``screen`` or ``settings`` step in a ``--hidden`` run;
+  an unknown setting;
 * a ``--hidden`` run whose display is absent goes on Display 0, and the widgets the profile has on the absent one go
   with it (``moved_routes``; a ``--setting`` for one of them stays as given);
 * a guard checks the saver's visible windows four times a second and kills the run (exit 5) if one lies on another
@@ -528,6 +529,9 @@ def check_plan(args) -> None:
         if step.kind == SLEEP_KIND and step.at + float(step.arg) + 3.0 > args.seconds:
             raise Refusal(f"step {step.text()}: the sleep window must close at least 3 s before the self-exit "
                           f"(--seconds {args.seconds:g})")
+        if step.kind == SETTINGS_KIND and args.hidden:
+            raise Refusal("Settings opens as the window it is, and a --hidden run ends where a window could show: "
+                          "--private-desktop in place of --hidden opens it unseen")
         if step.kind == "screen" and (args.hidden or args.private_desktop):
             raise Refusal("a screen step grabs what that display shows; a --hidden or --private-desktop run's window is "
                           "not shown")

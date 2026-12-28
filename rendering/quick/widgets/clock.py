@@ -18,6 +18,7 @@ from PySide6.QtCore import QDateTime, QTimeZone, QObject, Property, Signal
 from PySide6.QtGui import QColor
 
 from core.settings.default_contract import require_canonical_default
+from core.settings.widget_settings import CLOCK
 from core.settings.shadow_direction import (
     resolve_directional_extensions,
     resolve_signed_offset,
@@ -28,7 +29,7 @@ from widgets.clock_ticker import GlobalClockTicker, get_global_clock_ticker
 from widgets.timezone_utils import resolve_timezone
 
 from .card_scaffold import CustomChildren, RetainedCard, custom_child_geometry
-from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
+from .card_values import with_alpha
 from .theme_projection import (
     ReadsThemeColours,
     drawn_card_corners,
@@ -46,6 +47,7 @@ from .host import (
     OverlayWidgetGeometry,
 )
 
+_CLOCKS = {section.widget_id: section for section in CLOCK.sections}
 _WEEKDAYS = (
     "MONDAY",
     "TUESDAY",
@@ -94,87 +96,36 @@ class ClockPresentationConfig:
     analog_face_shadow: bool
 
     @classmethod
-    def from_mapping(
-        cls,
-        widget_id: str,
-        values: Mapping[str, object],
-    ) -> "ClockPresentationConfig":
-        """Normalize resolved Clock state using canonical repair values only."""
+    def from_mapping(cls, widget_id: str, values: Mapping[str, object]) -> "ClockPresentationConfig":
+        """A clock of these values alone, without what the theme says."""
+        return cls._from_read(widget_id, CLOCK.read({"clock": values}))
 
-        normalized_id = str(widget_id or "clock")
-        if normalized_id not in {"clock", "clock2", "clock3"}:
-            raise ValueError(f"unsupported Clock widget id: {normalized_id}")
-        canonical = require_canonical_default(f"widgets.{normalized_id}")
-        base_canonical = require_canonical_default("widgets.clock")
-        if not isinstance(canonical, Mapping) or not isinstance(base_canonical, Mapping):
-            raise TypeError("Canonical Clock defaults must be mappings")
-
-        def resolved(key: str) -> object:
-            if key in values:
-                return values[key]
-            if key in canonical:
-                return canonical[key]
-            if key in base_canonical:
-                return base_canonical[key]
-            raise KeyError(f"Canonical Clock defaults are missing {key!r}")
-
-        default_format = str(canonical.get("format", base_canonical["format"]))
-        # Honour either canonical format token explicitly; fall back to the
-        # canonical default only for genuinely invalid input. (Special-casing
-        # only "24h" made a "12h" selection unreachable whenever the canonical
-        # default was itself "24h".)
-        raw_format = str(resolved("format")).strip().lower()
-        time_format = raw_format if raw_format in {"12h", "24h"} else default_format
-        default_calendar_layout = str(base_canonical["calendar_layout"])
-        calendar_layout = (
-            "two_lines"
-            if str(resolved("calendar_layout")).lower() == "two_lines"
-            else default_calendar_layout
-        )
-        default_display_mode = normalize_clock_display_mode(
-            canonical.get("display_mode", base_canonical["display_mode"])
-        )
-        raw_display_mode = str(resolved("display_mode") or "").strip().lower()
-        display_mode = (
-            raw_display_mode
-            if raw_display_mode in {"analog", "digital"}
-            else default_display_mode
-        )
+    @classmethod
+    def _from_read(cls, widget_id: str, values: Mapping[str, Any]) -> "ClockPresentationConfig":
+        """``values`` as ``CLOCK.read`` gives them: each admitted, none missing."""
         return cls(
-            widget_id=normalized_id,
-            time_format=time_format,
-            show_seconds=as_bool(resolved("show_seconds"), bool(canonical.get("show_seconds", base_canonical["show_seconds"]))),
-            timezone_name=str(resolved("timezone") or canonical.get("timezone", base_canonical["timezone"])),
-            show_timezone=as_bool(resolved("show_timezone"), bool(canonical.get("show_timezone", base_canonical["show_timezone"]))),
-            show_day_of_week=as_bool(resolved("show_day_of_week"), bool(base_canonical["show_day_of_week"])),
-            show_date=as_bool(resolved("show_date"), bool(base_canonical["show_date"])),
-            show_separator=as_bool(resolved("show_separator"), bool(base_canonical["show_separator"])),
-            separator_thickness=bounded_float(
-                resolved("separator_thickness"), float(base_canonical["separator_thickness"]), 1.0, 8.0
-            ),
-            calendar_layout=calendar_layout,
-            calendar_font_size=bounded_int(
-                resolved("calendar_font_size"), int(base_canonical["calendar_font_size"]), 8, 256
-            ),
-            font_family=str(resolved("font_family") or canonical.get("font_family", base_canonical["font_family"])),
-            font_size=bounded_int(
-                resolved("font_size"), int(canonical.get("font_size", base_canonical["font_size"])), 8, 512
-            ),
-            text_color=rgba(
-                resolved("color"), tuple(canonical.get("color", base_canonical["color"]))
-            ),
-            show_background=as_bool(resolved("show_background"), bool(base_canonical["show_background"])),
-            background_color=rgba(resolved("bg_color"), tuple(base_canonical["bg_color"])),
-            background_opacity=bounded_float(
-                resolved("bg_opacity"), float(base_canonical["bg_opacity"]), 0.0, 1.0
-            ),
-            border_color=rgba(resolved("border_color"), tuple(base_canonical["border_color"])),
-            border_opacity=bounded_float(
-                resolved("border_opacity"), float(base_canonical["border_opacity"]), 0.0, 1.0
-            ),
-            display_mode=display_mode,
-            show_numerals=as_bool(resolved("show_numerals"), bool(canonical.get("show_numerals", base_canonical["show_numerals"]))),
-            analog_face_shadow=as_bool(resolved("analog_face_shadow"), bool(base_canonical["analog_face_shadow"])),
+            widget_id=widget_id,
+            time_format=values["format"],
+            show_seconds=values["show_seconds"],
+            timezone_name=values["timezone"],
+            show_timezone=values["show_timezone"],
+            show_day_of_week=values["show_day_of_week"],
+            show_date=values["show_date"],
+            show_separator=values["show_separator"],
+            separator_thickness=float(values["separator_thickness"]),
+            calendar_layout=values["calendar_layout"],
+            calendar_font_size=values["calendar_font_size"],
+            font_family=values["font_family"],
+            font_size=values["font_size"],
+            text_color=tuple(values["color"]),
+            show_background=values["show_background"],
+            background_color=tuple(values["bg_color"]),
+            background_opacity=values["bg_opacity"],
+            border_color=tuple(values["border_color"]),
+            border_opacity=values["border_opacity"],
+            display_mode=values["display_mode"],
+            show_numerals=values["show_numerals"],
+            analog_face_shadow=values["analog_face_shadow"],
         )
 
     @classmethod
@@ -185,82 +136,17 @@ class ClockPresentationConfig:
         *,
         display_signature: str | None = None,
     ) -> "ClockPresentationConfig":
-        """Project canonical Clock-family settings into detached presentation state.
-
-        Secondary clocks retain the established base-Clock style inheritance while
-        keeping their own timezone and per-display mode override.  The caller feeds
-        plain resolved mappings only; no SettingsManager or persistence owner crosses
-        the presentation boundary.
-        """
-
-        normalized_id = str(widget_id or "clock")
-        if normalized_id not in {"clock", "clock2", "clock3"}:
-            raise ValueError(f"unsupported Clock widget id: {normalized_id}")
-
-        values = widgets.get(normalized_id, {})
-        base_values = widgets.get("clock", {})
-        canonical = require_canonical_default(f"widgets.{normalized_id}")
-        base_canonical = require_canonical_default("widgets.clock")
-        if not isinstance(values, Mapping):
-            values = {}
-        if not isinstance(base_values, Mapping):
-            base_values = {}
-        if not isinstance(canonical, Mapping) or not isinstance(base_canonical, Mapping):
-            raise TypeError("Canonical Clock defaults must be mappings")
-
-        def inherited(key: str) -> object:
-            if key in canonical:
-                canonical_value = canonical[key]
-            elif key in base_canonical:
-                canonical_value = base_canonical[key]
-            else:
-                raise KeyError(f"Canonical Clock defaults are missing {key!r}")
-            if normalized_id == "clock":
-                return values.get(key, canonical_value)
-            if key in base_values:
-                return base_values.get(key, canonical_value)
-            return values.get(key, canonical_value)
-
-        projected = {
-            key: inherited(key)
-            for key in (
-                "format",
-                "show_seconds",
-                "show_timezone",
-                "show_day_of_week",
-                "show_date",
-                "show_separator",
-                "separator_thickness",
-                "calendar_layout",
-                "calendar_font_size",
-                "font_family",
-                "font_size",
-                "color",
-                "show_background",
-                "bg_color",
-                "bg_opacity",
-                "border_color",
-                "border_opacity",
-                "display_mode",
-                "show_numerals",
-                "analog_face_shadow",
-            )
-        }
-        projected["timezone"] = values.get("timezone", canonical["timezone"])
-
-        overrides = values.get("display_mode_overrides", {})
-        if display_signature and isinstance(overrides, Mapping):
-            for alias in saved_screen_signature_aliases((display_signature,), overrides):
-                if alias in overrides:
-                    projected["display_mode"] = overrides[alias]
-                    break
-        config = cls.from_mapping(normalized_id, projected)
-        style_defaults_source = canonical if normalized_id == "clock" else base_canonical
-        style_defaults = {
-            key: style_defaults_source.get(key)
-            for key in ("color", "bg_color", "bg_opacity", "border_color", "border_opacity")
-            if key in style_defaults_source
-        }
+        """What a clock draws: the first clock's look, its own timezone, its own face on this display where it has one,
+        and the theme where the user chose nothing."""
+        own = _CLOCKS[widget_id].read(widgets)
+        projected = {**CLOCK.read(widgets), "timezone": own["timezone"]}
+        faces = own["display_mode_overrides"]
+        if display_signature:
+            face = next((name for name in saved_screen_signature_aliases((display_signature,), faces) if name in faces), None)
+            if face is not None:
+                projected["display_mode"] = faces[face]
+        config = cls._from_read(widget_id, projected)
+        style_defaults = require_canonical_default("widgets.clock")
         card_background, card_border = resolve_card_surface_colors(
             values=projected,
             defaults=style_defaults,

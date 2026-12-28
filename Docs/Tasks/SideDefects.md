@@ -279,6 +279,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] <a id="documents"></a>**The documents have outgrown their readers.** The operator chose a read-only audit of
   every document but the historical records, then one area after the other: each rule kept in one place,
   finished history out. The audit is being carried out (27 Dec). Owner: the lead.
+- [ ] `test_studio_scene_theme_independence.py[concrete_rain]` failed three times on 28 Dec (the whole picture differs,
+      each run 7 s shorter than a good one: one of its two pictures was not made) and passed ten times after, with an
+      empty shader store too. Since then it keeps both pictures and their times when it fails: look at them first. If it
+      is the picture, a paused Studio can show an unfinished street as finished: `core/kept_street.py` counts records
+      the core was given, not those it drew.
 - [ ] `tools/ordinary_widget_resize_capture.py` shows a real window on the main screen and writes "OpenGL" into its
       ledger whatever drew: it takes a hidden host and records the backend in use. Until then only the lead runs it.
 

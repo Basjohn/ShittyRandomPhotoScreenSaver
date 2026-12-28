@@ -105,12 +105,16 @@ def test_a_widget_bound_on_one_display_only_is_applied_where_it_is_and_skipped_e
     assert "reddit2" in plan.target_family_ids
     manager.look.take_snapshots()
     stale = [u.presenter.presentation_for_widget_id("reddit").model.config for u in manager.displays]
+    further = first.presenter.presentation_for_widget_id("reddit2").model
+    before = further.config.background_color
     manager.look.apply_to_cards(plan.target_family_ids)         # no error for the display that has no reddit2
     for unit, old in zip(manager.displays, stale):
         assert unit.presenter.presentation_for_widget_id("reddit").model.config != old
     assert second.presenter.presentation_for_widget_id("reddit2") is None
-    assert first.presenter.presentation_for_widget_id("reddit2") is not None
-    # the stored reddit2 section carries its own bg_color, so the base edit does not reach it (`from_widgets_mapping`)
+    # Reddit 2 has Reddit 1's colours: the one change is seen on both cards at once
+    assert first.presenter.presentation_for_widget_id("reddit2").model is further
+    assert further.config.background_color == first.presenter.presentation_for_widget_id("reddit").model.config.background_color
+    assert further.config.background_color != before
 
 
 def test_a_global_apply_over_a_bound_family_without_an_entry_is_refused_and_touches_nothing(

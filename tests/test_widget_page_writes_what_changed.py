@@ -52,7 +52,7 @@ def test_looking_at_every_page_writes_nothing(tab, written):
 
 
 @pytest.mark.parametrize("control, key", [
-    ("clock_seconds", "widgets.clock.show_seconds"), ("clock2_enabled", "widgets.clock2.enabled"),
+    ("clock_show_seconds", "widgets.clock.show_seconds"), ("clock2_enabled", "widgets.clock2.enabled"),
     ("weather_show_forecast", "widgets.weather.show_forecast"), ("media_show_album", "widgets.media.show_album"),
     ("reddit_show_separators", "widgets.reddit.show_separators"), ("gmail_group_threads", "widgets.gmail.group_threads"),
     ("feeds_custom1_show_images", "widgets.feeds_custom_1.show_images"),
@@ -77,7 +77,7 @@ def test_what_was_stored_elsewhere_meanwhile_is_not_taken_back(tab, store):
     size = store.get("widgets.weather.font_size")
     store.set("widgets.weather.font_size", size + 3)
     store.set("widgets.weather.somebody_elses", {"kept": [1, 2]})
-    tab.clock_seconds.setChecked(not tab.clock_seconds.isChecked())
+    tab.clock_show_seconds.setChecked(not tab.clock_show_seconds.isChecked())
     tab.weather_show_forecast.setChecked(not tab.weather_show_forecast.isChecked())
     tab.flush_pending_changes()
     assert store.get("widgets.weather.font_size") == size + 3
@@ -140,14 +140,14 @@ def test_a_write_that_failed_is_tried_again_with_the_next(tab, store, written, m
         with pytest.raises(OSError):
             tab._save_settings_now()
     assert store.get("widgets.weather.show_forecast") is not tick.isChecked()
-    tab.clock_seconds.setChecked(not tab.clock_seconds.isChecked())
+    tab.clock_show_seconds.setChecked(not tab.clock_show_seconds.isChecked())
     tab.flush_pending_changes()
     assert store.get("widgets.weather.show_forecast") is tick.isChecked()
 
 
 def test_several_changes_are_one_write(tab, store):
     before = store._settings.state_revision
-    for tick in (tab.weather_show_forecast, tab.clock_seconds, tab.media_show_album):
+    for tick in (tab.weather_show_forecast, tab.clock_show_seconds, tab.media_show_album):
         tick.setChecked(not tick.isChecked())
     tab.flush_pending_changes()
     assert store._settings.state_revision == before + 1
@@ -156,7 +156,7 @@ def test_several_changes_are_one_write(tab, store):
 def test_a_timer_that_was_overtaken_writes_nothing(tab, written):
     tab.weather_show_forecast.setChecked(not tab.weather_show_forecast.isChecked())
     overtaken = tab._save_coalesce_token
-    tab.clock_seconds.setChecked(not tab.clock_seconds.isChecked())
+    tab.clock_show_seconds.setChecked(not tab.clock_show_seconds.isChecked())
     tab._save_settings_now(overtaken)
     assert written() == {}
     tab._save_settings_now(tab._save_coalesce_token)

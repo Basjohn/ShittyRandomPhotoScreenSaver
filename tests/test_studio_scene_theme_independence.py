@@ -91,15 +91,17 @@ def _settle(controller, surface, *, analysis: bool) -> None:
     session after another one starts straight on an exact replay that a frame budget spreads over frames, the frame
     shown before staying meanwhile: a capture taken a few frames after a seek showed the pre-seek (silent) frame."""
     import time
-    evaluator = controller.evaluator
-    for _ in range(3000):
+    evaluator, began = controller.evaluator, time.monotonic()
+    while time.monotonic() - began < 90.0:              # shaders new to the driver take a while
         surface.pump()
-        if (controller.bridge.viewportStatus != "preparing"
-                and not (analysis and getattr(evaluator, "analysing", False))
-                and not getattr(evaluator, "converging", False)
-                and (analysis or not surface.viewport.route.records_short)):       # a picture kept over many records
+        waits = {"preparing": controller.bridge.viewportStatus == "preparing",
+                 "analysing": analysis and getattr(evaluator, "analysing", False),
+                 "converging": getattr(evaluator, "converging", False),
+                 "records short": not analysis and surface.viewport.route.records_short}    # a picture kept over many
+        if not any(waits.values()):
             return
         time.sleep(0.005)
+    raise AssertionError(f"the scene did not come to rest: {waits}")
 
 
 def _scene_pixels(qt_app, mode, theme, *, settle: bool = True):
@@ -159,11 +161,21 @@ def _scene_pixels(qt_app, mode, theme, *, settle: bool = True):
 
 
 @pytest.mark.parametrize("mode", [entry.mode_id for entry in studio_modes()])
-def test_the_scene_is_the_same_under_a_dark_and_a_light_theme(qt_app, dark_and_light, mode):
-    dark, light = dark_and_light
-    largest, share = msaa_render_difference(_scene_pixels(qt_app, mode, dark), _scene_pixels(qt_app, mode, light))
-    assert largest <= MSAA_NOISE_LEVELS and share <= MSAA_NOISE_SHARE, (
-        f"{mode}: the scene follows the Settings theme ({largest} levels on {share:.2%} of its pixels)")
+def test_the_scene_is_the_same_under_a_dark_and_a_light_theme(qt_app, dark_and_light, mode, tmp_path):
+    from time import monotonic
+
+    from PIL import Image
+    pictures, took = [], []
+    for theme in dark_and_light:
+        began = monotonic()
+        pictures.append(_scene_pixels(qt_app, mode, theme))
+        took.append(round(monotonic() - began, 1))
+    largest, share = msaa_render_difference(*pictures)
+    if largest > MSAA_NOISE_LEVELS or share > MSAA_NOISE_SHARE:
+        for name, pixels in zip(("dark", "light"), pictures, strict=True):          # a picture not made whole looks the same
+            Image.fromarray(pixels[..., :3]).save(tmp_path / f"{name}.png")         # to the numbers as a theme that leaks
+        raise AssertionError(f"{mode}: the scene follows the Settings theme, or one picture is not whole ({largest} levels on "
+                             f"{share:.2%} of its pixels; made in {took} s; both are in {tmp_path})")
 
 
 def test_without_the_scene_backing_the_theme_leaks_into_the_scene_negative_control(qt_app, dark_and_light,

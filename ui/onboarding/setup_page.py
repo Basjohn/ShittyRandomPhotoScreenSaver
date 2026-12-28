@@ -25,7 +25,7 @@ class SetupPage(Page):
         self.body.addWidget(text_label("A few finishing touches", heading=True))
         self.body.addWidget(text_label("Open a section to configure the widgets you chose. Accounts are optional; you can finish them later in Settings."))
         self.dependencies = selected_setup_dependencies(settings)
-        titles = {"reddit": "Reddit", "reddit2": "Reddit 2", "feeds": "Feeds"}
+        titles = {"reddit": "Reddit 1", "reddit2": "Reddit 2", "feeds": "Feeds"}
         if {"steam", "gmail"} & set(self.dependencies):
             # Non-secret storage presence only (never decrypts or connects).
             from ui.onboarding.state import saved_account_states

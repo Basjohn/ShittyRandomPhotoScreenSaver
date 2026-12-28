@@ -54,12 +54,35 @@ below.
   - **The fog march stays** (`rendering/gl_programs/fog_volume.py`: `fog_march_source`, `FOG_MARCH_*`,
     `FOG_COMPOSITE_*`, `fog_detail_noise`): [the fine fog](Design/N4_Ports.md#fine-fog-and-veil-study) waits for it.
 - [ ] **5. The largest owners get smaller** ([B5](../Audits/Code_Audit_Python_2026-12-24.md)). The display manager is
-  done: 1,049 lines after 7,840. It holds the list of displays, their birth, their end and the pictures handed to
-  them. Every other part is a module of `engine/` whose first lines say what it owns, and `display_connections.py` ties
-  what a display asks for to the part that does it. Next: the Visualizer's owner
-  (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`, 3,427 lines). The [player's
+  done: 999 lines after 7,840. It holds the list of displays, their birth, their end and the pictures handed to them.
+  Every other part is a module of `engine/` whose first lines say what it owns, and `display_connections.py` ties what a
+  display asks for to the part that does it. The [player's
   plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
   before its first window.
+- [ ] <a id="visualizer-owner"></a>**5, second half: the Visualizer's owner**
+  (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`, 3,427 lines, 73 fields; its pause already stands in
+  `visualizer_park.py`). First what is needless goes, then the rest is cut by who owns the state.
+  1. [x] **Needless and certain** (28 Dec, audited: old and new side by side over 700 random sequences; one fault found
+     and mended, a change asked before the worker's first answer): 3,230 lines, and one record of each fact. Gone are 22
+     fields declared twice and the fallbacks beside them, for tests that built an owner without its `__init__`
+     (`bare_visualizer_owner` builds a real one); six second records (what the controller, the display's scene, the
+     presentation's sync or the engine's hold already say); one list of eight arguments written three times; the steps
+     that replaced a failed session and renewed one, and the ways to bind a hidden target, each written twice. A lease
+     had read the owner's private `_thread_manager`: it is handed over now.
+  2. [ ] **Needless, and goes with its part below:** a sent commit (`_worker_commit`) copies the request it belongs to;
+     `_worker_identity` says what the link was answered; `_recovery_stage`, `_renewing`, `_worker_failures` and
+     `_worker_recovery` are one recovery; `_preparing_activation` repeats the bound identity; the first activation's
+     inputs reach `configure` in four forms, and `bind` is handed what `engine_identity` just said; only tests pass a
+     `presentation_resolver`.
+  3. [ ] **The parts,** each finished before the next begins:
+
+     | Part | What it owns | Its fields | Who asks it |
+     | --- | --- | --- | --- |
+     | The full display and moves | the way to the display-wide card and back, a move between displays, the neighbour kept ready | `_takeover`, `_expanded_*`, `_neighbour_prewarm` | full-screen coordinator, Edit, transfer arrows |
+     | The place | the stored rectangle, Edit's live one, the card's look: the ordinary record | `_committed_layout_*`, `_legacy_*`, `_authored_outer_origin`, `_card_shadow_kwargs`, `_ordinary_host` | host binding, Edit, the part above |
+     | The change of mode | one request from the click to the last frame of its fade, its deadline, what is prepared for it | `_mode_transition_*`, `_pending_mode_activation`, `_worker_commit`, `_preparing_*`, `_transition_*` | the clicks, Settings |
+     | The engine's process | the link, its identity, recovery, falling back | `_worker*`, `_recovery_*`, `_activation_inputs`, `_frame_completion`, `_renewing` | the owner, the pause |
+     | What stays | the host, the controller, the sync, start and end | `_host`, `_controller`, `_sync`, `_publication_wake`, `_render_identity`, `_started`, `_retired` | everybody |
 - [ ] <a id="alt-controls"></a>**The Alt controls of the 3D Visualizers go** (operator, 28 Dec: "fine to remove if we
   keep the hold left and hold right click"; no priority of its own). With the owner's part "The full display and moves",
   whose lines they share: Alt and left drag, right drag and wheel in `rendering/runtime_input.py`, the direct move and
@@ -84,22 +107,18 @@ below.
   - `anchored_allocation` (`rendering/native/scene_targets.py`): R-271's test holds this copy to itself, so it would
     miss the bug's return. The core offers its rule beside `scene_target_next_allocation`, the test asks that, and the
     copy moves into the test. With a build that is due anyway.
-  - `MaterialDriftReference`, `MaterialPaths` and `ProceduralOffsets` (`extruded_bubble_drift_log.py`,
-    `extruded_bubble_material_paths.py`): the CPU reference of the drift solver, asked by six test files. It moves to
-    them; `KnotDecisions` beside it is alive. `tools/eb_logical_cost_probe.py` times it as if the product ran it, and is
-    mended or goes.
   - The numbers in `RibbonSparks` (`core/ribbon_style.py`): made every frame and carried to the drawing, which only asks
     whether they are there. A yes or no does it; with the frame codec's next new schema, whose list of types is never
     renumbered.
   - `settings_prefixes` (`rendering/widget_descriptors.py`), read by nobody, and `ensure_all_sections_built`
     (`ui/tabs/widgets_tab.py`), asked by two tests: with [the widgets' specs](#widget-specs).
-- [ ] <a id="dead-names-guard"></a>**Then the fourth guard rail** (operator's yes, 28 Dec), once the list above is
-  empty: a test that fails when a product function, class or constant is named nowhere but where it is made and in
-  tests. A first count takes 6 seconds and finds 78 names, 51 of them in tests (`asked.py` in
-  `.artifacts/handover/only_tests_20261228/`). A method that Qt or Python calls by itself is known by the class it
-  overrides, never by a list of names. **Unfinished work is never its target** (the operator asked, 28 Dec): a scaffold,
-  a stub or a deferred half feature stands in a short list of allowed names, each with the open plan item it waits for.
-  A red guard means "name its plan item", never "delete it"; an entry whose item is closed is told as stale.
+  - `create_widget` of the cards' host (`rendering/quick/widgets/host.py`), a plain card that 18 test files make, with
+    the factory's `create_overlay_widget` that 40 fixtures hand in: they make a card of a family instead.
+- [x] <a id="dead-names-guard"></a>**The fourth guard rail** (operator's yes, 28 Dec): `tests/test_product_names.py`. A
+  name that stands nowhere but where it is made is a fault, and one that only tests name when it is longer than 8 lines;
+  what Qt, Windows or Python calls by itself is known by the class it overrides. **Unfinished work is never its target**
+  (the operator asked, 28 Dec): it stands in a short list with the open plan item it waits for, and an entry whose item
+  is closed is told. With it went the Visualizers' unread list of past hits, written on every one, and its three askers.
 - [ ] <a id="shape-lists"></a>**What the shape guards still list** (`LARGE` and `REACHES_UP` in
   `tests/test_product_shape.py`), each with the next real change to its file, never for the number's sake. Box 5 has the
   large owners. Of the 46 times that `core` asks something above it, 12 are `core/visualizer_engine`: it is the engine
@@ -114,7 +133,9 @@ below.
   test is gone. The lead checks each and cuts in batches; a guard with a story behind it (`Docs/Historical_Bugs/`)
   stays. Already suspected: `test_startup_desktop_qpixmap_exception_has_one_production_callsite`,
   `test_runtime_is_a_narrow_qobject_owner_with_queued_window_retirement` (both read source text),
-  `test_native_record_identity.py` (3.5 minutes alone), `tools/ordinary_widget_resize_capture.py`.
+  `test_native_record_identity.py` (3.5 minutes alone), `tools/ordinary_widget_resize_capture.py`,
+  `test_a_worker_paced_session_in_the_worker_process_for_every_mode` (28 Dec: two modes missed its pace beside other
+  runs, none alone).
 - [ ] <a id="widget-specs"></a>**5b. The ordinary widgets get a settings spec, and a tick writes one value.** The chain,
   the frozen values and the one writer serve every setting; the one declaration (rule 6 of the [Settings
   architecture](../Architecture/Settings_Architecture.md)) covers only the Visualizer (996 of 2,030 defaults) and 3D
@@ -151,14 +172,25 @@ below.
        move](../Architecture/Persisted_Input_Compatibility.md)).
      - [x] Weather (28 Dec), the old page to the pixel, but for its margin: the old page never read the stored one and
        showed the default. It brought a line of text (`Text`, which `helped_by` gives its completer) and words that
-       stand on the page (`Note`). `detail_icon_size` has no row: the card draws at least 30 px, so only a hand edit
-       above that shows.
+       stand on the page (`Note`). `detail_icon_size` went by its step at the load: no page, Edit or layout ever wrote
+       another value than its default, and the card draws 30 px at least.
+     - [x] Clock (28 Dec, audited), the first page of three stored sections: a section can stand among another one's
+       rows (`WidgetSettings.sections`) and stays one of its own. It brought a section in one line (`Line`), names whose
+       list the system gives (`Kept.offered_by`), a word for each display (`ByDisplay`) and a rule on any of several
+       keys. Clocks 2 and 3 stored eight settings of a look that no card read; they went by the step at the load. Their
+       `position` and `margin` do count: the card stands there while Clock 1 is not on Custom. Their position has its
+       box since Reddit's step, and with Clock 1 off the page keeps "Additional Clocks", and what the clocks share while
+       any of them is on (`Folded.while_on`). While Edit has placed the clocks their boxes say Custom and are grey, and
+       Clock 1's stays there as the way back, its clock on or off. Their margin still has no row.
+     - [x] Reddit (28 Dec, audited), the old page to the pixel; Reddit 2's boxes have Reddit 1's tooltips. It brought a
+       control with its words behind it (`Explained`), how a note looks, tooltips on `Place`. Each card is on by its own
+       tick alone and the shared rows stay while either is, as the clocks'; Reddit 2 has Reddit 1's whole look, and the
+       colours it stored went at the load.
      - [ ] Then the small ones, Gmail and Steam last. Each deletes its page file and its lines in
-       `engine/settings_live_apply.py`. What they still need of the spec, each with the first page that has it: more
-       than one stored section on a page (Clock, Reddit, Steam, Feeds), and buttons (Clock's Auto-Detect, a feed's Test,
-       the accounts and dialogs of Gmail and Steam). The surface material's list and its tooltip stand twice, in the
-       spec and in the shared row, until every page has moved. With the last one go `ui/tabs/page_values.py` and the
-       loader and saver fields of `WidgetSettingsSectionDescriptor`.
+       `engine/settings_live_apply.py`. What they still need of the spec, each with the first page that has it: buttons
+       (a feed's Test, the accounts and dialogs of Gmail and Steam). The surface material's list and its tooltip stand
+       twice, in the spec and in the shared row, until every page has moved. With the last one go
+       `ui/tabs/page_values.py` and the loader and saver fields of `WidgetSettingsSectionDescriptor`.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
      `controls.py`'s.
 

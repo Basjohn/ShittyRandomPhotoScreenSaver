@@ -36,7 +36,9 @@ class _Item:
 def _owner(clock, item):
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._retired = False
     owner._sync = SimpleNamespace(sync_latest=lambda: True)
     owner._transition_clock = lambda: clock.now
@@ -137,6 +139,7 @@ def _deadline_owner(item, failures):
     owner._transition_recovery_issued = False
     owner._transition_failure_callback = failures.append
     owner._render_identity = SimpleNamespace(mode_id="shockwave_grid", activation_id=7)
+    owner._controller.render_bridge = SimpleNamespace(identity=owner._render_identity, last_revision=0)
     owner._worker = None
     assert isinstance(owner, QuickDisplayVisualizerOwner)
     return owner
@@ -376,5 +379,6 @@ def test_both_commit_sites_arm_the_wait_through_the_one_rule():
 
     source = (Path(__file__).resolve().parents[1] / "widgets" / "spotify_visualizer"
               / "quick_display_visualizer_owner.py").read_text(encoding="utf-8")
-    assert source.count("(target, activation_id) if self._reveal_waits_for_renderer(target) else None") == 2
+    assert source.count("(target, activation_id) if self._reveal_waits_for_renderer(target) else None") == 1
+    assert source.count("self._bind_target(target, generation, activation_id, now)") == 2
     assert ".prepared_reveal else None" not in source

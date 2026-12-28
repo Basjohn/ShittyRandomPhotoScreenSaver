@@ -49,7 +49,7 @@ def _mode_frame_runtime_type(mode_id: str) -> type:
 
     Reuses the single per-mode wiring source (`visualizer_mode_registry`
     descriptor `frame_runtime_module`/`frame_runtime_class`, the same seam
-    `quick_display_visualizer_owner._mode_runtime_factory` uses) rather than a
+    `logical_edges.mode_runtime_factory` uses) rather than a
     second hard-coded mode->class table. Importing this module imports no frame
     runtime; only the active mode's runtime loads, when its capture runs.
     """

@@ -154,7 +154,6 @@ class WeatherPresentationConfig:
     icon_alignment: str
     icon_size: int
     show_details_row: bool
-    detail_icon_size: int
 
     @classmethod
     def from_mapping(cls, values: Mapping[str, object]) -> "WeatherPresentationConfig":
@@ -181,7 +180,6 @@ class WeatherPresentationConfig:
             icon_alignment=values["icon_alignment"],
             icon_size=values["icon_size"],
             show_details_row=values["show_details_row"],
-            detail_icon_size=values["detail_icon_size"],
         )
 
     @classmethod
@@ -781,7 +779,7 @@ class WeatherPresentationModel(ReadsThemeColours, CustomChildren, QObject):
 
     @Property(float, notify=stateChanged)
     def detailIconSize(self) -> float:
-        return float(max(30, self.config.detail_icon_size))
+        return 30.0
 
     @Property(bool, notify=stateChanged)
     def showConditionIcon(self) -> bool:

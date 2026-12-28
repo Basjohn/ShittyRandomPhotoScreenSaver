@@ -46,7 +46,6 @@ def test_retired_header_swatches_have_no_phantom_runtime_expectations() -> None:
     audited = {
         "rendering/widget_descriptors.py": _text("rendering/widget_descriptors.py"),
         "core/settings/widget_settings.py": _text("core/settings/widget_settings.py"),
-        "ui/tabs/widgets_tab_reddit.py": _text("ui/tabs/widgets_tab_reddit.py"),
         "ui/tabs/widgets_tab_gmail.py": _text("ui/tabs/widgets_tab_gmail.py"),
         "ui/tabs/widgets_tab_steam.py": _text("ui/tabs/widgets_tab_steam.py"),
     }

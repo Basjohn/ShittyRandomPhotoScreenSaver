@@ -144,7 +144,9 @@ def test_the_owner_keeps_a_wallpaper_only_while_its_mode_reflects(mode, mirror_s
             self.identity, self.pixel_size, self.row_stride = identity, (64, 36), 64 * 4
             self.rgba8 = bytes((200, 100, 50, 255)) * (64 * 36)
 
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     state = SimpleNamespace(_scene3d_detail="High", _backdrop=None, **{mirror_setting: 0.0})
     owner._controller = SimpleNamespace(mode_id=mode, presentation_state=state)
     host = owner._host = visualizer_host_double(visualizer_environment=(_Image("a"), None))

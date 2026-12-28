@@ -99,13 +99,11 @@ def test_widget_settings_section_descriptors_capture_saver_routing():
     gmail = next(item for item in descriptors if item.section_id == "gmail")
     defaults = next(item for item in descriptors if item.section_id == "defaults")
 
-    assert clock.saver_module == "ui.tabs.widgets_tab_clock"
-    assert clock.saver_name == "save_clock_settings"
+    assert clock.resolve_saver() is None                        # a page with a spec stores what was changed itself
     assert clock.persisted_widget_keys == ("clock", "clock2", "clock3")
-    assert reddit.saver_module == "ui.tabs.widgets_tab_reddit"
-    assert reddit.saver_name == "save_reddit_settings"
+    assert reddit.resolve_saver() is None
     assert reddit.persisted_widget_keys == ("reddit", "reddit2")
-    assert "reddit_provider_combo" in reddit.signal_block_attrs
+    assert "reddit_provider" in reddit.signal_block_attrs
     assert defaults.saver_module == "ui.tabs.widgets_tab_defaults"
     assert defaults.saver_name == "save_defaults_settings"
     assert defaults.persisted_widget_keys == ("shadows", "global")
@@ -504,8 +502,6 @@ def test_widget_default_init_descriptors_cover_standard_widgets_tab_attrs():
     descriptors = get_widget_default_init_descriptors()
     attr_names = {item.attr_name for item in descriptors}
 
-    assert "_clock_color" in attr_names
-    assert "_reddit_color" in attr_names
     assert "_gmail_color" in attr_names
 
 
@@ -872,15 +868,7 @@ def test_stack_preview_descriptors_capture_live_widgets_tab_preview_contract():
 
     assert clock.position_attr_name == "clock_position"
     assert clock.monitor_attr_name == "clock_monitor_combo"
-    assert {field.key for field in clock.fields} >= {
-        "enabled",
-        "display_mode",
-        "show_timezone",
-        "show_day_of_week",
-        "show_date",
-        "calendar_layout",
-        "calendar_font_size",
-    }
+    assert clock.page_attr_name == "clock_page"                 # what the page says is asked of the page
     assert achievement.family_enabled_attr_name == "steam_enabled"
 
 
@@ -906,40 +894,6 @@ def test_collect_widget_stack_status_targets_reads_live_owner_values():
     assert clock.status_label is owner.clock_stack_status
     assert clock.position_value == "Bottom Left"
     assert clock.monitor_value == "ALL"
-
-
-def test_build_widget_stack_preview_config_reads_live_clock_controls(qt_app, settings_manager):
-    from ui.tabs.widgets_tab import WidgetsTab
-
-    tab = WidgetsTab(settings_manager)
-    try:
-        tab.clock_enabled.setChecked(True)
-        tab.clock_analog_mode.setChecked(True)
-        tab.clock_show_tz.setChecked(True)
-        tab.clock_show_day_of_week.setChecked(True)
-        tab.clock_show_date.setChecked(True)
-        tab.clock_calendar_layout.setCurrentIndex(
-            tab.clock_calendar_layout.findData("two_lines")
-        )
-        tab.clock_calendar_font_size.setValue(29)
-        tab.clock_position.setCurrentText("Bottom Left")
-        tab.clock_monitor_combo.setCurrentText("ALL")
-        tab.clock_font_size.setValue(64)
-
-        config = build_widget_stack_preview_config(tab)
-
-        assert config["clock"]["enabled"] is True
-        assert config["clock"]["display_mode"] == "analog"
-        assert config["clock"]["show_timezone"] is True
-        assert config["clock"]["show_day_of_week"] is True
-        assert config["clock"]["show_date"] is True
-        assert config["clock"]["calendar_layout"] == "two_lines"
-        assert config["clock"]["calendar_font_size"] == 29
-        assert config["clock"]["position"] == "Bottom Left"
-        assert config["clock"]["font_size"] == 64
-    finally:
-        tab.deleteLater()
-
 
 
 def test_custom_reset_restores_same_number_original_physical_assignment():

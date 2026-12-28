@@ -105,10 +105,8 @@ def test_logical_hook_import_waits_for_its_activated_mode():
 def test_frame_runtime_factory_imports_only_requested_mode():
     out = _run_fresh(
         """
-        from widgets.spotify_visualizer.quick_display_visualizer_owner import (
-            _mode_runtime_factory,
-        )
-        _mode_runtime_factory('oscilloscope')
+        from widgets.spotify_visualizer.logical_edges import mode_runtime_factory
+        mode_runtime_factory('oscilloscope')
         loaded = sorted(m for m in sys.modules if m.endswith('_frame_runtime'))
         print(repr(loaded))
         """
