@@ -67,8 +67,15 @@ or not yet built has loaded nothing.
   mode's preset showed the stored values and Move To Custom kept them. Same bar.
 - **Sections as pills:** a tab of a few sections shows one at a time through `ui/tabs/section_pills.py` (`SectionPills`:
   Display, Accessibility), which owns the pills, the pages and the tab's view state; a chosen pill opens its page at the
-  top. Its pills, like the Transitions and 3D Quality ones, are `ui/widgets/nav_pill.py`'s `NavPill`, measured in the
-  selected, bolder font so a label never loses letters when chosen.
+  top.
+- **One frame for every page** (`ui/tabs/page_frame.py`): the title and, where a page needs them, its words at one
+  place; the same left and right edges; `page_around` holds a box with room for its shadow from the start (given later,
+  it comes after the box was laid out). The scroll bar's room is always kept, so nothing moves sideways and nothing is
+  laid out twice when a heading opens. A page's pills are `NavPill` (`ui/widgets/nav_pill.py`): it brings its own style,
+  is measured in the selected, bolder font, and carries the house's marker dot. Bar:
+  `tests/test_settings_page_frame.py`.
+- **A closed heading says what is in it:** `build_bucket_toggle(words=...)`. A described page takes the names of the
+  heading's own controls (`words_of`, `core/settings/widget_settings.py`), so they never go stale.
 - **Lazy bodies:** only the initial tab builds synchronously; `warm_in_background` tabs build after first paint,
   staggered and cancellable; every other tab builds when visited.
 - **No hidden value owners:** a tab or mode body whose values another surface edits (the Visualizer Studios) keeps

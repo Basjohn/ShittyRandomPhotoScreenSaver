@@ -91,6 +91,14 @@ composition still requires its own evidence; QWidget captures cannot certify Stu
 named-area crops at 3× or greater in both bordered/borderless modes over both dark and bright wallpapers before claiming
 the change accepted. Preserve the existing capture/display holds.
 
+**A raised control carries the material in its own fill:** buttons, tabs, folding headings and the chosen segment have
+light at the upper left and shade at the lower right (`raised_stops`, `ui/settings_theme_qss.py`), by the theme's
+material and at no cost, since nothing more is drawn. What would cost its words contrast stays off them.
+
+**A slider can be seen in every theme:** its fill and its handle's edge are moved toward the panel's edge colour by the
+least that brings them to 2.4 and 3 to 1 (`_sliders_in_sight`, `ui/settings_surface_composition.py`); a slider that is
+off stands at 1.8. Bar: `tests/test_raised_controls_material.py`.
+
 **What is chosen stands out by its fill.** The sidebar's page and the pill of the open page differ from their neighbours
 by about 0.1 (light themes) to 0.14 and more in Oklab, in the theme's own hue, and the chosen row of an open list is the
 row its menus use; text on them keeps 4.5:1. Clear glass takes much of that away again, so the shipped themes are judged

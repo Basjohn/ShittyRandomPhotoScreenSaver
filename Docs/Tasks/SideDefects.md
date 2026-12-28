@@ -115,21 +115,15 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       Visual Auditor looked at 35 pages in four themes, each for itself
       (`.artifacts/handover/audits_20261228/settings_pages/`). An accepted look: the operator sees before and after,
       then it is merged.
-  - [~] Usage Ratio is a panel; buttons, tabs, folding heads and the chosen segment have a dense relief in their own
-    fill (`lead-material`). Nothing more is drawn and it costs nothing.
-  - [ ] **Cut or invisible, no question of taste:** cards end at four right edges (1187 to 1210) and the widest lose
-    their cast, with "Move To Custom" and a last letter; 1202 wins. The Reddit page's Shared Provider is cut at its
-    foot. Default Dark's slider cannot be seen (1.1 to 1.8 to 1). About's banner casts on the first line under it, and
-    its three dots look switched off.
-  - [ ] **Ordered by the operator, 28 Dec:** "Pill alignment and material would also be good to have inside each tab
-    page. Alignment in general and good use of space is always a win." One pill (size, weight, gap, material) on every
-    page; headings and cards on the same left and right edges; empty space put to use. Before and after go to the
-    operator, then it is merged. Branch `lead-pages`.
-  - [ ] **One look for one job:** folding heads as ordinary buttons (32 px, 13 px bold, the theme's edge); tabs of 32 px
-    bold on every page (3D Quality and Visualizers have 44 px pills, Transitions thin letters); one Open Studio; one
-    switch; page headings at one place; the cards of 3D Quality built as the others are.
+  - [~] Built, waiting for the operator's eye (`lead-pages`, before and after in
+    `.artifacts/evidence/settings/20261228_material_audit/`): material on buttons, tabs, folding headings and the chosen
+    segment; one frame, one pill and one pair of edges on every page; headings of the pills' height that say beside them
+    what is in them; 3D Quality's cards as ordinary boxes; nothing cut at the right; sliders that can be seen in all
+    themes. OPEN STUDIO keeps its capitals (operator, 6 Nov).
   - [ ] **What is off, and what is chosen:** a switched-off row is hardly dimmer in two themes and nearly gone in
-    Default Dark; a popup's main button has the other's fill and only a paler edge.
+    Default Dark; a popup's main button has the other's fill and only a paler edge. About's banner casts on the first
+    line under it, and its three dots look switched off. One switch for on and off (a circle here, a slide in 3D
+    Quality).
   - [ ] A faint relief for popups, value fields, slider handles. None for lists, text fields, menus and tooltips.
 - [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in `ui/studio/appearance/parts.py`. In
       Settings: the size grip, disabled helper text, group title text, the slider's recommended mark, the ghost action's
