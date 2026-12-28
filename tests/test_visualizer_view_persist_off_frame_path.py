@@ -217,7 +217,7 @@ def test_a_studio_preset_camera_is_what_a_later_preset_change_loads_after_an_orb
 @pytest.mark.parametrize("mode", ORBITING)
 def test_a_settings_owner_on_the_same_store_sees_the_view_and_its_save_keeps_it(manager, costs, mode):
     """Flow 3: a Settings dialog (or the Studio's Settings tab) on another manager of the same store reads the saved
-    view, its save (``_merge_visualizer_section_save`` over a fresh ``get('widgets')``, as the Widgets tab saves)
+    view, its save (``_merge_visualizer_section_save`` over a fresh ``get('widgets')``)
     keeps it, and the Studio's own camera save goes through the same narrow write."""
     from core.settings import SettingsManager
     from tests.test_visualizer_settings_context import _ContextHarness

@@ -65,7 +65,6 @@ from ui.tabs import shared_styles
 from ui.tabs.shared_styles import (
     STATUS_LABEL_STYLE,
     style_group_box,
-    NoWheelSlider,  # noqa: F401 — re-exported
 )
 from ui.flow_layout import FlowContainer
 from ui.widget_display_routes import DisplayRouteLeaveGuard
@@ -79,6 +78,7 @@ from core.settings.ui_bucket_state import (
 )
 from ui.tabs.page_values import PageValues
 from ui.tabs.visualizer_settings_context import VisualizerSettingsContextMixin
+from ui.tabs.widget_surface_material_row import drop_surface_material_rows
 
 _WIDGET_MODULE_ROW_MIN_WIDTH = 220
 from ui.styled_popup import StyledPopup
@@ -1084,7 +1084,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             self._subtab_content_built.discard(idx)
             self._subtab_content_building.discard(idx)
         self._hydrated_widget_sections.discard(section_id)
-        self._page_values.forget(*(f"widgets.{key}" for key in descriptor.persisted_widget_keys))
+        drop_surface_material_rows(self, descriptor.persisted_widget_keys)
         # Delete control/guard attributes so the descriptor-driven load/save/
         # build guards (all hasattr-based) see the section as unbuilt again.
         stale_attrs = (
@@ -1365,14 +1365,14 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         self._save_coalesce_handle = self._schedule_owned_single_shot(self._SAVE_COALESCE_MS, _save)
 
     def flush_pending_changes(self, *, force: bool = False) -> None:
-        """Commit a coalesced edit now (Settings close/durability boundary). ``force``: write the controls even though
-        the edit was cancelled (a refused Revert Changes gives back what it dropped)."""
+        """Commit a coalesced edit now (Settings close/durability boundary). ``force``: also one that was cancelled (a
+        refused Revert Changes gives back what it dropped)."""
         handle = getattr(self, "_save_coalesce_handle", None)
         if handle is not None:
             handle.cancel()
             self._save_coalesce_handle = None
         if (force or getattr(self, "_save_coalesce_pending", False)) and not getattr(self, "_loading", False):
-            self._save_settings_now(everything=force)
+            self._save_settings_now()
 
     def cancel_pending_changes(self) -> bool:
         """Drop a coalesced edit that has not reached the store (Revert Changes, before its write-back). True when an
@@ -1386,20 +1386,18 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         self._save_coalesce_pending = False
         return was_pending
 
-    def _save_settings_now(self, token: int | None = None, *, everything: bool = False) -> None:
-        """Store what the user changed on these pages (called by the coalesce timer), each value under its own key.
-        ``everything``: whatever the controls say otherwise than the store."""
+    def _save_settings_now(self, token: int | None = None) -> None:
+        """Store what the user changed on these pages (called by the coalesce timer), each value under its own key."""
         if token is not None and token != self._save_coalesce_token:
             return
         self._save_coalesce_pending = False
         if self._loading:
             return
         pages = self._collect_page_values()
-        changed = self._page_values.changed(pages, self._settings.get, everything=everything)
-        self._page_values.remember(pages)
+        changed = self._page_values.changed(pages, self._settings.get)
         if changed:
             logger.debug("[WIDGETS_TAB] Saving %s", ", ".join(changed))
-            with self._settings.change_set():
+            with self._page_values.remembering(pages), self._settings.change_set():
                 for key, value in changed.items():
                     self._settings.set(key, value)
                 if any(key.endswith((".position", ".monitor")) for key in changed):

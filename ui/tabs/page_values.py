@@ -6,7 +6,8 @@ stored elsewhere meanwhile is not taken back, and one that a control can only sh
 moves that control."""
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from typing import Any
 
 from core.settings.stored_values import same_stored_value
@@ -31,17 +32,24 @@ class PageValues:
     def remember(self, pages: Mapping[str, Any]) -> None:
         self._last.update(pages)
 
-    def forget(self, *keys: str) -> None:
-        """The page is gone: what it says when it is built again is no change."""
-        for key in keys:
-            self._last.pop(key, None)
+    @contextmanager
+    def remembering(self, pages: Mapping[str, Any]) -> Iterator[None]:
+        """Around the write of what changed: remembered before it, since a listener may load a page anew, and taken back
+        when the write fails, so that the next one tries again."""
+        before = dict(self._last)
+        self.remember(pages)
+        try:
+            yield
+        except BaseException:
+            self._last = before
+            raise
 
-    def changed(self, pages: Mapping[str, Any], stored: Callable[[str], Any], *, everything: bool = False) -> dict[str, Any]:
+    def changed(self, pages: Mapping[str, Any], stored: Callable[[str], Any]) -> dict[str, Any]:
         """What the controls say otherwise than when they were last remembered: dotted key -> value. A page that never
-        was, and with ``everything`` each, is compared with what is ``stored``."""
+        was is compared with what is ``stored``."""
         found: dict[str, Any] = {}
         for key, now in pages.items():
-            before = _NOTHING if everything else self._last.get(key, _NOTHING)
+            before = self._last.get(key, _NOTHING)
             if before is _NOTHING:
                 kept = stored(key)
                 before = _NOTHING if kept is None else kept

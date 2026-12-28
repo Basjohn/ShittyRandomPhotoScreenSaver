@@ -121,15 +121,103 @@ def test_media_switched_off_takes_the_visualizers_along(tab, store, written):
     assert written() == {"widgets.family_activation.media": False, "widgets.family_activation.visualizers": False}
 
 
-def test_a_refused_revert_gives_back_what_it_dropped(tab, store, written):
-    tick = tab.weather_show_forecast
-    before = tick.isChecked()
-    tick.setChecked(not before)
-    tab.flush_pending_changes()                                 # stored, and remembered
-    store.set("widgets.weather.show_forecast", before)          # the revert wrote it back, and was refused
+def test_a_refused_revert_gives_back_what_it_dropped_and_nothing_else(tab, store, written):
+    tick, size = tab.weather_show_forecast, store.get("widgets.weather.font_size")
+    tick.setChecked(not tick.isChecked())
+    assert tab.cancel_pending_changes() is True
+    store.set("widgets.weather.font_size", size + 3)             # stored elsewhere since the page was loaded
     written()
     tab.flush_pending_changes(force=True)
-    assert store.get("widgets.weather.show_forecast") is not before and "widgets.weather.show_forecast" in written()
+    assert written() == {"widgets.weather.show_forecast": tick.isChecked()}
+    assert store.get("widgets.weather.font_size") == size + 3
+
+
+def test_a_write_that_failed_is_tried_again_with_the_next(tab, store, written, monkeypatch):
+    tick = tab.weather_show_forecast
+    tick.setChecked(not tick.isChecked())
+    with monkeypatch.context() as broken:
+        broken.setattr(store, "set", lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("full")))
+        with pytest.raises(OSError):
+            tab._save_settings_now()
+    assert store.get("widgets.weather.show_forecast") is not tick.isChecked()
+    tab.clock_seconds.setChecked(not tab.clock_seconds.isChecked())
+    tab.flush_pending_changes()
+    assert store.get("widgets.weather.show_forecast") is tick.isChecked()
+
+
+def test_several_changes_are_one_write(tab, store):
+    before = store._settings.state_revision
+    for tick in (tab.weather_show_forecast, tab.clock_seconds, tab.media_show_album):
+        tick.setChecked(not tick.isChecked())
+    tab.flush_pending_changes()
+    assert store._settings.state_revision == before + 1
+
+
+def test_a_timer_that_was_overtaken_writes_nothing(tab, written):
+    tab.weather_show_forecast.setChecked(not tab.weather_show_forecast.isChecked())
+    overtaken = tab._save_coalesce_token
+    tab.clock_seconds.setChecked(not tab.clock_seconds.isChecked())
+    tab._save_settings_now(overtaken)
+    assert written() == {}
+    tab._save_settings_now(tab._save_coalesce_token)
+    assert set(written()) == {"widgets.weather.show_forecast", "widgets.clock.show_seconds"}
+
+
+def test_a_tick_made_just_before_another_page_opens_is_stored(store, written):
+    tab = WidgetsTab(store, lazy_sections=True, initial_view_state={"subtab_id": "weather"})
+    try:
+        tab.weather_show_forecast.setChecked(not tab.weather_show_forecast.isChecked())
+        tab._build_lazy_subtab_content(tab._widget_section_index("reddit"))
+        assert hasattr(tab, "reddit_show_separators")
+        tab.flush_pending_changes()
+        assert written() == {"widgets.weather.show_forecast": tab.weather_show_forecast.isChecked()}
+    finally:
+        tab.deleteLater()
+
+
+def test_a_page_whose_family_was_switched_off_does_not_stop_the_others_from_saving(store, written, qt_app):
+    """Its Surface Material row stayed behind: the next page's load ran into a control that was gone, and nothing on
+    that page was stored any more."""
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    tab = WidgetsTab(store, lazy_sections=True, initial_view_state={"subtab_id": "weather"})
+    try:
+        tab._retire_widget_section("weather")
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        tab._build_lazy_subtab_content(tab._widget_section_index("reddit"))
+        written()
+        tab.reddit_show_separators.setChecked(not tab.reddit_show_separators.isChecked())
+        tab.flush_pending_changes()
+        assert written() == {"widgets.reddit.show_separators": tab.reddit_show_separators.isChecked()}
+    finally:
+        tab.deleteLater()
+
+
+def test_a_chosen_surface_material_is_stored(tab, written):
+    for section, combo in tab._surface_material_rows.items():
+        combo.setCurrentIndex((combo.currentIndex() + 1) % combo.count())
+        tab.flush_pending_changes()
+        assert written() == {f"widgets.{section}.surface_material": combo.currentData()}, section
+
+
+def test_a_game_no_longer_pinned_does_not_come_back_with_the_library(store, written):
+    from ui.tabs.widgets_tab_steam import _apply_abandonment_library_choices
+
+    store.set("widgets.abandonment_issues.pinned_appid", 440)
+    tab = WidgetsTab(store)
+    try:
+        combo = tab.abandonment_issues_pinned_game
+        assert combo.currentData() == 440
+        _apply_abandonment_library_choices(tab, ((570, "Dota 2"),))
+        assert combo.currentData() == 440                        # a stored game the library does not have stays
+        combo.setCurrentIndex(combo.findText("Not set"))
+        _apply_abandonment_library_choices(tab, ((440, "Team Fortress 2"), (570, "Dota 2")))
+        assert combo.currentData() is None
+        written()
+        tab.flush_pending_changes()
+        assert store.get("widgets.abandonment_issues.pinned_appid") is None
+    finally:
+        tab.deleteLater()
 
 
 @pytest.mark.parametrize("page", PAGES)
@@ -152,9 +240,9 @@ def test_a_page_never_remembered_is_compared_with_the_store():
     assert values.changed(said, stored.get) == {"widgets.a.on": False, "widgets.b": {"on": True}}
     values.remember(said)
     assert values.changed(said, stored.get) == {}
-    assert values.changed(said, stored.get, everything=True) == {"widgets.a.on": False, "widgets.b": {"on": True}}
-    values.forget("widgets.a")
-    assert values.changed(said, stored.get) == {"widgets.a.on": False}
+    values.remember({"widgets.c": {"on": True}})                  # another page: the first two stay known
+    assert values.changed(said, stored.get) == {}
+    assert values.changed({"widgets.a": {"on": 0, "size": 3}}, stored.get) == {"widgets.a.on": 0}        # 0 is not off
 
 
 def test_the_cost_kinds_are_the_contracts_own():

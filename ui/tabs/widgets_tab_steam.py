@@ -680,6 +680,10 @@ def _hydrate_achievement_selection_titles(tab: "WidgetsTab") -> None:
         _apply_achievement_selection_titles(tab, ())
 
 
+def _appid(stored: object) -> int | None:
+    return next(iter(parse_appid_list(stored)), None)
+
+
 def _set_abandonment_pinned_appid(combo: StyledComboBox, appid: int | None) -> None:
     for index in range(combo.count()):
         if combo.itemData(index) == appid:
@@ -699,9 +703,7 @@ def _apply_abandonment_library_choices(
     combo = getattr(tab, "abandonment_issues_pinned_game", None)
     if combo is None:
         return
-    selected = combo.currentData()
-    if not selected:
-        selected = getattr(tab, "_abandonment_pending_pinned_appid", None)
+    selected = combo.currentData()              # a stored game the list does not have stands in it as "App ..."
     blocker = QSignalBlocker(combo)
     try:
         combo.clear()
@@ -1458,15 +1460,7 @@ def _build_card_group(
         pinned_game.addItem("Not set", None)
         pinned_game.completer().setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         pinned_game.completer().setFilterMode(Qt.MatchFlag.MatchContains)
-        pending_pinned = tab._widget_default(key, "pinned_appid")
-        try:
-            tab._abandonment_pending_pinned_appid = int(pending_pinned) if pending_pinned else None
-        except (TypeError, ValueError):
-            tab._abandonment_pending_pinned_appid = None
-        _set_abandonment_pinned_appid(
-            pinned_game,
-            tab._abandonment_pending_pinned_appid,
-        )
+        _set_abandonment_pinned_appid(pinned_game, tab._widget_default(key, "pinned_appid"))
         pinned_game.currentIndexChanged.connect(tab._save_settings)
         tab.abandonment_issues_pinned_game = pinned_game
         pinned_row.addWidget(pinned_game)
@@ -2086,14 +2080,7 @@ def load_steam_settings(tab: "WidgetsTab", widgets_config: Mapping[str, Any]) ->
                 canonical_value=tab._default_str(key, "selection_mode"),
             )
             pinned_value = config.get("pinned_appid", tab._widget_default(key, "pinned_appid"))
-            try:
-                tab._abandonment_pending_pinned_appid = int(pinned_value) if pinned_value else None
-            except (TypeError, ValueError):
-                tab._abandonment_pending_pinned_appid = None
-            _set_abandonment_pinned_appid(
-                tab.abandonment_issues_pinned_game,
-                tab._abandonment_pending_pinned_appid,
-            )
+            _set_abandonment_pinned_appid(tab.abandonment_issues_pinned_game, _appid(pinned_value))
             for setting_key, attr_name in (
                 ("minimum_playtime_minutes", "abandonment_issues_minimum_playtime_minutes"),
                 (
