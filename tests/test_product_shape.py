@@ -129,6 +129,20 @@ def size_faults(lines: dict[str, int], large: dict[str, int]) -> list[str]:
     return faults + [f"{name}: gone, take it out of LARGE" for name in sorted(large.keys() - lines.keys())]
 
 
+def _asked(node: ast.AST, package: list[str]) -> list[str]:
+    """The modules one line of a file in ``package`` asks for, also a relative one and one asked for by its text."""
+    if isinstance(node, ast.Import):
+        return [alias.name for alias in node.names]
+    if isinstance(node, ast.ImportFrom):
+        above = package[:len(package) - node.level + 1] if node.level else []
+        asked = above + (node.module.split(".") if node.module else [])
+        return [".".join(asked)] if asked else [alias.name for alias in node.names]        # from ... import widgets
+    called = getattr(node.func, "attr", getattr(node.func, "id", "")) if isinstance(node, ast.Call) else ""
+    if called in ("import_module", "__import__") and node.args and isinstance(node.args[0], ast.Constant):
+        return [str(node.args[0].value)]
+    return []
+
+
 def asked_above_core(root: Path) -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
     for path in (root / "core").rglob("*.py"):
@@ -136,8 +150,7 @@ def asked_above_core(root: Path) -> dict[str, set[str]]:
         if name.startswith(A_MODES_OWN[0]) and name.endswith(A_MODES_OWN[1]):
             continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8-sig"))):
-            modules = ([alias.name for alias in node.names] if isinstance(node, ast.Import)
-                       else [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else [])
+            modules = _asked(node, name.split("/")[:-1])
             found.setdefault(name, set()).update(one for one in modules if one.split(".")[0] in ABOVE_CORE)
     return {name: modules for name, modules in found.items() if modules}
 
@@ -162,7 +175,9 @@ def test_the_scans_see_what_they_are_for(tmp_path) -> None:
         "engine/new.py": "x = 1\n" * (LIMIT + 1), "engine/held.py": "x = 1\n" * 2000, "engine/grown.py": "x = 1\n" * 2001,
         "engine/cut.py": "x = 1\n" * 1600, "native/core/src/new.cpp": "\n" * (LIMIT + 1), "ui/new.qml": "\n" * (LIMIT + 1),
         "core/a.py": "def later():\n    from widgets.clock import x\n    import rendering.y, core.b\n",
-        "core/fewer.py": "from utils import x\nfrom .ui import y\n", "core/visualizer_engine/new_native_schema.py": "import widgets.z\n",
+        "core/fewer.py": "from utils import x\nfrom .ui import y\n",
+        "core/deep/round.py": "from ...widgets.clock import x\nfrom ... import engine\nfrom ..b import y\nfrom . import ui\n"
+                              "import importlib\nz = importlib.import_module('ui.tabs')\n", "core/visualizer_engine/new_native_schema.py": "import widgets.z\n",
     }.items():
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -172,4 +187,5 @@ def test_the_scans_see_what_they_are_for(tmp_path) -> None:
         "engine/cut.py", "engine/grown.py", "engine/new.py", "native/core/src/new.cpp", "ui/new.qml", "engine/gone.py"]
     assert reach_faults(asked_above_core(tmp_path), {"core/a.py": 1, "core/fewer.py": 1}) == [
         "core/a.py asks 2 modules above core, at most 1: rendering.y, widgets.clock",
+        "core/deep/round.py asks 3 modules above core, at most 0: engine, ui.tabs, widgets.clock",
         "core/fewer.py: only 0 now: lower its number in REACHES_UP, or take it out"]

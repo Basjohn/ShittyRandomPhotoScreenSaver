@@ -18,6 +18,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from engine.picture_notice import FAILED
 from engine.screensaver_engine import EngineState, ScreensaverEngine
 from sources.base_provider import ImageMetadata, ImageSourceType
 
@@ -153,9 +154,24 @@ def test_a_first_picture_that_takes_longer_than_the_tries_is_waited_for(replacem
     engine._schedule_startup_first_image_retry()
     qtbot.wait(1100)
     assert engine._loading_in_progress is True and told == [] and owner.picture_notice.text == ""
-    engine._loading_in_progress = False                         # and when that load ends with nothing, they are told
+    engine._clear_unaccepted_image_change_work()                # and when that load ends with nothing, they are told
     owner.picture_notice.nothing_came(engine)
-    assert told == [True] and owner.picture_notice.text
+    assert told == [True] and owner.picture_notice.text == FAILED
+
+
+def test_a_picture_asked_for_while_a_fade_runs_is_asked_for_again_at_its_end(replacement_engine, monkeypatch, qtbot):
+    """The fade to dark, or the first picture's own while its sources change: longer than the four tries together."""
+    engine, owner, _queue, submissions = replacement_engine
+    told: list[bool] = []
+    _with_a_line(owner, lambda: told.append(True))
+    engine._state = EngineState.RUNNING
+    owner.pending = True
+    engine._schedule_startup_first_image_retry()
+    qtbot.wait(1100)
+    assert submissions == [] and told == []
+    owner.pending = False
+    qtbot.waitUntil(lambda: submissions == ["queued_1.jpg"], timeout=1500)
+    assert told == []
 
 
 def test_a_start_that_never_gets_a_picture_lets_the_widgets_come_without_one(replacement_engine, monkeypatch, qtbot):

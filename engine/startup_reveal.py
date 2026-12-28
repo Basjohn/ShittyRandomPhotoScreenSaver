@@ -167,14 +167,16 @@ class StartupReveal:
             return
         self._without_wallpaper = True
         logger.info("[STARTUP_REVEAL] No wallpaper to wait for: the widgets come without one")
-        for display in tuple(manager.displays):
-            if not display.is_retired and int(display.screen_index) in self.desktop_screens:
-                self._darken(display)
+        # Dark is no wallpaper: the first one still comes out of it by the desktop's crossfade.
+        left = [display for display in tuple(manager.displays) if not display.is_retired
+                and (int(display.screen_index) in self.desktop_screens or display.current_image() is None)]
+        manager.image_batch.fade_to([(display, self._dark(display)) for display in left])
+        self.desktop_screens.update(int(display.screen_index) for display in left)
         for screen, readiness in tuple(manager._quick_readiness_by_screen.items()):
             self.readiness_changed(screen, readiness)
 
     @staticmethod
-    def _darken(display: Any) -> None:
+    def _dark(display: Any) -> Any:
         from PySide6.QtCore import Qt
         from PySide6.QtGui import QImage
 
@@ -183,12 +185,8 @@ class StartupReveal:
         dark = QImage(display.target_size(), QImage.Format.Format_RGB32)
         dark.fill(Qt.GlobalColor.black)
         name = f"__startup_dark_screen_{int(display.screen_index)}__"
-        try:
-            display.present_captured_image(capture_qimage(
-                dark, identity=f"{name}@{dark.width()}x{dark.height()}", source_path=name,
-                device_pixel_ratio=float(display.runtime.window.bound_screen.devicePixelRatio())))
-        except Exception:
-            logger.exception("[STARTUP_DESKTOP] The desktop's picture stays screen=%s", display.screen_index)
+        return capture_qimage(dark, identity=f"{name}@{dark.width()}x{dark.height()}", source_path=name,
+                              device_pixel_ratio=float(display.runtime.window.bound_screen.devicePixelRatio()))
 
     def display_failed(self, screen: int) -> None:
         """``screen`` cannot present this generation: its siblings stop waiting for it."""
