@@ -12,7 +12,8 @@ SHELF_HEIGHT = -2.8
 SHELF_RISE, SHELF_SWELL = (0.010, -0.080), 0.25
 #: The most of the picture's height a bubble covers, however near it drifts.
 WIDEST_SEEN = 0.21
-#: The water over the ledge that bubbles rise in, as the home view sees it (``OpenWater``'s numbers, in order).
+#: The water over the ledge that bubbles rise in, as the home view sees it (the numbers of
+#: ``extruded_bubble_geometry.OpenWater``, in order).
 WATER_SEEN = (15.0, 6.5, 32.0, 1.08, 17.0, (-1.5, 12.5))
 
 
@@ -34,11 +35,4 @@ def ledge(parameters: Mapping[str, Any]) -> tuple[float, float, float] | None:
     return (SHELF_HEIGHT - 5.0 * SHELF_RISE[1] + SHELF_SWELL, *SHELF_RISE) if on_shelf(parameters) else None
 
 
-def open_water(parameters: Mapping[str, Any]):
-    """The water over that ground, which bubbles rise from all of; None off the shelf."""
-    from widgets.spotify_visualizer.extruded_bubble_geometry import OpenWater
-
-    return OpenWater(*WATER_SEEN) if on_shelf(parameters) else None
-
-
-__all__ = ["SHELF_HEIGHT", "SHELF_RISE", "SHELF_SWELL", "WATER_SEEN", "WIDEST_SEEN", "ledge", "on_shelf", "open_water", "shelf_shadow"]
+__all__ = ["SHELF_HEIGHT", "SHELF_RISE", "SHELF_SWELL", "WATER_SEEN", "WIDEST_SEEN", "ledge", "on_shelf", "shelf_shadow"]

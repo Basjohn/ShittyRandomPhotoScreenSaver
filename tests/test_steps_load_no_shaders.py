@@ -1,9 +1,11 @@
-"""No step loads a ``*_glsl`` module or ``portable``: the numbers steps share with the shaders live in modules of their own.
+"""No step loads shader text but the few pieces named here, nor ``portable``: the numbers steps share with the shaders live
+in modules of their own.
 
-The engine's process draws nothing, and turning shader text into its portable form takes longer than several steps: a click on the
-Visualizer for Extruded Bubble let the fading picture stand still for it (``Docs/Tasks/QoL.md``,
+The engine's process draws nothing, and turning shader text into its portable form takes longer than several steps: a
+click on the Visualizer for Extruded Bubble let the fading picture stand still for it (``Docs/Tasks/QoL.md``,
 ``numbers-without-shaders``). A new interpreter for each mode does what the engine's process does for a click, loads
-what the mode steps with, and then ticks real frames of a recording, so an import inside a step is seen too."""
+what the mode steps with, and then ticks real frames of a recording, so an import inside a step is seen too, but for one
+behind a setting that no scene here turns on."""
 import json
 import subprocess
 import sys
@@ -25,14 +27,27 @@ _SCENES = {
     },
 }
 
+#: Shader text the steps do load, as it is written: every mode's with the numbers of the shared scene and the terrain's
+#: reaction, Neon Lake's with its sky's. None of it is turned into its portable form for them.
+_HELD = {"rendering.gl_programs.neon_terrain_reaction", "rendering.gl_programs.scene3d"}
+_HELD_BY = {"shockwave_grid": {f"rendering.gl_programs.{name}" for name in (
+    "neon_celestial", "neon_swell", "neon_vertex_trace", "scene3d_sky", "shockwave_grid_program", "steady_clock")}}
+
 _PROBE = r"""
 import json, sys
 
 mode, scenes = sys.argv[1], json.loads(sys.argv[2])
 
 
+def is_shader(value):
+    return isinstance(value, str) and len(value) > 200 and ";" in value and any(
+        kind in value for kind in ("void main", "vec2 ", "vec3 ", "vec4 "))
+
+
 def texts():
-    return sorted(name for name in sys.modules if name.endswith("_glsl") or name == "rendering.gl_programs.portable")
+    return sorted(name for name, module in tuple(sys.modules.items())
+                  if name == "rendering.gl_programs.portable" or name.startswith(("rendering.", "widgets.", "core."))
+                  and any(is_shader(value) for key, value in tuple(vars(module).items()) if not key.startswith("__")))
 
 
 from core.framed_view import VIEW_MESSAGE_VERSION
@@ -75,13 +90,14 @@ def _run(mode: str) -> dict:
     return json.loads(out.stdout.strip().splitlines()[-1])
 
 
-def test_no_modes_steps_load_glsl_modules_or_the_conversion():
+def test_no_modes_steps_load_shader_text_or_the_conversion():
     modes = [entry.mode_id for entry in iter_all_visualizer_mode_descriptors()]
     assert set(_SCENES) <= set(modes)
     with ThreadPoolExecutor(3) as pool:
         reports = dict(zip(modes, pool.map(_run, modes)))
-    brought = {(mode, scene, when): names for mode, report in reports.items() for scene, found in report.items()
-               for when, names in found.items() if when.startswith("texts") and names}
+    brought = {(mode, scene, when): new for mode, report in reports.items() for scene, found in report.items()
+               for when, names in found.items() if when.startswith("texts")
+               if (new := set(names) - _HELD - _HELD_BY.get(mode, set()))}
     assert not brought, brought
     for mode, report in reports.items():
         for scene, found in report.items():

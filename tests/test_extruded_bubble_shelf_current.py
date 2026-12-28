@@ -10,7 +10,8 @@ import pytest
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_paths import direction_of
-from core.extruded_shelf import ledge, open_water
+from core.extruded_shelf import ledge
+from widgets.spotify_visualizer.extruded_bubble_geometry import open_water
 from core.steady_clock import steady
 from rendering.native import extruded_bubble_shelf as shelf
 from rendering.native import extruded_bubble_values as values

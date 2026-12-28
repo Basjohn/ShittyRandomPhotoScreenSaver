@@ -120,17 +120,19 @@ What a user would feel most, first. Each line leads to its box.
 
 - [~] <a id="numbers-without-shaders"></a>**The engine moves Extruded Bubble without reading its shaders.** Asked for
   that mode, the engine's process loads 18 ms (it was 140), so the fading picture's longest stand is 19 ms, not 68,
-  beside 13 in ordinary running. The numbers a step needs live in modules without shader text
+  beside 13 in ordinary running. The numbers its steps need live in modules without shader text
   (`core/extruded_shelf.py`, `extruded_ice.py`, `steady_clock.py`, `sky_lattice.py`, `water_sun.py`;
   `widgets/spotify_visualizer/extruded_bubble_ice_lumps.py`), and the registry's `first_step_modules` name those.
-  `tests/test_steps_load_no_shaders.py` runs real steps of every mode and refuses any `*_glsl` module and
-  `portable`.
+  `tests/test_steps_load_no_shaders.py` runs real steps of every mode and refuses `portable` and any shader text but the
+  few pieces it names (Neon Lake's steps still hold its sky's).
   - *Measured* 28 Dec, before and after in turn, medians of 8 clicks and 6 loads, each a new process, compiled modules,
-    beside other runs, the engine's process alone; not in the running saver.
+    beside other runs, the engine's process alone; not in the running saver. Neon Lake's step load went from 8.9 to
+    11.4 ms.
   - *The records,* which the interface's process loads once a mode, in ms with Bubble drawn already, and in brackets
     from a bare process: Waveform 36 (94), it was 69 (125). Unchanged, since their field lists are read out of the
     shader text: Extruded Bubble 117 (348), 78 of it the text; Neon Lake 48 (271), 23; Sphere 12 (238), 3; Extruded
-    Spectrum 10 (98), 3. Only a generated table of fields, as Waveform has, would save that: the lead decides.
+    Spectrum 10 (98), 3. **They stay so (28 Dec):** a click pays it only where the modes were not loaded ahead yet, and
+    a generated table of fields would be one more file to keep in step.
 - [ ] <a id="find-a-setting"></a>**Find a setting.** One box at the top of Settings that jumps to the control and marks
   it; well over a hundred pages and folders have none. Area: `ui/settings_dialog.py`; the labels are known
   (`visualizer_mode_settings.py`, the widgets' specs).

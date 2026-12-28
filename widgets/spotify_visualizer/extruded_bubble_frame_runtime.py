@@ -13,10 +13,10 @@ from operator import is_, itemgetter
 
 from core.abyssal_lanterns import LanternClock, LanternControls
 from core.extruded_ice import IceClock, IceControls, ice_leads
-from core.extruded_shelf import ledge, open_water
+from core.extruded_shelf import ledge
 from core.constants.extruded_bubble_world import WATER_SURFACE_Y, WORLD_CENTER, WORLD_HALF
 from core.settings.visualizer_paths import admit_path, direction_of
-from widgets.spotify_visualizer.extruded_bubble_geometry import scene_track_length
+from widgets.spotify_visualizer.extruded_bubble_geometry import open_water, scene_track_length
 from widgets.spotify_visualizer.extruded_bubble_lens import Eye
 from widgets.spotify_visualizer.extruded_bubble_simulation import (
     ExtrudedBubbleControls,

@@ -32,10 +32,10 @@ SCENE3D_SKY_GLSL = SCENE3D_HASH_GLSL + STEADY_CELLS_GLSL + f"""
 const int SKY_ROUND = {ROUND};      // how many cells round the lattice of noise that runs is
 """ + """
 float skyLattice2(ivec2 c, uint seed) {
-    return sceneRandom((uint(c.x) * 0x8da6b343u) ^ (uint(c.y) * 0xd8163841u), 0u, seed);
+    return sceneRandom((uint(c.x) * KEY_X) ^ (uint(c.y) * KEY_Y), 0u, seed);
 }
 float skyLattice3(ivec3 c, uint seed) {
-    return sceneRandom((uint(c.x) * 0x8da6b343u) ^ (uint(c.y) * 0xd8163841u) ^ (uint(c.z) * 0xcb1ab31fu), 1u, seed);
+    return sceneRandom((uint(c.x) * KEY_X) ^ (uint(c.y) * KEY_Y) ^ (uint(c.z) * KEY_Z), 1u, seed);
 }
 float skyNoise2(vec2 p, uint seed) {
     vec2 cell = floor(p);
@@ -242,7 +242,7 @@ vec4 skyNebula(vec3 ray, vec3 rim, vec3 core, vec4 nebula, vec3 focus, float dri
     return vec4(light * (1.0 - dust * 0.95) * nebula.x, dust * 0.9 * min(1.0, nebula.x * 2.0));
 }
 #endif
-"""
+""".replace("KEY_X", f"{X:#x}u").replace("KEY_Y", f"{Y:#x}u").replace("KEY_Z", f"{Z:#x}u")
 
 
 def _u32(value: int) -> int:

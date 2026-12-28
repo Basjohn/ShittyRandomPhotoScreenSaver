@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import math
 
+from core.water_sun import WATER_IOR
 from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL, scene3d_random
 
 _GOLDEN = 2.39996322972865332
@@ -153,31 +154,31 @@ float waterCaustics(vec2 p, vec2 clock, float pace, float starts) {
 vec3 waterSurfaceFromBelow(vec3 ray, vec3 normal, vec3 sun, vec3 sky, vec3 deep, float sunPower) {
     // The surface normal points up; a rising ray meets it from below.
     vec3 down = -normal;
-    vec3 out_ = refract(ray, down, 1.33);
+    vec3 out_ = refract(ray, down, WATER_IOR);
     float cosI = clamp(dot(-ray, down), 0.0, 1.0);
     if (dot(out_, out_) < 1e-8) return deep;           // outside Snell's window: a mirror of the deep
-    float sinT2 = 1.33 * 1.33 * (1.0 - cosI * cosI);
+    float sinT2 = WATER_IOR * WATER_IOR * (1.0 - cosI * cosI);
     float cosT = sqrt(max(1.0 - sinT2, 0.0));
-    float rs = (1.33 * cosI - cosT) / max(1.33 * cosI + cosT, 1e-6);
-    float rp = (cosI - 1.33 * cosT) / max(cosI + 1.33 * cosT, 1e-6);
+    float rs = (WATER_IOR * cosI - cosT) / max(WATER_IOR * cosI + cosT, 1e-6);
+    float rp = (cosI - WATER_IOR * cosT) / max(cosI + WATER_IOR * cosT, 1e-6);
     float transmission = 1.0 - 0.5 * (rs * rs + rp * rp);
     float glare = pow(max(dot(normalize(out_), sun), 0.0), 220.0) * sunPower;
     return mix(deep, sky + vec3(glare), transmission);
 }
 float waterWindow(vec3 ray, vec3 normal, out vec3 skyward) {
-    vec3 out_ = refract(ray, -normal, 1.33);
+    vec3 out_ = refract(ray, -normal, WATER_IOR);
     skyward = vec3(0.0, 1.0, 0.0);
     if (dot(out_, out_) < 1e-8) return 0.0;
     skyward = normalize(out_);
     float cosI = clamp(dot(ray, normal), 0.0, 1.0);
-    float sinT2 = 1.33 * 1.33 * (1.0 - cosI * cosI);
+    float sinT2 = WATER_IOR * WATER_IOR * (1.0 - cosI * cosI);
     float cosT = sqrt(max(1.0 - sinT2, 0.0));
-    float rs = (1.33 * cosI - cosT) / max(1.33 * cosI + cosT, 1e-6);
-    float rp = (cosI - 1.33 * cosT) / max(cosI + 1.33 * cosT, 1e-6);
+    float rs = (WATER_IOR * cosI - cosT) / max(WATER_IOR * cosI + cosT, 1e-6);
+    float rp = (cosI - WATER_IOR * cosT) / max(cosI + WATER_IOR * cosT, 1e-6);
     return 1.0 - 0.5 * (rs * rs + rp * rp);
 }
 vec3 waterSunBelow(vec3 sun) {
-    return normalize(-refract(-normalize(sun), vec3(0.0, 1.0, 0.0), 1.0 / 1.33));
+    return normalize(-refract(-normalize(sun), vec3(0.0, 1.0, 0.0), 1.0 / WATER_IOR));
 }
 float waterShaftPattern(vec2 q, float t) {
     float a = skyNoise2(q * 2.1 + vec2(t * 0.12, -t * 0.07), 71u);
@@ -233,7 +234,7 @@ vec3 waterMedium(vec3 colour, float distance_, vec3 absorption, vec3 scatter) {
     return colour * kept + scatter * (1.0 - dot(kept, vec3(1.0 / 3.0)));
 }
 #endif
-"""
+""".replace("WATER_IOR", str(WATER_IOR))
 
 
 def water_waves(x: float, z: float, t: float, choppiness: float) -> tuple[float, float, float]:
