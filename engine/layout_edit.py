@@ -191,6 +191,11 @@ class LayoutEdit:
         logger.info("[EXPANDED_VIS] %s refused: Fullscreen Edit has unsaved changes (Save or Cancel first)", what)
         return True
 
+    def ends_for_settings(self) -> bool:
+        """Settings takes the displays: an open session is cancelled. False: it holds a draft, or would not end."""
+        return not self.holds_fullscreen_draft("Settings") and (
+            not self._manager_ref()._quick_custom_layout_owner.is_active or self.cancel())
+
     def end_fullscreen(self) -> None:
         """Its view cannot stay expanded: Cancel, nothing saved."""
         if fullscreen_edit_open(self._manager_ref()):

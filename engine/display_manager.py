@@ -1,13 +1,11 @@
-"""
-Display manager for multi-monitor support.
-
-Owns one authoritative Quick display unit for each selected screen.
-"""
+"""The displays of one run of the saver, or of what replaces it (a runtime generation): which screens take part, their birth,
+their end, and the pictures handed to them. What else a display can do is one part's each (``engine/``), and
+``engine.display_connections`` ties what a display asks for to the part that does it."""
 import logging
 import weakref
 from copy import deepcopy
 from dataclasses import asdict
-from typing import Any, Dict, Mapping, Optional, Set
+from typing import Any, Mapping
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QGuiApplication
 
@@ -17,8 +15,8 @@ from core.logging.logger import (
 )
 from core.resources.manager import ResourceManager
 from core.settings.default_contract import require_canonical_default
-from engine.clock_mode import store_clock_mode
 from engine.context_menus import ContextMenus
+from engine.display_connections import connect_display
 from engine.displays_look import DisplaysLook
 from engine.displays_pause import DisplaysPause
 from engine.displays_renewal import DisplaysRenewal
@@ -27,10 +25,11 @@ from engine.expanded_overlays import ExpandedOverlays
 from engine.expanded_view import ExpandedView
 from engine.hover_edit_glyphs import HoverEditGlyphs
 from engine.image_batch import ImageBatch
-from engine.layout_slots import LayoutSlots
-from engine.monitor_watch import MonitorWatch
 from engine.layout_edit import LayoutEdit
-from engine.link_routes import leave_after_link, open_page, open_steam, while_current
+from engine.layout_slots import LayoutSlots
+from engine.link_routes import family_adapters
+from engine.media_routes import MediaRoutes
+from engine.monitor_watch import MonitorWatch
 from engine.paused_overlay import PausedOverlay
 from engine.renewal_fades import RenewalFades
 from engine.startup_reveal import StartupReveal
@@ -64,29 +63,13 @@ logger = get_logger(__name__)
 
 
 class DisplayManager(QObject):
-    """
-    Manage authoritative Quick display units across multiple monitors.
-    
-    Features:
-    - Multi-monitor detection
-    - Quick display-unit creation per selected monitor
-    - Monitor hotplug handling
-    - Same/different image modes
-    - Coordinated exit
-    
-    Signals:
-    - exit_requested: Emitted when any display requests exit
-    - monitors_changed: Emitted when monitor configuration changes
-    """
-    
+    """One generation's. Its parts are attributes: each holds it weakly and is asked directly. GUI thread only."""
+
     exit_requested = Signal()
     monitors_changed = Signal(int)  # new monitor count
     pointer_moved = Signal()  # one pointer move on any display (AUTO-PAUSE's idle stamp)
     display_lost = Signal(str)  # a display SRPSS is shown on disconnected (its screen key; AUTO-PAUSE, decision 19)
     displays_kept = Signal()  # a settled monitor change that left every running display alone (no monitors_changed)
-    # Not retired until retire_runtime; __init__ owns the instance value (a class default, like the owner's
-    # display-power defaults, so a route reached on a manager built without __init__ reads it too).
-    _retired = False
     displays_ready = Signal(int)  # startup generation ready for image replay
     wake_settled = Signal()  # the settle after a wake ran its length on this generation (AUTO-PAUSE, decision 20)
     # Startup generation in which every display's show failed (the last pending one included): nothing is on screen.
@@ -114,7 +97,7 @@ class DisplayManager(QObject):
     # The exact DisplayManager identity is a pointer-width Python integer.
     custom_layout_reload_requested = Signal(str, int, object)
     jedi_mode_requested = Signal(str, str)
-    
+
     def __init__(
         self,
         display_mode: DisplayMode = DisplayMode.FILL,
@@ -124,13 +107,6 @@ class DisplayManager(QObject):
         runtime_generation: int | None = None,
         desktop_startup_crossfade_enabled: bool = False,
     ):
-        """
-        Initialize display manager.
-        
-        Args:
-            display_mode: Display mode for all screens
-            settings_manager: SettingsManager for widget configuration
-        """
         super().__init__()
 
         self._runtime_generation = (
@@ -144,7 +120,7 @@ class DisplayManager(QObject):
             desktop_startup_crossfade_enabled
         )
         self._retired = False
-        
+
         self.display_mode = display_mode
         self.settings_manager = settings_manager
         self._resource_manager: ResourceManager | None = (
@@ -181,10 +157,10 @@ class DisplayManager(QObject):
         self._retire_manager_when_quick_complete = False
         self._widgets_config_snapshot: dict[str, Any] = {}
         self._shadow_values_snapshot: dict[str, Any] = {}
-        self.current_images: Dict[int, str] = {}  # screen_index -> image_path
+        self.current_images: dict[int, str] = {}  # screen_index -> image_path
         self._display_startup_generation = 0
-        self._display_startup_ready_expected: Set[int] = set()
-        self._display_startup_ready_seen: Set[int] = set()
+        self._display_startup_ready_expected: set[int] = set()
+        self._display_startup_ready_seen: set[int] = set()
         self._display_startup_ready_emitted_generation: int = -1
         self.image_batch = ImageBatch(self)
         self.transition_warmup = TransitionWarmup(self)
@@ -196,16 +172,16 @@ class DisplayManager(QObject):
         self.expanded_view, self.expanded_overlays = ExpandedView(self), ExpandedOverlays(self)
         self.hover_edit_glyphs = HoverEditGlyphs(self)
         self.context_menus, self.layout_slots, self.pause = ContextMenus(self), LayoutSlots(self), DisplaysPause(self)
-        self.look, self.renewal = DisplaysLook(self), DisplaysRenewal(self)
+        self.look, self.renewal, self.media_routes = DisplaysLook(self), DisplaysRenewal(self), MediaRoutes(self)
         self.startup_reveal, self.paused_overlay = StartupReveal(self), PausedOverlay(self)
         self.renewal_fades = RenewalFades(self)
         # Plan 1D.12 C: the Visualizer modes whose 3D control hint has played. The engine hands each generation its
         # session's one set (set_control_hint_memory); this default serves a manager used alone.
         self._control_hint_shown_modes: set[str] = set()
         self._selection_suspended = False
-        
+
         self.monitor_watch = MonitorWatch(self)
-        
+
         logger.info("DisplayManager initialized (mode=%s)", display_mode)
 
     def track_runtime_signal_connection(
@@ -237,7 +213,7 @@ class DisplayManager(QObject):
                     signal_name,
                     exc_info=True,
                 )
-    
+
     def disconnect_monitor_detection(self) -> None:
         """Follow the monitors no more (``MonitorWatch.stop``): this generation is being replaced."""
 
@@ -291,229 +267,6 @@ class DisplayManager(QObject):
             ),
             always_on_top=always_on_top,
         )
-
-    def _quick_custom_layout_active(self) -> bool:
-        # Edit's own keys (undo, lock, Save/Cancel) belong to Edit, never to a direct gesture.
-        return bool(self._quick_custom_layout_owner.is_editing)
-
-    def _route_quick_visualizer_input(self, unit, callback, *args) -> None:
-        if (unit.is_retired or unit.runtime.runtime_generation != self._runtime_generation
-                or not unit.runtime.input_controller.input_state.admission_open):
-            return
-        callback(*args)
-
-    def _route_quick_visualizer_touch(self, unit, callback, *args) -> None:
-        """``_route_quick_visualizer_input`` for what moves the view or the card: a Visualizer standing still because
-        nothing plays wakes for it (``VisualizerPark.stir``)."""
-        def touched(*values) -> None:
-            owner = self._quick_visualizer_owner
-            if owner is not None and not owner.is_retired:
-                owner.stir()
-            callback(*values)
-
-        self._route_quick_visualizer_input(unit, touched, *args)
-
-    def _route_quick_media_transport(self, source: QuickDisplayUnit, key: str) -> bool:
-        """Route a shortcut to one live Media owner, regardless of focused screen.
-
-        The focused display gets first refusal when it hosts Media; otherwise
-        try other current units in display order.  Never fan a transport
-        command out to multiple media controllers or retired generations.
-        """
-        if self._retired or source.is_retired or source not in self.displays:
-            return False
-        for unit in (source, *(unit for unit in self.displays if unit is not source)):
-            if not unit.is_retired and unit.request_media_transport(key):
-                return True
-        return False
-
-    def _connect_quick_runtime(
-        self,
-        unit: QuickDisplayUnit,
-        *,
-        startup_generation: int,
-    ) -> None:
-        """Connect one unit's explicit runtime events to product orchestration."""
-
-        runtime = unit.runtime
-        screen_index = int(unit.screen_index)
-        # Qt retains callable slots separately from QObject wrapper lifetime.
-        # These routes must not pin the Python display owner after destruction.
-        unit_ref = weakref.ref(unit)
-
-        def live_unit_route(callback, *args):
-            active = unit_ref()
-            if active is None or active.is_retired:
-                return None
-            return callback(active, *args)
-        runtime.exit_requested.connect(self._on_exit_requested)
-        runtime.previous_requested.connect(self.previous_requested.emit)
-        runtime.next_requested.connect(self.next_requested.emit)
-        runtime.cycle_transition_requested.connect(
-            self.cycle_transition_requested.emit
-        )
-        runtime.scene_controller.paused_resume_clicked.connect(lambda: live_unit_route(lambda _display: self.pause.click_paused()))
-        runtime.scene_controller.overlay_control_clicked.connect(
-            lambda control: live_unit_route(self.pause.press_glyph, control))
-        runtime.scene_controller.visualizer_preset_step_requested.connect(
-            lambda direction: live_unit_route(
-                lambda display, step: self._route_quick_visualizer_input(
-                    display, self.visualizer_change.request_preset, step), direction
-            )
-        )
-        view = self.visualizer_view
-        for signal, moves in (
-            (runtime.view_orbit_rates_changed, view.set_orbit_rates),
-            (runtime.view_framed_flight_rates_changed, view.set_flight_rates),
-            (runtime.view_orbit_requested, view.orbit),
-            (runtime.view_orbit_finished, view.save),
-            (runtime.view_camera_reset_requested, view.reset),
-            (runtime.view_auto_rotate_toggle_requested, view.toggle_auto_rotate),
-            (runtime.visualizer_move_started, view.start_move),
-            (runtime.visualizer_move_requested, view.move),
-            (runtime.visualizer_scale_requested, view.scale),
-            (runtime.visualizer_gesture_finished, view.finish),
-            (runtime.scene_pan_started, view.start_pan),
-            (runtime.scene_pan_requested, view.pan),
-            (runtime.scene_pan_finished, view.finish),
-        ):
-            signal.connect(lambda *args, moves=moves: live_unit_route(self._route_quick_visualizer_touch, moves, *args))
-        self.visualizer_view.admit_input(unit)
-        runtime.context_menu_requested.connect(
-            lambda position: live_unit_route(self.context_menus.refresh, position)
-        )
-        # Exactly one product context menu globally: when this display's retained
-        # menu becomes visible, retire any menu still open on another display.
-        runtime.context_menu_model.visibilityChanged.connect(
-            lambda visible: live_unit_route(self.context_menus.keep_one_open)
-            if visible else None
-        )
-        runtime.pointer_moved.connect(self.pointer_moved.emit)
-        runtime.play_pause_requested.connect(
-            lambda: live_unit_route(self.pause.press_space)
-        )
-        runtime.pause_toggle_requested.connect(
-            lambda: live_unit_route(lambda _display: self.pause.press_key())
-        )
-        runtime.home_play_pause_requested.connect(
-            lambda: live_unit_route(self._route_quick_media_transport, "play")
-        )
-        runtime.previous_track_requested.connect(
-            lambda: live_unit_route(self._route_quick_media_transport, "previous")
-        )
-        runtime.next_track_requested.connect(
-            lambda: live_unit_route(self._route_quick_media_transport, "next")
-        )
-        runtime.slider_volume_up_requested.connect(
-            lambda: live_unit_route(lambda display: display.request_app_volume_step(+1))
-        )
-        runtime.slider_volume_down_requested.connect(
-            lambda: live_unit_route(lambda display: display.request_app_volume_step(-1))
-        )
-        runtime.global_volume_up_requested.connect(
-            lambda: live_unit_route(lambda display: display.request_system_volume_step(+0.05))
-        )
-        runtime.global_volume_down_requested.connect(
-            lambda: live_unit_route(lambda display: display.request_system_volume_step(-0.05))
-        )
-        runtime.global_mute_toggle_requested.connect(
-            lambda: live_unit_route(lambda display: display.request_system_mute_toggle())
-        )
-        slots = self.layout_slots.previews
-        slots.attach(unit)
-        for signal, pressed in ((runtime.layout_slot_load_requested, slots.load_pressed),
-                                (runtime.layout_slot_save_requested, slots.save_pressed)):
-            signal.connect(lambda slot_id, pressed=pressed: live_unit_route(pressed, str(slot_id)))
-        runtime.layout_slot_preview_dismiss_requested.connect(slots.dismiss)
-        runtime.custom_layout_edit_requested.connect(
-            lambda: live_unit_route(self.layout_edit.start_from_shortcut)
-        )
-        runtime.custom_layout_save_requested.connect(
-            self.layout_edit.save
-        )
-        runtime.custom_layout_cancel_requested.connect(
-            self.layout_edit.cancel
-        )
-        runtime.custom_layout_undo_requested.connect(
-            self._quick_custom_layout_owner.undo_last_change
-        )
-        runtime.scene_controller.jedi_mode_requested.connect(
-            self.jedi_mode_requested.emit
-        )
-        runtime.scene_controller.hover_edit_glyph_requested.connect(
-            lambda action, widget_id: live_unit_route(
-                self.hover_edit_glyphs.press, str(action), str(widget_id)
-            )
-        )
-        runtime.scene_controller.visualizer_transfer_hover_changed.connect(
-            lambda action, hovered: live_unit_route(
-                self.hover_edit_glyphs.point_at_arrow, str(action), bool(hovered)
-            )
-        )
-        runtime.scene_controller.visualizer_expand_requested.connect(
-            lambda expand: live_unit_route(
-                lambda display, value: self._route_quick_visualizer_input(
-                    display, self.expanded_view.press_glyph, display, value),
-                bool(expand),
-            )
-        )
-        runtime.scene_controller.visualizer_expand_to_side_requested.connect(
-            lambda side: live_unit_route(
-                lambda display, value: self._route_quick_visualizer_input(
-                    display, self.expanded_view.press_side, display, value),
-                int(side),
-            )
-        )
-        runtime.visualizer_expand_toggle_requested.connect(
-            lambda: live_unit_route(
-                lambda display: self._route_quick_visualizer_input(
-                    display, self.expanded_view.press_key, display),
-            )
-        )
-        runtime.scene_controller.visualizer_overlay_transport_requested.connect(
-            lambda key: live_unit_route(
-                lambda display, value: self._route_quick_visualizer_input(
-                    display, self.expanded_overlays.press_media_control, display, value),
-                str(key),
-            )
-        )
-        runtime.scene_controller.visualizer_overlay_seek_requested.connect(
-            lambda fraction: live_unit_route(
-                lambda display, value: self._route_quick_visualizer_input(
-                    display, self.expanded_overlays.seek, display, value),
-                float(fraction),
-            )
-        )
-        runtime.scene_controller.custom_layout_visualizer_orbit_requested.connect(
-            self.visualizer_view.orbit_by_edit_drag
-        )
-        runtime.scene_controller.custom_layout_visualizer_orbit_finished.connect(
-            self.visualizer_view.save
-        )
-        runtime.scene_controller.custom_layout_visualizer_geometry_changed.connect(
-            self.visualizer_edit_frame.refresh
-        )
-        runtime.scene_controller.custom_layout_selection_changed.connect(
-            self.visualizer_edit_frame.refresh
-        )
-        runtime.transition_finalized.connect(
-            lambda completion: live_unit_route(self.image_batch.finalized, completion)
-        )
-        runtime.readiness_changed.connect(
-            lambda readiness, generation=startup_generation: live_unit_route(
-                self._on_quick_readiness_changed, readiness, generation
-            )
-        )
-        runtime.display_identity_changed.connect(
-            lambda _identity: live_unit_route(lambda display: display.reanchor_for_current_bounds())
-        )
-        runtime.topology_loss_detected.connect(
-            lambda _loss: self.monitor_watch.look_again("quick_binding_loss")
-        )
-        runtime.retirement_completed.connect(
-            lambda _generation, idx=screen_index: self._on_quick_runtime_retired(idx)
-        )
-        self._quick_readiness_by_screen[screen_index] = runtime.scene_readiness
 
     def _commit_quick_custom_layout_config_snapshot(
         self, widgets: Mapping[str, object]
@@ -604,7 +357,7 @@ class DisplayManager(QObject):
                 f"Quick display unit retirement did not start for screen {screen_index}"
             )
         return started
-    
+
     def set_settings_session_lowered(self, lowered: bool) -> int:
         """Move every display window kept on top out of the topmost band for an open Settings session, or back at its
         close (R-279, ``QuickDisplayWindow.set_settings_session_lowered``). The session is interactive: Settings, the
@@ -634,17 +387,12 @@ class DisplayManager(QObject):
         return self._selection_suspended
 
     def initialize_displays(self) -> int:
-        """
-        Create and show the one authoritative Quick unit for each selected monitor.
-        
-        Returns:
-            Number of displays created
-        """
+        """A display on each selected screen, shown one after another; how many there are."""
         screens = QGuiApplication.screens()
         screen_count = len(screens)
-        
+
         logger.info("Initializing displays for %d screens" % screen_count)
-        
+
         if (
             self.displays
             or self._retiring_quick_units
@@ -669,17 +417,14 @@ class DisplayManager(QObject):
         self._quick_scene_factory = QuickSceneFactory(parent=self)
         self._quick_ctrl_coordinator.reset()
         self._quick_readiness_by_screen.clear()
-        from core.settings.models import ShadowSettings
-
         if self.settings_manager is not None:
             bind_routes = getattr(self.settings_manager, "ensure_widget_monitor_bindings", None)
             if callable(bind_routes):
                 bind_routes()
-            self._widgets_config_snapshot = self.settings_manager.get_widgets_map()
-            self._shadow_values_snapshot = asdict(
-                ShadowSettings.from_settings(self.settings_manager)
-            )
+            self.look.take_snapshots()
         else:
+            from core.settings.models import ShadowSettings
+
             self._widgets_config_snapshot = {}
             # Headless/focused construction still receives the same canonical
             # resolved shadow contract; downstream Quick consumers are strict.
@@ -692,7 +437,7 @@ class DisplayManager(QObject):
         pending_displays: list[QuickDisplayUnit] = []
         for i in range(screen_count):
             if i in allowed_indices:
-                display = self._create_display_for_screen(i, show_immediately=False)
+                display = self._create_display_for_screen(i)
                 if display is not None:
                     pending_displays.append(display)
             else:
@@ -761,7 +506,7 @@ class DisplayManager(QObject):
                     exc_info=True,
                 )
                 self._show_display_widget(display, startup_generation=startup_generation)
-        
+
         logger.info("Created %d Quick display units" % len(self.displays))
         return len(self.displays)
 
@@ -783,80 +528,8 @@ class DisplayManager(QObject):
         return tuple(display for display in self.displays
                      if isinstance(display, QuickDisplayUnit) and not display.is_retired)
 
-    def _request_quick_app_volume_step_from_visualizer(self, direction: int) -> bool:
-        """Route Visualizer wheel input through an already-admitted Media owner.
-
-        The Visualizer may be CUSTOM-routed to a different display from Media, so
-        same-unit assumptions are invalid. This is a bounded event dispatch only:
-        prefer the current Visualizer unit, then search the remaining live units;
-        never construct/mirror Media and never add a cadence owner.
-        """
-
-        step = 1 if int(direction) > 0 else -1 if int(direction) < 0 else 0
-        if step == 0:
-            return False
-        preferred = self._quick_visualizer_unit
-        units: list[QuickDisplayUnit] = []
-        if preferred is not None and not preferred.is_retired:
-            units.append(preferred)
-        units.extend(
-            unit
-            for unit in self.displays
-            if isinstance(unit, QuickDisplayUnit)
-            and not unit.is_retired
-            and unit is not preferred
-        )
-        for unit in units:
-            if unit.request_app_volume_step(step):
-                return True
-        return False
-
-    def _quick_ordinary_family_adapters(self):
-        """This generation's family adapters. A card says what was asked of it; what follows is the manager's, and only
-        while that generation is on the displays (``while_current``)."""
-
-        from core.gmail.gmail_deeplinks import gmail_inbox_url
-        from rendering.quick.widgets.family_binder import default_ordinary_family_adapters
-
-        return default_ordinary_family_adapters(
-            clock_mode_toggle=while_current(
-                self, lambda manager, *mode: store_clock_mode(manager, *mode)),
-            reddit_open_requested=while_current(
-                self, lambda manager, name, url: open_page("reddit", name, url, manager._on_exit_requested)),
-            feed_open_requested=while_current(
-                self, lambda manager, name, url: open_page("feed", name, url, manager._on_exit_requested)),
-            steam_open_requested=while_current(
-                self, lambda manager, name, kind, value: open_steam(name, kind, value, manager._on_exit_requested)),
-            gmail_open_inbox_requested=while_current(
-                self, lambda manager: open_page("gmail", "inbox", gmail_inbox_url(), manager._on_exit_requested)),
-            gmail_browser_opened=while_current(
-                self, lambda manager: leave_after_link(manager._on_exit_requested)),
-            settings_target_requested=while_current(
-                self, lambda manager, target: manager._open_settings_at(target)),
-        )
-
-    def _open_settings_at(self, target_id: str) -> bool:
-        """Open Settings where a card points, once an open Edit has ended."""
-        target = str(target_id or "").strip()
-        if not target or self.layout_edit.holds_fullscreen_draft("Settings"):
-            return False
-        if self._quick_custom_layout_owner.is_active and not self.layout_edit.cancel():
-            return False
-        self.settings_target_requested.emit(target)
-        return True
-
-    def _create_display_for_screen(
-        self,
-        screen_index: int,
-        *,
-        show_immediately: bool = True,
-    ) -> Optional[QuickDisplayUnit]:
-        """
-        Create the authoritative Quick display unit for a specific screen.
-        
-        Args:
-            screen_index: Screen index
-        """
+    def _create_display_for_screen(self, screen_index: int) -> QuickDisplayUnit | None:
+        """Its display, whole and still hidden; None, and a line in the log, when it cannot be made."""
         try:
             screens = QGuiApplication.screens()
             if not 0 <= int(screen_index) < len(screens):
@@ -872,10 +545,12 @@ class DisplayManager(QObject):
                 window_policy=self._quick_window_policy(),
                 ctrl_coordinator=self._quick_ctrl_coordinator,
                 interaction_mode_enabled=self.look.is_interactive(),
-                custom_layout_active_provider=self._quick_custom_layout_active,
-                adapters=self._quick_ordinary_family_adapters(),
+                # Edit's own keys (undo, lock, Save, Cancel) belong to Edit, never to a direct gesture.
+                custom_layout_active_provider=lambda: self._quick_custom_layout_owner.is_editing,
+                adapters=family_adapters(self),
             )
-            self._connect_quick_runtime(display, startup_generation=self._display_startup_generation)
+            connect_display(self, display, self._display_startup_generation)
+            self._quick_readiness_by_screen[display.screen_index] = display.runtime.scene_readiness
             screen = screens[int(screen_index)]
             display.bind_families(
                 widgets_config=self._widgets_config_snapshot,
@@ -923,8 +598,6 @@ class DisplayManager(QObject):
             self.displays.append(display)
             self.hover_edit_glyphs.refresh_arrows()
             logger.info("Quick display unit created for screen %d" % screen_index)
-            if show_immediately:
-                self._show_display_widget(display)
             return display
         except Exception as e:
             logger.error("Failed to create display for screen %d: %s" % (screen_index, e), exc_info=True)
@@ -1092,7 +765,7 @@ class DisplayManager(QObject):
         owner = self._quick_visualizer_owner
         if owner is not None:
             owner.controller.process_supervisor = supervisor
-    
+
     def _display_for_screen_index(self, screen_index: int) -> object | None:
         """Return the selected Quick display bound to ``screen_index``."""
 
@@ -1113,7 +786,7 @@ class DisplayManager(QObject):
         if display is None:
             raise IndexError(f"no selected display for screen index {screen_index}")
         return self.image_batch.present(display, presentation_image, image_path)
-    
+
     def clear_all(self) -> None:
         """Clear all displays (removes image but keeps windows visible)."""
         self.transition_warmup.cancel()
@@ -1133,26 +806,21 @@ class DisplayManager(QObject):
         from rendering.quick.bootstrap import report_upscalers
         report_upscalers(frames=True)
         shader_notes.quiet_moment()
-    
+
     def hide_all(self) -> None:
-        """Hide all display widgets (for showing dialogs on top)."""
+        """Minimize's: to the tray (parked, ``Docs/Future_Work/Minimize_Options.md``)."""
         for display in self.displays:
             display.hide()
         logger.info("All displays hidden")
-    
+
     def show_all(self) -> None:
-        """Show all Quick display windows after dialogs close."""
+        """Back from the tray."""
         for display in self.displays:
             display.show_on_screen()
         logger.info("All displays shown")
-    
+
     def set_display_mode(self, mode: DisplayMode) -> None:
-        """
-        Change display mode for all screens.
-        
-        Args:
-            mode: New display mode
-        """
+        """How the pictures from now on fill their screens."""
         self.display_mode = mode
         logger.info(f"Display mode changed to {mode} for all screens")
 
@@ -1194,23 +862,6 @@ class DisplayManager(QObject):
             if scene is not None and getattr(scene, "presentation_image", None) is not None:
                 return True
         return False
-
-    def wake_media_runtime(self) -> int:
-        """Wake the Media runtime from idle through each display's card, or the Visualizer's lease where no card is."""
-
-        awakened = 0
-        for display in self.displays:
-            runtime = getattr(display, "runtime", None)
-            runtime_manager = getattr(runtime, "widget_runtime_manager", None)
-            service_getter = getattr(runtime_manager, "get_widget_service", None)
-            service = service_getter("media") if callable(service_getter) else None
-            wake = getattr(service, "wake_from_idle", None)
-            if callable(wake):
-                wake()
-                awakened += 1
-        if not awakened and self._quick_visualizer_owner is not None:
-            awakened = int(self._quick_visualizer_owner.wake_playback())
-        return awakened
 
     def describe_display_states(self) -> tuple[dict[str, Any], ...]:
         """Return bounded runtime diagnostics without exposing display owners."""
@@ -1329,7 +980,7 @@ class DisplayManager(QObject):
                 _append_unique(python_owners, owner)
 
         return qobjects, python_owners
-    
+
     def has_running_transition(self) -> bool:
         """Return True if any display currently has a running transition."""
 

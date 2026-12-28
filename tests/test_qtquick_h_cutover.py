@@ -1110,7 +1110,7 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
         ]
         assert all(item.display_mode is DisplayMode.FIT for item in descriptors)
         assert manager.has_presented_image() is False
-        assert manager.wake_media_runtime() == 2
+        assert manager.media_routes.wake() == 2
         assert media_wakes == [True, True]
         assert manager.describe_display_states() == (
             {"screen_index": 2},
@@ -1572,28 +1572,28 @@ def test_media_shortcuts_cross_displays_once_and_ignore_retired_owners() -> None
     manager = bare_display_manager(_retired=False, displays=[focused, media_owner, another_owner])
 
     for action in ("play", "previous", "next"):
-        assert DisplayManager._route_quick_media_transport(manager, focused, action)
+        assert manager.media_routes.press(focused, action)
         assert commands[-2:] == [("focused", action), ("media", action)]
     assert not any(name == "another" for name, _ in commands)
 
     commands.clear()
     focused.accepts = True
-    assert DisplayManager._route_quick_media_transport(manager, focused, "play")
+    assert manager.media_routes.press(focused, "play")
     assert commands == [("focused", "play")]
 
     commands.clear()
     focused.is_retired = True
-    assert not DisplayManager._route_quick_media_transport(manager, focused, "play")
+    assert not manager.media_routes.press(focused, "play")
     assert commands == []
 
     focused.is_retired = False
     media_owner.is_retired = True
     focused.accepts = False
-    assert DisplayManager._route_quick_media_transport(manager, focused, "next")
+    assert manager.media_routes.press(focused, "next")
     assert commands == [("focused", "next"), ("another", "next")]
     commands.clear()
     manager._retired = True
-    assert not DisplayManager._route_quick_media_transport(manager, focused, "play")
+    assert not manager.media_routes.press(focused, "play")
     manager._retired = False
-    assert not DisplayManager._route_quick_media_transport(manager, _Unit("stale"), "play")
+    assert not manager.media_routes.press(_Unit("stale"), "play")
     assert commands == []

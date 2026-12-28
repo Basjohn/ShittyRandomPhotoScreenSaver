@@ -108,16 +108,16 @@ def _pooled_transition(store) -> str:
 
 
 def _record_menu_rows(m, monkeypatch) -> list:
-    from engine import display_manager as dm
+    from engine.context_menus import rows as menu_rows
 
     rows: list = []
-    real = dm.build_quick_context_menu_entries
+    real = menu_rows.build_quick_context_menu_entries
 
     def recording(**kwargs):
         rows.append(tuple(kwargs["transition_names"]))
         return real(**kwargs)
 
-    monkeypatch.setattr(dm, "build_quick_context_menu_entries", recording)
+    monkeypatch.setattr(menu_rows, "build_quick_context_menu_entries", recording)
     return rows
 
 

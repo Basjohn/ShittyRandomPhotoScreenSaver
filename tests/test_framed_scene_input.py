@@ -10,6 +10,7 @@ from core.settings import SettingsManager
 from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor, get_visualizer_view_pose_keys
 from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
+from engine.display_connections import pass_input
 from rendering.quick.ctrl_coordinator import SharedCtrlCoordinator
 from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
 from rendering.quick.display_unit import create_quick_display_unit
@@ -64,7 +65,7 @@ def card(qt_app, tmp_path, monkeypatch):
         ('visualizer_move_requested', manager.visualizer_view.move),
         ('visualizer_scale_requested', manager.visualizer_view.scale),
         ('visualizer_gesture_finished', manager.visualizer_view.finish)]:
-        getattr(unit.runtime, signal).connect(lambda *args, cb=callback: manager._route_quick_visualizer_input(unit, cb, *args))
+        getattr(unit.runtime, signal).connect(lambda *args, cb=callback: pass_input(manager, unit, cb, *args))
     unit.runtime.input_controller.set_interaction_mode_enabled(True)
     unit.runtime.input_controller.set_view_orbit_enabled(True)
     unit.runtime.input_controller.set_scene_transform_enabled(True, mode_id=MODE)

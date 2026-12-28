@@ -36,7 +36,8 @@ def _surfaces(manager):
     guided = not page.group.button(0).isEnabled()
     page.deleteLater()
     summary = current_setup_summary(manager)
-    runtime = bare_display_manager(settings_manager=manager).look.is_interactive()
+    displays = bare_display_manager(settings_manager=manager)
+    runtime = displays.look.is_interactive()
     return locked, shown_on, saved_on, guided, bool(summary.get("interaction")), runtime
 
 

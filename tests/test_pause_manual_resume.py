@@ -108,7 +108,7 @@ def test_the_owner_hands_itself_to_a_sink_that_asks_for_it():
 
 def _space(owner):
     media: list[str] = []
-    manager = bare_display_manager(_route_quick_media_transport=lambda display, key: media.append(key) or True)
+    manager = bare_display_manager(media_routes=dict(press=lambda display, key: media.append(key) or True))
     manager.pause.owner = owner
     manager.pause.press_space(object())
     return media
@@ -137,7 +137,7 @@ def test_space_while_settings_holds_is_not_a_resume_and_leaves_the_pause():
 
 def test_space_without_a_bound_owner_is_media():
     media: list[str] = []
-    manager = bare_display_manager(_route_quick_media_transport=lambda d, key: media.append(key))
+    manager = bare_display_manager(media_routes=dict(press=lambda d, key: media.append(key)))
     manager.pause.press_space(object())
     assert media == ["play"]
 

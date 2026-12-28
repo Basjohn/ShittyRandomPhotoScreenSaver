@@ -468,7 +468,7 @@ def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
     except Exception:
         logger.debug("Failed to cancel CUSTOM edit session before settings", exc_info=True)
     try:
-        manager.wake_media_runtime()
+        manager.media_routes.wake()
     except Exception as e:
         logger.debug("[ENGINE] Failed to wake Media runtime from idle: %s", e)
 

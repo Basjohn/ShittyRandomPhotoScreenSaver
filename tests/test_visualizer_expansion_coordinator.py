@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from core.expanded_visualizer_takeover import Phase
+from engine.display_connections import connect_display, pass_input
 from widgets.spotify_visualizer.expanded_display_coordinator import (
     ExpandedDisplayCoordinator,
     ExpandedDisplayServices,
@@ -1002,7 +1003,7 @@ def _spy_glyph_presses(manager) -> list[tuple[object, bool]]:
 
 def _press_v(manager, source) -> None:
     """What the runtime's V signal reaches in the manager: the generation/admission gate, then the V route."""
-    manager._route_quick_visualizer_input(source, manager.expanded_view.press_key, source)
+    pass_input(manager, source, manager.expanded_view.press_key, source)
 
 
 def test_v_presses_the_glyph_entry_in_the_glyphs_direction_and_a_second_v_collapses():
@@ -1068,13 +1069,10 @@ def test_v_is_refused_under_the_context_menu_closed_input_and_edit():
 def test_the_runtimes_v_signal_reaches_the_v_route_through_the_generation_gate():
     import inspect
 
-    from engine.display_manager import DisplayManager
     from engine.expanded_view import ExpandedView
 
-    source = "".join(inspect.getsource(DisplayManager._connect_quick_runtime).split())
-    wiring = source.split("runtime.visualizer_expand_toggle_requested.connect(", 1)[1].split(".connect(", 1)[0]
-    assert "self._route_quick_visualizer_input(" in wiring
-    assert "self.expanded_view.press_key" in wiring
+    assert "on(runtime.visualizer_expand_toggle_requested, input_to(manager.expanded_view.press_key))" in inspect.getsource(
+        connect_display)
     # ...and the V route ends in the glyph's own route, never a second takeover entry.
     route = inspect.getsource(ExpandedView.press_key)
     assert "self.press_glyph(" in route and "glyph_pressed" not in route

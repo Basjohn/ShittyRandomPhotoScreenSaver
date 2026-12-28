@@ -15,6 +15,7 @@ from PySide6.QtGui import QKeyEvent, QMouseEvent
 
 from core.settings import SettingsManager
 from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+from engine.display_connections import pass_input
 from rendering.quick.ctrl_coordinator import SharedCtrlCoordinator
 from rendering.quick.display_unit import create_quick_display_unit
 from rendering.quick.scene_controller import QuickSceneFactory
@@ -68,7 +69,7 @@ def stage(qt_app, tmp_path, monkeypatch, request):
     for signal, callback in [('view_orbit_requested', manager.visualizer_view.orbit),
                              ('view_orbit_finished', manager.visualizer_view.save)]:
         getattr(unit.runtime, signal).connect(
-            lambda *args, cb=callback: manager._route_quick_visualizer_input(unit, cb, *args))
+            lambda *args, cb=callback: pass_input(manager, unit, cb, *args))
     unit.runtime.input_controller.view_orbit_rates_changed.connect(lambda *args: rates.append(args))
     unit.runtime.input_controller.set_interaction_mode_enabled(True)
     # The production mode-capability projection (startup, replacement binds and mode edges).

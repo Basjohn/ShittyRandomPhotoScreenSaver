@@ -199,7 +199,7 @@ class VisualizerAdmission:
             cycle_mode=lambda: self._input(lambda manager: manager.visualizer_change.cycle_mode()),
             cycle_preset=lambda: self._input(lambda manager: manager.visualizer_change.request_preset()),
             volume_step=lambda direction: bool(self._input(
-                lambda manager: manager._request_quick_app_volume_step_from_visualizer(direction))),
+                lambda manager: manager.media_routes.step_volume(direction))),
             refresh_context_menus=lambda: live().context_menus.refresh_all(),
             refresh_transfer_glyphs=lambda: live().hover_edit_glyphs.refresh_arrows(),
         ))

@@ -363,7 +363,7 @@ def on_settings_requested(
     # This ensures Spotify detection resumes if user opened Spotify while in settings
     try:
         if engine.display_manager:
-            engine.display_manager.wake_media_runtime()
+            engine.display_manager.media_routes.wake()
     except Exception as e:
         logger.debug("[ENGINE] Failed to wake Media runtime from idle: %s", e)
 

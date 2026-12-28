@@ -26,16 +26,16 @@ def _controllers(m):
 
 
 def _record_menus(monkeypatch) -> list:
-    from engine import display_manager as dm
+    from engine.context_menus import rows as menu_rows
 
     flags: list = []
-    real = dm.build_quick_context_menu_entries
+    real = menu_rows.build_quick_context_menu_entries
 
     def recording(**kwargs):
         flags.append(bool(kwargs["interaction_mode_enabled"]))
         return real(**kwargs)
 
-    monkeypatch.setattr(dm, "build_quick_context_menu_entries", recording)
+    monkeypatch.setattr(menu_rows, "build_quick_context_menu_entries", recording)
     return flags
 
 

@@ -120,11 +120,12 @@ def test_every_close_time_stage_lands_behind_the_closed_gates_and_the_held_pause
     seen = _record_stages(m, monkeypatch)
     _close(m.rig)
     assert m.rig.stops == []
-    assert [stage for stage, *_ in seen] == list(_STAGES)               # every stage ran, in the apply's order
+    # Every stage ran, in the apply's order. What comes and goes in the renewal asks for the menus too.
+    assert [stage for stage, *_ in seen if stage != _STAGES[-1]] == list(_STAGES[:-1]) and seen[-1][0] == _STAGES[-1]
     for stage, lanes, visualizer, paused, _dim in seen:
         assert lanes == {0.0} and visualizer == {0.0} and paused == {1.0}, stage
     dims = [dim for *_, dim in seen]
-    hud = _STAGES.index("look.apply_hud")
+    hud = [stage for stage, *_ in seen].index("look.apply_hud")
     assert all(dim == before for dim in dims[:hud]) and dims[hud] == {wanted / 100}     # one step, behind PAUSED
     assert m.manager.renewal_fades._reveal is not None
     _finish_the_reveal(m, hold, length)

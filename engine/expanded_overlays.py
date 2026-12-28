@@ -147,7 +147,7 @@ class ExpandedOverlays:
     def press_media_control(self, unit: QuickDisplayUnit, control: str) -> bool:
         manager = self._manager_ref()
         return (control in _MEDIA_CONTROLS and unit is manager._quick_visualizer_unit and takes_a_press(unit)
-                and manager._route_quick_media_transport(unit, control))
+                and manager.media_routes.press(unit, control))
 
     def seek(self, unit: QuickDisplayUnit, fraction: float) -> bool:
         """To ``fraction`` of the song, by the first display that has the Media card (plan 1B.7g)."""

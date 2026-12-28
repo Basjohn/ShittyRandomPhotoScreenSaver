@@ -493,8 +493,8 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
 
 - **The owner.** `engine/pause_owner.py`: `PauseOwner` on the application kernel (`engine.pause_owner`), outliving
   display generations. `set_reason(reason, active)` for the seven `PAUSE_REASONS` (an unknown one raises),
-  `set_display_power` for the engine's power edge, `bind(sink)`/`unbind(sink)` for the live `DisplayManager` (brought to
-  the current state at once). The composed `PauseState` goes to the one sink,
+  `set_display_power` for the engine's power edge, `bind(sink)`/`unbind(sink)` for the live displays' `DisplaysPause`
+  (brought to the current state at once). The composed `PauseState` goes to the one sink,
   `DisplaysPause.apply_pause_state(state, previous)`, one paused edge however many reasons compose it. The Settings
   session sets `settings_session` (`engine/settings_session._set_session_pause`); a rebuild close clears it after the
   old generation unbinds.

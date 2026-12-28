@@ -91,7 +91,7 @@ class DisplaysPause:
         if self.owner is not None and self.owner.manually_resumable:
             self.owner.manual_resume()
         else:
-            self._manager_ref()._route_quick_media_transport(unit, "play")
+            self._manager_ref().media_routes.press(unit, "play")
 
     def click_paused(self) -> None:
         if self.owner is not None and self.click_resumes and self.owner.manually_resumable:

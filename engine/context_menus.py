@@ -17,6 +17,7 @@ from core.settings.widget_family_catalog import get_widget_member_label, given_w
 from engine.edit_state import (
     edit_open_on, fullscreen_draft_pending, fullscreen_edit_open, keep_visualizer_awake_for_edit,
 )
+from engine.link_routes import open_settings_at
 from rendering.quick import context_menu as rows
 
 
@@ -145,12 +146,11 @@ class ContextMenus:
             case "exit":
                 manager._on_exit_requested()
             case "settings":
-                if manager.layout_edit.holds_fullscreen_draft("Settings") or (
-                        edit.is_active and not manager.layout_edit.cancel()):
+                if not manager.layout_edit.ends_for_settings():
                     return False
                 manager.settings_requested.emit()
             case rows.CARD_SETTINGS_ACTION:     # asked again: the mode may have changed under the menu, or an Edit begun
-                return not edit.is_editing and manager._open_settings_at(self._page_of(payload))
+                return not edit.is_editing and open_settings_at(manager, self._page_of(payload))
             case "transition":
                 transitions = apply_transition_menu_selection(settings.get("transitions"), payload)
                 if transitions is None:

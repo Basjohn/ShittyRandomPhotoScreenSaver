@@ -53,18 +53,13 @@ below.
   - After it: `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
   - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
     neither opacity nor lens radii, so it no longer shows what the product draws.
-- [ ] **5. The display manager gets smaller** (`engine/display_manager.py`, 2,900 lines after 7,420;
-  [B5](../Audits/Code_Audit_Python_2026-12-24.md)). Owners of their own by now, all in `engine/`: the pause look
-  (`paused_overlay.py`), the start-up reveal (`startup_reveal.py`), the change of the wallpaper (`image_batch.py`) and
-  its warm-up (`transition_warmup.py`), the watch over the monitors (`monitor_watch.py`), the Visualizer's view
-  (`visualizer_view.py`), Edit's frame around it (`visualizer_edit_frame.py`), the edit glyphs under the pointer
-  (`hover_edit_glyphs.py`), the Visualizer's change of mode and preset (`visualizer_change.py`), the preparing of its
-  next one (`visualizer_next_steps.py`), which display it is on (`visualizer_admission.py`), a clock's double click
-  (`clock_mode.py`) and Edit itself with the direct gestures (`layout_edit.py`). Every fade of a
-  display generation is built in `generation_fade.py`; what Edit and the expanded view are doing is asked in
-  `edit_state.py`. Next: the layout slots (their Save and Load by number key), or the building and retiring of the
-  displays. The [player's plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the
-  largest owners cut before its first window. The Visualizer's owner has 3,427 lines.
+- [ ] **5. The largest owners get smaller** ([B5](../Audits/Code_Audit_Python_2026-12-24.md)). The display manager is
+  done: 1,103 lines after 7,420. It holds the list of displays, their birth, their end and the pictures handed to
+  them. Every other part is a module of `engine/` whose first lines say what it owns, and `display_connections.py` ties
+  what a display asks for to the part that does it. Next: the Visualizer's owner
+  (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`, 3,427 lines). The [player's
+  plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
+  before its first window.
 - [ ] **The bridge for old Media Center Feeds snapshots** (`core/feeds/mc_snapshot_bridge.py`, 111 lines and its tests):
   [its page](../Architecture/Persisted_Input_Compatibility.md) gave it until one release after 5.0.8, and 5.2.1 is out.
   Only the operator closes such a horizon, so it goes on their word.

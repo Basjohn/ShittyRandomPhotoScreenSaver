@@ -133,8 +133,9 @@ state](Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-
   row under "Later", never a half-built switch.
 - [ ] **New ideas go to "Later",** unless they change something that would be dear to change afterwards: a stored
   format, an identity, a process, a clock.
-- [ ] **Nothing of the player goes into the largest owners** (`engine/display_manager.py`, 7832 lines on 23 December;
-  the Visualizer's owner, 3300). They only learn to offer a host. The audit (plan 14b) cuts them first.
+- [ ] **Nothing of the player goes into the largest owners** (the Visualizer's owner, 3,400 lines; the display
+  manager had 7,832 on 23 December and has 1,100 now). They only learn to offer a host. The audit (plan 14b) cuts them
+  first.
 - [ ] **The wall in the other direction:** a short list names what `smp/` may import of the app; a test refuses the
   rest. It comes with step 5's first code.
 - [ ] **The listener's files are read only** until tag writing has its own step with undo and backups. Before that no

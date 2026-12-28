@@ -1333,8 +1333,8 @@ def _manager_route(unit, *, menu=False, admission=True):
     calls = []
     unit.runtime = SimpleNamespace(input_controller=SimpleNamespace(input_state=SimpleNamespace(
         admission_open=admission, context_menu_active=menu)))
-    manager = bare_display_manager(_quick_visualizer_unit=unit, _route_quick_media_transport=lambda source, key: (
-        calls.append((source, key)) or True))
+    manager = bare_display_manager(_quick_visualizer_unit=unit, media_routes=dict(press=lambda source, key: (
+        calls.append((source, key)) or True)))
     return (lambda target, key: manager.expanded_overlays.press_media_control(target, key)), calls
 
 

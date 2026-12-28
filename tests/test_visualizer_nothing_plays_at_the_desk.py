@@ -10,6 +10,7 @@ import pytest
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QKeyEvent
 
+from engine.display_connections import pass_touch
 from tests._display_manager_doubles import bare_display_manager, display_unit_double, visualizer_host_double
 from tests.test_visualizer_nothing_plays import (  # noqa: F401  (fixtures)
     HOLD_MS, _fall_silent, _no_device_and_a_fresh_run, _short_hold, _shown, _stands_still, pcm, rigs)
@@ -53,7 +54,7 @@ class _Desk:
         self.runtime.scene_controller.apply_input_state(self.input)
 
     def touch(self, route, *args) -> None:
-        self.manager._route_quick_visualizer_touch(self.unit, getattr(self.manager.visualizer_view, route), *args)
+        pass_touch(self.manager, self.unit, getattr(self.manager.visualizer_view, route), *args)
 
     def glyph(self, action) -> bool:
         return self.manager.hover_edit_glyphs.press(self.unit, action, "spotify_visualizer")

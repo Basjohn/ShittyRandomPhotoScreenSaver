@@ -19,7 +19,7 @@ def _text(relative: str) -> str:
 
 
 def test_saver_external_link_families_share_one_secure_handoff_boundary() -> None:
-    display = _text("engine/display_manager.py")
+    routes = _text("engine/link_routes.py")
     binder = _text("rendering/quick/widgets/family_binder.py")
     gmail = _text("rendering/quick/widgets/gmail.py")
 
@@ -27,7 +27,7 @@ def test_saver_external_link_families_share_one_secure_handoff_boundary() -> Non
     # client opens a message itself; a successful handoff is reported back to the same exit.
     for route in ("reddit_open_requested", "feed_open_requested", "steam_open_requested", "gmail_open_inbox_requested",
                   "gmail_browser_opened"):
-        assert f"{route}=while_current(" in display
+        assert f'"{route}": lambda live' in routes
     assert "GmailFamilyAdapter(" in binder
     assert "on_browser_opened=gmail_browser_opened" in binder
     assert 'self._connect("openMessageRequested", self._handle_open_message_requested)' in gmail

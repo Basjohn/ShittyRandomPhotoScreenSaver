@@ -193,7 +193,7 @@ def test_a_wake_from_idle_asks_what_plays_without_a_card_too(stage, card, asked)
     rig.threads.answer_media()
     player = rig.players.controllers[-1][1]
     player.info = _track(PLAYING)                   # and no event came
-    assert rig.manager.wake_media_runtime() == asked
+    assert rig.manager.media_routes.wake() == asked
     assert rig.threads.answer_media() == 1 and rig.hears_playing
 
 
@@ -204,7 +204,7 @@ def test_without_threads_nothing_tells_it_and_it_stands_still(stage, monkeypatch
     monkeypatch.setattr(rig.manager, "_thread_manager", None)
     assert rig.manager.visualizer_admission.admit(list(rig.manager.displays)) is True
     assert rig.runtime() is None and not rig.hears_playing
-    assert rig.manager.wake_media_runtime() == 0
+    assert rig.manager.media_routes.wake() == 0
 
 
 def test_with_the_media_family_off_there_is_neither_a_visualizer_nor_a_runtime(stage, settings_manager):

@@ -66,6 +66,8 @@ def test_resolved_lookup_matches_full_tree_and_profiles() -> None:
 @pytest.mark.parametrize(
     "relative_path",
     [
+        "engine/context_menus.py",
+        "engine/displays_look.py",
         "engine/display_manager.py",
         "rendering/quick/transitions/request_resolution.py",
         "rendering/widget_descriptors.py",

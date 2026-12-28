@@ -79,9 +79,6 @@ def _cyclic_display_manager_class():
             def cancel() -> bool:
                 return False
 
-        def wake_media_runtime(self) -> int:
-            return 0
-
         def collect_runtime_retirement_roots(self):
             return [self], []
 

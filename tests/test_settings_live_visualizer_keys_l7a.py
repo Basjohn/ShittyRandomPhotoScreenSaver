@@ -85,16 +85,16 @@ def _cycle_target(m) -> list[str]:
 
 def _menu_modes(m) -> list[tuple[str, ...]]:
     """The mode ids each context menu rebuild offers."""
-    from engine import display_manager as dm
+    from engine.context_menus import rows as menu_rows
 
     rows: list[tuple[str, ...]] = []
-    real = dm.build_quick_context_menu_entries
+    real = menu_rows.build_quick_context_menu_entries
 
     def recording(**kwargs):
         rows.append(tuple(mode_id for mode_id, _name in kwargs["visualizer_modes"]))
         return real(**kwargs)
 
-    m.monkeypatch.setattr(dm, "build_quick_context_menu_entries", recording)
+    m.monkeypatch.setattr(menu_rows, "build_quick_context_menu_entries", recording)
     return rows
 
 

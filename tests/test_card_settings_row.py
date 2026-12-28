@@ -14,6 +14,7 @@ from PySide6.QtQuick import QQuickItem
 from core.settings.context_menu_rows import CONTEXT_MENU_ROW_IDS, HIDDEN_ROWS_KEY
 from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
 from core.settings.widget_family_catalog import get_widget_family_catalog, get_widget_member_label
+from engine.link_routes import open_settings_at
 from rendering.quick.context_menu import CARD_SETTINGS_ACTION
 from rendering.quick.widgets.host import OverlayWidgetGeometry
 from tests.test_settings_bucket_reopen_real_dialog import _close, _dialog
@@ -255,7 +256,7 @@ def test_no_edit_has_the_row_and_none_loses_its_draft_to_it(saver, monkeypatch):
 def test_an_edit_that_does_not_end_keeps_settings_shut(saver, monkeypatch):
     monkeypatch.setattr(type(saver.manager._quick_custom_layout_owner), "is_active", property(lambda _self: True))
     monkeypatch.setattr(saver.manager.layout_edit, "cancel", lambda *a, **k: False)
-    assert not saver.manager._open_settings_at("card:weather") and saver.targets == []
+    assert not open_settings_at(saver.manager, "card:weather") and saver.targets == []
 
 
 def test_a_paused_saver_offers_it_too(saver):

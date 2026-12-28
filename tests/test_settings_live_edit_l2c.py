@@ -242,7 +242,7 @@ def test_a_failed_apply_stops_the_per_edit_path_and_the_close_rebuilds_even_afte
     rig = lrig
     calls = []
 
-    def boom(ids=None):
+    def boom(ids=None, **_kw):
         calls.append(ids)
         raise RuntimeError("synth failure")
     rig.live_manager.look.apply_to_cards = boom
@@ -300,7 +300,7 @@ def test_the_revert_write_back_alone_returns_the_display(lrig):
     assert session.live_outstanding == set() and session.live_applies == 2
     _close(rig)
     # Nothing changed, but live applies ran: the close's empty plan (the snapshot from the final store, the renewal).
-    assert rig.stops == [] and rig.order[7:] == ["snapshot", "renew", "unpark", "finish"]
+    assert rig.stops == [] and rig.order[9:] == ["snapshot", "renew", "unpark", "finish"]
 
 
 def test_a_revert_closed_before_its_drain_is_applied_by_the_close(lrig):
