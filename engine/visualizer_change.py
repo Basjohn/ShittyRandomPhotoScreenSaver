@@ -129,10 +129,12 @@ class VisualizerChange:
         settings = None if manager is None else manager.settings_manager
         if settings is None:
             raise RuntimeError("visualizer mode completion has no Settings authority")
-        snapshot, mode_id = manager._widgets_config_snapshot, str(mode_id)
-        _claim_older_geometry(manager._quick_visualizer_owner, settings, snapshot)
+        snapshot, mode_id, owner = manager._widgets_config_snapshot, str(mode_id), manager._quick_visualizer_owner
+        _claim_older_geometry(owner, settings, snapshot)
         settings.set("widgets.spotify_visualizer.mode", mode_id)
         settings.save()
+        if owner is not None:                                   # claimed for good, now that it is stored
+            owner._legacy_layout_profile = owner._legacy_layout_source_variant = None
         section = snapshot.get("spotify_visualizer")
         if isinstance(section, dict):
             section["mode"] = mode_id
@@ -302,8 +304,6 @@ def _claim_older_geometry(owner: Any, settings: Any, snapshot: dict[str, Any]) -
                                            source_variant=source)
         settings.set_widgets_map(widgets, emit_change=False)
         snapshot["custom_layout"] = deepcopy(widgets["custom_layout"])
-    if owner is not None:
-        owner._legacy_layout_profile = owner._legacy_layout_source_variant = None
 
 
 def prepare_upscalers_for(section: Any) -> None:
