@@ -1037,10 +1037,11 @@ writes, EOF at its death), so both platforms and every start method behave alike
 - Bars: `tests/test_worker_parent_death.py` (a real supervised parent hard-killed, every child gone within 5 s; the
   negative control with the watch disabled in its children only outlives the bound).
 
-**Application services.** State that outlives display generations (SMP's library, playback and queue, later) belongs to
-the kernel's one service registry; its production catalogue is empty. Owners and leases: `Docs/Contracts.md`,
-"Application services"; `Docs/Architecture/Application_Kernel.md`. Terminal shutdown retires every process-scoped
-resource exactly once through `ApplicationKernel.end`, a bare `QCoreApplication.exit` included
+**Application services.** State of the app that outlives display generations belongs to the kernel's one service
+registry; its production catalogue is empty. The music player will add the client: the link to the music's process,
+which alone holds queue, playback and library, and what the app last heard from it. Owners and leases:
+`Docs/Contracts.md`, "Application services"; `Docs/Architecture/Application_Kernel.md`. Terminal shutdown retires every
+process-scoped resource exactly once through `ApplicationKernel.end`, a bare `QCoreApplication.exit` included
 (`tests/test_fatal_exit_backstop.py`).
 
 **Settings-teardown failure stays fatal.** When `stop(reason="settings")` raises, no half-retired generation can be
