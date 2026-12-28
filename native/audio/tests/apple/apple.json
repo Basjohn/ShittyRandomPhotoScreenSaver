@@ -72,14 +72,14 @@
       "frames": 110250
     },
     "he_aac_mono.m4a": {
-      "judge": "he_aac",
+      "judge": "he_aac_mono",
       "encoder": "afconvert -f m4af -d aach -b 32000",
       "rate": 44100,
       "channels": 1,
       "frames": 110250
     },
     "he_aac_v2.m4a": {
-      "judge": "he_aac",
+      "judge": "he_aac_v2",
       "encoder": "afconvert -f m4af -d aacp -b 32000",
       "rate": 44100,
       "channels": 2,

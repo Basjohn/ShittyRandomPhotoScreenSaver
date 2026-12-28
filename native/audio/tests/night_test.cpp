@@ -467,7 +467,7 @@ TEST(behind_a_jump_the_gain_is_what_playing_on_gives_to_the_bit)
             player.clean();
         }
         for (size_t i = size_t(kSecond); i < sounds[0].size(); i += 2) // behind the fade with which it begins
-            if (std::abs(sounds[0][i]) > 0.003)
+            if (!(std::abs(sounds[0][i]) <= 0.003))
                 CHECK(std::abs(decibels(std::abs(sounds[1][i] / sounds[0][i])) - plan->at(second + double(i / 2) / 48000.0).gain) < 0.01);
     }
 }
@@ -565,9 +565,9 @@ double quickest(const Numbers &gains_, size_t from, size_t until, double rate = 
     double most = 0.0;
     size_t last = 0;
     for (size_t i = from; i < std::min(until, gains_.size()); ++i)
-        if (gains_[i] < 1e8) {
+        if (!(gains_[i] >= 1e8)) {
             if (last > 0)
-                most = std::max(most, std::abs(gains_[i] - gains_[last]) / double(i - last) * rate);
+                most = larger(most, std::abs(gains_[i] - gains_[last]) / double(i - last) * rate);
             last = i;
         }
     return most;
@@ -653,7 +653,7 @@ TEST(a_song_without_a_line_has_one_level)
         pure = player.state().pure;
         player.clean();
         const auto [low, high] = std::minmax_element(got.begin() + 10, got.end());
-        CHECK(*high - *low < 1e-3);
+        CHECK(allNumbers(got) && *high - *low < 1e-3);
         return got[1000];
     };
     bool pure = false;
@@ -718,7 +718,7 @@ TEST(music_that_goes_on_in_the_next_song_goes_over_from_plan_to_plan)
     const Numbers gain = gains(uncut, whole(album).sound, 48000, 2);
     const auto [low, high] = std::minmax_element(gain.begin(), gain.end());
     note("a song 14 dB below its album is lifted by " + shown(*low) + " to " + shown(*high) + " dB on both sides of a cut");
-    CHECK(*high - *low < 0.2 && std::abs(*low - 7.0) < 0.3);
+    CHECK(allNumbers(gain) && *high - *low < 0.2 && std::abs(*low - 7.0) < 0.3);
 }
 
 TEST(songs_that_lie_over_each_other_are_as_loud_as_if_each_had_its_own_gain)
@@ -749,9 +749,9 @@ TEST(songs_that_lie_over_each_other_are_as_loud_as_if_each_had_its_own_gain)
             const double falls = std::cos(turn) * std::cos(turn), rises = std::sin(turn) * std::sin(turn);
             const double strong = isLoud ? rises : falls, weak = (isLoud ? falls : rises) * std::pow(10.0, -1.8);
             const double wanted = 10.0 * std::log10((strong * std::pow(10.0, loudOne / 10.0) + weak * std::pow(10.0, other / 10.0)) / (strong + weak));
-            most = std::max(most, std::abs(gain - wanted));
+            most = larger(most, std::abs(gain - wanted));
             if (i > 54 * kSecond + 100)
-                quick = std::max(quick, std::abs(gain - last));
+                quick = larger(quick, std::abs(gain - last));
             last = gain;
         }
         note("it is at most " + shown(most, 2) + " dB away from what both together would be with their own gains");
@@ -788,8 +788,8 @@ TEST(a_song_of_several_parts_has_one_plan)
     }
     double most = 0.0;
     for (size_t i = 0; i < sounds[0].size(); i += 2)
-        if (std::abs(sounds[0][i]) > 0.004)
-            most = std::max(most, std::abs(decibels(std::abs(sounds[1][i] / sounds[0][i])) - plan->at(double(i / 2) / 48000.0).gain));
+        if (!(std::abs(sounds[0][i]) <= 0.004))
+            most = larger(most, std::abs(decibels(std::abs(sounds[1][i] / sounds[0][i])) - plan->at(double(i / 2) / 48000.0).gain));
     note(told(heldBy(*plan, 60.0)) + "; at most " + shown(most, 4) + " dB beside it");
     CHECK(most < 0.01);
 }
@@ -864,8 +864,8 @@ TEST(the_equalizer_and_the_speakers_change_nothing_for_night_mode)
     CHECK(with.seen == without.seen && alone.seen == none.seen); // and the Visualizers see none of it
     double most = 0.0;
     for (size_t i = 0; i < none.sound.size(); ++i)
-        if (std::abs(none.sound[i]) > 1e-3 && std::abs(without.sound[i]) > 1e-4)
-            most = std::max(most, std::abs(with.sound[i] / without.sound[i] - alone.sound[i] / none.sound[i]));
+        if (!(std::abs(none.sound[i]) <= 1e-3 || std::abs(without.sound[i]) <= 1e-4))
+            most = larger(most, std::abs(with.sound[i] / without.sound[i] - alone.sound[i] / none.sound[i]));
     CHECK(most < 1e-9);
     // One of them is changed on the way: the gain goes on as it was.
     Finish finish(format, kSecond / 2);
@@ -877,6 +877,6 @@ TEST(the_equalizer_and_the_speakers_change_nothing_for_night_mode)
     finish.back(place);
     const Mixed rest = mixOn(finish, format, 5 * kSecond);
     for (size_t i = 0; i < rest.sound.size(); ++i)
-        if (const size_t from = size_t(place) * 2 + i; std::abs(without.sound[from]) > 1e-3)
+        if (const size_t from = size_t(place) * 2 + i; !(std::abs(without.sound[from]) <= 1e-3))
             CHECK(std::abs(rest.sound[i] / without.sound[from] - alone.sound[from] / none.sound[from]) < 1e-4);
 }

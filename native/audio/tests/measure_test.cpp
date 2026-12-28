@@ -393,7 +393,7 @@ TEST(an_album_is_as_loud_as_its_songs_in_a_row)
             const Numbers one = tones(44100, 300 + 100 * song, stretches);
             const Meter meter = metered(format, one);
             const LoudnessCounts counts = meter.counts();
-            worst = std::max(worst, std::abs(*loudnessOf(counts) - *meter.loudness()));
+            worst = larger(worst, std::abs(*loudnessOf(counts) - *meter.loudness()));
             for (size_t i = 0; i < counts.size(); ++i)
                 all[i] += counts[i];
             row.insert(row.end(), one.begin(), one.end());

@@ -13,6 +13,7 @@ import urllib.error
 import urllib.parse
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from core.audio import core_module
@@ -179,6 +180,113 @@ def test_a_file_the_judge_cannot_fetch_is_asked_for_again_and_another_one_is_ref
     assert (asked.count("there"), asked.count("changed"), asked.count("busy")) == (1, 1, 5)
 
 
+def test_the_judge_of_drawn_songs_hears_a_quiet_band_and_owns_up_to_what_proves_nothing(monkeypatch):
+    """A loud tone, and one 60 dB softer in another band. Songs drawn at random are judged by this on GitHub's machines."""
+    monkeypatch.syspath_prepend(str(ROOT / "native" / "audio"))
+    import judge_drawn
+
+    turns = 2 * np.pi * np.arange(6 * 2048) / 2048
+    loud, quiet = 0.5 * np.sin(turns * 88), 0.0005 * np.sin(turns * 648)            # in the middle of bands 5 and 40
+    song = (loud + quiet)[:, None]
+
+    def heard(mine, rounding):
+        return judge_drawn.agrees(mine[:, None], song, np.tile(rounding, judge_drawn.ROUNDS)[:, None], 2048)
+
+    step = 10 ** (1.5 / 20)                                                         # the smallest one a file can tell
+    assert heard(loud + quiet, 0 * quiet)["missed"] == 0
+    assert heard(loud + quiet * step, 0 * quiet)["missed"] > 0
+    assert heard(loud + quiet * step, quiet / 500)["missed"] > 0                      # some rounding, far below the step
+    assert heard(loud + quiet * 1.01, quiet / 500)["missed"] == 0                     # and this much it explains
+    too_much = heard(loud + quiet * step, quiet / 50)                                 # a step would drown in it: not judged, and told
+    assert too_much["missed"] == 0 and too_much["unjudged"] > 0
+    assert heard(loud * step + quiet, quiet / 50)["missed"] > 0                       # only there
+    empty = 1e-5 * np.sin(turns * 900)
+    assert heard(loud + quiet + empty, 0 * quiet)["missed"] > 0                       # nothing may be where nothing is
+    for none in (np.nan, np.inf):                                                     # in either sound, or in the rounding
+        spoiled = np.where(turns == turns[5000], none, loud + quiet)
+        assert heard(spoiled, quiet / 500)["missed"] > 0
+        in_rounding = heard(loud + quiet, np.where(turns == turns[5000], none, 0))
+        assert in_rounding["missed"] > 0 and in_rounding["unjudged"] == 0
+        assert judge_drawn.agrees(song, spoiled[:, None], np.zeros((6 * 2048 * judge_drawn.ROUNDS, 1)), 2048)["missed"] > 0
+
+    good, weak = {"places": 1000, "unjudged": 40}, {"places": 10, "unjudged": 10}
+    assert not judge_drawn.too_few([good, {"wrong": ["it could not be read"]}])
+    assert judge_drawn.too_few([good, weak, weak])                                    # 60 of 1020
+
+
+@pytest.fixture
+def judges(monkeypatch):
+    """``judge.py`` and the ones it asks, without FFmpeg, which only GitHub's machines have."""
+    monkeypatch.syspath_prepend(str(ROOT / "native" / "audio"))
+    monkeypatch.setitem(sys.modules, "av", types.ModuleType("av"))
+    for name in ("judge", "judge_files", "judge_loudness", "judge_outside"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    import judge
+
+    yield judge
+    for name in ("judge", "judge_files", "judge_loudness", "judge_outside"):
+        sys.modules.pop(name, None)
+
+
+@pytest.mark.parametrize("kind", ["mp3", "vorbis", "opus", "aac", "aac with noise", "vectors"])
+def test_no_judge_lets_a_sound_pass_that_is_no_number(judges, kind):
+    """Such a sound is above no limit. It may be the last sample of all, where nobody listens for noise or a fade ends."""
+    rate, frames = 44100, 40 * 1152
+    random = np.random.default_rng(1)
+    turns = 2 * np.pi * np.arange(frames) / rate
+    song = np.stack([0.4 * np.sin(turns * 440), 0.3 * np.sin(turns * 1000)], 1).astype(np.float32)
+    song += random.normal(0, 1e-3, song.shape).astype(np.float32)                   # or a shift could not be told
+    noise = random.normal(0, 1e-3, song.shape) if kind == "aac with noise" else None
+    mine = judges.Unpacked(rate, 3, song, noise=noise)
+    if kind == "vectors":
+        file = (bytes([0xFF, 0xFB, 0x90, 0x00]) + bytes(413)) * 40                   # heads of 40 frames, 128 kbit/s in stereo
+        reference = np.rint(song[1152:] * 32768).ravel()                             # which leaves out what is damaged
+
+        def wrong(sound):
+            return judges.judge_outside.vector_agrees(judges.replace(mine, data=sound), file, reference, [[0, 1152]], True)["wrong"]
+    else:
+        file = judges.judge_files.File("song", Path("song"), "", kind.split()[0], rate=rate)
+
+        def wrong(sound):
+            return judges.compared(file, judges.replace(mine, data=sound), judges.Unpacked(rate, 3, song))["wrong"]
+
+        let_pass = judges.unnoticed(file, mine, judges.Unpacked(rate, 3, song))
+        assert not [name for name in let_pass if name.startswith(tuple(judges.no_numbers(song)))]
+    assert wrong(song) == []
+    spoiled = judges.no_numbers(song)
+    assert len(spoiled) == 2 and all(not np.isfinite(sound[-1, 0]) and wrong(sound) for sound in spoiled.values())
+    assert judges.no_numbers(np.zeros((9, 2), np.int16)) == {}                       # there everything is a number
+
+
+def test_the_judge_of_noise_hears_the_very_end_and_a_second_time_that_is_no_number(judges):
+    """How far two sounds may be apart is told by what the core gives the second time: were that no number, all would pass."""
+    rate, random = 44100, np.random.default_rng(1)
+    song = random.normal(0, 0.1, (40 * 1152 + 700, 2)).astype(np.float32)
+    file = judges.judge_files.File("song", Path("song"), "", "aac", rate=rate)
+    other, good = judges.Unpacked(rate, 3, song), judges.Unpacked(rate, 3, song, noise=random.normal(0, 1e-3, song.shape))
+    assert judges.compared(file, good, other)["wrong"] == []
+    for place in (0, len(song) // 2, -1):
+        for none in (np.nan, np.inf, -np.inf):
+            noise = good.noise.copy()
+            noise[place, 1] = none
+            assert judges.compared(file, judges.replace(good, noise=noise), other)["wrong"]
+    for end in (np.zeros((700, 2)), random.normal(0, 0.3, (700, 2))):
+        spoiled = np.concatenate([song[:-700], end.astype(np.float32)])
+        assert judges.compared(file, judges.replace(good, data=spoiled), other)["wrong"]
+
+
+def test_the_judge_of_loudness_refuses_a_height_that_is_no_number(judges):
+    song, other = {"loudness": -20.0, "peak": 0.5}, ((-20.05, -19.95), -6.0)
+    assert judges.judge_loudness.wrong(song, other) == []
+    for spoiled in ({"peak": np.nan}, {"peak": np.inf}, {"loudness": np.nan}, {"loudness": np.inf}):
+        assert judges.judge_loudness.wrong({**song, **spoiled}, other)
+    assert judges.judge_loudness.wrong(song, (other[0], np.nan))
+    quiet = (other[0], judges.judge_loudness.LOWEST - 4.0)                           # there FFmpeg only says that it is no higher
+    assert judges.judge_loudness.wrong({**song, "peak": 0.001}, quiet) == []
+    for spoiled in (0.5, np.nan, np.inf):
+        assert judges.judge_loudness.wrong({**song, "peak": spoiled}, quiet)
+
+
 def test_both_systems_bring_the_judges_report_and_each_its_own():
     for target in remote.AUDIO_TARGETS.values():
         assert f"{target.key}_judge_{TOKEN}.json" in target.report_names(TOKEN)
@@ -213,7 +321,7 @@ def test_a_machine_stops_at_the_first_control_that_is_not_caught_only_where_that
 
     tried = []
     monkeypatch.setattr(controls, "Tools", Tools)
-    monkeypatch.setattr(controls.libraries, "prepare", lambda *_args: [])
+    monkeypatch.setattr(controls.libraries, "prepare", lambda *_args, **_how: [])
     monkeypatch.setattr(controls.shutil, "copytree", lambda _source, copy: [
         (copy / entry["file"]).parent.mkdir(parents=True, exist_ok=True) or (copy / entry["file"]).write_text(entry["code"], encoding="utf-8")
         for entry in json.loads(controls.TABLE.read_text(encoding="utf-8"))])
@@ -223,6 +331,80 @@ def test_a_machine_stops_at_the_first_control_that_is_not_caught_only_where_that
                                       "--part", "1/100", *(["--first"] if first else [])])
     assert controls.main() == 1
     assert (len(json.loads(report.read_text(encoding="utf-8"))["controls"]) == 1) == first and len(set(tried)) >= 1
+
+
+def test_a_control_counts_only_where_its_own_change_fails_a_test_that_passed_before(controls, tmp_path, monkeypatch):
+    """The compiler and the test program are pretended: a test needs a word in what was compiled last."""
+    source, work, report = tmp_path / "core", tmp_path / "work", tmp_path / "report.json"
+    source.mkdir()
+    pieces = {"one.cpp": "first second", "two.cpp": "third fourth"}
+    for name, text in pieces.items():
+        (source / name).write_text(text, encoding="utf-8")
+    needs = {"first?": "first", "second?": "second", "third?": "third", "never": "a word that is nowhere"}
+    tried = [("one.cpp", "first", "", "first?", True),
+             ("two.cpp", "third", "", "first?", False),         # the change before this one is gone again
+             ("one.cpp", "second", "broken", "second?", False),  # does not compile, which proves nothing
+             ("two.cpp", "fourth", "", "second?", False),       # nor does it for the next one
+             ("one.cpp", "second", "", "second?", True),
+             ("one.cpp", "first", "", "second?", False),        # in the same file as the one before
+             ("two.cpp", "fourth", "", "never", False),         # fails with everything in place
+             ("two.cpp", "third", "", "third?", True)]
+    table = [{"name": str(i), "file": file, "code": code, "without": without, "test": test}
+             for i, (file, code, without, test, _caught) in enumerate(tried)]
+    (tmp_path / "table.json").write_text(json.dumps(table), encoding="utf-8")
+    compiled, builds, runs = {}, [], []
+
+    class Tools:
+        generator: list[str] = []
+
+        def configure(self, *_args) -> None: ...
+
+        def run(self, _command) -> None:
+            now = {name: (work / "source" / name).read_text(encoding="utf-8") for name in pieces}
+            builds.append([name for name in pieces if now[name] != pieces[name]])
+            if any("broken" in text for text in now.values()):
+                raise controls.subprocess.CalledProcessError(1, "a compiler")
+            compiled.update(now)
+
+    def run_test(_program, test, _scratch):
+        runs.append((len(builds), test))
+        return int(needs[test] not in " ".join(compiled.values())), "said"
+
+    asked = []
+    monkeypatch.setattr(controls, "SOURCE", source)
+    monkeypatch.setattr(controls, "TABLE", tmp_path / "table.json")
+    monkeypatch.setattr(controls, "problems", lambda _table: [])
+    monkeypatch.setattr(controls, "Tools", Tools)
+    monkeypatch.setattr(controls, "run_test", run_test)
+    monkeypatch.setattr(controls.libraries, "prepare", lambda *_args, **how: asked.append(how) or [])
+    monkeypatch.setattr(sys, "argv", ["controls.py", "--work", str(work), "--libraries", str(tmp_path / "libraries"), "--json", str(report)])
+    assert controls.main() == 1
+    results = json.loads(report.read_text(encoding="utf-8"))["controls"]
+    assert {name: result["caught"] for name, result in results.items()} == {str(i): one[-1] for i, one in enumerate(tried)}
+    assert builds == [[]] + [[file] for file, _code, _without, test, _caught in tried if test != "never"]
+    assert sorted(test for built, test in runs if built == 1) == sorted(needs)          # each once, before the first change
+    assert asked == [{"programs": False}]
+
+
+def test_libraries_with_the_judges_encoders_serve_who_needs_none_but_not_the_other_way(controls, tmp_path, monkeypatch):
+    libraries, commands = controls.libraries, []
+    prefix, work = tmp_path / "libraries", tmp_path / "work"
+
+    def run(command):
+        commands.append(command)
+        if "--build" in command:
+            Path(command[2]).mkdir(parents=True, exist_ok=True)
+            (Path(command[2]) / "encoder").write_text("a program", encoding="utf-8")
+
+    monkeypatch.setattr(libraries, "os", types.SimpleNamespace(name="posix"))
+    monkeypatch.setattr(libraries, "table", lambda: {"one": {"program": "encoder", "only_licence": True}})
+    monkeypatch.setattr(libraries, "_fetch", lambda name, _pin, folder: folder / name)
+    monkeypatch.setattr(libraries, "_licence", lambda *_args: None)
+    for programs, builds in ((False, False), (False, False), (True, True), (True, False), (False, False)):
+        commands.clear()
+        assert libraries.prepare(prefix, work, run, [], programs=programs) == []
+        assert bool(commands) == builds
+    assert (prefix / "bin" / "encoder").is_file()
 
 
 def test_what_several_machines_have_tried_is_one_whole_list_or_none(controls, tmp_path):

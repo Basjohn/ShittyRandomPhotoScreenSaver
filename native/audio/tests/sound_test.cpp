@@ -35,7 +35,7 @@ double besidesTone(const Numbers &sound, size_t first, size_t last, double frequ
     }
     const double whole = ss * cc - sc * sc, a = (ys * cc - yc * sc) / whole, b = (yc * ss - ys * sc) / whole;
     for (size_t i = first; i < last; ++i)
-        most = std::max(most, std::abs(sound[i] - a * at(i).imag() - b * at(i).real()));
+        most = larger(most, std::abs(sound[i] - a * at(i).imag() - b * at(i).real()));
     return most;
 }
 
@@ -64,18 +64,18 @@ TEST(a_tone_at_another_rate_is_the_same_tone)
             const Numbers wanted = tone(frequency, to, int64_t(got.size()));
             CHECK(got.size() > 3 * edge);
             for (size_t k = edge; k < got.size() - edge; ++k)
-                apart = std::max(apart, std::abs(got[k] - wanted[k]));
+                apart = larger(apart, std::abs(got[k] - wanted[k]));
         }
         for (int i = 0; i <= 12; ++i) {
             if (from > to) { // what the new rate cannot hold is gone, not folded to somewhere else
                 const double frequency = low * 1.0001 + (from * 0.4999 - low * 1.0001) * i / 12.0;
                 const Numbers got = resampled(filter, tone(frequency, from, frames));
                 for (size_t k = edge; k < got.size() - edge; ++k)
-                    left = std::max(left, std::abs(got[k]));
+                    left = larger(left, std::abs(got[k]));
             } else { // where the filter falls, a tone gets quieter and still brings no image along
                 const double frequency = flat + (low * 0.9999 - flat) * i / 12.0;
                 const Numbers got = resampled(filter, tone(frequency, from, frames));
-                left = std::max(left, besidesTone(got, edge, got.size() - edge, frequency, to));
+                left = larger(left, besidesTone(got, edge, got.size() - edge, frequency, to));
             }
         }
         const Case figures("furthest " + shown(decibels(apart)) + " dB, folded or image " + shown(decibels(left)) + " dB");
@@ -279,7 +279,7 @@ TEST(a_jump_in_a_song_of_another_rate_is_as_exact)
                 continue; // the song has just begun, out of silence and not out of a tone
             const double before = at(double(old.frame) + double(sound - old.sound) * pace);
             const double level = std::clamp(double(sound - now.sound) / 1440.0, 0.0, 1.0);
-            furthest = std::max(furthest, std::abs(got[size_t(i)] - before * (1.0 - level) - at(frame) * level));
+            furthest = larger(furthest, std::abs(got[size_t(i)] - before * (1.0 - level) - at(frame) * level));
         }
         const Case figure("furthest " + shown(decibels(furthest)) + " dB");
         CHECK(furthest < 1e-7); // the samples are 32 bit floats
@@ -544,10 +544,10 @@ TEST(what_is_rounded_is_dithered)
             across += i % 2 ? errors[i] * errors[i - 1] : 0.0;
         }
         const auto count = double(errors.size());
-        mean = std::max(mean, std::abs(sum / count));
+        mean = larger(mean, std::abs(sum / count));
         weakest = std::min(weakest, power / count);
-        strongest = std::max(strongest, power / count);
-        alike = std::max({ alike, std::abs(beside / count), std::abs(across / count * 2.0) });
+        strongest = larger(strongest, power / count);
+        alike = larger(larger(alike, std::abs(beside / count)), std::abs(across / count * 2.0));
         player.clean();
     }
     note("the error's mean is within " + shown(mean, 4) + " steps, its power " + shown(weakest, 4) + " to " + shown(strongest, 4)

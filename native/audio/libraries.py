@@ -3,10 +3,11 @@
 ``libraries.json`` is its one list: each library is a pinned release with its sha256, or a commit where a project makes no
 releases. ``ships`` says whether it goes into the module or only into the tests. Every download is checked before
 anything is unpacked, and a shipping library whose licence text is not the one that was read and pinned is refused.
-``only_licence``: nothing of it is compiled, but something in our own code comes from it.
+``only_licence``: nothing of it is compiled in, but something in our own code comes from it. ``program``: an encoder of its that
+makes files for the judge, on Linux, where the judge has its other programs too.
 
-The result is one folder with ``include/``, ``lib/`` (static libraries), ``src/<name>/`` (the sources) and
-``licences/<name>.txt`` for what ships.
+The result is one folder with ``include/``, ``lib/`` (static libraries), ``src/<name>/`` (the sources), ``bin/`` (the programs)
+and ``licences/<name>.txt`` for what ships.
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from typing import Callable
 TABLE = Path(__file__).with_name("libraries.json")
 SPARED = Path(__file__).resolve().parent / "tests" / "search" / "spared.txt"  # what the search does not complain of
 STAMP = "libraries_done.json"
+WITH_PROGRAMS = " with programs"  # stands behind the stamp
 #: Every library is built with these. The runtime is the module's own; no symbol of theirs is visible outside it.
 OPTIONS = (
     "CMAKE_BUILD_TYPE=Release", "BUILD_SHARED_LIBS=OFF", "BUILD_TESTING=OFF", "CMAKE_POSITION_INDEPENDENT_CODE=ON",
@@ -94,15 +96,18 @@ def _licence(name: str, pin: dict, source: Path, prefix: Path) -> None:
 
 
 def prepare(prefix: Path, work: Path, run: Run, generator: list[str], *, memory_checked: bool = False,
-            searched: bool = False) -> list[str]:
+            searched: bool = False, programs: bool = True) -> list[str]:
     """Fill ``prefix``. Gives what went wrong, library by library, so that one build shows every problem; a prefix that
-    is already whole is left alone. ``run`` runs a command in the compiler's environment and raises when it fails."""
+    is already whole is left alone. ``run`` runs a command in the compiler's environment and raises when it fails.
+    ``programs``: with the judge's encoders. A prefix that has them does for those who need none, but not the other way."""
     options = [f"-D{option}" for option in OPTIONS]
     if C_FLAGS:
         options.append(f"-DCMAKE_C_FLAGS={C_FLAGS}{_SEARCHED if searched else _CHECKED if memory_checked else ''}")
     stamp = hashlib.sha256(TABLE.read_bytes() + Path(__file__).read_bytes() + repr(options).encode()
                            + (SPARED.read_bytes() if searched else b"")).hexdigest()
-    if (prefix / STAMP).is_file() and (prefix / STAMP).read_text(encoding="utf-8") == stamp:
+    programs = programs and os.name != "nt" and not memory_checked and not searched
+    done = (prefix / STAMP).read_text(encoding="utf-8") if (prefix / STAMP).is_file() else ""
+    if done == stamp + WITH_PROGRAMS or (done == stamp and not programs):
         print(f"[LIBRARIES] {prefix} is whole", flush=True)
         return []
     for folder in (prefix, work):
@@ -113,6 +118,13 @@ def prepare(prefix: Path, work: Path, run: Run, generator: list[str], *, memory_
         try:
             source = _fetch(name, pin, work)
             _licence(name, pin, source, prefix)
+            if "program" in pin and programs:
+                build = work / f"{name}_build"
+                run(["cmake", "-S", str(source), "-B", str(build), *generator, "-DCMAKE_BUILD_TYPE=Release",
+                     "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"])
+                run(["cmake", "--build", str(build), "--target", pin["program"]])
+                (prefix / "bin").mkdir(exist_ok=True)
+                shutil.copy2(build / pin["program"], prefix / "bin")
             if pin.get("only_licence"):
                 continue
             if "cmake" in pin:
@@ -127,5 +139,5 @@ def prepare(prefix: Path, work: Path, run: Run, generator: list[str], *, memory_
             problems.append(f"{name}: {exc}")
             print(f"[LIBRARIES] {name} FAILED: {exc}", flush=True)
     if not problems:
-        (prefix / STAMP).write_text(stamp, encoding="utf-8")
+        (prefix / STAMP).write_text(stamp + (WITH_PROGRAMS if programs else ""), encoding="utf-8")
     return problems

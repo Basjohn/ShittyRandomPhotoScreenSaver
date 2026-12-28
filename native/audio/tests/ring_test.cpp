@@ -84,7 +84,7 @@ struct Watched {
                 if (first + i < header.now.since) {
                     CHECK(is == 0.0f); // the sound before a pause is not a part of the present
                 } else if (header.now.fadeFrom == 1.0 || first + i >= header.now.fadeBegins) {
-                    furthest = std::max(furthest, std::abs(double(is) - double(was)));
+                    furthest = larger(furthest, std::abs(double(is) - double(was)));
                     ++compared;
                     loud += was != 0.0f;
                 }
@@ -187,7 +187,7 @@ void checkSeen(const std::vector<float> &seen, const Numbers &sound, double leve
 {
     CHECK(size_t(last) * 2 <= seen.size() && size_t(last - first + from) * 2 <= sound.size());
     for (int64_t i = first * 2; i < last * 2; ++i)
-        if (std::abs(double(seen[size_t(i)]) - sound[size_t(i - first * 2 + from * 2)] * level) > most)
+        if (!(std::abs(double(seen[size_t(i)]) - sound[size_t(i - first * 2 + from * 2)] * level) <= most))
             fail("the picture", 0, "frame " + std::to_string(i / 2) + " is " + std::to_string(seen[size_t(i)]) + " and not "
                      + std::to_string(sound[size_t(i - first * 2 + from * 2)] * level));
 }
@@ -305,9 +305,9 @@ TEST(what_is_seen_does_not_depend_on_the_speakers_the_volume_or_the_limiter)
             // Behind the jump both begin anew, and a room lets the equalizer hear a little more of what was before.
             CHECK(i >= 20 || first == second);
             for (size_t k = 0; k < first.size(); ++k)
-                furthest = std::max(furthest, std::abs(double(first[k]) - double(second[k])));
+                furthest = larger(furthest, std::abs(double(first[k]) - double(second[k])));
             for (const float value : first)
-                highest = std::max(highest, std::abs(value));
+                highest = larger(highest, std::abs(value));
         }
         CHECK(furthest <= kRounded);
         CHECK(highest > 1.2f && plain.state().limited > 0);
@@ -340,7 +340,7 @@ TEST(a_wish_for_the_speakers_is_not_seen)
         const std::vector<float> one = views[0]->heard(still.output.now(), 2048), two = views[1]->heard(moved.output.now(), 2048);
         CHECK(!one.empty() && one.size() == two.size());
         for (size_t k = 0; k < one.size(); ++k)
-            furthest = std::max(furthest, std::abs(double(one[k]) - double(two[k])));
+            furthest = larger(furthest, std::abs(double(one[k]) - double(two[k])));
     }
     CHECK(views[1]->header().now.revision > 5);
     note("the ring with ever other wishes for the speakers is " + shown(decibels(furthest)) + " dB away from the one without any");
@@ -450,7 +450,7 @@ TEST(every_song_is_seen_at_one_loudness_whatever_the_ear_gets)
     checkSeen(known.seen, { unknown.seen.begin(), unknown.seen.end() }, times(-10), 0, kSecond / 2);
     double most = 0;
     for (size_t i = 0; i < unknown.seen.size(); ++i)
-        most = std::max(most, std::abs(unknown.seen[i] - all[i]));
+        most = larger(most, std::abs(unknown.seen[i] - all[i]));
     CHECK(most > 0.02);
     CHECK(unknown.heard == known.heard);
 }
@@ -689,8 +689,8 @@ TEST(no_song_gets_more_than_its_own_level_at_a_join_for_the_ear_or_the_picture)
                         const bool turned = one != 48000 || two != 48000;
                         for (size_t i = 0; i < told.heard.size(); ++i) {
                             const double off[2] = { std::abs(double(told.heard[i]) - heard.heard[i]), std::abs(double(told.seen[i]) - seen.seen[i]) };
-                            if (off[0] > 1e-6 || off[1] > (turned ? 2e-3 : 1e-6))
-                                fail(off[0] > 1e-6 ? "the ear" : "the picture", 0, "frame " + std::to_string(i / 2) + " is " + std::to_string(told.heard[i])
+                            if (!(off[0] <= 1e-6 && off[1] <= (turned ? 2e-3 : 1e-6)))
+                                fail(!(off[0] <= 1e-6) ? "the ear" : "the picture", 0, "frame " + std::to_string(i / 2) + " is " + std::to_string(told.heard[i])
                                          + " and " + std::to_string(told.seen[i]) + ", not " + std::to_string(heard.heard[i]) + " and " + std::to_string(seen.seen[i]));
                             for (size_t which = 0; turned && which < 2; ++which)
                                 apart[which] = std::max(apart[which], off[which]);

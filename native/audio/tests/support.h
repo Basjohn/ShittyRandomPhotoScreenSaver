@@ -427,7 +427,7 @@ inline void checkBridged(const srpss_audio::Track &track, const Bytes &got, cons
     CHECK(got.size() <= whole.size());
     double loudest = 0;
     for (size_t k = 0; leeway.settle && k < whole.size() / srpss_audio::sampleBytes(format.type); ++k)
-        loudest = std::max(loudest, std::abs(valueAt(whole, format.type, k)));
+        loudest = larger(loudest, std::abs(valueAt(whole, format.type, k)));
     size_t gap = 0;
     int64_t begins = 0; // of this stretch of sound
     for (int64_t i = 0; i < frames; ++i) {

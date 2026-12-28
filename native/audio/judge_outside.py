@@ -207,6 +207,8 @@ def vector_agrees(mine, file: bytes, reference: np.ndarray, gaps: list[list[int]
     wrong = [] if mine.rate == rate else [f"rate {mine.rate}, it is {rate}"]
     if mine.told not in (-1, count):
         wrong.append(f"{mine.told} frames were promised, {count} came")
+    if not np.isfinite(mine.data).all():  # what is left out below, too
+        wrong.append("some of it is no number")
     if missing not in (0, samples * int(each[-1])):
         wrong.append(f"{len(reference)} numbers in the reference, {missing} fewer than the core's")
     if missing > 0:
