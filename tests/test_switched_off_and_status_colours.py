@@ -82,6 +82,32 @@ def test_a_link_in_a_note_is_as_readable_as_the_text_and_follows_the_theme(qt_ap
         note.deleteLater()
 
 
+def test_a_label_built_while_two_styles_look_alike_still_follows_the_next_theme(qt_app):
+    """"Show Screensaver On:" kept the ink of the theme it was built in: there, words that are switched off had the
+    colour of the others, so nobody could tell from its style which of the two it was (28 Dec)."""
+    from dataclasses import replace
+
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
+    from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
+    from ui.tabs import shared_styles
+
+    before, page = get_active_settings_theme(), QWidget()
+    opaque = replace(before, backdrop=replace(before.backdrop, mode="off"))
+    alike = replace(opaque, colors={**opaque.colors, "text.disabled": opaque.colors["text.primary"]})
+    try:
+        set_active_settings_theme(alike)
+        assert shared_styles.FORM_ROW_LABEL_STYLE == shared_styles.FORM_ROW_LABEL_STYLE_DISABLED
+        usual = shared_styles.add_section_label(QVBoxLayout(page), "A row")
+        off = shared_styles.add_section_label(page.layout(), "A row that is off", disabled=True)
+        light = next(theme for theme in _themes() if _own_desktop(theme) == 255)
+        set_active_settings_theme(light)
+        assert usual.styleSheet() == shared_styles.FORM_ROW_LABEL_STYLE != shared_styles.FORM_ROW_LABEL_STYLE_DISABLED
+        assert off.styleSheet() == shared_styles.FORM_ROW_LABEL_STYLE_DISABLED
+    finally:
+        set_active_settings_theme(before)
+        page.deleteLater()
+
+
 def test_a_status_line_follows_the_theme_while_it_is_shown(qt_app):
     """Steam's and Gmail's lines had fixed colours made for a dark window."""
     from PySide6.QtWidgets import QLabel

@@ -298,13 +298,13 @@ WORDS_ON_GLASS = (("window.titlebar.text", (*_SHELL, "window.titlebar.surface"))
 WORDS_ON_GLASS_FLOOR = 3.0
 
 
-def _words_on_glass(colors, native):
+def _words_on_glass(colors, native, ring):
     ink = colors["window.titlebar.text"]
     lost = any(contrast_ratio(composite_over(colors[role], surface), surface) < WORDS_ON_GLASS_FLOOR
                for role, stack in WORDS_ON_GLASS
                for surface in (_surface(native, colors, stack, desktop) for desktop in (0, 255)))
     pole = 0 if _is_light_ink(ink) else 255
-    colors["@text.halo"] = Rgba(pole, pole, pole, 255 if lost else 0)
+    colors["@text.halo"] = Rgba(pole, pole, pole, round(255 * ring) if lost else 0)
 
 
 def _titlebar_buttons(colors, native):
@@ -371,7 +371,7 @@ def project_settings_composition(theme, adjustment, *, borderless=False):
     _readable_steppers(colors, native, [role for role in STEPPER_FIELD_ROLES if colors.get(role) is not None],
                        roles=RESTING_STEPPER_ROLES)
     _titlebar_buttons(colors, native)
-    _words_on_glass(colors, native)
+    _words_on_glass(colors, native, theme.values["text.ring"])
     _ratio_frame(theme.colors, colors, native)
     return colors, native
 
@@ -492,13 +492,17 @@ def _semantic_inks(raw, colors, native):
 # contrast (WCAG's for large text and shapes) over any desktop, and the page around them stays clear (operator, 28 Dec).
 # A panel stays see-through: past this density of everything under the words it gets darker instead of denser.
 # The words come first by getting brighter themselves: what they gain, the panels need not cover.
+# One panel cannot serve light and dark words at once. Its main words lead: it covers for their side, and small words of
+# the other side go over to it. A theme says how much of all this it takes (``panel.backing``).
 PANEL_WORDS_FLOOR = 3.0
 PANEL_MOST_DENSITY = .70
 QUIET_WORDS_LIFT = .60
-PANEL_ROLES = (("panel.group.surface", _GROUP), ("panel.subsection.surface", _SUBSECTION),
-               ("about.card.surface", (*_CONTENT, "about.card.surface")),
-               ("bucket.closed.surface", (*_CONTENT, "bucket.closed.surface")),
-               ("bucket.open.surface", (*_CONTENT, "bucket.open.surface")))
+PANEL_BACKING = "panel.backing"
+#: A panel, what lies under its words, and the words that lead on it.
+PANEL_ROLES = (("panel.group.surface", _GROUP, "text.primary"), ("panel.subsection.surface", _SUBSECTION, "text.primary"),
+               ("about.card.surface", (*_CONTENT, "about.card.surface"), "text.primary"),
+               ("bucket.closed.surface", (*_CONTENT, "bucket.closed.surface"), "bucket.closed.text"),
+               ("bucket.open.surface", (*_CONTENT, "bucket.open.surface"), "bucket.open.text"))
 #: Every small word on them. Each gets at least as bright as the floor asks on the panel as it is then.
 PANEL_WORDS = ("text.primary", "text.secondary", "text.tertiary", "text.helper", "panel.group.text", "about.blurb.text",
                "about.hotkeys.text", "bucket.closed.text", "bucket.open.text")
@@ -506,8 +510,20 @@ PANEL_WORDS = ("text.primary", "text.secondary", "text.tertiary", "text.helper",
 PANEL_RELIEF_ROLE, CONTENT_VEIL_ROLE = "@panel.relief", "@content.veil"
 
 
-def _least_cover(native, colors, stack, fill, ink):
-    """``fill`` as the top of ``stack``, with the least alpha at which ``ink`` holds the floor over any desktop."""
+def _leading_side(colors, word):
+    """Whether ``word`` is a light one on its panel: as its panel's main words are."""
+    return _is_light_ink(colors[word if word.startswith("bucket.") else "text.primary"])
+
+
+def _lifted(ink, light, backing):
+    """The quiet words' ink where a panel covers for them: brighter, or darker in a theme of dark words."""
+    away = 255 if light else 0
+    return Rgba(*(round(channel + (away - channel) * QUIET_WORDS_LIFT * backing) for channel in ink.as_tuple()[:3]), ink.a)
+
+
+def _least_cover(native, colors, stack, fill, ink, light):
+    """``fill`` as the top of ``stack``, with the least alpha at which ``ink`` holds the floor over any desktop;
+    ``light``: the panel covers for light words."""
     trial = dict(colors)
 
     def held(candidate):
@@ -517,7 +533,7 @@ def _least_cover(native, colors, stack, fill, ink):
 
     under = _density(native, colors, stack[:-1])
     most = max(fill.a, round(255 * (1 - (1 - PANEL_MOST_DENSITY) / (1 - under)))) if under < PANEL_MOST_DENSITY else fill.a
-    away = 0 if _is_light_ink(ink) else 255
+    away = 0 if light else 255
     for step in range(0, 101, 4):
         tone = [round(channel + (away - channel) * step / 100) for channel in fill.as_tuple()[:3]]
         if held(Rgba(*tone, most)):
@@ -536,42 +552,49 @@ def _uncovered(colors) -> dict[str, Rgba]:
 
 
 def _raise_words(colors, native):
-    surfaces = [_surface(native, colors, stack, desktop) for role, stack in PANEL_ROLES if role in colors
-                for desktop in (0, 255)]
+    surfaces = {True: [], False: []}
+    for role, stack, lead in PANEL_ROLES:
+        if role in colors:
+            surfaces[_is_light_ink(colors[lead])] += [_surface(native, colors, stack, desktop) for desktop in (0, 255)]
     for role in PANEL_WORDS:
         if role not in colors:
             continue
-        ink = colors[role]
-        away = 255 if _is_light_ink(ink) else 0
+        ink, light = colors[role], _leading_side(colors, role)
+        away = 255 if light else 0
         for step in range(0, 101, 5):
             brighter = Rgba(*(round(channel + (away - channel) * step / 100) for channel in ink.as_tuple()[:3]),
                             ink.a if step == 0 else 255)
-            if min(contrast_ratio(composite_over(brighter, surface), surface) for surface in surfaces) >= PANEL_WORDS_FLOOR:
+            if min((contrast_ratio(composite_over(brighter, surface), surface) for surface in surfaces[light]),
+                   default=PANEL_WORDS_FLOOR) >= PANEL_WORDS_FLOOR:
                 break
         colors[role] = brighter
 
 
-def _cover_panels(raw, colors, native, adjustment) -> Rgba | None:
+def _cover_panels(raw, colors, native, adjustment, backing) -> Rgba | None:
     """The quiet words' brighter ink where the panels cover for them, else None."""
+    main = _leading_side(colors, "text.secondary")
     quiet = colors["text.secondary"]
-    away = 255 if _is_light_ink(quiet) else 0
-    ink = Rgba(*(round(channel + (away - channel) * QUIET_WORDS_LIFT) for channel in quiet.as_tuple()[:3]), quiet.a)
+    ink = _lifted(quiet, main, backing)
     colors.update(_uncovered(colors))
     # Somebody who asks for clearer glass (Opacity below zero) gets it: the cover gives way in step.
-    share, covered = min(1.0, 1.0 + adjustment), False
-    for role, stack in PANEL_ROLES:
+    share, covered = min(1.0, 1.0 + adjustment) * backing, False
+    if backing <= 0.0:
+        return None
+    for role, stack, lead in PANEL_ROLES:
         if role not in raw or colors[role].a == 0:
             continue
-        before = colors[role]
-        if _least_cover(native, colors, stack, before, quiet) != before:
-            after = _least_cover(native, colors, stack, before, ink)
+        before, light = colors[role], _is_light_ink(colors[lead])
+        # A bucket whose title is of the other side than the page's words covers for its title alone.
+        now, then = (quiet, ink) if light == main else (colors[lead], colors[lead])
+        if _least_cover(native, colors, stack, before, now, light) != before:
+            after = _least_cover(native, colors, stack, before, then, light)
             covered = True
             colors[role] = Rgba(*(round(b + (a - b) * share) for a, b in zip(after.as_tuple(), before.as_tuple())))
     if covered:
-        colors[PANEL_RELIEF_ROLE] = Rgba(255, 255, 255, 255)
+        colors[PANEL_RELIEF_ROLE] = Rgba(255, 255, 255, round(255 * backing))
         panel = colors["panel.group.surface"]
         page = {**colors, CONTENT_VEIL_ROLE: panel}
-        veil = _least_cover(native, page, (*_CONTENT, CONTENT_VEIL_ROLE), Rgba(panel.r, panel.g, panel.b, 51), ink)
+        veil = _least_cover(native, page, (*_CONTENT, CONTENT_VEIL_ROLE), Rgba(panel.r, panel.g, panel.b, 51), ink, main)
         colors[CONTENT_VEIL_ROLE] = Rgba(veil.r, veil.g, veil.b, round(51 + (veil.a - 51) * share))
     return ink if covered else None
 
@@ -616,7 +639,7 @@ def _project_composition(theme, adjustment):
         alpha = 0.0 if parent_density >= 1.0 else (target - parent_density) / (1.0 - parent_density)
         colors[role] = Rgba(color.r, color.g, color.b, round(255 * max(0.0, min(1.0, alpha))))
     _semantic_inks(raw, colors, native)
-    brighter = _cover_panels(raw, colors, native, adjustment)
+    brighter = _cover_panels(raw, colors, native, adjustment, theme.values[PANEL_BACKING])
     if brighter is not None:
         _semantic_inks({**raw, "text.secondary": brighter}, colors, native)
         _raise_words(colors, native)

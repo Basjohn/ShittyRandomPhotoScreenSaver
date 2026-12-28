@@ -295,7 +295,8 @@ document can never promise a look the product ignores.
 | flag | true or false | anything else |
 | tone | `auto`, `light` or `dark` | anything else |
 
-**Settings roles:** `window.opacity` (bias, 0), `border.shown` (true), `text.tone` (`auto`). The Settings window has no
+**Settings roles:** `window.opacity` (bias, 0), `border.shown` (true), `text.tone` (`auto`), and for [words over clear
+glass](#words-over-clear-glass) `panel.backing` and `text.ring` (fractions, 1). The Settings window has no
 thickness or corner role: its lines and corners belong to its style sheet and to the native window.
 
 **Widget roles.** A default is what the product draws without a theme saying otherwise.
@@ -650,6 +651,7 @@ place they stand in, computed when first asked for; `shared_styles.show_status` 
   back like a switched-off field's: many themes give "off" their accent, which was the loudest thing on the page. The
   slider and its notches take that edge, and a line under the frame says what it needs.
 
+<a id="words-over-clear-glass"></a>
 **Words over clear glass** (operator, 28 Dec: "keep it with material"). Glass and Acrylic themes that let a bright
 desktop through lost their small words. The page stays clear; only what carries small words changes, and only in a theme
 where they fall under 3:1 (`PANEL_WORDS_FLOOR`) over a white or a black desktop:
@@ -658,12 +660,18 @@ where they fall under 3:1 (`PANEL_WORDS_FLOOR`) over a white or a black desktop:
   alpha that holds the floor. Past `PANEL_MOST_DENSITY` it gets darker instead of denser. Every small word
   (`PANEL_WORDS`) is raised to the floor on it. An Opacity below zero takes the cover back in step. Guided Setup lies on
   the same cover (`@content.veil`).
+- *Which side a panel covers for.* One panel cannot serve light and dark words at once, so its main words lead
+  (`text.primary`; a fold-out heading's own on it): it covers for their side, and small words of the other side go over
+  to it. A theme whose main and small words are of opposite tone is backed like any other.
 - *Their material* (`@panel.relief`, `lay_panel_relief`, `PANEL_RELIEF`) lies under the fill: over a bright desktop only
   its shade shows, over a dark one only its light, so no word loses by it. A panel that need not cover wears none.
 - *Words on the glass itself* (`_words_on_glass`, `@text.halo`): title, headings, sidebar, a panel's title and loose
   ticks get a tight shadow all around in place of the cast one. Lines smaller than 13 pixels get a strip of the panels'
   colour: a ring would smudge every letter. What carries its own cover says so with the property `settingsPanel`; a
   label is styled before its page stands in the window, so nothing else can be asked then (`_stands_on_glass`).
+- *The theme decides.* `panel.backing` ("Text Backing" in the Studio) is how much of the cover, its brighter ink and its
+  material the panels take; `text.ring` ("Ring on Clear Glass") is the tight shadow's strength. At 0 each is as the
+  theme was drawn before: without a ring the theme's own title and heading shadows are cast.
 - Drawn once and kept until words, place or theme change. Drawing the whole window costs what it did.
 
 No extra panel density is invented

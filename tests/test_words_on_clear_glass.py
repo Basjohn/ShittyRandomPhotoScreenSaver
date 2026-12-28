@@ -4,6 +4,7 @@
 No colour is named: every expectation derives from the theme."""
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,7 @@ from ui.settings_surface_composition import (
     PANEL_MOST_DENSITY, PANEL_ROLES, PANEL_WORDS, PANEL_WORDS_FLOOR, WORDS_ON_GLASS, WORDS_ON_GLASS_FLOOR,
 )
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, Rgba
-from ui.theme_semantics import composite_over, contrast_ratio
+from ui.theme_semantics import composite_over, contrast_ratio, relative_luminance
 
 ROOT = Path(__file__).resolve().parents[1]
 ROUNDING = .05                                  # of 8-bit channels
@@ -59,7 +60,7 @@ def test_every_small_word_on_a_panel_is_read_over_any_desktop(theme):
         assert _worst(theme, composition._GROUP, theme.color("text.secondary")) >= PANEL_WORDS_FLOOR - ROUNDING
         return
     for word in PANEL_WORDS:
-        for _role, stack in PANEL_ROLES:
+        for _role, stack, _lead in PANEL_ROLES:
             assert _worst(theme, stack, theme.color(word)) >= PANEL_WORDS_FLOOR - ROUNDING, (word, stack[-1])
 
 
@@ -79,6 +80,60 @@ def test_who_asks_for_clearer_glass_gets_it(clear):
         assert clearer.a < usual.a, theme.name
 
 
+def _with(theme, values=None, **colors):
+    colors = {name.replace("__", "."): tone for name, tone in colors.items()}
+    return replace(theme, colors={**theme.colors, **colors}, values={**theme.values, **(values or {})})
+
+
+def _luminance(theme, stack):
+    surfaces = [composition._surface(theme.material_tint(), _colors(theme, stack), stack, desktop) for desktop in (0, 255)]
+    return [relative_luminance(surface) for surface in surfaces]
+
+
+PALE, INKY = Rgba(214, 216, 220, 255), Rgba(38, 40, 44, 255)
+
+
+def test_where_main_and_small_words_pull_apart_the_panel_follows_the_main_ones(clear):
+    """Dark main words with pale small ones, and the other way round: one panel cannot serve both, so it covers for the
+    main ones and the small ones come over to their side (operator, 28 Dec: "Ideally I want that though")."""
+    for theme in clear:
+        for main, small, panel in ((INKY, PALE, Rgba(236, 238, 240, 90)), (PALE, INKY, Rgba(30, 32, 36, 90))):
+            split = _with(theme, text__primary=main, text__secondary=small, panel__group__text=main,
+                          **{role.replace(".", "__"): panel for role, _stack, _lead in PANEL_ROLES},
+                          bucket__closed__text=main, bucket__open__text=main)
+            assert _covers(split), theme.name
+            for word in PANEL_WORDS:
+                assert composition._is_light_ink(split.color(word)) is (main is PALE), (theme.name, word)
+                for _role, stack, _lead in PANEL_ROLES:
+                    assert _worst(split, stack, split.color(word)) >= PANEL_WORDS_FLOOR - ROUNDING, (theme.name, word, stack[-1])
+            ink = relative_luminance(split.color("text.primary"))
+            assert all(level < ink if main is PALE else level > ink for level in _luminance(split, composition._GROUP))
+
+
+def test_a_bucket_of_the_other_tone_covers_for_its_own_title(clear):
+    for theme in clear:
+        bucket = Rgba(24, 26, 30, 90)
+        split = _with(theme, text__primary=INKY, text__secondary=INKY, panel__group__text=INKY,
+                      **{role.replace(".", "__"): bucket if role.startswith("bucket") else Rgba(236, 238, 240, 90)
+                         for role, _stack, _lead in PANEL_ROLES},
+                      bucket__closed__text=PALE, bucket__open__text=PALE)
+        for role, stack, lead in PANEL_ROLES:
+            assert _worst(split, stack, split.color(lead)) >= PANEL_WORDS_FLOOR - ROUNDING, (theme.name, role)
+            assert composition._is_light_ink(split.color(lead)) is role.startswith("bucket"), (theme.name, role)
+
+
+def test_a_theme_says_how_much_backing_it_takes(clear):
+    """Its own control in the Theme Studio: none is the theme as it was drawn before there was any."""
+    for theme in clear:
+        steps = [_with(theme, {composition.PANEL_BACKING: share}) for share in (0.0, .5, 1.0)]
+        assert [_covers(step) for step in steps] == [False, True, True]
+        read = [min(_worst(step, stack, step.color("text.secondary")) for _role, stack, _lead in PANEL_ROLES)
+                for step in steps]
+        assert read[0] < min(read[1:]) and read[0] < PANEL_WORDS_FLOOR <= read[2] + ROUNDING, theme.name
+        relief = [step.derived_color("panel.relief").a for step in steps]
+        assert relief[0] == 0 < relief[1] < relief[2], theme.name
+
+
 @pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
 def test_words_on_the_glass_itself_have_a_tight_shadow_only_where_they_need_it(theme):
     lost = any(_worst(theme, stack, theme.color(role)) < WORDS_ON_GLASS_FLOOR for role, stack in WORDS_ON_GLASS)
@@ -87,6 +142,19 @@ def test_words_on_the_glass_itself_have_a_tight_shadow_only_where_they_need_it(t
     if lost:
         ink = theme.color("window.titlebar.text")
         assert contrast_ratio(Rgba(ink.r, ink.g, ink.b), Rgba(halo.r, halo.g, halo.b)) >= WORDS_ON_GLASS_FLOOR
+
+
+def test_a_theme_says_how_strong_the_ring_is_and_without_one_its_own_shadow_is_cast(in_theme, qt_app):
+    lost = next(theme for theme in _themes() if theme.derived_color("text.halo").a == 255)
+    strengths = [_with(lost, {"text.ring": share}) for share in (0.0, .5, 1.0)]
+    assert [theme.derived_color("text.halo").a for theme in strengths] == [0, 128, 255]
+    drawn = []
+    for theme in strengths:
+        in_theme(theme)
+        page, words = _page(qt_app)[:2]
+        drawn.append(page.grab().toImage())
+        page.deleteLater()
+    assert drawn[0] != drawn[1] != drawn[2] != drawn[0]
 
 
 # How it is drawn -----------------------------------------------------------------------------------------------------

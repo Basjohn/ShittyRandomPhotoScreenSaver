@@ -123,13 +123,14 @@ _THROUGH_A_FILL = .42           # what a covering panel's fill lets through
 
 def lay_panel_relief(painter: QPainter, frame: QRectF, radius: float, *, border: float = 1.0, over: bool = False) -> None:
     """The active theme's material on a panel, under its fill and inside its border. Only panels that cover for their
-    words wear it (``@panel.relief``, ``ui/settings_surface_composition.py``); every other one stays as its theme has it.
+    words wear it (``@panel.relief``, ``ui/settings_surface_composition.py``), as much of it as the theme takes of the
+    cover; every other one stays as its theme has it.
     ``over``: the style sheet has laid the fill already, so the relief comes on it, as faint as it would show through."""
     theme = get_active_settings_theme()
-    if theme.derived_color("panel.relief").a:
+    share = theme.derived_color("panel.relief").a / 255 * (_THROUGH_A_FILL if over else 1.0)
+    if share:
         relief = PANEL_RELIEF.get(theme.backdrop.mode, PANEL_RELIEF["off"])
-        if over:
-            relief = Relief(*(getattr(relief, part.name) * _THROUGH_A_FILL for part in fields(relief)))
+        relief = Relief(*(getattr(relief, part.name) * share for part in fields(relief)))
         lay_relief(painter, frame.adjusted(border, border, -border, -border), max(0.0, radius - border), relief,
                    line=1.0, dots=painter.deviceTransform().m11())
 
