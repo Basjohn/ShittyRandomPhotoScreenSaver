@@ -320,6 +320,10 @@ CASES = {
     "visualizer_migrations.migrate_legacy_visualizer_mode_activation_schema": (
         lambda s: {"enabled_modes": [_mode(s)]},
         lambda value: _fn("visualizer_migrations.migrate_legacy_visualizer_mode_activation_schema")(value)),
+    "visualizer_migrations.migrate_layout_slots_to_one_switch": (      # the second switch was off: every layout's goes off
+        lambda s: {"spotify_visualizer": {"enabled": True, "visualizers_enabled": False}, "layout_slots": {
+            "version": 1, "slots": {"1": {"widgets": {"spotify_visualizer": {"enabled": True, "mode": "bubble"}}}}}},
+        lambda value: _fn("visualizer_migrations.migrate_layout_slots_to_one_switch")(value)),
     "visualizer_migrations.migrate_preset_own_shapes": (
         lambda s: {"sphere_material": "Chrome", "sphere_deformation": 1.2, "rainbow_enabled": True},
         lambda value: _fn("visualizer_migrations.migrate_preset_own_shapes")("sphere", value)),

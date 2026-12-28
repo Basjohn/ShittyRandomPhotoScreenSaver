@@ -537,7 +537,6 @@ class TestWidgetsTab:
             },
             "spotify_visualizer": {
                 "enabled": True,
-                "visualizers_enabled": True,
                 "mode": "bubble",
                 "preset_bubble": selected,
                 "bubble_big_count": 7,
@@ -579,7 +578,6 @@ class TestWidgetsTab:
             "media": {"enabled": True, "position": "Bottom Right", "monitor": "ALL"},
             "spotify_visualizer": {
                 "enabled": True,
-                "visualizers_enabled": True,
                 "mode": "bubble",
             },
             "shadows": {"enabled": True, "text_enabled": True, "header_enabled": True},

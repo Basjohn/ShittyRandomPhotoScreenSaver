@@ -44,7 +44,7 @@ or not yet built has loaded nothing.
   Building a tab, by the warm queue or a programmatic access, restores the remembered page only and constructs no mode
   body; a reload of the tabs after Reset, Import, Revert or Guided Setup makes the next entry a first one again, and so
   does a tab that says its page is outdated, `entry_outdated`: the chosen Visualizer was changed elsewhere since). The
-  Visualizers tab's rule: it opens on the chosen Visualizer's page (the family admitted, Enable Visualizers on, its mode
+  Visualizers tab's rule: it opens on the chosen Visualizer's page (the family admitted, Enable Visualizer on, its mode
   enabled and drawable), whose preset row shows the mode's current preset; otherwise on its remembered page (operator, 7
   Dec), or on Setup when that is another mode's page. The chosen Visualizer is the stored one
   (`widgets.spotify_visualizer.mode`), never the tab's page selection (8 Dec: Bubble opened over a live Neon Lake). A

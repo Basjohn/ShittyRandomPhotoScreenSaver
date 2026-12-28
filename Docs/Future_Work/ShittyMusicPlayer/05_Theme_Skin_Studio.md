@@ -1,11 +1,11 @@
-# 05 | The Player's Looks: the One Theme, and Skins after its Release
+# 05 | The Player's Looks: the One Theme (Skins Deferred)
 
 ## Summary
 
 How the player looks: it draws with the one Appearance Theme every product surface uses, which is built and has its
-Studio, so its panels are new card families of that theme and nothing else. Skins (optional artwork in a safe ZIP) come
-only after the player's release (operator, 23 Dec 2026); their design is kept here so that nothing built before then
-stands in its way.
+Studio, so its panels are new card families of that theme and nothing else. **Skins** (optional
+artwork in a safe ZIP) **are deferred until the operator says otherwise** (28 Dec 2026: the work goes into the theme
+looking as good as possible). Their design is kept here and nothing is built, tested or prepared for it.
 
 ## Index
 
@@ -24,7 +24,7 @@ stands in its way.
 ## Scope and status
 
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
-Admitted 23 Dec 2026: sections 1 and 8.2A with the player's panels (step 7), everything about skins after the release
+Admitted 23 Dec 2026: sections 1 and 8.2A with the player's panels (step 7). Deferred: sections 3 to 5 and 8.2B
 
 The [Appearance Theme](../../Architecture/Settings_Theme_Architecture.md) with its Settings and widget halves, its one
 file format, its converter and the Theme Studio (**Settings → Themes → OPEN STUDIO**) is in main since 23 Dec. The
@@ -43,7 +43,7 @@ and the player. **It keeps its two halves; there is no third `smp.*` half** (lea
   (`ui/studio/appearance/parts.py`, which refuses to load without one) and a page in the Studio's preview, drawn with
   sample content and never with sound.
 
-**Skin (optional, after the release):** a bounded, explicit overlay of supported roles, state-dependent glyph/button
+**Skin (deferred):** a bounded, explicit overlay of supported roles, state-dependent glyph/button
 artwork, custom PNG/SVG shells/masks, shapes and motion for an admitted presentation. It can override almost any
 supported semantic for that target, but cannot introduce new commands, arbitrary executable QML/JS/Python, shaders,
 audio/Visualizer ownership or saved layout mutations. Every component without skin support remains fully themeable.
@@ -63,7 +63,7 @@ target later requires a genuine consumer and a measured bounded implementation, 
   them (section 8.2A). No skin loader, no second appearance system.
 - **Steps 8 and 9:** the same looks in the compositor and in the player's own window: accessibility, mixed DPI,
   lifecycle, no restart of playback or Visualizer on a theme change.
-- **After the release:** whether skins are wanted, then sections 3 to 5 and 8.2B in the same Studio.
+- **Skins:** deferred; sections 3 to 5 and 8.2B wait for the operator's word.
 
 ## 3. One Themes tab and scoped opt-in
 
@@ -170,7 +170,7 @@ cover. A skin (§8.2B) is a later overlay, never a competing engine.
 
 ### 8.2B Skinning boundaries, packages and future visual Studio (operator, 16 Nov)
 
-All of this after the release.
+All of this is deferred with the skins.
 
 - [ ] **Design.** Inventory actual theme roles, [Settings](Settings.md) navigation, resolver and
   Studio edit history. Map scoped additions to real [pane](Workspace.md) targets. Decide stable ID collision

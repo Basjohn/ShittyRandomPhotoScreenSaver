@@ -404,12 +404,6 @@ class VisualizerHostBinding:
                 "visualizer_instance_disabled",
             )
             return False
-        if not bool(model.visualizers_enabled):
-            services.set_construct_outcome(
-                "rejected",
-                "visualizers_disabled",
-            )
-            return False
 
         from core.settings.models import WHEN_NOTHING_PLAYS_PAUSE
         from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner

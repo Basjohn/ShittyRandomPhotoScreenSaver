@@ -306,12 +306,12 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
         # WidgetsTab section builder.
         loader_module="ui.tabs.widgets_tab_media",
         loader_name="load_visualizer_settings",
-        loader_guard_attrs=("visualizers_enabled", "vis_enabled_checkbox"),
+        loader_guard_attrs=("vis_enabled_checkbox",),
         saver_module="ui.tabs.widgets_tab_media",
         saver_name="save_visualizer_settings",
-        saver_guard_attrs=("visualizers_enabled", "vis_enabled_checkbox"),
+        saver_guard_attrs=("vis_enabled_checkbox",),
         persisted_widget_keys=("spotify_visualizer",),
-        signal_block_attrs=("visualizers_enabled", "vis_enabled_checkbox"),
+        signal_block_attrs=("vis_enabled_checkbox",),
         programmatic_dependency_section_ids=("defaults",),
     ),
     WidgetSettingsSectionDescriptor(

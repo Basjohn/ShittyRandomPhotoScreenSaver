@@ -100,7 +100,7 @@ def set_the_stage(settings: Any, *, card: str | None, mode: str = "bubble") -> N
              "spotify_volume_enabled": False, "mute_button_enabled": False}
     settings.set("widgets.media", media)
     settings.set("widgets.spotify_visualizer", {
-        **settings.get("widgets.spotify_visualizer"), "enabled": True, "visualizers_enabled": True, "monitor": "ALL",
+        **settings.get("widgets.spotify_visualizer"), "enabled": True, "monitor": "ALL",
         "mode": mode, "mode_activation": {each: each == mode for each in VISUALIZER_MODE_IDS}})
 
 

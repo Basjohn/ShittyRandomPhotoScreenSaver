@@ -33,7 +33,7 @@ def manager(tmp_path):
     modes = [d.mode_id for d in iter_visualizer_mode_descriptors()]
     studio_mode = next(entry.mode_id for entry in studio_modes() if entry.mode_id in modes)
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
-    config.update({"enabled": True, "visualizers_enabled": True, "mode": studio_mode,
+    config.update({"enabled": True, "mode": studio_mode,
                    "mode_activation": build_visualizer_mode_activation(modes)})
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config

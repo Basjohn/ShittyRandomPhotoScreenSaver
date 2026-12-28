@@ -30,6 +30,11 @@ def numbered_route(value: object) -> str | None:
     return str(number) if number > 0 else None
 
 
+def route_text(value: object) -> str | None:
+    """A card's display as its page writes it: ``ALL`` or the display's number. None: no display at all."""
+    return "ALL" if str(value).strip().upper() == "ALL" else numbered_route(value)
+
+
 def bound_monitor_identity(widgets: Mapping, section: str, route: object) -> str | None:
     bindings = widgets.get(BINDINGS_KEY, {})
     binding = bindings.get(section) if isinstance(bindings, Mapping) else None

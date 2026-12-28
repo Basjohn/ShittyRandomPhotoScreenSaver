@@ -23,7 +23,7 @@ logger = get_logger(__name__)
 _SECTION = "widgets.spotify_visualizer"
 _FAMILIES = ("media", "visualizers")
 #: The stored leaves the order is made of, but for the mode's own preset slot.
-_LEAVES = (f"{_SECTION}.mode", f"{_SECTION}.mode_activation", f"{_SECTION}.enabled", f"{_SECTION}.visualizers_enabled",
+_LEAVES = (f"{_SECTION}.mode", f"{_SECTION}.mode_activation", f"{_SECTION}.enabled",
            f"{_SECTION}.preset_references", *(f"widgets.family_activation.{family}" for family in _FAMILIES))
 
 _WHY = ("The first time a Visualizer is drawn, your graphics driver has to build its shaders, which can take a while. "
@@ -172,7 +172,7 @@ class SettingsPreparation(QObject):
         mode = self._shown_mode or str(get(f"{_SECTION}.mode") or "")
         return _Open(mode, get(f"{_SECTION}.{get_preset_key(mode)}"), get(f"{_SECTION}.preset_references"),
                      get(f"{_SECTION}.mode_activation"),
-                     bool(get(f"{_SECTION}.enabled")) and bool(get(f"{_SECTION}.visualizers_enabled"))
+                     bool(get(f"{_SECTION}.enabled"))
                      and all(is_widget_family_activated(widgets, family) for family in _FAMILIES))
 
     def _read_order(self, now: _Open) -> None:

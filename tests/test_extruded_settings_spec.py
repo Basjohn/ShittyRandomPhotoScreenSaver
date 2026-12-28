@@ -74,7 +74,7 @@ def test_extruded_custom_hooks_load_silently_and_preserve_shadow_and_orbit_bound
     from ui.tabs.visualizers_tab import VisualizersTab
 
     settings_manager.set("widgets", {"spotify_visualizer": {
-        "enabled": True, "visualizers_enabled": True, "mode": "extruded_spectrum",
+        "enabled": True, "mode": "extruded_spectrum",
         "mode_activation": build_visualizer_mode_activation(["extruded_spectrum"]),
         "preset_extruded_spectrum": get_custom_preset_index("extruded_spectrum"),
     }})

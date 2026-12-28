@@ -28,7 +28,7 @@ def body(qt_app, tmp_path):
                               application=f"BubbleSpecUI_{tmp_path.name}",
                               storage_base_dir=tmp_path)
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
-    config.update({"enabled": True, "visualizers_enabled": True, "mode": "bubble",
+    config.update({"enabled": True, "mode": "bubble",
                    "mode_activation": build_visualizer_mode_activation(["bubble"]),
                    "preset_bubble": get_custom_preset_index("bubble")})
     manager.set("widgets", {"spotify_visualizer": config})

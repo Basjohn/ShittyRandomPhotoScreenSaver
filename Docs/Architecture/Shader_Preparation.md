@@ -140,7 +140,7 @@ today. That is the measure of the proof, not nothing.
   carries the times of the lead's machine; only their ratio matters.
 
 **Settings.** One choice, "Prepare Visualizers Ahead", on by default, at the head of the Visualizers' own page beside
-"Enable Visualizers": a group of its own makes Setup scroll at the smallest window. Pause is of the session and is not
+"Enable Visualizer": a group of its own makes Setup scroll at the smallest window. Pause is of the session and is not
 stored. Both follow [Settings architecture](Settings_Architecture.md).
 
 **Linux** gets the same process and the same lists; the lifetime binding there is the parent's death signal. If the

@@ -190,8 +190,10 @@ key of its own, and the first one's was gone.
 
 **5. A control is declared once and drawn twice.** Key, kind, range, step, unit, default, name and help text stand in
 one table beside the feature. The Settings page and the panel are both built from it, so a range or a word can never
-differ between them; a test compares the two. If Settings itself moves to Qt Quick one day, these pages come along for
-the price of one builder.
+differ between them; a test compares the two. It is the table of the [widgets' settings
+spec](../../Tasks/DeadCode.md#widget-specs), its kinds of control included, and not a second one: without Qt in it, so
+that the music's process reads it too. If Settings itself moves to Qt Quick one day, these pages come along for the
+price of one builder.
 
 **The Screensaver has none of this:** no player's side, no store, no page
 ([2B](Reentry.md#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)).

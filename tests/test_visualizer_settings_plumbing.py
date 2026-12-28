@@ -177,7 +177,7 @@ class TestSettingsModelPlumbing:
         self._assert_model_matches(model)
         self._assert_serialized_matches(model.to_dict())
 
-    def test_from_settings_restores_visualizers_enabled_flag(self):
+    def test_from_settings_restores_the_switch(self):
         from core.settings.models import VisualizerSettings
 
         class _DummySettings:
@@ -190,12 +190,12 @@ class TestSettingsModelPlumbing:
 
         persisted = {
             "widgets.spotify_visualizer.mode": "bubble",
-            "widgets.spotify_visualizer.visualizers_enabled": False,
+            "widgets.spotify_visualizer.enabled": False,
         }
 
         model = VisualizerSettings.from_settings(_DummySettings(persisted))
 
-        assert model.visualizers_enabled is False
+        assert model.enabled is False
 
     def test_mode_activation_and_disabled_mode_state_survive_round_trip(self):
         """Current dormancy map and disabled-mode authored state survive round trip.
@@ -1235,7 +1235,7 @@ def spectrum_spec_tab(qt_app, settings_manager):
     from ui.tabs.visualizers_tab import VisualizersTab
 
     settings_manager.set("widgets", {"spotify_visualizer": {
-        "enabled": True, "visualizers_enabled": True, "mode": "spectrum",
+        "enabled": True, "mode": "spectrum",
         "mode_activation": build_visualizer_mode_activation(["spectrum"]),
         "preset_spectrum": get_custom_preset_index("spectrum"),
     }})
