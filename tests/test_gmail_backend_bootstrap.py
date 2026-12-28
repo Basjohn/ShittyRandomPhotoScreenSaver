@@ -359,7 +359,7 @@ def test_settings_first_bootstrap_disables_actions_until_ready(
     qt_app,
     monkeypatch,
 ) -> None:
-    from ui.tabs import widgets_tab_gmail
+    from ui.tabs import gmail_account
 
     class _Backend:
         is_initialized = False
@@ -369,33 +369,20 @@ def test_settings_first_bootstrap_disables_actions_until_ready(
             return True
 
     backend = _Backend()
-    tab = QWidget()
-    tab._gmail_backend_body = QWidget(tab)
-    tab.gmail_auth_status = QLabel(tab)
-    tab.gmail_authorize_btn = QPushButton("Authorize", tab)
-    tab.gmail_sign_out_btn = QPushButton("Sign Out", tab)
+    backend.get_bootstrap_thread_manager = _QueuedIoManager
     refreshes: list[QWidget] = []
-    monkeypatch.setattr(widgets_tab_gmail, "_get_gmail_backend", lambda: backend)
-    monkeypatch.setattr(
-        widgets_tab_gmail,
-        "_get_gmail_thread_manager",
-        lambda _tab: _QueuedIoManager(),
-    )
-    monkeypatch.setattr(
-        widgets_tab_gmail,
-        "_refresh_gmail_auth_state",
-        lambda owner: refreshes.append(owner),
-    )
-
-    widgets_tab_gmail._begin_gmail_backend_bootstrap(tab)  # type: ignore[arg-type]
-    assert tab._gmail_backend_body.isEnabled() is False
-    assert tab.gmail_auth_status.text() == "Gmail status loading..."
+    monkeypatch.setattr(gmail_account, "_get_gmail_backend", lambda: backend)
+    monkeypatch.setattr(gmail_account.GmailAccount, "_refresh", refreshes.append)
+    account = gmail_account.GmailAccount()
+    account._begin_bootstrap()
+    assert account.isEnabled() is False
+    assert account.status.text() == "Gmail status loading..."
 
     backend.is_initialized = True
     backend.callback(True)
 
-    assert tab._gmail_backend_body.isEnabled() is True
-    assert refreshes == [tab]
+    assert account.isEnabled() is True
+    assert refreshes == [account]
 
 
 def test_settings_shutdown_cannot_cancel_process_owned_bootstrap(
@@ -403,7 +390,7 @@ def test_settings_shutdown_cannot_cancel_process_owned_bootstrap(
     tmp_path,
     monkeypatch,
 ) -> None:
-    from ui.tabs import widgets_tab_gmail
+    from ui.tabs import gmail_account
 
     class _TabManager:
         def __init__(self) -> None:
@@ -432,21 +419,11 @@ def test_settings_shutdown_cannot_cancel_process_owned_bootstrap(
         "run_on_ui_thread",
         staticmethod(lambda func, *args: ui_deliveries.append((func, args))),
     )
-    monkeypatch.setattr(widgets_tab_gmail, "_get_gmail_backend", lambda: backend)
-    monkeypatch.setattr(
-        widgets_tab_gmail,
-        "_refresh_gmail_auth_state",
-        lambda owner: refreshes.append(owner),
-    )
+    monkeypatch.setattr(gmail_account, "_get_gmail_backend", lambda: backend)
+    monkeypatch.setattr(gmail_account.GmailAccount, "_refresh", refreshes.append)
 
-    tab = QWidget()
-    tab._gmail_thread_manager = tab_manager
-    tab._gmail_backend_body = QWidget(tab)
-    tab.gmail_auth_status = QLabel(tab)
-    tab.gmail_authorize_btn = QPushButton("Authorize", tab)
-    tab.gmail_sign_out_btn = QPushButton("Sign Out", tab)
-
-    widgets_tab_gmail._begin_gmail_backend_bootstrap(tab)  # type: ignore[arg-type]
+    tab = gmail_account.GmailAccount()
+    tab._begin_bootstrap()
     assert len(process_manager.tasks) == 1
     assert tab_manager.shutdown_called is False
 

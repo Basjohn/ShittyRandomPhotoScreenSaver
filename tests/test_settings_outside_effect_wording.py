@@ -21,9 +21,6 @@ pytestmark = pytest.mark.qt
 _BUTTONS = (
     "clear_rss_cache_btn",
     "clear_selected_caches_btn",
-    "gmail_imap_save_btn",
-    "gmail_authorize_btn",
-    "gmail_sign_out_btn",
     "steam_connect_id_btn",
     "steam_connect_api_key_btn",
     "steam_disconnect_btn",
@@ -32,7 +29,7 @@ _BUTTONS = (
     "export_settings_btn",
 )
 # A read-only action is not an outside effect and must not claim one.
-_READ_ONLY = ("steam_check_connection_btn", "gmail_sound_test_btn")
+_READ_ONLY = ("steam_check_connection_btn",)
 
 
 @pytest.fixture
@@ -84,7 +81,10 @@ def test_each_outside_effect_control_says_so_at_the_control(dialog):
     found = _find_everywhere(dialog, _BUTTONS + _READ_ONLY)
     missing = [name for name in _BUTTONS if name not in found]
     assert not missing, f"controls not found on any Settings page: {missing}"
-    lacking = [name for name in _BUTTONS if OUTSIDE_EFFECT_NOTE not in found[name].toolTip()]
+    from ui.tabs.gmail_account import GmailAccount
+    account = dialog.widgets_tab.findChild(GmailAccount)
+    found |= {f"gmail {name}": getattr(account, name) for name in ("save", "authorize", "sign_out")}
+    lacking = [name for name in found if name not in _READ_ONLY and OUTSIDE_EFFECT_NOTE not in found[name].toolTip()]
     assert not lacking, f"tooltips without the shared sentence: {lacking}"
     for name in _READ_ONLY:
         if name in found:
@@ -96,13 +96,13 @@ def test_each_outside_effect_confirmation_carries_the_sentence():
     from ui.tabs.media.preset_slider import SAVE_PRESET_AS_TIP
     from ui.tabs.sources_tab import clear_wallpaper_cache_message
     from ui.tabs.widgets_tab_defaults import clear_selected_caches_message
-    from ui.tabs.widgets_tab_gmail import GMAIL_SIGN_OUT_MESSAGE
+    from ui.tabs.gmail_account import SIGN_OUT_MESSAGE
     from ui.tabs.widgets_tab_steam import STEAM_DISCONNECT_MESSAGE, STEAM_SAVE_TEST_TIP
 
     messages = {
         "Clear Wallpaper Cache": clear_wallpaper_cache_message(3),
         "Clear Selected Caches": clear_selected_caches_message(["First", "Second"]),
-        "Sign Out of Gmail": GMAIL_SIGN_OUT_MESSAGE,
+        "Sign Out of Gmail": SIGN_OUT_MESSAGE,
         "Disconnect Steam": STEAM_DISCONNECT_MESSAGE,
         "Save To Preset": save_to_preset_message(2, "Name", "path"),
     }

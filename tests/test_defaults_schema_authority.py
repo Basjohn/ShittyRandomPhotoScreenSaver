@@ -114,7 +114,6 @@ def test_fresh_profile_collapsible_bucket_states_are_boolean_maps() -> None:
     ui = defaults["ui"]
 
     for state_map_name in (
-        "gmail_bucket_states",
         "widget_bucket_states",
         "visualizer_bucket_states",
     ):
@@ -650,7 +649,6 @@ def test_fresh_reset_and_sst_replace_share_canonical_projection_and_custom_owner
     for structured_root in ("appearance", "transitions", "ui", "widgets"):
         assert isinstance(fresh[structured_root], dict)
     sparse_bucket_maps = (
-        "gmail_bucket_states",
         "widget_bucket_states",
         "visualizer_bucket_states",
     )
