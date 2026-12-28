@@ -239,6 +239,4 @@ def test_admitted_es_material_covers_every_pair_of_positive_switch_values_withou
     assert reached.isdisjoint(store._es_skipped_variants())
     assert not store.uncovered_variants(MODE)
     assert not store.material_problems(MODE)
-    assert store.select_material(MODE, all_material=True, layers=('L', 'P'))
-    from tools.visualizer_replay.virtual_display import normalize
-    assert normalize(store.P_PRESENTATIONS[MODE]) == store.P_PRESENTATIONS[MODE]
+    assert store.select_material(MODE, all_material=True)

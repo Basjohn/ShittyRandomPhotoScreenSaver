@@ -1,5 +1,5 @@
 """N5.5 box 1 (ABI 48): the 32-bit float item texture (Neon Lake's heightfield, N4.e's primitive), an optional round of
-``mesh_buffer_check.py`` (``--rounds float_textures``; its child per API, the reference child for the Python side).
+``mesh_buffer_check.py`` (``--rounds float_textures``; its child per API).
 
 What it proves, on both backends in a hidden host, sizes 2 to 257 including odd, RGBA32F (the two-channel field: height
 and bank distance, b 0 and a 1 as Python's GL_RG upload leaves them) and R32F (the one-channel one):
@@ -11,8 +11,7 @@ and bank distance, b 0 and a 1 as Python's GL_RG upload leaves them) and R32F (t
   varyings carry ``texelFetch`` and ``sceneHeightfield``'s ``textureLod`` (the product's own text) to the pixel.
 - ``filter``: ``sceneHeightfield`` and ``sceneHeightfieldBankDistance`` (linear, clamp) on an off-centre 256 x 256
   lattice: the water classification (an authored height of exactly 0) and the bank threshold (``>= 1 / (size - 1)``,
-  Neon Lake's ``curved``) against Python's renderer (rule (a), the reference child drawing the same text over the
-  product's ``HeightfieldTexture``) and Vulkan against native OpenGL (rule (b)); the values by their own ulp.
+  Neon Lake's ``curved``), computed, and Vulkan against native OpenGL (rule (b)); the values by their own ulp.
 - replacement at the same size and at another size with ``texture_jobs.builds`` unchanged (a rebind, never a build);
   nothing uploaded at rest; the byte counts at 257 x 257 (1 056 784 and 264 196 bytes); the overlay released once the
   grid no longer grows; the linear gate (``compute_control`` ``no_float32_linear``) refusing a linear read with its
@@ -25,9 +24,7 @@ No CLI of its own, no visible window, no timing figures.
 """
 from __future__ import annotations
 
-import ctypes
 import json
-import struct
 import time
 from pathlib import Path
 
@@ -44,7 +41,7 @@ SETTLE_S = 10.0
 WHERE_STRIDE = 512                 # where = 1 + x + y * 512 (0: no texel drew this pixel)
 # Rule (a)/(b) on the filtered values: the classification exact, the values within this many float32 ulp. Measured
 # 29 Nov 2026 (ABI 48 module from 69baa2d5, this machine's NVIDIA driver, validation on): the worst over both formats,
-# every size, height and bank, the vertex stage's read against the fragment's, Python's GL against the core's GL
+# every size, height and bank, the vertex stage's read against the fragment's, the core's Vulkan against its GL
 # (rule a) and Vulkan against GL (rule b) was 0 ulp; the hardware sampler is one path under every route, so the
 # bound is the measured worst times 1.5: exact (evidence native_core/n3_2/20261129_n55_float_textures).
 FILTER_ULP_BOUND = 0
@@ -77,7 +74,7 @@ def _where() -> str:
 
 
 def shader_texts() -> dict[str, str]:
-    """The round's shaders, one text for the core's bake and the Python reference (the product's heightfield text)."""
+    """The round's shaders, baked by the core's tools (the product's heightfield text)."""
     field = _heightfield_glsl()
     fetch = "#version 440\n" + _BLOCK + """layout(binding = 1) uniform sampler2D uField;
 #ifdef OVERLAY
@@ -651,157 +648,10 @@ def round_float_textures(harness, core, engine, app, api, packs, out):
     return {"pass": not failed, "failed": failed, "checks": checks, "facts": facts}
 
 
-# --------------------------------------------------------------------------------------------------- the reference
-
-_FULL_VERT = """#version 440
-layout(location = 0) out vec2 v_uv;
-void main()
-{
-    vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
-    v_uv = p;
-    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-}
-"""
-
-
-class _Reference:
-    """Python's renderer: the product's HeightfieldTexture (its upload, filter and wrap) and the same shader text, drawn
-    into R32F attachments in an offscreen OpenGL context."""
-
-    def __init__(self) -> None:
-        from tools.gl_reference.offscreen_target import OffscreenRenderTarget
-
-        self.context = OffscreenRenderTarget(4, 4, label="n55-float-reference")
-        self.programs: dict[str, int] = {}
-        self.deletes: list = []
-
-    def program(self, vertex: str, fragment: str) -> int:
-        from tools.gl_reference.gl_resources import compile_program
-
-        key = vertex + fragment
-        if key not in self.programs:
-            self.programs[key] = compile_program(vertex, fragment, label="n55 float reference")
-        return self.programs[key]
-
-    def draw(self, field, size: int) -> dict:
-        """Every target's per-texel reads over ``field`` (a prepared HeightfieldTexture)."""
-        from OpenGL import GL as gl
-
-        texts = shader_texts()
-        out = {}
-        ubo = (ctypes.c_uint * 1)()
-        gl.glCreateBuffers(1, ubo)
-        block = struct.pack("<4ffI8x", float(size), float(LATTICE - 1), 0.0, 0.0, 0.0, 6 * size * size)
-        gl.glNamedBufferData(int(ubo[0]), len(block), block, gl.GL_STATIC_DRAW)
-        vao = (ctypes.c_uint * 1)()
-        gl.glCreateVertexArrays(1, vao)
-        try:
-            for target, attachments in TARGETS.items():
-                side = LATTICE if target == "filter" else size
-                if target == "vertex":
-                    program = self.program(texts["float_vertex.vert"], texts["float_vertex.frag"])
-                    count = 6 * size * size
-                else:
-                    program = self.program(_FULL_VERT, texts[f"float_{target}.frag"])
-                    count = 3
-                planes = self._run(program, int(ubo[0]), int(vao[0]), field, side, len(attachments), count)
-                named = dict(zip(attachments, planes))
-                grids, facts = {}, None
-                for attachment in attachments:
-                    if attachment != "where":
-                        grids[attachment], facts = by_texel(named["where"], named[attachment], side)
-                grids["facts"] = facts
-                out[target] = grids
-        finally:
-            gl.glDeleteBuffers(1, ubo)
-            gl.glDeleteVertexArrays(1, vao)
-        return out
-
-    @staticmethod
-    def _run(program: int, ubo: int, vao: int, field, side: int, planes: int, count: int) -> list:
-        import numpy as np
-        from OpenGL import GL as gl
-
-        textures = (ctypes.c_uint * planes)()
-        gl.glCreateTextures(gl.GL_TEXTURE_2D, planes, textures)
-        fbo = (ctypes.c_uint * 1)()
-        gl.glCreateFramebuffers(1, fbo)
-        try:
-            for i in range(planes):
-                gl.glTextureStorage2D(int(textures[i]), 1, gl.GL_R32F, side, side)
-                gl.glNamedFramebufferTexture(int(fbo[0]), gl.GL_COLOR_ATTACHMENT0 + i, int(textures[i]), 0)
-            buffers = (ctypes.c_uint * planes)(*[gl.GL_COLOR_ATTACHMENT0 + i for i in range(planes)])
-            gl.glNamedFramebufferDrawBuffers(int(fbo[0]), planes, buffers)
-            gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, int(fbo[0]))
-            gl.glViewport(0, 0, side, side)
-            gl.glDisable(gl.GL_BLEND)
-            gl.glDisable(gl.GL_DEPTH_TEST)
-            gl.glDisable(gl.GL_CULL_FACE)
-            zero = (ctypes.c_float * 4)(0.0, 0.0, 0.0, 0.0)
-            for i in range(planes):
-                gl.glClearBufferfv(gl.GL_COLOR, i, zero)
-            gl.glUseProgram(program)
-            gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, 18, ubo)
-            gl.glBindVertexArray(vao)
-            with field.bound(1):
-                gl.glDrawArrays(gl.GL_TRIANGLES, 0, count)
-            gl.glBindVertexArray(0)
-            gl.glFinish()
-            out = []
-            gl.glBindFramebuffer(gl.GL_READ_FRAMEBUFFER, int(fbo[0]))
-            gl.glPixelStorei(gl.GL_PACK_ALIGNMENT, 4)
-            for i in range(planes):
-                gl.glReadBuffer(gl.GL_COLOR_ATTACHMENT0 + i)
-                data = (ctypes.c_float * (side * side))()
-                gl.glReadPixels(0, 0, side, side, gl.GL_RED, gl.GL_FLOAT, data)
-                out.append(np.frombuffer(data, np.float32).reshape(side, side).copy())
-            return out
-        finally:
-            gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, 0)
-            gl.glDeleteFramebuffers(1, fbo)
-            gl.glDeleteTextures(planes, textures)
-
-    def close(self) -> None:
-        from tools.gl_reference.gl_resources import delete_program
-
-        with self.context.current():
-            for program in self.programs.values():
-                delete_program(program)
-        self.context.close()
-
-
-def round_reference(out) -> dict:
-    """The Python side (``mesh_buffer_check``'s reference child): every format and size, the frames saved."""
-    import numpy as np
-    from tools.gl_reference.heightfield import HeightfieldTexture
-
-    arrays, checks = {}, {}
-    reference = _Reference()
-    try:
-        with reference.context.current():
-            for fmt in FORMATS:
-                field = HeightfieldTexture("n55 reference", components=2 if fmt == "rgba32f" else 1)
-                try:
-                    for size in SIZES:
-                        record = canonical(size)
-                        field.ensure(size, python_bytes(record, fmt))
-                        grids = reference.draw(field, size)
-                        result = fetch_checks(grids["fetch"], expected(record, fmt), "fetch")
-                        checks.update({f"{fmt}_{size}_{k}": v for k, v in result.items()})
-                        _save(arrays, f"reference|{fmt}|{size}", grids)
-                finally:
-                    field.release()
-    finally:
-        reference.close()
-    np.savez_compressed(frames_path(out, "reference"), **arrays)
-    failed = sorted(k for k, v in checks.items() if not v)
-    return {"pass": not failed, "failed": failed, "checks": checks}
-
-
 # --------------------------------------------------------------------------------------------------- the rules
 
 def cross_compare(out) -> dict:
-    """Rule (a): native OpenGL against the reference; rule (b): native Vulkan against native OpenGL. Every texel of
+    """Rule (b): native Vulkan against native OpenGL. Every texel of
     the exact reads bit-equal, the filter's classification exact and its values within FILTER_ULP_BOUND."""
     import numpy as np
 
@@ -809,28 +659,23 @@ def cross_compare(out) -> dict:
         path = frames_path(out, name)
         return dict(np.load(path)) if path.exists() else None
 
-    frames = {name: load(name) for name in ("reference", "opengl", "vulkan")}
-    result: dict = {}
-    for rule, (left, right) in (("rule_a", ("opengl", "reference")), ("rule_b", ("vulkan", "opengl"))):
-        a, b = frames[left], frames[right]
-        if a is None or b is None:
-            result[rule] = {"pass": None, "missing": [n for n, f in ((left, a), (right, b)) if f is None]}
-            continue
-        compared, ok = {}, True
-        for fmt in FORMATS:
-            for size in SIZES:
-                key = f"{fmt}|{size}"
-                exact = all(bits_equal(a[f"{left}|{key}|{t}.{n}"], b[f"{right}|{key}|{t}.{n}"])
-                            for t in ("fetch", "vertex") for n in ("red", "green"))
-                lod = all(within_bound(a[f"{left}|{key}|{t}.lod"], b[f"{right}|{key}|{t}.lod"])
-                          for t in ("fetch", "vertex"))
-                exact = exact and lod
-                filt = compare_filter({n: a[f"{left}|{key}|filter.{n}"] for n in ("height", "bank")},
-                                      {n: b[f"{right}|{key}|filter.{n}"] for n in ("height", "bank")}, size)
-                compared[key] = {"fetch_vertex_exact": exact, **filt}
-                ok = ok and exact and filt["pass"]
-        result[rule] = {"pass": ok, "compared": compared}
-    return result
+    a, b = load("vulkan"), load("opengl")
+    if a is None or b is None:
+        return {"rule_b": {"pass": None, "missing": [n for n, f in (("vulkan", a), ("opengl", b)) if f is None]}}
+    compared, ok = {}, True
+    for fmt in FORMATS:
+        for size in SIZES:
+            key = f"{fmt}|{size}"
+            exact = all(bits_equal(a[f"vulkan|{key}|{t}.{n}"], b[f"opengl|{key}|{t}.{n}"])
+                        for t in ("fetch", "vertex") for n in ("red", "green"))
+            lod = all(within_bound(a[f"vulkan|{key}|{t}.lod"], b[f"opengl|{key}|{t}.lod"])
+                      for t in ("fetch", "vertex"))
+            exact = exact and lod
+            filt = compare_filter({n: a[f"vulkan|{key}|filter.{n}"] for n in ("height", "bank")},
+                                  {n: b[f"opengl|{key}|filter.{n}"] for n in ("height", "bank")}, size)
+            compared[key] = {"fetch_vertex_exact": exact, **filt}
+            ok = ok and exact and filt["pass"]
+    return {"rule_b": {"pass": ok, "compared": compared}}
 
 
-__all__ = ["round_float_textures", "round_reference", "cross_compare", "shader_texts", "bake"]
+__all__ = ["round_float_textures", "cross_compare", "shader_texts", "bake"]

@@ -184,7 +184,7 @@ motion.
   colour prime takes every layer.
 - Proof: standard; `scene_target_check.py` (analytic nearest depth within 8.7e-8 against the sample-0 control, the
   clamp, the drag across bucket edges against the no-hysteresis control, `--rounds prime_control` on Vulkan alone,
-  `python_cost` and `cost_parts` at 4K; multisampled output judged repeat-relative, D14 point 8).
+  `cost_parts` at 4K; multisampled output judged repeat-relative, D14 point 8).
 - Native OpenGL's odd-width `r16f` harness readback temporarily sets tight pixel packing while Qt executes
   the reads and restores the context's previous alignment. `scene_target_check.py --rounds r16f_readback`
   checks every pixel on odd and aligned widths.

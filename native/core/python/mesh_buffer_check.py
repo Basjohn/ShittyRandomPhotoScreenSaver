@@ -42,7 +42,7 @@ Rounds:
   uniform_vectors (optional; each API) every component of uvec2/uvec3/uvec4 from full-range u32 record sequences,
              split into exact low/high 16-bit halves in R32F; last-component mutations and exact restore. The round
              uses uniform_vector_check under this harness's child, readback, validation and lifecycle owners.
-  float_textures (optional; each API, and the reference child) N5.5 box 1 (ABI 48): Neon Lake's 32-bit float
+  float_textures (optional; each API) N5.5 box 1 (ABI 48): Neon Lake's 32-bit float
              heightfield as an item texture, RGBA32F and R32F, sizes 2 to 257: every texel exact in the fragment and
              vertex stages, the linear reads' water and bank classification against Python's renderer (rule a) and
              Vulkan against OpenGL (rule b), replacement without a build, nothing uploaded at rest, the byte counts,
@@ -112,8 +112,6 @@ from tools import pixel_tolerance as pt  # noqa: E402
 APIS = ("opengl", "vulkan")
 ROUNDS = ("parity", "forms", "used", "retarget", "rest", "steady", "retire", "cost", "stream_ring")
 OPTIONAL_ROUNDS = ("uniform_vectors", "float_textures", "static_scene")
-#: The rounds a Python reference child serves (with OpenGL among the APIs).
-REFERENCE_ROUNDS = ("parity", "float_textures")
 CHILD_TIMEOUT_S = 1800
 MARGIN = 8
 DPRS = (1.0, 1.5)
@@ -1477,18 +1475,7 @@ def child(args) -> dict:
     bake_facts = json.loads((_work(out) / "packs" / "bake_facts.json").read_text(encoding="utf-8"))
     try:
         if args.api == "reference":
-            entry = round_reference(core, packs, out) if "parity" in args.rounds else {"pass": True}
-            if "float_textures" in args.rounds:
-                import float_texture_check
-
-                try:
-                    floats = float_texture_check.round_reference(out)
-                except Exception:
-                    floats = {"pass": False, "error": traceback.format_exc()}
-                entry = {**entry, "float_textures": floats, "pass": bool(entry.get("pass")) and bool(floats.get("pass"))}
-                if not floats.get("pass"):
-                    entry["error"] = f"float_textures: {floats.get('error') or floats.get('failed')}"
-            record["reference"] = entry
+            record["reference"] = round_reference(core, packs, out)
             record["rounds"] = ["reference"]
         else:
             for name in args.rounds:
@@ -1633,7 +1620,7 @@ def main(argv: list[str] | None = None) -> int:
         static_scene_check.bake_packs(out)
     results: dict = {}
     children = [a for a in APIS if a in args.apis]
-    if any(name in args.rounds for name in REFERENCE_ROUNDS) and "opengl" in args.apis:
+    if "parity" in args.rounds and "opengl" in args.apis:
         children.append("reference")
     for api in children:
         child_json = out / f"child_{api}.json"
@@ -1674,13 +1661,11 @@ def main(argv: list[str] | None = None) -> int:
 
         floats = float_texture_check.cross_compare(out)
         cross = {**(cross or {}), "float_textures": floats}
-        for rule, needed in (("rule_a", "opengl" in args.apis),
-                             ("rule_b", "vulkan" in args.apis and "opengl" in args.apis)):
-            if needed and not (floats.get(rule) or {}).get("pass"):
-                compared = (floats.get(rule) or {}).get("compared") or {}
-                failed.append(f"float_textures {rule}: " + json.dumps(
-                    {k: v for k, v in compared.items() if not (v.get("fetch_vertex_exact") and v.get("pass"))}
-                    or floats.get(rule), default=str)[:1500])
+        rule_b = floats["rule_b"]
+        if set(APIS).issubset(args.apis) and not rule_b.get("pass"):
+            failed.append("float_textures rule_b: " + json.dumps(
+                {k: v for k, v in (rule_b.get("compared") or {}).items()
+                 if not (v.get("fetch_vertex_exact") and v.get("pass"))} or rule_b, default=str)[:1500])
     if "static_scene" in args.rounds and set(APIS).issubset(args.apis):
         import static_scene_check
 

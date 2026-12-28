@@ -117,7 +117,7 @@ live plan's.
 - [ ] Offline Waveform hosts lost their pulse span with N0.4: a controller with no framed view gives `card_span`
   None and the fixed grid (`core/waveform_ribbon_dynamics.py:979,1057,1441`). The driver, the Studio and the foundry
   set one; these do not: `tools/visualizer_replay/waveform_ribbon_motion_audit.py`, `waveform_ribbon_signal_audit.py`,
-  `waveform_ribbon_breathing_probe.py`, `tools/labs/waveform_ribbon_recorded_input.py`, `engine_worker_gate.py`,
+  `waveform_ribbon_breathing_probe.py`, `engine_worker_gate.py`,
   `live_engine_gate.py`, `live_engine_cost.py`. Before item 2's reactivity work uses them again:
   - [ ] One helper beside `configure_offline_controller` sets the framed view of the card a host models
     (`resolve_framed_view`); each host above calls it (the worker gates send it as `VIS_SET_VIEW`).

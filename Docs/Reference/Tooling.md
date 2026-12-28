@@ -307,7 +307,7 @@ window, render control and device that frame holds, and the process ends itself 
 | `native/core/python/background_layer_check.py` | The display's background layer on the native core (real PERSONALSET photos through the product's worker arithmetic, overscan placement). Rounds `draw change rest edges cost lifetime`. | ANY (hidden; serialize GPU runs) | layout `native_core/n5_7a` | `test_native_background_layer.py`; Harness_Index §13 |
 | `native/core/python/backdrop_pyramid_check.py` | The card-material backdrop pyramid on the native core (levels, every material's card, cost, rest, transition, route, lifetime). | ANY (hidden; serialize GPU runs) | layout `native_core/n5_7b` | `test_native_backdrop.py`; Harness_Index §13 |
 | `native/core/python/job_service_check.py` | The async job service (a photo's upload and GPU mips into a core-owned texture while an item draws, 4K). | ANY (hidden; serialize GPU runs) | layout `native_core/n3_8` | `test_native_core_jobs.py`; Harness_Index §13 |
-| `native/core/python/scene_target_check.py` | The core's scene targets (RGBA16F colour/emission, D32F depth, an ambient target) against a Python reference child. | ANY (hidden; serialize GPU runs) | layout `native_core/n3_1` | `test_native_scene_target_harness.py`, `test_native_scene_readback_metadata.py`; Harness_Index §13 |
+| `native/core/python/scene_target_check.py` | The core's scene targets (RGBA16F colour/emission, D32F depth, an ambient target): Vulkan against OpenGL, and computed values. | ANY (hidden; serialize GPU runs) | layout `native_core/n3_1` | `test_native_scene_target_harness.py`, `test_native_scene_readback_metadata.py`; Harness_Index §13 |
 | `native/core/python/timer_check.py` | The per-pass GPU timer service (off is free, scaling, latched reads, frame-trace round trip); APIs `opengl vulkan d3d11 d3d12`. Rounds `off scaling window trace`. | ANY (hidden; serialize GPU runs) | layout `native_core/n2_6` | `test_native_core_timer.py`; Harness_Index §13 |
 | `native/core/python/composite_analysis.py`, `probe_analysis.py`, `timer_analysis.py` | Pure judgements their harnesses import so tests can hold them to negative controls without a built module. | LIB | none | `test_native_core_composite.py`; `test_native_core_host.py`; `test_native_core_timer.py` |
 | `native/core/python/vk_validation.py` | The one source of the native harnesses' rule for Vulkan validation messages and the environment rule. | LIB | none | `test_native_core_host.py`, `test_native_scene_target_harness.py` |
@@ -356,7 +356,6 @@ live in `assets/production/studio_clips`). Pixels are evidence, not listening ac
 | `tools/visualizer_replay/eb_collision_probe.py`, `eb_control_audit.py`, `eb_screen_stats.py` | EB collisions on real music; does each reactive control's authored range reach what is shown; on-screen bubbles per size. | ANY | stdout | Visual_Tuning.md |
 | `tools/visualizer_replay/eb_simulation_support.py` | Qt-free EB simulation and synthetic startup fixtures for tests and audits. | LIB | none | 18 tests |
 | `tools/visualizer_replay/eb_shaft_mesa_compile.py` | Optional Linux Mesa/EGL shaft shader link gate, no Qt. See Linux. | ANY (Linux) | stdout | EB Investigation |
-| `tools/labs/extruded_bubble_lab.py`, `extruded_bubble_references.py` | See Labs. | | | |
 | `tools/labs/neon_growth_probe.py` | What the native core works out from Neon Lake's land, for the OpenGL probes of the basin's surface. | LIB | none | |
 | `tools/visualizer_replay/bubble_judder.py` | Bubble radius judder on recorded music or fixtures. | ANY | `--report` | `test_bubble_render_judder.py` |
 | `tools/visualizer_replay/bubble_fidelity.py` | Identity-preserving Bubble observations and frame-aligned A/B evidence. | LIB | none | `test_bubble_fidelity_report.py` |
@@ -505,14 +504,8 @@ Lab gates and plans: [Docs/Historical_Work/Waveform_Ribbon_Lab_Plan.md](../Histo
 
 | Path | What it does and how to run it | Out | Tests |
 |---|---|---|---|
-| `tools/labs/waveform_ribbon_lab.py` | Waveform Ribbon scene lab (world-first floor, waveform, distance mist). | layout | `test_waveform_ribbon_lab.py` |
-| `tools/labs/waveform_ribbon_targets.py` | WR-00 target table for the approved board; measurement only. | layout | `test_waveform_ribbon_targets.py` |
-| `tools/labs/waveform_ribbon_preflight.py` | WR-00 reference custody and projection fixtures. | layout | `test_waveform_ribbon_preflight.py` |
-| `tools/labs/waveform_ribbon_music_bakeoff.py` | Audio-synchronised full-reactivity comparison on recorded PCM. | layout | |
-| `tools/labs/waveform_ribbon_reactivity.py`, `waveform_ribbon_recorded_input.py`, `ribbon_lighting.py`, `render_target.py` | Lab-only deterministic sources and head dynamics; the adapter over the recorded-PCM authority; optical reduction of ribbon history; the shared context-owned offscreen target. | none | `test_waveform_ribbon_reactivity.py`, `test_ribbon_lighting.py` |
+| `tools/labs/render_target.py` | The shared context-owned offscreen target. | none | `test_lab_render_target.py` |
 | `tools/gl_reference/` | The old Python OpenGL drawing stage: the scene target, its passes, Waveform's scene, the link helper (`gl_resources`) and the offscreen context. | none | `test_product_imports_no_pyopengl.py` |
-| `tools/labs/extruded_bubble_lab.py` | EB composition lab (section 4A primitives per operator mock, beside the mocks). No argparse. | `Docs/Reference/Extruded_Bubble/` target paths | |
-| `tools/labs/extruded_bubble_references.py` | Resolves the current EB target paths from their sole asset registry, before GL. Library. | none | `test_extruded_bubble_references.py` |
 | `tools/labs/extruded_bubble_ice_stage.py` | Extruded Bubble's ice on bubbles put where they show it, in one moment of a recorded song's water, through the product's own route. | layout | |
 | `tools/labs/concrete_rain/motion.py`, `cost.py` | Concrete Rain in motion over recorded songs, through the product's own route. | scratch, layout | |
 | `tools/labs/concrete_rain/songs.py`, `charts.py` | What the mode hears of a recording, tick by tick, and its runtime played over it; line charts. Libraries. | scratch | `test_concrete_rain_mode.py` |

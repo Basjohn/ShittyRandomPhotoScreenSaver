@@ -210,7 +210,7 @@ feature (that is added, 10); a new driver, Qt or ABI (compare across it); a run 
 
 1. Explain the old store's failure to the last number (4, steps 1 to 5) and keep that evidence.
 2. Keep a copy of the old file.
-3. `python tools/visualizer_replay/native_record_identity.py --mode MODE --store capture --stored --layers L --reason "the
+3. `python tools/visualizer_replay/native_record_identity.py --mode MODE --store capture --stored --reason "the
    decision, its date, what moved" --out
    DIR`, with `--full` and `--milestone-reason` where it asks. For one stretch, its own selectors in place of
    `--stored`. It publishes only when every run has passed.
@@ -299,8 +299,7 @@ those sections and is left as it is: its own sum is part of every stored proof.
   BEFORE/native_render_parity.json] --out DIR`: before against after for a change in the core that needs its stage or
   shader controls (`--stage-control`, `--shader-control`); about 80 s a run.
 - `native_record_identity.py --deliveries DIR` with `native_stream_player.py --deliveries DIR`: what reached the core,
-  recorded and played again, to find where a difference begins. Diagnosis, no proof. Playing stored *takes* of pictures
-  (`--layers P`) is retired and refuses on the repository's store; its code goes with the old stage's reference code.
+  recorded and played again, to find where a difference begins. Diagnosis, no proof.
 - OpenGL with several samples a pixel is not the same twice, by one level. Judge on Vulkan.
 - A port's proof:
   [the port playbook](Native_Port_Playbook.md#2-the-standard-proof-named-standard-in-each-section).

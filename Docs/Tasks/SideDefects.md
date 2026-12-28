@@ -71,9 +71,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       Python audit](../Audits/Code_Audit_Python_2026-12-24.md), not tried). A playing one follows by itself, an ordinary
       card is placed anew. To see it: full display, music paused, change the display's resolution; the picture must be
       drawn anew at the new size.
-- [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
-  historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
-  owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
 - [~] **Back Alley's cables stood in steps while the view moved: mended 27 Dec, to be seen by the operator, who had
       called the stills jagged.** Each cable is now drawn where it hangs, by its own numbers ([a moving
       view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
