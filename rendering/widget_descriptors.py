@@ -21,7 +21,9 @@ from core.settings.widget_family_catalog import (
     get_widget_family_descriptor,
     get_widget_family_descriptors,  # noqa: F401 - compatibility re-export
 )
-from core.settings.widget_settings import CLOCK, MEDIA, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER, WidgetSettings
+from core.settings.widget_settings import (
+    CLOCK, MEDIA, REDDIT, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER, WidgetSettings,
+)
 from rendering.games_followed_child_roles import FOLLOWED_CHILD_ROLES
 from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM, FEED_CUSTOM_CHILD_ROLES
 from core.feeds.config import CUSTOM_FEED_WIDGET_IDS, FEED_WIDGET_IDS, FEEDS_FAMILY_KEY
@@ -264,32 +266,7 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
         signal_block_attrs=("vis_enabled_checkbox",),
         programmatic_dependency_section_ids=("defaults",),
     ),
-    WidgetSettingsSectionDescriptor(
-        section_id="reddit",
-        button_label="Reddit",
-        button_attr_name="_btn_reddit",
-        container_attr_name="_reddit_container",
-        builder_module="ui.tabs.widgets_tab_reddit",
-        builder_name="build_reddit_ui",
-        loader_module="ui.tabs.widgets_tab_reddit",
-        loader_name="load_reddit_settings",
-        loader_guard_attrs=("reddit_enabled",),
-        saver_module="ui.tabs.widgets_tab_reddit",
-        saver_name="save_reddit_settings",
-        saver_guard_attrs=("reddit_enabled",),
-        persisted_widget_keys=("reddit", "reddit2"),
-        signal_block_attrs=(
-            "reddit_enabled", "reddit_provider_combo", "reddit_subreddit", "reddit_items",
-            "reddit_position", "reddit_monitor_combo",
-            "reddit_font_combo", "reddit_font_size", "reddit_margin",
-            "reddit_show_background", "reddit_show_separators",
-            "reddit_show_refresh_spiral",
-            "reddit_bg_opacity", "reddit_border_opacity",
-            "reddit2_enabled", "reddit2_subreddit", "reddit2_items",
-            "reddit2_position", "reddit2_monitor_combo",
-            "reddit_exit_on_click",
-        ),
-    ),
+    _spec_section(REDDIT, button_label="Reddit"),
     WidgetSettingsSectionDescriptor(
         section_id="feeds",
         button_label="Feeds",
@@ -495,7 +472,7 @@ def _spec_resize_lock(spec: WidgetSettings) -> WidgetCustomResizeLockDescriptor:
         section_id=spec.widget_id,
         settings_section_id=spec.widget_id,
         widget_ids=tuple(section.widget_id for section in spec.sections),
-        position_combo_attrs=tuple(section.control_attr("position") for section in spec.sections if section.place),
+        position_combo_attrs=tuple(section.control_attr("position") for section in spec.sections if section.place or section.line),
         control_attrs=tuple(spec.control_attr(key) for key in spec.sizes),
         anchor_attr=spec.control_attr(spec.sizes[0]),
     )
@@ -505,14 +482,7 @@ WIDGET_CUSTOM_RESIZE_LOCK_DESCRIPTORS: tuple[WidgetCustomResizeLockDescriptor, .
     _spec_resize_lock(CLOCK),
     _spec_resize_lock(WEATHER),
     _spec_resize_lock(MEDIA),
-    WidgetCustomResizeLockDescriptor(
-        section_id="reddit",
-        settings_section_id="reddit",
-        widget_ids=("reddit", "reddit2"),
-        position_combo_attrs=("reddit_position", "reddit2_position"),
-        control_attrs=("reddit_font_size",),
-        anchor_attr="reddit_font_size",
-    ),
+    _spec_resize_lock(REDDIT),
     # One independent lock scope per Feed card inside the shared Feeds page
     # (the Steam pattern); CUSTOM slot 1 keeps its original ``feeds`` scope id.
     *(
@@ -585,7 +555,7 @@ WIDGET_CUSTOM_RESIZE_LOCK_DESCRIPTORS: tuple[WidgetCustomResizeLockDescriptor, .
 
 
 WIDGET_CUSTOM_POSITION_OPTION_DESCRIPTORS: tuple[WidgetCustomPositionOptionDescriptor, ...] = (
-    WidgetCustomPositionOptionDescriptor("clock", "clock_position"),
+    *(WidgetCustomPositionOptionDescriptor(section.widget_id, section.control_attr("position")) for section in CLOCK.sections),
     WidgetCustomPositionOptionDescriptor("weather", "weather_position"),
     WidgetCustomPositionOptionDescriptor("media", "media_position"),
     WidgetCustomPositionOptionDescriptor("reddit", "reddit_position"),
@@ -2493,11 +2463,6 @@ class WidgetDefaultInitDescriptor:
 WIDGET_DEFAULT_INIT_DESCRIPTORS: tuple[WidgetDefaultInitDescriptor, ...] = (
     # NOTE: the Visualizer's shared Bar Appearance colours are per-mode spec controls held in the Visualizers
     # page's value cache (``visualizer_mode_binding.FAMILY_CACHE_ATTR``), never seeded here.
-    WidgetDefaultInitDescriptor("_reddit_color", "reddit", "color", "color"),
-    WidgetDefaultInitDescriptor("_reddit_bg_color", "reddit", "bg_color", "color"),
-    WidgetDefaultInitDescriptor("_reddit_border_color", "reddit", "border_color", "color"),
-    WidgetDefaultInitDescriptor("_reddit_header_fill_color", "reddit", "header_fill_color", "color"),
-    WidgetDefaultInitDescriptor("_reddit_header_border_color", "reddit", "header_border_color", "color"),
     WidgetDefaultInitDescriptor("_gmail_color", "gmail", "color", "color"),
     WidgetDefaultInitDescriptor("_gmail_bg_color", "gmail", "bg_color", "color"),
     WidgetDefaultInitDescriptor("_gmail_border_color", "gmail", "border_color", "color"),
@@ -2524,33 +2489,7 @@ WIDGET_STACK_PREVIEW_DESCRIPTORS: tuple[WidgetStackPreviewDescriptor, ...] = (
     *(_spec_stack_preview(section) for section in CLOCK.sections),
     _spec_stack_preview(WEATHER),
     _spec_stack_preview(MEDIA),
-    WidgetStackPreviewDescriptor(
-        widget_id="reddit",
-        widget_type_key="reddit",
-        status_attr_name="reddit_stack_status",
-        position_attr_name="reddit_position",
-        monitor_attr_name="reddit_monitor_combo",
-        fields=(
-            WidgetPreviewFieldDescriptor("enabled", "reddit_enabled", "checked"),
-            WidgetPreviewFieldDescriptor("position", "reddit_position", "current_text"),
-            WidgetPreviewFieldDescriptor("monitor", "reddit_monitor_combo", "current_text"),
-            WidgetPreviewFieldDescriptor("font_size", "reddit_font_size", "value"),
-            WidgetPreviewFieldDescriptor("limit", "reddit_items", "value"),
-        ),
-    ),
-    WidgetStackPreviewDescriptor(
-        widget_id="reddit2",
-        widget_type_key="reddit2",
-        status_attr_name="reddit2_stack_status",
-        position_attr_name="reddit2_position",
-        monitor_attr_name="reddit2_monitor_combo",
-        fields=(
-            WidgetPreviewFieldDescriptor("enabled", "reddit2_enabled", "checked"),
-            WidgetPreviewFieldDescriptor("position", "reddit2_position", "current_text"),
-            WidgetPreviewFieldDescriptor("monitor", "reddit2_monitor_combo", "current_text"),
-            WidgetPreviewFieldDescriptor("limit", "reddit2_items", "value"),
-        ),
-    ),
+    *(_spec_stack_preview(section) for section in REDDIT.sections),
     WidgetStackPreviewDescriptor(
         widget_id="gmail",
         widget_type_key="gmail",

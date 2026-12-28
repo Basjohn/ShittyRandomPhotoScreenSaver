@@ -477,8 +477,6 @@ _HEADER_LEAVES = frozenset({"header_border_color", "header_fill_color", "header_
 _FEED_CARD_LEAVES = _CARD_SURFACE_LEAVES | {"item_limit", "preferred_height", "preferred_width", "show_images",
                                             "show_subtitle", "view_mode"}
 _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
-    "reddit": frozenset({"exit_on_click", "limit", "provider", "show_refresh_spiral", "show_separators", "subreddit"}),
-    "reddit2": frozenset({"limit", "subreddit"}),
     "gmail": frozenset({
         "account_slot", "auto_title_case", "boundary_separator_color", "boundary_separator_thickness", "clean_sender_names",
         "date_display_mode", "desaturate_when_no_unread", "filter_label", "group_threads", "limit", "max_sender_words",

@@ -1075,7 +1075,7 @@ class TestWidgetsTab:
         assert shadows_cfg.get("text_enabled") is False
         assert shadows_cfg.get("header_enabled") is True
 
-    def test_widgets_tab_master_reddit_toggle_disables_reddit2_persistence(self, qt_app, widgets_tab):
+    def test_the_reddit_switch_hides_reddit2_and_keeps_its_own_choice(self, qt_app, widgets_tab):
         tab = widgets_tab
 
         tab.reddit_enabled.setChecked(True)
@@ -1090,7 +1090,8 @@ class TestWidgetsTab:
 
         widgets_cfg = tab._settings.get("widgets", {})
         assert widgets_cfg.get("reddit", {}).get("enabled") is False
-        assert widgets_cfg.get("reddit2", {}).get("enabled") is False
+        assert widgets_cfg.get("reddit2", {}).get("enabled") is True
+        assert not is_widget_switched_on(widgets_cfg, "reddit2")
 
     def test_widgets_tab_load_settings_uses_descriptor_loader_routing(self, qt_app, settings_manager):
         tab = WidgetsTab(settings_manager)
@@ -1433,10 +1434,10 @@ def test_widget_bucket_toggles_follow_canonical_bucket_state(qt_app, settings_ma
             (tab.clock_page.widget, "Time Content", "clock:time"),
             (tab.weather_page.widget, "Location & Layout", "weather:source_layout"),
             (tab.media_page.widget, "Provider & Layout", "media:provider_layout"),
-            (tab._reddit_controls_container, "Reddit 1", "reddit:reddit1"),
-            (tab._reddit_controls_container, "Link Behavior", "reddit:interaction"),
-            (tab._reddit_controls_container, "Shared Layout", "reddit:shared_layout"),
-            (tab._reddit_controls_container, "Shared Appearance", "reddit:shared_appearance"),
+            (tab.reddit_page._rows, "Reddit 1", "reddit:reddit1"),
+            (tab.reddit_page._rows, "Link Behavior", "reddit:interaction"),
+            (tab.reddit_page._rows, "Shared Layout", "reddit:shared_layout"),
+            (tab.reddit_page._rows, "Shared Appearance", "reddit:shared_appearance"),
         )
         for container, text, state_key in checks:
             toggle = _find_toggle(container, text)
@@ -1480,8 +1481,8 @@ def test_widget_bucket_state_roundtrip(qt_app, settings_manager):
         assert clock_layout.isChecked() is False
 
         tab._on_subtab_changed(sections["reddit"])
-        reddit1 = _find_toggle(tab._reddit_controls_container, "Reddit 1")
-        reddit2 = _find_toggle(tab._reddit_controls_container, "Reddit 2")
+        reddit1 = _find_toggle(tab.reddit_page._rows, "Reddit 1")
+        reddit2 = _find_toggle(tab.reddit_page._rows, "Reddit 2")
         assert reddit1 is not None and reddit2 is not None
         reddit1.click()
         reddit2.click()
@@ -1504,7 +1505,7 @@ def test_widget_bucket_state_roundtrip(qt_app, settings_manager):
         for container, text, expected in (
             (reloaded.clock_page.widget, "Layout", False),
             (reloaded.media_page.widget, "Transport Controls", False),
-            (reloaded._reddit_controls_container, "Reddit 2", True),
+            (reloaded.reddit_page._rows, "Reddit 2", True),
         ):
             toggle = _find_toggle(container, text)
             assert toggle is not None

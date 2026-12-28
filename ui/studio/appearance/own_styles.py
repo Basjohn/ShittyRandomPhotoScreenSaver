@@ -17,7 +17,7 @@ from core.settings.surface_borders import (
 )
 from core.settings.surface_opacity import resolve_opacity_adjust
 from core.settings.widget_family_catalog import get_widget_member_label
-from core.settings.widget_settings import MEDIA, WIDGET_SETTINGS
+from core.settings.widget_settings import MEDIA, WIDGET_SETTINGS, reddit_card
 from ui.studio.appearance.part_fields import summary, swatches
 from ui.studio.appearance.parts import FOLLOWERS, PARENTS, PARTS
 
@@ -66,8 +66,7 @@ def _sections(widgets: Mapping[str, Any]) -> Iterator[tuple[str, Mapping[str, An
                 or section == "shadows":
             continue
         if section == "reddit2":
-            base = frozen_canonical_default("widgets.reddit")
-            stored, defaults = {**(widgets.get("reddit") or {}), **stored}, {**base, **defaults}
+            stored, defaults = reddit_card(widgets, section), {**frozen_canonical_default("widgets.reddit"), **defaults}
         elif spec := WIDGET_SETTINGS.get(section):
             stored = spec.read(widgets)
         yield section, stored, defaults
