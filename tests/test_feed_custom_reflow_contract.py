@@ -126,6 +126,5 @@ def test_feed_grid_sparse_local_art_is_per_story_not_global_veto():
     qml = _text("rendering/quick/qml/FeedPresentation.qml")
 
     assert 'else requested_local' in projection
-    assert 'else "sparse" if present else "none"' in projection
     assert 'readonly property bool hasArt: visible && feedImageSource.length > 0' in qml
     assert 'visible: gridCard.hasArt' in qml

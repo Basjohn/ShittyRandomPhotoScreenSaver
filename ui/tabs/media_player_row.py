@@ -74,7 +74,7 @@ def add_player_row(page: "SpecPage", rows: QVBoxLayout, control: "Kept") -> "Fie
                       "This plugin lets MusicBee register with Windows GSMTC for\n"
                       "track info, artwork, and playback controls.")
     plugin.setCursor(Qt.CursorShape.PointingHandCursor)
-    plugin.clicked.connect(lambda: open_url(_PLUGIN_PAGE))
+    plugin.clicked.connect(lambda: open_url(_PLUGIN_PAGE, prefer_direct=True, source="media_settings"))
     plugin.setVisible(False)
     line.addWidget(players)
     line.addWidget(plugin)
