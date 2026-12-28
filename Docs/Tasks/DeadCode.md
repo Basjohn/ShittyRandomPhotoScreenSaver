@@ -86,15 +86,20 @@ below.
      tick with every page visited takes 4 ms on the GUI thread instead of 9. Chosen over binding 220 controls to their
      keys by hand, which steps 2 and 3 would have done again. Until its page has a spec the tab still reads the controls
      of the pages it has built (about 1 ms); that and `save_*_settings` go page by page.
-  2. [~] One spec for a widget (28 Dec), first System Audio OSD's 17 keys: `core/settings/widget_settings.py`. The
-     control kinds moved out of `visualizer_mode_settings.py` into `core/settings/controls.py`, for both to use. From
-     the spec come the page (`ui/tabs/spec_page.py`; the widget's own page file is gone), the values its card reads, the
-     note while Edit owns its size, and what the close of Settings renews. A control stores its own key. The page is the
-     old one to the pixel.
+  2. [x] One spec for a widget (28 Dec, audited), first System Audio OSD's 17 keys: `core/settings/widget_settings.py`.
+     The control kinds moved out of `visualizer_mode_settings.py` into `core/settings/controls.py`, for both to use.
+     From the spec come the page (`ui/tabs/spec_page.py`; the widget's own page file is gone), the values its card
+     reads, the note while Edit owns its size, and what the close of Settings renews. A control stores its own key. The
+     page is the old one to the pixel.
   3. [ ] The other pages, one at a time: System Stats next, for it brings the kinds that every page has (buckets, ticks
      in columns, the surface material, the stack's note); then Media, the small ones, Gmail and Steam last. Each deletes
-     its page file and its lines in `engine/settings_live_apply.py`. With the last one go `ui/tabs/page_values.py` and
-     the loader and saver fields of `WidgetSettingsSectionDescriptor`.
+     its page file and its lines in `engine/settings_live_apply.py`. What the audit says they need of the spec, each
+     with the first page that has it: the surface material as a control (its shared row writes into a saver's result,
+     and a spec page has no saver, so it would show and store nothing); a row that another one hides or greys, and the
+     buckets (the page refuses both until then); colours, sliders in percent and with a decimal place, text and buttons
+     (refused, too); the stack's note told of a change; the margin's row; and more than one section on a page, as Clock,
+     Reddit, Steam and Feeds have. With the last one go `ui/tabs/page_values.py` and the loader and saver fields of
+     `WidgetSettingsSectionDescriptor`.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
      `controls.py`'s.
 

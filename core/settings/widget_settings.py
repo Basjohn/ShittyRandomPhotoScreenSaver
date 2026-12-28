@@ -28,7 +28,8 @@ class Place:
     (``rendering/widget_descriptors.py``, ``core/settings/monitor_routes.py``)."""
 
 
-#: What ``Place`` stores, and the margin from the display's edge, which has no row on any page.
+#: What the placement owners read of a card: the two that ``Place`` shows, and the margin from the display's edge. Clock,
+#: Media, Gmail and Feeds have a row for the margin; no spec has needed one yet, so ``Place`` does not draw it.
 PLACE_KEYS = ("position", "monitor", "margin")
 
 #: One row of a page: a control, or two that belong together side by side.

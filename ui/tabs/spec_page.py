@@ -36,7 +36,10 @@ class _Field:
 
 
 def _field(control: Control) -> _Field:
-    """The control's widget. A kind no widget's page has needed yet has none."""
+    """The control's widget. A kind no widget's page has needed yet has none, and a rule none has needed is refused: a row
+    that ought to be hidden or greyed would only stand there."""
+    if ruled := [rule for rule in ("when", "enabled_when", "bucket") if getattr(control, rule, None)]:
+        raise TypeError(f"no widget's page knows {', '.join(ruled)} yet: {control.key!r}")
     if isinstance(control, Toggle):
         check = QCheckBox(control.text)
         check.setProperty("circleIndicator", True)
