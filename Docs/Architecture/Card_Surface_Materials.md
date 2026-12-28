@@ -465,7 +465,7 @@ widgets.<family>.surface_material       Inherit (default) | Normal | the five ma
   untouched one (`inherit`, or the canonical default) leaves the theme's value, a density offset adds once and is
   bounded after the sum. The shaders take `cornerRadii` (top left, top right, bottom right, bottom left); the card's
   guard, the header's, the Context Menu's and the Media bar's and volume child's are separate inputs ([the
-  design](../Tasks/Design/M4_Appearance.md#the-design-of-section-3)).
+  roles](Settings_Theme_Architecture.md#the-roles-that-are-not-colours)).
 - **Theme files.** The document's `card.material` role is `WidgetThemeSpec.surface_material` when it is drawn. The older
   `.srwtheme` files, read only to convert them, name it as `surface_material`; anything but a real material is refused.
 - **A theme's cards have its window's material (AC-17, operator 7 Nov 2026: "[Glass]" and "[Acrylic]" themes give Glass
@@ -481,9 +481,9 @@ widgets.<family>.surface_material       Inherit (default) | Normal | the five ma
 - **Material themes.** Fifteen material themes (6 Nov, `theme_id` `widget:material:*`) cover the hues the first 100
   rarely use (chartreuse, green, yellow, violet, blue and magenta borders/accents; light cards; green/magenta,
   yellow/blue, violet/gold, blue/lime pairings). They had no Settings theme until 22 Dec, when each got one made from
-  its own card colours ([how](../Tasks/Design/M4_Appearance.md#the-design-of-section-3)). Three per material, except
-  that Lilac Frost moved from Glass to Frosted with its window: a light theme needs a tinted material. Themes are
-  authored content: tests check that every shipped theme's card text reads at 4.5:1 on its own surface
+  its own card colours ([how](Settings_Theme_Architecture.md#the-catalogue-its-ids-and-the-stored-choice)). Three per
+  material, except that Lilac Frost moved from Glass to Frosted with its window: a light theme needs a tinted material.
+  Themes are authored content: tests check that every shipped theme's card text reads at 4.5:1 on its own surface
   (`tests/test_ship_theme.py`), never its values.
 - **Baseline.** `Themes -> Style Overrides`, row Cards, column Surface, sets the baseline; its first option, **Theme**
   (the new default), follows the active Widget Theme's material and is Normal when the theme names none

@@ -2,14 +2,15 @@
 
 ## Summary
 
-The checklist for giving light shafts one native owner. Neon Lake and Extruded Bubble each have their own pass, so the
-work is to compare them, factor shared target and filtering declarations one caller at a time, and keep both physical
-source models. It also carries the Blue Vault and Crescent Gap compositions, including the moon-phase shaft source.
+Light shafts have a pass in Neon Lake and one in Extruded Bubble. What is left is one native owner for what the two
+share, moved one caller at a time while both keep their own physical source, and the checks of the lake's crescent in
+motion. Crescent Gap is built and waits to be accepted; the Blue Vault study is deferred.
 
 ## Index
 
 - [Scope and status](#scope-and-status)
 - [Two light sources](#two-light-sources)
+- [Deferred: Blue Vault](#deferred-blue-vault)
 
 ## Scope and status
 
@@ -18,9 +19,8 @@ source models. It also carries the Blue Vault and Crescent Gap compositions, inc
 Both modes have native passes. `rendering/native/shockwave_grid_program.py` resolves a scene shaft source and filters
 half-size levels. `rendering/native/extruded_bubble_program.py` marches at half resolution and blurs before the
 backdrop. Preserve both physical source models. Checked 16 Dec: neither shaft pass takes an occluder or a depth input,
-so shafts interrupted by kelp are new work in EB's pass (they read
-Kelp's light grid, [Kelp Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md#light-and-water)). Kelp
-needs no factoring into one owner, only EB's shaft stage cost recorded before it changes.
+so what interrupts EB's shafts is the light grid of the kelp's valley ([Kelp
+Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md#light-and-water)).
 
 - [ ] Capture asymmetric source and receiver frames in each mode. Compare target sizing, content versus
   allocation, clamping, pass order, light coordinates, resolve and blending. Trace the original shared
@@ -28,18 +28,14 @@ needs no factoring into one owner, only EB's shaft stage cost recorded before it
 - [ ] Factor the shared target, sampling and filtering declarations into one native program-building owner,
   moving one caller at a time. Keep source and final receiver inputs explicit. Resolve MSAA before source
   sampling. Any actual 3D volume uses a compute write in one pass, never slice rendering.
-- [ ] Check `shafts_composite_check.py` plus EB and lake native frames, poisoned padding, offscreen light,
-  zero intensity, odd sizes, overscan, glow combinations and source occlusion. Verify no stale rays on
-  disable or resize and no double contribution. Compare stage counts, target bytes, timing and motion on
-  both APIs before [Kelp](N6_2_Geometry.md) or [ice](N6_8_Frost.md) changes.
+- [ ] Check `shafts_composite_check.py` plus EB and lake native frames, poisoned padding, offscreen light, zero
+  intensity, odd sizes, overscan, glow combinations and source occlusion. Verify no stale rays on disable or resize and
+  no double contribution. Compare stage counts, target bytes, timing and motion on Vulkan before and after; no picture
+  changes.
 
 ## Two light sources
 
-- [ ] **[Blue Vault · lower right](Plates/EB_Studies.jpg).** Use Sunlit Surface with BEAM coverage, a
-  narrow Beam Width and a downward Ray Source → End. Balance Ray Fan Spread, Ray Softness and Haze
-  so a few rising bubbles cross the blue opening. Compare EB's half-size march with Light Rays off.
-  Keep its underwater fan independent of the lake's projected source.
-- [~] **Built 22 Dec, a candidate: Preset 8 Crescent Gap.** Stills beside the plate in
+- [~] **Crescent Gap, built 22 Dec.** Stills beside the plate in
   `.artifacts/evidence/visualizers/shockwave_grid/crescent_gap/20261222_fourth/`. Audited in four rounds, the last 7/10
   against the plate and 8/10 on its own; older presets 1-6 none worse. What it taught:
   - The plate's fan is light **carried**: rays gathered as a plain mean end at the skyline. Separate Beams makes it
@@ -74,20 +70,18 @@ needs no factoring into one owner, only EB's shaft stage cost recorded before it
     counts.
   - Left for later: short barred strips to the left and right of the ring for a frame or two of a lone hit (7.82 to
     7.84 s of the single hit).
-- [ ] **[Crescent Gap](Plates/Crescent_Gap.png), its authoring notes.** Set Body to Moon, choose a slim Moon Phase and
-  position the disc near (0.24, 0.25) in the 16:9 view, measured from the top left. Place the lit edge on the left and
-  the lower arc just above the ridge notch. Keep the central disc black. Use Ray Spread for the short fan to the left
-  and Ray Length for the longer streaks sweeping down-right through the gap. Keep the far-right wave crests crisp. Tune
-  Sun / Moon Path for a narrow broken silver reflection beneath the crescent, independent of the diagonal fan. Read 17
-  Dec: the source already knows the phase. `basinShaftSource` takes only the lit side of the Disc, or the Crescent's own
-  shape, masked by the terrain before filtering, and Moon Style's Crescent is the plate's arc (its gap shows sky, so a
-  black middle needs a black sky there or the Disc). Check them against this plate first. Let the filtered scattering
-  soften over the foreground without projecting a hard shaft through a solid ridge. Keep this a screen-space effect.
-- [ ] Inspect the resolved source, filtered shafts and final composite at the same frame. Use the
-  phase-masked arc as the bright seed and the gaps in the ridge silhouette to break up the fan.
-  Test whether the existing radial filter preserves a short side fan and longer lower rays before
-  adding controls. Compare a quarter turn and an odd-sized target to catch UV drift at the notch.
+- [ ] Inspect the resolved source, filtered shafts and final composite at the same frame. The phase-masked arc is the
+      bright seed, the gaps in the ridge silhouette break up the fan, and no hard shaft crosses a solid ridge. Compare a
+      quarter turn and an odd-sized target to catch UV drift at the notch.
 - [ ] Animate the disc across the gap and behind the ridge. Repeat with Moon Phase reversed so the
   illuminated side changes. Track the shaft origin relative to the bright arc and the reflected path.
   Reject emission from the dark disc, horizontal streaks through hills and stale shafts after full occlusion.
   Toggle Light Rays independently of the moon and its reflection.
+
+## Deferred: Blue Vault
+
+Deferred with the other studies (operator, 27 Dec: [Future
+Work](../../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026)); no work now. [Picture, lower
+right](Plates/EB_Studies.jpg). Sunlit Surface with BEAM coverage, a narrow Beam Width and a downward Ray Source → End;
+Ray Fan Spread, Ray Softness and Haze balanced so that a few rising bubbles cross the blue opening. Compare EB's
+half-size march with Light Rays off. Its underwater fan stays independent of the lake's projected source.

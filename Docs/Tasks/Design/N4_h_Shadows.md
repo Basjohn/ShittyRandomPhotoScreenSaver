@@ -2,172 +2,122 @@
 
 ## Summary
 
-Shared directional shadows, built harness first and independent of any mode (landed 21 Dec). Shadow Theatre and Canopy
-Cut are built and candidates. Solid things cast through a depth map (a depth-only target, a compare sampler, a pass's
-depth bias: ABI 83); see-through things through a light map that keeps how much light gets past them and how high they
-stand. Both share one fit of the light. Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on a
-shelf, solid) are the first consumers. How every Waveform preset's ribbons are drawn smooth and as bright as before is
-here too ([lines of light](#lines-of-light), 23 Dec).
+Shared directional shadows, built independent of any mode. Solid things cast through a depth map; see-through things
+through a light map that keeps how much light gets past them and how high they stand. Both share one fit of the light.
+Their two showcases, Shadow Theatre (Waveform's strands, see-through) and Canopy Cut (kelp on a shelf, solid), are built
+and wait to be accepted. This page holds what is open, how the plates are read, the limits and what is built.
 
 ## Index
 
 - [Scope and status](#scope-and-status)
-- [Open steps, in order](#open-steps-in-order)
+- [Open](#open)
+- [What waits to be accepted](#what-waits-to-be-accepted)
 - [What the pictures ask for](#what-the-pictures-ask-for)
 - [Limits and ceiling](#limits-and-ceiling)
 - [What is built](#what-is-built)
-- [Shadow Theatre](#shadow-theatre)
-- [Lines of light](#lines-of-light)
-- [Two directional studies](#two-directional-studies)
-  - [Canopy Cut, fourth stage](#canopy-cut-fourth-stage)
-  - [Canopy Cut, fifth round](#canopy-cut-fifth-round)
-  - [Canopy Cut, sixth round](#canopy-cut-sixth-round)
-  - [Canopy Cut, seventh round](#canopy-cut-seventh-round)
-  - [Canopy Cut, eighth round](#canopy-cut-eighth-round)
-  - [Canopy Cut, ninth round](#canopy-cut-ninth-round)
+- [Shadow Theatre, as built](#shadow-theatre-as-built)
+- [Canopy Cut, as built](#canopy-cut-as-built)
 
 ## Scope and status
 
 [Shadow Theatre concept](Mockups.md#shadow-theatre) · [Canopy Cut](Mockups.md#extruded-bubble-studies)
 
-**Harness first**, independent of any mode. Follow [playbook E21](../../Guides/Native_Port_Playbook.md#pb-e21). Sphere
-silhouettes and tile shadows remain [playbook E21](../../Guides/Native_Port_Playbook.md#pb-e21). Extruded Spectrum's
-cast shadow is its own (strips on its floor, 22 Dec), not a shadow map.
+Port rules: [playbook E21](../../Guides/Native_Port_Playbook.md#pb-e21), which also owns sphere silhouettes and tile
+shadows; those cannot serve leaves. Extruded Spectrum's cast shadow is its own (strips on its floor), not a shadow map.
+Kelp Cathedral does not use this map: its source is a broad opening, so it has a light grid of its own ([Kelp
+Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md#light-and-water)) that its surfaces and its rays share. How
+Waveform's ribbons are drawn smooth and bright is in [Waveform
+Ribbon](../../Reference/Waveform_Ribbon.md#lines-of-light).
 
-Sphere's and Exploding Tiles' silhouette shadows cannot be reused for leaf shadows. Counted 17 Dec: Extruded Bubble
-already declares all 6 targets a program may hold (`kMaxSceneTargets`, `MAX_TARGETS`), so a shadow target there needs
-that limit raised in the same core change. With Kelp it is also at all 48 passes (with Atmosphere at 0) and all 16
-storage buffers. Raised in one ABI step (65, 18 Dec), sized for the planned work and not on today's scene: shadows
-(about 7 passes and a depth target), N6.1's surface field (about 5 passes, 3 images), N6.3's smoke (about 5 passes, a
-half-resolution target, 3 volume images; built on 22 Dec as sheets: 2 draws, 2 compute entries, 2 buffers, no target),
-N6.8's frost and chunks (about 4 passes, 2 buffers) and N4.k (1 or 2 passes) take the fullest Extruded Bubble scene to
-about 71 passes, 21 buffers, 9 targets and 12 storage images (6 of 9 today). So passes went to 128 (the missing-mesh
-mask, one 64-bit word in `mode_program.h`, is now a bit set of the pass limit, `PassMask`), buffers to 32, targets to 12
-and storage images to 16; streams stay at 8 (5 used). These are caps: a program pays only for what it declares, and the
-per-pass limits (8 compute bindings, 16 samplers) do not move. Its shafts march through world space (`worldShafts`), so
-the one shadow map can darken the rays behind the leaves as well as the rocks under them: judge that before any second
-occluder is built ([N4.k](N4_k_Shafts.md)).
+## Open
 
-Decided 17 Dec: Kelp Cathedral does not wait for this map. Its source is a broad opening, so it has a light grid of its
-own ([Kelp Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md#light-and-water)) that its surfaces and its rays
-share. Decided 21 Dec (lead; replaces the 17 Dec line that judged Canopy Cut with that grid): Canopy Cut's sun is narrow
-and its leaves have edges, so the grid is tried first, on the plate's own area at 3x, and the depth map is used if the
-grid cannot hold an edge. The grid has 160 columns over about 140 degrees, near a degree each.
+**Shadow Theatre:**
 
-## Open steps, in order
+- [ ] **At the narrow neck the shadow's outline is slightly lumpy** (auditor, 23 Dec; 4K, 20.50 s at 3150, 1010 and
+  22.00 s at 3665, 890 of `1985_loud1`).
+- [ ] **Several threaded ribbons cast one brown slab** (auditor, 23 Dec). Lighter and darker bands where they lie over
+  one another would make it the ribbons' own shadow.
+- [ ] **A crisp mirror on pale stone** (Shadow Theatre with Mirror at full strength, which no preset uses): a few
+  mirrored edges stop short and are redder than the ribbon's own. Soft Mirror there is clean.
 
-- [~] **One soft shadow in Shadow Theatre** in place of stacked layers with hard cores (21 Dec). Each sheet used to
-  multiply the light left, so every one's outline showed inside the shadow. The map now holds how much of a place is
-  covered and by how many sheets apart from it, and the floor makes one shade of them: **Fold Shade** (new control,
-  `key_layers`) says how much of its own shade each sheet behind the first adds. A shadow is deepest where the ribbon
-  nearly touches and lighter and softer with height, and its softness levels off so a loud passage keeps its shape
-  (`lightSheetsLeft`, proven in `shadow_map_check.py`'s `through` round). Three blind audits: the shadow 6.5, then 5.5
-  from a stricter eye (its weight too far from the ribbon), then 6 with the light raised from 18 to 27 degrees, better
-  in all six frames; then 6 again with a deeper contact, and 7 with nothing rejected once the folds inside became tone
-  without edges of their own: the outline is read as wide as the height makes it, the number of sheets over the widest
-  disc, and small gaps shut in all round are filled (`CLOSED`). Since then each sheet counts for more near the floor
-  (`NEAR_LAYERS`), so the contact is the darkest place, and a thread's gleam blends into its neighbours', which was a
-  comb of bright and black lines (`THREADS_BLEND`). Costs 0.27 ms, 0.02 over the shadow's limit, in a frame of 1.60.
-  **22 Dec: the light at 36 degrees, Fold Shade 50 %, high cloth paled less (`HIGH_LIGHTER` 0.25).** A shorter throw
-  that stays by the ribbon and is dense at the contact: blind, beside the committed look and a darker one, it won all
-  six frames and is the one the auditor would ship (`shadow_theatre/20261222_round22`, sets in `20261222_blind22`).
-  Left, all taste or enlarged only: broad middles could show more fold tone, a pale lip at the contacts, two true
-  openings in the loudest frame, dotted rims. Timing not repeated: the passes are the same.
-- [~] **Official cost at 4K** (21 Dec, two rounds in turn at one moment of `human_heavy1`, card at 2.6-2.8 GHz,
-  `cost/20261221_shadow_4k`): Shadow Theatre 1.59 ms (limit 2.4), without shadow 1.34 (the shadow is 0.25, at its
-  limit), without cloth 1.38, from the side 1.39, preset 1 1.71 (1.98 with cloth), preset 5 1.81. A second moment is in
-  the files but not used: the card's clock fell to about 1 GHz under it.
-- [~] **DLSS measured on Waveform at 4K, and it does not pay** (operator asked for the check, 21 Dec). Drawn at DLSS
-  Quality's input size the whole frame saves 0.67 ms on Shadow Theatre, 0.53 with the reflective floor and 0.54 on
-  preset 1 with cloth; DLSS Quality's own evaluate took 0.94 ms the same evening. FSR Quality's is 0.53, so it could net
-  at most 0.14 ms before its motion vectors and jitter.
-- [~] **The optional reflective floor was over the limit** (3.16 ms against 2.4). Its cost was not the cloth's mirror
-  (about 0.2) but the pass that works out reflected light, 1.43 ms, black where cloth stands alone: cloth has a mirror
-  image of its own. It is skipped there now (`light_mirrored`), pixel for pixel the same; mist, strands, sparks, a Bead
-  or ribbons of light bring it back. Timed after it, two rounds: **1.64 ms**, and Shadow Theatre without it 1.54 to 1.59
-  with the raised light (the shadow 0.25 to 0.26; `cost/20261221_shadow_4k_after`).
-- [~] **Wide cards lost the ribbon** (21 Dec, stills at the operator's card sizes): seen at a slant it climbed out of
-  the top right on every card wider than 16:9. Its slant is a fixed share of the width, so no zoom could help: the view
-  now turns back towards the ribbons as the card widens (`wide_card_pose`), nearly all of it to 30 degrees and none from
-  the side, so the orbit still goes all the way round, never twice as fast (at 45 degrees a very wide card's ribbons
-  still climb up to 1.8 times as far). What the music's motion is sized to turns with it on those cards. Presets seen
-  square on keep every pixel. The loudest crests still touch the top of the widest cards.
-- [ ] **Close out**. Done 22 Dec: `shadow_map_check.py` on ABI 84 with validation (every round passes), key light tests
-  (45), the docs, the operator's card sizes (783x1046 rotated, 979x409, 2285x409, 2294x265, 1993x437: presets 1, 3, 8
-  and 9 at a quiet and a loud moment, no ribbon off its card, every shadow attached; `card_sizes/20261222`). Left: the
-  casting program's branch sentinel (once the operator settles the look), the Linux module on Linux (on the operator's
-  yes), related tests only (operator, 21 Dec: no whole suite).
-- [~] **The independent read of the diff** (22 Dec) found seven faults; all are fixed the same day, tested, and leave
-  every still from the front as it was (Presets 1 and 3 to the byte, Preset 9 within one step of 255):
-  - The floor lift read a ribbon's history by fixed columns, but the history is a ring whose slots turn. It now starts
-    at the oldest knot, follows the sliding anchor the drawn curve starts from, and counts the knots about to become
-    that end. On loud music the drawn-on end passes its clearance 2 % of the time on Preset 10 (12 % before) and 5 %
-    on Preset 8, whose Floor Give caps the lift. 0.017 ms a tick where the history fills the view, 0.07 ms where not.
-  - Frozen Past's held offsets read the same ring out of order.
-  - A shadow's widest edge was 96 texels, so Shadow Quality and the card's width changed how soft it was (0.97 units on
-    an 800 pixel card, 1.63 at 1600). It is 1.63 units everywhere (`SHADOW_SOFTEST`).
-  - Light Pools were laid out by the radius of the moment, so every lamp slid as the music grew; the loud end lays them
-    out now. Soft Mirror with a quiet spread of 0 stepped in brightness as it left 0.
-  - From behind the ribbons Soft Mirror was crisp, and neither the picture nor the columns faded toward the viewer.
-  - Light Pools' picture shows ribbons of light, not cloth: right as it is (a lamp is many strands wide), the comment
-    was wrong.
-- [~] **Canopy Cut** ([study](#two-directional-studies)): built on the depth map, with controls and a preset; third
-      stage merged as a candidate and timed at 4K (22 Dec). Its later rounds are [below](#canopy-cut-fourth-stage).
+**Canopy Cut:**
+
+- [ ] **Short of the plate:** the stand is fuller and its blades ripple less; the sunlit rock stands out less from the
+  shade; the hero's bloom is weaker; the shadows' leaf shapes are less clear and the middle ribbons cross; the reef is a
+  silhouette with no relief; no large clear windows of sky; a cream fleck left of the gap under the slabs.
+- [ ] **Further gains, the first before the others:** the larger bubbles are too alike in size (40 to 65 px); the
+  brightest water keeps an abrupt lower edge (`1985_loud1` at 34 s); bead columns rise from plain stone without a crack;
+  blades pinch at too regular a distance; bubbles cast no shadow on the ledge.
+- [ ] **FSR's pale fringes on blade edges,** and it loses faint moving threads of light far out on the rock.
+- [ ] **The rays behind the leaves.** The shafts march through world space (`worldShafts`), so the shelf's one shadow
+  map can darken them as well as the rock under them. Try it and look, before any second occluder is built
+  ([N4.k](N4_k_Shafts.md)).
+
+**Shared:**
+
+- [ ] The shadow kept still under hand orbit, zoom and Auto Rotate in each host: caster off, receiver off, then both.
+- [ ] The Linux module on Linux: `shadow_map_check.py` there.
+
+## What waits to be accepted
+
+- [~] **Shadow Theatre:** one soft shadow, darkest at the contact, lighter and softer with height; the cloth's folds,
+  threads and rims without steps; the camera high, the ribbon in the upper half. The shipped look is the one a blind
+  auditor chose in all six frames (22 Dec, `shadow_theatre/20261222_round22`, sets in `20261222_blind22`; the smooth
+  edges 23 Dec).
+- [~] **Canopy Cut** as it stands (23 Dec; the auditor: 8 of 10, fit for the product): judged in motion over songs, a
+  pause and idle. Evidence: `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/`.
 - [~] **Cloth and Reflection Style on the Waveform presets** (operator, 22 Dec: cloth on 1, 2, 8, and 3 once its
   reflection is right; "either sharp or a clean Gaussian"; "keep all of these as reflection styles selectable in the
-  studio", each on at least one preset). Built 22 Dec, passed by the Visual Auditor after four rounds, before and after
-  in `.artifacts/evidence/visualizers/waveform_ribbon/reflection_styles/20261222/`; waits to be judged.
-  - Cloth: 10 Complete Scene and 8 with their columns (Streaks), 2 with Soft Mirror, 3 with Mirror. 6 keeps its ribbons,
-    with Soft Mirror. New: **1 Night Drive** (car-light trails on wet asphalt, Light Pools; the look the operator wants
-    more of, with rain later; made Preset 1 on 22 Dec, changing places with Complete Scene) and **11 Aurora Lake**
-    (Mirror). 4, 5, 7 and 9 are unchanged.
-  - The cloth uses no Key Light there: it lit the bare stone, which was the floor too light in the first round.
-  - Cost on the card at 4K, the whole picture, median: 3 from 1.8 to 2.6 ms; 2 from 3.6 to 4.1; Night Drive 4.3, of
-    which its pools 0.7. Light Pools was tried on 8 and left: its floor followed the music less than its columns do.
-  - Ideas, not promised: a Cloth starting tile in the Studio's materials; colour rows that carry their opacity on one
-    line; curve editors using the free height below them.
-- [ ] **A crisp mirror on pale stone** (found 22 Dec, Shadow Theatre with Mirror at full strength, which no preset
-  uses): a few mirrored edges stop short and are redder than the ribbon's own. Soft Mirror there is clean.
-- [~] **The core's limit of 256 fields a mode**: Waveform filled it exactly. 1024 since ABI 84 (built 22 Dec, Windows
-  and Linux), held by the layout's own builder too, so a record past it fails where it is written, not where it is
-  drawn.
+  studio", each on at least one preset), passed by the Visual Auditor: before and after in
+  `.artifacts/evidence/visualizers/waveform_ribbon/reflection_styles/20261222/`. Night Drive (car-light trails on wet
+  asphalt, Light Pools) is the look the operator wants more of, with rain later.
 - [~] **Centre In** for pulses and beads (operator, 22 Dec: "Can light (pulses) and beads have a centre in option?"):
-  from both ends, meeting and passing through each other. Built 22 Dec: Pulse Direction's fourth way, and Bead Direction
-  with the same four. Beads now also run to the card's edge where a ribbon's history ends short of it (slow presets, for
-  their first minute). Audited the same day (7/10): it reads at a glance and every bead sits on its ribbon. Its one
-  fault was older and is fixed: on slow presets the floor lift counted only a ribbon's recorded history, so a loud swell
-  drawn on past it was cut flat at the floor for the first minute. No preset uses it yet; waits to be judged.
-- [ ] **Orbit leftovers**: judged moving with music (Auto Orbit at 180, held key, drag), whether the key light reads
-  from behind, wide cards, the end-on pinch.
+  from both ends, meeting and passing through each other (Pulse Direction's fourth way; Bead Direction has the same
+  four). Audited 7 of 10. No preset uses it.
+- [~] **Wide cards:** a slanted view turns back towards the ribbons as the card widens (`wide_card_pose`).
 
 ## What the pictures ask for
 
-Read from the plates on 21 Dec, before any code.
+How the plates are read, before any code.
 
 - **Shadow Theatre.** The shadow is see-through: light falls between the strands and draws them on the floor, two folds
   one over the other are darker than one, and nothing in it is black. It is sharp where the ribbon nearly touches the
   floor and soft where it is raised, in one shadow. The floor is flat, pale and matte, and nothing falls on the ribbon
   itself. A depth map answers only lit or unlit, so it cannot make this. The light map does: in the light's view each
   strand multiplies what is left of the light and adds how high it stands, and the floor reads it wider the higher the
-  caster is. One RGBA16F target with a mip chain holds it (colour: heights added; alpha: light multiplied), which the
-  core can already draw.
+  caster is. One RGBA16F target with a mip chain holds it (colour: heights added; alpha: light multiplied).
 - **Canopy Cut.** Leaf shadows with edges, wide at the far end, over rock that has its own relief, with moving caustics
   that stay. Casters and receiver are solid and the rock stands in its own light, so this is the depth map's.
 - **Both** need the same fit: the light's view laid round what casts and what receives, moved in whole texels so that
   nothing crawls when the camera orbits.
+- **How Shadow Theatre is judged** (operator, 21 Dec): whole shape first; whatever Waveform needs for it becomes a
+  control any preset can use, shown in the Studio. **Past the plate** ("From this point the visual audits shouldn't be
+  against the mock but just against high fidelity/reactivity achievement. You've gotten close enough for that."): the
+  auditor judges the frames on their own. Fidelity: smooth arcs, clean outlines, sheets that layer and shade as cloth, a
+  shadow that belongs to them, no fault at true pixels. Reaction: quiet, medium and loud passages side by side differ
+  clearly in size, width and light, and the curves stay curves. The plate is no target for camera, layout or tone.
+- **The floor may mirror, as an option** (operator, 21 Dec: "is the light floor optionally reflective? Optionally, I
+  don't intend for the showcase preset to have that."): off in Shadow Theatre.
 
 ## Limits and ceiling
 
 | Host | Limits it takes | What the host has left | Ceiling at 4K, RTX 4090 |
 | --- | --- | --- | --- |
-| Waveform | 1 pass (2 with the strays), 1 target, 1 sampler on the floor | about 28 of 128 passes, 6 of 12 targets, 12 of 16 floor samplers | shadow 0.25 ms; the whole mode 2.4 ms, today's dearest preset |
-| Extruded Bubble with kelp | 2 passes, 1 target, 2 samplers on the rock (compare, and plain for the blocker's distance): 6 of its 16 | 83 of 128 passes (it uses 45), 5 of 12 targets (10 of 12 with opaque bubbles and FSR) | shadow 0.35 ms; the whole mode 3.9 ms, today's Kelp Soft Focus at its busiest |
+| Waveform | 1 pass (2 with the strays), 1 target, 1 sampler on the floor | about 28 of 128 passes, 6 of 12 targets, 12 of 16 floor samplers | shadow 0.25 ms; the whole mode 2.4 ms |
+| Extruded Bubble with kelp | 2 passes, 1 target, 2 samplers on the rock (compare, and plain for the blocker's distance): 6 of its 16 | 83 of 128 passes (it uses 45), 5 of 12 targets (10 of 12 with opaque bubbles and FSR) | shadow 0.35 ms; the whole mode 3.9 ms |
 
-Off, neither host has the pass, the target or the sampler.
+Off, neither host has the pass, the target or the sampler. Measured (21 to 23 Dec, 4K): Shadow Theatre 1.59 ms, its
+shadow 0.25 to 0.27; Canopy Cut 4.8 ms, 5.1 at the 90th percentile
+([Benchmarks](../../Reference/Benchmarks.md#what-each-visualizer-costs)), 5.8 in music with the card shared.
+
+**The core's limits** (ABI 65; fields: ABI 84) were sized for all planned primitives in the fullest Extruded Bubble
+scene: 128 passes (the missing-mesh mask is a bit set of that size, `PassMask`), 32 storage buffers, 12 targets, 16
+storage images, 8 streams, 1024 record fields. They are caps: a program pays only for what it declares. The limits
+within a pass are 8 compute bindings and 16 samplers.
 
 ## What is built
 
-Landed 21 Dec, Vulkan only, both modules at ABI 83. A mode takes the pieces it needs; Waveform uses the light map.
+Vulkan only. A mode takes the pieces it needs; Waveform uses the light map, Extruded Bubble's shelf the depth map.
 
 - **The core**: a target may hold a depth alone (`ModeTarget("map", (), size=..., depth=True, allocation="exact")`,
   cleared as its first run of a frame begins), a sampler may compare a depth (`PassSampler(..., compare="less_equal")`
@@ -177,310 +127,80 @@ Landed 21 Dec, Vulkan only, both modules at ABI 83. A mode takes the pieces it n
   size takes eight steps a doubling and its corner moves by whole texels, so nothing crawls as the camera
   turns or the bounds breathe. A map read through its levels moves by whole blocks of the coarsest level read
   (`light_block`): by single texels its soft edges crept by 3 % of full light.
-- **Laid on a floor** (`fit_light(..., on_floor=True)`, 21 Dec): for a map that shadows a level floor alone. Face-on to
+- **Laid on a floor** (`fit_light(..., on_floor=True)`): for a map that shadows a level floor alone. Face-on to
   a low light each texel covers a floor strip 3 to 5 times longer than wide, which showed as teeth along an edge; laid
-  on the floor itself the texels are square there. Same map size, teeth gone and single threads readable. Tried first
-  and taken out: a wider least blur, and splitting a sheet's pieces where its edges cross.
+  on the floor itself the texels are square there. A wider least blur, and splitting a sheet's pieces where its edges
+  cross, did not cure it.
 - **Reading it** (`rendering/gl_programs/light_view_glsl.py`): `LIGHT_DEPTH_GLSL` for solid casters (each tap compared
   at the receiver's own depth there, so a surface needs no pipeline bias; the blocker's distance widens the edge) and
   `LIGHT_THROUGH_GLSL` for see-through ones (light left, and an edge as wide as its caster is high). Past the map's edge
-  everything is lit.
+  everything is lit. The light map is read as a smooth curve between its cells.
 - **Proof** (`shadow_map_check.py`, half a minute): against rays cast at the same shapes, under four suns, three
   cameras, two map sizes, one tap and wide: 33 of 18 million lit pixels wrong and 1 of 1 million dark ones; without the
   receiver's slope 16,826 of 325,000 speckle. Six steps of breathing bounds change no pixel; an unsnapped view changes
   thousands.
 
-- [ ] In the first mode that uses each: the cost at 4K against the ceiling above, by map size, and the shadow kept still
-  under hand orbit, zoom and Auto Rotate. Caster off, receiver off, then both.
-  Keep [Kelp](N6_2_Geometry.md) admission separate.
+## Shadow Theatre, as built
 
-## Shadow Theatre
+Its controls are in [Waveform
+Ribbon](../../Reference/Waveform_Ribbon.md#folds-cloth-key-light-floor-water-stones-smoke-and-camera). Tests:
+`tests/test_waveform_key_light.py`, `test_waveform_axial_projection.py`, `test_waveform_full_orbit.py`.
 
-The operator's direction (21 Dec): the plate is the bar for the ribbon, the shadow and the camera together, and the
-whole shape comes first. Whatever Waveform needs to reach it becomes a control any preset can use, shown in the Studio;
-the new preset is its showcase. A very critical Visual Auditor judges every round against the plate, blind and whole
-shape first, before the operator sees it, and its score goes with the picture.
+- **One shade, not layers.** The map holds how much of a place is covered and, apart from it, by how many sheets; the
+  floor makes one shade of them (`lightSheetsLeft`). Fold Shade says how much of its own shade each sheet behind the
+  first adds. The outline is read as wide as the height makes it, the number of sheets over the widest disc, small gaps
+  shut in all round are filled (`CLOSED`), sheets count for more near the floor (`NEAR_LAYERS`), a thread's gleam blends
+  into its neighbours' (`THREADS_BLEND`), high cloth is paled less (`HIGH_LIGHTER`). A light at 36 degrees keeps the
+  throw short and dense at the contact. The widest edge is the same at every card size and quality
+  (`SHADOW_SOFTEST`). Thread lines are drawn only where a single sheet shades (`lightThreads`), or two sheets' lines
+  cross in a grid.
+- **The ribbon leads, the shadow answers:** too heavy a shadow was refused twice.
+- **Cloth:** the first ribbon is gauze and the rest close cloth, since two open patterns beat in rings. A small pass
+  (`ribbon_front`) records which sheet is nearest; one behind it keeps its colour, light and rims and draws its weave
+  evened out (`clothThreads`). Hiding the sheets behind altogether cured the weave and lost the look (operator, 21 Dec:
+  "your most recent mocks look worse?").
+- **The cloth's shape comes before its light** (operator: "Your cloth shaping is still extremely poor"): sheets roll
+  evenly along their length, each a step behind the next, so edges cross and undersides show; a waist is a true knot,
+  the sheets fan from it, and every second one may stay open.
+- **Curves, never spikes, dents or blocks** (operator, 21 Dec: "We can still react heavily while being smoothly
+  curved"):
+  - Too few strips across a curled sheet make its outline hop: cloth takes 48 across and 3 along each knot, ribbons of
+    light 16 by 4.
+  - Variety belongs into each knot's depth and tightness and each fold's width and rise, never into fold lengths.
+  - Width, height and light may follow the music hard; roll and fold length may not. The music's height sharpens
+    nothing.
+  - "Edge-on" by the eye's own ray is not where the picture draws it edge-on, because the axial projection bends the
+    line of sight: `pictureSlant` takes it from the projection.
+- **Edges of cloth** on a floor far above white, where half a covered pixel still shows white:
+  - Cloth fades itself out over its last pixels, at its cut edges and where it folds away (`weaveOutline`); the distance
+    is worked out from the curl itself, r s^2 / 2 inside the outline (`foldPixels`), not from how fast the slant changes
+    from pixel to pixel.
+  - Light and body fade at different rates (`EDGE_BODY`, `EDGE_LIGHT`), or a black fringe is left over a sheet behind;
+    thin rims stand three pixels wide, because one of a single pixel vanishes in that fade.
+  - `vFacing` is read inside the triangle; a thread's shading comes back to flat between threads; threads even out
+    before they are three pixels apart; a sheet more than half gone at a pixel no longer counts as the nearest.
+  - Rims fade in a fold's last pixels, and light painted on cloth levels off just above white before its outline fades
+    (`CLOTH_PAINT_CEILING`); its halo keeps the full light.
+- **Skipped where nothing shows:** the reflection of a floor that reflects nothing (`Floor.reflects`), the reflected
+  light where cloth stands alone (`light_mirrored`). Both follow a setting's loud end, never the moment, so music
+  passing through 0 resizes no target.
+- **VRS is safe here:** it coarsens Waveform's floor alone (2x1), never the cloth. **DLSS does not pay on Waveform**
+  (operator asked, 21 Dec): the smaller input saves 0.67 ms and its own evaluate took 0.94.
 
-**Past the plate (operator, 21 Dec: "From this point the visual audits shouldn't be against the mock but just against
-high fidelity/reactivity achievement. You've gotten close enough for that."):** the auditor now judges the frames on
-their own. Fidelity: smooth arcs, clean outlines, sheets that layer and shade as cloth, a shadow that belongs to them,
-no fault at true pixels. Reaction: quiet, medium and loud passages side by side differ clearly in size, width and light,
-and the curves stay curves. The plate is no longer a target for camera, layout or tone.
+## Canopy Cut, as built
 
-What the plate turned out to need (built, not accepted yet: `[~]`):
+How the shelf works, its current, its slabs, crevices, bubbles and light: [The sunlit
+shelf](../../Reference/Extruded_Bubble/Kelp_Habitat.md#the-sunlit-shelf). What the upscalers are told of it: [the
+guide](../../Guides/Upscalers_DLSS_FSR.md#what-the-upscalers-are-told-of-motion-22-dec).
 
-- [~] **Cloth** (Filament Body, Gaps, Sheen): the first ribbon is gauze and the rest close cloth, since two open
-  patterns beat in rings. Cloth takes the key light and paints its own glow, and hides what is behind it.
-- [~] **Threads on the nearest sheet only** (21 Dec): two close sheets' threads beat in a basket weave. One small pass
-  (`ribbon_front`, into `cloth_front`: one number a pixel, one texel without cloth) records which sheet is nearest and
-  how solid it is there; a sheet behind it keeps its colour, light and rims and draws its weave evened out
-  (`clothThreads`). Tried first and taken out: hiding the sheets behind altogether, by depth (wedges with hard ends
-  where two pass through each other) or in a fixed order. Both cured the weave and lost the look: no folds or rims
-  showing through, a flat solid ribbon (operator, 21 Dec: "your most recent mocks look worse?").
-- [~] **No jagged threads or rims** (operator, 21 Dec: "And the ribbons are jagged"). Stray pixels a 4K frame, counted:
-  about 620 before, about 220 now, most of those thin clean lines. The causes:
-  - A thread's shading leaned one way up to the middle of the space beside it and the other way from there: one hard
-    step along every thread. It now comes back to flat in between.
-  - Threads under three pixels apart were drawn sharp until under two; they even out earlier.
-  - Light and body fade at an edge at different rates: a rim is far brighter than what it borders and still looks whole
-    at half, while the body fading much slower than its light leaves a black fringe over a sheet behind
-    (`EDGE_BODY`, `EDGE_LIGHT`). A rim of one pixel vanishes in that fade, so thin rims stand three wide. (Cloth only:
-    ribbons of light end as [lines of light](#lines-of-light) do.)
-  - A sliver of a fold seen edge-on is shaded at a pixel's middle, outside its own triangle: red specks (it took in both
-    rims) and black ones (its slant ran on past 0). `vFacing` is read inside the triangle.
-  - The fade at a fold took its distance from how fast the slant changes from pixel to pixel: a different guess in every
-    triangle, so the outline frayed. It is now worked out from the curl itself: an arc of radius r seen at a slant s
-    stands r s^2 / 2 inside its outline (`foldPixels`). The stray-pixel count no longer judges outlines: it counts the
-    half tones of a smooth one too (2964 against 1778 a round, and the smoother is the 2964).
-  - A dotted dark line along some rims, at true pixels: a near sheet's fading edge still counted as the nearest one, and
-    hid the sheet that evens out what lies behind them both. A sheet more than half gone at a pixel no longer counts
-    (`RIBBON_FRONT_FRAGMENT`). Fading its weight in the blend instead changed nothing.
-- [~] **No grid in the shadow** (audit of 21 Dec): where two sheets shade one place their thread lines crossed in a fine
-  grid. Thread lines are now drawn only where a single sheet shades, read from the light map's own sums
-  (`lightThreads`).
-- [~] **The ribbon leads, the shadow answers** (two audits called the shadow too heavy): Shadow 0.52 to 0.40, Softness
-  0.07 to 0.13, so it is sharp at the waist and visibly softer where the cloth is high.
-- [~] **The cloth's shape comes before its light** (operator, 21 Dec: "Your cloth shaping is still extremely poor"): the
-  sheets were flat leaves, each turned face-on through its fold and spun over at the waist. They now roll evenly along
-  their length, each a step behind the next, so their edges cross and undersides show. A waist is a true knot (a
-  sixteenth of the width, its neck round), the sheets fan from it, and every second one may stay open (Open Crossings)
-  and up.
-- [~] **Curves, never spikes, dents or blocks** (operator, 21 Dec: "We can still react heavily while being smoothly
-  curved"). What broke a curve, and what mends it:
-  - Too few strips across a curled sheet: its outline hops from strip to strip where it rolls over. In 8 it was all
-    corners, in 24 it had bumps of 2 to 4 px every 90 at 4K. Cloth now takes 48 across and 3 along each knot (a tight
-    crest is a pixel off with 2), a quarter fewer points than 24 by 8. Ribbons of light bend mostly across: 16 by 4
-    instead of 8 by 8, the same number, and a third of a pixel off the curve where it was nearly four.
-  - Dark cloth on a floor far above white: half a pixel covered still shows white, so the scene's samples smooth
-    nothing. Cloth fades itself out over its last pixels, at its cut edges and where it folds away from the eye
-    (`weaveOutline`).
-  - "Edge-on" by the eye's own ray is not where the picture draws it edge-on: the axial projection bends the line of
-    sight. Judged by the eye, the fade tore slits across open sheets and the lit side changed along a line inside them.
-    `pictureSlant` takes the line of sight from the projection itself.
-  - Folds stretched to half and one and a half times their length (the old Fold Variety) ran straight in one place and
-    spiked in the next. Variety is now in each knot's depth and tightness and each fold's width and rise; lengths differ
-    by a tenth. Across an open crossing the folds rise in one round sweep, not level.
-  - The music's height does not sharpen anything: from none to twice the loud height, the share of tight bends moved by
-    one point in a hundred. Width, height and light may follow the music hard; roll and fold length may not.
-- [~] **Folds** (Gather, Open Crossings, Fold Length, Turn, Variety, Lean, Fan, Arch, Waist Sink): sheets draw together
-  at waists, fan apart between them, and every second waist comes down to the floor, where the shadow starts.
-- [~] **The cloth hears the music as before**: with and without it, presets 1, 6 and 8 answer quiet, medium and loud
-  passages with the same light and near the same height; width keeps its proportions, about a third narrower for the
-  knots.
-- [~] **Key Light may be switched on while drawing**: the program that casts is another one, and the route now rebuilds
-  for it before sizing its targets (`program_changed`); before, the first frame failed.
-- [~] **Camera** (Look Down, Frame Shift, Perspective): high, with the ribbon in the upper half and the floor below it.
-- [~] **The shadow**: threads are solid, so at a slant only the spaces between them close (letting the threads stop more
-  light at a slant made every sheet opaque under a low light). The gauze's thread lines go in the light map's spare
-  channel and are read sharper than the shadow's own edge, so soft edges keep them.
-- [~] **Smooth shadow edges** (operator, 22 Dec: "blocky/smudgy extra around edges"): the light map is read as a smooth
-  curve between its cells instead of straight from one to the next. The auditor prefers the new edges (23 Dec).
-- [ ] **At the narrow neck the shadow's outline is slightly lumpy** (auditor, 23 Dec; 4K, 20.50 s at 3150, 1010 and
-  22.00 s at 3665, 890 of `1985_loud1`).
-- [~] **The wide dark neck at the right edge is true** (22.00 s, 1845-1920, 385-430 at 1080p): read with hard edges the
-  map shows two ribbons over each other there and one alone right under the ribbon. The read before `65c8caf98` had
-  shrunk the neck and lightened that piece. The number of strips changes nothing in it.
-- [ ] **Several threaded ribbons cast one brown slab** (auditor, 23 Dec). Lighter and darker bands where they lie over
-  one another would make it the ribbons' own shadow.
-- [ ] A branch sentinel for the program that casts (`reactivity_store.SENTINELS`, `waveform_ribbon`), captured once the
-  preset's look is settled: until then `uncovered_variants` names that program.
-- [~] Presets 1 to 8 draw as before: 30 of 32 frames the same, the other two one pixel by one level.
-- [~] **VRS is safe here** (21 Dec): it coarsens Waveform's floor alone (2x1), never the cloth. On this shadow, at 4K,
-  0.14 % of the pixels change by more than two levels and the most by 17, all along soft edges.
-
-- [~] **The floor reflects the ribbons themselves, as an option** (operator, 21 Dec: "is the light floor optionally
-  reflective? Optionally, I don't intend for the showcase preset to have that."). Off in Shadow Theatre. Since 22 Dec it
-  is Reflection Style, for cloth and light alike (the [reference](../../Reference/Visualizer_Reference.md) says what
-  each does).
-  - **What was wrong**: the floor mirrored the ribbons' light alone, so on a pale floor the dark cloth had no reflection
-    and its glow, drawn out into a column, was the red patch with a visible end.
-  - The ribbons are drawn through the mirrored camera (`cloth_sheets`) and made one picture (`cloth_picture`, at most
-    720 rows) that the floor reads. The softness follows the exact height of the ribbons' axis; a map of heights, tried
-    first, stepped at its edges.
-  - Tried first: blurring the added sheets directly. The nearest sheet's faint fringe painted over what lay behind it in
-    steps, so the picture is made before the blur. Bright rims are held back while blurring, or they leave red blots.
-- [~] **Pan Up/Down did nothing in Waveform** (found 21 Dec, older than this work): its camera holds the eye's height.
-  It slides the picture now, as Frame Shift does (built 21 Dec with the full orbit).
-- [~] **A pale floor stepped in faint stripes** (found 21 Dec): the final pass dithered only where glow was added, and a
-  pale floor has none, so its slow gradient showed one-level steps with their colours apart. An HDR scene (Waveform,
-  Extruded Bubble) is dithered wherever it has light now. Seen gone in the build of 1497b68a3 (18x contrast, before
-  and after: `20261221_build84/stripes_before_after.png`).
-- [~] **A floor that reflects nothing drew its whole reflection** (found 21 Dec with `native_pass_waste.py`): the
-  mirrored view and the reflection pass, all multiplied by Reflectivity 0, were nearly half of Shadow Theatre at 4K (1.4
-  of 3.0 ms, rough). Skipped now (`Floor.reflects`), pixel for pixel the same. It and `Recipe.cloth` follow the
-  setting's loud end, never the moment, so music passing through a quiet end of 0 resizes no target.
-- [~] **Rows of red dots along folds** (operator, 21 Dec: "the ribbons are jagged"; the audits' stair-steps): a cut edge
-  lying in a fold's last pixels was a lit rim in some and none in others, and a rim many times brighter than white
-  showed whole where a quarter of a pixel held it. Rims fade in a fold's last pixels, and the light painted on cloth
-  levels off just above white before its outline fades (`CLOTH_PAINT_CEILING`); its halo keeps the full light.
-- **Blind audit of the livelier Shadow Theatre, 21 Dec** (`shadow_theatre/20261221_round14`, before the dots were
-  fixed): reaction range 7, cloth shape 6, composition 6, surface 5, shadow 4; four stills ACCEPT WITH FIXES, the two
-  loudest REJECT. Its first wish is one coherent soft shadow in place of stacked layers with hard cores.
-- **Blind audit, 21 Dec** (`shadow_theatre/20261221_round13`): cloth on a wet night floor ACCEPT; the polished pale
-  floor ACCEPT WITH FIXES (it reads the contact line as hard: it is where the cloth touches); six turns of Shadow
-  Theatre REJECT, chiefly because an endless ribbon leaves the frame between front and side. The edges it called stepped
-  are clean at true pixels but for stray dots along the thinnest folds.
-
-- [~] **Waveform as caster, the floor as receiver,** built with Shadow Theatre and its Studio controls. Its proofs:
-  floor lighting and reflections stay; with the light fixed the silhouette travels with the music; floor caching cannot
-  freeze the shadow; quiet and accent motion, close overlap and near-flat tilt through
-  [Studio, visual and cost review](README.md#shared-proof-for-primitive-sheets).
-
-## Lines of light
-
-- [~] **Lines of light without stairs, as strong as before** (operator, 23 Dec: "The rim light should be restored but
-  the smoothness of these ribbons maintained"). Every Waveform preset; threads, rims, folds and free strands. A line
-  many times brighter than white is white at half its light too, so a soft edge of the usual kind still comes out as a
-  hard step. What it took:
-  - **A thread is round in section** (`threadLight`): a Gaussian as wide as the thread and the pixel together, with the
-    light a thread of its width has.
-  - **An edge is counted in pixels along the bow itself** (`bowOutline`, `ribbonEdges`), not from how fast the numbers
-    change from pixel to pixel, which says nothing near a fold. The sheet is drawn a pixel wider on each side for the
-    soft foot.
-  - **Each colour channel fades by its own brightness** (`lightLeft`). Under white over exactly one pixel; above it from
-    further out, the excess first. Faded by the brightest channel alone, a hot orange rim came out thin and deep red.
-  - **A rim is as wide on a slope as on the flat** (`RIM_LEAST` along the rows and the columns), a little stronger where
-    its edge lies a few pixels behind a fold, and a fold is outlined however far away its edge has gone: those three
-    were the light the first smooth version had lost. The light of every preset lies within 2 % of before; rims' peaks
-    too, spread evenly along the line instead of in bright and dark pixels.
-  - **Free strands** (`strayRound`) ended at a quad's edge where their halo still had a third of its strength: along a
-    rim they were a row of dots (Violet Ice).
-  - *Judged in motion:* 40 neighbouring frames at 60 a second of Night Drive, Violet Ice and Rain Slick, old over new
-    (`.artifacts/evidence/visualizers/waveform/ribbon_rims/strips/`). The old rims' dots hop along the line from frame
-    to frame; the new lines neither shimmer nor crawl.
-  - *Tests:* `tests/test_ribbon_lines.py`, each seen failing with its cause put back. *Cost at 4K:* 1985_loud1 from 22.0
-    s, on the same machine back to back: preset 5 2.06 ms before and 2.11 after (2595 MHz); preset 1 the same work (4.36
-    ms at 2595 MHz, 4.86 at 2310); Rain Slick 15.9 ms before and about 8.5 after, at 1785 MHz against 2775 (its
-    [stones](N6_7_Mesh.md#stones-its-first-use) no longer shade what hides them). Without stones it is 4.03 before and
-    4.07 after: threads, rims and water cost nothing measurable.
-
-## Two directional studies
-
-- [ ] **[Shadow Theatre](Plates/Shadow_Theatre.jpg).** Use a high oblique Camera Position, broad Sheet
-  Width, Local Twisting, scarlet Gradient Nodes and a dim Body Tint with bright rims. Select a pale
-  Surface Tint, raise Surface Brightness and reduce Wetness and Reflectivity. Check that the existing
-  floor can sustain this contrast before extending its material. Feed current ribbon geometry into the
-  new depth pass in `native_route.py::waveform_program`. Compare casting off, then sweep the key across
-  a low fold and a high crest to see contact sharpen and the long shadow soften.
-- [ ] **[Canopy Cut · upper left](Plates/EB_Studies.jpg).** In `extruded_bubble_program.py` reuse a single shelf and a
-  sparse patch of [Kelp Cathedral](N6_2_Geometry.md). Set a raking Light Source → End and restrain Haze. Try the light
-  grid first ([why](#scope-and-status)); with the depth map, pass the same bent fronds to both the depth and visible
-  draws. Disable frond casting, retaining the water caustics. This isolates moving leaf silhouettes. Judge the full
-  habitat against the [operator-selected
-  goal](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png).
-- [~] **Canopy Cut, first stage** (21 Dec, a candidate: the depth map, judged at 3x beside the plate, no official
-  timing). Its verdict on the light grid stands; its look is replaced by the second stage below. Stills and the 3x
-  sheet: `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261221_first_picture/`.
-  - **Today's light grid cannot hold a leaf's shadow.** Its columns fan from one place at 0.87 degrees each: on the
-    shelf, 17.5 units below, a column is 0.27 units straight down, 0.53 where the light leans 45 degrees and 1.3 where
-    it rakes in at 27. A blade is about 0.9 units wide. At 3x the shelf shows two pale smudges and no blade.
-  - **The cheapest better grid is readable but soft.** Parallel columns along the sun over the 28-unit ledge alone, 320
-    a side (0.088 units each), every blade filled with points: the shapes come through, their edges are washed out and
-    one blade breaks up. That is drawing by hand what a depth pass draws. By scaling from today's 0.2 ms at 160 it costs
-    about 0.8 ms (not measured) and a 20 MB counting buffer. The limit is 0.35 ms.
-  - **The depth map holds the edge**: the same bent stalks and blades drawn from the sun into a 2048 x 2048 depth, 0.016
-    units a texel. Two passes, one target, two samplers on the rock: one compares, one finds how far off the blade
-    stands, so an edge widens with that distance. The rock then reads 7 of 16 samplers (5 without the shelf), the
-    program has 51 passes and 8 targets (49 and 7). Only the sun's light is taken away; the caustics lie in it, so they
-    go on moving beside a shadow and stop in it.
-  - **Off, nothing is added**: the 70 pack texts and 72 program variants of before are the same to the byte, and all ten
-    presets draw the same to the pixel.
-  - **Against the plate, still short**: no sun glow or bright surface at the upper left (one sun lights water and rock,
-    and a sun in the frame would throw the shadows at the camera); the plate's shadows curve and spread, ours run
-    straighter and closer together; the caustics on the rock are paler; blades are darker and less yellow; the sun
-    stands at 21 degrees, lower than refraction allows (about 41). The rock and the tufts do not cast.
-- [~] **Canopy Cut, second stage** (21 Dec, a candidate: judged at 3x beside the plate, no official timing). How it
-  works: [The sunlit shelf](../../Reference/Extruded_Bubble/Kelp_Habitat.md#the-sunlit-shelf). Stills and sheets:
-  `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261221_second_stage/`.
-  - **Controls:** Ground (Valley or Shelf), then Sun Height, Leaf Shadows, Shadow Softness, Stone Colour, Caustics and
-    Caustic Size with the shelf alone. Ledge Clearness was dropped: Haze already does it. Preset "Canopy Cut" is
-    authored; it reacts through the mode's bubbles, rays and current as they were.
-  - **Closed:** the sun's glow and the bright surface; blades that wind, spread and are lit through; curving
-    shadows that fan over the ledge; brighter caustics; warm pale stone; a broken front edge.
-  - **Cost by count:** the light grid's two passes are gone, the map's two come in. Leaf Shadows at 0 leaves no map,
-    pass or sampler. The ten earlier presets draw the same to the pixel.
-  - **Still short of the plate:** our shadows are thinner and fewer, so the ledge's middle stays emptier; our blades are
-    wider and fewer to a stalk, with plainer veins; the surface has no large clear windows of sky (tried as flat
-    patches: they read as ice floes); the ledge's far end sinks into the water sooner; the big bubble's rim is thinner
-    and less bright; the bead columns are finer and more even. The rock itself does not cast.
-- [~] **Canopy Cut, third stage** (22 Dec, a candidate, after both audits rejected the second; its own were passed as a
-  candidate). **4K timing:** 4.4 to 4.7 ms a frame, p90 5.1 to 5.6 (Vulkan, 3840 x 2160, `anything_mixed2`,
-  `native_stream_cost.py`, two rounds in turn), beside Kelp Cathedral's 4.8 and 5.5 on the same take. Stills and crops
-  before and after: `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261222_third_stage/`.
-  - **Shelf with DLSS or FSR was refused by the core**: its settings named a pass its program lacks. Fixed where they
-    are made, and either ground is now admitted by the core at every render method in a test.
-  - **The picture**: one stand from one crevice, stalks unbroken into their blades; shadows in broad lenses that fan
-    from its foot, blue-grey; a few chipped slabs and boulders with stone that is not drawn out down their sides; a
-    clean far edge with no band behind it; the shadow on a blade smooth.
-  - **Causes removed**: dark rhombi were cracks narrower than the ground's grid, one node each; glowing dots were the
-    preset's few specks and the leaves' margin beads; hairlines were the stone tile's straight splits.
-  - **Controls**: the Studio hides on the shelf what it does not read, and shows the valley's rows under Deep Light.
-  - **Still short of the plate**: caustics are a more regular net; the surface has no large clear windows; the big
-    bubble's rim is thinner; the bead columns are finer; the shadows run flatter than the plate's wide fan; the ledge's
-    far right fades into the water; our blades twist less. The rock itself does not cast.
-  - **Left in the picture**: a small serrated patch in the shaded rock fold near (830, 2060) of the 4K still, and a fine
-    dither in the shadows' soft edges at 3x.
-  - **Side defect, cause not found**: lone pure black pixels, 2 in one turned view at 1672 x 936, none there with Bead
-    Chains at 0, none in the final 4K still. The beads' glass is suspected; it is shared with the other presets, where
-    this was not looked for beyond one still of the valley (none).
-
-### Canopy Cut, fourth stage
-
-Canopy Cut is in the product, built over six rounds after the third stage, each judged against the plate by independent
-auditors; still and unfinished points are [below](#canopy-cut-ninth-round). This round, from the audits of the third:
-
-- **FSR broke the picture where DLSS held:** jittered last-frame projection, FSR's jitter sign fitted round that, no
-  motion for the kelp, DLSS reading rows off (ABI 85). [What the upscalers are told of
-  motion](../../Guides/Upscalers_DLSS_FSR.md#what-the-upscalers-are-told-of-motion-22-dec).
-- **One current (operator, 22 Dec):** kelp, surface and bubbles go one way, up and to the right, from Stream
-  Direction's; bubbles fade in clear of the ledge and are never cut by it.
-- Caustics are traced through the surface's own waves (`sunGathered`); blades roll past edge-on so the stand pinches and
-  opens. The front ledge cannot have an undercut: it holds one height for each place.
-- **A trap:** rounding carried a dot product past 1 and an odd power of `1 - lean` was not a number (lone black pixels,
-  holes in beads, on every clear glass). Capped (`glassLean`, `sceneShade`, `sceneEnvironmentLight`, Extruded Spectrum's
-  `fresnel`; tested).
-
-### Canopy Cut, fifth round
-
-A bubble near the eye is drawn smaller the nearer it comes (`held_small`: at most 22.5 % of the picture's height at
-rest); it was a ghost ring. Caustics became a light map. The ledge's front is 14 slabs of plain vertex geometry settled
-once by compute (mesh shaders weighed and left: few, unchanging slabs give nothing to cull). Kelp Cathedral's surface
-was turned to go its kelp's way. To measure the surface's speed, leave the bead columns out of the crop: they rise in
-both and spoil the figure.
-
-### Canopy Cut, sixth round
-
-The stand is six slender ribbons in a fan, each a true helix with its own place (`stand`), their shadows fanning from
-the foot; the ledge is one rock. FSR's pale fringes on blade edges remain.
-
-### Canopy Cut, seventh round
-
-Painted joints became three crevices (`ledgeCut`); shadows darker and crisper; a bubble near the picture's edge is eased
-smaller (`EASED`). Cost at 4K with everything of that day: 4.8 and 5.1 ms
-([Benchmarks](../../Reference/Benchmarks.md#what-each-visualizer-costs)); the rounds are not timed one by one.
-
-### Canopy Cut, eighth round
-
-Each stalk's shadow turns about where it leaves the rock (`SHADOW_FOOT`), not its root deep in the crevice; six uneven
-bead columns (`COLUMN`, `IN_COLUMN`; scatter left on after the lanes gathered chains read as rain).
-
-### Canopy Cut, ninth round
-
-From the operator's live run of 23 Dec; judged in motion over songs, a pause and idle. The auditor: 8 of 10, fit for the
-product; in main since 23 Dec.
-
-- **The surface has a clock of its own** (`_advance_surface`, `shelf_surface`), slow at rest and barely quicker loud
-  ("the surface also still moves too fast regardless of music power"); the music moves swell height, glints and light.
-- **Bubbles fill the whole water** (`open_water`, `_over_floor`), pushed a little to the right (19 degrees from
-  upright); two at about one depth are born apart so they hardly cross; the largest is bounded against the view. Over
-  the ledge they are drawn round from packs of their own (`EB_LEDGE`), so no other scene changes a pixel.
-- 5.8 ms at 3840 x 2160 in music, the card shared with another run.
-
-- [~] **Canopy Cut** as it stands.
-- [ ] **Still short of the plate:** the stand is fuller and its blades ripple less; the sunlit rock stands out less from
-  the shade; the hero's bloom is weaker; the shadows' leaf shapes are less clear and the middle ribbons cross; the reef
-  is a silhouette with no relief; no large clear windows of sky; a cream fleck left of the gap under the slabs.
-- [ ] **Further gains, the first before the others:** the larger bubbles are too alike in size (40 to 65 px); the
-  brightest water keeps an abrupt lower edge (1985_loud1 at 34 s); bead columns rise from plain stone without a crack;
-  blades pinch at too regular a distance; bubbles cast no shadow on the ledge.
-- [ ] **FSR's pale fringes on blade edges,** and it loses faint moving threads of light far out on the rock.
+- **The light grid cannot hold a leaf's shadow.** Its columns fan from one place at 0.87 degrees each: on the shelf a
+  column is 0.27 to 1.3 units wide and a blade about 0.9. Parallel columns over the ledge alone were readable but
+  washed out, at about 0.8 ms. The depth map, 0.016 units a texel, holds the edge.
+- **Only the sun's light is taken away;** the caustics lie in it, so they go on moving beside a shadow and stop in it.
+- **Mesh shaders were weighed for the 14 slabs and left:** few, unchanging slabs give nothing to cull.
+- **One current** (operator, 22 Dec): kelp, surface and bubbles go one way. The surface has a clock of its own ("the
+  surface also still moves too fast regardless of music power"): slow at rest and barely quicker loud; the music moves
+  swell height, glints and light. To measure the surface's speed, leave the bead columns out of the crop.
+- **A trap:** rounding carried a dot product past 1 and an odd power of `1 - lean` was not a number: lone black pixels
+  and holes in beads on every clear glass. Capped (`glassLean`, `sceneShade`, `sceneEnvironmentLight`, Extruded
+  Spectrum's `fresnel`; tested).

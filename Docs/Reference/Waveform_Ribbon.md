@@ -616,6 +616,26 @@ above 0) or without, so a preset that casts none holds no shadow pass, target or
 Strength through 0 in the Studio therefore builds the other form once. Every other feature is a count in the one
 program.
 
+### Lines of light
+
+Threads, rims, folds and free strands of every preset (operator, 23 Dec: "The rim light should be restored but the
+smoothness of these ribbons maintained"; a candidate). A line many times brighter than white is white at half its light
+too, so a soft edge of the usual kind still comes out as a hard step. The text is `rendering/gl_programs/ribbon.py`.
+
+- **A thread is round in section** (`threadLight`): a Gaussian as wide as the thread and the pixel together, with the
+  light a thread of its width has.
+- **An edge is counted in pixels along the bow itself** (`bowOutline`, `ribbonEdges`), not from how fast the numbers
+  change from pixel to pixel, which says nothing near a fold. The sheet is drawn a pixel wider on each side for the soft
+  foot.
+- **Each colour channel fades by its own brightness** (`lightLeft`): under white over exactly one pixel, above it from
+  further out, the excess first. Faded by the brightest channel alone, a hot orange rim came out thin and deep red.
+- **A rim is as wide on a slope as on the flat** (`RIM_LEAST` along the rows and the columns), a little stronger where
+  its edge lies a few pixels behind a fold, and a fold is outlined however far away its edge has gone. Without these
+  three the lines are smooth and lose light.
+- **Free strands** (`strayRound`) reach to where their halo ends, or they stand along a rim as a row of dots.
+- Judged in motion, on neighbouring frames: a dot that hops along a line shows in no still. Tests:
+  `tests/test_ribbon_lines.py`.
+
 ### Lens
 - Exposure, Bloom (R); Focus and Aperture only once shared defocus exists for this mode.
 

@@ -175,7 +175,7 @@ On a cold cache the first whole picture comes after 5 to 6 s in the corner and 6
   needed; the first hop out of the loop took 20 s, all hops laid out 27.
 - **Limits:** 128 passes, 12 targets, 16 storage images (all 16 used here), 8 storage bindings in one compute entry
   (`street` uses 7), a flat image's side 16384 (`band_rows` holds the rows for it), a deep one's 2048.
-- [Shaders that prepare themselves](../QoL.md) come after this.
+- [Shaders that prepare themselves](Shader_Preparation.md) compile these entries ahead.
 
 ## The lab
 
@@ -248,9 +248,8 @@ From the auditor's last list and my own eyes, places at 1920x1080.
   and the "small sharp lights" of post, wires and pole. At normal size they are wet metal, wood and stone, part of the
   still picture the operator approved; only at 2x do single steps show, on the alley pole's left edge and the lid's back
   edge. Stills only: whether such an edge shimmers in motion was not looked at.
-- [ ] The one that is real, and tiny: beside the corner's far orange lamps stand dashes of 1 to 4 pixels in fixed
-      places, and the upper one's core has stepped edges ([side defect](../SideDefects.md), with the place in the code).
-      It goes along when the water's text is next opened.
+- The one that is real, and tiny, the orange dashes beside the corner's far lamps, is a [side
+  defect](../SideDefects.md#orange-dashes).
 - Settled, not open: in the alley the rain's own crowns are flat and faint beside the render of 22 Dec. They stay (lead,
   23 Dec; a brighter rim and more heavy drops were tried). Only the operator reopens it.
 - [ ] **The finished street kept on the disk, so that a start does not march it again** (lead, 27 Dec, from the
@@ -294,14 +293,15 @@ From the auditor's last list and my own eyes, places at 1920x1080.
   - Proof: a start from the file is the same picture to the bit as the finished one it was written from; the longest
     frame while it is written, read and taken over beside today's; a turn straight after a load beside today's; card to
     fullscreen and back with music, both streets; two displays of different sizes; Windows and Linux.
-- [ ] **What a new size costs today comes first** (lead, 27 Dec). A drag takes 23 to 31 ms a frame ([side
-      defect](../SideDefects.md)). Suspect, read in the code and not measured: `ModeStorage` empties every image of a
+- [ ] **What a new size costs today comes first** (lead, 27 Dec). In a drag at 1440 x 810 a frame takes 23 to 31 ms
+      at Native (95th percentile 74 to 77), 20 to 32 with DLSS and 20 to 28 with FSR; Extruded Bubble takes 3 to 4 at
+      Native in the same drag. First suspect: the wet street, which is marched again for each new size
+      (`core/kept_street.py`). Second, read in the code and not measured: `ModeStorage` empties every image of a
       new size by an upload of zeros, some 341 MB at 4K, though the first record fills them anyway. Fullscreen and card
       pay it once at each swap. Measured first. If it is the zeros, Concrete Rain asks for images that are not emptied,
       each by its name in its own program, and its progress row stays emptied; the core goes on emptying everybody
       else's, because Extruded Bubble fills its images in parts over many steps and would show what lay there before
       (plan audit, 27 Dec).
-- [ ] The mode's clocks grow coarse after a day without a restart ([side defect](../SideDefects.md)).
 - [ ] Not measured: the frame rate live; the frame's cost with the windows' depth (no pass and no sample more, a little
       arithmetic while a voice is heard); that depth under DLSS or FSR in motion; the frame's cost on an idle card (the
       corner's two passes differed by .25 to .4 ms beside another run); the light over whole songs since the last change

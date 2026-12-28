@@ -108,16 +108,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
         `rendering/native/shockwave_grid_values.py`) from the body's point and radius. Give both one place. Guard: the
         rays' middle stays on the lit edge at several orbit angles.
       - [ ] The land and the water do not reach on where an orbit looks past them.
-- [ ] **Every step of a resize is dear with Concrete Rain, whatever the Render Method.** In a drag at 1440 x 810 a frame
-      takes 23 to 31 ms at Native (95th percentile 74 to 77), 20 to 32 with DLSS and 20 to 28 with FSR; Extruded Bubble
-      takes 3 to 4 at Native in the same drag. The cause was not looked for; first suspect: the wet street, which is
-      marched again for each new size (`core/kept_street.py`). Owner: Concrete Rain, with its next pass.
 - [~] **Neon Lake's rain, after a frame longer than 33 ms** (found with the clocks): the steps left out kept the
       splashes of two seconds before in their places, which stood up a second time, after a longer gap all at once in
       the middle of their lives. The places are emptied (`surface_field.strike_text`; round `gap`).
-- [ ] **A few hard orange specks beside the corner's smeared far lamps.** At 1920x1080 about x
-      1480 to 1720, y 150 to 330: the smear of what is far (`SMEAR`, `concrete_water.py`) picks up single bright pixels
-      of the lamps' cores. Owner: Concrete Rain, with its next picture pass.
+- [ ] <a id="orange-dashes"></a>**A few hard orange specks beside the corner's smeared far lamps**, dashes of 1 to 4
+      pixels in fixed places; the upper lamp's core has stepped edges. At 1920x1080 about x 1480 to 1720, y 150 to 330:
+      the smear of what is far (`SMEAR`, `concrete_water.py`) picks up single bright pixels of the lamps' cores. Owner:
+      Concrete Rain, with its next picture pass.
 - [ ] **Statements on visualizers nobody has held against the code yet.** An audit read the visualizer pages
   against the code; 13 passages were wrong and are mended. Not settled: `Target.md` of Extruded Bubble, the rays at 3 %
   at zero drive, the beads' ±10 % and a radiance of 2.4; `Spec.md` on Extruded Bubble, which mixes demands with what is
