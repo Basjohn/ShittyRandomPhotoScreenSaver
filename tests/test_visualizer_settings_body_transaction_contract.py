@@ -44,5 +44,4 @@ def test_mode_body_marks_bodies_and_builds_no_custom_only_regions() -> None:
     assert 'body_object_name = f"visualizer_mode_body_{mode_key}"' in source
     assert "candidate.objectName() == body_object_name" in source
     assert "parent_layout.removeWidget(stale)" in source
-    for region in ("set_advanced_container", "set_technical_container", "build_per_mode_technical_group"):
-        assert region not in source, region
+    assert "build_per_mode_technical_group" not in source

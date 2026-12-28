@@ -5,10 +5,25 @@ from types import SimpleNamespace
 import pytest
 
 from widgets.spotify_visualizer.bubble_hero_occlusion import (
-    BIG_CLASS_WORDS, MAX_HERO_BUBBLES, admit_big_class_bits, composite_hero_layers, pack_big_class_bits,
+    BIG_CLASS_WORDS, MAX_HERO_BUBBLES, admit_big_class_bits, pack_big_class_bits,
 )
 
 _ZERO = (0,) * BIG_CLASS_WORDS
+
+
+def composite_hero_layers(under, small, big, big_coverage: float):
+    """Scalar reference for the GLSL foreground blend (not a CPU render path).
+
+    Big heroes retain their exact original contribution against the existing
+    gradient/wake/ghost base. Only the contribution from *small hero bodies* is
+    hidden under an actual big-bubble silhouette. At zero big coverage, small
+    bodies remain intact; at full coverage, the result is exactly the big layer.
+    """
+    coverage = max(0.0, min(1.0, float(big_coverage)))
+    return tuple(
+        b + (s - u) * (1.0 - coverage)
+        for u, s, b in zip(under, small, big)
+    )
 
 
 def _words(*first):

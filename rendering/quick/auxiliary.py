@@ -68,7 +68,6 @@ class QuickAuxiliaryController(QObject):
         self._pixel_shift_defer_check: Callable[[], bool] | None = None
         self._pixel_shift_held = False
         self._halo_input_active = False
-        self._halo_suppressed = False
 
     @property
     def state(self) -> QuickAuxiliaryState:
@@ -162,13 +161,6 @@ class QuickAuxiliaryController(QObject):
             normalized = "cursor_light"
         return self._publish(halo_shape=normalized)
 
-    def set_halo_suppressed(self, suppressed: bool) -> bool:
-        normalized = bool(suppressed)
-        if normalized == self._halo_suppressed:
-            return False
-        self._halo_suppressed = normalized
-        return self._sync_halo_admission()
-
     def resume(self) -> bool:
         if not self._state.admission_open or not self._paused:
             return False
@@ -253,7 +245,6 @@ class QuickAuxiliaryController(QObject):
         halo_enabled = bool(
             state.admission_open
             and self._halo_input_active
-            and not self._halo_suppressed
             and not self._paused
         )
         if halo_enabled:

@@ -1,5 +1,5 @@
 """Underwater light for 3D scenes: ripples, the surface seen from below, caustics and the water's own colour.
-Import-safe GLSL plus CPU mirrors (no GL), on the shared integer hash.
+Import-safe GLSL (no GL), on the shared integer hash.
 
 * ``waterWaves(p, t, choppiness)``: the surface height at ``p`` (surface units) and its gradient (``vec3(h, dh/dx,
   dh/dz)``), a sum of eight directional waves spread by the golden angle, wavelengths falling geometrically from 1
@@ -40,15 +40,10 @@ Import-safe GLSL plus CPU mirrors (no GL), on the shared integer hash.
 """
 from __future__ import annotations
 
-import math
-
 from core.water_sun import WATER_IOR
-from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL, scene3d_random
-
-_GOLDEN = 2.39996322972865332
-
-from rendering.gl_programs.scene3d_sky import SCENE3D_SKY_GLSL, sky_fbm2, sky_noise2  # noqa: E402  (lattice noise)
-from rendering.gl_programs.steady_clock import STEADY_ROUNDS_GLSL  # noqa: E402
+from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL
+from rendering.gl_programs.scene3d_sky import SCENE3D_SKY_GLSL
+from rendering.gl_programs.steady_clock import STEADY_ROUNDS_GLSL
 
 SCENE3D_WATER_GLSL = SCENE3D_HASH_GLSL + SCENE3D_SKY_GLSL + STEADY_ROUNDS_GLSL + """
 #ifndef SCENE3D_WATER_GLSL
@@ -237,112 +232,4 @@ vec3 waterMedium(vec3 colour, float distance_, vec3 absorption, vec3 scatter) {
 """.replace("WATER_IOR", str(WATER_IOR))
 
 
-def water_waves(x: float, z: float, t: float, choppiness: float) -> tuple[float, float, float]:
-    """CPU mirror of ``waterWaves``."""
-    height = gx = gz = 0.0
-    wavelength = 1.0
-    for i in range(8):
-        angle = i * _GOLDEN
-        dx, dz = math.cos(angle), math.sin(angle)
-        k = 2.0 * math.pi / wavelength
-        amplitude = wavelength * 0.035 * choppiness
-        phase = k * (dx * x + dz * z) - math.sqrt(9.81 * k) * t
-        height += amplitude * math.sin(phase)
-        gx += amplitude * k * math.cos(phase) * dx
-        gz += amplitude * k * math.cos(phase) * dz
-        wavelength *= 0.74
-    return height, gx, gz
-
-
-def _cell_point(cx: int, cy: int, t: float, seed: int) -> tuple[float, float]:
-    key = ((cx * 0x8DA6B343) & 0xFFFFFFFF) ^ ((cy * 0xD8163841) & 0xFFFFFFFF)
-    bx, by = scene3d_random(key, 2, seed), scene3d_random(key, 3, seed)
-    speed = 0.6 + 0.8 * scene3d_random(key, 4, seed)
-    turn = 2.0 * math.pi * scene3d_random(key, 5, seed)
-    return (cx + 0.5 + 0.38 * math.sin(t * speed + turn + bx * 2.0 * math.pi),
-            cy + 0.5 + 0.38 * math.cos(t * speed * 0.83 + turn + by * 2.0 * math.pi))
-
-
-def _cell_edge(x: float, y: float, t: float, seed: int) -> float:
-    cx, cy = math.floor(x), math.floor(y)
-    f1 = f2 = 9.0
-    for oy in (-1, 0, 1):
-        for ox in (-1, 0, 1):
-            px, py = _cell_point(cx + ox, cy + oy, t, seed)
-            d = math.hypot(x - px, y - py)
-            if d < f1:
-                f1, f2 = d, f1
-            elif d < f2:
-                f2 = d
-    return f2 - f1
-
-
-def water_caustics(x: float, y: float, t: float) -> float:
-    """CPU mirror of ``waterCaustics``."""
-    coarse = math.exp(-_cell_edge(x, y, t * 0.9, 61) * 9.0)
-    fine = math.exp(-_cell_edge(x * 2.3 + 3.7, y * 2.3 + 1.1, t * 1.4, 67) * 11.0)
-    return max(0.0, min(1.0, 0.65 * coarse + 0.45 * fine * (0.4 + 0.6 * coarse)))
-
-
-def water_shaft_pattern(x: float, y: float, t: float) -> float:
-    """CPU mirror of ``waterShaftPattern``."""
-    def smooth(e0, e1, v):
-        u = max(0.0, min(1.0, (v - e0) / (e1 - e0)))
-        return u * u * (3.0 - 2.0 * u)
-    a = sky_noise2(x * 2.1 + t * 0.12, y * 2.1 - t * 0.07, 71)
-    b = sky_noise2(x * 5.3 - t * 0.2, y * 5.3 + t * 0.15, 73)
-    return smooth(0.58, 0.82, a * 0.65 + b * 0.35) + 0.35 * smooth(0.7, 0.9, b)
-
-
-def water_ripples(x: float, y: float, t: float, footprint: float) -> float:
-    """CPU mirror of ``waterRipples``."""
-    def smooth(e0, e1, v):
-        u = max(0.0, min(1.0, (v - e0) / (e1 - e0)))
-        return u * u * (3.0 - 2.0 * u)
-    h, amplitude, wavelength = 0.0, 0.5, 3.0
-    qx, qy = x, y
-    for i in range(6):
-        fade = 1.0 - smooth(0.35, 0.8, footprint / wavelength)
-        dx, dy = 0.9 * t * (0.6 + 0.25 * i), 0.35 * t * (0.6 + 0.25 * i)
-        h += amplitude * fade * (sky_noise2((qx + dx) / wavelength, (qy + dy) / wavelength * 1.7, 90 + i) - 0.5)
-        amplitude *= 0.55
-        wavelength *= 0.52
-        qx, qy = 0.8 * qx - 0.6 * qy, 0.6 * qx + 0.8 * qy
-    return h
-
-
-def _smooth(e0: float, e1: float, v: float) -> float:
-    u = max(0.0, min(1.0, (v - e0) / (e1 - e0)))
-    return u * u * (3.0 - 2.0 * u)
-
-
-def water_seabed(x: float, y: float, t: float, caustic_strength: float) -> tuple[float, float]:
-    """CPU mirror of ``waterSeabed``."""
-    cx, cy = math.floor(x), math.floor(y)
-    f1 = f2 = 9.0
-    for oy in (-1, 0, 1):
-        for ox in (-1, 0, 1):
-            px, py = _cell_point(cx + ox, cy + oy, 0.0, 83)
-            d = math.hypot(x - px, y - py)
-            if d < f1:
-                f1, f2 = d, f1
-            elif d < f2:
-                f2 = d
-    dome = _smooth(0.0, 0.12, f2 - f1) * (1.0 - 0.45 * _smooth(0.1, 0.6, f1))
-    grit = sky_fbm2(x * 3.7, y * 3.7, 3, 89)
-    albedo = max(0.0, min(1.0, 0.12 + 0.55 * dome * (0.6 + 0.4 * grit)))
-    return albedo, water_caustics(x * 0.35, y * 0.35, t) * caustic_strength
-
-
-def water_wisps(x: float, y: float, t: float) -> float:
-    """CPU mirror of ``waterWisps``."""
-    wx = sky_fbm2(x * 0.35 + t * 0.03, y * 0.35, 3, 101)
-    wy = sky_fbm2(x * 0.35 + 5.2, y * 0.35 + t * 0.02, 3, 103)
-    n = sky_fbm2(x * 0.5 + (wx - 0.5) * 3.0, y * 1.6 + (wy - 0.5) * 3.0 - t * 0.05, 4, 107)
-    ridge = 1.0 - abs(2.0 * n - 1.0)
-    broken = _smooth(0.45, 0.7, sky_fbm2(x * 0.22 + t * 0.01, y * 0.22 + t * 0.01, 2, 109))
-    return ridge ** 10.0 * broken
-
-
-__all__ = ["SCENE3D_WATER_GLSL", "water_caustics", "water_ripples", "water_seabed", "water_shaft_pattern",
-           "water_waves", "water_wisps"]
+__all__ = ["SCENE3D_WATER_GLSL"]
