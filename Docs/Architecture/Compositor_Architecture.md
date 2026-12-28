@@ -237,8 +237,8 @@ the GUI thread's ordinary pump (0 off, 1 on, 2 dimmed = on; Windows also sends t
 Linux: GNOME Mutter `PowerSaveMode` over a blocking D-Bus `PropertiesChanged` listener on a ThreadManager lane, else the
 explicit inert backend (always on, one `[PLATFORM]` line). `deliver()` records the latest state and queues one dispatch:
 every state before that dispatch collapses into it, and one that ends where the authority already is emits nothing (no
-rebuild loop on an off→on→off burst). Each emitted edge carries a new `generation`; the engine and `DisplayManager` drop
-older ones. No timer, polling or environment flag.
+rebuild loop on an off→on→off burst). Each emitted edge carries a new `generation`; the displays' pause
+(`engine/displays_pause.py`) drops older ones. No timer, polling or environment flag.
 
 **Off pauses** (engine `_on_display_power_changed` → `DisplaysPause.set_display_power`):
 

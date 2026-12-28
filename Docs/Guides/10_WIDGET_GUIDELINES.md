@@ -86,11 +86,35 @@ item's signals. The model inherits `CustomChildren` beside `QObject` for its edi
 `customGeometryChanged` and `customChildGeometry` itself: PySide silently drops the notify of a Property whose signal
 belongs to a base class. The family's adapter in `family_binder.py` inherits `FamilyAdapter`: its capability, its cards,
 its component and its four classes; more only where the card does differ. Its service is one line in
-`rendering/widget_runtime_services.py`: how it is built and which method of the model takes it. Stored numbers, switches
-and colours are read by `card_values.py`. Bar: `tests/test_card_scaffold.py`, `tests/test_card_values.py`,
+`rendering/widget_runtime_services.py`: how it is built and which method of the model takes it. What is stored for it is
+read through its [spec](#its-settings-declared-once). Bar: `tests/test_card_scaffold.py`, `tests/test_card_values.py`,
 `tests/test_family_adapters.py`; a new card gets its line there.
 
 No extra accelerated widget window. No `QQuickWidget`.
+
+### Its settings: declared once
+
+A widget's stored settings are one `WidgetSettings` in `core/settings/widget_settings.py`, with one control for each
+key, beside one canonical default for each in `core/settings/default_settings.py`. The rules behind it are the [Settings
+architecture](../Architecture/Settings_Architecture.md)'s, read before a setting is touched. Out of the spec come:
+
+- **the page** (`ui/tabs/spec_page.py`): its rows, headings that fold, tooltips, what is greyed and why, and the write
+  of the one key a control stands for. A new widget gets no page file. A kind of row the page lacks is added there, for
+  every widget;
+- **what the card and its service read:** `SPEC.read(widgets)`, every value admitted, the default where one is missing
+  or damaged. Neither reads the stored section by itself. Where a card has always taken more than the page's box offers,
+  the control says so (`reads`);
+- **what the close of Settings renews** (`renewed_keys`, `engine/settings_live_apply.py`);
+- **its tests:** `tests/test_widget_specs.py` tries every spec there is. A file of the widget's own holds what only it
+  has.
+
+Colours and opacities stand in the spec without a row (`offpage`): the Theme Studio edits them. A card that stands in
+line with the others of its corner says `Place(stacks=True)` and gets its size in `ui/widget_stack_predictor.py`, for
+the line that says what it runs into.
+
+System Audio OSD and System Stats have a spec. The others still say each setting by hand in their page, their reader and
+the list for the close, and read it with `card_values.py`; they come over [one by
+one](../Tasks/DeadCode.md#widget-specs), and one that needs a new setting comes over first.
 
 ## 3. Ownership patterns to copy
 

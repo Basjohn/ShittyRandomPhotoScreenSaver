@@ -81,6 +81,9 @@ The number is the one code comments cite ("settings proposal 3"). 7 was withdraw
 - **A key the spec cannot describe:** a `KeyRule` on that mode's model, a repair a `HandRule` naming its keys. Never a
   branch in the normaliser, the composite or `SettingsManager`.
 - **Retiring or renaming a key:** a step or an entry in the load migration. No schema bump, and nothing on a hot path.
+  A widget's key that nothing reads gets its line in `core/settings/retired_widget_leaves.py`, which takes it out of the
+  profile, a settings file and every stored layout: a layout would bring it back in the middle of a session. Then its
+  entry in [Persisted-Input Compatibility](Persisted_Input_Compatibility.md).
 - **A write that touches several keys:** one `change_set()` or `set_many`, so it is one revision and one publication.
 - **A new click, edit or activation path that reads or writes settings:** its own line in `CONTRACTS`, with its
   controls, in the same commit. A path made cheaper lowers its line. A line is never raised to turn a test green.

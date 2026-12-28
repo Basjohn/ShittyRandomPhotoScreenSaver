@@ -57,7 +57,8 @@ not.
 
 | Question | Page |
 | --- | --- |
-| Building or changing a widget | [Widget Guidelines](Docs/Guides/10_WIDGET_GUIDELINES.md) |
+| Building or changing a widget | [Widget Guidelines](Docs/Guides/10_WIDGET_GUIDELINES.md); its settings: [declared once](Docs/Guides/10_WIDGET_GUIDELINES.md#its-settings-declared-once) |
+| What a display does, and which module does it | [Contracts, The displays of a run](Docs/Contracts.md#the-displays-of-a-run-and-their-parts) |
 | CUSTOM layout: moving, sizing and editing children | [Custom Child Geometry](Docs/Guides/Custom_Child_Geometry.md); pictures of every size: [Resize Capture](Docs/Guides/Ordinary_Widget_Resize_Capture.md) |
 | Feeds and Reddit | [Feeds](Docs/Reference/Feeds.md), [Reddit](Docs/Reference/Reddit.md) |
 | Steam widgets | [Source contracts](Docs/Reference/Steam_Source_Contracts.md), [Friend Pulse](Docs/Reference/Steam_Friend_Pulse.md), [Games You Follow](Docs/Reference/Steam_Games_You_Follow.md) |
