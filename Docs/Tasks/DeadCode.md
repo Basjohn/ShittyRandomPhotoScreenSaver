@@ -66,6 +66,17 @@ below.
 - [ ] **The bridge for old Media Center Feeds snapshots** (`core/feeds/mc_snapshot_bridge.py`, 111 lines and its tests):
   [its page](../Architecture/Persisted_Input_Compatibility.md) gave it until one release after 5.0.8, and 5.2.1 is out.
   Only the operator closes such a horizon, so it goes on their word.
+- [ ] <a id="widget-specs"></a>**5b. The ordinary widgets get a settings spec, as the Visualizers have.** The chain, the
+  frozen values and the one writer serve every setting; the one declaration (rule 6 of the [Settings
+  architecture](../Architecture/Settings_Architecture.md)) covers only the Visualizer (996 of 2,030 defaults) and 3D
+  Quality. The widgets' about 600 are wired by hand: the Media card's mute switch stands in its default, its model
+  (three times), its reader, its descriptor, a list of leaves for the exit, and its page (built, loaded, saved). A key
+  forgotten in one of them stays unseen: `media_controls_surface_mode` has no default to this day
+  ([SideDefects](SideDefects.md)). Way: one spec for each widget (key, kind, bounds, label, section), from which the
+  page's row, its load and its save come, and the reader's and the exit's entries; the spec's controls are those of
+  `visualizer_mode_settings.py`, not a second kind. One widget at a time, System Audio OSD first (17 keys); each widens
+  `test_settings_one_declaration.py` by its section. Stored names never change, no migration, no page looks different.
+  After the display manager, before the player's first window, so that the player's page starts from a spec.
 - [ ] **6. With the next build of the drawing core, not alone.** `u_ghost_alpha` in Spline Curve's shader
   (`devcurve.frag`, `DEVCURVE_UNWRITTEN_MEMBERS` in `rendering/quick/visualizer/implementations/devcurve.py`): nobody
   writes it; the mode's pixel keys are taken anew with it. And eight comments that name pages which have moved.

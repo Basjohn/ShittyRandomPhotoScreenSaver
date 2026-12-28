@@ -122,6 +122,15 @@ Edit and in Arrange (`entry_with_its_box`), so it is drawn at the scale it was g
 row, or over it where there is no room, in the theme's tooltip colours. UPTIME and NETWORK have no bar: their text
 stands in the middle of the row.
 
+**Nothing to show.** With no row chosen the card says so in one line of its small print and is as low as that line
+needs; the same, in other words, where the GPU's row is the only one chosen and no card can be read (`emptyText`).
+While the GPU's first reading is awaited its place is kept and the line does not show; if none comes, the row's place,
+the card's height and the line go over into each other in the row's own glide. A box the user made (CUSTOM) stays
+stored: the card stands low at its top, fills it in Edit, and has it again when a row is chosen. A box sized in Edit
+while the card was low has no room for a row, so it gets the rows' height at its scale once one is chosen
+(`height_with_rows_again`). Over the fullscreen Visualizer such a card shows nothing. A few rows are tall ones: in a box
+too low for the first of them that row takes the room there is, so a card with a row chosen always shows one.
+
 ### 9.1 Over the fullscreen Visualizer
 
 By choice: a switch on the System Stats page (Show Over Fullscreen Visualizer,
@@ -192,7 +201,8 @@ records of their own, and old per-metric records are not repurposed. The retaine
 `childNormalizationWidth`/`childNormalizationHeight`; samples do not rebuild the role array.
 
 **Y compaction:** reducing height or resizing the block changes no Settings or sampler selection. Panels keep their
-baseline height and step while the logical height contracts (a taller card may expand them), only complete leading
+baseline height and step while the logical height contracts (a taller card may expand them; a first row that would not
+fit at all is lowered to the room there is), only complete leading
 panels that fit above the bottom margin are shown, and an incomplete trailing one is hidden whole and returns with
 height. That count never feeds panel height, preferred size, parent growth or the `CUSTOM` owner. The grouped Edit
 target follows the requested stack up to the same paint boundary, so it may reserve empty space for a hidden panel. Edit

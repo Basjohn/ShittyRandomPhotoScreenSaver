@@ -314,6 +314,13 @@ def _titlebar_buttons(colors, native):
                             authored.a)
             under = [(composite_over(fill, _surface(native, colors, _SHELL, pole)), TITLEBAR_STROKE_FLOOR) for pole in (0, 255)]
             look[state], look[f"{state}_text"] = fill, _correct_ink(ink, under, state_ink=True)
+    # The edge of keyboard focus: the one the theme's choices and switches draw, held to the strokes' floor on this glass.
+    # Where the plate rests in an edge of that colour already, the strokes' own ink: a wider edge alone is not seen.
+    fills = [(composite_over(look["surface"], _surface(native, colors, _SHELL, pole)), TITLEBAR_STROKE_FLOOR)
+             for pole in (0, 255)]
+    look["focus"] = _correct_ink(colors["control.mode.checked_border"], fills, state_ink=True)
+    if look["border"].a and _worst_contrast(native, colors, look["focus"], look["border"]) < PLATE_STATE_STEP:
+        look["focus"] = _correct_ink(look["text"], fills, state_ink=True)
     colors.update((f"@titlebar.button.{part}", color) for part, color in look.items())
 
 

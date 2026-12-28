@@ -43,11 +43,35 @@ OverlayWidget {
     // How much of its place the GPU row has given to the others' height.
     readonly property real gpuPlaceGiven: gpuRowHeld && gpuSharesHeight && systemStatsModel.enabledMetricCount > 0
         ? 1.0 - gpuPlace : 0.0
+    // Nothing to show: no row is chosen, or the GPU's alone and no card can be read. The card is then as low as the one
+    // line that says so. While the GPU's first reading is awaited its place is kept, so the line never flashes past; if
+    // none comes the card gets low as that place goes. A box the user made stays theirs: the card stands low at its top,
+    // fills it in Edit, and has it again when a row is chosen.
+    readonly property bool noOtherRow: systemStatsModel.enabledMetricCount === 0
+    property real boxInEdit: systemStatsModel.contentExtentHeld && customLayoutInputBlocked ? 1.0 : 0.0
+    Behavior on boxInEdit {
+        enabled: statsRoot.visible && statsRoot.noOtherRow
+        NumberAnimation {
+            duration: 420
+            easing.type: Easing.OutCubic
+        }
+    }
+    readonly property real lowness: noOtherRow ? (1.0 - gpuPlace) * (1.0 - boxInEdit) : 0.0
+    heldAtTop: noOtherRow
+    readonly property real lowHeight: {
+        const line = metricAreaTop + emptyLine.height
+        const header = headerFrame.height * headerFrame.scale
+        if (headerFrame.customAnchor.startsWith("bottom"))
+            return line + 13.0 + header + 14.0
+        return Math.max(line, headerFrame.y + header, headerSeparator.y + headerSeparator.height)
+            + 16.0 + 2.0 * cardPadding
+    }
+    function lowered(height) { return height + (lowHeight - height) * lowness }
     // The height for the rows shown: the authored one holds ``metricCapacity``.
-    readonly property real rowsHeight: systemStatsModel.baseAuthoredHeight + systemStatsModel.extraRowHeight
-        * Math.max(0.0, metricShares - systemStatsModel.metricCapacity)
+    readonly property real rowsHeight: lowered(systemStatsModel.baseAuthoredHeight + systemStatsModel.extraRowHeight
+        * Math.max(0.0, metricShares - systemStatsModel.metricCapacity))
     readonly property real cardHeight: systemStatsModel.contentExtentHeld
-        ? systemStatsModel.authoredHeight : rowsHeight
+        ? lowered(systemStatsModel.authoredHeight) : rowsHeight
 
     // Three CUSTOM edit roles: header, separator and one metric stack. The
     // repeated metric internals remain authored QML, not separately movable
@@ -104,11 +128,13 @@ OverlayWidget {
     )
     // Y-only contraction never changes an admitted panel's authored height.
     // Preserve a stable panel step through hide/reveal, but retain the normal
-    // expansion behaviour when the whole logical card is made taller.
+    // expansion behaviour when the whole logical card is made taller. A card with few rows has tall ones: where not
+    // even the first has room it takes the room there is, so a card with a row chosen always shows one.
     readonly property real canonicalMetricPanelHeight: visibleMetricCount > 0
-        ? Math.max(58.0, (Math.max(statsRoot.rowsHeight, statsRoot.cardHeight) - metricAreaTop - metricAreaBottomMargin
+        ? Math.max(58.0, Math.min((metricContentPaintBottom - representativePanelY) / childHeightScale("metric_panels"),
+            (Math.max(statsRoot.rowsHeight, statsRoot.cardHeight) - metricAreaTop - metricAreaBottomMargin
             - statsRoot.cardPadding - canonicalMetricGap * (metricShares - 1.0))
-            / metricShares)
+            / metricShares))
         : 0.0
     readonly property real metricPanelWidth: canonicalMetricPanelWidth
         * childWidthScale("metric_panels")
@@ -315,7 +341,9 @@ OverlayWidget {
         objectName: "systemStatsGpuPanel"
         objectPrefix: "systemStatsGpu"
         rowId: "gpu"
-        opacity: statsRoot.gpuPresence
+        // Alone it is gone before the card is too low for it, and the line comes after it.
+        opacity: statsRoot.noOtherRow
+            ? Math.min(statsRoot.gpuPresence, Math.max(0.0, statsRoot.gpuPlace - 0.2) / 0.8) : statsRoot.gpuPresence
         visible: statsRoot.gpuRowHeld && statsRoot.paintedRow(rowId)
         metricLabel: "GPU LOAD"
         metricValue: statsRoot.systemStatsModel.gpuValue
@@ -367,6 +395,30 @@ OverlayWidget {
         metricPercent: 0.0
         accentColor: statsRoot.systemStatsModel.networkAccentColor
         showTrack: false
+    }
+
+    // Nothing to show, in the words and the ink of a row's small print.
+    ShadowedText {
+        id: emptyLine
+        objectName: "systemStatsEmptyLine"
+        x: 18.0
+        y: statsRoot.metricAreaTop
+        width: Math.max(1.0, statsRoot.systemStatsModel.authoredWidth - 36.0 - 2.0 * statsRoot.cardPadding)
+        height: Math.ceil(implicitHeight)
+        visible: opacity > 0.0
+        opacity: statsRoot.noOtherRow ? Math.max(0.0, 1.0 - statsRoot.gpuPlace / 0.2) : 0.0
+        text: statsRoot.systemStatsModel.emptyText
+        color: statsRoot.systemStatsModel.mutedTextColor
+        font.family: statsRoot.systemStatsModel.fontFamily
+        font.pointSize: statsRoot.systemStatsModel.fontSize * 0.70
+        horizontalAlignment: statsRoot.headerFlipped ? Text.AlignRight : Text.AlignLeft
+        elide: Text.ElideRight
+        shadowEnabled: statsRoot.systemStatsModel.textShadowEnabled
+        shadowSoft: statsRoot.systemStatsModel.textShadowSoft
+        shadowColor: statsRoot.systemStatsModel.textShadowColor
+        shadowOffsetX: statsRoot.systemStatsModel.textShadowOffsetX
+        shadowOffsetY: statsRoot.systemStatsModel.textShadowOffsetY
+        inkOpacity: 1.0
     }
 
     // What the GPU row's number means, with the clock and the watts of the moment: inside the card, over the rows after
