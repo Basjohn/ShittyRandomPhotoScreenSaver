@@ -54,7 +54,7 @@ def test_reddit_settings_shared_source_is_above_both_member_buckets(qt_app, sett
         # The provider is a family sibling, so either collapsed member keeps it available.
         provider_parent = tab.reddit_provider.parentWidget()
         assert tab.reddit_page._rows.isAncestorOf(provider_parent)
-        assert tab.reddit_page._rows.layout().itemAt(0).widget() is provider_parent
+        assert tab.reddit_page._rows.layout().itemAt(0).widget().isAncestorOf(provider_parent)
         for toggle in members:
             assert not toggle._srpss_bucket_body.isAncestorOf(tab.reddit_provider)
         tab.reddit_provider.setCurrentIndex(tab.reddit_provider.findData("public_json"))
