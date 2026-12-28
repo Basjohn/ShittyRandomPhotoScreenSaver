@@ -24,6 +24,7 @@ parked) and the owner's activation failure stages.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import pytest
 
@@ -175,10 +176,12 @@ class _OwnerHost:
     def __init__(self, mode: str, *, warm: bool = True) -> None:
         self.controller, self.log = _controller(mode, warm=warm)
         log = self.log
-        owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+        from tests._display_manager_doubles import bare_visualizer_owner
+
+        owner = bare_visualizer_owner()
         owner._controller = self.controller
-        owner._retired, owner._started, owner._configured, owner._bound = False, False, False, False
-        owner._unparked, owner._engine_acquired, owner._engine_released_for_park = True, False, False
+        owner._retired, owner._started, owner._configured = False, False, False
+        owner._unparked, owner._engine_acquired = True, False
         owner._transition_clock = lambda: 0.0
         owner._refresh_backdrop = lambda: log.append(("owner.refresh_backdrop", (), {}))
         owner._edit_layout_profile_activator = None
@@ -196,7 +199,6 @@ class _OwnerHost:
         owner._sync = None
         owner._host = visualizer_host_double(
             bind_visualizer_render_source=lambda controller, **identity: controller.begin_render_activation(**identity))
-        owner._expanded_overlays_drawn = False
         bridge = self.controller.render_bridge
         discard = bridge.discard_pending
         bridge.discard_pending = lambda: (log.append(("owner.discard_pending", (), {})), discard())[1]
@@ -208,7 +210,7 @@ class _OwnerHost:
             log.append(("owner.bind", (), {}))
             owner._render_identity = owner._host.bind_visualizer_render_source(
                 owner._controller, engine_generation=engine_generation, activation_id=activation_id)
-            owner._bound = True
+            owner._sync = SimpleNamespace(set_authored_view_publication_callback=lambda _callback: None)
             return owner._render_identity
 
         owner.bind = bind

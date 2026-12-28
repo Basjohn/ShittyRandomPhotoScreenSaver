@@ -185,6 +185,9 @@ class _Says:
     def __init__(self, playing: bool) -> None:
         self.playing, self.retired = playing, False
 
+    def set_thread_manager(self, _manager) -> None:
+        pass
+
     def attach_consumer(self, visualizer) -> None:
         self.visualizer = visualizer
 

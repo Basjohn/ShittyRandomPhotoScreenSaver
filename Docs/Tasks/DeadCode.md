@@ -54,12 +54,35 @@ below.
   - **The fog march stays** (`rendering/gl_programs/fog_volume.py`: `fog_march_source`, `FOG_MARCH_*`,
     `FOG_COMPOSITE_*`, `fog_detail_noise`): [the fine fog](Design/N4_Ports.md#fine-fog-and-veil-study) waits for it.
 - [ ] **5. The largest owners get smaller** ([B5](../Audits/Code_Audit_Python_2026-12-24.md)). The display manager is
-  done: 1,049 lines after 7,840. It holds the list of displays, their birth, their end and the pictures handed to
-  them. Every other part is a module of `engine/` whose first lines say what it owns, and `display_connections.py` ties
-  what a display asks for to the part that does it. Next: the Visualizer's owner
-  (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`, 3,427 lines). The [player's
+  done: 999 lines after 7,840. It holds the list of displays, their birth, their end and the pictures handed to them.
+  Every other part is a module of `engine/` whose first lines say what it owns, and `display_connections.py` ties what a
+  display asks for to the part that does it. The [player's
   plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
   before its first window.
+- [ ] <a id="visualizer-owner"></a>**5, second half: the Visualizer's owner**
+  (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`, 3,427 lines, 73 fields; its pause already stands in
+  `visualizer_park.py`). First what is needless goes, then the rest is cut by who owns the state.
+  1. [x] **Needless and certain** (28 Dec, audited: old and new side by side over 700 random sequences; one fault found
+     and mended, a change asked before the worker's first answer): 3,230 lines, and one record of each fact. Gone are 22
+     fields declared twice and the fallbacks beside them, for tests that built an owner without its `__init__`
+     (`bare_visualizer_owner` builds a real one); six second records (what the controller, the display's scene, the
+     presentation's sync or the engine's hold already say); one list of eight arguments written three times; the steps
+     that replaced a failed session and renewed one, and the ways to bind a hidden target, each written twice. A lease
+     had read the owner's private `_thread_manager`: it is handed over now.
+  2. [ ] **Needless, and goes with its part below:** a sent commit (`_worker_commit`) copies the request it belongs to;
+     `_worker_identity` says what the link was answered; `_recovery_stage`, `_renewing`, `_worker_failures` and
+     `_worker_recovery` are one recovery; `_preparing_activation` repeats the bound identity; the first activation's
+     inputs reach `configure` in four forms, and `bind` is handed what `engine_identity` just said; only tests pass a
+     `presentation_resolver`.
+  3. [ ] **The parts,** each finished before the next begins:
+
+     | Part | What it owns | Its fields | Who asks it |
+     | --- | --- | --- | --- |
+     | The full display and moves | the way to the display-wide card and back, a move between displays, the neighbour kept ready | `_takeover`, `_expanded_*`, `_neighbour_prewarm` | full-screen coordinator, Edit, transfer arrows |
+     | The place | the stored rectangle, Edit's live one, the card's look: the ordinary record | `_committed_layout_*`, `_legacy_*`, `_authored_outer_origin`, `_card_shadow_kwargs`, `_ordinary_host` | host binding, Edit, the part above |
+     | The change of mode | one request from the click to the last frame of its fade, its deadline, what is prepared for it | `_mode_transition_*`, `_pending_mode_activation`, `_worker_commit`, `_preparing_*`, `_transition_*` | the clicks, Settings |
+     | The engine's process | the link, its identity, recovery, falling back | `_worker*`, `_recovery_*`, `_activation_inputs`, `_frame_completion`, `_renewing` | the owner, the pause |
+     | What stays | the host, the controller, the sync, start and end | `_host`, `_controller`, `_sync`, `_publication_wake`, `_render_identity`, `_started`, `_retired` | everybody |
 - [ ] <a id="alt-controls"></a>**The Alt controls of the 3D Visualizers go** (operator, 28 Dec: "fine to remove if we
   keep the hold left and hold right click"; no priority of its own). With the owner's part "The full display and moves",
   whose lines they share: Alt and left drag, right drag and wheel in `rendering/runtime_input.py`, the direct move and
@@ -114,7 +137,9 @@ below.
   test is gone. The lead checks each and cuts in batches; a guard with a story behind it (`Docs/Historical_Bugs/`)
   stays. Already suspected: `test_startup_desktop_qpixmap_exception_has_one_production_callsite`,
   `test_runtime_is_a_narrow_qobject_owner_with_queued_window_retirement` (both read source text),
-  `test_native_record_identity.py` (3.5 minutes alone), `tools/ordinary_widget_resize_capture.py`.
+  `test_native_record_identity.py` (3.5 minutes alone), `tools/ordinary_widget_resize_capture.py`,
+  `test_a_worker_paced_session_in_the_worker_process_for_every_mode` (28 Dec: two modes missed its pace beside other
+  runs, none alone).
 - [ ] <a id="widget-specs"></a>**5b. The ordinary widgets get a settings spec, and a tick writes one value.** The chain,
   the frozen values and the one writer serve every setting; the one declaration (rule 6 of the [Settings
   architecture](../Architecture/Settings_Architecture.md)) covers only the Visualizer (996 of 2,030 defaults) and 3D
