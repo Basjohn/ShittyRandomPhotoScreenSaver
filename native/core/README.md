@@ -203,7 +203,7 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     `QByteArray` kept across records; indirect: `Dynamic` commands), the block arena (every block of the content in one
     `Dynamic` uniform buffer at `ubufAligned` offsets, written whole once a record by the fast path, bound with dynamic
     offsets), batched draws (one multi-draw with `gl_DrawID` where the device reports the features, else one draw a
-    batch at its dynamic offset) and the harness controls. Counted in `composite_live` (`mesh_buffers_*`, the record's
+    batch at its dynamic offset). Counted in `composite_live` (`mesh_buffers_*`, the record's
     render-thread time among them).
   - `compute_passes.*` (N3.3, decision D16): a program's compute entries and storage, owned by its content
     (`ModeStorage`): storage buffers (`Static`, usage storage plus vertex or indirect where a draw reads them so) and
@@ -214,7 +214,7 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     when its trigger has new work (`frame`, or a record `u32` field: its value changed, or an item texture one
     of the field's entries samples did, since an upload lands records after the one that named it), `u_srpss_compute`
     telling the shader (trigger, last trigger, fresh, dispatches); every barrier QRhi's, from each binding's declared
-    access, checked against the pack's qualifiers. The harness readback and controls (`compute_control`). Counted in
+    access, checked against the pack's qualifiers. The harness readback. Counted in
     `composite_live` (`compute_*`).
   - `post_stages.*` (N3.4, decision D17): transparency and post-processing as stages of a program, each absent unless
     declared: the device gate (`transparencyGate`, from the core's own device facts; N3.1's per-attachment check reads
@@ -222,7 +222,7 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     defocus steps (the read level's texture; the layer's mips by QRhi's `generateMips`, the read level capped by
     `defocusReadLevelCap`), the core's stage shaders (`scene_oit_resolve*`, `bloom_*`, `composite_*`, `defocus_*`, each
     held to its Python source by `tests/test_native_post_stages.py`), the counts (`composite_live`'s `stage_*`, the
-    record's render-thread time among them) and the harness controls (`stage_control`). `stage_pipelines` aggregates
+    record's render-thread time among them). `stage_pipelines` aggregates
     owned pipeline, sampler and binding wrappers, including failed partial builds until retirement; textures/storage
     have their separate counts. The transparency targets and
     the mipped layer live in `scene_targets.*`, the steps in `mode_content.*`'s record.
@@ -234,6 +234,13 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     a frame goes to its device's deferred queue (`vulkan_context.h`), destroyed at the window's edge `FramesInFlight`
     later or at the device's idle; never a wait inside a frame.
   - `thread_probe.*`, `process_counters.*`: the D5.4 probe and the lifecycle counters.
+  - **What no product path asks stands apart** (ABI 101), in files called `*_harness.*` beside the file it belongs to:
+    self-tests, benches, failures on purpose, the probe and the known-load pass, and the entries of the module that only
+    checks, tools and tests call (`module_harness*.cpp`, each with its own table, which `module.cpp` adds). Every switch
+    a check sets is in `harness_switches.*`, off until one does. What both halves use has one owner:
+    `module_shared.*`, `upscaler_libraries.*`. They are in the shipped module all the same, so that what ships is the
+    file the checks ran. Two stay with the product's code, since they need its private state: a host's forced loss
+    (`host_adapter.cpp`) and the salt of a pipeline's code (`pipeline_door.cpp`).
   - No STL container, lock or function wrapper: their code is in `msvcp140.dll`, which the module never imports (the
     loader's runtime rule); Qt's types instead.
 - `shaders/`: GLSL 440 sources (`.vert`, `.frag`, `.comp`), each baked by PySide6's `qsb` for every shipped backend
