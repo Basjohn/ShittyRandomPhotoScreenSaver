@@ -210,7 +210,7 @@ def test_while_edit_places_the_clocks_every_box_says_so_and_the_first_one_leads_
     """28 Dec: the boxes of Clocks 2 and 3 said a corner that did nothing, and with Clock 1 off no box led back."""
     page = _page(tab, spec)
     first, *others = (section.field("position") for section in (page, *page._sections))
-    row = next(host for host, _when, or_when, _enabled_when in page._ruled if or_when)
+    row = next(rule.widget for rule in page._ruled if rule.or_when)
     assert row.isAncestorOf(first.widget)
     assert len(others) == 2
     others[0].show("Top Center")
@@ -505,7 +505,7 @@ def test_what_another_control_greys_or_hides_follows_it_in_chains_and_when_it_lo
             widget = widget.parentWidget()
         return False
 
-    ruled = [widget for widget, when, _enabled in page._ruled if when]
+    ruled = [rule.widget for rule in page._ruled if rule.when]
     for load in (False, True):
         for bar in (False, True):
             for part in (False, True):
@@ -722,7 +722,7 @@ def test_weathers_icon_row_and_card_colours_go_with_their_switches(tab, store):
                     page.field(key).show(shown)
                 tab.flush_pending_changes()
             for key in ("icon_alignment", "icon_size", "bg_color", "border_opacity"):
-                hosts = [host for host, when, _enabled in page._ruled if when and host.isAncestorOf(page.field(key).widget)]
+                hosts = [rule.widget for rule in page._ruled if rule.when and rule.widget.isAncestorOf(page.field(key).widget)]
                 assert [host.isHidden() for host in hosts] == [not shown], key
 
 
@@ -759,7 +759,7 @@ def test_what_clocks_page_shows_follows_the_day_the_date_and_the_face(tab, store
     def there(key):
         """Whether every host of the control that a rule can hide is shown."""
         widget = page.field(key).widget
-        return not any(host.isHidden() for host, when, _enabled in page._ruled if when and host.isAncestorOf(widget))
+        return not any(rule.widget.isHidden() for rule in page._ruled if rule.when and rule.widget.isAncestorOf(widget))
 
     for day in (False, True):
         for date in (True, False):
@@ -855,7 +855,7 @@ def test_what_two_cards_share_stays_while_one_of_them_is_on(tab, store, spec, on
     assert set(headings.values()) == {bool(on)}
     if spec is REDDIT:                                      # it stands under no heading
         assert shown(page.field("provider").widget) is bool(on)
-    own = [host for host, when, _enabled in page._ruled if when == (("enabled", (True,)),)]
+    own = [rule.widget for rule in page._ruled if rule.when == (("enabled", (True,)),)]
     for key in rows:
         host = next(host for host in own if host.isAncestorOf(page.field(key).widget))
         assert host.isHidden() is not first_on, key

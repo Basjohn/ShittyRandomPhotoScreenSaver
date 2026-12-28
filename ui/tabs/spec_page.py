@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from importlib import import_module
-from typing import Any, TYPE_CHECKING
+from typing import Any, NamedTuple, TYPE_CHECKING
 
 from PySide6.QtCore import QSignalBlocker, Qt, SignalInstance
 from PySide6.QtGui import QColor, QFont
@@ -132,6 +132,15 @@ def _field(control: Control) -> Field:
     return field
 
 
+class _Ruled(NamedTuple):
+    """What another control hides or greys, with the terms of each (``control_condition``)."""
+
+    widget: QWidget
+    when: tuple = ()
+    or_when: tuple = ()
+    enabled_when: tuple = ()
+
+
 class SpecPage:
     """The rows of one section. ``changed``: what the user changed and the tab has not stored yet. ``among``: the rows of
     the page it stands on, where it is not a page itself."""
@@ -141,7 +150,7 @@ class SpecPage:
         self.changed: dict[str, Any] = {}
         self._tab = tab
         self._fields: dict[str, Field] = {}
-        self._ruled: list[tuple[QWidget, tuple, tuple]] = []
+        self._ruled: list[_Ruled] = []
         self._sections: list[SpecPage] = []
         self._rows: QWidget | None = None
         self._kept: list[tuple[QWidget, QWidget | None, tuple[str, ...]]] = []  # a heading and its rows, or rows; who keeps it
@@ -184,7 +193,7 @@ class SpecPage:
         """The control's widget, greyed as its spec says."""
         field = _field(control)
         if terms := control_condition(control, "enabled_when"):
-            self._ruled.append((field.widget, (), (), terms))
+            self._ruled.append(_Ruled(field.widget, enabled_when=terms))
         return field
 
     def field(self, key: str) -> Field:
@@ -261,8 +270,8 @@ class SpecPage:
             for one in row.rows:
                 self._add_row(inner, one)
             rows.addWidget(host)
-            self._ruled.append((host, control_condition(row), control_condition(row, "or_when"),
-                                control_condition(row, "enabled_when")))
+            self._ruled.append(_Ruled(host, control_condition(row), control_condition(row, "or_when"),
+                                      control_condition(row, "enabled_when")))
             if row.while_on:
                 self._kept.append((host, None, row.while_on))
         elif isinstance(row, WidgetSettings):
