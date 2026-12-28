@@ -324,15 +324,34 @@ def lateness(sound: np.ndarray, original: np.ndarray) -> list[float]:
     return found
 
 
+def out_of_place(file: judge_files.File, late: list[float], rate: int, units: int | None) -> str:
+    """What is wrong with where a sound lies on its original: ``late`` frames behind it, at the beginning and at the end."""
+    tells = file.path.suffix == ".m4a"  # a file of frames cannot tell the encoder's delay, so all of it is played
+    # fdkaac counts its delay in the lower half's frames and tells one too few: such a file begins up to one and a half early. Every other
+    # one is exact.
+    early = 1.5 if file.encoder.startswith("fdkaac") and units == rate // 2 else 0.5
+    good = abs(late[1] - late[0]) <= 0.5 and (not tells or -early <= late[0] <= 0.5)
+    return "" if good else f"begins {late[0]:+.2f} frames later than the original and ends {late[1]:+.2f} later"
+
+
+def cut_wrongly(file: judge_files.File, mine: Unpacked, other: Unpacked, figures: dict) -> list[str]:
+    """What the judge would let pass, did the core cut one frame more or less off an exact file. FFmpeg's sound is all there is."""
+    first, channels = figures["in FFmpeg's from"], mine.data.shape[1]
+    passed = []
+    for name, step in (("one frame more cut off at the beginning", 1), ("one frame less cut off at the beginning", -1)):
+        sound = other.data[first + step:first + step + len(mine.data), :channels].astype(np.float64)
+        if not out_of_place(file, lateness(sound, file.original), mine.rate, figures.get("units")):
+            passed.append(name)
+    return passed
+
+
 def beside_original(file: judge_files.File, mine: Unpacked, other: Unpacked, figures: dict) -> Unpacked:
     """HE-AAC: whether the core's sound lies on the original, and FFmpeg's from where the core begins on."""
     wrong, sound = figures["wrong"], mine.data.astype(np.float64)
-    tells = file.path.suffix == ".m4a"  # a file of frames cannot tell the encoder's delay, so all of it is played
-    late = figures["later than the original"] = lateness(sound, file.original)
-    # Who counts in the lower half's frames cannot tell a delay finer than half of one, which is a whole one of these.
-    room = 0.5 + (mine.rate / figures["units"] / 2 if figures.get("units") == mine.rate // 2 else 0)
-    if abs(late[1] - late[0]) > 0.5 or (tells and abs(late[0]) > room):
-        wrong.append(f"begins {late[0]:+.2f} frames later than the original and ends {late[1]:+.2f} later")
+    tells = file.path.suffix == ".m4a"
+    figures["later than the original"] = lateness(sound, file.original)
+    if off := out_of_place(file, figures["later than the original"], mine.rate, figures.get("units")):
+        wrong.append(off)
     if tells and len(sound) != len(file.original):
         wrong.append(f"{len(sound)} frames, the original {len(file.original)}")
     data = other.data
@@ -600,6 +619,8 @@ def main() -> int:
                 figures["wrong"] += heard.pop("wrong")
                 figures["wrong"] += [f"the judge would not notice: {name}" for name in heard.pop("unnoticed")]
                 figures["measured"] = heard
+            if file.judge in HIGH and not figures["wrong"] and file.path.suffix == ".m4a" and not file.encoder.startswith("fdkaac"):
+                figures["wrong"] += [f"the judge would not notice: {name}" for name in cut_wrongly(file, mine, other, figures)]
             kind = "aac with noise" if mine.noise is not None else kind_of(file)
             fit = mine.data.shape[1] > 1 if mine.noise is None else "louder" in figures
             fit = fit and (kind != "same" or bool(file.sha256)) and kind not in spoiled

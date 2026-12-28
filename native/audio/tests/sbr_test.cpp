@@ -369,6 +369,27 @@ double fromFormulas(const WholeSong &song)
     return most;
 }
 
+// A tone takes a quarter of a turn each step, through the whole song. A packet may begin up to three slots late, of two steps each, so
+// under a new header that comes with an odd slot a turn that began again there would stand on its head.
+TEST(sbr_tones_go_on_turning_under_a_new_header)
+{
+    int found = 0;
+    for (int number = 0; number < 9; ++number) {
+        const Case what("song " + std::to_string(number));
+        const WholeSong song(uint32_t(kRates[number]), kArrangements[size_t(number % 2)], 60, uint64_t(700 + number), { .changing = true, .flattening = false });
+        const auto sounds = [&](size_t packet, size_t side) {
+            const std::vector<int> &tones = song.uppers[0][packet].sides[side].addHarmonic;
+            return std::find(tones.begin(), tones.end(), 1) != tones.end();
+        };
+        for (size_t packet = 1; packet < song.uppers[0].size(); ++packet)
+            for (size_t side = 0; side < song.uppers[0][packet].sides.size(); ++side)
+                found += song.uppers[0][packet].reset && song.uppers[0][packet].sides[side].tE.front() % 2 != 0 && sounds(packet, side);
+        CHECK(fromFormulas(song) < 1e-9);
+    }
+    note(std::to_string(found) + " new headers come with an odd slot while tones sound");
+    CHECK(found >= 5);
+}
+
 // Also under a header that has fewer bands of noise, and where a coupled packet gives both sides the same modes. FFmpeg's second side
 // takes the first one's memory over; Windows' decoder is ours (07_HE_AAC.md, "What steps 1 to 4 found").
 TEST(sbr_each_side_of_a_pair_remembers_its_own_filter)
@@ -618,6 +639,9 @@ TEST(he_aac_the_delay_and_the_end_in_either_count)
         prove({ .skipped = 100, .note = noted(1600 / each, 25001 * 2 / each) }, 1600 + kLate, 50002);
         prove({ .note = noted(2112 * 2 / each, 1 << 20) }, 4224 + kLate, all - 4224 - kLate); // more than there is
         prove({ .note = noted(2112 * 2 / each, (all - 4224 - 2048 + 600) / each) }, 4224 + kLate, all - 4224 - 2048 + 600, 300); // the table, too
+        // A length that no file of so many packets can have: the note is none. The last one is twice as long as a number can be.
+        for (const int64_t frames : { int64_t(30 * 65536), int64_t(1) << 39, INT64_MAX })
+            prove({ .note = noted(2112 * 2 / each, frames) }, 0, all);
         // An edit in the lower half's frames is iTunes' way, too; one in whole frames is as its writer meant it.
         const int64_t skipped = 3000 / each, first = 3000 + (each == 2 ? kLate : 0), kept = (all - 3000) / 2;
         prove({ .skipped = skipped, .kept = kept }, first, all - first);
@@ -688,6 +712,18 @@ TEST(he_aac_who_doubles_the_rate)
                 else // damaged ones are told as an upper half that is not played
                     CHECK_SAME(lowerOnly(song, file).failed(), other == Change::Spoiled);
         }
+    }
+    // A packet that breaks off behind its upper half counts for none, though one before it had one that made sense.
+    WholeSong broken = make(20, [](uint32_t packet) { return packet == 1 || packet == 2 ? Change::None : Change::Without; });
+    described(broken, Tells::No);
+    broken.lower.packets[2].pop_back();
+    for (const Bytes &file : files(broken)) {
+        Reason reason;
+        const auto track = openTrack(file, reason);
+        CHECK(track != nullptr);
+        CHECK_SAME(track->format().rate, broken.lower.rate);
+        readOn(*track);
+        CHECK_SAME(track->gaps().size(), size_t(1));
     }
     WholeSong single = make(1, {});
     described(single, Tells::No);

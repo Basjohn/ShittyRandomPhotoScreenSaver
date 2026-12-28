@@ -295,6 +295,27 @@ def test_the_judge_lets_an_encoders_file_differ_by_its_own_rounding_and_by_nothi
     assert any("prove nothing" in one for one in loose["wrong"])                     # a rounding so large excuses too much
 
 
+def test_an_exact_file_may_not_begin_a_frame_early_or_late_and_only_fdkaacs_a_little_early(judges):
+    random = np.random.default_rng(4)
+    steps = random.normal(0, 1, (30000, 2)).cumsum(axis=0)                           # most of it is low
+    whole = (steps - steps.mean(0)) / np.abs(steps).max() / 2
+    original, first = whole[2000:26000], 2000
+
+    def said(encoder, step, units=22050):
+        file = judges.judge_files.File("song.m4a", Path("song.m4a"), encoder, "he_aac", rate=44100, original=original)
+        return judges.out_of_place(file, judges.lateness(whole[first + step:first + step + len(original)], original), 44100, units)
+
+    assert not said("afconvert -f m4af -d aach", 0) and not said("fdkaac -S", 0)
+    for step in (-1, 1):
+        assert said("afconvert -f m4af -d aach", step) and said("fdkaac -S", step, 44100)
+    assert not said("fdkaac -S", 1) and said("fdkaac -S", 2) and said("fdkaac -S", -1)  # one frame more cut off is early by one
+    file = judges.judge_files.File("song.m4a", Path("song.m4a"), "afconvert", "he_aac", rate=44100, original=original)
+    mine, other = judges.Unpacked(44100, 3, whole[first:first + len(original)]), judges.Unpacked(44100, 3, whole)
+    figures = {"in FFmpeg's from": first, "units": 22050}
+    assert judges.cut_wrongly(file, mine, other, figures) == []
+    assert len(judges.cut_wrongly(judges.replace(file, path=Path("song.aac")), mine, other, figures)) == 2
+
+
 def test_what_the_core_itself_is_off_from_the_formulas_is_no_rounding(judges, monkeypatch, tmp_path):
     def program(command, **_more):
         np.zeros((8, 4096, 2), "<f4").tofile(command[3])

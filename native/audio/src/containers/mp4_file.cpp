@@ -17,6 +17,7 @@ namespace {
 constexpr uint32_t kMostPackets = 1u << 23; // a day and a half of the shortest ones
 constexpr uint64_t kMostTable = 128u << 20; // bytes of one table
 constexpr uint64_t kMostSetup = 1u << 16;
+constexpr uint32_t kMostAacPacket = 8 * 6144 / 8; // bytes: the format gives each channel 6144 bits, and eight are the most we play
 
 class Mp4File final : public Container {
 public:
@@ -40,10 +41,11 @@ public:
                 for (const Box &around : { track, movie })
                     readLoudness(around, notes.said);
                 contents.loudness = notes.found();
-                // AAC's description does not say everything: the codec looks at the first packets, too.
+                // AAC's description does not say everything: the codec looks at the first packets, too. Larger than the format
+                // allows only damage is, and that is not loaded for a look.
                 std::vector<uint8_t> packet;
                 for (size_t i = 0; contents.codec == CodecId::Aac && i < std::min<size_t>(packets_.size(), 5); ++i)
-                    if (load(packets_[i], packet))
+                    if (packets_[i].size <= kMostAacPacket && load(packets_[i], packet))
                         addPacket(contents.setup, packet);
                 return {};
             }
@@ -330,8 +332,9 @@ private:
                     ++at;
                 at = std::from_chars(at, text + 44, number, 16).ptr;
             }
-            noted_ = numbers[3] > 0 && numbers[3] < (uint64_t(1) << 40) && numbers[1] < 65536;
-            delay_ = int64_t(numbers[1]), frames_ = int64_t(numbers[3]);
+            // No packet has 65536 frames. Whoever tells more than the file's packets can hold is not believed about the delay either.
+            noted_ = numbers[3] > 0 && numbers[3] < uint64_t(packets_.size()) * 65536 && numbers[1] < 65536;
+            delay_ = noted_ ? int64_t(numbers[1]) : 0, frames_ = noted_ ? int64_t(numbers[3]) : 0;
         }
     }
 

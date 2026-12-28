@@ -12,7 +12,9 @@ already have upmixing which is the same concept no?"
 
 - **v1 plays** `[~]` (28 Dec): [what was found on the way](#what-steps-5-and-6-found). Nothing that was read of the
   patents stands in its way any more, in the United States or in Europe.
-- **A v2 file plays in mono with all its frequencies,** as the format itself provides for a v1 decoder, and says so.
+- **A v2 file will play in mono with all its frequencies** from step 7 on, as the format itself provides for a v1
+  decoder, and will say so. Until then one that announces itself, in its description or in the first five packets, is
+  refused in words. One that becomes v2 later plays, and says at its end that both sides were played as one.
 - **v2's stereo in the format's own way waits until 10 December 2028,** when the last of three United States patents
   ends.
 - **A way of our own has room, but only for the places:** how much louder one side is, for each band of frequencies. The
@@ -235,10 +237,11 @@ no fault of ours.
       with us (audit, 9). The limit is computed and written down before our decoder is measured. Still nothing reaches
       the player. *Found:* 1.4 × 10⁻¹² of the loudest from the formulas, and all 54 songs [agree with
       FFmpeg](#how-far-two-decoders-may-be-apart).
-- [~] **5 and 6: v1 plays** (audit, 1). The two counts of time in both readers, with the length, the join,
-      the jump and the first five packets, and the refusal goes. The judge compares samples, in stereo, mono and six
-      channels. **v2 stays refused,** announced or found in its packets, with a sentence of its own. Before it is
-      merged, the code is held against the patents' table, and the dates that were not read are there.
+- [~] **5 and 6: v1 plays** (audit, 1). The two counts of time in both readers, with the length, the join, the jump and
+      the first five packets, and the refusal goes. The judge compares samples, in stereo, mono and six channels. **v2
+      stays refused** with a sentence of its own where the description announces it or at least two of the first five
+      packets do. Later ones are played in mono, and the song's end says that it became HE-AAC v2 on its way. Before it
+      is merged, the code is held against the patents' table, and the dates that were not read are there.
 - [ ] **7. v2 in mono.** The state and the measurement get the field `not_played`, `"stereo"` here and empty elsewhere
       (audit, 11). It is known from the opening on and is never a fault nor how a song ends; Settings' check of a mail
       sound can say it, too. The ABI rises. The mail sound and every speaker get such a song like any mono one. **The
@@ -367,7 +370,7 @@ claims, 7725324 first.
 | Joins | a song cut in two by each encoder joins without a gap; what lies before the song is found from the files' computed music, not believed |
 | Damage | [by chance](06_Audio_Core_Design.md#damaged-files-made-by-chance) and by [the search that learns](06_Audio_Core_Design.md#the-search-that-learns), which gets the new files to begin with. A damaged upper half costs the upper half of its packet |
 | Units | a file of each kind: units equal to the rate, half of it, with and without a note, with and without an edit list |
-| Controls | each new check gets one, as everywhere. The judge must notice a place in the noise's table that is off by one, the first band of every packet one level step higher, and a sample of delay. That it hears one step in a single quiet band, 60 dB below a loud one, is shown with two tones in `tests/test_audio_module_build.py` |
+| Controls | each new check gets one, as everywhere. The judge must notice in the drawn songs a place in the noise's table that is off by one, the first band of every packet one level step higher, and a sample of delay. Where the track cuts an encoder's file is held against the original: Apple's to half a frame, with one frame more and one less as its controls. fdkaac's files that count in units of two begin 1.1 to 1.3 frames early by what they say themselves and may be up to 1.5 early, so there one frame is not noticed. That it hears one step in a single quiet band, 60 dB below a loud one, is shown with two tones in `tests/test_audio_module_build.py` |
 | Loudness | the measured height is FFmpeg's within the 0.1 LU of the rest |
 
 ### How far two decoders may be apart

@@ -1659,6 +1659,41 @@
     "test": "sbr_the_upper_half_is_what_the_formulas_give"
   },
   {
+    "name": "mp4: a note that tells more than the file can hold is none",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "numbers[3] < uint64_t(packets_.size()) * 65536",
+    "without": "numbers[3] < (uint64_t(1) << 40)",
+    "test": "he_aac_the_delay_and_the_end_in_either_count"
+  },
+  {
+    "name": "mp4: a packet too large for AAC is not loaded for a look",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "if (packets_[i].size <= kMostAacPacket && load(packets_[i], packet))",
+    "without": "if (load(packets_[i], packet))",
+    "test": "aac_no_more_is_loaded_for_a_look_than_a_packet_can_have"
+  },
+  {
+    "name": "he-aac: a damaged packet tells no upper half",
+    "file": "src/codecs/aac/aac_codec.cpp",
+    "code": "else if (!reason.failed() && high_)",
+    "without": "else if (high_)",
+    "test": "he_aac_who_doubles_the_rate"
+  },
+  {
+    "name": "sbr: under a new header a tone keeps its turn from slot to slot",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "now.tone[c] = here[-1].tone[c] + since(here[-1], packet, c) + now.begin[c];",
+    "without": "now.tone[c] = now.begin[c] = 0;",
+    "test": "sbr_tones_go_on_turning_under_a_new_header"
+  },
+  {
+    "name": "aac: a window that is off by a billionth",
+    "file": "src/codecs/aac/filterbank.cpp",
+    "code": "slope[n] = std::sin(kPi / 2 * (n + 0.5) / size);",
+    "without": "slope[n] = std::sin(kPi / 2 * (n + 0.5) / size) * (1 + 1e-9);",
+    "test": "aac_its_sound_is_what_it_was"
+  },
+  {
     "name": "rounding: the formulas read a file as the core does",
     "file": "tests/rounded.cpp",
     "code": "left.spectrum[i] = l + r, right.spectrum[i] = l - r;",
