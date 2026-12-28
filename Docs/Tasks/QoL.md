@@ -189,6 +189,13 @@ What a user would feel most, first. Each line leads to its box.
   default view loses nothing (stills and a 10 s WebP before and after, full resolution, judged by the lead). Where it
   cannot be done, the preset stays and the record says so. Authored through the spec's controls and
   `tools/visualizer_preset_author.py`; no test on preset values.
+- [ ] <a id="free-pan"></a>**Panning feels unnatural, and is held back where it need not be, as in Ice Passage**
+      (operator, 28 Dec; no priority). Read, not yet tried: Extruded Bubble keeps the point it turns about between 15
+      and 85 % of the picture (`scene_pan_envelope`, `core/settings/visualizer_mode_registry.py`), half a picture at
+      most to each side, also after one has flown far from it; that suits a scene with one middle, not a passage. And a
+      pan moves as far as things at that point's distance do, so what is near slides away faster than the pointer. Cure
+      to try: where the world goes on all round, only the room the eye has (`bound_eye`) ends a pan, and what lies under
+      the pointer stays under it.
 - [ ] **Border Studio's Showcase page** (operator: audit and care; the failures it had are cured and held by
   `test_showcase_core.py`).
   - [ ] The number of slides means what it says: number and ticks never disagree, and the button says how many are made.

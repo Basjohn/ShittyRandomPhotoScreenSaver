@@ -753,8 +753,10 @@ def round_through(bench: Bench) -> dict:
     facts["edge_pixels"] = edges
     checks["an_edge_widens_with_its_height"] = edges["raised"] > 4.0 * max(edges["low"], 1.0)
     checks["and_only_with_its_height"] = edges["raised_kept_hard"] <= edges["low"] + 4.0
-    checks["no_step_in_the_soft_edge"] = float(np.abs(np.diff(row_high[middle:])).max()) < 0.06
-    facts["soft_step"] = float(np.abs(np.diff(row_high[middle:])).max())
+    # A step is a place where the slope changes at once, not a steep one: the edge kept hard is the control.
+    step = lambda row: float(np.abs(np.diff(row[middle:], 2)).max())  # noqa: E731
+    facts["soft_step"], facts["hard_step"] = step(row_high), step(line(hard, high[1]))
+    checks["no_step_in_the_soft_edge"] = facts["soft_step"] < 0.03 < 0.1 < facts["hard_step"]
     worst = {"snapped": float(max(np.abs(a - still[0]).max() for a in still)),
              "by_single_texels": float(max(np.abs(a - loose[0]).max() for a in loose)),
              "not_snapped": float(max(np.abs(a - moved[0]).max() for a in moved))}
