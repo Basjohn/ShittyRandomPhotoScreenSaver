@@ -1,6 +1,8 @@
 // Nothing passes full scale, and what stays within it is not touched: the limiter alone, behind a reel, and in the player.
 #include "../src/engine/finish.h"
+#include "../src/sound/filters.h"
 #include "../src/sound/limiter.h"
+#include "../src/sound/true_peak.h"
 #include "numbers.h"
 #include "player.h"
 
@@ -16,17 +18,19 @@ struct Limited {
     std::vector<uint8_t> changed; // frame by frame
 };
 
-// All of a sound through a new limiter, in pieces of changing size, and every frame back in its place.
-Limited limited(Numbers sound, uint32_t channels, uint32_t rate, uint64_t seed = 1)
+// All of a sound through a new limiter, in pieces of changing size, and every frame back in its place. `exact`: its numbers are
+// to stay as they are.
+Limited limited(Numbers sound, uint32_t channels, uint32_t rate, uint64_t seed = 1, bool exact = false)
 {
     Limiter limiter(rate, channels);
     Random random(seed);
     sound.resize(sound.size() + size_t(limiter.ahead()) * channels, 0.0);
     const auto frames = int64_t(sound.size() / channels);
     Limited out { {}, std::vector<uint8_t>(size_t(frames)) };
+    const std::vector<uint8_t> all(size_t(Limiter::kMostFed), uint8_t(1));
     for (int64_t done = 0; done < frames;) {
         const int64_t count = std::min(1 + random.below(Limiter::kMostFed), frames - done);
-        limiter.pass(sound.data() + size_t(done) * channels, count, out.changed.data() + done, nullptr);
+        limiter.pass(sound.data() + size_t(done) * channels, count, exact ? all.data() : nullptr, out.changed.data() + done, nullptr);
         done += count;
     }
     out.sound.assign(sound.begin() + ptrdiff_t(limiter.ahead() * channels), sound.end());
@@ -57,6 +61,54 @@ Numbers numbersOf(const Sound &sound)
     for (const int32_t sample : sound.samples)
         all.push_back(double(sample) / 32768.0);
     return all;
+}
+
+// How high a sound goes between its samples: at 32 places, each from 128 of them. The core looks at four, each from 24.
+double heightOf(const Numbers &sound, uint32_t channels = 1)
+{
+    constexpr uint32_t kPlaces = 32, kFrom = 128;
+    std::vector<double> rows(size_t(kPlaces) * kFrom);
+    for (uint32_t place = 0; place < kPlaces; ++place)
+        lowPass(&rows[size_t(place) * kFrom], kFrom, 1.0, double(place) / kPlaces, 90.0);
+    double most = 0.0;
+    for (uint32_t c = 0; c < channels; ++c) {
+        Numbers one;
+        for (size_t i = c; i < sound.size(); i += channels)
+            one.push_back(sound[i]);
+        for (size_t i = 0; i + kFrom <= one.size(); ++i)
+            for (uint32_t place = 0; place < kPlaces; ++place)
+                most = larger(most, std::abs(dot(&one[i], &rows[size_t(place) * kFrom], kFrom)));
+    }
+    return most;
+}
+
+// The limiter's filter reads what lies between two samples wrong by so much at most, up to 0.42 of the rate (computed from its
+// weights: 0.034 dB).
+const double kReads = std::pow(10.0, 0.04 / 20.0);
+
+// A song that was made as loud as it goes: tones up to 15 kHz and a beat, cut off at full scale in its studio. No sample is too
+// high, and between them it goes beyond.
+Numbers master(uint32_t rate, double seconds)
+{
+    Numbers sound;
+    for (int64_t i = 0; i < int64_t(seconds * rate); ++i) {
+        const double t = double(i) / rate, beat = std::exp(-12.0 * std::fmod(t, 0.25));
+        double value = 0.9 * std::sin(kTurn * 110.0 * t) + 1.4 * beat * std::sin(kTurn * 62.0 * t);
+        for (const double frequency : { 1870.0, 5210.0, 9300.0, 15100.0 })
+            if (frequency < 0.45 * rate)
+                value += (0.2 + 0.35 * beat) * std::sin(kTurn * frequency * t + frequency);
+        sound.push_back(std::clamp(value, -1.0, 1.0));
+    }
+    return sound;
+}
+
+// Two samples up, two down, as in a tone a quarter of the rate high: 3 dB more between them than in them.
+Sound corners(double seconds, uint32_t rate = 48000)
+{
+    Sound sound { rate, 2, 16, {} };
+    for (int64_t i = 0; i < int64_t(seconds * rate) * 2; ++i)
+        sound.samples.push_back((i / 4) % 2 ? -32767 : 32767);
+    return sound;
 }
 
 } // namespace
@@ -104,7 +156,7 @@ TEST(nothing_passes_full_scale_and_only_what_is_near_it_is_changed)
         }
 }
 
-TEST(a_sound_that_ends_at_full_scale_goes_through_bit_for_bit)
+TEST(a_sound_that_ends_at_full_scale_between_its_samples_too_goes_through_bit_for_bit)
 {
     Reason reason;
     auto reader = openFile(SRPSS_AUDIO_RECORDED, reason);
@@ -112,24 +164,200 @@ TEST(a_sound_that_ends_at_full_scale_goes_through_bit_for_bit)
     if (!track)
         fail("open", 0, reason.text);
     Numbers music = numbers(readOn(*track), track->format().type);
-    const double most = highestOf(music);
+    TruePeak peak;
+    peak.begin(track->format().rate, track->format().channels);
+    for (size_t i = 0; i < music.size(); i += 4096 * track->format().channels)
+        peak.feed(&music[i], std::min<int64_t>(4096, int64_t(music.size() - i) / track->format().channels));
+    peak.finish();
+    const double most = peak.highest() * (1.0 + 1e-6); // it counts in 32 bits
+    CHECK(most > highestOf(music));
     for (double &value : music)
         value /= most;
-    CHECK_SAME(highestOf(music), 1.0);
     const Limited played = limited(music, track->format().channels, track->format().rate);
     CHECK(played.sound == music);
     CHECK(std::none_of(played.changed.begin(), played.changed.end(), [](uint8_t is) { return is != 0; }));
 }
 
+// How far the sound still goes beyond full scale after the limiter, in the worst phase. What it cannot see is counted before: a
+// top in the middle between two of the places it looks at (ITU-R BS.1770-4, annex 2, appendix 1: the cosine of half the way), and
+// what its filter reads wrong: kReads, and at 20 of 44.1 kHz 0.72 dB (computed from its weights). A song has tones up to 20 kHz.
+TEST(what_lies_between_two_samples_stays_within_full_scale)
+{
+    for (const uint32_t rate : { 8000u, 44100u, 48000u, 88200u, 96000u, 176400u, 192000u }) {
+        const Case at(std::to_string(rate) + " Hz");
+        const double places = rate < 80000 ? 4 : rate < 160000 ? 2 : 1;
+        const auto unseen = [&](double part) { return -decibels(std::cos(kTurn / 2.0 * part / places)) + (part < 0.42 ? decibels(kReads) : 0.72); };
+        double before = -200, after = -200, nearest = -200;
+        for (const double frequency : { 100.0, 0.125 * rate, 0.25 * rate, 1000.0, 5000.0, 10000.0, 12000.0, 15000.0, 18000.0, 20000.0 }) {
+            const double part = frequency / rate;
+            if (part > 0.46 || frequency > 20000.0)
+                continue;
+            for (const double phase : { 0.0, 0.125, 0.25, 0.375, 0.5 }) { // of a frame: a top lies on one, in the middle, or between two places
+                Numbers sound;
+                for (int64_t i = 0; i < int64_t(rate); ++i)
+                    sound.push_back(1.41 * std::cos(kTurn * part * (double(i) + phase)));
+                const auto height = [&](bool exact) {
+                    const Numbers got = limited(sound, 1, rate, 1, exact).sound;
+                    CHECK(highestOf(got) <= 1.0);
+                    return decibels(heightOf(Numbers(got.end() - 3000, got.end() - 200)));
+                };
+                const double most = unseen(part), is = height(false);
+                before = larger(before, height(true)), after = larger(after, is), nearest = larger(nearest, is - most);
+                if (is > most)
+                    fail("between two samples", 0, shown(frequency, 0) + " Hz goes " + shown(is, 3) + " dB beyond, " + shown(most, 3) + " are seen by nobody");
+            }
+        }
+        const Numbers song = master(rate, 2.0);
+        const Limited played = limited(song, 1, rate);
+        const double cut = decibels(heightOf(song)), now = decibels(heightOf(played.sound));
+        note("tones 3 dB too loud go beyond full scale by " + shown(before, 2) + " dB where only samples are looked at, now by " + shown(after, 2)
+             + " (" + shown(-nearest, 2) + " below what nobody can see); a song cut off at full scale by " + shown(cut, 2) + ", now by " + shown(now, 2));
+        CHECK(cut > 0.5 || rate > 160000);
+        // From 176.4 kHz on it looks at the samples alone, and the edges of such a cut reach far above what anybody hears.
+        CHECK(now < unseen(std::min(20000.0 / rate, 0.45)) || places < 2);
+    }
+}
+
+// What is too high is found also where the frames that show it come in another piece, and all behind it is silence.
+TEST(a_peak_at_the_end_of_a_piece_is_not_forgotten)
+{
+    for (const double value : { 1.5, 0.9 }) { // the second goes to 1.14 between two samples
+        std::vector<Numbers> all;
+        for (int64_t cut = 0; cut < 30; ++cut) {
+            Limiter limiter(48000, 1);
+            Numbers sound(8192, 0.0);
+            sound[2000] = sound[2001] = value;
+            std::vector<uint8_t> changed(sound.size());
+            limiter.pass(sound.data(), 2001 + cut, nullptr, changed.data(), nullptr);
+            for (int64_t at = 2001 + cut; at < 8192;) {
+                const int64_t count = std::min<int64_t>(cut % 2 ? 5 : 4096, 8192 - at);
+                limiter.pass(&sound[size_t(at)], count, nullptr, &changed[size_t(at)], nullptr);
+                at += count;
+            }
+            CHECK(highestOf(sound) < value * 0.9);
+            all.push_back(sound);
+        }
+        CHECK(std::all_of(all.begin(), all.end(), [&](const Numbers &one) { return one == all.front(); }));
+    }
+}
+
+// The detector rests where it can see from the samples that nothing between them is too high. These four lie as far below full scale
+// as it can be missed: every sample has the sign that raises the place in the middle.
+TEST(a_height_that_no_sample_near_it_has_is_caught)
+{
+    Numbers sound(size_t(2 * kSecond), 0.0);
+    constexpr size_t kAt = 60001;
+    for (int k = 0; k < 12; ++k) {
+        const double sign = k % 2 ? -1.0 : 1.0;
+        sound[kAt - size_t(k)] = sign * 0.45, sound[kAt + 1 + size_t(k)] = sign * 0.45;
+    }
+    CHECK_SAME(highestOf(sound), 0.45);
+    CHECK(heightOf(sound) > 1.05);
+    const Limited got = limited(sound, 1, 48000);
+    // Most of it lies where the filter falls already: it reads 1.0752 of the 1.25, and turns down by that.
+    CHECK(got.changed[kAt] && heightOf(got.sound) < heightOf(sound) / 1.074);
+    for (double &value : sound)
+        value *= 0.92;
+    CHECK(limited(sound, 1, 48000).sound == sound);
+}
+
+namespace {
+
+// What comes out of a player whose device is ours alone, or is not, and whether it says that these are the file's own numbers.
+struct Out {
+    Numbers sound;
+    bool pure;
+};
+
+template <typename Change>
+Out played(const Sound &song, bool alone, const Format &format, const Change &change)
+{
+    Player player(format, alone);
+    change(player);
+    player.track(makeWav(song), 1, 0, measuredAs(-17.99, 0.9)); // a hundredth of a dB louder than all are to be
+    player.send(Kind::Play);
+    const auto bytes = player.run(song.frames() * int64_t(format.rate) / song.rate);
+    const Out out { numbers(bytes, format.type), player.state().pure };
+    player.clean();
+    return out;
+}
+
+} // namespace
+
+TEST(alone_with_a_device_a_loud_song_keeps_its_own_numbers_and_with_the_smallest_change_it_does_not_pass_full_scale)
+{
+    const Sound song = corners(2);
+    const Numbers own = numbersOf(song);
+    CHECK(highestOf(own) < 1.0 && heightOf(own, 2) > 1.41);
+    const Format format = stream(SampleType::F32), other { 44100, 2, FrontLeft | FrontRight, SampleType::F32, 32, false };
+    const auto nothing = [](Player &) {};
+    const Out is = played(song, true, format, nothing);
+    CHECK(is.sound == own && is.pure);
+    CHECK(played(song, true, stream(SampleType::S16), nothing).sound == own);
+
+    const auto wish = [](Wishes wishes) { return [wishes](Player &player) { player.sound(wishes); }; };
+    Wishes more, curve, room, night;
+    more.leveling = Leveling::Track;
+    curve.equalizer.sliders = std::vector<double>(10, 0.0);
+    curve.equalizer.sliders[2] = 0.1;
+    room.room.balance = 0.01;
+    night.night = true;
+    // Not the last ones: a song that ends at full scale rings there, and what comes behind it is silence.
+    const auto within = [&](const Out &out, const char *what) {
+        const Case at(what);
+        const double height = heightOf(Numbers(out.sound.begin() + 20000, out.sound.end() - 2000), 2);
+        CHECK(!out.pure && height > 0.9);
+        if (height > kReads)
+            fail("between two samples", 0, shown(decibels(height), 4) + " dB beyond full scale");
+    };
+    within(played(song, false, format, nothing), "shared");
+    within(played(song, true, format, wish(more)), "a hundredth of a dB");
+    within(played(song, true, format, wish(curve)), "a slider");
+    within(played(song, true, format, wish(room)), "the balance");
+    within(played(song, true, format, [](Player &player) { player.volume(0.9999); }), "the volume");
+    within(played(song, true, other, nothing), "another rate");
+}
+
+TEST(what_is_changed_while_a_loud_song_plays_alone_with_a_device_does_not_click)
+{
+    const Sound song = corners(6);
+    const Numbers own = numbersOf(song);
+    Player player(stream(SampleType::F32), true);
+    player.track(makeWav(song), 1);
+    player.send(Kind::Play);
+    Numbers got = numbers(player.run(kSecond), SampleType::F32);
+    CHECK(player.state().pure);
+    const auto more = [&](int64_t frames) {
+        const Numbers next = numbers(player.run(frames), SampleType::F32);
+        got.insert(got.end(), next.begin(), next.end());
+    };
+    player.volume(0.9999);
+    more(kSecond);
+    CHECK(!player.state().pure);
+    const Numbers turned(got.end() - kSecond / 2, got.end());
+    CHECK(heightOf(turned, 2) < kReads);
+    player.volume(1.0);
+    more(2 * kSecond);
+    CHECK(player.state().pure);
+    CHECK(std::equal(got.end() - kSecond, got.end(), own.begin() + ptrdiff_t(got.size()) - kSecond));
+    double steepest = 0.0;
+    for (size_t i = 2; i < got.size(); ++i)
+        steepest = larger(steepest, std::abs(got[i] / own[i] - got[i - 2] / own[i - 2]));
+    note("the level moves by at most " + shown(steepest * 1e4, 2) + " ten-thousandths from frame to frame");
+    CHECK(steepest < 1.0 / 1440.0); // as in the fade of 30 ms that every change has
+    CHECK_SAME(player.state().stalls, uint64_t(0));
+    player.clean();
+}
+
 TEST(soon_after_a_single_peak_the_sound_is_its_own_again)
 {
-    // One sample too high, then three seconds that touch both ends of the scale.
-    Random random(8);
+    // One sample too high, then three seconds that go as high as both ends of the scale allow between their samples too. They
+    // die away: a sound that is cut off rings.
     Numbers noise { 1.5, 1.5 };
     for (int64_t i = 0; i < 3 * kSecond; ++i) {
-        const double value = 2.0 * random.unit() - 1.0;
-        noise.push_back(i % 100 == 0 ? 1.0 : value);
-        noise.push_back(i % 100 == 50 ? -1.0 : value);
+        const double value = 0.998 * std::cos(kTurn * double(i) / 100.0) * std::min(double(3 * kSecond - i) / 4800.0, 1.0);
+        noise.push_back(value);
+        noise.push_back(-value);
     }
     const Limited after = limited(noise, 2, 48000);
     CHECK(after.changed.front() && after.changed[200]);
@@ -158,7 +386,8 @@ TEST(the_level_goes_down_before_a_peak_without_a_step_and_comes_back)
     double steepest = 0;
     for (size_t i = 1; i < level.size(); ++i)
         steepest = larger(steepest, std::abs(level[i] - level[i - 1]));
-    CHECK(steepest < (1.0 - 1.0 / 1.8) * 2.1 / double(ahead)); // over all of the time it has, and gently at both ends
+    const double deepest = *std::min_element(level.begin(), level.end()); // the edge of the two seconds goes higher than they do
+    CHECK(steepest < (1.0 - deepest) * 2.1 / double(ahead - 12)); // over all of the time it has once it knows, and gently at both ends
     const auto behind = [&level](int64_t place, double seconds) { return level[size_t(place) + size_t(seconds * double(kSecond))]; };
     const double single = behind(kSecond, 0.15), longer = behind(5 * kSecond, 0.15);
     note("a tenth and a half of a second behind a peak of 5 dB the level is " + shown(decibels(single)) + " dB, behind two seconds of it "
@@ -236,7 +465,7 @@ TEST(a_step_back_gives_the_same_numbers_again)
     finish.begin({ cue(first, {}) }, 0);
     const Numbers whole = mixOn(INT64_MAX, true);
     CHECK_SAME(whole.size(), samples.size());
-    CHECK(highestOf(whole) <= 1.0 && highestOf(whole) > 0.99);
+    CHECK(highestOf(whole) <= 1.0 && highestOf(whole) > 0.7);
     for (int i = 0; i < 40; ++i) {
         const int64_t reached = 1 + random.below(3 * kSecond), place = std::max<int64_t>(reached - random.below(kAhead), 0);
         const Case at("round " + std::to_string(i) + ", from " + std::to_string(reached) + " back to " + std::to_string(place));
@@ -251,6 +480,7 @@ TEST(a_step_back_gives_the_same_numbers_again)
     }
 }
 
+// On a device that is ours alone, where each of them has its own numbers before and behind.
 TEST(two_songs_at_full_scale_are_laid_over_each_other_within_it)
 {
     const Sound first = full(4), second = full(5, 9);
@@ -266,7 +496,8 @@ TEST(two_songs_at_full_scale_are_laid_over_each_other_within_it)
         }
     }
     CHECK(highestOf(one) > 0.99 && highestOf(both) > 1.3);
-    Player player(stream(SampleType::F32));
+    const double height = heightOf(Numbers(both.begin() + kFrom * 2, both.begin() + (kFrom + kOver) * 2), 2);
+    Player player(stream(SampleType::F32), true);
     player.sound({ Leveling::Off, 0.0, Join::Kind::Crossfade, 2.0 });
     player.track(makeWav(first), 1);
     player.next(makeWav(second), 2, 1);
@@ -287,7 +518,7 @@ TEST(two_songs_at_full_scale_are_laid_over_each_other_within_it)
     size_t last = 0;
     for (size_t i = 0; i < got.size(); ++i) {
         const double level = std::abs(both[i]) > 0.01 ? got[i] / both[i] : 1.0;
-        CHECK(level > 0.68 && level < 1.0 + 1e-5); // 3 dB of the one limiter, and nothing else
+        CHECK(level > 0.99 / height && level < 1.0 + 1e-5); // what the one limiter must do, and nothing else
         last = got[i] != both[i] ? i / 2 : last;
     }
     CHECK(int64_t(last) < kFrom + kOver + 3 * kSecond / 2); // the rest of the second song is its own again
@@ -313,8 +544,9 @@ TEST(no_song_is_cut_off_at_the_output)
             Player player(stream(type, 1));
             player.track(song, 1);
             player.send(Kind::Play);
-            const double most = highestOf(numbers(player.run(2 * kSecond), type));
-            CHECK(most > 0.97);
+            const Numbers got = numbers(player.run(2 * kSecond), type);
+            const double most = highestOf(got);
+            CHECK(heightOf(got) > 0.97);
             CHECK(most <= (type == SampleType::S16 ? 32766.0 / 32768.0 : 1.0)); // below the last step nothing can have been cut
             CHECK(player.state().limited > uint64_t(kSecond / 2));
             player.clean();

@@ -90,7 +90,7 @@ struct PlayerOf {
 
 // An engine that plays into memory. With a format its output is like a shared device: the same for every track.
 struct Player : PlayerOf<srpss_audio::MemoryOutput> {
-    explicit Player(const srpss_audio::Format &fixed = {}) : PlayerOf(fixed) { }
+    explicit Player(const srpss_audio::Format &fixed = {}, bool alone = false) : PlayerOf(fixed, alone) { }
 
     void settle()
     {

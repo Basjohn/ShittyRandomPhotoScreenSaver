@@ -17,6 +17,9 @@ namespace {
 constexpr uint32_t kMostPackets = 1u << 23; // a day and a half of the shortest ones
 constexpr uint64_t kMostTable = 128u << 20; // bytes of one table
 constexpr uint64_t kMostSetup = 1u << 16;
+// Bytes that a number of ALAC fills at most: its longest code of 9 and 32 bits, the lowest bits, and a run of zeros behind it,
+// which may be none. Beside them a packet has some hundred bytes for each channel, and room for others' data.
+constexpr uint64_t kMostAlacNumber = 9, kAlacBeside = 65536;
 constexpr uint32_t kMostAacPacket = 8 * 6144 / 8; // bytes: the format gives each channel 6144 bits, and eight are the most we play
 
 class Mp4File final : public Container {
@@ -247,6 +250,8 @@ private:
         contents.setup.resize(size_t(setup.size()) - 4);
         if (reader_.read(setup.begin + 4, contents.setup.data(), contents.setup.size()) != contents.setup.size())
             return damaged("The description of the sound is damaged.");
+        const uint64_t numbers = uint64_t(be32(contents.setup.data())) * contents.setup[9]; // frames and channels
+        most_ = uint32_t(std::min<uint64_t>(numbers * kMostAlacNumber + kAlacBeside, UINT32_MAX));
         return {};
     }
 

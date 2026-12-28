@@ -663,7 +663,8 @@ Treatment Engine::treatment()
         equalizer_ = std::make_shared<const Equalizer>(curve_, format_.rate);
     if (!staging_ || staging_->room != wishes_.room || !fits(staging_->stream))
         staging_ = std::make_shared<const Staging>(wishes_.room, format_);
-    return { equalizer_, staging_->nothing() ? nullptr : staging_ };
+    output_.look(); // the wish for another device may have come just now
+    return { equalizer_, staging_->nothing() ? nullptr : staging_, output_.state().alone && render_.full() };
 }
 
 // The track that is heard and those behind it that are there and can use the same stream. The next one is opened when it

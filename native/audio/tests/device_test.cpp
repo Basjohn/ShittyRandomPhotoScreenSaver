@@ -307,7 +307,9 @@ TEST(a_device_used_alone_gets_every_number)
 
 TEST(a_device_that_cannot_be_had_alone_is_never_used_with_others)
 {
-    const Sound song = makeLoud(48000, 2, 16, 2 * kSecond);
+    Sound song = makeLoud(48000, 2, 16, 2 * kSecond);
+    for (int32_t &sample : song.samples)
+        sample /= 2; // within full scale between the samples too: else a shared device gets other numbers
     for (const Answer answer : { Answer::Busy, Answer::Barred, Answer::Unfit }) {
         const Case at("answer " + std::to_string(int(answer)));
         DevicePlayer player(computer());

@@ -7,6 +7,7 @@
 
 #include "../base/format.h"
 #include "speakers.h"
+#include "true_peak.h"
 #include "weighing.h"
 
 namespace srpss_audio {
@@ -18,26 +19,6 @@ using LoudnessCounts = std::array<uint32_t, 1000>;
 // The loudness of what was counted, of a song or of all songs of an album as if they were one, in LUFS. Nothing: none of it
 // is loud enough to have one.
 std::optional<double> loudnessOf(const LoudnessCounts &counts);
-
-// The highest value of a sound between its samples too, by ITU-R BS.1770, annex 2: at four times 48 kHz, or as near to that
-// as the rate goes.
-class TruePeak {
-public:
-    static constexpr int64_t kMostFed = 4096; // frames at once
-
-    void begin(uint32_t rate, uint32_t channels); // nothing but silence so far
-    void feed(const double *frames, int64_t count);
-    void finish(); // silence from here on
-    double highest(); // since the last time that somebody asked. Full scale is 1
-
-private:
-    static constexpr uint32_t kTaps = 24;
-
-    uint32_t channels_ = 0;
-    std::vector<float> weights_; // kTaps for every place between two samples
-    std::vector<float> lines_;   // channel after channel: the last kTaps - 1 frames, and room for those that come
-    float highest_ = 0.0f;
-};
 
 // Measures a whole song in one go: its loudness by ITU-R BS.1770 and EBU R 128, how high it goes, and how high its mixture
 // goes when it has more channels than a pair of speakers. All of it of every half second, too, for whoever wants to know where

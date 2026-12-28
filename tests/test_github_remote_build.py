@@ -1158,7 +1158,7 @@ def test_a_returned_run_is_verified_by_workflow_event_and_commit_and_its_unfille
 
 def test_a_workflow_builds_only_what_lies_on_a_branch_of_this_repository():
     """GitHub finds a commit of anybody's copy by its number here, too: asked before anything of the commit runs."""
-    owed = {"audio-module.yml", "native-module-linux.yml"}      # their text is a part of the stored builds' identity
+    owed = {"native-module-linux.yml"}      # its text is a part of the stored builds' identity
     asked = set()
     for path in sorted((Path(remote.__file__).resolve().parents[1] / ".github/workflows").glob("*.yml")):
         text = path.read_text(encoding="utf-8")
@@ -1167,4 +1167,11 @@ def test_a_workflow_builds_only_what_lies_on_a_branch_of_this_repository():
         if found:
             asked.add(path.name)
             assert found.start() < text.index("uses: actions/setup-python@") and found[0].count("\n") <= 1
-    assert asked == {"audio-search.yml", "linux-build.yml", "native-module.yml", "windows-build.yml"} and not asked & owed
+    text = (Path(remote.__file__).resolve().parents[1] / ".github/workflows/audio-module.yml").read_text(encoding="utf-8")
+    jobs = dict(re.findall(r"^  (\w+):\n(.*?)(?=^  \w+:\n|\Z)", text[text.index("\njobs:\n"):], re.MULTILINE | re.DOTALL))
+    waits = {name: re.findall(r"\w+", " ".join(re.findall(r"^    needs: (.*)", job, re.MULTILINE))) for name, job in jobs.items()}
+    assert "refs/heads" in jobs["asked"] and "actions/checkout@" not in jobs["asked"]
+    # A job whose own condition says when it runs does not wait for the others' success by itself.
+    assert {name for name in jobs if "asked" in waits[name]} == {"find", "parts", "apple_files"} and waits["finish"] == ["parts"]
+    assert "needs.asked.result == 'success'" in jobs["parts"]
+    assert asked == {"audio-module.yml", "audio-search.yml", "linux-build.yml", "native-module.yml", "windows-build.yml"} and not asked & owed
