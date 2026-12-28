@@ -275,11 +275,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   swap`, `image_change_frames_cheaper_than_in_frame`: medians of 5 and 10 frames jump between 0.7 and 3.7 ms with the
   card's clock (ABI 92 and 93 alike, 1 of 17 runs failed). Fix: more frames of each kind in turn. Owner: the next core
   builder.
-- [ ] **`shadow_map_check.py` fails on a soft edge since 22 Dec (found 26 Dec).** Round `through`,
-  `no_step_in_the_soft_edge`: the largest step from pixel to pixel is 0.062 where 0.06 is allowed. The core is not the
-  cause: the same build with the shadow's text of before `65c8caf98` (the levels read as a smooth curve) gives 0.045,
-  as ABI 84 did. Look at the edge first; then mend the text, or say why this step is right. Owner: whoever holds
-  Shadow Theatre.
 - [ ] **The Linux Dashboard's build must be told which build of the drawing core to take** (`native_run_id` in
       `linux-build.yml`), so Build Runner has one made each time, of the same source or not. For the audio core the same
       workflow finds the earlier green build of that source by itself. One way for both, with the next change to the
@@ -292,8 +287,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] <a id="documents"></a>**The documents have outgrown their readers.** The operator chose a read-only audit of
   every document but the historical records, then one area after the other: each rule kept in one place,
   finished history out. The audit is being carried out (27 Dec). Owner: the lead.
-- [ ] The small core changes of 24-26 Dec were merged without their closing gate: run the native core build, module,
-  host, timer, upscale-step and run-drawable test files on the current module, draw one frame of each mode and look.
 - [ ] `tools/ordinary_widget_resize_capture.py` shows a real window on the main screen and writes "OpenGL" into its
       ledger whatever drew: it takes a hidden host and records the backend in use. Until then only the lead runs it.
 
