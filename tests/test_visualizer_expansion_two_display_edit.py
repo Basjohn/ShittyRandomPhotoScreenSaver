@@ -169,7 +169,6 @@ class _Rig:
             _retired=False, authored_calls=[], published=[], settings_emits=[],
             _pause_state=PauseState(), _display_power_on=True,
         renewal_fades=SimpleNamespace(is_fading_out=False, is_revealing=False))      # running: Edit is admitted
-        host._visualizer_section = lambda: settings.get("widgets.spotify_visualizer")
         host._visualizer_setting = lambda key, default=None: settings.get(f"widgets.spotify_visualizer.{key}")
         host.layout_edit = LayoutEdit(host)
         host.layout_edit.rest_authored_layout = lambda: host.authored_calls.append(False)
@@ -177,7 +176,7 @@ class _Rig:
         host._refresh_all_quick_context_menus = lambda: [host._refresh_quick_context_menu(unit)
                                                          for unit in self.units]
         host.visualizer_edit_frame = SimpleNamespace(refresh=lambda *a, **k: None)
-        host._publish_expanded_overlays = lambda: host.published.append(1)
+        host.expanded_overlays = SimpleNamespace(publish=lambda: host.published.append(1))
         host.settings_requested = SimpleNamespace(emit=lambda: host.settings_emits.append(1))
         for name in self.MANAGER_ROUTES:
             setattr(host, name, getattr(DisplayManager, name).__get__(host))

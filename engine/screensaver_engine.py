@@ -2391,10 +2391,8 @@ class ScreensaverEngine(QObject):
                 # whose transition clock is stopped. The session's close presents the stored overlays itself (L2-b/L2-c:
                 # the Visualizer HUD group after the unpark), or rebuilds.
                 return
-            manager = self.display_manager
-            publish = getattr(manager, "apply_live_expanded_overlays", None)
-            if callable(publish):
-                publish(unless_unchanged=True)
+            if self.display_manager is not None:
+                self.display_manager.expanded_overlays.publish_if_changed()
     
     def _on_monitors_changed(self, new_count: int) -> None:
         """Handle monitor configuration change."""

@@ -1,7 +1,7 @@
 """L2-b, the REAL bodies of the display manager's live entries, over a real offscreen manager with two displays.
 
 The close-path tests fake the manager; these run `apply_live_card_chrome`,
-`apply_live_family_appearance`, `apply_live_hud_presentation` and `apply_live_expanded_overlays` as written. Two Quick units are built from the one offscreen screen (the suite's
+`apply_live_family_appearance`, `apply_live_hud_presentation` and `ExpandedOverlays.publish` as written. Two Quick units are built from the one offscreen screen (the suite's
 screen list is widened to two entries, the way the cutover tests build units); a widget is retired on one of them to
 get "bound on one display only". Values are moved from the canonical defaults, never pinned.
 """
@@ -232,7 +232,7 @@ def test_the_ordinary_completion_runs_the_shared_work_and_announces_to_a_takeove
     seen: list[str] = []
     monkeypatch.setattr(manager, "_refresh_all_quick_context_menus", lambda: seen.append("menus"))
     monkeypatch.setattr(manager.visualizer_edit_frame, "refresh", lambda: seen.append("envelope"))
-    monkeypatch.setattr(manager, "_announce_expanded_overlay_preset", lambda: seen.append("announce"))
+    monkeypatch.setattr(manager.expanded_overlays, "announce_preset", lambda: seen.append("announce"))
     manager._expanded_display_coordinator = SimpleNamespace(mode_activated=lambda: seen.append("mode_activated"))
     mode, _mine, _theirs = _two_modes()
     owner = _owner(mode, [])
@@ -248,7 +248,7 @@ def test_the_ordinary_completion_runs_the_shared_work_and_announces_to_a_takeove
 
 
 def test_the_overlays_apply_publishes_every_option_not_only_the_display_style(two_displays, settings_manager):
-    """`fullscreen_overlays` reaches the scene through `_publish_expanded_overlays`: the scene's overlay config equals
+    """`fullscreen_overlays` reaches the scene through `ExpandedOverlays.publish`: the scene's overlay config equals
     the one resolved from the store (what a takeover's creation publishes), and the owner hears the style too."""
     from widgets.spotify_visualizer.expanded_overlays import resolve_expanded_overlay_config
     manager = two_displays
@@ -261,7 +261,7 @@ def test_the_overlays_apply_publishes_every_option_not_only_the_display_style(tw
     settings_manager.set("widgets.spotify_visualizer.fullscreen_overlays.font_size", size + 6)
     scene = manager.displays[0].runtime.scene_controller
     before = dict(scene._visualizer_overlay_config)
-    manager.apply_live_expanded_overlays()
+    manager.expanded_overlays.publish()
     expected = resolve_expanded_overlay_config(settings_manager.get("widgets.spotify_visualizer"))
     assert dict(scene._visualizer_overlay_config) == dict(expected)
     assert dict(scene._visualizer_overlay_config) != before                   # the option, not only the style, moved
@@ -271,9 +271,9 @@ def test_the_overlays_apply_publishes_every_option_not_only_the_display_style(tw
 
 
 def test_the_routes_overlay_publish_runs_only_when_the_shared_slice_changed(two_displays, settings_manager):
-    """Settings proposal 2 step 3: ``apply_live_expanded_overlays(unless_unchanged=True)`` (the engine's settings route)
+    """Settings proposal 2 step 3: ``ExpandedOverlays.publish_if_changed`` (the engine's settings route)
     publishes nothing after a write that changed only a mode's own slice, and publishes after a write to what the
-    overlays read; without ``unless_unchanged`` (the Settings close, a takeover) it always publishes. Values are moved
+    overlays read; ``publish`` (the Settings close, a takeover) always does. Values are moved
     from whatever they hold."""
     from core.settings.stored_values import SlicedSection
 
@@ -283,10 +283,10 @@ def test_the_routes_overlay_publish_runs_only_when_the_shared_slice_changed(two_
         set_expanded_display_style=lambda _style: True)
     manager._quick_visualizer_unit = manager.displays[0]
     published: list = []
-    real = manager._publish_expanded_overlays
-    manager._publish_expanded_overlays = lambda: published.append(1) or real()
+    real = manager.expanded_overlays.publish
+    manager.expanded_overlays.publish = lambda: published.append(1) or real()
     try:
-        manager.apply_live_expanded_overlays()
+        manager.expanded_overlays.publish()
         assert published == [1]
 
         section = settings_manager.peek_store_key("widgets.spotify_visualizer")
@@ -294,15 +294,15 @@ def test_the_routes_overlay_publish_runs_only_when_the_shared_slice_changed(two_
         mode_key, value = next((key, value) for values in section.slices.values() if values is not section.slices["shared"]
                                for key, value in values.items() if type(value) is bool)
         settings_manager.set(f"widgets.spotify_visualizer.{mode_key}", not value)
-        manager.apply_live_expanded_overlays(unless_unchanged=True)
+        manager.expanded_overlays.publish_if_changed()
         assert published == [1], "a mode slice write published the overlays"
 
-        manager.apply_live_expanded_overlays()
+        manager.expanded_overlays.publish()
         assert published == [1, 1], "the unconditional publish was skipped"
 
         size = settings_manager.get("widgets.spotify_visualizer.fullscreen_overlays.font_size")
         settings_manager.set("widgets.spotify_visualizer.fullscreen_overlays.font_size", int(size) + 2)
-        manager.apply_live_expanded_overlays(unless_unchanged=True)
+        manager.expanded_overlays.publish_if_changed()
         assert published == [1, 1, 1], "an overlay write did not publish"
     finally:
         manager._quick_visualizer_owner = None

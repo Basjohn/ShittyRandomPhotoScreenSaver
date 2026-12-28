@@ -169,7 +169,7 @@ class LayoutEdit:
         manager.visualizer_edit_frame.refresh()
         takeover_edit_exited(manager, saved=saved)
         if fullscreen:
-            manager._publish_expanded_overlays()        # the committed value: what was saved, or what was before
+            manager.expanded_overlays.publish()        # the committed value: what was saved, or what was before
 
     def close_for(self, what: str) -> None:
         """A pause or the displays going off cancels an open Edit or gesture before the Visualizer parks (operator,

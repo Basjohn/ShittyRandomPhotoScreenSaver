@@ -57,7 +57,7 @@ def expected_cycle_mode(manager, before: str, mode_activation) -> tuple[str, boo
         return str(next_visualizer_mode_id(before, mode_activation)), False
     capable = getattr(getattr(coordinator, "_services", None), "mode_capable", None)
     if not callable(capable):
-        capable = manager._expanded_display_mode_capable
+        capable = manager.expanded_view.is_capable
     order = visualizer_mode_cycle_order(before, mode_activation)
     return str(next((mode for mode in order if capable(str(mode))), before)), True
 

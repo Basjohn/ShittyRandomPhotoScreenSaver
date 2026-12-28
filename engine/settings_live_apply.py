@@ -61,7 +61,7 @@ FAMILY = "family"                      # one family instance's own appearance le
 VISUALIZER_LOOK = "visualizer_look"    # the current mode's look: parked per edit, carried by the exit's renewal
 VISUALIZER_MODE = "visualizer_mode"    # L3-d: the exit's renewal brings a new Visualizer in the stored mode
 VISUALIZER_STORE_READ = "visualizer_store_read"   # L3-d: read from the store when used; nothing to present
-VISUALIZER_HUD = "visualizer_hud"      # the Fullscreen overlays, display style included (``_publish_expanded_overlays``)
+VISUALIZER_HUD = "visualizer_hud"      # the Fullscreen overlays, display style included (``ExpandedOverlays.publish``)
 HUD_INPUT = "hud_input"                # widget glow and halo
 HUD_DIMMING = "hud_dimming"            # dimming
 HUD_PIXEL_SHIFT = "hud_pixel_shift"    # L7-a: pixel shift (the auxiliary controller's, re-callable)
@@ -82,7 +82,7 @@ STACKING = "stacking"                  # L7-a: the ordinary cards' stacking swit
 TRANSITION_READ = "transition_read"    # L7-a: read from the store by every transition request; the next one runs it
 LAYOUT_SLOTS_READ = "layout_slots_read"   # L7-a: read from the store by the slot save and load actions when used
 #: L7-a: read by the Visualizer's admission (``construct``'s mode resolution and model, the takeover's readiness edge
-#: ``_expanded_display_ready``) and by the requests and menus of the owner it admits: a new owner carries it.
+#: ``ExpandedView.visualizer_ready``) and by the requests and menus of the owner it admits: a new owner carries it.
 VISUALIZER_ADMISSION_READ = "visualizer_admission_read"
 NEXT_START = "next_start"              # L7-a: read once at the process's or the engine's start (``NEXT_START_KEYS``)
 
@@ -695,7 +695,7 @@ def apply_live_appearance(manager: Any, plan: LiveApplyPlan, resume: Callable[[]
             manager.finish_live_presence(admitted)
         if plan.groups & {VISUALIZER_HUD, THEME}:
             stage = "visualizer hud"
-            manager.apply_live_expanded_overlays()
+            manager.expanded_overlays.publish()
         if plan.groups & {HUD_INPUT, HUD_DIMMING, HUD_PIXEL_SHIFT, HUD_PAUSE_LOOK, THEME}:
             stage = "hud presentation"
             manager.apply_live_hud_presentation(refresh_menus=HUD_DIMMING in plan.groups)

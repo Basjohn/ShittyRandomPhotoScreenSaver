@@ -30,6 +30,8 @@ from engine.edit_state import (
     takeover_coordinator,
     visualizer_waking,
 )
+from engine.expanded_overlays import ExpandedOverlays
+from engine.expanded_view import ExpandedView
 from engine.hover_edit_glyphs import HoverEditGlyphs
 from engine.image_batch import ImageBatch
 from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews
@@ -80,11 +82,6 @@ from rendering.quick.transitions.request_resolution import RandomTransitionSelec
 logger = get_logger(__name__)
 
 
-# ---------------------------------------------------------------- Expanded Visualizer (plan 01 M2) helpers
-# Module functions over the manager's one optional coordinator, so the routes that consult it read nothing that a
-# manager without one (none created yet, or a partially built stand-in) lacks.
-
-
 def _pause_menu_row(manager: Any) -> tuple[bool, bool]:
     """The menu's Pause row: whether it does anything (P's own refusals: not while the Settings session or the
     Screensaver over the Dashboard holds the pause, nor in Edit, whose draft a pause would discard), and whether it
@@ -94,22 +91,6 @@ def _pause_menu_row(manager: Any) -> tuple[bool, bool]:
                  and not getattr(getattr(manager, "_quick_custom_layout_owner", None), "is_editing", False))
     resumes = available and manager._paused_click_resumes()
     return resumes or available and not manager._pause_state.paused, resumes
-
-
-def _publish_expand_glyph(unit: Any, available: bool, expanded: bool, *,
-                          sides: tuple[bool, bool] = (False, False)) -> None:
-    """``sides`` (plan 1B.12, relative form): whether a display lies to the left and to the right of ``unit``'s
-    display (``core.display_neighbours``), so the card offers the diagonal glyphs beside its own display's glyph."""
-    setter = getattr(unit.runtime.scene_controller, "set_visualizer_expand_glyph", None)
-    if callable(setter):
-        setter(available, expanded, sides=(bool(sides[0]), bool(sides[1])))
-
-
-def _cover_ordinary_widgets(unit: Any, covered: bool, fade_s: float) -> None:
-    """The expanded display's ordinary widgets fade out (and back in): a visual policy on its scene (plan 01 M3)."""
-    setter = getattr(unit.runtime.scene_controller, "set_ordinary_widgets_covered", None)
-    if callable(setter):
-        setter(covered, fade_s=fade_s)
 
 
 class DisplayManager(QObject):
@@ -162,9 +143,6 @@ class DisplayManager(QObject):
     _pause_state = PauseState()
     # An open Settings session's display windows out of the topmost band (set_settings_session_lowered, R-279).
     _settings_session_lowered = False
-    # The stored Visualizer section's shared slice the overlays were last published from (``_publish_expanded_overlays``;
-    # settings proposal 2 step 3): every input they publish lives there.
-    _published_overlay_inputs: Any = None
     _renewal_fades: RenewalFades | None = None      # the fades around a renewal (``renewal_fades``)
     # The stored widgets (frozen) the displays still show while a layout load's write waits to reach them; None: they
     # show the store (``engine.layout_load``).
@@ -233,7 +211,6 @@ class DisplayManager(QObject):
         self._display_power_on = True
         self._display_power_generation = 0
         self._quick_visualizer_unit: QuickDisplayUnit | None = None
-        self._quick_visualizer_media_model: Any | None = None
         self.visualizer_admission = VisualizerAdmission(self)
         self._quick_custom_layout_owner = QuickCustomLayoutOwner(
             settings_manager=settings_manager,
@@ -265,6 +242,7 @@ class DisplayManager(QObject):
         self.visualizer_next_steps = VisualizerNextSteps(self)
         self.visualizer_edit_frame = VisualizerEditFrame(self)
         self.layout_edit = LayoutEdit(self)
+        self.expanded_view, self.expanded_overlays = ExpandedView(self), ExpandedOverlays(self)
         self.hover_edit_glyphs = HoverEditGlyphs(self)
         # Plan 1D.12 C: the Visualizer modes whose 3D control hint has played. The engine hands each generation its
         # session's one set (set_control_hint_memory); this default serves a manager used alone.
@@ -570,31 +548,6 @@ class DisplayManager(QObject):
 
         self._refresh_all_quick_context_menus()
 
-    def apply_live_expanded_overlays(self, *, unless_unchanged: bool = False) -> None:
-        """Publish the stored ``fullscreen_overlays`` to the scene (every option, the active preset's name, the media
-        model), which includes the display style refresh: the one route a fresh bind's takeover creation also uses.
-
-        ``unless_unchanged`` (the engine's settings route, settings proposal 2 step 3): nothing when the stored section's
-        shared slice is the very object the last publish read, so a write that changed only a mode's own slice (an orbit
-        save, a look edit) publishes nothing. The store keeps a slice's identity while nothing in it changes."""
-
-        if unless_unchanged:
-            inputs = self._overlay_inputs()
-            if inputs is not None and inputs is self._published_overlay_inputs:
-                return
-        self._publish_expanded_overlays()
-
-    def _overlay_inputs(self) -> Any:
-        """The stored Visualizer section's shared slice, which holds every input the overlays publish (their options,
-        the mode, its preset index, the preset references); None when the store cannot say."""
-
-        from core.settings.sliced_roots import SHARED_SLICE
-
-        peek = getattr(self.settings_manager, "peek_store_key", None)
-        section = peek("widgets.spotify_visualizer") if callable(peek) else None
-        slices = getattr(section, "slices", None)
-        return slices.get(SHARED_SLICE) if isinstance(slices, Mapping) else None
-
     def _reconcile_live_families(self) -> None:
         """A renewal's families (``renew_live_presentation``): on every live display, every bound instance
         is retired through the presenter's Edit-disable route and every instance the snapshot admits there
@@ -660,7 +613,7 @@ class DisplayManager(QObject):
         from engine.settings_live_apply import VISUALIZER_PRESENCE
 
         if VISUALIZER_PRESENCE in admitted:
-            self._expanded_display_ready()
+            self.expanded_view.visualizer_ready()
         self.renewal_fades.start_reveal()
 
     @property
@@ -1125,34 +1078,34 @@ class DisplayManager(QObject):
         runtime.scene_controller.visualizer_expand_requested.connect(
             lambda expand: live_unit_route(
                 lambda display, value: self._route_quick_visualizer_input(
-                    display, self._route_quick_visualizer_expand_glyph, display, value),
+                    display, self.expanded_view.press_glyph, display, value),
                 bool(expand),
             )
         )
         runtime.scene_controller.visualizer_expand_to_side_requested.connect(
             lambda side: live_unit_route(
                 lambda display, value: self._route_quick_visualizer_input(
-                    display, self._route_quick_visualizer_expand_to_side, display, value),
+                    display, self.expanded_view.press_side, display, value),
                 int(side),
             )
         )
         runtime.visualizer_expand_toggle_requested.connect(
             lambda: live_unit_route(
                 lambda display: self._route_quick_visualizer_input(
-                    display, self._toggle_quick_visualizer_expansion_from_key, display),
+                    display, self.expanded_view.press_key, display),
             )
         )
         runtime.scene_controller.visualizer_overlay_transport_requested.connect(
             lambda key: live_unit_route(
                 lambda display, value: self._route_quick_visualizer_input(
-                    display, self._route_expanded_overlay_transport, display, value),
+                    display, self.expanded_overlays.press_media_control, display, value),
                 str(key),
             )
         )
         runtime.scene_controller.visualizer_overlay_seek_requested.connect(
             lambda fraction: live_unit_route(
                 lambda display, value: self._route_quick_visualizer_input(
-                    display, self._route_expanded_overlay_seek, display, value),
+                    display, self.expanded_overlays.seek, display, value),
                 float(fraction),
             )
         )
@@ -1198,7 +1151,7 @@ class DisplayManager(QObject):
             raise TypeError("CUSTOM live config commit requires a mapping")
         self._widgets_config_snapshot = deepcopy(dict(widgets))
         if self._quick_visualizer_unit is not None:         # the Save may have closed the Media card it showed
-            self._bind_now_playing_media(self._quick_visualizer_unit)
+            self.expanded_overlays.bind_media(self._quick_visualizer_unit)
 
     def _request_custom_layout_runtime_reload(self, request_kind: str, *, shown: Any = None) -> None:
         """Publish one manager-identity-fenced runtime layout reload request. ``shown``: the stored widgets before the
@@ -1824,55 +1777,6 @@ class DisplayManager(QObject):
         logger.info("Created %d Quick display units" % len(self.displays))
         return len(self.displays)
 
-    # ------------------------------------------------------------- Expanded Visualizer (plan 01 M2)
-
-    def _expanded_display(self, *, create: bool) -> Any | None:
-        coordinator = takeover_coordinator(self)
-        if coordinator is not None or not create or self._retired:
-            return coordinator
-        from widgets.spotify_visualizer.expanded_display_coordinator import (
-            ExpandedDisplayCoordinator,
-            ExpandedDisplayServices,
-        )
-
-        manager_ref = weakref.ref(self)
-
-        def _call(name: str, *args: Any, default: Any = None) -> Any:
-            live = manager_ref()
-            return default if live is None else getattr(live, name)(*args)
-
-        def _end_fullscreen_edit() -> None:
-            live = manager_ref()
-            if live is not None:
-                live.layout_edit.end_fullscreen()
-
-        coordinator = ExpandedDisplayCoordinator(ExpandedDisplayServices(
-            admitted_owner=lambda: getattr(manager_ref(), "_quick_visualizer_owner", None),
-            admitted_unit=lambda: getattr(manager_ref(), "_quick_visualizer_unit", None),
-            requested=lambda: bool(_call("_expanded_display_requested", default=False)),
-            persist_requested=lambda value: _call("_persist_expanded_display_requested", value),
-            mode_capable=lambda mode_id: bool(_call("_expanded_display_mode_capable", mode_id, default=False)),
-            edit_active=lambda: bool(_call("_quick_custom_layout_session_active", default=False)),
-            publish_glyph=lambda unit, available, expanded: _publish_expand_glyph(
-                unit, available, expanded,
-                sides=_call("_expand_glyph_sides", unit, default=(False, False))),
-            cover_widgets=_cover_ordinary_widgets,
-            end_fullscreen_edit=_end_fullscreen_edit,
-            move_to_display=lambda display: bool(_call("_move_quick_visualizer_to_display", display, default=False)),
-            display_unit=lambda display: _call("_quick_unit_for_display", display, default=None),
-        ))
-        self._expanded_display_coordinator = coordinator
-        # The full-display overlays' inputs exist only where a takeover can draw them (M3b).
-        self._publish_expanded_overlays()
-        return coordinator
-
-    def _visualizer_section(self) -> Mapping[str, Any]:
-        settings = self.settings_manager
-        section = settings.get("widgets.spotify_visualizer") if settings is not None else None
-        if not isinstance(section, Mapping):
-            section = self._widgets_config_snapshot.get("spotify_visualizer", {})
-        return section if isinstance(section, Mapping) else {}
-
     def _visualizer_setting(self, key: str, default: Any = None) -> Any:
         """One key of the Visualizer section: the stored, read-only value itself (proposal 3).
 
@@ -1887,273 +1791,9 @@ class DisplayManager(QObject):
             value = snapshot.get(key, default) if isinstance(snapshot, Mapping) else default
         return value
 
-    def _expanded_display_mode_capable(self, mode_id: object) -> bool:
-        from core.settings.visualizer_mode_registry import resolve_expanded_display_capable
-
-        return bool(resolve_expanded_display_capable(mode_id, self._visualizer_setting("mode_activation")))
-
-    def _expanded_display_requested(self) -> bool:
-        from core.settings.models import normalize_expanded_display_requested
-
-        return normalize_expanded_display_requested(self._visualizer_setting("expanded_display_requested", False))
-
-    def _persist_expanded_display_requested(self, requested: bool) -> None:
-        """The intent's one narrow canonical write (only the reducer asks for it)."""
-
-        settings = self.settings_manager
-        if settings is None:
-            return
-        settings.set("widgets.spotify_visualizer.expanded_display_requested", bool(requested))
-        settings.save()
-        section = self._widgets_config_snapshot.get("spotify_visualizer")
-        if isinstance(section, dict):
-            section["expanded_display_requested"] = bool(requested)
-        logger.info("[EXPANDED_VIS] Persisted expanded_display_requested=%s", bool(requested))
-
     def _live_quick_units(self) -> tuple[QuickDisplayUnit, ...]:
         return tuple(display for display in self.displays
                      if isinstance(display, QuickDisplayUnit) and not display.is_retired)
-
-    def _expand_glyph_neighbours(self, unit: Any) -> tuple[QuickDisplayUnit | None, QuickDisplayUnit | None]:
-        """The live displays to the left and to the right of ``unit``'s display (plan 1B.12, relative form).
-
-        The one place the card's side glyphs are resolved to displays, both for what the row offers and for a press:
-        ``core.display_neighbours`` over the virtual-desktop geometry each unit carries (``display_identity``),
-        never the display index (which only breaks an exact tie)."""
-        from core.display_neighbours import side_neighbours
-
-        def rect(live: Any) -> tuple[float, float, float, float] | None:
-            try:
-                x, y, width, height = live.runtime.display_identity.geometry
-                return float(x), float(y), float(width), float(height)
-            except Exception:
-                return None
-
-        source = rect(unit) if unit is not None else None
-        if source is None:
-            return None, None
-        others = {int(live.screen_index): live for live in self._live_quick_units() if live is not unit}
-        left, right = side_neighbours(source, {index: rect(live) for index, live in others.items()})
-        return others.get(left), others.get(right)
-
-    def _expand_glyph_sides(self, unit: Any) -> tuple[bool, bool]:
-        """Whether the card on ``unit`` offers the up-left and the up-right glyph (a display on that side)."""
-        left, right = self._expand_glyph_neighbours(unit)
-        return left is not None, right is not None
-
-    def _route_quick_visualizer_expand_to_side(self, unit: QuickDisplayUnit, side: int) -> bool:
-        """A side glyph on ``unit`` (the card's): full display on the display to the left (-1) or right (+1).
-
-        The relative choice is resolved to a display here, at the press, through the same neighbour rule the row was
-        published with; the request is then "expand on display N" at the takeover owner (one transfer transaction:
-        a collapsed view moves, then expands there; an expanded view moves expanded). Refused like the glyph (no
-        admission, a menu open, no display on that side any more)."""
-        if unit is not self._quick_visualizer_unit or unit.is_retired or int(side) not in (-1, 1):
-            return False
-        state = unit.runtime.input_controller.input_state
-        if not state.admission_open or state.context_menu_active:
-            return False
-        left, right = self._expand_glyph_neighbours(unit)
-        target = left if int(side) < 0 else right
-        coordinator = takeover_coordinator(self)
-        if coordinator is None or target is None:
-            return False
-        return coordinator.expand_on_display(unit, target)
-
-    def _quick_unit_for_display(self, display: str) -> QuickDisplayUnit | None:
-        """The live unit a takeover event's display key names (the move's target, 1C.2)."""
-        from widgets.spotify_visualizer.expanded_display_coordinator import display_key
-
-        return next((live for live in self._live_quick_units() if display_key(live) == display), None)
-
-    def _move_quick_visualizer_to_display(self, display: str) -> bool:
-        """Retarget the takeover through the shared retained transfer without committing ordinary geometry."""
-        target = self._quick_unit_for_display(display)
-        if target is None:
-            return False
-        moved = self._quick_custom_layout_owner.transfer_visualizer_presentation_to(target)
-        if moved:
-            self._refresh_all_quick_context_menus()
-        return moved
-
-    def _quick_custom_layout_session_active(self) -> bool:
-        layout = getattr(self, "_quick_custom_layout_owner", None)
-        return bool(layout is not None and layout.is_active)
-
-    def _expanded_display_ready(self) -> None:
-        owner = self._quick_visualizer_owner
-        if owner is None or owner.is_retired:
-            return
-        coordinator = takeover_coordinator(self)
-        if coordinator is None:
-            if not (self._expanded_display_mode_capable(owner.controller.mode_id)
-                    or self._expanded_display_requested()):
-                return
-            coordinator = self._expanded_display(create=True)
-            if coordinator is None:
-                return
-        else:
-            # A re-admitted owner (possibly on another unit): its scene gets the overlays' inputs before any restore.
-            self._publish_expanded_overlays()
-        coordinator.generation_ready()
-
-    # ----------------------------------------------------- Expanded Visualizer overlays (plan 01 §G, M3b)
-
-    def _publish_expanded_overlays(self) -> None:
-        """Project the full-display overlays' inputs onto the admitted unit's scene: their options (Settings'
-        ``fullscreen_overlays``), the active preset's name (no reveal) and the Media card Now Playing shows. Called
-        where a takeover can draw them (the coordinator's creation, a re-admission, a transfer); the scene keeps them
-        for its Visualizer card, whose overlay Loader stays inactive until the card is drawn display-wide."""
-
-        unit = self._quick_visualizer_unit
-        if unit is None or unit.is_retired:
-            return
-        from widgets.spotify_visualizer.expanded_overlays import (
-            resolve_active_preset_display_name,
-            resolve_expanded_overlay_config,
-        )
-
-        self._published_overlay_inputs = self._overlay_inputs()
-        scene = unit.runtime.scene_controller
-        self.refresh_expanded_display_style()
-        configure = getattr(scene, "set_visualizer_expanded_overlay_config", None)
-        if callable(configure):
-            # Only the key the options are resolved from: the engine's settings route runs this on a write that changed
-            # the section's shared slice, where a copy of the whole section cost ~5-14 ms of GUI time per preset click.
-            configure(resolve_expanded_overlay_config(
-                {"fullscreen_overlays": self._visualizer_setting("fullscreen_overlays")}))
-        announce = getattr(scene, "announce_visualizer_preset", None)
-        if callable(announce):
-            announce(resolve_active_preset_display_name(self._active_preset_name_inputs()), reveal=False)
-        self._publish_expanded_overlay_media(self._quick_visualizer_media_model)
-        self._publish_expanded_overlay_stats()
-
-    def refresh_expanded_display_style(self) -> bool:
-        """Hand the admitted Visualizer owner the stored display style (1D.2, ``fullscreen_overlays.display_style``).
-
-        Called where the overlays' inputs are published (a takeover's creation, a re-admission, a transfer, a
-        Fullscreen Edit Save) and on a live settings change (the engine's ``settings.changed`` route). The owner keeps
-        it, retargets an expanded card in place with a fade-through, and changes nothing when it is the same; a
-        collapsed card takes it at its next expansion. True when the owner's style changed.
-        """
-
-        owner = self._quick_visualizer_owner
-        if owner is None or owner.is_retired or self._retired:
-            return False
-        setter = getattr(owner, "set_expanded_display_style", None)
-        if not callable(setter):
-            return False
-        from core.settings.fullscreen_overlays import resolve_display_style
-
-        return bool(setter(resolve_display_style(self._visualizer_setting("fullscreen_overlays"))))
-
-    def _publish_expanded_overlay_media(self, model: Any) -> None:
-        unit = self._quick_visualizer_unit
-        if unit is None or unit.is_retired:
-            return
-        setter = getattr(unit.runtime.scene_controller, "set_visualizer_overlay_media_model", None)
-        if callable(setter):
-            setter(model)
-
-    def _publish_expanded_overlay_stats(self) -> None:
-        """The System Stats card whose rows stand over the full display: the card's own model, with the widget and its
-        "Show Over Fullscreen Visualizer" on, else none. Never a second reader."""
-
-        unit = self._quick_visualizer_unit
-        if unit is None or unit.is_retired:
-            return
-        setter = getattr(unit.runtime.scene_controller, "set_visualizer_overlay_stats_model", None)
-        if not callable(setter):
-            return
-        from core.settings.fullscreen_overlays import system_stats_overlay_wanted
-
-        settings = self.settings_manager
-        section = settings.get("widgets.system_stats") if settings is not None else None
-        if not isinstance(section, Mapping):
-            section = self._widgets_config_snapshot.get("system_stats")
-        setter(self._card_model("system_stats", unit) if system_stats_overlay_wanted(section) else None)
-
-    def _announce_expanded_overlay_preset(self) -> None:
-        """A preset (or mode) activation completed: the preset toast shows the new preset's name."""
-
-        unit = self._quick_visualizer_unit
-        if unit is None or unit.is_retired:
-            return
-        announce = getattr(unit.runtime.scene_controller, "announce_visualizer_preset", None)
-        if not callable(announce):
-            return
-        from widgets.spotify_visualizer.expanded_overlays import resolve_active_preset_display_name
-
-        announce(resolve_active_preset_display_name(self._active_preset_name_inputs()), reveal=True)
-
-    def _active_preset_name_inputs(self) -> dict[str, Any]:
-        """Only the keys the playing preset's name is resolved from (mode, its preset index, the stored references),
-        not a copy of the whole section (~8.5 ms a read on a real profile, audit G6 item 1)."""
-
-        from widgets.spotify_visualizer.expanded_overlays import active_preset_display_name_keys
-
-        mode = self._visualizer_setting("mode")
-        section: dict[str, Any] = {}
-        for key in active_preset_display_name_keys(mode):
-            value = mode if key == "mode" else self._visualizer_setting(key)
-            if value is not None:
-                section[key] = value
-        return section
-
-    def _route_expanded_overlay_transport(self, unit: QuickDisplayUnit, key: str) -> bool:
-        """A Media Controls press on the full-display Now Playing: the Media card's own transport owner, through the
-        one route keyboard shortcuts take (never a second controller, never fanned out)."""
-
-        if unit is not self._quick_visualizer_unit or unit.is_retired:
-            return False
-        if str(key) not in {"previous", "play", "next"}:
-            return False
-        state = unit.runtime.input_controller.input_state
-        if not state.admission_open or state.context_menu_active:
-            return False
-        return self._route_quick_media_transport(unit, str(key))
-
-    def _route_expanded_overlay_seek(self, unit: QuickDisplayUnit, fraction: float) -> bool:
-        """A seek on the full-display Now Playing's seek bar (plan 1B.7g): the Media card's own seek owner, with the
-        Media Controls' admission and owner order (never a second controller, never fanned out)."""
-
-        if unit is not self._quick_visualizer_unit or unit.is_retired or self._retired:
-            return False
-        state = unit.runtime.input_controller.input_state
-        if not state.admission_open or state.context_menu_active:
-            return False
-        for candidate in (unit, *(other for other in self.displays if other is not unit)):
-            if not candidate.is_retired and candidate.request_media_seek(float(fraction)):
-                return True
-        return False
-
-    def _route_quick_visualizer_expand_glyph(self, unit: QuickDisplayUnit, expand: bool) -> bool:
-        if unit is not self._quick_visualizer_unit or unit.is_retired:
-            return False
-        state = unit.runtime.input_controller.input_state
-        if not state.admission_open or state.context_menu_active:
-            return False
-        coordinator = takeover_coordinator(self)
-        return False if coordinator is None else coordinator.glyph_pressed(unit, bool(expand))
-
-    def _toggle_quick_visualizer_expansion_from_key(self, source: QuickDisplayUnit) -> bool:
-        """The V key, pressed on ``source``: exactly a press of the Visualizer's expand/collapse glyph.
-
-        The press goes in the direction the glyph shows and through the glyph's own route, so every rule of the glyph
-        holds (a capable mode, the Visualizer's own display, no context menu, Edit or closed input, the takeover's
-        fences and its persisted intent). Where the glyph is not offered the press is refused as the glyph's would be.
-        """
-
-        if self._retired or source.is_retired:
-            return False
-        state = source.runtime.input_controller.input_state
-        if not state.admission_open or state.context_menu_active:
-            return False
-        unit = self._quick_visualizer_unit
-        if unit is None or unit.is_retired:
-            return False
-        _available, expanded = unit.runtime.scene_controller.visualizer_expand_glyph
-        return self._route_quick_visualizer_expand_glyph(unit, not bool(expanded))
 
     def _request_quick_app_volume_step_from_visualizer(self, direction: int) -> bool:
         """Route Visualizer wheel input through an already-admitted Media owner.
@@ -2182,63 +1822,6 @@ class DisplayManager(QObject):
             if unit.request_app_volume_step(step):
                 return True
         return False
-
-    def _resolve_quick_visualizer_media_model(
-        self,
-        preferred_unit: QuickDisplayUnit,
-    ) -> Any | None:
-        """Resolve one retained Media model without requiring local presentation.
-
-        Same-display Media remains preferred so ordinary/non-CUSTOM and ``ALL``
-        routes retain their existing identity.  A CUSTOM Visualizer may live on
-        another display, so the remaining active units are then searched in
-        their stable manager order.  This only discovers an already-admitted
-        presentation; it never constructs or mirrors a Media card.
-        """
-
-        return self._card_model("media", preferred_unit)
-
-    def _card_model(self, widget_id: str, preferred_unit: QuickDisplayUnit) -> Any | None:
-        """The model of ``widget_id``'s admitted card: the preferred unit's, else the first other display's."""
-
-        units = [preferred_unit]
-        units.extend(
-            unit for unit in self.displays if unit is not preferred_unit
-        )
-        for unit in units:
-            presentation = unit.presenter.presentation_for_widget_id(widget_id)
-            if presentation is None:
-                continue
-            model = getattr(presentation, "model", None)
-            if model is None:
-                raise RuntimeError(f"Quick {widget_id} presentation has no model authority")
-            return model
-        return None
-
-    def _bind_now_playing_media(self, unit: QuickDisplayUnit) -> None:
-        """The Media card whose state the full-display Now Playing on *unit* shows; without a card it shows nothing.
-        Whether music plays the Visualizer hears itself (``follow_playback``)."""
-
-        if takeover_coordinator(self) is not None:
-            self._publish_expanded_overlay_stats()      # that card comes and goes at the same edges
-        model = self._resolve_quick_visualizer_media_model(unit)
-        if model is None:
-            self._release_now_playing_media()
-            return
-        self._quick_visualizer_media_model = model
-        if takeover_coordinator(self) is not None:
-            self._publish_expanded_overlay_media(model)
-
-    def _release_now_playing_media(self) -> None:
-        """Take the Media card off the full-display Now Playing."""
-
-        if self._quick_visualizer_media_model is not None:
-            unit = self._quick_visualizer_unit
-            setter = getattr(getattr(getattr(unit, "runtime", None), "scene_controller", None),
-                             "set_visualizer_overlay_media_model", None)
-            if callable(setter) and not bool(getattr(unit, "is_retired", True)):
-                setter(None)
-        self._quick_visualizer_media_model = None
 
     def _quick_ordinary_family_adapters(self):
         """This generation's family adapters. A card says what was asked of it; what follows is the manager's, and only
@@ -2375,7 +1958,7 @@ class DisplayManager(QObject):
                 exc_info=True,
             )
             try:
-                self._release_now_playing_media()
+                self.expanded_overlays.release_media()
                 self._begin_quick_unit_retirement(display)
             except Exception:
                 logger.error(
@@ -2387,7 +1970,7 @@ class DisplayManager(QObject):
                 if display in self.displays:
                     self.displays.remove(display)
                 if self._quick_visualizer_unit is not None:         # on another display, which goes on
-                    self._bind_now_playing_media(self._quick_visualizer_unit)
+                    self.expanded_overlays.bind_media(self._quick_visualizer_unit)
             if startup_generation is not None and startup_generation == self._display_startup_generation:
                 expected = self._display_startup_ready_expected
                 was_pending = id(display) in expected
@@ -2847,7 +2430,7 @@ class DisplayManager(QObject):
         failed_units: list[QuickDisplayUnit] = []
         cleanup_errors: list[str] = []
         self._quick_custom_layout_owner.retire()
-        self._release_now_playing_media()
+        self.expanded_overlays.release_media()
         for unit in tuple(self.displays):
             screen_index = int(unit.screen_index)
             try:

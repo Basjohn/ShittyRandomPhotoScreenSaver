@@ -503,7 +503,7 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
         media_presentation = chosen.presenter.presentation_for_widget_id("media")
         assert media_presentation is not None
         media_model = media_presentation.model
-        assert manager._quick_visualizer_media_model is media_model
+        assert manager.expanded_overlays.media_model is media_model
         assert engine.playback[-1] is False
         owner.set_playing(True)             # who tells it: tests/test_visualizer_hears_media.py
         assert engine.playback[-1] is True

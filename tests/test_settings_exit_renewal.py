@@ -182,7 +182,6 @@ def _paused(m):
 
 def _held_reveal(m):
     """The exit reveal at its real hold and length (the start-up's), paused as it starts so the test steps it."""
-    from engine import display_manager as dm
     from rendering.quick.startup_reveal import QUICK_STARTUP_REVEAL_DELAY_MS, QUICK_STARTUP_REVEAL_DURATION_MS
 
     settings_exit_lengths(m.monkeypatch, hold_ms=QUICK_STARTUP_REVEAL_DELAY_MS)
@@ -232,7 +231,6 @@ LIFT_MS = renewal_fades.SETTINGS_EXIT.paused_lift_ms          # the product's, r
 
 def _held_fade_out(m):
     """The close's fade-out of the old layer at its real length, paused as it starts so the test steps it."""
-    from engine import display_manager as dm
 
     settings_exit_lengths(m.monkeypatch, fade_out_ms=FADE_OUT_MS)
     real = RenewalFades.start_fade_out
@@ -277,7 +275,6 @@ def test_the_old_layer_fades_out_behind_the_held_dim_before_anything_is_renewed(
 
 
 def test_negative_control_without_the_fade_out_the_old_layer_drops_in_one_step(frig):
-    from engine.display_manager import DisplayManager
 
     m = frig
     _startup_revealed(m)
@@ -336,7 +333,6 @@ def test_a_running_fade_out_ends_with_the_managers_cleanup(frig):
 
 
 def test_the_renewed_widgets_are_admitted_behind_the_closed_gate(frig):
-    from engine.display_manager import DisplayManager
 
     m = frig
     _startup_revealed(m)
@@ -346,7 +342,6 @@ def test_the_renewed_widgets_are_admitted_behind_the_closed_gate(frig):
 
 
 def test_negative_control_without_the_gate_close_the_renewed_widgets_show_at_once(frig):
-    from engine.display_manager import DisplayManager
 
     m = frig
     _startup_revealed(m)
@@ -362,7 +357,6 @@ def test_the_exit_reveal_holds_opens_every_gate_behind_paused_then_lifts_paused(
     """Operator, 7 Dec: "the PAUSED+DIM should ideally last until the refade in is complete behind it". The hold, then
     one scalar opens every gate while PAUSED and the dim stay at full; only then does PAUSED lift. The one-scalar reveal
     this replaced lifted PAUSED with the gates (its test asserted gate + PAUSED = 1 half way)."""
-    from engine import display_manager as dm
 
     m = frig
     _startup_revealed(m)
@@ -391,7 +385,6 @@ def test_the_exit_reveal_holds_opens_every_gate_behind_paused_then_lifts_paused(
 
 
 def test_a_session_reopened_while_paused_lifts_brings_paused_back_from_where_it_stands(frig):
-    from engine import display_manager as dm
 
     m = frig
     _startup_revealed(m)
@@ -426,7 +419,6 @@ def test_a_manager_retired_while_the_gates_open_still_runs_the_reveals_callbacks
 
 
 def test_a_session_reopened_during_the_exit_reveal_opens_the_gates_and_brings_paused_back(frig):
-    from engine import display_manager as dm
 
     m = frig
     _startup_revealed(m)
@@ -588,7 +580,6 @@ def test_negative_control_without_the_cleanups_cancel_the_refused_renewals_revea
         frig, thread_manager, qtbot):
     """The cleanup's cancel is what ends the refused renewal's pending reveal (the teardown's ``retire_runtime``, run
     right after it, adds the retired fence)."""
-    from engine.display_manager import DisplayManager
 
     m = frig
     _startup_revealed(m)
@@ -762,7 +753,6 @@ def test_negative_control_without_the_clear_the_renewed_bridge_binds_under_the_r
 def _expanded_start(m, monkeypatch):
     """The stand-in owner admitted and expanded display-wide through the real takeover coordinator."""
     import widgets.spotify_visualizer.quick_display_visualizer_owner as owner_module
-    from engine import display_manager as dm
 
     def set_expanded_display(self, expanded, *, animate=False, on_complete=None, **_k):
         self.expanded_display = bool(expanded)
@@ -775,13 +765,13 @@ def _expanded_start(m, monkeypatch):
     monkeypatch.setattr(owner_class, "expanded_display", False, raising=False)
     monkeypatch.setattr(owner_class, "expanded_display_transition_active", False, raising=False)
     monkeypatch.setattr(owner_class, "set_expanded_display", set_expanded_display, raising=False)
-    manager_class = type(m.manager)
+    view_class = type(m.manager.expanded_view)
     capable = {"value": True}
-    monkeypatch.setattr(manager_class, "_expanded_display_mode_capable", lambda self, _mode: capable["value"])
-    monkeypatch.setattr(manager_class, "_expanded_display_requested", lambda self: True)
-    monkeypatch.setattr(manager_class, "_persist_expanded_display_requested", lambda self, _value: None)
-    monkeypatch.setattr(manager_class, "_publish_expanded_overlays", lambda self: None)
-    monkeypatch.setattr(dm, "_publish_expand_glyph", lambda *a, **k: None)
+    monkeypatch.setattr(view_class, "is_capable", lambda self, _mode: capable["value"])
+    monkeypatch.setattr(view_class, "is_wanted", lambda self: True)
+    monkeypatch.setattr(view_class, "_store_wanted", lambda self, _value: None)
+    monkeypatch.setattr(type(m.manager.expanded_overlays), "publish", lambda self: None)
+    monkeypatch.setattr(view_class, "_show_glyph", lambda *a: None)
     _admit_at_start(m)                                   # its admission evaluates the takeover's intent: restored
     coordinator = m.manager._expanded_display_coordinator
     unit = m.manager._quick_visualizer_unit
@@ -844,7 +834,6 @@ def test_a_display_the_takeover_releases_uncovers_behind_the_gate_and_comes_back
 
 
 def test_negative_control_without_the_gate_close_the_takeovers_uncover_fades_old_widgets_in(vrig, monkeypatch):
-    from engine.display_manager import DisplayManager
 
     m = vrig
     expanded, capable = _expanded_start(m, monkeypatch)
@@ -1011,13 +1000,13 @@ def test_the_takeover_glyph_pressed_during_the_reveal_composes_with_it(vrig, mon
     _step(m, hold + length // 2)
     (gate,) = _gates(m)
     mark = len(changes[id(expanded.runtime.scene_controller)])     # the renewal's own changes are behind the gate (above)
-    assert m.manager._route_quick_visualizer_expand_glyph(expanded, False)
+    assert m.manager.expanded_view.press_glyph(expanded, False)
     assert _covered(expanded) is False
     assert changes[id(expanded.runtime.scene_controller)][mark:] == [(False, 0.25, gate)] and 0.0 < gate < 1.0
     _finish_the_reveal(m, hold, length)
     _settled(m)
     assert all(_covered(unit) is False for unit in m.manager.displays)
-    assert m.manager._route_quick_visualizer_expand_glyph(expanded, True)
+    assert m.manager.expanded_view.press_glyph(expanded, True)
     assert _covered(expanded) is True and _gates(m) == {1.0}
 
 

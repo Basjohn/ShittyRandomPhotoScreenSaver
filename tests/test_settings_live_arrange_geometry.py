@@ -125,7 +125,7 @@ def test_unavailable_visualizer_route_retires_locally_and_return_readmits_after_
     m = vrig
     owner = _admit_at_start(m)
     ready = []
-    m.monkeypatch.setattr(m.manager, "_expanded_display_ready", lambda: ready.append(
+    m.monkeypatch.setattr(m.manager.expanded_view, "visualizer_ready", lambda: ready.append(
         m.manager._quick_visualizer_owner.session_parked))
     m.rig.open()
     m.rig.manager.set("widgets.spotify_visualizer.monitor", "99")

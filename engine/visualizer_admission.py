@@ -110,7 +110,7 @@ class VisualizerAdmission:
         revealed."""
         built = self.binding.construct(unit)
         if built:
-            self._live()._expanded_display_ready()
+            self._live().expanded_view.visualizer_ready()
         return built
 
     def _tell(self, units: Sequence[QuickDisplayUnit], chosen: QuickDisplayUnit | None) -> None:
@@ -162,7 +162,7 @@ class VisualizerAdmission:
         if moved and coordinator is not None:
             if not own:
                 coordinator.display_transferred()
-            manager._publish_expanded_overlays()
+            manager.expanded_overlays.publish()
         return moved
 
     # What its binding asks and tells ----------------------------------------------------------------------------------
@@ -192,8 +192,8 @@ class VisualizerAdmission:
             transition_failure=lambda _reason: live()._request_custom_layout_runtime_reload("visualizer_activation_failed"),
             presentation_kwargs=lambda model, mode: presentation_values(live().settings_manager, model, mode),
             playback_lease=self._playback_lease,
-            bind_now_playing=lambda unit: live()._bind_now_playing_media(unit),
-            release_now_playing=lambda: live()._release_now_playing_media(),
+            bind_now_playing=lambda unit: live().expanded_overlays.bind_media(unit),
+            release_now_playing=lambda: live().expanded_overlays.release_media(),
             publish_view_orbit_admission=lambda: live().visualizer_view.publish_admission(),
             release_view_state=self._release_view,
             cycle_mode=lambda: self._input(lambda manager: manager.visualizer_change.cycle_mode()),

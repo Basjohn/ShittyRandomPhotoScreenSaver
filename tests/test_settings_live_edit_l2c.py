@@ -8,6 +8,7 @@ delivered by ``_deliver`` (``sendPostedEvents``: the post the observer made, not
 from __future__ import annotations
 
 import threading
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QCoreApplication
@@ -679,7 +680,6 @@ _OVERLAY_KEY = "widgets.spotify_visualizer.fullscreen_overlays.font_size"
 
 
 def _notice(engine, key):
-    from types import SimpleNamespace
     from engine.screensaver_engine import ScreensaverEngine
     ScreensaverEngine._on_settings_changed(engine, SimpleNamespace(data={"key": key}))
 
@@ -688,7 +688,7 @@ def test_the_overlay_notice_does_not_refresh_the_style_while_a_session_is_open(l
     """The `_settings_session` guard in `ScreensaverEngine._on_settings_changed`."""
     rig = lrig
     calls = []
-    rig.live_manager.apply_live_expanded_overlays = lambda **_kwargs: calls.append("refresh")
+    rig.live_manager.expanded_overlays = SimpleNamespace(publish_if_changed=lambda: calls.append("refresh"))
     for key in ("widgets", "widgets.spotify_visualizer", _OVERLAY_KEY):
         _notice(rig.engine, key)
     assert len(calls) == 3                                           # no session: the route runs

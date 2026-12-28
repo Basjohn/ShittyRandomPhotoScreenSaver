@@ -8,8 +8,8 @@ follow the real surfaces instead of a copied list:
 * ``bare_display_manager``: ``DisplayManager.__new__`` (no resource or display construction; only its plain QObject
   base, which the manager parents its own children to, e.g. the PAUSED fade's coordinator since dc21cf797) carrying
   every plain default ``DisplayManager.__init__`` assigns (``None``, constants, empty containers), read from its source,
-  its real image batch, transition warm-up, Edit and Visualizer's view with Edit's frame around it; its watch over the
-  monitors is a stand-in.
+  its real image batch, transition warm-up, Edit, Visualizer's view with Edit's frame around it and the expanded view
+  with its overlays; its watch over the monitors is a stand-in.
 * ``scene_controller_double`` / ``input_controller_double``: a no-op for every public ``set_*`` method of the real
   ``QuickSceneController`` / ``QuickInputController``; a name the real class lacks raises, so a double never
   invents a member.
@@ -83,6 +83,8 @@ def bare_display_manager(*, layout_edit: dict[str, Any] | None = None, **attribu
     from PySide6.QtCore import QObject
 
     from engine.display_manager import DisplayManager
+    from engine.expanded_overlays import ExpandedOverlays
+    from engine.expanded_view import ExpandedView
     from engine.hover_edit_glyphs import HoverEditGlyphs
     from engine.image_batch import ImageBatch
     from engine.layout_edit import LayoutEdit
@@ -97,10 +99,12 @@ def bare_display_manager(*, layout_edit: dict[str, Any] | None = None, **attribu
     QObject.__init__(manager)             # the manager is a QObject: what it parents to itself needs a live base
     for name, builder in _display_manager_plain_defaults():
         setattr(manager, name, builder())
+    manager.settings_manager = None
     manager.image_batch, manager.transition_warmup = ImageBatch(manager), TransitionWarmup(manager)
     manager.visualizer_view, manager.visualizer_edit_frame = VisualizerView(manager), VisualizerEditFrame(manager)
     manager.visualizer_change, manager.visualizer_next_steps = VisualizerChange(manager), VisualizerNextSteps(manager)
     manager.hover_edit_glyphs, manager.visualizer_admission = HoverEditGlyphs(manager), VisualizerAdmission(manager)
+    manager.expanded_view, manager.expanded_overlays = ExpandedView(manager), ExpandedOverlays(manager)
     manager.layout_edit = LayoutEdit(manager)
     for name, value in (layout_edit or {}).items():
         assert hasattr(LayoutEdit, name), name
@@ -178,10 +182,11 @@ def _setter_double(cls: type, overrides: dict[str, Any]) -> SimpleNamespace:
 
 
 def scene_controller_double(**overrides: Any) -> SimpleNamespace:
-    """A no-op for every public ``set_*`` of the real ``QuickSceneController``; ``overrides`` must be real members."""
+    """A no-op for every public ``set_*`` of the real ``QuickSceneController`` and for the preset's name; ``overrides`` must
+    be real members."""
     from rendering.quick.scene_controller import QuickSceneController
 
-    return _setter_double(QuickSceneController, overrides)
+    return _setter_double(QuickSceneController, {"announce_visualizer_preset": lambda _name, *, reveal: None, **overrides})
 
 
 def input_controller_double(**overrides: Any) -> SimpleNamespace:

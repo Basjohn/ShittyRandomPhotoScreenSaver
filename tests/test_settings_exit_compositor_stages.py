@@ -36,7 +36,7 @@ from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (f
 
 #: Every stage the close can run, in the apply's order (the unpark is the session's resume).
 _STAGES = ("apply_live_theme_typography", "apply_live_card_chrome", "renew_live_presentation", "apply_live_geometry",
-           "apply_pause_state", "finish_live_presence", "apply_live_expanded_overlays",
+           "apply_pause_state", "finish_live_presence", "expanded_overlays.publish",
            "apply_live_hud_presentation", "apply_live_context_menus")
 
 
@@ -72,14 +72,16 @@ def _record_stages(m, monkeypatch):
     """Each close-time stage as it returns: (stage, lane gates, Visualizer gates, PAUSED, dimming)."""
     seen: list = []
     for name in _STAGES:
-        real = getattr(m.manager, name)
+        owner_name, _, part = name.rpartition(".")
+        owner = getattr(m.manager, owner_name) if owner_name else m.manager
+        real = getattr(owner, part)
 
         def recording(*args, _name=name, _real=real, **kwargs):
             result = _real(*args, **kwargs)
             seen.append((_name, _gates(m), _visualizer_gates(m), _paused(m), _dimming(m)))
             return result
 
-        monkeypatch.setattr(m.manager, name, recording)
+        monkeypatch.setattr(owner, part, recording)
     return seen
 
 
@@ -168,30 +170,39 @@ def _restyle_session(m):
     return style
 
 
-def _record_close_restyles(m, monkeypatch):
-    """Each display style refresh made by the close's Expanded overlays stage: (changed, Visualizer gates)."""
-    from engine.display_manager import DisplayManager
+def _record_close_restyles(m, monkeypatch, *, admission_publishes=True):
+    """Each display style refresh made by the close's Expanded overlays stage: (changed, Visualizer gates). The stage's
+    publish is the one asked for outside the renewed Visualizer's admission, whose own can be left out."""
+    manager, overlays = m.manager, m.manager.expanded_overlays
+    admitting, in_stage, restyles = [], [], []
+    refresh, publish = overlays.apply_display_style, overlays.publish
 
-    in_stage = {"value": False}
-    restyles: list = []
-    refresh = DisplayManager.refresh_expanded_display_style
-    stage = DisplayManager.apply_live_expanded_overlays
-
-    def recording_refresh(self):
-        changed = refresh(self)
-        if in_stage["value"]:
+    def recording_refresh():
+        changed = refresh()
+        if in_stage:
             restyles.append((changed, _visualizer_gates(m)))
         return changed
 
-    def recording_stage(self):
-        in_stage["value"] = True
-        try:
-            return stage(self)
-        finally:
-            in_stage["value"] = False
+    def recording_publish():
+        if admitting:
+            if admission_publishes:
+                publish()
+            return
+        in_stage.append(1)
+        publish()
+        in_stage.clear()
 
-    monkeypatch.setattr(DisplayManager, "refresh_expanded_display_style", recording_refresh)
-    monkeypatch.setattr(DisplayManager, "apply_live_expanded_overlays", recording_stage)
+    for name in ("renew_live_presentation", "finish_live_presence"):
+        def admission(*args, _real=getattr(manager, name)):
+            admitting.append(1)
+            try:
+                return _real(*args)
+            finally:
+                admitting.pop()
+
+        monkeypatch.setattr(manager, name, admission)
+    monkeypatch.setattr(overlays, "apply_display_style", recording_refresh)
+    monkeypatch.setattr(overlays, "publish", recording_publish)
     return restyles
 
 
@@ -216,17 +227,12 @@ def test_the_renewed_owner_has_the_new_display_style_before_the_close_republishe
 
 def test_negative_control_without_the_admissions_publish_the_close_retargets_the_renewed_owner(real_owner_rig,
                                                                                                 monkeypatch):
-    from engine.display_manager import DisplayManager
-
     m = real_owner_rig
     m.monkeypatch = monkeypatch
     _visit(m)
     _startup_revealed(m)
     _held_reveal(m)
-    publish = DisplayManager._publish_expanded_overlays
-    monkeypatch.setattr(DisplayManager, "_publish_expanded_overlays", lambda self: None)
-    monkeypatch.setattr(DisplayManager, "apply_live_expanded_overlays", lambda self: publish(self))
-    restyles = _record_close_restyles(m, monkeypatch)
+    restyles = _record_close_restyles(m, monkeypatch, admission_publishes=False)
     _restyle_session(m)
     _close(m.rig)
     assert m.rig.stops == [] and restyles == [(True, {0.0})]

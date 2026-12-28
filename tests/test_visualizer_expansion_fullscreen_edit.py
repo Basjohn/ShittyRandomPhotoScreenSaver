@@ -600,14 +600,13 @@ def _manager_host(display, settings):
         settings_manager=settings, authored_calls=[], menu_refreshes=[], published=[], settings_emits=[],
         _pause_state=PauseState(), _display_power_on=True,
         renewal_fades=SimpleNamespace(is_fading_out=False, is_revealing=False))      # running: Edit is admitted
-    host._visualizer_section = lambda: settings.get("widgets.spotify_visualizer")
     host._visualizer_setting = lambda key, default=None: settings.get(f"widgets.spotify_visualizer.{key}")
     host.layout_edit = LayoutEdit(host)
     host.layout_edit.rest_authored_layout = lambda: host.authored_calls.append(False)
     host.layout_edit.resume_authored_layout = lambda: host.authored_calls.append(True)
     host._refresh_all_quick_context_menus = lambda: host.menu_refreshes.append(1)
     host.visualizer_edit_frame = SimpleNamespace(refresh=lambda *a, **k: None)
-    host._publish_expanded_overlays = lambda: host.published.append(1)
+    host.expanded_overlays = SimpleNamespace(publish=lambda: host.published.append(1))
     host.settings_requested = SimpleNamespace(emit=lambda: host.settings_emits.append(1))
     for name in ("_handle_quick_context_action", "_widget_work_held"):
         setattr(host, name, getattr(DisplayManager, name).__get__(host))

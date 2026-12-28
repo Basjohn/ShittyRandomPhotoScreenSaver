@@ -691,11 +691,11 @@ def test_negative_control_s2_the_collection_first_runs_before_the_retire(vrig, m
 # --- S4: the remaining mutations no test caught -------------------------------------------------------------------------
 
 def _record_presence_order(m, events: list):
-    manager_type = type(m.manager)
-    real_ready = manager_type._expanded_display_ready
+    view_type = type(m.manager.expanded_view)
+    real_ready = view_type.visualizer_ready
     real_admit = m.manager.visualizer_admission.admit
     _record_paused_edges(m, events)
-    m.monkeypatch.setattr(manager_type, "_expanded_display_ready",
+    m.monkeypatch.setattr(view_type, "visualizer_ready",
                           lambda self: events.append("expanded ready") or real_ready(self))
     m.monkeypatch.setattr(m.manager.visualizer_admission, "admit",
                           lambda units, **how: events.append("admit") or real_admit(units, **how))
@@ -822,7 +822,7 @@ def test_negative_control_s4_an_admission_past_the_family_gate_builds_an_owner_t
 
 def test_the_overlay_config_at_a_kept_close_is_what_a_fresh_bind_publishes(vrig):
     """The close's Visualizer HUD group (after the renewal and the unpark) hands the scene what
-    `_publish_expanded_overlays` (a takeover's creation) resolves from the final store; the renewal's fresh owner is the
+    `ExpandedOverlays.publish` (a takeover's creation) resolves from the final store; the renewal's fresh owner is the
     one the scene serves. (Moved from the L2-c file: it needs an admitted Visualizer unit, which this rig builds.)"""
     from core.settings.default_contract import require_canonical_default
     from widgets.spotify_visualizer.expanded_overlays import resolve_expanded_overlay_config
@@ -877,12 +877,12 @@ def test_a_media_flip_with_the_real_visualizer_running_never_leaves_it_bound_to_
     (That it hears the music either way: tests/test_visualizer_hears_media.py.)"""
     m = real_owner_rig
     _media_flip(m, True)
-    first = m.manager._quick_visualizer_media_model
+    first = m.manager.expanded_overlays.media_model
     assert _running(m) is not None and first is not None
-    assert first is m.manager._resolve_quick_visualizer_media_model(m.manager._quick_visualizer_unit)
+    assert first is m.manager.expanded_overlays._card_model("media", m.manager._quick_visualizer_unit)
     _media_flip(m, False)
-    assert _running(m) is not None and m.manager._quick_visualizer_media_model is None   # on Media's slot, unbound
+    assert _running(m) is not None and m.manager.expanded_overlays.media_model is None   # on Media's slot, unbound
     _media_flip(m, True)
-    renewed = m.manager._quick_visualizer_media_model
+    renewed = m.manager.expanded_overlays.media_model
     assert renewed is not None and renewed is not first
-    assert renewed is m.manager._resolve_quick_visualizer_media_model(m.manager._quick_visualizer_unit)
+    assert renewed is m.manager.expanded_overlays._card_model("media", m.manager._quick_visualizer_unit)

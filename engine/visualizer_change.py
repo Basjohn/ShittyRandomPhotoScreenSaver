@@ -94,8 +94,8 @@ class VisualizerChange:
                 on_complete=completed))
 
         coordinator = takeover_coordinator(manager) if through_takeover else None
-        if through_takeover and coordinator is None and manager._expanded_display_mode_capable(target):
-            coordinator = manager._expanded_display(create=True)
+        if through_takeover and coordinator is None and manager.expanded_view.is_capable(target):
+            coordinator = manager.expanded_view.make_coordinator()
             if coordinator is not None:
                 coordinator.generation_ready()
         # An expanded view that cannot show the target collapses first and only then requests it (§D3).
@@ -227,7 +227,7 @@ class VisualizerChange:
         manager = self._manager_ref()
         coordinator = takeover_coordinator(manager)
         if coordinator is not None:
-            manager._announce_expanded_overlay_preset()
+            manager.expanded_overlays.announce_preset()
             coordinator.mode_activated()
 
 

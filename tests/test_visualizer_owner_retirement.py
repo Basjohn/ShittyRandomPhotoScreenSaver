@@ -75,7 +75,7 @@ def _Manager(display: _Display, owner: _Owner):
         assert manager._quick_visualizer_owner is not None
         manager.release_calls += 1
 
-    manager._release_now_playing_media = _release_now_playing_media
+    manager.expanded_overlays.release_media = _release_now_playing_media
     manager.visualizer_view.save = _save_view
     manager.visualizer_view.publish_admission = lambda: None
     return manager

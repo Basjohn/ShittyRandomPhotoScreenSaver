@@ -79,6 +79,9 @@ def _owner_class(constructed: list):
         def set_display_power(self, _on) -> None:
             return None
 
+        def set_expanded_display_style(self, _style) -> bool:
+            return False
+
         park_reasons = frozenset()
 
         @property

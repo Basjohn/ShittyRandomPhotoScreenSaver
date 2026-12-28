@@ -1264,7 +1264,7 @@ class D1Driver:
         with contextlib.suppress(Exception):
             facts["mode"] = str(owner.controller.mode_id)
         with contextlib.suppress(Exception):
-            facts["expanded_requested"] = bool(manager._expanded_display_requested())
+            facts["expanded_requested"] = bool(manager.expanded_view.is_wanted())
         with contextlib.suppress(Exception):
             facts["covered_screen"] = manager._expanded_display_coordinator.covered_unit.screen_index
         return facts

@@ -84,7 +84,6 @@ def _manager(position: str) -> DisplayManager:
     manager._quick_visualizer_unit = None
     manager.visualizer_admission.result = "not_attempted"
     manager.visualizer_admission.refusal = None
-    manager._quick_visualizer_media_model = None
     manager._thread_manager = None
     manager._process_supervisor = None
     # __new__ bypasses __init__, so provide the resolved shadow snapshot the
@@ -174,6 +173,9 @@ def test_now_playing_shows_the_media_card_of_the_other_live_display(
         def when_first_shown(self, call) -> None:
             self.first_shown = call
 
+        def set_expanded_display_style(self, _style) -> bool:
+            return False
+
         def set_playing(self, playing: bool, **_kwargs) -> None:
             self.playing.append(bool(playing))
 
@@ -198,11 +200,11 @@ def test_now_playing_shows_the_media_card_of_the_other_live_display(
         assert visualizer_unit._visualizer_owner is owner
         assert media_unit._visualizer_owner is None
         assert visualizer_unit.presenter.presentation_for_widget_id("media") is None
-        assert manager._quick_visualizer_media_model is media_model
+        assert manager.expanded_overlays.media_model is media_model
         assert owner.playing == []                       # no card tells the Visualizer anything
     finally:
-        manager._release_now_playing_media()
-    assert manager._quick_visualizer_media_model is None
+        manager.expanded_overlays.release_media()
+    assert manager.expanded_overlays.media_model is None
 
 
 @pytest.mark.parametrize(

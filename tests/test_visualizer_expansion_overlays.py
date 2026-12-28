@@ -1328,14 +1328,14 @@ def test_media_controls_are_the_media_cards_own_transport_bar_small(display):
 
 
 def _manager_route(unit, *, menu=False, admission=True):
-    from engine.display_manager import DisplayManager
+    from tests._display_manager_doubles import bare_display_manager
 
     calls = []
     unit.runtime = SimpleNamespace(input_controller=SimpleNamespace(input_state=SimpleNamespace(
         admission_open=admission, context_menu_active=menu)))
-    host = SimpleNamespace(_quick_visualizer_unit=unit,
-                           _route_quick_media_transport=lambda source, key: calls.append((source, key)) or True)
-    return (lambda target, key: DisplayManager._route_expanded_overlay_transport(host, target, key)), calls
+    manager = bare_display_manager(_quick_visualizer_unit=unit, _route_quick_media_transport=lambda source, key: (
+        calls.append((source, key)) or True))
+    return (lambda target, key: manager.expanded_overlays.press_media_control(target, key)), calls
 
 
 def test_the_display_manager_sends_a_press_to_the_one_media_transport_route():
@@ -1359,7 +1359,7 @@ def test_the_display_manager_sends_a_seek_to_the_one_media_seek_owner():
     """Plan 1B.7g: the Seek Bar's seek takes the Media Controls' admission and owner order: the expanded unit's Media
     owner first, then the others, the first that takes it wins (never fanned out); never another display's, under the
     menu, with admission closed or from a retired unit."""
-    from engine.display_manager import DisplayManager
+    from tests._display_manager_doubles import bare_display_manager
 
     def unit(taken: bool, menu=False, admission=True):
         state = SimpleNamespace(admission_open=admission, context_menu_active=menu)
@@ -1370,8 +1370,8 @@ def test_the_display_manager_sends_a_seek_to_the_one_media_seek_owner():
         return made
 
     expanded, other, third = unit(False), unit(True), unit(True)
-    host = SimpleNamespace(_quick_visualizer_unit=expanded, _retired=False, displays=[other, expanded, third])
-    route = lambda target, fraction: DisplayManager._route_expanded_overlay_seek(host, target, fraction)  # noqa: E731
+    host = bare_display_manager(_quick_visualizer_unit=expanded, displays=[other, expanded, third])
+    route = host.expanded_overlays.seek
     assert route(expanded, 0.4) is True
     assert expanded.calls == [0.4] and other.calls == [0.4] and third.calls == []
     assert route(other, 0.4) is False

@@ -222,13 +222,13 @@ def test_now_playing_shows_a_media_card_that_is_there(stage):
     rig = stage(card="ALL")
     manager = rig.manager
     models = [card.model for card in rig.cards()]
-    assert manager._expanded_display(create=True) is not None           # a full display could be drawn now
+    assert manager.expanded_view.make_coordinator() is not None           # a full display could be drawn now
     scene = manager._quick_visualizer_unit.runtime.scene_controller
-    assert manager._quick_visualizer_media_model is scene.visualizer_overlay_media_model is models[0]
+    assert manager.expanded_overlays.media_model is scene.visualizer_overlay_media_model is models[0]
     for unit, then in zip(tuple(manager.displays), (models[1], None)):
         assert unit.presenter.retire_live_custom_layout_item("media")
         manager._commit_quick_custom_layout_config_snapshot(manager._widgets_config_snapshot)
-        assert manager._quick_visualizer_media_model is scene.visualizer_overlay_media_model is then
+        assert manager.expanded_overlays.media_model is scene.visualizer_overlay_media_model is then
 
 
 def test_a_display_that_cannot_show_takes_nothing_from_the_other(stage, monkeypatch):
@@ -243,6 +243,6 @@ def test_a_display_that_cannot_show_takes_nothing_from_the_other(stage, monkeypa
     monkeypatch.setattr(type(fails), "show_on_screen", refuse)
     assert rig.manager._show_display_widget(fails) is False
     assert rig.manager.displays == [stays]
-    assert rig.manager._quick_visualizer_media_model is model
+    assert rig.manager.expanded_overlays.media_model is model
     rig.say(_track(PLAYING))
     assert rig.hears_playing

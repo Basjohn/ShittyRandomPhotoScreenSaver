@@ -171,7 +171,7 @@ def live_rig(rig):  # noqa: F811
     # the store, so no restyle, activation or mode request is issued for them; `finish` follows the unpark.
     manager.renew_live_presentation = lambda fade: order.append("renew") or ()
     manager.finish_live_presence = lambda admitted: order.append("finish")
-    manager.apply_live_expanded_overlays = lambda: order.append("overlays")
+    manager.expanded_overlays = SimpleNamespace(publish=lambda: order.append("overlays"))
     manager.apply_live_hud_presentation = lambda refresh_menus=False: order.append(("hud", refresh_menus))
     manager.apply_live_context_menus = lambda: order.append("menus")
     manager.apply_pause_state = paused_edges(
@@ -370,10 +370,12 @@ def test_an_apply_failure_rebuilds_and_is_logged_once(live_rig, caplog, monkeypa
 
     if where == "unpark":
         manager.apply_pause_state = paused_edges(park_refusing_the_unpark)
+    elif where == "overlays":
+        manager.expanded_overlays.publish = boom
     else:
         attribute = {"snapshot": "replace_widgets_snapshots", "chrome": "apply_live_card_chrome",
                      "renewal": "renew_live_presentation", "finish": "finish_live_presence",
-                     "overlays": "apply_live_expanded_overlays", "hud": "apply_live_hud_presentation",
+                     "hud": "apply_live_hud_presentation",
                      "menus": "apply_live_context_menus"}[where]
         setattr(manager, attribute, boom)
     rig.open()

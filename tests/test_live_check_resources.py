@@ -362,7 +362,6 @@ class _ReducerCoordinator:
 
 
 def _cycling_manager(phase):
-    from engine.display_manager import DisplayManager
     from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
 
     controller = SimpleNamespace(mode_id="devcurve", settings_model=SimpleNamespace(mode_activation=_RUN_ACTIVATION))
@@ -373,14 +372,13 @@ def _cycling_manager(phase):
     manager.visualizer_change.request_mode = lambda target, **_kw: requested.append(str(target)) or True
     if phase is not None:
         manager._expanded_display_coordinator = _ReducerCoordinator(
-            phase, lambda mode: DisplayManager._expanded_display_mode_capable(manager, mode))
+            phase, lambda mode: manager.expanded_view.is_capable(mode))
     return manager, requested
 
 
 @pytest.mark.parametrize("phase_name", ["EXPANDED", "ORDINARY", None])
 def test_the_switch_expects_the_mode_the_production_cycle_requests(phase_name):
     from core.expanded_visualizer_takeover import Phase
-    from engine.display_manager import DisplayManager
     from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
 
     phase = getattr(Phase, phase_name) if phase_name else None
@@ -397,11 +395,11 @@ def test_the_old_expectation_disagrees_when_a_mode_is_incapable(monkeypatch):
     # Negative control: the tool's former expectation (next enabled mode, ignoring the takeover) is not what the
     # production gesture requests while expanded; it is the failure the 30 Nov run reported.
     from core.expanded_visualizer_takeover import Phase
-    from engine.display_manager import DisplayManager
+    from engine.expanded_view import ExpandedView
     from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id
 
-    original = DisplayManager._expanded_display_mode_capable
-    monkeypatch.setattr(DisplayManager, "_expanded_display_mode_capable",
+    original = ExpandedView.is_capable
+    monkeypatch.setattr(ExpandedView, "is_capable",
                         lambda self, mode: mode != "sphere" and original(self, mode))
     manager, requested = _cycling_manager(Phase.EXPANDED)
     manager.visualizer_change.cycle_mode()

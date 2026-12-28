@@ -3,7 +3,7 @@ keeps the running generation and presents the stored overlays at the close.
 
 The whole map is one leaf of the Visualizer section (the Visualizers tab writes it whole, ``fullscreen_overlays =
 self._fullscreen_page.values()``), classified ``VISUALIZER_HUD``: held while the dialog parks the Visualizer, published at
-the kept close after the unpark through ``DisplayManager._publish_expanded_overlays``, the route a fresh takeover's
+the kept close after the unpark through ``ExpandedOverlays.publish``, the route a fresh takeover's
 creation uses. Two gates, each with a negative control:
 
 * the REAL Visualizers tab (a never-shown SettingsDialog over the real store): an overlay edit made through its own page
@@ -135,7 +135,7 @@ def _overlay_session(m):
 
 
 def _fresh_start_overlays(rig):
-    """What a fresh start's takeover creation publishes from this store (``_publish_expanded_overlays``' resolvers)."""
+    """What a fresh start's takeover creation publishes from this store (``ExpandedOverlays.publish``)."""
     from core.settings.fullscreen_overlays import resolve_display_style
     from widgets.spotify_visualizer.expanded_overlays import resolve_expanded_overlay_config
 
@@ -160,10 +160,10 @@ def test_the_close_admits_a_fresh_owner_that_ends_in_the_style_a_fresh_start_res
 
 
 def test_negative_control_without_any_overlays_publish_the_scene_keeps_the_old_config_and_the_owner_no_style(rrig, monkeypatch):
-    """The renewal's admission and the close's overlays step both publish through ``_publish_expanded_overlays``; with
+    """The renewal's admission and the close's overlays step both publish through ``ExpandedOverlays.publish``; with
     that route gone the scene keeps the old overlay config and the fresh owner is never handed the stored style."""
     m = rrig
-    monkeypatch.setattr(type(m.manager), "_publish_expanded_overlays", lambda self: None)
+    monkeypatch.setattr(type(m.manager.expanded_overlays), "publish", lambda self: None)
     _start, _target = _overlay_session(m)
     assert m.rig.stops == []
     new = m.manager._quick_visualizer_owner
@@ -179,7 +179,7 @@ def test_negative_control_an_overlays_publish_before_the_unpark_styles_a_parked_
 
     def early(manager_, fade):
         admitted = real_renew(manager_, fade)
-        manager_._publish_expanded_overlays()                                # before the close's unpark
+        manager_.expanded_overlays.publish()                                # before the close's unpark
         return admitted
 
     monkeypatch.setattr(type(m.manager), "renew_live_presentation", early)

@@ -5,7 +5,7 @@ Both are read by the Visualizer's admission (``VISUALIZER_ADMISSION_READ``), whi
 * ``mode_activation``: ``VisualizerHostBinding.construct`` resolves a disabled stored mode to its substitute from it and
   hands the owner its settings model, whose activation the double-click cycle and the context menu's mode rows read;
   mode requests and the takeover's capability read it from the store.
-* ``expanded_display_requested``: the takeover's readiness edge (``_expanded_display_ready``, the coordinator's
+* ``expanded_display_requested``: the takeover's readiness edge (``ExpandedView.visualizer_ready``, the coordinator's
   ``generation_ready``) reads it from the store after the renewal admits the new owner.
 
 The real display manager (two offscreen displays, never shown) through the real session over a real store, with L3-b's
@@ -179,7 +179,6 @@ def _takeover_ready(m):
     the request and the capability are read from the store. Runs a capable mode."""
     import widgets.spotify_visualizer.quick_display_visualizer_owner as owner_module
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-    from engine import display_manager as dm
 
     def set_expanded_display(self, expanded, *, animate=False, on_complete=None, **_k):
         self.expanded_display = bool(expanded)
@@ -193,8 +192,8 @@ def _takeover_ready(m):
     patch.setattr(owner_class, "expanded_display", False, raising=False)
     patch.setattr(owner_class, "expanded_display_transition_active", False, raising=False)
     patch.setattr(owner_class, "set_expanded_display", set_expanded_display, raising=False)
-    patch.setattr(type(m.manager), "_publish_expanded_overlays", lambda self: None)
-    patch.setattr(dm, "_publish_expand_glyph", lambda *a, **k: None)
+    patch.setattr(type(m.manager.expanded_overlays), "publish", lambda self: None)
+    patch.setattr(type(m.manager.expanded_view), "_show_glyph", lambda *a: None)
     store = m.rig.manager
     store.set(f"{_SECTION}.mode", next(mode for mode in _enabled(store)
                                        if get_visualizer_mode_descriptor(mode).supports_expanded_display))
@@ -239,7 +238,7 @@ def test_negative_control_a_renewal_reading_the_session_start_request_ends_elsew
     _takeover_ready(m)
     m.rig.manager.set(_REQUESTED, start)
     _admit_at_start(m)
-    m.monkeypatch.setattr(type(m.manager), "_expanded_display_requested", lambda self: start)
+    m.monkeypatch.setattr(type(m.manager.expanded_view), "is_wanted", lambda self: start)
     _visit(m, _REQUESTED, not start)
     with pytest.raises(AssertionError):
         _assert_the_takeover_is_a_fresh_starts(m)
