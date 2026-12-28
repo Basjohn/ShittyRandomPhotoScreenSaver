@@ -208,9 +208,9 @@ behind it, which today only tells us to refuse. New are, for each channel:
 
 ## The order of commits
 
-Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 4 are built and judged on both systems** (27
-Dec, `a3d178561`: runs 52165704949 for Windows and 52165709809 for Linux, with the memory checker and all 668 controls)
-and wait for their audit. Nothing plays HE-AAC yet: every such file is refused as before.
+Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 4 are built, audited and judged on both
+systems** (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and 52191089258 for Linux, with the memory checker and all
+672 controls). Nothing plays HE-AAC yet: every such file is refused as before.
 
 - [~] **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
       FFmpeg may give two equal sides, and `he_aac_v2` (audit, 1 and 8). Beside Apple's and Fraunhofer's encoders comes
@@ -357,10 +357,11 @@ at the furthest); nothing here is taken from it.
   failure, for then the songs prove too little.
 - **Where nothing is, nothing may be:** a band more than 95 dB below the loudest one counts as empty. It is held to the
   same room and is in no share.
-- **What came out** (27 Dec, the same on both systems): FFmpeg is nowhere nearer than 21 dB to what may differ. 147,000
-  places have sound in them, and 4,740 of them, 3.2 %, prove nothing. What must be refused is refused, by so many places
-  and at most so far over the limit: the noise's table one place later 1,686 and 71 dB, the first band
-  of every packet a level step higher 477 and 53 dB, one sample late in every song, at least 58 dB.
+- **What came out** (28 Dec, 54 songs): FFmpeg is nowhere nearer than 19.5 dB to what may differ. 147,934
+  places have sound in them, and 4,828 of them, 3.3 %, prove nothing. What must be refused is refused, by so many
+  places and at most so far over the limit: the noise's table one place later 1,686 and 71 dB, the first
+  band of every packet a level step higher 477 and 52 dB, one sample late in every song, at least 58 dB. Of 270 songs
+  drawn once by hand all agree, the nearest 19 dB away.
 - **An encoder's file has no such second making.** If one breaks the limits, the place is looked at and written down
   here, and the limit stays. One good reason is known: where a pure tone is copied upwards and its own tone is taken
   out, what is left is nearly nothing, and it is then brought up to its level with all of its rounding.

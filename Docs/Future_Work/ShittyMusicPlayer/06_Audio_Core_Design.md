@@ -1125,7 +1125,9 @@ The user has one of two wishes: "follow the system" or "this device".
   must have the same parts and samples. The MPEG vectors come with the sound of the format's own reference decoder in 16
   bits, and that is their judge, not FFmpeg: it is what a decoder's accuracy is defined against. The measure is ISO
   11172-4's for full accuracy, counted from half a step on, because the reference's own rounding uses up the whole mean.
-  The reference is cut off at full scale, so the core's sound is cut there, too, in every one of these files.
+  The reference is cut off at full scale, so the core's sound is cut there, too, in every one of these files. One gap is
+  known: a reference may lack its last frame, so one whole frame too many behind the end passes there. Our own tests
+  hold every length.
 - **Each check has a control** that fails when the code it guards is taken out: `native/audio/controls.json` names a
   piece of code and a test. The Linux build takes each piece out of a copy of the sources, compiles it again, and the
   named test must fail.
@@ -1304,9 +1306,11 @@ guide](../../Guides/GitHub_Remote_Build.md#the-audio-core).
   memory checker with many more broken files. No output device is opened anywhere. The broken files are drawn from the
   run's token, so each build tries others; a failure names the word and the round that
   [make its file again](#damaged-files-made-by-chance).
-- **Four more Linux machines prove beside it that the tests can fail:** the code of every control
-  (`native/audio/controls.json`) is taken out in turn, and the named test must fail. Each machine takes every fourth
-  one; more of them are more numbers in the workflow's `matrix`. The last job, `finish`, makes one list of their
+- **Five more Linux machines prove beside it that the tests can fail:** the code of every control
+  (`native/audio/controls.json`) is taken out in turn, and the named test must fail. Each machine first runs every test
+  it needs once with everything in place; one that fails there proves nothing. A piece goes back in together with the
+  next one's change, so a control costs one build. Each machine takes every fifth one; more of them are more numbers in
+  the workflow's `matrix`. The last job, `finish`, makes one list of their
   reports (`controls.py --merge`), refuses it unless every control was tried on exactly one machine and caught, and puts
   the artifact and its manifest together.
 - **Beside it the other two modules are built,** the test player's and the products', from the same object files, each
@@ -1724,9 +1728,10 @@ Written at the changes of builders from 23 to 26 December 2026. The media host i
 event](#how-python-is-woken) and says whose sound the Visualizers hear (`QuickDisplayVisualizerOwner.hear`, with
 `state["ring"]`, and anew whenever another name stands there).
 
-**The controls run on four machines side by side,** each on every fourth of them, and a last job puts the four lists
-together: it fails unless every control was tried exactly once. The slowest took 11 of its 60 minutes. When that is
-half used up, raise the number of parts in the workflow; nothing else has to change.
+**The controls run on five machines side by side,** each on every fifth of them, and a last job puts the five lists
+together: it fails unless every control was tried exactly once. The slowest took 22 of its 40 minutes (28 Dec, 672
+controls); before each cost one build instead of two it was 34. GitHub's machines differ by more than half among
+themselves. When three quarters are used up, raise the number of parts in the workflow; nothing else has to change.
 
 ### A decoder, from the file to its tests
 
@@ -1743,7 +1748,7 @@ half used up, raise the number of parts in the workflow; nothing else has to cha
 | 9. The pages | the tables in [2](#2-the-decoder-interface) and [12](#12-proof-and-licences), the format table on [page 03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest) |
 
 **The build runs on GitHub only,** from a pushed commit
-([how](../../Guides/GitHub_Remote_Build.md#the-audio-core)): about 7 minutes for Windows, 12 for
+([how](../../Guides/GitHub_Remote_Build.md#the-audio-core)): about 15 minutes for Windows, 30 for
 Linux with all controls. No module lands unless the whole run is green. Before a push
 `tests/test_audio_module_build.py` finds a control whose code is not there. The engine, the joins, the equalizer, the
 speakers and the FLAC container can be tried in WSL within a minute, without any library and under a thread checker,
