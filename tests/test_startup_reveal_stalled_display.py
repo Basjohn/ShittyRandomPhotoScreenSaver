@@ -162,6 +162,61 @@ def test_stalled_display_releases_healthy_reveal_after_bounded_wait(
     assert len(manager.startup_reveal._late) == 1
 
 
+def _gates(units):
+    return [gate for _unit, *gates in units for gate in gates]
+
+
+def _show_wallpaper(manager, screen: int, path: str) -> None:
+    unit = manager.displays[screen]
+    manager._on_quick_readiness_changed(unit, _ready(screen), manager._display_startup_generation)
+    manager._on_image_displayed(screen, path)
+
+
+def test_a_later_wallpaper_fades_no_widget_again(two_display_manager, qtbot):
+    """Every picture marks its display ready anew: neither the shared fade nor a late display's own runs twice."""
+    manager, coordinator, units, reveals, _first = two_display_manager
+    _show_wallpaper(manager, 0, "first.jpg")
+    qtbot.waitUntil(lambda: reveals == [GENERATION], timeout=2000)     # without display 1, after the wait
+    _show_wallpaper(manager, 1, "late.jpg")
+    qtbot.waitUntil(lambda: units[1][1].value == 1.0, timeout=2000)
+    written = [len(gate.history) for gate in _gates(units)]
+    for unit in manager.displays:
+        _show_wallpaper(manager, unit.screen_index, "next.jpg")
+    qtbot.wait(400)                                                     # past the hold and a whole fade
+    assert [len(gate.history) for gate in _gates(units)] == written
+    assert [gate.value for gate in _gates(units)] == [1.0] * 4
+
+
+def test_a_display_that_fails_during_the_shared_fade_does_not_start_it_again(two_display_manager, qtbot):
+    manager, coordinator, units, reveals, _first = two_display_manager
+    for unit in manager.displays:
+        _show_wallpaper(manager, unit.screen_index, "first.jpg")
+    assert coordinator.is_started and not coordinator.is_completed
+    manager.startup_reveal.display_failed(1)
+    assert manager.startup_reveal._cohort == {0, 1}
+    qtbot.waitUntil(lambda: reveals == [GENERATION], timeout=2000)
+    assert [gate.value for gate in _gates(units)] == [1.0] * 4
+
+
+def test_a_renewal_ends_a_late_displays_fade_where_it_stands(qt_app, monkeypatch, qtbot):
+    manager, units, reveals, _first = _make_manager(monkeypatch, reveal_ms=600)
+    try:
+        reveal = manager.startup_reveal
+        _show_wallpaper(manager, 0, "first.jpg")
+        qtbot.waitUntil(lambda: reveals == [GENERATION], timeout=4000)
+        assert not reveal.is_running
+        _show_wallpaper(manager, 1, "late.jpg")
+        assert reveal.is_running                                        # the renewal has to take this one over too
+        qtbot.waitUntil(lambda: 0.0 < units[1][1].value < 1.0, timeout=4000)
+        reveal.cancel()
+        assert not reveal.is_running
+        stands = units[1][1].value
+        qtbot.wait(300)
+        assert units[1][1].value == stands < 1.0
+    finally:
+        _retire(manager)
+
+
 def test_failed_display_readiness_stops_gating_immediately(two_display_manager, qtbot):
     manager, coordinator, units, reveals, first_frames = two_display_manager
     failed_unit = manager.displays[1]

@@ -129,6 +129,19 @@ def test_an_exit_during_the_pause_fade_builds_no_dialog(frig):
     assert session.state == s.ABORTED and session.dialog is None and m.rig.engine._settings_session is None
 
 
+def test_a_cancelled_open_is_never_continued_by_a_later_fade(frig):
+    m, told = frig, []
+    _real_paused_fade(m)
+    overlay = m.manager.paused_overlay
+    overlay.fade_to(1.0, start=False)
+    assert overlay.fade_in(lambda: told.append("dialog"))
+    overlay.cancel_fade()
+    overlay.fade_to(1.0, start=True)
+    overlay._fade._timeline.pause()
+    overlay._fade._timeline.setCurrentTime(PAUSED_FADE_MS)
+    assert _overlay(m) == {1.0} and told == []
+
+
 def _exit_gestures(window):
     """What exits the runtime from a display: Escape, a left click, a mouse move past the saver's threshold."""
     from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
