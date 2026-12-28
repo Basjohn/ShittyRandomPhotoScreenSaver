@@ -60,6 +60,13 @@ below.
   (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`, 3,427 lines). The [player's
   plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
   before its first window.
+- [ ] <a id="alt-controls"></a>**The Alt controls of the 3D Visualizers go** (operator, 28 Dec: "fine to remove if we
+  keep the hold left and hold right click"; no priority of its own). With the owner's part "The full display and moves",
+  whose lines they share: Alt and left drag, right drag and wheel in `rendering/runtime_input.py`, the direct move and
+  resize they start (`custom_layout_owner.py`, `engine/visualizer_view.py`, `scene_controller.py`), their half of
+  `CustomLayoutOverlay.qml`, and the pages. Holding left (turn) and right (pan) stay as they are. Two things only Alt
+  does today: *in Edit* the left drag moves the card, so the view is turned there by dragging with the right button;
+  *zoom*, which the framed scenes have on W and S, and the others by their size in Edit.
 - [x] <a id="manager-audit"></a>**After box 5, once: `engine/display_manager.py` read whole** by the auditor of complex
   work (operator, 28 Dec). It found six faults that one display of several brings on the others, or that need three
   displays; all are mended (`tests/test_display_faults.py`, each broken once to see its test fail). The displays' end
