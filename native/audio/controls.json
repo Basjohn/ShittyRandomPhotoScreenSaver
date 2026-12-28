@@ -541,8 +541,8 @@
   {
     "name": "he-aac: every count in the lower half's frames",
     "file": "src/containers/mp4_file.cpp",
-    "code": "uint64_t(units_) * 2 == rate) {",
-    "without": "uint64_t(units_) * 2 == rate + 1) {",
+    "code": "uint64_t(units_) * 2 == rate;",
+    "without": "uint64_t(units_) * 2 == rate + 1;",
     "test": "he_aac_the_delay_and_the_end_in_either_count"
   },
   {

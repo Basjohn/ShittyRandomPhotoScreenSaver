@@ -775,8 +775,10 @@ TEST(he_aac_damage_costs_only_itself)
     const Bytes whole = proveFile(file, song, song.unpacked(false), 44100);
     proveGaps(file, whole, marks, { .gone = false, .first = false, .other = 8 }, 0, { .settle = 14 * 2048, .spare = 1e-6 }); // the header is in the first
 
-    survive(file, 12000);
-    survive(adts(song.lower), 12000);
+    // Small ones, for the search that learns begins with them and tries each thousands of times.
+    WholeSong pair(44100, kArrangements[1], 12, 43, { .changing = true, .usual = true }), one(48000, kArrangements[0], 16, 44, kPlain);
+    survive(described(pair, Tells::Behind).lower.mp4(), 12000);
+    survive(adts(one.lower), 12000);
 
     // One far too loud costs itself, the two that lean on it and one more, until the decoder is believed again: not all that a
     // jump goes back.
