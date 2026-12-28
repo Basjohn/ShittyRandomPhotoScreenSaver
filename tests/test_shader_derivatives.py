@@ -18,6 +18,7 @@ derivative after its first exit, none inside a non-uniform ``if``/``else``/``whi
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 import pytest
 
@@ -28,6 +29,9 @@ _FUNCTION = re.compile(r"^[ \t]*[A-Za-z_]\w*[ \t]+([A-Za-z_]\w*)\s*\(([^;{)]*)\)
 _CONTROL = re.compile(r"\b(if|for|while|switch)\s*\(")
 _IDENT = re.compile(r"(?<![.\w])[A-Za-z_]\w*")
 _LOCAL = re.compile(r"\b(?:const\s+)?(?:float|int|uint|bool|[biu]?vec[234]|mat[234])\s+([A-Za-z_]\w*)\s*=(?!=)([^;]*);")
+#: Each name something is assigned to, its member or its element too, and each one stepped (``++``, ``--``).
+_ASSIGNED = re.compile(r"\b(?=([A-Za-z_]\w*)\b(?:\s*(?:\.\w+|\[[^\]]*\]))*\s*(?:[-+*/%&|^]|<<|>>)?=(?!=))")
+_STEPPED = re.compile(r"(?:\+\+|--)\s*([A-Za-z_]\w*)|\b([A-Za-z_]\w*)\s*(?=\+\+|--)")
 _DECLARED = re.compile(r"\b(?:float|int|uint|bool|[biu]?vec[234]|mat[234])\s+([A-Za-z_]\w*)")
 _KEYWORDS = frozenset({"if", "for", "while", "switch", "return", "else", "do"})
 # Statement words a uniform-pure function's body may hold besides its names.
@@ -196,16 +200,16 @@ def _uniform_locals(body: str, uniform_names: set[str], out_positions: dict[str,
     declarations: dict[str, list[str]] = {}
     for match in _LOCAL.finditer(body):
         declarations.setdefault(match.group(1), []).append(match.group(2))
-    candidates = {}
-    for name, values in declarations.items():
-        assignments = re.findall(rf"\b{name}\b(?:\s*(?:\.\w+|\[[^\]]*\]))*\s*(?:[-+*/%&|^]|<<|>>)?=(?!=)", body)
-        stepped = re.search(rf"(?:\+\+|--)\s*\b{name}\b|\b{name}\b\s*(?:\+\+|--)", body)
-        passed_out = any(
-            re.match(rf"{name}\b", argument)
-            for callee, positions in out_positions.items() for call in re.finditer(rf"\b{callee}\s*\(", body)
-            for index, argument in enumerate(_call_arguments(body, call.end() - 1)) if index in positions)
-        if len(assignments) == len(values) and stepped is None and not passed_out:
-            candidates[name] = values
+    # The body is read once for all its names, not once for each: a long shader has hundreds of both.
+    assigned = Counter(_ASSIGNED.findall(body))
+    changed_elsewhere = {name for pair in _STEPPED.findall(body) for name in pair}
+    for callee, positions in out_positions.items():
+        for call in re.finditer(rf"\b{callee}\s*\(", body):
+            for index, argument in enumerate(_call_arguments(body, call.end() - 1)):
+                if index in positions and (handed := re.match(r"\w+", argument)):
+                    changed_elsewhere.add(handed.group())
+    candidates = {name: values for name, values in declarations.items()
+                  if assigned[name] == len(values) and name not in changed_elsewhere}
     uniform_locals: set[str] = set()
     changed = True
     while changed:
