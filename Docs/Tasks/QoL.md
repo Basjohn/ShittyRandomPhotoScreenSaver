@@ -19,7 +19,7 @@ box leaves this page. New ideas are collected in [QoL Suggestions](../QoLSuggest
 
 What a user would feel most, first. Each line leads to its box.
 
-1. [Words and window buttons that vanish on clear glass](SideDefects.md#clear-glass).
+1. [Words that vanish on clear glass](SideDefects.md#clear-glass).
 2. [Find a setting](#find-a-setting).
 3. [One switch for the Visualizer, not two](#one-switch).
 4. [The engine moves Extruded Bubble without reading its shaders](#numbers-without-shaders).

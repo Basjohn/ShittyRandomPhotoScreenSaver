@@ -317,6 +317,32 @@ def _titlebar_buttons(colors, native):
     colors.update((f"@titlebar.button.{part}", color) for part, color in look.items())
 
 
+# Usage Ratio on the Sources page: a frame with a slider and two figures, straight on the page. The figures hold the text
+# bar on the frame's own fill, on and off. A theme may give the frame any fill for "off", and many give it their accent,
+# which made it the loudest thing on the page: it is drawn no further than this from the fill it has while it is on, and its
+# edge no further from that fill than a switched-off field's.
+RATIO_ON, RATIO_OFF = "sources.ratio.surface", "sources.ratio.disabled_surface"
+RATIO_OFF_STEP = 1.5
+
+
+def _toward(color, target, most):
+    """``color``, or the least move toward ``target`` that brings it within ``most`` of it; its own alpha."""
+    for step in range(101):
+        moved = Rgba(*(round(c + (t - c) * step / 100) for c, t in zip(color.as_tuple()[:3], target.as_tuple()[:3])), color.a)
+        if contrast_ratio(Rgba(moved.r, moved.g, moved.b), Rgba(target.r, target.g, target.b)) <= most:
+            break
+    return moved
+
+
+def _ratio_frame(raw, colors, native):
+    off = _toward(colors[RATIO_OFF], colors[RATIO_ON], RATIO_OFF_STEP)
+    look = {"off_surface": off, "off_border": _toward(colors["sources.ratio.disabled_border"], off, SWITCHED_OFF_FRAMES[0][1])}
+    for part, ink, fill in (("text", colors["text.primary"], colors[RATIO_ON]), ("off_text", raw["text.disabled"], off)):
+        look[part] = _correct_ink(ink, [(composite_over(fill, _surface(native, colors, _CONTENT, pole)), 4.5)
+                                        for pole in (0, 255)])
+    colors.update((f"@sources.ratio.{part}", color) for part, color in look.items())
+
+
 def project_settings_composition(theme, adjustment, *, borderless=False):
     """One finite derived colour/native map per immutable theme and override.
 
@@ -338,6 +364,7 @@ def project_settings_composition(theme, adjustment, *, borderless=False):
     _readable_steppers(colors, native, [role for role in STEPPER_FIELD_ROLES if colors.get(role) is not None],
                        roles=RESTING_STEPPER_ROLES)
     _titlebar_buttons(colors, native)
+    _ratio_frame(theme.colors, colors, native)
     return colors, native
 
 

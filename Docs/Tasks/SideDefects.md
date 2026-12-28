@@ -141,21 +141,14 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
       in all light themes and give them the contrast the other themes have. Owner: the next theme round.
-- [ ] <a id="clear-glass"></a>**Ghost's own window buttons vanish over a bright wallpaper.** Minimise, maximise and
-      close are white strokes on clear glass with nothing behind them. Cure: the surface the mode buttons have there.
-      Pictures: `.artifacts/evidence/settings/shader_strip/20261226_strip`. Owner: the next theme round.
-- [ ] **Words in Ghost's sidebar look smeared over a bright wallpaper.** The shadow of the words, not of the buttons, is
-  strong there against a pale panel. Look at the text shadows of the clear-glass themes over a bright desktop (`text.*`
-  in `SETTINGS_SHADOW_STACKS`). Owner: the lead.
+- [ ] <a id="clear-glass"></a>**Words in Ghost's sidebar look smeared over a bright wallpaper.** The shadow of the
+  words, not of the buttons, is strong there against a pale panel. Look at the text shadows of the clear-glass themes
+  over a bright desktop (`text.*` in `SETTINGS_SHADOW_STACKS`). Owner: the lead.
 - [ ] **The quiet words of Settings and Guided Setup vanish when something plain white lies behind clear glass.** The
   panel covers a third, so over white it is 178 and the words (`text.secondary`, 170) stand at about 1.1 to 1, white
   words at about 2 to 1. Over real wallpapers both read well. First a look at the real window over a white one, because
   what Windows adds to the glass is not in the pictures; then the panel's cover follows how bright it is behind it,
   never the words' colour alone. Owner: the lead, with the entry above.
-- [ ] **Usage Ratio on the Sources page is hard to read in some themes.** Its frame takes the theme's accent fill and
-  its two figures keep the page's text colour: 2.6 to 1 in Alpine Observatory, where text needs 4.5. The frame also
-  stays as bright while the control is off. Fix: the figures take a text role checked on the frame's own fill
-  (`ui/tabs/sources_tab.py`, `ratioFrame`). Owner: the lead.
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
