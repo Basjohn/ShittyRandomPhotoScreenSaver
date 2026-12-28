@@ -36,16 +36,17 @@ below.
 
 ## Order of work
 
-- [~] **3. What only the old OpenGL stage needs** is gone (28 Dec): the native checks' halves that compared with it, its
-  classes in `tools/gl_reference/`, both labs, layer P, the stored transition pictures' comparison, and their tests.
-  Lines out and in, stored data apart: product 155 and 43, tools and checks 12,626 and 1,125, tests 6,574 and 799;
-  stored data 8,143 and 842. Open: the lead's own short run under load (`visualizer_live_check.py --load game60`), whose
-  parts import. For the audit before the merge:
+- [x] **3. What only the old OpenGL stage needs** is gone (28 Dec, audited): the native checks' halves that compared
+  with it, its classes in `tools/gl_reference/`, both labs, layer P, the stored transition pictures' comparison, and
+  their tests. Lines out and in, stored data apart: product 155 and 43, tools and checks 12,626 and 1,125, tests 6,574
+  and 799; stored data 8,143 and 842. What to know:
   - **The pictures are what they were:** every pixel key of the ten modes and every transition key, before the last cuts
     and after them; one stored stretch each of Neon Lake and Waveform, IDENTICAL.
   - **What holds the looks now:** the modes' keys, the transitions' (`transition_keys.py`) and the backdrop pyramid's
     (`backdrop_keys.py`), all in `tools/visualizer_replay/`. Nothing reads the old pictures on D: any more; the operator
-    is asked.
+    is asked. The audit's gaps have their keys: a Waveform picture of a large display, whose reflection is drawn
+    smaller first, and the options of five transitions with a path of their own. A ceiling on light is held by the keys
+    alone, so a key is never taken anew without its cause.
   - **What stays:** `recordings.json` to the letter, `"P"` in it and in `reactivity_store.py` included, because its own
     sum is part of every stored proof; everything of layer L; `gl_resources`, `offscreen_target` and `heightfield`, on
     which the `game60` load, a lab and the shader tests stand, with two small rigs (`tests/_gl_draw_rig.py`,

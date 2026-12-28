@@ -406,8 +406,8 @@ motion.
 - Contract: the pyramid is built from the core's background layer texture only when changed and only while demand is
   above zero, within 0.3 ms at 2560 x 1440 and 0.6 ms at 4K; the photo upload is an async job (D7; D13 point 4; D9).
 - Traps: the protected clip and background commits are never retuned.
-- Proof: standard; `backdrop_pyramid_check.py` and `background_layer_check.py` (pyramid levels against stored
-  references, one build per photo or dimming change, demand 0 builds nothing).
+- Proof: standard; `backdrop_pyramid_check.py` and `background_layer_check.py` (one build per photo or dimming
+  change, demand 0 builds nothing); the levels' pictures: `tools/visualizer_replay/backdrop_keys.py`.
 
 <a id="pb-e1"></a>
 ### E1 and E27 The item quad, the composite and the program cache (D5.2; catalogue: [E1](../Reference/Primitives.md#e1), [E27](../Reference/Primitives.md#e27))

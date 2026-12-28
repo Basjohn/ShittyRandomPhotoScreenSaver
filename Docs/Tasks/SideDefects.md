@@ -322,12 +322,8 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] `tools/ordinary_widget_resize_capture.py` shows a real window on the main screen and writes "OpenGL" into its
       ledger whatever drew: it takes a hidden host and records the backend in use. Until then only the lead runs it.
 
-- [ ] **The stored reactions of five modes refuse to start** (28 Dec: Spline Curve, Extruded Spectrum, Neon Lake,
-      Spectrum, Waveform; "missing or stale material provenance"). The sum of their settings is not the stored one, on
-      `main` too; nothing else differs, and one stretch each of Neon Lake and Waveform, replayed on a copy, is the same
-      to the bit. Spline Curve's was right at 01:18 that day (`c27063fd4`), so a later change of the settings moved it;
-      which one was not looked for. Cure, the lead's: `native_record_identity.py --mode MODE --store compare --stored
-      --readmit-provenance`, a mode at a time.
+- [ ] **The game's stand-in load has not run since the old OpenGL stage left the tools** (`visualizer_live_check.py
+      --load game60`; its parts import). Owner: the lead, ten minutes at most, on Display 1, while nobody plays.
 
 ## Said once, not enough to start
 

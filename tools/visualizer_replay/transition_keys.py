@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.visualizer_replay.pixel_keys import PARTS, card, files_sum, moved_parts, path_of, picture_sums, stored, write  # noqa: E402
+from tools.visualizer_replay.pixel_keys import PARTS, card, files_sum, held_today, moved_parts, path_of, picture_sums, stored, write  # noqa: E402
 
 STORE = "transitions"
 SHADERS = ROOT / "rendering" / "quick" / "qml" / "shaders"
@@ -45,6 +45,7 @@ KEYS: dict[str, dict] = {
     "crossfade": {},
     "crumble": {}, "crumble_moving": {"collisions": True, "debris": 1.0, **MOVING},
     "cube_turn": {"to": "left"}, "cube_turn_up": {"to": "up", "gloss": 1.0},
+    "cube_turn_plain": {"to": "right", "detail": "Low", "samples": 1},
     "depth_cascade": {"shadows": True}, "depth_cascade_up": {"to": "up", "cards": 14, "shadows": False},
     "disintegrate": {"to": "right"}, "disintegrate_diagonal": {"to": "diag_tl_br", "grain_size": 2, "wind": 2.0},
     "edge_bloom": {"color_source": "each", "glow": 1.0}, "edge_bloom_next": {"color_source": "next", "glow": 1.0},
@@ -52,7 +53,8 @@ KEYS: dict[str, dict] = {
     "exploding_tiles": {"bloom": 0.0}, "exploding_tiles_bloom": {"to": "center_out", "bloom": 1.0, **MOVING},
     "glass_shatter": {}, "glass_shatter_moving": {"to": "center_out", "refraction": 1.0, "dispersion": 1.0, **MOVING},
     "jigsaw": {"order": "top_left"}, "jigsaw_unordered": {"order": "unordered", "pieces": 150},
-    "liquid_lens": {},
+    "liquid_lens": {}, "liquid_lens_flood": {"stops": 1, "refraction": 1.0, "dispersion": 1.0},
+    "liquid_lens_stops": {"stops": 8, "refraction": 0.0, "dispersion": 0.0},
     "melt_drip": {"to": "top_left"}, "melt_drip_center_in": {"to": "center_in", "gloss": 1.0, "depth": 1.0},
     "membrane": {"to": "right"}, "membrane_up": {"to": "up", "gloss": 1.0},
     "page_curl": {"to": "top_left"}, "page_curl_edge": {"to": "right"},
@@ -63,7 +65,8 @@ KEYS: dict[str, dict] = {
     "slide": {"to": "left", "motion_style": "Linear"}, "slide_elastic": {"to": "right", "motion_style": "Elastic"},
     "slide_wobble": {"to": "down", "motion_style": "Wobble"}, "slide_flex": {"to": "left", "motion_style": "Flex"},
     "slide_push": {"to": "up", "motion_style": "Perspective Push"},
-    "surface_tension": {}, "vhs": {"to": "down", "noise": 1.0},
+    "surface_tension": {}, "surface_tension_pools": {"pools": 20, "gloss": 1.0},
+    "vhs": {"to": "down", "noise": 1.0}, "vhs_tracking": {"to": "down", "tracking": 1.0, "bleed": 1.0, "noise": 1.0},
     "volumetric_dissolve": {"to": "right"}, "volumetric_dissolve_center": {"to": "center_out", "mist": 1.0, "depth": 1.0},
     "warp_dissolve": {}, "wipe": {"to": "left_to_right"}, "wipe_diagonal": {"to": "diag_tr_bl"},
 }
@@ -126,9 +129,8 @@ def check(keys: list[str], pictures: Path | None) -> int:
         print(f"   {key}: " + "; ".join(f"at {point}, {parts} of {PARTS[0] * PARTS[1]} parts" for point, parts in what))
     if moved and on != store["card"]:
         print(f"   drawn on {on}, taken on {store['card']}: draw the tree before the change here to know which of the two it is")
-    if not moved and not keys and store["packs"] != packs_sum():
-        write(STORE, {**store, "packs": packs_sum()})
-        print("   held against today's shaders and core from now on: commit the store along with them")
+    if not moved and not keys:
+        held_today(STORE, store, packs_sum(), on)
     return min(len(moved), 1)
 
 

@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.visualizer_replay.pixel_keys import PARTS, card, files_sum, moved_parts, path_of, picture_sums, stored, write  # noqa: E402
+from tools.visualizer_replay.pixel_keys import PARTS, card, files_sum, held_today, moved_parts, path_of, picture_sums, stored, write  # noqa: E402
 
 STORE, SIZE = "backdrop", (1280, 720)
 CORE = ROOT / "native" / "core"
@@ -77,9 +77,8 @@ def check() -> int:
         print(f"   {name}: {what}")
     if moved and on != store["card"]:
         print(f"   drawn on {on}, taken on {store['card']}: draw the tree before the change here to know which of the two it is")
-    if not moved and store["packs"] != packs_sum():
-        write(STORE, {**store, "packs": packs_sum()})
-        print("   held against today's shaders and core from now on: commit the store along with them")
+    if not moved:
+        held_today(STORE, store, packs_sum(), on)
     return min(len(moved), 1)
 
 

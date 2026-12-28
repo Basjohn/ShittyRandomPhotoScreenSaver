@@ -4,8 +4,8 @@
   720
  ],
  "card": {
-  "device_name": null,
-  "driver_version": null
+  "device_name": "NVIDIA GeForce RTX 4090",
+  "driver_version": 2559967232
  },
  "packs": "d33a950748ab1b91",
  "entries": {
