@@ -56,7 +56,6 @@ def visualizer_slice_model(slice_id: str) -> type:
 
 
 from core.settings.models.visualizer.composite import (  # noqa: E402 (reads the two functions above)
-    DERIVED_VISUALIZER_KEYS,
     VisualizerSettings,
     activation_modes,
     plain_copy,
@@ -68,7 +67,6 @@ from core.settings.models.visualizer.composite import (  # noqa: E402 (reads the
 __all__ = [
     "BubbleModel",
     "ConcreteRainModel",
-    "DERIVED_VISUALIZER_KEYS",
     "DevCurveModel",
     "ExtrudedBubbleModel",
     "ExtrudedSpectrumModel",

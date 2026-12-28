@@ -35,7 +35,7 @@ from ui.tabs.shared_styles import (
 )
 
 from core.logging.logger import get_logger
-from core.settings.visualizer_drawable import preset_unmet_reason, step_preset_index
+from core.settings.visualizer_drawable import preset_unmet_reason
 from core.settings.visualizer_presets import (
     check_presets_on_disk,
     get_active_preset_index,

@@ -10,11 +10,19 @@ import pytest
 from core.steam.cache import (
     STEAM_CACHE_SCHEMA_VERSION,
     SteamCacheRecord,
+    cache_path_for_profile_key,
     read_cache_record,
     write_cache_record,
     write_success_result,
 )
 from core.steam.models import SteamResult, SteamResultStatus, SteamSourceId
+
+
+def test_a_cache_file_is_named_safely_and_never_by_the_steam_id(tmp_path: Path) -> None:
+    path = cache_path_for_profile_key("profile_ab12", "Achievement Pulse/Recent", root=tmp_path)
+    assert path == tmp_path / "achievement_pulse_recent.json"
+    with pytest.raises(ValueError):
+        cache_path_for_profile_key("76561197960265728", "recent", root=tmp_path)
 
 
 def test_cache_record_roundtrip_is_versioned_and_source_provenanced(tmp_path: Path) -> None:

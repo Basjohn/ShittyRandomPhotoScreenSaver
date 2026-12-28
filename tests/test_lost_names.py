@@ -17,8 +17,12 @@ BEFORE = {
     ({}, []),
     ({"core/doors.py": "OPEN = 1\n"}, [("ui/page.py", "core.doors.shut")]),
     ({"core/doors.py": "def shut():\n    return 2\n"}, [("ui/near.py", "core.doors.OPEN"), ("ui/page.py", "core.doors.OPEN")]),
+    ({"core/doors.py": "OPEN = 1\n\n__all__ = [\"OPEN\", \"shut\"]\n"}, [("ui/page.py", "core.doors.shut")]),
+    ({"core/doors.py": "OPEN = 1\nglobals()[\"shut\"] = print\n"}, []),
     ({"ui/page.py": ""}, [("ui/near.py", "ui.page.ask")]),
     ({"core/doors.py": "def __getattr__(name):\n    return name\n"}, []),
+    ({"core/doors.py": "class Door:\n    def __getattr__(self, name):\n        return name\n\n\nOPEN = 1\n"},
+     [("ui/page.py", "core.doors.shut")]),
     ({"core/doors.py": "from os import *\n"}, []),
 ])
 def test_what_a_cut_left_behind_is_found(cut, left_behind) -> None:

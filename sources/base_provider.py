@@ -48,7 +48,6 @@ class ImageMetadata:
     
     # Timestamps
     created_date: Optional[datetime] = None
-    modified_date: Optional[datetime] = None
     fetched_date: Optional[datetime] = None
     
     # Source-specific metadata

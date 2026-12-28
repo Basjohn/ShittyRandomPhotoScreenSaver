@@ -218,7 +218,6 @@ class ResolvedWidgetVisualColor:
     """One resolved colour plus the role/source that supplied it."""
 
     color: Rgba
-    requested_role: str
     source_role: str
     source_kind: str  # explicit | theme | local | fallback
 
@@ -266,7 +265,6 @@ def resolve_widget_visual_color(
     if explicit is not None:
         return ResolvedWidgetVisualColor(
             color=explicit,
-            requested_role=requested,
             source_role=requested,
             source_kind="explicit",
         )
@@ -279,7 +277,6 @@ def resolve_widget_visual_color(
     if themed is not None:
         return ResolvedWidgetVisualColor(
             color=themed,
-            requested_role=requested,
             source_role=source,
             source_kind="theme",
         )
@@ -289,14 +286,12 @@ def resolve_widget_visual_color(
             raise TypeError(f"local role {source!r} must be an Rgba")
         return ResolvedWidgetVisualColor(
             color=local,
-            requested_role=requested,
             source_role=source,
             source_kind="local",
         )
 
     return ResolvedWidgetVisualColor(
         color=fallback,
-        requested_role=requested,
         source_role=requested,
         source_kind="fallback",
     )

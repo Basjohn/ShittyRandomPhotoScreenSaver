@@ -103,7 +103,6 @@ class GmailPresentationConfig:
     boundary_separator_thickness: int
     action_popup_surface_color: tuple[int, int, int, int]
     action_popup_border_color: tuple[int, int, int, int]
-    action_popup_hover_color: tuple[int, int, int, int]
     action_popup_text_color: tuple[int, int, int, int]
     auto_title_case: bool
     clean_sender_names: bool
@@ -166,7 +165,6 @@ class GmailPresentationConfig:
             # ``from_widgets_mapping`` resolves them through the active Widget Theme.
             action_popup_surface_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
             action_popup_border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
-            action_popup_hover_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
             action_popup_text_color=rgba(merged["color"], tuple(defaults["color"])),
         )
 
@@ -245,11 +243,6 @@ class GmailPresentationConfig:
                 "gmail.action.border",
                 local_roles={"local.border": config.action_popup_border_color},
                 fallback=config.action_popup_border_color,
-            ),
-            action_popup_hover_color=resolve_rgba_role(
-                "gmail.action.hover",
-                local_roles={"local.surface.alt": config.action_popup_hover_color},
-                fallback=config.action_popup_hover_color,
             ),
             action_popup_text_color=resolve_rgba_role(
                 "gmail.action.text",

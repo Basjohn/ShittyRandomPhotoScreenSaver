@@ -295,14 +295,10 @@ class AbandonmentIssuesPresentationConfig:
         semantic_palette = project_steam_semantic_palette(
             fallback=SteamSemanticPalette(
                 info_text=(30, 20, 10, 230),
-                artwork_surface=(20, 21, 24, 190),
                 artwork_border=(accent_r, accent_g, accent_b, 199),
-                artwork_stripe=(255, 255, 255, 38),
                 artwork_gradient_start=(accent_r, accent_g, accent_b, 79),
                 artwork_gradient_middle=(72, 48, 32, 150),
                 artwork_gradient_end=(18, 20, 23, 205),
-                metric_surface=(accent_r, accent_g, accent_b, 69),
-                metric_border=(accent_r, accent_g, accent_b, 199),
                 metric_inner_border=(accent_r, accent_g, accent_b, 99),
                 metric_separator=(accent_r, accent_g, accent_b, 110),
             )

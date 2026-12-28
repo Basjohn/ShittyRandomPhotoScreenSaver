@@ -53,14 +53,18 @@ def _module_of(name: str) -> str:
 def _given(tree: ast.Module) -> set[str]:
     """Every name the module could have; ``*`` or ``__getattr__`` among them where that cannot be read."""
     found: set[str] = set()
+    listed = {id(word) for node in tree.body if isinstance(node, ast.Assign)
+              and any(isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets)
+              for word in ast.walk(node.value)}         # ``__all__`` says a name, it does not make one
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            found.add(node.name)
+            if node.name != "__getattr__" or node in tree.body:             # a class's own says nothing of the module
+                found.add(node.name)
         elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
             found.add(node.id)
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
             found.update((alias.asname or alias.name).split(".")[0] for alias in node.names)
-        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.isidentifier():
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.isidentifier() and id(node) not in listed:
             found.add(node.value)                       # what ``globals()`` or ``setattr`` is given by name
     return found
 

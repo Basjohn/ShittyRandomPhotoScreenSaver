@@ -300,8 +300,6 @@ class FriendPulsePresentationConfig:
         )
         palette = project_steam_semantic_palette(
             fallback=SteamSemanticPalette(
-                metric_surface=(25, 90, 128, 92),
-                metric_border=(102, 192, 244, 205),
                 metric_inner_border=(102, 192, 244, 92),
                 metric_separator=(146, 202, 232, 92),
             )

@@ -35,7 +35,6 @@ class FriendPulseSnapshot:
     """Immutable accepted state suitable for cache/runtime/presentation seams."""
 
     status: SteamResultStatus
-    accepted_at: float | None = None
     from_cache: bool = False
     stale: bool = False
     authoritative: bool = False
@@ -157,7 +156,6 @@ def build_friend_pulse_snapshot(
     *,
     friend_result: SteamResult,
     summaries_result: SteamResult | None,
-    now: float | None = None,
     previous: FriendPulseSnapshot | None = None,
     stale: bool = False,
 ) -> FriendPulseSnapshot:
@@ -166,7 +164,6 @@ def build_friend_pulse_snapshot(
     if not friend_result.ok:
         return FriendPulseSnapshot(
             status=friend_result.status,
-            accepted_at=friend_result.fetched_at or now,
             from_cache=friend_result.from_cache,
             stale=stale or friend_result.from_cache,
         )
@@ -178,7 +175,6 @@ def build_friend_pulse_snapshot(
         )
         return FriendPulseSnapshot(
             status=status,
-            accepted_at=friend_result.fetched_at or now,
             from_cache=friend_result.from_cache
             or bool(summaries_result and summaries_result.from_cache),
             stale=stale
@@ -215,12 +211,6 @@ def build_friend_pulse_snapshot(
     entries.sort(key=_entry_rank)
     snapshot = FriendPulseSnapshot(
         status=SteamResultStatus.SUCCESS,
-        accepted_at=max(
-            _time_or_zero(friend_result.fetched_at),
-            _time_or_zero(summaries_result.fetched_at),
-            _time_or_zero(now),
-        )
-        or None,
         from_cache=friend_result.from_cache or summaries_result.from_cache,
         stale=stale or friend_result.from_cache or summaries_result.from_cache,
         authoritative=not (
@@ -498,10 +488,3 @@ def _int_or_none(value: Any) -> int | None:
 def _positive_int_or_none(value: Any) -> int | None:
     parsed = _int_or_none(value)
     return parsed if parsed is not None and parsed > 0 else None
-
-
-def _time_or_zero(value: Any) -> float:
-    try:
-        return float(value or 0.0)
-    except (TypeError, ValueError):
-        return 0.0

@@ -299,7 +299,6 @@ class AchievementPulsePresentationConfig:
         )
         semantic_palette = project_steam_semantic_palette(
             fallback=SteamSemanticPalette(
-                artwork_surface=(12, 15, 20, 230),
                 # The portrait/wide artwork frame is a real opaque outline.
                 # The previous translucent white fallback made the edge change
                 # apparent weight with whatever image/background sat beneath it.
