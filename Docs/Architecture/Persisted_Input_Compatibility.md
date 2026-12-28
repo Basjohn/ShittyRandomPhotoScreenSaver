@@ -108,7 +108,9 @@ without the safe path below.
   `color`, `bg_*`, `border_*`, `show_background`, `show_refresh_spiral`, `show_separators`) and `provider`: Reddit 1's
   count, as the page always said, and no page ever offered others. Whoever had changed Reddit 1's colours sees them on
   Reddit 2 from then on. A stored `reddit2.enabled` stays as it is and counts alone; where the page of then stored it as
-  off together with Reddit 1, it stays off until the user ticks it.
+  off together with Reddit 1, it stays off until the user ticks it. Since the Feeds' spec it drops `refresh_minutes` of
+  each Feed card: they refresh together, by `feeds.refresh_minutes`, and no version of the cards' own number counted
+  since that one is there.
   Tests: `tests/test_retired_widget_leaves.py`.
 - **The Media bar's surface has one key (28 Dec 2026).** `widgets.media.controls_surface_material` counted wherever
   `widgets.global.media_controls_surface_mode` was absent, so it was migrated at every read. The present key has its

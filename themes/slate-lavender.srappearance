@@ -21,7 +21,7 @@
       "navigation.tab.text": [215, 214, 231, 255],
       "navigation.tab.hover_surface": [82, 82, 114, 118],
       "navigation.tab.hover_text": [247, 246, 255, 255],
-      "navigation.tab.selected_surface": [102, 102, 142, 145],
+      "navigation.tab.selected_surface": [86, 86, 119, 253],
       "navigation.tab.selected_text": [247, 246, 255, 255],
       "navigation.subtab.surface": [40, 44, 58, 230],
       "navigation.subtab.text": [247, 246, 255, 255],

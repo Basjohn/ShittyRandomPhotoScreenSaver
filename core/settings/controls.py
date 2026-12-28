@@ -355,17 +355,20 @@ class FontFamily:
 @dataclass(frozen=True)
 class Text:
     """A line the user writes, without the blanks around it; an empty one is the default. ``placeholder`` stands in the
-    empty field. ``helped_by``: ``module:class`` that is given the field and offers what fits while it is written."""
+    empty field. ``helped_by``: ``module:class`` that is given the field and offers what fits while it is written.
+    ``longest``: so many letters at most. ``wide``: the field fills its row."""
 
     key: str
     label: str
     placeholder: str = ""
     tooltip: str = ""
     helped_by: str = ""
+    longest: int = 0
+    wide: bool = False
 
     def admit(self, value: object, default: object) -> str:
         written = isinstance(value, (str, int, float)) and not isinstance(value, bool)
-        return (str(value).strip() if written else "") or str(default)
+        return (str(value).strip()[:self.longest or None].strip() if written else "") or str(default)
 
 
 def control_condition(control: object, attribute: str = "when") -> tuple:

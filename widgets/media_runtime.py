@@ -408,17 +408,16 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         return self._event_observation_degraded
 
     def event_telemetry(self) -> dict[str, Any]:
-        """Bounded [MEDIA_EVENT] counters for tests and diagnostics."""
+        """The bounded [MEDIA_EVENT] counters."""
 
         return {
-            "observation_active": self._event_observation_active,
-            "observation_degraded": self._event_observation_degraded,
-            "event_counts": dict(self._event_counts),
-            "dirty_coalesced": self._dirty_coalesced,
-            "artwork_reads_reused": self._artwork_reads_reused,
-            "refresh_sources": dict(self._refresh_source_counts),
-            "stale_event_rejections": self._stale_event_rejections,
-            "missed_events": self._missed_event_count,
+            "events": dict(self._event_counts),
+            "coalesced": self._dirty_coalesced,
+            "refreshes": dict(self._refresh_source_counts),
+            "stale_rejected": self._stale_event_rejections,
+            "missed": self._missed_event_count,
+            "degraded": self._event_observation_degraded,
+            "artwork_reused": self._artwork_reads_reused,
         }
 
     def current_info(self) -> MediaTrackInfo | None:
@@ -997,18 +996,8 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         self.refresh(bust_cache=True, reason="wake")
 
     def _log_event_summary(self) -> None:
-        logger.info(
-            "[MEDIA_EVENT] summary provider=%s events=%s coalesced=%d refreshes=%s "
-            "stale_rejected=%d missed=%d degraded=%s artwork_reused=%d",
-            self._provider,
-            dict(self._event_counts),
-            self._dirty_coalesced,
-            dict(self._refresh_source_counts),
-            self._stale_event_rejections,
-            self._missed_event_count,
-            self._event_observation_degraded,
-            self._artwork_reads_reused,
-        )
+        logger.info("[MEDIA_EVENT] summary provider=%s %s", self._provider,
+                    " ".join(f"{name}={count}" for name, count in self.event_telemetry().items()))
 
     @staticmethod
     def _state_fingerprint(

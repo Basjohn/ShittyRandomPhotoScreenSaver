@@ -159,26 +159,6 @@ class TestPeek:
 
 
 # ---------------------------------------------------------------------------
-# has_recent
-# ---------------------------------------------------------------------------
-
-class TestHasRecent:
-    def test_has_recent_true(self):
-        sched = TransientEventScheduler()
-        sched.feed(_make_event("kick"))
-        assert sched.has_recent("kick", max_age_s=1.0) is True
-
-    def test_has_recent_false_when_old(self):
-        sched = TransientEventScheduler()
-        sched.feed(_make_event("kick", ts=authored_now() - 1.0))
-        assert sched.has_recent("kick", max_age_s=0.2) is False
-
-    def test_has_recent_false_when_empty(self):
-        sched = TransientEventScheduler()
-        assert sched.has_recent("kick") is False
-
-
-# ---------------------------------------------------------------------------
 # consume_next max_age
 # ---------------------------------------------------------------------------
 

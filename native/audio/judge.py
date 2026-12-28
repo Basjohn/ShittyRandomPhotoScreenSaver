@@ -80,6 +80,11 @@ REFERENCE = 0.51, 1.51
 FURTHER, LOUDNESS = 20, 0.5
 
 
+#: What the limiter does to each file on a shared device: percent of its frames, decibels at the deepest, milliseconds at the longest.
+#: First as if only the samples counted, then as it is.
+TURNED: dict[str, list[list[float]]] = {}
+
+
 @dataclass
 class Unpacked:
     rate: int
@@ -102,7 +107,10 @@ def asked(program: Path, file: Path, scratch: Path, jumps: int = 0, again: Path 
                           capture_output=True, text=True, errors="replace")
     if done.returncode:
         raise ValueError(f"the core's program ends with {done.returncode}: {(done.stdout + done.stderr).strip()[:500]}")
-    return json.loads(done.stdout)
+    told = json.loads(done.stdout)
+    if told.get("turned"):
+        TURNED[file.name] = told["turned"]
+    return told
 
 
 def ours(program: Path, file: Path, scratch: Path, jumps: int, is_aac: bool, is_cut: bool = False, *, not_played: str = "", says: str = "") -> Unpacked:
@@ -227,6 +235,22 @@ def drawn(program: Path, file: judge_files.File, scratch: Path, spoiled: dict[st
         path.unlink()
     return {"encoder": file.encoder, "rate": file.rate, "channels": channels, "frames": len(mine),
             **figures, "wrong": wrong + figures["wrong"]}
+
+
+def lowest(program: Path, file: judge_files.File, scratch: Path, spoiled: dict[str, list[str]]) -> dict:
+    """A drawn song of HE-AAC v2 in which each of the lowest bands has a level of its own: whether the core puts them where FFmpeg does."""
+    mine = ours(program, file.path, scratch, 0, False, not_played=file.not_played).data.astype(np.float64)
+    other = theirs(file.path).data.astype(np.float64)
+    if mine.shape != other.shape or mine.shape[1] != 2:
+        return {"encoder": file.encoder, "wrong": [f"{mine.shape} frames and channels, FFmpeg {other.shape}"]}
+    figures = judge_drawn.by_lowest(mine, other, file.packet)
+    bad = {"grouped otherwise": np.fromfile(file.references[0], "<f4").reshape(-1, 2).astype(np.float64)[:len(mine)], **no_numbers(mine)}
+    figures["refused"] = {name: judge_drawn.by_lowest(sound, other, file.packet) for name, sound in bad.items()}
+    missed = [name for name, one in figures["refused"].items() if not one["wrong"]]
+    spoiled.setdefault("lowest", []).extend(missed)
+    file.references[0].unlink()
+    return {"encoder": file.encoder, "rate": file.rate, "channels": 2, "frames": len(mine), **figures,
+            "wrong": figures["wrong"] + [f"the judge would not notice: {name}" for name in missed]}
 
 
 def referenced(program: Path, file: judge_files.File, scratch: Path, spoiled: dict[str, list[str]]) -> dict:
@@ -756,6 +780,13 @@ def main() -> int:
                 for problem in figures["wrong"]:
                     print(f"        {problem}", flush=True)
                 continue
+            if file.judge == "lowest":
+                results[file.name] = figures = lowest(program, file, scratch, spoiled)
+                told = f"  {figures['lowest']:.2f} dB, grouped otherwise {figures['refused']['grouped otherwise']['lowest']:.2f}" if "lowest" in figures else ""
+                print(f"{'WRONG ' if figures['wrong'] else 'agrees'}  {file.name}  [{file.encoder}]{told}", flush=True)
+                for problem in figures["wrong"]:
+                    print(f"        {problem}", flush=True)
+                continue
             if file.judge in ("frames", "vectors", "he_reference", "he_reference_v2"):
                 how = {"he_reference": referenced, "he_reference_v2": referenced_as_one}.get(file.judge, odd)
                 results[file.name] = figures = how(program, file, scratch, noticed if file.judge == "he_reference_v2" else spoiled)
@@ -786,7 +817,7 @@ def main() -> int:
                 two = theirs(whole.path, is_all=True).data.astype(np.float64)[first:]
                 figures["beside FFmpeg"] = found = two_sides(mine.data[:len(two)].astype(np.float64), two[:len(mine.data)], 2048, noticed)
                 figures["wrong"] += found.pop("wrong")
-                sound = ours(program, whole.path, scratch, 0, False, not_played="width")
+                sound = ours(program, whole.path, scratch, 40, False, not_played="width")
                 figures["in two"] = found = in_two(program, whole.path, scratch, sound.data, copies, first, noticed)
                 figures["wrong"] += [f"in two channels: {one}" for one in found.pop("wrong")]
             if opus and not other.speech and (verdict := opus_quality(compare, mine.data, theirs(file.path).data, scratch)):
@@ -845,7 +876,7 @@ def main() -> int:
     ok = (bool(results) and good == len(results) and not maker.problems and not unproven
           and (args.absent_allowed or not maker.absent))
     args.json.write_text(json.dumps({"ok": ok, "versions": maker.versions, "problems": maker.problems,
-                                     "absent": maker.absent, "files": results,
+                                     "absent": maker.absent, "files": results, "turned down": TURNED,
                                      "shown to notice faults in": sorted(spoiled)}, indent=2) + "\n", encoding="utf-8")
     print(f"{good} of {len(results)} files agree; {len(maker.problems)} could not be made, {len(maker.absent)} did not come; "
           f"faults noticed in {sorted(spoiled)}")

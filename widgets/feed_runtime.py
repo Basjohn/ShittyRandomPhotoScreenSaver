@@ -14,11 +14,11 @@ import time
 import weakref
 from typing import Any, Callable
 
-from core.feeds.config import CustomFeedConfig
+from core.feeds.config import CustomFeedConfig, NewsFeedConfig
 from core.feeds.models import FeedHealth, FeedRefreshResult, FeedSourceSpec
 from core.feeds.source import FeedRefreshCancelled
 from core.task_control import ExpectedTaskCancellation
-from core.feeds.news import NewsFeedConfig, NewsProvider, merge_news_results
+from core.feeds.news import NewsProvider, merge_news_results
 from core.logging.logger import get_logger, is_perf_metrics_enabled
 from core.logging.tags import PERF_NOTICE_EXTRA
 from widgets.runtime_lease import SharedOwners

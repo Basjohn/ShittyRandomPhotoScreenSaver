@@ -275,15 +275,10 @@ def _derived_qss_color(name: str) -> str:
     return render_qss_color(_SETTINGS_THEME.derived_color(name))
 
 
-def _build_source_ratio_figure_style() -> str:
-    return _build_form_row_label_style(_derived_qss_color("sources.ratio.text"))
-
-
 def _build_source_ratio_off_figure_style() -> str:
-    return _build_form_row_label_style(_derived_qss_color("sources.ratio.off_text"))
+    return _build_form_row_label_style(_derived_qss_color("panel.off_text"))
 
 
-SOURCE_RATIO_FIGURE_STYLE = _build_source_ratio_figure_style()
 SOURCE_RATIO_OFF_FIGURE_STYLE = _build_source_ratio_off_figure_style()
 
 def _build_form_label_style_disabled() -> str:
@@ -332,7 +327,6 @@ _SHARED_LABEL_STYLE_ROLES = (
     "FORM_ROW_LABEL_STYLE",
     "FORM_LABEL_STYLE_DISABLED",
     "FORM_ROW_LABEL_STYLE_DISABLED",
-    "SOURCE_RATIO_FIGURE_STYLE",
     "SOURCE_RATIO_OFF_FIGURE_STYLE",
     "PAGE_TITLE_STYLE",
     "SECTION_HEADING_STYLE",
@@ -1374,35 +1368,6 @@ NAV_TAB_FONT_STYLE_ACTIVE = (
 )
 
 
-def _build_nav_pill_style() -> str:
-    """Theme-aware checkable pill used for Settings sub-navigation."""
-
-    return (
-        "QPushButton {"
-        f" {NAV_TAB_FONT_STYLE}"
-        f" background-color: {_theme_rgba255('control.button.surface')};"
-        f" color: {_theme_qss_color('control.button.text')};"
-        f" border: 1px solid {_theme_qss_color('control.button.border')};"
-        f" border-radius: {_corner(8, 15)};"
-        " padding: 6px 18px;"
-        " min-width: 70px;"
-        " }"
-        "QPushButton:hover {"
-        f" background-color: {_theme_rgba255('control.button.hover_surface')};"
-        f" border: 1px solid {_theme_qss_color('control.button.border')};"
-        " }"
-        "QPushButton:checked {"
-        f" {NAV_TAB_FONT_STYLE_ACTIVE}"
-        f" background-color: {_theme_rgba255('control.button.hover_surface')};"
-        f" color: {_theme_qss_color('control.button.text')};"
-        f" border: 1px solid {_theme_qss_color('control.button.border')};"
-        " }"
-    )
-
-
-NAV_PILL_STYLE = _build_nav_pill_style()
-
-
 def _build_widget_nav_pill_style() -> str:
     return (
         "QPushButton {"
@@ -1536,29 +1501,20 @@ COMPACT_ACTION_BUTTON_STYLE = _build_compact_action_button_style()
 
 
 def _build_source_ratio_active_style() -> str:
-    return (
-        "#ratioFrame {"
-        f" background-color: {_theme_qss_color('sources.ratio.surface')};"
-        f" border: 2px solid {_theme_qss_color('sources.ratio.border')};"
-        f" border-radius: {_corner(6)}; padding: 8px;"
-        " }"
-    )
+    """A panel like the group boxes."""
+    return f"#ratioFrame {{{_build_subsection_divider_style()} padding: 8px 18px;}}"
 
 
 SOURCE_RATIO_ACTIVE_STYLE = _build_source_ratio_active_style()
 
 
 def _build_source_ratio_disabled_style() -> str:
+    line = _derived_qss_color("panel.off_line")
     return (
-        "#ratioFrame {"
-        f" background-color: {_derived_qss_color('sources.ratio.off_surface')};"
-        f" border: 2px solid {_derived_qss_color('sources.ratio.off_border')};"
-        f" border-radius: {_corner(6)}; padding: 8px;"
-        " }"
-        "#ratioFrame QSlider::groove:horizontal, #ratioFrame QSlider::sub-page:horizontal,"
+        _build_source_ratio_active_style()
+        + "#ratioFrame QSlider::groove:horizontal, #ratioFrame QSlider::sub-page:horizontal,"
         " #ratioFrame QSlider::handle:horizontal {"
-        f" background: {_derived_qss_color('sources.ratio.off_border')};"
-        f" border-color: {_derived_qss_color('sources.ratio.off_border')};"
+        f" background: {line}; border-color: {line};"
         " }"
     )
 
@@ -2000,7 +1956,6 @@ ACCESSIBILITY_SECTION_DESC_STYLE = _build_accessibility_section_desc_style()
 _THEME_STYLE_BUILDERS = {
     "FORM_LABEL_STYLE": _build_form_label_style,
     "FORM_ROW_LABEL_STYLE": _build_form_row_label_style,
-    "SOURCE_RATIO_FIGURE_STYLE": _build_source_ratio_figure_style,
     "SOURCE_RATIO_OFF_FIGURE_STYLE": _build_source_ratio_off_figure_style,
     "FORM_LABEL_STYLE_DISABLED": _build_form_label_style_disabled,
     "FORM_ROW_LABEL_STYLE_DISABLED": _build_form_row_label_style_disabled,
@@ -2017,7 +1972,6 @@ _THEME_STYLE_BUILDERS = {
     "LIST_HEADING_STYLE": _build_list_heading_style,
     "ADV_HELPER_LABEL_STYLE": _build_adv_helper_label_style,
     "INFO_LABEL_STYLE_DISABLED": _build_info_label_style_disabled,
-    "NAV_PILL_STYLE": _build_nav_pill_style,
     "WIDGET_NAV_PILL_STYLE": _build_widget_nav_pill_style,
     "TRANSITION_NAV_PILL_STYLE": _build_transition_nav_pill_style,
     "TRANSITION_SETUP_ACTION_STYLE": _build_transition_setup_action_style,

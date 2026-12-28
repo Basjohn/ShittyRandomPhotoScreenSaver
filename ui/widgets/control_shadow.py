@@ -110,7 +110,6 @@ PAGE_TEXT_SHADOW: ShadowConfig
 TITLE_TEXT_SHADOW: ShadowConfig
 SHELL_PANEL_SHADOW: ShadowConfig
 GROUP_FRAME_SHADOW: ShadowConfig
-RATIO_FRAME_SHADOW: ShadowConfig
 
 
 def _install_theme_shadow_configs(theme: SettingsThemeSpec) -> None:
@@ -127,7 +126,6 @@ def _install_theme_shadow_configs(theme: SettingsThemeSpec) -> None:
     global TITLE_TEXT_SHADOW
     global SHELL_PANEL_SHADOW
     global GROUP_FRAME_SHADOW
-    global RATIO_FRAME_SHADOW
 
     SPIN_COMBO_SHADOW = _theme_shadow_config("input.spin_combo", theme)
 
@@ -148,9 +146,6 @@ def _install_theme_shadow_configs(theme: SettingsThemeSpec) -> None:
     TITLE_TEXT_SHADOW = _theme_shadow_config("text.title", theme)
     SHELL_PANEL_SHADOW = _theme_shadow_config("shell.panel", theme)
     GROUP_FRAME_SHADOW = _theme_shadow_config("panel.group", theme)
-
-    # ratioFrame intentionally reuses the semantic panel-group cast.
-    RATIO_FRAME_SHADOW = GROUP_FRAME_SHADOW
 
 
 _install_theme_shadow_configs(get_active_settings_theme())
@@ -807,7 +802,7 @@ class _CastShadowOverlay(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.fillPath(cast_path, color)
-        if helper.group_box_frame:
+        if helper.panel:
             lay_panel_relief(painter, base_rect, helper.radius)
         painter.end()
 
@@ -829,18 +824,18 @@ class _CastShadowHelper(_HardShadowHelper):
         *,
         radius: float,
         insets: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0),
-        group_box_frame: bool = False,
+        panel: bool = False,
     ) -> None:
         self.radius = float(radius)
         self.insets = tuple(float(value) for value in insets)
-        self.group_box_frame = bool(group_box_frame)
+        self.panel = bool(panel)
         super().__init__(owner, config)
 
     def base_rect(self) -> QRectF:
         owner = self.owner
         if owner is None:
             return QRectF()
-        if self.group_box_frame and isinstance(owner, QGroupBox):
+        if self.panel and isinstance(owner, QGroupBox):
             # The Settings theme uses a 20 px title margin and 12 px bottom
             # margin for the visible rounded frame. Paint the cast against that
             # frame rather than against the full QGroupBox allocation/title area.
@@ -856,14 +851,14 @@ class _CastShadowHelper(_HardShadowHelper):
         *,
         radius: float,
         insets: tuple[float, float, float, float],
-        group_box_frame: bool,
+        panel: bool,
     ) -> None:
         """Apply new semantic values without changing the render mechanism."""
 
         self.config = config
         self.radius = float(radius)
         self.insets = tuple(float(value) for value in insets)
-        self.group_box_frame = bool(group_box_frame)
+        self.panel = bool(panel)
         self._sync()
 
 
@@ -921,7 +916,7 @@ def attach_cast_shadow(
     *,
     radius: float,
     insets: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0),
-    group_box_frame: bool = False,
+    panel: bool = False,
     reserve_layout: bool = False,
 ) -> None:
     """Attach an independent solid cast shadow without affecting widget opacity."""
@@ -932,7 +927,7 @@ def attach_cast_shadow(
             config,
             radius=radius,
             insets=insets,
-            group_box_frame=group_box_frame,
+            panel=panel,
         )
         if reserve_layout:
             _reserve_parent_layout_shadow_clearance(widget, config)
@@ -942,7 +937,7 @@ def attach_cast_shadow(
         config,
         radius=radius,
         insets=insets,
-        group_box_frame=group_box_frame,
+        panel=panel,
     )
     setattr(widget, "_settings_cast_shadow_helper", helper)
     if reserve_layout:
@@ -1158,7 +1153,7 @@ def _style_one_widget(
             widget,
             GROUP_FRAME_SHADOW,
             radius=_corner(18.0),
-            group_box_frame=True,
+            panel=True,
             reserve_layout=True,
         )
 
@@ -1175,8 +1170,9 @@ def _style_one_widget(
     elif name == "ratioFrame":
         attach_cast_shadow(
             widget,
-            RATIO_FRAME_SHADOW,
-            radius=_corner(8.0),
+            GROUP_FRAME_SHADOW,
+            radius=_corner(18.0),
+            panel=True,
             reserve_layout=True,
         )
 

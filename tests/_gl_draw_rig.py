@@ -20,7 +20,7 @@ from tools.gl_reference.gl_resources import compile_compute_program, compile_pro
 
 #: One free strand as its text is written: the product draws it only in cohorts, whose text is made from this one.
 _STRAY_VERTEX, (_STRAY_FRAGMENT,), _STRAY_BLOCK = portable_program(
-    texts.RIBBON_STRAY_VERTEX, (texts.RIBBON_STRAY_FRAGMENT,), block="RibbonStrayDraw", samplers=texts._SAMPLERS)
+    texts.FREE_STRAND["vertex"], (texts.FREE_STRAND["fragment"],), block="RibbonStrayDraw", samplers=texts._SAMPLERS)
 
 
 class DrawRig:

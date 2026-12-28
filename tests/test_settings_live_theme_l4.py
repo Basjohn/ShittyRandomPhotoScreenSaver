@@ -37,7 +37,7 @@ def restored_theme():
                                       "system_audio_osd", "abandonment_issues", "steam_progress"])
 def test_theme_commit_matches_fresh_bind_without_replacing_family_owners(qt_app, restored_theme, widget_id):
     if widget_id == "feeds":
-        from core.feeds.news import NEWS_WIDGET_IDS
+        from core.feeds.config import NEWS_WIDGET_IDS
         widget_id = NEWS_WIDGET_IDS[0]
     widgets = {widget_id: {"enabled": True}, "global": _global(),
                "family_activation": {"feeds": True}, "steam": {"enabled": True}}
@@ -294,7 +294,7 @@ def test_theme_font_geometry_matches_fresh_bind_and_preserves_custom(qt_app, res
 
 @pytest.mark.qt
 def test_theme_admission_does_not_admit_an_authored_feed_geometry_change(qt_app, restored_theme):
-    from core.feeds.news import NEWS_WIDGET_IDS
+    from core.feeds.config import NEWS_WIDGET_IDS
     from rendering.quick.widgets.family_binder import LiveApplyUnavailable
 
     widget_id = NEWS_WIDGET_IDS[0]

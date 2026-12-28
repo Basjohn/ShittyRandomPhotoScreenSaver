@@ -155,16 +155,7 @@ TEST(aac_no_more_is_loaded_than_a_packet_can_have)
         CHECK_SAME(contents.setup.size() > 5 * 6144, size == 6144);
         CHECK(contents.setup.size() < 6 * 6144);
     }
-    // While it plays: such a packet is what a damaged one is. The most that is asked of the file at once tells what was loaded.
-    struct Asked final : MemoryReader {
-        explicit Asked(const Bytes &file, size_t &highest) : MemoryReader(file), most(highest) { }
-        size_t read(uint64_t at, void *to, size_t n) override
-        {
-            most = std::max(most, n);
-            return MemoryReader::read(at, to, n);
-        }
-        size_t &most;
-    };
+    // While it plays: such a packet is what a damaged one is.
     const auto heard = [](const Bytes &file, size_t &most) {
         Reason reason;
         const auto track = Track::open(std::make_unique<Asked>(file, most), reason);
@@ -435,6 +426,18 @@ TEST(aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged)
         checkBridged(*track, readOn(*track), whole(song.mp4(), song));
         CHECK(track->gaps() == (std::vector<Gap> { { int64_t(one) * 1024, 2 * 1024, true } }));
     }
+}
+
+TEST(aac_a_song_whose_packets_are_all_far_louder_than_music_plays_as_it_says)
+{
+    // As a program makes it that changes a file's own gain: no music needs that, but every packet is right.
+    const Song song = makeSong(44100, kArrangements[1], 40, 6, { .level = 2e4 });
+    double highest = 0;
+    for (const double value : song.sound)
+        highest = std::max(highest, std::abs(value));
+    note("it goes to " + std::to_string(highest) + " times full scale");
+    CHECK(highest > 4 && highest < 16);
+    prove(song.mp4(), song);
 }
 
 TEST(aac_what_would_be_far_too_loud_is_damaged)

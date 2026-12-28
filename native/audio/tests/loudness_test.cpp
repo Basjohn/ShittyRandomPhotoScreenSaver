@@ -16,12 +16,12 @@ using Limit = Gain::Limit;
 
 constexpr int64_t kSecond = 48000;
 
-const FileKind &kindOf(const std::string &name)
+const FileKind &kindOf(std::string_view name)
 {
     for (const FileKind &kind : fileKinds())
         if (kind.name == name)
             return kind;
-    fail("kinds of files", 0, "there is none called " + name);
+    fail("kinds of files", 0, "there is none called " + std::string(name));
 }
 
 Loudness loudnessOf(const Bytes &file)

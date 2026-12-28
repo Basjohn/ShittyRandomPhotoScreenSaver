@@ -190,10 +190,23 @@ def is_widget_switched_on(widgets_config: Mapping[str, Any] | None, widget_id: s
     """Whether a widget is on: by its own switch and, where its family has one, by its family's (the Steam switch).
 
     The one owner of that question, for the ``widgets`` root and for a stored layout's sections alike. What is missing
-    is the canonical default. Whether the family is activated at all is ``is_widget_family_effective``."""
+    is the canonical default. Whether the family is activated at all is ``is_widget_family_effective``, whether there is
+    anything to show ``is_widget_shown``."""
     shared = _shared_switch_section(widget_id)
     return (_switched_on(widgets_config, *_switch_setting(widget_id))
             and (shared is None or _switched_on(widgets_config, shared, "enabled")))
+
+
+def is_widget_shown(widgets_config: Mapping[str, Any] | None, widget_id: str) -> bool:
+    """Whether a widget is on and has what its card needs: a feed without an address or a publisher would be a dead card,
+    so it is not shown, starts nothing and takes no room. Not to be asked of a stored layout, which holds no address."""
+    if not is_widget_switched_on(widgets_config, widget_id):
+        return False
+    if get_family_id_for_widget(widget_id) != "feeds":
+        return True
+    from core.feeds.config import feed_widget_config
+
+    return feed_widget_config(widget_id, _as_mapping(widgets_config).get(widget_id)).configured
 
 
 def set_widget_switched_on(widgets_config: Mapping[str, Any], widget_id: str, enabled: bool) -> Dict[str, Any]:

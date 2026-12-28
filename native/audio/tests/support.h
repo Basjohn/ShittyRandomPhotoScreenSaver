@@ -147,7 +147,8 @@ public:
     }
     Writer &text(const std::string &value)
     {
-        data.insert(data.end(), value.begin(), value.end());
+        for (const char one : value)
+            data.push_back(uint8_t(one));
         return *this;
     }
     Writer &bytes(const Bytes &value)

@@ -2,9 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
-
-#include "filters.h"
 
 namespace srpss_audio {
 
@@ -37,61 +34,6 @@ std::optional<double> loudnessOf(const LoudnessCounts &counts)
     for (size_t i = 0; i < powers.size(); ++i)
         powers[i] = Weighing::toPower(kQuietest + (double(i) + 0.5) * kStep);
     return gated(counts.size(), [&](size_t i) { return powers[i]; }, [&](size_t i) { return double(counts[i]); });
-}
-
-void TruePeak::begin(uint32_t rate, uint32_t channels)
-{
-    channels_ = channels;
-    const uint32_t times = rate < 80000 ? 4 : rate < 160000 ? 2 : 1;
-    weights_.resize(size_t(times - 1) * kTaps);
-    for (uint32_t place = 1; place < times; ++place) {
-        double row[kTaps];
-        lowPass(row, kTaps, 1.0, double(place) / times, 50.0);
-        std::transform(row, row + kTaps, weights_.begin() + ptrdiff_t((place - 1) * kTaps), [](double weight) { return float(weight); });
-    }
-    lines_.assign(channels * (kTaps - 1 + size_t(kMostFed)), 0.0f);
-    highest_ = 0.0f;
-}
-
-void TruePeak::feed(const double *frames, int64_t count)
-{
-    const NoneTooSmall fast;
-    const __m128 size = _mm_castsi128_ps(_mm_set1_epi32(0x7FFFFFFF)); // without the sign
-    for (uint32_t c = 0; c < channels_; ++c) {
-        float *const line = lines_.data() + c * (kTaps - 1 + size_t(kMostFed)), *const fresh = line + kTaps - 1;
-        for (int64_t i = 0; i < count; ++i) {
-            fresh[i] = float(frames[i * channels_ + c]);
-            highest_ = std::max(highest_, std::abs(fresh[i]));
-        }
-        for (const float *weights = weights_.data(), *end = weights + weights_.size(); weights != end; weights += kTaps) {
-            __m128 highest = _mm_setzero_ps();
-            int64_t i = 0;
-            for (; i + 4 <= count; i += 4) {
-                __m128 sum = _mm_setzero_ps();
-                for (uint32_t k = 0; k < kTaps; ++k)
-                    sum = _mm_add_ps(sum, _mm_mul_ps(_mm_set1_ps(weights[k]), _mm_loadu_ps(line + i + k)));
-                highest = _mm_max_ps(highest, _mm_and_ps(sum, size));
-            }
-            float four[4];
-            _mm_storeu_ps(four, highest);
-            highest_ = std::max(highest_, *std::max_element(four, four + 4));
-            for (; i < count; ++i) { // the same sums, so that nothing depends on where a piece ends
-                float sum = 0.0f;
-                for (uint32_t k = 0; k < kTaps; ++k)
-                    sum += weights[k] * line[i + k];
-                highest_ = std::max(highest_, std::abs(sum));
-            }
-        }
-        std::copy_n(line + count, kTaps - 1, line);
-    }
-}
-
-double TruePeak::highest() { return std::exchange(highest_, 0.0f); }
-
-void TruePeak::finish()
-{
-    const std::vector<double> silence(size_t(kTaps - 1) * channels_, 0.0);
-    feed(silence.data(), kTaps - 1);
 }
 
 void Meter::begin(const Format &format)

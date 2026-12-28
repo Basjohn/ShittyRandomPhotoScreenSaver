@@ -20,22 +20,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Extruded Bubble
 
-<a id="ice-passage-breath"></a>
-- [~] **Ice Passage's bubbles react worse than Preset 1's** (operator, 27 Dec: "when the newly added push triggers it is
-      too fast to decay and the breathing that does occur judders on the way down"; Preset 1 "has the ideal smooth yet
-      very reactive motion"). Built, waits for the operator's eye on their own music. Big bubbles on two recorded songs,
-      Preset 1, Ice Passage before, Ice Passage now:
-      - *How far a swell goes:* 2.4 to 2.5 times the size at rest, 1.9 to 2.1, 2.4 to 2.5. Its Breathing rested at .14;
-        it rests at .30 now, as Preset 1's.
-      - *The jolt as the push runs out:* 44 to 53 px/s², 127 to 152, 47 to 63. It was spent in a tenth of a second; it
-        now lasts about as long as the bubble shrinks and carries on by the shrinking too. Swell Push .30x (it was .18x,
-        of the old kind).
-      - *The jerk as a bubble begins to shrink:* 30, 32, 7 px/s a step. **Soft Fall**, a control of its own beside
-        Decay, 30 % there and 0 everywhere else.
-      - *What one sees beat:* the small kind kicks with the drums, the big kind breathes with the passage. Of the ten
-        bubbles that look largest 60 to 80 % are small ones in Preset 1 and 40 to 60 % here, by the scene's own
-        mix, which is the operator's. Its Small Bubble Pulse is Preset 1's now (.20 to .55, it was .12 to .42).
-      - Presets 1 to 12 give the same snapshots to the bit.
 - [ ] **A bubble before the lens may cover half the view on a loud beat.**
       R-219 fades a bubble that takes more than 0.30 of the view (gone at 0.52), but by its steady radius (on purpose: a
       breath must not refocus the lens), while it is drawn with its breath on it: up to 3.3 times as large with a wide
@@ -117,27 +101,36 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 <a id="stats-hover"></a>
 - [~] **System Stats over the fullscreen Visualizer comes back on hover,** as Now Playing does (operator, 27 Dec).
       Built, waiting for the operator's eye: [System Stats](../Reference/System_Stats_Widget.md) 9.1, "When it shows".
-- [ ] <a id="large-overlays"></a>**Three overlays in one corner of the fullscreen Visualizer lie over each other when
-      the text is very large.** Measured 28 Dec, all three with their panels: at 1707 x 960 from a text size of about 60
-      (the largest is 72; the preset's name lies 67 to 156 px over Now Playing), at 1280 x 720 from 48. Each is stacked
-      beyond the one before (`stackPlace` in `ExpandedVisualizerOverlays.qml`) and then clamped to the screen, back onto
-      its neighbour. Decided (lead): what no longer fits in the column stands beside it, a gap from the widest, and
-      keeps its text size; the places kept for Show On Hover, the glide and Edit's offsets follow. Two overlays never
-      reach it below 72. The measuring test lies in `.artifacts/handover/large_overlay_text/`. Owner: the next UX
-      builder.
-- [ ] **Porcelain Cobalt shows two chosen things too faintly.** The dot of
-      a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
-      Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
-      in all light themes and give them the contrast the other themes have. Owner: the next theme round.
-- [ ] <a id="blind-look"></a>**Small flaws two blind looks at Settings found (28 Dec).** Mended: cut shadows (two
-      buttons at the right end of a row, one stretched over its page, the last heading of Layout), the label "Show
-      Screensaver On:", two headings in capitals. Left: over a white desktop Ghost's chosen page in the sidebar is
-      hardly darker than the others. Owner: the lead, with the focus edge of the push buttons.
-- [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in
-      `ui/studio/appearance/parts.py`. In Settings: the size grip, disabled helper text, group title text, the slider's
-      recommended mark, the ghost action's own colours, the check box's four edge colours twice, the popup's own
-      container, button and input colours, two popup icons, the context submenu and the colour dialog's own palette. In
-      the widgets: `gmail.action.hover`, `media.mute.border`, `media.mute.inner_border`, `media.transport.separator`,
+- [ ] <a id="overlay-glides"></a>**Three small flaws of the fullscreen overlays, seen by the audit of 28 Dec** (none at
+      rest; the scripts: `.artifacts/handover/audits_20261228/overlays/scripts/`). *A long preset name's room stays
+      after it:* with text of 60 to 72 at 1280x720 the next short name stands mid-screen until it fades and comes again;
+      it should give the room back when the song changes (`presetSlot.forgetRoom()`). *A glide crosses a neighbour:* 260
+      to 400 ms, up to 96x117 px, when a long name pushes another aside; `takeStand` should fade instead where the
+      straight way meets one. *An overlay moved by hand and then pushed out of its column* is drawn with its offset,
+      which the search for a place leaves out: it may land on a neighbour (only read). Owner: the next UX builder.
+- [ ] <a id="material-audit"></a>**Raised parts of Settings without the material** (operator, 28 Dec: "a visual audit of
+      settings for UI/UX consistency/uplift. There are other raised sections and items like buttons don't carry a hint
+      of material when they could have a dense readable one (if performance doesn't change ...)"). The lead and the
+      Visual Auditor looked at 35 pages in four themes, each for itself
+      (`.artifacts/handover/audits_20261228/settings_pages/`). An accepted look: the operator sees before and after,
+      then it is merged.
+  - [~] Usage Ratio is a panel; buttons, tabs, folding heads and the chosen segment have a dense relief in their own
+    fill (`lead-material`). Nothing more is drawn and it costs nothing.
+  - [ ] **Cut or invisible, no question of taste:** cards end at four right edges (1187 to 1210) and the widest lose
+    their cast, with "Move To Custom" and a last letter; 1202 wins. The Reddit page's Shared Provider is cut at its
+    foot. Default Dark's slider cannot be seen (1.1 to 1.8 to 1). About's banner casts on the first line under it, and
+    its three dots look switched off.
+  - [ ] **One look for one job:** folding heads as ordinary buttons (32 px, 13 px bold, the theme's edge); tabs of 32 px
+    bold on every page (3D Quality and Visualizers have 44 px pills, Transitions thin letters); one Open Studio; one
+    switch; page headings at one place; the cards of 3D Quality built as the others are.
+  - [ ] **What is off, and what is chosen:** a switched-off row is hardly dimmer in two themes and nearly gone in
+    Default Dark; a popup's main button has the other's fill and only a paler edge.
+  - [ ] A faint relief for popups, value fields, slider handles. None for lists, text fields, menus and tooltips.
+- [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in `ui/studio/appearance/parts.py`. In
+      Settings: the size grip, disabled helper text, group title text, the slider's recommended mark, the ghost action's
+      own colours, the check box's four edge colours twice, the popup's own container, button and input colours, two
+      popup icons, the context submenu, the colour dialog's own palette and Usage Ratio's four colours. In the widgets:
+      `gmail.action.hover`, `media.mute.border`, `media.mute.inner_border`, `media.transport.separator`,
       `steam.panel.alt_surface`, `steam.artwork.surface`, `steam.artwork.stripe`, `system_audio_osd.icon`,
       `context.menu.disabled_text`, `context.submenu.checked_surface` (since 23 Dec the lit bar is the pointer's alone,
       and a ring marks the chosen row). Each control takes another role today (the mute button the transport bar's
@@ -146,12 +139,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [~] **Eight product faults the Theme Studio's coverage found are mended, each with its test:** roles a theme
   sets and a surface did not show, and things unreadable in some themes (the list: this file at `491ebdec6`). Close with
   the Studio's acceptance.
-- [ ] <a id="button-focus"></a>**Tab is lost to the eye on the push buttons of Settings:** only segmented choices,
-      switches and the window's buttons show that the keyboard stands on them. Cure: the edge the window's buttons have
-      (`ui/widgets/window_button.py`), for the page's and the sidebar's as well, only where the keyboard brought the
-      focus and never after a click, held against pictures in light, dark and clear themes. Owner: the next UX builder,
-      with Porcelain Cobalt and Ghost above. (Every field says its name and Tab follows the page since 28 Dec:
-      `ui/settings_reading_order.py`.)
 - [ ] **Onboarding media disagree with their generator.** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
@@ -202,17 +189,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Music player's core
 
-- [ ] <a id="aac-small-things"></a>**Four small things of the audio core, with its next build** (audit of HE-AAC v2, 28
-  Dec). A damaged AAC file can burst up to full scale, because a packet is refused only from 16 times that on
-  (`native/audio/src/track.cpp`); loud music reaches about 2, so 4 would do. A jump to the very last frame of an HE-AAC
-  file gives other numbers than playing to it. An HE-AAC v2 file whose version 2 data comes later than its first
-  packets, as in a piece cut out of a stream or the published `al_sbr_ps_04_new.mp4`, plays right and does not say that
-  its stereo is left out. ALAC in MP4 loads a packet as large as the file's table claims, up to the file's size; AAC no
-  longer does.
-- [ ] <a id="between-samples"></a>**The limiter looks at samples and not between them:** sound that is far too loud
-  leaves it up to 3 dB above full scale there (measured 28 Dec). What a song needs less is taken from its true peak, so
-  with ReplayGain on it does not come to that. The same stage, looking at four times as many points ([page
-  06](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-limiter)).
 - [ ] **What is left of the odd files other players play.** The FLAC testbench and the MPEG vectors
       play and stand in `native/audio/judge.py`
       ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-song-of-several-parts)). Left, all small: MPEG
@@ -228,10 +204,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       mended `[~]` since 26 December, but for a second one that fills more than twice as many bytes as the first. Of two
       WavPack files put together only the first one plays; their jumps, which landed in the second, are mended `[~]`
       like FLAC's (26 Dec).
-- [ ] **A test of the audio core that a busy machine can upset.**
-      `volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer` failed at "no longer muted"
-      (`native/audio/tests/device_test.cpp`) while eight test programs ran side by side, and passed five times in a row
-      alone. Whether it waits by the clock was not looked at. Owner: whoever touches that file next.
 - [ ] **The thread checker has not seen the newer half of the audio core, and one damaged Monkey's Audio file is
       believed.** Both are described where they were found ([the audio core's
       audit](../Audits/Code_Audit_Audio_Core_2026-12-24.md), "What is left, as boxes"). Owner: whoever touches
@@ -241,23 +213,18 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       it. Found by reading (the same audit, C1 point 6), not tried. It must be settled before the player has a window
       that closes.
 - [ ] **A damaged MP3 frame can still be up to 16 times too loud** (the same audit, A3 point 1): one wrong bit lies
-      below the bound. The limiter holds the burst at full scale. MP3's own checksum covers just these bits and nobody
-      reads it: where a file has one it proves the damage without any bound.
+      below the bound, and a lower bound refuses a right file (tried on 28 Dec: the MPEG vector `l3-si_huff` goes beyond
+      4). The limiter holds the burst at full scale. MP3's own checksum covers just these bits and nobody reads it:
+      where a file has one it proves the damage without any bound.
 - [ ] **An AIFF file whose program never came to fill in its length.** A WAV of that kind
       plays to its end since 26 December; an AIFF is called damaged, or plays nothing and counts as played
       (`native/audio/src/containers/pcm_file.cpp`, `AiffFile::open`). Rare: such programs mostly write WAV. Owner:
       whoever touches that reader next.
-- [ ] **Two workflows still build any commit that GitHub finds by its number**, also one of a stranger's copy of the
-      repository, if its number is given by mistake: `audio-module.yml` and `native-module-linux.yml`. The others ask
-      whether it lies on a branch of ours (28 Dec). These two are a part of the stored builds' identity, so their four
-      lines go in with the next change that builds the module anyway, and their names out of `owed` in
-      `tests/test_github_remote_build.py`. Build Runner itself only ever sends a branch's commit. Owner: whoever makes
-      that change.
-- [ ] **The audio core's tests do not compile with GCC 13 and newer.** Two of its new warnings
-      are wrong about older lines (`Writer::text` in `native/audio/tests/support.h`, called by `makeWav`: "writing 1
-      byte into a region of size 0"; `loudness_test.cpp` 94 and 198: "possibly dangling reference"), and warnings are
-      errors there. The runner has Ubuntu 22.04 with GCC 11, so nothing is broken today. Owner: whoever moves the audio
-      module to a newer Ubuntu.
+- [ ] **One workflow still builds any commit that GitHub finds by its number**, also one of a stranger's copy of the
+      repository, if its number is given by mistake: `native-module-linux.yml`. The others ask whether it lies on a
+      branch of ours (28 Dec). It is a part of the stored builds' identity, so its four lines go in with the next change
+      that builds the module anyway, and its name out of `owed` in `tests/test_github_remote_build.py`. Build Runner
+      itself only ever sends a branch's commit. Owner: whoever makes that change.
 
 ## Tests, tools and packaging
 

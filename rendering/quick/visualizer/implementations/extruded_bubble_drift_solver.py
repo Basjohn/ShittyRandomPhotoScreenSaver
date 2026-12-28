@@ -2,13 +2,13 @@
 
 The chains', snow's and specks' material history is integrated on the GPU from the logical tick's step log
 (``widgets/spotify_visualizer/extruded_bubble_drift_log``), by the arithmetic of ``MaterialPaths`` /
-``ProceduralOffsets`` (the CPU reference). The native route runs it (``rendering/native/extruded_bubble_drift.py``
+``ProceduralOffsets`` (the CPU reference, ``tests/_extruded_bubble_drift_reference.py``). The native route runs it (``rendering/native/extruded_bubble_drift.py``
 builds its compute texts from ``CHAIN_COMPUTE``, ``CLOUD_COMPUTE`` and ``PAIR_CHECK_COMPUTE`` here); the output keeps
 the layout the bead and speck shaders read (``ebMaterialDrift``: chain rows, then snow, then specks, ``drift_layout``).
 
 No shader here uses a 64-bit float, on any backend (D4, ``Docs/Future_Work/Native_Core_P3_Decisions.md``). The
 float64 work is done once on the logical side and published: each chain's knot decision per step (how many knots
-its row moves, its shift and phase offset: the reference's own ``KnotClock``), the field's growing phase
+its row moves, its shift and phase offset: ``KnotClock``), the field's growing phase
 arguments reduced mod 2 pi, and the clouds' travel as a float pair (each family rides its own layer's travel
 and speed: the chains the microbubbles', snow and specks the particles'). The per-mote progress ``fract(seed + travel x carry /
 span + phase offset)`` is rebuilt from pairs of floats (an exact two-product from Veltkamp halves, ``precise`` so

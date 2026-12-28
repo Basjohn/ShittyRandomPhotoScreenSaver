@@ -16,7 +16,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
-    QGraphicsDropShadowEffect,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -49,7 +48,7 @@ from core.windows.secure_url_launcher import (
 )
 from rendering.widget_descriptors import get_widget_position_option_labels
 from ui.settings_outside_effects import with_outside_effect_note
-from ui.styled_popup import ColorSwatchButton, StyledPopup
+from ui.styled_popup import ColorSwatchButton, StyledPopup, popup_body
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.tabs import shared_styles
 from ui.tabs.shared_styles import (
@@ -421,26 +420,12 @@ def _show_api_key_dialog(tab: "WidgetsTab") -> None:
 
     dialog.setStyleSheet(
         f"""
-        #steamApiKeyDialogSurface QLabel {{
+        #popupContainer QLabel {{
             color: {rgba('popup.message.text')};
         }}
         """
     )
-    dialog_layout = QVBoxLayout(dialog)
-    dialog_layout.setContentsMargins(0, 0, 0, 0)
-
-    # The shared popup body (Settings panel semantics, seam-free border).
-    from ui.widgets.continuous_border import PopupSurface
-    surface = PopupSurface(dialog)
-    surface.setObjectName("steamApiKeyDialogSurface")
-    popup_shadow = theme.shadow("popup.dialog")
-    shadow = QGraphicsDropShadowEffect(dialog)
-    shadow.setBlurRadius(popup_shadow.blur_radius)
-    shadow.setColor(QColor(*popup_shadow.color.as_tuple()))
-    shadow.setOffset(popup_shadow.offset_x, popup_shadow.offset_y)
-    surface.setGraphicsEffect(shadow)
-    dialog_layout.addWidget(surface)
-
+    surface = popup_body(dialog, theme)
     layout = QVBoxLayout(surface)
     layout.setContentsMargins(22, 22, 22, 20)
     layout.setSpacing(12)

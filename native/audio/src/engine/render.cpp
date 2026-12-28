@@ -231,7 +231,7 @@ void Render::period()
         const uint8_t *depth = playing_->depth(position);
         const float *quieter = playing_->quieter(position);
         double *to = work_.data() + size_t(done) * format_.channels;
-        const bool untouched = position >= fade_.begins + fade_.frames && fade_.to == 1.0 && !muted && volume == 1.0 && level_.rests(1.0);
+        const bool untouched = position >= fade_.begins + fade_.frames && fade_.to == 1.0 && !muted && full() && level_.rests(1.0);
         if (untouched) {
             std::memcpy(to, from, size_t(n) * format_.channels * sizeof(double));
             for (int64_t i = 0; i < n; ++i)

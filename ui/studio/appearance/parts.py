@@ -90,7 +90,7 @@ _PLACES: Final = (
         "colors.swatch": "Colour Buttons", "colors.color_picker": "Colour Dialog", "colors.shadow.direction": "Shadow Direction",
     }),
     (SETTINGS_SCOPE, "Sources & About Pages", "help", {
-        "colors.sources.ratio": "Source Balance", "colors.sources.rss_input": "Feed Address", "colors.about": "About",
+        "colors.sources.rss_input": "Feed Address", "colors.about": "About",
         "colors.about.art": "About", "colors.about.card": "About Card", "colors.about.link": "About Links",
         "colors.about.more": "About More", "colors.about.notice": "About Notice", "colors.about.hotkeys": "About",
         "colors.about.blurb": "About",
@@ -153,6 +153,7 @@ WITHOUT_EFFECT: Final = frozenset({"settings.shadows.scrollbar", *(_WIDGETS_COLO
     "gmail.action.hover", "media.mute.border", "media.mute.inner_border", "media.transport.separator",
     "steam.panel.alt_surface", "steam.artwork.surface", "steam.artwork.stripe", "system_audio_osd.icon", "context.menu.disabled_text",
     "context.submenu.checked_surface")), *(_SETTINGS_COLOURS + role for role in (
+    "sources.ratio.surface", "sources.ratio.border", "sources.ratio.disabled_surface", "sources.ratio.disabled_border",
     "chrome.size_grip", "text.helper_disabled", "panel.group.title_text", "slider.recommended_mark",
     "control.ghost_action.surface", "control.ghost_action.hover_surface", "control.ghost_action.pressed_surface",
     "control.ghost_action.disabled_surface", "control.ghost_action.border", "control.ghost_action.hover_border",
@@ -171,8 +172,6 @@ ELSEWHERE: Final[Mapping[str, str]] = MappingProxyType({
     _SETTINGS_COLOURS + role: where for role, where in {
     "panel.group.text": "in Guided Setup",
     "popup.input.focus_border": "in the Visualizer Studio", "window.titlebar.surface": "in the Visualizer Studio",
-    "sources.ratio.disabled_surface": "on the Sources page while only folders or only feeds are used",
-    "sources.ratio.disabled_border": "on the Sources page while only folders or only feeds are used",
 }.items()})
 #: What a page shows only in some themes, by how the key ends, and when.
 ONLY_WHEN: Final[Mapping[str, str]] = MappingProxyType({

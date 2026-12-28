@@ -26,6 +26,7 @@ Every value a test writes is test-owned; nothing pins a default, a preset or UI 
 from __future__ import annotations
 
 import json
+import sys
 import uuid
 from copy import deepcopy
 from pathlib import Path
@@ -788,6 +789,55 @@ def test_overlays_moved_into_the_control_column_keep_clear_of_the_cards_controls
         slot = geometry["slots"][overlay]
         assert offsets_for_position(slot["pos"], slot["anchored"], (geometry["safe_width"], geometry["safe_height"]))             == (draft[overlay]["offset_x"], draft[overlay]["offset_y"]), overlay
     edit.owner.cancel()
+
+
+@pytest.mark.qt
+def test_an_overlay_that_stands_beside_a_full_column_is_dragged_and_saved_exactly(monkeypatch, request, tmp_path):
+    """A very large text: the preset's name does not fit above Now Playing and stands beside it. Moved, it lies where
+    the pointer has it from the first sample on, also far away, where its offset counts from the column again; stored, it is drawn there."""
+    from tests import test_visualizer_expansion_overlays as overlays
+
+    for module in (sys.modules[__name__], overlays):
+        monkeypatch.setattr(module, "WIDTH", 1920)
+        monkeypatch.setattr(module, "HEIGHT", 1080)
+    display = request.getfixturevalue("display")
+    settings = _manager(tmp_path)
+    both = {"corner": "top_left", "always_show": True}
+    seeded = _seed(settings, preset=both, now_playing={**both, "text_height": 13.0, "text_width": 1.0,
+                                                         "base_width": 1.0})
+    seeded["font_size"] = 72
+    from core.settings.fullscreen_overlays import FULLSCREEN_OVERLAYS_KEY
+
+    settings.set(FULLSCREEN_OVERLAYS_KEY, seeded)
+    settings.save()
+    _draw(display, media=_Media(), preset="Echo", config=_projection(_value(settings)))
+    _open(display)
+    _shown_and_settled(display)
+    _run(display, 400)
+    slot, root = _slot(display, "expandedOverlayPreset"), _root(display)
+    assert float(slot.property("stackAside")) > 0.0
+    beside = _rect(slot, root)
+    edit = _Fullscreen(display, settings)
+    assert edit.start()
+    _shown_and_settled(display)
+    assert _rect(slot, root) == beside
+    start = edit.frames()["preset"]
+    for step, (dx, dy) in enumerate(((20, 30), (-30, 40), (-60, 70), (700, 90)), start=1):
+        expected = (start[0] + dx, start[1] + dy)
+        before = edit.frames()["preset"]
+        edit.drag("preset", expected[0] - before[0], expected[1] - before[1], steps=1)
+        assert edit.frames()["preset"][:2] == pytest.approx(expected, abs=12), step      # a snap may hold it
+        assert edit.drawn()["preset"] == pytest.approx(edit.frames()["preset"], abs=1), step
+        assert float(slot.opacity()) >= 1.0
+    assert float(slot.property("stackAside")) == 0.0
+    put = _rect(slot, root)
+    draft = edit.owner._fullscreen.draft_value()
+    edit.owner.cancel()
+    _run(display, 300)
+    display.scene.set_visualizer_expanded_overlay_config(_projection(draft))
+    _run(display, 400)
+    now = _rect(slot, root)
+    assert (now.x(), now.y()) == pytest.approx((put.x(), put.y()), abs=1.0)
 
 
 # ------------------------------------------------------------------- single-axis sizing (ordinary side handles)

@@ -279,6 +279,34 @@ TEST(alac_damaged_packets_are_damaged_and_never_silent)
     CHECK(isDamaged(*codecFor(mono), stereo.packets[0]));
 }
 
+// A list may call a packet as large as the whole file. It is loaded up to what the sound in it could fill at the worst.
+TEST(alac_no_more_is_loaded_than_a_packet_can_have)
+{
+    const Sound sound = makeSound(44100, 2, 16, 20 * 4096);
+    const Packed whole = encode(sound);
+    const auto heard = [](const Bytes &file, size_t &most) {
+        Reason reason;
+        const auto track = Track::open(std::make_unique<Asked>(file, most), reason);
+        CHECK(track != nullptr);
+        const Bytes got = readOn(*track);
+        return std::tuple { got, track->gaps(), track->ending().text };
+    };
+    for (const size_t one : { size_t(0), size_t(7), size_t(19) }) {
+        const Case what("packet " + std::to_string(one));
+        Packed large = whole, damaged = whole;
+        size_t most = 0, no = 0;
+        large.packets[one].resize(size_t(4) << 20);
+        std::fill(damaged.packets[one].begin(), damaged.packets[one].end(), uint8_t(0));
+        CHECK(heard(makeMp4(large, sound), most) == heard(makeMp4(damaged, sound), no));
+        CHECK(most < size_t(1) << 18);
+    }
+    // What lies behind its end mark is nothing, and a packet may be as large as that.
+    Packed long_ = whole;
+    long_.packets[7].resize(4096 * 2 * 9 + 60000);
+    size_t most = 0;
+    CHECK(heard(makeMp4(long_, sound), most) == heard(makeMp4(whole, sound), most));
+}
+
 TEST(alac_a_packet_that_claims_more_than_it_holds_costs_no_time)
 {
     // A damaged packet of some hundred frames says that it has a million. Whoever wants to stop waits for a packet's end.

@@ -190,7 +190,7 @@ def test_refresh_feed_multiplicity_reuses_one_family_component_and_display_clock
 
     assert 'family_id="feeds"' in registry
     assert 'qml_filename="FeedPresentation.qml"' in registry
-    assert "for widget_id in FEED_WIDGET_IDS" in binder
+    assert "INSTANCE_IDS = FEED_WIDGET_IDS" in binder
     assert "property var refreshTransitionClock: null" in overlay
     assert "transitionClock: feedRoot.refreshTransitionClock" in feed
     assert "RefreshTransitionClock" not in feed

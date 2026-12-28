@@ -430,7 +430,8 @@ family activated/deactivated != ordinary widget ON/OFF
 ```
 
 Whether a widget is on (its own switch, and its family's where it has one: "Enable Steam Widget") is asked of
-`is_widget_switched_on` and written by `set_widget_switched_on` in that module; no reader keeps the rule itself.
+`is_widget_switched_on` and written by `set_widget_switched_on` in that module; no reader keeps the rule itself. Whether
+a widget that is on also has something to show is `is_widget_shown` beside them (a feed's address or publishers).
 
 CUSTOM X and layout-slot replay operate only on ordinary ON/OFF. They never activate a fully deactivated capability
 or replace provider/account/source settings.

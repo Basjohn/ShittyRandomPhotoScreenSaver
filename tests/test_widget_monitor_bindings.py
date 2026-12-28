@@ -98,8 +98,6 @@ def test_layout_slot_keeps_physical_assignments():
 def test_settings_combo_explicit_same_number_selection_reassigns(qt_app, tmp_path, monkeypatch, widget_id):
     from PySide6.QtWidgets import QWidget, QComboBox
     from ui.tabs.widgets_tab import WidgetsTab
-    from rendering.widget_descriptors import feed_settings_attr_stem
-    from core.feeds.config import FEED_WIDGET_IDS
 
     class Page(QWidget):
         _wire_monitor_assignment_controls = WidgetsTab._wire_monitor_assignment_controls
@@ -113,8 +111,7 @@ def test_settings_combo_explicit_same_number_selection_reassigns(qt_app, tmp_pat
     page._settings.set_widgets_map(widgets)
     combo = QComboBox(page)
     combo.addItems(["1", "2", "ALL"])
-    stem = feed_settings_attr_stem(widget_id) if widget_id in FEED_WIDGET_IDS else widget_id
-    setattr(page, f"{stem}_monitor_combo", combo)
+    setattr(page, f"{widget_id}_monitor_combo", combo)
     page._wire_monitor_assignment_controls()
     page._wire_monitor_assignment_controls()  # lazy revisits must not duplicate connections
     monkeypatch.setattr(routes, "current_screen_identities", lambda: (LG,))

@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache, partial
 from importlib import import_module
-from typing import Any, Callable, Dict, Iterable, Mapping
+from typing import Any, Callable, Dict, Iterable, Iterator, Mapping
 
 
 from core.settings.defaults import get_default_setting
@@ -22,27 +22,11 @@ from core.settings.widget_family_catalog import (
     get_widget_family_descriptors,  # noqa: F401 - compatibility re-export
 )
 from core.settings.widget_settings import (
-    CLOCK, MEDIA, REDDIT, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER, WidgetSettings,
+    CLOCK, FEEDS, MEDIA, REDDIT, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, WidgetSettings,
 )
 from rendering.games_followed_child_roles import FOLLOWED_CHILD_ROLES
 from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM, FEED_CUSTOM_CHILD_ROLES
-from core.feeds.config import CUSTOM_FEED_WIDGET_IDS, FEED_WIDGET_IDS, FEEDS_FAMILY_KEY
-from core.feeds.news import NEWS_WIDGET_IDS, news_providers_for
-
-_FEED_SLOT_NUMBERS: tuple[int, ...] = tuple(range(1, len(CUSTOM_FEED_WIDGET_IDS) + 1))
-
-
-def feed_settings_attr_stem(widget_id: str) -> str:
-    """Settings attribute stem of one Feed card: ``feeds_custom2``, ``feeds_news_world``."""
-
-    return widget_id.replace("feeds_custom_", "feeds_custom")
-
-
-_FEED_SHARED_CONTROL_NAMES: tuple[str, ...] = (
-    "enabled", "view_mode", "item_limit", "show_images", "show_subtitle",
-    "position", "monitor_combo", "margin", "font_combo", "font_size",
-    "preferred_width", "preferred_height", "show_background", "bg_opacity", "border_opacity",
-)
+from core.feeds.config import FEED_WIDGET_IDS
 from rendering.custom_layout_contract import (
     get_custom_layout_restore_entry,
     load_custom_layout_map,
@@ -267,36 +251,7 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
         programmatic_dependency_section_ids=("defaults",),
     ),
     _spec_section(REDDIT, button_label="Reddit"),
-    WidgetSettingsSectionDescriptor(
-        section_id="feeds",
-        button_label="Feeds",
-        button_attr_name="_btn_feeds",
-        container_attr_name="_feeds_container",
-        builder_module="ui.tabs.widgets_tab_feeds",
-        builder_name="build_feeds_ui",
-        loader_module="ui.tabs.widgets_tab_feeds",
-        loader_name="load_feeds_settings",
-        loader_guard_attrs=tuple(f"{feed_settings_attr_stem(w)}_enabled" for w in FEED_WIDGET_IDS),
-        saver_module="ui.tabs.widgets_tab_feeds",
-        saver_name="save_feeds_settings",
-        saver_guard_attrs=tuple(f"{feed_settings_attr_stem(w)}_enabled" for w in FEED_WIDGET_IDS),
-        # The family key (one shared refresh) first, then one card per widget.
-        persisted_widget_keys=(FEEDS_FAMILY_KEY,) + FEED_WIDGET_IDS,
-        signal_block_attrs=(
-            ("feeds_refresh_minutes",)
-            + tuple(
-                f"{feed_settings_attr_stem(w)}_{name}"
-                for w in FEED_WIDGET_IDS
-                for name in _FEED_SHARED_CONTROL_NAMES
-            )
-            + tuple(f"feeds_custom{n}_{name}" for n in _FEED_SLOT_NUMBERS for name in ("name", "url"))
-            + tuple(
-                f"{w}_provider_{provider.provider_id}"
-                for w in NEWS_WIDGET_IDS
-                for provider in news_providers_for(w)
-            )
-        ),
-    ),
+    _spec_section(FEEDS, button_label="Feeds"),
     WidgetSettingsSectionDescriptor(
         section_id="gmail",
         button_label="Gmail",
@@ -467,39 +422,28 @@ def get_widgets_tab_settings_section_descriptors() -> tuple[WidgetSettingsSectio
     )
 
 
-def _spec_resize_lock(spec: WidgetSettings) -> WidgetCustomResizeLockDescriptor:
-    return WidgetCustomResizeLockDescriptor(
-        section_id=spec.widget_id,
-        settings_section_id=spec.widget_id,
-        widget_ids=tuple(section.widget_id for section in spec.sections),
-        position_combo_attrs=tuple(section.control_attr("position") for section in spec.sections if section.place or section.line),
-        control_attrs=tuple(spec.control_attr(key) for key in spec.sizes),
-        anchor_attr=spec.control_attr(spec.sizes[0]),
-    )
+def _spec_resize_locks(spec: WidgetSettings) -> Iterator[WidgetCustomResizeLockDescriptor]:
+    """One for each section of the page that names sizes; the page's own holds those that have none (Clocks 2 and 3
+    are as large as the first)."""
+    for section in spec.sections:
+        if section.sizes:
+            held = (section, *(other for other in spec.sections if section is spec and not other.sizes))
+            yield WidgetCustomResizeLockDescriptor(
+                section_id=section.widget_id,
+                settings_section_id=spec.widget_id,
+                widget_ids=tuple(card.widget_id for card in held),
+                position_combo_attrs=tuple(card.control_attr("position") for card in held if card.place or card.line),
+                control_attrs=tuple(section.control_attr(key) for key in section.sizes),
+                anchor_attr=section.control_attr(section.sizes[0]),
+            )
 
 
 WIDGET_CUSTOM_RESIZE_LOCK_DESCRIPTORS: tuple[WidgetCustomResizeLockDescriptor, ...] = (
-    _spec_resize_lock(CLOCK),
-    _spec_resize_lock(WEATHER),
-    _spec_resize_lock(MEDIA),
-    _spec_resize_lock(REDDIT),
-    # One independent lock scope per Feed card inside the shared Feeds page
-    # (the Steam pattern); CUSTOM slot 1 keeps its original ``feeds`` scope id.
-    *(
-        WidgetCustomResizeLockDescriptor(
-            section_id="feeds" if w == CUSTOM_FEED_WIDGET_IDS[0] else w,
-            settings_section_id="feeds",
-            widget_ids=(w,),
-            position_combo_attrs=(f"{feed_settings_attr_stem(w)}_position",),
-            control_attrs=(
-                f"{feed_settings_attr_stem(w)}_font_size",
-                f"{feed_settings_attr_stem(w)}_preferred_width",
-                f"{feed_settings_attr_stem(w)}_preferred_height",
-            ),
-            anchor_attr=f"{feed_settings_attr_stem(w)}_preferred_width",
-        )
-        for w in FEED_WIDGET_IDS
-    ),
+    *_spec_resize_locks(CLOCK),
+    *_spec_resize_locks(WEATHER),
+    *_spec_resize_locks(MEDIA),
+    *_spec_resize_locks(REDDIT),
+    *_spec_resize_locks(FEEDS),
     WidgetCustomResizeLockDescriptor(
         section_id="gmail",
         settings_section_id="gmail",
@@ -549,28 +493,15 @@ WIDGET_CUSTOM_RESIZE_LOCK_DESCRIPTORS: tuple[WidgetCustomResizeLockDescriptor, .
         ),
         anchor_attr="friend_pulse_font_size",
     ),
-    _spec_resize_lock(SYSTEM_AUDIO_OSD),
-    _spec_resize_lock(SYSTEM_STATS),
+    *_spec_resize_locks(SYSTEM_AUDIO_OSD),
+    *_spec_resize_locks(SYSTEM_STATS),
 )
 
 
 WIDGET_CUSTOM_POSITION_OPTION_DESCRIPTORS: tuple[WidgetCustomPositionOptionDescriptor, ...] = (
-    WidgetCustomPositionOptionDescriptor("clock", "clock_position"),
-    WidgetCustomPositionOptionDescriptor("weather", "weather_position"),
-    WidgetCustomPositionOptionDescriptor("media", "media_position"),
-    WidgetCustomPositionOptionDescriptor("reddit", "reddit_position"),
-    WidgetCustomPositionOptionDescriptor("reddit2", "reddit2_position"),
-    *(
-        WidgetCustomPositionOptionDescriptor(w, f"{feed_settings_attr_stem(w)}_position")
-        for w in FEED_WIDGET_IDS
-    ),
-    WidgetCustomPositionOptionDescriptor("gmail", "gmail_position"),
-    WidgetCustomPositionOptionDescriptor("steam_progress", "steam_progress_position"),
-    WidgetCustomPositionOptionDescriptor("achievement_pulse", "achievement_pulse_position"),
-    WidgetCustomPositionOptionDescriptor("abandonment_issues", "abandonment_issues_position"),
-    WidgetCustomPositionOptionDescriptor("friend_pulse", "friend_pulse_position"),
-    WidgetCustomPositionOptionDescriptor("system_stats", "system_stats_position"),
-    WidgetCustomPositionOptionDescriptor("system_audio_osd", "system_audio_osd_position"),
+    *(WidgetCustomPositionOptionDescriptor(section.widget_id, section.control_attr("position"))
+      for section in WIDGET_SETTINGS.values() if section.place),
+    *(WidgetCustomPositionOptionDescriptor(widget_id, f"{widget_id}_position") for widget_id in ("gmail", *STEAM_WIDGET_IDS)),
 )
 
 
@@ -1171,13 +1102,13 @@ def widgets_routed_off_monitors(
 ) -> tuple[str, ...]:
     """The widgets among ``widget_ids`` the saver would never show for their route alone.
 
-    A widget counts when it is on (its family activated, and ``is_widget_switched_on``) and its
+    A widget counts when it is on (its family activated, and ``is_widget_shown``) and its
     effective monitor route (Media's for a following Visualizer) admits none of the
     ``enabled_monitors`` (1-based display numbers). ``ALL`` and malformed historical routes
     admit every display, so they never count; ids without a monitor route are skipped.
     """
 
-    from core.settings.capability_activation import is_widget_activated, is_widget_switched_on
+    from core.settings.capability_activation import is_widget_activated, is_widget_shown
 
     widgets = widgets_config if isinstance(widgets_config, Mapping) else {}
     monitors = tuple(int(number) for number in enabled_monitors)
@@ -1186,7 +1117,7 @@ def widgets_routed_off_monitors(
         if get_widget_runtime_descriptor(widget_id) is None:
             continue
         section = widgets.get(widget_id)
-        if not (isinstance(section, Mapping) and is_widget_switched_on(widgets, widget_id)):
+        if not (isinstance(section, Mapping) and is_widget_shown(widgets, widget_id)):
             continue
         if not is_widget_activated(widgets, widget_id):
             continue
@@ -2405,10 +2336,8 @@ def _read_preview_attr(owner: Any, field: WidgetPreviewFieldDescriptor) -> Any:
             return widget.value()
         if field.reader == "current_text":
             return widget.currentText()
-        if field.reader == "text":
-            return widget.text()
         return widget
-    except (RuntimeError, ValueError):                      # a deleted page's control; a combo without a number
+    except RuntimeError:                                    # a deleted page's control
         return _NOTHING_SAID
 
 
@@ -2560,31 +2489,7 @@ WIDGET_STACK_PREVIEW_DESCRIPTORS: tuple[WidgetStackPreviewDescriptor, ...] = (
         family_enabled_attr_name="steam_enabled",
     ),
     _spec_stack_preview(SYSTEM_STATS),
-    *(
-        WidgetStackPreviewDescriptor(
-            widget_id=w,
-            widget_type_key=w,
-            status_attr_name=f"{feed_settings_attr_stem(w)}_stack_status",
-            position_attr_name=f"{feed_settings_attr_stem(w)}_position",
-            monitor_attr_name=f"{feed_settings_attr_stem(w)}_monitor_combo",
-            fields=(
-                WidgetPreviewFieldDescriptor("enabled", f"{feed_settings_attr_stem(w)}_enabled", "checked"),
-                WidgetPreviewFieldDescriptor("position", f"{feed_settings_attr_stem(w)}_position", "current_text"),
-                WidgetPreviewFieldDescriptor("monitor", f"{feed_settings_attr_stem(w)}_monitor_combo", "current_text"),
-                WidgetPreviewFieldDescriptor("font_size", f"{feed_settings_attr_stem(w)}_font_size", "value"),
-                WidgetPreviewFieldDescriptor(
-                    "preferred_width", f"{feed_settings_attr_stem(w)}_preferred_width", "value"),
-                WidgetPreviewFieldDescriptor(
-                    "preferred_height", f"{feed_settings_attr_stem(w)}_preferred_height", "value"),
-                # A NEWS card's publishers repair from canonical (all selected).
-                *(
-                    (WidgetPreviewFieldDescriptor("feed_url", f"{feed_settings_attr_stem(w)}_url", "text"),)
-                    if w in CUSTOM_FEED_WIDGET_IDS else ()
-                ),
-            ),
-        )
-        for w in FEED_WIDGET_IDS
-    ),
+    *(_spec_stack_preview(card) for card in FEEDS.sections if card.place),
 )
 
 

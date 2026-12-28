@@ -506,6 +506,7 @@ def test_steam_api_key_dialog_uses_app_styling_and_visible_input(qt_app, setting
             )
             observed["message"] = message_label.text()
             observed["message_style"] = message_label.styleSheet()
+            observed["body"], observed["keyboard"] = dialog.findChild(QWidget, "popupContainer"), dialog._keyboard_focus
             observed["frameless"] = bool(dialog.windowFlags() & Qt.WindowType.FramelessWindowHint)
             dialog.reject()
 
@@ -513,7 +514,7 @@ def test_steam_api_key_dialog_uses_app_styling_and_visible_input(qt_app, setting
         _steam_settings_module()._show_api_key_dialog(tab)
 
         assert observed["echo_mode"] == QLineEdit.EchoMode.Normal
-        assert "#steamApiKeyDialogSurface" in observed["style"]
+        assert observed["body"] is not None and observed["keyboard"] is not None        # a popup like every other
         assert "<b>localhost</b>" in observed["message"]
         assert "font-size: 13px" in observed["message_style"]
         assert observed["frameless"] is True

@@ -108,22 +108,18 @@ below.
   - `anchored_allocation` (`rendering/native/scene_targets.py`): R-271's test holds this copy to itself, so it would
     miss the bug's return. The core offers its rule beside `scene_target_next_allocation`, the test asks that, and the
     copy moves into the test. With a build that is due anyway.
-  - `MaterialDriftReference`, `MaterialPaths` and `ProceduralOffsets` (`extruded_bubble_drift_log.py`,
-    `extruded_bubble_material_paths.py`): the CPU reference of the drift solver, asked by six test files. It moves to
-    them; `KnotDecisions` beside it is alive. `tools/eb_logical_cost_probe.py` times it as if the product ran it, and is
-    mended or goes.
   - The numbers in `RibbonSparks` (`core/ribbon_style.py`): made every frame and carried to the drawing, which only asks
     whether they are there. A yes or no does it; with the frame codec's next new schema, whose list of types is never
     renumbered.
   - `settings_prefixes` (`rendering/widget_descriptors.py`), read by nobody, and `ensure_all_sections_built`
     (`ui/tabs/widgets_tab.py`), asked by two tests: with [the widgets' specs](#widget-specs).
-- [ ] <a id="dead-names-guard"></a>**Then the fourth guard rail** (operator's yes, 28 Dec), once the list above is
-  empty: a test that fails when a product function, class or constant is named nowhere but where it is made and in
-  tests. A first count takes 6 seconds and finds 78 names, 51 of them in tests (`asked.py` in
-  `.artifacts/handover/only_tests_20261228/`). A method that Qt or Python calls by itself is known by the class it
-  overrides, never by a list of names. **Unfinished work is never its target** (the operator asked, 28 Dec): a scaffold,
-  a stub or a deferred half feature stands in a short list of allowed names, each with the open plan item it waits for.
-  A red guard means "name its plan item", never "delete it"; an entry whose item is closed is told as stale.
+  - `create_widget` of the cards' host (`rendering/quick/widgets/host.py`), a plain card that 18 test files make, with
+    the factory's `create_overlay_widget` that 40 fixtures hand in: they make a card of a family instead.
+- [x] <a id="dead-names-guard"></a>**The fourth guard rail** (operator's yes, 28 Dec): `tests/test_product_names.py`. A
+  name that stands nowhere but where it is made is a fault, and one that only tests name when it is longer than 8 lines;
+  what Qt, Windows or Python calls by itself is known by the class it overrides. **Unfinished work is never its target**
+  (the operator asked, 28 Dec): it stands in a short list with the open plan item it waits for, and an entry whose item
+  is closed is told. With it went the Visualizers' unread list of past hits, written on every one, and its three askers.
 - [ ] <a id="shape-lists"></a>**What the shape guards still list** (`LARGE` and `REACHES_UP` in
   `tests/test_product_shape.py`), each with the next real change to its file, never for the number's sake. Box 5 has the
   large owners. Of the 46 times that `core` asks something above it, 12 are `core/visualizer_engine`: it is the engine
@@ -191,11 +187,16 @@ below.
        control with its words behind it (`Explained`), how a note looks, tooltips on `Place`. Each card is on by its own
        tick alone and the shared rows stay while either is, as the clocks'; Reddit 2 has Reddit 1's whole look, and the
        colours it stored went at the load.
-     - [ ] Then the small ones, Gmail and Steam last. Each deletes its page file and its lines in
-       `engine/settings_live_apply.py`. What they still need of the spec, each with the first page that has it: buttons
-       (a feed's Test, the accounts and dialogs of Gmail and Steam). The surface material's list and its tooltip stand
-       twice, in the spec and in the shared row, until every page has moved. With the last one go
-       `ui/tabs/page_values.py` and the loader and saver fields of `WidgetSettingsSectionDescriptor`.
+     - [~] Feeds (28 Dec), ten cards and the section they share, the old page to the pixel, but for two faults that
+       went: the percent beside an opacity says the stored one (it said the default's until the slider was moved), and
+       the line under the place is told anew for the size, the font, the address and the publishers and no longer for
+       the number of items. It brought headings under headings, a section without a switch, `Several`, `Text(wide,
+       longest)` and `is_widget_shown`. The two rows with a Test button are the page's own (`ui/tabs/feed_rows.py`).
+     - [ ] Gmail, then Steam. Each deletes its page file and its lines in `engine/settings_live_apply.py`. What they
+       still need of the spec, each with the first page that has it: buttons without a value beside them (the accounts
+       and dialogs). The surface material's list and its tooltip stand twice, in the spec and in the shared row, until
+       every page has moved. With the last one go `ui/tabs/page_values.py` and the loader and saver fields of
+       `WidgetSettingsSectionDescriptor`.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
      `controls.py`'s.
 

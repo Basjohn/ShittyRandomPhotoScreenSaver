@@ -1,7 +1,7 @@
 """Stable-ID cloud drift: exact field transfer and explicit physical recycling."""
 import numpy as np
 import pytest
-from widgets.spotify_visualizer.extruded_bubble_material_paths import ProceduralOffsets
+from tests._extruded_bubble_drift_reference import ProceduralOffsets
 from widgets.spotify_visualizer.extruded_bubble_drift import velocity,DRIFT_DIRECTIONS
 
 

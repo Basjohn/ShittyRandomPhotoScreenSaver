@@ -23,7 +23,7 @@ _FRAGMENTS = {'diagnostic': RIBBON_FRAGMENT, 'body': RIBBON_BODY_FRAGMENT, 'ligh
 
 GRADE_STOPS = 6
 
-STRAY_SEGMENTS = 24  # matches RIBBON_STRAY_VERTEX
+STRAY_SEGMENTS = 24  # matches FREE_STRAND["vertex"]
 
 GRADE_OFF = dict(uGradeStops=(0.,)*(4*GRADE_STOPS), uGrade=(0., 1., 0., 1.))
 

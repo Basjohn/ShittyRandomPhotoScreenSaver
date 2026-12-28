@@ -54,22 +54,37 @@ lead clears dead code out of that player's way (14b). Accepted reactivity stays 
 
 ## 1. Order of work (strict)
 
-**Where it stands.** 5.2.1 is public since 24 Dec, Concrete Rain included; 5.2.2 is built (27 Dec) and not published. No
-further product build without the operator's word, and none while a significant bug is open ([the
-rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Not seen in any built product yet: a resize
+**Where it stands.** 5.2.1 is public since 24 Dec, Concrete Rain included; 5.2.2 is built and not published. **The next
+product build, and every trial of a built product, waits for the stable point** (operator, 28 Dec: "a version stable
+enough (as in pre-smp little no work happening outside of QoL and SMP work or prep) to not suspect breaks every build"
+[the rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Until then the app is tried from
+source.
+
+**The way there** (the lead's order, 28 Dec; the boxes below say what each is):
+1. What is built lands: Settings' pages and material, the limiter, the Visualizer's full display, the cut of the tests.
+2. What still reshapes the app: Gmail, Steam and Transitions onto the settings' description; the rest of the
+   Visualizer's owner, the Alt controls with it; one build of the drawing core with all that waits for one. Beside it
+   the audio core's last parts and the slowest tests.
+3. What a user meets: side defects first, then the top of QoL, and every `[~]` judged.
+4. **The stable point:** the hidden runs of [Validation](Docs/Tasks/Validation.md) from source, the list of shaders,
+   then the build and its trial.
+5. The player from step 5 on, with quality of life beside it.
+
+Not seen in any built product yet: a resize
 with DLSS or FSR, the Visualizer without a Media card, the Steam switch, the Theme Studio's window, the installers, the
 Linux packages.
 
-**How the slots are filled** ([roster](Docs/Guides/Orchestrator_Handbook.md#1-roles-and-roster)): two builders, a third
-only for the cores and what is extremely delicate. In each line the box that stands higher starts first. One of the two
-builders' next tasks always comes from the second line. If the week's usage runs ahead, the player pauses first.
+**How the slots are filled** ([roster](Docs/Guides/Orchestrator_Handbook.md#1-roles-and-roster)): **few at once**
+(operator, 28 Dec: "Keep agent counts modest"): one builder, beside it one auditor or one builder for the cores, and the
+lead. In each line the box that stands higher starts first. Every
+second task comes from the interface line. If the week's usage runs ahead, the player pauses first.
 
 - **The lead's own:**
   1. [ ] **[Dead code](Docs/Tasks/DeadCode.md)** (operator, 27 Dec: "much more valuable than the plan had it"): it
      clears the ground for the player. It fills all the time the lead has beside orders, audits and merges, and holds up
      no builder.
-  2. [~] [Ice Passage's bubbles](Docs/Tasks/SideDefects.md#ice-passage-breath) (operator, 27 Dec): the judder on the way
-     down and the push that was over too soon are cured; it waits for the operator's eye.
+  2. [ ] [Raised parts of Settings without the material](Docs/Tasks/SideDefects.md#material-audit) (operator, 28 Dec):
+     every page looked at, buttons and folding heads first.
   3. [ ] Every `[~]` that only waited for the operator's look is judged by the Visual Auditor and the lead: what passes
      is closed, what does not becomes a box. Among them: [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md), [Crescent
      Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md),
@@ -155,12 +170,12 @@ The steps keep their numbers, because other pages name them.
     lead's, softly and shared; the speakers, right by measure and heard by nobody; one level of every song for the
     Visualizers, whatever the ear is given.
   - [x] **The core is examined properly** (operator, 28 Dec): run part by part, in memory and on the operator's device,
-    and held against what chapter 03 and the design promise. [24 of its 30 parts are
+    and held against what chapter 03 and the design promise. [25 of its 30 parts are
     built](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-count); what is missing is named there. The
     readers of the files' formats were run and not read again.
-  - [ ] What is missing of the core, one at a time: the limiter between two samples, with the
-    [four small things](Docs/Tasks/SideDefects.md#aac-small-things); a file's title, artist and picture, before the
-    library. Vocal Boost waits for the operator's ear, the beat map for the player, the network for radio.
+  - [ ] What is missing of the core, one at a time: a file's title, artist and picture, before the library. Vocal
+    Boost's strength is settled by measuring (operator, 28 Dec), the beat map waits for the player, the network for
+    radio.
   - [ ] The player starts at -10 dB the first time, later where it was left (lead, 27 Dec, from the operator's own run).
   - [ ] Steps 5 to 11.
 

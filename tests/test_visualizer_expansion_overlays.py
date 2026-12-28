@@ -24,6 +24,7 @@ every value a test writes is test-owned.
 from __future__ import annotations
 
 import json
+import sys
 from types import SimpleNamespace
 
 import numpy
@@ -1047,6 +1048,302 @@ def test_the_older_overlay_returns_to_the_edge_when_the_newer_retires(display):
             and float(preset.property("stackShift")) > 0.0)
     _settle(display, lambda: not _shown(display, "expandedOverlayNowPlaying")
             and float(preset.property("stackShift")) == 0.0)
+
+
+# ----------------------------------------------------------------------- three in one corner, a very large text
+
+ALL = (*SLOTS, STATS)
+
+
+def _large_config(size, corner, *, preset=None, **both):
+    options = {"corner": corner, "always_show": True, "card": True, **both}
+    return {**_config(preset={**options, **(preset or {})}, now_playing={**options, "media_controls": True},
+                      system_stats=options), "fontSize": size}
+
+
+def _draw_three(display, card, config, *, stats=True) -> None:
+    if stats:
+        display.scene.set_visualizer_overlay_stats_model(card.model)
+    _draw(display, media=_Media(), config=config)
+    for key, value in FAST.items():
+        _slot(display, STATS).setProperty(key, value)
+    _pointer(display, AWAY)
+    _open(display)
+
+
+def _stand(display, names=ALL) -> dict[str, QRectF]:
+    """Where they stand once each is plainly there and nothing glides."""
+    _run(display, 2 * FAST["stackGlideMs"])
+    _settle(display, lambda: all(float(_slot(display, name).opacity()) >= 1.0 for name in names))
+    _run(display, 4 * FAST["stackGlideMs"])
+    return {name: _rect(_slot(display, name), _root(display)) for name in names}
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("wide, high", [(1280, 720), (1707, 960)])
+def test_three_very_large_ones_in_one_corner_never_lie_over_each_other(monkeypatch, request, wide, high):
+    monkeypatch.setattr(sys.modules[__name__], "WIDTH", wide)
+    monkeypatch.setattr(sys.modules[__name__], "HEIGHT", high)
+    display, card = request.getfixturevalue("display"), request.getfixturevalue("stats_card")
+    first = True
+    for size in (60, 72):
+        for corner in ("top_left", "top_right", "bottom_left", "bottom_right"):
+            config = _large_config(size, corner)
+            if first:
+                _draw_three(display, card, config)
+                first = False
+            else:
+                display.scene.set_visualizer_expanded_overlay_config(config)
+            rects, root = _stand(display), _root(display)
+            inset = float(_layer(display).property("safeInset"))
+            safe = QRectF(inset, inset, root.width() - 2 * inset, root.height() - 2 * inset).adjusted(
+                -0.5, -0.5, 0.5, 0.5)
+            case = (size, corner, rects)
+            for name, rect in rects.items():
+                assert float(_slot(display, name).opacity()) >= 1.0 and safe.contains(rect), case
+                assert not any(rect.intersects(control) for control in _controls(root).values()), case
+                assert not any(rect.intersects(other) for peer, other in rects.items() if peer != name), case
+            # The newest, the rows, stands in the corner itself.
+            rows = rects[STATS]
+            assert (rows.right() if corner.endswith("right") else rows.left()) == (
+                pytest.approx(root.width() - inset if corner.endswith("right") else inset, abs=1.0)), case
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("corner", ["top_left", "top_right", "bottom_left", "bottom_right"])
+def test_three_that_fit_stand_in_one_column_a_gap_apart(display, stats_card, corner):
+    _draw_three(display, stats_card, _large_config(24, corner))
+    rects = _stand(display)
+    gap = float(_layer(display).property("stackGap"))
+    order = [rects[name] for name in (STATS, "expandedOverlayNowPlaying", "expandedOverlayPreset")]
+    for near, far in zip(order, order[1:]):
+        apart = near.top() - far.bottom() if corner.startswith("bottom") else far.top() - near.bottom()
+        assert apart == pytest.approx(gap, abs=1.0)
+        side = (near.right(), far.right()) if corner.endswith("right") else (near.left(), far.left())
+        assert side[0] == pytest.approx(side[1], abs=1.0)
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("corner", ["bottom_left", "top_right"])
+def test_a_hover_brings_one_back_in_the_column_beside_and_it_stays(display, stats_card, corner):
+    config = _large_config(72, corner, always_show=False, hover_reveal=True)
+    _draw_three(display, stats_card, config)
+    away = QPointF(WIDTH * 0.5, 4.0)        # above them all: beside, the track reaches past the middle
+    _pointer(display, away)
+    # Entering ends with the rows in the corner and the track beside them; then all fade.
+    _settle(display, lambda: _up(display, NOW_PLAYING, STATS))
+    slot, root = _slot(display, NOW_PLAYING), _root(display)
+    assert float(_prop(slot, "stackAside")) > 0.0
+    _settle(display, lambda: all(_hidden(display, name) for name in ALL))
+    place = _rect(slot, root)
+    assert _rect(_region(display, NOW_PLAYING), root) == place
+    assert not place.intersects(_rect(_region(display, STATS), root))
+    _pointer(display, _on(display, place))
+    _settle(display, lambda: _up(display, NOW_PLAYING))
+    lowest = [1.0]
+    _run(display, 6 * (FAST["holdMs"] + FAST["fadeOutMs"]), lambda: lowest.append(float(slot.opacity())))
+    assert min(lowest) >= 1.0 and _rect(slot, root) == place and _hidden(display, STATS)
+    # The rows come back in the corner beside it; it does not move.
+    _pointer(display, _on(display, _rect(_region(display, STATS), root)))
+    _settle(display, lambda: _up(display, STATS))
+    assert _rect(slot, root) == place and not _rect(_slot(display, STATS), root).intersects(place)
+    _pointer(display, away)
+    _settle(display, lambda: all(_hidden(display, name) for name in ALL))
+
+
+@pytest.mark.qt
+def test_one_that_changes_its_column_does_it_unseen_and_the_others_glide(display, stats_card):
+    _draw_three(display, stats_card, _large_config(60, "bottom_left"), stats=False)
+    _stand(display, SLOTS)
+    slots = {name: _slot(display, name) for name in ALL}
+    seen = []
+
+    def sample():
+        seen.append({name: (slot.x(), slot.y(), float(slot.opacity())) for name, slot in slots.items()})
+
+    for model, names in ((stats_card.model, ALL), (None, SLOTS)):
+        seen.clear()
+        sample()
+        before = {name: slots[name].x() for name in SLOTS}
+        display.scene.set_visualizer_overlay_stats_model(model)
+        _settle(display, lambda: sample() or (model is None) == _hidden(display, STATS))
+        _run(display, 8 * FAST["stackGlideMs"] + FAST["fadeInMs"], sample)
+        _stand(display, names)
+        changed = [name for name in SLOTS if slots[name].x() != before[name]]
+        assert changed                                                  # the case is there
+        for name in changed:
+            for last, now in zip(seen, seen[1:]):
+                # Between two frames it is nearly gone where it leaves and where it comes.
+                assert last[name][0] == now[name][0] or max(last[name][2], now[name][2]) < 0.35
+            fades = [frame[name][2] for frame in seen]
+            low = fades.index(min(fades))
+            assert fades[:low + 1] == sorted(fades[:low + 1], reverse=True) and fades[low:] == sorted(fades[low:])
+
+
+@pytest.mark.qt
+def test_a_longer_song_in_the_column_moves_what_stands_beside_it_in_sight(display, stats_card):
+    """Now Playing grows wider with its song: the name beside it glides on, it neither fades nor jumps."""
+    config = _large_config(48, "top_left")
+    config["nowPlaying"]["mediaControls"] = False          # they alone make it as wide as it may be
+    media = _Media(title="Go", artist="A")
+    display.scene.set_visualizer_overlay_stats_model(stats_card.model)
+    _draw(display, media=media, config=config)
+    for name in ALL:
+        for key, value in {**FAST, "stackGlideMs": 400}.items():
+            _slot(display, name).setProperty(key, value)
+    _open(display)
+    _run(display, 1200)
+    preset = _slot(display, "expandedOverlayPreset")
+    assert float(_prop(preset, "stackAside")) > 0.0
+    before, seen = preset.x(), []
+    media.update(title="A Much Longer Song", artist="B")
+    _run(display, 1500, lambda: seen.append((preset.x(), float(preset.opacity()))))
+    assert preset.x() > before + 20.0
+    assert min(opacity for _, opacity in seen) >= 1.0
+    places = [x for x, _ in seen]
+    assert places == sorted(places) and any(before + 5.0 < x < preset.x() - 5.0 for x in places)
+
+
+def _split_config(size, preset, now_playing, stats):
+    shown = {"always_show": True, "card": True}
+    return {**_config(preset={**shown, "corner": preset}, system_stats={**shown, "corner": stats},
+                      now_playing={**shown, "corner": now_playing, "media_controls": True}), "fontSize": size}
+
+
+@pytest.mark.qt
+def test_overlays_of_two_corners_keep_clear_of_each_other_and_none_is_missing(display, stats_card):
+    """Two corners on one side, or the column beside meeting the other corner's overlay: whoever would lie on another
+    goes on, along the height too, and stays away only where the display has no place left."""
+    left, right = ("top_left", "bottom_left"), ("top_right", "bottom_right")
+    layouts = [(44, left[0], right[0], right[0]), (44, left[1], right[1], right[1]), (36, left[0], left[0], left[1]),
+               (36, left[0], left[1], left[1]), (44, right[0], right[0], right[1]), (60, left[0], left[1], left[0]),
+               (72, left[0], right[1], right[0]), (72, right[0], left[1], left[0])]
+    _draw_three(display, stats_card, _split_config(*layouts[0]))
+    for layout in layouts:
+        display.scene.set_visualizer_expanded_overlay_config(_split_config(*layout))
+        rects, root = _stand(display), _root(display)
+        for name, rect in rects.items():
+            assert not any(rect.intersects(other) for peer, other in rects.items() if peer != name), (layout, rects)
+            assert not any(rect.intersects(control) for control in _controls(root).values()), (layout, rects)
+
+
+def _at_1707(monkeypatch, request, card, config, media, preset):
+    monkeypatch.setattr(sys.modules[__name__], "WIDTH", 1707)
+    monkeypatch.setattr(sys.modules[__name__], "HEIGHT", 960)
+    display = request.getfixturevalue("display")
+    display.scene.set_visualizer_overlay_stats_model(card.model)
+    _draw(display, media=media, preset=preset, config=config)
+    for name in ALL:
+        for key, value in {**FAST, "resizeMs": 380, "stackGlideMs": 650}.items():
+            _slot(display, name).setProperty(key, value)
+    _open(display)
+    _run(display, 1200)
+    _settle(display, lambda: all(float(_slot(display, name).opacity()) >= 1.0 for name in ALL))
+    return display
+
+
+@pytest.mark.qt
+def test_while_now_playing_grows_with_its_song_nothing_lies_over_it(monkeypatch, request, stats_card):
+    media = _Media(title="Go", artist="A")
+    config = _large_config(60, "top_right")
+    config["nowPlaying"]["mediaControls"] = False
+    display = _at_1707(monkeypatch, request, stats_card, config, media, "Echo")
+    preset, track, root = _slot(display, SLOTS[0]), _slot(display, NOW_PLAYING), _root(display)
+    assert float(_prop(preset, "stackAside")) > 0.0
+    worst, widths = [0.0], []
+
+    def sample():
+        both = _rect(preset, root).intersected(_rect(track, root))
+        worst.append(min(both.width(), both.height()))
+        widths.append(track.width())
+
+    for title in ("A Much Longer Song Title", "Go"):
+        media.update(title=title)
+        _run(display, 1500, sample)
+    assert max(widths) > min(widths) + 100.0                             # the case is there
+    assert max(worst) <= 1.0 and min(float(slot.opacity()) for slot in (preset, track)) >= 1.0
+
+
+@pytest.mark.qt
+def test_a_long_and_a_short_name_in_turn_leave_the_names_overlay_standing(monkeypatch, request, stats_card):
+    """The short name does not fit under the others and stands beside them; the long one, drawn smaller, would.
+    It stays."""
+    long, short = "A Rather Long Preset Name That Goes On And On", "Echo"
+    config = _split_config(44, "top_left", "top_right", "bottom_left")
+    config = {**config, "preset": {**config["preset"], "corner": "top_right"},
+              "systemStats": {**config["systemStats"], "corner": "top_right"}}
+    display = _at_1707(monkeypatch, request, stats_card, config, _Media(title="Midnight Drive"), short)
+    slot = _slot(display, SLOTS[0])
+    places = set()
+    lowest = []
+    for name in (long, short, long, short, long):
+        display.scene.announce_visualizer_preset(name)
+        lowest.append(1.0)
+
+        def sample():
+            lowest[-1] = min(lowest[-1], float(slot.opacity()))
+
+        _run(display, 1500, sample)
+        places.add((float(_prop(slot, "stackAside")) > 0.0, round(float(_prop(slot, "stackShift")))))
+    assert min(lowest[1:]) >= 1.0 and len(places) == 1, (lowest, places)
+    # The case is there: anew (an option changed and back), the long name has another place.
+    display.scene.set_visualizer_expanded_overlay_config({**config, "fontSize": 43})
+    _run(display, 200)
+    display.scene.set_visualizer_expanded_overlay_config(config)
+    _run(display, 2500)
+    assert (float(_prop(slot, "stackAside")) > 0.0, round(float(_prop(slot, "stackShift")))) not in places
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("name, key", [(SLOTS[0], "preset"), (NOW_PLAYING, "now_playing")])
+def test_always_show_turned_off_fades_it_at_once_and_on_brings_it_to_stand(display, name, key):
+    _draw(display, media=_Media(), config=_config(**{key: {"always_show": True}}))
+    _open(display)
+    _settle(display, lambda: _up(display, name))
+    _run(display, 3 * (FAST["holdMs"] + FAST["fadeOutMs"]))
+    slot, fades = _slot(display, name), []
+    slot.setProperty("holdMs", 60000)                                    # it does not wait the usual time first
+    display.scene.set_visualizer_expanded_overlay_config(_config(**{key: {"always_show": False}}))
+    _settle(display, lambda: fades.append(float(slot.opacity())) or _hidden(display, name))
+    assert any(0.0 < value < 1.0 for value in fades) and fades == sorted(fades, reverse=True)
+    display.scene.set_visualizer_expanded_overlay_config(_config(**{key: {"always_show": True}}))
+    _settle(display, lambda: _up(display, name))
+    _run(display, 300)
+    assert _up(display, name)
+
+
+@pytest.mark.qt
+def test_the_oldest_gives_way_where_there_is_no_room_and_comes_back_with_it(display, stats_card):
+    config = _large_config(72, "top_left", preset={"text_width": 12.0, "text_height": 6.0})
+    _draw_three(display, stats_card, config)
+    preset = _slot(display, "expandedOverlayPreset")
+    _settle(display, lambda: _up(display, NOW_PLAYING, STATS))
+    _settle(display, lambda: float(preset.opacity()) == 0.0)
+    rows, track = (_rect(_slot(display, name), _root(display)) for name in (STATS, NOW_PLAYING))
+    assert not rows.intersects(track)
+    _root(display).setProperty("expandedOverlayEditing", True)          # Edit shows it to be grabbed
+    _settle(display, lambda: float(preset.opacity()) >= 1.0)
+    _root(display).setProperty("expandedOverlayEditing", False)
+    _settle(display, lambda: float(preset.opacity()) == 0.0)
+    display.scene.set_visualizer_overlay_media_model(_Media(hasTrack=False))
+    display.scene.set_visualizer_overlay_stats_model(None)
+    _settle(display, lambda: float(preset.opacity()) >= 1.0)
+
+
+@pytest.mark.qt
+def test_an_arrangement_made_in_a_column_too_long_for_the_display_stays_where_it_was_put(display, stats_card):
+    """The offset stored with the three stacked past the display's end: from there it leads inside the safe area."""
+    config = _large_config(72, "top_left")
+    _draw_three(display, stats_card, config)
+    rects, layer = _stand(display), _layer(display)
+    gap, inset = float(layer.property("stackGap")), float(layer.property("safeInset"))
+    column = inset + sum(rects[name].height() + gap for name in (STATS, NOW_PLAYING))
+    put = (HEIGHT * 0.45, WIDTH * 0.5)                  # (y, x)
+    offsets = {"offset_x": (put[1] - inset) / float(layer.property("safeWidth")),
+               "offset_y": (put[0] - column) / float(layer.property("safeHeight"))}
+    display.scene.set_visualizer_expanded_overlay_config(_large_config(72, "top_left", preset=offsets))
+    rect = _stand(display)["expandedOverlayPreset"]
+    assert (rect.y(), rect.x()) == pytest.approx(put, abs=1.0)
 
 
 @pytest.mark.qt

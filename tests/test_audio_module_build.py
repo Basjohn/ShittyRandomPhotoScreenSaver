@@ -330,6 +330,30 @@ def test_the_judge_of_two_sides_by_their_levels_lets_pass_what_is_known_and_noth
     assert drawn.by_levels(last, even[:-100], straight[:-100], 2048)["wrong"]
 
 
+def test_the_judge_of_the_lowest_bands_hears_a_level_in_the_wrong_one_and_not_that_ffmpeg_cuts_them_finer(judges):
+    _song, even, _straight, drawn = _by_levels(judges)
+    second = _only_band(even, 1)
+
+    def heard(decibels, band=second):
+        return drawn.by_lowest(even + band * (10 ** (decibels / 20) - 1), even, 2048)
+
+    assert heard(0)["lowest"] == pytest.approx(0, abs=1e-9)
+    for decibels in (-0.57, 0.57):                                                    # as far as right songs lie apart
+        assert heard(decibels)["wrong"] == [] and heard(decibels)["lowest"] == pytest.approx(0.57, abs=0.1)
+        assert heard(2 * decibels)["wrong"]                                            # and as near as wrong ones come
+    late = second.copy()
+    late[:12 * 2048] = 0
+    assert heard(-2, late)["wrong"] and heard(-20, _only_band(even, 9))["wrong"] == []
+    begins = even.copy()
+    begins[:2 * 2048] = 0                                                             # there FFmpeg rises to its first level
+    assert drawn.by_lowest(begins, even, 2048)["wrong"] == []
+    last = np.concatenate([even, even[:100]])
+    last[-1, 1] = np.nan                                                              # behind the last whole packet
+    assert drawn.by_lowest(last, np.concatenate([even, even[:100]]), 2048)["wrong"]
+    for sound in (even * 0, even * np.nan):
+        assert drawn.by_lowest(sound, even, 2048)["wrong"]
+
+
 def test_how_far_two_sides_are_apart_is_told_in_decibels_of_their_loudness(judges):
     song, alike, _straight, drawn = _by_levels(judges)
     louder = alike * [10 ** (2 / 20), 1]
