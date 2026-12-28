@@ -7,8 +7,8 @@ document describe it. It is the inventory: if a tool exists it has a row here. F
 
 **Keeping it current.** Whoever adds, renames, removes or changes a tool edits its row in the same commit (a new file
 under `tools/`, `scripts/` or `native/core/python/` without a row is an incomplete change;
-`tests/test_tooling_inventory.py` reads the first cell of every row). A tool nobody calls goes to the
-[Candidates to retire](#candidates-to-retire) table first; retiring it is the lead's decision.
+`tests/test_tooling_inventory.py` reads the first cell of every row). A tool nobody calls gets a box in
+[Dead code](../Tasks/DeadCode.md) first; retiring it is the lead's decision.
 
 ## Conventions in this page
 
@@ -332,7 +332,7 @@ live in `assets/production/studio_clips`). Pixels are evidence, not listening ac
 | `tools/visualizer_replay/record.py` | Records live loopback into a schema 2 clip with no window. | OP | `logs/visualizer_recordings/` | Harness_Index §6 |
 | `tools/visualizer_replay/mode_audit.py` | Reactivity audit (level, motion, ceiling/zero occupancy) on recorded music. | ANY | `--save` | TestSuite |
 | `tools/visualizer_replay/analysis_controls_audit.py` | Which Audio Analysis controls change a mode's published frame. | ANY | `--out` | `test_audio_analysis_controls.py` |
-| `tools/visualizer_replay/cadence_parity.py` | Behaviour at other logical cadences. See Candidates. | ANY | stdout | |
+| `tools/visualizer_replay/cadence_parity.py` | Behaviour at other logical cadences. Runs as `-m`. | ANY | stdout | |
 | `tools/visualizer_replay/pcm_reanalysis.py` | `reanalyzed_bubble_bands()`: the one seam that recomputes body-band DSP from recorded native PCM (used by `--reanalyze-pcm`). | LIB | none | 6 tests |
 | `tools/visualizer_replay/capture_time_strip.py` | Side-by-side time strip from capture MP4s. | ANY | `--output` | Reactivity_Authoring.md |
 | `tools/freeze_visualizer_settings.py` | Freezes resolved Visualizer settings as test fixtures. A deliberate fixture change. | ANY | `tests/` fixture | `_visualizer_frozen_settings.py` |
@@ -484,7 +484,6 @@ WSL testing and isolated source staging: `Docs/Guides/Linux_Guide.md` §10. Wind
 
 | Path | What it does and how to run it | Who | Out | Tests / docs |
 |---|---|---|---|---|
-| `tools/artifact_migration.py` | One-off: moves the pre-layout flat evidence (and `logs/evidence_chest`) into the evidence layout and rewrites references. | LEAD | the layout | `test_artifact_migration.py` |
 | `scripts/cutover_python314.ps1`, `scripts/python314_runtime.ps1` | **Destructive** CPython 3.14 cutover: deletes the repository `.venv` with no backup, reinstalls pinned dependencies, validates the ABI, optionally uninstalls 3.11. | OP | `.venv` | `test_python314_migration_contract.py`; Python314_Cutover.md |
 
 ## 13. Probes (one question each; operator hardware, real windows or network)
@@ -529,15 +528,3 @@ Lab gates and plans: [Docs/Historical_Work/Waveform_Ribbon_Lab_Plan.md](../Histo
 | `.github/workflows/audio-search.yml` | No build path: the search in damaged files of the audio core, started by hand (`gh workflow run`). |
 | `tests/test_build_linux_dashboard_contract.py` | The Linux Dashboard's build selection (with `tests/test_build_linux_dashboard_remote_preflight_contract.py` for its remote pre-flight). |
 | `tests/_*.py` (`_display_manager_doubles.py`, `_invisible_windows.py`, `_settings_context_stub.py`, `_feed_transport_cancel_probe.py`, `_network_stall_harness.py`, `_qt_exit_tripwire_probe.py`, `_msaa_render_noise.py`, `_visualizer_frozen_settings.py`, `_visualizer_presentation.py`, reference-form modules) | Test infrastructure the rules point agents at: shared doubles, windows that stay out of each other's way (opacity 0, transparent for input, tool window), frozen settings. Not commands. |
-
-## Candidates to retire
-
-Which of these are retired is the lead's decision (useful tools and labs that add no product overhead stay). Evidence is
-what a grep of `tests/`, `Docs/` (outside the historical-bug entries and audit snapshots), `.github/` and other tools
-finds, counting an import or a path mention as a caller. "Newer" names the tool that does the job now.
-
-| Tool | Evidence it is dead or superseded | Newer / keeper | Confidence |
-|---|---|---|---|
-| `tools/visualizer_replay/cadence_parity.py`, `eb_collision_probe.py`, `eb_chain_population_probe.py`, `extruded_bubble_coverage_probe.py`, `extruded_bubble_traces.py` | EB/Bubble one-question probes with no test. EB is accepted ("reused only when a concrete regression is reopened"). | `extruded_bubble_forensics.py`, `bubble_response_comparison.py` | low |
-| `tools/qtquick_*_smoke.py` for Abandonment, Achievement Pulse, Clock, Gmail, Media, Reddit, Weather, Friend/System Stats (8 tools) | No test; all draw on the hidden host; `card_surface_capture` and `surface_material_capture` render the same cards. Keep while retained-state sheets are wanted. | hidden captures in section 8 | low |
-| `tools/artifact_migration.py` | One-off move of the pre-layout flat folders (has a test); retire once the lead confirms `plan`/`refs` report nothing left. | the layout owner | low |
