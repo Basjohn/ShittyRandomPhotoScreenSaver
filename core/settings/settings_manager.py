@@ -1388,6 +1388,10 @@ class SettingsManager(QObject):
                 return selection
             if dotted == RESAMPLE_FILTER_KEY:
                 return normalize_resample_filter(value, fallback=canonical)
+            if dotted.startswith("widgets.") and dotted.endswith(".monitor"):
+                # Some defaults hold the number itself: by their type "ALL" would be refused and the card sent to them.
+                from core.settings.monitor_routes import route_text
+                return route_text(value) or canonical
             if isinstance(canonical, bool):
                 return self.to_bool(value, default=canonical)
             if isinstance(canonical, int) and not isinstance(canonical, bool):
