@@ -84,6 +84,9 @@ The number is the one code comments cite ("settings proposal 3"). 7 was withdraw
 - **A page of several stored sections** (Clock): one spec for each section, and the further ones stand as rows of the
   first (`WidgetSettings.sections`). Each shows, reads and stores its own keys alone; what one takes from another is
   the card's to know, never a second stored copy.
+- **A section that belongs under another one's switch** (Steam's cards, Reddit 2): `shared_switch_section` of its
+  family in `widget_family_catalog.py`. A tick writes its own value and no other; whoever asks whether a widget is on
+  asks `capability_activation.is_widget_switched_on`, never the stored `enabled`.
 - **A new mode:** its registry descriptor and key prefixes, its defaults and spec, and its model module listed in
   `VISUALIZER_MODE_MODELS`. The slice, the memo and the store need no edit.
 - **A key the spec cannot describe:** a `KeyRule` on that mode's model, a repair a `HandRule` naming its keys. Never a

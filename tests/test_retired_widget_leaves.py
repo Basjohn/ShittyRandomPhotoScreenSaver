@@ -174,3 +174,11 @@ def test_a_file_that_says_nothing_of_the_bar_leaves_the_users_choice(tmp_path):
     manager.set(f"widgets.global.{NOW}", "glass")
     assert import_from_sst(manager, str(path), merge=True) is True
     assert manager.get(f"widgets.global.{NOW}") == "glass"
+
+
+def test_reddit_2_keeps_its_own_and_loses_what_its_page_says_it_inherits():
+    own = {"subreddit": "cats", "limit": 9, "enabled": True, "bg_color": [1, 2, 3, 4]}
+    stored = {**own, "font_size": 40, "provider": "html", "show_separators": False}
+    kept, changed = drop_retired_widget_leaves(
+        {"reddit2": stored, "layout_slots": {"slots": {"1": {"widgets": {"reddit2": stored}}}}})
+    assert changed and kept["reddit2"] == own and kept["layout_slots"]["slots"]["1"]["widgets"]["reddit2"] == own
