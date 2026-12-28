@@ -47,6 +47,9 @@ class Rgba:
     a: int = 255
 
     def __post_init__(self) -> None:
+        r, g, b, a = self.r, self.g, self.b, self.a
+        if type(r) is type(g) is type(b) is type(a) is int and 0 <= r <= 255 and 0 <= g <= 255 and 0 <= b <= 255 and 0 <= a <= 255:
+            return
         for channel_name, value in (
             ("r", self.r),
             ("g", self.g),

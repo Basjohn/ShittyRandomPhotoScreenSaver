@@ -43,6 +43,7 @@ def test_a_page_stands_in_the_one_frame(dialog, key):
     tab.grab()
     scroll = tab.findChild(QScrollArea)
     assert isinstance(scroll.verticalScrollBar(), PageBar)
+    assert not tab.styleSheet()                             # a sheet here styles the whole page once more at every theme
     content = scroll.widget()
     margins = content.layout().contentsMargins()
     assert (margins.left(), margins.top(), margins.right()) == (PAGE_MARGIN, PAGE_MARGIN, CAST_ROOM)
