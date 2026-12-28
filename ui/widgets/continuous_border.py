@@ -94,6 +94,11 @@ class BucketToggle(QToolButton):
         super().setVisible(visible)
         self._place_words()
 
+    def checkStateSet(self) -> None:  # noqa: N802
+        # Another heading closes this one, or a page opens it again, without the signal a click has.
+        super().checkStateSet()
+        self._place_words()
+
     def _large(self) -> bool:
         return self.property("bucketSize") == "large"
 

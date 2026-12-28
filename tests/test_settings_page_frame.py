@@ -111,6 +111,25 @@ def test_the_words_beside_a_heading_go_where_it_goes(qt_app):
     host.deleteLater()
 
 
+def test_the_words_of_a_heading_come_back_when_another_one_closes_it(qt_app):
+    from ui.tabs.shared_styles import build_bucket_toggle, set_bucket_toggle_checked
+
+    host = QWidget()
+    rows = QVBoxLayout(host)
+    headings = [build_bucket_toggle(rows, title, words=f"In {title}")[0] for title in ("One", "Two")]
+
+    def seen() -> list[str]:
+        return [label.text() for label in host.findChildren(QLabel) if label.isVisibleTo(host) and label.text().startswith("In ")]
+
+    headings[0].click()
+    assert headings[0].isChecked() and seen() == ["In Two"]
+    headings[1].click()
+    assert not headings[0].isChecked() and seen() == ["In One"]
+    set_bucket_toggle_checked(headings[1], False)
+    assert seen() == ["In One", "In Two"]
+    host.deleteLater()
+
+
 def test_a_heading_names_what_is_in_it():
     from core.settings.controls import names_beside
     from core.settings.widget_settings import WIDGET_SETTINGS, Folded, words_of
