@@ -1,11 +1,11 @@
-# M0 · Revalidate the architecture
+# Re-entry · Check the architecture before a step
 
 ## Summary
 
-The M0 chapter: how to check the architecture again before each step of SMP. It collects distant consumer
-boundaries from the current plan, prerequisites by consumer, a repo audit of accepted contracts and gaps, the --smp
-launch gate, single-owner rules, product invariants and the ownership map, including one player per user session. M0
-leaves no feature code.
+How to check the architecture again before each step of SMP. It collects distant consumer boundaries from the current
+plan, prerequisites by consumer, a repo audit of accepted contracts and gaps, the --smp launch gate, single-owner rules,
+product invariants and the ownership map, including one player per user session: the music's process, whose clients all
+other programs are.
 
 ## Index
 
@@ -40,7 +40,8 @@ This is the sole home for future-player follow-up. Current Settings foundations 
 justify reuse here. Before each step:
 
 - Re-inventory the accepted settings/session/provider and application-service boundaries; consume existing foundations
-  rather than reimplementing them. M8 adds playback/output-device, decoder, queue/library and SMTC transactions.
+  rather than reimplementing them. Each step adds the transactions of what it builds (output device, decoder, queue and
+  library, media session).
 - Revalidate the decoded-PCM/native-core seams in document 03. The endpoint volume/mute owner establishes no PCM
   selector. No current audio source, decoder, library, player service or speculative interface is required.
 - The player's panels are card families of the one theme, and skins wait until after the release ([document
@@ -54,11 +55,11 @@ justify reuse here. Before each step:
 
 ### 0A.1 Prerequisites by consumer
 
-Assess these phases at M0. Close actual P1 and P2 gaps before M1,
-P4 before M3, P3 before M7 and P5 before M8. No item is a current assignment. P3's named deliverable is the
-host-neutral Visualizer surface item ([Hosts §8.5](Hosts.md#85-one-visualizer-surface-many-hosts)). The window host of
-M7 has one prerequisite more, not among those: today every process-long owner is created by `ScreensaverEngine`
-([Hosts §8.1](Hosts.md#81-profile--settingsstorage--packaging)).
+Assess these phases at re-entry. Close actual gaps before their first consumer: P4 before step 4 (built), P2 before step
+5 (the client's link), P1 and P5 before step 7 (the player's side of Settings), P3 before step 9 (the window). No item
+is a current assignment. P3's named deliverable is the host-neutral Visualizer surface item ([Hosts
+§8.5](Hosts.md#85-one-visualizer-surface-many-hosts)). What outlives the displays already has an owner of its own, the
+application kernel ([Hosts §8.0](Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-2026)).
 
 ## 0. Repo audit: accepted contracts and gaps
 
@@ -70,13 +71,13 @@ Classify each dependency as satisfied, superseded or still needed. Preserve unre
 | Boundary and source evidence | What still needs proof or implementation | Start with these existing tests in `tests/` |
 | --- | --- | --- |
 | P1 / AC-01 · `ui/settings_tabs.py` declares lazy builders that import their own tab, `available(product)` and `pill_of`. | Prove CONFIG helper ownership and no hidden Studio value owners. The future profile must avoid importing unavailable tabs. A hidden button proves neither. | `test_settings_tab_registry_real_dialog.py` |
-| P2 / AC-03 · `engine/screensaver_engine.py` registers `core/application_services.py`'s empty catalogue and admits runtime generations. `engine/engine_lifecycle.py` retires leases and terminal services. | Trace how panes and Settings obtain generation-scoped leases. Exercise first use, storage idle, stale requests and terminal refusal before adding repository/player descriptors. A registered type alone has no active consumer. | `test_application_services.py` |
+| P2 / AC-03 · `engine/screensaver_engine.py` registers `core/application_services.py`'s empty catalogue and admits runtime generations. `engine/engine_lifecycle.py` retires leases and terminal services. | Its first player entry is the client: the link to the music's process and what it last heard. Trace how panes and Settings lease it. Exercise first use, a music process that is not there, stale requests and terminal refusal before adding its descriptor. A registered type alone has no active consumer. | `test_application_services.py` |
 | P3 / AC-02 · `widgets/spotify_visualizer/visualizer_host_binding.py`, `rendering/quick/visualizer/native_route.py` and `native/core/src/host_adapter.cpp` separate host and drawing. | Partly built on 22 Dec: the binding is host-neutral, and `native_route.py::CarriedHistory` moves a mode's drawn history between hosts. Missing: a normal desktop window role (`rendering/quick/state.py::QuickWindowRole`). Trace the live display takeover and packet reader. Prove cross-window quiescence and a single active host before desktop transfer. | `test_visualizer_host_binding.py`, `test_visualizer_engine_worker_lifetime.py` |
-| P4 / AC-05 · `core/visualizer_engine/engine_worker.py::EngineSession` drives the production beat engine. `core/media/audio_shared_source.py` shares endpoint volume and mute events. | The endpoint owner supplies no PCM. Recorded capture exercises pre-open injection. [M3](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) must prove source arbitration, stale-sample rejection and output timing. | `test_beat_engine_single_authority.py`, `test_audio_shared_source.py`, `test_visualizer_engine_paced.py` |
+| P4 / AC-05 · `core/visualizer_engine/engine_worker.py::EngineSession` drives the production beat engine. `core/media/audio_shared_source.py` shares endpoint volume and mute events. | The endpoint owner supplies no PCM. One source at a time, the change between two and the refusal of stale sound are [built](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`. Left: who says that the player plays (step 5), and the timing on a real device. | `test_beat_engine_single_authority.py`, `test_audio_shared_source.py`, `test_visualizer_engine_paced.py` |
 | P5 / AC-07 · `core/settings/settings_manager.py` suppresses unchanged publications. Reset and import have distinct semantics. `engine/engine_handlers.py` routes eligible opens through `engine/settings_session.py::use_session_route`. | Check both retained and retiring routes. Every run with a display generation takes the live session, on any desktop (R-291); a run without one (CONFIG, and the player's own window) is what is new. Affected-resource classification and rollback matter. Reuse the accepted [shared session](../Live_Settings_Transactional_Runtime_2026-11-23.md). | `test_settings_unchanged_writes_do_not_publish.py`, `test_settings_session_state_machine.py` |
 | Family · `core/settings/widget_family_catalog.py` and `rendering/widget_descriptors.py` describe membership. `rendering/widget_runtime_manager.py` and `rendering/quick/widgets/family_binder.py` admit retained presentations. | Trace capability, ordinary enable, visibility, display routing and Edit geometry independently. Exercise two IDs, one capability and a moving member. | `test_widget_family_catalog.py`, `test_qtquick_family_binder.py`, `test_qtquick_custom_layout_owner.py` |
-| Profiles · `core/product.py` describes each product once; `core/build_profile.py` holds the flavour. `core/settings/default_contract.py::defaults_profile` says whose defaults a profile has. | The player is one entry in `core/product.py`. A name without one is a profile of its own, with the Screensaver's defaults and its own data root, and the log says so; its main file is refused. No launcher until M6 passes. | `test_product.py`, `test_storage_paths.py` |
-| Media · `widgets/media_runtime.py`, `core/media/provider_registry.py` and `media_controller.py` support external session identity and commands. | [M5](Media.md) needs typed internal commands and a separately fenced outbound publisher. Inspect Linux MPRIS independently where applicable. | `test_media_provider_registry.py`, `test_media_runtime.py` |
+| Profiles · `core/product.py` describes each product once; `core/build_profile.py` holds the flavour. `core/settings/default_contract.py::defaults_profile` says whose defaults a profile has. | The player is one entry in `core/product.py`. A name without one is a profile of its own, with the Screensaver's defaults and its own data root, and the log says so; its main file is refused. The entry comes [at the start of step 5](Hosts.md#81-profile--settingsstorage--packaging), its window with step 9. | `test_product.py`, `test_storage_paths.py` |
+| Media · `widgets/media_runtime.py`, `core/media/provider_registry.py` and `media_controller.py` support external session identity and commands. | [Step 5](Media.md) needs typed commands to the music's process and a separately fenced outbound publisher. Inspect Linux MPRIS independently where applicable. | `test_media_provider_registry.py`, `test_media_runtime.py` |
 
 ### Read only the relevant sections
 
@@ -84,32 +85,33 @@ Start with [live order](../../../Current_Plan.md) and [Spec](../../../Spec.md). 
 use the [project overview](../../00_PROJECT_OVERVIEW.md) to locate the owner, then inspect the source.
 Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardrails.md) per change.
 
-- Any setting, from M1 on, uses the [Settings architecture](../../Architecture/Settings_Architecture.md) contract first.
-- M1 family and onboarding work uses the [widget guide](../../Guides/10_WIDGET_GUIDELINES.md)
-  and [Guided Setup](../../Reference/Guided_Setup.md). For M1 or M8 navigation use
+- Any setting uses the [Settings architecture](../../Architecture/Settings_Architecture.md) contract first.
+- Step 7's family and onboarding work uses the [widget guide](../../Guides/10_WIDGET_GUIDELINES.md)
+  and [Guided Setup](../../Reference/Guided_Setup.md). For Settings navigation use
   [bucket persistence](../../Architecture/Settings_Bucket_Persistence_Contract.md).
-- M3 source timing and M6–M7 host changes use [Visualizer ownership](../../Reference/Visualizer_Reference.md),
-  [presentation](../../Guardrails/Visualizer_Presentation.md) and the [change
-  checklist](../../Guides/Visualizer_Change_Checklist.md). Use [plan
+- Source timing (step 4) and host changes (steps 8 and 9) use [Visualizer
+  ownership](../../Reference/Visualizer_Reference.md), [presentation](../../Guardrails/Visualizer_Presentation.md) and
+  the [change checklist](../../Guides/Visualizer_Change_Checklist.md). Use [plan
   01](../Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md) where takeover is affected.
 - For measurement or release, consult [performance](../../Guardrails/Performance_Optimization_Contract.md)
   or the [test guide](../../TestSuite.md) for the relevant gate.
 
-**M0 | Admission audit, tests and stable baseline (no feature source yet)**
+**Before the first code of a step | Audit, tests and stable baseline**
 
-- [ ] Record applicable Waveform and Expanded Visualizer evidence. Recheck takeover semantics at M6. `Current_Plan.md`
-      updated **only by operator authorisation**; source SHA and changed contracts inventoried.
+- [ ] Record applicable Waveform and Expanded Visualizer evidence. Recheck takeover semantics at step 8.
+      `Current_Plan.md` updated **only by operator authorisation**; source SHA and changed contracts inventoried.
 - [ ] Diagram widget registry/member admission, Settings UI row/Custom geometry/slot and generation lifetime. Write
       representative two-pane fake-family integration tests first; confirm no hidden second capability.
-- [ ] Design DB isolation/backup/identity/concurrency, pin SQLite/FTS5 capability and realistic M2 query shapes, plus
-      player lifetime above Dashboard display barrier. Define the versioned semantic SMP appearance and motion roles
-      (section 8.2A) before pane QML is authored. Baseline Standard+Dashboard idle import/service/thread/widget counts
-      and existing external Media/Visualizer replay.
+- [ ] Before step 6: design DB isolation, backup, identity and what [its one
+      writer](Workspace.md#33-persistence-layout-and-initial-db) needs, pin SQLite/FTS5 capability and realistic query
+      shapes. Before step 5: how the client's link outlives a display generation. Define the versioned semantic SMP
+      appearance and motion roles (section 8.2A) before pane QML is authored. Baseline Standard+Dashboard idle
+      import/service/thread/widget counts and existing external Media/Visualizer replay.
 - [ ] Design the [§2A](#2a-one-player-per-user-session) owner and client protocol (owner discovery, the versioned
       command pipe, shared-memory PCM for a client's Visualizer worker, owner exit) and the [environment
       source](Hosts.md#86-environment-source-for-backgrounds-and-reflections) read path on Windows and Linux. Recheck
-      both against the live code before MC.
-- [ ] **Gate M0:** no undocumented changes to shared physical/lifecycle contract. Follow
+      the first against the live code before step 5, the second before step 8.
+- [ ] **Gate:** no undocumented changes to shared physical/lifecycle contract. Follow
       [02](02_ShittyMusicPlayer_Implementation_Plan.md) for order.
 
 - [ ] Before DB work verify [§3.3 test isolation and FTS5](Workspace.md#33-persistence-layout-and-initial-db). Confirm
@@ -122,25 +124,24 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 
 - [~] **The mechanism (23 Dec 2026):** `core/smp.py::is_smp_enabled()` answers True for a run from source started with
   `--smp`; `main.py` knows the flag. In a compiled product the flag does nothing. The SMP product's own entry point
-  joins the predicate at M7. No environment variable, no settings key: the gate is a launch decision.
+  joins the predicate with its window, step 9. No environment variable, no settings key: the gate is a launch decision.
 - [~] **Ordinary builds stay shippable all the way (operator, 23 Dec 2026):** "gate the development (to the smp profile)
   so that builds can continue to be produced until this is production ready". So the gate starts with the audio core,
-  not at M1: `_srpss_audio_core` and its decoder files are a build target of their own, in no Screensaver or Dashboard
-  payload, and those builds [refuse to finish](../../Guides/GitHub_Remote_Build.md#the-audio-core) if one of
-  them is found inside. No setting, menu row, tab, default or startup cost of theirs changes. Only the SMP profile, or a
-  source run with `--smp`, loads the player. From [step
-  2b](08_FFmpeg_Leaves.md) on the products carry the core once, for the
-  app's own two sounds, as a module of its own (`_srpss_app_sound`), and still nothing of the player.
-- [ ] **What it gates:** the `music_workspace` family's availability in `core/settings/widget_family_catalog.py`
-  (absent from the catalog's available set, so no Settings row, no capability activation, no CUSTOM slot, no
-  import); the `available()` of the player's Settings tabs (§14); the internal `smp` Media provider; the SMTC
-  publisher; the SMP desktop host entry point. With the gate off, every one of these is unreachable and
+  not with the first panel: `_srpss_audio_core` and its decoder files are a build target of their own, in no Screensaver
+  or Dashboard payload, and those builds [refuse to finish](../../Guides/GitHub_Remote_Build.md#the-audio-core) if one
+  of them is found inside. No setting, menu row, tab, default or startup cost of theirs changes. Only the SMP profile,
+  or a source run with `--smp`, loads the player. From [step 2b](08_FFmpeg_Leaves.md) on the products carry the core
+  once, for the app's own two sounds, as a module of its own (`_srpss_app_sound`), and still nothing of the player.
+- [ ] **What it gates:** the `music_workspace` family's availability in `core/settings/widget_family_catalog.py` (absent
+  from the catalog's available set, so no Settings row, no capability activation, no CUSTOM slot, no import); the
+  `available()` of the player's Settings tabs (§14); the `smp` Media provider; the start of the music's process, and
+  with it the SMTC publisher; the SMP desktop host entry point. With the gate off, every one of these is unreachable and
   `test_smp_cross_product_dormancy.py` proves zero cost.
 - [ ] **What it never gates:** existing Standard/Dashboard behaviour, defaults, presets or layouts. A profile that saved
   `widgets.music_workspace.*` while gated-on keeps the values when gated-off (inert, not deleted).
 
-- [ ] At M9 lift the development flag only after release acceptance. Enable Dashboard and SMP by default and remove the
-  temporary flag. The Screensaver never gets the player: it stays a remote control
+- [ ] At step 11 lift the development flag only after release acceptance. Enable Dashboard and SMP by default and remove
+  the temporary flag. The Screensaver never gets the player: it stays a remote control
   ([2B](#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)). Capability availability never starts
   playback or activates a family by itself. Preserve inert saved data.
 
@@ -152,11 +153,12 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 | `music_workspace` family, two member ids | `core/settings/widget_family_catalog.py` + `rendering/widget_descriptors.py` | a second capability, a third pane identity without operator authorisation |
 | `widgets.music_workspace.*` (enabled, per-pane visible/monitor/position, appearance) | canonical defaults + `SettingsManager`, profile-scoped, as every widget's | the library DB, a sidecar |
 | every other player setting (output, DSP, library policy, environment source, SMP layout tree and slots, skin choice) | the player's own store, [in the music's process](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026) | `widgets.*`, a second store, cache or writer |
-| player state (queue, position, history, play counts) | `PlaybackService` and `LibraryRepository`, in the shared non-settings data root | the settings store: each write there is a settings change every listener hears |
-| library, playlists, favourites, groups, art cache index | `LibraryRepository` (SQLite in the shared non-settings data root), application-service tier (P2) | `profile settings JSON`, tags, QML |
-| playback, queue, state revision | `PlaybackService` + `QueueController` in the application-service tier; one per user session, in the owning process ([§2A](#2a-one-player-per-user-session)) | Media widget, playlist pane, SMTC, GSMTC |
-| real-time PCM delivery, DSP, device clock and output | independent native C++ SMP audio engine leased by `PlaybackService` | Python callbacks, Qt Multimedia, QML or the QRhi render core |
-| decoded-PCM analysis source | `AudioAnalysisSource` adapter into the one controller-owned BeatEngine source boundary (P4) | a second engine, a loopback of SMP's own output |
+| player state (queue, position, history, play counts) | `PlaybackService` and `LibraryRepository` in the media host, in the shared non-settings data root | the settings store: each write there is a settings change every listener hears |
+| library, playlists, favourites, groups, art cache index | `LibraryRepository` in the media host (SQLite in the shared non-settings data root), its only writer; the scanner runs there | `profile settings JSON`, tags, QML, a window's own connection that writes |
+| playback, queue, state revision | `PlaybackService` + `QueueController` in the media host, one per user session ([§2A](#2a-one-player-per-user-session)) | Media widget, playlist pane, SMTC, GSMTC, any program with a window |
+| the link to the music's process and what it last heard | the client, an application service of the app's kernel (P2), so that it outlives a display generation; panes, cards and Settings lease it | a queue, a playing state or a library of its own |
+| real-time PCM delivery, DSP, device clock and output | the native C++ audio core, driven by `PlaybackService` | Python callbacks, Qt Multimedia, QML or the QRhi render core |
+| the player's sound for the Visualizers | the ring's reader `smp/audio/visualizer_sound.py`, a `SoundSource` at the one source boundary of the controller-owned BeatEngine (P4) | a second engine, a loopback of SMP's own output |
 | Media provider kind (`external_gsmtc` / `internal_service`) | `core/media/provider_registry.py` typed descriptor | an AUMID spoof |
 | the player's Settings tabs | the tab registry descriptor (P1), §14 | per-tab if/elif chains |
 | icon and artwork precedence | §15 (`images/SMP.ico`; `core/media` artwork resolver) | per-widget copies |
@@ -173,9 +175,9 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 - [ ] Shared library/playlist/database state is not ordinary widget lifetime. Hide or close either pane, enter Expanded
       Media, open Settings, switch visualizer modes or pop out a renderer without stopping playback, clearing queue,
       closing shared DB mid-write or losing metadata.
-- [ ] One playback service and one queue authority per user session, in the owning process
-      ([§2A](#2a-one-player-per-user-session)). No dual command ownership
-      via Media, playlist pane, SMTC or external GSMTC. These are control adapters to the service.
+- [ ] One playback service and one queue authority per user session, in the media host
+      ([§2A](#2a-one-player-per-user-session)). No dual command ownership via Media, playlist pane, SMTC or external
+      GSMTC. These are control adapters to the service.
 - [ ] Audio output and visualizer analysis are distinct: actual audio can play with no visualizer; external-provider
       Media can be selected while SMP keeps playing; source choice is explicit and never feeds an internal track both
       through decoded PCM and WASAPI simultaneously.
@@ -185,8 +187,8 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 - [ ] **One widget entry / two independent panes:** one family activation and one grouped Settings entry, two separate
       retained presentation identities/rectangles, separate optional visibility, independent route/position/size, one
       shared library state model. Moving one pane never drags/reanchors the other by hidden coupling.
-- [ ] Retain the accepted SettingsSession lifecycle and strict retirement barriers. M8 extends the
-  policy for player-specific operations. Test that settings never implicitly activate playback.
+- [ ] Retain the accepted SettingsSession lifecycle and strict retirement barriers; the player adds its own operations
+      to that policy. Test that settings never implicitly activate playback.
 - [ ] New optional Qt/WinRT/metadata/library imports are lazy. Registry/Settings metadata itself remains pure and
       side-effect-free; no COM, SQLite open, audio device or network at import time.
 - [ ] Screensaver/Dashboard one-QQuickWindow-per-display contract remains. SMP native host and optional Pop Out must own
@@ -202,48 +204,58 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 ## 2. Target ownership map (one application, many presentations)
 
 ```text
-SRPSS Standard / Dashboard / future SMP entry point (profile + host selection)
+The app: Dashboard or SMP entry point (profile + host selection)
   |  canonical SettingsManager/defaults/schema/repair (profile-scoped)
   |  canonical capability catalog + lazy registry (no service startup)
   |
+  +-- the client [an application service of the kernel: the link to the music's process, what it last heard]
+  |
   +-- MusicWorkspace feature activation [Dashboard and SMP; never the Screensaver]
-  |     +-- LibraryRepository (shared DB/index/search/metadata/art)
-  |     +-- MusicWorkspaceDisplayAdapter (display-local, no DB ownership)
-  |            +-- music_library pane [its own rect/edit/route/visibility]
-  |            +-- music_playlists pane [its own rect/edit/route/visibility]
+  |     +-- MusicWorkspaceDisplayAdapter (display-local, leases the client)
+  |     |      +-- music_library pane [its own rect/edit/route/visibility]
+  |     |      +-- music_playlists pane [its own rect/edit/route/visibility]
   |     +-- one Settings entry 'Library & Playlists' (two internal geometry groups)
   |
-  +-- Optional PlaybackService [one owner per user session (§2A), independent of panes]
-  |     +-- QueueController and PlaybackState publication
-  |     +-- native SMP audio engine (decoder workers, PCM/DSP, WASAPI output)
-  |     +-- internal PCM -> M3 source transaction at existing Visualizer input
-  |     +-- optional Windows SMTC publisher (outbound, not GSMTC reader)
-  |     +-- internal Media provider adapter (existing Media widget can opt in)
+  +-- the `smp` Media provider (the Media card shows the player through the client)
   |
   +-- one canonical Visualizer controller -> one logical clock/DSP -> one current render host
+  |     +-- its sound: the ring of the music's process, or the system's output
   |     +-- Dashboard selected display Quick scene (existing)
   |     +-- SMP docked Visualizer OR SMP popout native Quick host (never both active)
   |
   +-- ExpandedPresentation policy, reused semantics
         +-- Expanded Visualizer in SRPSS/Dashboard (Plan 01)
-        +-- Dashboard Expanded Media (new milestone below)
+        +-- Expanded Media, the layout of Full mode
         +-- SMP immersive music display (its own desktop host)
+
+        versioned local pipe (commands, state)   ^        shared memory (the ring)   ^
+                                                 v                                   |
+The music's process, the media host [one per user session, no window (2A)]
+  +-- PlaybackService: commands, state, QueueController, the saved state
+  |     +-- native audio core (decoder threads, DSP, the device, the ring)
+  |     +-- the outbound media session and the media keys
+  +-- LibraryRepository (the database's only writer, search, metadata, artwork) and the scanner
+  +-- the player's settings store
+
+The Screensaver: a remote control with the basic set (2B)
 ```
 
-Names are illustrative: align with current descriptor/adapter conventions. **PlaybackService is not created by
-constructing the Library QML, nor is LibraryRepository a singleton in a shared import.** Application-owned service
-lifecycle uses explicit creation/retirement and real consumer/cardinality semantics; loose process-global singletons
-that survive shutdown are forbidden.
+Names are illustrative: align with current descriptor/adapter conventions. **Constructing the Library QML starts no
+music's process, and the client is no singleton in a shared import.** In both processes a service is made and retired
+explicitly, for a real consumer; loose process-global singletons that survive shutdown are forbidden.
 
 <a id="2a-one-player-per-user-session"></a>
 
 ### 2A. One player per user session (operator-approved, 13 Dec 2026)
 
 - [ ] The owner is a small process of its own, the media host (operator, 23 Dec 2026; [audit
-  F1](../../Audits/SMP_Plan_Audit_2026-12-22.md)), started by the first program that activates SMP. It holds the one
-  `PlaybackService`, the queue and the library DB's single writer ([§0A.6](Verification.md#0a6-lifecycle-contracts)).
+  F1](../../Audits/SMP_Plan_Audit_2026-12-22.md)), started by the first program that activates SMP. It is the one home
+  of the music: `PlaybackService`, the queue, the saved state, the media keys, the device and the library's database
+  with its scanner ([§0A.6](Verification.md#0a6-lifecycle-contracts)).
 - [ ] Every other process with the player in it is a client. It sends commands over a versioned local pipe, and its own
-  Visualizer worker reads the owner's PCM from shared memory. A client never decodes, outputs or writes the DB.
+  Visualizer worker reads the owner's PCM from shared memory. A client never decodes, never opens a device for music and
+  never writes the database; it reads the library through the media host, or read only by itself where a page gives a
+  measured reason.
 - [ ] **Never two of them, guaranteed by the system and not by a look around (operator, 23 Dec: "only one native audio
   core plays at once").** The music's process takes a lock of the user's session before it opens anything (a named mutex
   on Windows, a locked file on Linux). The lock, the pipe, the record and the shared memory carry the realm of the data

@@ -1,10 +1,10 @@
-# M5–M6 · Media integration and Dashboard takeover
+# Steps 5 and 8 · Media integration and Dashboard takeover
 
 ## Summary
 
-The chapter for M5 and M6: an internal SMP Media provider with outbound Windows media sessions and exactly one
-command recipient, then Expanded Media, which comes with SMP and its gate.
-It covers provider arbitration, session direction, UI modes and glyph meanings, and lifecycle gates. All of it is future
+The player as a Media provider, reached over the client's link to the music's process, with one outbound Windows media
+session and exactly one command recipient (step 5), then Expanded Media (step 8), which comes with SMP and its gate. It
+covers provider arbitration, session direction, UI modes and glyph meanings, and lifecycle gates. All of it is future
 work.
 
 ## Index
@@ -22,39 +22,43 @@ work.
 Admitted 23 Dec 2026, waits for its
 [step](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)
 
-**M5 | Internal SMP Media adapter and outbound Windows SMTC**
+**Step 5 | The `smp` Media provider and the outbound Windows SMTC**
 
-- [ ] Add explicit in-process `smp` Media provider, external providers remain available, source selector chooses one
-      analysis owner. Outbound SMTC belongs to the music's process, so it lives through every window that comes and
-      goes; proved first, because that process has no visible window. Own session filtered from external GSMTC reading
-      in every program of ours: all of them, the Screensaver too, know our player through [our own
-      connection](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026), which also says who gets a media
-      key.
-- [ ] **Gate M5:** both ways of the [switch](#42-source-and-media-provider-arbitration), library commands target SMP,
-      Windows key handler has exactly one recipient, no feedback loops/stale sessions.
+- [ ] Add an explicit `smp` Media provider that speaks to the music's process through the client; external providers
+      remain available, the source selector chooses one analysis owner. Outbound SMTC belongs to the music's process, so
+      it lives through every window that comes and goes; proved first, because that process has no visible window. Own
+      session filtered from external GSMTC reading in every program of ours: all of them, the Screensaver too, know our
+      player through [our own connection](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026), which also
+      says who gets a media key.
+- [ ] **Gate, step 5:** both ways of the [switch](#42-source-and-media-provider-arbitration), library commands target
+      SMP, Windows key handler has exactly one recipient, no feedback loops/stale sessions.
 
 - [ ] The descriptor says whether the volume belongs to the program that plays (`core/media/provider_registry.py`): the
   player's own is the first besides the browser. Today the name `spotify_browser` is compared in five files (`git grep
   spotify_browser -- core widgets`); they read the field instead ([A9](../../Audits/Code_Audit_Python_2026-12-24.md)).
 - [ ] Trace the provider descriptor to `core/media/media_controller.py`, `widgets/media_runtime.py` and
-  `rendering/quick/widgets/media.py`. Keep the [M3 analysis choice](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md)
-  independent of the Media control target. Verify the [provider glyph](Library.md) and unsupported volume states.
+  `rendering/quick/widgets/media.py`. Keep the [choice of what is
+  analysed](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#2-pcm-analysis-source-seam) independent of the Media
+  control target. Verify the [provider glyph](Library.md) and unsupported volume states.
 - [ ] Test the switch from a playing Spotify to a library song and back, an absent external session,
   a stale command after a track change and two simultaneous key-delivery routes. Record command ID,
   addressed service, completion revision and actual Windows session. A single key press advances once.
-- [ ] Recreate the Dashboard HWND during playback. Prove the publisher unsubscribes and rebinds once,
-  playback survives and a retired callback cannot control the next session. Check the real frozen dependency
-  set at release. Keep WinRT feasibility separate from transport functionality.
+- [ ] Recreate the Dashboard's windows during playback: the session in the music's process does not notice. End and
+  restart that process: the publisher unsubscribes and binds once, and a retired callback cannot control the next
+  session. Where [a program with a window has to publish
+  it](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026) in the process's name, the same holds for that
+  window. Check the real frozen dependency set at release. Keep WinRT feasibility separate from transport functionality.
 
 ### 4.2 Source and Media provider arbitration
 
 Current `core/media/provider_registry.py` encodes explicit external Windows GSMTC identities. **Do not** shoehorn SMP
-into that dictionary as if an AUMID from the player were the controller for the in-process service. Introduce a typed
-neutral provider descriptor with `external_gsmtc` versus `internal_service` source kind at the same canonical dispatch
-boundary, leaving all existing external IDs/behaviour intact.
+into that dictionary as if an AUMID from the player were its controller. Introduce a typed neutral provider descriptor
+whose source kind is `external_gsmtc`, or `internal_service` for the player behind our own link, at the same canonical
+dispatch boundary, leaving all existing external IDs/behaviour intact.
 
-- [ ] `smp` is an explicit selectable **internal** Media source when service is available. It reads
-      `PlaybackStateSnapshot` and calls service commands directly; it never queries its own SMTC through global GSMTC.
+- [ ] `smp` is an explicit selectable Media source while the player is available. It shows the last state the music's
+      process sent (`PlaybackStateSnapshot`) and sends its commands over the pipe, both through the client; it never
+      queries its own SMTC through global GSMTC. A process that is gone is shown as such, and nothing waits for it.
 - [ ] Keep Spotify, MusicBee, browser, Apple Music and YouTube Music external sources selectable; keep their specific
       source identification and fallback rules. No implicit provider activation when SMP starts.
 - [ ] **One switch between relaying another player and SMP itself (operator, 25 Dec),** in every place that shows a
@@ -82,16 +86,18 @@ boundary, leaving all existing external IDs/behaviour intact.
 
 ## 6. Windows playback media session: outbound vs inbound
 
-- [ ] SMP's Windows **SMTC publisher** is an output adapter to player service, independent of existing **GSMTC reader**.
-      Explore `ISystemMediaTransportControlsInterop::GetForWindow` on the real Dashboard/desktop HWND; test actual
-      Python/WinRT availability and frozen dependencies before promising compatibility.
+- [ ] SMP's Windows **SMTC publisher** is an output adapter of the player service in the music's process, independent of
+      the existing **GSMTC reader** of the windows. Explore `ISystemMediaTransportControlsInterop::GetForWindow` on a
+      window of that process that never shows ([to be proved
+      first](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026)); test actual Python/WinRT availability
+      and frozen dependencies before promising compatibility.
 - [ ] Publish track/artist/album/artwork, playing/paused/stopped, position, duration, capabilities; receive Windows
       play/pause/skip/seek into the **single** service command owner. Generation-fence every callback, unsubscribe at
       shutdown.
 - [ ] The session is there only while SMP is the chosen player; relaying another one takes it away
       ([why](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026)).
-- [ ] Mark the player's published AUMID/session as owned; exclude it from *external* source discovery while keeping
-      internal `smp` Media adapter functional. No self-reading feedback or global blanket browser exclusion.
+- [ ] Mark the player's published AUMID/session as owned; exclude it from *external* source discovery while the `smp`
+      Media provider keeps working. No self-reading feedback or global blanket browser exclusion.
 - [ ] Playback never depends on an SMTC consumer: if OS integration fails, local player/queue/visualizer keep working
       and report that optional integration unavailable.
 - [ ] Test Media keys while selected external player remains active; no doubled global keys, no program hijacking
@@ -100,20 +106,21 @@ boundary, leaving all existing external IDs/behaviour intact.
       bus) at this milestone, with the same single command owner, generation fencing and self-exclusion as SMTC above.
 
 <a id="dashboard"></a>
-**M6 | Expanded Media** (step 8 of the order)
+**Step 8 | Expanded Media**
 - [ ] ↗/↙ glyph, responsive full-display media layout, artwork/controls/source truth, optional canonical visualizer,
       takeover transitions/widgets/OSD/HUD policy reused from accepted EB expansion.
 - [ ] Mutual exclusion between visualizer expansion and media expansion, preserved saved mini layout, other-display
       operation and Settings/monitor/EDIT lifecycle.
-- [ ] **Gate M6:** two-display acceptance on the real product, native and focused tests; no second player or controller.
+- [ ] **Gate, step 8:** two-display acceptance on the real product, native and focused tests; no second player or
+      controller.
 - [ ] Start with the [Expanded Visualizer
   contract](../Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md). Trace
   `rendering/quick/qml/DisplayScene.qml`, `MediaPresentation.qml` and `MediaSeekBar.qml`. Capture the mini geometry and
   active leases first. Fail a transition between takeover types mid-switch and require coherent restoration on that
   display while the other remains usable.
-- [ ] Inspect actual retained frames, controls, OSD priority and hidden-work counters. Require [M6
-  review](Verification.md) before introducing any [desktop host](Hosts.md). Expanded Media works with external providers
-  too.
+- [ ] Inspect actual retained frames, controls, OSD priority and hidden-work counters. Require its
+  [review](Verification.md) before introducing any [desktop host](Hosts.md). Expanded Media works with external
+  providers too.
 
 <a id="7-dashboard-expanded-media-complete-before-smp-profile-separation"></a>
 
@@ -185,5 +192,5 @@ OSD), shows media-first content and needs no Pop Out. The takeover, lifecycle an
       accounting.
 - [ ] Compare GPU/CPU/GUI frame-age with mini and collapsed baseline; no second renderer, no hidden full-size card still
       painting behind. Use native Quick QML tests and real two-display review at the final acceptance gate.
-- [ ] **Gate:** Dashboard Expanded Media is accepted as independently useful, reversible and consistent with current
-      themes/hit-testing. Only then begin third-profile separation.
+- [ ] **Gate:** Expanded Media in the Dashboard is accepted as independently useful, reversible and consistent with
+      current themes/hit-testing. Only then begin the desktop window (step 9).
