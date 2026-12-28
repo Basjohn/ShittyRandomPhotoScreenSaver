@@ -115,10 +115,11 @@ file -> reader -> container -> codec -> deck -------> mixer ---------> take -> r
 - **The core is a library without a process of its own.** It is loaded by the media host, and by tests. It knows files,
   samples, devices and time. It does not know playlists, settings, the library, the pipe or Qt.
 - **The media host** (step 5: Python with QtCore, one per user session) owns the queue, the saved state, the media keys
-  and the pipe. Only it opens a device. The Screensaver, the Dashboard and the player's window never load the core.
+  and the pipe. Only it opens a device for music. The player's window never loads the core. The Screensaver and the
+  Dashboard load a smaller one of their own for the app's sounds (`_srpss_app_sound`, `core/audio/core_module.py`).
 - **An engine is an object, never a global.** A process may hold several.
-- **Its one Python importer is `smp/audio/`.** `smp/` is a package of its own, outside every folder the product builds
-  pack, and asks the gate (`core/smp.py::is_smp_enabled()`) before it loads anything.
+- **The music core's one Python importer is `smp/audio/`.** `smp/` is a package of its own, outside every folder the
+  product builds pack, and asks the gate (`core/smp.py::is_smp_enabled()`) before it loads anything.
 - *Why:* a crash, an update or a mode switch of a window never touches the music, and there is one line to guard.
 - *Keeps open:* a second output for another room or for listening ahead on headphones (a second engine), and converting
   files (an engine on a clock that runs as fast as it can).
@@ -1737,7 +1738,7 @@ themselves. When three quarters are used up, raise the number of parts in the wo
 
 | Step | Where |
 | --- | --- |
-| 1. The name | `CodecId` in `src/codecs/codec.h`, `kCodecs` in `src/python_engine.cpp`, `CODECS` and `FILTER` (`LOSSY` too) in `tools/smp_player.py` |
+| 1. The name | `CodecId` in `src/codecs/codec.h`, `kCodecs` in `src/python_values.h`, `CODECS` and `FILTER` (`LOSSY` too) in `tools/smp_player.py` |
 | 2. The container | `src/containers/<format>_file.cpp` for the interface in `container.h`; `open.cpp` knows it by its first bytes, and `behind = true` there if an APE tag may stand at the end. All lengths and places in a file are checked here, before anything is asked for |
 | 3. The codec | a folder in `src/codecs/`, its maker in `makeCodec` of `src/track.cpp`. Delay, run-up, padding, gaps and fades are the track's work, never the codec's |
 | 4. Outside code | pinned in `libraries.json` with its hash and that of its licence; `"ships": false` if only the tests use it. Its headers stay in the codec's folder (`LIBRARY_HEADERS` in `tests/test_audio_module_build.py`) |

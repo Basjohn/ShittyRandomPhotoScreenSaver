@@ -107,6 +107,42 @@ publish that explicitly requested earlier commit even when local HEAD has moved;
 module matches today's source. Ctrl+C uses the existing cancellation behavior for the verified run. Installer work
 still belongs to Build Runner.
 
+## The shader list, before a release
+
+The app ships a list of the pipelines to [prepare ahead](../Architecture/Shader_Preparation.md). The lead makes it
+before a public release, not before the operator's own builds. The list goes stale with every change of a pack, a
+preset, the core's source or `rendering/native`, so it is made last, when all of that is merged. `PY` is the
+repository's Python; what draws or measures goes through `tools/run_turn.py`.
+
+1. `PY tools/regen_qrc.py --shaders --check`: the packs and `shader_index.json` are this source's. No graphics.
+2. `PY tools/shader_recipes.py --plan`: what would be played, in how many runs and minutes. The whole list is 311 things
+   in 11 runs, some 36 minutes by the tool's own guess; it has never been run whole. Afterwards only the parts that
+   changed are played, but the core's source, its shaders and the shared files of `rendering/native` are everybody's: a
+   change there makes all of it stale.
+3. `PY tools/run_turn.py --alone --what "shader recipes" -- PY tools/shader_recipes.py`, on an idle machine with its
+   displays on, in the background. Nothing is shown and no sound device opened. Each part is written when it is done, so
+   a run that breaks off costs the part it was at, and the same line goes on from there. Any monitor will do
+   ([proof](../Architecture/Shader_Preparation.md#proof)).
+4. `PY tools/shader_recipes.py --check`: two seconds, without graphics; exit 1 with the reasons if the list is not this
+   build's.
+5. The proof on the list that ships, with the control, at a size it was not made at:
+   `PY tools/run_turn.py --what "shader proof" -- PY tools/shader_preparation_proof.py --show concrete_rain=1 --show
+   extruded_bubble=1 --show "transitions=Exploding Tiles" --as-display 1920x1080@100 --control`. Half a minute for each
+   thing shown, and twice the time the whole list takes to compile (161 pipelines: 50 seconds).
+6. Commit `rendering/quick/qml/shaders/shader_recipes.json`. **That is the list that goes into the package,** with
+   `shader_index.json` beside it; both products and both systems take that whole folder already
+   (`--include-data-dir=rendering/quick/qml`, `tools/build_layout.ps1`), so there is nothing to add. The user's list
+   never goes in.
+7. With the first list: the build asks `--check` itself, beside the resource packs' own check
+   (`ensure_selected_qrc_current` in `tools/build_runner.py`), and refuses a stale one. Not built: before there is a
+   list it would refuse every build.
+8. Once with the first frozen build: both files lie in the package, and after one start of each product `prepared` has
+   `ready-SRPSS_Screensaver.exe.json` and `ready-SRPSS_Dashboard.exe.json`. Another name there means that Settings
+   prepares for a program nobody runs.
+
+Without a list, or with a stale one, nothing breaks: what is missing compiles when it is needed, as it always has, and
+the user's own list has it from then on.
+
 ## What gets checked before anything is replaced
 
 - **The commit.** The SHA is fixed at pre-flight and re-checked at START: if `origin/<branch>` moved meanwhile, nothing
@@ -218,7 +254,7 @@ What the builds must keep (Build Runner owns execution; Contracts "Products" say
   depends on them), NumPy, and `opengl32sw.dll` until a frozen probe proves it unneeded. A new cut needs a fresh build
   report and runtime acceptance of the surface it touches.
 - **Installers:** the two `.iss` files are self-contained, need Inno Setup 6.7.2, delete the previous `Setup_*.exe`
-  first, and own one installer look (`modern dark slate includetitlebar hidebevels`); `SRPSS.ico` is the one brand
+  first, and own one installer look (`modern dark includetitlebar hidebevels`); `SRPSS.ico` is the one brand
   asset, listed first in `[Files]`.
 
 ## The native core module (job `native_module`)

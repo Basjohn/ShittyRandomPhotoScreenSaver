@@ -3,7 +3,7 @@
 Recorded 2026-11-28T21:04:44 to 2026-11-28T21:08:31; load none (idle); clip `anything_mixed2.jsonl`; wallpaper `D:\Temp\Scratch\SRPSS\wallpaper_usu`. Invisible saver, recorded music, `--noupdates`. Compare within a session and control-relative (the control row below).
 
 - Control 2160p (NVIDIA GeForce RTX 4090/PCIe/SSE2): offscreen Crossfade control n/a ms quiet GPU, admitted None/None.
-- First row's conditions: displays on; GPU clock 585.0 MHz, P8, 46.16 C; busiest other processes by CPU [{'pid': 0, 'name': 'System Idle Process', 'cpu_core_pct': 2241.1}, {'pid': 24792, 'name': 'firefox.exe', 'cpu_core_pct': 62.4}, {'pid': 27384, 'name': 'firefox.exe', 'cpu_core_pct': 24.1}, {'pid': 19924, 'name': 'cam_helper.exe', 'cpu_core_pct': 9.9}, {'pid': 2220, 'name': 'firefox.exe', 'cpu_core_pct': 8.4}].
+- First row's conditions: displays on; GPU clock 585.0 MHz, P8, 46.16 C; busiest other processes by CPU [{'pid': 0, 'name': 'System Idle Process', 'cpu_core_pct': 2241.1}, {'pid': 24792, 'name': 'another program', 'cpu_core_pct': 62.4}, {'pid': 27384, 'name': 'another program', 'cpu_core_pct': 24.1}, {'pid': 19924, 'name': 'another program', 'cpu_core_pct': 9.9}, {'pid': 2220, 'name': 'another program', 'cpu_core_pct': 8.4}].
 
 | Row | fps | render med / p90 ms | swap gap med / p90 ms | late % | hitches/min | CPU % core | GPU ms/frame | RSS / private MB | first 2 s frames |
 |---|---|---|---|---|---|---|---|---|---|

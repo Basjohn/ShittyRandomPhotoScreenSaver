@@ -53,12 +53,12 @@
      },
      {
       "pid": 11668,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 11.2
      },
      {
       "pid": 42448,
-      "name": "Notepad.exe",
+      "name": "another program",
       "cpu_core_pct": 11.2
      },
      {
@@ -68,7 +68,7 @@
      },
      {
       "pid": 51540,
-      "name": "claude.exe",
+      "name": "another program",
       "cpu_core_pct": 7.1
      }
     ],
@@ -80,7 +80,7 @@
      },
      {
       "pid": 34996,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.06
      },
      {
@@ -90,7 +90,7 @@
      },
      {
       "pid": 17460,
-      "name": "NZXT CAM.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      }
     ],
@@ -192,12 +192,12 @@
      },
      {
       "pid": 11668,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 11.2
      },
      {
       "pid": 42448,
-      "name": "Notepad.exe",
+      "name": "another program",
       "cpu_core_pct": 11.2
      },
      {
@@ -207,7 +207,7 @@
      },
      {
       "pid": 51540,
-      "name": "claude.exe",
+      "name": "another program",
       "cpu_core_pct": 7.1
      }
     ],
@@ -219,7 +219,7 @@
      },
      {
       "pid": 34996,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.06
      },
      {
@@ -229,7 +229,7 @@
      },
      {
       "pid": 17460,
-      "name": "NZXT CAM.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      }
     ],
@@ -331,12 +331,12 @@
      },
      {
       "pid": 11668,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 11.2
      },
      {
       "pid": 42448,
-      "name": "Notepad.exe",
+      "name": "another program",
       "cpu_core_pct": 11.2
      },
      {
@@ -346,7 +346,7 @@
      },
      {
       "pid": 51540,
-      "name": "claude.exe",
+      "name": "another program",
       "cpu_core_pct": 7.1
      }
     ],
@@ -358,7 +358,7 @@
      },
      {
       "pid": 34996,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.06
      },
      {
@@ -368,7 +368,7 @@
      },
      {
       "pid": 17460,
-      "name": "NZXT CAM.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      }
     ],
@@ -470,12 +470,12 @@
      },
      {
       "pid": 11668,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 11.2
      },
      {
       "pid": 42448,
-      "name": "Notepad.exe",
+      "name": "another program",
       "cpu_core_pct": 11.2
      },
      {
@@ -485,7 +485,7 @@
      },
      {
       "pid": 51540,
-      "name": "claude.exe",
+      "name": "another program",
       "cpu_core_pct": 7.1
      }
     ],
@@ -497,7 +497,7 @@
      },
      {
       "pid": 34996,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.06
      },
      {
@@ -507,7 +507,7 @@
      },
      {
       "pid": 17460,
-      "name": "NZXT CAM.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      }
     ],
@@ -609,12 +609,12 @@
      },
      {
       "pid": 11668,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 11.2
      },
      {
       "pid": 42448,
-      "name": "Notepad.exe",
+      "name": "another program",
       "cpu_core_pct": 11.2
      },
      {
@@ -624,7 +624,7 @@
      },
      {
       "pid": 51540,
-      "name": "claude.exe",
+      "name": "another program",
       "cpu_core_pct": 7.1
      }
     ],
@@ -636,7 +636,7 @@
      },
      {
       "pid": 34996,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.06
      },
      {
@@ -646,7 +646,7 @@
      },
      {
       "pid": 17460,
-      "name": "NZXT CAM.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      }
     ],
@@ -748,17 +748,17 @@
      },
      {
       "pid": 42448,
-      "name": "Notepad.exe",
+      "name": "another program",
       "cpu_core_pct": 13.4
      },
      {
       "pid": 11668,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.5
      },
      {
       "pid": 51540,
-      "name": "claude.exe",
+      "name": "another program",
       "cpu_core_pct": 10.4
      },
      {
@@ -775,12 +775,12 @@
      },
      {
       "pid": 34996,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.07
      },
      {
       "pid": 17460,
-      "name": "NZXT CAM.exe",
+      "name": "another program",
       "gpu_pct": 0.05
      },
      {
@@ -887,17 +887,17 @@
      },
      {
       "pid": 42448,
-      "name": "Notepad.exe",
+      "name": "another program",
       "cpu_core_pct": 13.4
      },
      {
       "pid": 11668,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.5
      },
      {
       "pid": 51540,
-      "name": "claude.exe",
+      "name": "another program",
       "cpu_core_pct": 10.4
      },
      {
@@ -914,12 +914,12 @@
      },
      {
       "pid": 34996,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.07
      },
      {
       "pid": 17460,
-      "name": "NZXT CAM.exe",
+      "name": "another program",
       "gpu_pct": 0.05
      },
      {
@@ -1026,17 +1026,17 @@
      },
      {
       "pid": 42448,
-      "name": "Notepad.exe",
+      "name": "another program",
       "cpu_core_pct": 13.4
      },
      {
       "pid": 11668,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.5
      },
      {
       "pid": 51540,
-      "name": "claude.exe",
+      "name": "another program",
       "cpu_core_pct": 10.4
      },
      {
@@ -1053,12 +1053,12 @@
      },
      {
       "pid": 34996,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.07
      },
      {
       "pid": 17460,
-      "name": "NZXT CAM.exe",
+      "name": "another program",
       "gpu_pct": 0.05
      },
      {
@@ -1165,17 +1165,17 @@
      },
      {
       "pid": 42448,
-      "name": "Notepad.exe",
+      "name": "another program",
       "cpu_core_pct": 13.4
      },
      {
       "pid": 11668,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.5
      },
      {
       "pid": 51540,
-      "name": "claude.exe",
+      "name": "another program",
       "cpu_core_pct": 10.4
      },
      {
@@ -1192,12 +1192,12 @@
      },
      {
       "pid": 34996,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.07
      },
      {
       "pid": 17460,
-      "name": "NZXT CAM.exe",
+      "name": "another program",
       "gpu_pct": 0.05
      },
      {
@@ -1304,17 +1304,17 @@
      },
      {
       "pid": 42448,
-      "name": "Notepad.exe",
+      "name": "another program",
       "cpu_core_pct": 13.4
      },
      {
       "pid": 11668,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.5
      },
      {
       "pid": 51540,
-      "name": "claude.exe",
+      "name": "another program",
       "cpu_core_pct": 10.4
      },
      {
@@ -1331,12 +1331,12 @@
      },
      {
       "pid": 34996,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.07
      },
      {
       "pid": 17460,
-      "name": "NZXT CAM.exe",
+      "name": "another program",
       "gpu_pct": 0.05
      },
      {

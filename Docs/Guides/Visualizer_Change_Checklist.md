@@ -267,7 +267,8 @@ simulation is never retuned to hide a presentation or configuration fault. Guard
 
 ## 9. Fade, admission, retirement and playback
 
-- [ ] One authored fade derives the layer values; `presentation_ready` is not `reactive_source_ready` (guardrail §10,
+- [ ] One authored fade derives the layer values; a card that may be shown is not one whose music has arrived
+      (`reactive_source_ready`; guardrail §10,
       §11).
 - [ ] One Visualizer owner across displays. Construction, bind, transfer, retirement and input admission stay in
       `VisualizerHostBinding`; placement and Media docking come only from `resolve_visualizer_authored_placement` and

@@ -818,11 +818,13 @@ Windows' small preview (`/p`) do not count: they start no engine; nor does a sav
 (`main.run_screensaver`). A hung app holds nobody up: on Windows a name that would make the caller wait is passed over.
 If the link cannot be made, each app does what it did without it. Bars: `tests/test_running_apps.py`.
 
-**Application services** (state that must outlive display generations: SMP library, playback, queue) are owned by the
-application kernel's one `core.application_services.ApplicationServices` registry: created at its start, untouched by
-every non-terminal stop, retired once by terminal shutdown after the display teardown and before the ThreadManager (the
-network fence first on the terminal stop path). Display and Settings dialog generations are admitted before they are
-built and **lease** services; the generation's teardown edge (`teardown_display_runtime`; the dialog's
+**Application services** (state of the app that must outlive display generations; for the music player the client: the
+link to the music's process and what it last heard. Queue, playback and library are that process's own, [one per user
+session](Future_Work/ShittyMusicPlayer/Reentry.md#2a-one-player-per-user-session), never an application service) are
+owned by the application kernel's one `core.application_services.ApplicationServices` registry: created at its start,
+untouched by every non-terminal stop, retired once by terminal shutdown after the display teardown and before the
+ThreadManager (the network fence first on the terminal stop path). Display and Settings dialog generations are admitted
+before they are built and **lease** services; the generation's teardown edge (`teardown_display_runtime`; the dialog's
 `cancel_scheduled_single_shots` edge) revokes its leases, never the service, and a retired generation can never lease
 again. Instances are created by the first lease while their capability is active (descriptors in
 `APPLICATION_SERVICE_CATALOG`, filtered by a launch-time product gate; Standard SRPSS declares none). A

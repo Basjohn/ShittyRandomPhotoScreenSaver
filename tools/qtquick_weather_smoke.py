@@ -1,4 +1,4 @@
-"""Render focused retained-Weather visual evidence through a real Quick window."""
+"""Render focused retained-Weather visual evidence on the native core's hidden host."""
 
 from __future__ import annotations
 

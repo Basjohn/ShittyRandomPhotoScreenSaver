@@ -94,13 +94,13 @@ def test_each_outside_effect_control_says_so_at_the_control(dialog):
 def test_each_outside_effect_confirmation_carries_the_sentence():
     from ui.studio.settings_link import save_to_preset_message
     from ui.tabs.media.preset_slider import SAVE_PRESET_AS_TIP
-    from ui.tabs.sources_tab import clear_feed_cache_message
+    from ui.tabs.sources_tab import clear_wallpaper_cache_message
     from ui.tabs.widgets_tab_defaults import clear_selected_caches_message
     from ui.tabs.widgets_tab_gmail import GMAIL_SIGN_OUT_MESSAGE
     from ui.tabs.widgets_tab_steam import STEAM_DISCONNECT_MESSAGE, STEAM_SAVE_TEST_TIP
 
     messages = {
-        "Clear Feed Cache": clear_feed_cache_message(3),
+        "Clear Wallpaper Cache": clear_wallpaper_cache_message(3),
         "Clear Selected Caches": clear_selected_caches_message(["First", "Second"]),
         "Sign Out of Gmail": GMAIL_SIGN_OUT_MESSAGE,
         "Disconnect Steam": STEAM_DISCONNECT_MESSAGE,

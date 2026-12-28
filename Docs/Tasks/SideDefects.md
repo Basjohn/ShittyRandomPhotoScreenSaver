@@ -76,6 +76,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Other Visualizers
 
+- [ ] **A Visualizer that stands still over the whole display may not follow a change of the resolution** (read in [the
+      Python audit](../Audits/Code_Audit_Python_2026-12-24.md), not tried). A playing one follows by itself, an ordinary
+      card is placed anew. To see it: full display, music paused, change the display's resolution; the picture must be
+      drawn anew at the new size.
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
@@ -104,16 +108,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
         `rendering/native/shockwave_grid_values.py`) from the body's point and radius. Give both one place. Guard: the
         rays' middle stays on the lit edge at several orbit angles.
       - [ ] The land and the water do not reach on where an orbit looks past them.
-- [ ] **Every step of a resize is dear with Concrete Rain, whatever the Render Method.** In a drag at 1440 x 810 a frame
-      takes 23 to 31 ms at Native (95th percentile 74 to 77), 20 to 32 with DLSS and 20 to 28 with FSR; Extruded Bubble
-      takes 3 to 4 at Native in the same drag. The cause was not looked for; first suspect: the wet street, which is
-      marched again for each new size (`core/kept_street.py`). Owner: Concrete Rain, with its next pass.
 - [~] **Neon Lake's rain, after a frame longer than 33 ms** (found with the clocks): the steps left out kept the
       splashes of two seconds before in their places, which stood up a second time, after a longer gap all at once in
       the middle of their lives. The places are emptied (`surface_field.strike_text`; round `gap`).
-- [ ] **A few hard orange specks beside the corner's smeared far lamps.** At 1920x1080 about x
-      1480 to 1720, y 150 to 330: the smear of what is far (`SMEAR`, `concrete_water.py`) picks up single bright pixels
-      of the lamps' cores. Owner: Concrete Rain, with its next picture pass.
+- [ ] <a id="orange-dashes"></a>**A few hard orange specks beside the corner's smeared far lamps**, dashes of 1 to 4
+      pixels in fixed places; the upper lamp's core has stepped edges. At 1920x1080 about x 1480 to 1720, y 150 to 330:
+      the smear of what is far (`SMEAR`, `concrete_water.py`) picks up single bright pixels of the lamps' cores. Owner:
+      Concrete Rain, with its next picture pass.
 - [ ] **Statements on visualizers nobody has held against the code yet.** An audit read the visualizer pages
   against the code; 13 passages were wrong and are mended. Not settled: `Target.md` of Extruded Bubble, the rays at 3 %
   at zero drive, the beads' ±10 % and a radiance of 2.4; `Spec.md` on Extruded Bubble, which mixes demands with what is
@@ -306,6 +307,17 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       `volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer` failed at "no longer muted"
       (`native/audio/tests/device_test.cpp`) while eight test programs ran side by side, and passed five times in a row
       alone. Whether it waits by the clock was not looked at. Owner: whoever touches that file next.
+- [ ] **The thread checker has not seen the newer half of the audio core, and one damaged Monkey's Audio file is
+      believed.** Both are described where they were found ([the audio core's
+      audit](../Audits/Code_Audit_Audio_Core_2026-12-24.md), "What is left, as boxes"). Owner: whoever touches
+      `native/audio` next.
+- [ ] **A read that hangs inside the system cannot be stopped** (a song on a network drive that is gone): the deck's
+      thread waits for the system, and closing waits for the deck. On Windows `CancelSynchronousIo` on that thread ends
+      it. Found by reading (the same audit, C1 point 6), not tried. It must be settled before the player has a window
+      that closes.
+- [ ] **A damaged MP3 frame can still be up to 16 times too loud** (the same audit, A3 point 1): one wrong bit lies
+      below the bound. The limiter holds the burst at full scale. MP3's own checksum covers just these bits and nobody
+      reads it: where a file has one it proves the damage without any bound.
 - [ ] **An AIFF file whose program never came to fill in its length.** A WAV of that kind
       plays to its end since 26 December; an AIFF is called damaged, or plays nothing and counts as played
       (`native/audio/src/containers/pcm_file.cpp`, `AiffFile::open`). Rare: such programs mostly write WAV. Owner:

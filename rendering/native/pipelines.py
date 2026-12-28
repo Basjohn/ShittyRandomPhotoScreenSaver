@@ -1,5 +1,5 @@
 """The core's pipelines as data (ABI 92, ``native/core/src/pipeline_door.h``): each noted once as the driver is asked for
-it, and made again from the notes before anyone waits for it (``Docs/Tasks/Design/Shader_Preparation.md``).
+it, and made again from the notes before anyone waits for it (``Docs/Architecture/Shader_Preparation.md``).
 
 A recipe is bytes, and its key the BLAKE2b-256 of them: the same in every process on every machine. It names its shaders by
 their code (:meth:`Pipelines.code_name`), so whoever keeps a list keeps the packs beside it; the core finds its own shaders

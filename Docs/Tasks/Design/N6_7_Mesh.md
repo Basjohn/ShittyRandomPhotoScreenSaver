@@ -2,10 +2,9 @@
 
 ## Summary
 
-The checklist for dense procedural geometry using Vulkan mesh shaders (the last of step 10's primitives), proved by a
-native harness. It verifies capability plumbing and refusal, adds mesh and task shader compilation, owns the pipeline
-inside the existing frame graph, and runs a deterministic triangle-count scene. Waveform's stones use it, so does the
-ice ceiling, and Concrete Rain may.
+Dense procedural geometry by Vulkan mesh shaders: how the core draws a mesh pass, what such a pass may ask for, and its
+two users, Waveform's stones and the ice ceiling of Extruded Bubble. Open are the stones' last share of their time, two
+small faults of theirs, one shared text for both users and the proofs a mode owes.
 
 ## Index
 
@@ -14,39 +13,24 @@ ice ceiling, and Concrete Rain may.
 - [What a mesh pass may ask for](#what-a-mesh-pass-may-ask-for)
 - [Stones, its first use](#stones-its-first-use)
 - [The ice, its second use](#the-ice-its-second-use)
-  - [What the core learns next](#what-the-core-learns-next)
 - [Proofs owed with a mode](#proofs-owed-with-a-mode)
-- [New-mode views after harness admission](#new-mode-views-after-harness-admission)
+- [Deferred with Melt Pool](#deferred-with-melt-pool)
 
 ## Scope and status
 
-[Molten Crown concept](Mockups.md#melt-pool) · [Kerbside](Mockups.md#concrete-rain)
+[Molten Crown concept](Mockups.md#melt-pool)
 
-**Step 10 closes with this native harness (operator, 16 Dec: every planned primitive before Melt Pool).** [Concrete
-Rain](Concrete_Rain.md) is the first new mode (operator, 22 Dec) and may use it where the street gains
-from it; [Melt Pool](../../Future_Work/Melt_Pool.md), planned after it, is deferred. Preserve the separate compatibility
-cases in [Primitives](../../Reference/Primitives.md). Fidelity can justify admission.
+Built: the capability is asked of the device and refused by name without it, the SPIR-V is baked and checked
+(`tools/mesh_shader_bake.py`, `tools/regen_qrc.py --shaders`), and the pass lives in the core's own frame graph. The
+harness is `native/core/python/mesh_shader_check.py`, with its failure controls. [Concrete Rain](Concrete_Rain.md) asks
+for no mesh shader; [Melt Pool](../../Future_Work/Melt_Pool.md) is deferred. [Primitives](../../Reference/Primitives.md)
+keeps the separate compatibility cases. Fidelity can justify admission.
 
-- [~] Verify existing capability plumbing in `native/core/src/vulkan_context.cpp`, `host_adapter.cpp` and
-  the mesh round of `device_loss_check.py`. Distinguish advertised, enabled, command-resolved and usable.
-  Check actual output and workgroup limits. Require mesh support, and task support only for a task stage.
-  Use `device_without_mesh_shader` to prove refusal before any raw pipeline creation.
 - [ ] Give the product the answer before a device exists: today it comes from the first hosted window's device, so
   Settings opened on its own cannot grey a mesh shader control until a Studio or display window has run. The core reads
   it from the chosen physical device when the instance starts; `quick_backend_abilities` in
   `rendering/quick/bootstrap.py` is the one reader.
-- [~] (`tools/regen_qrc.py --shaders` runs it; `--shaders --check` reports a stale pack.) Add Vulkan-only GLSL .mesh and
-  optional .task compilation to SPIR-V with SPV_EXT_mesh_shader, validation and embedded native packs. Include an
-  intentionally invalid source and an over-limit declaration. Keep ordinary .vert/.frag/.comp QSB validation unchanged.
-  Check the packaged shader identity.
-- [~] In the existing `frame_driver.cpp` and `mode_content.cpp` pass graph, own pipeline/layout, descriptors,
-  compatible render pass and deferred retirement on the core device. Warm outside visible draws. Declare
-  ExternalContent, call beginExternal(), then obtain the current command buffer. Record, endExternal() and
-  prove the next ordinary pass still draws. No extra device, window or submit loop.
-- [~] (`native/core/python/mesh_shader_check.py`; costs still owed on a quiet GPU.) Run one deterministic triangle-count
-  scene with distinguishable output regions. Check expected coverage, empty and boundary workgroups, invalid dispatch
-  refusal and clean Vulkan validation. Record CPU preparation, GPU median/p90 and tail, output density and memory.
-  Retain the failure controls with the harness.
+- [ ] The harness scene's cost, never recorded: CPU preparation, GPU median, p90 and tail, triangles a pixel, memory.
 
 ## How the core draws one
 
@@ -111,7 +95,7 @@ does not fit is refused by name.
 
 ## Stones, its first use
 
-Rain Slick's ground, then Concrete Rain's gutter and broken kerb. `rendering/gl_programs/stones.py`, no mode's name in
+Rain Slick's ground. `rendering/gl_programs/stones.py`, no mode's name in
 it.
 
 - **The floor plane is the water.** Ground gets a real height over and under it (`pooledHeight`, already in
@@ -133,18 +117,15 @@ it.
   shine softly.
 - **Judged** by the plate beside it, whole shape first. **Cost** at 4K against the same preset without stones: 0.6 ms
   hoped for, 1 ms the most, measured on a quiet GPU.
-- **Measured 23 Dec: about 12 ms of Rain Slick's 15.9.** The clip to the item may throw a pixel away, so the driver
-  tested depth after shading, and every stone and every wide foot under another was shaded in full. The stones' fragment
-  now tests depth first (`early_fragment_tests`) and the nearest tiles are drawn first: the whole preset takes about 8.5
-  ms at 1785 MHz, where it took 15.9 at 2775, with the same picture.
-- **Measured 26 Dec, each pass by itself (ABI 95, 4K, about 2760 MHz):** the stones 2.3 ms of the record's 7.2, the
-  floor 2.8. Without the second pipeline beside them they take what they took (2.3), and the picture is the same to
-  the bit. **Drawn depth first they take 3.05 ms** (1.5 their depths, 1.6 the rest) and the record 8.0, so they stay
-  as they come: nearest first already hides most of them, and the second run makes each stone again.
-- [~] **Still over the ceiling of 1 ms.** Timed 26 Dec at 4K, every form as a pass of its own in one program. A game
+- **What made them dear, twice.** The clip to the item may throw a pixel away, so the driver tested depth after shading
+  and every hidden stone was shaded in full: the fragment tests depth first (`early_fragment_tests`) and the nearest
+  tiles are drawn first (23 Dec, 15.9 ms to 8.5 for the whole preset). Drawing their depths in a run of their own costs
+  .75 ms more than it saves (26 Dec): nearest first already hides most of them, and the second run makes each stone
+  again.
+- **What each cut brought.** Timed 26 Dec at 4K, every form as a pass of its own in one program. A game
   held most of the card, so each form is judged by its least blocks. The stones took **2.02 ms**: .28 to make them all,
   .21 to give out their 7.1 million triangles, .67 to lay 12.7 million pixels over each other in one plain colour, .86
-  to shade those. Making the stones is a quarter of it, not most, as this page had guessed.
+  to shade those. Making the stones is a quarter of it.
 
 | Form, each by itself | ms | Its picture |
 |---|---|---|
@@ -162,10 +143,10 @@ it.
   corners; corners that carry less; grit whose feet end sooner; asking only the ribbons that are there for their
   light; no look into the mirror where the coat shows nothing. Dropping triangles that are turned away, out of the
   picture or between two samples **costs .4 ms**: the card does that faster by itself. Depths first cost .75 (above).
-- **What the remaining 1.36 ms are:** about .35 the stones and their triangles, about 1 the 7.3 million pixels still
-  shaded, each with five looks into the mirror and the noise of its grain or its ground. Under 1 ms leads only through
-  the pixel: the noise from the floor's own maps, one look into the mirror for the three soft ones. Both change the
-  picture, so they need an eye.
+- [ ] **The stones still take 1.36 ms; their ceiling is 1.** About .35 the stones and their triangles, about 1 the 7.3
+  million pixels still shaded, each with five looks into the mirror and the noise of its grain or its ground. Under 1 ms
+  leads only through the pixel: the noise from the floor's own maps, one look into the mirror for the three soft ones.
+  Both change the picture, so they need an eye.
 
 - [ ] **Two small faults of the own fineness**, for whoever next works on the stones (audit of 26 Dec; not seen at real
   size). *Shade:* a coarse stone takes its height straight across the triangle (`vLocal.y`), so `open` is too small:
@@ -176,45 +157,18 @@ it.
 
 ## The ice, its second use
 
-The operator always meant the ice surface to use mesh shaders and to improve our mesh shader work by it (26 Dec). So the
-ceiling of [Extruded Bubble's ice](N6_8_Frost.md#whole-scene-first) is judged on two things: its picture, and what every
-later mesh gets from it.
+The operator always meant the ice surface to use mesh shaders and to improve our mesh shader work by it (26 Dec). The
+ceiling's plates, blocks and great masses are mesh shader bodies ([as built](N6_8_Frost.md#the-scene-as-built)); the
+height map stays as the thin ice behind them. What the core learned for them is ABI 95, proved under the validation
+layer with its shader-access checks (`mesh_shader_check.py`,
+`.artifacts/evidence/native_core/mesh_shaders/20261226_abi95_barriers`): [what a mesh pass may ask
+for](#what-a-mesh-pass-may-ask-for).
 
-- [~] **The ceiling's plates and ridges are mesh shader bodies.** The height map stays as the thin ice behind them. The
-      means hold (26 Dec, round nine): every plate and block is a body cut by 22 planes with worn edges, all made once
-      into a buffer that the map, the stages and the pixels read. Planes give knife edges, so they stay for broken
-      blocks; the great masses become finely divided bodies whose underside and rim are moved in the mesh stage, divided
-      by size on screen. Then the light.
 - [ ] **One shared body.** Cutting by planes, worn edges, tiles with their culling, fineness by size on screen and
-  nearest-first order become one text without a mode's name. Stones and ice both use it; the stones' picture stays.
-- [ ] **The core learns what the ice asks for.** Its builder lists what a mesh pass cannot do today with what each would
-  bring in picture or time (first candidates: a texture read in the task or mesh stage, tiles hidden by nearer ones
-  dropped, a depth-only first run). What is worth it goes into the core's line of the plan at once.
-- [x] **A new mesh pass may stand alone** (ABI 95): until then the core demanded a vertex form beside each. A pass that
-      has one, as the stones do, keeps it.
-- [ ] **The gain goes back to the stones,** still over their ceiling of 1 ms. ABI 95 gave them one pipeline fewer and
-  no time; what they need is in [their own list](#stones-its-first-use).
-
-### What the core learns next
-
-The list of the ice's builder, weighed by the lead (26 Dec). One job and one build (ABI 95), proved on Windows the same
-day under the validation layer with its shader-access checks, which see a barrier missing before a mesh or task stage
-(`mesh_shader_check.py`, 214 checks, `.artifacts/evidence/native_core/mesh_shaders/20261226_abi95_barriers`), and in
-main since then; [what a mesh pass may ask for](#what-a-mesh-pass-may-ask-for) says how each is used.
-
-- [x] **A mesh pass without a vertex form.** A dead shader and its pipeline go; the stones keep theirs.
-- [x] **The GPU's time for each pass inside a scene run.** The timer named the whole run by its first pass,
-  so plates and water could not be told apart. First in the job: the next two are judged by it.
-- [x] **A depth-only first run of the same mesh,** so that hidden ice is never shaded. The stones lose by it
-  and do without.
-- [x] **A texture read in the task and mesh stages** (made ready for them, not only for fragments): outlines from a
-  stored pattern in place of noise, and the Ice Sheet setting draws the plates back by the map.
-- [x] **Values for each triangle to the pixels:** a body's number goes once, not with every corner.
-
-These wait until the timer shows that they pay:
-
-- [ ] Bodies hidden by nearer ones are dropped before they are made, by an earlier depth picture.
-- [ ] The number of groups comes from the GPU (475 cells start a task group today, also those out of view).
+  nearest-first order become one text without a mode's name. Stones and ice both use it; both pictures stay.
+- **Not built, because nothing has shown that it pays:** dropping bodies hidden by nearer ones before they are made, by
+  an earlier depth picture; the number of groups from the GPU (475 cells start a task group, also those out of view).
+  Whoever works on a mesh pass's time asks the timer first (`time_scene_run_parts`).
 
 ## Proofs owed with a mode
 
@@ -224,27 +178,19 @@ way.
 - [ ] Prove real producer/consumer barriers, bounds, resize, retirement, device loss/recovery and fidelity
   against its authored goal with the mode. Show a precise availability reason on unsupported devices.
   There is no OpenGL twin and no form for devices without mesh shaders.
-- [ ] The same proofs for the second mode that draws this way, Extruded Bubble's [ice
-  ceiling](N6_8_Frost.md#handover) (`ice_masses`, 26 Dec). Known so far: its pictures, its cost and that nothing changes
-  with the ice off. It has no buffers of its own, so barriers matter for its map, which compute writes and the water and
-  the light read. Not shown yet: resize, retirement, device loss.
-- [ ] What the ceiling and Waveform's stones share becomes one text without a mode's name.
+- [ ] The same proofs for Extruded Bubble's [ice ceiling](N6_8_Frost.md#handover) (`ice_masses`), a gap in the tests and
+  no work on the ice's look. Known so far: its pictures, its cost and that nothing changes with the ice off. It has no
+  buffers of its own, so barriers matter for its map, which compute writes and the water and the light read. Not shown
+  yet: resize, retirement, device loss.
 
-## New-mode views after harness admission
+## Deferred with Melt Pool
 
-The shared camera and Settings owners already exist. Concrete Rain has its control set; Melt Pool has none. Register a
-new mode's controls through the typed route in [shared proof](README.md#shared-proof-for-primitive-sheets) when its mode
-is admitted.
+Register a new mode's controls through the typed route in [shared proof](README.md#shared-proof-for-primitive-sheets)
+when its mode is admitted.
 
-- **Deferred with its mode: [Molten Crown · Melt Pool](Plates/Melt_Pool.jpg).** Build the circular rim, pillars and
+- **[Molten Crown](Plates/Melt_Pool.jpg).** Build the circular rim, pillars and
   chamber as [retained geometry](N6_2_Geometry.md). Frame the liquid low enough for a distinct front lip. Use [surface
   state](N6_1_Surface.md) for a bounded viscous mound, direct N6.7 detail to its thin crests and add sparse detached
   droplets. Expose damping, crest limit, emission tint, roughness and onset threshold. Hold camera and chamber fixed.
   Remove transient input and verify the crest rejoins the pool without seams, displaced reflections or a new background.
   Follow [mode gates](../../Future_Work/Melt_Pool.md).
-- [ ] **[Kerbside · Concrete Rain](Plates/Concrete_Rain.jpg).** Frame a raised kerb, drain, downpipe
-  and crosswalk in a bounded street. Keep warm windows and cool distant lights fixed. Use N6.7 where
-  close relief or crown silhouettes warrant it. Vary [wet receivers](N4_d_Receivers.md) by surface,
-  connect local impulses to crown, rebound and ripples, then expose density, impact energy, damping and
-  reflection disturbance separately. Compare quiet and busy impacts, suppress bursts with gutter flow
-  intact, then orbit to check depth and reflected light against the [street plan](Concrete_Rain.md#the-picture).

@@ -482,3 +482,11 @@ def test_baseline_round_trips_atomically_and_renders_a_markdown_table(tmp_path):
 def test_baseline_names_become_slugs_under_the_preflip_folder():
     path = pack.baseline_path("Before Flip")
     assert path.parent == pack.BASELINES and path.name == "before_flip.json"
+
+
+def test_a_stored_table_names_no_program_of_the_user():
+    """The tables are tracked in a public repository."""
+    from tools.preflip_pack import _program
+
+    assert [_program(name) for name in ("dwm.exe", "browser.exe", "a game.exe", None)] == [
+        "dwm.exe", "another program", "another program", "another program"]

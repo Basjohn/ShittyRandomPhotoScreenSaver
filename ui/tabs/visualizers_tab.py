@@ -1,13 +1,11 @@
 """Top-level Visualizers Settings surface (V7).
 
-The tab rehosts the existing Visualizer Settings builders without acquiring any
-runtime or Media activation authority. SETUP owns family-level controls and mode
+The tab holds no runtime or Media activation authority. SETUP owns family-level controls and mode
 admission; FULLSCREEN MODE (first after Setup) owns the Expanded Visualizer's full-display
-overlays (``ui/tabs/visualizers_fullscreen_page.py``). Stable Spectrum bar-appearance and Rainbow widgets are presented inside
-the selected mode's Custom controls. Their tab-owned references are evacuated before
-a retireable mode body is destroyed; mode-specific bodies stay lazy under
-:class:`VisualizerModeBodyHost` and are constructed only when their visible mode pill
-is selected.
+overlays (``ui/tabs/visualizers_fullscreen_page.py``). A mode's body (its preset
+row, its 3D quality card and one sentence) stays lazy under :class:`VisualizerModeBodyHost` and is built only when
+its mode pill is selected; the Studios edit everything else, and the tab holds those values, the shared Bar
+Appearance and Rainbow families included, in value caches without widgets.
 
 Two modes, an owner each (operator, 24 Dec). The page's mode (``_active_visualizer_mode_id``) is the one looked at and
 edited, and stays in this tab. The chosen Visualizer, the one the saver shows, is ``widgets.spotify_visualizer.mode``:

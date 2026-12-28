@@ -5,9 +5,9 @@
 ## Summary
 
 The temporary checklist for persistence, hygiene and load findings. It holds the remaining Settings persistence audits
-and validation, a set of tooling and baseline clean-ups (one finished document to cut, Linux smoke diagnostics, a
-re-baseline after the Qt bump), replacing preset-dependent tests with synthetic fixtures, and follow-ups from the 11 Nov
-load session. The boxes own the status.
+and validation, a set of tooling and baseline clean-ups (Linux smoke diagnostics, a re-baseline after the Qt bump),
+replacing preset-dependent tests with synthetic fixtures, and follow-ups from the 11 Nov load session. The boxes own the
+status.
 
 ## Index
 
@@ -92,6 +92,8 @@ load session. The boxes own the status.
   not introduce any such test.
 - [ ] **The slowest tests get faster:** 17 of 1,593 files are a third of a whole run (26 Dec), no check dropped. At work
   since 27 Dec.
+- [ ] The test runner says how many tests skipped because `release/native_module/` is missing: a green run there proves
+  less than it seems (`tests/run_chunked.py`).
 - [ ] **ThreadManager hygiene (AC-13 remainder).** `core/threading/manager.py` sizes COMPUTE at `cpu_count - 1` (23 on
   the operator's machine) for two real submitters and a two-lane cap, and `_ui_diagnostics["delivered_by_generation"]`
   gains an entry per generation and is never pruned. Fix: size COMPUTE from the need (`min(4, displays * 2)`, said in

@@ -57,8 +57,8 @@ The build fails, naming the cause, when the notices cannot describe it honestly:
 ## Keeping it true
 
 - The LGPL libraries stay separate shared libraries (never static, never patched), so a user can replace them.
-- SRPSS's full source and build scripts are public, which lets anyone rebuild against modified LGPL libraries; the
-  README says so.
+- SRPSS's full source and build scripts are public, which lets anyone rebuild against modified LGPL
+  libraries.
 - Tests: `tests/test_third_party_notices.py` (owners, refusals, no FFmpeg, the build and installer wiring, no
   `LicenseFile` wizard page), plus the Linux stage and build-order tests.
 

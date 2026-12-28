@@ -34,11 +34,12 @@ from ui.widgets.outlined_button import OutlinedButton
 
 logger = get_logger(__name__)
 
-CLEAR_FEED_CACHE_TIP = with_outside_effect_note("Delete the downloaded wallpaper feed images.")
+CLEAR_WALLPAPER_CACHE_TIP = with_outside_effect_note("Delete the downloaded wallpaper feed images.")
 
 
-def clear_feed_cache_message(file_count: int) -> str:
-    """The Clear Feed Cache confirmation (the shared outside-effect sentence closes it)."""
+def clear_wallpaper_cache_message(file_count: int) -> str:
+    """The Clear Cache button's question (the shared outside-effect sentence closes it). The feed cards' own cache is
+    cleared on the Widgets' Defaults page."""
     return with_outside_effect_note(
         f"This will delete {file_count} cached wallpaper feed images.<br><br>"
         "New images are downloaded on the next refresh.",
@@ -270,7 +271,7 @@ class SourcesTab(QWidget):
         self.remove_all_rss_btn.setToolTip("Remove every feed you added yourself. The pools stay.")
         self.remove_all_rss_btn.clicked.connect(self._remove_all_rss)
         self.clear_rss_cache_btn = OutlinedButton("Clear Cache", role="source")
-        self.clear_rss_cache_btn.setToolTip(CLEAR_FEED_CACHE_TIP)
+        self.clear_rss_cache_btn.setToolTip(CLEAR_WALLPAPER_CACHE_TIP)
         self.clear_rss_cache_btn.clicked.connect(self._on_clear_rss_cache_clicked)
         bind_to_choice(self.rss_list, self.source_up_btn, self.source_down_btn, self.remove_rss_btn)
         for button in (self.source_up_btn, self.source_down_btn, self.remove_rss_btn, self.remove_all_rss_btn):
@@ -636,8 +637,8 @@ class SourcesTab(QWidget):
         # Confirm before deleting using the central themed popup.
         if not StyledPopup.question(
             self,
-            "Clear Feed Cache",
-            clear_feed_cache_message(file_count),
+            "Clear Wallpaper Cache",
+            clear_wallpaper_cache_message(file_count),
             yes_text="Yes",
             no_text="No",
             default_to_yes=False,

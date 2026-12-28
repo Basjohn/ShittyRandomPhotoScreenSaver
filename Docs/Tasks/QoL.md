@@ -111,8 +111,8 @@ What a user would feel most, first. Each line leads to its box.
     cleared at the next start.
 - [~] **Shaders prepare themselves ahead** (operator: it may run beside Settings, but must survive being interrupted):
   `rendering/quick/shaders_ahead.py`, the strip in Settings and the line on the card; the operator has not seen them.
-  Design and what was measured: [Shader preparation](Design/Shader_Preparation.md). Left: the whole list of pipelines,
-  its check in the release build, and both before the next public release (not before the operator's own builds).
+  Design and what was measured: [Shader preparation](../Architecture/Shader_Preparation.md). Left: [its
+  sheet](Design/Shader_Preparation.md), the list before the next public release (not before the operator's own builds).
 - [~] **Wallpaper sources** (operator: "the higher in the panel the more likely ... a little less stagnation"): one
   order for feeds and pools, drawn by chance with row i weighted 1 / (i + 2); more varied listings; retired pictures
   remembered 60 days; new Wallhaven themes (Gaming, Anime and others); one list page where rows are dragged. Owner:

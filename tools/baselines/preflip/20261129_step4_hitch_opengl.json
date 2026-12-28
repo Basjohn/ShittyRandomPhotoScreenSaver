@@ -66,29 +66,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -103,7 +103,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -222,29 +222,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -259,7 +259,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -378,29 +378,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -415,7 +415,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -534,29 +534,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -571,7 +571,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -690,29 +690,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -727,7 +727,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -846,29 +846,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -883,7 +883,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -1002,29 +1002,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -1039,7 +1039,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -1158,29 +1158,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -1195,7 +1195,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -1314,29 +1314,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -1351,7 +1351,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -1470,29 +1470,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -1507,7 +1507,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -1626,29 +1626,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -1663,7 +1663,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -1782,29 +1782,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -1819,7 +1819,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -1938,29 +1938,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -1975,7 +1975,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -2094,29 +2094,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -2131,7 +2131,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -2250,29 +2250,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -2287,7 +2287,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -2406,29 +2406,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -2443,7 +2443,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -2562,29 +2562,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -2599,7 +2599,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -2718,29 +2718,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -2755,7 +2755,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -2874,29 +2874,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -2911,7 +2911,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -3030,29 +3030,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -3067,7 +3067,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -3186,29 +3186,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -3223,7 +3223,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -3342,29 +3342,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -3379,7 +3379,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -3498,29 +3498,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -3535,7 +3535,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -3654,29 +3654,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -3691,7 +3691,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -3810,29 +3810,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -3847,7 +3847,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -3966,29 +3966,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -4003,7 +4003,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -4122,29 +4122,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -4159,7 +4159,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
@@ -4278,29 +4278,29 @@
      },
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "cpu_core_pct": 349.1
      },
      {
       "pid": 2220,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 15.0
      },
      {
       "pid": 19924,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 12.1
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 9.1
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 38964,
-      "name": "Fortune's Eden.exe",
+      "name": "another program",
       "gpu_pct": 36.41
      },
      {
@@ -4315,7 +4315,7 @@
      },
      {
       "pid": 33492,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {

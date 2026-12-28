@@ -2,15 +2,14 @@
 
 ## Summary
 
-The index of the disposable implementation checklists that break the primitive catalogue, integrations and appearance
-work into reviewable changes. It gives the dependency order for the step 10 demonstrations, names the parked sheets, and
-holds the shared proof every primitive sheet follows. Enduring rules move to their owner and the sheets are pruned at
-completion; no second progress log is kept here.
+The index of the design sheets: what of the drawing primitives, the appearance work and Concrete Rain is built and waits
+to be accepted, what is open, and what is deferred. An open box in this folder is work somebody could start today. It
+also holds how a primitive's gains reach older presets, what the first one taught, and the proof every primitive owes.
 
 ## Index
 
 - [Scope and status](#scope-and-status)
-- [Dependency order](#dependency-order)
+- [The sheets](#the-sheets)
 - [How a primitive's gains reach the other presets](#how-a-primitives-gains-reach-the-other-presets)
 - [What the first primitive taught](#what-the-first-primitive-taught)
 - [Shared proof for primitive sheets](#shared-proof-for-primitive-sheets)
@@ -24,37 +23,34 @@ first](../../Guardrails.md#non-negotiable-boundaries)): its sheet names its pack
 record fields Python sends. At completion move an enduring rule to its owner and prune the sheet and its links; keep no
 second progress log here.
 
-Visual targets are the [mock gallery](Mockups.md); each Visualizer demonstration is planned with the [dedicated proof
-presets](ProofPresets.md), one distinct editable treatment per primitive and host.
+Visual targets are the [mock gallery](Mockups.md); the [dedicated proof presets](ProofPresets.md) are one distinct
+editable treatment per primitive and host.
 
-## Dependency order
+## The sheets
 
 **After the ice, new primitives are [deferred](../../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026)**
-(operator, 27 Dec): only corrections of what is built are at work. The chains show what stands on what. A host takes an
-artistic integration only with its accepted native Studio; no port waits for one.
+(operator, 27 Dec): only corrections of what is built are at work. A host takes an artistic integration only with its
+accepted native Studio.
 
-| Dependency chain | Consumer |
-| --- | --- |
-| [N6.2 retained geometry](N6_2_Geometry.md), [N4.h directional shadows](N4_h_Shadows.md), [N4.k shafts](N4_k_Shafts.md) | 1. Extruded Bubble · Kelp Cathedral |
-| [N4.b ribbons](N4_b_Ribbons.md), [N6.3 smoke](N6_3_Smoke.md) | 2. Waveform Ribbon · Smoke Signals (deferred) |
-| [N4.f1 fog](N4_f1_Fog.md) → [N4.f2 reduced layers](N4_f2_Reduced.md) | Veil Study (deferred) |
-| [N4.e terrain](N4_e_Terrain.md), [N4.c populations](N4_c_Populations.md), [N4.d receivers](N4_d_Receivers.md) → [N6.1 dynamic surface](N6_1_Surface.md) | 3. Neon Lake · Rainfall Echo |
-| N4.b + N4.h | 4. Waveform Ribbon · Shadow Theatre |
-| [N4.m soft lights](N4_m_Lights.md), N4.c only if justified | 5. Extruded Bubble · Abyssal Lanterns |
-| N4.b + N4.d | 6. Waveform Ribbon · Rain-Slick Floor |
-| [Ice chunks and fracture](N6_8_Frost.md#demonstration-7--ice-chunks-below-the-surface) | 7. Extruded Bubble, part of the ice scene |
-| N4.d, [N4.g optics](N4_g_Optics.md), [N4.j environments](N4_j_Environment.md), N4.k, N6.1 → [N6.8 frost and ice](N6_8_Frost.md) with its [crystals](N6_8_Crystals.md) | Extruded Bubble's ice scene |
+| Sheet | Stands for | State |
+| --- | --- | --- |
+| [N4 ports](N4_Ports.md) | sampling, ribbons, populations, terrain, fog, glass, photo environments | shipped; gaps in their harnesses; the small studies and the fine fog deferred |
+| [N4.d receivers](N4_d_Receivers.md) | Waveform · Rain-Slick Floor | built, a candidate |
+| [N4.h shadows](N4_h_Shadows.md) | Waveform · Shadow Theatre, Extruded Bubble · Canopy Cut | built, candidates |
+| [N4.k shafts](N4_k_Shafts.md) | Neon Lake · Crescent Gap | built, a candidate; one owner for both passes is open |
+| [N4.m soft lights](N4_m_Lights.md) | Extruded Bubble · Abyssal Lanterns | built, a candidate |
+| [N6.1 struck water](N6_1_Surface.md) | Neon Lake · Rainfall Echo | built, a candidate |
+| [N6.2 retained geometry](N6_2_Geometry.md) | what of Concrete Rain others can take | its mesh route has no consumer |
+| [N6.7 mesh shaders](N6_7_Mesh.md) | Waveform's stones, the ice ceiling | built |
+| [N6.8 frost and ice](N6_8_Frost.md) | Extruded Bubble · Ice Passage | closed |
+| [N6.8 crystals](N6_8_Crystals.md), [N6.3 smoke](N6_3_Smoke.md), [N6.4 to N6.6](N6_Parked.md) | standing crystals; Smoke Signals; photo shells, deformable sheet, lightning | deferred |
+| [Shaders that prepare themselves](Shader_Preparation.md) | every mode and transition | built; the list for a release, three proofs and the look open |
+| [M4 Appearance Theme](M4_Appearance.md), [Theme Studio](Theme_Studio.md) | [Appearance](../Appearance.md) | built, candidates |
+| [Concrete Rain](Concrete_Rain.md), [its handover](Concrete_Rain_Handover.md) | the first new mode | in the product; what is open is in both |
 
-The numbers name the [approved
-demonstrations](../../Reference/Primitives.md#approved-demonstrations-admission-contract-and-art-direction), which hold
-the control and visual requirements.
-
-- [N4.a sampling](N4_a_Sampling.md) applies only where its port boundary is touched.
-- [M4 Appearance Theme](M4_Appearance.md) comes before [Theme Studio](Theme_Studio.md).
-- [N6.7 mesh shaders](N6_7_Mesh.md) has its own harness. [Concrete Rain](Concrete_Rain.md) is built; [Melt
-  Pool](../../Future_Work/Melt_Pool.md) is deferred (operator, 22 Dec).
-- **Parked** until a real consumer is admitted: [N6.4 photo shells](N6_Parked.md), [N6.5 deformable
-  sheet](N6_Parked.md) and [N6.6 lightning](N6_Parked.md).
+The [approved
+demonstrations](../../Reference/Primitives.md#approved-demonstrations-admission-contract-and-art-direction) hold the
+control and visual requirements. [Melt Pool](../../Future_Work/Melt_Pool.md) is deferred (operator, 22 Dec).
 
 ## How a primitive's gains reach the other presets
 
@@ -65,8 +61,8 @@ changes only after a yes on its before and after clips. So every gain a primitiv
   `Needs` and a default that draws what was drawn before. A new way to draw something that exists is a new entry in a
   choice (Water Surface: Ripples or Wavelets), never a second switch beside it.
 - **Quality is not a look.** Caps, resolutions and detail steps come from 3D Quality's tier and its feature registry
-  ([its owner](../../Future_Work/Scene3D_Quality_Architecture.md#3-architecture-tier-authority-and-feature-registry)), never
-  from a Studio control or a preset.
+  ([its owner](../../Future_Work/Scene3D_Quality_Architecture.md#3-architecture-tier-authority-and-feature-registry)),
+  never from a Studio control or a preset.
 - **A control does one thing.** Atmosphere once also set how far the bead chains wander; that is Stream Wander now, and
   the presets that had it hold it themselves.
 - **The renderer keeps no defaults.** It reads each setting with `parameter` (`implementation_values.py`); a frame
@@ -113,22 +109,22 @@ under `native/core/python/`. Check the source before acting on a catalogue statu
 an agent from this checkout: hidden hosts, private inputs, CLI options, and a record of command, revision, core
 identity, input, camera and seed, output path and pass criteria. A missing measurement needs a harness check.
 
-- [ ] State in the sheet, before code, the core limits the primitive takes and what its host mode has left, and the GPU
+- State in the sheet, before code, the core limits the primitive takes and what its host mode has left, and the GPU
   ceiling for the whole mode at 4K with it on ([the rule](../../Guardrails.md#non-negotiable-boundaries)).
-- [ ] Start with a small deterministic failing scene and a negative control for the named defect. Compare to the
+- Start with a small deterministic failing scene and a negative control for the named defect. Compare to the
   original component harness where available. Keep new rendering native, in the existing program, resource and
   frame owners. Use triangle lists or degenerate strips, instanced quads for points and lines, no restart indices.
-- [ ] Prove it on Vulkan with shader validation, pixel probes and motion, then resize, quality switch, teardown and
+- Prove it on Vulkan with shader validation, pixel probes and motion, then resize, quality switch, teardown and
   device loss. Measure CPU and GPU p50/p90 and tails, allocation and work counts at card and 4K.
   Record workload, clocks in MHz, utilisation and delivered frames alongside those costs.
   Disabled features must match the original frame with no effect-only resources, analysis, passes or simulation.
-- [ ] For **each integration**, declare typed controls in `core/settings/visualizer_mode_settings.py`, with what the
+- For **each integration**, declare typed controls in `core/settings/visualizer_mode_settings.py`, with what the
   feature `needs` on its switch or amount ([What this run can draw](../../Contracts.md#what-this-run-can-draw)), route
   through the mode bucket and `ui/studio/schema.py` (`spec_properties`) and existing adapter to production. Reuse that
   mode's clock and audio snapshot. Exercise each control, off, extremes, quiet, sustained, accent and recovery. Cover
   preview, undo/redo, Save/Cancel, Custom, Settings and restart with synthetic, test-owned settings. Use the proof
   guide's recorded audio for production response and timing comparisons.
-- [ ] Independently review the Studio and a **new** editable Save To Preset demonstration. Preserve authored files.
+- Independently review the Studio and a **new** editable Save To Preset demonstration. Preserve authored files.
   Never automate against presets, even for persistence. Judge quiet/loud motion, near/far and camera movement on
   bright and dark wallpaper at card and fullscreen. Keep native cost, visual evidence and live response acceptance
   distinct. Report a missing gate explicitly.

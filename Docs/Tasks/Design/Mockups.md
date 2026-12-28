@@ -2,10 +2,10 @@
 
 ## Summary
 
-A gallery of generated concept studies that serve as briefs for future Visualizer presets, grouped by host: Extruded
-Bubble, Waveform Ribbon, Neon Lake, Bubble, Sphere, Extruded Spectrum and the new Melt Pool and Concrete Rain modes.
-Each view names the primitive sheet that owns it and the isolation test that would prove it. The stills cannot establish
-motion, native fidelity or cost, and no preset files were created from them.
+A gallery of generated concept studies, the briefs for the proof presets that are built and those that are deferred,
+grouped by host: Extruded Bubble, Waveform Ribbon, Neon Lake, Bubble, Sphere, Extruded Spectrum and the new Melt Pool
+and Concrete Rain modes. Each view names the primitive sheet that owns it and the isolation test that would prove it.
+The stills cannot establish motion, native fidelity or cost.
 
 ## Index
 
@@ -36,11 +36,11 @@ motion, native fidelity or cost, and no preset files were created from them.
 [Proof preset matrix](ProofPresets.md) · [Implementation order](README.md) · [Art
 direction](../../Reference/Primitives.md#approved-demonstrations-admission-contract-and-art-direction)
 
-Use these generated studies to choose a view that makes each effect legible. **Ice Passage** keeps the
-operator's original target. Each named view is a brief for future authoring, including each panel on
-a shared image. No preset files were created. Stills cannot establish motion, native fidelity or cost.
-Compare the same camera, input and seed with one contribution isolated. Use a harness control for
-required rendering stages. Never add a production switch just to recreate a comparison.
+Use these generated studies to choose a view that makes each effect legible. **Ice Passage** keeps the operator's
+original target. Each named view is a brief, including each panel on a shared image; which of them are built stands in
+the matrix. Stills cannot establish motion, native fidelity or cost. Compare the same camera, input and seed with one
+contribution isolated. Use a harness control for required rendering stages. Never add a production switch just to
+recreate a comparison.
 
 | Host | Views |
 | --- | --- |
@@ -53,11 +53,12 @@ required rendering stages. Never add a production switch just to recreate a comp
 
 ## Kelp Cathedral
 
-**Operator-selected primary goal for Extruded Bubble · [N6.2](N6_2_Geometry.md).** Look up from a dark valley between
-two planted rock slopes toward one small pale opening in the surface. Slender near stands catch green light on their
-upper edges; the kelp behind them is silhouette. Bubbles stay small and single, so one can pass visibly behind one stalk
-and in front of another. Disable the habitat and verify the clear swimming corridor, camera and bubble stream remain.
-[Source views](#source-views)
+**Operator-selected primary goal for Extruded Bubble · [Kelp
+Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md).** Look up from a dark valley between two planted rock slopes
+toward one small pale opening in the surface. Slender near stands catch green light on their upper edges; the kelp
+behind them is silhouette. Bubbles stay small and single, so one can pass visibly behind one stalk and in front of
+another. Disable the habitat and verify the clear swimming corridor, camera and bubble stream remain. [Source
+views](#source-views)
 
 ![Dark rock slopes and slender rim-lit kelp frame a dim fan of light with thin chains of small
 bubbles](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png)
@@ -122,7 +123,7 @@ shedding, then all ice contributions to recover the base underwater scene. Keep 
 | Panel | Preset and comparison |
 | --- | --- |
 | Upper left | **Canopy Cut** · [N4.h](N4_h_Shadows.md). Isolate directional shadows only. Remove leaf shadows from the pale shelf. The caustics should still move. Use [Kelp Cathedral](#kelp-cathedral) for the full habitat. |
-| Upper right | **Glass Choir** · [N4.g](N4_g_Optics.md). Suppress refraction. The diagonal light bands should straighten behind the shells. |
+| Upper right | **Glass Choir** · [N4.g](N4_Ports.md#glass-choir). Suppress refraction. The diagonal light bands should straighten behind the shells. |
 | Lower left | **Probe Room** · [N4.d](N4_d_Receivers.md). Remove the warm source from the probe and check that the amber reflection clears at every roughness. |
 | Lower right | **Blue Vault** · [N4.k](N4_k_Shafts.md). Disable shafts. The small bright opening and rising bubbles must stay visible. |
 
@@ -135,7 +136,7 @@ light](Plates/EB_Studies.jpg)
 
 ### Bias Cut
 
-**[N4.b · Strip geometry](N4_b_Ribbons.md).** Follow the broad ruby band from its low return through
+**[N4.b · Strip geometry](N4_Ports.md#bias-cut).** Follow the broad ruby band from its low return through
 the narrow pale twist and into the distant gold crest. Disable Free Strands and trace both edges
 across the turn. Keep the reflected crest aligned with its source.
 
@@ -143,7 +144,7 @@ across the turn. Keep the reflected crest aligned with its source.
 
 ### Lightwell
 
-**[N4.f1 · Fog](N4_f1_Fog.md).** The bright gold band skims the near floor while the distant blue
+**[N4.f1 · Fog](N4_Ports.md#lightwell).** The bright gold band skims the near floor while the distant blue
 crests light the air behind it. Turn off Night Atmosphere. Check for the same change in the reflection
 and verify the gold band keeps its shape and position.
 
@@ -151,7 +152,7 @@ and verify the gold band keeps its shape and position.
 
 ### Veil Study
 
-**[N4.f2 · Reduced detail](N4_f2_Reduced.md).** Use the fine silver threads and a few sparks against
+**[N4.f2 · Reduced detail](N4_Ports.md#fine-fog-and-veil-study).** Use the fine silver threads and a few sparks against
 a deeper blue crossing and a warm haze. Compare the same orbit at full and reduced volume resolution.
 Watch the leading white strand and the floor line for halos, leaks and flicker.
 
@@ -163,9 +164,9 @@ Watch the leading white strand and the floor line for halos, leaks and flicker.
 
 | Panel | Preset and comparison |
 | --- | --- |
-| Top | **First Drops** · [N4.c](N4_c_Populations.md). Stop births and watch the last few crowns and droplets retire by the red bank. |
+| Top | **First Drops** · [N4.c](N4_Ports.md#first-drops). Stop births and watch the last few crowns and droplets retire by the red bank. |
 | Middle | **Shoreline** · [N4.d](N4_d_Receivers.md). Set water reflection to zero. Only the inverted blue landmark should disappear. |
-| Bottom | **Contour Map** · [N4.e](N4_e_Terrain.md). Compare coarse and refined meshes with terrain reaction off. Trace both edges of the winding green channel through every bend. |
+| Bottom | **Contour Map** · [N4.e](N4_Ports.md#contour-map). Compare coarse and refined meshes with terrain reaction off. Trace both edges of the winding green channel through every bend. |
 
 ![A few pink impacts, a reflected blue summit and a narrow green inlet](Plates/Lake_Studies.jpg)
 
@@ -180,7 +181,7 @@ Light Rays while retaining the silver path below the arc. [Lake references](#sou
 
 ## Bubble
 
-**Cold Sparks · [N4.a](N4_a_Sampling.md).** Compare crisp white rims with faint background rings at
+**Cold Sparks · [N4.a](N4_Ports.md#cold-sparks).** Compare crisp white rims with faint background rings at
 fractional scale. Suppress ambient light separately from coverage and check that the soft glints fade
 without erasing outlines. Based on the [Bubble card](../../../ui/assets/onboarding/source/visualizer_bubble.png).
 
@@ -188,11 +189,11 @@ without erasing outlines. Based on the [Bubble card](../../../ui/assets/onboardi
 
 ## Backdrops
 
-**[N4.j](N4_j_Environment.md).** Left, **Facet Atlas** uses an oblique red stripe to expose orientation
-errors on [Sphere](../../../ui/assets/onboarding/source/visualizer_sphere.png). Right, **Night Skyline**
-spaces the tall [Extruded Spectrum](../../../ui/assets/onboarding/source/visualizer_extruded_spectrum.png)
-bars to reveal reflected city lights. Set Mirror Cubes or Mirror Faces to zero. Keep each wallpaper
-visible and compare the separate reflection below the bars. This composition casts no shadow.
+**[N4.j](N4_Ports.md#facet-atlas-and-night-skyline).** Left, **Facet Atlas** uses an oblique red stripe to expose
+orientation errors on [Sphere](../../../ui/assets/onboarding/source/visualizer_sphere.png). Right, **Night Skyline**
+spaces the tall [Extruded Spectrum](../../../ui/assets/onboarding/source/visualizer_extruded_spectrum.png) bars to
+reveal reflected city lights. Set Mirror Cubes or Mirror Faces to zero. Keep each wallpaper visible and compare the
+separate reflection below the bars. This composition casts no shadow.
 
 ![Reflective silver voxel sphere on the left and dark equalizer bars against city lights on the
 right](Plates/Backdrops.jpg)
@@ -212,7 +213,7 @@ Local source in `references/Reactive_Liquid_Audio_Melt_Pool_Concept_Needs-Vulkan
 
 ## Concrete Rain
 
-**Kerbside · [N6.7](N6_7_Mesh.md).** Frame the gutter, grate and warm window reflections from pavement
+**Kerbside.** Frame the gutter, grate and warm window reflections from pavement
 height. Stop accent impacts. Check the drain flow and light positions hold while the nearest crowns
 fall and the reflections settle. [Construction plan](Concrete_Rain.md)
 

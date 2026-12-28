@@ -41,7 +41,7 @@ Tests establish mechanisms, not visual acceptance.
 - Tests establish mechanisms, not visual acceptance.
 - Work first on body/audio/accents, then grounded camera/viewport and replacement atmosphere.
 - Binding references: `Docs/Guides/Visualizer_Reactivity_Authoring.md` sections 13A-13C; control/design ownership
-  [Waveform Ribbon](../Reference/Waveform_Ribbon.md) (measurements: its section 7); targets
+  [Waveform Ribbon](../Reference/Waveform_Ribbon.md) (rejected ways: its section 7); targets
   and motion bake-off, history: [lab plan](../Historical_Work/Waveform_Ribbon_Lab_Plan.md) section 5.1.
 - Keep the travelling pulse and the accumulated twist (the reference's reaction model).
 - [ ] **Slow streams throw tall arcs past the frame's top (side defect, 12 Dec).** At a constant 0.8 (equal ends, the
@@ -213,7 +213,7 @@ Tests establish mechanisms, not visual acceptance.
     floor before them together. Turning about the ribbons alone left Shadow Theatre's lower half empty from behind, the
     one thing a blind audit rejected (21 Dec; it took the two glowing presets as they are, front, end-on and back
     alike).
-  - [ ] Judge it moving with the music: Auto Orbit at 180, a held key and a drag.
+  - [ ] Judge it moving with the music: Auto Orbit at 180, a held key and a drag; wide cards and the pinch end-on too.
   - [ ] The key light stays where it is in the world, so from behind a shadow falls away from the camera. Judge whether
     that reads, or whether the light may follow the camera as an option.
 - [~] **Where the Studio's controls sit and how they are shown** (operator, 21 Dec: "do a UX pass for where each control
@@ -291,6 +291,9 @@ Tests establish mechanisms, not visual acceptance.
   dim texture across the foreground with reflection and atmosphere both OFF, then under the unified night medium;
   increasing reflection alone cannot satisfy this. The current candidate restores filtered concrete/roughness and
   ambient light.
+- [ ] **Rain Slick beside its [plate](Design/N4_d_Receivers.md#rain-slick-floor):** a thin broken rim of colour along
+      the waterline, rain rings on the pools ([the struck water](Design/N6_1_Surface.md)'s field), form on the near
+      right bank, and the lone boulder on its edge set down.
 
 #### Unified atmosphere (candidate)
 

@@ -1,4 +1,4 @@
-"""Render retained Abandonment archive states through one real Quick window."""
+"""Render retained Abandonment archive states on the native core's hidden host."""
 
 from __future__ import annotations
 

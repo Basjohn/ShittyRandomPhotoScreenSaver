@@ -1,11 +1,11 @@
-# M7 · Product profiles, desktop hosts and SMP Edit
+# The music's process, the product's entry, desktop hosts and SMP Edit
 
 ## Summary
 
-The chapter for M7, SMP's product profiles, desktop host and Edit. It plans the explicit SMP profile and native
-desktop window, the optional Pop Out, toasts, one Visualizer surface across hosts, an environment source for
-backgrounds, power and single-instance rules, and the full visual rearrangement. All of it is checklist for future work
-behind the --smp gate.
+The music's process and the product's entry (step 5), the native desktop window and SMP Edit (steps 8 and 9), the switch
+between Dashboard and player (step 10). It plans the explicit SMP profile, the optional Pop Out, toasts, one Visualizer
+surface across hosts, an environment source for backgrounds, power and single-instance rules, and the full visual
+rearrangement. All of it is checklist for future work behind the --smp gate.
 
 ## Index
 
@@ -40,21 +40,22 @@ behind the --smp gate.
 Admitted 23 Dec 2026, waits for its
 [step](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)
 
-**M7 | Explicit SMP settings profile and native desktop host**
+**Steps 5 to 9 | Explicit SMP settings profile, then the native desktop host**
 
-- [ ] Update all canonical profile/default/storage selectors and build/startup identity, preserving existing
-      Standard+Dashboard. Construct native desktop `QQuickWindow`, independent Library+Playlist panes, left live
-      visualizer, lower-right artwork and compact/full/immersive.
+- [ ] At the start of step 5 the player's entry stands in all canonical profile/default/storage selectors
+      ([8.1](#81-profile--settingsstorage--packaging)), preserving existing Standard+Dashboard. In step 9 construct the
+      native desktop `QQuickWindow`, independent Library+Playlist panes, left live visualizer, lower-right artwork and
+      compact/full/immersive.
 - [ ] Add SMP-only Pop Out as an independent **optional post-host** subgate; if renderer rehost cannot be proven, leave
       Pop Out disabled rather than fork renderer. Add safe active-display toasts only after host lifetime proven.
-- [ ] **Gate M7:** snaps, taskbar, focus, Alt+Tab, mixed DPI/hotplug, same audio/visualizer state across desktop modes;
-      no SRPSS wallpaper engine constructed and no extra rendered visualizer.
+- [ ] **Gate, step 9:** snaps, taskbar, focus, Alt+Tab, mixed DPI/hotplug, same audio/visualizer state across desktop
+      modes; no SRPSS wallpaper engine constructed and no extra rendered visualizer.
 
 ### Implement in dependency order
 
-- [ ] Require [Dashboard Expanded Media](Media.md#dashboard) first. Capture the three profile import graphs
-  and verify profile/default/storage separation before building a window. Keep service registration
-  independent of screensaver startup. Pass [Settings availability](Settings.md) through actual builders.
+- [ ] Require [Dashboard Expanded Media](Media.md#dashboard) first. Capture the three profile import graphs before
+      building a window; that profile, defaults and storage are apart is proved in step 5. Keep the start of the music's
+      process independent of screensaver startup. Pass [Settings availability](Settings.md) through actual builders.
 - [ ] Exercise Compact with `MediaPresentation.qml` and then Full with the same models,
   [appearance](05_Theme_Skin_Studio.md) and one [native Visualizer](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md).
   Prove the same section tree at windowed and fullscreen sizes. Inspect the annotated [mock and operator
@@ -98,11 +99,12 @@ player's panel alive. The answers, and the rule for every later step:
 changes with a mode. A *capability* says what is built in and may run: displays, player, desktop window, pictures. A
 *mode* says which of them shows now. Profiles keep the products' settings apart well, but alone they are not enough:
 
-- **Code asks for the thing it means, not for the product** (built).
-  `core/product.py` describes each product once ([Contracts](../../Contracts.md), "Products"), and a test refuses a
-  product's name in a comparison anywhere else. The player is one entry there, `main_player.py`, and its entry in the
-  generated profile defaults. Until the entry stands, that main file is refused; it does not run as the Screensaver. Its
-  Settings tabs answer `available(product)` by something the player can do, so the entry gets a field for that.
+- **Code asks for the thing it means, not for the product** (built). `core/product.py` describes each product once
+  ([Contracts](../../Contracts.md), "Products"), and a test refuses a product's name in a comparison anywhere else. The
+  player is one entry there, `main_player.py`, and its entry in the generated profile defaults. The entry comes at the
+  start of step 5, because the player's settings lie in its folder; the window that main file opens comes with step 9.
+  Until the entry stands, that main file is refused; it does not run as the Screensaver. Its Settings tabs answer
+  `available(product)` by something the player can do, so the entry gets a field for that.
 - **What outlives the displays has an owner that is not the screensaver engine** (built): the application kernel,
       `engine/application_kernel.py`. It starts, runs and ends without an engine and without a display
       ([Application_Kernel.md](../../Architecture/Application_Kernel.md)); SMP Mode and the player give it what they
@@ -201,7 +203,15 @@ How the switch goes:
 - [ ] **Its end.** The music ends with the app's last window. Only after a crash does it play on alone; the next start
   finds it and takes it over, and if none comes it fades out and ends by itself.
 
-**What the music's process adds around the core** (audio audit, 24 Dec; decided by the step that builds the process):
+**What the music's process adds around the core** (step 5; the last three from the audio audit, 24 Dec):
+
+- [ ] <a id="files-before-a-library"></a>**It plays files and folders before there is a library.** The pipe takes "open
+      these", "add these to the queue" with paths of files and folders; the host goes through a folder in the order of
+      its names, takes what the core can play and says what it left out. The development entry (a run from source with
+      `--smp`) opens them: on its command line and, while it runs, through its small control program. So the queue, the
+      saved state and today's Media card are used with real songs from step 5 on. The same commands serve the [Explorer
+      verbs and drag and drop](#87-power-single-instance-and-files) later. Such a song has no row in the library until
+      step 6; the saved queue names it by its path until then.
 
 - [ ] **Where the sound lies.** One small record of a fixed name per user session and data folder, written by this
       process alone: who it is, a format number, the name of the ring with the Visualizers' sound, playing or not. The
@@ -218,20 +228,21 @@ How the switch goes:
 
 ### 8.1 Profile + settings/storage + packaging
 
-- [ ] Describe SMP in `core/product.py` (8.0) and give it its entry in the generated profile defaults: its settings
-      folder, the shared data root, its defaults and their caches all follow from the entry. Without one it would get
-      the Screensaver's defaults and a storage of its own like a test's; its main file is refused, so that cannot pass
-      unseen.
-- [ ] Settings profile, runtime host and frozen build flavour are three independent axes. New entrypoint calls shared
-      core initialisation/service registration but **never** starts/screensaver engine just to paint a music library. No
-      `--dev` env special case, no separate defaults file hardcoded by UI, no duplicate SettingsManager. The entrypoint
-      makes an `ApplicationKernel` ([Application_Kernel.md](../../Architecture/Application_Kernel.md)), never the
-      engine, whose module imports the display manager, picture queue and sources ([audit
+- [ ] At the start of step 5 describe SMP in `core/product.py` (8.0) and give it its entry in the generated profile
+      defaults: its settings folder, the shared data root, its defaults and their caches all follow from the entry.
+      Without one it would get the Screensaver's defaults and a storage of its own like a test's; its main file is
+      refused, so that cannot pass unseen.
+- [ ] Settings profile, runtime host and frozen build flavour are three independent axes. The entrypoint calls shared
+      core initialisation and leases the client, but **never** starts the screensaver engine just to paint a music
+      library. No `--dev` env special case, no separate defaults file hardcoded by UI, no duplicate SettingsManager. The
+      entrypoint makes an `ApplicationKernel` ([Application_Kernel.md](../../Architecture/Application_Kernel.md)), never
+      the engine, whose module imports the display manager, picture queue and sources ([audit
       F3](../../Audits/SMP_Plan_Audit_2026-12-22.md)).
-- [ ] Shared non-settings data root contains DB/artwork/theme/preset stores intentionally common to Dashboard/SMP, with
-      atomic multi-process writes; separate SMP settings directory holds player-window position, pane arrangement,
-      source preference, output device, display target, playlist selection and app theme/layout choices as decided. Keep
-      Standard and Dashboard existing paths and defaults untouched.
+- [ ] Shared non-settings data root contains the database and artwork, which [the media host alone
+      writes](Reentry.md#2a-one-player-per-user-session), and the theme and preset stores that Dashboard and SMP have in
+      common and write as whole files, atomically, as today. The separate SMP settings directory holds player-window
+      position, pane arrangement, source preference, output device, display target, playlist selection and app
+      theme/layout choices as decided. Keep Standard and Dashboard existing paths and defaults untouched.
 - [ ] Profile-aware defaults/repair/reset/export/import are explicit; test unseen/inactive settings retain values
       through other profiles. Isolated `StorageRoot` tests cannot open real user DB or credentials.
 - [ ] SMP runtime imports no image-saver source workers, wallpaper transitions, screen capture, monitor stagger,
@@ -353,13 +364,16 @@ Without the compositor the Visualizer still draws through the production native 
 to host it. The precedent exists: the Studio's `NativeStudioViewport` (`ui/studio/native_viewport.py`) draws the
 production route in its own core-hosted Qt Quick window.
 
+- [ ] First, one record describes a mode (`NativeModeDescription`, made in the mode's own module) in place of nine
+  tables and the forwarding functions in `native_route.py` ([finding
+  10](../../Audits/Code_Audit_Native_Core_2026-12-24.md)): a host then reads the route and no mode.
 - [ ] One host-neutral Visualizer surface item carries the native route, its packet reader and the viewport. Every
   host places that item: the display scene, Expanded, the Studio (its own instance, as today), SMP docked, SMP
   immersive, Pop Out and the mini player's strip. The item, not the host, owns attach, quiesce and detach.
 - [ ] One live host at a time for the one controller, by §8.3's transfer rules; the Studio keeps its separate
   instance. Hosts differ only in rectangle, environment source (§8.6) and input. No host adds drawing, a DSP or a
   clock.
-- [ ] This item is P3's deliverable ([Reentry 0A.1](Reentry.md#prerequisites)), closed before M7.
+- [ ] This item is P3's deliverable ([Reentry 0A.1](Reentry.md#prerequisites)), closed before step 9.
 
 <a id="86-environment-source-for-backgrounds-and-reflections"></a>
 
@@ -380,8 +394,8 @@ compositor or photo engine to supply it. The screensaver and Dashboard builds ke
   - **Live Desktop**, offered for windowed hosts only. Materials use the DWM system backdrop (the native core's
     translucent round) and reflections fall back to the wallpaper. A fullscreen host is never see-through.
 - [ ] **Modes that read it:** Sphere and Extruded Spectrum (frameless, reflecting), and Spectrum, Oscilloscope, Bubble
-  and Spline Curve whenever their card material is not plain. Neon Lake, Extruded Bubble and Waveform paint their own
-  sky and floor and read no source.
+  and Spline Curve whenever their card material is not plain. Neon Lake, Extruded Bubble, Waveform Ribbon and Concrete
+  Rain paint their own sky, floor or street and read no source.
 
 <a id="87-power-single-instance-and-files"></a>
 
@@ -410,19 +424,18 @@ Use the later section-tree direction below for Full mode at every window size.
 - [ ] **What stands inside a panel can be shown, hidden and moved as well** (operator, 26 Dec):
   [A10](04_Full_Player_Mock_2026-11-11.md#4-the-leads-ux-adjustments-proposals-kept-apart-from-the-operators-requirements),
   with the buttons and lamps of the transport as its first case. Kept in the same layout record and slots.
-- [ ] **In Dashboard:** the two workspace panes are ordinary CUSTOM widgets (M1): move, resize, per-display route, saved
-  layout slots, Arrange, Edit-only keyboard controls, reset, exactly like every other family. Expanded Media (M6)
-  collapses to the saved layout.
+- [ ] **In Dashboard:** the two workspace panes are ordinary CUSTOM widgets (step 7): move, resize, per-display route,
+  saved layout slots, Arrange, Edit-only keyboard controls, reset, exactly like every other family. Expanded Media (step
+  8) collapses to the saved layout.
 
-**Earlier wider dock proposal, held under mock §6.** Keep this for a future decision only. The later
-operator clarification below governs M7. No floating panels, tabbed stacks or extra detached hosts
-are a condition of acceptance.
+**Earlier wider dock proposal, held under mock §6.** Keep this for a future decision only. The later operator
+clarification below governs. No floating panels, tabbed stacks or extra detached hosts are a condition of acceptance.
 
 - **Earlier desktop idea:** one dock/split layout model with semantic slots (left/centre/right/bottom, nested
   splitters, tabbed stacks), drag-to-dock with a live preview, detach to a floating panel, hide/restore from a
   View menu, per-monitor placement, DPI-aware restore by semantic slot and normalised geometry (never last pixel
-  rect alone), compact/full/immersive presets that are themselves saved layouts. Three user layout slots plus a
-  default, like the saver's Layout Slots, with import/export.
+  rect alone), compact/full/immersive presets that are themselves saved layouts. The user's layout slots are the
+  saver's own (`core/settings/layout_slots.py`, ten of them) plus a default, with import/export.
 - **Beyond MusicBee:** any panel can float on another monitor; the Visualizer can be docked into any slot or
   popped out always-on-top; panels remember a per-layout size and a per-monitor position; a layout can hide the
   transport and run from media keys; a layout switch never resets audio, queue, SMTC or the visualizer clock

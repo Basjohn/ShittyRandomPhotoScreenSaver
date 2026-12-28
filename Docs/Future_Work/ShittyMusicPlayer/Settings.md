@@ -1,8 +1,8 @@
-# M8 · Player-specific live Settings and earlier tab work
+# The player's Settings: store, live changes and tabs
 
 ## Summary
 
-The chapter for M8, player-specific live Settings: reversible live changes, service and device reconfiguration,
+The player's Settings: its store in the music's process, reversible live changes, service and device reconfiguration,
 preserved retirement barriers, and the player's side of the Settings window. It sits on today's shared Settings
 foundations and keeps the Appearance Theme and skins from owning player state. All boxes are future work.
 
@@ -21,15 +21,16 @@ foundations and keeps the Appearance Theme and skins from owning player state. A
 Admitted 23 Dec 2026, waits for its
 [step](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)
 
-[Recheck shared Settings](Reentry.md) first. [Workspace](Workspace.md) introduces the Library tab alone at M1. Extend
-only the admitted controls at each phase. The Appearance Theme and [skin](05_Theme_Skin_Studio.md) never own player
-state.
+[Recheck shared Settings](Reentry.md) first. [When each part
+comes](#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026): a step's keys, defaults, store
+and tests with the step, the rows from step 7 on. The Appearance Theme and [skin](05_Theme_Skin_Studio.md) never own
+player state.
 
-**M8 | Settings lifecycle adaptation and full cross-product regression**
+**From step 7 on | Settings lifecycle and full cross-product regression**
 
 - [ ] Presentation-descriptor Settings priorities and reversible live changes; service/device reconfigure and renderer
       deferred rebuild; preserve all required retirement barriers.
-- [ ] **Gate M8:** repeated Settings/desktop mode/Pop Out/SMTC/window close cycles preserve media state and bounded
+- [ ] **Gate:** repeated Settings/desktop mode/Pop Out/SMTC/window close cycles preserve media state and bounded
       Qt/COM/DB/GPU resources; no hidden writes.
 
 ## 9. Player-oriented Settings: preserve SRPSS dormancy, add safe live policy
@@ -45,7 +46,7 @@ force construction of the saver.
   Verify one publication per actual change. Leave an apply failure visible and retryable.
 - [ ] Test retained presentation and forced retirement independently. During a live player Settings session
   hold Media and playback active and park the Visualizer as specified in [§0A.6](Verification.md).
-  On close, compare resumed mode, camera and first valid frames at equivalent input time. Negative control
+  On close, compare the renewed mode and camera, and that no old frame shows. Negative control
   keeps a hidden Visualizer ticking. Count lost leases and retained handles across repeated cycles.
 - [ ] Verify an output-device transaction can be refused without silently changing service identity or
   clearing queue history. Keep explicit scans, network requests and file writes outside reversible previews.
@@ -195,8 +196,10 @@ the price of one builder.
 **The Screensaver has none of this:** no player's side, no store, no page
 ([2B](Reentry.md#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)).
 
-**When:** the store and its clients with step 5, Setup and the Library page with step 7, the panels with steps 7 and 8,
-the player's side with its first tab in step 7, and the standalone player's Settings with step 11.
+**When:** every step brings its settings' keys, defaults and tests; the store and its clients come with step 5. The rows
+a user sees come with step 7: the player's side with its first tab, with Setup and the Library page, and with the rows
+of what is built by then (Playback, Sound). Until then the control program and tests set the keys. From step 7 on a step
+brings its own rows. The panels come with steps 7 and 8, the standalone player's Settings with step 11.
 
 - [ ] **Declaration:** one `SettingsTabDescriptor` (P1 / AC-01) for each tab of the player's side, with a lazy builder,
       `pill_of(view_state)` where it has pills, and `available(product) = is_smp_enabled() and music_workspace family
@@ -234,14 +237,13 @@ the player's side with its first tab in step 7, and the standalone player's Sett
 - [ ] **In the Dashboard** the player's side follows the family live: its name appears when the music workspace family
       is turned on, without reopening Settings (§14.0, 2). The Widgets tab's Library & Playlists row says that enabling
       it adds the player's settings. Music playing when the family turns off follows [Workspace
-      §3](Workspace.md#3-first-visible-deliverable-one-library--playlists-widget-entry-two-movable-panes). The
-      Screensaver has none of this
+      §3](Workspace.md#3-one-library--playlists-widget-entry-two-movable-panes). The Screensaver has none of this
       ([2B](Reentry.md#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)).
-- [ ] **Gate:** built at M1 with the `Library` tab only, extended per milestone (`Playback` and `Sound` at M3, artwork
-      at M4, integrations at M5, `Mini Player` and `Layout` with the SMP profile at M7). The lead proves each extension
-      with the registry test and a 3x contact sheet of the tab rendered offscreen; the operator sees it at the
-      milestone's review in [plan 02](02_ShittyMusicPlayer_Implementation_Plan.md).
-- [ ] **M7 import scan.** Check the actual import closure from the standalone entry point through
+- [ ] **Gate:** in step 7 `Setup`, `Library` (artwork included), `Playback`, `Sound` and the integrations that are
+      built; `Mini Player` and `Layout` with the player's own window, step 9. The lead proves each extension with the
+      registry test and a 3x contact sheet of the tab rendered offscreen; the operator sees it at the step's review in
+      [plan 02](02_ShittyMusicPlayer_Implementation_Plan.md).
+- [ ] **Import scan, step 9.** Check the actual import closure from the standalone entry point through
   `ui/settings_tabs.py` before and after opening Settings. The builders import their own tabs (24 Dec); check
   that no excluded tab or saver family was constructed or imported, a remembered unavailable key included.
 

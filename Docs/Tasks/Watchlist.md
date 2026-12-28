@@ -410,6 +410,9 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
   carries its validated original URL, clicking it opens that article (older cached rows fall back to the news hub); no
   whole followed-set sweep for it.
 
+- **The Visualizer moves to another real monitor** (the move glyph, on two monitors of different resolution): proven
+  hidden, never seen on two real screens.
+
 #### Conditional evidence only
 
 - Original Bubble tiny-radius judder (R-105) needs a new reproduction.

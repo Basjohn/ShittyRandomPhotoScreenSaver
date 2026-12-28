@@ -1,4 +1,4 @@
-"""Render focused retained-Clock visual evidence through a real Quick window."""
+"""Render focused retained-Clock visual evidence on the native core's hidden host."""
 
 from __future__ import annotations
 

@@ -1,31 +1,28 @@
 <a id="smp--existing-p2-worker-and-future-p3-native-core-integration-seams"></a>
 
-# 03 · MC native media core, M3 playback, analysis and the native renderer
+# 03 · The native media core, playback, analysis and the native renderer
 
 ## Summary
 
-The design chapter for SMP's native media core (built headless first, admitted 23 December 2026), M3 playback, PCM
-analysis for the Visualizer and the native renderer seams. It says what is ours and what FFmpeg may do. It records what
-already exists and must stay independent, the core's build-and-falsify steps, output and device handling, the plan's
-acceptance insertions and an audio quality target. Nothing of it reaches a Screensaver or Dashboard build before the SMP
-gate opens.
+The design chapter for SMP's native media core (built headless first, admitted 23 December 2026), playback in the
+music's process, the sound for the Visualizers and the native renderer seams. It says what is ours and what FFmpeg may
+do. It records what already exists and must stay independent, what is still to build and falsify, output and device
+handling and an audio quality target. Nothing of it reaches a Screensaver or Dashboard build before the SMP gate opens.
 
 ## Index
 
 - [Scope and status](#scope-and-status)
 - [1. What already exists, and what must stay independent](#1-what-already-exists-and-what-must-stay-independent)
-- [MC · Native media core, built first (operator, 13 Dec 2026)](#mc--native-media-core-built-first-operator-13-dec-2026)
+- [Native media core, built first (operator, 13 Dec 2026)](#native-media-core-built-first-operator-13-dec-2026)
   - [Who does what: ours, and the guest](#who-does-what-ours-and-the-guest)
   - [Build and falsify one slice at a time](#build-and-falsify-one-slice-at-a-time)
   - [Output-device hotplug](#output-device-hotplug)
-- [2. PCM analysis source seam (admit and implement with SMP
-  M3)](#2-pcm-analysis-source-seam-admit-and-implement-with-smp-m3)
+- [2. PCM analysis source seam](#2-pcm-analysis-source-seam)
 - [3. Playback output is a separate responsibility](#3-playback-output-is-a-separate-responsibility)
-  - [Plan 02 §4 · Playback after Library and Playlist
-    acceptance](#plan-02-4--playback-after-library-and-playlist-acceptance)
+  - [Plan 02 §4 · Playback](#plan-02-4--playback)
   - [4.1 Service/queue contracts](#41-servicequeue-contracts)
 - [4. Native core and compositor seam](#4-native-core-and-compositor-seam)
-- [5. Milestone/acceptance insertion into plan 02](#5-milestoneacceptance-insertion-into-plan-02)
+- [5. Proof across the steps](#5-proof-across-the-steps)
   - [Prove output without relying on listening](#prove-output-without-relying-on-listening)
 - [13. Audio quality: on par with or beyond MusicBee](#13-audio-quality-on-par-with-or-beyond-musicbee)
   - [Speakers, upmixing and headphones](#speakers-upmixing-and-headphones)
@@ -48,43 +45,44 @@ nothing is ported later.
 | `recorded_capture.py` feeds PCM into the worker, and `SpotifyVisualizerAudioWorker.set_sound_source` changes the source while it runs; the player's ring is one source ([what the Visualizers hear](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`). | Nothing in a product offers the player's sound yet. |
 | `widgets/spotify_visualizer/bar_computation.py` maps bars to fixed bins of the newest 2048 samples, whatever the rate; its gains fit loopback peaks of 0.14 to 0.30. | Another rate or level changes every mode's reaction, so the ring's reader hands over 48 kHz at one fixed level. |
 | `core/application_services.py` gives generation-fenced leases; `core/visualizer_engine/packet_mailbox.py` carries frames to the native reader. | The frame mailbox must never serve as the audio output queue. |
-Recheck these paths at admission with [P2–P4](Reentry.md). Do not widen the frame ABI now. At M3 identify
-the exact consumer for any extra source identity or timing field before changing a versioned protocol.
+Recheck these paths at admission with [P2–P4](Reentry.md). Do not widen the frame ABI now; identify the exact consumer
+for any extra source identity or timing field before changing a versioned protocol.
 
 <a id="mc-native-media-core"></a>
 
-## MC · Native media core, built first (operator, 13 Dec 2026)
+## Native media core, built first (operator, 13 Dec 2026)
 
 Operator: a native C++ audio core "to avoid thread contention, relying on python and so on like we do for
-Vulkan/OpenGL", placed first "so we don't waste time porting it". MC sits between M0 and M1 in [plan
-02](02_ShittyMusicPlayer_Implementation_Plan.md). It is headless: harnesses prove it, and no UI, Settings or Visualizer
-consumes it before its milestone. Every audio, probe and analysis primitive the library and player need is native from
-its first line. The module and its threads are built; their contract is in [06](06_Audio_Core_Design.md).
+Vulkan/OpenGL", placed first "so we don't waste time porting it". It is steps 1 to 3 of [plan
+02](02_ShittyMusicPlayer_Implementation_Plan.md) and headless: harnesses prove it, and no window or Settings page
+consumes it before its step. Every audio, probe and analysis primitive the library and player need is native from its
+first line. The module and its threads are built; their contract is in [06](06_Audio_Core_Design.md).
 
-**MC | Headless native media core**
-- [ ] **What the core still lacks:** the media probe (tags, duration, embedded art, technical format), which M2's
-  scanner reads through, so that no Python tag parser exists ([Library §5.2](Library.md#52-artwork-and-metadata)); and
-  artwork thumbnail decode off every GUI thread. Shared output, decoders, [the one pass that measures a
-  song](06_Audio_Core_Design.md#measuring-a-song) (hash, loudness, peaks, seek-bar waveform) and the ring for the
-  Visualizers are built `[~]`.
+**Steps 1 to 3 | Headless native media core**
+- [ ] **What the core still lacks:** the media probe (tags, duration, embedded art, technical format), which the scanner
+  in the media host reads through (step 6), so that no Python tag parser exists ([Library
+  §5.2](Library.md#52-artwork-and-metadata)); and artwork thumbnail decode off every GUI thread. Shared output,
+  decoders, [the one pass that measures a song](06_Audio_Core_Design.md#measuring-a-song) (hash, loudness, peaks,
+  seek-bar waveform) and the ring for the Visualizers are built `[~]`.
 - [ ] **Not admitted:** moving the saver's system loopback capture onto this core. Reactivity is closed; that would need
   byte-identical replay proof and the operator's yes.
-- [ ] **Gate MC:** the [MC rows](Verification.md#11-automated-testverification-matrix-names-below-are-planned) pass
+- [ ] **Gate:** the [core's rows](Verification.md#11-automated-testverification-matrix-names-below-are-planned) pass
   headless: a stalled GUI never causes an underrun and a stalled decoder's are counted, probe and hash agree with
   references, R128 matches the EBU test signals, a stalled ring reader never blocks the render thread, and no Python
   runs on any audio thread.
-**M3 | Independent PlaybackService + Queue + decoded-PCM Visualizer adapter**
 
-- [ ] The MC core integrated as the player engine through measured M3 slices (gapless queue -> exclusive output -> DSP
-      -> calibrated analysis tap, on MC's shared output and decoder); ordered queue,
-      seek/device/repeat/shuffle, latest-source freshness and exactly-once retirement. Library/playlist actions now
-      play/queue through one `PlaybackService`, with no Qt Multimedia player in any phase.
-- [ ] Native callback isolation proven (no Python/GIL, Qt, QRhi or decoder dependency while servicing a hardware
-      buffer); real-device underrun counters, source-format and exclusive-mode rejection/recovery evidence. No second
-      visualizer DSP or SMP-specific rendering engine.
+**Step 5 | `PlaybackService` and the queue in the music's process**
+
+- [ ] The media host drives the core through one `PlaybackService`: ordered queue, seek/device/repeat/shuffle and
+      exactly-once retirement. Files and folders, later the library's and playlists' actions, play and queue through it
+      alone; no Qt Multimedia player at any step.
+- [~] Nothing of Python, Qt, QRhi or a decoder runs while a hardware buffer is served: built and counted
+      ([threads](06_Audio_Core_Design.md#6-threads)). What only a real device can show, its late buffers and what
+      exclusive use refuses and recovers from, is [owed there](06_Audio_Core_Design.md#owed-on-a-real-device). No second
+      Visualizer DSP or SMP-specific rendering engine.
 - [ ] Player continues through pane close, retained Settings and display teardown/recreation, EB mode switching and
       source/monitor routing. External WASAPI unaffected.
-- [ ] **Gate M3:** real local codecs/seek and source timing measured; no double DSP, playback restart, orphan
+- [ ] **Gate, step 5:** real local codecs/seek and source timing measured; no double DSP, playback restart, orphan
       worker/device or stale callback.
 
 ### Who does what: ours, and the guest
@@ -140,68 +138,42 @@ Built `[~]`: all of them but HE-AAC. The rarer kinds of a format that are refuse
 the [ring](06_Audio_Core_Design.md#5-the-ring-for-the-visualizers) carries a lead over the sound. Using that lead or a
 song's known loudness (a hit drawn when it is heard, one fixed scale for a whole song, nothing adaptive) changes
 reactivity and needs the operator's word.
+
 ### Build and falsify one slice at a time
 
-Shared output and the decoders are built. Still to build and falsify, one at a time:
+Decoders, shared and exclusive output, device changes, the sound's stages and the ring for the Visualizers are built
+`[~]`, each with its proof on [page 06](06_Audio_Core_Design.md#scope-and-status), which alone says [in which order a
+sample passes the stages](06_Audio_Core_Design.md#the-path-of-a-sample). Still to build and falsify, in step 5:
 
-1. **Queue.** Two adjacent tracks with distinct markers: exact join, next-track cancellation, a command delivered twice,
-   a stale completion after a seek, repeat and shuffle, independent playlist revisions.
-2. **Exclusive device.** Supported and refused rates, device removal during a pending seek, reopen and terminal close;
-   requested against actual format; the output mode is never changed silently.
-3. **DSP.** The §13 order and per-device state; a matched-format neutral output bit for bit; channel mapping, clipping
-   and fades on their own; every quantisation change explained before transparency is claimed.
-4. **Analysis.** Tap the post-DSP stream once; prove the source transaction below, calibration and [production
-   response](../../Guides/Visualizer_Proofs.md). Killing or parking a consumer drops analysis work without blocking
-   delivery.
+- **The queue.** Two adjacent tracks with distinct markers: exact join, next-track cancellation, a command delivered
+  twice, a stale completion after a seek, repeat and shuffle, independent playlist revisions.
+
 ### Output-device hotplug
 
-- [ ] Remove the selected endpoint in shared and exclusive playback, including while paused and with the
-  Visualizer parked. Fence late callbacks and device handles, preserve queue and intended position, and show
-  the actual stopped or retry state. Check explicit reselect, same-device return and default-device change.
-  Verify one active delivery path, no duplicate seek, remeasured latency and no unintended volume/mute write.
-  A successful loopback capture reopen alone says nothing about recovery of an output device.
+- [~] The core's half is built and proven on pretended devices ([what happens in each
+  case](06_Audio_Core_Design.md#8-device-changes)). Left: the queue and what the user is shown, in the host, and the run
+  on [a real device](06_Audio_Core_Design.md#owed-on-a-real-device). There, remove the selected endpoint in shared and
+  exclusive playback, including while paused and with the Visualizer parked. Fence late callbacks and device handles,
+  preserve queue and intended position, and show the actual stopped or retry state. Check explicit reselect, same-device
+  return and default-device change. Verify one active delivery path, no duplicate seek, remeasured latency and no
+  unintended volume/mute write. A successful loopback capture reopen alone says nothing about recovery of an output
+  device.
 
-## 2. PCM analysis source seam (admit and implement with SMP M3)
+## 2. PCM analysis source seam
 
 [What the Visualizers hear](06_Audio_Core_Design.md#what-the-visualizers-hear) has the built seam `[~]`: the source, one
-at a time, the change as one step, the time against what is heard, and the proof that the reaction is today's. Open: who
-tells the Visualizers that the player plays (the music's own process, step 5) and everything that needs a real device.
-- [ ] Define one `AudioAnalysisSource`/source descriptor at the existing capture/BeatEngine input boundary, with
-      identity `(source_kind, source_generation, stream_identity)`, PCM format, timestamp domain, discontinuity/seek
-      marker, playback/ramp state and monotonic sample position. Distinguish `external_system_loopback` from
-      `internal_smp_decoded_pcm`; avoid metadata-only or arbitrary-payload selectors.
-- [ ] One analysis source is selected at a time. SMP feeds its **already decoded** PCM directly to the Visualizer worker
-      via a bounded newest-valid handoff; do not loop back SMP's speaker output and do not create a second
-      FFT/BeatEngine/clock. External Media/Spotify remains independently selectable and can continue to use the existing
-      loopback path.
-- [ ] A change of source, player device, track or PCM generation is a **sequenced source transaction** at an engine
-      boundary, not a new unsynchronised factory swap in an active audio capture lane. Stop/drain the old source, fence
-      its callbacks and in-flight samples, reset the right floor/ramp/freshness state once and activate the new
-      generation without stale frames crossing. Preserve modes/presets and authoring controls.
-- [ ] The analysis worker and visual renderer must be able to park/retire independently of the player. Turning the
-      Visualizer off cannot terminate a playing SMP track; opening Settings or moving/pop-out Visualizer cannot rewind
-      or restart playback.
-- [ ] Timestamp decoded PCM against **audible output**, not merely decode completion. Calibrate output latency and
-      seek/discontinuity for visual accuracy. Maintain deterministic recorded-PCM parity with loopback where equivalent
-      and a genuine audible-device check when an output backend exists.
-- [ ] Maintain no per-frame Python GUI bridge, no second per-song FFT, no unbounded PCM buffering, no environment-flag
-      selector and no duplicate app output capture. Cross-process message protocol must be CPython/OS-validated and not
-      introduce descriptor leaks.
+at a time, the change as one step, the time against what is heard, and the proof that the reaction is today's. The sound
+is never taken from a loopback of our own output, and no second FFT, BeatEngine or clock exists for it. Open: who tells
+the Visualizers that the player plays (the music's own process, step 5) and the time against the ear on [a real
+device](06_Audio_Core_Design.md#owed-on-a-real-device).
 
-**Proposed transaction to test.** Separate reliable ordered control from lossy analysis data. Record
-source generation, stream identity, command sequence and sample frame in the trace. Keep the output
-device timeline independent of track-local position, especially across crossfade and seek.
-
-- [ ] Exercise a change while old work is in flight. Fence the old generation at the handoff, settle
-  old capture, reject late samples and completions, rebase once at the new device/sample boundary and
-  publish readiness only after a fresh valid block. A failed open yields a visible failed or retryable
-  state. Never silently combine capture and the internal tap.
-- [ ] Compare identical test PCM via recorded and internal paths with matched timing. Inject stale blocks,
-  missing discontinuity, delayed reader, overrun, pause, track change, seek and device reset. Check one
-  current generation, bounded backlog, no DSP work twice and no descriptor leak across process retirement.
-- [ ] At M3 select the analysis source explicitly. At [M5](Media.md) exercise every supported combination
-  of Media target and analysis source. Label system loopback accurately. Do not claim per-app isolation
-  or assume the internal service owns an external player's volume.
+- [ ] **Visualizer and player are independent** (step 5). Turning the Visualizer off cannot end a playing track; opening
+      Settings, moving the Visualizer or popping it out cannot rewind or restart it; no handle of the ring stays behind
+      when a process ends.
+- [ ] **Every pair of Media target and analysis source** (step 5,
+      [Media](Media.md#42-source-and-media-provider-arbitration)). Label system loopback accurately. Do not claim
+      per-app isolation or assume the player owns an external player's volume. A source that fails to open is shown as
+      failed or tried again, and the system's sound and the ring are never heard together.
 
 ## 3. Playback output is a separate responsibility
 
@@ -209,59 +181,43 @@ The following sections retain plan 02's service and quality numbers. The audio e
 even when the Visualizer is parked or absent. The renderer owns only presentation.
 
 <a id="4-playback-phase-only-after-libraryplaylist-model-acceptance"></a>
-### Plan 02 §4 · Playback after Library and Playlist acceptance
+### Plan 02 §4 · Playback
 
 ### 4.1 Service/queue contracts
 
 **Native-first output decision:** SMP does not construct a `QMediaPlayer`, `QAudioOutput`, `QAudioSink` or
-`QAudioBufferOutput` playback pipeline, even provisionally. The first audible slice (MC's slice 1) uses a native C++
-engine and Windows WASAPI event-driven output, with buffer period, sample format and device latency negotiated and
-measured on real hardware. Qt Quick/PySide6 remains the UI and application-service control layer, not the audio clock or
-buffer delivery mechanism. See the [analysis transaction](#2-pcm-analysis-source-seam-admit-and-implement-with-smp-m3)
-above.
+`QAudioBufferOutput` playback pipeline, even provisionally. The core delivers the sound and keeps its clock; the media
+host decides what plays; the windows, Qt Quick and PySide6, are its clients.
 
-Define small interfaces first (illustrative, not new business superclasses): `PlaybackService` (output, commands, state
-and exactly-once retirement), `QueueController` (ordered track references, shuffle/repeat/history), `LibraryRepository`
-(read-only queries/transactions), `AudioAnalysisSource` (timestamped decoded PCM adapter), `PlaybackStateSnapshot`
-(immutable revision, track identity, provider, position, playing, audio generation). Clear player lifecycle is distinct
-from window and display lifetime.
+Define small interfaces in the media host first (illustrative, not new business superclasses): `PlaybackService`
+(output, commands, state and exactly-once retirement), `QueueController` (ordered track references,
+shuffle/repeat/history), `LibraryRepository` (queries/transactions), `PlaybackStateSnapshot` (immutable revision, track
+identity, provider, position, playing, audio generation). Clear player lifecycle is distinct from window and display
+lifetime.
 
 - [ ] Begin with local file play/pause/stop/seek/volume, one player-owned stream, one queue and one persisted player
       state (`PlaybackService`'s own record beside the library database, never a setting:
       [§0A.4](Reentry.md#0a4-ssot-owners)). If media missing/unsupported, fail action with visible reason while
       preserving queue and library.
-- [ ] **One permanent native audio path, no throwaway Qt prototype:** MC brings up native WAV/PCM to event-driven WASAPI
-      shared playback and decoding compiled into it; M3 adds gapless queue scheduling, exclusive output, DSP and
-      the Visualizer PCM tap as successive vertical slices. Every slice extends the same shipped-intent engine; probes
-      verify that engine rather than creating a parallel player.
-- [ ] **Decoding sits behind one interface** ([who does what](#who-does-what-ours-and-the-guest)), called directly from
+- [~] **One permanent native audio path, no throwaway Qt prototype:** every step extends the same engine; probes verify
+      that engine rather than creating a parallel player.
+- [~] **Decoding sits behind one interface** ([who does what](#who-does-what-ours-and-the-guest)), called directly from
       C++ decode workers. No Python `subprocess` player, Python-side PCM pump or Qt Multimedia decoder in the critical
       path, and no FFmpeg in any product ([step 2b](08_FFmpeg_Leaves.md)).
-- [ ] **Real-time boundary:** the native engine owns the audio device clock, sample-frame positions,
-      bounded/preallocated PCM queues, prebuffered next-track data and native DSP scheduling. The WASAPI render service
-      must never acquire the GIL, call Qt/Quick, wait for the decoder/Visualizer, perform file or network I/O,
-      dynamically allocate in steady state or take a potentially blocking lock. Control/state messages are sparse,
-      versioned/generation-fenced transactions; publish underruns and device timing as diagnostics.
-- [ ] **Native output:** implement event-driven WASAPI shared and exclusive backends with format/device negotiation,
-      output buffer accounting, hot-unplug/reopen recovery and an explicit bit-transparent bypass route. The player
-      persists through all UI/display/QRhi lifecycle changes. The output seam stays narrow enough for the Linux backend,
-      so Linux adds no second audio engine.
+- [~] **Real-time boundary and native output** are built: [threads](06_Audio_Core_Design.md#6-threads), [commands and
+      state](06_Audio_Core_Design.md#7-commands-and-state), [device changes](06_Audio_Core_Design.md#8-device-changes),
+      [both systems](06_Audio_Core_Design.md#11-both-systems).
 - [ ] **Actual codec evidence:** legal MP3, FLAC, Ogg/Vorbis, Opus, WAV and AAC fixtures for decode, audible play, seek,
       rate, duration, repeat, gapless and device behaviour, by a smoke tool that is still to be written. Unsupported
       formats are declared. No acceptance from mock PCM or a codec benchmark alone.
-- [ ] Decoded PCM is captured **once** and timestamped at the media owner boundary, not by a second WASAPI loopback of
-      SMP playback. Calibrate decoder buffer timestamps to audible output with device latency measurements; a PCM signal
-      being emitted is not proof speaker sound played then.
-- [ ] Feed the **existing** BeatEngine/analysis worker via a single selected source descriptor and its one-in-flight +
-      newest-pending rule. Preserve floor/ramp, freshness, pauses, silence and all mode numerical reactivity. Avoid a
-      new per-song FFT or visualizer-specific gain overlay.
-- [ ] Stream/player device switching is an explicit, retryable service transaction. Preserve queue and intended playback
-      position when possible, but do not promise sample-exact continuation if the backend cannot guarantee it.
-- [ ] Define service lifetime above the Dashboard display graph, with an app-level owner and explicit shutdown path.
-      Opening Settings pauses the Visualizer and nothing else of the player's (operator, 7 Nov and 25 Dec): playback,
-      queue and Media go on ([lifecycle contracts](Verification.md#0a6-lifecycle-contracts)). Should displays have to be
-      rebuilt, the player plays through that too. Do not hold a retired QML model or generation-owned signal/worker as a
-      surrogate player owner.
+- [ ] Another output device is an explicit, retryable command of the service. The [core keeps the
+      place](06_Audio_Core_Design.md#8-device-changes) `[~]`; the host keeps the queue and shows what happened.
+- [ ] The service lives in the music's process, from its start to its explicit end ([Reentry
+      §2A](Reentry.md#2a-one-player-per-user-session)), above every window. Opening Settings pauses the Visualizer and
+      nothing else of the player's (operator, 7 Nov and 25 Dec): playback, queue and Media go on ([lifecycle
+      contracts](Verification.md#0a6-lifecycle-contracts)). Should displays have to be rebuilt, the player plays through
+      that too. In the app the client holds the link and what it last heard ([owners](Reentry.md#0a4-ssot-owners)),
+      never a retired QML model or a signal or worker of a display generation.
 - [ ] Presentation adapters subscribe to latest revision; stale track/artwork/seek commands rejected by generation or
       item identity. The library/playlists UI may disappear/reappear without restarting audio or resending a duplicate
       command.
@@ -300,12 +256,12 @@ The standalone host uses the rendering substrate without importing those feature
       existing owners; they are not reimplemented as custom draw calls.
 - [ ] Keep a clean render-admission lifecycle for independent SMP desktop host and SRPSS/Dashboard display windows:
       mapping quiescence before unmap, native reader ownership, no two frame acknowledgers, no second DSP clock. Closing
-      the SMP pop-out must never retire application-owned playback.
+      the SMP pop-out must never touch the music's process.
 
-## 5. Milestone/acceptance insertion into plan 02
+## 5. Proof across the steps
 
 [Dashboard takeover](Media.md) and [desktop rehosting](Hosts.md) reuse the same Visualizer.
-At M8 test [Settings](Settings.md) park and resume. At M9 repeat with installed libraries and actual devices.
+Step 7 tests [Settings](Settings.md) park and resume; step 11 repeats it with installed libraries and actual devices.
 
 ### Prove output without relying on listening
 
@@ -330,18 +286,19 @@ rule](Verification.md#0a5a-the-operators-sound-and-drives).
 **The bar (operator): far beyond MusicBee** in control, output and quality, with the Visualizers as what nobody else
 has. Everything below is the least. "Aim for quality, compatible and adjustable audio as on par or beyond with apps like
 Music Bee as possible. Do not shy away from custom work when it will improve quality/performance/ux." The bar is
-measured, not promised. One native C++ engine, built headless first at [MC](#mc-native-media-core): small open decoders
-behind our own interface, our own buffering, clock, queue, DSP and event-driven WASAPI shared and exclusive output.
-Python owns library and queue policy, settings and commands; it never feeds audio buffers. No second DSP engine for the
-Visualizer, and the analysis tap never holds playback back.
-- [ ] **Output modes:** WASAPI shared and **exclusive** (bit-perfect target in compatible bypass, event-driven),
-  selectable output device with hot-unplug recovery, sample rate follows the source in exclusive mode (44.1 / 48 / 88.2
-  / 96 / 176.4 / 192 kHz) and the device's mix format in shared mode; 16/24/32-bit and float; a measured latency readout
-  per device. **Evidence:** compare native decoder PCM with the exact samples submitted to WASAPI in format-compatible,
-  DSP-bypassed exclusive mode; require bit-exact internal PCM-path equality. Where hardware/driver permits, use a
-  suitable digital-output capture to verify the external path. Ordinary WASAPI loopback captures shared-mode audio and
-  cannot validate exclusive-mode output. Record supported and refused device formats. Linux output is shared only;
-  exclusive is shown as unavailable there, never silently substituted.
+measured, not promised. One native C++ engine, [built headless first](#mc-native-media-core): small open decoders behind
+our own interface, our own buffering, clock, queue, DSP and event-driven WASAPI shared and exclusive output. Python, in
+the media host, owns library and queue policy, settings and commands; it never feeds audio buffers. No second DSP engine
+for the Visualizer, and the analysis tap never holds playback back.
+- [~] **Output modes** (built [in the core](06_Audio_Core_Design.md#11-both-systems); open: the evidence on a real
+  device and the readout per device): WASAPI shared and **exclusive** (bit-perfect target in compatible bypass,
+  event-driven), selectable output device with hot-unplug recovery, sample rate follows the source in exclusive mode
+  (44.1 / 48 / 88.2 / 96 / 176.4 / 192 kHz) and the device's mix format in shared mode; 16/24/32-bit and float; a
+  measured latency readout per device. **Evidence:** compare native decoder PCM with the exact samples submitted to
+  WASAPI in format-compatible, DSP-bypassed exclusive mode; require bit-exact internal PCM-path equality. Where
+  hardware/driver permits, use a suitable digital-output capture to verify the external path. Ordinary WASAPI loopback
+  captures shared-mode audio and cannot validate exclusive-mode output. Record supported and refused device formats.
+  Linux output is shared only; exclusive is shown as unavailable there, never silently substituted.
 - [ ] **Gapless playback** across tracks of the same stream format (0 ms gap, measured on a recorded loopback of a
   known gapless album), with LAME/iTunes encoder delay and padding honoured for MP3/AAC; **crossfade** (0-12 s,
   equal-power, optional auto-only-between-albums) as an alternative; pre-buffered next track.
@@ -349,15 +306,15 @@ Visualizer, and the analysis tap never holds playback back.
   (optional), DSD (optional, PCM conversion). Each format's load, seek accuracy (≤ 1 frame), duration, sample rate,
   bit depth and gapless behaviour recorded in a matrix from legally available fixtures; unverified ones are shown as
   unsupported in the UI.
-- [~] **DSP chain, in this order, each bypassable and bit-transparent at neutral:** ReplayGain (track/album, pre-amp,
-  clip prevention; tags read, never written on play), a parametric / 10- or 31-band graphic EQ with presets, a
-  user-ordered insert slot, volume with a dither stage at the output bit depth, our own choice of high-quality resampler
-  (measured by sweeps against SoXR-class quality, never FFmpeg's) only when the device cannot follow the source.
-  **Evidence:** at neutral settings with matching formats the output is bit-identical to the decoder output; each
-  stage's cost is ≤ 2% of a core at 192 kHz. **Built `[~]`:** ReplayGain, resampler, volume and dither, and the
-  [equalizer](06_Audio_Core_Design.md#the-equalizer), graphic and parametric in one; within that cost in stereo, eight
-  channels that all have sound take 5.4 %. **Open:** the curves the user can choose from and keep, which are the host's,
-  and the slot for effects of the user's own.
+- [~] **DSP chain** ([its order](06_Audio_Core_Design.md#the-path-of-a-sample)), **each bypassable and bit-transparent
+  at neutral:** ReplayGain (track/album, pre-amp, clip prevention; tags read, never written on play), a parametric / 10-
+  or 31-band graphic EQ with presets, a user-ordered insert slot, volume with a dither stage at the output bit depth,
+  our own choice of high-quality resampler (measured by sweeps against SoXR-class quality, never FFmpeg's) only when the
+  device cannot follow the source. **Evidence:** at neutral settings with matching formats the output is bit-identical
+  to the decoder output; each stage's cost is ≤ 2% of a core at 192 kHz. **Built `[~]`:** ReplayGain, resampler, volume
+  and dither, and the [equalizer](06_Audio_Core_Design.md#the-equalizer), graphic and parametric in one; within that
+  cost in stereo, eight channels that all have sound take 5.4 %. **Open:** the curves the user can choose from and keep,
+  which are the host's, and the slot for effects of the user's own.
 - [~] **Upmixing and downmixing (operator, 11 Nov 2026: "everything from upmixing, downmixing to replay gain,
   device select and so on, audio crossfade too"):** explicit channel-layout handling as a stage of the DSP chain:
   stereo to multichannel and multichannel to stereo with stated coefficients, selectable per output device, and
@@ -378,9 +335,9 @@ Visualizer, and the analysis tap never holds playback back.
   ReplayGain tag would be. The queue knows the next song, so it is measured ahead of its turn; what a song chosen cold
   does stands there, too. One gain for the whole song, never one that moves with the music. **Built `[~]`:** the pass
   and what the core does with its numbers. **Open:** the library that keeps them and the queue that asks in time.
-- [ ] **Gate:** M3 cannot close without the native PCM-path null test (plus real-device output checks), gapless
+- [ ] **Gate:** step 3 cannot close without the native PCM-path null test (plus real-device output checks), gapless
   measurement, real codec matrix, calibrated audible timing and proof that audio continues through GUI/render teardown.
-  M9 cannot close without the 30-minute underrun soak at every supported output mode and sample rate.
+  Step 11 cannot close without the 30-minute underrun soak at every supported output mode and sample rate.
 
 ### Speakers, upmixing and headphones
 

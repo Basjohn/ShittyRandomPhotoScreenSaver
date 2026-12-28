@@ -4,11 +4,10 @@
 
 ## Summary
 
-The temporary checklist for finishing the material work (light themes still nearly opaque in the saver, fullscreen Now
-Playing fills), then the M4 Unified Appearance Theme, then Theme Studio. M4 folds the separate Settings and Widget
-themes into one typed, versioned theme with separate Settings and Widget projections, and carries bordered/borderless
-theme semantics and the Style Overrides move. Theme Studio is delivered only after M4 meets its requirements. The boxes
-below own the status.
+The temporary checklist for finishing the material work (fullscreen Now Playing's fills), then the M4 Unified Appearance
+Theme, then Theme Studio. M4 folds the separate Settings and Widget themes into one typed, versioned theme with separate
+Settings and Widget projections, and carries bordered/borderless theme semantics and the Style Overrides move. Theme
+Studio is delivered only after M4 meets its requirements. The boxes below own the status.
 
 ## Index
 
@@ -25,6 +24,9 @@ below own the status.
 
 - Material track (operator, 11 Nov: proper transparency on light themes, no inset while keeping the material on all
   themes, border materials). One agent, one shader, in this order, each its own reviewed checkpoint.
+- A light theme's cards let the wallpaper through less than a dark one's, on purpose: thinner, they came out grey and
+  their small text was hard to read ([Legibility](../Architecture/Card_Surface_Materials.md#33-legibility)). Who wants
+  them thinner has Opacity under Themes, Style Overrides.
 - Contract: `Docs/Architecture/Card_Surface_Materials.md` ("M1 dark-ink rule"; it also holds M1, M2, M2b and the 12
   Nov follow-ups with their evidence folders).
 
@@ -78,22 +80,20 @@ below own the status.
       `rendering/quick/widgets/theme_projection.py:34-77`; `core/settings/surface_borders.py`).
     - Every built-in theme declares bordered, so the default look does not change, and an existing user's stored
       choice maps to its explicit state.
-    - This replaces `Docs/Architecture/Settings_Theme_Architecture.md` line 71's rule that Settings borderless is
-      separate from theme identity.
   - [~] **Style Overrides move** from Widgets > General to the Themes page's second pill, beside the other overrides
         (operator, 11 Dec; built 22 Dec, `ui/tabs/style_overrides.py`).
   - [~] **Guided Setup's Borderless step gets a third choice, "Let My Theme Decide", with no preview** (operator, 11
     Dec; built 22 Dec, the Ready summary names it). The two existing choices keep their stills
-    (`ui/onboarding/basic_pages.py:439-514`, `Docs/Reference/Guided_Setup.md` lines 51-55). The Ready summary and step
+    (`ui/onboarding/basic_pages.py:439-514`, `Docs/Reference/Guided_Setup.md`). The Ready summary and step
     label boxes in the QoL list name three choices once this lands.
   - [~] The overlay roles seeded in the QoL round (`overlay.control.*`, `overlay.paused`) move into the unified theme
     with the other roles; their defaults stay today's look.
   - [~] **Semantic completeness alongside unification (operator, 18 Nov; built 22 Dec, [the
-    roles](Design/M4_Appearance.md)):** typed roles for the elements that genuinely have an authored surface/ink purpose
-    (the Media Control Bar, volume child, branded headers, seekbar track/fill, overlay controls), each seeded with
-    today's effective value so the default theme is visually unchanged, proved by before/after pixels before any
-    re-authoring; fullscreen Now Playing's two fill-opacity biases stay neutral zero adjustments. Detail:
-    `Docs/Architecture/Settings_Theme_Architecture.md`, "M4 Unified Appearance Theme".
+    roles](../Architecture/Settings_Theme_Architecture.md#the-roles-that-are-not-colours)):** typed roles for the
+    elements that genuinely have an authored surface/ink purpose (the Media Control Bar, volume child, branded headers,
+    seekbar track/fill, overlay controls), each seeded with today's effective value so the default theme is visually
+    unchanged, proved by before/after pixels before any re-authoring; fullscreen Now Playing's two fill-opacity biases
+    stay neutral zero adjustments. Detail: `Docs/Architecture/Settings_Theme_Architecture.md`, "One Appearance Theme".
   - [~] **Media application-volume child border thickness becomes semantic (operator, 19 Nov; built 22 Dec):** a typed
     `media.volume.outline.width` role (baseline the current 2.5 logical px) that the Widgets -> Media -> Volume Control
     Outline Width setting then overrides; an untouched value inherits the theme, non-default widths (zero included)

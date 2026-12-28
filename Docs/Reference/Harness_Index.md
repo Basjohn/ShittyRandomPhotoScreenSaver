@@ -70,8 +70,6 @@ Every tool writes evidence and scratch through one owner, `tools/artifact_paths.
   `tests/goldens`, `overhead_baseline.py` into `tools/baselines/overhead`), GODZIP packaging of loose logs,
   and the operator's recordings (`visualizer_replay/record.py` into `logs/visualizer_recordings`). The static
   guard `tests/test_artifact_paths_contract.py` lists each with its reason.
-- `tools/artifact_migration.py` is the one-off move of the pre-layout flat folders (`plan` / `refs` dry runs,
-  `apply` copies, verifies size and count, then deletes; resumable).
 
 **Native Bubble diagnostics:** [the proof guide](../Guides/Visualizer_Proofs.md#13-special-tools) names Bubble's own
 tool for each proof layer and its Display 1 timing control.
@@ -113,13 +111,11 @@ python main_dashboard.py --exit-after 15 /s
 python main_dashboard.py --exit-after=60 /s
 ```
 
-The value is seconds. The countdown is armed only after `ScreensaverEngine.start()` succeeds and immediately before the
-RUN Qt event loop begins. It owns one single shot, which a rebuild of the displays leaves alone, and no recurring
-cadence or worker. It is the application kernel's (`ApplicationKernel.run`) and requests the existing terminal authority
-with `engine.stop(reason="cli_exit_after")`; Quick retirement, worker/service shutdown, persistence durability and
-`QApplication.quit()` therefore follow the normal product path. Without `--exit-after`, no timer/callback is created.
-The switch is ignored outside RUN mode. Invalid, non-finite or non-positive values fail RUN startup with exit code 2
-rather than leaving an unattended test running forever.
+The value is seconds. The countdown starts only after `ScreensaverEngine.start()` succeeds. It is one single shot of the
+application kernel (`ApplicationKernel.run`), survives a rebuild of the displays, and asks the ordinary terminal
+authority with `engine.stop(reason="cli_exit_after")`, so retirement, worker shutdown, durable settings and
+`QApplication.quit()` take the product's own path. Without the switch no timer exists; outside RUN it is ignored. An
+invalid, non-finite or non-positive value ends startup with exit code 2.
 
 **One display: `--only-display <index>`** (RUN only, composes with `--exit-after`): the saver's display windows go on
 exactly that screen, numbered as the logs number them (`screen 0`, `screen 1`; 0 is the first screen Qt lists, normally
@@ -160,80 +156,31 @@ Example:
 }
 ```
 
-Admitted optional flags are `--debug`/`-d`, `--verbose`/`-v`, `--perf`, `--usage`, `--handle-attribution`, `--viz`,
-`--geo`, `--life`, `--cache`, `--steam`, `--feeds`, `--noupdates`, `--set`, `--fresh`, `--frame-trace` and
-`--gui-stall-stacks`; the last requires `--frame-trace`. `--set` enables settings diagnostics. `--fresh` explicitly
-clears product log files at startup; completed snapshots in evidence subdirectories remain preserved. Arbitrary values
-and caller-supplied `--exit-after` are rejected.
+The admitted flags are `SAFE_FLAGS` in `tools/run_matrix.py`: the product's diagnostic switches, `--noupdates`, `--set`
+(settings diagnostics) and `--fresh` (clears the product's log files at startup; snapshots already in an evidence folder
+stay). `--gui-stall-stacks` needs `--frame-trace`. Any other value, and an `--exit-after` of the caller's, is refused.
 
-The Dashboard runs with Interaction Mode on whatever is stored (`core/product.py`), so its ordinary RUN route is
-less disruptive; explicit `main.py` exercises the ordinary screensaver entrypoint. The
-coordinator itself never writes settings or supplies an environment override. `main_diagnostic.py` is excluded because
-it resolves a different per-user diagnostic log root. Choose a new dedicated evidence directory inside the evidence
-layout (`--output-dir` takes `artifact_paths.evidence_arg`, so a path outside it is refused), for example
-`.artifacts/evidence/lifecycle/run_matrix/<YYYYMMDD>_<label>`; existing directories are refused. After each child exits,
-the harness snapshots canonical logs and retained rotations, including settings diagnostics and binary frame-trace
-segments, before launching the next child. `run_matrix.json` and one-line JSON on stdout record source path/hash, Git
-revision/status, local source-tree digest (including JSON settings/presets), exact argv, exit code, matched fault lines
-and artifact paths. Attribution failures are explicit. Stdout/stderr are preserved beside each snapshot.
+The Dashboard runs with Interaction Mode on whatever is stored (`core/product.py`), so its RUN route is the less
+disruptive; `main.py` is the ordinary screensaver entrypoint. `main_diagnostic.py` is excluded because it has another
+log root. The coordinator writes no settings, selects no display, mode or transition, and has no external timeout or
+kill path: `--exit-after` is the only bound. It wants a new folder inside the evidence layout, for example
+`.artifacts/evidence/lifecycle/run_matrix/<YYYYMMDD>_<label>`; an existing one is refused. After each child it copies
+the canonical logs, their rotations and the frame trace before the next child starts. `run_matrix.json` records source
+hash, Git state, argv, exit code, matched fault lines and paths.
 
-Cases continue sequentially after failed or unavailable cases. A nonzero child exit or current-run native-fault match
-marks a case failed. Passing also requires new main RUN and AUTO_EXIT armed/deadline markers plus matching QML session
-start/end. Missing markers, unreadable evidence or a run boundary lost to truncation/retention produce `unavailable`,
-not a pass. Fault scanning follows the pre-run byte boundary across rotations so retained old faults do not fail a new
-run. The matrix exits nonzero for failed or unavailable evidence.
+Cases go on after one failed. A nonzero exit or a native-fault line of the current run fails a case. A pass also needs
+new RUN and AUTO_EXIT armed and deadline markers and a matching QML session start and end; missing markers, unreadable
+evidence or a run boundary lost to rotation give `unavailable`, which is not a pass. The matrix exits nonzero for both.
 
-Full Dashboard runs need write access to their canonical per-user settings and cache directories as well as the
-repository log directory. Use the tool's normal approval boundary when a restricted shell denies those writes. A child
-stalled before RUN never reaches the product-owned countdown; preserve a deliberately interrupted investigation as
-failed/aborted evidence, rather than treating it as a shutdown acceptance case. R-107 records the denied-write startup
-mechanism.
+A Dashboard run writes to its per-user settings and cache folders and to the repository's logs. In a shell that denies
+those writes the child can stall before RUN and never reach its countdown (R-107): keep such a run as aborted evidence,
+not as a shutdown case.
 
-This coordinates the current saved RUN configuration and diagnostic CLI flags; it does not select persisted display,
-Visualizer or transition settings. Physical display, mode/effect and visual acceptance still requires the relevant
-operator configuration and evidence. The harness has no external timeout or kill path: `--exit-after` remains the sole
-bounded shutdown mechanism.
-
-Ten-run startup/terminal-retirement acceptance can therefore stay deliberately simple:
-
-```powershell
-$FaultPattern = "Windows fatal exception|access violation|BufferError|memoryview has 1 exported buffer"
-
-1..10 | ForEach-Object {
-    Write-Host "`n========== RUN $_ / 10 =========="
-    python main_dashboard.py --debug --frame-trace --fresh --exit-after 15 /s
-
-    $Code = $LASTEXITCODE
-    $Fault = ((Test-Path ".\logs\native_faults.log") -and
-              (Select-String ".\logs\native_faults.log" -Pattern $FaultPattern -Quiet)) -or
-             ((Test-Path ".\logs\screensaver.log") -and
-              (Select-String ".\logs\screensaver.log" -Pattern $FaultPattern -Quiet))
-
-    if ($Code -ne 0 -or $Fault) {
-        Write-Host "FAILED ON RUN $_ : EXIT=$Code FAULT=$Fault"
-        break
-    }
-    Write-Host "PASS $_ / 10"
-}
-```
-
-This is intentionally blocking: each child owns its own normal terminal shutdown and PowerShell advances only after that
-process has fully exited. Do not replace it with `Stop-Process`, parent-Python termination or broadcast `WM_CLOSE`;
-those bypass the runtime-destruction authority and can also terminate the GODZIP Foundry host that launched the script.
-
-Current independent resource observation:
-
-```powershell
-python tools\perf_measure.py --pid <PID> --duration 30
-```
-
-Current ImageWorker shared-memory lifecycle proof:
-
-Ten-run startup and retirement acceptance is this blocking loop: run `main_dashboard.py --debug --frame-trace --fresh
+Ten-run startup and retirement acceptance is a blocking loop: run `main_dashboard.py --debug --frame-trace --fresh
 --exit-after 15 /s` ten times, and stop at the first non-zero exit code or a fault line (`Windows fatal exception`,
-`access violation`, `BufferError`) in `logs/native_faults.log` or `logs/screensaver.log`. Never replace the product's
-own exit with `Stop-Process`, a parent kill or a broadcast `WM_CLOSE`: they bypass runtime destruction and can end the
-Foundry host that launched the script.
+`access violation`, `BufferError`, `memoryview has 1 exported buffer`) in `logs/native_faults.log` or
+`logs/screensaver.log`. Never replace the product's own exit with `Stop-Process`, a parent kill or a broadcast
+`WM_CLOSE`: they bypass runtime destruction and can end the Foundry host that launched the script.
 
 ### Resource, image, cadence and memory probes
 
@@ -250,13 +197,12 @@ Foundry host that launched the script.
 | Which kind of memory grows, from outside the process | `tools/win_memory_map.py capture --wait --at 20 60 --trace 5`; `snapshot`, `diff` (compare at the same display count and warm-up) |
 | Linux only: monitor hotplug, reveal latency, memory, stalled sibling | `tools/linux_xvfb_hotplug_churn.py --cycles N [--covered-display]` (not Windows evidence, R-96) |
 | Every top-level window the Settings dialog shows, flashes included | `tools/settings_window_probe.py --out <report.json> --self-test [--opens N] [--tabs]` (the dialog is visible; `--launch` needs a self-exiting `--exit-after` script) |
-| GL objects created and never deleted | `tools/gl_object_ledger.py` |
 
 Frame-trace readers validate the `.health.json` receipts against the retained bytes; an absent receipt stays unknown, a
 missing or ambiguous join refuses revision metrics, and clean sink health does not prove source events or native
 freshness (identity contract: Visualizer_Proofs section 10).
 
-### Display 1 run harness (`tools/d1_run.py`, the lead's; 1B.14)
+### Display 1 run harness (`tools/d1_run.py`)
 
 The real saver from source on one named display, bounded, from a copy of a profile, with grabbed frames, logs and the
 frame trace brought back. Its first lines own guards, steps, outputs and exit codes; `--help` holds ready recipes.
@@ -277,14 +223,14 @@ frame trace brought back. Its first lines own guards, steps, outputs and exit co
 .venv\Scripts\python.exe tools\d1_run.py --hidden --display 1 --mode devcurve --seconds 30 --step 12:grab:steady_a --label devcurve
 ```
 
-### Studio harness (`tools/studio_harness.py`; plan step 7)
+### Studio harness (`tools/studio_harness.py`)
 
 Settings and a Studio through the product's real path in one `d1_run.py` run (`--studio-session`), each stage as an
 animated WebP with the `[STUDIO] live` times: opening, mode swap, edits (`--commit`, `--apply-preset`, `--play`), exit,
 and the Theme Studio (`--theme-studio`). Hidden for agents, visible for the lead on Display 1 only. Output
 `studio/harness`.
 
-### Fullscreen Visualizer display styles, offscreen (`tools/expanded_display_styles_evidence.py`; 1D.2)
+### Fullscreen Visualizer display styles, offscreen (`tools/expanded_display_styles_evidence.py`)
 
 The three display styles of a 2D and a 3D framed mode on the hidden production host; nothing is shown.
 
@@ -325,10 +271,9 @@ Parameter-to-value wiring is an ordinary pytest regression beside the hidden-hos
 
 ## 5. Visualizer authored-fidelity evidence
 
-The old replay executable and its host are retired; do not restore them. Authored behaviour is kept by the committed
-fixtures and goldens (`tests/fixtures/visualizer_replay/`, `tests/goldens/visualizer_replay/`,
-`tests/goldens/visualizer_temporal/`), which are never regenerated through a revived presenter; Bubble's stored
-references are Visualizer_Proofs.
+Authored behaviour is kept by the committed fixtures and goldens (`tests/fixtures/visualizer_replay/`,
+`tests/goldens/visualizer_replay/`, `tests/goldens/visualizer_temporal/`), which are never regenerated through a revived
+old presenter or replay host; Bubble's stored references are Visualizer_Proofs.
 
 ## 6. Visualizer proofs on recorded music and logical-runtime gates
 
@@ -338,9 +283,9 @@ rules for them: TestSuite 6.4 and Visualizer_Proofs section 10. `tools/music_rec
 
 | Claim | Command |
 | --- | --- |
-| Original Bubble settings parity over native clips | `-m tools.visualizer_replay.bubble_parity --output <scratch dir> --gpu` |
+| Original Bubble settings parity over native clips | `-m tools.visualizer_replay.bubble_parity --output <folder>` |
 | Neon Lake pictures and GPU time against its previous self | `tools/neon_lake_capture.py --suite` |
-| Ordinary widget pixels and resize geometry | `-m tools.ordinary_widget_resize_capture --output <scratch dir>` |
+| Ordinary widget pixels and resize geometry | `-m tools.ordinary_widget_resize_capture --output <scratch dir>` (a real window on the main screen: the lead only) |
 | Deterministic replay floors | `-m pytest tests/test_visualizer_replay.py`; `-m tools.visualizer_replay` |
 | Reactivity on real recordings, per mode | `-m tools.visualizer_replay.mode_audit`, `sphere_ramp`, `sphere_zones`, `light_flicker`, `mode_load` |
 | Two trees draw the same pictures of a preset from any view | `tools/visualizer_replay/same_pictures.py` (with `pixel_keys.py`) |
@@ -355,22 +300,21 @@ Lab tools are under `tools/labs/` (Waveform's gates: `Docs/Historical_Work/Wavef
 
 ### Extruded Bubble forensic tools
 
-Bounded sidecars that production never imports: they write only to the evidence folder they are given, keep Settings and
-presets, and restore their process-local patches. Offscreen frames are pixel evidence, not display or listening
-acceptance. Findings, measurement definitions and limits are the Extruded Bubble investigation page's sections 6 to 18.
-Extruded Bubble is accepted: use these only for a concrete regression, with `anything_mixed2.jsonl`'s opening seconds
-and accepted 2D Bubble as the positive comparator.
+Bounded sidecars that production never imports: they write only to the evidence folder they are given and keep Settings
+and presets. The coverage probe draws single shaders in an OpenGL context of its own; the others run on the processor.
+Their numbers are no display or listening acceptance. Findings, measurement definitions and limits are the Extruded
+Bubble investigation page's sections 6 to 18. Extruded Bubble is accepted: use these only for a concrete regression,
+with `anything_mixed2.jsonl`'s opening seconds and accepted 2D Bubble as the positive comparator.
 
 | Claim | `-m tools.visualizer_replay.<tool>` |
 | --- | --- |
-| Replay observation and paired GPU interventions | `extruded_bubble_forensics` (`--clip --output [--preset --size --capture --probe-controls]`) |
+| Replay observation | `extruded_bubble_forensics` |
 | What archived logs hold | `extruded_bubble_log_inventory` |
-| Steady support of held bands (not rapid hits) | `extruded_bubble_held_bands` |
-| Coverage, and a frozen world from twelve yaws with camera interventions | `extruded_bubble_coverage_probe`, `extruded_bubble_world_probe` |
+| Coverage | `extruded_bubble_coverage_probe` |
 | 2D and extruded response to identical source samples | `bubble_response_comparison` |
 
-Replay serves recorded post-DSP bands, so `--set` overrides cannot show live Settings effects; a changed source hash
-(`source_receipt.json`) rejects a run.
+Replay serves recorded post-DSP bands, so `--set` overrides cannot show live Settings effects; source files that change
+during a run reject it.
 
 ### Logical-runtime contract checks
 

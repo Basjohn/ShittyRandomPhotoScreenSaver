@@ -1,7 +1,7 @@
 import QtQuick
 
 // What the Visualizer's card says while the graphics driver still makes its Visualizer's pipelines and there is nothing
-// to draw yet (Docs/Tasks/Design/Shader_Preparation.md, "What is seen"): one line and a thin bar in the middle of the
+// to draw yet (Docs/Architecture/Shader_Preparation.md, "What is seen"): one line and a thin bar in the middle of the
 // card, in the theme's card text colour. A Visualizer that draws no card of its own gets a small one behind them.
 // VisualizerPresentation.qml loads it only from the moment it begins to fade in until it has faded out, so nothing of it
 // exists beside a drawn Visualizer. It takes no input and nothing waits for it.

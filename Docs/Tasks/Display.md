@@ -4,10 +4,10 @@
 
 ## Summary
 
-The temporary checklist for the 11 Nov operator display defects and requests: Edit and exit behaviour, cursor shape
-after exit, Neon Lake brush editing and land reaction, and the fullscreen Now Playing geometry contract with the Media
-widget. Nothing here waits on the operator; the lead proves it with harnesses. What is open is mostly side defects,
-evidence gaps and the Now Playing app-mixer volume child request.
+The temporary checklist for the 11 Nov operator display defects and requests: Edit and exit behaviour, which land the
+Neon Lake brush reaches, and the fullscreen Now Playing geometry contract with the Media widget. Nothing here waits on
+the operator; the lead proves it with harnesses. What is open is mostly side defects, evidence gaps and the Now Playing
+app-mixer volume child request.
 
 ## Index
 

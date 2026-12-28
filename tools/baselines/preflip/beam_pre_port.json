@@ -71,29 +71,29 @@
      },
      {
       "pid": 11964,
-      "name": "claude.exe",
+      "name": "another program",
       "cpu_core_pct": 17.0
      },
      {
       "pid": 11268,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 14.4
      },
      {
       "pid": 15220,
-      "name": "claude.exe",
+      "name": "another program",
       "cpu_core_pct": 7.8
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 14656,
-      "name": "NZXT CAM.exe",
+      "name": "another program",
       "gpu_pct": 0.03
      },
      {
       "pid": 3580,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.01
      }
     ],

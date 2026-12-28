@@ -9,8 +9,8 @@ builder. **Main still has the first design** behind the Studio's Smoke switch, o
 it on 22 Dec: "Generally very unappealing visually, I'd suggest a complete redesign. Both the smoke effect is poor and
 pixelated, the ribbons are again jerky/blocky and not smooth and the novelty of the effect is not truly felt." The
 ribbons are smooth since 23 Dec. A second design for the smoke was built and refused beside [its
-plate](#smoke-signals-composition); a third is drafted and was never compiled. This page is all a new builder needs:
-what is wanted, what failed and why, and how to begin.
+plate](#smoke-signals-composition); a third is drafted and was never compiled. Nothing here is work until the operator
+takes it up again; the page is all a new builder needs: what is wanted, what failed and why, and how to begin.
 
 ## Index
 
@@ -71,9 +71,12 @@ All branches are local to this machine and not pushed.
 
 ## How to begin
 
-1. A branch from main, then `git merge smoke-signals-sheets-draft`. On 23 Dec five files conflicted. Main's side is
-   right in all; only in `core/visualizer_engine/frame_codec.py` the two smoke names then come from `core.smoke_flow`
-   instead of `core.smoke_sheets`. The branch deletes the first design's files.
+1. A branch from main. **Put the preset back on it first:** its smoke and ribbon values are in no preset of main, and
+   `flow.py` below takes a preset by its number.
+   `git show 0a1c25f79:presets/visualizer_modes/waveform_ribbon/preset_13_smoke_signals.json`, saved under the same
+   name. Then `git merge smoke-signals-sheets-draft`. On 23 Dec five files conflicted. Main's side is right in all; only
+   in `core/visualizer_engine/frame_codec.py` the two smoke names then come from `core.smoke_flow` instead of
+   `core.smoke_sheets`. The branch deletes the first design's files.
 2. Compile: `tools/labs/smoke_signals/bake.py`. Expect errors; it is the shaders' first time.
 3. **One early picture before any polish.** `flow.py D:/Temp/Scratch/SRPSS/scratch/smoke/out/try 13 1985_loud1 1920x1080
    4 17.0,20.4,22.0`, then `plate.py` for the plate's crop over yours at 2x. Ask only: do I see a few plumes that rise,
@@ -115,9 +118,9 @@ grid and no pressure step any more.
 
 ## What remains
 
-- [ ] The third design: first picture beside the plate, then everything in [How to begin](#how-to-begin).
-- [ ] The preset's own values, seen quiet and loud, in motion over two songs, a pause and idle.
-- [ ] Its cost at 1080p and 4K.
+- The third design: first picture beside the plate, then everything in [How to begin](#how-to-begin).
+- The preset's own values (from `0a1c25f79`), seen quiet and loud, in motion over two songs, a pause and idle.
+- Its cost at 1080p and 4K.
 
 ## [Smoke Signals composition](Plates/Smoke_Signals.jpg)
 

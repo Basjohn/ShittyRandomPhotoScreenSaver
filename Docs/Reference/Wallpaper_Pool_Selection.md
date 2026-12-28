@@ -65,11 +65,8 @@ widget. They maintain an image pool for wallpaper rotation, not a list of storie
   navigation. Select All and Select None act on the page in front; *Which Pictures* is the upstream discovery
   preference. The shared transparent scroll surface exposes the semantic popup background rather than an opaque native
   palette. Provider/ranking details belong in tooltips, not an explanatory paragraph.
-- `ui/tabs/online_source_rows.py`
-  owns the one list Sources and Guided Setup show: active pools (`JMIW POOL → <Pool Name>`) and custom feeds in the
-  user's order, each with its share in percent and its stored validity mark (Wallpaper feeds, above;
-  `sources/rss/source_health.py`). Rows of both kinds are dragged, moved (Move Up, Move Down, Alt+Up, Alt+Down) and
-  removed; removing a pool unticks it. Pool names are the catalogue's everywhere.
+- `ui/tabs/online_source_rows.py` owns the one list Sources and Guided Setup show (Wallpaper feeds, above). Rows of both
+  kinds are dragged, moved (Move Up, Move Down, Alt+Up, Alt+Down) and removed; removing a pool unticks it.
 - `sources/rss/coordinator.py` remains the wallpaper pass/acquisition owner. Existing startup IO and background
   cadence drive its pass lock, image-attempt budget, rejection memory, cache, cancellation and session rotation.
 - `core/feeds/source.py` / `transport.py` retain bounded HTTP/DNS/redirects, validators, last-good and persisted
@@ -107,7 +104,7 @@ One compatibility bridge recognizes **exact** retired URLs in `LEGACY_CURATED_RS
 mixtures. Retired NASA IOTD/JPL becomes grouped NASA Space; broad SFW Wallhaven becomes its named theme pools;
 Bing becomes Bing Daily. Every other URL remains byte-for-byte in relative order. Query variants/lookalike hosts
 remain custom. Presence of the new selection prevents reconversion. Startup runs before defaults; SST import and
-preview use the same pure bridge. The old fixed-list replacement action is removed.
+preview use the same pure bridge.
 
 ## Bounded acquisition and cache identity
 
@@ -118,14 +115,13 @@ document, forty-image-attempt and twenty-second cooperative bootstrap bounds and
 must satisfy the same physical display dimensions; old images are not rotated or evicted by Settings seeding.
 
 `SettingsWallpaperSeed` uses the dialog's app-shared ThreadManager IO owner. Selection changes stop/drain the old
-opportunity before another starts; A → B → A still admits the final selection after cancelling the earlier A job.
-Guided Setup drafts cause no downloads; Finish commits before admission. A pending seed defers successful close
-through the Qt event loop until the writer/transport pass returns, preserving Finish & Run. Controls are disabled
-during that cancellation/drain so no further edits enter the closing dialog; the GUI continuation restores their
-enabled state before completing normal close. The worker never writes Settings, and the replacement saver cannot
-start before the modal Settings call returns. This cache-writer handoff does not depend on future Settings
-transactions or substitute for them. This is not GUI
-polling, a private executor or another acquisition cadence. Destruction fences the worker's shutdown predicate.
+opportunity before another starts; A → B → A still admits the final selection after cancelling the earlier A job. Guided
+Setup drafts cause no downloads; Finish commits before admission. A pending seed defers successful close through the Qt
+event loop until the writer/transport pass returns, preserving Finish & Run. Controls are disabled during that
+cancellation/drain so no further edits enter the closing dialog; the GUI continuation restores their enabled state
+before completing normal close. The worker never writes Settings, and the replacement saver cannot start before the
+modal Settings call returns. This is not GUI polling, a private executor or another acquisition cadence. Destruction
+fences the worker's shutdown predicate.
 
 **Which source the next picture comes from** is drawn by chance, weighted by its place: row *i* (from 0) has the weight
 1 / (*i* + 2). Two sources share 60 and 40 %, ten 25 down to 4.5 %; the first is always the likeliest and none is shut
@@ -208,10 +204,8 @@ only an original URL returned by that manifest is considered. No guessed origina
 video/movie/animation titles are excluded. Actual format/size admission still applies; metadata does not guarantee
 every returned diagram, spacecraft image or illustration is a photogenic astronomical photograph.
 
-The official Photojournal RSS subject endpoints returned malformed XML: adjacent
-`xmlns:apod="..."xmlns:media="..."` attributes without whitespace (line8,column45), yielding zero parsed entries
-despite HTTP200. The independently documented Images API is the chosen provider, not silent XML sanitization or
-fallback to NASA-wide editorial feeds.
+NASA's Photojournal RSS subject feeds are not used: they are malformed XML and give no entries. Never repair their XML
+silently, and never fall back to NASA-wide editorial feeds.
 
 | Provider | Global discovery-order translation |
 | --- | --- |
@@ -221,25 +215,24 @@ fallback to NASA-wide editorial feeds.
 
 ## Anonymous eligibility evidence
 
-Bounded live checks (26 Oct) used identifiable anonymous requests, verified TLS, small listings and streamed
-original prefixes. No cookies, referrer workaround, auth bypass or full rejected-image download. These prove access,
-protocol and pixels, not perpetual availability or subjective relevance. Boards are optional and absent from fresh
-suggestions; admission enforces the site's Safe/General rating, without claiming a visual-content classifier.
+A provider is admitted only after a live check with identifiable anonymous requests, verified TLS, small listings and
+streamed original prefixes; no cookies, referrer workaround, auth bypass or full download of a rejected image. The check
+proves access, protocol and pixels, not lasting availability or that a picture is relevant. Boards are optional and
+absent from fresh suggestions; admission enforces the site's Safe/General rating, without claiming a visual-content
+classifier.
 
-| Provider | Verified gate / disposition |
+| Provider | Gate |
 | --- | --- |
-| Wallhaven | All named queries nonempty/SFW; actual original6000×4000, HTTP200, no referrer; API reports45/min. Fixed SFW request AND response admission. |
-| NASA Images | Documented search→manifest→returned original; Mars2880×1800, Sun2000×2000, Galaxy2133×1200. Jupiter sample512×512 demonstrates required size rejection. Admitted explicit API. |
-| Bing | RSS8 entries; actual original1920×1080, HTTP200. Naturally rejected on larger displays. |
-| Konachan.net | Documented Moebooru, Safe rows, original3511×1884, HTTP200/no referrer. Optional; exact rating=s. |
-| Safebooru.org | Documented DAPI, General rows, original4608×6144, HTTP200. Mixed portrait yield; optional, exact rating=general. Robots excludes admin/img/removal, not tested DAPI/original paths. |
-| Yande.re | Anonymous Safe query/original1920×2879 worked, HTTP200; poor landscape yield. Optional, exact rating=s; no presumed ranking support. |
-| Danbooru Safebooru | General API/original4096×3277 worked; robots explicitly disallows JSON crawling. Excluded pending access-policy clarification; no bypass. |
-| Zerochan | API503; anonymous original and identifying username/client policy unverified. Excluded. |
-| MiniTokyo | TLS rejected self-signed certificate; no insecure retry or verified permitted original. Excluded. |
-| E-Shuushuu | Robots reachable; sanctioned structured original discovery/retrieval path unverified. Excluded. |
-
-Header evidence proves access and pixels, not image relevance.
+| Wallhaven | Admitted. SFW is fixed in the request AND checked in the response; the API allows 45 requests a minute. |
+| NASA Images | Admitted: documented search, manifest, returned original. Some originals are small, so the size check is needed. |
+| Bing | Admitted: RSS of eight entries at 1920×1080, so a larger display refuses them. |
+| Konachan.net | Optional, documented Moebooru API; exact rating=s. |
+| Safebooru.org | Optional, documented DAPI; exact rating=general; many portraits. Its robots file excludes admin/img/removal, not the DAPI or originals. |
+| Yande.re | Optional; exact rating=s; few landscapes; no presumed ranking support. |
+| Danbooru Safebooru | Excluded: its robots file disallows JSON crawling; no bypass. |
+| Zerochan | Excluded: anonymous originals and its username/client policy are unverified. |
+| MiniTokyo | Excluded: self-signed certificate; no insecure retry. |
+| E-Shuushuu | Excluded: no sanctioned way to find and fetch originals is known. |
 
 Primary contracts: [Wallhaven](https://www.whvn.cc/help/api),
 [NASA Images API](https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf),
@@ -260,6 +253,7 @@ No-env plugin and isolated basetemp as in `Docs/TestSuite.md`; no operator setti
   `tests/test_rss_settings_resume.py`, `tests/test_settings_wallpaper_seed.py`, `tests/test_wallpaper_coordinator.py`:
   startup admission, dormancy, resume, seeding and drain, cache shortfall and offline budget.
 
-`has_image_sources` is configuration readiness, independent of cached files; the ten-second launcher warning is a
-broader initialisation failure path, not proof that sources are missing (one reported failed take is on the
-[watchlist](../Tasks/Watchlist.md)). Reopen relevance or yield only on a concrete bad example.
+`has_image_sources` is configuration readiness, independent of cached files. When the saver cannot start, the launcher
+says which of two things happened: "No Pictures To Show" when no source gave one (`engine.no_pictures`; Settings then
+opens on Sources), else a general start failure, which says nothing about the sources. Reopen relevance or yield only on
+a concrete bad example.

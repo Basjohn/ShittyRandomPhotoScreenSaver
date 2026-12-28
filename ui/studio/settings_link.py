@@ -2,8 +2,8 @@
 
 ``VisualizerSettingsStore`` is the Studio's canonical store over the existing
 Visualizers Settings owner: it hydrates from the same resolved mode config the
-mode body loads, and commits by loading the values into that body and running the
-body's own Custom transition and save (``_force_visualizer_preset_to_custom`` then
+Settings page loads, and commits by loading the values into that page's value cache and
+running the page's own Custom transition and save (``_force_visualizer_preset_to_custom`` then
 ``_save_settings_now``); a commit of view keys only (a lens edit, an orbit release) is the store's view write
 instead (``_commit_view_only``). No settings map is written directly; the one preset-file write is the
 explicit, confirmed Save To <Preset> (:meth:`VisualizerSettingsStore.save_to_preset`) through the
@@ -94,7 +94,7 @@ class VisualizerSettingsStore:
         # Studio edit or Move To Custom from it), and the keys edited since. Opened on Custom: unknown.
         self._origin: int | None = None
         self._edited: set[str] = set()
-        # Studio edits made on a curated preset are held here, in Settings' widgets, and never saved until the user
+        # Studio edits made on a curated preset are held here, in Settings' value cache, and never saved until the user
         # chooses at the close prompt (or saves them explicitly): Settings stays on the preset (operator, 6 Nov).
         self._draft = False
         self._set_origin(self._curated_index())
@@ -249,7 +249,7 @@ class VisualizerSettingsStore:
         return self._draft
 
     def _draft_config(self) -> dict[str, Any]:
-        """The section saving Settings' widgets *would* store, read as Custom (the widgets' own values), without
+        """The section saving Settings' value cache *would* store, read as Custom (the cache's own values), without
         writing anything: the held draft exactly as the canonical save would admit it."""
         from core.settings.visualizer_presets import apply_preset_to_config, get_custom_preset_index
         from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
@@ -284,7 +284,7 @@ class VisualizerSettingsStore:
         return changes, starting_view
 
     def discard_draft(self) -> None:
-        """Drop the held edits: Settings' widgets go back to the saved preset; nothing is written."""
+        """Drop the held edits: Settings' value cache goes back to the saved preset; nothing is written."""
         from ui.tabs.media import framed_camera_editor as fce
         from core.settings.framed_camera import spec_for_mode
         if not self._draft:
@@ -651,7 +651,7 @@ class VisualizerSettingsStore:
             action()
 
     def refresh_settings(self) -> None:
-        """Reload the mode body and preset slider from the canonical snapshot (never stale widgets)."""
+        """Reload the mode body and preset slider from the canonical snapshot (never stale values)."""
         from ui.tabs.media.spec_mode_builder import load_spec_mode_settings
         from core.settings.visualizer_presets import resolve_preset_index_from_mapping
         tab = self._tab

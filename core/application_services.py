@@ -2,11 +2,11 @@
 
 A display generation (one ``DisplayManager`` and everything it builds) and a Settings dialog generation are torn
 down and rebuilt on every Settings visit, CUSTOM reload and monitor-topology change. Anything that must outlive them
-(the SMP library repository, playback service, queue) is an *application service*: one ``ApplicationServices``
-registry on the application kernel owns it, created when the kernel starts and retired only when it ends
-(``engine.application_kernel``). ``DisplayPowerAuthority`` is the model: a process-scoped authority of the kernel that
-every generation consults and none owns. There is no module-global instance; the registry lives and dies with its
-kernel.
+is an *application service*: one ``ApplicationServices`` registry on the application kernel owns it, created when the
+kernel starts and retired only when it ends (``engine.application_kernel``). For the music player that is the client:
+the link to the music's process and what it last heard. Queue, playback and library live in that process, never here.
+``DisplayPowerAuthority`` is the model: a process-scoped authority of the kernel that every generation consults and
+none owns. There is no module-global instance; the registry lives and dies with its kernel.
 
 **Generations never own a service; they lease it.** A generation is admitted by its owner before it is built
 (``admit_generation``: the engine's display construction, the Settings dialog construction) and retired at the same
@@ -60,7 +60,7 @@ class ApplicationServiceDescriptor:
     capability: Callable[[], bool] | None = None
 
 
-# Every application service the product declares. Empty until SMP M2 adds its LibraryRepository (behind --smp).
+# Every application service the product declares. Empty until the music player adds its client (behind --smp).
 APPLICATION_SERVICE_CATALOG: tuple[ApplicationServiceDescriptor, ...] = ()
 
 

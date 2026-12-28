@@ -42,19 +42,19 @@ bubbles that travel slower (it hides the class difference and speeds the procedu
 
 ## 1.2a Motion section and per-layer speed
 
-The operator (22-23 Nov) asked for one Stream Speed range slider, a Motion section holding Stream Speed, Drift and the
-stream's path, and separate quiet-to-loud speed ends for the particles and microbubbles. The spec owner
-(`core/settings/visualizer_mode_settings.py`, bucket `motion`) holds every row; Settings and the Studio read it. These
-are Extruded Bubble's own keys and do not touch the camera.
+One Stream Speed range, a Motion section holding Stream Speed, Drift and the stream's path, and separate quiet-to-loud
+speed ends for the particles and microbubbles (operator, 22-23 Nov). The spec
+(`core/settings/visualizer_mode_settings.py`, bucket `motion`) declares every row; the Studio edits them. These are
+Extruded Bubble's own keys and do not touch the camera.
 
-| Control (key) | What it does | Binds to | Default |
-| --- | --- | --- | --- |
-| Stream Source → End (`stream_direction`) | where the stream starts and heads | `controls.stream_path` | canonical |
-| Emission Geometry (`emission_geometry`) | BEAM or SCENE | `controls.emission_geometry` | canonical |
-| Stream Speed (`stream_speed`, 0..100 %) | quiet-to-loud forward speed | `controls.stream_speed` → the simulation's `_speed` → `travel` | `[0.25, 0.8]` |
-| Particle Reactivity (`particle_reactivity`, 0..2x) | specks' and snow's speed as a multiple of the stream's; the particle bands are fixed in the world and do not move | `particle_travel` → `uSpeckTravel`, `uSnowDrift`, the drift log | `[1, 1]` |
-| Microbubble Reactivity (`microbubble_reactivity`, 0..2x) | free chains, plumes and wake fizz | `microbubble_travel` → `uBeadTravel` (`rendering/gl_programs/extruded_bubble_program.py`), the drift log | `[1, 1]` |
-| Drift, Drift Direction | master drift around the stream | as 1.1 | canonical |
+| Control (key) | What it does | Binds to |
+| --- | --- | --- |
+| Stream Source → End (`stream_direction`) | where the stream starts and heads | `controls.stream_path` |
+| Emission Geometry (`emission_geometry`) | BEAM or SCENE | `controls.emission_geometry` |
+| Stream Speed (`stream_speed`, 0..100 %) | quiet-to-loud forward speed | `controls.stream_speed` → the simulation's `_speed` → `travel` |
+| Particle Reactivity (`particle_reactivity`, 0..2x) | specks' and snow's speed as a multiple of the stream's; the particle bands are fixed in the world and do not move | `particle_travel` → `uSpeckTravel`, `uSnowDrift`, the drift log |
+| Microbubble Reactivity (`microbubble_reactivity`, 0..2x) | free chains, plumes and wake fizz | `microbubble_travel` → `uBeadTravel` (`rendering/gl_programs/extruded_bubble_program.py`), the drift log |
+| Drift, Drift Direction | master drift around the stream | as 1.1 |
 
 The `drift` bucket is titled **Population Drift** (each population's share, and Sway). The Studio edits the path as the
 scene's Path object by its handles.
@@ -62,10 +62,10 @@ scene's Path object by its handles.
 **Layer speed.** The layer ends sit where Stream Speed's do: the stream's own quiet-to-loud place (its drive plus the
 beat push while playing, 0 while paused), followed with the stream's attack (0.22 s) and release. A layer's speed is the
 stream's current speed times `lerp(range, place)`, integrated into its own travel, on top of its calibration carry
-(chains 5/9 with a 0.7-1.3 per-chain rate, snow 8/9, specks .30). `[1, 1]` is byte-identical to the shared travel, and
+(chains 5/9 with a 0.7-1.3 per-chain rate, snow 8/9, specks .30). `[1, 1]` is exactly the shared travel, and
 narrowing a range changes speed only, so no layer can vanish. The drift log carries each layer's transport
 (`STEP_FLOATS` 32). The reaction itself is off limits beyond these ends. A stored Stream Speed pair is admitted
-unchanged and a single number as equal ends; `tools/visualizer_preset_repair.py --repair-all` fills the two new keys.
+unchanged and a single number as equal ends.
 
 ## 1.3 Framed viewport
 
@@ -77,11 +77,10 @@ half-width is fixed at 2.1 and terrain, events, celestials and the camera floor 
 Arrange send those extents; uniform card scaling leaves the aperture. `item_pixel_rect` snaps a corner only within its
 own binary32 uncertainty, so an integer card is not rounded outward by a pixel.
 
-Off-axis spheres stretch in a wide rectilinear view (measured 1.17 to 1.31, as the pinhole predicts) with equal focal
-scales: that is the camera, not aspect stretching. Refused: a stereographic image, warping the picture, moving the
-camera or remapping actors to hide it. Perspective is the only projection (a parallel-ray chooser was built and removed
-with Orthographic). A camera choice belongs in the typed mode spec, and a dynamic shader branch changes sparse glints:
-fold the selected branch at build time.
+Off-axis spheres stretch in a wide rectilinear view (by up to a third, as the pinhole predicts) with equal focal scales:
+that is the camera, not aspect stretching. Refused: a stereographic image, warping the picture, moving the camera or
+remapping actors to hide it. Perspective is the only projection. A camera choice belongs in the typed mode spec, and a
+dynamic shader branch changes sparse glints: fold the selected branch at build time.
 
 **Proof:** freeze one recorded snapshot, pose, seed and world; vary 16:9, 1:1, 9:16, 32:9, 4:1, 1:4, width, height,
 area and DPR one at a time, on real offscreen pictures.
@@ -89,7 +88,8 @@ area and DPR one at a time, on real offscreen pictures.
 ## 1.5 Light rays
 
 Brightness comes from explicit strength ends and **Ray Modulation**; **Ray Shimmer** is cosmetic. One rule before
-light and coverage: `strength = lerp(high, lerp(low, high, musical_drive), modulation)`.
+light and coverage (`ray_strength` in `rendering/gl_programs/extruded_bubble_scene.py`, `rays` being the simulation's
+ray driver): `strength = lerp(high, lerp(low, high, rays), modulation)`.
 
 | Strength range, modulation | Meaning |
 | --- | --- |

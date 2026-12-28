@@ -5,9 +5,8 @@
 ## Summary
 
 The temporary checklist of what remained after the 13 Nov audit merged and the Linux credential port landed. It holds a
-C++ item for the next native build round and the open credential leftovers (fixed temp paths for Steam and OAuth writes,
-plain:: bytes from load_encrypted, a wrong popup after a cancelled IMAP save, Sign Out racing an in-flight save, stray
-temp siblings). Linux is best effort.
+C++ item for the next native build round and the open credential leftovers (a wrong popup after a cancelled IMAP save,
+Sign Out racing an in-flight save, stray temp siblings). Linux is best effort.
 
 ## Index
 
@@ -36,11 +35,6 @@ temp siblings). Linux is best effort.
 - Contracts: `core/gmail/imap_credentials.py`, `core/windows/dpapi.py` and
   `Docs/Architecture/Persisted_Input_Compatibility.md`.
 
-- [ ] Windows credential publication: Steam credentials and the direct OAuth token write still use a fixed
-  `.tmp` path. Move both to the IMAP save's temp-sibling-and-replace commit point. Independent
-  audit (persistence).
-- [ ] `load_encrypted` in `core/windows/dpapi.py` still returns `plain::` bytes to its other callers. List the
-  callers; refuse where no legacy reader needs them.
 - [ ] Settings shows the login-failure popup after a cancelled IMAP save. No popup for a cancel.
 - [ ] Sign Out that fails on a busy lock while a save is in flight: the save then publishes. Sign Out must win
   (retry inside the bounded wait, or mark the save revoked before taking the lock).

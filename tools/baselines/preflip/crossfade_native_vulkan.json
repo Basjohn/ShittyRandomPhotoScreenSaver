@@ -66,17 +66,17 @@
      },
      {
       "pid": 11268,
-      "name": "cam_helper.exe",
+      "name": "another program",
       "cpu_core_pct": 11.1
      },
      {
       "pid": 18708,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 11.1
      },
      {
       "pid": 17240,
-      "name": "Spotify.exe",
+      "name": "another program",
       "cpu_core_pct": 5.5
      },
      {
@@ -88,7 +88,7 @@
     "other_processes_gpu": [
      {
       "pid": 14656,
-      "name": "NZXT CAM.exe",
+      "name": "another program",
       "gpu_pct": 0.04
      },
      {
@@ -98,7 +98,7 @@
      },
      {
       "pid": 3580,
-      "name": "claude.exe",
+      "name": "another program",
       "gpu_pct": 0.01
      }
     ],

@@ -5,8 +5,9 @@ proofs live here too. A new mode, effect or primitive: [How a new mode is
 built](#how-a-new-mode-is-built-n29-decision-d12-in-native_core_p3_decisionsmd) and the [port
 playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
 
-- `CMakeLists.txt`, `build.cmd`: the build. Compiled only by `.github/workflows/native-module.yml` on GitHub (its
-  default source); never on this machine. `build.cmd` is the workflow's one CMake invocation.
+- `CMakeLists.txt`, `build.cmd`: the build. Compiled only on GitHub, never on this machine: Windows by
+  `.github/workflows/native-module.yml` through `build.cmd`, Linux by `native-module-linux.yml` through
+  `build_linux.py`, each the one CMake invocation of its workflow.
 - `src/`: the C++ module. `abi.h` holds the ABI that `rendering/native/loader.py` speaks (`EXPECTED_ABI`).
   - `host_adapter.*`: the host adapter (D5.1): the Qt Quick window host and the hidden host (a render control on the
     core's own render thread) behind one interface. The hidden host's OpenGL fallback window is made on the GUI
@@ -39,13 +40,12 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
   - `surfaces.*`: the composite's target (owned by its node, on the render thread) and the per-window registry the
     frame driver records from; a surface records only when its content changed (nothing at rest).
   - `gpu_timer.*` (N2.6, D8 plus 2): the per-pass GPU timer in the frame driver: each pass bracketed whole, outside any
-    render pass (a harness may ask for a run's parts, which are bracketed inside it: `time_scene_run_parts`, on Vulkan
-    since ABI 95), through `beginExternal` (raw timestamps on Vulkan, `GL_TIME_ELAPSED` on OpenGL), QRhi's whole-frame
-    figure where the host's QRhi has timestamps (the only figure on D3D11 and D3D12); results read latched, never waited
-    for (on Vulkan once QRhi has waited for the frame's fence: before, a query may answer with its round before). Off,
-    the driver holds no timer and no query object. `rendering/native/gpu_timing.py` writes the figures into the frame
-    trace.
-  - `mesh_shader_pass.*` (N6.7, ABI 86 and 95; [what a pass may ask
+    render pass (a harness may ask for a run's parts, which are bracketed inside it: `time_scene_run_parts`), through
+    `beginExternal` (raw timestamps on Vulkan, `GL_TIME_ELAPSED` on OpenGL), QRhi's whole-frame figure where the host's
+    QRhi has timestamps (the only figure on D3D11 and D3D12); results read latched, never waited for (on Vulkan once
+    QRhi has waited for the frame's fence: before, a query may answer with its round before). Off, the driver holds no
+    timer and no query object. `rendering/native/gpu_timing.py` writes the figures into the frame trace.
+  - `mesh_shader_pass.*` (N6.7; [what a pass may ask
     for](../../Docs/Tasks/Design/N6_7_Mesh.md#what-a-mesh-pass-may-ask-for)): a pass drawn by task and mesh stages on
     Vulkan. It reads their SPIR-V for what they use and hand over, makes the pipeline in the ordinary one's place, makes
     ready what they read before the run, and records the raw draw. Where the device has mesh shaders nothing of QRhi's
@@ -105,18 +105,17 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     goes (`SettingPlaces`). While names, shapes and program stay, `composite_mode_numbers` sends the numbers alone and
     only copies them; `NativeMode.settings` chooses by itself. `LatchKey` counts a change of the settings only when a
     build reads it.
-  - `stream_source.*` (N2.9 round 2): what every mode item shares. `StreamSource`: the bound stream (bind, retire,
-    the render-thread retire job, the accept edge with the admission rule, the state report) under `SpectrumSource` and
+  - `stream_source.*` (N2.9): what every mode item shares. `StreamSource`: the bound stream (bind, retire, the
+    render-thread retire job, the accept edge with the admission rule, the state report) under `SpectrumSource` and
     `ModeSource`. `ContentLatch`: a content whose pipelines fail to build fails closed for the same key (recorded once,
-    nothing created again) and is tried again when the key changes (the QRhi, the target's generation, the program,
-    the settings and the stream; not the card, which no pipeline reads), three times after a run of held records
-    (round 2, L4), and then once a minute. A target the content never wrote is cleared to transparent by the surface
-    (never undefined texels);
-    a frame it did draw stays through a failure, for the route's fade (round 2, M4). A refused frame (a value with no
-    defined conversion) never blanks the card: the last drawn frame stays and the refusal is counted with its reason.
-    An unbound stream keeps its last frame for the fade; a new stream clears it (round 2, L3). The status
-    (`composite_content_status`: draws, failures, the run of refused frames, failing) is the route's failure edge
-    (M4, M5); the reader's state is copied, never built as JSON, on the render thread (L2).
+    nothing created again) and is tried again when the key changes (the QRhi, the target's generation, the program, the
+    settings and the stream; not the card, which no pipeline reads), three times after a run of held records, and then
+    once a minute. A target the content never wrote is cleared to transparent by the surface (never undefined texels); a
+    frame it did draw stays through a failure, for the route's fade. A refused frame (a value with no defined
+    conversion) never blanks the card: the last drawn frame stays and the refusal is counted with its reason. An unbound
+    stream keeps its last frame for the fade; a new stream clears it. The status (`composite_content_status`: draws,
+    failures, the run of refused frames, failing) is the route's failure edge (M4, M5); the reader's state is copied,
+    never built as JSON, on the render thread (L2).
   - The product modes on it: Spline Curve (`devcurve`, N5.1; its record
     `core/visualizer_engine/devcurve_native_schema.py`, its settings `devcurve_settings_values`), drawn through the
     Visualizer's route (`native_route.py` `GENERIC_MODE_SETTINGS`: one generic item per Visualizer item, its program
@@ -125,10 +124,10 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
   - Python faces: `rendering/native/mode.py` (`NativeMode`), `rendering/native/spectrum.py`; a composite item hides
     and shows by a fade (`fade_ms`) and reports its window's framebuffer from Qt's own swapchain or redirect target
     (`window_pixels`), as its own synchronisation read it on the render thread: nothing before it, nothing while the
-    window has been resized since (round 2, L1 and M3; the route waits on the window's `afterSynchronizing`).
+    window has been resized since (the route waits on the window's `afterSynchronizing`).
   - `vulkan_context.*`: D6, the process's Vulkan instance and one device per window, given to Qt Quick; since N3.8 the
-    device's second queue of Qt's graphics family and its job service, stopped first by the device's destruction. ABI
-    88: in the product (`vulkan_keep_window_devices`, called by `rendering/quick/bootstrap.py`) a closed window's device
+    device's second queue of Qt's graphics family and its job service, stopped first by the device's destruction.
+    In the product (`vulkan_keep_window_devices`, called by `rendering/quick/bootstrap.py`) a closed window's device
     rests for the next window with its job thread, shader cache and NGX: the driver compiles on in the background and
     `vkDestroyDevice` waits for it, seconds on the GUI thread. A lost device, or one whose service failed, is destroyed
     as before; one still uploading is passed over (the window gets a new one), one whose prime threads compile is taken
@@ -145,7 +144,7 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     the job queue made at the first job, parked on a wait condition at rest; upload jobs that own their pixels; the
     ticket latch (published by compare-and-set, then a queued frame request to the item); cancellation; outputs released
     by the job thread once Qt's frames that sampled them completed (`surfaces.*`' window retire list, stamped with frame
-    edges); teardown abandoning the job in flight. ABI 88: pipelines compile on up to three prime threads beside it,
+    edges); teardown abandoning the job in flight. Pipelines compile on up to three prime threads beside it,
     each with a QRhi and queue of its own on which nothing is submitted (D9, "point 2 (b)", its order). A card with one
     graphics queue gets them on another family's queues, without the job thread (uploads stay in the frame). A scripted
     backend runs all of it GPU-free (`job_service_self_test`).
@@ -155,20 +154,34 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     and Tool flags, so `useQtQuickPipelineCacheFile` names it as the save and load file on every hosted window's
     configuration, R-268): each QRhi of the job service (created with `EnablePipelineCacheDataSave`) has a file of its
     own, loads it at its creation and saves it when its window closes and at its orderly teardown, only when it compiled
-    something new and never after a loss (ABI 88; 32 MB each at most, a larger one is dropped); Qt's header checks (the
+    something new and never after a loss (32 MB each at most, a larger one is dropped); Qt's header checks (the
     core's ABI, the backend, driver version, vendor, device, pipeline cache UUID) plus the payload's size and MD5, a
     mismatch a silent recompile; written through `QSaveFile` (a temporary file renamed over the old), some writer
     winning (a rename that loses to another window's reader keeps the earlier whole file and is a reported skip, not an
     error). A raw `VkPipelineCache` gets its own section when the first raw pipeline exists. `pipeline_cache_self_test`
     is its GPU-free proof (`tests/test_native_core_pipeline_cache.py`).
-  - `pipeline_recipe.*`, `pipeline_door.*` (ABI 92): a pipeline as data, with a key that is the same in every process,
-    and the one door that makes and creates every pipeline of the core (a test over the source holds it). The door notes
-    each recipe once, who asked, how long the driver took and which label draws with it, counts the creates in flight,
-    and puts a harness's salt into the code. `pipeline_prime.*` makes twins of recipes ahead of the window, a content's
-    (ABI 59) or a list's; `pipeline_prepare.*` does it in a process with nothing but a device. A list's recipe comes
-    with its key and is judged by the code of its shaders, and it compiles where no file of ours is kept (ABI 93).
-    Python: `rendering/native/pipelines.py`.
-  - `core_shader_files.h` (ABI 92): the table of the core's own shaders, which are in no pack, written by the build.
+  - `pipeline_recipe.*`, `pipeline_door.*`: a pipeline as data, with a key that is the same in every process, and the
+    one door that makes and creates every pipeline of the core (a test over the source holds it). The door notes each
+    recipe once, who asked, how long the driver took and which label draws with it, counts the creates in flight, and
+    puts a harness's salt into the code. `pipeline_prime.*` makes twins of recipes ahead of the window, a content's or a
+    list's; `pipeline_prepare.*` does it in a process with nothing but a device. A list's recipe comes with its key and
+    is judged by the code of its shaders, and it compiles where no file of ours is kept. Python:
+    `rendering/native/pipelines.py`.
+  - `core_shader_files.h`: the table of the core's own shaders, which are in no pack, written by the build.
+  - `field_recipe.*`: a transition's fields as item textures made from a recipe (compute packs, blocks, a flat list of
+    dispatches), by the job service off the frame, in the frame where it cannot.
+  - `geometry_arena.*` (D3): Extruded Bubble's drift geometry once per key, in a mapping of its own beside the frame
+    stream; the reader uploads a key it first sees and never reads its bank again.
+  - `mip_chain.*`: the box kernel that makes every level chain a sampler reads, scene targets' and item textures', one
+    compute pass a level; never `generateMips`, whose odd levels are the driver's, but for the defocus layer (D17).
+    `cube_prefilter.*`: the scene probe's cube chain, by a shader of ours too.
+  - `upscalers.*`, `scene_upscale.*`, with `ngx_bridge/` (NVIDIA's NGX behind plain C, so that the core imports no C++
+    runtime of its own) and `ffx_loader/` (AMD's loader, built from source on Linux only): DLSS and FSR, what a device
+    offers and the step a program declares. Their page: [DLSS and FSR](../../Docs/Guides/Upscalers_DLSS_FSR.md).
+  - `gl_warm.*`: links a mode's OpenGL programs on a thread of its own, so that the first record does not.
+    `gl_sampler_state.*`: the one way pipelines and resources are bound, round a fault of Qt's OpenGL backend with
+    multisampled textures.
+  - `phase_stamps.*`: the render thread's phases stamped in C++ for a frame trace, before any Python slot runs.
   - `item_notifier.*` (N3.8): how the render and job threads reach an item on the GUI thread (a queued `update()`, the
     owner's lost-texture edge) without ever touching a deleted item.
   - `backdrop.*` (N5.7b, D7 points 2 to 6 "As built (N5.7b)"): the card-material backdrop pyramid, its owner
@@ -198,7 +211,7 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     `shaders/storage_clear.comp`, an image by one upload of zeros), a resized buffer keeping its prefix through the copy
     kernel `shaders/storage_copy.comp` (QRhi has neither a buffer clear nor a buffer copy), kept across pipeline
     rebuilds and programs that declare them the same way; each compute entry recorded as its own QRhi compute pass only
-    when its trigger has new work (`frame`, or a record `u32` field: its value changed, or, ABI 64, an item texture one
+    when its trigger has new work (`frame`, or a record `u32` field: its value changed, or an item texture one
     of the field's entries samples did, since an upload lands records after the one that named it), `u_srpss_compute`
     telling the shader (trigger, last trigger, fresh, dispatches); every barrier QRhi's, from each binding's declared
     access, checked against the pack's qualifiers. The harness readback and controls (`compute_control`). Counted in
@@ -227,89 +240,16 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
   and embedded in the module; the workflow's staging requires one `.qsb` per source. `srpss_conventions.glsl` is the
   production conventions include (`rendering/gl_programs/conventions.py`), spliced in at `//@srpss_conventions` by
   `cmake/compose_shader.cmake` before the bake.
-- `python/import_check.py`: the GPU-free check the workflow runs after the compile, through `rendering.native`.
-- `python/frozen_probe.py`: N2.1's frozen probe entry, loading the module the way the frozen product will (the
-  actual product executables are probed by `tools/windows_product_native_probe.py`).
-- `python/host_check.py`: N2.2's proof (hosts, frame driver, probe, lifecycle, validation; `probe_analysis.py`,
-  `vk_validation.py`). `Docs/Reference/Harness_Index.md` has the command.
-- `python/composite_check.py`: N2.4's proof (texels one to one, plan 1C.4's clip contract on the native item in every
-  display style, overflow held to the display rect, the window round, validation; `composite_analysis.py` and
-  `tools/card_clip_contract.py`, the contract's one reading).
-- `python/packet_reader_check.py`: N2.3's proof (bit-for-bit parity with the reference decoder on the shipped clip,
-  the adversarial table with each case's negative controls, the in-place race, D1 and D2; GPU-free).
-- `python/spectrum_check.py`: the native Spectrum item's contract on the product route's records (D1's close during copy
-  among it); its blocks and pixels are judged by the stored baselines.
-- `python/generic_mode_check.py`: N2.9's proof on the harness-only mode `python/probe_rings/` (blocks from the three
-  sources against an independent packer with every refusal, the product's Oscilloscope and Spline Curve packs admitted
-  and Bubble refused for its samplers alone, the reader by the runtime schema, the draw on OpenGL and Vulkan at dpr 1
-  and 1.5 with shader, spec and simulation changes and no rebuild, a refused frame keeping the card, the content
-  latch, the fade, nothing at rest, GPU time per pass, the framebuffer at 2560x1440 at 150 %; round 2: the item's
-  v_uv at an odd origin in four rotations at dpr 1.5, the surface's clear of an unwritten target, a failing program
-  keeping the frame, a run of refusals, an unbind keeping the frame, the fade's pixels).
-- `python/devcurve_check.py`: N5.1's proof of Spline Curve (`devcurve`), the first product mode on the generic mode
-  content (the item's contract with nothing at rest and no Python thread state on the render thread; Settings and record
-  changes on the same program; blocks and pixels judged by the stored baselines). Other modes' harnesses
-  (`bubble_check.py`) load it and replace the mode's pieces (`use_mode`).
-- `python/fullscreen_pass_check.py`: N4.a's proof of the fullscreen pass and image sampling (Crossfade's and Burn's own
-  fragments between two real photos against the reference stage's GL host (`tools/gl_reference/`, or its cached frames)
-  at nine progress values, Vulkan against native OpenGL, the seven transitions' and Bubble's packs bound and unbound,
-  every sampler refusal, the textures' lifetime, the pass's GPU time at 2560x1440, nothing at rest).
-- `python/job_service_check.py`: N3.8's proof of the job service (real 4K photos swapped while drawing in the hidden
-  host; the job route against the in-frame control on Vulkan, frames identical, the hand-over keeping the previous
-  photo, the render thread's cost per image change both ways, a superseded image cancelled, nothing at rest, the lost
-  edge, teardown with jobs in flight, the job thread's probe, validation).
-- `python/pipeline_door_check.py`: ABI 92's proof on a driver (`src/pipeline_door.h`, `pipeline_recipe.h`,
-  `pipeline_prepare.h`), with shaders it has never seen: a mesh pass's pipeline made ahead of the frame, a list compiled
-  by a running window and by a process with nothing but a device, and the next window that finds them compiled.
-- `python/background_layer_check.py`: N5.7a's proof of the display's background layer (the photo drawn as a still by
-  the fullscreen pass, through the product's route `rendering/quick/render/native_background.py`: OpenGL native equal to
-  the Python presenter's frames on real photos at dpr 1 and 1.5 under the overscan placement, Vulkan within 1 level,
-  photo changes through jobs with no pass at the hand-over, nothing at rest, the cost at rest against the protected
-  retained-background path, the lost edge and teardown in flight) and of the N3.8 audit's M1 and M2 on a real render.
-- `python/backdrop_pyramid_check.py`: N5.7b's proof of the backdrop pyramid (every level against the Python pyramid on
-  OpenGL and Vulkan against OpenGL, on a dark and a bright photo at the overscan and the product's R-63 placement; each
-  material's card stills against today's; the build's GPU time against D7's budgets at 2560x1440 and 4K; nothing at
-  rest, one build per photo or dimming change, demand 0 building nothing; the owner's route; teardown).
-- `python/scene_target_check.py`: N3.1's proof of the scene targets on the harness scene `python/scene_targets/` (the
-  targets' readbacks against the reference stage driving the same fragments, rule (a), and Vulkan against OpenGL, rule
-  (b); the captured depth and the depth loaded across the capture split; the second attachment and its clear; MSAA with
-  the clamp; nothing at rest; the resize drag across bucket boundaries both ways; retirement; cost and the thread probe;
-  `--rounds prime_control` on Vulkan alone: rule C for depth's negative control under synchronisation validation).
-  `NativeMode.target_pixels()` returns every readable attachment/mip with its `level`, allocation `size` and nominal
-  `content`. At nonzero mips, content is the base normalized rectangle projected outward to that level, bottom anchored
-  and in bounds; filtering may blend across that nominal boundary. Readback callback storage is allocated once before
-  enqueueing, retained by the existing shared readback lifetime, and never moved while pending.
-- `python/mesh_buffer_check.py`: N3.2's proof on the harness scenes `python/mesh_buffers/` (a box mesh instanced over
-  storage records with depth and the per-record front face, a static instance stream, sprites as instanced quads from a
-  per-record instance stream, a vertex-pulled strip with blend MAX, 900 streaks over the built-in quad; rule (a) against
-  the reference stage and rule (b) at dpr 1 and 1.5 within the tie budget; the sprites against `gl_PointSize`; the
-  batched forms, sixteen passes and the indirect draw equal; firstInstance's control; nothing at rest; no allocation
-  over a steady minute; retirement; validation; cost; `--rounds retarget`: fresh geometry, retained tails,
-  compatible-layout allocation/generation guards, lost/recreated meshes and compute mesh/texture rebinding through the
-  same child and validation owner (`mesh_retarget_check.py`, no separate CLI); `--rounds stream_ring`: QRhi's routes
-  against the pair's floor, D15 point 7). Optional `--rounds uniform_vectors` proves exact full-range uvec2/3/4 record
-  uploads, actual last-component mutations and restoration using the existing readback/retirement owners
-  (`uniform_vector_check.py`, no separate CLI).
-- `python/compute_pass_check.py`: N3.3's proof on the harness scenes `python/compute_passes/` (Waveform's field, floor
-  give chain and fog volume shapes, the drift's stateful buffer, the product's compacted population with its indirect
-  draw, a write-after-read pair): every storage resource read back, rule (a) against the reference stage's compute calls
-  and rule (b), exact; the qualifiers and their admission refusals; the triggers (no dispatch for a card, settings or
-  readback re-record; the state against a CPU reference; the fresh dispatch and the lost edge of a node made again);
-  copy and clear; nothing at rest; no object in steady records; retirement; a storage that cannot be made fails once,
-  not once a record; synchronisation validation over consecutive records with the two controls' hazards in their own
-  phases; cost against the Python path).
-- `python/post_stage_check.py`: N3.4's proof on the harness scenes `python/post_stages/` (Extruded Bubble's shape:
-  opaque with emission, a capture, three transparent discs, the resolve, a near layer and its defocus, bloom, the HDR
-  composite; the Oscilloscope's: MAX blends and glow; an opaque scene with glow; a one-attachment owner for the sorted
-  fallback): rule (a) against the reference stage (`SceneTarget`, `BloomChain`, `DefocusLayer`) under the shared pixel
-  tolerance and rule (b), the defocus layer's every mip level; the analytic checks (inverted coverage, two draw orders,
-  light past 1, no glow without emission, the per-sample resolve and its first-sample control); the gate's fallbacks by
-  control and the defocus read level's cap; nothing at rest; a steady minute; retirement; synchronisation validation
-  with each control in its own phase; cost against the Python stages; `--rounds defocus_cost python_defocus_cost`: the
-  defocus step's cost split; `--rounds showcase`: the primitive's WebP).
-- `python/timer_check.py`: N2.6's proof (off is free by count, a known-cost pass scaled N times and its empty-bracket
-  control, QRhi's frame figure, latched reads in a real window with the waiting read as control, the frame trace and
-  its report, the two forms against each other, validation; `timer_analysis.py`).
+- `python/`: one check a subsystem, each a script of its own that draws on the hidden host and judges readbacks, plus
+  the libraries they share. Which one proves what is the [Harness Index,
+  13](../../Docs/Reference/Harness_Index.md#13-native-core-checks); a check's own claims, rounds and controls are its
+  first lines. Other modes' harnesses (`bubble_check.py`, `oscilloscope_check.py`, `waveform_check.py`) load
+  `devcurve_check.py` and replace the mode's pieces (`use_mode`). `probe_rings/`, `scene_targets/`, `mesh_buffers/`,
+  `compute_passes/`, `post_stages/` are harness scenes, never registered.
+- `NativeMode.target_pixels()` (a harness's readback) returns every readable attachment and mip with its `level`,
+  allocation `size` and nominal `content`: at a mip above 0 the base rectangle projected outward to that level, bottom
+  anchored and in bounds; filtering may blend across that boundary. The callback's storage is allocated once before the
+  readback is queued and never moved while it is pending.
 
 ## How a new mode is built (N2.9; decision D12 in `Native_Core_P3_Decisions.md`)
 
@@ -363,9 +303,9 @@ worked example (harness-only); a product mode does the same in the product's pla
    `NativeMode.mesh(name, vertices, RecordLayout, instances=, instance_layout=)`; streams (`ModeStream`) from the
    record's `f32` fields (the std430 bytes, verbatim). Only a storage stream keeps the bytes past its used length from
    an earlier record; an instance stream is drawn exactly its used records (its pass's instance count is the stream's
-   used records, and any other count refuses the draw: checkpoint audit 4, H2). Every vertex, instance, indirect command
+   used records, and any other count refuses the draw). Every vertex, instance, indirect command
    and batch count is checked at the record against the buffer it reads, and a count past it refuses that pass's draw
-   with its reason; a record's indirect commands are uploaded with their `firstInstance` written as 0 (audit 4, M1). The
+   with its reason; a record's indirect commands are uploaded with their `firstInstance` written as 0. The
    block's `uMatrix` is item pixels to the drawn target's clip space, corrected once;
    `srpssVertexIndex`/`srpssInstanceIndex` read the same numbers on both backends (`firstInstance` is always 0). Sprites
    are instanced quads (`//@srpss_geometry` after `//@srpss_conventions`: `srpssSpriteCorner`, `srpssSpriteClip`,
@@ -465,7 +405,7 @@ How a texture's lifetime runs (`ModeSource` holds the item's textures, `ModeCont
    `textures_lost` keeps the list), the item draws nothing, and its owner sends the images again. The product owner of
    a texture (N5.7a's presenter, N5.2a's transitions) keeps its pixels for that. A replaced or removed job output goes
    to the window's retire list and back to its job thread once Qt's frames that sampled it completed; the list asks its
-   window for those frames itself (audit N38 M2), and the window's frame edges are counted once per frame whatever
+   window for those frames itself, and the window's frame edges are counted once per frame whatever
    number of drivers sees it (M1). The destruction barrier waits for work in flight only
    (`NativeCore.pending_native_work`, `IN_FLIGHT_WORK`, M3): what live items hold is proved released by each item's own
    destruction.

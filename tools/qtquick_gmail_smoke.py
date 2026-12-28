@@ -1,4 +1,4 @@
-"""Render retained Gmail states through a real Quick window."""
+"""Render retained Gmail states on the native core's hidden host."""
 
 from __future__ import annotations
 

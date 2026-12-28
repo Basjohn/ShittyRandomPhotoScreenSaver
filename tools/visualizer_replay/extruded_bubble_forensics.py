@@ -1,4 +1,4 @@
-"""Bounded, tool-only production replay observations and paired GPU interventions.
+"""Bounded, tool-only production replay observations, on the processor alone.
 
 Never writes Settings/presets or installs product instrumentation. Recorded post-DSP
 bands are immutable: technical sensitivity/floor overrides cannot reanalyse them.

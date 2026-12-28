@@ -66,7 +66,13 @@ below.
   writes it; the mode's pixel keys are taken anew with it. And eight comments that name pages which have moved.
   `native/core/src/abi.h`, notes 82 (`Vulkan_Waste_Audit.md`) and 89 to 93 (`NativeCoreOneBuild.md`): both lie in
   `Docs/Historical_Work/` now. `scene_upscale.h` ("Steps 3," is "What the core's step does") and `upscalers.h` ("stage
-  2" is gone from that page). A comment there changes the module's identity, so it waits for a build that is due anyway.
+  2" is gone from that page). Line 1 of `pipeline_door.h`, `pipeline_prepare.h` and `pipeline_recipe.h` names the task
+  sheet, and means `Docs/Architecture/Shader_Preparation.md`. A comment there changes the module's identity, so it waits
+  for a build that is due anyway.
+- [ ] **7. Harness code in the drawing core's product module,** about 2,700 lines and 40 entries that no product path
+  reaches ([finding 13](../Audits/Code_Audit_Native_Core_2026-12-24.md)). First step, with a build that is due anyway:
+  they move into files of their own. Whether the frozen build leaves them out is weighed then, for what ships would no
+  longer be the very file the checks ran.
 
 ## When a part is done
 

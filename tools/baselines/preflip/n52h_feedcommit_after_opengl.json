@@ -53,7 +53,7 @@
      },
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "cpu_core_pct": 126.3
      },
      {
@@ -68,19 +68,19 @@
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.3
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "gpu_pct": 59.4
      },
      {
       "pid": 21512,
-      "name": "Spotify.exe",
+      "name": "another program",
       "gpu_pct": 1.27
      },
      {
@@ -209,7 +209,7 @@
      },
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "cpu_core_pct": 126.3
      },
      {
@@ -224,19 +224,19 @@
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.3
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "gpu_pct": 59.4
      },
      {
       "pid": 21512,
-      "name": "Spotify.exe",
+      "name": "another program",
       "gpu_pct": 1.27
      },
      {
@@ -365,7 +365,7 @@
      },
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "cpu_core_pct": 126.3
      },
      {
@@ -380,19 +380,19 @@
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.3
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "gpu_pct": 59.4
      },
      {
       "pid": 21512,
-      "name": "Spotify.exe",
+      "name": "another program",
       "gpu_pct": 1.27
      },
      {
@@ -521,7 +521,7 @@
      },
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "cpu_core_pct": 126.3
      },
      {
@@ -536,19 +536,19 @@
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.3
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "gpu_pct": 59.4
      },
      {
       "pid": 21512,
-      "name": "Spotify.exe",
+      "name": "another program",
       "gpu_pct": 1.27
      },
      {
@@ -677,7 +677,7 @@
      },
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "cpu_core_pct": 126.3
      },
      {
@@ -692,19 +692,19 @@
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.3
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "gpu_pct": 59.4
      },
      {
       "pid": 21512,
-      "name": "Spotify.exe",
+      "name": "another program",
       "gpu_pct": 1.27
      },
      {
@@ -833,7 +833,7 @@
      },
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "cpu_core_pct": 126.3
      },
      {
@@ -848,19 +848,19 @@
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.3
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "gpu_pct": 59.4
      },
      {
       "pid": 21512,
-      "name": "Spotify.exe",
+      "name": "another program",
       "gpu_pct": 1.27
      },
      {
@@ -989,7 +989,7 @@
      },
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "cpu_core_pct": 126.3
      },
      {
@@ -1004,19 +1004,19 @@
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.3
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "gpu_pct": 59.4
      },
      {
       "pid": 21512,
-      "name": "Spotify.exe",
+      "name": "another program",
       "gpu_pct": 1.27
      },
      {
@@ -1145,7 +1145,7 @@
      },
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "cpu_core_pct": 126.3
      },
      {
@@ -1160,19 +1160,19 @@
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.3
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "gpu_pct": 59.4
      },
      {
       "pid": 21512,
-      "name": "Spotify.exe",
+      "name": "another program",
       "gpu_pct": 1.27
      },
      {
@@ -1301,7 +1301,7 @@
      },
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "cpu_core_pct": 126.3
      },
      {
@@ -1316,19 +1316,19 @@
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.3
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "gpu_pct": 59.4
      },
      {
       "pid": 21512,
-      "name": "Spotify.exe",
+      "name": "another program",
       "gpu_pct": 1.27
      },
      {
@@ -1457,7 +1457,7 @@
      },
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "cpu_core_pct": 126.3
      },
      {
@@ -1472,19 +1472,19 @@
      },
      {
       "pid": 35360,
-      "name": "firefox.exe",
+      "name": "another program",
       "cpu_core_pct": 8.3
      }
     ],
     "other_processes_gpu": [
      {
       "pid": 40688,
-      "name": "enshrouded.exe",
+      "name": "another program",
       "gpu_pct": 59.4
      },
      {
       "pid": 21512,
-      "name": "Spotify.exe",
+      "name": "another program",
       "gpu_pct": 1.27
      },
      {

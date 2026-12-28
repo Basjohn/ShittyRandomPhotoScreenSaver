@@ -483,7 +483,7 @@ one shader set is never compiled twice at once; a queued or priming unit keeps t
 device with one graphics queue (most AMD and Intel) gets prime threads on other queue families and no job thread; with
 one queue in all it compiles in the frame (`stage_control("device_with_one_graphics_queue")` shows it). Every core
 pipeline goes through `pipeline_door.h` as a recipe of bytes with a key stable across processes
-([Shader preparation](../Tasks/Design/Shader_Preparation.md#what-the-core-gives)). OpenGL keeps its program binary
+([Shader preparation](../Architecture/Shader_Preparation.md#what-the-core-gives)). OpenGL keeps its program binary
 cache.
 
 Measured (RTX 4090): the 4K edge field in frame made every job frame late; as a job none, its latency median 20 to
@@ -614,11 +614,11 @@ comparisons differ by backend. Transition shaders are baked into `rendering/quic
 
 ## D14. Scene targets
 
-1. **Targets are data**: a name, a size (surface pixels or explicit), up to 4 colour attachments (RGBA8, RGBA16F,
-   R16F, R32F), a depth (none or D32F), a sample count. A pass names its target, per-attachment mask and blend, depth
-   test and write, and outputs. A sampler binds `<target>.<attachment>`. One target is one QRhi render target. At most
-   16 passes a program. An explicit size changes without a new program (`composite_mode_target_size`). Blend
-   `additive` is ONE, ONE on every channel; `add` weighs by source alpha.
+1. **Targets are data**: a name, a size (surface pixels or explicit), up to 4 colour attachments (RGBA8, RGBA16F, R16F,
+   R32F), a depth (none or D32F), a sample count. A pass names its target, per-attachment mask and blend, depth test and
+   write, and outputs. A sampler binds `<target>.<attachment>`. One target is one QRhi render target. At most 128 passes
+   a program (`rendering/native/mode.py`, `MAX_PASSES`). An explicit size changes without a new program
+   (`composite_mode_target_size`). Blend `additive` is ONE, ONE on every channel; `add` weighs by source alpha.
 2. **Allocation** (content scope, choice B) in 64 px buckets: grows at once, shrinks only when the need falls two
    buckets below, per axis, decided at size edges only (never a timer). The content sits at image rows [H-h, H),
    columns [0, w). `contentViewport` (`scene_targets.h`) turns it into viewport and scissor; content draws are
