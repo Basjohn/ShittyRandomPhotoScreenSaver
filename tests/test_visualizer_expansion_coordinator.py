@@ -657,8 +657,6 @@ def _arranged(rects, *, on: int, accept: bool = True, mode: str = CAPABLE, reque
         return accept
     manager._quick_custom_layout_owner = SimpleNamespace(is_active=False, transfer_visualizer_presentation_to=move)
     manager.context_menus.refresh_all = lambda: None
-    manager.settings_manager = SimpleNamespace(set=lambda key, value: None, save=lambda: None,
-                                               get=lambda key, default=None: None)   # the snapshot keeps the intent
     manager.expanded_view.visualizer_ready()
     return manager, owner, units, moves
 
@@ -879,7 +877,7 @@ def test_after_retire_nothing_is_called():
 
 def _manager(mode: str, *, requested: bool):
     """A display manager with its real expanded view and overlays, over one stand-in display."""
-    from tests._display_manager_doubles import bare_display_manager
+    from tests._display_manager_doubles import WidgetsStore, bare_display_manager
 
     owner = _Owner(mode)
     unit = _unit()
@@ -896,7 +894,7 @@ def _manager(mode: str, *, requested: bool):
     section = {"mode": mode, "expanded_display_requested": requested}
     manager = bare_display_manager(
         visualizer=owner, visualizer_on=unit, displays=[unit],
-        shown_widgets={"spotify_visualizer": section},
+        settings_manager=WidgetsStore({"spotify_visualizer": section}),
         _quick_custom_layout_owner=SimpleNamespace(is_active=False), overlay_publications=overlays)
     # The stand-in displays count as Quick ones (the manager's own filter asks for the real class).
     manager._live_quick_units = lambda: tuple(unit for unit in manager.displays if not unit.is_retired)
@@ -921,8 +919,8 @@ def test_a_capable_visualizer_gets_one_coordinator_at_admission(mode, requested,
     from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, build_visualizer_mode_activation
 
     manager, owner, published = _manager(mode, requested=requested)
-    manager.look.widgets["spotify_visualizer"]["mode_activation"] = build_visualizer_mode_activation(
-        VISUALIZER_MODE_IDS)
+    manager.settings_manager.set("widgets.spotify_visualizer.mode_activation",
+                                 build_visualizer_mode_activation(VISUALIZER_MODE_IDS))
     manager.expanded_view.visualizer_ready()
     coordinator = manager._expanded_display_coordinator
     assert coordinator is not None and owner.calls == calls and published[-1] == glyph
@@ -987,9 +985,8 @@ def _v_key_manager(mode: str):
         input_state=SimpleNamespace(admission_open=True, context_menu_active=False))
     manager._runtime_generation = 1
     manager.intent_writes = []
-    manager.settings_manager = SimpleNamespace(
-        set=lambda key, value: manager.intent_writes.append((key, value)), save=lambda: None,
-        get=lambda key, default=None: None)                         # sections fall back to the snapshot
+    store = manager.settings_manager.set
+    manager.settings_manager.set = lambda key, value: manager.intent_writes.append((key, value)) or store(key, value)
     manager.expanded_view.visualizer_ready()
     return manager, owner, unit
 

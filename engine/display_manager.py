@@ -16,7 +16,7 @@ from core.settings.default_contract import require_canonical_default
 from core.threading.manager import ThreadManager
 from engine.context_menus import ContextMenus
 from engine.display_connections import connect_display
-from engine.displays_look import LAYOUT_WRITE, DisplaysLook
+from engine.displays_look import LAYOUT, DisplaysLook
 from engine.displays_pause import DisplaysPause
 from engine.displays_renewal import DisplaysRenewal
 from engine.edit_state import takeover_coordinator
@@ -138,7 +138,7 @@ class DisplayManager(QObject):
             visualizer_provider=lambda: (self.visualizer_admission.visualizer, self.visualizer_admission.display),
             reload_request=self._request_custom_layout_runtime_reload,
             visualizer_unit_transfer=self.visualizer_admission.move_to,
-            before_write=lambda: self.look.hold(LAYOUT_WRITE),
+            before_write=lambda: self.look.hold(LAYOUT),
             live_config_commit=self._layout_write_is_shown,
             visualizer_leave=self.visualizer_admission.leave,
             # Fullscreen Edit (M3c): Settings waits while its draft is unsaved; the menus show it.
@@ -261,14 +261,13 @@ class DisplayManager(QObject):
 
         if self._retired:
             raise RuntimeError("cannot commit CUSTOM config into a retired manager")
-        self.look.release(LAYOUT_WRITE)
+        self.look.release(LAYOUT)
         if (shown_on := self.visualizer_admission.display) is not None:     # the Save may have closed its Media card
             self.expanded_overlays.bind_media(shown_on)
 
     def _request_custom_layout_runtime_reload(self, request_kind: str) -> None:
         """Publish one manager-identity-fenced runtime layout reload request."""
 
-        self.look.wait_for_load()
         generation = self._runtime_generation
         self.custom_layout_reload_requested.emit(
             str(request_kind),

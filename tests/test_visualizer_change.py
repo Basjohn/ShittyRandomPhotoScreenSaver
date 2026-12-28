@@ -3,15 +3,13 @@
 that no other test noticed (audit of 28 Dec 2026)."""
 from __future__ import annotations
 
-from copy import deepcopy
 from types import SimpleNamespace
 
 import pytest
 
 import engine.visualizer_change as change_module
-from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
 from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
-from tests._display_manager_doubles import bare_display_manager
+from tests._display_manager_doubles import WidgetsStore, bare_display_manager
 
 MODES = ("spectrum", "bubble", "oscilloscope")
 
@@ -31,38 +29,28 @@ class _Owner:
     request_preset_change = request_mode_change
 
 
-class _Settings:
-    """The store's seams a change uses; ``said``: in what order."""
+class _Settings(WidgetsStore):
+    """``said``: what a change stored, and in what order."""
 
     def __init__(self) -> None:
-        self.section = {"mode": "spectrum", "mode_activation": build_visualizer_mode_activation(MODES)}
+        super().__init__({"spotify_visualizer": {"mode": "spectrum",
+                                                 "mode_activation": build_visualizer_mode_activation(MODES)}})
         self.said: list = []
-        self.widgets: dict = {"spotify_visualizer": self.section}
-
-    def get(self, key, default=None):
-        if key == "widgets.spotify_visualizer":
-            return self.section
-        prefix = "widgets.spotify_visualizer."
-        return self.section.get(key[len(prefix):], default) if key.startswith(prefix) else default
-
-    def resolve_visualizer_mode_activation(self, mode):
-        return resolve_visualizer_mode_activation(dict(self.section), mode)
 
     def set(self, key, value):
         self.said.append(("set", key, value))
+        super().set(key, value)
 
     def save(self):
         self.said.append(("save",))
 
-    def get_widgets_map(self):
-        return deepcopy(self.widgets)
-
     def set_widgets_map(self, widgets, **kwargs):
         self.said.append(("widgets", kwargs))
-        self.widgets = widgets
+        super().set_widgets_map(widgets, **kwargs)
 
     def replace_visualizer_runtime_preset_state(self, config, custom):
         self.said.append(("preset", config, custom))
+        super().set("widgets.spotify_visualizer", config)
 
 
 @pytest.fixture
@@ -76,7 +64,6 @@ def rig(qt_app, monkeypatch):
     owner, settings = _Owner(), _Settings()
     manager = bare_display_manager(
         visualizer=owner, settings_manager=settings,
-        shown_widgets={"spotify_visualizer": {"mode": "spectrum"}},
         context_menus={"refresh_all": says("menus")},
         visualizer_view={"publish_admission": says("admission"), "drop_unsaved": says("view"), "finish": says("finish")},
         visualizer_edit_frame={"refresh": says("frame")}, visualizer_next_steps={"prepare": says("next")},
@@ -168,14 +155,11 @@ def _target(mode="spectrum"):
                            source_index=0, target_index=1, custom_presets_changed=False)
 
 
-def test_a_completed_preset_is_stored_and_becomes_the_held_settings(rig):
+def test_a_completed_preset_is_stored_and_the_displays_go_by_it(rig):
     target = _target()
     rig.change.preset_completed("spectrum", expected_owner=rig.owner, target=target)
     assert rig.settings.said == [("preset", target.visualizer_config, target.custom_presets)]
-    held = rig.manager.look.widgets["spotify_visualizer"]
-    assert held["mode"] == "spectrum" and list(held["bars"]) == [1, 2]
-    held["mode"] = "bubble"                                     # its own top level: the target keeps its own
-    assert target.visualizer_config["mode"] == "spectrum"
+    assert rig.manager.look.widgets["spotify_visualizer"] == target.visualizer_config
     assert rig.told == ["view", "menus", "frame", "next"]
 
 
@@ -211,8 +195,8 @@ def older(rig, monkeypatch):
     monkeypatch.setattr(registry, "get_visualizer_geometry_kind", kinds.__getitem__)
 
     def stored(*variants, mode="spectrum"):
-        rig.settings.section["mode"] = mode
-        rig.manager.look.widgets["custom_layout"] = {
+        rig.settings.widgets["spotify_visualizer"]["mode"] = mode
+        rig.settings.widgets["custom_layout"] = {
             "displays": {"one": {"spotify_visualizer": dict.fromkeys(variants, {})}}}
     return SimpleNamespace(claimed=claimed, stored=stored)
 

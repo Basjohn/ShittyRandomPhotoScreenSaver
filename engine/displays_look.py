@@ -14,9 +14,9 @@ if TYPE_CHECKING:
     from rendering.quick.display_unit import QuickDisplayUnit
 
 
-#: What puts the store ahead of the displays (``DisplaysLook.hold``): a layout's write as it runs, the load that brings it
-#: onto the displays, and an open Settings session.
-LAYOUT_WRITE, WAITING_LOAD, OPEN_SETTINGS = "layout write", "layout load", "open Settings"
+#: What puts the store ahead of the displays (``DisplaysLook.hold``): a layout that is written, until they show it (an Edit's
+#: Save at once, else with its load, ``engine.layout_load``), and an open Settings session.
+LAYOUT, OPEN_SETTINGS = "layout", "open Settings"
 
 
 class DisplaysLook:
@@ -54,13 +54,6 @@ class DisplaysLook:
         self._ahead.discard(why)
         if not self._ahead:
             self._held = None
-
-    def wait_for_load(self) -> None:
-        """The layout just written reaches the displays by a load (``engine.layout_load``), which compares with what they
-        show until then."""
-        if LAYOUT_WRITE in self._ahead:
-            self._ahead.add(WAITING_LOAD)
-            self.release(LAYOUT_WRITE)
 
     def follow(self) -> None:
         """From here on the displays are built from the store, whatever held them back: the old Visualizer stores its view
@@ -180,4 +173,4 @@ class DisplaysLook:
         manager.context_menus.refresh_all()
 
 
-__all__ = ["WAITING_LOAD", "LAYOUT_WRITE", "OPEN_SETTINGS", "DisplaysLook"]
+__all__ = ["LAYOUT", "OPEN_SETTINGS", "DisplaysLook"]

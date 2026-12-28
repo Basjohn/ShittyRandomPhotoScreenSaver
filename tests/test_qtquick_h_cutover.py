@@ -956,31 +956,16 @@ def test_context_menu_entries_are_refreshed_before_the_menu_becomes_visible(
 def test_display_manager_owns_layout_slot_persistence_and_fenced_reload(
     qt_app,
 ) -> None:
-    class _Settings:
-        def __init__(self) -> None:
-            self.widgets = {
-                "clock": {
-                    "enabled": True,
-                    "position": "Top Left",
-                    "display_mode": "digital",
-                    "display_mode_overrides": {"screen:A": "analog"},
-                },
-            }
-            self.save_calls = 0
+    from tests._display_manager_doubles import WidgetsStore
 
-        def get_widgets_map(self):
-            return deepcopy(self.widgets)
-
-        def peek_store_key(self, _key):
-            return self.widgets
-
-        def set_widgets_map(self, widgets, *, emit_change=True) -> None:
-            self.widgets = deepcopy(widgets)
-
-        def save(self) -> None:
-            self.save_calls += 1
-
-    settings = _Settings()
+    settings = WidgetsStore({
+        "clock": {
+            "enabled": True,
+            "position": "Top Left",
+            "display_mode": "digital",
+            "display_mode_overrides": {"screen:A": "analog"},
+        },
+    })
     manager = DisplayManager(settings_manager=settings, runtime_generation=702)
     reloads = []
     manager.custom_layout_reload_requested.connect(

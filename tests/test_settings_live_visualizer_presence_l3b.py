@@ -22,7 +22,7 @@ from engine import presentation_renewal
 from engine import settings_live_apply as live
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SETTINGS_SESSION
 from engine.renewal_fades import SETTINGS_EXIT
-from tests._display_manager_doubles import admit_double, bound_pause_owner
+from tests._display_manager_doubles import admit_double, bound_pause_owner, displays_stay_behind
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: F401  (fixture)
 from tests.test_settings_live_mode_switch_l3d import _fresh_start
@@ -257,7 +257,7 @@ def test_turning_the_visualizer_on_admits_a_fresh_starts_owner_and_keeps_the_gen
 def test_negative_control_an_admission_from_the_session_start_snapshot_leaves_the_visualizer_off(vrig, monkeypatch):
     m = vrig
     _start_off(m)
-    monkeypatch.setattr(type(m.manager.look), "take_snapshots", lambda self: None)
+    displays_stay_behind(m.manager, monkeypatch)
     _session(m, True)
     _close(m.rig)
     assert _running(m) is None

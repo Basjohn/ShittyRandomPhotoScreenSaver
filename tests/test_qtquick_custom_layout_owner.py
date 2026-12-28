@@ -14,6 +14,7 @@ from PySide6.QtGui import QKeyEvent
 from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, resolve_effective_enabled_modes
 
 from engine.display_manager import DisplayManager
+from tests._display_manager_doubles import WidgetsStore as _Settings
 from tests._display_manager_doubles import bare_display_manager, display_runtime_double, display_unit_double
 from rendering.custom_layout_contract import (
     get_screen_layout_entries_for_screen,
@@ -71,50 +72,6 @@ def _configure_visualizer(owner, *, playing=False):
     owner.controller.technical_config_cache = build_technical_cache(None, model)
     owner.configure(playing=playing, logical_kwargs=model.kwargs(), presentation_kwargs=model.kwargs(),
         technical_config=resolve_technical_config(owner.controller.technical_config_cache, mode))
-
-
-class _Settings:
-    def __init__(self, widgets: dict) -> None:
-        self.widgets = deepcopy(widgets)
-        self.save_calls = 0
-
-    def get_widgets_map(self):
-        return deepcopy(self.widgets)
-
-    def set_widgets_map(self, widgets, *, emit_change=True) -> None:
-        self.widgets = deepcopy(widgets)
-
-    def save(self) -> None:
-        self.save_calls += 1
-
-    def get(self, key: str, default=None):
-        current = self.widgets if key == "widgets" else {"widgets": self.widgets}
-        for part in key.split("."):
-            if not isinstance(current, dict) or part not in current:
-                return default
-            current = current[part]
-        return deepcopy(current)
-
-    def get_bool(self, key: str) -> bool:
-        return bool(self.get(key, require_canonical_default(key)))
-
-    def resolve_visualizer_mode_activation(self, mode: str):
-        from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
-
-        section = self.widgets.get("spotify_visualizer")
-        return resolve_visualizer_mode_activation(deepcopy(section), mode) if isinstance(section, dict) else None
-
-    def set(self, key: str, value) -> None:
-        if key == "widgets":
-            self.widgets = deepcopy(value)
-            return
-        parts = key.split(".")
-        if parts[0] == "widgets":
-            parts = parts[1:]
-        current = self.widgets
-        for part in parts[:-1]:
-            current = current.setdefault(part, {})
-        current[parts[-1]] = deepcopy(value)
 
 
 def _clock_widgets() -> dict:

@@ -249,7 +249,6 @@ def _manager(section, mode="extruded_spectrum"):
     manager = bare_display_manager(
         visualizer=visualizer_owner_double(controller),
         settings_manager=_Settings(section),
-        shown_widgets={},
         context_menus=dict(refresh_all=lambda: None),
     )
     manager.visualizer_edit_frame.refresh = lambda: None

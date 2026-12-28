@@ -74,7 +74,7 @@ class _Stack:
         self.authored: list[bool] = []
         self.manager = bare_display_manager(
             _retired=False, displays=[self.unit], settings_manager=self.settings,
-            visualizer_on=self.unit, visualizer=self.owner, shown_widgets={},
+            visualizer_on=self.unit, visualizer=self.owner,
             layout_edit=dict(rest_authored_layout=lambda: self.authored.append(False),
                              resume_authored_layout=lambda: (self.manager.layout_edit._authored_layout_stored()
                                                              and self.authored.append(True))))
@@ -224,6 +224,37 @@ def test_rotate_inside_edit_stays_an_undoable_draft_step(stack):
     assert not stack.edit.unsaved_changes
     assert stack.manager.layout_edit.cancel() and not stack.edit.is_active
     assert stack.saves == 0 and stack.committed_rotation() == {}
+
+
+@pytest.mark.parametrize("stack", ["expanded"], indirect=True)
+def test_a_turn_saved_in_fullscreen_edit_stays_when_the_mode_changes_and_comes_back(stack):
+    """A mode of another kind takes its place and turn from what the displays go by. Fullscreen Edit's Save never reached
+    the copy they kept of that, so the return brought the turn from before the Save back."""
+    from core.settings.visualizer_mode_registry import (
+        VISUALIZER_MODE_IDS, build_visualizer_mode_activation, get_visualizer_layout_profile)
+
+    owner, manager = stack.owner, stack.manager
+    owner._committed_layout_profile_resolver = manager.visualizer_admission.layout_profile
+    stack.settings.set("widgets.spotify_visualizer.mode_activation",
+                       build_visualizer_mode_activation(VISUALIZER_MODE_IDS))
+
+    def turn_and_save():
+        assert manager.layout_edit.start(stack.unit) and stack.rotate() and manager.layout_edit.save()
+
+    def change_to(mode):
+        assert manager.visualizer_change.request_mode(mode, through_takeover=False)
+        owner._mode_transition_fade = 0.0
+        owner._activate_pending_mode(10.0)
+        owner._mode_transition_phase, owner._pending_mode_activation = "idle", None
+
+    turn_and_save()
+    manager.look.take_snapshots()                       # the next run starts with one turn stored
+    turn_and_save()
+    assert stack.committed_rotation() == {stack.mode: 2}
+    change_to(next(mode for mode in VISUALIZER_MODE_IDS
+                   if get_visualizer_layout_profile(mode) != get_visualizer_layout_profile(stack.mode)))
+    change_to(stack.mode)
+    assert owner.controller.committed_content_rotation_quarters == 2
 
 
 # ------------------------------------------------- Restore Size and Child Lock still enter Edit (operator, 14 Nov)

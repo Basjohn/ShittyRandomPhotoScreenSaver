@@ -479,13 +479,13 @@ def apply_slide(engine, slide: dict) -> None:
     from core.settings.visualizer_preset_indices import resolve_preset_index_from_mapping
     from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY
     from core.settings.visualizer_runtime_preset_cycle import resolve_visualizer_runtime_preset
-    from engine.displays_look import WAITING_LOAD
+    from engine.displays_look import LAYOUT
     from ui.appearance_selection import select_appearance
 
     settings = engine.settings_manager
     # What the displays show now, before the first write below: the load compares with it, and would otherwise find a slide
     # that has the last one's arrangement on screen already.
-    engine.display_manager.look.hold(WAITING_LOAD)
+    engine.display_manager.look.hold(LAYOUT)
     select_appearance(settings, slide["theme"])
     mode, preset = slide["mode"], int(slide["preset"])
     custom = settings.get(VISUALIZER_CUSTOM_STORAGE_KEY) or {}

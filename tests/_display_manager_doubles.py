@@ -10,7 +10,9 @@ follow the real surfaces instead of a copied list:
   every plain default ``DisplayManager.__init__`` assigns (``None``, constants, empty containers), read from its source,
   and its real owners (``engine/``), a single name of which can be replaced; its watch over the monitors is a
   stand-in. ``visualizer`` and ``visualizer_on`` stand for an admitted Visualizer and its display.
+* ``WidgetsStore``: a store of widgets in memory, for a manager whose displays show what is written to it.
 * ``show_widgets`` (``shown_widgets`` at the making): the displays show these widgets and not the store's.
+* ``displays_stay_behind``: a negative control's break, with which the store no longer reaches the displays.
 * ``admit_double``: the same on a manager that is there already; with neither, it has no Visualizer.
 * ``scene_controller_double`` / ``input_controller_double``: a no-op for every public ``set_*`` method of the real
   ``QuickSceneController`` / ``QuickInputController``; a name the real class lacks raises, so a double never
@@ -32,6 +34,7 @@ from __future__ import annotations
 import ast
 import inspect
 import textwrap
+from copy import deepcopy
 from dataclasses import replace
 from functools import lru_cache
 from types import SimpleNamespace
@@ -85,6 +88,64 @@ def admit_double(manager: Any, visualizer: Any = None, display: Any = None) -> N
 
     nothing = visualizer is None and display is None
     manager.visualizer_admission._admitted = None if nothing else _Admitted(visualizer, display)
+
+
+class WidgetsStore:
+    """The widgets' half of ``SettingsManager`` in memory: what is written is what every reader gets, copied and never
+    frozen. ``widgets`` is the store itself, for a test to change."""
+
+    def __init__(self, widgets: dict) -> None:
+        self.widgets = deepcopy(widgets)
+        self.save_calls = 0
+
+    def get_widgets_map(self):
+        return deepcopy(self.widgets)
+
+    def set_widgets_map(self, widgets, *, emit_change=True) -> None:
+        self.widgets = deepcopy(widgets)
+
+    def peek_store_key(self, _key):
+        return self.widgets
+
+    def save(self) -> None:
+        self.save_calls += 1
+
+    def get(self, key: str, default=None):
+        current = {"widgets": self.widgets}
+        for part in key.split("."):
+            if not isinstance(current, dict) or part not in current:
+                return default
+            current = current[part]
+        return deepcopy(current)
+
+    def get_bool(self, key: str) -> bool:
+        from core.settings.default_contract import require_canonical_default
+
+        return bool(self.get(key, require_canonical_default(key)))
+
+    def resolve_visualizer_mode_activation(self, mode: str):
+        from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
+
+        section = self.widgets.get("spotify_visualizer")
+        return resolve_visualizer_mode_activation(deepcopy(section), mode) if isinstance(section, dict) else None
+
+    def set(self, key: str, value) -> None:
+        if key == "widgets":
+            self.widgets = deepcopy(value)
+            return
+        parts = key.split(".")
+        if parts[0] == "widgets":
+            parts = parts[1:]
+        current = self.widgets
+        for part in parts[:-1]:
+            current = current.setdefault(part, {})
+        current[parts[-1]] = deepcopy(value)
+
+
+def displays_stay_behind(manager: Any, monkeypatch: Any) -> None:
+    """The break of "what is stored reaches the displays": neither an edit's drain nor a renewal takes the store."""
+    monkeypatch.setattr(manager.look, "take_snapshots", lambda: None)
+    monkeypatch.setattr(manager.look, "follow", lambda: None)
 
 
 def show_widgets(manager: Any, widgets: Any) -> None:
@@ -332,6 +393,8 @@ def quick_display_identity(screen_index: int, screen_key: str, geometry: tuple[i
 __all__ = [
     "admit_double",
     "show_widgets",
+    "displays_stay_behind",
+    "WidgetsStore",
     "bare_display_manager",
     "display_runtime_double",
     "display_unit_double",

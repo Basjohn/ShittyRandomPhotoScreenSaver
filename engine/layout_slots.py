@@ -9,7 +9,7 @@ import weakref
 
 from core.logging.logger import get_logger
 from core.settings.layout_slots import apply_layout_slot, save_layout_slot
-from engine.displays_look import LAYOUT_WRITE
+from engine.displays_look import LAYOUT
 from engine.edit_state import fullscreen_edit_open, keep_visualizer_awake_for_edit
 from engine.layout_slot_previews import LayoutSlotPreviews
 
@@ -77,7 +77,7 @@ class LayoutSlots:
                 return False
             if manager._quick_custom_layout_owner.is_active:
                 manager.layout_edit.cancel()
-            manager.look.hold(LAYOUT_WRITE)
+            manager.look.hold(LAYOUT)           # until they show it
             settings.set_widgets_map(widgets, emit_change=False)
             settings.save()
             logger.info("[LAYOUT_SLOT] Loaded Quick layout slot %s", slot_id)
@@ -86,9 +86,8 @@ class LayoutSlots:
             return True
         except Exception:
             logger.error("[LAYOUT_SLOT] Quick layout slot load failed: %s", slot_id, exc_info=True)
+            manager.look.release(LAYOUT)
             return False
-        finally:
-            manager.look.release(LAYOUT_WRITE)          # one that was asked for waits for its load instead
 
 
 __all__ = ["LayoutSlots"]

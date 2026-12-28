@@ -30,8 +30,7 @@ def store(tmp_path):
 
 def _saver(store, *, editing=False, **attributes):
     return bare_display_manager(
-        settings_manager=store, shown_widgets={"clock": {"position": "Top Left"}, "of this run": 1},
-        _quick_custom_layout_owner=SimpleNamespace(is_active=editing), **attributes)
+        settings_manager=store, _quick_custom_layout_owner=SimpleNamespace(is_active=editing), **attributes)
 
 
 def _custom(store):
@@ -52,8 +51,7 @@ def test_only_what_the_click_changed_is_written(store, here, monkeypatch):
     assert store.get("widgets.clock.display_mode_overrides") == {OTHER: "digital", here: "analog"}
     assert store.get("widgets.clock.display_mode") == face          # what the user set for it everywhere stays
     assert written == [("widgets.clock.display_mode_overrides", {"emit_change": False})]        # not in Custom: no place
-    shown = saver.look.widgets
-    assert shown["clock"]["display_mode_overrides"][here] == "analog" and shown["of this run"] == 1
+    assert saver.look.widgets["clock"]["display_mode_overrides"][here] == "analog"     # what is built later has it too
     written.clear()
     store_clock_mode(saver, "clock", here, "analog")
     assert written == []

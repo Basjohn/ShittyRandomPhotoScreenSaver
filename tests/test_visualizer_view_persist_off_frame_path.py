@@ -147,7 +147,6 @@ def test_an_orbit_save_and_a_reset_are_narrow_reach_the_disk_and_reset_goes_home
              if key in pose_keys or spec is not None and key == spec.key("camera_position")}
     apply_presentation_vis_mode_kwargs(controller.presentation_state, flown)
     manager.visualizer_view._unsaved = (manager.visualizer_admission.visualizer, mode, {key: flown[key] for key in pose_keys})
-    manager.look.widgets["spotify_visualizer"] = settings.get(_SECTION)   # as the runtime's start holds it
 
     costs.arm()
     manager.visualizer_view.save(settle_motion=False)

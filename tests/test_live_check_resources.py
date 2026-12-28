@@ -362,11 +362,11 @@ class _ReducerCoordinator:
 
 
 def _cycling_manager(phase):
-    from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
+    from tests._display_manager_doubles import WidgetsStore, bare_display_manager, visualizer_owner_double
 
     controller = SimpleNamespace(mode_id="devcurve", settings_model=SimpleNamespace(mode_activation=_RUN_ACTIVATION))
-    manager = bare_display_manager(settings_manager=None,
-                                   shown_widgets={"spotify_visualizer": {"mode_activation": _RUN_ACTIVATION}},
+    manager = bare_display_manager(settings_manager=WidgetsStore(
+                                       {"spotify_visualizer": {"mode_activation": _RUN_ACTIVATION}}),
                                    visualizer=visualizer_owner_double(controller))
     requested: list[str] = []
     manager.visualizer_change.request_mode = lambda target, **_kw: requested.append(str(target)) or True
