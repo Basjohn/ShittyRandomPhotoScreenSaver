@@ -213,13 +213,6 @@ def _validate_role(role: str) -> str:
     return normalized
 
 
-def is_known_widget_theme_color_role(role: str, *, core_roles: Mapping[str, Rgba]) -> bool:
-    """Return whether ``role`` is legal in a serialized Widget Theme."""
-
-    normalized = _validate_role(role)
-    return normalized in core_roles or normalized in WIDGET_THEME_OPTIONAL_COLOR_ROLES
-
-
 @dataclass(frozen=True, slots=True)
 class ResolvedWidgetVisualColor:
     """One resolved colour plus the role/source that supplied it."""
@@ -338,7 +331,6 @@ __all__ = [
     "ResolvedWidgetVisualColor",
     "WIDGET_THEME_OPTIONAL_COLOR_ROLES",
     "WIDGET_VISUAL_ROLE_PARENTS",
-    "is_known_widget_theme_color_role",
     "materialize_theme_owned_optional_colors",
     "resolve_widget_visual_color",
 ]

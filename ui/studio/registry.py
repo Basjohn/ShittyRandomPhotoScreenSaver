@@ -47,10 +47,6 @@ def register_studio_adapter(mode_id: str, factory: str) -> None:
     _ENTRIES[mode_id] = StudioEntry(mode_id, factory)
 
 
-def unregister_studio_adapter(mode_id: str) -> None:
-    _ENTRIES.pop(mode_id, None)
-
-
 def studio_modes() -> tuple[StudioEntry, ...]:
     return tuple(_ENTRIES.values())
 
@@ -91,4 +87,4 @@ register_studio_adapter("concrete_rain", "ui.studio.concrete_rain_adapter:Concre
 
 
 __all__ = ["StudioEntry", "create_adapter", "has_studio", "register_studio_adapter", "studio_mode_name",
-           "studio_modes", "studio_title", "unregister_studio_adapter"]
+           "studio_modes", "studio_title"]

@@ -465,7 +465,6 @@ class TabButton(QPushButton):
         """Initialize the tab button using a semantic vector icon name."""
         super().__init__(parent)
 
-        self._tab_label_text = text
         self._tab_icon_name = icon_name
         self.setText(text)
         self.setAccessibleName(text)
@@ -753,7 +752,6 @@ class SettingsDialog(QDialog):
                         logger.debug("Invalid stored tab state for %s", key)
         self._normal_geometry = None
 
-        self._shadow_diagnostics_enabled = is_perf_metrics_enabled()
         self._preparation = None                # ``attach_shader_preparation``
 
         # CONFIG mode has no runtime, so no app-shared ThreadManager: Settings
@@ -1104,7 +1102,6 @@ class SettingsDialog(QDialog):
         # Main container (for rounded corners and shadow)
         container = QWidget()
         container.setObjectName("dialogContainer")
-        self._dialog_container = container
         
         main_layout = QVBoxLayout(container)
         main_layout.setContentsMargins(0, 0, 0, 0)
@@ -1714,13 +1711,6 @@ class SettingsDialog(QDialog):
         font.setWeight(QFont.Weight.Normal)
         QGuiApplication.setFont(font)
 
-    def _apply_tab_button_font(self) -> None:
-        font = QFont("Jost", 10)
-        font.setFamilies(["Jost", "Segoe UI", "Arial", "Sans Serif"])
-        font.setWeight(QFont.Weight.DemiBold)
-        for button in self.tab_buttons:
-            button.setFont(font)
-
     def _apply_circle_checkbox_style(self) -> None:
         try:
             self.setStyleSheet(self.styleSheet() + shared_styles.CIRCLE_CHECKBOX_STYLE)
@@ -2300,12 +2290,6 @@ class SettingsDialog(QDialog):
             if callable(refresh):
                 refresh()
 
-    def _schedule_shell_shadow_refresh(self) -> None:
-        return
-
-    def _refresh_shell_shadow_cache(self) -> None:
-        return
-    
     def _has_image_sources(self) -> bool:
         """Check if user has configured at least one image source (folder or RSS feed)."""
         from core.sources.readiness import has_image_sources

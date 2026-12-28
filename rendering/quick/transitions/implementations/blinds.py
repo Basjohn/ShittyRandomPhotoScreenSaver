@@ -178,7 +178,6 @@ class QuickBlindsRenderer(NativeScenePasses):
                 "uVertical": 1 if mode == 0 else 0, "uGloss": gloss}
 
     # The photographs each 3D Slats program reads (bind_frame binds them); every other value is in its pass block.
-    _SLAT_SAMPLERS = ("uOldTex", "uNewTex")
     _BACKDROP_SAMPLERS = ("uNewTex",)
 
 

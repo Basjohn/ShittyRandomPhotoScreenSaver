@@ -882,10 +882,6 @@ class GmailPresentationModel(ReadsThemeColours, CustomChildren, QObject):
         return QColor(*self.config.action_popup_border_color)
 
     @Property(QColor, notify=stateChanged)
-    def actionPopupHoverColor(self) -> QColor:
-        return QColor(*self.config.action_popup_hover_color)
-
-    @Property(QColor, notify=stateChanged)
     def actionPopupTextColor(self) -> QColor:
         return QColor(*self.config.action_popup_text_color)
 

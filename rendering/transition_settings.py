@@ -285,8 +285,8 @@ _REVERSE_DIAGONALS = {"Diagonal BL-TR": "diag_bl_tr", "Diagonal BR-TL": "diag_br
 _DIAGONAL_ALIASES = {"Diagonal TL to BR": "diag_tl_br", "Diagonal TR to BL": "diag_tr_bl"}
 _CODE_ALIASES = {code: code for code in ("left", "right", "up", "down", "diag_tl_br", "diag_tr_bl")}
 
-BLOCK_SPIN_DIRECTIONS = _SWEEP = Directions({**_EDGES, **_DIAGONALS}, aliases=_DIAGONAL_ALIASES,
-                    pool=("left", "right", "down", "up", "diag_tl_br", "diag_tr_bl"), strict=True)
+BLOCK_SPIN_DIRECTIONS = Directions({**_EDGES, **_DIAGONALS}, aliases=_DIAGONAL_ALIASES,
+                                   pool=("left", "right", "down", "up", "diag_tl_br", "diag_tr_bl"), strict=True)
 _FRACTURE = Directions(
     {**_EDGES, **_DIAGONALS, "Center Out": "center_out"},
     aliases={**_DIAGONAL_ALIASES, **_CODE_ALIASES, "center_out": "center_out"},

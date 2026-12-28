@@ -1307,10 +1307,6 @@ class MediaPresentationModel(CustomChildren, QObject):
         return QColor(*self.config.system_mute_background_color)
 
     @Property(QColor, notify=stateChanged)
-    def systemMuteBorderColor(self) -> QColor:
-        return QColor(*self.config.system_mute_border_color)
-
-    @Property(QColor, notify=stateChanged)
     def systemMuteInnerBorderColor(self) -> QColor:
         return QColor(*self.config.system_mute_inner_border_color)
 

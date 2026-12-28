@@ -18,7 +18,6 @@ from rendering.gl_programs.heightfield_glsl import HEIGHTFIELD_GLSL
 
 
 HEIGHTFIELD_VOLUME_MAX_STEPS = 12
-HEIGHTFIELD_VOLUME_LIGHT_SAMPLES = 4
 HEIGHTFIELD_VOLUME_QUALITY_STEPS = {
     "High": 12,
     "Balanced": 8,
@@ -189,6 +188,5 @@ vec4 sceneHeightfieldVolume(
 __all__ = [
     "HEIGHTFIELD_VOLUME_GLSL",
     "HEIGHTFIELD_VOLUME_MAX_STEPS",
-    "HEIGHTFIELD_VOLUME_LIGHT_SAMPLES",
     "HEIGHTFIELD_VOLUME_QUALITY_STEPS",
 ]

@@ -11,7 +11,6 @@ shape-preserving preset-file owner (``core.settings.visualizer_preset_file``).
 """
 from __future__ import annotations
 
-from importlib import import_module
 from typing import Any, Mapping
 
 from core.logging.logger import get_logger
@@ -29,11 +28,6 @@ def save_to_preset_message(count: int, name: str, path) -> str:
 def studio_adapter(mode_id: str):
     from ui.studio.registry import create_adapter
     return create_adapter(mode_id)
-
-
-def has_mode_studio(mode_id: str) -> bool:
-    from ui.studio.registry import has_studio
-    return has_studio(mode_id)
 
 
 def live_card_extent(widgets, mode_id: str, screens=()) -> tuple[float, float] | None:
@@ -713,4 +707,4 @@ def open_mode_studio(tab, mode_id: str, *, adapter=None, surface_factory=None, p
     return open_from_settings(tab, controller)
 
 
-__all__ = ["VisualizerSettingsStore", "has_mode_studio", "open_mode_studio", "studio_adapter"]
+__all__ = ["VisualizerSettingsStore", "open_mode_studio", "studio_adapter"]

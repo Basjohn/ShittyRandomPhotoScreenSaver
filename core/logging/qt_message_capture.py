@@ -545,17 +545,9 @@ def uninstall_qt_message_capture() -> None:
         _session_started_monotonic = None
 
 
-def get_last_qt_message_capture_metrics() -> dict[str, Any]:
-    """Return the most recent completed-session metrics (mainly for tests)."""
-
-    with _state_lock:
-        return dict(_last_metrics)
-
-
 __all__ = [
     "QT_MESSAGE_LOG_NAME",
     "flush_qt_message_capture",
-    "get_last_qt_message_capture_metrics",
     "get_qt_message_capture_metrics",
     "install_qt_message_capture",
     "uninstall_qt_message_capture",

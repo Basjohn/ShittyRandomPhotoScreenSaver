@@ -2974,11 +2974,6 @@ class QuickSceneController(QObject):
     def visualizer_expand_glyph(self) -> tuple[bool, bool]:
         return self._visualizer_expand_glyph
 
-    @property
-    def visualizer_expand_sides(self) -> tuple[bool, bool]:
-        """(up-left offered, up-right offered): a display to the left / right of this one (plan 1B.12)."""
-        return self._visualizer_expand_sides
-
     def set_ordinary_widgets_covered(self, covered: bool, *, fade_s: float = 0.0) -> bool:
         """Cover (fade out, then hide) or uncover this display's ordinary widget lanes (Expanded Visualizer, M3).
 
@@ -3348,10 +3343,6 @@ class QuickSceneController(QObject):
         if root is not None and _qobject_is_alive(root):
             root.setProperty("expandedOverlayPresetName", value[0])
             root.setProperty("expandedOverlayPresetSerial", value[1])
-
-    @property
-    def visualizer_overlay_preset(self) -> tuple[str, int]:
-        return self._visualizer_overlay_preset
 
     def set_visualizer_overlay_media_model(self, model: QObject | None) -> None:
         """The Media card's model the full-display Now Playing shows, or None."""

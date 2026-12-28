@@ -88,7 +88,6 @@ class ProcessSupervisor:
     REQUEST_QUEUE_SIZE = 64    # Max pending requests per worker
     RESPONSE_QUEUE_SIZE = 64   # Max pending responses per worker
     MAX_BUFFERED_RESPONSES = 128
-    POLL_TIMEOUT_MS = 10       # Non-blocking poll timeout
     WORKER_READY_TIMEOUT_S = 10.0  # Longest wait for a spawned child's ready signal
     _RESPONSE_LISTENER_STOP = "__SRPSS_RESPONSE_LISTENER_STOP__"
     #: Roles whose (re)starts belong to their client, never to the heartbeat (native core P2b, work order 5 slice

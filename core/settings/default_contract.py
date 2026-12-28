@@ -241,16 +241,6 @@ def resolve_card_border_width_px(widgets_config: Mapping[str, Any] | object) -> 
     return admit_card_border_width_px(values.get("card_border_width_px"))
 
 
-def admit_card_border_width_setting_px(value: object) -> int:
-    """Admit one width as the whole pixels the General page shows and saves.
-
-    Settings admits whole pixels: the drawn width truncated, so the page never
-    disagrees with a card about anything but a hand-edited fraction.
-    """
-
-    return int(admit_card_border_width_px(value))
-
-
 def resolve_card_border_width_setting_px(widgets_config: Mapping[str, Any] | object) -> int:
     """The General page's whole-pixel card-border width for ``widgets_config``."""
 
@@ -259,14 +249,12 @@ def resolve_card_border_width_setting_px(widgets_config: Mapping[str, Any] | obj
 
 # Display -> Image Timing "Change Image Every": the one admitted range of ``timing.interval``, in whole
 # seconds. Settings' control, Guided Setup's row and the stored-value repair all read it from here.
-IMAGE_INTERVAL_KEY = "timing.interval"
 IMAGE_INTERVAL_MIN_SECONDS = 1
 IMAGE_INTERVAL_MAX_SECONDS = 3600
 IMAGE_INTERVAL_STEP_SECONDS = 1
 
 
 __all__ = [
-    "IMAGE_INTERVAL_KEY",
     "IMAGE_INTERVAL_MAX_SECONDS",
     "IMAGE_INTERVAL_MIN_SECONDS",
     "IMAGE_INTERVAL_STEP_SECONDS",
@@ -274,7 +262,6 @@ __all__ = [
     "CARD_BORDER_WIDTH_MAX_PX",
     "CARD_BORDER_WIDTH_MIN_PX",
     "admit_card_border_width_px",
-    "admit_card_border_width_setting_px",
     "resolve_card_border_width_px",
     "resolve_card_border_width_setting_px",
     "DASHBOARD_PROFILE",

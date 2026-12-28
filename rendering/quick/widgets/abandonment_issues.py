@@ -874,10 +874,6 @@ class AbandonmentIssuesPresentationModel(CustomChildren, QObject):
         return QColor(*self.config.semantic_palette.artwork_border)
 
     @Property(QColor, notify=stateChanged)
-    def steamArtworkStripeColor(self) -> QColor:
-        return QColor(*self.config.semantic_palette.artwork_stripe)
-
-    @Property(QColor, notify=stateChanged)
     def steamArtworkGradientStartColor(self) -> QColor:
         return QColor(*self.config.semantic_palette.artwork_gradient_start)
 
@@ -888,18 +884,6 @@ class AbandonmentIssuesPresentationModel(CustomChildren, QObject):
     @Property(QColor, notify=stateChanged)
     def steamArtworkGradientEndColor(self) -> QColor:
         return QColor(*self.config.semantic_palette.artwork_gradient_end)
-
-    @Property(QColor, notify=stateChanged)
-    def steamMetricSurfaceColor(self) -> QColor:
-        return QColor(*self.config.semantic_palette.metric_surface)
-
-    @Property(QColor, notify=stateChanged)
-    def steamMetricBorderColor(self) -> QColor:
-        return QColor(*self.config.semantic_palette.metric_border)
-
-    @Property(QColor, notify=stateChanged)
-    def steamMetricInnerBorderColor(self) -> QColor:
-        return QColor(*self.config.semantic_palette.metric_inner_border)
 
     @Property(QColor, notify=stateChanged)
     def steamMetricSeparatorColor(self) -> QColor:
