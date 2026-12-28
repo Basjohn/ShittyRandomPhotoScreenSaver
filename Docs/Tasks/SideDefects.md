@@ -308,6 +308,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   cause: the same build with the shadow's text of before `65c8caf98` (the levels read as a smooth curve) gives 0.045,
   as ABI 84 did. Look at the edge first; then mend the text, or say why this step is right. Owner: whoever holds
   Shadow Theatre.
+- [ ] **The Linux Dashboard's build must be told which build of the drawing core to take** (`native_run_id` in
+      `linux-build.yml`), so Build Runner has one made each time, of the same source or not. For the audio core the same
+      workflow finds the earlier green build of that source by itself. One way for both, with the next change to the
+      Linux build, not alone (operator asked, 28 Dec; it costs two minutes a build today).
 - [ ] **Some tests of the core never run on Linux.** They name the Windows folder and the `.pyd` themselves
   (`test_neon_*`, `test_waveform_cloth_mirror`, `_puddles`, `_smoke`, `test_extruded_bubble_ice`, `_lanterns` and a few
   more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.
