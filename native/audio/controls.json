@@ -5191,7 +5191,7 @@
     "file": "src/sound/limiter.h",
     "code": "return ahead_ + std::max<int64_t>(late_, 1);",
     "without": "return ahead_ + 1;",
-    "test": "a_step_back_gives_the_same_numbers_again"
+    "test": "just_behind_a_height_between_two_samples_the_limiter_goes_on_as_if_it_had_never_stopped"
   },
   {
     "name": "limiter: what is not known yet waits for its turn",

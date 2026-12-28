@@ -444,11 +444,11 @@ TEST(what_is_changed_while_a_loud_song_plays_alone_with_a_device_does_not_click)
 
 TEST(soon_after_a_single_peak_the_sound_is_its_own_again)
 {
-    // One sample too high, then three seconds that go as high as both ends of the scale allow between their samples too. They
-    // die away: a sound that is cut off rings.
+    // One sample too high, then three seconds of a tone that goes nearer to full scale than the place to which the limiter
+    // turns down what passes it. They die away: a sound that is cut off rings.
     Numbers noise { 1.5, 1.5 };
     for (int64_t i = 0; i < 3 * kSecond; ++i) {
-        const double value = 0.998 * std::cos(kTurn * double(i) / 100.0) * std::min(double(3 * kSecond - i) / 4800.0, 1.0);
+        const double value = (1.0 - 0x1p-14) * std::cos(kTurn * double(i) / 100.0) * std::min(double(3 * kSecond - i) / 4800.0, 1.0);
         noise.push_back(value);
         noise.push_back(-value);
     }
@@ -509,6 +509,41 @@ TEST(a_tone_that_is_too_loud_stays_a_tone)
     }
     note("what the limiter adds to a tone 3 dB above full scale: " + told);
     CHECK(worst < -30.0);
+}
+
+TEST(just_behind_a_height_between_two_samples_the_limiter_goes_on_as_if_it_had_never_stopped)
+{
+    // One height that no sample shows. Behind it the limiter has begun once more, at each place where that height is still one
+    // of those by which it turns down.
+    constexpr int64_t kAt = kSecond / 2;
+    Numbers sound;
+    for (int64_t i = 0; i < kSecond; ++i) {
+        const int64_t far = i > kAt ? i - kAt - 1 : kAt - i;
+        sound.push_back(0.3 * std::cos(kTurn * double(i) / 480.0) + (far < 12 ? (far % 2 ? -0.45 : 0.45) : 0.0));
+    }
+    CHECK(highestOf(sound) < 0.8 && heightOf(sound) > 1.2);
+    const auto pass = [&sound](Limiter &limiter, int64_t from, int64_t until, Limiter::Levels *after) {
+        Numbers out(sound.begin() + from, sound.begin() + until);
+        std::vector<uint8_t> changed(out.size());
+        for (int64_t done = 0; done < until - from;) {
+            const int64_t count = std::min(Limiter::kMostFed, until - from - done);
+            limiter.pass(out.data() + done, count, nullptr, changed.data() + done, after ? after + done : nullptr);
+            done += count;
+        }
+        return out;
+    };
+    Limiter always(48000, 1), again(48000, 1);
+    std::vector<Limiter::Levels> levels(sound.size());
+    const Numbers whole = pass(always, 0, kSecond, levels.data());
+    const int64_t ahead = always.ahead();
+    for (int64_t place = kAt; place < kAt + ahead + 4; ++place) {
+        const Case at("from " + std::to_string(place - kAt) + " frames behind it");
+        again.begin();
+        pass(again, place - again.remembers(), place, nullptr);
+        again.resume(levels[size_t(place - 1)]);
+        const Numbers got = pass(again, place, kSecond, nullptr);
+        CHECK(std::equal(got.begin() + ahead, got.end(), whole.begin() + place + ahead));
+    }
 }
 
 TEST(a_step_back_gives_the_same_numbers_again)
