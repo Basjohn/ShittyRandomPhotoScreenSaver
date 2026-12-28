@@ -19,13 +19,10 @@ box leaves this page. New ideas are collected in [QoL Suggestions](../QoLSuggest
 
 What a user would feel most, first. Each line leads to its box.
 
-1. [Words that vanish on clear glass](SideDefects.md#clear-glass).
-2. [Find a setting](#find-a-setting).
-3. [One switch for the Visualizer, not two](#one-switch).
-4. [The engine moves Extruded Bubble without reading its shaders](#numbers-without-shaders).
-5. [Presets by picture, in one's own order](#presets-by-picture).
-6. [A run on OpenGL says so where one sees it](#opengl-says-so).
-7. [Steam: last seen, players now, release and discount](#steam-lines).
+1. [Find a setting](#find-a-setting).
+2. [Presets by picture, in one's own order](#presets-by-picture).
+3. [A run on OpenGL says so where one sees it](#opengl-says-so).
+4. [Steam: last seen, players now, release and discount](#steam-lines).
 
 ## Rules of this round
 

@@ -129,11 +129,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
       in all light themes and give them the contrast the other themes have. Owner: the next theme round.
-- [~] <a id="clear-glass"></a>**Words on clear glass smear or vanish over something bright.** Built on the branch
-  `lead-glass-words`: `Docs/Architecture/Settings_Theme_Architecture.md`, "Words over clear glass". Two auditors who did
-  not know which version was which would ship the new one in 15 of 19 pairs; their points are mended. It waits for the
-  operator's yes on the pictures (`.artifacts/evidence/settings/clear_glass/20261228/`). Windows' own blur is only
-  imitated there: look at the real window over a white one before this closes. Owner: the lead.
 - [ ] <a id="blind-look"></a>**Small flaws two blind looks at Settings found (28 Dec).** The shadow of a button that
   stands at the right end of its row is cut off straight (Move To Custom, Reset Widget Layouts); "Show Screensaver On:"
   stands 5 pixels above the first of its choices; the heading LAYOUT is in capitals and no other page's is; over a white

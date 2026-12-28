@@ -424,6 +424,8 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
   carries its validated original URL, clicking it opens that article (older cached rows fall back to the news hub); no
   whole followed-set sweep for it.
 
+- **Settings over clear glass** ([Words over clear glass](../Architecture/Settings_Theme_Architecture.md)): accepted
+  from pictures with an imitated blur (28 Dec); Windows' own blur over a white window was not looked at.
 - **The Visualizer moves to another real monitor** (the move glyph, on two monitors of different resolution): proven
   hidden, never seen on two real screens.
 
