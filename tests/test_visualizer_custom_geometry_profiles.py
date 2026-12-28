@@ -469,14 +469,15 @@ def test_transferred_manager_resolves_target_profile_on_current_display():
         "spotify_visualizer": {EXTRUDED: _entry(.5, .3, .4, .5)},
     }
     manager = bare_display_manager(_retired=False, displays=[source, target], _quick_visualizer_owner=owner,
-                                   _quick_visualizer_unit=source, _widgets_config_snapshot=widgets)
-    assert manager._resolve_quick_visualizer_layout_profile("extruded_spectrum")[0] == (120., 80., 360., 160.)
-    assert manager._transfer_quick_visualizer_unit(target)
-    resolved = manager._resolve_quick_visualizer_layout_profile("extruded_spectrum")
+                                   _quick_visualizer_unit=source, _widgets_config_snapshot=widgets,
+                                   _quick_custom_layout_owner=SimpleNamespace(is_editing=False))
+    assert manager.visualizer_admission.layout_profile("extruded_spectrum")[0] == (120., 80., 360., 160.)
+    assert manager.visualizer_admission.move_to(target)
+    resolved = manager.visualizer_admission.layout_profile("extruded_spectrum")
     assert resolved[:2] == ((600., 240., 480., 400.), (480., 400.))
     owner.host = source.runtime
     with pytest.raises(RuntimeError, match="disagrees"):
-        manager._resolve_quick_visualizer_layout_profile("extruded_spectrum")
+        manager.visualizer_admission.layout_profile("extruded_spectrum")
 
 
 @pytest.mark.qt
@@ -676,7 +677,7 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
     engine = _ManagerVisualizerEngine()
     owner = QuickDisplayVisualizerOwner(unit.runtime, bar_count=32, initial_mode=start_mode,
         engine_factory=lambda _count: engine, card_shadow_kwargs=neutral_card_shadow_kwargs(),
-        committed_layout_profile_resolver=manager._resolve_quick_visualizer_layout_profile)
+        committed_layout_profile_resolver=manager.visualizer_admission.layout_profile)
     manager._quick_visualizer_owner = owner; unit.attach_visualizer_owner(owner)
     monkeypatch.setattr(owner, "_start_logical_runtime", lambda **_kwargs: None)
     lookups = []; real_resolver = owner._committed_layout_profile_resolver

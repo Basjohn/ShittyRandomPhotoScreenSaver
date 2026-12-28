@@ -82,11 +82,12 @@ def bare_display_manager(*, layout_edit: dict[str, Any] | None = None, **attribu
     ``layout_edit`` replaces single names of its real ``LayoutEdit``, each checked against the class."""
     from PySide6.QtCore import QObject
 
-    from engine.display_manager import DisplayManager, _visualizer_host_binding
+    from engine.display_manager import DisplayManager
     from engine.hover_edit_glyphs import HoverEditGlyphs
     from engine.image_batch import ImageBatch
     from engine.layout_edit import LayoutEdit
     from engine.transition_warmup import TransitionWarmup
+    from engine.visualizer_admission import VisualizerAdmission
     from engine.visualizer_change import VisualizerChange
     from engine.visualizer_edit_frame import VisualizerEditFrame
     from engine.visualizer_next_steps import VisualizerNextSteps
@@ -99,8 +100,8 @@ def bare_display_manager(*, layout_edit: dict[str, Any] | None = None, **attribu
     manager.image_batch, manager.transition_warmup = ImageBatch(manager), TransitionWarmup(manager)
     manager.visualizer_view, manager.visualizer_edit_frame = VisualizerView(manager), VisualizerEditFrame(manager)
     manager.visualizer_change, manager.visualizer_next_steps = VisualizerChange(manager), VisualizerNextSteps(manager)
-    manager.hover_edit_glyphs = HoverEditGlyphs(manager)
-    manager.layout_edit = LayoutEdit(manager, _visualizer_host_binding)
+    manager.hover_edit_glyphs, manager.visualizer_admission = HoverEditGlyphs(manager), VisualizerAdmission(manager)
+    manager.layout_edit = LayoutEdit(manager)
     for name, value in (layout_edit or {}).items():
         assert hasattr(LayoutEdit, name), name
         setattr(manager.layout_edit, name, value)

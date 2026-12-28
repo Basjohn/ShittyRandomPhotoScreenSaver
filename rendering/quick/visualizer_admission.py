@@ -1,126 +1,32 @@
-"""Single-owner visualizer display admission for the Quick runtime (H Finding D).
+"""Which display shows the one Visualizer: asked by the saver (``engine.visualizer_admission``) and by Arrange.
 
-The product admits exactly one visualizer instance. Its requested monitor may be
-unavailable or not yet participating, so ownership is resolved from the actual
-participating Quick display units - never constructed on every unit. It is
-expressed over the Quick participants.
-An assigned display owns the visualizer only while it participates. An absent
-or unavailable assignment suppresses admission until that display returns.
-The unassigned ``ALL`` route chooses the first participating screen by index.
-
-The caller constructs a ``QuickDisplayVisualizerOwner`` only on the chosen unit;
-non-owning units construct no duplicate controller/logical runtime/source owner.
-See ``Docs/Historical_Bugs/R-26_Visualizer_Custom_Display_Participation.md``.
-"""
-
+The display its route names has it while that takes part; one that is away or has lost its monitor suppresses it until
+it is back (Docs/Historical_Bugs/R-26_Visualizer_Custom_Display_Participation.md). ALL is the first one."""
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any, Sequence
+from collections.abc import Iterable
+from typing import Any
 
+from core.logging.logger import get_logger
 
-def _screen_index(unit: Any) -> int:
-    try:
-        return int(getattr(unit, "screen_index"))
-    except Exception:
-        return -1
-
-
-def _is_participating(unit: Any) -> bool:
-    """A unit participates when it can host the visualizer now.
-
-    Accepts either a boolean ``participating`` attribute or a callable
-    ``is_visualizer_participant()``; defaults to False when neither is present so
-    a half-constructed unit is never mistaken for a live owner.
-    """
-
-    flag = getattr(unit, "participating", None)
-    if isinstance(flag, bool):
-        return flag
-    probe = getattr(unit, "is_visualizer_participant", None)
-    if callable(probe):
-        try:
-            return bool(probe())
-        except Exception:
-            return False
-    return False
-
-
-@dataclass(frozen=True)
-class QuickVisualizerAdmission:
-    """Resolved single-owner admission for a requested-monitor visualizer."""
-
-    requested_screen_index: int
-    chosen: Any | None
-    requested: Any | None
-    requested_is_participating: bool
-
-    @property
-    def has_owner(self) -> bool:
-        return self.chosen is not None
-
-    def is_owner(self, unit: Any) -> bool:
-        """True only for the single admitted owning unit (identity match)."""
-
-        return self.chosen is not None and unit is self.chosen
-
-
-def resolve_quick_visualizer_admission(
-    requested_screen_index: int,
-    participants: Sequence[Any],
-) -> QuickVisualizerAdmission:
-    """Resolve exactly one admitted visualizer display owner (or none)."""
-
-    requested_index = int(requested_screen_index)
-    units = list(participants)
-    live = sorted(
-        (unit for unit in units if _is_participating(unit)),
-        key=_screen_index,
-    )
-    requested = next(
-        (unit for unit in units if _screen_index(unit) == requested_index),
-        None,
-    )
-
-    participating = requested is not None and _is_participating(requested)
-    chosen = (live[0] if live else None) if requested_index < 0 else (
-        requested if participating else None
-    )
-    return QuickVisualizerAdmission(
-        requested_screen_index=requested_index,
-        chosen=chosen,
-        requested=requested,
-        requested_is_participating=participating,
-    )
+logger = get_logger(__name__)
+ANY_DISPLAY = -1
 
 
 def requested_visualizer_screen_index(monitor: object) -> int:
-    """Resolve a 1-based persisted monitor route; ``ALL`` (or invalid) means first live (-1)."""
-
-    normalized = str(monitor or "ALL").strip().upper()
-    if normalized == "ALL":
-        return -1
-    try:
-        monitor_number = int(normalized)
-    except (TypeError, ValueError):
-        return -1
-    return monitor_number - 1 if monitor_number >= 1 else -1
+    """A stored route, "ALL" or a number from 1, as a display's index from 0; ``ANY_DISPLAY`` for ALL."""
+    route = str(monitor or "ALL").strip().upper()
+    if route.isdecimal() and int(route) >= 1:
+        return int(route) - 1
+    if route != "ALL":
+        logger.warning("[SPOTIFY_VIS] Invalid Quick monitor route %r; using first participant", monitor)
+    return ANY_DISPLAY
 
 
-def resolve_quick_visualizer_owner_unit(
-    requested_screen_index: int,
-    participants: Sequence[Any],
-) -> Any | None:
-    """Return the single Quick unit that should own the visualizer, or None."""
-
-    return resolve_quick_visualizer_admission(
-        requested_screen_index, participants
-    ).chosen
+def unit_for_visualizer(requested: int, participants: Iterable[Any]) -> Any | None:
+    """Of the displays that take part, by their ``screen_index``: the requested one, or the first for ANY_DISPLAY."""
+    units = sorted(participants, key=lambda unit: unit.screen_index)
+    return next((unit for unit in units if requested < 0 or unit.screen_index == requested), None)
 
 
-__all__ = [
-    "QuickVisualizerAdmission",
-    "resolve_quick_visualizer_admission",
-    "requested_visualizer_screen_index",
-    "resolve_quick_visualizer_owner_unit",
-]
+__all__ = ["ANY_DISPLAY", "requested_visualizer_screen_index", "unit_for_visualizer"]

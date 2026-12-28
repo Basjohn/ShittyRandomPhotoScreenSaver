@@ -602,7 +602,7 @@ def _manager_host(display, settings):
         renewal_fades=SimpleNamespace(is_fading_out=False, is_revealing=False))      # running: Edit is admitted
     host._visualizer_section = lambda: settings.get("widgets.spotify_visualizer")
     host._visualizer_setting = lambda key, default=None: settings.get(f"widgets.spotify_visualizer.{key}")
-    host.layout_edit = LayoutEdit(host, lambda _manager: None)
+    host.layout_edit = LayoutEdit(host)
     host.layout_edit.rest_authored_layout = lambda: host.authored_calls.append(False)
     host.layout_edit.resume_authored_layout = lambda: host.authored_calls.append(True)
     host._refresh_all_quick_context_menus = lambda: host.menu_refreshes.append(1)

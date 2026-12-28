@@ -841,26 +841,21 @@ def test_a_display_added_or_removed_changes_which_side_glyphs_show():
 def test_only_the_takeovers_own_transfer_passes_the_layout_wait():
     """The display seam refuses a move while the view is display-wide (an Edit hop), except the takeover's own
     transfer, which is not reported back to it (it is already the reducer's transaction)."""
-    from engine import display_manager as dm
+    from tests._display_manager_doubles import bare_display_manager
 
     moved, reported = [], []
     coordinator = SimpleNamespace(blocks_ordinary_layout=True, transfer_in_flight=False,
                                   display_transferred=lambda: reported.append(1))
-    manager = SimpleNamespace(_expanded_display_coordinator=coordinator, _publish_expanded_overlays=lambda: None)
-    binding = SimpleNamespace(transfer=lambda target: moved.append(target) or True)
-    seam = dm.DisplayManager._transfer_quick_visualizer_unit.__get__(manager)
-    original = dm._visualizer_host_binding
-    dm._visualizer_host_binding = lambda _manager: binding
-    try:
-        with pytest.raises(RuntimeError):
-            seam("target")
-        assert moved == []
-        coordinator.transfer_in_flight = True
-        assert seam("target") and moved == ["target"] and reported == []
-        coordinator.blocks_ordinary_layout, coordinator.transfer_in_flight = False, False
-        assert seam("other") and reported == [1]                         # an ordinary Edit hop is reported
-    finally:
-        dm._visualizer_host_binding = original
+    manager = bare_display_manager(_expanded_display_coordinator=coordinator, _publish_expanded_overlays=lambda: None)
+    manager.visualizer_admission.host = SimpleNamespace(transfer=lambda target: moved.append(target) or True)
+    seam = manager.visualizer_admission.move_to
+    with pytest.raises(RuntimeError):
+        seam("target")
+    assert moved == []
+    coordinator.transfer_in_flight = True
+    assert seam("target") and moved == ["target"] and reported == []
+    coordinator.blocks_ordinary_layout, coordinator.transfer_in_flight = False, False
+    assert seam("other") and reported == [1]                         # an ordinary Edit hop is reported
 
 
 def test_after_retire_nothing_is_called():

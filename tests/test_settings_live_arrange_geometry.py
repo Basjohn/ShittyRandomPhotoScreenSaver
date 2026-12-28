@@ -236,7 +236,7 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
     engine = _LiveCommitEngine()
     owner = make_visualizer_owner(unit.runtime, initial_mode="spectrum", bar_count=24,
                                   engine_factory=lambda _count: engine,
-                                  committed_layout_profile_resolver=m.manager._resolve_quick_visualizer_layout_profile)
+                                  committed_layout_profile_resolver=m.manager.visualizer_admission.layout_profile)
     _configure_visualizer(owner)
     owner.bind(engine_generation=3, activation_id=5)
     owner._apply_resolved_presentation(owner._resolve_current_presentation())

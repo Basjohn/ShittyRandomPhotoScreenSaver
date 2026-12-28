@@ -261,7 +261,7 @@ class QuickCustomLayoutOwner:
         reload_request: Callable[[str], None],
         visualizer_unit_transfer: Callable[[Any], bool] | None = None,
         live_config_commit: Callable[[Mapping[str, object]], None] | None = None,
-        visualizer_presence_commit: Callable[[bool], bool] | None = None,
+        visualizer_leave: Callable[[], bool] | None = None,
         fullscreen_draft_listener: Callable[[bool], None] | None = None,
     ) -> None:
         self._settings_manager = settings_manager
@@ -272,7 +272,7 @@ class QuickCustomLayoutOwner:
         self._stored_before_write: Any = None   # the stored widgets before a Save's or Reset's write (frozen)
         self._visualizer_unit_transfer = visualizer_unit_transfer
         self._live_config_commit = live_config_commit
-        self._visualizer_presence_commit = visualizer_presence_commit
+        self._visualizer_leave = visualizer_leave
         self._session: CustomLayoutSession | None = None
         self._coordinator: QuickCustomLayoutSceneCoordinator | None = None
         self._bindings: dict[str, _DisplayBinding] = {}
@@ -3659,7 +3659,7 @@ class QuickCustomLayoutOwner:
             if item.current_enabled and not item.removed:
                 return False
             if item.model_identity == "spotify_visualizer":
-                if self._visualizer_presence_commit is None:
+                if self._visualizer_leave is None:
                     return False
         return changed
 
@@ -3743,8 +3743,7 @@ class QuickCustomLayoutOwner:
                 continue
             if item.removed or not item.current_enabled:
                 if item.model_identity == "spotify_visualizer":
-                    reconcile = self._visualizer_presence_commit
-                    if reconcile is None or not bool(reconcile(False)):
+                    if self._visualizer_leave is None or not self._visualizer_leave():
                         raise RetainedRuntimeIncoherenceError(
                             "CUSTOM live Visualizer retirement was not confirmed"
                         )

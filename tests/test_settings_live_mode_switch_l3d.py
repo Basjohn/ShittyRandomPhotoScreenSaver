@@ -38,9 +38,7 @@ _MODE = f"{_SECTION}.mode"
 
 def _failure_wiring(manager):
     """The owner's ``transition_failure_callback`` exactly as a fresh start wires it (the host binding's service)."""
-    from engine.display_manager import _visualizer_host_binding
-
-    return _visualizer_host_binding(manager)._services.transition_failure
+    return manager.visualizer_admission.host._services.transition_failure
 
 
 class _Owner:
@@ -198,7 +196,6 @@ def _fresh_start(manager, monkeypatch) -> dict:
     """What a fresh start configures its owner with: ``VisualizerHostBinding.construct`` itself, over a widgets
     snapshot read from the store as a new generation reads it (``get_widgets_map``), stopped at the owner's configure.
     ``{"init": the owner's constructor kwargs, **configure's kwargs}``."""
-    from engine.display_manager import _visualizer_host_binding
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 
     seen: dict = {}
@@ -223,7 +220,7 @@ def _fresh_start(manager, monkeypatch) -> dict:
         manager._widgets_config_snapshot = manager.settings_manager.get_widgets_map()
         try:
             with pytest.raises(_ConstructProbe):
-                _visualizer_host_binding(manager).construct(manager.displays[0])
+                manager.visualizer_admission.host.construct(manager.displays[0])
         finally:
             manager._quick_visualizer_owner, manager._widgets_config_snapshot = admitted, snapshot
     return seen
@@ -303,7 +300,7 @@ def rrig(real_rig, monkeypatch):  # noqa: F811
     _capable(rig.manager)
     running, target = _modes(rig.manager)
     manager._widgets_config_snapshot = rig.manager.get_widgets_map()
-    assert manager._admit_quick_visualizer(list(manager._live_quick_units())) is True
+    assert manager.visualizer_admission.admit(list(manager._live_quick_units())) is True
     reloads: list[str] = []
     manager.custom_layout_reload_requested.connect(lambda kind, _generation, _identity: reloads.append(kind))
     try:

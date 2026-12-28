@@ -145,7 +145,7 @@ The canvas uses the saver's own geometry, so boxes land where they are drawn:
   resolves them, at their anchor with today's measured size (`resolve_overlay_geometry_policy`; the Visualizer through
   `resolve_committed_visualizer_rect`, the same rule `DisplayManager` uses).
 - **One Visualizer.** The saver runs exactly one, on its requested display when shown, otherwise the first shown
-  display (`resolve_quick_visualizer_owner_unit`). Arrange shows it only there, never once per display.
+  display (`unit_for_visualizer`). Arrange shows it only there, never once per display.
 - **Displays.** The canvas follows the shown displays whenever the page is shown and when a screen is added or
   removed; a pending draft is carried onto the new display set (Discard still restores Settings).
 - **Placement.** Uncommitted boxes are placed by `rendering/quick/widgets/authored_layout_projection.py`, which

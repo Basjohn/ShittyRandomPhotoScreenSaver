@@ -1004,14 +1004,14 @@ def test_disable_only_ordinary_presence_change_can_live_commit_without_reload() 
     ordinary._session = SimpleNamespace(
         items=lambda: [_item("system_stats", current_enabled=False)]
     )
-    ordinary._visualizer_presence_commit = None
+    ordinary._visualizer_leave = None
     assert QuickCustomLayoutOwner._live_commit_topology_reason(ordinary) is None
 
     visualizer = object.__new__(QuickCustomLayoutOwner)
     visualizer._session = SimpleNamespace(
         items=lambda: [_item("spotify_visualizer", current_enabled=False)]
     )
-    visualizer._visualizer_presence_commit = lambda enabled: not enabled
+    visualizer._visualizer_leave = lambda: True
     assert QuickCustomLayoutOwner._presence_change_live_commit_is_coherent(visualizer) is True
     assert QuickCustomLayoutOwner._live_commit_topology_reason(visualizer) is None
 
@@ -1019,7 +1019,7 @@ def test_disable_only_ordinary_presence_change_can_live_commit_without_reload() 
     moved.current_display_identity = "display:b"
     routed = object.__new__(QuickCustomLayoutOwner)
     routed._session = SimpleNamespace(items=lambda: [moved])
-    routed._visualizer_presence_commit = None
+    routed._visualizer_leave = None
     assert QuickCustomLayoutOwner._live_commit_topology_reason(routed) == "family_presence_changed"
 
 
@@ -1046,7 +1046,7 @@ def test_disable_ordinary_plus_unrelated_visualizer_transfer_keeps_live_commit_p
     )
     owner = object.__new__(QuickCustomLayoutOwner)
     owner._session = SimpleNamespace(items=lambda: [ordinary, visualizer])
-    owner._visualizer_presence_commit = lambda enabled: True
+    owner._visualizer_leave = lambda: True
 
     # Presence coherence belongs only to the family whose admission changed.
     # The Visualizer transfer is validated independently by the normal transfer
@@ -1097,7 +1097,7 @@ def test_live_promotion_retires_visualizer_through_manager_owned_presence_seam()
         _session=SimpleNamespace(items=lambda: [item]),
         _bindings={},
         _visualizer_provider=lambda: (object(), object()),
-        _visualizer_presence_commit=lambda enabled: retired.append(bool(enabled)) or True,
+        _visualizer_leave=lambda: retired.append(False) or True,
         _live_config_commit=lambda widgets: snapshot_commits.append(widgets),
     )
     widgets = {"spotify_visualizer": {"enabled": False}}
@@ -1566,12 +1566,12 @@ def test_display_manager_visualizer_transfer_moves_unit_retirement_authority(fai
 
     if fail_projection:
         with pytest.raises(RuntimeError, match="projection failed"):
-            DisplayManager._transfer_quick_visualizer_unit(manager, target)
+            manager.visualizer_admission.move_to(target)
         assert manager._quick_visualizer_unit is source
         assert source.visualizer_owner is visualizer and target.visualizer_owner is None
         assert visualizer.host is source.runtime
         return
-    assert DisplayManager._transfer_quick_visualizer_unit(manager, target) is True
+    assert manager.visualizer_admission.move_to(target) is True
     assert manager._quick_visualizer_unit is target
     assert source.visualizer_owner is None
     assert target.visualizer_owner is visualizer

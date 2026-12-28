@@ -98,7 +98,7 @@ def vrig(real_rig, monkeypatch):  # noqa: F811
 def _admit_at_start(m):
     """The generation's Visualizer as a fresh start admits it from the current store (setup, before any session)."""
     m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
-    assert m.manager._admit_quick_visualizer(list(m.manager._live_quick_units())) is True
+    assert m.manager.visualizer_admission.admit(list(m.manager._live_quick_units())) is True
     return m.manager._quick_visualizer_owner
 
 
@@ -124,18 +124,15 @@ def _session(m, value: bool):
 
 
 def _expected_unit(m):
-    from rendering.quick.visualizer_admission import resolve_quick_visualizer_owner_unit
+    from engine.visualizer_admission import visualizer_screen_index
+    from rendering.quick.visualizer_admission import unit_for_visualizer
 
-    widgets = m.rig.manager.get_widgets_map()
-    return resolve_quick_visualizer_owner_unit(m.manager._resolve_visualizer_requested_screen_index(widgets),
-                                               list(m.manager._live_quick_units()))
+    return unit_for_visualizer(visualizer_screen_index(m.rig.manager.get_widgets_map()), m.manager._live_quick_units())
 
 
 def _fresh_start_refuses(m) -> bool:
     """A fresh start from the current store builds no owner: no unit chosen, or ``construct`` itself refuses over a new
     snapshot."""
-    from engine.display_manager import _visualizer_host_binding
-
     if _expected_unit(m) is None:
         return True
     class _Built(Exception):
@@ -152,7 +149,7 @@ def _fresh_start_refuses(m) -> bool:
         m.manager._quick_visualizer_owner = None
         m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
         try:
-            return _visualizer_host_binding(m.manager).construct(_expected_unit(m)) is False
+            return m.manager.visualizer_admission.host.construct(_expected_unit(m)) is False
         except _Built:
             return False
         finally:
@@ -234,7 +231,7 @@ def test_turning_the_visualizer_off_retires_it_and_keeps_the_generation(vrig):
 def test_negative_control_a_retirement_that_keeps_the_owner_off_the_store(vrig, monkeypatch):
     m = vrig
     owner = _admit_at_start(m)
-    monkeypatch.setattr(type(m.manager), "_commit_quick_visualizer_presence", lambda self, enabled: True)
+    monkeypatch.setattr(m.manager.visualizer_admission, "leave", lambda: True)
     _session(m, False)
     _close(m.rig)
     assert _running(m) is owner                     # the old presence under a store that names none
@@ -483,10 +480,10 @@ def _raise_at(m, point: str, live: bool = False):
         # The close's renewal refreshes the menus after its family admissions too: only the Visualizer admission's
         # refresh (the construct's, after the attach) is the failure under test.
         armed = []
-        real_admit = m.manager._admit_live_visualizer
+        real_admit = m.manager.visualizer_admission.admit
         real_refresh = m.manager._refresh_all_quick_context_menus
-        m.monkeypatch.setattr(m.manager, "_admit_live_visualizer",
-                              lambda units: armed.append(True) or real_admit(units))
+        m.monkeypatch.setattr(m.manager.visualizer_admission, "admit",
+                              lambda units, **how: armed.append(True) or real_admit(units, **how))
         m.monkeypatch.setattr(m.manager, "_refresh_all_quick_context_menus",
                               lambda *a, **k: _boom() if armed else real_refresh(*a, **k))
     else:
@@ -508,11 +505,11 @@ def test_s1_a_construct_raising_after_the_attach_releases_the_unit(vrig, point):
     m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
     _raise_at(m, point)
     with pytest.raises(RuntimeError, match="synthetic failure"):
-        m.manager._admit_quick_visualizer(list(m.manager._live_quick_units()))
+        m.manager.visualizer_admission.admit(list(m.manager._live_quick_units()))
     assert len(m.owners) == 1 and m.owners[0].is_retired
     assert _attached(m) == [] and m.manager._quick_visualizer_owner is None
     assert all(_unit_retire_would_succeed(unit) for unit in m.manager.displays)
-    assert m.manager._quick_visualizer_construct_result == "exception"
+    assert m.manager.visualizer_admission.result == "exception"
 
 
 @pytest.mark.parametrize("point", _RAISE_POINTS)
@@ -526,7 +523,7 @@ def test_s1_on_the_live_route_it_is_the_labelled_rebuild_with_the_unit_released(
     assert m.rig.stops == REBUILD
     assert "presentation renewal: RuntimeError: synthetic failure" in caplog.text
     assert _attached(m) == [] and all(_unit_retire_would_succeed(unit) for unit in m.manager.displays)
-    assert m.manager._quick_visualizer_construct_result == "exception"
+    assert m.manager.visualizer_admission.result == "exception"
 
 
 # --- S5: the REAL owner, admitted and retired live, is freed by reference counting --------------------------------------
@@ -542,7 +539,7 @@ def real_owner_rig(real_rig):  # noqa: F811
         yield m
     finally:
         if manager._quick_visualizer_owner is not None:
-            manager._commit_quick_visualizer_presence(False)
+            manager.visualizer_admission.leave()
 
 
 def _real_cycles(m, count: int) -> list:
@@ -600,13 +597,13 @@ def test_failed_real_construct_keeps_existing_ownership_until_retry(real_owner_r
             else:
                 patch.setattr(QuickDisplayUnit, "detach_visualizer_owner", refuse)
             with pytest.raises(RuntimeError, match="^original construct failure$"):
-                m.manager._admit_quick_visualizer(list(m.manager._live_quick_units()))
+                m.manager.visualizer_admission.admit(list(m.manager._live_quick_units()))
         owner, unit = m.manager._quick_visualizer_owner, m.manager._quick_visualizer_unit
         assert type(owner) is QuickDisplayVisualizerOwner
         assert unit is not None and unit.visualizer_owner is owner
         assert owner.is_retired == (failure == "detach")
         if recovery == "live":
-            assert m.manager._commit_quick_visualizer_presence(False) is True
+            assert m.manager.visualizer_admission.leave() is True
         else:
             m.manager.cleanup()
             qtbot.waitUntil(lambda: not m.manager._retiring_quick_units, timeout=3000)
@@ -656,10 +653,8 @@ def _record_order(m, events: list):
                                           collect_renewed_generation=lambda: events.append("collect"),
                                           freeze_stable_generation=lambda: events.append("freeze") or True),
                           raising=False)
-    manager_type = type(m.manager)
-    real_commit = manager_type._commit_quick_visualizer_presence
-    m.monkeypatch.setattr(manager_type, "_commit_quick_visualizer_presence",
-                          lambda self, enabled: events.append("retire") or real_commit(self, enabled))
+    real_leave = m.manager.visualizer_admission.leave
+    m.monkeypatch.setattr(m.manager.visualizer_admission, "leave", lambda: events.append("retire") or real_leave())
     _record_paused_edges(m, events)
 
 
@@ -698,12 +693,12 @@ def test_negative_control_s2_the_collection_first_runs_before_the_retire(vrig, m
 def _record_presence_order(m, events: list):
     manager_type = type(m.manager)
     real_ready = manager_type._expanded_display_ready
-    real_admit = manager_type._admit_live_visualizer
+    real_admit = m.manager.visualizer_admission.admit
     _record_paused_edges(m, events)
     m.monkeypatch.setattr(manager_type, "_expanded_display_ready",
                           lambda self: events.append("expanded ready") or real_ready(self))
-    m.monkeypatch.setattr(manager_type, "_admit_live_visualizer",
-                          lambda self, units: events.append("admit") or real_admit(self, units))
+    m.monkeypatch.setattr(m.manager.visualizer_admission, "admit",
+                          lambda units, **how: events.append("admit") or real_admit(units, **how))
 
 
 def test_s4e_the_expanded_display_is_evaluated_after_the_unpark(vrig):
@@ -783,14 +778,14 @@ def test_s4_no_unit_chosen_ends_with_no_owner_as_a_fresh_start_would(vrig, monke
     caplog = display_log
     m = vrig
     _start_off(m)
-    monkeypatch.setattr(m.manager, "_resolve_visualizer_requested_screen_index", lambda _widgets, _screens=None: 7)
+    monkeypatch.setattr("engine.visualizer_admission.visualizer_screen_index", lambda _widgets, _screens=None: 7)
     with caplog.at_level(logging.INFO):
         _session(m, True)
         _close(m.rig)
     assert m.rig.manager.get(_SWITCH) is True and _running(m) is None and m.owners == []
     assert _fresh_start_refuses(m)
     _assert_the_store_runs(m)
-    assert "Live Visualizer admission: requested_display_not_participating" in caplog.text
+    assert "visualizer=requested_display_not_participating" in caplog.text
 
 
 def test_s4_family_not_effective_ends_with_no_owner_as_a_fresh_start_would(vrig, display_log):
@@ -806,11 +801,11 @@ def test_s4_family_not_effective_ends_with_no_owner_as_a_fresh_start_would(vrig,
     assert m.rig.stops == [] and _running(m) is None and m.owners == []
     assert _fresh_start_refuses(m)
     _assert_the_store_runs(m)
-    assert "Live Visualizer admission: visualizer_capability_not_effective" in caplog.text
+    assert "visualizer=visualizer_capability_not_effective" in caplog.text
 
 
 def test_negative_control_s4_an_admission_past_the_family_gate_builds_an_owner_the_store_refuses(vrig, monkeypatch):
-    from engine import display_manager
+    from engine import visualizer_admission
     from widgets.spotify_visualizer import visualizer_host_binding
 
     m = vrig
@@ -819,7 +814,7 @@ def test_negative_control_s4_an_admission_past_the_family_gate_builds_an_owner_t
     m.rig.manager.set(_SWITCH, True)
     m.rig.manager.set("widgets.family_activation.visualizers", False)
     _deliver()
-    for module in (display_manager, visualizer_host_binding):     # both gates read the family as effective
+    for module in (visualizer_admission, visualizer_host_binding):     # both gates read the family as effective
         monkeypatch.setattr(module, "is_widget_family_effective", lambda _widgets, _family: True)
     _close(m.rig)
     assert _running(m) is not None                    # an owner under a store whose family switch is off

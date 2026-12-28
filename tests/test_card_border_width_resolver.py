@@ -96,7 +96,7 @@ def _visualizer_card_width(_qt_app, widgets: dict, monkeypatch) -> float:
     manager = _manager("Center")
     manager._widgets_config_snapshot.update(widgets)
     with pytest.raises(_CapturedCard):
-        manager._construct_quick_visualizer_owner_on(_live_unit(0))
+        manager.visualizer_admission.construct_on(_live_unit(0))
     return float(captured["border_width"])
 
 

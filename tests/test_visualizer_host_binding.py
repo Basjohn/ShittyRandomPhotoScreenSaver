@@ -433,12 +433,12 @@ def test_display_manager_routes_through_the_binding_with_one_owner(constructed) 
     manager.visualizer_view.can_orbit = lambda: False
     manager.visualizer_view.admit_input = lambda *_args, **_kwargs: None
 
-    assert manager._admit_quick_visualizer([display]) is True
-    assert manager._construct_quick_visualizer_owner_on(second_host) is False
+    assert manager.visualizer_admission.admit([display]) is True
+    assert manager.visualizer_admission.construct_on(second_host) is False
     (owner,) = constructed
-    assert manager._transfer_quick_visualizer_unit(second_host) is True
+    assert manager.visualizer_admission.move_to(second_host) is True
     assert manager._quick_visualizer_unit is second_host
-    assert manager._commit_quick_visualizer_presence(False) is True
+    assert manager.visualizer_admission.leave() is True
     assert owner.is_retired and owner.retire_calls == 1
     assert manager._quick_visualizer_owner is None and manager._quick_visualizer_unit is None
     assert len(constructed) == 1
@@ -467,7 +467,7 @@ def test_an_owner_built_during_a_settings_session_starts_parked_and_the_close_re
     assert manager._quick_visualizer_owner is None
     pause = bound_pause_owner(manager)
     assert pause.set_reason(PAUSE_SETTINGS_SESSION, True) is False  # no owner yet: nothing changes, the state is recorded
-    assert manager._admit_quick_visualizer([display]) is True
+    assert manager.visualizer_admission.admit([display]) is True
     (owner,) = constructed
     assert owner.session_parked is True                            # born parked (manager record -> service -> binding)
     assert pause.set_reason(PAUSE_SETTINGS_SESSION, False) is True  # the close's unpause reaches the new owner

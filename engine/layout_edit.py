@@ -24,7 +24,6 @@ from engine.edit_state import (
 
 if TYPE_CHECKING:
     from rendering.quick.display_unit import QuickDisplayUnit
-    from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding
 
 logger = get_logger(__name__)
 #: The second right-click's release belongs to the shortcut, not to the scene under the menu it closed.
@@ -34,9 +33,8 @@ _SHORTCUT_QUIET_MS = 700
 class LayoutEdit:
     """One manager's Edit."""
 
-    def __init__(self, manager: Any, visualizer_host: Callable[[Any], VisualizerHostBinding]) -> None:
+    def __init__(self, manager: Any) -> None:
         self._manager_ref = weakref.ref(manager)
-        self._visualizer_host = visualizer_host
 
     @property
     def refused(self) -> bool:
@@ -260,7 +258,8 @@ class LayoutEdit:
                 unit.presenter.set_authored_layout_enabled(True, reflow=unit is not visualizer_unit)
         if owner is None or visualizer_unit is None or visualizer_unit.is_retired:
             return
-        if not self._visualizer_host(manager).install_authored_layout(visualizer_unit, owner, install_observer=True):
+        if not manager.visualizer_admission.host.install_authored_layout(
+                visualizer_unit, owner, install_observer=True):
             visualizer_unit.presenter.set_authored_layout_enabled(True, reflow=True)    # no relation to it applies here
 
     def _authored_layout_stored(self) -> bool:

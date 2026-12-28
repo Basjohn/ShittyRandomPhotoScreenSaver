@@ -143,7 +143,7 @@ def test_initialize_displays_creates_a_unit_for_the_chosen_screen_only(monkeypat
     monkeypatch.setattr(module, "QuickSceneFactory", lambda **kwargs: object())
     monkeypatch.setattr(DisplayManager, "_create_display_for_screen",
                         lambda self, index, show_immediately=False: created.append(index))
-    monkeypatch.setattr(DisplayManager, "_admit_quick_visualizer", lambda *args: None)
+    monkeypatch.setattr("engine.visualizer_admission.VisualizerAdmission.admit", lambda *_args, **_how: False)
     try:
         manager.initialize_displays()
         if expected is None:            # absent: whatever the canonical selection admits on two screens
