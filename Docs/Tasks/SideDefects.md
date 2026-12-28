@@ -152,6 +152,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       first.
 - [ ] **Letters show through Guided Setup's picture of Spectrum.** The preview has another
   text's lettering behind it. Owner: whoever takes those pictures next.
+- [ ] **Small looks in Settings, seen 28 Dec:** the keyboard marker is two lines close together on the smallest buttons
+      in Default Dark; a folded heading's edge is faint there; on the Visualizers page a preset's name nearly touches
+      the slider's handle. Owner: whoever does [the material's rest](#material-audit).
+- [ ] **A theme change still holds Settings for about 330 ms** (28 Dec, every page built). To measure: pages not on
+      the screen take the theme only when they are next opened.
 
 ## Start, transitions and shaders
 
@@ -192,6 +197,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       `owner_render_parity.py`, `_ParityRoute`), but with shaders new to the driver that one frame compiles all of them
       and can pass its 60 s, as the captures did. Cure: play the first frame until nothing is left to compile, then ask.
       Owner: the lead, with the stores' next capture.
+- [ ] **Concrete Rain's shaders are called ready and then compiled again** (the built Diagnostic, 28 Dec: "7 pipelines
+      called ready had to be compiled again", `core/shader_preparation/notes.py`). Either its list names what the frame
+      asks for otherwise, or the store was cleared between; the log beside the line says which. Owner: the next change
+      of the core's store.
 
 ## Music player's core
 
@@ -267,7 +276,16 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       the core was given, not those it drew.
 - [ ] `tools/ordinary_widget_resize_capture.py` shows a real window on the main screen and writes "OpenGL" into its
       ledger whatever drew: it takes a hidden host and records the backend in use. Until then only the lead runs it.
-
+- [ ] **A test process died once inside Qt** (0xC0000005, 28 Dec): `QQmlEngine()` in `preferred_size_measurement.py`,
+      reached from the layout page's preview (`ui/onboarding/arrange_model.py`), in a process that had run many files
+      before (`test_settings_chosen_visualizer_two_owners.py`; alone 88 passed). The product makes that engine the same
+      way, once a session. Seen again: run the same batch in the same order, then halve it to find what damages the heap
+      before.
+- [ ] **Three tests fail now and then on a busy machine and pass alone** (28 Dec): `test_studio_shape_instrument.py` (a
+      wrapper of Qt's comes back as another class: `QMetaObject has no attribute objectName`),
+      `test_unattributed_startup_failure_is_diagnostic_and_retains_exact_recovery`, and
+      `test_the_worker_paced_owner_keeps_its_cadence_against_a_slow_gui[extruded_bubble]`. The cause of none is known.
+      Owner: the builder of the slow test files.
 
 ## Said once, not enough to start
 
