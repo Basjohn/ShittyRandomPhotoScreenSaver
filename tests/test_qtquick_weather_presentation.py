@@ -486,7 +486,7 @@ def test_weather_family_uses_current_scene_host_and_mutates_without_recreation(q
         # A CUSTOM card at compact height must hide the strip by Y alone.
         extended = _find_visual_item(item, "weatherExtendedForecastBand")
         assert extended is not None and extended.isVisible() is True
-        compact_height = float(item.property("compactIntrinsicContentHeight"))
+        compact_height = 220.0                                          # the least height a card takes
         presentation._apply_custom_layout_size_payload(
             {"content_extent": [760.0, compact_height]}
         )

@@ -223,7 +223,6 @@ Item {
     property string cardHeaderSurfaceMode: "inherit"
     property real cardHeaderSurfaceOpacityAdjust: 0.0
     property alias cardSurfaceOpacityAdjust: card.surfaceOpacityAdjust
-    property alias cardSurfaceLegibilityInk: card.surfaceLegibilityInk
     property alias cardSurfaceBackdrop: card.surfaceBackdrop
     property alias cardSurfaceTextColor: card.surfaceTextColor
     property alias cardGuard: card.guard
@@ -284,7 +283,6 @@ Item {
 
     // Interaction feedback exists only for a real rendered card shell. Values
     // are in authoredRoot coordinates and inherit the whole-card CUSTOM transform.
-    readonly property real authoredLayoutWidth: authoredRoot.width
     readonly property real authoredLayoutHeight: authoredRoot.height
     property real interactionGlowX: authoredCardX
     property real interactionGlowY: 0.0

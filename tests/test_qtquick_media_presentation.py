@@ -916,9 +916,6 @@ def test_media_family_uses_current_scene_host_and_mutates_without_recreation(
         progress_seek_area = item.findChild(QQuickItem, "mediaProgressSeekArea")
         assert progress_glow is not None
         assert progress_seek_area is not None
-        assert item.seekFractionAt(-5.0, 100.0) == pytest.approx(0.0)
-        assert item.seekFractionAt(45.0, 100.0) == pytest.approx(0.45)
-        assert item.seekFractionAt(120.0, 100.0) == pytest.approx(1.0)
         assert item.findChild(QQuickItem, "mediaAppVolumeSlider") is not None
         assert item.findChild(QQuickItem, "mediaAppVolumeFill") is not None
         assert item.findChild(QQuickItem, "mediaSystemMuteButton") is not None

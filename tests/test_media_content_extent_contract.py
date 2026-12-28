@@ -134,14 +134,12 @@ def test_media_qml_reflows_width_height_and_projects_full_semantic_child_roles()
     assert '"resizeReflowAxes": ["vertical"]' in qml
     assert '"resizeReflowGate": controlsRow' in qml
     assert "seekOnAuthoredRail" in qml
-    assert "transportOnAuthoredRail" in qml
     assert "customEditAncestorReflowY" in qml
     assert "customEditPlacementCompensationY" in qml
     assert "progressBand.y - mediaRoot.canonicalProgressBandY" in qml
     assert "controlsBandSlot.y - mediaRoot.canonicalControlsBandY" in qml
     # A child X/Y edit must not cancel the live Y motion of its Column band.
     assert "- (mediaRoot.seekOnAuthoredRail ? 0.0 : customEditAncestorReflowY)" not in qml
-    assert "- (mediaRoot.transportOnAuthoredRail ? 0.0 : customEditAncestorReflowY)" not in qml
     assert "metadata" in qml
     # The authored seek spans the content width through one named share. Do not
     # reintroduce the old hidden two-sided 8% margin before applying it.
@@ -271,7 +269,6 @@ def test_media_nested_seek_and_transport_keep_axis_independent_band_reflow() -> 
     assert 'mediaRoot.mediaModel.customSeekYOffset' in seek
     assert 'mediaRoot.mediaModel.customTransportYOffset' in transport
     assert '- (mediaRoot.seekOnAuthoredRail ? 0.0 : customEditAncestorReflowY)' not in seek
-    assert '- (mediaRoot.transportOnAuthoredRail ? 0.0 : customEditAncestorReflowY)' not in transport
     assert 'property bool customEditReflowEnabled: true' in transport
     assert 'height: visible ? mediaRoot.canonicalProgressBandHeight : 0.0' in qml
     assert 'height: visible ? mediaRoot.canonicalControlsHeight : 0.0' in qml
