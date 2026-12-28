@@ -54,8 +54,7 @@ rolls from a tiny azimuth change. The caller must provide a consistent anchor or
 error. A positive width whose two edges collapse at current coordinate precision also raises; rebase geometry rather
 than inventing a minimum width. It is a defined geometric singularity treatment, not an error-recovery path. It cannot
 make an end-on sheet broad without altering geometry; no width inflation is applied. Twist still applies after this
-operation. `tools/labs/ribbon_frame_probe.py --output <new-run>` draws these frames as wire cards on the CPU; they say
-nothing about the drawn scene.
+operation.
 
 ## The packet and what the vertex stage makes of it
 
