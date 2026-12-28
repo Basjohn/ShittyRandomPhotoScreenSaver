@@ -282,12 +282,12 @@ built (D16, N3.3, ABI 19). Port rules and proof: [playbook](../Guides/Native_Por
 `rendering/quick/transitions/native_scene.py` runs them). Three dispatches (count, scan, scatter) and one indirect draw;
 no readback; slots follow id order (prefix sum, not atomic append), so blending order is stable; fixed capacity, five
 immutable buffers. Consumers: **Disintegrate and Volumetric Dissolve only**. Test: `test_scene3d_population.py` (exact
-against a CPU reference from 1 to 300,000 members). Native: **N4.c, high potential, built without a consumer** (N4.c's
-box): both transitions port 1:1 on QRhi's own `drawIndirect` (Qt 6.12); "draw the maximum, cull in the vertex shader"
-only for a backend without `QRhi::DrawIndirect`; the harness runs at one million sprites (Decisions D8 row 7). Notes:
-measured against per-vertex evaluation, compaction saved 29 to 49 percent GPU at a fixed cost of about 0.1 ms CPU
-submit; compact only when the pool is large (`Scene3D_Resources.md`, "Compacted GPU populations"); a population's state
-is one `vec4` . Native status: built (N4.c, ABI 41: indirect draw on QRhi's `drawIndirect`,
+against a CPU reference from 1 to 300,000 members). Native: built (N4.c), and both transitions draw through it on QRhi's
+own `drawIndirect` (Qt 6.12); [what its harness still misses](../Tasks/Design/N4_Ports.md); "draw the maximum, cull in
+the vertex shader" only for a backend without `QRhi::DrawIndirect`; the harness runs at one million sprites (Decisions
+D8 row 7). Notes: measured against per-vertex evaluation, compaction saved 29 to 49 percent GPU at a fixed cost of about
+0.1 ms CPU submit; compact only when the pool is large (`Scene3D_Resources.md`, "Compacted GPU populations"); a
+population's state is one `vec4` . Native status: built (N4.c, ABI 41: indirect draw on QRhi's `drawIndirect`,
 `compute_pass_check.py --rounds indirect`). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e11).
 
 <a id="e12"></a>
@@ -310,14 +310,14 @@ program data in Waveform Ribbon's port (N5.4), with no stage of its own. Port ru
 `tools/gl_reference/reflection.py` (`PlanarReflection`) with `rendering/gl_programs/reflection.py` (`mirror_view`, the
 receiver's declarations). One lazily allocated mipmapped RGBA16F target and depth renderbuffer; the receiver samples it
 itself (Waveform's floor with its own column taps); emitters opt in to contact hardening by writing luminance times
-world height into alpha. Consumer: Waveform Ribbon (floor). Test: `test_scene3d_reflection.py`. Native: **N4.d, planar
-reflections and rough receivers, wet-surface masks (the plan calls the item "high potential", N4.d's box)**. Notes: the
-primitive does **not** yet clip geometry crossing the plane; what makes a wet floor read is in `Scene3D_Resources.md`.
-Neon Lake's water reflection is analytic in its own basin shader and needs none of this (N4.d's box). Native status:
-partly built: the planar reflection as program data for Waveform's floor (N5.4, ABI 33), and a mirror image of its cloth
-(21 Dec: `rendering/gl_programs/waveform_cloth_mirror.py`, dark things as well as light); wet-surface masks and the
-clipping, resize and failure-path boxes not built (N4.d). Port rules and proof:
-[playbook](../Guides/Native_Port_Playbook.md#pb-e13).
+world height into alpha. Consumer: Waveform Ribbon (floor). Test: `test_scene3d_reflection.py`. Native:
+[N4.d](../Tasks/Design/N4_d_Receivers.md), planar reflections, rough receivers and wet ground. Notes: the primitive does
+**not** yet clip geometry crossing the plane; what makes a wet floor read is in `Scene3D_Resources.md`. Neon Lake's
+water reflection is analytic in its own basin shader and needs none of this. Native status: partly built: wet ground
+with puddles for Waveform's floor (`rendering/gl_programs/wet_ground.py`), the planar reflection as program data for
+Waveform's floor (N5.4, ABI 33), and a mirror image of its cloth (21 Dec:
+`rendering/gl_programs/waveform_cloth_mirror.py`, dark things as well as light); clipping, resize and the failure paths
+are not proved (N4.d). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e13).
 
 <a id="e14"></a>
 ### E14. Scene probe
@@ -587,7 +587,7 @@ display's image (`degraded_background.py`).
 
 | Id | What it is | Class | Depends on |
 |---|---|---|---|
-| **N4.d** | Wet-surface masks; clipping, resize and failure paths of the planar reflection | High | E13 |
+| **N4.d** | Clipping, resize and failure paths of the planar reflection | High | E13 |
 | **N4.f2** | Mixed-resolution soft layers with depth-aware upsampling, and the fog march (E15): bloom, reflection blur, wide glows and fog at reduced resolution; "lines, dots, rims, particles and UI stay at full resolution". Gate: stills reviewed by the lead and GPU time before and after; halos at depth edges are the risk | High | E15 |
 | **N4.k** | One owner for light shafts, with an occluder input | High | E20 |
 | **N4.l** | The directional silhouette | none stated | E21 |

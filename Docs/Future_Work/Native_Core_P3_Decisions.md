@@ -483,7 +483,7 @@ one shader set is never compiled twice at once; a queued or priming unit keeps t
 device with one graphics queue (most AMD and Intel) gets prime threads on other queue families and no job thread; with
 one queue in all it compiles in the frame (`stage_control("device_with_one_graphics_queue")` shows it). Every core
 pipeline goes through `pipeline_door.h` as a recipe of bytes with a key stable across processes
-([Shader preparation](../Tasks/Design/Shader_Preparation.md#what-the-core-gives)). OpenGL keeps its program binary
+([Shader preparation](../Architecture/Shader_Preparation.md#what-the-core-gives)). OpenGL keeps its program binary
 cache.
 
 Measured (RTX 4090): the 4K edge field in frame made every job frame late; as a job none, its latency median 20 to

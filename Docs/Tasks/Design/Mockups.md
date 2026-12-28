@@ -53,11 +53,12 @@ recreate a comparison.
 
 ## Kelp Cathedral
 
-**Operator-selected primary goal for Extruded Bubble · [N6.2](N6_2_Geometry.md).** Look up from a dark valley between
-two planted rock slopes toward one small pale opening in the surface. Slender near stands catch green light on their
-upper edges; the kelp behind them is silhouette. Bubbles stay small and single, so one can pass visibly behind one stalk
-and in front of another. Disable the habitat and verify the clear swimming corridor, camera and bubble stream remain.
-[Source views](#source-views)
+**Operator-selected primary goal for Extruded Bubble · [Kelp
+Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md).** Look up from a dark valley between two planted rock slopes
+toward one small pale opening in the surface. Slender near stands catch green light on their upper edges; the kelp
+behind them is silhouette. Bubbles stay small and single, so one can pass visibly behind one stalk and in front of
+another. Disable the habitat and verify the clear swimming corridor, camera and bubble stream remain. [Source
+views](#source-views)
 
 ![Dark rock slopes and slender rim-lit kelp frame a dim fan of light with thin chains of small
 bubbles](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png)

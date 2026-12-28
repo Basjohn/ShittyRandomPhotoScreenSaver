@@ -20,6 +20,7 @@ why.
 - [The sunlit shelf](#the-sunlit-shelf)
 - [Order in the frame](#order-in-the-frame)
 - [Controls](#controls)
+- [Cost](#cost)
 - [What others can take](#what-others-can-take)
 - [Rules for changing it](#rules-for-changing-it)
 
@@ -285,6 +286,25 @@ Near Kelp and Rock Slopes show there.
 Made for it and open to every preset, each on its own: Fixed Light Place and its Opening Width (light), Water Surface
 and Murk (water), Atmosphere (glass), Lane Count and Stream Wander (bubbles). None switches another on; the kelp's
 preset simply holds a value for each.
+
+## Cost
+
+- **GPU ceiling, whole mode at 4K with the habitat on: 5.5 ms** median, timestamps over 240 frames. Measured 17 Dec at
+  full clock, median and 90th percentile. Withering: 4.97 and 5.54 at home, 4.88 and 5.47 a quarter round, 5.20 and 5.86
+  on the far side. Blurred: 4.61 and 5.17, 5.59 and 6.16, 6.48 and 7.43. Without the habitat 3.5 to 4.7. The blurred far
+  side stays over the ceiling: what it costs is rock, leaves and water in plain sight plus 0.8 for the near layer, so
+  less of it would be a plainer look. Night Water's new look at its loudest moment: 9.50 against the shipped 9.33; Deep
+  Red Ocean 6.26 against 9.04.
+- Atmosphere below 0.5 draws both glass looks and blends them (`shadeBubble`): measured 18 Dec at 4K, Ember Drift's
+  shells take 5.9 ms with its look against 2.8 without, less the near layer's 1.5 that variant does not run, so about
+  1.6 ms more in all. Twelve soft taps instead of 48 (`behindSoft`) would save about 1.0, the clear glass alone 3.6;
+  both change pixels, so neither is taken without a look check. A first measurement (16.3 against 13.6) was taken with
+  the GPU below its steady clock.
+- Mesh-only detail stays out: it needs a capability admission under [N6.7](../../Tasks/Design/N6_7_Mesh.md), which the
+  kelp does not bring forward.
+
+Presets: Kelp Cathedral and Kelp Cathedral Soft Focus. Milestones to go back to: tags `kelp-cathedral-milestone-1` and
+`-2`.
 
 ## What others can take
 

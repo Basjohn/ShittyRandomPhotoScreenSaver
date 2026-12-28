@@ -13,7 +13,8 @@ Find the question, open that one page, read the section you need. A page not nam
 | changing a setting | [Settings Architecture](Docs/Architecture/Settings_Architecture.md), before anything else |
 
 When two sources disagree: the current source code, then `Current_Plan.md` and its linked checklist for what is in work,
-then `Spec.md` and `Docs/Contracts.md`, then the page of the area. Tests and drawn pictures prove a claim; a page does not.
+then `Spec.md` and `Docs/Contracts.md`, then the page of the area. Tests and drawn pictures prove a claim; a page does
+not.
 
 - **Work:** [Current Plan](Current_Plan.md) holds the order and links the open checklists in [Docs/Tasks](Docs/Tasks/);
   [Future Work](Future_Work.md) holds what is deferred, and nothing there is built until the operator or the plan
@@ -94,7 +95,7 @@ then `Spec.md` and `Docs/Contracts.md`, then the page of the area. Tests and dra
 | Which drawing parts exist or are planned | [Primitives](Docs/Reference/Primitives.md), [their checklists](Docs/Tasks/Design/README.md) |
 | Shared 3D targets, layers, shadows, cameras | [Scene3D Resources](Docs/Reference/Scene3D_Resources.md); quality settings: [Quality Architecture](Docs/Future_Work/Scene3D_Quality_Architecture.md) |
 | DLSS and FSR | [Upscalers](Docs/Guides/Upscalers_DLSS_FSR.md) |
-| Shaders that prepare themselves ahead | [Shader Preparation](Docs/Tasks/Design/Shader_Preparation.md) |
+| Shaders that prepare themselves ahead | [Shader Preparation](Docs/Architecture/Shader_Preparation.md); open: [sheet](Docs/Tasks/Design/Shader_Preparation.md) |
 | A mode's record and shader packs | `core/visualizer_engine/*_native_schema.py`, `tools/regen_qrc.py --shaders` |
 | The Visualizer's own process | [Engine design](Docs/Future_Work/Native_Core_P2_Engine_Design.md) |
 | Facts about Qt and Vulkan | [Our device under Qt](Docs/Future_Work/Native_Core_N06_N07_Qt_Facts.md), [QRhi](Docs/Future_Work/Native_Core_QRhi_Research_N3.md), [swap chain read-back](Docs/Research/QRhi_Swapchain_Readback_2026-11-14.md), [Vulkan performance](Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md), [Qt 6.12](Docs/Future_Work/Qt_6_12_Gains.md) |
@@ -124,8 +125,10 @@ then `Spec.md` and `Docs/Contracts.md`, then the page of the area. Tests and dra
 ## Dated evidence, never instructions
 
 - Audits of 22 and 24 Dec 2026: [Python side](Docs/Audits/Code_Audit_Python_2026-12-24.md), [drawing
-  core](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md), [audio core](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md),
-  [the player's plan](Docs/Audits/SMP_Plan_Audit_2026-12-22.md). What they left open stands in the checklists.
+  core](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md), [audio
+  core](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), [the player's plan](Docs/Audits/SMP_Plan_Audit_2026-12-22.md).
+  What they left open stands in the checklists.
 - Deferred designs, linked from [Future Work](Future_Work.md): [Melt Pool](Docs/Future_Work/Melt_Pool.md), [Usu
   Moonscape](Docs/Future_Work/Usu_Moonscape.md) and its [Blender work](Docs/Future_Work/Usu_Blender_Work.md), [the
-  Foundry's use](Docs/Future_Work/Foundry_UX_Audit_2026-11-14.md), [Waveform's concept](Docs/Future_Work/Waveform_Ribbon.md).
+  Foundry's use](Docs/Future_Work/Foundry_UX_Audit_2026-11-14.md), [Waveform's
+  concept](Docs/Future_Work/Waveform_Ribbon.md).

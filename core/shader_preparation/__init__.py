@@ -1,4 +1,4 @@
-"""Shaders prepare themselves ahead (``Docs/Tasks/Design/Shader_Preparation.md``): the app's side, no graphics in it.
+"""Shaders prepare themselves ahead (``Docs/Architecture/Shader_Preparation.md``): the app's side, no graphics in it.
 
 The core notes every pipeline it asks the driver for (``rendering/native/pipelines.py``). ``notes`` takes the notes in a
 running app and keeps them in the lists ``lists`` owns; ``preparer`` is the process that compiles what is on them before

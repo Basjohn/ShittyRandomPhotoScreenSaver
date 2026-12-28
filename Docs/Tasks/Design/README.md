@@ -44,6 +44,7 @@ accepted native Studio.
 | [N6.7 mesh shaders](N6_7_Mesh.md) | Waveform's stones, the ice ceiling | built |
 | [N6.8 frost and ice](N6_8_Frost.md) | Extruded Bubble · Ice Passage | closed |
 | [N6.8 crystals](N6_8_Crystals.md), [N6.3 smoke](N6_3_Smoke.md), [N6.4 to N6.6](N6_Parked.md) | standing crystals; Smoke Signals; photo shells, deformable sheet, lightning | deferred |
+| [Shaders that prepare themselves](Shader_Preparation.md) | every mode and transition | built; the list for a release, three proofs and the look open |
 | [M4 Appearance Theme](M4_Appearance.md), [Theme Studio](Theme_Studio.md) | [Appearance](../Appearance.md) | built, candidates |
 | [Concrete Rain](Concrete_Rain.md), [its handover](Concrete_Rain_Handover.md) | the first new mode | in the product; what is open is in both |
 

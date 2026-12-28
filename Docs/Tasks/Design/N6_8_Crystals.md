@@ -16,6 +16,7 @@ film](N6_8_Frost.md#shell-frost-as-built), which stays as the ground they stand 
 - [Users, in order](#users-in-order)
 - [What has to be proved first](#what-has-to-be-proved-first)
 - [Judged](#judged)
+- [The ice the crystals stand on](#the-ice-the-crystals-stand-on)
 
 ## Why
 
@@ -63,7 +64,7 @@ limit, and no shading of the film gives an outline.
 ## Users, in order
 
 1. The bubbles' frost.
-2. The [sheet's](N6_8_Frost.md#research-and-isolated-proofs) broken rim and underside.
+2. The [sheet's](N6_8_Frost.md#the-scene-as-built) broken rim and underside.
 
 Two users of the first design are gone: the mock's spiky clumps and the splinters of a break-up. Below the surface drift
 [lumps without points](N6_8_Frost.md#lumps-not-shards) (operator, 25 Dec).
@@ -85,3 +86,30 @@ It belongs to Extruded Bubble only, as all ice does. Every other preset stays id
 Beside the mock at the same enlargement, first the pair, then six mid-sized bubbles from a song at full size, then the
 whole picture; from the side, above and below; in motion with a pair fusing. The film alone, crystals alone and both, so
 that it is plain what each gives. The Visual Auditor sees it cold. Older ice pictures are shown beside it.
+
+## The ice the crystals stand on
+
+In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named.
+
+- **A twig's row** in the buffer `frost_twigs` is two `vec4`, at `2 * (FIRST[level] + y * CELLS[level] + x)`; 16, 32,
+  64, 128 and 256 cells a side. The first: where it starts and where it ends, in the map's flat plane. The second: the
+  angle it leaves at, the angle it arrives at, when its start freezes, when its end does; `NEVER` (90) there means no
+  twig. The way it leaves by has `FRAIL` (four whole turns, so it is the same way) added when an open bowl leaves the
+  twig out, the way it arrives by when it stands among many. Its bend is
+  `bendAt(a, b, wayOf(leaves) * len, wayOf(arrives) * len, t)`, `len` from a to b, and the place at `t` freezes at
+  `mix(starts, ends, t)`. All rows are whole once `frost_step` is 42.
+- **From the plane to the bubble:** `world = capWay(p) * own.turn`, with `own = frostSettle(who, away)`. The rows of
+  `turn` hold the bubble's turn, mirror and side (it takes the world to the map). `who` and `away`, the way from the
+  light, come in the shell's own row (`aAway`; for a formation `aAway0` to `2`).
+- **When it is there:** `frostReach(own, world) + acos(dot(world, own.side))` is the bubble's level at that place, in
+  radians as the times are. It is frozen when its time is less; the difference is how far the front has gone on since,
+  so a splinter's height grows from that. A join lays the same twigs round the way to the other shell, with a level of
+  its own (`frostJoin`, and how `frostRime` calls `frostLay`).
+- **Onto a fused pair:** the joined skin is only a distance, `sceneClusterDistance` (`scene3d_spheres.py`), and
+  `clusterNormal` says which way is up (`extruded_bubble_glass_glsl.py`). Start on the shell's own ball and step along
+  the normal by that distance three or four times; in the groove the skin stands outside both balls. Drop a foot whose
+  nearest shell is another: the union has swallowed it. This way is worked out, not yet tried.
+- **Two traps.** Since the ice of 23 Dec is back (26 Dec) the map's fourth channel says how thick the mat is, no longer
+  how far the nearest stem is: what needs that distance works it out for itself, in a map of its own, and leaves the
+  film's map as it is. And the film is read with a small wobble, so its line lies that much beside its twig.
+- **The rig** is `tools/labs/extruded_bubble_ice_stage.py`: bubbles where one wants them in a real song's water.

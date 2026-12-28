@@ -4,22 +4,18 @@
 
 What is left of static geometry and materials: one proof of the retained mesh route, which no mode uses yet, and shared
 helpers that still live in Extruded Bubble's files. The page also says what of Concrete Rain's street another mode can
-take. The Kelp Cathedral habitat is done and has [its own page](../../Reference/Extruded_Bubble/Kelp_Habitat.md).
+take.
 
 ## Index
 
 - [Scope and status](#scope-and-status)
 - [Concrete Rain's street: what others can use](#concrete-rains-street-what-others-can-use)
-- [Kelp Cathedral](#kelp-cathedral)
-- [Operator-selected primary goal · Kelp Cathedral](#operator-selected-primary-goal--kelp-cathedral)
 
 ## Scope and status
 
-[Kelp Cathedral concept](Mockups.md#kelp-cathedral) · [Canopy Cut](Mockups.md#extruded-bubble-studies)
-
-Extruded Bubble's habitat is worked out in the core's compute entries and drawn from their buffers, so it uses none of
-the retained mesh route (`core/scene_geometry.py`, `native/core/src/mesh_buffers.cpp`). That route waits for the first
-consumer that sends a mesh; none is scheduled.
+Extruded Bubble's [habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md) is worked out in the core's compute entries
+and drawn from their buffers, so it uses none of the retained mesh route (`core/scene_geometry.py`,
+`native/core/src/mesh_buffers.cpp`). That route waits for the first consumer that sends a mesh; none is scheduled.
 
 - [ ] Rerun the static scene round with validation: `mesh_buffer_check.py --apis vulkan --rounds static_scene
   --require-validation --layer-path
@@ -52,29 +48,3 @@ Read in the code that day: the foundations it needed are the core's and every mo
 - [ ] **Shared helpers that still live in Extruded Bubble's files** (`_ByIdentity`, `_ReadMemo`, `member_name`,
   `instance_name`, `upscale_method`; five modes take them from there): move them to a module of their own under
   `rendering/native/`. No picture and no pack changes.
-
-## Kelp Cathedral
-
-How the habitat is made, its controls and its rules: [Kelp Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md).
-Presets: Kelp Cathedral and Kelp Cathedral Soft Focus. Milestones on the branch to go back to: tags
-`kelp-cathedral-milestone-1` and `-2`.
-
-- **GPU ceiling, whole mode at 4K with the habitat on: 5.5 ms** median, timestamps over 240 frames. Measured 17 Dec at
-  full clock, median and 90th percentile. Withering: 4.97 and 5.54 at home, 4.88 and 5.47 a quarter round, 5.20 and 5.86
-  on the far side. Blurred: 4.61 and 5.17, 5.59 and 6.16, 6.48 and 7.43. Without the habitat 3.5 to 4.7. The blurred far
-  side stays over the ceiling: what it costs is rock, leaves and water in plain sight plus 0.8 for the near layer, so
-  less of it would be a plainer look. Night Water's new look at its loudest moment: 9.50 against the shipped 9.33; Deep
-  Red Ocean 6.26 against 9.04.
-- Atmosphere below 0.5 draws both glass looks and blends them (`shadeBubble`): measured 18 Dec at 4K, Ember Drift's
-  shells take 5.9 ms with its look against 2.8 without, less the near layer's 1.5 that variant does not run, so about
-  1.6 ms more in all. Twelve soft taps instead of 48 (`behindSoft`) would save about 1.0, the clear glass alone 3.6;
-  both change pixels, so neither is taken without a look check. A first measurement (16.3 against 13.6) was taken with
-  the GPU below its steady clock.
-- Mesh-only detail stays out: it needs a capability admission under [N6.7](N6_7_Mesh.md), which Kelp does not bring
-  forward. [N4.h](N4_h_Shadows.md)'s depth map stays for its own consumers; the light grid serves Kelp.
-
-## [Operator-selected primary goal · Kelp Cathedral](../../Reference/Extruded_Bubble/Targets/Originals/Kelp_Cathedral_DarkerGoal.png)
-
-Done: it ships as Kelp Cathedral and Kelp Cathedral Soft Focus (Preset 2, with the operator's Auto Rotate speed and
-saved camera), and its uplift reached Night Water, Deep Red Ocean, the kelp presets, presets 2 to 5 and 7 and Ember
-Drift.

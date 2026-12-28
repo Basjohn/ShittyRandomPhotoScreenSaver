@@ -1,6 +1,6 @@
 """Which running process has a program name's store: NVIDIA's driver gives it to the first one of the name, from its Vulkan
 instance on, and any other one meanwhile another, in which nothing is ready and nothing helps later (measured,
-``Docs/Tasks/Design/Shader_Preparation.md``, "Two of one name").
+``Docs/Architecture/Shader_Preparation.md``, "Two of one name").
 
 So whoever wants to judge what is ready, or to prepare more, first holds the name: a lock of the system's beside the lists,
 taken before the instance is made and kept until the process ends, however it ends. Who does not get it does neither, and

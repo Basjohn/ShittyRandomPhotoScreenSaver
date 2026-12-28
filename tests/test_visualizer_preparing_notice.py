@@ -1,5 +1,5 @@
 """The card says that its Visualizer is being prepared: one line and a thin bar while the graphics driver still makes the
-pipelines and there is nothing to draw (``Docs/Tasks/Design/Shader_Preparation.md``, "What is seen").
+pipelines and there is nothing to draw (``Docs/Architecture/Shader_Preparation.md``, "What is seen").
 
 The owner decides at the presentations it has anyway (no timer): only past a second, only for pipelines, and only until the
 first drawn frame. The scene fades the notice in and out from wherever it stands and keeps nothing of it at rest.
