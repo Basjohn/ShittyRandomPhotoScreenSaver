@@ -523,7 +523,7 @@ def test_production_manager_startup_hydrates_exact_named_profile_before_first_re
         owner = manager.visualizer_admission.visualizer; profile = MODE_PROFILE[mode]
         assert owner is not None and owner.controller.mode_id == mode
         assert owner._committed_layout_rect == rects[profile]
-        presentation = owner._resolve_current_presentation()
+        presentation = owner.resolve_ordinary_presentation()
         assert presentation.outer_rect == rects[profile]
         assert presentation.viewport_extent == extents[profile]
     finally:
@@ -603,7 +603,7 @@ def test_runtime_edit_save_touches_only_active_profile_and_preserves_all_sibling
             viewport_extent=tuple(active.size_payload["viewport_extent"]),
         )
         identity = owner.bind(engine_generation=3, activation_id=5)
-        owner._apply_resolved_presentation(owner._resolve_current_presentation()); owner.start()
+        owner.apply_presentation(owner.resolve_ordinary_presentation()); owner.start()
         assert layout.start()
         item = next(entry for entry in layout.session.items() if entry.model_identity == "spotify_visualizer")
         assert item.source_key.geometry_variant == profile
@@ -686,7 +686,7 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
     try:
         _configure_visualizer(owner)
         owner.configure_committed_layout(local_rect=poses[PLANAR][0], viewport_extent=poses[PLANAR][1])
-        owner.bind(engine_generation=17, activation_id=23); owner._apply_resolved_presentation(owner._resolve_current_presentation()); owner.start()
+        owner.bind(engine_generation=17, activation_id=23); owner.apply_presentation(owner.resolve_ordinary_presentation()); owner.start()
         retained_item = unit.runtime.scene_controller.visualizer_item; current_profile = PLANAR
         before_settings = deepcopy(manager.look.widgets); profile_scale = {}
         for mode in mode_cycle:
@@ -700,7 +700,7 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
             assert len(lookups) == previous_lookups + expected_lookup
             assert owner._committed_layout_rect == poses[target_profile][0]
             assert owner.controller.committed_viewport_extent == poses[target_profile][1]
-            presentation = owner._resolve_current_presentation(); owner._apply_resolved_presentation(presentation)
+            presentation = owner.resolve_ordinary_presentation(); owner.apply_presentation(presentation)
             assert presentation.outer_rect == pytest.approx(poses[target_profile][0], abs=.001)
             assert presentation.viewport_extent == poses[target_profile][1]
             if target_profile in profile_scale:
@@ -948,8 +948,8 @@ def test_stalled_outgoing_fade_cancels_uncommitted_switch_without_reconstruction
         "core.threading.manager.ThreadManager.single_shot",
         staticmethod(lambda ms, func, *args: scheduled.append(lambda: func(*args))),
     )
-    owner._resolve_current_presentation = lambda: "outgoing_stage"
-    owner._apply_resolved_presentation = presented.append
+    owner.resolve_ordinary_presentation = lambda: "outgoing_stage"
+    owner.apply_presentation = presented.append
     owner._request_retained_present = lambda: presented.append("request")
     owner._arm_transition_deadline()
     scheduled[0]()

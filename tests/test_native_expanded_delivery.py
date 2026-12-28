@@ -206,8 +206,10 @@ def test_expanded_run_restores_global_eb_revision_owner_on_success_and_failure(m
             return SimpleNamespace(
                 controller=SimpleNamespace(seed_mode_generators=lambda _seed: None, playing=True,
                                            mode_id="extruded_bubble"),
-                set_expanded_display_style=lambda _style: None, _mode_transition_phase="idle",
-                sync_present=lambda: None, set_expanded_display=lambda *args, **kwargs: outcome != "refusal")
+                full_display=SimpleNamespace(
+                    set_expanded_display_style=lambda _style: None,
+                    set_expanded_display=lambda *args, **kwargs: outcome != "refusal"),
+                _mode_transition_phase="idle", sync_present=lambda: None)
 
         def tick_in_process(self, feature, stream):
             seen.append(next(drift._REVISIONS))

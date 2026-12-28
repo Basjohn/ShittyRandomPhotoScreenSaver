@@ -1456,15 +1456,13 @@ class QuickCustomLayoutOwner:
         """The pointer left the arrow, or the drag turned back or ended: the prepared neighbour is released once."""
 
         owner, _unit = self._visualizer_provider()
-        release = getattr(owner, "release_prepared_display", None)
-        return bool(release()) if callable(release) else False
+        return owner is not None and owner.full_display.release_prepared_display()
 
     def _prepare_visualizer_binding(self, target: _DisplayBinding) -> bool:
         owner, unit = self._visualizer_provider()
-        prepare = getattr(owner, "prepare_display", None)
-        if not callable(prepare) or unit is None or target.unit is unit:
+        if owner is None or unit is None or target.unit is unit:
             return False
-        return bool(prepare(target.unit.runtime))
+        return owner.full_display.prepare_display(target.unit.runtime)
 
     def _on_visualizer_transfer_hover(self, item: CustomLayoutSessionItem, direction: str, hovered: bool) -> bool:
         """Edit's own transfer arrows: hovering one prepares its display; leaving it releases that."""
@@ -1484,7 +1482,7 @@ class QuickCustomLayoutOwner:
         gaps = {"left": proposed.left() - geometry.left(), "right": geometry.right() - proposed.right()}
         side = min(gaps, key=gaps.get)
         owner, _unit = self._visualizer_provider()
-        prepared = getattr(owner, "prepared_display", None)
+        prepared = None if owner is None else owner.full_display.prepared_display
         target = self._adjacent_display_binding(item, side)
         if target is not None and gaps[side] <= width * _SEAM_PREPARE_FRACTION:
             if prepared is not target.unit.runtime:
@@ -1506,7 +1504,7 @@ class QuickCustomLayoutOwner:
         through the overlay's ``transferItem``). It preserves shape/size when the target can contain them, keeps
         approximately the same relative screen position, and lets the session notification own the actual
         retained-scene admission transfer. A running Visualizer moves as one fade-through (the owner's
-        ``move_display``, as a fullscreen swap: out where it is while the mode's GPU-held history is captured, the hop
+        ``full_display.move_display``, as a fullscreen swap: out where it is while the mode's GPU-held history is captured, the hop
         at zero opacity carrying it, in on the target; the operator, 7 Dec: the small card's swap kept no drift at full
         opacity): True when that move began, the hop following at its zero-opacity edge (``_run_arrow_hop``). A
         Visualizer that is not running hops at once, as before.
@@ -1517,12 +1515,11 @@ class QuickCustomLayoutOwner:
         if target is None or source is None:
             return False
         owner, unit = self._visualizer_provider()
-        move = getattr(owner, "move_display", None)
         session = self._session
-        if (item.model_identity == "spotify_visualizer" and callable(move) and session is not None
+        if (item.model_identity == "spotify_visualizer" and owner is not None and session is not None
                 and unit is source.unit):
             hop = partial(self._run_arrow_hop, session, item, source.identity, target.identity, direction)
-            if move(target.unit.runtime, end_expanded=False, hop=hop):
+            if owner.full_display.move_display(target.unit.runtime, end_expanded=False, hop=hop):
                 logger.info("[CUSTOM_LAYOUT] Visualizer display hop begins (fade-through) direction=%s source=%s "
                             "target=%s", direction, source.identity, target.identity)
                 return True

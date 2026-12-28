@@ -44,6 +44,7 @@ def test_the_displays_runtime_is_a_host():
 _HOLDS_A_HOST = {"_host", "host", "ordinary_host", "target_host", "previous", "prewarm_host", "capture_host", "runtime"}
 _ASK_A_HOST = {
     "widgets/spotify_visualizer/quick_display_visualizer_owner.py": _HOLDS_A_HOST,
+    "widgets/spotify_visualizer/visualizer_full_display.py": _HOLDS_A_HOST,
     "widgets/spotify_visualizer/visualizer_host_binding.py": _HOLDS_A_HOST,
     "engine/visualizer_admission.py": {"host", "ordinary_host"},
 }
@@ -71,8 +72,8 @@ def test_a_host_is_asked_for_the_interface_and_nothing_else():
     assert {name: names - NAMES for name, names in asked.items()} == dict.fromkeys(asked, set())
     assert all(asked.values()), asked
     assert NAMES - set().union(*asked.values()) == set()
-    owner, binding, _admission = sources.values()
-    for source in (owner, binding):
+    owner, full_display, binding, _admission = sources.values()
+    for source in (owner, full_display, binding):
         for inside in ("scene_controller", "display_identity"):
             assert inside not in source, f"{inside} is the display's own"
 
@@ -102,7 +103,7 @@ class _Places:
         _configure_visualizer(owner, playing=True)
         owner.set_authored_outer_origin(100.0, 100.0)
         owner.bind(engine_generation=3, activation_id=5)
-        owner._apply_resolved_presentation(owner._resolve_current_presentation())
+        owner.apply_presentation(owner.resolve_ordinary_presentation())
         owner.start(interval_s=10.0)
         state = owner.controller.logical_tick_state
         state._mode_teardown_block_until_ready = False
@@ -144,7 +145,7 @@ class _Places:
     def publish_until_moved(self) -> None:
         for _ in range(600):
             self.publish()
-            if not self.owner.display_move_active and self.owner._takeover is None:
+            if not self.owner.full_display.display_move_active and not self.owner.full_display.fading:
                 return
         raise AssertionError("the move never completed")
 
@@ -188,8 +189,8 @@ def test_the_owner_begins_moves_and_ends_in_places_that_are_no_displays(places):
 
     del calls[:]
     landed = []
-    assert owner.move_display(rig.second, end_expanded=False, hop=lambda: owner.set_host(rig.second),
-                              on_complete=landed.append)
+    assert owner.full_display.move_display(rig.second, end_expanded=False, hop=lambda: owner.set_host(rig.second),
+                                           on_complete=landed.append)
     rig.publish_until_moved()
     assert landed == [True] and owner.host is rig.second is owner.ordinary_host
     assert (owner.render_identity, owner.controller, owner.controller.engine) == (identity, controller, engine)
@@ -217,12 +218,28 @@ def test_a_move_whose_target_has_gone_brings_the_view_back(places):
     rig = places(end_visualizer_prewarm=gone)
     rig.publish(2.0)
     landed = []
-    assert rig.owner.move_display(rig.second, end_expanded=False, hop=lambda: False, on_complete=landed.append)
+    assert rig.owner.full_display.move_display(rig.second, end_expanded=False, hop=lambda: False, on_complete=landed.append)
     rig.publish_until_moved()
     assert landed == [False] and rig.owner.host is rig.first
     assert rig.count("second", "end_visualizer_prewarm") == 1
     assert rig.shown["first"].scene_fade == 1.0 and "second" not in rig.shown
     assert not rig.count("first", "release_visualizer_view")
+
+
+def test_a_target_that_cannot_prepare_is_moved_to_all_the_same(places):
+    """Its error neither reaches who pointed at the arrow nor leaves a move that never ends."""
+    def cannot(*_args) -> None:
+        raise RuntimeError("nothing to prepare on")
+
+    rig = places(begin_visualizer_prewarm=cannot)
+    rig.publish(2.0)
+    full, landed = rig.owner.full_display, []
+    assert not full.prepare_display(rig.second) and full.prepared_display is None
+    assert full.move_display(rig.second, end_expanded=False, hop=lambda: rig.owner.set_host(rig.second),
+                             on_complete=landed.append)
+    rig.publish_until_moved()
+    assert landed == [True] and rig.owner.host is rig.second and rig.shown["second"].scene_fade == 1.0
+    assert not rig.count("second", "feed_visualizer_prewarm")
 
 
 def test_a_place_that_refuses_the_view_leaves_it_where_it_was(places):

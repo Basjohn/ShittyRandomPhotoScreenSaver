@@ -1461,15 +1461,15 @@ def test_the_owner_admits_the_overlays_exactly_while_drawn_display_wide_and_on(q
     try:
         owner.bind(engine_generation=1, activation_id=1)
         assert scene.visualizer_expanded_overlays_drawn is False
-        owner.set_expanded_display(True)
+        owner.full_display.set_expanded_display(True)
         assert scene.visualizer_expanded_overlays_drawn is True
         owner.set_display_power(False)                    # parked displays hold no overlay
         assert scene.visualizer_expanded_overlays_drawn is False
         owner.set_display_power(True)
         assert scene.visualizer_expanded_overlays_drawn is True
-        owner.set_expanded_display(False)
+        owner.full_display.set_expanded_display(False)
         assert scene.visualizer_expanded_overlays_drawn is False
-        owner.set_expanded_display(True)
+        owner.full_display.set_expanded_display(True)
     finally:
         owner.retire()
         assert scene.visualizer_expanded_overlays_drawn is False   # they leave with the owner
@@ -1497,9 +1497,9 @@ def test_the_modes_world_is_the_cards_own_again_after_full_screen(qt_app):
         owner.bind(engine_generation=1, activation_id=1)
         owner._started = True                              # its route is applied at each edge, with no engine behind it
         own = owner.controller.logical_world_extent
-        owner.set_expanded_display(True)
+        owner.full_display.set_expanded_display(True)
         assert owner.controller.logical_world_is_display_wide and owner.controller.logical_world_extent != own
-        owner.set_expanded_display(False)
+        owner.full_display.set_expanded_display(False)
         assert not owner.controller.logical_world_is_display_wide and owner.controller.logical_world_extent == own
     finally:
         owner.retire()

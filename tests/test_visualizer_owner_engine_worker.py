@@ -607,14 +607,14 @@ def test_a_lost_session_fades_the_held_frame_out_reconfigures_and_a_loss_before_
             first = owner._worker
             assert first.mailbox.last_taken is not None
             fades = []
-            commit = owner._apply_resolved_presentation
+            commit = owner.apply_presentation
 
             def recording(presentation):
                 fades.append((float(presentation.content_fade), id(rig.published[-1]) if rig.published else None))
                 commit(presentation)
 
-            owner._apply_resolved_presentation = recording           # the steady route and the recovery's commit
-            owner._sync.set_presentation_route(owner._resolve_current_presentation, recording)
+            owner.apply_presentation = recording           # the steady route and the recovery's commit
+            owner._sync.set_presentation_route(owner.resolve_ordinary_presentation, recording)
             stopped = supervisor.send_request_and_await_response(WorkerType.VISUALIZER, MessageType.VIS_STOP, {},
                                                                  timeout_ms=10_000)
             assert stopped is not None and stopped.success

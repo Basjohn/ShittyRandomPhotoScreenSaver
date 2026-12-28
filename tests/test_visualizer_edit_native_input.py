@@ -66,7 +66,7 @@ def edit_scene(qt_app, monkeypatch):
             local_rect=(220., 180., 480., 270.), viewport_extent=(160., 90.),
         )
         visualizer.bind(engine_generation=3, activation_id=5)
-        visualizer._apply_resolved_presentation(visualizer._resolve_current_presentation())
+        visualizer.apply_presentation(visualizer.resolve_ordinary_presentation())
         assert layout.start()
         item = layout.session.items()[0]
         assert item.source_key.geometry_variant == "3d:extruded_spectrum"

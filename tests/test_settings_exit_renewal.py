@@ -761,9 +761,10 @@ def _expanded_start(m, monkeypatch):
         return True
 
     owner_class = owner_module.QuickDisplayVisualizerOwner           # vrig's stand-in
-    monkeypatch.setattr(owner_class, "expanded_display_fade_half_s", 0.25, raising=False)
+    monkeypatch.setattr(owner_class, "full_display", property(lambda self: self), raising=False)
+    monkeypatch.setattr(owner_class, "fade_half_s", 0.25, raising=False)
     monkeypatch.setattr(owner_class, "expanded_display", False, raising=False)
-    monkeypatch.setattr(owner_class, "expanded_display_transition_active", False, raising=False)
+    monkeypatch.setattr(owner_class, "fading", False, raising=False)
     monkeypatch.setattr(owner_class, "set_expanded_display", set_expanded_display, raising=False)
     view_class = type(m.manager.expanded_view)
     capable = {"value": True}

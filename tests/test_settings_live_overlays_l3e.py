@@ -104,9 +104,7 @@ def _styled_owner(manager, mode: str, style: str):
     owner._park_reasons = frozenset()
     owner._unparked = True
     owner._recovery_stage = None
-    owner._expanded_display = True
-    owner._takeover = None
-    owner._expanded_display_style = style
+    owner.full_display._wide, owner.full_display._style = True, style
     owner.routes = []
     owner._sync = SimpleNamespace(
         set_presentation_route=lambda *_route: owner.routes.append(frozenset(owner._park_reasons)))

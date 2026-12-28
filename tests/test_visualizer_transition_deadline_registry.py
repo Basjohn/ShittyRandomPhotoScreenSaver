@@ -55,8 +55,8 @@ def test_retiring_the_generation_cancels_a_pending_mode_transition_deadline(monk
     live = _owner(f"ac10-live-{uuid.uuid4().hex}", live_reported)
     restored: list = []
     for owner, name in ((retired, "retired"), (live, "live")):
-        owner._resolve_current_presentation = lambda: "outgoing_stage"
-        owner._apply_resolved_presentation = lambda _stage, name=name: restored.append(name)
+        owner.resolve_ordinary_presentation = lambda: "outgoing_stage"
+        owner.apply_presentation = lambda _stage, name=name: restored.append(name)
         owner._request_retained_present = lambda: None
 
     _switch_mode(retired)

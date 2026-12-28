@@ -144,7 +144,7 @@ def test_first_edit_entry_preserves_visible_visualizer_origin(qt_app):
         authored_origin = (100., 100.)
         visualizer.set_authored_outer_origin(*authored_origin)
         visualizer.bind(engine_generation=3, activation_id=5)
-        visualizer._apply_resolved_presentation(visualizer._resolve_current_presentation())
+        visualizer.apply_presentation(visualizer.resolve_ordinary_presentation())
         visualizer.start(interval_s=10.)
         before = unit.runtime.scene_controller.visualizer_item.presentation.outer_rect
         assert before[:2] == authored_origin
@@ -1203,7 +1203,7 @@ def test_live_visualizer_session_save_preserves_visible_projection_and_identity(
             viewport_extent=initial_extent,
         )
         identity = visualizer.bind(engine_generation=3, activation_id=5)
-        visualizer._apply_resolved_presentation(visualizer._resolve_current_presentation())
+        visualizer.apply_presentation(visualizer.resolve_ordinary_presentation())
         visualizer.start(interval_s=10.0)
         state = visualizer.controller.logical_tick_state
         state._mode_teardown_block_until_ready = False

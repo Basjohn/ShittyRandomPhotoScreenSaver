@@ -240,7 +240,7 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
                                   committed_layout_profile_resolver=m.manager.visualizer_admission.layout_profile)
     _configure_visualizer(owner)
     owner.bind(engine_generation=3, activation_id=5)
-    owner._apply_resolved_presentation(owner._resolve_current_presentation())
+    owner.apply_presentation(owner.resolve_ordinary_presentation())
     owner.start(interval_s=1000.)
     unit.attach_visualizer_owner(owner)
     admit_double(m.manager, owner, unit)
@@ -271,7 +271,7 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
         try:
             _configure_visualizer(fresh)
             VisualizerHostBinding._configure_committed_layout(unit, fresh, settings.get_widgets_map(), "spectrum")
-            expected = fresh._resolve_current_presentation()
+            expected = fresh.resolve_ordinary_presentation()
             assert actual.outer_rect == expected.outer_rect
             assert actual.viewport_extent == expected.viewport_extent
         finally:

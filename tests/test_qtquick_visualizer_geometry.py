@@ -446,7 +446,7 @@ def test_visualizer_shadow_projection_is_owner_time_and_cached() -> None:
 
     # Global settings are projected when the display owner is built/rebuilt;
     # the Visualizer tick/render path must not poll Settings for shadow style.
-    resolver_body = owner.split("def _resolve_current_presentation", 1)[1].split("def _apply_resolved_presentation", 1)[0]
+    resolver_body = owner.split("def resolve_ordinary_presentation", 1)[1].split("def apply_presentation", 1)[0]
     assert "SettingsManager" not in resolver_body
     assert "settings.get(" not in resolver_body
     assert "cached: true" in qml

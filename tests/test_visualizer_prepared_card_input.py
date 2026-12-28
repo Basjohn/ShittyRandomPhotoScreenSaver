@@ -19,7 +19,7 @@ from rendering.quick.scene_controller import QuickSceneController, QuickSceneFac
 from rendering.quick.state import QuickWindowPolicy
 from rendering.quick.window import QuickDisplayWindow
 from tests._visualizer_presentation import resolve_presentation
-from widgets.spotify_visualizer.quick_display_visualizer_owner import _PREWARM_SCENE_FADE
+from widgets.spotify_visualizer.visualizer_full_display import _PREWARM_SCENE_FADE
 from widgets.spotify_visualizer.render_bridge import VisualizerRenderIdentity
 
 _BELOW = b"""
