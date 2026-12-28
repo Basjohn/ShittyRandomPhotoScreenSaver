@@ -1479,6 +1479,36 @@ def test_the_owner_admits_the_overlays_exactly_while_drawn_display_wide_and_on(q
 
 
 @pytest.mark.qt
+def test_the_modes_world_is_the_cards_own_again_after_full_screen(qt_app):
+    """A mode whose world is the card's (Bubble) moves in the display-wide one only while that is drawn."""
+    from PySide6.QtWidgets import QApplication
+
+    from rendering.quick.runtime import QuickDisplayRuntime
+    from rendering.quick.scene_controller import QuickSceneFactory
+    from rendering.quick.window import QuickWindowPolicy
+    from tests._visualizer_presentation import make_visualizer_owner
+
+    factory = QuickSceneFactory()
+    runtime = QuickDisplayRuntime(screen_index=0, runtime_generation=779, screen=QApplication.primaryScreen(),
+                                  scene_factory=factory,
+                                  window_policy=QuickWindowPolicy(always_on_top=False, blank_cursor=False))
+    owner = make_visualizer_owner(runtime, bar_count=32, initial_mode="bubble")
+    try:
+        owner.bind(engine_generation=1, activation_id=1)
+        owner._started = True                              # its route is applied at each edge, with no engine behind it
+        own = owner.controller.logical_world_extent
+        owner.set_expanded_display(True)
+        assert owner.controller.logical_world_is_display_wide and owner.controller.logical_world_extent != own
+        owner.set_expanded_display(False)
+        assert not owner.controller.logical_world_is_display_wide and owner.controller.logical_world_extent == own
+    finally:
+        owner.retire()
+        runtime.close_runtime()
+        factory.deleteLater()
+        qt_app.processEvents()
+
+
+@pytest.mark.qt
 def test_the_owner_flips_the_overlays_at_the_fade_through_midpoint(qt_app):
     """Animated, the overlays appear with the first display-wide record (the card at the bottom of its fade) and
     leave with the first ordinary one on the way back: never while the other side is drawn."""

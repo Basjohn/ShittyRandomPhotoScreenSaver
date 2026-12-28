@@ -2954,12 +2954,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 self._engine_acquired = False
         identity = self.engine_identity()
         now = float(self._transition_clock())
-        if self._worker_recovery is None and self._sync is not None and self._render_identity is None:
-            # The first configure never answered: bind as the host binding would have, in process. (A session ended for
-            # a park before its first reply has a recovery: its reveal binds.)
-            self._bind_replacement(identity, now, reveal=False)
-            self._recovery_held = None
-            return
         if self._worker_recovery is None:
             self._begin_worker_recovery()
         recovery = self._worker_recovery

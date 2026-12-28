@@ -86,3 +86,14 @@ def test_the_deadline_holds_its_owner_weakly_and_is_tagged_with_the_display_gene
     assert func.__self__ is owner and func.__func__ is QuickDisplayVisualizerOwner._on_transition_deadline
     assert args == (owner._transition_request_serial,)
     assert owner._runtime_generation == "ac10-tag"
+
+
+def test_a_mode_asks_for_another_mode_and_a_preset_for_the_one_that_is_shown(monkeypatch):
+    monkeypatch.setattr(ThreadManager, "single_shot", staticmethod(lambda *_args: None))
+    asked = dict(settings_model=None, resolved_activation=None, technical_cache={}, logical_kwargs={},
+                 presentation_kwargs={})
+    for request, refused, taken in (("request_mode_change", "bubble", "spectrum"),
+                                    ("request_preset_change", "spectrum", "bubble")):
+        owner = _owner("asked", [])
+        assert getattr(owner, request)(refused, **asked) is False
+        assert getattr(owner, request)(taken, **asked) is True
