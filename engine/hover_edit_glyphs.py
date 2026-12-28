@@ -266,9 +266,9 @@ class HoverEditGlyphs:
             model.closeItem(row)
             return True
         if action == "restore":
-            return bool(model.restoreSize(row))
+            return bool(model.restoreSize(row)) or nothing_done()
         if action == "rotate":
-            return bool(model.rotateContent(row))
+            return bool(model.rotateContent(row)) or nothing_done()
         if action == "lock":
             model.requestToggleChildEditLockForWidget(widget_id)
             return True
