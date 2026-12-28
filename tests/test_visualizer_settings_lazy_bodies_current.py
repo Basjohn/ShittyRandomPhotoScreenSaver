@@ -27,16 +27,16 @@ def settings_manager(qt_app, tmp_path):
 
 
 def _install_counters(monkeypatch) -> dict[str, int]:
-    from ui.tabs import widgets_tab_media
+    from ui.tabs import visualizers_page_settings
 
     counts = {mode: 0 for mode in _MODES}
-    original = widgets_tab_media.build_studio_owned_mode_ui
+    original = visualizers_page_settings.build_studio_owned_mode_ui
 
     def _counted(tab, layout, mode_id):
         counts[mode_id] += 1
         return original(tab, layout, mode_id)
 
-    monkeypatch.setattr(widgets_tab_media, "build_studio_owned_mode_ui", _counted)
+    monkeypatch.setattr(visualizers_page_settings, "build_studio_owned_mode_ui", _counted)
     return counts
 
 

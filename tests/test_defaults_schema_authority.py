@@ -304,7 +304,7 @@ def test_curated_visualizer_preset_assets_remain_separate_authored_inputs() -> N
 
 
 def test_settings_visualizer_builders_do_not_reintroduce_shadow_defaults() -> None:
-    widgets_media = _text("ui/tabs/widgets_tab_media.py")
+    widgets_media = _text("ui/tabs/visualizers_page_settings.py")
     widgets_tab = _text("ui/tabs/widgets_tab.py")
     visualizers_tab = _text("ui/tabs/visualizers_tab.py")
 

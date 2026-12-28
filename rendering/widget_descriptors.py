@@ -325,10 +325,10 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
         # V7: this descriptor remains the canonical Visualizer persistence
         # binding; presentation is owned by top-level VisualizersTab, not a
         # WidgetsTab section builder.
-        loader_module="ui.tabs.widgets_tab_media",
+        loader_module="ui.tabs.visualizers_page_settings",
         loader_name="load_visualizer_settings",
         loader_guard_attrs=("vis_enabled_checkbox",),
-        saver_module="ui.tabs.widgets_tab_media",
+        saver_module="ui.tabs.visualizers_page_settings",
         saver_name="save_visualizer_settings",
         saver_guard_attrs=("vis_enabled_checkbox",),
         persisted_widget_keys=("spotify_visualizer",),
