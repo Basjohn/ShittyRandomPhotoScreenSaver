@@ -886,11 +886,11 @@ def main(argv: list[str] | None = None) -> int:
             raise Refusal("name a release folder")
         if args.display == 0:
             raise Refusal("display 0 is the operator's")
-        args.display = one_that_is_on(args.display)
         exe, kind = find_product(args.folder)
         args.out = artifact_paths.output_dir(args.out, "build", OWNER, artifact_paths.run_label(kind, args.scene), create=False)
         if args.scene == "all":
             return run_all(args)
+        args.display = one_that_is_on(args.display)         # after ``all``: its runs are asked for the same one
         result = run_scene(args, exe, kind)
     except Refusal as refusal:
         print(f"REFUSED: {refusal}")

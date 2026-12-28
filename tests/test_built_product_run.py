@@ -132,6 +132,22 @@ def test_display_0_stands_in_only_while_the_named_one_is_off(monkeypatch, monito
     assert run.one_that_is_on(1) == used
 
 
+def test_every_run_of_all_scenes_may_start_while_the_named_display_is_off(monkeypatch, tmp_path):
+    """28 Dec: ``all`` handed its runs the display that stood in, and each of them refused it."""
+    started = []
+
+    def call(command, **_kwargs):
+        started.append(command[command.index("--display") + 1])
+        return SimpleNamespace(returncode=0, stdout="{}", stderr="")
+
+    monkeypatch.setattr(run, "one_that_is_on", lambda _display: 0)
+    monkeypatch.setattr(run, "find_product", lambda _folder: (tmp_path / "a.exe", "dashboard"))
+    monkeypatch.setattr(run.subprocess, "run", call)
+    monkeypatch.setattr(run.evidence_media, "redirect_output", lambda *_args: tmp_path)
+    run.main([str(tmp_path), "--scene", "all"])
+    assert started and "0" not in started
+
+
 def test_no_posted_key_can_reach_sound_or_the_screen_capture():
     media_volume_and_capture = {0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0xDC, *range(0xAD, 0xB8)}
     assert not media_volume_and_capture & set(run.KEYS.values())
