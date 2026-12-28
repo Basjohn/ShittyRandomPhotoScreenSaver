@@ -709,8 +709,8 @@
   {
     "name": "he-aac: the state says that two sides are played as one",
     "file": "src/engine/engine.cpp",
-    "code": "    state_.asOne = asOne;\n",
-    "without": "",
+    "code": "state_.asOne = asOne;",
+    "without": "state_.asOne = asOne && false;",
     "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
   },
   {
