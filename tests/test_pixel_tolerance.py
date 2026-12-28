@@ -66,12 +66,12 @@ def _tolerances() -> dict:
     trc = _harness("transition_route_check")
     mbc = _harness("mesh_buffer_check")
     stc = _harness("scene_target_check")
-    return {"composite": parity.composite_tolerance(), "fragment_a": trc.FRAGMENT_PASS_RULE_A,
+    return {"composite": parity.composite_tolerance(), "beam_b": trc.BEAM_RULE_B,
             "fragment_b": trc.FRAGMENT_PASS_RULE_B, "seven_b": trc.SEVEN_RULE_B, "geometry": mbc.GEOMETRY_TOLERANCE,
             "scene_b": stc.SCENE_RULE_B}
 
 
-@pytest.mark.parametrize("name", ("composite", "fragment_a", "fragment_b", "seven_b", "geometry", "scene_b"))
+@pytest.mark.parametrize("name", ("composite", "beam_b", "fragment_b", "seven_b", "geometry", "scene_b"))
 def test_the_audit_regressions_fail_every_harness_tolerance(name):
     from tools import pixel_tolerance as pt
 
@@ -237,10 +237,10 @@ def test_a_statistical_bound_judges_shares_and_still_counts_the_classes():
         assert not pt.judge(candidate, reference, other)["pass"], name
 
 
-def test_the_fragment_pass_flip_is_one_isolated_pixel_on_an_edge():
+def test_the_admitted_flip_is_one_isolated_pixel_on_an_edge():
     from tools import pixel_tolerance as pt
 
-    tolerance = _tolerances()["fragment_a"]
+    tolerance = _tolerances()["beam_b"]
     reference = _card()[..., :3]
     flip = reference.copy()
     flip[39, 60] = (230, 235, 253)                              # on the bar's edge
@@ -253,7 +253,7 @@ def test_the_fragment_pass_flip_is_one_isolated_pixel_on_an_edge():
     two[39, 90] = (230, 235, 253)
     assert not pt.judge(two, reference, tolerance)["pass"]
     for name, other in _tolerances().items():
-        if name != "fragment_a":
+        if name != "beam_b":
             assert not pt.judge(flip, reference, other)["pass"], name
 
 

@@ -266,6 +266,7 @@ the run. That explains, it does not judge.
 
 ## 11. Taking pixel keys
 
+- The transitions have keys of the same kind: `tools/visualizer_replay/transition_keys.py`, checked whole in seconds.
 - `tests/test_pixel_keys.py` draws nothing. It fails when a mode's shaders or the core's ABI are not those its keys were
   last held against, when a switch with settings of its own has no key, and when a key shows nothing.
 - The pictures are looked at before a key is taken (`--pictures DIR`): a sum protects whatever is in the picture.

@@ -327,8 +327,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   host, timer, upscale-step and run-drawable test files on the current module, draw one frame of each mode and look.
 - [ ] `tools/ordinary_widget_resize_capture.py` shows a real window on the main screen and writes "OpenGL" into its
       ledger whatever drew: it takes a hidden host and records the backend in use. Until then only the lead runs it.
-- [ ] `native/core/python/transition_references.py` finds its references only in a scratch folder on D:. They move to
-      the kept evidence, or the tool says plainly how to take them again.
 
 ## Said once, not enough to start
 

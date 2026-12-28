@@ -44,10 +44,9 @@ below.
   - **What stays:** `recordings.json` to the letter, because its own sum is part of every stored proof; those files with
     everything of layer L and its stores; the frozen settings, from which the pixel keys are drawn too; `gl_resources`,
     `gl_query` and `offscreen_target`, on which the `game60` load, labs and 33 GPU test files stand.
-  - With it the record mode of `backdrop_pyramid_check.py`, `fullscreen_pass_check.py` and `transition_route_check.py`:
-    it imports the old classes (`surface_backdrop`, `TransitionCapture`), which are gone, so it can only fail.
-  - `native/core/python/transition_references.py` and its pictures stay until these halves end ([finding
-    12](../Audits/Code_Audit_Native_Core_2026-12-24.md#12-the-checks-reference-halves)).
+  - [x] The comparison with the stored transition pictures, its rules, tolerances, cost figures and record mode: gone
+    (28 Dec). At its last run every picture still agreed. What the transitions look like is held by their own keys
+    (`tools/visualizer_replay/transition_keys.py`). Nothing reads the pictures on D: any more; the operator is asked.
   - In the product's own files only the old stage still draws `RIBBON_SPARK_*` (`rendering/gl_programs/ribbon.py`),
     `fog_march_source`, `fog_detail_noise` and `FOG_MARCH_*` (`fog_volume.py`, about 150 lines) and `FLAT`
     (`waveform_ribbon.py`): they go with it.
