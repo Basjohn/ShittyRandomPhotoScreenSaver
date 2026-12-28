@@ -99,7 +99,8 @@ class _Lock:
 
 def _note_of(path: Path) -> str:
     try:
-        with open(path, "rb") as file:          # never past the note: the byte after it is locked while its run lives
+        # Unbuffered, so never past the note: the byte after it is locked while its run lives.
+        with open(path, "rb", buffering=0) as file:
             return file.read(_LOCKED_BYTE).decode("utf-8", "replace") or "a run"
     except OSError:
         return "a run"
