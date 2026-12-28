@@ -303,8 +303,6 @@ def test_widget_bucket_finalization_has_one_shared_owner() -> None:
     widget_modules = (
         "widgets_tab_defaults.py",
         "widgets_tab_clock.py",
-        "widgets_tab_media.py",
-        "widgets_tab_weather.py",
         "widgets_tab_reddit.py",
         "widgets_tab_gmail.py",
         "widgets_tab_steam.py",
@@ -321,8 +319,6 @@ def test_deferred_bucket_builders_have_explicit_finalization_paths() -> None:
     widget_modules = (
         "widgets_tab_defaults.py",
         "widgets_tab_clock.py",
-        "widgets_tab_media.py",
-        "widgets_tab_weather.py",
         "widgets_tab_reddit.py",
         "widgets_tab_gmail.py",
         "widgets_tab_steam.py",

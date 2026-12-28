@@ -30,22 +30,22 @@ def test_volume_width_default_is_a_valid_editable_outline_width() -> None:
 
 
 def test_the_card_reads_the_volume_outline_width() -> None:
+    from rendering.quick.widgets.media import MediaPresentationConfig
+
+    for stored, drawn in ((3.5, 3.5), (0.0, 0.0), (-2, 0.0), (90, 8.0)):
+        config = MediaPresentationConfig.from_mapping({"spotify_volume_border_width_px": stored})
+        assert config.app_volume_border_width_px == drawn
     model = source("rendering/quick/widgets/media.py")
-    assert 'app_volume_border_width_px: float' in model
-    assert 'merged["spotify_volume_border_width_px"]' in model
-    assert 'float(defaults["spotify_volume_border_width_px"]), 0.0, 8.0' in model
     assert 'def appVolumeBorderWidth(self) -> float:' in model
     assert 'return float(self.config.app_volume_border_width_px)' in model
 
 
-def test_media_settings_volume_width_control_and_save_reload() -> None:
-    ui = source("ui/tabs/widgets_tab_media.py")
-    assert 'tab.media_volume_outline_width = QDoubleSpinBox()' in ui
-    assert 'tab.media_volume_outline_width.setRange(0.0, 8.0)' in ui
-    assert 'tab.media_volume_outline_width.setSingleStep(0.5)' in ui
-    assert 'tab.media_volume_outline_width.valueChanged.connect(tab._save_settings)' in ui
-    assert "tab._config_float('media', media_config, 'spotify_volume_border_width_px')" in ui
-    assert "'spotify_volume_border_width_px': tab.media_volume_outline_width.value()" in ui
+def test_media_settings_volume_width_control() -> None:
+    """That it stores and shows its value again: ``test_widget_specs.py``, for every control of a page."""
+    from core.settings.widget_settings import MEDIA
+
+    width = next(control for control in MEDIA.page_controls if control.key == "spotify_volume_border_width_px")
+    assert (width.low, width.high, width.step / width.scale, width.decimals) == (0.0, 8.0, 0.5, 1)
 
 
 def test_qml_all_four_outline_strokes_obey_one_width_with_zero_disabled() -> None:

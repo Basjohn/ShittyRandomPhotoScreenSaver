@@ -86,17 +86,11 @@ def resolve_header_surface_mode(widgets_config: Mapping[str, object] | None) -> 
 
 
 def resolve_media_controls_surface_mode(widgets_config: Mapping[str, object] | None) -> str:
-    """Global transport-bar choice, with precedence over the legacy Media key."""
-    values = widgets_config if isinstance(widgets_config, Mapping) else {}
-    global_values = values.get("global", {})
-    media_values = values.get("media", {})
-    if isinstance(global_values, Mapping) and "media_controls_surface_mode" in global_values:
-        raw = global_values["media_controls_surface_mode"]
-    elif isinstance(media_values, Mapping):
-        raw = media_values.get("controls_surface_material", "inherit")
-    else:
-        raw = "inherit"
-    choice = str(raw or "inherit").strip().lower()
+    """The Media bar's own material, wherever the bar is a card's (the fullscreen one stays Normal)."""
+    values = widgets_config.get("global", {}) if isinstance(widgets_config, Mapping) else {}
+    if not isinstance(values, Mapping):
+        return "inherit"
+    choice = str(values.get("media_controls_surface_mode") or "inherit").strip().lower()
     if choice == "flat":
         return "normal"
     if choice in {"normal", "glass", "acrylic", "frosted", "mica", "smoked"}:
