@@ -37,7 +37,6 @@ def test_secondary_transition_extends_duration_without_mutating_batch_spec():
         _quick_batch_expected_screens={0, 1},
         _quick_batch_published_screens=set(),
         _quick_transition_paths={},
-        _startup_desktop_seed_screens=set(),
         _runtime_generation=9,
         _resolve_quick_transition_batch_spec=lambda: spec,
     )
@@ -68,7 +67,7 @@ def test_single_display_retains_exact_authored_duration():
     manager = bare_display_manager(
         _transition_work_pending=True, _quick_batch_expected_screens={0},
         _quick_batch_published_screens=set(), _quick_transition_paths={},
-        _startup_desktop_seed_screens=set(), _runtime_generation=4,
+        _runtime_generation=4,
         _resolve_quick_transition_batch_spec=lambda: spec,
     )
     target = display_unit_double(

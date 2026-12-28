@@ -110,8 +110,8 @@ class RenewalFades:
 
         def sink(owner: Any, value: float) -> int:
             if even:
-                return owner._apply_quick_startup_reveal_opacity(start * (1.0 - value))
-            return sum(owner._apply_quick_startup_reveal_opacity(gate * (1.0 - value), screens=frozenset({screen}))
+                return owner.startup_reveal.set_gates(start * (1.0 - value))
+            return sum(owner.startup_reveal.set_gates(gate * (1.0 - value), screens=frozenset({screen}))
                        for screen, gate in gates.items())
 
         duration_ms = round(fade.fade_out_ms * start)
@@ -162,7 +162,7 @@ class RenewalFades:
 
         manager = self._live_manager()
         if manager is not None:
-            manager._apply_quick_startup_reveal_opacity(1.0)
+            manager.startup_reveal.set_gates(1.0)
             self._publish_startup_completion(manager)
         self._run_after_reveal()
 
@@ -171,12 +171,11 @@ class RenewalFades:
         """Take the gates over from a start-up reveal that runs: this renewal's end is then its completion. False for one
         still waiting for its displays (no first wallpaper yet): it keeps the gates and opens them when they are ready."""
 
-        startup = manager._quick_startup_reveal
-        waiting = startup is not None and not startup.is_started
-        if (startup is not None and startup.is_started and not startup.is_completed) or manager._late_startup_reveals:
-            self._completes_startup = not manager._startup_reveal_emitted
-            manager._cancel_quick_startup_reveal()
-        return not waiting
+        startup = manager.startup_reveal
+        if startup.is_running:
+            self._completes_startup = not startup.is_complete
+            startup.cancel()
+        return not startup.is_waiting
 
     def _leave_the_reveal(self, manager: Any, fade: RenewalFade) -> None:
         """End the running reveal for ``fade``, which goes on from there. A Settings exit's reveal ends in PAUSED's lift: where
@@ -195,7 +194,7 @@ class RenewalFades:
         self._leave_the_reveal(manager, fade)         # what waits for its end waits for this renewal's
         self._fade = fade
         self._opens_gates = self._take_the_gates(manager)
-        manager._apply_quick_startup_reveal_opacity(0.0)
+        manager.startup_reveal.set_gates(0.0)
         self._pending = True
 
     # The new layer comes ------------------------------------------------------------------------------------------------------
@@ -220,7 +219,7 @@ class RenewalFades:
                 self._run_after_reveal()
             return
         self._reveal = generation_fade(
-            manager, lambda owner, value: owner._apply_quick_startup_reveal_opacity(value), fade.fade_in_ms,
+            manager, lambda owner, value: owner.startup_reveal.set_gates(value), fade.fade_in_ms,
             fade.hold_ms, self._gates_opened)
         logger.info("[RENEWAL] %s: reveal started generation=%s hold_ms=%d fade_ms=%d lift_ms=%s", fade.name, generation,
                     fade.hold_ms, fade.fade_in_ms, fade.paused_lift_ms)
@@ -288,7 +287,7 @@ class RenewalFades:
         started = self._stop_reveal()
         manager = self._live_manager()
         if started and open_gates and self._opens_gates and manager is not None:
-            manager._apply_quick_startup_reveal_opacity(1.0)
+            manager.startup_reveal.set_gates(1.0)
             self._publish_startup_completion(manager)
         logger.info("[RENEWAL] %s: reveal cancelled started=%s open_gates=%s", self._fade.name, started, open_gates)
         self._run_after_reveal()
@@ -338,7 +337,7 @@ class RenewalFades:
     def _publish_startup_completion(self, manager: Any) -> None:
         if self._completes_startup:
             self._completes_startup = False
-            manager._on_quick_startup_reveal_finished(int(manager._runtime_generation or 0))
+            manager.startup_reveal.complete()
 
     def _run_after_reveal(self) -> None:
         callbacks, self._after_reveal = self._after_reveal, ()

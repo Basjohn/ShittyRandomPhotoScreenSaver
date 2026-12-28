@@ -496,6 +496,8 @@ player's window needs a session without one, which is SMP's own step and not a c
 - **What changes.** The pattern exists: `engine/renewal_fades.py`, `pause_owner.py` and `settings_session.py` are owners
   the manager holds. Next, in this order: links (B4); the pause look (its fade, pulse, dim and lift touch the rest only
   through live units, the generation and the input hold); the start-up reveal. The Visualizer's part follows A4.
+- **State, 28 Dec:** the pause look (`engine/paused_overlay.py`) and the start-up reveal (`engine/startup_reveal.py`)
+  are owners now.
 - **Gain** clarity; no speed. **Risk** medium: timers and generation checks. **Size** L in all, M for the pause look.
   Not urgent. SMP needs only B4.
 

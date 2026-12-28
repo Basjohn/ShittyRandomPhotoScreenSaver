@@ -246,8 +246,8 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
     - Settings: optional, ON by default (Accessibility, Pause, Indicator: Pause Glow, and Glow Strength shown only
       while the toggle is on; the stored keys keep their first names, `resume_glow_enabled` and
       `resume_glow_strength`). Off, there is no pulse and no hold: a resume fades at once.
-    - One place: the display manager sequences the pulse with the fades it owns (`DisplayManager._fade_settings_paused`
-      and the Settings exit's lift): the same coordinator as the fades, projected to every display's `pausedGlowFactor`.
+    - One place: `engine/paused_overlay.py` sequences the pulse with the fades (`PausedOverlay.fade_to` and the Settings
+      exit's lift): the same coordinator as the fades, projected to every display's `pausedGlowFactor`.
       A resume holds its fade for the pulse. A pulse always runs to its own end, which is 0, so it never vanishes: a
       pause arriving during the hold cancels only the fade (PAUSED stays and the pulse settles), and a resume during the
       arrival's pulse holds its fade for the rest of that pulse instead of starting another. Nothing runs while held
@@ -320,9 +320,9 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       double click's next image. Hover stops there too (16 Dec, seen in a real run: a card under PAUSED lit up and
       offered glyphs that took no click): the shield's `pausedShieldHover` blocks every hover beneath it, so no card
       glows, reveals glyphs or changes the cursor. It ends with the pause itself, not with the dim's fade. Exit on Click
-      is untouched. As built: `QuickSceneController.set_paused_shield` (from `DisplayManager`, and for a display built
-      while paused) arms `pausedShield` (a MouseArea over the dim, under the box) and the window (`QuickDisplayWindow`),
-      which then hands the event to Qt Quick alone, so the stacking order decides.
+      is untouched. As built: `QuickSceneController.set_paused_shield` (from `PausedOverlay.project_shield`, and for a
+      display built while paused) arms `pausedShield` (a MouseArea over the dim, under the box) and the window
+      (`QuickDisplayWindow`), which then hands the event to Qt Quick alone, so the stacking order decides.
     - Where a click reaches it: only where clicks reach the scene at all, in interaction mode or with Ctrl held, under
       the widgets' gate (admission open, not exiting, no context menu open; the scene controller's
       `apply_input_state`). Elsewhere a click exits the saver as it always did: PAUSED is no exception to Exit on Click.
@@ -419,7 +419,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       lost again is no return. Input in the dark, or in the settle, is the hand that woke the displays: it resumes
       nothing by itself, and after the settle it counts as the activity On Activity waits for. A click on PAUSED or the
       Resume glyph, and Space, resume at once as always.
-    - How the settle waits: the resume's own animation owner holds its gate (`DisplayManager.begin_wake_settle`,
+    - How the settle waits: the resume's own animation owner holds its gate (`PausedOverlay.begin_wake_settle`,
       `QuickStartupRevealCoordinator`): one finite `QPauseAnimation`, so no timer, no poll and no tick. It belongs to
       the display generation and ends with it; the next one's ready edge begins it again.
     - Without Auto-Resume a display that comes back still ends the pause its own loss began (decision 19), after the

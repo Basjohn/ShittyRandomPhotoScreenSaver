@@ -73,7 +73,7 @@ class _Host:
         self.units = [self._unit(index, key) for index, key in enumerate(keys)]
         self.manager = DisplayManager(settings_manager=_Settings(), thread_manager=_Threads(), runtime_generation=1130)
         self.manager.displays = list(self.units)
-        self.manager._authoritative_first_frame_emitted = True
+        self.manager.startup_reveal.first_frames_shown = True
         self.selection = RandomTransitionSelection(get_transition_descriptor(_EFFECT).setting_name)
         self.manager.set_random_transition_selection(self.selection)
         self.cover(None)

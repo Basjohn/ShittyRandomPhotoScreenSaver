@@ -47,7 +47,7 @@ def test_display_manager_warms_only_after_both_displays_idle_and_serially(qt_app
     manager = DisplayManager(settings_manager=_Settings(), thread_manager=_Threads(), runtime_generation=706)
     try:
         manager.displays = [_unit("D0"), _unit("D1")]
-        manager._authoritative_first_frame_emitted = True
+        manager.startup_reveal.first_frames_shown = True
         manager._transition_work_pending = True
         manager.prepare_next_transition(RandomTransitionSelection("Crumble"))
         assert not deferred and not requests
@@ -115,7 +115,7 @@ def test_the_next_batch_meets_the_spec_and_geometry_prepared_while_idle(qt_app):
     manager = DisplayManager(settings_manager=settings, thread_manager=_Threads(), runtime_generation=707)
     try:
         manager.displays = [unit]
-        manager._authoritative_first_frame_emitted = True
+        manager.startup_reveal.first_frames_shown = True
         selection = RandomTransitionSelection("Glass Shatter")
         for _ in range(3):
             submitted.clear(), warmed.clear()
@@ -298,7 +298,7 @@ def test_stale_reservation_and_recreation_cancel_idle_gl_jobs(qt_app, monkeypatc
     monkeypatch.setattr(source, "resolve_quick_transition_spec", lambda *a, **k: spec)
     manager = DisplayManager(settings_manager=object(), thread_manager=_Threads(), runtime_generation=710)
     manager._prepare_transition_run_geometry = lambda spec, seed, displays: None
-    manager._authoritative_first_frame_emitted = True
+    manager.startup_reveal.first_frames_shown = True
     manager.displays = [SimpleNamespace(
         schedule_transition_warm_step=lambda *args: (warmed.append(args) or True),
         cancel_transition_warm_up=lambda: cancelled.append(True),

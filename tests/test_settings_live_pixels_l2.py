@@ -55,9 +55,9 @@ def _settle_the_renewal(app):
 def _as_after_the_startup_reveal(manager):
     """As on a running screensaver: the start-up reveal has completed and every gate is open (offscreen no wallpaper is
     ever displayed through the engine, so the rig's start-up reveal would otherwise stay primed and own the gates)."""
-    manager._cancel_quick_startup_reveal()
-    manager._startup_reveal_emitted = True
-    manager._apply_quick_startup_reveal_opacity(1.0)
+    manager.startup_reveal.cancel()
+    manager.startup_reveal.is_complete = True
+    manager.startup_reveal.set_gates(1.0)
 
 
 class _Display:

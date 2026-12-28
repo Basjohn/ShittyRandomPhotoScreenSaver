@@ -51,11 +51,15 @@ below.
   - After it: `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
   - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
     neither opacity nor lens radii, so it no longer shows what the product draws.
-- [ ] **5. The display manager gets smaller** (`engine/display_manager.py`, 7,458 lines;
-  [B5](../Audits/Code_Audit_Python_2026-12-24.md)): the pause look, then the start-up reveal, each into an owner the
-  manager holds, as `engine/pause_owner.py` is. The [player's
+- [ ] **5. The display manager gets smaller** (`engine/display_manager.py`, 6,530 lines after 7,420;
+  [B5](../Audits/Code_Audit_Python_2026-12-24.md)). The pause look (`engine/paused_overlay.py`) and the start-up reveal
+  (`engine/startup_reveal.py`) have owners of their own, and every fade of a display generation is built in
+  `engine/generation_fade.py`. Next: the transitions with their warm-up. The [player's
   plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
   before its first window. The Visualizer's owner has 3,427 lines.
+- [ ] **The bridge for old Media Center Feeds snapshots** (`core/feeds/mc_snapshot_bridge.py`, 111 lines and its tests):
+  [its page](../Architecture/Persisted_Input_Compatibility.md) gave it until one release after 5.0.8, and 5.2.1 is out.
+  Only the operator closes such a horizon, so it goes on their word.
 - [ ] **6. With the next build of the drawing core, not alone.** `u_ghost_alpha` in Spline Curve's shader
   (`devcurve.frag`, `DEVCURVE_UNWRITTEN_MEMBERS` in `rendering/quick/visualizer/implementations/devcurve.py`): nobody
   writes it; the mode's pixel keys are taken anew with it. And eight comments that name pages which have moved.

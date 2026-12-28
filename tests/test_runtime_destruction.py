@@ -480,9 +480,9 @@ def test_display_manager_publishes_generation_milestones_once(qt_app):
     manager._on_image_displayed(1, "second.jpg")
     manager._on_image_displayed(1, "later.jpg")
     # Repeated reveal-finished callbacks for the live generation still publish
-    # the startup-reveal milestone exactly once (dedupe via _startup_reveal_emitted).
-    manager._on_quick_startup_reveal_finished(52)
-    manager._on_quick_startup_reveal_finished(52)
+    # the startup-reveal milestone exactly once (StartupReveal.is_complete).
+    manager.startup_reveal.complete()
+    manager.startup_reveal.complete()
 
     assert first_frames == [52]
     assert reveals == [52]

@@ -21,7 +21,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import engine.display_manager as display_manager_module
+import engine.startup_reveal as startup_reveal_module
 from engine.display_manager import DisplayManager
 from rendering.quick.state import QuickSceneReadiness
 
@@ -79,13 +79,13 @@ def _display(screen_index: int):
 
 def _make_manager(monkeypatch, *, reveal_ms: int | None):
     monkeypatch.setattr(
-        display_manager_module,
+        startup_reveal_module,
         "QUICK_STARTUP_REVEAL_STALL_DEADLINE_MS",
         120,
     )
     if reveal_ms is not None:
         monkeypatch.setattr(
-            display_manager_module,
+            startup_reveal_module,
             "QUICK_STARTUP_REVEAL_DURATION_MS",
             reveal_ms,
         )
@@ -96,7 +96,7 @@ def _make_manager(monkeypatch, *, reveal_ms: int | None):
     )
     units = [_display(0), _display(1)]
     manager.displays = [unit for unit, _widgets, _visualizer in units]
-    manager._prepare_quick_startup_reveal(manager.displays)
+    manager.startup_reveal.prime()
     reveals: list[int] = []
     first_frames: list[int] = []
     manager.startup_reveal_completed.connect(reveals.append)
@@ -105,7 +105,7 @@ def _make_manager(monkeypatch, *, reveal_ms: int | None):
 
 
 def _retire(manager) -> None:
-    manager._cancel_quick_startup_reveal()
+    manager.startup_reveal.cancel()
     manager.disconnect_monitor_detection()
     manager.displays = []
     manager.deleteLater()
@@ -114,23 +114,23 @@ def _retire(manager) -> None:
 @pytest.fixture
 def two_display_manager(qt_app, monkeypatch):
     manager, units, reveals, first_frames = _make_manager(monkeypatch, reveal_ms=40)
-    yield manager, manager._quick_startup_reveal, units, reveals, first_frames
+    yield manager, manager.startup_reveal.shared, units, reveals, first_frames
     _retire(manager)
 
 
 def test_all_ready_displays_reveal_together_without_waiting(two_display_manager, qtbot):
     manager, coordinator, units, reveals, _first = two_display_manager
 
-    manager._mark_startup_reveal_ready(0)
+    manager.startup_reveal.display_ready(0)
     assert coordinator.is_started is False
-    manager._mark_startup_reveal_ready(1)
+    manager.startup_reveal.display_ready(1)
     assert coordinator.is_started is True
     qtbot.waitUntil(lambda: reveals == [GENERATION], timeout=2000)
     # The ordinary shape: one shared fade opened every display.
     for _unit, widgets, visualizer in units:
         assert widgets.value == 1.0
         assert visualizer.value == 1.0
-    assert manager._late_startup_reveals == {}
+    assert manager.startup_reveal._late == {}
 
 
 def test_stalled_display_releases_healthy_reveal_after_bounded_wait(
@@ -140,7 +140,7 @@ def test_stalled_display_releases_healthy_reveal_after_bounded_wait(
     manager, coordinator, units, reveals, _first = two_display_manager
     (_u0, widgets0, _v0), (_u1, widgets1, visualizer1) = units
 
-    manager._mark_startup_reveal_ready(0)
+    manager.startup_reveal.display_ready(0)
     # Healthy siblings are still given the bounded window to arrive.
     qtbot.wait(40)
     assert coordinator.is_started is False
@@ -154,12 +154,12 @@ def test_stalled_display_releases_healthy_reveal_after_bounded_wait(
 
     # The late sibling gets its own reveal; the shared one neither restarts
     # nor re-emits lifecycle completion.
-    manager._mark_startup_reveal_ready(1)
+    manager.startup_reveal.display_ready(1)
     qtbot.waitUntil(lambda: widgets1.value == 1.0, timeout=2000)
     qtbot.wait(100)
     assert reveals == [GENERATION]
-    manager._mark_startup_reveal_ready(1)  # every later image re-marks ready
-    assert len(manager._late_startup_reveals) == 1
+    manager.startup_reveal.display_ready(1)  # every later image re-marks ready
+    assert len(manager.startup_reveal._late) == 1
 
 
 def test_failed_display_readiness_stops_gating_immediately(two_display_manager, qtbot):
@@ -168,7 +168,7 @@ def test_failed_display_readiness_stops_gating_immediately(two_display_manager, 
     widgets1 = units[1][1]
 
     manager._on_image_displayed(0, "healthy.jpg")
-    manager._mark_startup_reveal_ready(0)
+    manager.startup_reveal.display_ready(0)
     assert first_frames == []
     assert coordinator.is_started is False
 
@@ -203,14 +203,14 @@ def test_a_display_windows_took_away_is_no_error_in_the_log(two_display_manager,
             manager._display_startup_generation)
     levels = {record.levelno for record in caplog.records if "[DISPLAY] " in record.getMessage()}
     assert levels == {logging.INFO if lost else logging.ERROR}
-    assert 1 in manager._startup_failed_screens                      # its siblings stop waiting either way
+    assert 1 in manager.startup_reveal._failed                      # its siblings stop waiting either way
 
 
 def test_retired_manager_deadline_never_reveals(two_display_manager, qtbot):
     manager, coordinator, units, reveals, _first = two_display_manager
 
-    manager._mark_startup_reveal_ready(0)
-    manager._display_startup_generation += 1  # the generation's displays retired
+    manager.startup_reveal.display_ready(0)
+    manager.startup_reveal.end()  # the generation's displays retired
     qtbot.wait(300)
     assert coordinator.is_started is False
     assert reveals == []
@@ -237,7 +237,7 @@ def test_on_every_backend_a_display_reveals_only_once_its_first_wallpaper_is_dis
     monkeypatch.setattr(bootstrap, "quick_backend_api", lambda: backend)
     manager, _units, reveals, first_frames = _make_manager(monkeypatch, reveal_ms=40)
     try:
-        coordinator = manager._quick_startup_reveal
+        coordinator = manager.startup_reveal.shared
         startup = manager._display_startup_generation
         # A presented frame with no photo drawn, and the first wallpaper displayed: still nothing.
         for unit in manager.displays:
@@ -251,7 +251,7 @@ def test_on_every_backend_a_display_reveals_only_once_its_first_wallpaper_is_dis
 
     manager, _units, reveals, first_frames = _make_manager(monkeypatch, reveal_ms=40)
     try:
-        coordinator = manager._quick_startup_reveal
+        coordinator = manager.startup_reveal.shared
         startup = manager._display_startup_generation
         # The background drew (the desktop snapshot, say) but no authored wallpaper is displayed: nothing.
         for unit in manager.displays:
@@ -281,10 +281,10 @@ def test_late_display_fades_in_on_its_own_after_its_first_wallpaper(
 
     manager, units, reveals, _first = _make_manager(monkeypatch, reveal_ms=None)
     try:
-        coordinator = manager._quick_startup_reveal
+        coordinator = manager.startup_reveal.shared
         (unit0, widgets0, visualizer0), (unit1, widgets1, visualizer1) = units
         startup = manager._display_startup_generation
-        duration_s = display_manager_module.QUICK_STARTUP_REVEAL_DURATION_MS / 1000.0
+        duration_s = startup_reveal_module.QUICK_STARTUP_REVEAL_DURATION_MS / 1000.0
         assert duration_s == 2.5
         from rendering.quick.startup_reveal import QUICK_STARTUP_REVEAL_DELAY_MS
         assert QUICK_STARTUP_REVEAL_DELAY_MS == 300

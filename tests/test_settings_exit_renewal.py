@@ -125,17 +125,17 @@ def test_renewed_out_presentations_are_freed_without_a_collection_and_nothing_gr
 def _startup_revealed(m):
     """As on a running screensaver: the start-up reveal has completed and every gate is open (the offscreen rig never
     displays a wallpaper through the engine, so its start-up reveal would otherwise stay primed and own the gates)."""
-    m.manager._cancel_quick_startup_reveal()
-    m.manager._startup_reveal_emitted = True
-    m.manager._apply_quick_startup_reveal_opacity(1.0)
+    m.manager.startup_reveal.cancel()
+    m.manager.startup_reveal.is_complete = True
+    m.manager.startup_reveal.set_gates(1.0)
 
 
 def _record_order(m):
     from rendering.quick.display_presenter import QuickDisplayPresenter
 
     events: list = []
-    gate = m.manager._apply_quick_startup_reveal_opacity
-    m.monkeypatch.setattr(m.manager, "_apply_quick_startup_reveal_opacity",
+    gate = m.manager.startup_reveal.set_gates
+    m.monkeypatch.setattr(m.manager.startup_reveal, "set_gates",
                           lambda opacity, *, screens=None: events.append(("gate", float(opacity)))
                           or gate(opacity, screens=screens))
     retire = QuickDisplayPresenter.retire_live_family_widget
@@ -450,23 +450,23 @@ def test_a_session_reopened_during_the_exit_reveal_opens_the_gates_and_brings_pa
 def test_a_start_up_reveal_still_waiting_for_its_displays_keeps_the_gates(frig):
     """No first wallpaper yet: the start-up reveal opens the gates when its displays are ready, never the exit's."""
     m = frig
-    startup = m.manager._quick_startup_reveal
+    startup = m.manager.startup_reveal.shared
     assert startup is not None and not startup.is_started
     _visit(m)
-    assert m.rig.stops == [] and m.manager._quick_startup_reveal is startup and not startup.is_started
+    assert m.rig.stops == [] and m.manager.startup_reveal.shared is startup and not startup.is_started
     assert _gates(m) == {0.0} and _paused(m) == {0.0}
 
 
 def test_a_session_during_the_start_up_reveal_completes_it_with_the_exit_reveal(frig):
     m = frig
-    startup = m.manager._quick_startup_reveal
+    startup = m.manager.startup_reveal.shared
     startup.start()
     startup._timeline.pause()
     completed: list = []
     m.manager.startup_reveal_completed.connect(completed.append)
     _visit(m)
-    assert m.rig.stops == [] and m.manager._quick_startup_reveal is None
-    assert completed == [int(m.manager._runtime_generation)] and m.manager._startup_reveal_emitted is True
+    assert m.rig.stops == [] and m.manager.startup_reveal.shared is None
+    assert completed == [int(m.manager._runtime_generation)] and m.manager.startup_reveal.is_complete is True
     assert _gates(m) == {1.0} and _paused(m) == {0.0}
 
 

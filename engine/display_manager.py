@@ -32,6 +32,7 @@ from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SAVER, PAUSE_SETTING
 from engine.paused_overlay import PausedOverlay
 from engine.renewal_fades import RenewalFade, RenewalFades
 from engine.settings_input_hold import SettingsInputHold
+from engine.startup_reveal import StartupReveal, desktop_crossfade
 from rendering.display_modes import DisplayMode
 from rendering.quick.context_menu import (
     CARD_SETTINGS_ACTION,
@@ -56,13 +57,7 @@ from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
 from rendering.quick.display_unit import QuickDisplayUnit, create_quick_display_unit
 from rendering.quick.display_processing import DisplayProcessingDescriptor
 from rendering.quick.image_state import PresentationImage
-from rendering.quick.startup_desktop_capture import capture_startup_desktop_pixmap
 from rendering.quick.scene_controller import QuickSceneFactory
-from rendering.quick.startup_reveal import (
-    QUICK_STARTUP_DESKTOP_CROSSFADE_DURATION_MS,
-    QUICK_STARTUP_REVEAL_DURATION_MS,
-    QuickStartupRevealCoordinator,
-)
 from rendering.quick.state import (
     QuickSceneReadiness,
     QuickWindowPolicy,
@@ -85,12 +80,6 @@ MONITOR_RECONCILE_DELAY_MS = 250
 # space the next job through the already-owned one-shot scheduler. No redraw.
 IDLE_TRANSITION_WARM_STEP_SPACING_MS = 200
 IDLE_TRANSITION_WARM_MAX_STEPS_PER_DISPLAY = 96
-# Once one display of a generation is reveal-ready, a sibling that has not
-# reached its first frame within this bound no longer holds every other
-# display's widgets behind the closed startup gate. Healthy staggered displays
-# become ready within ~2 s of each other (100 ms show stagger, 200 ms image
-# stagger, 1.3 s desktop crossfade), so the bound only ever expires for a stall.
-QUICK_STARTUP_REVEAL_STALL_DEADLINE_MS = 6000
 MONITOR_TOPOLOGY_SCREEN_SIGNAL_NAMES = (
     "geometryChanged",
     "availableGeometryChanged",
@@ -496,6 +485,7 @@ class DisplayManager(QObject):
     # show the store (``engine.layout_load``).
     layout_shown: Mapping[str, Any] | None = None
     _paused_overlay: PausedOverlay | None = None    # what a pause looks like (``paused_overlay``)
+    _startup_reveal: StartupReveal | None = None    # how the displays come up (``startup_reveal``)
     _overlay_controls_held = False  # what they were last told about the overlay glyphs (``_overlay_controls_refused``)
     _settings_input_hold = None     # SettingsInputHold while a PAUSED fade or the exit's fade-out runs (no modal dialog)
 
@@ -597,27 +587,6 @@ class DisplayManager(QObject):
         self._display_startup_ready_expected: Set[int] = set()
         self._display_startup_ready_seen: Set[int] = set()
         self._display_startup_ready_emitted_generation: int = -1
-        self._authoritative_first_frame_screens: Set[int] = set()
-        self._authoritative_first_frame_emitted = False
-        # Screens whose retained base image is a one-session desktop snapshot.
-        # This staging source makes the first authored wallpaper a real crossfade
-        # without pretending the snapshot is queue/history/current-image truth.
-        self._startup_desktop_seed_screens: Set[int] = set()
-        self._startup_reveal_screens: Set[int] = set()
-        # Screens whose Quick readiness failed this generation: they can never
-        # present, so they are not awaited by the reveal/first-frame gates.
-        self._startup_failed_screens: Set[int] = set()
-        self._startup_reveal_started = False
-        self._startup_reveal_emitted = False
-        self._startup_reveal_deadline_armed = False
-        self._quick_startup_reveal: QuickStartupRevealCoordinator | None = None
-        # Screens the shared reveal drives, fixed when it starts (every awaited
-        # display normally; only the ready ones after the stall deadline). A
-        # display outside it keeps its widgets closed until its own first
-        # wallpaper and Quick readiness, then gets its own one-shot reveal.
-        self._startup_reveal_cohort: frozenset[int] | None = None
-        self._late_startup_reveals: Dict[int, QuickStartupRevealCoordinator] = {}
-        
         self._transition_work_pending = False
         self._quick_transition_batch_spec: ResolvedQuickTransitionSpec | None = None
         self._quick_transition_spec_resolved = False
@@ -2093,6 +2062,14 @@ class DisplayManager(QObject):
         if VISUALIZER_PRESENCE in admitted:
             self._expanded_display_ready()
         self.renewal_fades.start_reveal()
+
+    @property
+    def startup_reveal(self) -> StartupReveal:
+        """How this generation's displays come up (``engine.startup_reveal``)."""
+
+        if self._startup_reveal is None:
+            self._startup_reveal = StartupReveal(self)
+        return self._startup_reveal
 
     @property
     def paused_overlay(self) -> PausedOverlay:
@@ -3767,7 +3744,7 @@ class DisplayManager(QObject):
         """Whether ``unit``'s scene shows the layout as a load gives it: revealed and not fading, with no Edit, menu or
         PAUSED over it, and not covered by the display-wide Visualizer."""
         fades = self.renewal_fades
-        return bool(self._startup_reveal_emitted and not fades.is_fading_out and not fades.is_revealing
+        return bool(self.startup_reveal.is_complete and not fades.is_fading_out and not fades.is_revealing
                     and not self._widget_work_held() and self.paused_overlay.opacity <= 0.0
                     and not self._quick_custom_layout_owner.is_active and not _takeover_blocks_layout(self)
                     and not unit.runtime.scene_controller.ordinary_widgets_covered
@@ -3892,16 +3869,11 @@ class DisplayManager(QObject):
                 unit.screen_index,
                 readiness.as_dict(),
             )
-            # A failed display cannot present this generation; its siblings'
-            # first-frame and reveal gates stop waiting for it.
-            self._startup_failed_screens.add(int(unit.screen_index))
-            self._evaluate_authoritative_first_frames()
-            self._evaluate_startup_reveal()
+            self.startup_reveal.display_failed(unit.screen_index)
             return
         if readiness.qml_root_created and readiness.admission_open:
             self._mark_display_startup_ready(unit, startup_generation)
-        if self._startup_reveal_admits(unit.screen_index, readiness):
-            self._mark_startup_reveal_ready(unit.screen_index)
+        self.startup_reveal.readiness_changed(unit.screen_index, readiness)
 
     def _on_quick_runtime_retired(self, screen_index: int) -> None:
         self._retiring_quick_units.pop(int(screen_index), None)
@@ -4313,8 +4285,9 @@ class DisplayManager(QObject):
         self._display_startup_ready_emitted_generation = -1
 
         self._admit_quick_visualizer(pending_displays)
-        self._prime_quick_startup_desktop_sources(pending_displays)
-        self._prepare_quick_startup_reveal(pending_displays)
+        if self._desktop_startup_crossfade_enabled:     # a run's first generation; a replacement's displays show at once
+            self.startup_reveal.seed_from_desktop(pending_displays)
+        self.startup_reveal.prime()
 
         # Preserve staggered show behavior without processEvents() re-entry.
         # Display registration happens before this loop, so visualizer owner
@@ -5452,9 +5425,7 @@ class DisplayManager(QObject):
                 was_pending = id(display) in expected
                 expected.discard(id(display))
                 self._emit_display_startup_ready_if_complete(startup_generation)
-                # The removed display no longer holds its siblings' gates.
-                self._evaluate_authoritative_first_frames()
-                self._evaluate_startup_reveal()
+                self.startup_reveal.displays_changed()      # the removed one no longer holds its siblings
                 # A shown display stays in the expected set, so an empty set after this failure means every
                 # display of this startup generation failed to show. Said once, last, by the failure that emptied it.
                 if was_pending and not expected and not self._retired:
@@ -5669,7 +5640,7 @@ class DisplayManager(QObject):
         neither asks for a frame.
         """
 
-        if self.has_transition_work_pending() or not self._authoritative_first_frame_emitted:
+        if self.has_transition_work_pending() or not self.startup_reveal.first_frames_shown:
             return
         if self._next_batch_seed is None:
             self._next_batch_seed = random.getrandbits(64)
@@ -5945,11 +5916,11 @@ class DisplayManager(QObject):
             return "base_published"
 
         startup_desktop_transition = (
-            screen_index in self._startup_desktop_seed_screens
+            screen_index in self.startup_reveal.desktop_screens
             and screen_index not in self.current_images
         )
         spec = (
-            self._startup_desktop_crossfade_spec()
+            desktop_crossfade()
             if startup_desktop_transition
             else self._resolve_quick_transition_batch_spec()
         )
@@ -6041,402 +6012,20 @@ class DisplayManager(QObject):
     
     def _on_image_displayed(self, screen_index: int, image_path: str) -> None:
         """Handle one authoritative authored image becoming fully displayed."""
-        self._startup_desktop_seed_screens.discard(int(screen_index))
         self.current_images[screen_index] = image_path
-        self._authoritative_first_frame_screens.add(int(screen_index))
         logger.debug(f"Image displayed on screen {screen_index}: {image_path}")
-        self._evaluate_authoritative_first_frames()
-        readiness = self._quick_readiness_by_screen.get(int(screen_index))
-        if readiness is not None and self._startup_reveal_admits(int(screen_index), readiness):
-            self._mark_startup_reveal_ready(int(screen_index))
+        self.startup_reveal.wallpaper_displayed(screen_index, self._quick_readiness_by_screen.get(int(screen_index)))
 
-    def _startup_reveal_admits(self, screen_index: int, readiness: QuickSceneReadiness) -> bool:
-        """The reveal's one rule for one display, on every backend: its scene
-        is presentable and presented a frame, its background drew a photo
-        (the native core's background layer, or the degraded display's image
-        node, ``QuickSceneReadiness.background_drawn``), and its first
-        authored wallpaper was displayed (``_on_image_displayed``). Without
-        the last two the widgets would fade in over black or the desktop
-        (N5.2h audit item 1). The decision is logged once per display.
-        """
+    def _on_startup_revealed(self) -> None:
+        """The displays' start-up reveal is over (``StartupReveal.complete``), once per generation."""
 
-        if not (
-            readiness.scene_presentable
-            and readiness.frame_presented
-            and readiness.background_drawn
-            and screen_index in self._authoritative_first_frame_screens
-        ):
-            return False
-        if screen_index not in self._startup_reveal_screens:
-            from rendering.quick.bootstrap import quick_backend_api
-
-            logger.info(
-                "[STARTUP_REVEAL] Display ready: its first wallpaper is "
-                "displayed and its background drew it screen=%s "
-                "generation=%s backend=%s",
-                screen_index,
-                int(self._runtime_generation or 0),
-                quick_backend_api(),
-            )
-        return True
-
-    def _startup_awaited_screens(self) -> Set[int]:
-        """Selected screens this generation's startup gates still wait for."""
-
-        return {
-            int(getattr(display, "screen_index", -1))
-            for display in self.displays
-        } - self._startup_failed_screens
-
-    def _evaluate_authoritative_first_frames(self) -> None:
-        expected = self._startup_awaited_screens()
-        if (
-            not self._authoritative_first_frame_emitted
-            and expected
-            and expected.issubset(self._authoritative_first_frame_screens)
-        ):
-            self._authoritative_first_frame_emitted = True
-            self.authoritative_first_frames_ready.emit(
-                int(self._runtime_generation or 0)
-            )
-
-    def _prime_quick_startup_desktop_sources(
-        self,
-        pending_displays: list[QuickDisplayUnit],
-    ) -> None:
-        """Capture the visible desktop once and seed each hidden Quick scene.
-
-        The windows are still hidden at this boundary, so ``QScreen.grabWindow(0)``
-        captures what the operator is actually looking at rather than recursively
-        capturing SRPSS. The seed is presentation-only and is explicitly excluded
-        from queue/history/current-image authority. No timer or steady-state owner
-        is introduced; the immutable capture is released by the first transition.
-        """
-
-        self._startup_desktop_seed_screens.clear()
-        if not self._desktop_startup_crossfade_enabled:
-            logger.debug(
-                "[STARTUP_DESKTOP] Desktop staging skipped for replacement runtime "
-                "generation=%s",
-                self._runtime_generation,
-            )
-            return
-
-        for display in pending_displays:
-            if display.is_retired:
-                continue
-            screen = display.runtime.window.bound_screen
-            if screen is None:
-                logger.error(
-                    "[STARTUP_DESKTOP] No QScreen available for startup capture "
-                    "screen=%s; first image will use the explicit no-seed path",
-                    display.screen_index,
-                )
-                continue
-            try:
-                desktop = screen.grabWindow(0)
-            except Exception:
-                logger.error(
-                    "[STARTUP_DESKTOP] Desktop capture raised screen=%s; "
-                    "first image will use the explicit no-seed path",
-                    display.screen_index,
-                    exc_info=True,
-                )
-                continue
-            if desktop.isNull() or desktop.width() <= 0 or desktop.height() <= 0:
-                logger.error(
-                    "[STARTUP_DESKTOP] Desktop capture was null screen=%s; "
-                    "first image will use the explicit no-seed path",
-                    display.screen_index,
-                )
-                continue
-            seed = capture_startup_desktop_pixmap(
-                desktop,
-                screen_index=int(display.screen_index),
-            )
-            display.present_captured_image(seed)
-            self._startup_desktop_seed_screens.add(int(display.screen_index))
-            logger.info(
-                "[STARTUP_DESKTOP] Seeded hidden Quick scene screen=%s "
-                "pixels=%sx%s dpr=%.3f",
-                display.screen_index,
-                desktop.width(),
-                desktop.height(),
-                float(desktop.devicePixelRatio()),
-            )
-
-    @staticmethod
-    def _startup_desktop_crossfade_spec() -> ResolvedQuickTransitionSpec:
-        """Return the fixed one-session desktop -> first-wallpaper transition."""
-
-        return ResolvedQuickTransitionSpec(
-            transition_id="crossfade",
-            requested_name="Crossfade",
-            selected_from_random=False,
-            duration_ms=QUICK_STARTUP_DESKTOP_CROSSFADE_DURATION_MS,
-            direction=None,
-            parameters=(),
-        )
-
-    def _apply_quick_startup_reveal_opacity(
-        self,
-        opacity: float,
-        *,
-        screens: frozenset[int] | None = None,
-    ) -> int:
-        """Apply the startup gate to ``screens`` (all displays when ``None``).
-
-        Family-authored fades are never rewritten; each display's host stores
-        its own gate, so a root admitted later inherits that display's value.
-        """
-
-        affected = 0
-        for display in tuple(self.displays):
-            if display.is_retired:
-                continue
-            if screens is not None and int(display.screen_index) not in screens:
-                continue
-            affected += len(display.presenter.set_startup_reveal_opacity(opacity))
-            try:
-                if display.runtime.scene_controller.set_visualizer_startup_reveal_opacity(
-                    opacity
-                ):
-                    affected += 1
-            except (RuntimeError, TypeError, ValueError):
-                logger.warning(
-                    "[STARTUP_REVEAL] Failed visualizer startup gate screen=%s",
-                    display.screen_index,
-                    exc_info=True,
-                )
-        return affected
-
-    def _prepare_quick_startup_reveal(
-        self,
-        pending_displays: list[QuickDisplayUnit],
-    ) -> None:
-        """Prime all admitted retained widgets at opacity zero before first show."""
-
-        self._cancel_quick_startup_reveal()
         generation = int(self._runtime_generation or 0)
-        manager_ref = weakref.ref(self)
-
-        def _opacity_sink(opacity: float) -> int:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or int(manager._runtime_generation or 0) != generation
-            ):
-                return 0
-            # Priming closes every display; once started, the shared fade
-            # drives only its cohort and never a stalled sibling.
-            return manager._apply_quick_startup_reveal_opacity(
-                opacity,
-                screens=manager._startup_reveal_cohort,
-            )
-
-        coordinator = QuickStartupRevealCoordinator(
-            runtime_generation=generation,
-            opacity_sink=_opacity_sink,
-            duration_ms=QUICK_STARTUP_REVEAL_DURATION_MS,
-            parent=self,
-        )
-        coordinator.completed.connect(self._on_quick_startup_reveal_finished)
-        self._quick_startup_reveal = coordinator
-        target_count = coordinator.prime()
-        logger.info(
-            "[STARTUP_REVEAL] Primed coordinated retained reveal "
-            "generation=%s displays=%d families=%d",
-            generation,
-            len(pending_displays),
-            target_count,
-        )
-
-    def _mark_startup_reveal_ready(self, screen_index: int) -> None:
-        """Start the coordinated reveal once every selected display is ready.
-
-        A display that becomes ready after the shared reveal started without it
-        gets its own one-shot reveal instead of joining (or restarting) the
-        shared fade.
-        """
-
-        screen = int(screen_index)
-        self._startup_reveal_screens.add(screen)
-        if self._startup_reveal_started:
-            self._start_late_display_reveal(screen)
-            return
-        self._evaluate_startup_reveal()
-
-    def _evaluate_startup_reveal(self, *, stall_deadline_expired: bool = False) -> None:
-        """Reveal together, but never hold ready displays behind a stalled sibling.
-
-        The reveal waits for every selected, non-failed display. When at least
-        one display is ready and another is not, one generation-fenced one-shot
-        deadline bounds the wait; on expiry the shared reveal starts for the
-        ready displays only and the stall is reported. A stalled display's
-        widgets stay closed until it is ready on its own
-        (``_start_late_display_reveal``).
-        """
-
-        if self._startup_reveal_emitted or self._startup_reveal_started:
-            return
-        expected = self._startup_awaited_screens()
-        ready = expected & self._startup_reveal_screens
-        if not expected or not ready:
-            return
-        stalled = expected - ready
-        if stalled:
-            if not stall_deadline_expired:
-                self._arm_startup_reveal_stall_deadline()
-                return
-            logger.warning(
-                "[STARTUP_REVEAL][FALLBACK] Revealing ready displays without a "
-                "stalled sibling generation=%s ready=%s stalled=%s deadline_ms=%d",
-                int(self._runtime_generation or 0),
-                sorted(ready),
-                sorted(stalled),
-                QUICK_STARTUP_REVEAL_STALL_DEADLINE_MS,
-            )
-
-        self._startup_reveal_started = True
-        self._startup_reveal_cohort = frozenset(ready)
-        coordinator = self._quick_startup_reveal
-        if coordinator is None:
-            # Defensive no-animation shape: completion must still reflect the
-            # actual readiness gate rather than being emitted per display.
-            self._on_quick_startup_reveal_finished(
-                int(self._runtime_generation or 0)
-            )
-            return
-
-        logger.info(
-            "[STARTUP_REVEAL] Starting coordinated retained reveal "
-            "generation=%s displays=%d families=%d",
-            int(self._runtime_generation or 0),
-            len(expected),
-            coordinator.target_count,
-        )
-        coordinator.start()
-
-    def _start_late_display_reveal(self, screen_index: int) -> None:
-        """Give one display that missed the shared reveal its own one-shot fade.
-
-        Same coordinator type and duration as the shared reveal, scoped to this
-        display's gate; the shared fade and its lifecycle completion are not
-        touched. Idempotent per display and generation.
-        """
-
-        cohort = self._startup_reveal_cohort
-        if (
-            self._retired
-            or self._quick_startup_reveal is None
-            or cohort is None
-            or screen_index in cohort
-            or screen_index in self._late_startup_reveals
-        ):
-            return
-        generation = int(self._runtime_generation or 0)
-        manager_ref = weakref.ref(self)
-        screens = frozenset({screen_index})
-
-        def _opacity_sink(opacity: float) -> int:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or int(manager._runtime_generation or 0) != generation
-            ):
-                return 0
-            return manager._apply_quick_startup_reveal_opacity(opacity, screens=screens)
-
-        def _on_completed(completed_generation: int) -> None:
-            logger.info(
-                "[STARTUP_REVEAL] Late display reveal complete generation=%s screen=%s",
-                completed_generation,
-                screen_index,
-            )
-
-        coordinator = QuickStartupRevealCoordinator(
-            runtime_generation=generation,
-            opacity_sink=_opacity_sink,
-            duration_ms=QUICK_STARTUP_REVEAL_DURATION_MS,
-            parent=self,
-        )
-        coordinator.completed.connect(_on_completed)
-        self._late_startup_reveals[screen_index] = coordinator
-        logger.info(
-            "[STARTUP_REVEAL] Late display ready; starting its own reveal "
-            "generation=%s screen=%s shared_cohort=%s",
-            generation,
-            screen_index,
-            sorted(cohort),
-        )
-        coordinator.start()
-
-    def _arm_startup_reveal_stall_deadline(self) -> None:
-        """Arm the one bounded reveal wait for this startup generation."""
-
-        if self._startup_reveal_deadline_armed:
-            return
-        self._startup_reveal_deadline_armed = True
-        manager_ref = weakref.ref(self)
-        startup_generation = self._display_startup_generation
-
-        def _expire() -> None:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or manager._display_startup_generation != startup_generation
-            ):
-                return
-            manager._evaluate_startup_reveal(stall_deadline_expired=True)
-
-        _expire._srpss_runtime_generation = self._runtime_generation
-        from core.threading.manager import ThreadManager
-
-        scheduler = self._thread_manager or ThreadManager
-        scheduler.single_shot(QUICK_STARTUP_REVEAL_STALL_DEADLINE_MS, _expire)
-
-    def _on_quick_startup_reveal_finished(self, generation: int) -> None:
-        """Publish lifecycle completion only after the shared fade actually ends."""
-
-        if (
-            self._retired
-            or self._startup_reveal_emitted
-            or int(generation) != int(self._runtime_generation or 0)
-        ):
-            return
-        self._startup_reveal_emitted = True
-        logger.info(
-            "[STARTUP_REVEAL] Coordinated retained reveal complete generation=%s",
-            generation,
-        )
+        logger.info("[STARTUP_REVEAL] Coordinated retained reveal complete generation=%s", generation)
         from rendering.quick.bootstrap import report_upscalers
         report_upscalers()      # started with the first activation, normally settled by now
-        self.startup_reveal_completed.emit(int(generation))
+        self.startup_reveal_completed.emit(generation)
         self._layout_slot_previews.revealed()
 
-    def _cancel_quick_startup_reveal(self) -> None:
-        """Retire the generation's shared and late reveals without false completion."""
-
-        late_reveals = tuple(self._late_startup_reveals.values())
-        self._late_startup_reveals = {}
-        self._startup_reveal_cohort = None
-        for late in late_reveals:
-            late.cancel()
-            late.deleteLater()
-        coordinator = self._quick_startup_reveal
-        self._quick_startup_reveal = None
-        if coordinator is None:
-            return
-        try:
-            coordinator.completed.disconnect(self._on_quick_startup_reveal_finished)
-        except (RuntimeError, TypeError):
-            pass
-        coordinator.cancel()
-        coordinator.deleteLater()
-    
     def set_process_supervisor(self, supervisor) -> None:
         """Retain the process owner used by admitted generation services."""
 
@@ -6500,7 +6089,7 @@ class DisplayManager(QObject):
         for display in self.displays:
             display.clear()
         self.current_images.clear()
-        self._startup_desktop_seed_screens.clear()
+        self.startup_reveal.desktop_screens.clear()
         self._transition_work_pending = False
         self._reset_quick_transition_batch()
         logger.info("All displays cleared")
@@ -6587,7 +6176,7 @@ class DisplayManager(QObject):
             return True
         for display in self.displays:
             screen_index = int(getattr(display, "screen_index", -1))
-            if screen_index in self._startup_desktop_seed_screens:
+            if screen_index in self.startup_reveal.desktop_screens:
                 continue
             runtime = getattr(display, "runtime", None)
             scene = getattr(runtime, "scene_controller", None)
@@ -6659,7 +6248,7 @@ class DisplayManager(QObject):
         for display in self.displays:
             snapshot = display.resource_ownership_snapshot(
                 first_frame_ready=(
-                    display.screen_index in self._authoritative_first_frame_screens
+                    display.screen_index in self.startup_reveal.wallpaper_screens
                 )
             )
             generation_key = str(snapshot["runtime_generation"])
@@ -6829,7 +6418,7 @@ class DisplayManager(QObject):
     def cleanup(self) -> None:
         """Retire every display generation through its authoritative owner."""
         self._cancel_idle_transition_warmup()
-        self._cancel_quick_startup_reveal()
+        self.startup_reveal.cancel()
         # What PAUSED has running (a session's fade and its input hold too), the exit's fade-out and its reveal end with
         # the generation they belong to.
         self.paused_overlay.end()
@@ -6840,14 +6429,7 @@ class DisplayManager(QObject):
         self._display_startup_ready_expected = set()
         self._display_startup_ready_seen = set()
         self._display_startup_ready_emitted_generation = -1
-        self._authoritative_first_frame_screens.clear()
-        self._authoritative_first_frame_emitted = False
-        self._startup_desktop_seed_screens.clear()
-        self._startup_reveal_screens.clear()
-        self._startup_failed_screens.clear()
-        self._startup_reveal_started = False
-        self._startup_reveal_emitted = False
-        self._startup_reveal_deadline_armed = False
+        self.startup_reveal.end()
         count = len(self.displays)
         logger.info("Cleaning up %d display runtimes", count)
 
@@ -6891,7 +6473,6 @@ class DisplayManager(QObject):
 
         self.displays = failed_units
         self.current_images.clear()
-        self._startup_desktop_seed_screens.clear()
         self._transition_work_pending = False
         self._reset_quick_transition_batch()
         self._quick_readiness_by_screen.clear()
@@ -6921,13 +6502,12 @@ class DisplayManager(QObject):
         if coordinator is not None:
             coordinator.retire()
         self._retired = True
-        self._cancel_quick_startup_reveal()
+        self.startup_reveal.end()
         self.disconnect_monitor_detection()
         self.disconnect_runtime_signal_connections()
         self._display_startup_generation += 1
         self._display_startup_ready_expected.clear()
         self._display_startup_ready_seen.clear()
-        self._startup_desktop_seed_screens.clear()
         self._monitor_reconcile_pending = False
         self._monitor_resume_revalidation_pending = False
         self._transition_work_pending = False

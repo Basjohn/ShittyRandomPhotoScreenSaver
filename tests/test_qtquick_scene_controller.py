@@ -334,7 +334,7 @@ def test_scene_readiness_preserves_generation_zero_and_requires_a_presented_fram
     presentable = replace(initial, qml_root_created=True, scene_graph_initialized=True)
     ready = replace(presentable, frame_presented=True, background_drawn=True)
 
-    def reveal(readiness):  # DisplayManager._startup_reveal_admits's scene half
+    def reveal(readiness):  # StartupReveal.readiness_changed's scene half
         return readiness.scene_presentable and readiness.frame_presented and readiness.background_drawn
 
     assert reveal(initial) is False
@@ -352,7 +352,7 @@ def test_scene_readiness_preserves_generation_zero_and_requires_a_presented_fram
 @pytest.mark.parametrize("backend", ["vulkan", "opengl"])
 def test_presented_frame_is_published_on_every_backend(backend, qt_app, monkeypatch) -> None:
     # D10, N5.2h: the native background draws the photo on every backend, so the presented frame is the reveal's input
-    # (DisplayManager._startup_reveal_admits), published once.
+    # (StartupReveal.readiness_changed), published once.
     from rendering.quick import bootstrap
 
     monkeypatch.setattr(bootstrap, "quick_backend_api", lambda: backend)

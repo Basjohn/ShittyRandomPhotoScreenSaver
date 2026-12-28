@@ -57,7 +57,7 @@ initialized display generation (Dashboard, ordinary saver, Diagnostic build), on
 | widget family, instance or Visualizer switched on or off; an instance's admission leaves | the renewal retires and admits the owners |
 | appearance, geometry, the photo rotation and transition settings, Interaction Mode, pixel shift, stacking | applied to the retained owners; photo settings from the next picture |
 | `sources` | one in-place source rebuild while the Visualizer is parked (below); a failure is the full rebuild |
-| Visualizer mode | the ordinary mode request after the unpark; it ends completed or in the full rebuild, and the store is never written back to the old mode |
+| Visualizer mode | the renewal admits a new Visualizer in the stored mode; the store is never written back to the old mode |
 | the displays shown (`display.show_on_monitors`, monitor bindings) | the labelled rebuild: the windows and compositor are what changes |
 | keys read only at a start (`NEXT_START_KEYS`, `core/settings/session_changes.py`: backend, surface format, workers, image cache, prefetch depth, queue history) | kept; applied at the next start. The dialog says so from the same set |
 | anything unclassified, or an apply that fails | logged, then full recovery behind the destruction barrier |
@@ -79,8 +79,6 @@ it. `tests/test_settings_live_every_leaf_l7a.py` holds every default leaf to "ke
   (`tests/test_settings_exit_renewal.py`), an O(1) boundary on a visible frame (R-289).
 - A Visualizer preset written while the session is open changes the process's catalogue, which the renewal reads; such a
   note carries `renewal_carries=True` and keeps the generation, any other outside-store note rebuilds (R-288).
-- A kept close checks that the running Visualizer is on the stored mode (`live_visualizer_store_mismatch`); if not, it
-  rebuilds.
 
 ### Settings session: stored geometry, fades and theme
 
@@ -728,7 +726,7 @@ hidden selected QScreen
 -> same retained Quick window shows that snapshot
 -> fixed retained 1300 ms Crossfade into first processed wallpaper
 -> transition finalization publishes first-wallpaper authority/readiness
--> one existing 1800 ms QuickStartupRevealCoordinator scalar opens
+-> one 2500 ms QuickStartupRevealCoordinator scalar, 300 ms later, opens
    ordinary startupRevealOpacity + Visualizer startupRevealOpacity together
 ```
 
@@ -748,14 +746,15 @@ loud and uses the explicit no-seed first-image path; it never creates a hidden f
 presenting (`_on_image_displayed`), its Quick readiness is presentable and has presented a frame, and its background has
 drawn a photo (`QuickSceneReadiness.background_drawn`: the native layer's content counted a draw, which the core does
 only with every texture in, or the degraded display's image node holds one), on both backends
-(`DisplayManager._startup_reveal_admits`, N5.2h). A presented frame alone may be black or the desktop and never reveals.
-The shared reveal waits for every selected display whose readiness has not failed. If at least one display is ready and
-another is not, one generation-fenced 6 s one-shot bounds the wait, loudly (`[STARTUP_REVEAL][FALLBACK]`). The shared
-1800 ms fade drives only the displays that were ready when it started, which is all of them on an ordinary startup. A
-display outside that cohort, stalled or failed, keeps its widget and Visualizer gates at 0. When it becomes ready on its
-own it gets its own one-shot 1800 ms reveal from the same coordinator type, scoped to its gate. That reveal does not
-restart the shared fade or publish a second `startup_reveal_completed`, which belongs to the shared cohort. Late reveals
-retire with their generation; there is no poll or recurring timer. Bars: `tests/test_startup_reveal_stalled_display.py`.
+(`engine/startup_reveal.py`, `StartupReveal.readiness_changed`, N5.2h). A presented frame alone may be black or the
+desktop and never reveals. The shared reveal waits for every selected display whose readiness has not failed. If at
+least one display is ready and another is not, one generation-fenced 6 s one-shot bounds the wait, loudly
+(`[STARTUP_REVEAL][FALLBACK]`). The shared 2500 ms fade drives only the displays that were ready when it started, which
+is all of them on an ordinary startup. A display outside that cohort, stalled or failed, keeps its widget and Visualizer
+gates at 0. When it becomes ready on its own it gets its own one-shot 2500 ms reveal from the same coordinator type,
+scoped to its gate. That reveal does not restart the shared fade or publish a second `startup_reveal_completed`, which
+belongs to the shared cohort. Late reveals retire with their generation; there is no poll or recurring timer. Bars:
+`tests/test_startup_reveal_stalled_display.py`.
 
 **No display shown is a failed start (7 Nov 2026).** `initialize_displays` shows the first selected display inside
 `_initialize_display` and staggers the rest onto later UI turns, so initialization succeeds while they are pending, and

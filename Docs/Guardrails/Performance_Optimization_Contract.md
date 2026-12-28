@@ -43,10 +43,6 @@ guide](../Guides/Upscalers_DLSS_FSR.md); the user-facing design in `Docs/Future_
 **Frame Generation is not built and stays open as an option** (operator, 7 Nov): at most a user's choice for slow scenes
 on a full display at high refresh, its delay measured, never on by default (`Scene3D_Quality_Architecture.md` 6.4).
 
-Keep the earlier thin-line, particle, transparency and temporal-response concerns as risks to measure on affected
-content rather than categorical bans on all future techniques. Any VRS, reduced-resolution, sample-count or
-reconstruction admission still requires this contract's fidelity, reactivity, cadence and lifecycle proof; permission
-
 The thin-line, particle, transparency and temporal-response concerns are risks to measure on the affected content, not
 categorical bans. Every VRS, reduced-resolution, sample-count or reconstruction admission still needs this contract's
 fidelity, reactivity, cadence and lifecycle proof; permission to investigate does not accept a visual change.
@@ -474,7 +470,8 @@ against the parent (several recordings and presets), and keep the straightforwar
 (`tests/test_extruded_bubble_logical_tick_exactness.py`, `tests/test_waveform_logical_tick_exactness.py`,
 `tests/test_logical_capture_settings_token.py`).
 
-(`tests/test_extruded_bubble_logical_tick_exactness.py`). Lessons that will recur:
+Lessons that will recur:
+
 - `sum()` of floats is compensated (Neumaier) since Python 3.12: writing it out as `a + b + c` changes last bits.
   Keep `sum()` (over a list rather than a generator) when rewriting; left-to-right products and sums otherwise
   rewrite exactly, and per-element constants (a bubble's phase terms, a tick's shared products) hoist exactly.
