@@ -6,8 +6,8 @@
 
 The temporary checklist for the Settings and Studio window corners that bleed, the preset look work and the Extruded
 Bubble speed swing. Corner work continues the Settings corner item with the Studio window and a border-material ring.
-Preset work is low priority and judged by the lead on pixels; two Neon Lake defects are listed, and a measure-only
-investigation of the weak Extruded Bubble speed swing awaits validation.
+Preset work is low priority: two Neon Lake defects and one of Spectrum are listed, and two jobs wait for the operator's
+word. A measurement of Extruded Bubble's weak speed swing is not begun.
 
 ## Index
 
@@ -31,7 +31,7 @@ investigation of the weak Extruded Bubble speed swing awaits validation.
 
 - Every preset must read as unique and visually impressive; the agent may ask the lead for a feature or architecture a
   better look needs, if it is not wasteful.
-- Order: Spectrum, then Extruded Bubble, then Neon Lake; the agent reports after each mode for the lead's pixel review.
+
 - Presets are authored, mutable and exchangeable: this item describes looks, and nothing here or anywhere names, counts
   or pins them.
 - The operator's taste for Spectrum (11 Nov, on five of round 1: "are all ghastly ugly"): wide glossy, chrome, capsule,
@@ -44,20 +44,25 @@ investigation of the weak Extruded Bubble speed swing awaits validation.
   `tests/test_neon_terrain_growth.py` only records it in a comment: nothing measures the picture since the Python
   renderer was deleted, so first measure it on the native route. Cause not found (tile alignment, edge clipping and
   mound position ruled out). Root-cause it, with the far-land Water trench below if related.
-- [ ] Defect: a river painted with the Water brush in Neon Lake's far land draws as a straight-walled trench, not
-  along its path (reproduction: `render_neon_evidence.py stills --preset 1 --look
-  .artifacts/evidence/visualizers/shockwave_grid/presets/20261114_round1/side_defect_far_water_trench/look_river.json`).
+- [ ] Defect: a river painted with the Water brush in Neon Lake's far land draws as a straight-walled trench, not along
+  its path (November, seen on the Python renderer). Reproduce it on the native route:
+  `tools/neon_lake_capture.py --preset 1`, each value of `look_river.json` in
+  `.artifacts/evidence/visualizers/shockwave_grid/presets/20261114_round1/side_defect_far_water_trench/` given by
+  `--set shockwave_grid_NAME=JSON` (the river is its `terrain_paint`), beside `still_river_peak_dark.png` there.
 - [ ] Side defect: Rim Glow measures distance to the square edge (`spectrum.frag`, `spectrum_rim_alpha_at`), so it
   facets at rounded tops.
+**The operator says whether these still stand** (presets are theirs; nobody starts one before)
+
+- A round over the presets' looks, Spectrum first, then Extruded Bubble, then Neon Lake, with a report after each mode.
+- Extruded Bubble: a deep red ocean preset that truly matches
+  `Docs/Reference/Extruded_Bubble/Targets/Originals/Preset7Goal.png` (operator, 6 Nov, not urgent). Its last sheet is of
+  6 Nov, before the mode was drawn natively ([history](../Historical_Work/Investigation.md), sections 72-73).
 
 ### 1B.10a Extruded Bubble stream and particle response (after the native port)
 
-- [~] Awaiting validation. Measure only, with accepted response held fixed. **Investigate the remaining weak speed swing
-  after N5.6** (operator, 23 Nov). Isolate the visible population first. Compare the global stream and shell transport
-  with bead chains, wake fizz, snow and ambient specks on the same recorded passage. Measure each active layer's
-  velocity through quiet and loud input against its own transport owner, then record any mismatch for a separate
-  operator ruling.
-  - The historical bundle `logs/evidence_chest/logs8acd9d88e9.zip` (absent locally) recorded the 22:46 Studio edits and
-    preset save. Its Studio and timing logs establish the control path. The visible layer and achieved velocity remain
-    unmeasured. [R-251](../Historical_Bugs/R-251_Extruded_Bubble_Stream_Speed_Range_Was_Attenuated.md) covers the
-    narrower global-stream endpoint repair.
+- [ ] **Why Extruded Bubble's speed still swings weakly** (operator, 23 Nov). Measure only; the accepted response is not
+  changed. On one recorded passage with a quiet and a loud part, measure the drawn velocity of each layer (the stream
+  and its shells, bead chains, wake fizz, snow, ambient specks) against what its own transport asks for. Done when a
+  table says which layer does not follow; a mismatch goes to the operator for a ruling. The control path itself is
+  known to work; [R-251](../Historical_Bugs/R-251_Extruded_Bubble_Stream_Speed_Range_Was_Attenuated.md) covers the
+  narrower repair of the global stream's ends.

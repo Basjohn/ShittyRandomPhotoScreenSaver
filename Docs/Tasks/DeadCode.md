@@ -45,6 +45,10 @@ below.
     `gl_query` and `offscreen_target`, on which the `game60` load, labs and 33 GPU test files stand.
   - With it the record mode of `backdrop_pyramid_check.py`, `fullscreen_pass_check.py` and `transition_route_check.py`:
     it imports the old classes (`surface_backdrop`, `TransitionCapture`), which are gone, so it can only fail.
+  - `native/core/python/transition_references.py` and its pictures stay until these halves end ([finding
+    12](../Audits/Code_Audit_Native_Core_2026-12-24.md#12-the-checks-reference-halves)).
+  - Eight smokes of single cards (`tools/qtquick_*_smoke.py`, all but the render node's) are covered by
+    `card_surface_capture` and `ordinary_widget_resize_capture`; one test names Achievement Pulse's.
   - In the product's own files only the old stage still draws `RIBBON_SPARK_*` (`rendering/gl_programs/ribbon.py`),
     `fog_march_source`, `fog_detail_noise` and `FOG_MARCH_*` (`fog_volume.py`, about 150 lines) and `FLAT`
     (`waveform_ribbon.py`): they go with it.

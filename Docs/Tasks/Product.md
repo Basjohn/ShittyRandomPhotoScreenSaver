@@ -5,16 +5,15 @@
 ## Summary
 
 The temporary checklist for operator-reported defects and expanded display gaps. It holds item 1 defects (a Waveform
-floor fix awaiting an OpenGL fullscreen check, Foundry UX findings, lean guard output and Studio
-stall checks), the Expanded Visualizer M2 onward items, and card and theme legibility follow-ups from item 5.
+floor fix awaiting an OpenGL fullscreen check, and the Foundries' findings), the Expanded Visualizer M2 onward items,
+and card and theme legibility follow-ups from item 5.
 
 ## Index
 
 - [Item 1. Operator-reported defects first](#item-1-operator-reported-defects-first)
 - [Item 3. Expanded Visualizer M2 onward (plan 01; operator's M1 amendment: a mode
   switch…](#item-3-expanded-visualizer-m2-onward-plan-01-operators-m1-amendment-a-mode-switch-never-re-expands)
-- [Item 5. Card/theme legibility beyond item 1.7 (details at section
-  4)](#item-5-cardtheme-legibility-beyond-item-17-details-at-section-4)
+- [Item 5. Card and theme legibility](#item-5-card-and-theme-legibility)
 
 ### Item 1. Operator-reported defects first
 
@@ -24,17 +23,14 @@ stall checks), the Expanded Visualizer M2 onward items, and card and theme legib
   and a pass declaration refuses one texture under two states (`rendering/native/mode.py`; Native_Port_Playbook N4.a).
   Hidden 4K replay (`.artifacts/evidence/visualizers/waveform_ribbon/gl_floor/`): OpenGL against Vulkan 6 of 6 frames.
   Left: an OpenGL Fullscreen still on D1 (`visualizer_live_check.py --setting 'display.render_backend_mode="opengl"'`).
-- [ ] Foundry UX (operator, 14 Nov): `Docs/Future_Work/Foundry_UX_Audit_2026-11-14.md`; open from it its remaining high
-  and medium findings, then the Build Foundry's port from Tkinter to PySide6.
-- [ ] Lean guard output (unit tests only so far). Lead: confirm on the first real run of each: `native_stream_player.py`
-  leaves only `work/index_<api>.json`, the report and `failing_frames/` in the evidence (no `frames_*.bin`),
-  `owner_render_parity.py --native-only` completes with `_LastFrame`, and `extruded_bubble_music_response.py`
-  publishes through `evidence_media`. The judged `--native` run still spills the whole
-  take to owner scratch until it exits (transient).
-- [ ] Bubble's fast-proof baseline and record check (found by the C guard, 22 Nov):
-  - [ ] The accepted `native_render_parity.json` used by `--against` predates the card quad (ABI 31/32), so no frame
-    keeps its verdict and every guard judges all frames; take a fresh accepted Bubble baseline on main, with input 22's
-    tracked exception, and point the guide's Bubble guard command at it.
+- [ ] Foundry UX (operator, 14 Nov; [the audit](../Future_Work/Foundry_UX_Audit_2026-11-14.md)). Seen in the code on 28
+  Dec, its high findings are all still open; in this order:
+  - [ ] Build Foundry (`tools/build_runner.py`): several jobs share one progress line (`_progress_detail`). Each row
+    says its own step, the line sums up ("2 of 4 done, 1 building").
+  - [ ] Build Foundry: no row says how long its job usually takes. The last good duration of each job is kept and shown.
+  - [ ] Godzip Foundry (`tools/godzip_foundry.py`): a long operation shows only a bar without an end. A count, the
+    elapsed time, and Cancel while it only reads.
+  - [ ] The audit's medium findings, then the Build Foundry's port from Tkinter to PySide6.
 
 ### Item 3. Expanded Visualizer M2 onward (plan 01; operator's M1 amendment: a mode switch never re-expands)
 
@@ -62,7 +58,7 @@ Checklist
 - [ ] Plan 01 M2 to M3c looks (card inset, widget cover, overlays, Fullscreen Edit, display styles, the moves between
       displays): the lead looks at native-pixel stills and films from a hidden Display 1 run.
 
-### Item 5. Card/theme legibility beyond item 1.7 (details at section 4)
+### Item 5. Card and theme legibility
 
 - [ ] Rerun `tools/theme_legibility.py` against final composed surfaces.
 - [ ] Fix light-theme widget shadows, then inspect actual faint text over the resulting cards (analytic panel contrast

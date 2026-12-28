@@ -1,12 +1,11 @@
-# Address startup, widget legibility and ocean preset
+# Address startup and widget legibility
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Repository paths start at the root.
 
 ## Summary
 
-The temporary checklist for runtime side requests: a slow-startup side defect (a prefetch batch asked for before the
-optional worker is ready is not retried), theming the Weather detail icons for pale cards, and the Extruded Bubble deep
-red ocean preset. The preset checklist lists the gaps against its mock and awaits the lead's side-by-side review. 
+The temporary checklist for two runtime side requests: a prefetch batch asked for before the optional worker is ready is
+not retried, and the Weather detail icons stay white on pale cards. Neither is begun.
 
 ## Index
 
@@ -14,8 +13,6 @@ red ocean preset. The preset checklist lists the gaps against its mock and await
   above)](#4-runtime-side-requests-operator-5-nov-run-alongside-the-order-above)
   - [Slow startup (operator, 6 Nov)](#slow-startup-operator-6-nov)
   - [Widget theme legibility (open)](#widget-theme-legibility-open)
-  - [Extruded Bubble: a deep red ocean preset that truly matches the mock (operator 6 Nov,
-    not…](#extruded-bubble-a-deep-red-ocean-preset-that-truly-matches-the-mock-operator-6-nov-not-urgent)
 
 ## 4. Runtime side requests (operator, 5 Nov; run alongside the order above)
 
@@ -31,20 +28,6 @@ red ocean preset. The preset checklist lists the gaps against its mock and await
 
 #### Widget theme legibility (open)
 
-- [ ] Theme the Weather detail asset icons: they remain white and become faint on pale cards.
-
-#### Extruded Bubble: a deep red ocean preset that truly matches the mock (operator 6 Nov, not urgent)
-
-**Context**
-
-- The mock is `Docs/Reference/Extruded_Bubble/Targets/Originals/Preset7Goal.png`.
-- One preset only; the shared controls (Ember Grain, Ember Band, Lit Glass, Stream Lanes, Wake Tint) are each dormant at
-  0, so no other look changes.
-- Details: `Docs/Historical_Work/Investigation.md` sections 72-73.
-
-- [~] Lead review of side-by-side sheets (mock | ours, full resolution plus crops) of Preset 9 against the mock.
-- [ ] Shells are paler and smoother inside than the mock's copper, busy-interior glass, and too many crowd together.
-- [ ] Embers are partly along-stream strokes rather than torn debris.
-- [ ] The lower right is far too busy (the mock's band fades out there).
-- [ ] The shaft corner lacks its bright glittering core.
-- [ ] Faint surface ripples at the top.
+- [ ] Theme the Weather detail asset icons: they remain white and become faint on pale cards
+      (`rendering/quick/qml/WeatherPresentation.qml`: the pictures are drawn untinted). Done when they take the card's
+      text role in every light theme.

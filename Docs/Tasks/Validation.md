@@ -86,17 +86,8 @@ D1 session (the lead's: bounded, Display 1, recorded music, the operator's wallp
 
 Other lead runs:
 
-- [ ] Frozen build: `tools/github_remote_build.py` on the pushed commit, on the operator's word
-      ([handbook](../Guides/Orchestrator_Handbook.md) 7).
-  - [ ] From the artifact: the engine worker's import closure is QtCore only and the image worker's Qt
-    dependencies are the expected ones (the oracle of `tests/test_visualizer_engine_import_weight.py`, run
-    against the frozen manifest); icons unchanged.
-  - [ ] The frozen product on D1 with diagnostic flags: worker memory flat across a Settings round trip; the
-    first Neon Lake activation logs a cold link or a cache hit and never an activation-failure reload; the
-    second run a cache hit.
-  - [ ] In the same frozen run: saves work, and a Studio opens (the 6 Nov "QtQuick.Controls.Basic is not
-    installed" fix; contract `Spec.md`, frozen QML package contract;
-    `test_every_shipped_qml_import_survives_the_frozen_prune`).
+- What the next product build owes stands in one list, the [frozen release
+  gate](Watchlist.md#frozen-release-gate-operator-scheduled).
 - [ ] Real audio endpoints: a test that opens real WASAPI loopback in the engine worker and drives the product's own
   device-change path with one default-device change to the other endpoint (the notification delivered with its real id;
   no system setting changed) and capture resuming on it; it skips cleanly with a stated reason where the machine has no
@@ -110,19 +101,12 @@ Other lead runs:
 - Harness and tooling audit (operator asked, 6 Dec; static, nothing run): full table in
   `.artifacts/audits/tooling_audit_20261206.md`. Every delete or merge removes its Tooling.md row in the same commit
   (`tests/test_tooling_inventory.py`); `tests/test_artifact_paths_contract.py` lists several of these tools.
-- [ ] Consolidate the hidden display hosts onto the native core's kept host: `expanded_visualizer_evidence.
-  HiddenDisplayHost` is on it since 19 Dec (14 test files and 3 tools import it; `share` is gone), and
-  `surface_material_capture.NativeHiddenScene` and `native_transition_capture` already were; the
-  foundry's own host and its 2 smokes moved in batch 4 (20 Dec).
-- [ ] Merge the five shader bakers (`eb_`, `es_`, `neon_`, `sphere_native_shaders.py`, `waveform_shader_files.py`)
-  into one `--mode X --check/--write` tool (Waveform writes files, not packs: its own branch).
+- [ ] Merge the six shader bakers (`eb_`, `es_`, `neon_`, `sphere_`, `concrete_rain_native_shaders.py`,
+  `waveform_shader_files.py`) into one `--mode X --check/--write` tool (Waveform writes files, not packs: its own
+  branch).
 - [ ] Fold the per-mode music-response scripts (Extruded Bubble, Waveform, Neon Lake) into one, and the eight
   reactivity audits behind `mode_audit.py` (tooling only; no reactivity change). Fold the EB one-question probes
   into `extruded_bubble_forensics.py` and the Bubble breathing pair into `bubble_response_comparison`.
-- [ ] Trim the dead record-mode branches of `backdrop_pyramid_check.py`, `transition_route_check.py` and
-  `fullscreen_pass_check.py` (they import deleted modules); keep `transition_references.py` (the frozen oracle)
-  until the [native audit](../Audits/Code_Audit_Native_Core_2026-12-24.md#12-the-checks-reference-halves)'s finding 12
-  ends the reference halves, and its pictures with them.
 
 ### 1B.15 Housekeeping the lead decided (engineering choices, not operator decisions)
 

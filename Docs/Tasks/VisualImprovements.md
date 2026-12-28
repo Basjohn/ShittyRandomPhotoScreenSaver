@@ -6,8 +6,8 @@
 
 Nine improvements the operator asked for on 22 Dec 2026, in the order they are built: the Voxel Sphere's flicker first,
 because it can hurt, then its tracer and its fragments, the Pause glyph, a shadow for Extruded Spectrum, three Waveform
-looks and Neon Lake's Crescent Gap. Each has one box, `[~]` until the operator has accepted it. **On 23 Dec all are
-built and in main but two:** Smoke Signals' new design (8) and the digital clock's distance from its frame (12).
+looks and Neon Lake's Crescent Gap. Each has one box, `[~]` until the operator has accepted it. **All are built and in
+main but two:** Smoke Signals' new design (8) is deferred, and the digital clock's distance from its frame (12) is open.
 
 ## Index
 
@@ -75,8 +75,6 @@ calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by ho
   22 Dec:* the option had been off in every preset since the eighth round and moved only one closed slab. Now single
   blocks break off where the hit lands (Rainbow Exhaust) or fly in and land (Rainbow Intake); 0.5-1.5 flashes a second
   over any field, against a limit of three.
-- [~] **4. Context menu: the Pause glyph in line** with the other rows' glyphs, in both states and at every scale.
-      *Built 22 Dec:* every glyph has one box of its own, its ink centred, in the saver and in Settings' preview.
 - [~] **5. Extruded Spectrum: a cast shadow** flat on the ground, square to the standing spectrum, from its foot, live
   with the bars; an option in the Studio. *Built 22 Dec:* on the floor behind the bars, sharp at the foot and soft at
   the tips, twice or five times as long as each bar is high; off in every preset (Silver Shine had it stored as on from
@@ -95,13 +93,14 @@ calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by ho
     should be restored but the smoothness of these ribbons maintained." So: rims as bright and strong as before, no
     stairs; reflections no weaker than before (measured the same in 1 to 8, 10 and 11; Rain Slick's light on the water
     came out weaker and is to come back).
-- [ ] **8. Waveform's Smoke Signals: a new design.** *Deferred (operator, 27 Dec)* with [every new
-  primitive](../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026). Two tries were turned down; the plate,
-  the direction and what was learnt are in [the design](Design/N6_3_Smoke.md).
+- **8. Waveform's Smoke Signals: a new design** is deferred (operator, 27 Dec) with [every new
+  primitive](../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026); the preset is out of the app. Two
+  tries were turned down; the plate, the direction and what was learnt are in [the design](Design/N6_3_Smoke.md).
 - [~] **9. Neon Lake's Crescent Gap**: a natural crescent, rays in the moon's colour and mostly from its lit side,
-  opaque water that answers the music. *In main 23 Dec after six rounds:* the Visual Auditor found all five wishes met;
-  the operator has not seen it live. Left, small: a lone hit's ring still looks drawn, short barred strips beside it, a
-  smooth patch in the far channel, two upright creases in crests ([list](Design/N4_k_Shafts.md)).
+  opaque water that answers the music. *In main 23 Dec after six rounds:* the Visual Auditor found all five wishes met.
+  The operator has run it since (24 Dec: under an orbit the light leaves the Moon, [side
+  defect](SideDefects.md#other-visualizers)). Left, small: a lone hit's ring still looks drawn, short barred strips
+  beside it, a smooth patch in the far channel, two upright creases in crests ([list](Design/N4_k_Shafts.md)).
 
 The Visual Auditor's follow-ups to boxes 1 to 5 (22 Dec; c2434deeb is merged as it is), after boxes 6 to 8, in this
 order:
@@ -123,8 +122,6 @@ order:
   block is away, which closes as it lands. Left as it is: with Outtake the pieces are copies over a whole ball; a gap
   there would sink the very patch the hit raised and needs its own way to close. Pictures:
   `sphere/fragments/20261223_home/`.
-- [~] **C. Menu glyphs: one optical size and weight** (built with box 10, `rendering/quick/menu_icons.py`): Resume as
-  high as Pause, a flat white gear, Images and the two switches' icons larger, the circular arrows heavier.
 - [~] **D. Extruded Spectrum's shadow shows itself:** see-through tops cast a lighter shadow than the solid bars, or
   none; from behind it shows on the glossy floor where the mirror image hides its foot; a preset of its own with a
   turned view and Distant. Check whether it is cut at the card's edge or only at the test picture's. *Built 23 Dec:* a
@@ -143,12 +140,11 @@ order:
 
 Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, after the boxes above:
 
-- [~] **10. Context menu: one icon column, one label edge.** Labels started at five different places and the Images,
-  Dimming and Interaction icons were specks beside the gear. The audited pictures are older than box 4's change: check
-  it first. *Built 23 Dec by the Theme Studio's agent:* the icons are drawings of one set
-  (`rendering/quick/menu_icons.py`), one size and one weight, Resume as high as Pause, a flat gear, a pointer for
-  Interaction Mode (it had Ban Image's sign). The rings of the two rows with a state stand at the row's end. Settings'
-  preview draws the same.
+- [~] **10. Context menu: one icon column, one label edge, one size and weight** (with it boxes 4 and C). *Built 22 and
+  23 Dec:* the icons are drawings of one set (`rendering/quick/menu_icons.py`), each centred in a box of its own. To
+  look at, in the saver's menu and in Settings' preview, on both states and at every scale: Pause and Resume in line
+  with the other rows' glyphs and equally high; a flat gear; a pointer for Interaction Mode; Images and the two
+  switches' icons as large as the gear; the rings of the two rows with a state at the row's end.
 - [~] **11. Card icons.** The refresh icon on feed and news cards is far fainter than on Gmail and Reddit (contrast
   1.6:1 light, 2.4 dark, 2.7 glass): one strength on every card. Weather's wind icon is a dot and broken strokes: a
   whole icon as heavy as the drop and the umbrella. Glyphs and their roles only; the themes' colours and the dialogs
@@ -156,11 +152,12 @@ Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, af
   Interaction Mode and drew it thin; the sign now has its strength in one place. The wind icon was a frozen frame of a
   moving one and is drawn whole.
 - [ ] **12. The digital clock's distance from its frame** (Visual Auditor, 23 Dec): on a card as large as a feed its
-      text stands 8-11 px from the frame, far closer than any other card's.
+  text stands 8-11 px from the frame, far closer than any other card's. The digital face adds only the card's fixed
+  inset (`shellInset`, `rendering/quick/qml/ClockPresentation.qml`) round text that grows with the card. Done when its
+  distance, measured on a card of a feed's size, is no less than the feed's own.
 - [~] **13. Extruded Bubble: a bubble goes into the surface from its top down** (operator, 24 Dec: "I do like our
   default fade but I'm wondering if there's a cheap dissolve style fade that looks better and basically fades from the
-  part reaching the surface down? If this is expensive don't worry about getting it"). Built with the ice (the live
-  plan's visual line, item 4).
+  part reaching the surface down? If this is expensive don't worry about getting it"). Built with the ice.
   - *Built (27 Dec):* Dissolve At The Surface and, softer, Fade From The Top, with Leaves Below Surface and Surface Fade
     for both and for the even fade ([how it works](../Reference/Extruded_Bubble/README.md#contracts-that-hold)). Ice
     Passage has the soft one, 12 % below and 0.63 s (operator: they "stand out for too long"); Dissolve is off there

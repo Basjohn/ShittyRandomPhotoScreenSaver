@@ -64,6 +64,9 @@ with a conflict shown, a pair's halves start at one place, a hidden partner move
 - [~] Pairs, colour-and-strength rows and check boxes in columns: Gmail, Feeds, Transitions, Clocks, Weather, Media,
   Reddit, Steam, System Stats, Volume OSD, General, Visualizers, Display, Accessibility, 3D Quality, Guided Setup.
 - [~] Transitions → Setup's one list.
+- [~] Widgets, Setup: a dot that is on stays white under the pointer and its ring gets stronger, on every check box;
+  Enable All stands under the dots. The theme list and Guided Setup's lists in columns end at a whole row at every
+  height.
 - [~] The Studio: colour rows, panels of a feature that is off, two columns in a wide panel, and the leftovers in
   [Quality of life](QoL.md).
 - [~] Looked at in a dark, a light and two borderless themes, in a 1900 window, with every list open, by Tab and by
