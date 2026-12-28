@@ -274,6 +274,46 @@ TEST(sbr_places_that_make_no_sense_are_the_middle)
         }
     }
     CHECK(waited > 5);
+    // Ten levels at the last step there is, alone or behind others in time. One step further would be no level.
+    for (const bool inTime : { false, true })
+        for (const int further : { 0, 1 }) {
+            BitWriter part;
+            part.put(1, 1), part.put(1, 1), part.put(0, 3), part.put(0, 2); // the header: ten levels in the wide steps, and nothing else
+            part.put(0, 1), part.put(inTime ? 2 : 1, 2);
+            for (int moment = 0; moment < (inTime ? 2 : 1); ++moment) {
+                part.put(moment, 1);
+                for (int band = 0; band < 10; ++band) {
+                    std::string way;
+                    CHECK(wayTo(kPlaceBooks[0][moment], 0, 2 * kPlaceMost[0] + (moment + band == 0 ? kPlaceMost[0] : 0) + (moment == inTime && band == 4 ? further : 0), way));
+                    for (const char bit : way)
+                        part.put(bit == '1', 1);
+                }
+            }
+            SbrPlaces is;
+            CHECK_SAME(SbrPlacesReader().read({ part.bytes.data(), part.bytes.size() }, part.count(), is), further == 0);
+            CHECK(isMiddle(is) == (further == 1));
+        }
+    // A packet that is lost to the whole reader is lost to the part in it, too.
+    UpperDrawer other { 44100, 1, 6, { .rare = true, .second = 0 } };
+    SbrReader whole { 44100, 1 };
+    int leaning = 0;
+    for (int packet = 0; packet < 1500; ++packet) {
+        const Case what("packet " + std::to_string(packet));
+        BitWriter element;
+        const DrawnPlaces must = *other.draw(element).places;
+        const Told told(element.bytes);
+        if (packet % 5 == 4)
+            whole.miss();
+        if (!whole.read(told.in, told.end, told.checked) || packet % 5 != 4)
+            continue;
+        SbrPlacesReader anew;
+        anew.begin(whole.placesHeader(), false);
+        SbrPlaces is;
+        CHECK(anew.read({ must.bytes.data(), must.bytes.size() }, must.bits, is));
+        CHECK(is.moments == whole.places().moments && std::equal(is.left[0], is.left[is.moments], whole.places().left[0]));
+        leaning += is.moments > 0 && std::all_of(is.left[0], is.left[0] + 64, [](double left) { return left == 0.5; });
+    }
+    CHECK(leaning > 5);
     // Before the first header nobody knows what is told.
     SbrPlaces places;
     const uint8_t none[8] = {};
@@ -512,6 +552,39 @@ TEST(sbr_two_sides_lie_where_the_formula_puts_them)
     }
     note("furthest from the formula: " + std::to_string(furthest * 1e12) + "e-12 of the loudest; misplaced, the nearest: " + std::to_string(nearest * 1e3) + "e-3");
     CHECK(furthest < 1e-9 && nearest > 1e-3);
+}
+
+// A jump leaves of what was read only the header. A packet behind it lies where it says itself, and in the middle if that leans on
+// packets before it.
+TEST(sbr_behind_a_jump_two_sides_lie_where_they_are_told_anew)
+{
+    int middle = 0, elsewhere = 0;
+    for (const uint64_t number : { 1, 2, 3, 4 }) {
+        const WholeSong song(44100, kArrangements[0], 60, number, { .usual = true, .rare = true, .second = 0 });
+        SbrElement element { song.rate, 1, false };
+        SbrPlacesHeader header;
+        for (size_t packet = 0; packet < 60; ++packet) {
+            const Case what("song " + std::to_string(number) + ", packet " + std::to_string(packet));
+            const DrawnPlaces &told = *song.uppers[0][packet].places;
+            SbrPlacesReader anew;
+            anew.begin(packet > 0 ? &header : nullptr, packet == 0);
+            SbrPlaces places;
+            CHECK(anew.read({ told.bytes.data(), told.bytes.size() }, told.bits, places));
+            header = *anew.header();
+            element.reset();
+            read(element, song.elements[0][packet], int64_t(packet));
+            double left[2048], right[2048];
+            element.runPlaced(song.cores[0].data() + packet * 1024, left, right);
+            const bool alike = std::equal(left, left + 2048, right);
+            if (!element.there() || std::all_of(places.left[0], places.left[places.moments], [](double one) { return one == 0.5; })) {
+                CHECK(alike);
+                middle += element.there() && told.bands > 0 && places.moments > 0;
+            } else {
+                elsewhere += !alike;
+            }
+        }
+    }
+    CHECK(middle > 5 && elsewhere > 5);
 }
 
 // How far the core's sound is from the formulas', beside the loudest of it, in any channel of the song's first element.
@@ -821,8 +894,9 @@ TEST(he_aac_a_jump_begins_as_far_back_as_the_codec_asks)
             for (const Bytes &file : { song.lower.mp4(), adts(song.lower), adts(song.lower, false, 2) })
                 proveJumps(file, proveFile(file, song, must, 44100));
         }
-    WholeSong second(44100, kArrangements[0], 90, 8, { .usual = true, .rare = true, .second = 0 });
+    WholeSong second(44100, kArrangements[0], 90, 10, { .usual = true, .rare = true, .second = 0 });
     described(second, Tells::Behind);
+    CHECK(second.sides(false)[0] != second.sides(false)[1]); // its header, which never comes again, has levels
     for (const Bytes &file : { second.lower.mp4(), adts(second.lower) })
         proveJumps(file, proveFile(file, second, second.sides(false), 44100));
     // Where the header changes, a song that was played before is the same behind a jump. (But for the filter's strength in bands
@@ -1003,6 +1077,10 @@ TEST(he_aac_the_mark_of_two_sides_can_be_crossed_out)
         proveFile(other.one, song, song.unpacked(false), 44100);
         proveFile(other.alike, song, song.sides(false), 44100);
     }
+    // Some packets have room behind the part, which no encoder leaves: either it was not read as it was meant, or it is told.
+    const WholeSong loose(44100, kArrangements[0], 30, 34, { .second = 0 });
+    const Crossed some = crossedOut(adts(loose.lower));
+    CHECK(some.marks == 30 && some.ends > 0 && some.ends < 30);
 }
 
 // What the judge has to know of the two sides of an encoder's file is computed from its packets alone, by the test's own reading of them.

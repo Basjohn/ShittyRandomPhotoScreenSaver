@@ -317,6 +317,19 @@ struct UpperTools {
     int sudden = -1;
 };
 
+// The way to a symbol's end in a book.
+inline bool wayTo(const SbrFork *book, int at, int symbol, std::string &way)
+{
+    for (const int bit : { 0, 1 }) {
+        const int next = book[at].next[bit];
+        way += bit ? '1' : '0';
+        if (next > 0 ? wayTo(book, next, symbol, way) : -next == symbol)
+            return true;
+        way.pop_back();
+    }
+    return false;
+}
+
 class UpperDrawer {
 public:
     UpperDrawer(uint32_t fs, size_t channels, uint64_t seed, const UpperTools &tools) : fs_(int(fs)), channels_(channels), random_(seed), tools_(tools) { }
@@ -483,7 +496,7 @@ private:
                 const int beside = b ? values.back() : 0;
                 values.push_back(!is.empty() ? is[size_t(b)] : below(3) ? std::clamp(beside + below(5) - 2, least, most) : least + below(most - least + 1));
                 std::string way;
-                find(books[inTime], 0, values.back() - (inTime ? before[size_t(b)] : beside) + (least ? 2 * most : most), way);
+                wayTo(books[inTime], 0, values.back() - (inTime ? before[size_t(b)] : beside) + (least ? 2 * most : most), way);
                 for (const char bit : way)
                     out.put(bit == '1', 1);
             }
@@ -507,19 +520,6 @@ private:
         }
         now.bytes = out.bytes, now.bits = out.count();
         return now;
-    }
-
-    // The way to a symbol's end in a book.
-    static bool find(const SbrFork *book, int at, int symbol, std::string &way)
-    {
-        for (const int bit : { 0, 1 }) {
-            const int next = book[at].next[bit];
-            way += bit ? '1' : '0';
-            if (next > 0 ? find(book, next, symbol, way) : -next == symbol)
-                return true;
-            way.pop_back();
-        }
-        return false;
     }
 
     // True if the upper half is now divided in another way.
