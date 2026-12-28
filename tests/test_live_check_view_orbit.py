@@ -88,8 +88,10 @@ def _fakes():
             self.runtime.view_orbit_requested.connect(lambda *step: self.steps.append(step))
             self.runtime.view_orbit_finished.connect(lambda: self.visualizer_view.save())
             self.runtime.view_camera_reset_requested.connect(lambda: self.visualizer_view.reset())
+            self.context_menus = _Menus()
 
-        def _refresh_all_quick_context_menus(self):
+    class _Menus:
+        def refresh_all(self):
             time.sleep(0.002)
 
     class _Engine(QObject):
@@ -106,17 +108,17 @@ def _fakes():
         def _freeze_revealed_generation(self):
             return None
 
-    return _Engine, _Manager, _View
+    return _Engine, _Menus, _View
 
 
 @pytest.mark.qt
 def test_the_orbit_and_the_reset_go_through_the_runtime_signals_and_time_each_write(qt_app, qtbot, monkeypatch,
                                                                                    tmp_path):
-    engine_class, manager_class, view_class = _fakes()
+    engine_class, menus_class, view_class = _fakes()
     # The reset comes 1.45 s after the orbit: both are timed from `began`, so a GUI stall at the orbit's start (a full
     # run's earlier modules) once let the 0.4 s reset land mid-drag, with 4 of the 12 steps delivered.
     driver = view_orbit.ViewOrbitDriver([0.05, 1.5], began=time.monotonic(), state_path=tmp_path / "view_orbit.json")
-    driver.install(engine_class=engine_class, manager_class=manager_class, view_class=view_class,
+    driver.install(engine_class=engine_class, menus_class=menus_class, view_class=view_class,
                    patch=monkeypatch.setattr)
     engine = engine_class()
     assert engine.initialize()

@@ -275,7 +275,6 @@ def test_ordinary_route_does_not_hydrate_stale_saved_profile():
 
 
 def test_mode_completion_promotes_only_the_authored_legacy_claim_and_preserves_sibling_profiles():
-    from engine.display_manager import DisplayManager
     from tests.test_qtquick_custom_layout_owner import _Settings
 
     screen = _Screen()
@@ -296,17 +295,18 @@ def test_mode_completion_promotes_only_the_authored_legacy_claim_and_preserves_s
         _legacy_layout_profile=EXTRUDED,
         _legacy_layout_source_variant="freeform_3d",
     )
-    manager = SimpleNamespace(
+    from tests._display_manager_doubles import bare_display_manager
+    manager = bare_display_manager(
         settings_manager=settings,
         _quick_visualizer_owner=owner,
         _widgets_config_snapshot=deepcopy(widgets),
-        _refresh_all_quick_context_menus=lambda: None,
+        context_menus=dict(refresh_all=lambda: None),
         visualizer_view=SimpleNamespace(publish_admission=lambda: None),
         visualizer_edit_frame=SimpleNamespace(refresh=lambda: None),
-        _prepare_quick_visualizer_next_steps=lambda: None,
+        visualizer_next_steps=SimpleNamespace(prepare=lambda: None),
     )
 
-    DisplayManager._complete_quick_visualizer_mode_change(manager, "shockwave_grid")
+    manager.visualizer_change.mode_completed("shockwave_grid")
     variants = load_custom_layout_map(settings.widgets)["displays"][signature]["spotify_visualizer"]
     assert set(variants) == {EXTRUDED, SPHERE}
     assert variants[EXTRUDED]["rect"]["x"] == .11
@@ -468,14 +468,15 @@ def test_transferred_manager_resolves_target_profile_on_current_display():
         "spotify_visualizer": {EXTRUDED: _entry(.5, .3, .4, .5)},
     }
     manager = bare_display_manager(_retired=False, displays=[source, target], _quick_visualizer_owner=owner,
-                                   _quick_visualizer_unit=source, _widgets_config_snapshot=widgets)
-    assert manager._resolve_quick_visualizer_layout_profile("extruded_spectrum")[0] == (120., 80., 360., 160.)
-    assert manager._transfer_quick_visualizer_unit(target)
-    resolved = manager._resolve_quick_visualizer_layout_profile("extruded_spectrum")
+                                   _quick_visualizer_unit=source, _widgets_config_snapshot=widgets,
+                                   _quick_custom_layout_owner=SimpleNamespace(is_editing=False))
+    assert manager.visualizer_admission.layout_profile("extruded_spectrum")[0] == (120., 80., 360., 160.)
+    assert manager.visualizer_admission.move_to(target)
+    resolved = manager.visualizer_admission.layout_profile("extruded_spectrum")
     assert resolved[:2] == ((600., 240., 480., 400.), (480., 400.))
     owner.host = source.runtime
     with pytest.raises(RuntimeError, match="disagrees"):
-        manager._resolve_quick_visualizer_layout_profile("extruded_spectrum")
+        manager.visualizer_admission.layout_profile("extruded_spectrum")
 
 
 @pytest.mark.qt
@@ -671,11 +672,10 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
     manager = bare_display_manager(displays=[unit]); manager._widgets_config_snapshot = deepcopy(widgets)
     manager.settings_manager = _Settings(widgets); manager._quick_visualizer_unit = unit
     manager._quick_custom_layout_owner = SimpleNamespace(is_editing=False, is_direct=False, is_active=False)
-    manager._quick_visualizer_media_model = None   # the Expanded Visualizer overlays' Media source (M3b) reads it
     engine = _ManagerVisualizerEngine()
     owner = QuickDisplayVisualizerOwner(unit.runtime, bar_count=32, initial_mode=start_mode,
         engine_factory=lambda _count: engine, card_shadow_kwargs=neutral_card_shadow_kwargs(),
-        committed_layout_profile_resolver=manager._resolve_quick_visualizer_layout_profile)
+        committed_layout_profile_resolver=manager.visualizer_admission.layout_profile)
     manager._quick_visualizer_owner = owner; unit.attach_visualizer_owner(owner)
     monkeypatch.setattr(owner, "_start_logical_runtime", lambda **_kwargs: None)
     lookups = []; real_resolver = owner._committed_layout_profile_resolver
@@ -688,7 +688,7 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
         before_settings = deepcopy(manager._widgets_config_snapshot); profile_scale = {}
         for mode in mode_cycle:
             previous_lookups = len(lookups); target_profile = get_visualizer_layout_profile(mode)
-            assert manager._request_quick_visualizer_mode(mode)
+            assert manager.visualizer_change.request_mode(mode)
             assert len(lookups) == previous_lookups
             owner._mode_transition_fade = 0.; owner._activate_pending_mode(10.)
             assert owner._mode_transition_phase == "waiting_target" and owner._mode_transition_fade == 0.

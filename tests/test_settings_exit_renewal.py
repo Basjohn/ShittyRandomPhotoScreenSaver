@@ -2,7 +2,7 @@
 
 "the gentle partial rebuild after settings exit, which reinits everything but the compositor with a gentle fade in".
 Every kept close, one that changed nothing included, retires every family instance and the Visualizer and admits them
-anew from the store through the L3-a/L3-b owners (``DisplayManager.renew_live_presentation``), while the Visualizer is
+anew from the store through the L3-a/L3-b owners (``engine.displays_renewal``), while the Visualizer is
 still parked; the display windows, wallpaper, transitions, sources and services stay. The start-up reveal gate closes
 on every display before the retirements, so everything renewed is admitted behind it, and after the unpark the exit's
 coordinated reveal (operator, 6 Dec: "co-ordinated like our co-ordinator does our start ups, nice and very gentle")
@@ -141,14 +141,14 @@ def _record_order(m):
     retire = QuickDisplayPresenter.retire_live_family_widget
     m.monkeypatch.setattr(QuickDisplayPresenter, "retire_live_family_widget",
                           lambda self, widget_id: events.append(("retire", widget_id)) or retire(self, widget_id))
-    apply_pause = m.manager.apply_pause_state
+    apply_pause = m.manager.pause.apply_pause_state
 
     def recorded_pause(state, previous):
         if previous is not None and state.paused != previous.paused:
             events.append(("park", state.paused))                       # the pause owner's paused edge: the park
         return apply_pause(state, previous)
 
-    m.monkeypatch.setattr(m.manager, "apply_pause_state", recorded_pause)
+    m.monkeypatch.setattr(m.manager.pause, "apply_pause_state", recorded_pause)
     return events
 
 
@@ -182,7 +182,6 @@ def _paused(m):
 
 def _held_reveal(m):
     """The exit reveal at its real hold and length (the start-up's), paused as it starts so the test steps it."""
-    from engine import display_manager as dm
     from rendering.quick.startup_reveal import QUICK_STARTUP_REVEAL_DELAY_MS, QUICK_STARTUP_REVEAL_DURATION_MS
 
     settings_exit_lengths(m.monkeypatch, hold_ms=QUICK_STARTUP_REVEAL_DELAY_MS)
@@ -232,7 +231,6 @@ LIFT_MS = renewal_fades.SETTINGS_EXIT.paused_lift_ms          # the product's, r
 
 def _held_fade_out(m):
     """The close's fade-out of the old layer at its real length, paused as it starts so the test steps it."""
-    from engine import display_manager as dm
 
     settings_exit_lengths(m.monkeypatch, fade_out_ms=FADE_OUT_MS)
     real = RenewalFades.start_fade_out
@@ -264,7 +262,7 @@ def test_the_old_layer_fades_out_behind_the_held_dim_before_anything_is_renewed(
     session = m.rig.engine._settings_session
     assert fade is not None and fade.is_started and session is not None and session.state == s.CLOSING
     assert not [e for e in events if e[0] == "retire"] and _gates(m) == {1.0} and _paused(m) == {1.0}
-    assert m.manager._settings_input_hold is not None                    # no dialog holds the displays now
+    assert m.manager.pause.input_hold is not None                    # no dialog holds the displays now
     fade._timeline.setCurrentTime(FADE_OUT_MS // 2)
     (half,) = _gates(m)
     assert half == pytest.approx(0.5, abs=0.01) and _paused(m) == {1.0}  # eased, one value everywhere, the dim held
@@ -273,11 +271,10 @@ def test_the_old_layer_fades_out_behind_the_held_dim_before_anything_is_renewed(
     assert m.rig.engine._settings_session is None and m.rig.stops == []
     before = _gates_before_the_renewal(events)
     assert before == sorted(before, reverse=True) and len(before) > 2 and before[-1] == 0.0
-    assert _gates(m) == {1.0} and _paused(m) == {0.0} and m.manager._settings_input_hold is None
+    assert _gates(m) == {1.0} and _paused(m) == {0.0} and m.manager.pause.input_hold is None
 
 
 def test_negative_control_without_the_fade_out_the_old_layer_drops_in_one_step(frig):
-    from engine.display_manager import DisplayManager
 
     m = frig
     _startup_revealed(m)
@@ -296,9 +293,9 @@ def test_the_displays_input_is_held_while_the_old_layer_fades_out(frig):
     exits = _exits(m)
     _visit(m)
     sent = sum(_exit_gestures(unit.runtime.window) for unit in m.manager.displays)
-    assert exits == [] and m.manager._settings_input_hold.held == sent
+    assert exits == [] and m.manager.pause.input_hold.held == sent
     m.manager.renewal_fades._fade_out._timeline.setCurrentTime(FADE_OUT_MS)
-    assert m.manager._settings_input_hold is None and m.rig.stops == []
+    assert m.manager.pause.input_hold is None and m.rig.stops == []
 
 
 def test_a_process_exit_during_the_fade_out_renews_nothing(frig):
@@ -313,7 +310,7 @@ def test_a_process_exit_during_the_fade_out_renews_nothing(frig):
     s.abort_session(m.rig.engine)
     fade._timeline.setCurrentTime(FADE_OUT_MS)
     assert not [e for e in events if e[0] == "retire"] and m.rig.stops == []
-    assert m.manager.renewal_fades._fade_out is None and m.manager._settings_input_hold is None
+    assert m.manager.renewal_fades._fade_out is None and m.manager.pause.input_hold is None
 
 
 def test_a_running_fade_out_ends_with_the_managers_cleanup(frig):
@@ -328,7 +325,7 @@ def test_a_running_fade_out_ends_with_the_managers_cleanup(frig):
     fade.completed.connect(lambda *_: finished.append(True))
     s.abort_session(m.rig.engine)
     _retire_manager(m.app, m.manager)
-    assert m.manager.renewal_fades._fade_out is None and m.manager._settings_input_hold is None
+    assert m.manager.renewal_fades._fade_out is None and m.manager.pause.input_hold is None
     import shiboken6
     if shiboken6.isValid(fade) and shiboken6.isValid(fade._timeline):
         fade._timeline.setCurrentTime(FADE_OUT_MS)
@@ -336,7 +333,6 @@ def test_a_running_fade_out_ends_with_the_managers_cleanup(frig):
 
 
 def test_the_renewed_widgets_are_admitted_behind_the_closed_gate(frig):
-    from engine.display_manager import DisplayManager
 
     m = frig
     _startup_revealed(m)
@@ -346,7 +342,6 @@ def test_the_renewed_widgets_are_admitted_behind_the_closed_gate(frig):
 
 
 def test_negative_control_without_the_gate_close_the_renewed_widgets_show_at_once(frig):
-    from engine.display_manager import DisplayManager
 
     m = frig
     _startup_revealed(m)
@@ -362,7 +357,6 @@ def test_the_exit_reveal_holds_opens_every_gate_behind_paused_then_lifts_paused(
     """Operator, 7 Dec: "the PAUSED+DIM should ideally last until the refade in is complete behind it". The hold, then
     one scalar opens every gate while PAUSED and the dim stay at full; only then does PAUSED lift. The one-scalar reveal
     this replaced lifted PAUSED with the gates (its test asserted gate + PAUSED = 1 half way)."""
-    from engine import display_manager as dm
 
     m = frig
     _startup_revealed(m)
@@ -391,7 +385,6 @@ def test_the_exit_reveal_holds_opens_every_gate_behind_paused_then_lifts_paused(
 
 
 def test_a_session_reopened_while_paused_lifts_brings_paused_back_from_where_it_stands(frig):
-    from engine import display_manager as dm
 
     m = frig
     _startup_revealed(m)
@@ -426,7 +419,6 @@ def test_a_manager_retired_while_the_gates_open_still_runs_the_reveals_callbacks
 
 
 def test_a_session_reopened_during_the_exit_reveal_opens_the_gates_and_brings_paused_back(frig):
-    from engine import display_manager as dm
 
     m = frig
     _startup_revealed(m)
@@ -580,7 +572,7 @@ def test_a_refused_renewal_leaves_nothing_running_after_the_real_teardown(frig, 
     m.manager.cleanup()
     qtbot.waitUntil(lambda: not m.manager._retiring_quick_units, timeout=3000)
     assert m.manager.displays == [] and not any(p.model.is_active for p in renewed)
-    m.manager.finish_live_presence(())                  # a late presence stage of the refused close
+    m.manager.renewal.finish(False)                  # a late presence stage of the refused close
     assert m.manager.renewal_fades._reveal is None and m.manager.renewal_fades._fade_out is None
 
 
@@ -588,7 +580,6 @@ def test_negative_control_without_the_cleanups_cancel_the_refused_renewals_revea
         frig, thread_manager, qtbot):
     """The cleanup's cancel is what ends the refused renewal's pending reveal (the teardown's ``retire_runtime``, run
     right after it, adds the retired fence)."""
-    from engine.display_manager import DisplayManager
 
     m = frig
     _startup_revealed(m)
@@ -597,7 +588,7 @@ def test_negative_control_without_the_cleanups_cancel_the_refused_renewals_revea
     m.monkeypatch.setattr(RenewalFades, "end", lambda self: None)
     m.manager.cleanup()
     qtbot.waitUntil(lambda: not m.manager._retiring_quick_units, timeout=3000)
-    m.manager.finish_live_presence(())
+    m.manager.renewal.finish(False)
     reveal = m.manager.renewal_fades._reveal
     assert reveal is not None
     reveal.cancel()
@@ -762,7 +753,6 @@ def test_negative_control_without_the_clear_the_renewed_bridge_binds_under_the_r
 def _expanded_start(m, monkeypatch):
     """The stand-in owner admitted and expanded display-wide through the real takeover coordinator."""
     import widgets.spotify_visualizer.quick_display_visualizer_owner as owner_module
-    from engine import display_manager as dm
 
     def set_expanded_display(self, expanded, *, animate=False, on_complete=None, **_k):
         self.expanded_display = bool(expanded)
@@ -775,13 +765,13 @@ def _expanded_start(m, monkeypatch):
     monkeypatch.setattr(owner_class, "expanded_display", False, raising=False)
     monkeypatch.setattr(owner_class, "expanded_display_transition_active", False, raising=False)
     monkeypatch.setattr(owner_class, "set_expanded_display", set_expanded_display, raising=False)
-    manager_class = type(m.manager)
+    view_class = type(m.manager.expanded_view)
     capable = {"value": True}
-    monkeypatch.setattr(manager_class, "_expanded_display_mode_capable", lambda self, _mode: capable["value"])
-    monkeypatch.setattr(manager_class, "_expanded_display_requested", lambda self: True)
-    monkeypatch.setattr(manager_class, "_persist_expanded_display_requested", lambda self, _value: None)
-    monkeypatch.setattr(manager_class, "_publish_expanded_overlays", lambda self: None)
-    monkeypatch.setattr(dm, "_publish_expand_glyph", lambda *a, **k: None)
+    monkeypatch.setattr(view_class, "is_capable", lambda self, _mode: capable["value"])
+    monkeypatch.setattr(view_class, "is_wanted", lambda self: True)
+    monkeypatch.setattr(view_class, "_store_wanted", lambda self, _value: None)
+    monkeypatch.setattr(type(m.manager.expanded_overlays), "publish", lambda self: None)
+    monkeypatch.setattr(view_class, "_show_glyph", lambda *a: None)
     _admit_at_start(m)                                   # its admission evaluates the takeover's intent: restored
     coordinator = m.manager._expanded_display_coordinator
     unit = m.manager._quick_visualizer_unit
@@ -844,7 +834,6 @@ def test_a_display_the_takeover_releases_uncovers_behind_the_gate_and_comes_back
 
 
 def test_negative_control_without_the_gate_close_the_takeovers_uncover_fades_old_widgets_in(vrig, monkeypatch):
-    from engine.display_manager import DisplayManager
 
     m = vrig
     expanded, capable = _expanded_start(m, monkeypatch)
@@ -931,11 +920,11 @@ def test_display_power_off_during_the_reveal_lets_it_finish_behind_the_dark_disp
     if phase == "lift":
         _step(m, hold + length)
         _step(m, LIFT_MS // 2)
-    m.manager.set_display_power(False, generation=1)
+    m.manager.pause.set_display_power(False, generation=1)
     assert m.manager.renewal_fades._reveal is not None             # not cancelled, not snapped
     _finish_the_reveal(m, hold, length)
     _settled(m)
-    m.manager.set_display_power(True, generation=2)
+    m.manager.pause.set_display_power(True, generation=2)
     _settled(m)
 
 
@@ -953,13 +942,13 @@ def test_display_power_off_during_the_fade_out_renews_an_owner_parked_until_powe
     _startup_revealed(m)
     _held_fade_out(m)
     _visit(m)
-    m.manager.set_display_power(False, generation=1)
+    m.manager.pause.set_display_power(False, generation=1)
     m.manager.renewal_fades._fade_out._timeline.setCurrentTime(FADE_OUT_MS)
     new = _running(m)
     assert m.rig.stops == [] and new is not None and new is not old
     assert new.park_reasons == frozenset({PARK_REASON_DISPLAY_POWER}) and new.is_unparked is False
     assert _gates(m) == {1.0} and _paused(m) == {0.0}
-    m.manager.set_display_power(True, generation=2)
+    m.manager.pause.set_display_power(True, generation=2)
     assert new.park_reasons == frozenset() and new.is_unparked is True
 
 
@@ -973,7 +962,7 @@ def test_negative_control_an_owner_that_ignores_the_power_edge_runs_behind_the_d
     _startup_revealed(m)
     _held_fade_out(m)
     _visit(m)
-    m.manager.set_display_power(False, generation=1)
+    m.manager.pause.set_display_power(False, generation=1)
     monkeypatch.setattr(QuickDisplayVisualizerOwner, "set_display_power", lambda self, on: False)
     m.manager.renewal_fades._fade_out._timeline.setCurrentTime(FADE_OUT_MS)
     assert _running(m).park_reasons == frozenset() and _running(m).is_unparked is True
@@ -987,12 +976,12 @@ def test_edit_entered_during_the_reveal_leaves_no_lane_hidden(frig):
     hold, length = _held_reveal(m)
     _visit(m)
     _step(m, hold + length // 2)
-    assert m.manager._start_quick_custom_layout_session(m.manager.displays[0])
+    assert m.manager.layout_edit.start(m.manager.displays[0])
     try:
         _finish_the_reveal(m, hold, length)
         _settled(m)
     finally:
-        m.manager.cancel_custom_layout_session()
+        m.manager.layout_edit.cancel()
     assert not m.manager._quick_custom_layout_owner.is_active
     _settled(m)
 
@@ -1011,13 +1000,13 @@ def test_the_takeover_glyph_pressed_during_the_reveal_composes_with_it(vrig, mon
     _step(m, hold + length // 2)
     (gate,) = _gates(m)
     mark = len(changes[id(expanded.runtime.scene_controller)])     # the renewal's own changes are behind the gate (above)
-    assert m.manager._route_quick_visualizer_expand_glyph(expanded, False)
+    assert m.manager.expanded_view.press_glyph(expanded, False)
     assert _covered(expanded) is False
     assert changes[id(expanded.runtime.scene_controller)][mark:] == [(False, 0.25, gate)] and 0.0 < gate < 1.0
     _finish_the_reveal(m, hold, length)
     _settled(m)
     assert all(_covered(unit) is False for unit in m.manager.displays)
-    assert m.manager._route_quick_visualizer_expand_glyph(expanded, True)
+    assert m.manager.expanded_view.press_glyph(expanded, True)
     assert _covered(expanded) is True and _gates(m) == {1.0}
 
 
@@ -1072,15 +1061,13 @@ def test_an_engine_not_running_at_the_fade_end_records_the_skip_for_the_next_clo
 
 
 def test_a_refusal_after_the_unpark_parks_again_before_the_logged_rebuild(frig, caplog):
-    from engine.display_manager import DisplayManager
-
     m = frig
     events = _record_order(m)
 
-    def refuse(self, admitted):
+    def refuse(self, has_visualizer):
         raise RuntimeError("synthetic refusal after the unpark")
 
-    m.monkeypatch.setattr(DisplayManager, "finish_live_presence", refuse)
+    m.monkeypatch.setattr(type(m.manager.renewal), "finish", refuse)
     with caplog.at_level(logging.INFO):
         _visit(m)
     assert m.rig.stops == REBUILD and "presence after the unpark: " in caplog.text

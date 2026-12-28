@@ -49,8 +49,8 @@ def test_studio_click_routes_to_lifecycle_target_with_live_mode_without_entering
     signals = SignalCollector()
     manager = bare_display_manager(_retired=False, displays=[unit], _quick_visualizer_unit=unit,
                                    _quick_visualizer_owner=owner, settings_target_requested=signals,
-                                   _start_quick_custom_layout_session=lambda _entry: (_ for _ in ()).throw(
-                                       AssertionError("Studio click must not enter CUSTOM")))
+                                   layout_edit=dict(start=lambda _entry: (_ for _ in ()).throw(
+                                       AssertionError("Studio click must not enter CUSTOM"))))
     assert manager.hover_edit_glyphs.press(unit, "studio", "spotify_visualizer")
     assert len(signals.values) == 1
     target = resolve_settings_launch_target(signals.values[0][0])
@@ -108,8 +108,8 @@ def test_fullscreen_rotate_uses_existing_edit_card_and_model(monkeypatch):
     manager = bare_display_manager(_retired=False, displays=[unit], _quick_visualizer_unit=unit,
                                    _quick_visualizer_owner=owner, _quick_custom_layout_owner=layout,
                                    _expanded_display_coordinator=coordinator,
-                                   _start_quick_custom_layout_session=lambda _entry: actions.append("start") or True,
-                                   _save_quick_custom_layout=lambda: actions.append("save") or True)
+                                   layout_edit=dict(start=lambda _entry: actions.append("start") or True,
+                                                    save=lambda: actions.append("save") or True))
     assert manager.hover_edit_glyphs.press(unit, "rotate", "spotify_visualizer")
     assert actions == ["start", 0, "save"]
     actions.clear()

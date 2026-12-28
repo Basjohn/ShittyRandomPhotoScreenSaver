@@ -144,15 +144,15 @@ class _Rig:
 
         manager = SimpleNamespace(
             displays=[], _runtime_generation=4,
-            cancel_custom_layout_session=lambda: False, wake_media_runtime=lambda: None,
-            apply_pause_state=paused_edges(
-                lambda on: rig.park.append(bool(on)) or rig.stages.append(("park", bool(on))) or True),
+            layout_edit=SimpleNamespace(cancel=lambda: False), media_routes=SimpleNamespace(wake=lambda: None),
+            pause=SimpleNamespace(apply_pause_state=paused_edges(
+                lambda on: rig.park.append(bool(on)) or rig.stages.append(("park", bool(on))) or True)),
             # R-279: the display windows' band edge (out of the topmost band while the session's windows are held).
             set_settings_session_lowered=lambda on: rig.calls.append(("band", bool(on))) or 1,
             # The kept close is the gentle partial rebuild: a snapshot, the renewal, the unpark, then finish.
-            replace_widgets_snapshots=lambda: rig.stages.append("snapshot"),
-            renew_live_presentation=lambda fade: rig.stages.append("renew") or (),
-            finish_live_presence=lambda admitted: rig.stages.append("finish"))
+            look=SimpleNamespace(take_snapshots=lambda: rig.stages.append("snapshot")),
+            renewal=SimpleNamespace(renew=lambda fade: bool(rig.stages.append("renew")),
+                                    finish=lambda has_visualizer: rig.stages.append("finish")))
         policy = SimpleNamespace(
             thaw_for_runtime_retirement=lambda: rig.stages.append("thaw") or True,
             collect_renewed_generation=lambda: rig.stages.append("collect") or setattr(
@@ -165,7 +165,7 @@ class _Rig:
             _sources_changed_during_settings=False, _deferred_monitor_count=None,
             _pending_runtime_destruction_barrier=None, _get_state=lambda: SimpleNamespace(name="RUNNING"),
             # The real stop's teardown unbinds the retiring generation from the pause owner (engine_lifecycle).
-            stop=lambda **kw: rig.stops.append(kw) or rig.engine.pause_owner.unbind(rig.engine.display_manager),
+            stop=lambda **kw: rig.stops.append(kw) or rig.engine.pause_owner.unbind(rig.engine.display_manager.pause),
             _on_monitors_changed=lambda n: None, pause_owner=bound_pause_owner(manager))
         self.engine._freeze_revealed_generation = types.MethodType(
             _screensaver_engine()._freeze_revealed_generation, self.engine)
@@ -612,7 +612,7 @@ def test_a_close_ends_the_pause_through_the_owner_never_on_a_manager_it_does_not
     rig.open()
     rig.engine.display_manager = SimpleNamespace(
         displays=[], _runtime_generation=9,
-        apply_pause_state=paused_edges(lambda on: rig.park.append(("other", on))))
+        pause=SimpleNamespace(apply_pause_state=paused_edges(lambda on: rig.park.append(("other", on)))))
     rig.dialog.finished.emit(0)
     rig.drain()
     # Not the session's generation (the identity comparison in _after_dialog_destroyed): no renewal; the session's reason

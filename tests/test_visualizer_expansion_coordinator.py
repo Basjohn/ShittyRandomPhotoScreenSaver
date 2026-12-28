@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from core.expanded_visualizer_takeover import Phase
+from engine.display_connections import connect_display, pass_input
 from widgets.spotify_visualizer.expanded_display_coordinator import (
     ExpandedDisplayCoordinator,
     ExpandedDisplayServices,
@@ -57,6 +58,9 @@ class _Owner:
         self.expanded_display = False
         self.calls: list[tuple[bool, bool]] = []
         self.pending = None
+
+    def set_expanded_display_style(self, _style) -> bool:
+        return False
 
     @property
     def expanded_display_transition_active(self) -> bool:
@@ -651,10 +655,10 @@ def _arranged(rects, *, on: int, accept: bool = True, mode: str = CAPABLE, reque
             manager._quick_visualizer_unit = target
         return accept
     manager._quick_custom_layout_owner = SimpleNamespace(is_active=False, transfer_visualizer_presentation_to=move)
-    manager._refresh_all_quick_context_menus = lambda: None
+    manager.context_menus.refresh_all = lambda: None
     manager.settings_manager = SimpleNamespace(set=lambda key, value: None, save=lambda: None,
                                                get=lambda key, default=None: None)   # the snapshot keeps the intent
-    manager._expanded_display_ready()
+    manager.expanded_view.visualizer_ready()
     return manager, owner, units, moves
 
 
@@ -683,6 +687,9 @@ class _ArrangedScene:
         pass
 
     def set_visualizer_overlay_media_model(self, model):
+        pass
+
+    def set_visualizer_overlay_stats_model(self, model):
         pass
 
 
@@ -733,12 +740,12 @@ def test_a_side_press_moves_to_that_neighbour_and_expands_there(on, side):
     and arrives display-wide (1C.2)."""
     manager, owner, units, moves = _arranged(_row_rects(3), on=on)
     target = units[on + side]
-    assert manager._route_quick_visualizer_expand_to_side(units[on], side)
+    assert manager.expanded_view.press_side(units[on], side)
     assert owner.calls == [("move", True)] and moves == []
     owner.finish()
     assert moves == [target] and manager._quick_visualizer_unit is target
     coordinator = manager._expanded_display_coordinator
-    assert coordinator.phase is Phase.EXPANDED and manager._expanded_display_requested() is True
+    assert coordinator.phase is Phase.EXPANDED and manager.expanded_view.is_wanted() is True
     # The row on the new display shows that display's own neighbours, its glyph the collapse.
     assert target.runtime.scene_controller.glyph == (True, True)
     assert _offered(target) == (on + side > 0, True, on + side < 2)
@@ -748,23 +755,23 @@ def test_a_side_press_moves_to_that_neighbour_and_expands_there(on, side):
 @pytest.mark.parametrize("on,side", [(0, LEFT), (2, RIGHT)])
 def test_a_press_toward_no_display_is_refused(on, side):
     manager, owner, units, moves = _arranged(_row_rects(3), on=on)
-    assert not manager._route_quick_visualizer_expand_to_side(units[on], side)
+    assert not manager.expanded_view.press_side(units[on], side)
     assert moves == [] and owner.calls == []
 
 
 def test_a_side_press_from_another_display_or_under_a_menu_is_refused():
     manager, owner, units, moves = _arranged(_row_rects(2), on=0)
-    assert not manager._route_quick_visualizer_expand_to_side(units[1], LEFT)    # not the card's display
+    assert not manager.expanded_view.press_side(units[1], LEFT)    # not the card's display
     units[0].runtime.input_controller.input_state.context_menu_active = True
-    assert not manager._route_quick_visualizer_expand_to_side(units[0], RIGHT)   # a menu is open
+    assert not manager.expanded_view.press_side(units[0], RIGHT)   # a menu is open
     units[0].runtime.input_controller.input_state.context_menu_active = False
-    assert not manager._route_quick_visualizer_expand_to_side(units[0], 0)       # not a side
+    assert not manager.expanded_view.press_side(units[0], 0)       # not a side
     assert moves == [] and owner.calls == []
 
 
 def _expanded_on_the_middle(**kwargs):
     manager, owner, units, moves = _arranged(_row_rects(3), on=1, **kwargs)
-    assert manager._route_quick_visualizer_expand_glyph(units[1], True)
+    assert manager.expanded_view.press_glyph(units[1], True)
     owner.finish()
     assert manager._expanded_display_coordinator.phase is Phase.EXPANDED
     return manager, owner, units, moves
@@ -784,15 +791,15 @@ def test_a_diagonal_moves_the_expanded_view_to_that_neighbour(side, accept):
     source, the move at zero opacity, in display-wide on the neighbour; a refused move fades back in on the source.
     The intent is never written by the move."""
     manager, owner, units, moves = _expanded_on_the_middle(accept=accept)
-    writes = manager._expanded_display_requested()
-    assert manager._route_quick_visualizer_expand_to_side(units[1], side)
+    writes = manager.expanded_view.is_wanted()
+    assert manager.expanded_view.press_side(units[1], side)
     assert owner.calls[-1] == ("move", True)               # never a collapse on the source first
     owner.finish()
     landed = units[1 + side] if accept else units[1]
     assert moves == [units[1 + side]] and manager._quick_visualizer_unit is landed
     assert owner.calls[-1] == ("move", True) and owner.expanded_display
     assert manager._expanded_display_coordinator.phase is Phase.EXPANDED
-    assert manager._expanded_display_requested() is writes
+    assert manager.expanded_view.is_wanted() is writes
     assert landed.runtime.scene_controller.glyph == (True, True)
 
 
@@ -807,17 +814,14 @@ def test_the_edit_holds_refuse_a_side_move(on_view_display):
     assert units[1].runtime.scene_controller.glyph[0] is False
     calls = list(owner.calls)
     for side in (LEFT, RIGHT):
-        assert not manager._route_quick_visualizer_expand_to_side(units[1], side)
+        assert not manager.expanded_view.press_side(units[1], side)
     assert moves == [] and owner.calls == calls and coordinator.phase is Phase.EXPANDED
     assert manager._quick_visualizer_unit is units[1]
 
 
 def test_v_still_expands_on_the_current_display():
     manager, owner, units, moves = _arranged(_row_rects(3), on=1)
-    from engine.display_manager import DisplayManager
-
-    toggle = DisplayManager._toggle_quick_visualizer_expansion_from_key.__get__(manager)
-    assert toggle(units[1])
+    assert manager.expanded_view.press_key(units[1])
     owner.finish()
     assert moves == [] and manager._quick_visualizer_unit is units[1]
     assert manager._expanded_display_coordinator.phase is Phase.EXPANDED
@@ -831,36 +835,32 @@ def test_a_display_added_or_removed_changes_which_side_glyphs_show():
     card = units[0]
     assert _offered(card) == (False, True, True)
     manager.displays = [_placed(7, (-1920, 0, 1920, 1080)), *units]          # one more, to the left
-    manager._expanded_display_ready()
+    manager.expanded_view.visualizer_ready()
     assert _offered(card) == (True, True, True)
     manager.displays = [manager.displays[0], card]                            # the right-hand display went
-    manager._expanded_display_ready()
+    manager.expanded_view.visualizer_ready()
     assert _offered(card) == (True, True, False)
 
 
 def test_only_the_takeovers_own_transfer_passes_the_layout_wait():
     """The display seam refuses a move while the view is display-wide (an Edit hop), except the takeover's own
     transfer, which is not reported back to it (it is already the reducer's transaction)."""
-    from engine import display_manager as dm
+    from tests._display_manager_doubles import bare_display_manager
 
     moved, reported = [], []
     coordinator = SimpleNamespace(blocks_ordinary_layout=True, transfer_in_flight=False,
                                   display_transferred=lambda: reported.append(1))
-    manager = SimpleNamespace(_expanded_display_coordinator=coordinator, _publish_expanded_overlays=lambda: None)
-    binding = SimpleNamespace(transfer=lambda target: moved.append(target) or True)
-    seam = dm.DisplayManager._transfer_quick_visualizer_unit.__get__(manager)
-    original = dm._visualizer_host_binding
-    dm._visualizer_host_binding = lambda _manager: binding
-    try:
-        with pytest.raises(RuntimeError):
-            seam("target")
-        assert moved == []
-        coordinator.transfer_in_flight = True
-        assert seam("target") and moved == ["target"] and reported == []
-        coordinator.blocks_ordinary_layout, coordinator.transfer_in_flight = False, False
-        assert seam("other") and reported == [1]                         # an ordinary Edit hop is reported
-    finally:
-        dm._visualizer_host_binding = original
+    manager = bare_display_manager(_expanded_display_coordinator=coordinator)
+    manager.expanded_overlays.publish = lambda: None
+    manager.visualizer_admission.binding = SimpleNamespace(transfer=lambda target: moved.append(target) or True)
+    seam = manager.visualizer_admission.move_to
+    with pytest.raises(RuntimeError):
+        seam("target")
+    assert moved == []
+    coordinator.transfer_in_flight = True
+    assert seam("target") and moved == ["target"] and reported == []
+    coordinator.blocks_ordinary_layout, coordinator.transfer_in_flight = False, False
+    assert seam("other") and reported == [1]                         # an ordinary Edit hop is reported
 
 
 def test_after_retire_nothing_is_called():
@@ -876,32 +876,10 @@ def test_after_retire_nothing_is_called():
 # ----------------------------------------------------------------------------- display manager: lazy, dormant
 
 
-_MANAGER_METHODS = ("_expanded_display", "_visualizer_section", "_visualizer_setting",
-                    "_expanded_display_mode_capable", "_cycle_quick_visualizer_mode",
-                    "_expanded_display_requested", "_persist_expanded_display_requested",
-                    "_quick_custom_layout_session_active", "_expanded_display_ready",
-                    # M3b: the coordinator's creation publishes the full-display overlays' inputs to the scene.
-                    "_publish_expanded_overlays", "_overlay_inputs", "_active_preset_name_inputs",
-                    "_publish_expanded_overlay_media", "_publish_expanded_overlay_stats", "_card_model",
-                    # 1D.2: with them, the stored display style reaches the owner.
-                    "refresh_expanded_display_style",
-                    # Plan 1B.12: the glyph publication asks which sides have a display; a side press resolves
-                    # there; the takeover's move and the glyph's own routes.
-                    "_expand_glyph_neighbours", "_expand_glyph_sides", "_route_quick_visualizer_expand_to_side",
-                    "_move_quick_visualizer_to_display", "_quick_unit_for_display",
-                    "_route_quick_visualizer_expand_glyph",
-                    "_toggle_quick_visualizer_expansion_from_key")
-
-
 def _manager(mode: str, *, requested: bool):
-    """The display manager's Expanded Visualizer methods on a plain host (the QObject needs a whole runtime)."""
-    from engine.display_manager import DisplayManager
+    """A display manager with its real expanded view and overlays, over one stand-in display."""
+    from tests._display_manager_doubles import bare_display_manager
 
-    members = {name: getattr(DisplayManager, name) for name in _MANAGER_METHODS}
-    # The live units are the plain host's displays (the production filter is a type check on the Quick unit).
-    members["_live_quick_units"] = lambda self: tuple(unit for unit in self.displays if not unit.is_retired)
-    host_type = type("_ManagerHost", (), members)
-    manager = host_type()
     owner = _Owner(mode)
     unit = _unit()
     published = []
@@ -912,22 +890,21 @@ def _manager(mode: str, *, requested: bool):
         set_ordinary_widgets_covered=lambda covered, *, fade_s: published.append(("covered", covered, fade_s)),
         set_visualizer_expanded_overlay_config=lambda config: overlays.append(("config", dict(config))),
         announce_visualizer_preset=lambda name, *, reveal: overlays.append(("preset", name, reveal)),
-        set_visualizer_overlay_media_model=lambda model: overlays.append(("media", model)))
+        set_visualizer_overlay_media_model=lambda model: overlays.append(("media", model)),
+        set_visualizer_overlay_stats_model=lambda model: overlays.append(("stats", model)))
     section = {"mode": mode, "expanded_display_requested": requested}
-    manager.__dict__.update(
-        _retired=False, _expanded_display_coordinator=None, _quick_visualizer_owner=owner,
-        _quick_visualizer_unit=unit, settings_manager=None, displays=[unit],
+    manager = bare_display_manager(
+        _quick_visualizer_owner=owner, _quick_visualizer_unit=unit, displays=[unit],
         _widgets_config_snapshot={"spotify_visualizer": section},
-        _quick_custom_layout_owner=SimpleNamespace(is_active=False),
-        _quick_visualizer_media_model=None,
-    )
-    manager.overlay_publications = overlays
+        _quick_custom_layout_owner=SimpleNamespace(is_active=False), overlay_publications=overlays)
+    # The stand-in displays count as Quick ones (the manager's own filter asks for the real class).
+    manager._live_quick_units = lambda: tuple(unit for unit in manager.displays if not unit.is_retired)
     return manager, owner, published
 
 
 def test_an_incapable_visualizer_without_intent_creates_no_coordinator():
     manager, owner, published = _manager(INCAPABLE, requested=False)
-    manager._expanded_display_ready()
+    manager.expanded_view.visualizer_ready()
     assert manager._expanded_display_coordinator is None and published == [] and owner.calls == []
     # M3b: nor any full-display overlay input (they exist only where a takeover can draw them).
     assert manager.overlay_publications == []
@@ -945,7 +922,7 @@ def test_a_capable_visualizer_gets_one_coordinator_at_admission(mode, requested,
     manager, owner, published = _manager(mode, requested=requested)
     manager._widgets_config_snapshot["spotify_visualizer"]["mode_activation"] = build_visualizer_mode_activation(
         VISUALIZER_MODE_IDS)
-    manager._expanded_display_ready()
+    manager.expanded_view.visualizer_ready()
     coordinator = manager._expanded_display_coordinator
     assert coordinator is not None and owner.calls == calls and published[-1] == glyph
     # The manager's own cover service reaches the owning scene: a restored expansion hides its widgets at once.
@@ -953,9 +930,9 @@ def test_a_capable_visualizer_gets_one_coordinator_at_admission(mode, requested,
         [("covered", True, 0.0)] if requested else [])
     # M3b: the overlays' inputs reach the owning scene before the restore, the preset's name without a reveal.
     kinds = [entry[0] for entry in manager.overlay_publications]
-    assert kinds == ["config", "preset", "media"]
+    assert kinds == ["config", "preset", "media", "stats"]
     assert manager.overlay_publications[1][2] is False
-    manager._expanded_display_ready()                         # a re-admission reuses the one coordinator
+    manager.expanded_view.visualizer_ready()                         # a re-admission reuses the one coordinator
     assert manager._expanded_display_coordinator is coordinator
     # ...and republishes them (a re-admitted owner may sit on another unit).
     assert [entry[0] for entry in manager.overlay_publications] == kinds * 2
@@ -968,15 +945,15 @@ def test_the_display_managers_double_click_cycles_through_the_takeover(monkeypat
     manager, owner, _published = _manager(CAPABLE, requested=True)
     owner.controller.settings_model = SimpleNamespace(
         mode_activation=build_visualizer_mode_activation(VISUALIZER_MODE_IDS))
-    manager._expanded_display_ready()
+    manager.expanded_view.visualizer_ready()
     assert manager._expanded_display_coordinator.phase is Phase.EXPANDED
     requested = []
-    manager._request_quick_visualizer_mode = lambda target, **kw: requested.append((target, kw)) or True
-    manager._cycle_quick_visualizer_mode()
+    manager.visualizer_change.request_mode = lambda target, **kw: requested.append((target, kw)) or True
+    manager.visualizer_change.cycle_mode()
     capable = CAPABLE_SET
     assert len(requested) == 1
     target, kwargs = requested[0]
-    assert target in capable - {CAPABLE} and kwargs == {"_through_takeover": False}
+    assert target in capable - {CAPABLE} and kwargs == {"through_takeover": False}
     assert owner.calls == [(True, False)]                     # only the restore: the cycle never collapsed
 
 
@@ -999,12 +976,7 @@ class _GlyphScene(SimpleNamespace):
 def _v_key_manager(mode: str):
     """The manager harness with the V route, the glyph's route and the generation gate, admitted input on the
     Visualizer's display, and a scene that retains the published glyph."""
-    from engine.display_manager import DisplayManager
-
     manager, owner, _published = _manager(mode, requested=False)
-    for name in ("_route_quick_visualizer_input", "_route_quick_visualizer_expand_glyph",
-                 "_toggle_quick_visualizer_expansion_from_key"):
-        setattr(manager, name, getattr(DisplayManager, name).__get__(manager))
     unit = manager._quick_visualizer_unit
     stub = vars(unit.runtime.scene_controller)
     unit.runtime.scene_controller = _GlyphScene(**{k: v for k, v in stub.items()
@@ -1017,7 +989,7 @@ def _v_key_manager(mode: str):
     manager.settings_manager = SimpleNamespace(
         set=lambda key, value: manager.intent_writes.append((key, value)), save=lambda: None,
         get=lambda key, default=None: None)                         # sections fall back to the snapshot
-    manager._expanded_display_ready()
+    manager.expanded_view.visualizer_ready()
     return manager, owner, unit
 
 
@@ -1031,7 +1003,7 @@ def _spy_glyph_presses(manager) -> list[tuple[object, bool]]:
 
 def _press_v(manager, source) -> None:
     """What the runtime's V signal reaches in the manager: the generation/admission gate, then the V route."""
-    manager._route_quick_visualizer_input(source, manager._toggle_quick_visualizer_expansion_from_key, source)
+    pass_input(manager, source, manager.expanded_view.press_key, source)
 
 
 def test_v_presses_the_glyph_entry_in_the_glyphs_direction_and_a_second_v_collapses():
@@ -1045,13 +1017,13 @@ def test_v_presses_the_glyph_entry_in_the_glyphs_direction_and_a_second_v_collap
     assert coordinator.phase is Phase.EXPANDED
     intent_key = "widgets.spotify_visualizer.expanded_display_requested"
     assert manager.intent_writes == [(intent_key, True)]         # the glyph's persisted intent, once
-    assert manager._expanded_display_requested() is True
+    assert manager.expanded_view.is_wanted() is True
     assert unit.runtime.scene_controller.visualizer_expand_glyph == (True, True)
     _press_v(manager, unit)                                       # the second V: the collapse the glyph offers
     assert presses == [(unit, True), (unit, False)]
     assert owner.calls[-1] == (False, True)
     owner.finish()
-    assert coordinator.phase is Phase.ORDINARY and manager._expanded_display_requested() is False
+    assert coordinator.phase is Phase.ORDINARY and manager.expanded_view.is_wanted() is False
     assert manager.intent_writes == [(intent_key, True), (intent_key, False)]
 
 
@@ -1061,7 +1033,7 @@ def test_v_and_the_glyph_reach_the_same_entry_with_the_same_outcome():
     by_glyph, owner_g, unit_g = _v_key_manager(CAPABLE)
     v_presses, glyph_presses = _spy_glyph_presses(by_v), _spy_glyph_presses(by_glyph)
     _press_v(by_v, unit_v)
-    by_glyph._route_quick_visualizer_expand_glyph(unit_g, True)
+    by_glyph.expanded_view.press_glyph(unit_g, True)
     assert [expand for _unit, expand in v_presses] == [expand for _unit, expand in glyph_presses] == [True]
     assert owner_v.calls == owner_g.calls == [(True, True)]
 
@@ -1086,7 +1058,7 @@ def test_v_is_refused_under_the_context_menu_closed_input_and_edit():
     coordinator.edit_entered()
     _press_v(manager, unit)
     assert owner.calls == [] and coordinator.phase is Phase.ORDINARY
-    assert manager._route_quick_visualizer_expand_glyph(unit, True) is False
+    assert manager.expanded_view.press_glyph(unit, True) is False
     # Negative control: the same V once Edit has gone expands.
     manager._quick_custom_layout_owner = SimpleNamespace(is_active=False)
     coordinator.edit_exited(saved=False)
@@ -1097,20 +1069,18 @@ def test_v_is_refused_under_the_context_menu_closed_input_and_edit():
 def test_the_runtimes_v_signal_reaches_the_v_route_through_the_generation_gate():
     import inspect
 
-    from engine.display_manager import DisplayManager
+    from engine.expanded_view import ExpandedView
 
-    source = "".join(inspect.getsource(DisplayManager._connect_quick_runtime).split())
-    wiring = source.split("runtime.visualizer_expand_toggle_requested.connect(", 1)[1].split(".connect(", 1)[0]
-    assert "self._route_quick_visualizer_input(" in wiring
-    assert "self._toggle_quick_visualizer_expansion_from_key" in wiring
+    assert "on(runtime.visualizer_expand_toggle_requested, input_to(manager.expanded_view.press_key))" in inspect.getsource(
+        connect_display)
     # ...and the V route ends in the glyph's own route, never a second takeover entry.
-    route = inspect.getsource(DisplayManager._toggle_quick_visualizer_expansion_from_key)
-    assert "self._route_quick_visualizer_expand_glyph(" in route and "glyph_pressed" not in route
+    route = inspect.getsource(ExpandedView.press_key)
+    assert "self.press_glyph(" in route and "glyph_pressed" not in route
 
 
 def test_v_on_an_incapable_mode_does_what_an_unoffered_glyph_does():
     manager, owner, unit = _v_key_manager(INCAPABLE)
     assert manager._expanded_display_coordinator is None
-    assert manager._toggle_quick_visualizer_expansion_from_key(unit) is False
-    assert manager._route_quick_visualizer_expand_glyph(unit, True) is False   # the glyph's own answer
+    assert manager.expanded_view.press_key(unit) is False
+    assert manager.expanded_view.press_glyph(unit, True) is False   # the glyph's own answer
     assert owner.calls == []

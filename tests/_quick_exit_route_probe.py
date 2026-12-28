@@ -77,8 +77,10 @@ def main() -> int:
                 return               # the window's retirement never completes: the barrier times out on it
             runtime.close_runtime()
 
-        def cancel_custom_layout_session(self):
-            return False
+        class layout_edit:
+            @staticmethod
+            def cancel():
+                return False
 
     from engine.application_kernel import ApplicationKernel
 

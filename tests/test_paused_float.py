@@ -313,7 +313,7 @@ def _apply_float(store, manager, *, enabled=True, speed=10, trail=3):
     store.set("accessibility.pause.float_enabled", enabled)
     store.set("accessibility.pause.float_speed", speed)
     store.set("accessibility.pause.float_trail", trail)
-    manager.apply_live_hud_presentation(refresh_menus=False)
+    manager.look.apply_hud()
 
 
 def test_the_settings_and_the_power_edge_reach_every_scene(frig):

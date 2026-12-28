@@ -52,7 +52,7 @@ def test_initialization_distinguishes_selection_from_window_failure(
                         lambda self, count: set() if empty_selection else {0})
     monkeypatch.setattr(module, "QuickSceneFactory", lambda **kwargs: SimpleNamespace())
     monkeypatch.setattr(DisplayManager, "_create_display_for_screen", lambda *args, **kwargs: None)
-    monkeypatch.setattr(DisplayManager, "_admit_quick_visualizer", lambda *args: None)
+    monkeypatch.setattr("engine.visualizer_admission.VisualizerAdmission.admit", lambda *_args, **_how: False)
     try:
         assert engine._initialize_display() is empty_selection
         assert engine._display_initialized is empty_selection

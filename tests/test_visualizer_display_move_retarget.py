@@ -877,7 +877,6 @@ def test_control_a_move_with_no_gpu_history_holds_nothing(qt_app, quiet_ticks, m
 def test_fullscreen_excursion_returns_to_the_ordinary_card(qt_app, quiet_ticks, collapse_with, route):
     """Use the retained move, then collapse from either physical display through the two production input routes."""
     from core.expanded_visualizer_takeover import Phase
-    from engine.display_manager import DisplayManager
     from tests._display_manager_doubles import bare_display_manager
 
     rig = _Rig(qt_app, QRect(1280, 60, 900, 580))
@@ -920,13 +919,12 @@ def test_fullscreen_excursion_returns_to_the_ordinary_card(qt_app, quiet_ticks, 
         live_unit = rig.current["unit"]
         manager = bare_display_manager(_retired=False, _quick_visualizer_unit=live_unit,
                                        _expanded_display_coordinator=coordinator)
-        manager._route_quick_visualizer_expand_glyph = DisplayManager._route_quick_visualizer_expand_glyph.__get__(manager)
 
         def collapse():
             if collapse_with == "key":
-                assert DisplayManager._toggle_quick_visualizer_expansion_from_key(manager, live_unit)
+                assert manager.expanded_view.press_key(live_unit)
             else:
-                assert manager._route_quick_visualizer_expand_glyph(live_unit, False)
+                assert manager.expanded_view.press_glyph(live_unit, False)
             finish()
 
         if route in {"while-away", "restored-at-startup"}:

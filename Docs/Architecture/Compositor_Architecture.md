@@ -240,7 +240,7 @@ every state before that dispatch collapses into it, and one that ends where the 
 rebuild loop on an off→on→off burst). Each emitted edge carries a new `generation`; the engine and `DisplayManager` drop
 older ones. No timer, polling or environment flag.
 
-**Off pauses** (engine `_on_display_power_changed` → `DisplayManager.set_display_power`):
+**Off pauses** (engine `_on_display_power_changed` → `DisplaysPause.set_display_power`):
 
 - rotation: the engine's rotation timer stops;
 - transitions: each live `QuickDisplayRuntime.set_display_power(False)` snaps an in-flight run to its authored

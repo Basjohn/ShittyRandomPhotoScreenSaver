@@ -10,6 +10,8 @@ from PySide6.QtGui import QGuiApplication
 
 from core import build_profile, platform_paths
 from core.windows import secure_url_launcher
+from engine import clock_mode
+from engine.link_routes import family_adapters
 from rendering import runtime_input
 from rendering.quick.widgets import family_binder
 from tests import _products
@@ -70,7 +72,7 @@ def cards(monkeypatch, qt_app):
     manager = DisplayManager()
     exits: list[bool] = []
     manager.exit_requested.connect(lambda: exits.append(True))
-    manager._quick_ordinary_family_adapters()
+    family_adapters(manager)
     given = SimpleNamespace(manager=manager, exits=exits, click=lambda link: callbacks[LINKS[link][0]](*LINKS[link][1]),
                             call=lambda name, *args: callbacks[name](*args))
     del manager                                     # the namespace alone holds it: a test can let it go
@@ -133,8 +135,8 @@ def test_a_link_clicked_while_the_app_exits_opens_nothing_more(product, cards, l
 def test_cards_of_a_generation_that_is_gone_reach_nothing(product, cards, gone, monkeypatch) -> None:
     targets, modes = [], []
     cards.manager.settings_target_requested.connect(targets.append)
-    monkeypatch.setattr(type(cards.manager), "_persist_quick_clock_mode_override",
-                        lambda *args, **kwargs: modes.append(args[1:]))
+    monkeypatch.setattr(clock_mode, "store_clock_mode", lambda _manager, *mode: modes.append(mode))
+    family_adapters(cards.manager)                                     # handed out anew, with that one
     cards.call("settings_target_requested", "weather_location")
     cards.call("clock_mode_toggle", "clock", "screen", "analog", None, {})
     assert (targets, len(modes)) == (["weather_location"], 1)          # control: it reaches both while it lives
@@ -216,6 +218,6 @@ def test_choosing_settings_in_the_menu_does_not_open_the_link_beneath_it(product
     it. Choosing Settings opened a Reddit post that way."""
     asked: list[bool] = []
     cards.manager.settings_requested.connect(lambda: asked.append(True))
-    assert cards.manager._handle_quick_context_action(SimpleNamespace(), "settings", "") is True
+    assert cards.manager.context_menus.act(SimpleNamespace(), "settings", "") is True
     assert cards.click(link) is False
     assert (asked, product.queued, cards.exits) == ([True], [], [])

@@ -80,7 +80,7 @@ def test_click_refresh_and_artwork_are_card_owned_and_enter_existing_steam_route
     qml = _text("rendering/quick/qml/GamesYouFollowPresentation.qml")
     model = _text("rendering/quick/widgets/games_you_follow.py")
     binder = _text("rendering/quick/widgets/family_binder.py")
-    route = _text("engine/display_manager.py")
+    route = _text("engine/link_routes.py")
     source = _text("core/steam/games_followed_source.py")
     assert "signal refreshRequested()" in qml and "onTapped: followsRoot.refreshRequested()" in qml
     assert "signal articleRequested(int slot)" in qml
@@ -94,7 +94,7 @@ def test_click_refresh_and_artwork_are_card_owned_and_enter_existing_steam_route
     assert 'news_hub_target(story.appid)' in model
     assert "GamesYouFollowFamilyAdapter(on_steam_action_requested=steam_open_requested)" in binder
     # What it may open, address by address: tests/test_card_link_routes.py.
-    assert "steam_open_requested=while_current(" in route
+    assert '"steam_open_requested": lambda live' in route
     assert "self._decorate(snapshot, allow_network=opener is None," in source
     # The article batch is not the image-fetch ceiling: existing visible
     # winners must also become eligible for bounded artwork hydration.

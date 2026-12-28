@@ -1,9 +1,9 @@
 """Visualizer mode switches inside the invisible live check (``tools/visualizer_live_check.py --mode-switch``).
 
-At each requested time the runner makes the production cycle gesture, ``DisplayManager._cycle_quick_visualizer_mode``
+At each requested time the runner makes the production cycle gesture, ``VisualizerChange.cycle_mode``
 (what a double-click or the context menu's cycle runs: the next enabled mode, through the Expanded Visualizer's
 takeover when one is active), and records its completion where production persists it
-(``DisplayManager._complete_quick_visualizer_mode_change``, called once the target is fully presented).
+(``VisualizerChange.mode_completed``, called once the target is fully presented).
 
 * **One at a time:** a switch due while the previous one is still in flight, or before the generation revealed, fires
   when that one completes (or at the reveal).
@@ -57,7 +57,7 @@ def expected_cycle_mode(manager, before: str, mode_activation) -> tuple[str, boo
         return str(next_visualizer_mode_id(before, mode_activation)), False
     capable = getattr(getattr(coordinator, "_services", None), "mode_capable", None)
     if not callable(capable):
-        capable = manager._expanded_display_mode_capable
+        capable = manager.expanded_view.is_capable
     order = visualizer_mode_cycle_order(before, mode_activation)
     return str(next((mode for mode in order if capable(str(mode))), before)), True
 
@@ -104,12 +104,12 @@ class ModeSwitchDriver:
         self._engine_ref = None
         self._revealed_generation = None
 
-    def install(self, *, engine_class=None, manager_class=None, patch=setattr) -> None:
-        """Wrap the engine's initialize/stop/reveal and the display manager's mode completion (production classes)."""
+    def install(self, *, engine_class=None, change_class=None, patch=setattr) -> None:
+        """Wrap the engine's initialize/stop/reveal and the Visualizer's mode completion (production classes)."""
         if engine_class is None:
             from engine.screensaver_engine import ScreensaverEngine as engine_class
-        if manager_class is None:
-            from engine.display_manager import DisplayManager as manager_class
+        if change_class is None:
+            from engine.visualizer_change import VisualizerChange as change_class
         driver = self
 
         initialize = engine_class.initialize
@@ -137,18 +137,18 @@ class ModeSwitchDriver:
             finally:
                 driver._on_reveal(engine)
 
-        complete = manager_class._complete_quick_visualizer_mode_change
+        complete = change_class.mode_completed
 
-        def recorded_complete(manager, mode_id, *args, **kwargs):
+        def recorded_complete(change, mode_id, *args, **kwargs):
             try:
-                return complete(manager, mode_id, *args, **kwargs)
+                return complete(change, mode_id, *args, **kwargs)
             finally:
                 driver._on_complete(str(mode_id))
 
         for owner, name, value in (
             (engine_class, "initialize", initialize_and_schedule), (engine_class, "stop", recorded_stop),
             (engine_class, "_freeze_revealed_generation", recorded_reveal),
-            (manager_class, "_complete_quick_visualizer_mode_change", recorded_complete),
+            (change_class, "mode_completed", recorded_complete),
         ):
             patch(owner, name, value)
 
@@ -201,7 +201,7 @@ class ModeSwitchDriver:
         from PySide6.QtCore import QTimer
 
         QTimer.singleShot(self.timeout_ms, engine, partial(self._timeout, record))
-        manager._cycle_quick_visualizer_mode()
+        manager.visualizer_change.cycle_mode()
         record["request_returned_at"] = self._now()
         self._flush()
 

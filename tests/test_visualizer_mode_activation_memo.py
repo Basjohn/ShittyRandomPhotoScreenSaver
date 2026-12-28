@@ -116,7 +116,7 @@ def test_the_expanded_preset_announce_reads_only_its_keys(tmp_path):
     reads: list[str] = []
     real_get = manager.get
     manager.get = lambda key, *args: reads.append(key) or real_get(key, *args)
-    display._announce_expanded_overlay_preset()
+    display.expanded_overlays.announce_preset()
 
     assert reads and SECTION not in reads
     assert announced == [expected]
@@ -136,7 +136,9 @@ def test_the_expanded_overlays_publish_reads_only_its_keys(tmp_path):
     configured: list[dict] = []
     announced: list[str] = []
     scene = SimpleNamespace(set_visualizer_expanded_overlay_config=configured.append,
-                            announce_visualizer_preset=lambda name, reveal=False: announced.append(name))
+                            announce_visualizer_preset=lambda name, reveal=False: announced.append(name),
+                            set_visualizer_overlay_media_model=lambda _model: None,
+                            set_visualizer_overlay_stats_model=lambda _model: None)
     display = bare_display_manager(settings_manager=manager)
     display._quick_visualizer_unit = SimpleNamespace(is_retired=False, runtime=SimpleNamespace(scene_controller=scene))
     whole = manager.get(SECTION)
@@ -144,7 +146,7 @@ def test_the_expanded_overlays_publish_reads_only_its_keys(tmp_path):
     reads: list[str] = []
     real_get = manager.get
     manager.get = lambda key, *args: reads.append(key) or real_get(key, *args)
-    display._publish_expanded_overlays()
+    display.expanded_overlays.publish()
 
     assert reads and SECTION not in reads
     assert configured == [resolve_expanded_overlay_config(whole)]

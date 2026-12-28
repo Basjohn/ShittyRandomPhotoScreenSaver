@@ -38,9 +38,7 @@ _MODE = f"{_SECTION}.mode"
 
 def _failure_wiring(manager):
     """The owner's ``transition_failure_callback`` exactly as a fresh start wires it (the host binding's service)."""
-    from engine.display_manager import _visualizer_host_binding
-
-    return _visualizer_host_binding(manager)._services.transition_failure
+    return manager.visualizer_admission.binding._services.transition_failure
 
 
 class _Owner:
@@ -198,7 +196,6 @@ def _fresh_start(manager, monkeypatch) -> dict:
     """What a fresh start configures its owner with: ``VisualizerHostBinding.construct`` itself, over a widgets
     snapshot read from the store as a new generation reads it (``get_widgets_map``), stopped at the owner's configure.
     ``{"init": the owner's constructor kwargs, **configure's kwargs}``."""
-    from engine.display_manager import _visualizer_host_binding
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 
     seen: dict = {}
@@ -223,7 +220,7 @@ def _fresh_start(manager, monkeypatch) -> dict:
         manager._widgets_config_snapshot = manager.settings_manager.get_widgets_map()
         try:
             with pytest.raises(_ConstructProbe):
-                _visualizer_host_binding(manager).construct(manager.displays[0])
+                manager.visualizer_admission.binding.construct(manager.displays[0])
         finally:
             manager._quick_visualizer_owner, manager._widgets_config_snapshot = admitted, snapshot
     return seen
@@ -250,7 +247,7 @@ def mrig(real_rig, monkeypatch):  # noqa: F811
     # The completion's projections read the real owner's presentation state; recorded here (the L2-b manager tests'
     # way): that the ordinary completion ran them is what this box needs, their bodies are not changed by it.
     completed: list[str] = []
-    for part, name in ((manager, "_refresh_all_quick_context_menus"), (manager.visualizer_view, "publish_admission"),
+    for part, name in ((manager.context_menus, "refresh_all"), (manager.visualizer_view, "publish_admission"),
                        (manager.visualizer_edit_frame, "refresh")):
         monkeypatch.setattr(part, name, lambda _n=name: completed.append(_n))
     reloads: list[str] = []
@@ -303,7 +300,7 @@ def rrig(real_rig, monkeypatch):  # noqa: F811
     _capable(rig.manager)
     running, target = _modes(rig.manager)
     manager._widgets_config_snapshot = rig.manager.get_widgets_map()
-    assert manager._admit_quick_visualizer(list(manager._live_quick_units())) is True
+    assert manager.visualizer_admission.admit(list(manager._live_quick_units())) is True
     reloads: list[str] = []
     manager.custom_layout_reload_requested.connect(lambda kind, _generation, _identity: reloads.append(kind))
     try:
@@ -422,7 +419,7 @@ def test_negative_control_mode_only_without_the_table_entry_rebuilds(rrig, monke
 
 def test_negative_control_an_owner_admitted_from_the_session_start_snapshot_differs_from_a_fresh_start(rrig, monkeypatch):
     m = rrig
-    monkeypatch.setattr(type(m.manager), "replace_widgets_snapshots", lambda self: None)
+    monkeypatch.setattr(type(m.manager.look), "take_snapshots", lambda self: None)
     _mode_only_close(m)
     with pytest.raises(AssertionError):
         _assert_the_renewed_owner_runs_a_fresh_start(m, m.target)
@@ -453,7 +450,7 @@ def test_a_mode_change_with_edits_of_that_mode_runs_the_edited_values(rrig):
 
 def test_negative_control_an_owner_built_from_the_session_start_misses_the_edits(rrig, monkeypatch):
     m = rrig
-    monkeypatch.setattr(type(m.manager), "replace_widgets_snapshots", lambda self: None)
+    monkeypatch.setattr(type(m.manager.look), "take_snapshots", lambda self: None)
     _mode_and_values_close(m)
     with pytest.raises(AssertionError):
         _assert_the_renewed_owner_runs_a_fresh_start(m, m.target)
@@ -652,7 +649,7 @@ def test_b_a_menu_switch_keeps_its_quiet_restore(mrig):
     equal, with no reconstruction."""
     m = mrig
     owner = _use_real_owner(m, other_profile=True)
-    assert m.manager._request_quick_visualizer_mode(m.target)
+    assert m.manager.visualizer_change.request_mode(m.target)
     _refused_preflight(owner)
     assert m.reloads == [] and owner._mode_transition_phase == "idle"
     assert m.running == m.rig.manager.get(_MODE)              # the store still names the outgoing mode
@@ -683,7 +680,7 @@ def _contract_failure(owner):
 def test_c_a_menu_switch_on_a_broken_worker_contract_is_held_failed_as_before(mrig):
     m = mrig
     owner = _use_real_owner(m)
-    assert m.manager._request_quick_visualizer_mode(m.target)
+    assert m.manager.visualizer_change.request_mode(m.target)
     pending = owner._pending_mode_activation
     _contract_failure(owner)
     assert m.reloads == [] and owner._mode_transition_phase == "failed"

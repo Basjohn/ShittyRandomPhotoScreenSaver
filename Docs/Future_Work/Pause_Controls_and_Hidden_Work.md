@@ -95,9 +95,9 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
    - **Edit:** never entered while paused (operator, 14 Dec: "No Edit while paused", "Pause cancels edit"): the shortcut
      does nothing and the menu offers no Edit Widget Layout. Settings' open ends an open Edit through Edit's own Cancel,
      and a pause, or the displays going off, cancels an open Edit or direct Visualizer gesture before the park, also
-     during a mode change (`DisplayManager._close_edit_for_pause`; `QuickCustomLayoutOwner.cancel(closing=True)`):
+     during a mode change (`LayoutEdit.close_for`; `QuickCustomLayoutOwner.cancel(closing=True)`):
      nothing is saved and Fullscreen Edit's draft is discarded. While paused or dark, Edit and direct gestures are
-     refused (`_layout_edit_refused`) and the menus refresh at each pause edge.
+     refused (`LayoutEdit.refused`) and the menus refresh at each pause edge.
 3. **The fullscreen Visualizer's cover uses the same edge** for the covered display.
    - Every family that ticks or animates binds a cover handler.
    - A provider whose only consumers are covered suspends its cadence and refreshes once when uncovered.
@@ -157,10 +157,10 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
      - The reveal is the cards' own `HoverGlyphReveal` dwell with the hover edit glyphs' fade (700 ms in, 1200 ms out)
        and their delayed tooltip clock. Each glyph consumes its press and double click, and a click arms the shared
        pointer guard, so a widget beneath never acts on it.
-     - While Edit is refused (paused, or the displays off: the manager's `_layout_edit_refused`), the hover Edit glyphs
+     - While Edit is refused (paused, or the displays off: `LayoutEdit.refused`), the hover Edit glyphs
        fade out (their own 1200 ms fade-out) and take no click: the cards' close, restore, lock and transfer arrows, the
        Visualizer's Edit glyphs and its Rotate. Each opens Edit, and Rotate commits through a direct gesture, which is
-       refused with it (`_begin_quick_visualizer_gesture`), so a click there did nothing. The Studio glyph stays, since
+       refused with it (`LayoutEdit.begin_gesture`), so a click there did nothing. The Studio glyph stays, since
        Studio is not Edit.
 8. **Background-aware glyph colour (optional): not built.** Wanted: once per image, on the decode path, the mean
    luminance of the control region (the role colour under a Visualizer or cover), with no timer or per-frame work, or
@@ -223,7 +223,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       Play/Pause (`rendering/runtime_input.py:450`); while a user or auto reason holds, it resumes and is consumed.
       It never starts a pause and never clears the Settings pause.
     - P (operator, 21 Dec: "add P to manual pause ... for easier pausing"): the Pause glyph's own toggle
-      (`DisplayManager._toggle_user_pause`), on every product whether or not it draws the glyph. One physical press,
+      (`DisplaysPause.toggle`), on every product whether or not it draws the glyph. One physical press,
       never its repeat; nothing in Edit, under the context menu or while Settings holds the pause.
 12. **What ends each AUTO-PAUSE reason (lead, 12 Dec, revisitable).**
     - `auto_idle` holds until a manual resume (operator, 13 Dec, revising the lead's 12 Dec rule that input movement
@@ -493,9 +493,9 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
 
 - **The owner.** `engine/pause_owner.py`: `PauseOwner` on the application kernel (`engine.pause_owner`), outliving
   display generations. `set_reason(reason, active)` for the seven `PAUSE_REASONS` (an unknown one raises),
-  `set_display_power` for the engine's power edge, `bind(sink)`/`unbind(sink)` for the live `DisplayManager` (brought to
-  the current state at once). The composed `PauseState` goes to the one sink,
-  `DisplayManager.apply_pause_state(state, previous)`, one paused edge however many reasons compose it. The Settings
+  `set_display_power` for the engine's power edge, `bind(sink)`/`unbind(sink)` for the live displays' `DisplaysPause`
+  (brought to the current state at once). The composed `PauseState` goes to the one sink,
+  `DisplaysPause.apply_pause_state(state, previous)`, one paused edge however many reasons compose it. The Settings
   session sets `settings_session` (`engine/settings_session._set_session_pause`); a rebuild close clears it after the
   old generation unbinds.
 - **The paused edge** gives the Visualizer owner its park reasons (`VisualizerHostBinding.apply_paused`:

@@ -441,8 +441,8 @@ def test_cursor_halo_uses_native_cursor_and_cached_semantic_input():
 
     # Settings and cross-display Ctrl are pushed on semantic changes, not read
     # from providers at mouse polling frequency.
-    assert "interaction_mode_enabled=self._interaction_mode_enabled()" in display_manager
-    assert "self._set_quick_interaction_mode_enabled(persisted)" in display_manager
+    assert "interaction_mode_enabled=self.look.is_interactive()" in display_manager
+    assert "set_interaction_mode_enabled(interactive)" in (ROOT / "engine/displays_look.py").read_text(encoding="utf-8")
     assert "ctrl_coordinator.subscribe(" in (
         ROOT / "rendering/quick/display_unit.py"
     ).read_text()

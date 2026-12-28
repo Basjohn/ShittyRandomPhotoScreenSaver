@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from engine.pause_owner import PAUSE_SETTINGS_SESSION
-from tests._display_manager_doubles import bound_pause_owner, visualizer_host_double
+from tests._display_manager_doubles import bound_pause_owner, scene_controller_double, visualizer_host_double
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -78,6 +78,9 @@ def _owner_class(constructed: list):
 
         def set_display_power(self, _on) -> None:
             return None
+
+        def set_expanded_display_style(self, _style) -> bool:
+            return False
 
         park_reasons = frozenset()
 
@@ -418,48 +421,46 @@ def test_display_manager_routes_through_the_binding_with_one_owner(constructed) 
     manager = _manager("Center")
     display = _today_unit()
     second_host = _StubHost(7)
-    second_host.runtime.scene_controller = SimpleNamespace()      # the manager's units are displays, with a scene
+    second_host.runtime.scene_controller = scene_controller_double()      # the manager's units are displays, with a scene
     manager.displays = [display, second_host]
     manager._retired = False
-    manager._display_power_on = True
     from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
 
-    # A pause edge closes an open Edit first (``_close_edit_for_pause``): a real owner with no session open.
+    # A pause edge closes an open Edit first (``LayoutEdit.close_for``): a real owner with no session open.
     manager._quick_custom_layout_owner = QuickCustomLayoutOwner(
         settings_manager=None, participants_provider=lambda: (), visualizer_provider=lambda: (None, None),
         reload_request=lambda _kind: None)
-    manager._refresh_all_quick_context_menus = lambda: None
+    manager.context_menus.refresh_all = lambda: None
     manager.hover_edit_glyphs.refresh_arrows = lambda: None
     manager.visualizer_view.can_orbit = lambda: False
     manager.visualizer_view.admit_input = lambda *_args, **_kwargs: None
 
-    assert manager._admit_quick_visualizer([display]) is True
-    assert manager._construct_quick_visualizer_owner_on(second_host) is False
+    assert manager.visualizer_admission.admit([display]) is True
+    assert manager.visualizer_admission.construct_on(second_host) is False
     (owner,) = constructed
-    assert manager._transfer_quick_visualizer_unit(second_host) is True
+    assert manager.visualizer_admission.move_to(second_host) is True
     assert manager._quick_visualizer_unit is second_host
-    assert manager._commit_quick_visualizer_presence(False) is True
+    assert manager.visualizer_admission.leave() is True
     assert owner.is_retired and owner.retire_calls == 1
     assert manager._quick_visualizer_owner is None and manager._quick_visualizer_unit is None
     assert len(constructed) == 1
 
 
 def test_an_owner_built_during_a_settings_session_starts_parked_and_the_close_reaches_it(constructed) -> None:
-    """The park is recorded on the manager (like ``_display_power_on``), so an owner admitted later inherits it."""
+    """The park is recorded on the manager (like the displays' power), so an owner admitted later inherits it."""
     from tests.test_visualizer_custom_route_contract import _manager
 
     manager = _manager("Center")
     display = _today_unit()
     manager.displays = [display]
     manager._retired = False
-    manager._display_power_on = True
     from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
 
-    # A pause edge closes an open Edit first (``_close_edit_for_pause``): a real owner with no session open.
+    # A pause edge closes an open Edit first (``LayoutEdit.close_for``): a real owner with no session open.
     manager._quick_custom_layout_owner = QuickCustomLayoutOwner(
         settings_manager=None, participants_provider=lambda: (), visualizer_provider=lambda: (None, None),
         reload_request=lambda _kind: None)
-    manager._refresh_all_quick_context_menus = lambda: None
+    manager.context_menus.refresh_all = lambda: None
     manager.hover_edit_glyphs.refresh_arrows = lambda: None
     manager.visualizer_view.can_orbit = lambda: False
     manager.visualizer_view.admit_input = lambda *_args, **_kwargs: None
@@ -467,12 +468,12 @@ def test_an_owner_built_during_a_settings_session_starts_parked_and_the_close_re
     assert manager._quick_visualizer_owner is None
     pause = bound_pause_owner(manager)
     assert pause.set_reason(PAUSE_SETTINGS_SESSION, True) is False  # no owner yet: nothing changes, the state is recorded
-    assert manager._admit_quick_visualizer([display]) is True
+    assert manager.visualizer_admission.admit([display]) is True
     (owner,) = constructed
     assert owner.session_parked is True                            # born parked (manager record -> service -> binding)
     assert pause.set_reason(PAUSE_SETTINGS_SESSION, False) is True  # the close's unpause reaches the new owner
     assert owner.session_parked is False
-    assert manager._pause_state.paused is False
+    assert manager.pause.state.paused is False
 
 
 # --- a construct that raises: every cleanup step runs, the ORIGINAL error is raised -------------------------------------

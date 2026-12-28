@@ -1792,7 +1792,7 @@ class SettingsManager(QObject):
     def resolve_visualizer_mode_activation(self, mode: str) -> ResolvedModeActivation | None:
         """The stored Visualizer section's canonical activation with ``mode`` active, and its settings model.
 
-        What a mode request hands the runtime (``DisplayManager._request_quick_visualizer_mode``). Resolved once per
+        What a mode request hands the runtime (``VisualizerChange.request_mode``). Resolved once per
         set of inputs and kept per store (``core.settings.visualizer_mode_activation``): a mode switch writes only
         ``mode``, so cycling back to a mode reads its result again instead of paying ~45 ms of normalisation and
         model build on the GUI thread. The result is shared with later calls: read it, never change it. None when the
@@ -1816,7 +1816,7 @@ class SettingsManager(QObject):
         # Resolved outside the store lock from the stored section itself (pure: it reads the section and the preset
         # catalogue; the section is frozen, proposal 3, so it holds still and nothing can change it). Remembered only while the section and the inputs it was resolved
         # from are still current: a write or a preset reload meanwhile would label it current, and clear the
-        # entries of the newer section (a worker resolves here too, ``_prepare_quick_visualizer_next_steps``).
+        # entries of the newer section (a worker resolves here too, ``engine.visualizer_next_steps``).
         resolved = resolve_visualizer_mode_activation(section, target)
         with self._lock:
             widgets = self._peek_locked('widgets')
