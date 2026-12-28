@@ -197,8 +197,8 @@ int64_t Finish::feed(int64_t most, bool first)
         std::copy(memory_.begin(), memory_.end(), noted(fed_ + count));
     night_.pass(work_.data(), stream_.channels, count, fed_ - staged(),
                 [this](int64_t place) { return place < held_ ? reel_->night(place) : NightAim { .isHeard = false }; });
-    for (int64_t i = 0; i < count; ++i) // behind the stage for the speakers they lie so much further back
-        exact_[size_t(i)] = treatment_.exact && fed_ + i >= staged() && !altered(fed_ + i - staged());
+    for (int64_t i = 0; i < count; ++i) // a stage that looks ahead changes every number: its frames lie so much further back
+        exact_[size_t(i)] = treatment_.exact && !altered(fed_ + i - staged());
     limiter_.pass(work_.data(), count, exact_.data(), changed_.data(), first ? levels_.data() + at : nullptr);
     fed_ += count;
     return count;

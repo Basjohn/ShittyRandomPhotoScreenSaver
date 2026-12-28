@@ -32,7 +32,7 @@ Limiter::Limiter(uint32_t rate, uint32_t channels)
       quickShare_(share(kQuickSeconds, rate)),
       slowShare_(share(kSlowSeconds, rate)), chargeShare_(share(kChargeSeconds, rate)),
       line_(size_t(ahead_ + kMostFed) * channels), tops_(size_t(late_ + kMostFed)), exact_(tops_.size()),
-      gaps_(size_t(kMostFed) + 1), bounds_(size_t(ahead_ - late_) + 2)
+      gaps_(size_t(kMostFed)), bounds_(size_t(ahead_ - late_) + 2)
 {
     // Together they reach over as many frames as the least level does. So no mean lies above what a frame may have.
     const int64_t turn = ahead_ - late_;
@@ -46,7 +46,6 @@ void Limiter::begin()
     std::fill(line_.begin(), line_.end(), 0.0);
     std::fill(tops_.begin(), tops_.end(), 0.0);
     std::fill(exact_.begin(), exact_.end(), uint8_t(0));
-    std::fill(gaps_.begin(), gaps_.end(), 0.0f);
     between_.begin(rate_, channels_);
     first_ = last_ = 0;
     fed_ = 0;
@@ -78,7 +77,7 @@ int64_t Limiter::least(int64_t level)
     return bounds_[first_ % bounds_.size()].level;
 }
 
-// The next frame of tops_ goes so high, with what lies beside it. Gives the level of the one that comes out.
+// The next frame of tops_ goes so high, with what lies behind it. Gives the level of the one that comes out.
 int64_t Limiter::levelOf(double highest)
 {
     const int64_t bound = least(highest > 1.0 ? int64_t(kCeiling / highest * double(kOne)) : kOne);
@@ -106,7 +105,6 @@ void Limiter::pass(double *frames, int64_t count, const uint8_t *exact, uint8_t 
     const size_t kept = size_t(ahead_) * channels_, come = size_t(count) * channels_;
     std::memcpy(line_.data() + kept, frames, come * sizeof(double));
     const auto late = size_t(late_);
-    double most = 0.0;
     for (size_t i = 0; i < size_t(count); ++i) {
         double highest = 0.0;
         for (uint32_t c = 0; c < channels_; ++c)
@@ -114,13 +112,14 @@ void Limiter::pass(double *frames, int64_t count, const uint8_t *exact, uint8_t 
         tops_[late + i] = highest;
         exact_[late + i] = exact && exact[i];
     }
-    between_.feed(frames, count, gaps_.data() + 1, 1.0);
+    between_.feed(frames, count, gaps_.data(), 1.0);
+    double most = 0.0; // of those frames whose turn it is, and of what lies behind each
     for (size_t i = 0; i < size_t(count); ++i) {
-        if (late > 0 && exact_[i] && exact_[i + 1])
-            gaps_[i + 1] = 0.0f;
-        most = std::max({ most, tops_[i], tops_[late + i], double(gaps_[i + 1]) });
+        if (!exact_[i])
+            tops_[i] = std::max(tops_[i], double(gaps_[i]));
+        most = std::max(most, tops_[i]);
     }
-    if (most <= 1.0 && gaps_[0] <= 1.0f && calm_ >= ahead_ + 2) { // nothing to do, and nothing left of what was done
+    if (most <= 1.0 && calm_ >= ahead_ + 2) { // nothing to do, and nothing left of what was done
         std::memcpy(frames, line_.data(), come * sizeof(double));
         std::fill_n(changed, count, uint8_t(0));
         if (after)
@@ -128,7 +127,7 @@ void Limiter::pass(double *frames, int64_t count, const uint8_t *exact, uint8_t 
     } else {
         for (int64_t i = 0; i < count; ++i) {
             const double *out = line_.data() + size_t(i) * channels_;
-            const int64_t now = levelOf(std::max({ tops_[size_t(i)], double(gaps_[size_t(i)]), double(gaps_[size_t(i) + 1]) }));
+            const int64_t now = levelOf(tops_[size_t(i)]);
             changed[i] = now != kOne;
             if (after)
                 after[i] = now_;
@@ -139,7 +138,6 @@ void Limiter::pass(double *frames, int64_t count, const uint8_t *exact, uint8_t 
     std::memmove(line_.data(), line_.data() + come, kept * sizeof(double));
     std::copy_n(tops_.begin() + count, late, tops_.begin());
     std::copy_n(exact_.begin() + count, late, exact_.begin());
-    gaps_[0] = gaps_[size_t(count)];
 }
 
 } // namespace srpss_audio

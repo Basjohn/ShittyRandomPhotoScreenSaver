@@ -46,7 +46,7 @@ private:
 
         int64_t next(int64_t level);
     };
-    // The level that a frame may have, by the highest value in it and beside it.
+    // The level that a frame may have, by the highest value in it and behind it.
     struct Bound {
         int64_t frame = 0, level = 0;
     };
@@ -63,7 +63,7 @@ private:
     std::vector<double> line_;   // the frames that have not come out yet, and room for those that go in
     std::vector<double> tops_;   // the highest sample of each of the last late_ frames and of those that go in
     std::vector<uint8_t> exact_; // and whether it is to come out as it is
-    std::vector<float> gaps_;    // the highest value behind each frame of tops_ that is known. The first: before them all
+    std::vector<float> gaps_;    // the highest value between each frame of tops_ and the next
     std::vector<Bound> bounds_;  // of the last frames, rising: the first is the least of them all
     size_t first_ = 0, last_ = 0;
     int64_t fed_ = 0;

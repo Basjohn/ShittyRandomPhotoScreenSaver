@@ -82,7 +82,7 @@ private:
     bool rings() const { return treatment_.equalizer || (treatment_.staging && !treatment_.staging->copies()); }
     // Whether anything before the limiter has changed this frame's numbers. The one place that says so: for the limiter, and
     // through the take's depths for the render thread, which tells whoever shows it (pure).
-    bool altered(int64_t place) const { return rings() || night_.changes(place) || depths_[size_t(place % room_)] == kAltered; }
+    bool altered(int64_t place) const { return rings() || night_.changes(place) || depths_[size_t((place + room_) % room_)] == kAltered; }
     size_t ofCurves() const { return ofEqualizer_ > 0 ? 2 * ofEqualizer_ + 1 : 0; }
 
     const Format stream_;

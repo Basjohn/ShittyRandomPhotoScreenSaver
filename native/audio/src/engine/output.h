@@ -99,8 +99,8 @@ public:
 class MemoryOutput final : public Output {
 public:
     // With a format it is like a shared device, whose stream is the same for every track. Without one it takes them all.
-    // `alone`: like a device that is ours alone.
-    explicit MemoryOutput(const Format &fixed = {}, bool alone = false) : fixed_(fixed), alone_(alone) { }
+    // `alone`: a device that has one format can be ours alone, too. One that takes all of them always is.
+    explicit MemoryOutput(const Format &fixed = {}, bool alone = false) : fixed_(fixed), alone_(alone || !fixed.rate) { }
 
     Format likely(const Format &wish) override { return fixed_.rate ? fixed_ : wish; }
     Reason open(const Format &wish, Format &given) override;
