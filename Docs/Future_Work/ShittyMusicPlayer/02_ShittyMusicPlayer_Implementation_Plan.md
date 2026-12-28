@@ -85,12 +85,13 @@ unpacked: [03, who does what](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#
 ## 0A. Prerequisites, the `--smp` gate, phase ladder, owners and budgets (7 Nov review)
 
 The November prerequisites are evidence questions at re-entry. Keep the current-product Appearance Theme
-and Theme Studio independent of SMP. SMP M4 means library UX. SMP M10 extends that same Studio only after the release.
+and Theme Studio independent of SMP; skins extend that same Studio only after the player's release.
 
 ### 0A.3 Phase ladder with entry and exit gates
 
-The order of the [audit](../../Audits/SMP_Plan_Audit_2026-12-22.md#recommended-build-order), adopted on 23 December;
-its table says what each step stands on and when it is done. The older milestone names stay in the chapters.
+The order of the [audit](../../Audits/SMP_Plan_Audit_2026-12-22.md#recommended-build-order), adopted on 23 December; its
+table says what each step stands on and when it is done. This table is the only order: every chapter names these steps.
+The third column has the older names, for older notes.
 
 | Step | What | Older name and chapter |
 | --- | --- | --- |
@@ -99,35 +100,37 @@ its table says what each step stands on and when it is done. The older milestone
 | 2. Sound `[~]` | Decoders, buffers, clocks, shared output, device changes, failures, proven into memory. [Built so far](06_Audio_Core_Design.md#scope-and-status): the engine on the memory output, every open decoder and our own for ALAC and AAC-LC, songs that play on over a damaged place, FFmpeg as second judge on files of many encoders, what a running stream needs (volume, dither, our own resampler and speaker maps), and the outputs of both systems, proven on pretended devices. Then the first runs on [a real one](06_Audio_Core_Design.md#owed-on-a-real-device), and last [HE-AAC](07_HE_AAC.md) | MC |
 | 2b. FFmpeg leaves SRPSS `[~]` | The app's own sounds play through the audio core, and Qt Multimedia and FFmpeg have left all products. [Left](08_FFmpeg_Leaves.md): the first product built with it | new, 23 Dec |
 | 3. The whole engine | Gapless, ReplayGain, equalizer, fades, crossfade; then [speakers, upmixing and headphones](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), and loudness for songs without tags | M3, [playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
-| 4. Visualizers hear it | The ring with its lead over the sound, and the switch between it and the system's sound | M3 |
-| 5. The player without a new face | The music's process, queue, saved state, media keys, today's Media card as its face | M3, M5, [media](Media.md) |
+| 4. Visualizers hear it | The ring with its lead over the sound, and the switch between it and the system's sound: [built](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`. Who tells the Visualizers that the player plays comes with the music's process, step 5 | M3 |
+| 5. The player without a new face | First [the product's entry](Hosts.md#81-profile--settingsstorage--packaging) with its settings folder. Then the music's process, queue, saved state, media keys, today's Media card as its face. It [plays files and folders](Hosts.md#files-before-a-library) before there is a library | M3, M5, [media](Media.md) |
 | 6. Library | Database, scanner, tags, identity, playlists, search | M2, [workspace](Workspace.md) and [library](Library.md) |
 | 7. Panels on the Dashboard | The Library and Playlist widget: two panes, groups, favourites, artwork | M1, M4 |
 | 8. Full mode | First [the hand](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live): panels that move and resize live, to the bar. Then Expanded Media, first inside the compositor: artwork, track, transport and Visualizer, then library and queue | M6, M7, [mock](04_Full_Player_Mock_2026-11-11.md) |
 | 9. Kernel and window | What outlives the displays gets an owner of its own; the desktop window as second host of Full and Small mode | M7, [hosts](Hosts.md) |
 | 10. Mode switching | Inside the running app: the displays retire and the player's window is built, and the way back ([one program on the screen, one for the music](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026)) | new |
-| 11. The SMP product | Profile, installer, file types, one instance, power, tray; the gate opens on the operator's word | M9, [release](Verification.md#release) |
+| 11. The SMP product | Installer, file types, one instance, power, tray; the gate opens on the operator's word | M9, [release](Verification.md#release) |
 | Later | Tag writing, online lookup, lyrics, audiobooks, Pop Out; after tag writing [moods](Library.md#55-moods), and then [Shuffle By](Library.md#54-shuffle-by) genre, group or mood | M10, [library](Library.md) |
 | Second last | Radio and podcasts (operator, 23 Dec: "last in that plan, or second last if we count skins") | new, [library](Library.md) |
 | Last | Skins | M10, [skins](05_Theme_Skin_Studio.md) |
 
-Each step ships its own settings rows and tests (once M8, [settings](Settings.md)). The lead reviews every step; what is
-seen goes past the Visual Auditor before the operator.
+A step brings its settings' keys, defaults, store and tests. The rows a user sees come with the player's first Settings
+tab in step 7 ([when](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026));
+until then the control program and tests set them. The lead reviews every step; what is seen goes past the Visual
+Auditor before the operator.
 
 ### Keeping the breadth in hand
 
 From the operator's question on 23 December ("Are there solutions or preventative measures?"). The player is about as
-big as the app beside it: nearly 300 open boxes on these pages. The danger is less any one hard part than many parts at
-90 %, and combinations: products, modes, displays, two systems. What holds against it already: one shared Visualizer,
+big as the app beside it: more than 300 open boxes on these pages. The danger is less any one hard part than many parts
+at 90 %, and combinations: products, modes, displays, two systems. What holds against it already: one shared Visualizer,
 the closed gate, no import of the player from the app (`tests/test_smp_gate.py`), [no third
 state](Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-2026) between asleep and gone, the
 [budgets](Verification.md#0a7-performance-budgets) and the [non-goals](Verification.md#explicit-non-goals). Added:
 
 - [ ] **A daily player at step 7.** Then the operator can play their own music on the Dashboard, from source, with
   library and queue. Nothing waits for that. But what they miss while they use it goes before what this page guessed.
-- [ ] **A step is closed whole:** both systems, its settings rows, its tests, its failures (a pulled device, a full
-  drive, a missing file). At most one step is open beside the audio core. What is left over gets a row under "Later",
-  never a half-built switch.
+- [ ] **A step is closed whole:** both systems, its settings (their rows from step 7 on), its tests, its failures (a
+  pulled device, a full drive, a missing file). At most one step is open beside the audio core. What is left over gets a
+  row under "Later", never a half-built switch.
 - [ ] **New ideas go to "Later",** unless they change something that would be dear to change afterwards: a stored
   format, an identity, a process, a clock.
 - [ ] **Nothing of the player goes into the largest owners** (`engine/display_manager.py`, 7832 lines on 23 December;
@@ -141,11 +144,11 @@ state](Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-
 
 ## 10. Strict milestone ladder and completion criteria
 
-Each phase follows its predecessor. Apply [P1–P5 at their consumer](Reentry.md#prerequisites) and the [handoff
+Each step follows its predecessor. Apply [P1–P5 at their consumer](Reentry.md#prerequisites) and the [handoff
 requirements](Verification.md#handoff) at each exit. One repository, one canonical Visualizer, one player per user
-session ([Reentry §2A](Reentry.md#2a-one-player-per-user-session)). MC builds the native media core first, headless, so
-no later milestone ports to it. The approved mock's [R1–R16 and P1–P8](04_Full_Player_Mock_2026-11-11.md)
-govern product shape. Proposals and unresolved questions remain separate.
+session ([Reentry §2A](Reentry.md#2a-one-player-per-user-session)). The native media core is built first, headless, so
+that nothing is ported to it later. The approved mock's [R1–R16 and P1–P8](04_Full_Player_Mock_2026-11-11.md) govern
+product shape. Proposals and unresolved questions remain separate.
 
 ## Original section routes
 
@@ -169,11 +172,11 @@ govern product shape. Proposals and unresolved questions remain separate.
 - <a id="2-target-ownership-map-one-application-many-presentations"></a>[2 · Ownership
   map](Reentry.md#2-target-ownership-map-one-application-many-presentations)
 - <a id="3-first-visible-deliverable-one-library--playlists-widget-entry-two-movable-panes"></a>[3 · Two
-  panes](Workspace.md#3-first-visible-deliverable-one-library--playlists-widget-entry-two-movable-panes)
+  panes](Workspace.md#3-one-library--playlists-widget-entry-two-movable-panes)
 - <a id="31-identityschema-decision-mandatory-preflight"></a>[3.1 ·
   Identity](Workspace.md#31-identityschema-decision-mandatory-preflight)
-- <a id="32-initial-working-ui-with-no-music-engine-yet"></a>[3.2 · First usable
-  UI](Workspace.md#32-initial-working-ui-with-no-music-engine-yet)
+- <a id="32-initial-working-ui-with-no-music-engine-yet"></a>[3.2 · What each pane
+  does](Workspace.md#32-what-each-pane-does)
 - <a id="33-persistence-layout-and-initial-db"></a>[3.3 · Storage](Workspace.md#33-persistence-layout-and-initial-db)
 - <a id="4-playback-phase-only-after-libraryplaylist-model-acceptance"></a>[4 ·
   Playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#4-playback-phase-only-after-libraryplaylist-model-acceptance)
@@ -182,7 +185,7 @@ govern product shape. Proposals and unresolved questions remain separate.
 - <a id="42-source-and-media-provider-arbitration"></a>[4.2 · Source
   arbitration](Media.md#42-source-and-media-provider-arbitration)
 - <a id="5-library-maturity-is-a-pre-profile-acceptance-gate-not-future-hand-waving"></a>[5 · Library
-  UX](Library.md#5-library-maturity-is-a-pre-profile-acceptance-gate-not-future-hand-waving)
+  UX](Library.md#5-what-the-library-can-do)
 - <a id="51-first-class-favorites-groups-and-browse-modes"></a>[5.1 · Groups and
   browsing](Library.md#51-first-class-favorites-groups-and-browse-modes)
 - <a id="52-artwork-and-metadata"></a>[5.2 · Metadata](Library.md#52-artwork-and-metadata)
