@@ -55,7 +55,7 @@
       "control.input.disabled_text": [213, 200, 238, 125],
       "control.input.disabled_border": [224, 112, 230, 255],
       "control.stepper.surface": [42, 18, 80, 255],
-      "control.stepper.hover_surface": [173, 109, 97, 255],
+      "control.stepper.hover_surface": [224, 112, 230, 255],
       "control.stepper.pressed_surface": [242, 193, 78, 255],
       "control.stepper.disabled_surface": [42, 18, 80, 255],
       "combo.popup.surface": [26, 10, 51, 255],

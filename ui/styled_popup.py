@@ -41,7 +41,7 @@ def _shadow_room(reach: float) -> int:
     return math.ceil(min(64.0, max(0.0, reach)))
 
 
-def _popup_body(window: QDialog, theme: SettingsThemeSpec, *, fill: str = "popup.container.surface") -> QWidget:
+def popup_body(window: QDialog, theme: SettingsThemeSpec, *, fill: str = "popup.container.surface") -> QWidget:
     """The solid, outlined body a popup of Settings stands in, with the room its shadow falls in around it."""
     from ui.widgets.continuous_border import PopupSurface
 
@@ -236,7 +236,7 @@ class StyledPopup(QDialog):
         # every control inside (checkboxes, labels, inputs) follows the theme.
         from ui.settings_theme import _build_settings_root_stylesheet
         self.setStyleSheet(_build_settings_root_stylesheet(theme))
-        container = self.body = _popup_body(self, theme)
+        container = self.body = popup_body(self, theme)
         container_layout = QVBoxLayout(container)
         container_layout.setContentsMargins(16, 12, 16, 16)
         container_layout.setSpacing(12)
@@ -470,7 +470,7 @@ class _ColorPickerDialog(QDialog):
         )
 
         # The body every other popup stands in, in the colour dialog's own colour.
-        self.body = _popup_body(self, picker_theme, fill="color_picker.window")
+        self.body = popup_body(self, picker_theme, fill="color_picker.window")
         layout = QVBoxLayout(self.body)
         # What the buttons' shadow needs at the right edge is kept free of everything, so all of it ends in one line.
         pill_shadow = picker_theme.shadow("button.pill")

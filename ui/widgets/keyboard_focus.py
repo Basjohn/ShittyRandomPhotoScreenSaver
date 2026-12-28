@@ -1,5 +1,5 @@
-"""Where the keyboard stands: the edge the window's buttons have (``ui/widgets/window_button.py``) on the push buttons of
-Settings and of its popups.
+"""Where the keyboard stands: the edge the window's buttons have (``ui/widgets/window_button.py``) on the push buttons and
+the folding heads of Settings and of its popups. A slider's handle gets the look of the one moved last instead.
 
 One owner for each window, one edge that goes with the focus. It shows only where a key moved the focus: not after a click,
 not because a window opened or came back, and not where Qt passes the focus on because its button was hidden or switched
@@ -12,15 +12,18 @@ import weakref
 
 from PySide6.QtCore import QEvent, QObject, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QWindow
-from PySide6.QtWidgets import QApplication, QPushButton, QStyle, QStyleOptionButton, QWidget
+from PySide6.QtWidgets import QApplication, QPushButton, QSlider, QStyle, QStyleOptionButton, QWidget
 from shiboken6 import isValid
 
 from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme_runtime import get_active_settings_theme
+from ui.tabs.shared_styles import mark_last_moved_control
+from ui.widgets.continuous_border import BucketToggle
 from ui.widgets.control_shadow import _body_radius
 from ui.widgets.window_button import WindowButton, into_device_pixels, paint_focus_edge
 
 _POINTER = (QEvent.Type.MouseButtonPress, QEvent.Type.TouchBegin, QEvent.Type.TabletPress)
+_MODIFIERS = (Qt.Key.Key_Shift, Qt.Key.Key_Control, Qt.Key.Key_Alt, Qt.Key.Key_AltGr, Qt.Key.Key_Meta)
 _WITHIN = 4.5               # clear of the button's own border, whose twin it would be beside it
 _TIGHTEST = 2.0             # of its corners, where the button's own are nearly square
 
@@ -28,7 +31,7 @@ _TIGHTEST = 2.0             # of its corners, where the button's own are nearly 
 class _Edge(QWidget):
     """The edge: a child of its button, so that it scrolls, is cut and disappears with it."""
 
-    def __init__(self, button: QPushButton) -> None:
+    def __init__(self, button: QPushButton | BucketToggle) -> None:
         super().__init__()
         self.setProperty("settingsShadowInternal", True)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
@@ -46,12 +49,15 @@ class _Edge(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         button = self.parentWidget()
         page = button.objectName() == "tabButton"
-        option = QStyleOptionButton()
-        option.initFrom(button)
-        body = QRectF(button.style().subElementRect(QStyle.SubElement.SE_PushButtonBevel, option, button))
+        kind = "page" if page else "button"
+        if isinstance(button, BucketToggle):
+            kind, body = "fold", QRectF(button.rect())
+        else:
+            option = QStyleOptionButton()
+            option.initFrom(button)
+            body = QRectF(button.style().subElementRect(QStyle.SubElement.SE_PushButtonBevel, option, button))
         radius = settings_corner_radius(6.0) if page else _body_radius(button, body.height())
-        color, halo = (QColor(*part.as_tuple()) for part in get_active_settings_theme().focus_edge(
-            "page" if page else "button", button.isChecked()))
+        color, halo = (QColor(*part.as_tuple()) for part in get_active_settings_theme().focus_edge(kind, button.isChecked()))
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         dots, body = into_device_pixels(painter, body)
@@ -74,7 +80,7 @@ class KeyboardFocus(QObject):
         kind = event.type()
         if isinstance(watched, QWindow):
             if kind == QEvent.Type.KeyPress:
-                self._by_key = True
+                self._by_key = self._by_key or event.key() not in _MODIFIERS
             elif kind in _POINTER:
                 self._by_key, self._stands_on = False, None
                 self._take_off()
@@ -89,14 +95,16 @@ class KeyboardFocus(QObject):
             self._take_off()
             return
         if self._stands_on is None or self._stands_on() is not now:
-            marked = self._by_key and isinstance(now, QPushButton) and not isinstance(now, WindowButton)
+            if self._by_key and isinstance(now, QSlider):
+                mark_last_moved_control(now)
+            marked = self._by_key and isinstance(now, (QPushButton, BucketToggle)) and not isinstance(now, WindowButton)
             self._stands_on = weakref.ref(now) if marked else None
         if self._stands_on is None:
             self._take_off()
         else:
             self.stand_on(now)
 
-    def stand_on(self, button: QPushButton) -> None:
+    def stand_on(self, button: QPushButton | BucketToggle) -> None:
         self._take_off()
         self._edge = _Edge(button)
 
@@ -108,7 +116,7 @@ class KeyboardFocus(QObject):
 
 
 def show_keyboard_focus(window: QWidget) -> None:
-    """Show on ``window``'s push buttons where the keyboard stands."""
+    """Show in ``window`` where the keyboard stands."""
     window._keyboard_focus = KeyboardFocus(window)
 
 

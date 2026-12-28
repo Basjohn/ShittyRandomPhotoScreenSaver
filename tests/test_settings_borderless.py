@@ -18,7 +18,7 @@ from ui.settings_surface_composition import (
     BORDERLESS_FIELD_CONTRAST, BORDERLESS_FIELD_ROLES, BUCKET_RAIL_ROLE, STEPPER_FIELDS, SWITCHED_OFF_FRAMES,
     SWITCHED_OFF_TEXT_ROLE, project_settings_composition,
 )
-from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME
+from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, Rgba
 from ui.widgets.bucket_tree import RAIL_AT
 
 #: Derived from the field they lie on, in every mode (tests/test_switched_off_and_status_colours.py).
@@ -141,12 +141,25 @@ def test_stepper_dots_and_knobs_stay_visible_on_the_field_with_or_without_edges(
             worst = _stepper_worst(colors, native, stepper, fields)
             # Reaches the floor, or is the best a move toward black or white can reach on this fill.
             raw = {**colors, stepper: replace(theme.colors[stepper], a=colors[stepper].a)}
-            if _stepper_worst(raw, native, stepper, fields) >= STEPPER_CONTRAST:
+            if "pressed" not in stepper and _stepper_worst(raw, native, stepper, fields) >= STEPPER_CONTRAST:
                 assert colors[stepper] == raw[stepper], (theme.name, stepper, "is moved without need")
             assert worst >= STEPPER_CONTRAST - .02 or worst > _stepper_worst(raw, native, stepper, fields), (
                 theme.name, stepper, worst)
             checked += 1
     assert checked
+
+
+def test_a_pressed_dot_looks_like_neither_of_the_others():
+    """28 Dec: in 60 themes it looked like the one pointed at, so a click had no answer."""
+    from ui.settings_surface_composition import looks_the_same
+    same = []
+    for theme in _themes():
+        colors, _native = project_settings_composition(theme, 0.0)
+        rest, over, pressed = (colors[f"control.stepper.{state}surface"] for state in ("", "hover_", "pressed_"))
+        if looks_the_same(pressed, over) or looks_the_same(pressed, rest):
+            same.append((theme.name, rest.as_tuple(), over.as_tuple(), pressed.as_tuple()))
+    assert not same
+    assert looks_the_same(Rgba(10, 10, 10), Rgba(40, 10, 10)) and not looks_the_same(Rgba(10, 10, 10), Rgba(60, 10, 10))
 
 
 @pytest.mark.parametrize("stepper", tuple(STEPPER_FIELDS))
@@ -163,7 +176,7 @@ def test_a_stepper_authored_in_its_field_colour_is_moved_and_a_readable_one_is_l
     raw = {**colors, stepper: hidden.colors[stepper]}
     assert _stepper_worst(raw, native, stepper, STEPPER_FIELDS[stepper]) < STEPPER_CONTRAST
     assert _stepper_worst(colors, native, stepper, STEPPER_FIELDS[stepper]) >= STEPPER_CONTRAST - .02
-    far = Rgba(*(0 if c >= 128 else 255 for c in (field.r, field.g, field.b)), 255)
+    far = Rgba(255, 190, 70, 255) if "pressed" in stepper else Rgba(*(0 if c >= 128 else 255 for c in (field.r, field.g, field.b)), 255)
     apart = replace(base, colors={**base.colors, stepper: far})
     kept, _ = project_settings_composition(apart, 0.0)
     assert (kept[stepper].r, kept[stepper].g, kept[stepper].b) == (far.r, far.g, far.b)

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
+from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDialog, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
@@ -92,6 +94,63 @@ def test_a_button_that_is_hidden_or_off_has_none(window, gone):
     for button in window.buttons[1:]:
         gone(button)
     assert not _marked(window)
+
+
+@pytest.mark.parametrize("key", [Qt.Key.Key_Control, Qt.Key.Key_Alt, Qt.Key.Key_Shift, Qt.Key.Key_Meta])
+def test_a_key_that_only_holds_another_is_no_use_of_the_keyboard(window, key):
+    _tab(window)
+    _click(window, window.buttons[0])
+    QTest.keyClick(window.windowHandle(), key)
+    window.buttons[0].setEnabled(False)
+    assert window.focusWidget() is window.buttons[1] and not _marked(window)
+
+
+def test_a_folding_head_has_the_edge_and_a_slider_the_look_of_the_one_moved_last(window):
+    from PySide6.QtWidgets import QSlider
+
+    from ui.widgets.continuous_border import BucketToggle
+    head, slider = BucketToggle(), QSlider(Qt.Orientation.Horizontal)
+    for part in (head, slider):
+        window.layout().addWidget(part)
+    head.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+    QCoreApplication.processEvents()                                            # it shows them only then
+    QWidget.setTabOrder(window.buttons[-1], head)
+    QWidget.setTabOrder(head, slider)
+    window.buttons[-1].setFocus()
+    _tab(window)
+    assert window.focusWidget() is head and _marked(window) == [head]
+    _tab(window)
+    assert window.focusWidget() is slider and not _marked(window) and slider.property("lastMoved")
+
+
+def _drawn(button) -> np.ndarray:
+    QCoreApplication.processEvents()
+    image = button.grab().toImage().convertToFormat(QImage.Format.Format_RGB888)
+    return np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())[:, :image.width() * 3].astype(int)
+
+
+@pytest.mark.parametrize("chosen", (False, True))
+def test_the_edge_is_one_line_inside_the_button_and_the_only_thing_that_changes(window, chosen):
+    """28 Dec: Qt still drew its own box around the words, so a button had three lines."""
+    from ui.settings_theme import _build_settings_root_stylesheet
+    from ui.settings_theme_runtime import get_active_settings_theme
+    theme = get_active_settings_theme()
+    window.setStyleSheet(_build_settings_root_stylesheet(theme))
+    button = window.buttons[0]
+    button.setCheckable(True)
+    button.setChecked(chosen)
+    button.setText("")                                                          # its words are not what is asked
+    button.setFixedSize(160, 60)
+    rest = _drawn(button)
+    _tab(window)
+    changed = np.abs(_drawn(button) - rest).reshape(rest.shape[0], -1, 3).max(axis=2) > 12
+    middle = changed[:, changed.shape[1] // 2]
+    lines = np.flatnonzero(np.diff(np.concatenate(([0], middle.astype(int), [0]))) == 1)
+    assert len(lines) == 2 and lines[0] >= 4                                    # one above, one below, clear of the border
+    assert not changed[lines[0] + 4:lines[1] - 1, 20:-20].any()                 # and nothing between them
+    ours = tuple(theme.focus_edge("button", chosen)[0].as_tuple()[:3])
+    seen = _drawn(button).reshape(rest.shape[0], -1, 3)[lines[0] + 1, changed.shape[1] // 2]
+    assert max(abs(int(a) - b) for a, b in zip(seen, ours)) < 40
 
 
 def test_a_window_that_opens_has_none_and_one_that_comes_back_has_its_own_again(window):

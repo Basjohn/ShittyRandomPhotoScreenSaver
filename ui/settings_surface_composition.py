@@ -320,7 +320,7 @@ def _carried_by_a_shadow(edge, ink):
 
 
 # What a push button of Settings can be filled with where the keyboard stands on it, and the ink on it: the sidebar's
-# pages, and every other one; at rest and chosen.
+# pages, the heads that fold, and every other one; at rest and chosen (open).
 _PILL = (*_CONTENT, "navigation.subtab.surface")
 FOCUS_GROUNDS = {
     ("page", False): ("navigation.tab.text", ((*_SIDEBAR, "navigation.tab.surface"),)),
@@ -332,6 +332,8 @@ FOCUS_GROUNDS = {
     ("button", True): ("navigation.subtab.text", (
         (*_CONTENT, "navigation.subtab.selected_surface"), (*_GROUP, "control.mode.checked_surface"),
         (*_SUBSECTION, "control.mode.checked_surface"))),
+    ("fold", False): ("bucket.closed.text", tuple((*under, "bucket.closed.surface") for under in (_CONTENT, _GROUP, _SUBSECTION))),
+    ("fold", True): ("bucket.open.text", tuple((*under, "bucket.open.surface") for under in (_CONTENT, _GROUP, _SUBSECTION))),
 }
 
 
@@ -478,6 +480,7 @@ def _readable_fields(raw, colors, native):
 # for what is no text) in every theme, also a user's own; one that has it keeps the theme's colour. Where a window made very clear leaves it out of reach, the
 # resting dot goes as far as it can and the other two keep the theme's colour, which says more there than a third white.
 STEPPER_CONTRAST = 3.0
+PRESSED_STEP = 1.6
 STEPPER_FIELDS = {
     "control.stepper.surface": ("control.input.surface",),
     **{f"control.stepper.{state}": ("control.input.surface", "control.input.hover_surface", "control.input.focus_surface")
@@ -511,6 +514,35 @@ def _readable_steppers(colors, native):
                 break
         if best[0] >= STEPPER_CONTRAST or role == "control.stepper.surface":
             colors[role] = best[1]
+    _pressed_dot(colors, native)
+
+
+def looks_the_same(first, second):
+    """Two dots nobody tells apart."""
+    return max(abs(a - b) for a, b in zip(first.as_tuple()[:3], second.as_tuple()[:3])) < 40
+
+
+def _pressed_dot(colors, native):
+    """The pressed dot answers the click: where it looks like the one pointed at, or like the resting one, it becomes the
+    one pointed at, lighter or darker by ``PRESSED_STEP``, and stays as clear of the field as the dots are held to, or as
+    that one is where a very clear window holds none to it."""
+    rest, over, pressed = (colors.get(f"control.stepper.{state}surface") for state in ("", "hover_", "pressed_"))
+    if None in (rest, over, pressed) or not (looks_the_same(pressed, over) or looks_the_same(pressed, rest)):
+        return
+    fields = [_surface(native, colors, (*_SUBSECTION, field), pole)
+              for field in STEPPER_FIELDS["control.stepper.pressed_surface"] if colors.get(field) is not None for pole in (0, 255)]
+
+    def clear(dot):
+        return min((contrast_ratio(composite_over(dot, field), field) for field in fields), default=99.0)
+
+    floor, found = min(STEPPER_CONTRAST, clear(over)) * .9, []
+    for pole in (0, 255):
+        for step in range(1, 101):
+            dot = Rgba(*(round(c + (pole - c) * step / 100.0) for c in over.as_tuple()[:3]), pressed.a)
+            if clear(dot) >= floor and not (looks_the_same(dot, rest) or looks_the_same(dot, over)):
+                found.append((max(0.0, PRESSED_STEP - contrast_ratio(dot, over)), step, dot))
+    if found:
+        colors["control.stepper.pressed_surface"] = min(found, key=lambda one: one[:2])[2]
 
 
 def _semantic_inks(raw, colors, native):
