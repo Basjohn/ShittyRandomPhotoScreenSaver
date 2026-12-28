@@ -221,7 +221,10 @@ class VisualizerPage(Page):
         columns.addWidget(self.enabled, 0, 0)
         columns.addWidget(self._nothing_plays_row(), 0, 1)
         self.rows = CheckList(); self.rows.setMinimumHeight(290)
-        columns.addWidget(self.rows, 1, 0, Qt.AlignmentFlag.AlignTop)
+        # As tall as the window lets it be, up to its last row.
+        list_column = QVBoxLayout()
+        list_column.addWidget(self.rows, 1); list_column.addStretch()
+        columns.addLayout(list_column, 1, 0)
         panel = QWidget()
         self._preview_holder = _preview_grid(panel)
         self.preview_title = text_label("", heading=True); self.preview_title.setWordWrap(False)
@@ -315,6 +318,7 @@ class VisualizerPage(Page):
                 check.setAccessibleDescription(load_words(mode.mode_id, scene3d))
                 self._default_tags[mode.mode_id] = self._add_row_marks(check, mode.mode_id, scene3d)
             self.rows.setCurrentRow(max(0, min(selected, self.rows.count() - 1)))
+        self.rows.setMaximumHeight(max(self.rows.minimumHeight(), self.rows.height_of_all_rows()))
         # Narrow, but never truncating a mode name or its Default tag: fit the longest row.
         widest = max((self.rows.itemWidget(self.rows.item(i)).sizeHint().width() for i in range(self.rows.count())), default=200)
         tag = max((label.sizeHint().width() for label in self._default_tags.values()), default=0)
