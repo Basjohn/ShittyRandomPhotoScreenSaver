@@ -293,16 +293,15 @@ population's state is one `vec4` . Native status: built (N4.c, ABI 41: indirect 
 <a id="e12"></a>
 ### E12. Ribbon, strip and event sparks
 `tools/gl_reference/ribbon.py` (`RibbonPrimitive`, `ribbon_grade`), `ribbon_bursts.py` (`RibbonBurstRenderer`), with
-`core/ribbon_geometry.py`, `core/ribbon_frames.py`, `core/ribbon_packet.py` (a sample's bounds, camera-facing
-width, the packet) and the GLSL in `rendering/gl_programs/ribbon.py`. An oriented SSBO
-strip with a body pass (inside `transparent_writes`) and a light pass (inside `emission_writes`), strays, cohorts and
-sparks. Consumer: Waveform Ribbon (through `tools/gl_reference/waveform.py`). Tests: `test_ribbon_gpu.py`,
-`test_ribbon_material.py`, `test_ribbon_bursts.py`, `test_ribbon_continuation*.py`. Native: **N4.b** (S3D-1; N4.b's
-box), ported with Waveform Ribbon (N5.4). No class stated. Notes: history carried shape needs band-limiting and
-monotone-cubic knot interpolation (Lessons); thin emissive sheets scale light by path length and widen
-sub-pixel stretches; clamp interpolants before `exp`; hash per-object constants only
-through `flat` varyings. Path reference: `Docs/Reference/Ribbon_Path.md`. Native status: built as
-program data in Waveform Ribbon's port (N5.4), with no stage of its own. Port rules and proof:
+`core/ribbon_geometry.py`, `core/ribbon_packet.py` (a sample's bounds, the packet) and the GLSL in
+`rendering/gl_programs/ribbon.py`. An oriented SSBO strip with a body pass (inside `transparent_writes`) and a light
+pass (inside `emission_writes`), strays, cohorts and sparks. Consumer: Waveform Ribbon (through
+`tools/gl_reference/waveform.py`). Tests: `test_ribbon_gpu.py`, `test_ribbon_material.py`, `test_ribbon_bursts.py`,
+`test_ribbon_continuation*.py`. Native: **N4.b** (S3D-1; N4.b's box), ported with Waveform Ribbon (N5.4). No class
+stated. Notes: history carried shape needs band-limiting and monotone-cubic knot interpolation (Lessons); thin emissive
+sheets scale light by path length and widen sub-pixel stretches; clamp interpolants before `exp`; hash per-object
+constants only through `flat` varyings. Path reference: `Docs/Reference/Ribbon_Path.md`. Native status: built as program
+data in Waveform Ribbon's port (N5.4), with no stage of its own. Port rules and proof:
 [playbook](../Guides/Native_Port_Playbook.md#pb-e12).
 
 <a id="e13"></a>

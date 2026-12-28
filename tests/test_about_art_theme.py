@@ -6,23 +6,30 @@ from io import BytesIO
 
 import numpy as np
 from PIL import Image
+from PySide6.QtCore import QFile, QIODevice
 
 from core.about_art_theme import recolor_liquid_rgba
-from ui.resources.assets import resource_bytes
+from ui.resources.assets import resource_path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _file(name: str) -> BytesIO:
+    source = QFile(resource_path(f"branding/about/{name}"))
+    assert source.open(QIODevice.OpenModeFlag.ReadOnly), name
+    return BytesIO(bytes(source.readAll()))
+
+
 def _asset(name: str) -> np.ndarray:
     return np.asarray(
-        Image.open(BytesIO(resource_bytes(f"branding/about/{name}"))).convert("RGBA"),
+        Image.open(_file(name)).convert("RGBA"),
         dtype=np.uint8,
     )
 
 
 def _mask(name: str) -> np.ndarray:
     return np.asarray(
-        Image.open(BytesIO(resource_bytes(f"branding/about/{name}"))).convert("L"),
+        Image.open(_file(name)).convert("L"),
         dtype=np.uint8,
     )
 

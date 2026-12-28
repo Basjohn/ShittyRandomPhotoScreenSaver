@@ -1,9 +1,9 @@
 # The ribbon: its path, frames, packet and material
 
-The strip the Waveform Ribbon is drawn from: what a sample may be (`core/ribbon_geometry.py`), its frames
-(`core/ribbon_frames.py`), the packet (`core/ribbon_packet.py`), the incremental producer (`core/ribbon_ring.py`), the
-shader texts (`rendering/gl_programs/ribbon.py`), the look's values (`core/ribbon_style.py`) and the numbers of each
-draw (`rendering/quick/scene3d/ribbon_values.py`). The native core draws it for the Waveform Ribbon, its only mode.
+The strip the Waveform Ribbon is drawn from: what a sample may be (`core/ribbon_geometry.py`), the packet
+(`core/ribbon_packet.py`), the incremental producer (`core/ribbon_ring.py`), the shader texts
+(`rendering/gl_programs/ribbon.py`), the look's values (`core/ribbon_style.py`) and the numbers of each draw
+(`rendering/quick/scene3d/ribbon_values.py`). The native core draws it for the Waveform Ribbon, its only mode.
 `tools/gl_reference/ribbon.py` (`RibbonPrimitive`) is the reference drawing the checks use; the product never runs it.
 How the mode looks is owned by [Waveform Ribbon](Waveform_Ribbon.md).
 
@@ -21,40 +21,13 @@ How the mode looks is owned by [Waveform Ribbon](Waveform_Ribbon.md).
   consumer keeps guard knots before it claims a still edge.
 - 64-bit coordinates are never cast to 32 bit as they are: large absolute phases would be lost.
 
-## Width frames, stations and continuation
+## Width frames
 
-`width_frame` consumes an explicit finite tangent; the caller owns derivative evaluation/sampling. Minimal-rotation
-transport carries `base_side`, never the already-twisted `side`. Authored unwrapped twist applies once at each
-station. Tangent, twisted width and their cross-product form a right-handed orthonormal centre-line frame.
-`strip_station` emits left/right points at centre +/- half-width, with UVs `(absolute_coordinate, 0/1)`.
-Frame normals describe the centre line only; the displaced/twisted surface derives its normals from its
-actual expanded geometry. Two-sided shading orients those normals by face direction rather than
-changing world geometry, forcing positive normals, or disabling required occlusion.
-
-No hidden frame cache exists. Batch continuation passes its last valid `WidthFrame` as `initial_frame`;
-eviction retains the anchor preceding the first evaluated station. The caller keeps an anchor to its own
-path and sampling lattice. Reseeding a new oldest point can change global roll and is not equivalent.
-`strip_path` validates bounded sample/tangent pairs, preserves explicit gaps and returns immutable records.
-It accepts at most `(256-1)*8+1 = 2041` stations, from the caps on samples and subdivisions.
-
-Zero-length tangents yield None: no visible station and no triangle bridge across the gap. A first oriented frame
-requires a non-parallel authored seed, projected onto the tangent-normal plane; it does not silently invent a world
-axis. Camera-facing mode can use its well-defined camera side if that seed is parallel. Tangent cosine <= -1+1e-6 raises
-`FrameDiscontinuity`: split the strip with an explicit new seed, or admit better-resolved tangents. This refuses the
-arbitrary roll at a true/near reversal rather than quietly flipping UVs. Input errors never mutate an immutable caller
-anchor.
-
-**Camera-facing width** exists in this CPU reference only; the shader has none. It uses the actual eye-to-position
-sight (Perspective is the only projection). At a camera pole, cross(tangent,sight) has no unique width. The declared
-pole treatment hemisphere-aligns that camera side to the transported base and smoothstep-blends from transported width
-to camera width over sine(angle) 0..0.05; `camera_parallel` reports this band and a harness must show it. When the
-candidate camera width is nearly perpendicular to the transported anchor (absolute dot below 0.1), hemisphere choice is
-roll-ambiguous and raises `FrameDiscontinuity` before blending. It cannot silently choose one of two almost-opposite
-rolls from a tiny azimuth change. The caller must provide a consistent anchor or split the strip, not suppress the
-error. A positive width whose two edges collapse at current coordinate precision also raises; rebase geometry rather
-than inventing a minimum width. It is a defined geometric singularity treatment, not an error-recovery path. It cannot
-make an end-on sheet broad without altering geometry; no width inflation is applied. Twist still applies after this
-operation.
+Each knot carries its tangent and its untwisted side. The side goes from one knot to the next by the least rotation
+between their tangents, never the already twisted one; the authored twist is applied once, in the shader. A knot after
+a start, a clear or a reversal (tangent cosine at or below -1 + 1e-6) has no frame until the next chord seeds one, so a
+strip never bridges a break or flips its roll. The normals of the drawn surface come from its own expanded geometry;
+two-sided shading turns them by the face's direction.
 
 ## The packet and what the vertex stage makes of it
 
@@ -107,11 +80,10 @@ The reference drawing saves and restores program, VAO and SSBO binding 0/range, 
 caller's framebuffer, viewport, scissor, depth, blend and texture state alone, and refuses a foreign context before it
 touches a resource.
 
-### The CPU route is an oracle
+### The oracle
 
-`strip_path` frames packed by `pack_ribbons` rebuild every knot. That is the correctness oracle for the shader and the
-ring, never a path for each frame: at the cap one rebuild takes about 90 ms, where the ring admits a knot in some 0.2
-ms.
+`tests/test_ribbon_ring.py` rebuilds every knot's frame and the whole packet (`strip_frames`, `pack_ribbons`): the ring
+and the shader are held to it. The product has no such route.
 
 ### Incremental producer
 

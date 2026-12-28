@@ -118,8 +118,3 @@ vec4 signalDropout(float x, float line, float field, float rate, uint seed) {{
     return vec4(colour, smoothstep(0.0, 0.06, at) * (0.35 + 0.65 * (1.0 - at)));
 }}
 """
-
-
-def _smoothstep(edge0: float, edge1: float, value: float) -> float:
-    t = max(0.0, min(1.0, (value - edge0) / (edge1 - edge0)))
-    return t * t * (3.0 - 2.0 * t)

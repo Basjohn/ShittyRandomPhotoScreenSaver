@@ -115,25 +115,6 @@ def shockwave_origin(serial: int, kind: str) -> tuple[float, float]:
     return x, z
 
 
-def shockwave_height(x: float, z: float, events, amplitude: float, speed: float) -> tuple[float, float]:
-    """CPU mirror of ``shockwaveHeight``: (surface height, crest light) at grid point (x, z)
-    from ``events`` [(age, ox, oz, strength), ...] (``ox`` already in world units)."""
-    height = crest = 0.0
-    for age, ox, oz, strength in events:
-        fade = math.exp(-age / SHOCKWAVE_DECAY) * _smoothstep(0.0, 0.06, age)
-        over = max(0.0, strength - 1.0)                    # a big hit's share above a full wave
-        lift = min(strength, 1.0) + 0.5 * over             # taller, but more slowly
-        width = SHOCKWAVE_WIDTH * (1.0 + 0.6 * over)       # and wider
-        distance = math.hypot(x - ox, z - oz)
-        d = distance - speed * age
-        bump = math.exp(-(d / width) ** 2)
-        trough = math.exp(-((d + 1.8 * width) / width) ** 2)
-        echo = math.exp(-((distance - SHOCKWAVE_ECHO_SPEED * speed * age) / width) ** 2)
-        height += amplitude * fade * (lift * (bump - 0.35 * trough) + 0.6 * over * echo)
-        crest += fade * (strength * bump + 0.6 * over * echo)
-    return height, crest
-
-
 # Water Reaction (pass 7): how strongly the lake answers the music, read from the admitted waves themselves. Their
 # strengths already carry the fixed real-music scale (passage share, musical weight and emphasis on the bus's
 # loudness), so loud passages admit more and stronger waves and quiet ones fewer and weaker: no level is learned

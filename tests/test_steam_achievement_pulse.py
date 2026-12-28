@@ -160,7 +160,7 @@ def test_achievement_pulse_resolves_recent_selection_from_cache_records_only() -
     assert model.card_id == "achievement_pulse"
     assert model.metric_value == "2/3"
     assert model.latest_unlocks == ("Late Win",)
-    assert model.enabled_field_ids == ("total", "playtime", "previous")
+    assert tuple(field.field_id for field in model.fields if field.enabled) == ("total", "playtime", "previous")
 
 
 def test_achievement_pulse_recent_ordinals_follow_newest_unlock_not_recent_play() -> None:

@@ -489,5 +489,4 @@ The `test_scene3d_*` files hold the reference stage and the shader texts, `nativ
 ## S3D-1: a ribbon's references
 
 `core/ribbon_geometry.py` says what a ribbon's sample may be; see `Docs/Reference/Ribbon_Path.md`.
-`core/ribbon_frames.py` is the CPU's transported and camera-facing width reference: a test oracle, neither a software
-renderer nor a runtime cost.
+The frames' oracle stands in `tests/test_ribbon_ring.py`.

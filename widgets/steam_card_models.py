@@ -55,10 +55,6 @@ class SteamCardViewModel:
     connection_info_tooltip: str = ""
     cache_age_seconds: float | None = None
 
-    @property
-    def enabled_field_ids(self) -> tuple[str, ...]:
-        return tuple(field.field_id for field in self.fields if field.enabled)
-
 
 def build_mock_steam_view_model(card_id: str) -> SteamCardViewModel:
     """Return deterministic fixture content for a Steam card id."""

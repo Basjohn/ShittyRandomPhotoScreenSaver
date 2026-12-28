@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 from OpenGL import GL as gl
 
-from rendering.gl_programs.heightfield import heightfield_surface_bytes, normalize_heightfield, sample_heightfield
+from rendering.gl_programs.heightfield import heightfield_surface_bytes, normalize_heightfield
+from tests.test_heightfield import sample_heightfield
 from rendering.gl_programs.heightfield_volume_glsl import (
     HEIGHTFIELD_VOLUME_GLSL,
     HEIGHTFIELD_VOLUME_MAX_STEPS,

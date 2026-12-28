@@ -1,10 +1,9 @@
 """Sheets that turn: two-sided shading and the twist for paper-like surfaces on the bendable grid
-(``scene3d_grid_vertex_source``), used by Membrane Turnover. Import-safe: GLSL text and a CPU
-mirror, no GL.
+(``scene3d_grid_vertex_source``), used by Membrane Turnover. Import-safe: GLSL text, no GL.
 
 * ``SHEET_SIDES_GLSL``: which side of a two-sided sheet faces the viewer, the back's mirrored
   print, and a flat face's normal from screen-space derivatives (fragment shaders only);
-* ``SHEET_TWIST_GLSL`` / ``sheet_twist``: a ribbon twist (Membrane Turnover first): each
+* ``SHEET_TWIST_GLSL``: a ribbon twist (Membrane Turnover first): each
   cross-section of the sheet across an axis turns about that axis by its own angle, the axis
   rising by the sheet's half-width times ``sin(angle)`` so the turning sheet stays in front of the
   picture plane and lands back on it, back up, at ``angle = pi``. Each cross-section turns
@@ -13,8 +12,6 @@ mirror, no GL.
 """
 
 from __future__ import annotations
-
-import math
 
 SHEET_SIDES_GLSL = """
 // True where the viewer sees the sheet's back (its geometric normal faces away).
@@ -46,15 +43,3 @@ vec3 sheetTwist(vec2 p, vec2 axis, vec2 pivot, float angle, float halfWidth) {
     return vec3(pivot + axis * along + across * (off * c), (off + halfWidth) * s);
 }
 """
-
-
-def sheet_twist(p: tuple[float, float], axis: tuple[float, float], pivot: tuple[float, float], angle: float,
-                half_width: float) -> tuple[float, float, float]:
-    """CPU mirror of ``sheetTwist``."""
-    across = (-axis[1], axis[0])
-    rel = (p[0] - pivot[0], p[1] - pivot[1])
-    along = rel[0] * axis[0] + rel[1] * axis[1]
-    off = rel[0] * across[0] + rel[1] * across[1]
-    c, s = math.cos(angle), math.sin(angle)
-    return (pivot[0] + axis[0] * along + across[0] * off * c, pivot[1] + axis[1] * along + across[1] * off * c,
-            (off + half_width) * s)
