@@ -272,22 +272,60 @@ def test_retired_manager_deadline_never_reveals(two_display_manager, qtbot):
     assert [widgets.value for _unit, widgets, _vis in units] == [0.0, 0.0]
 
 
+def _pictures(manager, desktop) -> tuple[dict[int, object], dict[int, object]]:
+    """Displays that take pictures: ``desktop`` is what they show before. What each was given at once, and by a fade."""
+    from PySide6.QtGui import QImage
+
+    from rendering.quick.image_boundary import capture_qimage
+
+    at_once: dict[int, object] = {}
+    faded: dict[int, object] = {}
+    for unit in manager.displays:
+        picture = QImage(64, 36, QImage.Format.Format_RGB32)
+        picture.fill(0x406080)
+        before = capture_qimage(picture, identity=f"desktop{unit.screen_index}", source_path="desktop",
+                                device_pixel_ratio=1.5) if desktop else None
+        unit.target_size = lambda: QSize(64, 36)
+        unit.runtime.window = SimpleNamespace(bound_screen=SimpleNamespace(devicePixelRatio=lambda: 1.5))
+        unit.current_image = lambda before=before: before
+        unit.has_running_transition = lambda screen=unit.screen_index: screen in faded
+        unit.present_captured_image = lambda image, screen=unit.screen_index: at_once.__setitem__(screen, image)
+        unit.start_transition = lambda request, screen=unit.screen_index: faded.__setitem__(screen, request)
+    if desktop:
+        manager.startup_reveal.desktop_screens.update(unit.screen_index for unit in manager.displays)
+    return at_once, faded
+
+
+def test_a_reveal_that_has_begun_is_not_darkened(two_display_manager, qtbot):
+    manager, coordinator, _units, reveals, _first = two_display_manager
+    at_once, faded = _pictures(manager, True)
+    for screen in (0, 1):
+        manager.startup_reveal.display_ready(screen)
+    assert coordinator.is_started and reveals == []
+    manager.startup_reveal.go_without_a_wallpaper()
+    qtbot.waitUntil(lambda: reveals == [GENERATION], timeout=2000)
+    manager.startup_reveal.go_without_a_wallpaper()
+    assert at_once == faded == {}
+
+
 @pytest.mark.parametrize("drawn", (True, False), ids=("over the desktop", "over black"))
 def test_a_start_that_finds_no_picture_shows_its_widgets_without_one(two_display_manager, qtbot, drawn):
     manager, coordinator, units, reveals, first_frames = two_display_manager
-    manager.startup_reveal.desktop_screens.update((0, 1))
     first, second = manager.displays
-    shown: dict[int, object] = {}
-    for unit in manager.displays:
-        unit.target_size = lambda: QSize(64, 36)
-        unit.runtime.window = SimpleNamespace(bound_screen=SimpleNamespace(devicePixelRatio=lambda: 1.5))
-        unit.present_captured_image = lambda image, screen=unit.screen_index: shown.__setitem__(screen, image)
+    at_once, faded = _pictures(manager, drawn)
     known = replace(_ready(0), background_drawn=drawn)
     manager._on_quick_readiness_changed(first, known, manager._display_startup_generation)
     manager.startup_reveal.go_without_a_wallpaper()
     assert coordinator.is_started is False                              # the other display is not up yet
-    # Dark behind closed gates: the desktop is not left on show.
-    assert set(shown) == {0, 1} and all("dark" in image.source_path for image in shown.values())
+    # Dark behind closed gates: the desktop is not left on show, and goes by a fade. A change waits for that.
+    dark = {screen: request.destination_image for screen, request in faded.items()} if drawn else at_once
+    assert set(dark) == {0, 1} and all("dark" in image.source_path for image in dark.values())
+    assert (at_once if drawn else faded) == {} and manager.has_transition_work_pending() is drawn
+    assert not manager.has_presented_image()
+    faded.clear()
+    for display in manager.displays if drawn else ():
+        manager.image_batch.finalized(display, SimpleNamespace(destination_image_identity=dark[display.screen_index].identity))
+    assert not manager.has_transition_work_pending() and manager.current_images == {}
     manager._on_quick_readiness_changed(second, replace(_ready(1), background_drawn=drawn),
                                         manager._display_startup_generation)
     qtbot.waitUntil(lambda: reveals == [GENERATION], timeout=2000)

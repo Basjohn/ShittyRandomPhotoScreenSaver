@@ -317,19 +317,12 @@ def test_scene_root_loss_is_corruption_only_while_generation_admission_is_open()
 
 
 def test_display_diagnostics_are_observational_and_one_broken_display_does_not_abort_snapshot() -> None:
-    class _BrokenDisplay:
-        screen_index = 1
+    def broken():
+        raise RuntimeError("deleted DisplayScene root")
 
-        def describe_runtime_state(self):
-            raise RuntimeError("deleted DisplayScene root")
-
-    class _HealthyDisplay:
-        screen_index = 0
-
-        def describe_runtime_state(self):
-            return {"screen_index": 0, "healthy": True}
-
-    manager = SimpleNamespace(displays=(_BrokenDisplay(), _HealthyDisplay()))
+    manager = SimpleNamespace(displays=tuple(
+        SimpleNamespace(screen_index=screen, runtime=SimpleNamespace(describe_runtime_state=describe))
+        for screen, describe in ((1, broken), (0, lambda: {"screen_index": 0, "healthy": True}))))
     states = DisplayManager.describe_display_states(manager)
 
     assert len(states) == 2

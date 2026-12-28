@@ -23,6 +23,7 @@ from core.logging.logger import get_logger
 from core.settings.session_changes import ABSENT, same_ignoring_inert_leaves
 from core.settings.stored_values import changed_keys
 from engine import engine_handlers, settings_session
+from engine.displays_look import LAYOUT
 from engine.presentation_renewal import freeze_after_the_reveal, renew_presentation
 from engine.renewal_fades import LAYOUT_LOAD
 from engine.settings_live_apply import DIALOG_READ, GEOMETRY, LAYOUT_SLOTS_READ, LiveApplyPlan, classify_changes
@@ -38,11 +39,11 @@ _NOT_SHOWN = frozenset({DIALOG_READ, LAYOUT_SLOTS_READ})
 def plan_layout_load(manager: Any) -> tuple[LiveApplyPlan | None, str]:
     """``(plan, "")``, or no plan and why the load takes the full rebuild ("": the displays show this layout already).
 
-    What changed is what the requests' own writes changed: ``manager.layout_shown`` is the stored ``widgets`` root before
-    the first of them, and a section no write touched is the same object in both roots (the store shares what a write
+    What changed is what the requests' own writes changed: ``manager.look.held_widgets`` is the stored ``widgets`` root
+    before the first of them, and a section no write touched is the same object in both roots (the store shares what a write
     keeps), so nothing is copied and only a section that was written is looked into."""
 
-    shown, stored = manager.layout_shown, manager.settings_manager.peek_store_key("widgets")
+    shown, stored = manager.look.held_widgets, manager.settings_manager.peek_store_key("widgets")
     if not isinstance(shown, Mapping) or not isinstance(stored, Mapping):
         return None, "nothing says what the displays showed before it"
     changes = {}
@@ -100,7 +101,7 @@ def after_the_load(engine: Any, manager: Any) -> None:
     """The displays show the store again and the request is no longer pending (a pending one keeps what comes). What waited
     for that: the slot's picture (once the layer is fully in), a source change and a Settings request during the fade."""
 
-    manager.layout_shown = None
+    manager.look.release(LAYOUT)
     revealed = manager.layout_slots.previews.revealed
     if not manager.renewal_fades.call_after_reveal(revealed):
         revealed()

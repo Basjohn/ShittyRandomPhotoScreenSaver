@@ -341,15 +341,3 @@ def test_the_display_manager_reads_only_the_keys_it_needs_not_the_whole_section(
                        for mode in VISUALIZER_MODE_IDS}
     assert capable[disabled] is False
     assert requested is _flipped()
-
-
-def test_a_settings_double_without_the_key_falls_back_to_the_engine_snapshot():
-    from types import SimpleNamespace
-
-    from tests._display_manager_doubles import bare_display_manager
-
-    display = bare_display_manager(settings_manager=SimpleNamespace(get=lambda key, default=None: None))
-    display._widgets_config_snapshot = {"spotify_visualizer": {KEY: _flipped()}}
-    assert display.expanded_view.is_wanted() is _flipped()
-    display._widgets_config_snapshot = {}
-    assert display.expanded_view.is_wanted() is models.normalize_expanded_display_requested(False)

@@ -211,7 +211,7 @@ class ImageBatch:
             manager._on_image_displayed(screen, path)
             return "base_published"
 
-        if screen in manager.startup_reveal.desktop_screens and screen not in manager.current_images:
+        if screen in manager.startup_reveal.desktop_screens:
             request = desktop_crossfade().build_request(runtime_generation=int(manager._runtime_generation or 0),
                                                         source_image=source, destination_image=image)
             logger.info("[STARTUP_DESKTOP] Crossfade admitted screen=%s duration_ms=%s", screen, request.duration_ms)
@@ -237,6 +237,27 @@ class ImageBatch:
         self.running[screen] = str(path or "")
         self.published.add(screen)
         return "transition_started"
+
+    def fade_to(self, pictures: list[tuple[Any, PresentationImage]]) -> None:
+        """Fade each display into a picture that is no wallpaper (the dark of a start that found none), as one batch: a
+        change asked for meanwhile is refused and comes after it. A display that shows nothing has its own at once."""
+        if not pictures:
+            return
+        manager = self._manager_ref()
+        self.open({int(display.screen_index) for display, _image in pictures})
+        for display, image in pictures:
+            source = display.current_image()
+            try:
+                if source is None:
+                    display.present_captured_image(image)
+                else:
+                    display.start_transition(desktop_crossfade().build_request(
+                        runtime_generation=int(manager._runtime_generation or 0), source_image=source,
+                        destination_image=image))
+            except Exception:
+                logger.exception("[TRANSITION] The picture before stays screen=%s", display.screen_index)
+            self.published.add(int(display.screen_index))
+        self.close_if_complete()
 
     def finalized(self, display: Any, completion: Any) -> None:
         """``display``'s transition has ended: only now does its picture count as displayed."""

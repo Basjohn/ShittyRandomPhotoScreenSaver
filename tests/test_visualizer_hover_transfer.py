@@ -6,7 +6,7 @@ from PySide6.QtCore import QRect
 
 from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner, _DisplayBinding
 from rendering.quick.scene_controller import QuickSceneController
-from tests._display_manager_doubles import bare_display_manager, display_runtime_double, display_unit_double
+from tests._display_manager_doubles import admit_double, bare_display_manager, display_runtime_double, display_unit_double
 
 
 def test_hover_and_edit_share_live_identity_topology_selection():
@@ -48,7 +48,7 @@ def _manager_for_click(*, options=(True, True), moved=True, existing_edit=False)
         prepared=[], released=[])
     owner.prepare_visualizer_display_transfer = lambda unit, direction: owner.prepared.append(direction) or True
     owner.release_visualizer_display_preparation = lambda: owner.released.append(True) or True
-    manager = bare_display_manager(_retired=False, displays=[source], _quick_visualizer_unit=source,
+    manager = bare_display_manager(_retired=False, displays=[source], visualizer_on=source,
                                    _quick_custom_layout_owner=owner,
                                    layout_edit=dict(start=lambda _entry: calls.append("start") or True,
                                                     cancel=lambda: calls.append("cancel") or True))
@@ -133,17 +133,17 @@ def test_manager_projection_follows_current_owner_and_excludes_retired_units(mon
     retired.is_retired = True
     # Unit stays a local class on purpose: the test patches it in as display_manager.QuickDisplayUnit so the
     # isinstance filter admits it, and it records what each unit is told.
-    manager = bare_display_manager(displays=[source, target, retired], _quick_visualizer_unit=source,
+    manager = bare_display_manager(displays=[source, target, retired], visualizer_on=source,
                                    _quick_custom_layout_owner=SimpleNamespace(
                                        visualizer_display_transfer_options=lambda unit: resolved.append(unit) or (False, True)))
     manager.hover_edit_glyphs.refresh_arrows()
     assert published == [("source", (False, True)), ("target", (False, False))]
-    manager._quick_visualizer_unit = target
+    admit_double(manager, manager.visualizer_admission.visualizer, target)
     published.clear()
     manager.hover_edit_glyphs.refresh_arrows()
     assert published == [("source", (False, False)), ("target", (False, True))]
     assert resolved == [source, target]
-    manager._quick_visualizer_unit = retired
+    admit_double(manager, manager.visualizer_admission.visualizer, retired)
     published.clear()
     manager.hover_edit_glyphs.refresh_arrows()
     assert published == [("source", (False, False)), ("target", (False, False))]

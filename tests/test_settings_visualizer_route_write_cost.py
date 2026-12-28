@@ -571,7 +571,7 @@ def _saver(store: SettingsManager, mode: str):
     from tests._display_manager_doubles import bare_display_manager
     owner = _ClickOwner(mode)
     compute = _DeferredCompute()
-    saver = bare_display_manager(_quick_visualizer_owner=owner.double, settings_manager=store,
+    saver = bare_display_manager(visualizer=owner.double, settings_manager=store,
                                  _thread_manager=compute,
                                  _quick_custom_layout_owner=SimpleNamespace(is_direct=False, is_active=False))
     for part, name in ((saver.context_menus, "refresh_all"), (saver.visualizer_edit_frame, "refresh"),
@@ -1110,7 +1110,7 @@ def _slot_loads(tmp_path):
     asked = []
     saver = bare_display_manager(
         settings_manager=store, _runtime_generation=1, _instance_identity="slots",
-        _quick_custom_layout_owner=SimpleNamespace(is_direct=False, is_active=False, take_stored_before_write=lambda: None))
+        _quick_custom_layout_owner=SimpleNamespace(is_direct=False, is_active=False))
     saver.custom_layout_reload_requested.connect(lambda kind, *_rest: asked.append(kind))
     assert saver.layout_slots.save("1")
     route = store.get_widgets_map()["spotify_visualizer"]
@@ -1121,7 +1121,7 @@ def _slot_loads(tmp_path):
     def load(slot):
         assert saver.layout_slots.load(slot) and asked.pop() == "slot_load"
         plan, refusal = plan_layout_load(saver)
-        saver.layout_shown = None
+        saver.look.follow()
         return plan, refusal
     return store, load
 

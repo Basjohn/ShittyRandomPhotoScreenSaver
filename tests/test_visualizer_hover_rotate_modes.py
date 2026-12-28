@@ -51,7 +51,7 @@ def test_the_rotate_glyph_is_offered_exactly_for_rotation_capable_modes():
             sc = scene_controller_double(
                 set_visualizer_studio_rotate_glyphs=lambda *args, calls=calls: calls.append(args))
             owner = visualizer_owner_double(SimpleNamespace(mode_id=mode, presentation_policy=policy))
-            manager = bare_display_manager(_quick_visualizer_owner=owner)
+            manager = bare_display_manager(visualizer=owner)
             manager.visualizer_view.can_orbit = lambda o=orbit: o
             unit = display_unit_double(display_runtime_double(input_controller=ic, scene_controller=sc))
             manager.visualizer_view.admit_input(unit)
@@ -64,7 +64,7 @@ def test_an_inactive_visualizer_offers_no_rotate_glyph():
     sc = scene_controller_double(set_visualizer_studio_rotate_glyphs=lambda *args: calls.append(args))
     owner = visualizer_owner_double(SimpleNamespace(mode_id=mode, presentation_policy=SimpleNamespace(
         content_rotation_capable=True)), started=False)
-    manager = bare_display_manager(_quick_visualizer_owner=owner)
+    manager = bare_display_manager(visualizer=owner)
     manager.visualizer_view.can_orbit = lambda: False
     unit = display_unit_double(display_runtime_double(input_controller=input_controller_double(
         set_view_orbit_enabled=lambda _v: None), scene_controller=sc))

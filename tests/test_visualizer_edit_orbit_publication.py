@@ -107,8 +107,8 @@ def test_held_orbit_updates_from_gui_publication_and_audio_only_has_no_observer(
     session.add_item(clock)
     custom_owner = SimpleNamespace(is_editing=True, session=session)
     manager = bare_display_manager(
-        _quick_visualizer_owner=owner,
-        _quick_visualizer_unit=display_unit_double(display_runtime_double(scene_controller=scene)),
+        visualizer=owner,
+        visualizer_on=display_unit_double(display_runtime_double(scene_controller=scene)),
         _quick_custom_layout_owner=custom_owner,
     )
     model = CustomLayoutOverlayModel(session=session, display_identity="display:a")

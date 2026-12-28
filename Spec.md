@@ -188,10 +188,11 @@ Contract: `Docs/Contracts.md` "Guided Setup / Quick Start ownership"; product de
 
 ## A saver without a picture
 
-A start whose sources bring none (online sources alone, and no network) never leaves the desktop on show: the displays
-go dark, the widgets come, and one line low on each display says what it waits for, after 2.5 s. The first picture, from
-a later refresh or from sources changed meanwhile, comes at once, beneath widgets that stand still, and takes the line
-with it. Owners: `engine/picture_notice.py`, `StartupReveal.go_without_a_wallpaper`.
+A start whose sources bring none (online sources and no network, or folders of files that cannot be read) never leaves
+the desktop on show: the displays go dark, the widgets come, and one line low on each display says what it waits for,
+after 2.5 s. The first picture, from a later refresh or from sources changed meanwhile, comes at once, beneath widgets
+that stand still, and takes the line with it. Owners: `engine/picture_notice.py`,
+`StartupReveal.go_without_a_wallpaper`.
 
 ## Runtime Widget Themes / semantic visuals
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import QRect
 import pytest
 
+from tests._display_manager_doubles import admit_double
 from tests.test_settings_live_family_presence_l3a import (  # noqa: F401
     two_displays, frig, _assert_equals_a_fresh_start,
 )
@@ -126,17 +127,17 @@ def test_unavailable_visualizer_route_retires_locally_and_return_readmits_after_
     owner = _admit_at_start(m)
     ready = []
     m.monkeypatch.setattr(m.manager.expanded_view, "visualizer_ready", lambda: ready.append(
-        m.manager._quick_visualizer_owner.session_parked))
+        m.manager.visualizer_admission.visualizer.session_parked))
     m.rig.open()
     m.rig.manager.set("widgets.spotify_visualizer.monitor", "99")
     m.rig.manager.set("widgets.media.monitor", "99")
     _close(m.rig)
-    assert owner.is_retired and m.manager._quick_visualizer_owner is None and m.rig.stops == []
+    assert owner.is_retired and m.manager.visualizer_admission.visualizer is None and m.rig.stops == []
     m.rig.open()
     m.rig.manager.set("widgets.spotify_visualizer.monitor", "ALL")
     m.rig.manager.set("widgets.media.monitor", "ALL")
     _close(m.rig)
-    new = m.manager._quick_visualizer_owner
+    new = m.manager.visualizer_admission.visualizer
     assert new is not None and new is not owner and not new.session_parked
     assert m.rig.stops == [] and ready == [False]
 
@@ -172,18 +173,18 @@ def test_a_parked_visualizer_moved_to_another_display_is_renewed_there_with_no_r
     m = vrig
     _distinct_screens(m)
     old = _admit_at_start(m)
-    first = m.manager._quick_visualizer_unit
+    first = m.manager.visualizer_admission.display
     other = next(unit for unit in m.manager.displays if unit is not first)
     transfers = _record_transfers(m)
     m.rig.open()
     _visualizer_on(m, other.screen_index)
     _deliver()
-    assert m.manager._quick_visualizer_owner is old and old.session_parked     # held for the close, parked
+    assert m.manager.visualizer_admission.visualizer is old and old.session_parked     # held for the close, parked
     _close(m.rig)
-    new = m.manager._quick_visualizer_owner
+    new = m.manager.visualizer_admission.visualizer
     assert m.rig.stops == [] and m.reloads == [] and transfers == []
     assert old.is_retired and new is not None and new is not old and not new.session_parked
-    assert m.manager._quick_visualizer_unit is other and other.visualizer_owner is new
+    assert m.manager.visualizer_admission.display is other and other.visualizer_owner is new
     assert first.visualizer_owner is None
 
 
@@ -194,14 +195,14 @@ def test_control_the_geometry_stage_alone_moves_no_owner_the_renewal_places_it(v
     m = vrig
     _distinct_screens(m)
     owner = _admit_at_start(m)
-    first = m.manager._quick_visualizer_unit
+    first = m.manager.visualizer_admission.display
     other = next(unit for unit in m.manager.displays if unit is not first)
     transfers = _record_transfers(m, run=False)
     _visualizer_on(m, other.screen_index)
-    m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
+    m.manager.look.follow()
     m.manager.renewal.place()
-    assert transfers == [] and m.manager._quick_visualizer_owner is owner
-    assert m.manager._quick_visualizer_unit is first and first.visualizer_owner is owner
+    assert transfers == [] and m.manager.visualizer_admission.visualizer is owner
+    assert m.manager.visualizer_admission.display is first and first.visualizer_owner is owner
 
 
 def test_geometry_owner_failure_logs_stage_and_uses_existing_recovery(frig, caplog):
@@ -242,7 +243,7 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
     owner._apply_resolved_presentation(owner._resolve_current_presentation())
     owner.start(interval_s=1000.)
     unit.attach_visualizer_owner(owner)
-    m.manager._quick_visualizer_owner, m.manager._quick_visualizer_unit = owner, unit
+    admit_double(m.manager, owner, unit)
     live_displays = ArrangePage._live_displays
     m.monkeypatch.setattr(ArrangePage, "_live_displays", lambda page: live_displays(page)[:1])
     page = ArrangePage(settings)
@@ -257,7 +258,7 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
         _deliver()
         _close(m.rig)
         # The close renews the Visualizer (a fresh owner from the store, unparked); the display's runtime and window stay.
-        renewed = m.manager._quick_visualizer_owner
+        renewed = m.manager.visualizer_admission.visualizer
         assert m.rig.stops == [] and owner.is_retired and renewed is not None and renewed is not owner
         assert not renewed.is_retired and "settings_session" not in renewed.park_reasons
         assert (unit.runtime, unit.runtime.window) == identities
@@ -277,12 +278,12 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
             fresh.retire()
     finally:
         page.deleteLater()
-        for held in {owner, m.manager._quick_visualizer_owner} - {None}:
+        for held in {owner, m.manager.visualizer_admission.visualizer} - {None}:
             if not held.is_retired:
                 held.retire()
             if unit.visualizer_owner is held:
                 unit.detach_visualizer_owner(held)
-        m.manager._quick_visualizer_owner = m.manager._quick_visualizer_unit = None
+        admit_double(m.manager)
 
 
 @pytest.mark.parametrize("key,previous,current", [

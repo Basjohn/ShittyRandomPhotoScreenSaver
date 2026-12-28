@@ -149,7 +149,8 @@ No hash sees a late picture. Smoothness is measured in the running program, and 
 thread, uploads, synchronisation, threads or scheduling. Cost is measured only when a gain or a loss is claimed.
 
 **Smoothness.** `tools/visualizer_live_check.py --mode MODE --preset N --seconds 30 --load none` runs the hidden saver
-on recorded music, on Display 1, never on Display 0; 30 s or less for a check, 90 s for a mode's acceptance.
+on recorded music, on Display 1 (off: [invisible on Display 0](Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps));
+30 s or less for a check, 90 s for a mode's acceptance.
 - It gives the frame time (median, p90), late frames and gaps; `core_work` is what the core did (passes, draws, copies),
   which needs no quiet machine.
 - `tools/frame_trace_report.py` splits a stall by its kind: waiting for the interpreter's lock (`stall kind=gil`) or in

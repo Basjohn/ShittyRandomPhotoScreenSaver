@@ -20,6 +20,7 @@ from core.settings.fullscreen_overlays import (
     DISPLAY_STYLE_DEFAULT,
     DISPLAY_STYLE_HIDE_BORDERS,
 )
+from tests._display_manager_doubles import admit_double
 
 pytestmark = pytest.mark.qt
 MODE = "extruded_bubble"
@@ -193,13 +194,13 @@ def test_the_display_managers_route_hands_the_stored_style_to_the_owner(tmp_path
     owner = visualizer_owner_double(None, set_expanded_display_style=lambda style: received.append(style) or True)
     settings = SettingsManager(organization="TestOrg", application=f"TestApp_{uuid.uuid4().hex}",
                                storage_base_dir=tmp_path)
-    manager = bare_display_manager(settings_manager=settings, _quick_visualizer_owner=owner)
+    manager = bare_display_manager(settings_manager=settings, visualizer=owner)
     settings.set(FULLSCREEN_OVERLAYS_KEY, {**canonical_fullscreen_overlays(), "display_style": "hide_borders"})
     assert manager.expanded_overlays.apply_display_style() is True
     settings.set(FULLSCREEN_OVERLAYS_KEY, {**canonical_fullscreen_overlays(), "display_style": "nonsense"})
     manager.expanded_overlays.apply_display_style()
     assert received == ["hide_borders", canonical_fullscreen_overlays()["display_style"]]
-    manager._quick_visualizer_owner = None
+    admit_double(manager)
     assert manager.expanded_overlays.apply_display_style() is False
 
 

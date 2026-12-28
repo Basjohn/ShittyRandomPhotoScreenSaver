@@ -378,7 +378,7 @@ def test_owner_save_live_promotion_and_fresh_reddit_generation_preserves_painted
         owner = QuickCustomLayoutOwner(
             settings_manager=settings, participants_provider=lambda: (unit,),
             visualizer_provider=lambda: (None, None), reload_request=reloads.append,
-            live_config_commit=lambda _widgets: None,
+            live_config_commit=lambda: None,
         )
         owners.append(owner)
         assert owner.start()
@@ -458,7 +458,7 @@ def test_owner_save_live_promotion_and_fresh_reddit_generation_preserves_painted
             participants_provider=lambda: (fresh_unit,),
             visualizer_provider=lambda: (None, None),
             reload_request=reloads.append,
-            live_config_commit=lambda _widgets: None,
+            live_config_commit=lambda: None,
         )
         owners.append(fresh_owner)
         assert fresh_owner.start()

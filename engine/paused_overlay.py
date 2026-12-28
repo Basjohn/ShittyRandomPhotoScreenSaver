@@ -179,7 +179,7 @@ class PausedOverlay:
         session has brought a frame, so it never leaves an old, frozen picture behind; after ``RESUME_LIFT_DEADLINE_MS``
         it lifts all the same. False when no renewal is waiting (no Visualizer, the Settings session's warm park, dark
         displays): the fade runs at once."""
-        wait = getattr(manager._quick_visualizer_owner, "call_when_renewed", None)
+        wait = getattr(manager.visualizer_admission.visualizer, "call_when_renewed", None)
         if not callable(wait):
             return False
         serial, overlay_ref = self._lift_wait, weakref.ref(self)
@@ -318,8 +318,8 @@ class PausedOverlay:
     def _fully_shown_manager(self) -> Any | None:
         """The live manager while PAUSED is fully in on lit displays: the only time the moves run."""
         manager = self._shown_manager()
-        shown = manager is not None and manager.pause.power_on and manager.pause.state.paused and self.opacity >= 1.0
-        return manager if shown else None
+        state = None if manager is None else manager.pause.state
+        return manager if state is not None and state.display_power_on and state.paused and self.opacity >= 1.0 else None
 
     def sync_move(self) -> None:
         """The burn-in moves (decision 16) follow the overlay, the display power, their setting and Float. Fully in on lit
@@ -332,7 +332,7 @@ class PausedOverlay:
         if manager is None:
             self._disarm_move()
             dark = self._manager_ref()
-            if self._move is not None and dark is not None and not dark.pause.power_on:
+            if self._move is not None and dark is not None and not dark.pause.state.display_power_on:
                 self._cancel_move()
                 self._set_spot(self._spot, 1.0)
         elif self._move is not None:

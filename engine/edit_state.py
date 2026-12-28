@@ -60,13 +60,13 @@ def edit_open_on(manager: Any, unit: Any) -> bool:
 def edit_holds_visualizer(manager: Any) -> bool:
     """The open Edit works on the Visualizer's ordinary card: never Fullscreen Edit, which works on the overlays, nor an
     Edit beside the expanded view, whose session leaves the view's display out."""
-    return not fullscreen_edit_open(manager) and edit_open_on(manager, getattr(manager, "_quick_visualizer_unit", None))
+    return not fullscreen_edit_open(manager) and edit_open_on(manager, manager.visualizer_admission.display)
 
 
 # The Visualizer under it ----------------------------------------------------------------------------------------------
 def keep_visualizer_awake_for_edit(manager: Any) -> None:
     """An open Edit, or a direct gesture's session, works on a running Visualizer, whatever plays
     (``VisualizerPark.keep_awake``)."""
-    owner = manager._quick_visualizer_owner
+    owner = manager.visualizer_admission.visualizer
     if owner is not None and not owner.is_retired:
         owner.keep_awake("edit", manager._quick_custom_layout_owner.is_active)

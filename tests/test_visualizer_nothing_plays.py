@@ -390,7 +390,7 @@ def test_a_flight_key_released_in_a_mode_without_flight_no_longer_keeps_it_awake
     kept = {}
     controller = SimpleNamespace(mode_id="framed", presentation_state=None)
     owner = SimpleNamespace(is_retired=False, controller=controller, keep_awake=kept.__setitem__)
-    manager = bare_display_manager(_quick_visualizer_owner=owner)
+    manager = bare_display_manager(visualizer=owner)
     view = manager.visualizer_view
     monkeypatch.setattr(visualizer_view, "spec_for_mode", lambda mode: object() if mode == "framed" else None)
     monkeypatch.setattr(view_orbit, "set_framed_flight_rates", lambda *_args: None)

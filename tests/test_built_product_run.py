@@ -125,6 +125,13 @@ def test_the_operators_display_is_refused(capsys):
     assert "REFUSED" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("monitors, used", ((2, 1), (1, 0)))
+def test_display_0_stands_in_only_while_the_named_one_is_off(monkeypatch, monitors, used):
+    asked = SimpleNamespace(GetSystemMetrics=lambda metric: monitors if metric == 80 else 0)
+    monkeypatch.setattr(run.ctypes, "windll", SimpleNamespace(user32=asked))
+    assert run.one_that_is_on(1) == used
+
+
 def test_no_posted_key_can_reach_sound_or_the_screen_capture():
     media_volume_and_capture = {0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0xDC, *range(0xAD, 0xB8)}
     assert not media_volume_and_capture & set(run.KEYS.values())

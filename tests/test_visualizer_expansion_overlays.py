@@ -42,6 +42,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtQuick import QQuickItem
+from tests._display_manager_doubles import admit_double
 
 WIDTH, HEIGHT = 1280, 720
 CHROME = {"border_width": 4.0, "corner_radius": 8.0, "content_inset": 0.0,
@@ -1333,7 +1334,7 @@ def _manager_route(unit, *, menu=False, admission=True):
     calls = []
     unit.runtime = SimpleNamespace(input_controller=SimpleNamespace(input_state=SimpleNamespace(
         admission_open=admission, context_menu_active=menu)))
-    manager = bare_display_manager(_quick_visualizer_unit=unit, media_routes=dict(press=lambda source, key: (
+    manager = bare_display_manager(visualizer_on=unit, media_routes=dict(press=lambda source, key: (
         calls.append((source, key)) or True)))
     return (lambda target, key: manager.expanded_overlays.press_media_control(target, key)), calls
 
@@ -1370,15 +1371,15 @@ def test_the_display_manager_sends_a_seek_to_the_one_media_seek_owner():
         return made
 
     expanded, other, third = unit(False), unit(True), unit(True)
-    host = bare_display_manager(_quick_visualizer_unit=expanded, displays=[other, expanded, third])
+    host = bare_display_manager(visualizer_on=expanded, displays=[other, expanded, third])
     route = host.expanded_overlays.seek
     assert route(expanded, 0.4) is True
     assert expanded.calls == [0.4] and other.calls == [0.4] and third.calls == []
     assert route(other, 0.4) is False
     for blocked in (unit(True, menu=True), unit(True, admission=False)):
-        host._quick_visualizer_unit = blocked
+        admit_double(host, host.visualizer_admission.visualizer, blocked)
         assert route(blocked, 0.5) is False and blocked.calls == []
-    host._quick_visualizer_unit = expanded
+    admit_double(host, host.visualizer_admission.visualizer, expanded)
     expanded.is_retired = True
     assert route(expanded, 0.5) is False
 

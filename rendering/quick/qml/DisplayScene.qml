@@ -594,6 +594,15 @@ Item {
             }
         }
 
+        // In this layer, so that it moves with the pixel shift: it may stand for hours on a dark display.
+        PictureNotice {
+            anchors.fill: parent
+            z: 28
+            text: displayScene.visualizerCardIsTheDisplay ? "" : displayScene.pictureNotice
+            look: displayScene.layoutSlotPreviewModel ? displayScene.layoutSlotPreviewModel.look : ({})
+            surfaceBackdrop: displayScene.contextMenuSurfaceBackdrop
+        }
+
         // One existing-host foreground admission lane for the optional OSD.
         // These are inert Item containers when the OSD is disabled. Keeping
         // them in pixelShiftLayer preserves identical display coordinates and
@@ -614,14 +623,6 @@ Item {
             clip: false
             z: 30
         }
-    }
-
-    PictureNotice {
-        anchors.fill: parent
-        z: 28
-        text: displayScene.pictureNotice
-        look: displayScene.layoutSlotPreviewModel ? displayScene.layoutSlotPreviewModel.look : ({})
-        surfaceBackdrop: displayScene.contextMenuSurfaceBackdrop
     }
 
     CustomLayoutOverlay {

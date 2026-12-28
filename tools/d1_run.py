@@ -230,9 +230,10 @@ def enumerate_displays() -> list[Display]:
 def hidden_fallback_display(displays: list[Display], index: int, *, hidden: bool) -> int | None:
     """The display a ``--hidden`` run uses when ``index`` is absent: the primary one, or None (no fallback).
 
-    Operator, 12 Dec: while Display 1 is off, hidden runs go on Display 0. Every window of a hidden run stays invisible
-    (the hidden guard kills the run if one could show a pixel), so the primary display shows nothing. A visible run
-    never falls back."""
+    Operator, 12 and 28 Dec: while Display 1 is off, hidden runs go on Display 0. Every window of a hidden run stays
+    invisible (the hidden guard kills the run if one could show a pixel) and refuses the focus
+    (``visualizer_live_check.install_invisible_windows``), so nobody at the primary display notices. A visible run never
+    falls back."""
     if not hidden or any(display.index == index for display in displays):
         return None
     return next((display.index for display in displays if display.primary), None)
@@ -1259,7 +1260,7 @@ class D1Driver:
 
     def _visualizer_facts(self) -> dict:
         manager = getattr(self._engine, "display_manager", None)
-        owner = getattr(manager, "_quick_visualizer_owner", None)
+        owner = None if manager is None else manager.visualizer_admission.visualizer
         facts = {"mode": None, "expanded_requested": None, "covered_screen": None}
         with contextlib.suppress(Exception):
             facts["mode"] = str(owner.controller.mode_id)

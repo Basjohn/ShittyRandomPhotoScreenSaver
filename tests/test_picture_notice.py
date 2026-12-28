@@ -9,7 +9,7 @@ from PySide6.QtCore import QElapsedTimer
 from PySide6.QtQuick import QQuickItem
 
 from engine import engine_rss
-from engine.picture_notice import NONE_FETCHED, NONE_LEFT, WAITING, PictureNotice
+from engine.picture_notice import FAILED, NONE_FETCHED, NONE_LEFT, NONE_READ, WAITING, PictureNotice
 from sources.rss.coordinator import RSSState
 
 WIDTH, HEIGHT = 960, 540
@@ -48,6 +48,14 @@ def test_every_display_says_what_is_the_case(state, pictures, words):
     assert manager.said == {0: words, 1: words}
     manager.picture_notice.say("")
     assert manager.said == {0: "", 1: ""}
+
+
+def test_with_folders_alone_the_line_does_not_speak_of_online_sources():
+    manager = _Manager()
+    engine = _engine(manager)
+    engine.rss_coordinator, engine._rss_startup_image_pending = None, lambda: False
+    manager.picture_notice.say_why(engine)
+    assert manager.said == {0: NONE_READ, 1: NONE_READ}
 
 
 def test_a_run_that_has_shown_a_picture_says_nothing_later():
@@ -124,6 +132,44 @@ def test_the_first_pictures_of_a_later_refresh_are_shown_at_once(online):
     assert online.asked == ["rss_startup_completion"]
 
 
+def test_new_sources_leave_a_run_that_shows_a_picture_alone(online):
+    online.engine.display_manager.has_presented_image = lambda: True
+    engine_rss.show_first_picture(online.engine, online.engine.rss_coordinator, online.queue)
+    assert online.asked == []
+
+
+def test_a_load_that_failed_says_so_and_only_for_displays_without_a_picture():
+    manager, dark = _Manager(), []
+    manager.startup_reveal = SimpleNamespace(go_without_a_wallpaper=lambda: dark.append(True))
+    fading = [True]
+    manager.has_transition_work_pending = lambda: fading[0]
+    engine = _engine(manager, state=RSSState.LOADED, pictures=5)
+    engine._loading_in_progress = False
+    manager.picture_notice.nothing_came(engine)                 # a picture is fading in
+    assert manager.said == {0: "", 1: ""} and dark == []
+    fading[0] = False
+    manager.picture_notice.nothing_came(engine)
+    assert manager.said == {0: FAILED, 1: FAILED} and dark == [True]
+    manager.picture_notice.say(NONE_LEFT)                       # what the empty queue said is the better reason
+    manager.picture_notice.nothing_came(engine)
+    assert manager.said == {0: NONE_LEFT, 1: NONE_LEFT}
+
+
+def test_a_display_that_comes_while_the_others_wait_says_it_too():
+    from unittest.mock import MagicMock
+
+    from engine.displays_look import DisplaysLook
+
+    manager = _Manager()
+    for name in ("paused_overlay", "pause", "layout_edit", "_quick_window_policy"):
+        setattr(manager, name, MagicMock())
+    manager.settings_manager = None
+    manager.picture_notice.say(WAITING)
+    late = SimpleNamespace(screen_index=2, runtime=MagicMock())
+    DisplaysLook(manager)._apply_hud(late)
+    late.runtime.scene_controller.set_picture_notice.assert_called_once_with(WAITING)
+
+
 # ------------------------------------------------------------------------------------------------------------ the scene
 
 @pytest.fixture
@@ -179,3 +225,23 @@ def test_a_picture_that_is_a_moment_away_brings_no_words(display):
     while clock.elapsed() < 700:
         display.render()
         assert notice.property("presence") == 0.0
+
+
+@pytest.mark.qt
+def test_the_line_moves_with_the_pixel_shift_and_leaves_a_visualizer_that_is_the_display_alone(display):
+    """It may stand for hours on a dark display."""
+    root = display.scene._scene_root
+    notice = root.findChild(QQuickItem, "pictureNotice")
+    notice.setProperty("waitMs", 0)
+    display.scene.set_picture_notice(WAITING)
+    _run(display, notice, lambda value: value >= 1.0)
+    card = notice.findChild(QQuickItem, "pictureNoticeCard")
+    before = card.mapToScene(card.boundingRect().topLeft())
+    root.setProperty("pixelShiftX", 3.0)
+    root.setProperty("pixelShiftY", -2.0)
+    moved = card.mapToScene(card.boundingRect().topLeft()) - before
+    assert (moved.x(), moved.y()) == (3.0, -2.0)
+    root.setProperty("visualizerCardIsTheDisplay", True)
+    _run(display, notice, lambda value: value <= 0.0)
+    root.setProperty("visualizerCardIsTheDisplay", False)
+    _run(display, notice, lambda value: value >= 1.0)
