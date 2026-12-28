@@ -5,6 +5,7 @@
 #include "../src/sound/true_peak.h"
 #include "numbers.h"
 #include "player.h"
+#include "pretended.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -316,6 +317,65 @@ TEST(alone_with_a_device_a_loud_song_keeps_its_own_numbers_and_with_the_smallest
     within(played(song, true, format, wish(room)), "the balance");
     within(played(song, true, format, [](Player &player) { player.volume(0.9999); }), "the volume");
     within(played(song, true, other, nothing), "another rate");
+}
+
+// What is mixed ahead for a device of our own must not be heard on one that others use, not for its first moment either, nor at
+// a volume that is not full; and the other way round the song must be its own from its first frame on.
+TEST(a_song_that_waits_is_mixed_anew_when_its_device_becomes_ours_or_does_not)
+{
+    const Sound song = corners(2);
+    const Numbers own = numbersOf(song);
+    const auto computer = [] {
+        auto all = std::make_shared<World>();
+        all->units["a"].name = "Headphones";
+        all->standard = "a";
+        return all;
+    };
+    struct Way {
+        const char *what;
+        Answer alone;       // what the device says to that wish
+        bool first, second; // the wish while it waits, and the last one
+        double volume;
+        bool isOwn;
+    };
+    const Way ways[] = { { "another program has it", Answer::Busy, true, false, 1.0, false },
+                         { "the user wants it shared after all", Answer::Done, true, false, 1.0, false },
+                         { "the volume is lowered", Answer::Done, true, true, 0.9999, false },
+                         { "the user wants it alone after all", Answer::Done, false, true, 1.0, true } };
+    for (const Way &way : ways)
+        for (const bool begins : { true, false }) { // the song has not begun yet, or it stands and its device was let go
+            const Case at(std::string(way.what) + (begins ? "" : ", later"));
+            if (!begins && way.alone != Answer::Done)
+                continue;
+            DevicePlayer player(computer());
+            Unit &unit = player.unit("a");
+            unit.alone = way.alone;
+            player.to("", way.first);
+            player.track(makeWav(song), 1);
+            if (!begins || way.alone != Answer::Done)
+                player.send(Kind::Play);
+            player.run(20);
+            if (!begins) {
+                player.send(Kind::Pause);
+                player.run(400);
+            }
+            CHECK(!player.state().open);
+            const Segment from = begins ? Segment {} : player.state().where(player.state().clock.until);
+            player.to("", way.second);
+            player.volume(way.volume);
+            player.send(Kind::Play);
+            player.run(40);
+            const State state = player.state();
+            CHECK(state.phase == State::Phase::Playing && state.output.alone == way.second && state.pure == way.isOwn);
+            // Not the fade that every song has which goes on in its middle.
+            const int64_t skipped = begins ? 0 : kSecond * 3 / 100;
+            const Numbers got = heardFrom(unit), heard(got.begin() + skipped * 2, got.begin() + kSecond / 4 * 2);
+            if (way.isOwn)
+                CHECK(std::equal(heard.begin(), heard.end(), own.begin() + (from.frame + skipped) * 2));
+            else if (const double height = heightOf(heard, 2); !(height > 0.9 && height <= kReads))
+                fail("between two samples", 0, shown(decibels(height), 4) + " dB beyond full scale");
+            player.clean();
+        }
 }
 
 TEST(what_is_changed_while_a_loud_song_plays_alone_with_a_device_does_not_click)

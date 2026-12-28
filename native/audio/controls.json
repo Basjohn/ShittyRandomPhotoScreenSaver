@@ -2998,8 +2998,8 @@
   {
     "name": "mixer: a far future is not",
     "file": "src/engine/mixer.cpp",
-    "code": "    else if (finish_->change(cues_, treatment_))\n        again();",
-    "without": "    else if (finish_->change(cues_, treatment_) || live_)\n        again();",
+    "code": "    } else if (finish_->change(cues_, treatment_)) {\n",
+    "without": "    } else if (finish_->change(cues_, treatment_) || live_) {\n",
     "test": "naming_the_next_track_changes_no_number_of_this_one"
   },
   {
@@ -5244,16 +5244,16 @@
   },
   {
     "name": "exact: only on a device that is ours alone",
-    "file": "src/engine/engine.cpp",
-    "code": "output_.state().alone && render_.full()",
+    "file": "src/engine/engine.h",
+    "code": "output_.alone() && render_.full()",
     "without": "render_.full()",
     "test": "alone_with_a_device_a_loud_song_keeps_its_own_numbers_and_with_the_smallest_change_it_does_not_pass_full_scale"
   },
   {
     "name": "exact: only with the volume at full",
-    "file": "src/engine/engine.cpp",
-    "code": "output_.state().alone && render_.full()",
-    "without": "output_.state().alone",
+    "file": "src/engine/engine.h",
+    "code": "output_.alone() && render_.full()",
+    "without": "output_.alone()",
     "test": "alone_with_a_device_a_loud_song_keeps_its_own_numbers_and_with_the_smallest_change_it_does_not_pass_full_scale"
   },
   {
@@ -5283,5 +5283,26 @@
     "code": "constexpr double kLoudest = Loudness::kHighest;",
     "without": "constexpr double kLoudest = 4.0 * Loudness::kHighest;",
     "test": "aac_what_would_be_far_too_loud_is_damaged"
+  },
+  {
+    "name": "exact: a song that waits for another device is mixed anew",
+    "file": "src/engine/engine.cpp",
+    "code": "(exact() != through_.exact || (",
+    "without": "(false || (",
+    "test": "a_song_that_waits_is_mixed_anew_when_its_device_becomes_ours_or_does_not"
+  },
+  {
+    "name": "exact: it is the device that is there",
+    "file": "src/device/device_output.h",
+    "code": "return stream_ ? setup_.alone : route_.alone;",
+    "without": "return stream_ ? setup_.alone : false;",
+    "test": "a_song_that_waits_is_mixed_anew_when_its_device_becomes_ours_or_does_not"
+  },
+  {
+    "name": "mixer: a beginning that is made anew is not heard meanwhile",
+    "file": "src/engine/mixer.cpp",
+    "code": "finish_ && next_ && next_->take.number == taken_ && !isHeard();",
+    "without": "finish_ && next_ && next_->take.number != taken_ && !isHeard();",
+    "test": "a_song_whose_sound_is_changed_in_the_moment_it_begins_does_not_begin_twice"
   }
 ]

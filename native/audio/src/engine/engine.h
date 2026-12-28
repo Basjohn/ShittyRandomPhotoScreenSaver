@@ -151,6 +151,7 @@ private:
     Want wish() const;
     bool follow();
     bool fits(const Format &stream) const;
+    bool exact() { return output_.alone() && render_.full(); } // as Treatment says
     int64_t place();
     void openOutput();
     Reason share(bool on);
