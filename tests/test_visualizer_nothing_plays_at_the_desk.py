@@ -39,7 +39,7 @@ class _Desk:
         self.manager = bare_display_manager(
             _retired=False, displays=[self.unit], settings_manager=self.settings, _quick_visualizer_unit=self.unit,
             _quick_visualizer_owner=self.owner, _widgets_config_snapshot={}, _runtime_generation=runtime.runtime_generation,
-            _set_quick_authored_layout_enabled=lambda _enabled, **_kw: None)
+            layout_edit=dict(rest_authored_layout=lambda: None, resume_authored_layout=lambda: None))
         self.edit = self.manager._quick_custom_layout_owner = QuickCustomLayoutOwner(
             settings_manager=self.settings, participants_provider=lambda: (self.unit,),
             visualizer_provider=lambda: (self.owner, self.unit), reload_request=lambda _reason: None,
@@ -108,7 +108,7 @@ def test_a_drag_that_rests_keeps_it_awake_until_it_is_let_go_and_is_saved(desk):
     at.touch("finish")
     assert not at.edit.is_active and at.layout()[0] not in (None, before)
     _stands_still(at.rig, at.owner)
-    assert at.manager._start_quick_custom_layout_session(at.unit) and at.edit.is_editing      # Edit opens as ever
+    assert at.manager.layout_edit.start(at.unit) and at.edit.is_editing      # Edit opens as ever
 
 
 @pytest.mark.parametrize("ends", (PARK_REASON_PAUSED, PARK_REASON_DISPLAY_POWER, PARK_REASON_SETTINGS_SESSION))
@@ -206,12 +206,12 @@ def test_a_held_camera_key_keeps_it_awake_only_until_somebody_clears_it(desk, ro
 def test_save_and_cancel_asked_while_it_wakes_close_edit_once_it_runs(desk, ending):
     at = desk()
     _fall_silent(at.rig, at.owner)
-    assert at.manager._start_quick_custom_layout_session(at.unit)
+    assert at.manager.layout_edit.start(at.unit)
     item = next(iter(at.edit.session.items()))
     item.set_geometry(item.current_global_rect.translated(25, 15))
     at.edit.session.notify_item_changed(item)
     assert at.edit.unsaved_changes and at.owner.returning
-    assert (at.manager._save_quick_custom_layout if ending == "save" else at.manager.cancel_custom_layout_session)()
+    assert (at.manager.layout_edit.save if ending == "save" else at.manager.layout_edit.cancel)()
     at.until(lambda: not at.edit.is_active)
     assert (at.layout()[0] is not None) is (ending == "save")
     _stands_still(at.rig, at.owner)
@@ -220,8 +220,8 @@ def test_save_and_cancel_asked_while_it_wakes_close_edit_once_it_runs(desk, endi
 def test_a_cancel_is_never_lost_to_what_parks_it_meanwhile(desk):
     at = desk()
     _fall_silent(at.rig, at.owner)
-    assert at.manager._start_quick_custom_layout_session(at.unit)
-    assert at.manager.cancel_custom_layout_session()
+    assert at.manager.layout_edit.start(at.unit)
+    assert at.manager.layout_edit.cancel()
     at.owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True)
     assert not at.edit.is_active
 
@@ -236,7 +236,7 @@ def test_a_layout_loaded_over_an_edit_on_a_waking_card_closes_it_at_once(desk, m
     at.manager._layout_slot_previews = SimpleNamespace(loaded=lambda *_args: None)
     _fall_silent(at.rig, at.owner)
     place = at.owner.host.visualizer_item.presentation.outer_rect
-    assert at.manager._start_quick_custom_layout_session(at.unit)
+    assert at.manager.layout_edit.start(at.unit)
     item = next(iter(at.edit.session.items()))
     item.set_geometry(item.current_global_rect.translated(25, 15))
     at.edit.session.notify_item_changed(item)
@@ -259,8 +259,8 @@ def test_a_paused_card_that_shows_its_one_frame_takes_nothing_to_do_later(desk):
 def test_a_glyph_that_comes_to_nothing_on_a_waking_card_leaves_no_edit_open(desk, monkeypatch):
     at = desk()
     _fall_silent(at.rig, at.owner)
-    monkeypatch.setattr(at.manager, "_start_quick_custom_layout_session", lambda unit: (
-        DisplayManager._start_quick_custom_layout_session(at.manager, unit), at.edit._bindings.clear())[0])
+    start = at.manager.layout_edit.start
+    monkeypatch.setattr(at.manager.layout_edit, "start", lambda unit: (start(unit), at.edit._bindings.clear())[0])
     assert not at.glyph("close")                                         # its card is not on this display any more
     at.until(lambda: not at.edit.is_active)
 

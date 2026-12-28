@@ -463,7 +463,7 @@ def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
                 session.target or "<generic>")
     h._record_diagnostic_stage("settings_session_open_begin", generation=dialog_generation)
     try:
-        if manager.cancel_custom_layout_session():
+        if manager.layout_edit.cancel():
             logger.info("Settings requested during active CUSTOM edit session; cancelled session before opening")
     except Exception:
         logger.debug("Failed to cancel CUSTOM edit session before settings", exc_info=True)

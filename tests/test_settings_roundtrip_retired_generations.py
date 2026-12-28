@@ -78,8 +78,10 @@ def _cyclic_display_manager_class():
 
         # The Settings handler calls these on the live manager; missing, each raised an AttributeError the handler
         # logs with exc_info, and a DEBUG-level log capture kept that traceback (and this generation) alive (1D.15).
-        def cancel_custom_layout_session(self) -> bool:
-            return False
+        class layout_edit:
+            @staticmethod
+            def cancel() -> bool:
+                return False
 
         def wake_media_runtime(self) -> int:
             return 0

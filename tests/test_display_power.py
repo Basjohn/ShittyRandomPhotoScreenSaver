@@ -405,7 +405,7 @@ def test_the_settings_session_park_is_warm_released_and_resumed_fenced_and_rebas
 
 
 def _idle_layout_owner():
-    """A real ``QuickCustomLayoutOwner`` with no session open (the edge's Edit close, ``_close_edit_for_pause``, finds
+    """A real ``QuickCustomLayoutOwner`` with no session open (the edge's Edit close, ``LayoutEdit.close_for``, finds
     nothing to cancel; its own behaviour is ``test_qtquick_custom_layout_owner.py``'s)."""
     from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
 

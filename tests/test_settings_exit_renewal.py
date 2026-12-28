@@ -987,12 +987,12 @@ def test_edit_entered_during_the_reveal_leaves_no_lane_hidden(frig):
     hold, length = _held_reveal(m)
     _visit(m)
     _step(m, hold + length // 2)
-    assert m.manager._start_quick_custom_layout_session(m.manager.displays[0])
+    assert m.manager.layout_edit.start(m.manager.displays[0])
     try:
         _finish_the_reveal(m, hold, length)
         _settled(m)
     finally:
-        m.manager.cancel_custom_layout_session()
+        m.manager.layout_edit.cancel()
     assert not m.manager._quick_custom_layout_owner.is_active
     _settled(m)
 

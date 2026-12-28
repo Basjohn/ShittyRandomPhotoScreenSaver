@@ -908,7 +908,7 @@ class SettingsSessionDriver:
             displays = list(manager.displays)
             if not displays:
                 raise RuntimeError("no display for runtime Edit")
-            action["started"] = bool(manager._start_quick_custom_layout_session(displays[0]))
+            action["started"] = bool(manager.layout_edit.start(displays[0]))
             owner = manager._quick_custom_layout_owner
             action["owner"] = _ident(owner)
             action["active_before_request"] = bool(owner is not None and owner.is_active)

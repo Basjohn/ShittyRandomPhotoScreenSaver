@@ -329,11 +329,11 @@ def test_edit_waits_for_the_new_layer(lrig):
     _press(m, "2")
     m.rig.drain()
     unit = m.manager.displays[0]
-    assert m.manager._start_quick_custom_layout_session(unit) is False
+    assert m.manager.layout_edit.start(unit) is False
     _fade_out(m)
     _reveal(m)
-    assert m.manager._start_quick_custom_layout_session(unit) is True
-    assert m.manager.cancel_custom_layout_session() is True
+    assert m.manager.layout_edit.start(unit) is True
+    assert m.manager.layout_edit.cancel() is True
 
 
 def test_a_direct_gesture_waits_for_the_new_layer(lrig, monkeypatch):
@@ -341,12 +341,12 @@ def test_a_direct_gesture_waits_for_the_new_layer(lrig, monkeypatch):
     begun: list = []
     monkeypatch.setattr(type(m.manager._quick_custom_layout_owner), "begin_direct_visualizer_gesture",
                         lambda self: begun.append(1) or False)
-    m.manager._begin_quick_visualizer_gesture()
+    m.manager.layout_edit.begin_gesture()
     assert begun == [1]                                  # control: with no load it gets as far as the owner
     _stepped(m)
     _press(m, "2")
     m.rig.drain()
-    assert m.manager._begin_quick_visualizer_gesture() is False and begun == [1]
+    assert m.manager.layout_edit.begin_gesture() is False and begun == [1]
 
 
 def test_a_load_in_the_hold_after_a_settings_close_takes_paused_away(lrig):
@@ -394,7 +394,7 @@ def test_a_layout_without_display_bindings_gets_a_fresh_starts(lrig, monkeypatch
 
 def test_a_load_from_an_open_edit_ends_it_and_leaves_none_of_it(lrig):
     m = lrig
-    assert m.manager._start_quick_custom_layout_session(m.manager.displays[0]) is True
+    assert m.manager.layout_edit.start(m.manager.displays[0]) is True
     _load(m, "2")
     assert not m.manager._quick_custom_layout_owner.is_active
     _assert_a_fresh_starts_layout(m)
@@ -533,7 +533,7 @@ def test_a_settings_request_kept_for_a_load_ends_with_the_engines_generation(lri
 def test_edits_reset_takes_the_same_route(lrig):
     m = lrig
     _load(m, "3")
-    assert m.manager._start_quick_custom_layout_session(m.manager.displays[0]) is True
+    assert m.manager.layout_edit.start(m.manager.displays[0]) is True
     assert m.manager._quick_custom_layout_owner.reset_to_authored() is True
     assert m.reloads[-1] == "reset_authored"
     m.rig.drain()
@@ -544,7 +544,7 @@ def test_edits_reset_takes_the_same_route(lrig):
 def test_an_edit_save_that_edit_cannot_hand_over_takes_the_same_route(lrig, monkeypatch):
     m = lrig
     owner = m.manager._quick_custom_layout_owner
-    assert m.manager._start_quick_custom_layout_session(m.manager.displays[0]) is True
+    assert m.manager.layout_edit.start(m.manager.displays[0]) is True
     monkeypatch.setattr(owner, "_live_commit_topology_reason", lambda: "family_presence_changed")
     assert owner.save() is True and m.reloads[-1] == "save_continue"
     assert m.manager.layout_shown is not None

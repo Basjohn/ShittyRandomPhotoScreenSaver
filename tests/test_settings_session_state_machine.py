@@ -144,7 +144,7 @@ class _Rig:
 
         manager = SimpleNamespace(
             displays=[], _runtime_generation=4,
-            cancel_custom_layout_session=lambda: False, wake_media_runtime=lambda: None,
+            layout_edit=SimpleNamespace(cancel=lambda: False), wake_media_runtime=lambda: None,
             apply_pause_state=paused_edges(
                 lambda on: rig.park.append(bool(on)) or rig.stages.append(("park", bool(on))) or True),
             # R-279: the display windows' band edge (out of the topmost band while the session's windows are held).

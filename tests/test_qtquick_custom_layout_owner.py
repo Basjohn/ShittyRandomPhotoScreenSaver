@@ -191,7 +191,7 @@ def test_first_edit_entry_preserves_visible_visualizer_origin(qt_app):
         visualizer.start(interval_s=10.)
         before = unit.runtime.scene_controller.visualizer_item.presentation.outer_rect
         assert before[:2] == authored_origin
-        assert manager._start_quick_custom_layout_session()
+        assert manager.layout_edit.start()
         after = unit.runtime.scene_controller.visualizer_item.presentation.outer_rect
         assert after == before
         entry = next(item for item in layout.session.items() if item.model_identity == "spotify_visualizer")
@@ -922,7 +922,7 @@ def test_a_pause_or_the_displays_going_off_cancel_edit_before_the_park_and_refus
     owner = manager._quick_custom_layout_owner
     events: list[str] = []
     if pre_fix == "no_close":
-        monkeypatch.setattr(DisplayManager, "_close_edit_for_pause", lambda self, what: None)
+        monkeypatch.setattr(manager.layout_edit, "close_for", lambda what: None)
     if pre_fix == "cancel_refuses":
         real_cancel = QuickCustomLayoutOwner.cancel
         monkeypatch.setattr(QuickCustomLayoutOwner, "cancel", lambda self, *, closing=False: real_cancel(self))
@@ -969,14 +969,14 @@ def test_a_pause_or_the_displays_going_off_cancel_edit_before_the_park_and_refus
         assert not _menu_offers(unit, "edit_layout")
         assert manager._handle_quick_context_action(unit, "edit_layout", "") is False   # refused: nothing opens
         assert owner.is_active is False
-        assert manager._begin_quick_visualizer_gesture() is False and gestures == []
+        assert manager.layout_edit.begin_gesture() is False and gestures == []
 
         if edge == "displays_off":
             pause.set_display_power(True, generation=2)
         else:
             pause.set_reason(PAUSE_AUTO_IDLE if edge == "auto_idle" else PAUSE_USER, False)
         assert _menu_offers(unit, "edit_layout")
-        assert manager._begin_quick_visualizer_gesture() is False and gestures == ["begin"]
+        assert manager.layout_edit.begin_gesture() is False and gestures == ["begin"]
         assert manager._handle_quick_context_action(unit, "edit_layout", "") is True
         assert owner.is_active is True
     finally:

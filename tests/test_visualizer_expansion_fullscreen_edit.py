@@ -579,9 +579,14 @@ class _VisualizerOwner:
         return True
 
 
+class _Host(SimpleNamespace):
+    """A plain namespace that its owners can hold weakly."""
+
+
 def _manager_host(display, settings):
-    """A display manager stand-in carrying the real Edit entry, Save/Cancel and context-menu routes."""
+    """A display manager stand-in with the real Edit and the real context-menu routes."""
     from engine.display_manager import DisplayManager
+    from engine.layout_edit import LayoutEdit
     from engine.pause_owner import PauseState
     from widgets.spotify_visualizer.expanded_display_coordinator import (
         ExpandedDisplayCoordinator,
@@ -590,22 +595,21 @@ def _manager_host(display, settings):
 
     edit = _Fullscreen(display, settings)
     visualizer = _VisualizerOwner()
-    host = SimpleNamespace(
+    host = _Host(
         _quick_custom_layout_owner=edit.owner, _quick_visualizer_unit=edit.unit, _quick_visualizer_owner=visualizer,
         settings_manager=settings, authored_calls=[], menu_refreshes=[], published=[], settings_emits=[],
         _pause_state=PauseState(), _display_power_on=True,
         renewal_fades=SimpleNamespace(is_fading_out=False, is_revealing=False))      # running: Edit is admitted
     host._visualizer_section = lambda: settings.get("widgets.spotify_visualizer")
     host._visualizer_setting = lambda key, default=None: settings.get(f"widgets.spotify_visualizer.{key}")
-    host._set_quick_authored_layout_enabled = lambda *a, **k: host.authored_calls.append((a, k))
-    host._authored_layout_allowed_by_settings = lambda: True
+    host.layout_edit = LayoutEdit(host, lambda _manager: None)
+    host.layout_edit.rest_authored_layout = lambda: host.authored_calls.append(False)
+    host.layout_edit.resume_authored_layout = lambda: host.authored_calls.append(True)
     host._refresh_all_quick_context_menus = lambda: host.menu_refreshes.append(1)
     host.visualizer_edit_frame = SimpleNamespace(refresh=lambda *a, **k: None)
     host._publish_expanded_overlays = lambda: host.published.append(1)
     host.settings_requested = SimpleNamespace(emit=lambda: host.settings_emits.append(1))
-    for name in ("_start_quick_custom_layout_session", "_start_fullscreen_overlay_edit", "_save_quick_custom_layout",
-                 "cancel_custom_layout_session", "_fullscreen_edit_holds_draft", "_handle_quick_context_action",
-                 "_layout_edit_refused", "_widget_work_held"):
+    for name in ("_handle_quick_context_action", "_widget_work_held"):
         setattr(host, name, getattr(DisplayManager, name).__get__(host))
     host._expanded_display_coordinator = ExpandedDisplayCoordinator(ExpandedDisplayServices(
         admitted_owner=lambda: visualizer,
@@ -639,7 +643,7 @@ def test_entering_edit_on_the_expanded_view_opens_fullscreen_edit_without_a_coll
     host, edit, visualizer = _manager_host(display, settings)
     coordinator = _expanded(host, visualizer)
 
-    assert host._start_quick_custom_layout_session()
+    assert host.layout_edit.start()
     assert visualizer.calls == [(True, True)]                 # no collapse reached the Visualizer owner
     assert coordinator.phase is Phase.EXPANDED and coordinator.fullscreen_edit
     assert edit.owner.is_fullscreen and host.authored_calls == []   # the ordinary layout was never quiesced
@@ -658,8 +662,8 @@ def test_entering_edit_on_the_expanded_view_opens_fullscreen_edit_without_a_coll
     assert not display.scene.visualizer_overlay_editing
 
     # Edit again, then Cancel: still expanded, nothing collapsed.
-    assert host._start_quick_custom_layout_session() and coordinator.fullscreen_edit
-    assert host.cancel_custom_layout_session()
+    assert host.layout_edit.start() and coordinator.fullscreen_edit
+    assert host.layout_edit.cancel()
     assert visualizer.awake == [("edit", True), ("edit", False)] * 2       # a silent Visualizer wakes for each Edit
     assert not coordinator.fullscreen_edit and coordinator.phase is Phase.EXPANDED
     assert visualizer.calls == [(True, True)] and host.authored_calls == []
@@ -673,19 +677,19 @@ def test_an_unsaved_draft_holds_settings_until_save_or_cancel(display, tmp_path)
     _open(display)
     host, edit, visualizer = _manager_host(display, settings)
     _expanded(host, visualizer)
-    assert host._start_quick_custom_layout_session()
+    assert host.layout_edit.start()
 
     # A clean draft: nothing to lose, Settings opens (the session ends without a write).
     assert host._handle_quick_context_action(edit.unit, "settings", "")
     assert host.settings_emits == [1] and not edit.owner.is_active and _value(settings) == seeded
 
-    assert host._start_quick_custom_layout_session()
+    assert host.layout_edit.start()
     edit.drag("preset", 90, 60)
     assert edit.owner.fullscreen_draft_pending and edit.flips[-1] is True
     assert host._handle_quick_context_action(edit.unit, "settings", "") is False
     assert host.settings_emits == [1] and edit.owner.is_fullscreen        # the draft and Edit stay
     assert _value(settings) == seeded                                      # nothing saved implicitly
-    assert host.cancel_custom_layout_session()
+    assert host.layout_edit.cancel()
     assert edit.flips[-1] is False
 
 

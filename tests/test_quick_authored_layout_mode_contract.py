@@ -30,14 +30,12 @@ def test_presenter_construction_disables_authored_layout_when_any_route_is_custo
 
 
 def test_live_edit_disables_authored_layout_before_custom_session_capture() -> None:
-    source = _function_source("engine/display_manager.py", "_start_quick_custom_layout_session")
-    disable_at = source.index("_set_quick_authored_layout_enabled(False")
-    start_at = source.index("_quick_custom_layout_owner.start()")
-    assert disable_at < start_at
+    source = _function_source("engine/layout_edit.py", "start")
+    assert source.index("self.rest_authored_layout()") < source.index("layout.start()")
 
 
 def test_global_disable_detaches_adjacency_observer_and_obstacles() -> None:
-    source = _function_source("engine/display_manager.py", "_set_quick_authored_layout_enabled")
+    source = _function_source("engine/layout_edit.py", "rest_authored_layout")
     assert "set_layout_observer(None)" in source
     assert "set_external_stack_obstacles(None, reflow=False)" in source
 
@@ -118,7 +116,7 @@ def test_number_key_slot_load_ends_edit_and_asks_for_the_layout_exactly_once() -
     manager = bare_display_manager()
     steps: list[object] = []
     manager._request_custom_layout_runtime_reload = lambda kind, *, shown=None: steps.append((kind, shown))
-    manager.cancel_custom_layout_session = lambda **_kw: steps.append("cancel") or True
+    manager.layout_edit.cancel = lambda **_kw: steps.append("cancel") or True
 
     owner = Mock()
     owner.is_active = True

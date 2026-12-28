@@ -8,7 +8,7 @@ follow the real surfaces instead of a copied list:
 * ``bare_display_manager``: ``DisplayManager.__new__`` (no resource or display construction; only its plain QObject
   base, which the manager parents its own children to, e.g. the PAUSED fade's coordinator since dc21cf797) carrying
   every plain default ``DisplayManager.__init__`` assigns (``None``, constants, empty containers), read from its source,
-  its real image batch, transition warm-up and Visualizer's view with Edit's frame around it; its watch over the
+  its real image batch, transition warm-up, Edit and Visualizer's view with Edit's frame around it; its watch over the
   monitors is a stand-in.
 * ``scene_controller_double`` / ``input_controller_double``: a no-op for every public ``set_*`` method of the real
   ``QuickSceneController`` / ``QuickInputController``; a name the real class lacks raises, so a double never
@@ -77,13 +77,15 @@ def _display_manager_plain_defaults() -> tuple[tuple[str, Any], ...]:
     return tuple(defaults.items())
 
 
-def bare_display_manager(**attributes: Any):
-    """A ``DisplayManager`` built with ``__new__`` plus every plain ``__init__`` default; ``attributes`` override."""
+def bare_display_manager(*, layout_edit: dict[str, Any] | None = None, **attributes: Any):
+    """A ``DisplayManager`` built with ``__new__`` plus every plain ``__init__`` default; ``attributes`` override, and
+    ``layout_edit`` replaces single names of its real ``LayoutEdit``, each checked against the class."""
     from PySide6.QtCore import QObject
 
-    from engine.display_manager import DisplayManager
+    from engine.display_manager import DisplayManager, _visualizer_host_binding
     from engine.hover_edit_glyphs import HoverEditGlyphs
     from engine.image_batch import ImageBatch
+    from engine.layout_edit import LayoutEdit
     from engine.transition_warmup import TransitionWarmup
     from engine.visualizer_change import VisualizerChange
     from engine.visualizer_edit_frame import VisualizerEditFrame
@@ -98,6 +100,10 @@ def bare_display_manager(**attributes: Any):
     manager.visualizer_view, manager.visualizer_edit_frame = VisualizerView(manager), VisualizerEditFrame(manager)
     manager.visualizer_change, manager.visualizer_next_steps = VisualizerChange(manager), VisualizerNextSteps(manager)
     manager.hover_edit_glyphs = HoverEditGlyphs(manager)
+    manager.layout_edit = LayoutEdit(manager, _visualizer_host_binding)
+    for name, value in (layout_edit or {}).items():
+        assert hasattr(LayoutEdit, name), name
+        setattr(manager.layout_edit, name, value)
     manager.monitor_watch = SimpleNamespace(kept_identities=None, stop=lambda: None)      # the real one follows the app
     for name, value in attributes.items():
         setattr(manager, name, value)

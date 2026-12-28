@@ -109,20 +109,17 @@ class _Rig:
     clock display); ``view_index`` says which one is display 0."""
 
     MANAGER_ROUTES = (
-        "_start_quick_custom_layout_session", "_start_quick_custom_layout_from_shortcut",
-        "_start_fullscreen_overlay_edit", "_save_quick_custom_layout", "cancel_custom_layout_session",
-        "_fullscreen_edit_holds_draft", "_handle_quick_context_action", "_refresh_quick_context_menu",
-        "_interaction_mode_enabled",
-        "_layout_edit_refused",
-        "_widget_work_held",
+        "_handle_quick_context_action", "_refresh_quick_context_menu", "_interaction_mode_enabled", "_widget_work_held",
     )
 
     def __init__(self, qt_app, display, settings, *, view_index: int = 1, plain: bool = False) -> None:
         """``plain``: the Visualizer's display is a second real clock display too (no expanded card drawn), for the
         global ordinary Edit both displays join."""
         from engine.display_manager import DisplayManager
+        from engine.layout_edit import LayoutEdit
         from engine.pause_owner import PauseState
         from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
+        from tests.test_visualizer_expansion_fullscreen_edit import _Host
         from tests.test_qtquick_custom_layout_owner import _clock_unit
         from widgets.spotify_visualizer.expanded_display_coordinator import (
             ExpandedDisplayCoordinator,
@@ -166,7 +163,7 @@ class _Rig:
             visualizer_provider=lambda: (None, None) if plain else (self.visualizer, self.view),
             reload_request=self.reloads.append,
             live_config_commit=lambda _widgets: None)
-        host = SimpleNamespace(
+        host = _Host(
             _quick_custom_layout_owner=self.owner, _quick_visualizer_unit=self.view,
             _quick_visualizer_owner=self.visualizer, settings_manager=settings, displays=list(self.units),
             _retired=False, authored_calls=[], published=[], settings_emits=[],
@@ -174,8 +171,9 @@ class _Rig:
         renewal_fades=SimpleNamespace(is_fading_out=False, is_revealing=False))      # running: Edit is admitted
         host._visualizer_section = lambda: settings.get("widgets.spotify_visualizer")
         host._visualizer_setting = lambda key, default=None: settings.get(f"widgets.spotify_visualizer.{key}")
-        host._set_quick_authored_layout_enabled = lambda *a, **k: host.authored_calls.append((a, k))
-        host._authored_layout_allowed_by_settings = lambda: True
+        host.layout_edit = LayoutEdit(host, lambda _manager: None)
+        host.layout_edit.rest_authored_layout = lambda: host.authored_calls.append(False)
+        host.layout_edit.resume_authored_layout = lambda: host.authored_calls.append(True)
         host._refresh_all_quick_context_menus = lambda: [host._refresh_quick_context_menu(unit)
                                                          for unit in self.units]
         host.visualizer_edit_frame = SimpleNamespace(refresh=lambda *a, **k: None)
@@ -208,7 +206,7 @@ class _Rig:
         """Edit entered on ``unit`` by one of the product's entries (the menu, the double-right shortcut)."""
         if route == "menu":
             return self.host._handle_quick_context_action(unit, "edit_layout", "")
-        return self.host._start_quick_custom_layout_from_shortcut(unit)
+        return self.host.layout_edit.start_from_shortcut(unit)
 
     @staticmethod
     def bound(unit) -> bool:
@@ -310,7 +308,7 @@ def test_ordinary_edit_without_an_expanded_view_edits_every_display_from_either(
         session = rig.owner.session
         assert rig.enter(rig.other if entry is rig.view else rig.view, "shortcut")
         assert rig.owner.session is session
-        assert rig.host.cancel_custom_layout_session() and not rig.owner.is_active
+        assert rig.host.layout_edit.cancel() and not rig.owner.is_active
     assert rig.visualizer.calls == []
 
 
@@ -385,7 +383,7 @@ def test_an_unsaved_fullscreen_draft_holds_an_edit_request_and_settings_from_the
     assert rig.owner.is_editing and not rig.owner.is_fullscreen and rig.coordinator.edit_elsewhere
     assert rig.bound(rig.other) and not rig.bound(rig.view)
     rig.still_expanded()
-    assert rig.host.cancel_custom_layout_session()
+    assert rig.host.layout_edit.cancel()
 
     # With an unsaved draft the request waits for the draft's own Save or Cancel (never discarded or saved).
     assert rig.enter(rig.view, "menu") and rig.owner.is_fullscreen
@@ -404,7 +402,7 @@ def test_an_unsaved_fullscreen_draft_holds_an_edit_request_and_settings_from_the
         assert rig.host._handle_quick_context_action(unit, "settings", "") is False
     assert rig.host.settings_emits == []
     assert rig.settings.get("widgets.spotify_visualizer.fullscreen_overlays") == value
-    assert rig.host.cancel_custom_layout_session()
+    assert rig.host.layout_edit.cancel()
     assert rig.enter(rig.other, "menu") and rig.coordinator.edit_elsewhere
     rig.still_expanded()
 
@@ -417,7 +415,7 @@ def test_an_edit_beside_the_view_moves_to_it_only_when_clean(rig_factory):
     # Clean: Edit on the expanded display becomes its Fullscreen Edit.
     assert rig.enter(rig.view, "shortcut")
     assert rig.owner.is_fullscreen and rig.bound(rig.view) and not rig.bound(rig.other)
-    assert rig.host.cancel_custom_layout_session()
+    assert rig.host.layout_edit.cancel()
 
     assert rig.enter(rig.other, "menu")
     model = rig.other.runtime.scene_controller.custom_layout_overlay.model
@@ -449,7 +447,7 @@ def test_closing_a_shared_widget_beside_the_view_removes_only_that_copy(rig_fact
     assert item.model_identity == "clock" and item.is_duplicate
     rig.other.runtime.scene_controller.custom_layout_overlay.model.closeItem(0)
     assert item.removed and item.current_enabled
-    assert rig.host._save_quick_custom_layout()
+    assert rig.host.layout_edit.save()
     widgets = rig.settings.get_widgets_map()
     assert widgets["clock"]["enabled"] is True
     assert widgets["clock"]["monitor"] == str(rig.view.screen_index + 1)
@@ -477,5 +475,5 @@ def test_the_view_waits_for_the_edit_beside_it_before_collapsing_or_changing_to_
     assert rig.coordinator.mode_requested("capable", lambda: forwarded.append("capable") or True) is True
     assert forwarded == ["capable"]
     rig.still_expanded()
-    assert rig.host.cancel_custom_layout_session()
+    assert rig.host.layout_edit.cancel()
     rig.still_expanded()

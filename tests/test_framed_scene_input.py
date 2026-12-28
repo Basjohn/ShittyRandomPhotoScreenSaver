@@ -278,7 +278,7 @@ def test_stale_generation_or_mode_pan_cannot_write_or_move_geometry(card):
     card.manager.visualizer_view.forget()
     mouse(card, QEvent.Type.MouseButtonPress, p, Qt.MouseButton.RightButton)
     card.visualizer.controller._mode_id = 'extruded_spectrum'
-    card.manager._begin_quick_visualizer_gesture = lambda: pytest.fail('stale scene gesture entered CUSTOM')
+    card.manager.layout_edit.begin_gesture = lambda: pytest.fail('stale scene gesture entered CUSTOM')
     mouse(card, QEvent.Type.MouseMove, p + QPointF(20., 10.), Qt.MouseButton.RightButton)
     mouse(card, QEvent.Type.MouseButtonRelease, p, Qt.MouseButton.RightButton)
     assert card.writes == []

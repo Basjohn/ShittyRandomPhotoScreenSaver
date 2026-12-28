@@ -3031,7 +3031,7 @@ class QuickSceneController(QObject):
         return True
 
     def set_hover_edit_held(self, held: bool) -> bool:
-        """Edit is refused (paused, or the displays off; ``DisplayManager._layout_edit_refused``): the cards' and the
+        """Edit is refused (paused, or the displays off; ``LayoutEdit.refused``): the cards' and the
         Visualizer's hover Edit glyphs and the Visualizer's Rotate fade out, so none offers a click that does nothing.
         A host or Visualizer bound later inherits it. Returns whether anything changed."""
 

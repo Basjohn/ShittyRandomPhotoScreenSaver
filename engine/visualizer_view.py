@@ -6,7 +6,7 @@ in, so one that has changed meanwhile stores nothing.
 
 A mode whose picture has a place of its own inside the card (``scene_transform_settings``) is moved and scaled there.
 For every other mode the same gestures move and scale the card, by Edit's own session without its chrome
-(``DisplayManager._begin_quick_visualizer_gesture``).
+(``LayoutEdit.begin_gesture``).
 
 ``DisplayManager`` holds the owner, one for its display generation. GUI thread only."""
 from __future__ import annotations
@@ -317,7 +317,7 @@ class VisualizerView:
         self.start_pan()
         if self._framed() is None:
             manager = self._manager_ref()
-            if manager._begin_quick_visualizer_gesture():
+            if manager.layout_edit.begin_gesture():
                 manager._quick_custom_layout_owner.rebase_direct_visualizer_drag()
 
     def move(self, offset: QPoint, cursor: QPoint) -> None:
@@ -325,7 +325,7 @@ class VisualizerView:
             self.pan(offset)
         elif self._press is None:                   # else the mode changed under it: a pan never becomes a move
             manager = self._manager_ref()
-            if manager._begin_quick_visualizer_gesture():
+            if manager.layout_edit.begin_gesture():
                 manager._quick_custom_layout_owner.move_direct_visualizer(offset, cursor)
 
     def scale(self, angle_delta_y: int) -> None:
@@ -342,14 +342,14 @@ class VisualizerView:
                 self._transform(owner, descriptor.mode_id, {key: now * descriptor.scene_scale_step ** notches})
         elif self._press is None:
             manager = self._manager_ref()
-            if manager._begin_quick_visualizer_gesture():
+            if manager.layout_edit.begin_gesture():
                 manager._quick_custom_layout_owner.scale_direct_visualizer(angle_delta_y)
 
     def finish(self) -> None:
         """The button or Alt is up: the picture's place is saved, or the card's by Edit's own Save."""
         press, self._press = self._press, None
         if press is None:
-            self._manager_ref()._finish_direct_visualizer_session()
+            self._manager_ref().layout_edit.finish_gesture()
             return
         owner = self._owner()
         if owner is press.owner and str(owner.controller.mode_id) == press.mode_id:

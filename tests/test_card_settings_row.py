@@ -241,7 +241,7 @@ def test_no_edit_has_the_row_and_none_loses_its_draft_to_it(saver, monkeypatch):
     model = saver.click()
     layout = saver.manager._quick_custom_layout_owner
     ended = []
-    monkeypatch.setattr(saver.manager, "cancel_custom_layout_session", lambda *a, **k: ended.append(True) or True)
+    monkeypatch.setattr(saver.manager.layout_edit, "cancel", lambda *a, **k: ended.append(True) or True)
     with monkeypatch.context() as edit:
         edit.setattr(type(layout), "is_editing", property(lambda _self: True))
         assert not _choose(model)                                       # an Edit begun under the open menu
@@ -254,7 +254,7 @@ def test_no_edit_has_the_row_and_none_loses_its_draft_to_it(saver, monkeypatch):
 
 def test_an_edit_that_does_not_end_keeps_settings_shut(saver, monkeypatch):
     monkeypatch.setattr(type(saver.manager._quick_custom_layout_owner), "is_active", property(lambda _self: True))
-    monkeypatch.setattr(saver.manager, "cancel_custom_layout_session", lambda *a, **k: False)
+    monkeypatch.setattr(saver.manager.layout_edit, "cancel", lambda *a, **k: False)
     assert not saver.manager._open_settings_at("card:weather") and saver.targets == []
 
 

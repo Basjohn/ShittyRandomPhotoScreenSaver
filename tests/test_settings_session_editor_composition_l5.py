@@ -16,7 +16,7 @@ def test_settings_cancels_runtime_edit_before_layout_or_guided_setup_owns_a_draf
     rig.manager.set("widgets.family_activation.clocks", True)
     rig.manager.set("widgets.clock.monitor", "ALL")
     rig.manager.set("widgets.clock2.monitor", "ALL")
-    assert manager._start_quick_custom_layout_session(manager.displays[0])
+    assert manager.layout_edit.start(manager.displays[0])
     runtime_edit = manager._quick_custom_layout_owner
     assert runtime_edit.is_active
     rig.engine.display_manager = manager

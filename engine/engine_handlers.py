@@ -352,7 +352,7 @@ def on_settings_requested(
 
     try:
         manager = engine.display_manager
-        if manager is not None and manager.cancel_custom_layout_session():
+        if manager is not None and manager.layout_edit.cancel():
             logger.info(
                 "Settings requested during active CUSTOM edit session; "
                 "cancelled session before teardown"

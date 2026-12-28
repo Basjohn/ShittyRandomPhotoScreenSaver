@@ -29,7 +29,6 @@ from engine.edit_state import (
     keep_visualizer_awake_for_edit,
     takeover_blocks_layout,
     takeover_coordinator,
-    takeover_edit_exited,
     takeover_owner_retired,
     visualizer_waking,
 )
@@ -37,6 +36,7 @@ from engine.hover_edit_glyphs import HoverEditGlyphs
 from engine.image_batch import ImageBatch
 from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews
 from engine.monitor_watch import MonitorWatch
+from engine.layout_edit import LayoutEdit
 from engine.link_routes import leave_after_link, open_page, open_steam, while_current
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SAVER, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseState
 from engine.paused_overlay import PausedOverlay
@@ -387,6 +387,7 @@ class DisplayManager(QObject):
         self.visualizer_change = VisualizerChange(self)
         self.visualizer_next_steps = VisualizerNextSteps(self)
         self.visualizer_edit_frame = VisualizerEditFrame(self)
+        self.layout_edit = LayoutEdit(self, _visualizer_host_binding)
         self.hover_edit_glyphs = HoverEditGlyphs(self)
         # Plan 1D.12 C: the Visualizer modes whose 3D control hint has played. The engine hands each generation its
         # session's one set (set_control_hint_memory); this default serves a manager used alone.
@@ -508,44 +509,6 @@ class DisplayManager(QObject):
         # Edit's own keys (undo, lock, Save/Cancel) belong to Edit, never to a direct gesture.
         return bool(self._quick_custom_layout_owner.is_editing)
 
-    def _begin_quick_visualizer_gesture(self) -> bool:
-        """Open (or continue) a direct Visualizer gesture: never inside Edit, with authored
-        placement quiesced for its duration exactly as Edit does."""
-        owner = self._quick_custom_layout_owner
-        if owner.is_direct:
-            return True
-        if (owner.is_active or takeover_blocks_layout(self) or self._layout_edit_refused()
-                or self.renewal_fades.is_fading_out):       # this layer is about to be replaced
-            # Paused or dark: the Visualizer's session is ended (6B-1), so a gesture's Save would refuse until the
-            # pause's end; the pause closes any open one (``_close_edit_for_pause``).
-            return False
-        visualizer = self._quick_visualizer_owner
-        if visualizer is not None and visualizer.returning:
-            return False                        # just woken (nothing played): the gesture's next step tries again
-        self._set_quick_authored_layout_enabled(False)
-        try:
-            began = owner.begin_direct_visualizer_gesture()
-        except Exception:
-            if self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True)
-            raise
-        if began:
-            keep_visualizer_awake_for_edit(self)
-        elif self._authored_layout_allowed_by_settings():
-            self._set_quick_authored_layout_enabled(True)
-        return began
-
-    def _finish_direct_visualizer_session(self) -> None:
-        """Commit and release the chrome-less direct session (a gesture's, or Rotate's outside Edit), then restore the
-        authored placement it quiesced when Settings still allow it."""
-        owner = self._quick_custom_layout_owner
-        if not owner.is_direct:
-            return
-        owner.finish_direct_visualizer_gesture()
-        keep_visualizer_awake_for_edit(self)
-        if self._authored_layout_allowed_by_settings():
-            self._set_quick_authored_layout_enabled(True)
-
     def _route_quick_visualizer_input(self, unit, callback, *args) -> None:
         if (unit.is_retired or unit.runtime.runtime_generation != self._runtime_generation
                 or not unit.runtime.input_controller.input_state.admission_open):
@@ -591,7 +554,7 @@ class DisplayManager(QObject):
         controller = unit.runtime.scene_controller
         applied = [apply_overlay_controls(controller, self._quick_window_policy().role)]
         controller.set_overlay_controls_held(self._overlay_controls_refused())
-        controller.set_hover_edit_held(self._layout_edit_refused())
+        controller.set_hover_edit_held(self.layout_edit.refused)
         return applied
 
     def _apply_quick_pixel_shift(self, unit: QuickDisplayUnit) -> list[bool]:
@@ -802,14 +765,14 @@ class DisplayManager(QObject):
         the close; every close renews, so nothing reached those branches.)"""
 
         snapshot = self._widgets_config_snapshot
-        self._set_quick_authored_layout_enabled(False)
+        self.layout_edit.rest_authored_layout()
         for unit in self._live_quick_units():
             apply_quick_committed_payloads(unit, snapshot, reset_missing=unit.presenter.custom_widget_ids)
             unit.presenter.refresh_live_geometry(snapshot)
         owner = self._quick_visualizer_owner
         if owner is not None:
             owner.refresh_stored_layout()
-        self._set_quick_authored_layout_enabled(self._authored_layout_allowed_by_settings())
+        self.layout_edit.resume_authored_layout()
 
     def finish_live_presence(self, admitted: tuple[str, ...]) -> None:
         """What a fresh start does for an admitted owner once it runs: the Visualizer's expanded-display intent is
@@ -932,7 +895,7 @@ class DisplayManager(QObject):
             # Per display (plan 1B.1): a display the open Edit does not edit offers Edit Layout (entering Edit there
             # edits it), never the other session's Save/Cancel.
             edit_mode_active=edit_open_on(self, unit),
-            layout_actions_available=self._quick_custom_layout_owner.can_start() and not self._layout_edit_refused(),
+            layout_actions_available=self._quick_custom_layout_owner.can_start() and not self.layout_edit.refused,
             # Fullscreen Edit (M3c): Settings waits for its unsaved draft (Save or Cancel first); the overlays have
             # no authored layout to reset to.
             settings_available=not fullscreen_draft_pending(self),
@@ -1052,10 +1015,10 @@ class DisplayManager(QObject):
             self.clear_image_bans_requested.emit()
             return True
         if action == "settings":
-            if self._fullscreen_edit_holds_draft("Settings"):
+            if self.layout_edit.holds_fullscreen_draft("Settings"):
                 return False
             if self._quick_custom_layout_owner.is_active:
-                if not self.cancel_custom_layout_session():
+                if not self.layout_edit.cancel():
                     return False
             self.settings_requested.emit()
             return True
@@ -1096,13 +1059,13 @@ class DisplayManager(QObject):
                     self._toggle_user_pause("Context menu")
                 return available
             if action == "edit_layout":
-                return self._start_quick_custom_layout_session(unit)
+                return self.layout_edit.start(unit)
             if action == "save_layout":
                 # The one Save route (Enter and the background double-click take it too): the takeover hears that
                 # Edit ended, so Fullscreen Edit and an ordinary Edit's held expansion resolve exactly as with Enter.
-                return self._save_quick_custom_layout()
+                return self.layout_edit.save()
             if action == "cancel_layout":
-                return self.cancel_custom_layout_session()
+                return self.layout_edit.cancel()
             if action == "reset_layout":
                 reset = self._quick_custom_layout_owner.reset_to_authored()
                 keep_visualizer_awake_for_edit(self)
@@ -1269,13 +1232,13 @@ class DisplayManager(QObject):
             signal.connect(lambda slot_id, pressed=pressed: live_unit_route(pressed, str(slot_id)))
         runtime.layout_slot_preview_dismiss_requested.connect(slots.dismiss)
         runtime.custom_layout_edit_requested.connect(
-            lambda: live_unit_route(self._start_quick_custom_layout_from_shortcut)
+            lambda: live_unit_route(self.layout_edit.start_from_shortcut)
         )
         runtime.custom_layout_save_requested.connect(
-            self._save_quick_custom_layout
+            self.layout_edit.save
         )
         runtime.custom_layout_cancel_requested.connect(
-            self.cancel_custom_layout_session
+            self.layout_edit.cancel
         )
         runtime.custom_layout_undo_requested.connect(
             self._quick_custom_layout_owner.undo_last_change
@@ -1404,258 +1367,6 @@ class DisplayManager(QObject):
             int(id(self)),
         )
 
-    def _set_quick_authored_layout_enabled(self, enabled: bool) -> None:
-        """Switch the authored stacking/adjacency subsystem at an event edge.
-
-        CUSTOM is global. This is the single manager-level switch used by the
-        live edit transaction and a renewal's geometry stage; persisted/effective
-        CUSTOM is also enforced independently by each presenter's construction
-        snapshot. Off, every card stays where it is. There is no timer, polling
-        loop or render-cadence owner here.
-        """
-
-        target = bool(enabled)
-        owner = self._quick_visualizer_owner
-        ordinary_host = None if owner is None else owner.ordinary_host
-        visualizer_unit = self._quick_visualizer_unit
-        if ordinary_host is not None:
-            visualizer_unit = next((unit for unit in self._live_quick_units() if unit.runtime is ordinary_host), None)
-        for unit in tuple(self.displays):
-            if not isinstance(unit, QuickDisplayUnit) or unit.is_retired:
-                continue
-            if not target:
-                # Make dormant mean dormant: detach the stronger ordinary
-                # relationship snapshot as well as disabling generic packing.
-                # Cancel/recreation reinstalls it from current retained state.
-                unit.presenter.set_layout_observer(None)
-                unit.presenter.set_external_stack_obstacles(None, reflow=False)
-            # On re-enable, defer the chosen Visualizer display's reflow until
-            # its stronger Media+Visualizer obstacle snapshot is restored.
-            unit.presenter.set_authored_layout_enabled(
-                target,
-                reflow=target and unit is not visualizer_unit,
-            )
-
-        if not target:
-            return      # Edit captures the visible placement: detaching adjacency moves no card
-
-        if owner is None or visualizer_unit is None or visualizer_unit.is_retired:
-            return
-        if not _visualizer_host_binding(self).install_authored_layout(
-            visualizer_unit,
-            owner,
-            install_observer=True,
-        ):
-            # No ordinary adjacency applies (for example persisted CUSTOM). If
-            # the presenter is otherwise eligible, allow its generic pack once.
-            visualizer_unit.presenter.set_authored_layout_enabled(True, reflow=True)
-
-    def _authored_layout_allowed_by_settings(self) -> bool:
-        """Return whether the persisted/effective widgets map is non-CUSTOM."""
-
-        settings = self.settings_manager
-        if settings is None:
-            return True
-        try:
-            widgets = settings.get_widgets_map()
-        except Exception:
-            logger.warning(
-                "[CUSTOM_LAYOUT] Failed to inspect persisted layout mode",
-                exc_info=True,
-            )
-            return False
-        from rendering.widget_descriptors import is_global_custom_layout_mode_selected
-
-        return not is_global_custom_layout_mode_selected(widgets)
-
-    def _start_quick_custom_layout_from_shortcut(
-        self, unit: QuickDisplayUnit
-    ) -> bool:
-        """Dismiss the first right-click menu, then enter the existing Edit owner."""
-
-        try:
-            unit.runtime.context_menu_model.dismiss()
-        except RuntimeError:
-            pass
-        from rendering.runtime_input import suppress_runtime_pointer_input
-
-        # The second right-click release belongs to the shortcut, not to the
-        # freshly exposed widget scene underneath the dismissed menu.
-        suppress_runtime_pointer_input(700, reason="double_right_edit")
-        return self._start_quick_custom_layout_session(unit)
-
-    def _start_quick_custom_layout_session(self, unit: QuickDisplayUnit | None = None) -> bool:
-        """Enter CUSTOM edit mode from ``unit`` (the display the request came from) with authored layout dormant.
-
-        Edit edits the display it was entered on (operator, 11 Nov; plan 1B.1). With no expanded Visualizer that is
-        every display (one global Edit, from whichever display it was entered). With a resting expanded view, Edit
-        entered on the view's display is Fullscreen Edit (its overlays, M3c), and Edit entered on another display is
-        an ordinary Edit of every display but the view's, which stays expanded and running outside the session.
-        ``unit`` None (no entry display named) is treated as the view's display. A request from a display the open
-        session does not edit moves Edit there when the session holds nothing to lose; otherwise it waits for that
-        session's own Save or Cancel (never discarded or saved implicitly).
-        """
-
-        if self._layout_edit_refused():
-            # No Edit while paused or with the displays off (operator, 14 Dec; Pause_Controls_and_Hidden_Work.md
-            # decision 2): the pause closes Edit (``_close_edit_for_pause``), and the menus offer no Edit row.
-            logger.info("[CUSTOM_LAYOUT] Edit refused: %s", "paused" if self._pause_state.paused else "displays off")
-            return False
-        if self.renewal_fades.is_fading_out:
-            logger.info("[CUSTOM_LAYOUT] Edit refused: the layer is fading out to be renewed")
-            return False
-        layout = self._quick_custom_layout_owner
-        if layout.is_direct:
-            self.visualizer_view.finish()
-            if layout.is_direct:
-                return False                    # its Save is refused (a mode is on its way): there is no Edit to show
-        if layout.is_active:
-            if unit is None or layout.edits_display(unit):
-                return True
-            if layout.unsaved_changes:
-                logger.info("[CUSTOM_LAYOUT] Edit request from screen=%s waits: the open Edit edits another display "
-                            "and has unsaved changes (Save or Cancel first)", getattr(unit, "screen_index", None))
-                return False
-            # Nothing to lose: end the open session through its own Cancel, then enter Edit on this display.
-            if visualizer_waking(self):
-                logger.info("[CUSTOM_LAYOUT] Edit request from screen=%s waits: the Visualizer is waking",
-                            getattr(unit, "screen_index", None))
-                return False
-            if not self.cancel_custom_layout_session() or layout.is_active:
-                return False
-        # Wait for a cross-display handoff to settle so the session captures the correct retained display.
-        # A resting expansion still admits Fullscreen Edit or an ordinary Edit beside it.
-        coordinator = takeover_coordinator(self)
-        if coordinator is not None and coordinator.display_move_pending:
-            return False
-        excluded: tuple[QuickDisplayUnit, ...] = ()
-        if coordinator is not None:
-            coordinator.edit_entered(on_view_display=unit is None or unit is self._quick_visualizer_unit)
-            if coordinator.fullscreen_edit:
-                return self._start_fullscreen_overlay_edit()
-            if coordinator.edit_elsewhere and self._quick_visualizer_unit is not None:
-                excluded = (self._quick_visualizer_unit,)
-        # Quiesce placement callbacks before capture, preserving the visible
-        # stacked/Media-relative rectangles as the initial edit geometry.
-        self._set_quick_authored_layout_enabled(False)
-        try:
-            started = (self._quick_custom_layout_owner.start(excluded_units=excluded) if excluded
-                       else self._quick_custom_layout_owner.start())
-        except Exception:
-            if self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True)
-            takeover_edit_exited(self, saved=False)
-            raise
-        if not started:
-            if self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True)
-            takeover_edit_exited(self, saved=False)
-            return False
-        keep_visualizer_awake_for_edit(self)
-        self.visualizer_edit_frame.refresh()
-        self._refresh_all_quick_context_menus()
-        return True
-
-    def _start_fullscreen_overlay_edit(self) -> bool:
-        """Open Fullscreen Edit on the expanded display's overlays (the owner's one session, overlays only).
-
-        Nothing on the ordinary layout is quiesced or captured: no ordinary widget, Visualizer item or other display
-        joins the session, so the ordinary layout and CUSTOM stay exactly as they are (other displays keep running
-        without Edit chrome; their layout is edited from an ordinary Edit, after collapsing).
-        """
-
-        from core.settings.fullscreen_overlays import normalize_fullscreen_overlays
-
-        unit = self._quick_visualizer_unit
-        committed = normalize_fullscreen_overlays(self._visualizer_setting("fullscreen_overlays"))
-        try:
-            started = bool(unit is not None and not unit.is_retired
-                           and self._quick_custom_layout_owner.start_fullscreen(unit, committed))
-        except Exception:
-            takeover_edit_exited(self, saved=False)
-            raise
-        if not started:
-            takeover_edit_exited(self, saved=False)
-            return False
-        keep_visualizer_awake_for_edit(self)
-        self._refresh_all_quick_context_menus()
-        return True
-
-    def _fullscreen_edit_holds_draft(self, what: str) -> bool:
-        """Fullscreen Edit's unsaved draft is never discarded or saved implicitly: ``what`` waits for Save/Cancel."""
-
-        if not fullscreen_draft_pending(self):
-            return False
-        logger.info("[EXPANDED_VIS] %s refused: Fullscreen Edit has unsaved changes (Save or Cancel first)", what)
-        return True
-
-    def _end_fullscreen_overlay_edit(self) -> None:
-        """The takeover's forced end of Fullscreen Edit (its view cannot stay expanded): Cancel, nothing saved."""
-
-        if fullscreen_edit_open(self):
-            logger.warning("[EXPANDED_VIS] Fullscreen Edit cancelled with its view (the mode is no longer capable)")
-            self.cancel_custom_layout_session()
-
-    def _save_quick_custom_layout(self) -> bool:
-        """Save and close the session. Asked while the Visualizer wakes (``when_awake``) it is done once that runs: True."""
-        if (self._quick_custom_layout_owner.is_active and visualizer_waking(self)
-                and self._quick_visualizer_owner.when_awake(self._save_quick_custom_layout)):
-            return True
-        fullscreen = fullscreen_edit_open(self)
-        saved = self._quick_custom_layout_owner.save()
-        keep_visualizer_awake_for_edit(self)
-        if saved:
-            # A geometry-only Save stays in this generation. Keep authored
-            # placement dormant now that persisted CUSTOM owns the geometry.
-            self._refresh_all_quick_context_menus()
-            self.visualizer_edit_frame.refresh()
-            takeover_edit_exited(self, saved=True)
-            if fullscreen:
-                # The overlays show the committed value (the draft just saved).
-                self._publish_expanded_overlays()
-        return saved
-
-    def cancel_custom_layout_session(self, *, closing: bool = False) -> bool:
-        """Cancel CUSTOM and restore authored layout only when globally eligible. ``closing``: the pause's close
-        (``_close_edit_for_pause``; ``QuickCustomLayoutOwner.cancel``). Asked while the Visualizer wakes it is done once
-        that runs, or at once should anything else park it meanwhile: True."""
-
-        if (not closing and self._quick_custom_layout_owner.is_active and visualizer_waking(self)
-                and self._quick_visualizer_owner.when_awake(
-                    self.cancel_custom_layout_session,
-                    given_up=lambda: self.cancel_custom_layout_session(closing=True))):
-            return True
-        fullscreen = fullscreen_edit_open(self)
-        cancelled = self._quick_custom_layout_owner.cancel(closing=closing)
-        keep_visualizer_awake_for_edit(self)
-        if cancelled:
-            # Fullscreen Edit never quiesced the authored layout, so there is nothing to restore there.
-            if not fullscreen and self._authored_layout_allowed_by_settings():
-                self._set_quick_authored_layout_enabled(True)
-            self._refresh_all_quick_context_menus()
-            self.visualizer_edit_frame.refresh()
-            takeover_edit_exited(self, saved=False)
-            if fullscreen:
-                # The overlays return to the committed value (the pre-Edit geometry, exactly).
-                self._publish_expanded_overlays()
-        return cancelled
-
-    def _layout_edit_refused(self) -> bool:
-        """No Edit or direct Visualizer gesture while paused (any reason) or with the displays off."""
-        return self._widget_work_held()
-
-    def _close_edit_for_pause(self, what: str) -> None:
-        """A pause or the displays going off cancels an open Edit or direct gesture before the Visualizer parks
-        (operator, 14 Dec: "the pause cancelling edit"; Pause_Controls_and_Hidden_Work.md decision 2): its own Cancel,
-        nothing saved (Fullscreen Edit's draft included), also during a Visualizer activation, which the park ends
-        (``QuickCustomLayoutOwner.cancel(closing=True)``)."""
-        if self._retired or not self._quick_custom_layout_owner.is_active:
-            return
-        if self.cancel_custom_layout_session(closing=True):
-            logger.info("[CUSTOM_LAYOUT] Edit cancelled: %s", what)
-        else:
-            logger.warning("[CUSTOM_LAYOUT] Edit could not be cancelled: %s", what)
-
     def set_layout_slot_pictures(self, pictures: LayoutSlotPictures) -> None:
         """Adopt the session's slot pictures: a load replaces this generation, and the next one takes its picture."""
         self._layout_slot_previews.set_pictures(pictures)
@@ -1760,7 +1471,7 @@ class DisplayManager(QObject):
             # they have faded out; the renewal's geometry stage derives the mode (authored or CUSTOM) from the slot.
             if self._quick_custom_layout_owner.is_active:
                 # At once, also while the Visualizer wakes: a Cancel done later would put the old places back.
-                self.cancel_custom_layout_session(closing=visualizer_waking(self))
+                self.layout_edit.cancel(closing=visualizer_waking(self))
             settings.set_widgets_map(widgets_map, emit_change=False)
             settings.save()
             logger.info("[LAYOUT_SLOT] Loaded Quick layout slot %s", slot_id)
@@ -1867,7 +1578,7 @@ class DisplayManager(QObject):
         if self._retired:
             return 0
         if not on:
-            self._close_edit_for_pause("displays off")       # before the park, as a pause's
+            self.layout_edit.close_for("displays off")       # before the park, as a pause's
         self.hover_edit_glyphs.refresh_held()
         changed = 0
         for unit in tuple(self.displays):
@@ -2077,7 +1788,7 @@ class DisplayManager(QObject):
         if not self._retired:
             overlay.project_shield(bool(paused))
             if paused:
-                self._close_edit_for_pause("paused")             # before the park
+                self.layout_edit.close_for("paused")             # before the park
                 self.renewal_fades.displays_paused()            # reopened during the exit's fade-out or reveal
                 opening = previous is not None and PAUSE_SETTINGS_SESSION in state.reasons - previous.reasons
                 overlay.fade_to(1.0, start=not opening)
@@ -2546,6 +2257,11 @@ class DisplayManager(QObject):
             live = manager_ref()
             return default if live is None else getattr(live, name)(*args)
 
+        def _end_fullscreen_edit() -> None:
+            live = manager_ref()
+            if live is not None:
+                live.layout_edit.end_fullscreen()
+
         coordinator = ExpandedDisplayCoordinator(ExpandedDisplayServices(
             admitted_owner=lambda: getattr(manager_ref(), "_quick_visualizer_owner", None),
             admitted_unit=lambda: getattr(manager_ref(), "_quick_visualizer_unit", None),
@@ -2557,7 +2273,7 @@ class DisplayManager(QObject):
                 unit, available, expanded,
                 sides=_call("_expand_glyph_sides", unit, default=(False, False))),
             cover_widgets=_cover_ordinary_widgets,
-            end_fullscreen_edit=lambda: _call("_end_fullscreen_overlay_edit"),
+            end_fullscreen_edit=_end_fullscreen_edit,
             move_to_display=lambda display: bool(_call("_move_quick_visualizer_to_display", display, default=False)),
             display_unit=lambda display: _call("_quick_unit_for_display", display, default=None),
         ))
@@ -3060,9 +2776,9 @@ class DisplayManager(QObject):
     def _open_settings_at(self, target_id: str) -> bool:
         """Open Settings where a card points, once an open Edit has ended."""
         target = str(target_id or "").strip()
-        if not target or self._fullscreen_edit_holds_draft("Settings"):
+        if not target or self.layout_edit.holds_fullscreen_draft("Settings"):
             return False
-        if self._quick_custom_layout_owner.is_active and not self.cancel_custom_layout_session():
+        if self._quick_custom_layout_owner.is_active and not self.layout_edit.cancel():
             return False
         self.settings_target_requested.emit(target)
         return True
