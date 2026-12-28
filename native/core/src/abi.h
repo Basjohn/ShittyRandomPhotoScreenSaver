@@ -568,4 +568,9 @@
 // 100 (Docs/Tasks/DeadCode.md box 6, 28 Dec): what only the deleted compositor needed is gone. The core fills no
 //    u_viewport_origin_px, u_quick_item_coords, u_border_width or u_item_from_frag any more, a mode's card has no
 //    "border_width", and Spectrum's block no u_playing: a pack baked before this one is refused by the member's name.
-#define SRPSS_NATIVE_CORE_ABI 100
+// 101 (Docs/Tasks/DeadCode.md box 7, 28 Dec): what only checks, tools and tests ask for stands in sources of its own
+//    (*_harness.cpp, harness_switches.h); every entry keeps its name. stage_control loses defocus_sprites_no_fill, which
+//    nobody set, and the OpenGL diagnosis of the defocus draws (time_defocus_draws, flush_defocus_*,
+//    declare_defocus_external, disable_defocus_compute_tracking) with composite_live's seven counts of it.
+//    scene_target_next_allocation takes a third argument, anchored. Backward compatible for a program.
+#define SRPSS_NATIVE_CORE_ABI 101

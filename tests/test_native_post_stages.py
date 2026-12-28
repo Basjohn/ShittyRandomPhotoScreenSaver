@@ -310,33 +310,6 @@ def test_the_defocus_read_level_cap_is_the_layers_chain_and_admits_every_level_p
     assert "const int maxLevel = defocusReadLevelCap(layer);" in sync
 
 
-def test_the_defocus_draw_timer_is_opengl_only_and_off_by_default() -> None:
-    """The defocus cost's diagnosis (time_defocus_draws): marks around the gather and the sprites, OpenGL only, nothing
-    at all while the control is off (no query object, no external block), results latched (never waited for)."""
-    stages = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
-    mark = stages[stages.index("void PostStages::markDefocus("):stages.index("void PostStages::releaseDrawTimer(")]
-    assert "if (!m_rhi || m_rhi->backend() != QRhi::OpenGLES2)\n        return;" in mark
-    assert "const int control = m_defocusDrawControl;" in mark and "loadAcquire" not in mark
-    sync = stages[stages.index("bool PostStages::sync("):stages.index("bool PostStages::build(")]
-    assert sync.index("m_defocusDrawControl = g_timeDefocusDraws.loadAcquire();") < sync.index("m_defocusPassFlags =")
-    assert "if (rhi->backend() == QRhi::OpenGLES2)" in sync
-    assert "if (m_defocusDrawControl & 31)" in sync
-    assert "m_defocusPassFlags |= QRhiCommandBuffer::ExternalContent;" in sync
-    assert "if (m_defocusDrawControl & 32)" in sync
-    assert "m_defocusPassFlags |= QRhiCommandBuffer::DoNotTrackResourcesForCompute;" in sync
-    assert mark.index("if (!control)") < mark.index("g_defocusExternalPasses.fetchAndAddRelaxed(1)")
-    assert mark.index("if (!control)") < mark.index("g_defocusUntrackedPasses.fetchAndAddRelaxed(1)")
-    assert mark.index("if (!control)") < mark.index("if (!(control & 1))") < mark.index("std::make_unique<DrawTimer>()")
-    boundary = mark[mark.index("if (!(control & 1))"):mark.index("if (!m_drawTimer)")]
-    assert boundary.index("cb->beginExternal();") < boundary.index("cb->endExternal();") < boundary.index("return;")
-    assert "kGlQueryResultAvailable" in mark and "GL_QUERY_RESULT_NO_WAIT" not in mark
-    onto = stages[stages.index("void PostStages::recordDefocusOnto("):]
-    assert onto.index("markDefocus(cb, 0);") < onto.index("drawCounted(cb, 3);") < onto.index("markDefocus(cb, 1);") \
-        < onto.index("drawCounted(cb, 4, sprites);") < onto.index("markDefocus(cb, 2);")
-    assert "QAtomicInteger<int> g_timeDefocusDraws { 0 };" in stages
-    assert "if (control & (2 << mark))" in boundary
-
-
 def test_the_core_reads_every_stage_shader_it_bakes() -> None:
     stages = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
     for name in ("scene_oit_resolve.frag", "scene_oit_resolve_samples.frag", "scene_oit_resolve_sample0.frag",
@@ -371,6 +344,19 @@ def test_n31_per_attachment_check_reads_the_core_device_facts() -> None:
     facts = (CORE / "src" / "vulkan_context.cpp").read_text(encoding="utf-8")
     assert 'facts.insert(QStringLiteral("independent_blend"), f2.features.independentBlend == VK_TRUE);' in facts
     assert "f2.features.independentBlend = VK_FALSE; // N3.4, harness only" in facts
+
+
+def test_the_gate_rounds_evidence_is_the_samples_allocated_never_those_asked_for() -> None:
+    """R-231: a request the device clamped is told as what its target holds."""
+    import sys
+
+    sys.path.insert(0, str(CORE / "python"))
+    import post_stage_check as psc
+
+    state = {"scene_targets": {"targets": [{"name": "owner", "samples": 4, "effective_samples": 1}]}}
+    assert psc._effective_sample_counts(state) == {"owner": 1}
+    assert psc._effective_sample_counts({"scene_targets": {}}) == {}
+    assert psc._effective_sample_counts({}) == {}
 
 
 def test_the_gl_errors_round_is_a_proof_only_on_a_debug_context_with_an_empty_log() -> None:

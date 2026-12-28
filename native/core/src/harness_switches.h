@@ -53,16 +53,6 @@ void setStageAllocationFailure(int attempt);
 int stageAllocationFailure();
 void setStageBuildFailure(int attempt);
 int stageBuildFailure();
-// The defocus cost's diagnosis (the lead, 15 Nov), OpenGL only: GL timestamps before the gather, between it and the
-// sprites, and after them, read back latched (never waited for) at a later record; their sums join composite_live
-// (stage_defocus_timed, stage_gather_gpu_ns, stage_sprites_gpu_ns). Off: no query object and no call.
-void setTimeDefocusDraws(bool on);
-// The same external-command boundaries without queries. Query mode wins if both are on.
-void setFlushDefocusDraws(bool on);
-void setFlushDefocusBoundary(int mark, bool on); // one of the three sites alone (0..2)
-void setDeclareDefocusExternal(bool on);         // declaration only, without external-command boundaries or queries
-void setDisableDefocusComputeTracking(bool on);  // tracking flag only; the check proves the whole program has no compute
-int defocusDrawControl();                        // bit 0: queries; 1..3: the sites; 4: declaration; 5: no tracking
 void setSkipDefocusSprites(bool on);             // no highlight sprites, to split the step's cost
 bool skipDefocusSprites();
 void setDefocusSpritesUncull(bool on);           // the sprites without their cull (the instanced draw)

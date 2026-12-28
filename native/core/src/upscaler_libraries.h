@@ -14,6 +14,9 @@
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
+#ifndef NOMINMAX
+#define NOMINMAX // this header may stand before Qt's
+#endif
 #include <windows.h>
 #else
 #include <dlfcn.h>
@@ -24,6 +27,9 @@
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX // this header may stand before Qt's
 #endif
 #include <windows.h>
 #include <ffx_api.h>
@@ -51,7 +57,7 @@
 namespace srpss_core {
 
 #if defined(SRPSS_HAS_DLSS)
-QString hexResult(unsigned long long value);
+QString hexResult(unsigned long long value); // an NGX result, "0x..."
 
 // A path as NGX's wide string, in a fixed buffer: the core imports nothing from msvcp140 (the import check: the
 // process's copy is shiboken6's), so no std::wstring here.

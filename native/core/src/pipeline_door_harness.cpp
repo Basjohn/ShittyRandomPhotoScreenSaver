@@ -9,9 +9,8 @@
 
 #include <rhi/qrhi_platform.h>
 
+#include <QtCore/QAtomicInteger>
 #include <QtCore/QJsonArray>
-#include <QtCore/QSet>
-#include <QtCore/QVarLengthArray>
 
 #include <cstring>
 #include <memory>
@@ -331,10 +330,10 @@ public:
         pipelinesUsed(keys, QByteArrayLiteral("fifth"));
         taken("gone, and what it made still used");
         const RhiOwned<P> pipeline = triangle();
-        passThrough(pipelineRecipe(pipeline.get()), pipeline.get(), [] { return false; });
+        throughTheDoor(pipelineRecipe(pipeline.get()), pipeline.get(), [](void *) { return false; });
         taken("one that failed");
         pipeline->setMultiViewCount(2);
-        passThrough(pipelineRecipe(pipeline.get()), nullptr, [] { return true; });
+        throughTheDoor(pipelineRecipe(pipeline.get()), nullptr, [](void *) { return true; });
         taken("one no recipe holds");
         m_bias = 0;
         return steps;
@@ -342,18 +341,17 @@ public:
 
     QJsonObject inFlight()
     {
+        struct Counts { int inside = 0, nested = 0; } counts;
         const int before = pipelinesInFlight();
-        int inside = 0, nested = 0;
-        const PipelineRecipe none = {};
-        passThrough(none, nullptr, [&] {
-            inside = pipelinesInFlight();
-            return passThrough(none, nullptr, [&] {
-                nested = pipelinesInFlight();
+        throughTheDoor({}, nullptr, [](void *outer) {
+            static_cast<Counts *>(outer)->inside = pipelinesInFlight();
+            return throughTheDoor({}, nullptr, [](void *inner) {
+                static_cast<Counts *>(inner)->nested = pipelinesInFlight();
                 return false;
-            });
-        });
-        return { { QStringLiteral("before"), before }, { QStringLiteral("inside"), inside },
-                 { QStringLiteral("two"), nested }, { QStringLiteral("after"), pipelinesInFlight() } };
+            }, outer);
+        }, &counts);
+        return { { QStringLiteral("before"), before }, { QStringLiteral("inside"), counts.inside },
+                 { QStringLiteral("two"), counts.nested }, { QStringLiteral("after"), pipelinesInFlight() } };
     }
 
     // The code before and after, and that a salted create leaves the pipeline and its key as they were.
@@ -367,7 +365,7 @@ public:
         setPipelineSalt(number);
         const bool created = createPipeline(pipeline.get());
         setPipelineSalt(before);
-        const QShader given = salted(QRhiShaderStage(QRhiShaderStage::Vertex, vertex), number).shader();
+        const QShader given = saltedStage(QRhiShaderStage(QRhiShaderStage::Vertex, vertex), number).shader();
         return { { QStringLiteral("created"), created },
                  { QStringLiteral("same_recipe"), recipeBytes(pipelineRecipe(pipeline.get())) == bytes },
                  { QStringLiteral("same_shader"), pipeline->shaderStageAt(0)->shader() == vertex },

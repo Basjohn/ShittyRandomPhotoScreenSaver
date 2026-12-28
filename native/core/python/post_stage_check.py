@@ -9,7 +9,6 @@ API (OpenGL, then Vulkan on the module's own instance and devices with synchroni
 shader-access checks). No window is ever visible.
 
 Rounds:
-  defocus_boundaries  OpenGL boundary-only and timestamp-query comparisons at one and four samples.
   parity   (each API) every case's targets read back (the scene's colour and emission, the
            transparency target's accumulation and coverage, the near layer's every mip level) and its
            composited frame. Rule (b): native Vulkan against native OpenGL, under the shared pixel
@@ -89,8 +88,8 @@ from tools import pixel_tolerance as pt  # noqa: E402
 
 APIS = ("opengl", "vulkan")
 ROUNDS = ("parity", "gate", "rest", "steady", "retire", "barriers", "cost")
-ALONE_ROUNDS = ("defocus_cost", "showcase", "big_frames", "defocus_draws", "defocus_boundaries", "accounting",
-                "gl_errors", "shafts", "declared_fade", "depth_clear")
+ALONE_ROUNDS = ("defocus_cost", "showcase", "big_frames", "accounting", "gl_errors", "shafts", "declared_fade",
+                "depth_clear")
 GL_ERROR_FRAMES = 4                # a case's first frame (its textures' first binds), a record after a change, two more
 CHILD_TIMEOUT_S = 2400
 MARGIN = stc.MARGIN
@@ -1433,10 +1432,6 @@ def round_defocus_cost(core, engine, app, api: str, packs: dict) -> dict:
     return {"pass": all(checks.values()), "checks": checks, "facts": facts}
 
 
-DEFOCUS_DIAGNOSTIC_CONTROLS = ("time_defocus_draws", "flush_defocus_draws", "declare_defocus_external",
-                               "disable_defocus_compute_tracking")
-
-
 def gl_errors_verdict(record: dict) -> dict:
     """The gl_errors round's judgement: a proof only on a debug context with the logger reading its log; then no
     error or undefined-behaviour message in any case."""
@@ -1492,137 +1487,6 @@ def round_gl_errors(core, engine, app, api: str, packs: dict) -> dict:
         host.close()
         host_check._flush_deletes(app)
     return gl_errors_verdict(record)
-
-
-def _compute_free_program(passes) -> bool:
-    """The tracking-disabled precondition covers the whole canonical pass list, including dormant entries."""
-    return bool(passes) and all("compute" not in entry.declaration() for entry in passes)
-
-
-def round_defocus_boundaries(core, engine, app, api: str, packs: dict) -> dict:
-    """Isolate pass declarations, tracking, boundaries and queries, each bracketed by the normal path."""
-    import math
-
-    if api != "opengl":
-        return {"pass": True, "skipped": "OpenGL only"}
-    size = COST_HOSTS[-1]
-    facts, checks = {}, {}
-    host = core.hidden_host(size[0] + 2 * MARGIN, size[1] + 2 * MARGIN)
-    try:
-        for samples in (1, 4):
-            baseline = {}
-            for phase, control, expected in (("off_before", None, 0), ("boundaries", "flush_defocus_draws", 3),
-                                              ("before_gather", "flush_defocus_before_gather", 1),
-                                              ("between_draws", "flush_defocus_between_draws", 1),
-                                              ("after_sprites", "flush_defocus_after_sprites", 1),
-                                              ("declarations_only", "declare_defocus_external", 0),
-                                              ("tracking_disabled", "disable_defocus_compute_tracking", 0),
-                                              ("queries", "time_defocus_draws", 0), ("off_after", None, 0)):
-                _controls(core, DEFOCUS_DIAGNOSTIC_CONTROLS, False)
-                if control and phase != "tracking_disabled":
-                    _controls(core, (control,), True)
-                timings = {}
-                for label, changes in (("full", {}), ("no_sprites", {"u_defocus_highlight": 1e6})):
-                    case = Case(f"boundaries_{label}", "eb", card=size, samples=samples, changes=changes)
-                    passes, targets, values = build(case, packs)
-                    if phase == "tracking_disabled":
-                        _controls(core, (control,), False)
-                        if not _compute_free_program(passes):
-                            raise ValueError("tracking_disabled requires no compute pass anywhere in the program")
-                        _controls(core, (control,), True)
-                    scene = stc.Scene(core, engine, host, size, 1.0, packs, passes=passes, targets=targets,
-                                      settings=values)
-                    try:
-                        host.frames(4)
-                        before = _live(core)
-                        timed = stc._timed(host, scene, values, COST_FRAMES, member="u_back_gain", step=0.001)
-                        host.frames(4)
-                        after = _live(core)
-                        state = scene.mode.state()
-                        scene.mode.settings(values)
-                        host.frames(4)
-                        frame = _frame(host, size)
-                    finally:
-                        _close(scene, host, app)
-                    n = after["stage_defocus_timed"] - before["stage_defocus_timed"]
-                    skipped = after["stage_defocus_time_skipped"] - before["stage_defocus_time_skipped"]
-                    records = after["stage_defocus_records"] - before["stage_defocus_records"]
-                    flushes = after["stage_defocus_flushes"] - before["stage_defocus_flushes"]
-                    declared = after["stage_defocus_external_passes"] - before["stage_defocus_external_passes"]
-                    untracked = after["stage_defocus_untracked_passes"] - before["stage_defocus_untracked_passes"]
-                    actual_samples = _effective_sample_counts(state)
-                    native_passes = (state.get("program") or {}).get("passes") or []
-                    compute_free = bool(native_passes) and all("compute" not in entry for entry in native_passes)
-                    timings[label] = {"timing": timed, "draws_timed": n, "skipped": skipped, "state": state,
-                                      "defocus_records": records, "boundary_flushes": flushes,
-                                      "external_passes": declared, "untracked_passes": untracked,
-                                      "actual_samples": actual_samples, "compute_free_program": compute_free}
-                    metrics = (timed.get("median_ms"), timed.get("p10_ms"), timed.get("p90_ms"))
-                    checks[f"x{samples}_{phase}_{label}"] = (
-                        timed.get("samples", 0) >= stc.COST_MIN_SAMPLES and not state.get("content_failing")
-                        and not state.get("error") and not timed.get("error")
-                        and all(isinstance(v, (int, float)) and math.isfinite(v) for v in metrics)
-                        and timed.get("records") == COST_FRAMES and records == COST_FRAMES - 1
-                        and actual_samples.get("scene") == samples and flushes == expected * records
-                        and declared == (records if control and phase != "tracking_disabled" else 0)
-                        and untracked == (records if phase == "tracking_disabled" else 0)
-                        and (phase != "tracking_disabled" or compute_free)
-                        and (n >= stc.COST_MIN_SAMPLES and skipped == 0 if phase == "queries"
-                             else n == 0 and skipped == 0))
-                    if phase == "off_before":
-                        baseline[label] = frame
-                    checks[f"x{samples}_{phase}_{label}_pixels"] = bool((frame == baseline[label]).all())
-                full, none = (timings[k]["timing"].get("median_ms") for k in ("full", "no_sprites"))
-                delta = full - none if all(isinstance(v, (int, float)) and math.isfinite(v)
-                                           for v in (full, none)) else None
-                facts[f"x{samples}_{phase}"] = {**timings, "full_minus_no_sprites_median_ms": delta}
-    finally:
-        try:
-            _controls(core, DEFOCUS_DIAGNOSTIC_CONTROLS, False)
-        finally:
-            host.close()
-            host_check._flush_deletes(app)
-    return {"pass": all(checks.values()), "checks": checks, "facts": facts}
-
-
-def round_defocus_draws(core, engine, app, api: str, packs: dict) -> dict:
-    """The defocus cost's diagnosis on OpenGL (the lead, 15 Nov): the gather's and the sprites' own GPU time from the
-    core's GL timestamps around them (``time_defocus_draws``, read back latched), at 4K, one and four samples, with the
-    sprites (``full``), with the highlight's few, and with none, beside the whole record's time."""
-    if api != "opengl":
-        return {"pass": True, "skipped": "OpenGL only (the timestamps are GL queries)"}
-    size = COST_HOSTS[-1]
-    facts, checks = {}, {}
-    host = core.hidden_host(size[0] + 2 * MARGIN, size[1] + 2 * MARGIN)
-    _controls(core, ("time_defocus_draws",), True)
-    try:
-        for samples in (1, 4):
-            for label, changes in (("full", {}), ("few_sprites", {"u_defocus_highlight": 2.0}),
-                                   ("no_sprites", {"u_defocus_highlight": 1e6})):
-                case = Case(f"draws_{label}", "eb", card=size, samples=samples, changes=changes)
-                passes, targets, values = build(case, packs)
-                scene = stc.Scene(core, engine, host, size, 1.0, packs, passes=passes, targets=targets,
-                                  settings=values)
-                try:
-                    host.frames(4)
-                    before = _live(core)
-                    timed = stc._timed(host, scene, values, COST_FRAMES, member="u_back_gain", step=0.001)
-                    host.frames(4)
-                    after = _live(core)
-                finally:
-                    _close(scene, host, app)
-                n = after["stage_defocus_timed"] - before["stage_defocus_timed"]
-                facts[f"x{samples}_{label}"] = {
-                    "draws_timed": n, "skipped": after["stage_defocus_time_skipped"] - before["stage_defocus_time_skipped"],
-                    "gather_ms": round((after["stage_gather_gpu_ns"] - before["stage_gather_gpu_ns"]) / 1e6 / n, 4) if n else None,
-                    "sprites_ms": round((after["stage_sprites_gpu_ns"] - before["stage_sprites_gpu_ns"]) / 1e6 / n, 4) if n else None,
-                    "record_median_ms": timed.get("median_ms"), "record_p10_ms": timed.get("p10_ms")}
-                checks[f"x{samples}_{label}_timed"] = n >= stc.COST_MIN_SAMPLES
-    finally:
-        _controls(core, ("time_defocus_draws",), False)
-        host.close()
-        host_check._flush_deletes(app)
-    return {"pass": all(checks.values()), "checks": checks, "facts": facts}
 
 
 def round_big_frames(core, engine, app, api: str, packs: dict, out: Path) -> dict:
@@ -1782,8 +1646,6 @@ def child(args) -> dict:
                       "defocus_cost": lambda: round_defocus_cost(core, engine, app, args.api, packs),
                       "showcase": lambda: round_showcase(core, engine, app, args.api, packs, out),
                       "big_frames": lambda: round_big_frames(core, engine, app, args.api, packs, out),
-                      "defocus_draws": lambda: round_defocus_draws(core, engine, app, args.api, packs),
-                      "defocus_boundaries": lambda: round_defocus_boundaries(core, engine, app, args.api, packs),
                       "gl_errors": lambda: round_gl_errors(core, engine, app, args.api, packs),
                       "shafts": lambda: sc.round_native(core, engine, app, args.api, packs, out),
                       "declared_fade": lambda: n53.round_declared_fade(core, engine, app, args.api, packs),

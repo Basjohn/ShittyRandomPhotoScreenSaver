@@ -8,9 +8,9 @@
   size edge, never by a timer.
 - An anchored scene (``mode_program.cpp sceneAnchor``: a program with a composite step, Python's SceneTarget at the
   item's bucket) allocates its surface-sized targets at exactly that bucket, in both directions, as a fresh activation
-  does (``anchored_allocation``): its passes place the scene and read their captures over the bucket (``u_target_px``),
-  so the shrink rule's larger allocation drew them over rows the composite never shows (operator, 6 Dec: Extruded
-  Bubble's bubbles cut after an Edit shrank its card).
+  does (``scene_targets.cpp`` ``anchoredAllocation``): its passes place the scene and read their captures over the
+  bucket (``u_target_px``), so the shrink rule's larger allocation drew them over rows the composite never shows
+  (operator, 6 Dec: Extruded Bubble's bubbles cut after an Edit shrank its card).
 - Placement (D14 point 2): the content sits at image rows ``[H-h, H)`` and columns ``[0, w)`` of the allocation (the
   Python renderer's GL bottom-left), so a read past the content's edge reads what the Python renderer's reads. QRhi's
   viewport counts from the framebuffer's bottom-left; on OpenGL the core's targets are flipped (F1: memory row 0 is the
@@ -57,16 +57,4 @@ def next_allocation(current: tuple[int, int], needed: tuple[int, int]) -> tuple[
     return (axes[0], axes[1]), "grown" if grown else "shrunk" if shrunk else ""
 
 
-def anchored_allocation(current: tuple[int, int], needed: tuple[int, int]) -> tuple[tuple[int, int], str]:
-    """An anchored scene's surface-sized target (``anchoredAllocation``): ``needed``'s bucket, never kept larger."""
-    bucketed = (bucket_pixels(needed[0]), bucket_pixels(needed[1]))
-    if current[0] <= 0 or current[1] <= 0:
-        return bucketed, "made"
-    if bucketed == (int(current[0]), int(current[1])):
-        return bucketed, ""
-    grown = bucketed[0] > current[0] or bucketed[1] > current[1]
-    return bucketed, "grown" if grown else "shrunk"
-
-
-__all__ = ["SCENE_BUCKET", "anchored_allocation", "bucket_pixels",
-           "next_allocation", "scaled_scene_pixels"]
+__all__ = ["SCENE_BUCKET", "bucket_pixels", "next_allocation", "scaled_scene_pixels"]

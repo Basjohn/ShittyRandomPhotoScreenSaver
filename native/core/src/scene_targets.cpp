@@ -737,9 +737,6 @@ void countResolvePrimes(int primed)
 
 namespace {
 QAtomicInteger<qint64> g_nearestResolves { 0 };
-} // namespace
-
-namespace {
 QAtomicInteger<qint64> g_resolvesSpared { 0 };      // ABI 82
 } // namespace
 

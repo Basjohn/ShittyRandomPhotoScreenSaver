@@ -6,15 +6,10 @@
 #include "upscaler_libraries.h"
 
 #include <QtCore/QCoreApplication>
-#include <QtCore/QDir>
-#include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
-#include <QtCore/QStandardPaths>
 
 #include <vulkan/vulkan.h>
 
-#include <QtCore/QElapsedTimer>
-#include <QtCore/QList>
 #include <QtCore/QAtomicInteger>
 #include <QtCore/QHash>
 #include <QtCore/QMetaObject>

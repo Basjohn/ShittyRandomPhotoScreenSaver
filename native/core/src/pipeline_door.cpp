@@ -9,7 +9,6 @@
 #include <QtCore/QAtomicInteger>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
-#include <QtCore/QJsonArray>
 #include <QtCore/QMutex>
 #include <QtCore/QSet>
 #include <QtCore/QVarLengthArray>
@@ -157,18 +156,6 @@ QByteArray salted(const QByteArray &spirv, quint32 salt)
     return QByteArray(reinterpret_cast<const char *>(out.constData()), out.size() * 4);
 }
 
-QRhiShaderStage salted(const QRhiShaderStage &stage, quint32 salt)
-{
-    QShader shader = stage.shader();
-    const QShaderKey key(QShader::SpirvShader, QShaderVersion(100), stage.shaderVariant());
-    QShaderCode code = shader.shader(key);
-    if (!code.shader().isEmpty()) {
-        code.setShader(salted(code.shader(), salt));
-        shader.setShader(key, code);
-    }
-    return QRhiShaderStage(stage.type(), shader, stage.shaderVariant());
-}
-
 // Vulkan's own numbers are QRhi's here, so a mesh pipeline's state is cast (mesh_shader_pass.cpp holds the stages').
 static_assert(int(QRhiGraphicsPipeline::OneMinusSrc1Alpha) == int(VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA)
               && int(QRhiGraphicsPipeline::SrcAlphaSaturate) == int(VK_BLEND_FACTOR_SRC_ALPHA_SATURATE)
@@ -186,6 +173,23 @@ static_assert(int(QRhiGraphicsPipeline::CCW) == int(VK_FRONT_FACE_COUNTER_CLOCKW
               && int(QRhiGraphicsPipeline::Back) == int(VK_CULL_MODE_BACK_BIT));
 
 } // namespace
+
+QRhiShaderStage saltedStage(const QRhiShaderStage &stage, quint32 salt)
+{
+    QShader shader = stage.shader();
+    const QShaderKey key(QShader::SpirvShader, QShaderVersion(100), stage.shaderVariant());
+    QShaderCode code = shader.shader(key);
+    if (!code.shader().isEmpty()) {
+        code.setShader(salted(code.shader(), salt));
+        shader.setShader(key, code);
+    }
+    return QRhiShaderStage(stage.type(), shader, stage.shaderVariant());
+}
+
+bool throughTheDoor(const PipelineRecipe &recipe, const void *pipeline, bool (*make)(void *context), void *context)
+{
+    return passThrough(recipe, pipeline, [&] { return make(context); });
+}
 
 const char *pipelineAskerName(PipelineAsker asker)
 {
@@ -224,7 +228,7 @@ bool createPipeline(QRhiGraphicsPipeline *pipeline)
     const QVarLengthArray<QRhiShaderStage, 4> shipped(pipeline->cbeginShaderStages(), pipeline->cendShaderStages());
     QVarLengthArray<QRhiShaderStage, 4> given;
     for (const QRhiShaderStage &stage : shipped)
-        given.append(salted(stage, salt));
+        given.append(saltedStage(stage, salt));
     pipeline->setShaderStages(given.cbegin(), given.cend());
     const bool made = passThrough(recipe, pipeline, create);
     pipeline->setShaderStages(shipped.cbegin(), shipped.cend());
@@ -239,7 +243,7 @@ bool createPipeline(QRhiComputePipeline *pipeline)
     if (!salt)
         return passThrough(recipe, pipeline, create);
     const QRhiShaderStage shipped = pipeline->shaderStage();
-    pipeline->setShaderStage(salted(shipped, salt));
+    pipeline->setShaderStage(saltedStage(shipped, salt));
     const bool made = passThrough(recipe, pipeline, create);
     pipeline->setShaderStage(shipped);
     return made;

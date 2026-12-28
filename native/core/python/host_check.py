@@ -79,7 +79,7 @@ DEVICE_TEARDOWN = ["vkDeviceWaitIdle: VK_SUCCESS", "vkDestroyDevice", "resetDevi
 ENVIRONMENT_SECONDS = 1.0          # the window rounds' environment control (qt_alone_window_frames)
 ENVIRONMENT_MIN_FRAMES = 10        # an animating window presents far more at any refresh rate
 WINDOW_ROUNDS = ("window", "lifecycle", "kept")
-# Negative controls of the probe (probe_pass.h ProbeConfig); the clip-NDC flip's inverse is added per backend.
+# Negative controls of the probe (probe_pass_harness.h ProbeConfig); the clip-NDC flip's inverse is added per backend.
 NEGATIVES = {
     "no_correction": {"correction": "none"},
     "rule_on_the_uncorrected_matrix": {"front_face": "rule_uncorrected"},

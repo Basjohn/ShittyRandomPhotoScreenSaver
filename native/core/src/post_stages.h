@@ -36,7 +36,7 @@
 //   committed, a texture object made again) or its own texture was made again: once per photo, never per record.
 //   Python gives the size (environment_size, its one owner) in the declaration.
 //
-// Render thread only, but the counts and the harness controls (any thread).
+// Render thread only, but the counts (any thread).
 #pragma once
 
 #include "scene_targets.h"
@@ -154,13 +154,6 @@ struct StageCounts
     int leftBehind = 0;           // objects the skipped-release control left behind
     qint64 recordsTimed = 0;      // records of programs with stages, timed on the render thread
     qint64 recordNs = 0;          // their summed CPU time (the whole record: every pass and stage)
-    qint64 defocusTimed = 0;      // the timeDefocusDraws control's records read back (OpenGL)
-    qint64 gatherGpuNs = 0;       // their gathers' summed GPU time
-    qint64 spritesGpuNs = 0;      // their sprites' summed GPU time
-    qint64 defocusTimeSkipped = 0; // records left untimed (every slot still pending)
-    qint64 defocusFlushes = 0; // boundary-only external blocks (none with controls off or in query mode)
-    qint64 defocusExternalPasses = 0; // controlled passes using the cached declaration/tracking flags
-    qint64 defocusUntrackedPasses = 0;
     int environments = 0;         // N5.2c: photo environments holding their texture
     qint64 environmentCopies = 0; // N5.2c: copies drawn (once per photo)
 };
@@ -222,8 +215,8 @@ public:
         m_rebinding = false;
         return createBuildResource(pipeline);
     }
-    PostStages();                 // defined in post_stages.cpp, where DrawTimer is complete (MSVC: the constructor's
-    ~PostStages();                // unwinding destroys the unique_ptr member)
+    PostStages() = default;
+    ~PostStages();
     PostStages(const PostStages &) = delete;
     PostStages &operator=(const PostStages &) = delete;
 
@@ -272,7 +265,6 @@ public:
     // sprites' cull, where the step has them.
     void recordDefocusCull(QRhiCommandBuffer *cb, int pass, quint32 blockOffset, bool sprites);
     bool hasDefocus(int pass) const { return defocusFor(pass) != nullptr; }
-    QRhiCommandBuffer::BeginPassFlags defocusPassFlags() const { return m_defocusPassFlags; }
 
     // N5.2c, render thread, after sync: each environment's texture and render target at its declared size (made only
     // when a size or a spec changed), and the item texture each copies (`photos`, one per spec: its front, null while
@@ -370,12 +362,6 @@ private:
         qint64 bytes = 0;
     };
 
-    // The timeDefocusDraws control's GL queries (made at its first use on this QRhi, deleted with the stages).
-    struct DrawTimer;
-    std::unique_ptr<DrawTimer> m_drawTimer;
-    void markDefocus(QRhiCommandBuffer *cb, int mark);
-    void releaseDrawTimer();
-
     Defocus *defocusFor(int pass) const;
     bool bloomBindings(Bloom &b);
     bool defocusBindings(Defocus &d);
@@ -443,8 +429,6 @@ private:
     void count(int textures, qint64 bytes, int chains, int steps);
 
     QRhi *m_rhi = nullptr;
-    QRhiCommandBuffer::BeginPassFlags m_defocusPassFlags;
-    int m_defocusDrawControl = 0; // one sync snapshot governs both pass declaration and every mark
     std::unique_ptr<Bloom> m_blooms[kMaxBloomStages];
     int m_bloomCount = 0;
     std::unique_ptr<Defocus> m_defocus[kMaxDefocusStages];

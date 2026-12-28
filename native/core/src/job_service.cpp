@@ -14,7 +14,6 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
-#include <QtCore/QJsonDocument>
 #include <QtCore/QThread>
 #include <QtGui/QVulkanFunctions>
 #include <QtGui/QVulkanInstance>

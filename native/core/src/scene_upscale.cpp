@@ -3,6 +3,7 @@
 #include "core_shader_files.h" // shaders/upscale_fade.comp
 #include "frame_work.h"
 #include "gl_sampler_state.h"
+#include "harness_switches.h"
 #include "pipeline_door.h"
 #include "upscalers.h"
 #include "vulkan_context.h" // the views' and features' deferred release

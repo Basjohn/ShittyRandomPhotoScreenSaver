@@ -1,4 +1,4 @@
-#include "probe_pass.h"
+#include "probe_pass_harness.h"
 #include "frame_work.h"
 #include "gl_sampler_state.h"
 

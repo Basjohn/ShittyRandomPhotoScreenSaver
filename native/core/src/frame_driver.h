@@ -21,9 +21,9 @@
 
 #include "frame_work.h"
 #include "gpu_timer.h"
-#include "load_pass.h"
+#include "load_pass_harness.h"
 #include "phase_stamps.h"
-#include "probe_pass.h"
+#include "probe_pass_harness.h"
 #include "thread_probe.h"
 
 #include <QtCore/QAtomicInteger>
@@ -78,7 +78,7 @@ public:
     // Any thread: the last completed probe readback (see ProbePass::takeResult).
     bool takeProbeResult(QJsonObject *facts, QByteArray *rgba, int *width, int *height, qint64 *frame);
 
-    // GUI thread: the known-cost pass (load_pass.h) with this configuration from the next frame (null: none).
+    // GUI thread: the known-cost pass (load_pass_harness.h) with this configuration from the next frame (null: none).
     void setLoad(const LoadConfig *config);
     // GUI thread: the GPU timer switched on or off (gpu_timer.h) from the next frame.
     void setGpuTimer(const GpuTimerConfig &config);

@@ -58,6 +58,7 @@ constexpr int kBackendBytes = 16; // the backend's name, zero padded
 constexpr int kUuidAt = 24;
 constexpr int kBackendAt = kUuidAt + kUuidBytes;
 constexpr int kCountAt = kBackendAt + kBackendBytes;
+constexpr int kPipelineCacheHeaderBytes = kCountAt + 4 + 8 + 16;
 inline quint32 u32At(const QByteArray &in, qsizetype at)
 {
     return qFromLittleEndian<quint32>(in.constData() + at);

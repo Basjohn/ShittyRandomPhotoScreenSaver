@@ -3,17 +3,13 @@
 // shiboken-generated binding is needed (the P1 spike's binding approach, Native_Core_P1_Spike.md).
 //
 // Its one Python importer is rendering/native/ (loader.py and hosts.py), which checks what runtime_info() reports (the
-// Qt versions, the ABI, the MSVC runtime the process loaded) and fails in one place with one reason. N2.2: the host
-// adapter (host_adapter.h: the Qt Quick window host and the hidden host) and the frame driver behind it
-// (frame_driver.h), the module's Vulkan instance and devices (vulkan_context.h), and the probe pass a harness switches
-// on (probe_pass.h). N2.4: the composite, a scene-graph texture node carrying the card's coverage (composite.h), and
-// the surfaces the frame driver records for it (surfaces.h). N2.6: the per-pass GPU timer in the frame driver
-// (gpu_timer.h) and its known-cost pass (load_pass.h). N2.3: the packet reader, the core's one consuming reader of a
-// Visualizer frame stream (packet_reader.h), with the frame ABI and the native schemas generated from the Python modules
-// (frame_abi_generated.h). N2.5: Spectrum on a composite (spectrum.h), its stream read by a packet reader at the
-// item's sync on the render thread. The product's one caller of the module is the backend owner,
-// rendering.quick.bootstrap (N2.7), on the Vulkan rehearsal path and for its one kept hidden host; the native Spectrum
-// is reached from the harnesses until the port's rules pass (D10).
+// Qt versions, the ABI, the MSVC runtime the process loaded) and fails in one place with one reason.
+//
+// The entries the program calls stand here: hosts and their frame driver (host_adapter.h, frame_driver.h), the Vulkan
+// instance and its devices (vulkan_context.h), the composite items and what they draw, a generic mode or Spectrum
+// (composite.h, mode_content.h, spectrum.h), the backdrop (backdrop.h), the GPU timer (gpu_timer.h), the pipelines made
+// ahead (pipeline_door.h, pipeline_prepare.h), the jobs' and the upscalers' states. What only a check, a tool or a test
+// calls stands in module_harness*.cpp; both tables are one module's.
 //
 // Every entry runs on the GUI thread (a packet reader's entries on the thread that owns it). The ones that wait for the
 // hidden host's render thread release the GIL while they wait; the render thread itself never takes it (D5.4).
@@ -31,7 +27,6 @@
 #include "item_notifier.h"
 #include "job_service.h"
 #include "mesh_buffers.h"
-#include "mesh_shader_pass.h"
 #include "mode_content.h"
 #include "mode_schema.h"
 #include "module_harness.h"
@@ -42,34 +37,29 @@
 #include "pipeline_prepare.h"
 #include "pipeline_recipe.h"
 #include "post_stages.h"
-#include "process_counters.h"
 #include "rhi_owned.h"
 #include "scene_targets.h"
 #include "spectrum.h"
 #include "surfaces.h"
-#include "vulkan_context.h"
 #include "upscalers.h"
-#include <QtGui/QVulkanInstance>
+#include "vulkan_context.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QHash>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
-#include <QtCore/QMutex>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtCore/QtGlobal>
-#include <QtGui/QColor>
 #include <QtQuick/QQuickItem>
 
 #include <cmath>
 #include <cstring>
 #include <iterator>
 #include <memory>
-#include <new>
 
 #ifdef Q_OS_WIN
 #define WIN32_LEAN_AND_MEAN

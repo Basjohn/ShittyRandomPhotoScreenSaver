@@ -21,7 +21,6 @@ QString ngxDataPath()
     QDir().mkpath(path);
     return path;
 }
-
 #endif
 
 #if defined(SRPSS_HAS_DLSS) || defined(SRPSS_HAS_FSR)
@@ -84,7 +83,6 @@ void closeFfxLoader(void *library)
 #endif
 
 #if defined(SRPSS_HAS_DLSS)
-
 const Bridge &bridge()
 {
     static const Bridge loaded = [] {

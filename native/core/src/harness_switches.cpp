@@ -42,7 +42,6 @@ StageSwitch g_skipStageRelease;
 StageSwitch g_skipReadChain;
 QAtomicInteger<int> g_stageAllocationFailure { 0 };
 QAtomicInteger<int> g_stageBuildFailure { 0 };
-QAtomicInteger<int> g_defocusDraws { 0 };
 Switch g_skipDefocusSprites;
 Switch g_defocusSpritesUncull;
 Switch g_defocusGatherWhole;
@@ -97,15 +96,6 @@ void setStageNumber(QAtomicInteger<int> &number, int value)
     g_stageGeneration.fetchAndAddOrdered(1);
 }
 
-void setDefocusDrawBits(int bits, bool on)
-{
-    if (on)
-        g_defocusDraws.fetchAndOrOrdered(bits);
-    else
-        g_defocusDraws.fetchAndAndOrdered(~bits);
-    g_stageGeneration.fetchAndAddOrdered(1);
-}
-
 } // namespace
 
 // ------------------------------------------------------------------------- transparency, bloom, defocus
@@ -140,16 +130,6 @@ void setStageAllocationFailure(int attempt) { setStageNumber(g_stageAllocationFa
 int stageAllocationFailure() { return g_stageAllocationFailure.loadAcquire(); }
 void setStageBuildFailure(int attempt) { setStageNumber(g_stageBuildFailure, attempt); }
 int stageBuildFailure() { return g_stageBuildFailure.loadAcquire(); }
-void setTimeDefocusDraws(bool on) { setDefocusDrawBits(1, on); }
-void setFlushDefocusDraws(bool on) { setDefocusDrawBits(14, on); }
-void setFlushDefocusBoundary(int mark, bool on)
-{
-    if (mark >= 0 && mark < 3)
-        setDefocusDrawBits(2 << mark, on);
-}
-void setDeclareDefocusExternal(bool on) { setDefocusDrawBits(16, on); }
-void setDisableDefocusComputeTracking(bool on) { setDefocusDrawBits(32, on); }
-int defocusDrawControl() { return g_defocusDraws.loadAcquire(); }
 void setSkipDefocusSprites(bool on) { g_skipDefocusSprites.set(on); }
 bool skipDefocusSprites() { return g_skipDefocusSprites.get(); }
 void setDefocusSpritesUncull(bool on) { g_defocusSpritesUncull.set(on); }

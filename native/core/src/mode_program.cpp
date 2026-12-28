@@ -3,6 +3,7 @@
 
 #include "conventions.h"
 #include "core_shader_files.h" // scene_capture.frag, whose conventions block is the canonical one
+#include "harness_switches.h"
 
 #include <rhi/qshaderdescription.h>
 

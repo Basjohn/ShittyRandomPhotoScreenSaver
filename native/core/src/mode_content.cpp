@@ -6,6 +6,7 @@
 #include "frame_work.h"
 #include "gl_sampler_state.h" // N5.2h: Qt 6.12.0 sets no sampler state on a multisampled texture
 #include "gpu_timer.h"    // N5.2h: a record's unit brackets (GpuUnitScope; null unless time_scene_passes)
+#include "harness_switches.h"
 #include "item_notifier.h"
 #include "pipeline_prime.h" // ABI 59
 #include "job_service.h"
@@ -4725,8 +4726,7 @@ void ModeContent::recordDefocus(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
     if (!skipResolvePrime())
         countResolvePrimes(primeResolvesForPass(rhi, cb, textures,
                                                 m_targets.averageResolves(pass.target, textures, resolved)));
-    beginPassCounted(cb, m_targets.targetResolving(rhi, pass.target, resolved), QColor(0, 0, 0, 0), { 1.0f, 0 },
-                     nullptr, m_post.defocusPassFlags());
+    beginPassCounted(cb, m_targets.targetResolving(rhi, pass.target, resolved), QColor(0, 0, 0, 0), { 1.0f, 0 });
     if (!cleared[pass.target]) {
         drawTargetClear(cb, pass.target);
         cleared[pass.target] = true;

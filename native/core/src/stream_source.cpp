@@ -3,7 +3,6 @@
 
 #include "pipeline_prime.h" // ABI 59: PrimeProgress
 
-#include <QtCore/QJsonArray>
 
 #include <cstring>
 

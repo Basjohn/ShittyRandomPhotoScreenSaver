@@ -1,5 +1,5 @@
 #version 440
-// The known-cost pass (Current_Plan.md item 8b, N2.6; native/core/src/load_pass.h): every fragment runs the same chain of
+// The known-cost pass (Current_Plan.md item 8b, N2.6; native/core/src/load_pass_harness.h): every fragment runs the same chain of
 // dependent steps (each reads the last, so none can be hoisted or skipped), its length a uniform, and adds a small value
 // to the target (additive blending), so each draw costs the same and every draw is executed.
 

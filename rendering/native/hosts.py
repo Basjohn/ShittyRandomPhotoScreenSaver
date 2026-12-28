@@ -10,7 +10,7 @@ here ever runs on a render thread: these objects only create, attach, detach, re
 - :class:`HiddenHost`: a Qt Quick window the core drives itself with a ``QQuickRenderControl`` on its own render thread,
   never shown; the caller hands it the Qt Quick item to render and asks for frames.
 
-The probe pass (``probe_pass.h``) is the harness's trivial core pass: switched on per host, it proves the frame edge,
+The probe pass (``probe_pass_harness.h``) is the harness's trivial core pass: switched on per host, it proves the frame edge,
 the upload correction and the readback orientation; nothing creates it otherwise. A host's frame driver also records
 the composited surfaces of its window (N2.4, ``rendering.native.composite``), and while its GPU timer is on it times
 every pass it records (N2.6, ``rendering.native.gpu_timing``; the known-cost pass is the timer's proof). The product's
@@ -30,7 +30,7 @@ from typing import Any, Mapping
 from core import process_end
 from core.logging.logger import get_logger
 
-#: The probe pass's options (``ProbeConfig`` in ``probe_pass.h``); anything but the defaults is a negative control.
+#: The probe pass's options (``ProbeConfig`` in ``probe_pass_harness.h``); anything but the defaults is a negative control.
 PROBE_OPTIONS = ("width", "height", "correction", "front_face", "fragment_flip", "ndc_flip")
 
 

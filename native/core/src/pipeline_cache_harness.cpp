@@ -1,6 +1,7 @@
 // The pipeline cache file's self test: pipeline_cache_harness.h has the contract.
 #include "pipeline_cache_harness.h"
 
+#include "abi.h"
 #include "pipeline_cache.h"
 
 #include <QtCore/QAtomicInteger>
@@ -10,6 +11,8 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QSaveFile>
+#include <QtCore/QStringList>
 #include <QtCore/QThread>
 #include <QtQuick/QQuickGraphicsConfiguration>
 
@@ -84,7 +87,7 @@ QByteArray pipelineCacheSelfTestJson(const QString &directory)
     o.insert(QStringLiteral("two_sections_accepted"),
              decodePipelineCache(encodePipelineCache(id, b, quint32(SRPSS_NATIVE_CORE_ABI)), id, &decodedB).isEmpty()
                  && decodedB == b);
-    o.insert(QStringLiteral("header_bytes"), kHeaderBytes);
+    o.insert(QStringLiteral("header_bytes"), kPipelineCacheHeaderBytes);
 
     // Every refusal: the case's file or identity differs from the good one in the one fact named.
     QJsonObject refusals;
@@ -111,7 +114,7 @@ QByteArray pipelineCacheSelfTestJson(const QString &directory)
     other.backend = QStringLiteral("opengl");
     refuse("backend", good, other);
     refuse("abi", encodePipelineCache(id, a, quint32(SRPSS_NATIVE_CORE_ABI) + 1), id);
-    refuse("short", good.left(kHeaderBytes - 1), id);
+    refuse("short", good.left(kPipelineCacheHeaderBytes - 1), id);
     refuse("size", good.chopped(1), id);
     refuse("checksum", withByte(good, good.size() - 1, char(good.at(good.size() - 1) ^ 0x20)), id);
     refuse("magic", withByte(good, 0, 'X'), id);

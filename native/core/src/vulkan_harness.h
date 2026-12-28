@@ -8,8 +8,8 @@
 
 namespace srpss_core {
 
-// N3.6, checkpoint audit 11 (no environment variable is read or set): the device-loss proofs on a real
-// loss Qt's own QRhi reports, with no TDR.
+// N3.6, checkpoint audit 11 (no environment variable is read or set): the device-loss proofs on a real loss Qt's own
+// QRhi reports, with no TDR.
 // M1: Qt's queue of `device` (queue 0 of `family`) answers its next vkQueueSubmit with VK_ERROR_DEVICE_LOST (`sticky`:
 // every later one too, as a really lost device does, until the device is destroyed). It goes through the adopting
 // instance's device-function table, the one Qt's QRhi submits through (QVulkanDeviceFunctions, its private part from

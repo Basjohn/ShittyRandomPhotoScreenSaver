@@ -1,4 +1,4 @@
-"""N2.2's host interface and frame driver (native/core: host_adapter, frame_driver, probe_pass, conventions,
+"""N2.2's host interface and frame driver (native/core: host_adapter, frame_driver, probe_pass_harness, conventions,
 vulkan_context; rendering/native/hosts.py; native/core/python/host_check.py), the parts that need no built module:
 
 - the core's shaders bake for every shipped target with the production conventions include spliced in, and the copy
@@ -108,7 +108,7 @@ def test_the_build_compiles_every_cpp_source():
     on_disk = {f"src/{p.name}" for p in (CORE / "src").glob("*.cpp")}
     assert listed_sources(cmake) == on_disk
     # Negative control: the same reading with one source left out of the list.
-    dropped = cmake.replace("    src/probe_pass.cpp\n", "", 1)
+    dropped = cmake.replace("    src/probe_pass_harness.cpp\n", "", 1)
     assert dropped != cmake and listed_sources(dropped) != on_disk
 
 

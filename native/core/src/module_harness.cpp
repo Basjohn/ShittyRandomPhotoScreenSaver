@@ -35,6 +35,8 @@
 #include <QtGui/QColor>
 #include <QtGui/QVulkanInstance>
 
+#include <new>
+
 using namespace srpss_module;
 
 namespace {
@@ -401,13 +403,6 @@ PyObject *composite_live(PyObject *, PyObject *)
     o.insert(QStringLiteral("stage_left_behind"), sc.leftBehind);
     o.insert(QStringLiteral("stage_records_timed"), double(sc.recordsTimed));
     o.insert(QStringLiteral("stage_record_ns"), double(sc.recordNs));
-    o.insert(QStringLiteral("stage_defocus_timed"), double(sc.defocusTimed));
-    o.insert(QStringLiteral("stage_gather_gpu_ns"), double(sc.gatherGpuNs));
-    o.insert(QStringLiteral("stage_sprites_gpu_ns"), double(sc.spritesGpuNs));
-    o.insert(QStringLiteral("stage_defocus_time_skipped"), double(sc.defocusTimeSkipped));
-    o.insert(QStringLiteral("stage_defocus_flushes"), double(sc.defocusFlushes));
-    o.insert(QStringLiteral("stage_defocus_external_passes"), double(sc.defocusExternalPasses));
-    o.insert(QStringLiteral("stage_defocus_untracked_passes"), double(sc.defocusUntrackedPasses));
     return pyJson(o);
 }
 
@@ -948,14 +943,17 @@ PyObject *composite_mode_storage_data(PyObject *, PyObject *args)
     return list;
 }
 
-// GPU-free: D14 point 2's allocation rule, ((w, h), reason) for a current allocation ((0, 0): none) and a needed size.
+// GPU-free: D14 point 2's allocation rule, ((w, h), reason) for a current allocation ((0, 0): none) and a needed size;
+// `anchored`: an anchored scene's surface-sized target's rule in its place (ABI 101).
 PyObject *scene_target_next_allocation(PyObject *, PyObject *args)
 {
-    int cw = 0, ch = 0, nw = 0, nh = 0;
-    if (!PyArg_ParseTuple(args, "(ii)(ii)", &cw, &ch, &nw, &nh))
+    int cw = 0, ch = 0, nw = 0, nh = 0, anchored = 0;
+    if (!PyArg_ParseTuple(args, "(ii)(ii)|p", &cw, &ch, &nw, &nh, &anchored))
         return nullptr;
     QString reason;
-    const QSize next = srpss_core::nextAllocation(QSize(cw, ch), QSize(nw, nh), &reason);
+    const QSize current(cw, ch), needed(nw, nh);
+    const QSize next = anchored ? srpss_core::anchoredAllocation(current, needed, &reason)
+                                : srpss_core::nextAllocation(current, needed, &reason);
     return Py_BuildValue("((ii)N)", next.width(), next.height(), pyStr(reason));
 }
 
@@ -1431,7 +1429,8 @@ PyMethodDef srpss_module::kHarnessMethods[] = {
     { "vulkan_device_facts", vulkan_device_facts, METH_VARARGS,
       "(vk_device_handle) -> dict: N3.2, the limits and draw features of a device the core created ({} otherwise)." },
     { "scene_target_next_allocation", scene_target_next_allocation, METH_VARARGS,
-      "((current_w, current_h), (needed_w, needed_h)) -> ((w, h), reason): D14's allocation rule (GPU-free)." },
+      "((current_w, current_h), (needed_w, needed_h), anchored=False) -> ((w, h), reason): D14's allocation rule, or an "
+      "anchored scene's (GPU-free)." },
     { "scene_target_viewport", scene_target_viewport, METH_VARARGS,
       "(y_up_in_framebuffer, (alloc_w, alloc_h), (content_w, content_h)) -> (x, y, w, h): D14's content viewport in "
       "QRhi's convention (GPU-free)." },

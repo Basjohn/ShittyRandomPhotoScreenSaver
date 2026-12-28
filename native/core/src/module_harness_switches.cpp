@@ -5,6 +5,7 @@
 
 #include "harness_switches.h"
 #include "pipeline_door.h"
+#include "post_stages.h" // the attempts' two limits
 #include "vulkan_harness.h"
 
 #include <QtCore/QJsonDocument>
@@ -275,20 +276,6 @@ PyObject *stage_control(PyObject *, PyObject *args)
         srpss_core::setUpscaleLiftOnly(value);
     else if (control == "upscale_refuse_feature") // ABI 89: no feature and no context is made (the refusal's proof)
         srpss_core::setUpscaleRefuseFeature(value);
-    else if (control == "time_defocus_draws")
-        srpss_core::setTimeDefocusDraws(value);
-    else if (control == "flush_defocus_draws")
-        srpss_core::setFlushDefocusDraws(value);
-    else if (control == "flush_defocus_before_gather")
-        srpss_core::setFlushDefocusBoundary(0, value);
-    else if (control == "flush_defocus_between_draws")
-        srpss_core::setFlushDefocusBoundary(1, value);
-    else if (control == "flush_defocus_after_sprites")
-        srpss_core::setFlushDefocusBoundary(2, value);
-    else if (control == "declare_defocus_external")
-        srpss_core::setDeclareDefocusExternal(value);
-    else if (control == "disable_defocus_compute_tracking")
-        srpss_core::setDisableDefocusComputeTracking(value);
     else if (control == "skip_defocus_sprites")   // harness (19 Dec): the defocus cost split
         srpss_core::setSkipDefocusSprites(value);
     else if (control == "defocus_sprites_uncull") // harness (19 Dec): the sprites' instanced draw, no cull
@@ -335,9 +322,7 @@ PyMethodDef srpss_module::kHarnessSwitchMethods[] = {
       "bloom_at_target_origin (ABI 27's control: the bloom grid and composite texel at the target's origin), "
       "scene_frame_surface (ABI 29's control: a turned card's scene anchored in the surface's frame, not the window's), "
       "skip_stage_release, "
-      "skip_read_chain, time_defocus_draws, flush_defocus_draws, flush_defocus_before_gather, "
-      "flush_defocus_between_draws, flush_defocus_after_sprites, declare_defocus_external, "
-      "disable_defocus_compute_tracking (OpenGL; latter requires no compute passes), device_without_independent_blend, "
+      "skip_read_chain, device_without_independent_blend, "
       "device_without_mesh_shader (ABI 50: VK_EXT_mesh_shader treated as not offered), "
       "device_without_upscaler_extensions (ABI 98: what the upscalers ask a device for treated as not offered), "
       "skip_mesh_reads_ready (ABI 98: no barrier before what a run's mesh stages read), "

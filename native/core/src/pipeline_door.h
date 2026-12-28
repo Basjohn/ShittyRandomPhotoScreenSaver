@@ -97,5 +97,9 @@ QJsonObject pipelineDoorJson();
 
 void setPipelineSalt(quint32 salt);
 quint32 pipelineSalt();
+QRhiShaderStage saltedStage(const QRhiShaderStage &stage, quint32 salt);
+// For the self test alone (pipeline_door_harness.cpp): `make` in a create's place, counted in flight and noted as one.
+bool throughTheDoor(const PipelineRecipe &recipe, const void *pipeline, bool (*make)(void *context),
+                    void *context = nullptr);
 
 } // namespace srpss_core

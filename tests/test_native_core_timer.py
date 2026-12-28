@@ -1,4 +1,4 @@
-"""N2.6's per-pass GPU timer (native/core: gpu_timer, load_pass, frame_driver; rendering/native/gpu_timing.py;
+"""N2.6's per-pass GPU timer (native/core: gpu_timer, load_pass_harness, frame_driver; rendering/native/gpu_timing.py;
 native/core/python/timer_check.py and timer_analysis.py), the parts that need no built module:
 
 - the harness's judgements (scaling, the empty bracket, agreement, the two forms, off, latched reads, the stall control)
@@ -520,7 +520,7 @@ def test_the_module_lists_what_the_face_calls():
     timer = (CORE / "src" / "gpu_timer.cpp").read_text(encoding="utf-8")
     for option in gpu_timing.TIMER_OPTIONS:
         assert f'QStringLiteral("{option}")' in timer, option
-    load = (CORE / "src" / "load_pass.cpp").read_text(encoding="utf-8")
+    load = (CORE / "src" / "load_pass_harness.cpp").read_text(encoding="utf-8")
     for option in gpu_timing.LOAD_OPTIONS:
         assert f'QStringLiteral("{option}")' in load, option
     for timing in gpu_timing.LOAD_TIMINGS:

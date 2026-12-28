@@ -31,7 +31,7 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
   - `conventions.*`: N0.3's decided conventions (F1 to F3): the upload correction of a core-owned target, the matrix
     corrected exactly once, the front-face rule on the corrected matrix, the target's conventions block.
   - `targets.*`: the core's render targets and Qt 6.12.0's rules for them (preserving, primed on Vulkan).
-  - `probe_pass.*`: the trivial core pass a harness switches on (the frame edge, the correction and the readback
+  - `probe_pass_harness.*`: the trivial core pass a harness switches on (the frame edge, the correction and the readback
     orientation end to end); nothing creates it otherwise.
   - `composite.*` (N2.4, D5.2): what the core draws reaches the window as a scene-graph texture node with a material of
     ours: texels one to one (texelFetch at the item's integer device pixel), the card's coverage (the clip path Python
@@ -50,7 +50,7 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     Vulkan. It reads their SPIR-V for what they use and hand over, makes the pipeline in the ordinary one's place, makes
     ready what they read before the run, and records the raw draw. Where the device has mesh shaders nothing of QRhi's
     is made beside it.
-  - `load_pass.*`: the timer's known-cost pass (N full-target draws of a fixed fragment loop), a harness's only.
+  - `load_pass_harness.*`: the timer's known-cost pass (N full-target draws of a fixed fragment loop), a harness's only.
   - `packet_reader.*` (N2.3, D1 and D2): the core's one consuming reader of a Visualizer frame stream, on its own view
     of the named mapping (retire never waits; the last pin unmaps), the accept-edge acknowledgement, the non-consuming
     head read, the drop edge's watermark, the transport rule's refusal at the slot head. `frame_abi_generated.h` is its

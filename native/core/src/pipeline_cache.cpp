@@ -3,19 +3,15 @@
 
 #include "abi.h"
 
-#include <QtCore/QAtomicInteger>
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
-#include <QtCore/QJsonArray>
-#include <QtCore/QJsonDocument>
 #include <QtCore/QList>
 #include <QtCore/QMutex>
 #include <QtCore/QSaveFile>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QSysInfo>
-#include <QtCore/QThread>
 #include <QtCore/QtEndian>
 #include <QtQuick/QQuickGraphicsConfiguration>
 
@@ -27,9 +23,9 @@ namespace srpss_core {
 namespace {
 
 const char kMagic[4] = { 'S', 'R', 'P', 'C' };
-constexpr int kHeaderBytes = 24 + kUuidBytes + kBackendBytes + 4 + 8 + 16;
 constexpr int kSizeAt = kCountAt + 4;
 constexpr int kHashAt = kSizeAt + 8;
+static_assert(kPipelineCacheHeaderBytes == kHashAt + 16);
 
 QMutex &directoryMutex()
 {
@@ -84,7 +80,7 @@ QByteArray encodePipelineCache(const PipelineCacheIdentity &identity, const Pipe
         payload.append(bytes);
     }
     QByteArray out;
-    out.reserve(kHeaderBytes + payload.size());
+    out.reserve(kPipelineCacheHeaderBytes + payload.size());
     out.append(kMagic, 4);
     putU32(&out, kPipelineCacheFormat);
     putU32(&out, abi);
@@ -104,7 +100,7 @@ QString decodePipelineCache(const QByteArray &file, const PipelineCacheIdentity 
                             PipelineCacheSections *sections)
 {
     sections->clear();
-    if (file.size() < kHeaderBytes)
+    if (file.size() < kPipelineCacheHeaderBytes)
         return QStringLiteral("short");
     if (std::memcmp(file.constData(), kMagic, 4) != 0)
         return QStringLiteral("magic");
@@ -124,9 +120,9 @@ QString decodePipelineCache(const QByteArray &file, const PipelineCacheIdentity 
         return QStringLiteral("cache_uuid");
     const quint32 count = u32At(file, kCountAt);
     const quint64 size = u64At(file, kSizeAt);
-    if (size != quint64(file.size() - kHeaderBytes))
+    if (size != quint64(file.size() - kPipelineCacheHeaderBytes))
         return QStringLiteral("size");
-    const QByteArray payload = file.mid(kHeaderBytes);
+    const QByteArray payload = file.mid(kPipelineCacheHeaderBytes);
     if (QCryptographicHash::hash(payload, QCryptographicHash::Md5) != file.mid(kHashAt, 16))
         return QStringLiteral("checksum");
     PipelineCacheSections parsed;

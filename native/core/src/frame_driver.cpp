@@ -1,6 +1,7 @@
 #include "frame_driver.h"
 
 #include "backdrop.h"
+#include "harness_switches.h"
 #include "surfaces.h"
 #include "vulkan_context.h" // N3.6: the device's deferred raw Vulkan objects
 

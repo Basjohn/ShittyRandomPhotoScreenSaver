@@ -11,4 +11,4 @@ change 4→1→4. Old ABI22 fails only the clamped phase on OpenGL/Vulkan; ABI24
 multisample fallback at actual 4x. The proof reads `effective_samples`, rather than accepting requested labels.
 
 Evidence: `native_core/n3_4/20261116_n34_audit6_abi24_final/summary.json` and the old-module control retained from
-`20261116_n34_gate_old_abi22_complete`; guard: `tests/test_native_post_stage_diagnostic_harness.py`.
+`20261116_n34_gate_old_abi22_complete`; guard: `tests/test_native_post_stages.py`.

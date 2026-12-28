@@ -52,9 +52,9 @@ namespace srpss_core {
 // What a figure times. The numbers are the frame trace's (rendering/native/gpu_timing.py GPU_PASS_KINDS).
 enum class GpuPassKind : int {
     Frame = 0,   // QRhi's whole frame (lastCompletedGpuTime)
-    Probe = 1,   // the probe pass (probe_pass.h)
+    Probe = 1,   // the probe pass (probe_pass_harness.h)
     Surface = 2, // a composited surface's content pass (surfaces.h)
-    Load = 3,    // the harness's known-cost pass (load_pass.h)
+    Load = 3,    // the harness's known-cost pass (load_pass_harness.h)
     Backdrop = 4, // a backdrop pyramid's build, every level (backdrop.h, N5.7b)
     ScenePass = 5, // N5.2h: one unit of a mode's record (GpuUnitPart), only under the harness's time_scene_passes
 };
