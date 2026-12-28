@@ -2,6 +2,7 @@
 
 #include "../../base/bits.h"
 #include "sbr_bands.h"
+#include "sbr_places.h"
 
 namespace srpss_audio {
 
@@ -33,8 +34,8 @@ public:
     // `in` stands where the upper half begins, behind the four bits that say so, and `end` is where its element ends.
     // `checked`: it begins with a checksum. False: it makes no sense, or no header came yet, and nothing was taken from it.
     bool read(Bits in, uint64_t end, bool checked);
-    // The packets before the next one are not there, and this is the last header that came with one of them. Null: none.
-    void begin(const SbrHeader *header);
+    // The packets before the next one are not there, and these are the last headers that came with one of them. Null: none.
+    void begin(const SbrHeader *header, const SbrPlacesHeader *places);
     void miss(); // one packet told nothing: a difference to its levels has nothing to stand on
 
     const SbrBands &bands() const { return now_.bands; }
@@ -42,6 +43,8 @@ public:
     bool divided() const { return now_.divided; }     // whether there was a header
     bool anew() const { return now_.anew; }           // this packet brought another division of the upper half
     bool spatial() const { return now_.spatial; }     // this packet can make two channels of one: HE-AAC v2
+    const SbrPlaces &places() const { return places_; } // and where between them its sound lies
+    const SbrPlacesHeader *placesHeader() const { return now_.sides.header(); }
     const SbrSide &side(uint32_t channel) const { return sides_[channel]; }
 
 private:
@@ -55,6 +58,7 @@ private:
         SbrBands bands;
         bool divided = false, anew = false, spatial = false;
         Before before[2];
+        SbrPlacesReader sides;
     };
     struct Told { // levels as they stand in the file
         bool coarse = false;
@@ -73,6 +77,7 @@ private:
     uint32_t rate_, channels_;
     State now_;
     SbrSide sides_[2];
+    SbrPlaces places_;
 };
 
 } // namespace srpss_audio

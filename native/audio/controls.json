@@ -669,56 +669,56 @@
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "(second_ || (spatial > 0 && spatial >= enough))",
     "without": "second_",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
     "name": "he-aac: the second version told behind what older players read",
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "second_ = in.read(11) == 0x548 && in.read(1);",
     "without": "second_ = in.read(11) == 0x548 && in.read(1) && false;",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
     "name": "he-aac: the second version that comes later is told",
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "later_.note(!second_ && isSpatial());",
     "without": "later_.note(false);",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
     "name": "he-aac: one packet of the second version proves nothing",
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "spatial >= enough",
     "without": "spatial >= 1",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
     "name": "he-aac: a file that already has two sides has them",
     "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "second_ = channels_.size() == 1 && (second_",
-    "without": "second_ = (second_",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "code": "second_ = high_ && channels_.size() == 1 && (second_",
+    "without": "second_ = high_ && (second_",
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
-    "name": "he-aac: that two sides are played as one is no fault",
+    "name": "he-aac: that the width is missing is no fault",
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "later_.note(!second_ && isSpatial());",
     "without": "later_.note(isSpatial());",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
-    "name": "he-aac: the state says that two sides are played as one",
+    "name": "he-aac: the state says that the width is missing",
     "file": "src/engine/engine.cpp",
-    "code": "state_.asOne = asOne;",
-    "without": "state_.asOne = asOne && false;",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "code": "state_.narrow = narrow;",
+    "without": "state_.narrow = narrow && false;",
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
-    "name": "he-aac: the measurement says that two sides are played as one",
+    "name": "he-aac: the measurement says that the width is missing",
     "file": "src/measure.cpp",
-    "code": "song.asOne()",
+    "code": "song.narrow()",
     "without": "false",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
     "name": "he-aac: a packet leans on two before it",
@@ -1285,7 +1285,7 @@
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "second_ = kind == 29;",
     "without": "second_ = false;",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
     "name": "aac: damage that looks like another kind",
@@ -1549,8 +1549,8 @@
   {
     "name": "sbr: the noise begins again under a new header",
     "file": "src/codecs/aac/sbr_upper.cpp",
-    "code": "since_[c] = since(after(packet)[-1], packet, c);\n        tone_[c] = after(packet)[-1].tone[c] + since_[c];",
-    "without": "since_[c] = since(after(packet)[-1], packet, c);\n        since_[c] = tone_[c] = after(packet)[-1].tone[c] + since_[c];",
+    "code": "since_[c] = since(header, packet, c);\n        tone_[c] = header.tone[c] + since_[c];",
+    "without": "since_[c] = since(header, packet, c);\n        since_[c] = tone_[c] = header.tone[c] + since_[c];",
     "test": "sbr_the_upper_half_is_what_the_formulas_give"
   },
   {
@@ -1752,8 +1752,8 @@
   {
     "name": "sbr: a jump onto a header finds it as new as it was",
     "file": "src/codecs/aac/sbr_upper.cpp",
-    "code": "const auto known = after(packet - 1);",
-    "without": "const auto known = after(packet);",
+    "code": "const auto known = after(headers_, packet - 1);",
+    "without": "const auto known = after(headers_, packet);",
     "test": "sbr_after_a_jump_the_upper_half_goes_on_as_before"
   },
   {
