@@ -203,7 +203,7 @@ class StudioWindowButton(_PaintedChrome):
         from ui.widgets.window_button import paint_window_button
         self.paints += 1
         paint_window_button(painter, self.width(), self.height(), self._action, over=self._hovered,
-                            pressed=self._pressed, restores=self._restores)
+                            pressed=self._pressed, restores=self._restores, on_glass=False)
 
 
 def register_chrome_types() -> None:

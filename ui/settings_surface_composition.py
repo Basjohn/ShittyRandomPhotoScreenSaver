@@ -290,6 +290,23 @@ def _worst_contrast(native, colors, one, other):
                for surface in (composite_over(other, _surface(native, colors, _SHELL, pole)) for pole in (0, 255)))
 
 
+# The title, the headings and the sidebar's words stand on the glass itself. A theme's cast shadow (a hard copy, a few
+# pixels away) belongs to them; over something bright behind clear glass it reads as a smear. In a theme where any of them
+# can fall under this contrast they all get a tight shadow around them instead, of the opposite pole.
+WORDS_ON_GLASS = (("window.titlebar.text", (*_SHELL, "window.titlebar.surface")), ("text.primary", _CONTENT),
+                  ("navigation.tab.text", (*_SIDEBAR, "navigation.tab.surface")))
+WORDS_ON_GLASS_FLOOR = 3.0
+
+
+def _words_on_glass(colors, native):
+    ink = colors["window.titlebar.text"]
+    lost = any(contrast_ratio(composite_over(colors[role], surface), surface) < WORDS_ON_GLASS_FLOOR
+               for role, stack in WORDS_ON_GLASS
+               for surface in (_surface(native, colors, stack, desktop) for desktop in (0, 255)))
+    pole = 0 if _is_light_ink(ink) else 255
+    colors["@text.halo"] = Rgba(pole, pole, pole, 255 if lost else 0)
+
+
 def _titlebar_buttons(colors, native):
     ink = colors["window.titlebar.text"]
     bare = _worst_contrast(native, colors, ink, colors["window.titlebar.button.surface"])
@@ -354,6 +371,7 @@ def project_settings_composition(theme, adjustment, *, borderless=False):
     _readable_steppers(colors, native, [role for role in STEPPER_FIELD_ROLES if colors.get(role) is not None],
                        roles=RESTING_STEPPER_ROLES)
     _titlebar_buttons(colors, native)
+    _words_on_glass(colors, native)
     _ratio_frame(theme.colors, colors, native)
     return colors, native
 

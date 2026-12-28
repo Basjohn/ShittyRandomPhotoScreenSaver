@@ -222,7 +222,7 @@ Rectangle {
                    anchors.verticalCenter: parent.verticalCenter }
         }
         Row {
-            anchors.right: parent.right; anchors.rightMargin: 10
+            anchors.right: parent.right; anchors.rightMargin: 14
             anchors.verticalCenter: parent.verticalCenter
             spacing: 10
             Repeater {

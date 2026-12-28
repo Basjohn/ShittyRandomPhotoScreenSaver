@@ -11,7 +11,7 @@ import weakref
 from dataclasses import dataclass, field
 from typing import Optional, Sequence, Tuple, Type
 
-from PySide6.QtCore import QObject, QPoint, QPointF, QEvent, QRectF, QTimer, Qt
+from PySide6.QtCore import QObject, QPoint, QPointF, QEvent, QRectF, QTimer, Qt, QSize
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QTransform
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QStyle,
     QStyleOptionComboBox,
+    QStyleOptionGroupBox,
     QToolButton,
     QWidget,
 )
@@ -36,6 +37,7 @@ from ui.settings_theme_runtime import (
     subscribe_settings_theme,
 )
 from ui.settings_theme_spec import SettingsThemeSpec
+from ui.widgets.material_relief import lay_panel_relief
 from ui.widgets.weak_widget_slot import WeakWidgetSlot
 
 
@@ -69,6 +71,8 @@ class ShadowConfig:
     disabled_alpha_scale: float = field(
         default_factory=lambda: _active_input_style().disabled_alpha_scale
     )
+    #: Words on clear glass: a tight shadow of this colour around them, in place of the cast one.
+    halo: QColor | None = None
 
 
 def _theme_shadow_config(
@@ -79,7 +83,9 @@ def _theme_shadow_config(
 
     resolved_theme = theme or get_active_settings_theme()
     style = resolved_theme.shadow(token)
+    halo = resolved_theme.derived_color("text.halo") if token.startswith("text.") else None
     return ShadowConfig(
+        halo=QColor(*halo.as_tuple()) if halo is not None and halo.a else None,
         blur_radius=style.blur_radius,
         offset=QPointF(style.offset_x, style.offset_y),
         color=QColor(*style.color.as_tuple()),
@@ -442,9 +448,10 @@ class _ControlShadowHelper(QObject):
             color.setAlpha(int(color.alpha() * config.disabled_alpha_scale))
         blur = max(0.0, float(config.blur_radius))
         if self._silhouette:
-            self._effect.setBlurRadius(blur)
-            self._effect.setOffset(config.offset)
-            self._effect.setColor(color)
+            tight = config.halo is not None
+            self._effect.setBlurRadius(5.0 if tight else blur)
+            self._effect.setOffset(QPointF(0.0, .5) if tight else config.offset)
+            self._effect.setColor(QColor(config.halo.red(), config.halo.green(), config.halo.blue(), 200) if tight else color)
         else:
             self._effect.configure(blur, config.offset, color)
         if widget.graphicsEffect() is not self._effect:
@@ -522,6 +529,10 @@ class _HardShadowHelper(QObject):
                     self.overlay = None
         return super().eventFilter(watched, event)
 
+    def before(self) -> int:
+        """How far the overlay begins above and to the left of its widget."""
+        return 0
+
     def _ensure_overlay_parent(self, owner: QWidget) -> None:
         parent = owner.parentWidget()
         if parent is None:
@@ -544,8 +555,10 @@ class _HardShadowHelper(QObject):
         offset = self.config.offset
         pad_x = max(2, int(math.ceil(max(0.0, float(offset.x())))) + 2)
         pad_y = max(2, int(math.ceil(max(0.0, float(offset.y())))) + 2)
+        before = self.before()
         geom = owner.geometry()
-        overlay.setGeometry(geom.x(), geom.y(), geom.width() + pad_x, geom.height() + pad_y)
+        overlay.setGeometry(geom.x() - before, geom.y() - before, geom.width() + pad_x + before,
+                            geom.height() + pad_y + before)
         overlay.setVisible(not owner.isHidden())
         # Keep the shadow behind the source even when a hidden/lazy widget is
         # shown and Qt rebuilds child z-order.
@@ -569,33 +582,12 @@ class _TextShadowOverlay(QWidget):
         del event
         helper = self._helper
         owner = helper.owner
-        if owner is None or owner.isHidden() or not owner.text():
+        if owner is None or owner.isHidden():
             return
-
-        text_rect = QRectF(owner.contentsRect())
-        margin = max(0, int(owner.margin()))
-        if margin:
-            text_rect.adjust(margin, margin, -margin, -margin)
-        # QLabel's contents rect already includes stylesheet padding, including
-        # the title bar's inset. Applying it again displaces the shadow glyphs.
-        # Its independent indent still applies inside that rect. Negative
-        # indent is QLabel's documented half-x-width when it has a frame.
-        indent = owner.indent()
-        if indent < 0:
-            indent = owner.fontMetrics().horizontalAdvance("x") // 2 if owner.frameWidth() > 0 else 0
-        alignment = QStyle.visualAlignment(owner.layoutDirection(), owner.alignment())
-        if alignment & Qt.AlignmentFlag.AlignLeft:
-            text_rect.adjust(indent, 0, 0, 0)
-        elif alignment & Qt.AlignmentFlag.AlignRight:
-            text_rect.adjust(0, 0, -indent, 0)
-        if alignment & Qt.AlignmentFlag.AlignTop:
-            text_rect.adjust(0, indent, 0, 0)
-        elif alignment & Qt.AlignmentFlag.AlignBottom:
-            text_rect.adjust(0, 0, 0, -indent)
-        offset = helper.config.offset
-        shadow_rect = QRectF(text_rect)
-        shadow_rect.translate(offset)
-
+        halo = helper.config.halo
+        text, text_rect, flags = _drawn_words(owner)
+        if not text or halo is None and isinstance(owner, QGroupBox):       # a panel's title casts nothing of its own
+            return
         color = QColor(helper.config.color)
         if not owner.isEnabled():
             color.setAlpha(int(color.alpha() * helper.config.disabled_alpha_scale))
@@ -604,12 +596,59 @@ class _TextShadowOverlay(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
         painter.setFont(owner.font())
-        painter.setPen(color)
-        flags = int(owner.alignment())
-        if owner.wordWrap():
-            flags |= int(Qt.TextFlag.TextWordWrap)
-        painter.drawText(shadow_rect, flags, owner.text())
+        if halo is None:
+            painter.setPen(color)
+            painter.drawText(text_rect.translated(helper.config.offset), flags, text)
+        else:
+            text_rect.translate(helper.before(), helper.before())
+            for reach, share in _TEXT_HALO:
+                ring = QColor(halo)
+                ring.setAlphaF(share * (1.0 if owner.isEnabled() else helper.config.disabled_alpha_scale))
+                painter.setPen(ring)
+                for x, y in _ALL_AROUND:
+                    painter.drawText(text_rect.translated(x * reach, y * reach), flags, text)
         painter.end()
+
+
+#: (how far from a word, how strong) of each ring of its tight shadow, and the places of a ring.
+_TEXT_HALO = ((2.0, .08), (1.0, .20))
+_ALL_AROUND = ((1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7))
+
+
+def _drawn_words(owner: QWidget) -> tuple[str, QRectF, int]:
+    """What ``owner`` writes on the glass, and where Qt draws it."""
+    if isinstance(owner, QGroupBox):
+        option = QStyleOptionGroupBox()
+        owner.initStyleOption(option)
+        rect = owner.style().subControlRect(QStyle.ComplexControl.CC_GroupBox, option,
+                                            QStyle.SubControl.SC_GroupBoxLabel, owner)
+        # Qt centres the words in this rectangle made as wide as they are with a space behind them.
+        metrics, mnemonic = owner.fontMetrics(), Qt.TextFlag.TextShowMnemonic
+        rect.setSize(rect.size().expandedTo(QSize(metrics.size(mnemonic, owner.title() + " ").width(), metrics.height())))
+        return owner.title(), QRectF(rect), int(Qt.AlignmentFlag.AlignCenter | mnemonic)
+    text_rect = QRectF(owner.contentsRect())
+    margin = max(0, int(owner.margin()))
+    if margin:
+        text_rect.adjust(margin, margin, -margin, -margin)
+    # QLabel's contents rect already includes stylesheet padding, including the title bar's inset. Applying it again
+    # displaces the shadow glyphs. Its independent indent still applies inside that rect. Negative indent is QLabel's
+    # documented half-x-width when it has a frame.
+    indent = owner.indent()
+    if indent < 0:
+        indent = owner.fontMetrics().horizontalAdvance("x") // 2 if owner.frameWidth() > 0 else 0
+    alignment = QStyle.visualAlignment(owner.layoutDirection(), owner.alignment())
+    if alignment & Qt.AlignmentFlag.AlignLeft:
+        text_rect.adjust(indent, 0, 0, 0)
+    elif alignment & Qt.AlignmentFlag.AlignRight:
+        text_rect.adjust(0, 0, -indent, 0)
+    if alignment & Qt.AlignmentFlag.AlignTop:
+        text_rect.adjust(0, indent, 0, 0)
+    elif alignment & Qt.AlignmentFlag.AlignBottom:
+        text_rect.adjust(0, 0, 0, -indent)
+    flags = int(owner.alignment())
+    if owner.wordWrap():
+        flags |= int(Qt.TextFlag.TextWordWrap)
+    return owner.text(), text_rect, flags
 
 
 class _TextShadowHelper(_HardShadowHelper):
@@ -622,6 +661,9 @@ class _TextShadowHelper(_HardShadowHelper):
         QEvent.Type.PaletteChange,
         QEvent.Type.UpdateRequest,
     )
+
+    def before(self) -> int:
+        return 0 if self.config.halo is None else 3
 
     def reconfigure(self, config: ShadowConfig) -> None:
         self.config = config
@@ -696,6 +738,8 @@ class _CastShadowOverlay(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.fillPath(cast_path, color)
+        if helper.group_box_frame:
+            lay_panel_relief(painter, base_rect, helper.radius)
         painter.end()
 
 
@@ -1018,6 +1062,8 @@ def _style_one_widget(
             attach_text_shadow(widget, config, replace_existing=True)
 
     if isinstance(widget, QGroupBox):
+        if SECTION_TEXT_SHADOW.halo is not None or hasattr(widget, "_settings_text_shadow_helper"):
+            attach_text_shadow(widget, SECTION_TEXT_SHADOW, replace_existing=False)
         attach_cast_shadow(
             widget,
             GROUP_FRAME_SHADOW,
