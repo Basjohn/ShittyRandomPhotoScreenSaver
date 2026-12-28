@@ -173,11 +173,6 @@ def _mode_state(logical) -> DevCurveFrame:
     return mode_state
 
 
-#: DevCurveDraw's members the Python renderer never writes (declared by the shader, read by none of its paths in the
-#: Quick branch): zero, as its uniforms were at link. The native core takes them as settings, since it fills no member
-#: silently (D12 point 2).
-DEVCURVE_UNWRITTEN_MEMBERS = ("u_playing", "u_ghost_alpha", "u_devcurve_base_level")
-
 #: DevCurveDraw's per-frame members (``devcurve_frame_values``): the native record's fields
 #: (``core.visualizer_engine.devcurve_native_schema``), each a curve sample, a specular slot, or a value the runtime or
 #: the clock moves every frame. Every other member is the core's (the card) or a setting.
@@ -238,8 +233,6 @@ def devcurve_settings_values(logical, layout: QuickDevCurveLayout) -> dict[str, 
     ) * layout.normalized_y_scale
     values["u_devcurve_foreground_specular_crest_bias"] = max(
         0.0, min(2.0, float(parameter(parameters, "devcurve_foreground_specular_crest_bias"))))
-    for name in DEVCURVE_UNWRITTEN_MEMBERS:
-        values[name] = 0
     return values
 
 
@@ -274,7 +267,6 @@ def devcurve_frame_values(logical) -> dict[str, object]:
 
 __all__ = [
     "DEVCURVE_FRAME_MEMBERS",
-    "DEVCURVE_UNWRITTEN_MEMBERS",
     "QuickDevCurveLayout",
     "compute_quick_devcurve_layout",
     "devcurve_frame_values",

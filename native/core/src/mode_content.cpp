@@ -2908,7 +2908,7 @@ bool ModeContent::geometryLayoutsHold() const
     return true;
 }
 
-// ABI 66 (Small_Changes box 2.2): whether a pass's coarse shading rate is admitted on this QRhi at the pass's sample
+// ABI 66: whether a pass's coarse shading rate is admitted on this QRhi at the pass's sample
 // count (Vulkan's per-draw VRS; OpenGL reports no VariableRateShading and the pass draws at 1x1). Logged once per build
 // for a pass that asks, with the device's rates at that count (the VRS proof packet's facts).
 static bool shadingRateAdmitted(QRhi *rhi, const ModePass &pass, int samples)

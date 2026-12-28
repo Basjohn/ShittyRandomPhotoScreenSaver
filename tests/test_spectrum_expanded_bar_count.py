@@ -10,7 +10,7 @@ from __future__ import annotations
 
 
 from widgets.spotify_visualizer.spectrum_display_bar_count import (
-    SPECTRUM_MAX_DISPLAY_BARS, resample_levels, resolve_display_bar_count,
+    SPECTRUM_MAX_DISPLAY_BARS, resolve_display_bar_count,
 )
 
 
@@ -39,14 +39,6 @@ def test_expanded_horizontal_spectrum_draws_a_fifth_more_bars_and_nothing_else_c
             assert resolve_display_bar_count("extruded_spectrum", count, expanded=True,
                                              content_rotation_quarters=quarters) == count
     assert any(_scaled(count) > count for count in _spectrum_bar_bounds())
-
-
-def test_resampling_keeps_the_ends_and_stays_between_neighbours():
-    values = [0.1, 0.9, 0.3, 0.7, 0.2]
-    out = resample_levels(values, 6)
-    assert len(out) == 6 and out[0] == values[0] and out[-1] == values[-1]
-    assert min(values) <= min(out) and max(out) <= max(values)
-    assert resample_levels(values, len(values)) == values
 
 
 def test_only_the_display_wide_record_is_marked_expanded():

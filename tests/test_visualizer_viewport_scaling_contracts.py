@@ -303,7 +303,7 @@ class BubbleViewportScalingTests(unittest.TestCase):
         self.assertNotIn("trail_axis_scale", quick)
         self.assertNotIn("trail_axis_scale", shader)
         self.assertIn("u_trail_radial_scale", shader)
-        self.assertIn("float trail_radial_scale = (u_quick_item_coords == 1)", shader)
+        self.assertIn("float trail_radial_scale = clamp(u_trail_radial_scale, 0.01, 100.0);", shader)
         self.assertIn("float ring_freq = 220.0 / trail_radial_scale;", shader)
         self.assertIn("float wake_brad = brad;", shader)
         self.assertIn("float max_ripple_radius = 0.12 * trail_radial_scale;", shader)
@@ -378,33 +378,6 @@ class RetainedPresentationCoherenceTests(unittest.TestCase):
 
 
 class OtherModeViewportScalingTests(unittest.TestCase):
-    @staticmethod
-    def _spread_fraction(inner_height: float, viewport_height_scale: float) -> float:
-        spacing_scale = viewport_height_scale
-        base = max(
-            20.0 * spacing_scale,
-            min(80.0 * spacing_scale, inner_height * 0.25),
-        )
-        return base / inner_height
-
-    def test_vertical_shift_default_spread_survives_tall_viewport(self):
-        # Scale=1 card geometry: 4 px shell border each side. Osc then removes
-        # 1 px per side.
-        cases = (
-            (270.0, 1.0, 550.0, 2.0),  # Oscilloscope
-        )
-        for canonical_h, canonical_scale, tall_h, tall_scale in cases:
-            canonical = self._spread_fraction(canonical_h, canonical_scale)
-            tall = self._spread_fraction(tall_h, tall_scale)
-            self.assertAlmostEqual(canonical, 0.25, places=12)
-            self.assertAlmostEqual(tall, canonical, places=12)
-
-        osc_shader = (ROOT / "widgets/spotify_visualizer/shaders/oscilloscope.frag").read_text()
-        for shader in (osc_shader,):
-            self.assertIn("u_viewport_height_scale", shader)
-            self.assertIn("20.0 * spacing_scale", shader)
-            self.assertIn("80.0 * spacing_scale", shader)
-
     def test_spectrum_height_transfer_is_resolved_once(self):
         spectrum_math = _load_module(
             "_viewport_spectrum_math",

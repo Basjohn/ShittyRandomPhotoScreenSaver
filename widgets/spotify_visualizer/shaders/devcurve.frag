@@ -1,45 +1,21 @@
 #version 460 core
 // Spline Curve (mode id devcurve): smooth full-width spline-like filled curves.
 // Its sibling owners are mapped in Docs/Reference/Naming.md.
-// The conventions include (N1.4; spliced at the marker by the loader here and by the native core's bake): the fragment's
-// pixel comes from fragPixel, never raw gl_FragCoord, so both renderers read it in their target's row convention.
-#define SRPSS_CONVENTIONS_FRAGMENT
-//@srpss_conventions
-
 layout(location = 0) in vec2 v_uv;
 layout(location = 0) out vec4 fragColor;
 
-// Spline Curve's pass block (N1.6): every value the renderer sets, one std140 block at the pass-block binding
-// (SCENE3D_PASS_BLOCK_BINDING). The quad's vertex stage declares the same block, taken from this file
-// (rendering.quick.visualizer.implementations.devcurve), and the renderer packs it from this declaration
-// (rendering.gl_programs.portable.block_layout_from_glsl), so the stages and the packing never disagree.
+// Spline Curve's pass block (N1.6): every value the core fills, by name, one std140 block at the pass-block binding.
+// rendering.quick.visualizer.implementations.devcurve reads its members from here.
 layout(std140, binding = 18) uniform DevCurveDraw {
-    mat4 uMatrix;                 // the quad: Qt's item matrix
-    vec2 uItemSize;
-    int uContentRotationQuarters;
     vec2 u_resolution;
-    float u_dpr;
-    // Framebuffer-pixel origin of this visualizer's viewport. The fragment's pixel is WINDOW space, so when the
-    // compositor draws the visualizer into the whole-display framebuffer at a non-zero viewport origin the raw value is
-    // not card-local. Subtracting this origin restores card-local pixels. A card-sized, origin-zero target passes (0, 0).
-    vec2 u_viewport_origin_px;
-    // Qt Quick uses interpolated item-local coordinates. The old compositor keeps the framebuffer-coordinate/card-clip
-    // branch until Phase-I deletion.
-    int u_quick_item_coords;
-    vec2 u_target_px;             // the render target's size in pixels (fragPixel's row convention)
     vec4 u_content_rect;          // item-local x, y, width, height
-    // Baseline/current normalized-axis transfer for authored pixel-like DevCurve controls in the Quick branch. Legacy
-    // compositor leaves this unset and keeps the historical canonical normalized clamps below.
+    // What an authored width or height of the canonical card is on this one.
     vec2 u_devcurve_normalized_scale;
     float u_devcurve_x_to_y_scale;
-    float u_border_width;
     float u_fade;
-    int u_playing;
-    float u_ghost_alpha;
     float u_rainbow_hue_offset;
 
     int u_devcurve_sample_count;
-    float u_devcurve_base_level;
 
     vec4 u_devcurve_layer_bass_color;
     vec4 u_devcurve_layer_bass_outline_color;
@@ -203,12 +179,10 @@ float _hash11(float n) {
 }
 
 float _quick_norm_x(float canonicalValue) {
-    if (u_quick_item_coords != 1) return canonicalValue;
     return canonicalValue * max(u_devcurve_normalized_scale.x, 1e-6);
 }
 
 float _quick_norm_y(float canonicalValue) {
-    if (u_quick_item_coords != 1) return canonicalValue;
     return canonicalValue * max(u_devcurve_normalized_scale.y, 1e-6);
 }
 
@@ -250,8 +224,7 @@ float _specular_lobe(vec2 uv, vec4 slot, _FgColumn column, float width, float yO
     float rx = max(_quick_norm_x(0.009), width * widthScale);
     float u = (uv.x - x) / max(rx, 1e-4);
     float absU = abs(u);
-    float xToY = (u_quick_item_coords == 1)
-        ? max(u_devcurve_x_to_y_scale, 1e-6) : 1.0;
+    float xToY = max(u_devcurve_x_to_y_scale, 1e-6);
     float ry = max(_quick_norm_y(0.0042), rx * xToY * mix(0.26, 0.40, r2));
     float crest = clamp(abs(curvature) * max(crestBias, 0.1) * 0.08, 0.0, 1.0);
     float offset = max(_quick_norm_y(0.010), yOffset) * mix(0.82, 1.18, r3);
@@ -274,27 +247,11 @@ float _specular_lobe(vec2 uv, vec4 slot, _FgColumn column, float width, float yO
 }
 
 void main() {
-    float width = max(1.0, u_resolution.x);
-    float height = max(1.0, u_resolution.y);
-    vec2 fc;
-    if (u_quick_item_coords == 1) {
-        fc = v_uv * u_resolution;
-    } else {
-        float dpr = max(1.0, u_dpr);
-        float fb_h = height * dpr;
-        vec2 localFrag = fragPixel(u_target_px) - u_viewport_origin_px;
-        fc = vec2(localFrag.x / dpr, (fb_h - localFrag.y) / dpr);
-    }
-
-    float border_w = max(1.0, u_border_width);
-    float inner_x = (u_quick_item_coords == 1) ? u_content_rect.x : border_w;
-    float inner_y = (u_quick_item_coords == 1) ? u_content_rect.y : border_w;
-    float inner_w = (u_quick_item_coords == 1)
-        ? u_content_rect.z : width - border_w * 2.0;
-    float inner_h = (u_quick_item_coords == 1)
-        ? u_content_rect.w : height - border_w * 2.0;
-    float inner_radius = (u_quick_item_coords == 1)
-        ? 0.0 : max(0.0, 8.0 - border_w);
+    vec2 fc = v_uv * u_resolution;
+    float inner_x = u_content_rect.x;
+    float inner_y = u_content_rect.y;
+    float inner_w = u_content_rect.z;
+    float inner_h = u_content_rect.w;
     if (inner_w <= 0.0 || inner_h <= 0.0) { discard; }
     // Every derivative is taken before the first discard a pixel can take alone (the content rect's, at the end): a
     // derivative after one is undefined in GLSL (non-uniform control flow) and differs by driver: Vulkan's discard
@@ -303,11 +260,8 @@ void main() {
     // tests/test_shader_derivatives.py refuses a derivative after such a discard, or in a non-uniform branch.
 
     vec2 uv = vec2((fc.x - inner_x) / inner_w, (fc.y - inner_y) / inner_h);
-    // fc/inner_h are already in logical pixels in both branches (the legacy
-    // branch divides framebuffer coordinates by DPR).  Multiplying this
-    // one-pixel coverage width by the independent CUSTOM visual scale would
-    // scale it twice and narrow edges at scale < 1.  Preserve the historical
-    // pixel-derived AA width after the Quick coordinate transfer.
+    // fc and inner_h are logical pixels already. Multiplying this one-pixel coverage width by the independent CUSTOM
+    // visual scale would scale it twice and narrow edges at scale < 1.
     float aa = max(1.15 / max(inner_h, 1.0), _quick_norm_y(0.0010));
     int sampleCount = clamp(u_devcurve_sample_count, 2, 96);
 
@@ -376,19 +330,6 @@ void main() {
     // ---------- No derivative below this line (main's opening comment). ----------
     if (fc.x < inner_x || fc.x > inner_x + inner_w ||
         fc.y < inner_y || fc.y > inner_y + inner_h) { discard; }
-
-    if (inner_radius > 0.5) {
-        float ix = fc.x - inner_x;
-        float iy = fc.y - inner_y;
-        float r = inner_radius;
-        vec2 d = vec2(0.0);
-        bool in_corner = false;
-        if (ix < r && iy < r) { d = vec2(r - ix, r - iy); in_corner = true; }
-        else if (ix > inner_w - r && iy < r) { d = vec2(ix - (inner_w - r), r - iy); in_corner = true; }
-        else if (ix < r && iy > inner_h - r) { d = vec2(r - ix, iy - (inner_h - r)); in_corner = true; }
-        else if (ix > inner_w - r && iy > inner_h - r) { d = vec2(ix - (inner_w - r), iy - (inner_h - r)); in_corner = true; }
-        if (in_corner && (d.x * d.x + d.y * d.y) > r * r) { discard; }
-    }
 
     col.a *= u_fade;
     fragColor = col;

@@ -2,6 +2,7 @@
 #include "scene_targets.h"
 #include "frame_work.h"
 #include "gl_sampler_state.h"
+#include "harness_switches.h"
 #include "rhi_owned.h"
 
 #include <QtCore/QJsonValue>
@@ -21,27 +22,10 @@ QAtomicInteger<qint64> g_bytes { 0 };
 QAtomicInteger<qint64> g_allocations { 0 };
 QAtomicInteger<qint64> g_steps { 0 };
 QAtomicInteger<int> g_readbacksPending { 0 };
-QAtomicInteger<int> g_contentAtTop { 0 };
-QAtomicInteger<int> g_onePixelBucket { 0 };
-QAtomicInteger<int> g_allocationStepLimit { 0 };
-QAtomicInteger<int> g_skipScissor { 0 };
-QAtomicInteger<int> g_oversizeViewport { 0 };
 QAtomicInteger<qint64> g_selfMips { 0 };    // ABI 33
 QAtomicInteger<qint64> g_cubeFaceRuns { 0 };     // ABI 42
 QAtomicInteger<qint64> g_cubePrefilters { 0 };
 QAtomicInteger<qint64> g_cubeLevelCopies { 0 };
-
-QMutex &removedMutex()
-{
-    static QMutex &mutex = *new QMutex;
-    return mutex;
-}
-
-QList<int> &removedCounts()
-{
-    static QList<int> &list = *new QList<int>;
-    return list;
-}
 
 // ABI 37 (N4.i): "r8", the motion trails' ghost buffer (Python's GL_R8, trails.py MotionTrails).
 const char *const kFormatNames[] = { "rgba8", "rgba16f", "r16f", "r32f", "r8" };
@@ -646,7 +630,7 @@ bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QSt
 int bucketPixels(int pixels)
 {
     const int p = qMax(1, pixels);
-    if (g_onePixelBucket.loadAcquire())
+    if (sceneOnePixelBucket())
         return p;
     return qMax(kSceneBucket, ((p + kSceneBucket - 1) / kSceneBucket) * kSceneBucket);
 }
@@ -662,7 +646,7 @@ QSize nextAllocation(const QSize &current, const QSize &needed, QString *reason)
     // else kept (a grow on one axis never re-buckets the other one down).
     bool grown = false;
     bool shrunk = false;
-    const int bucketSize = g_onePixelBucket.loadAcquire() ? 1 : kSceneBucket;
+    const int bucketSize = sceneOnePixelBucket() ? 1 : kSceneBucket;
     const auto axis = [&](int have, int need, int bucket) {
         if (need > have) {
             grown = true;
@@ -718,40 +702,8 @@ QRect contentViewport(bool yUpInFramebuffer, const QSize &allocation, const QSiz
     const int w = qMin(content.width(), allocation.width());
     const int h = qMin(content.height(), allocation.height());
     const int slack = allocation.height() - h;
-    return QRect(0, g_contentAtTop.loadAcquire() ? (yUpInFramebuffer ? 0 : slack)
-                                              : (yUpInFramebuffer ? slack : 0), w, h);
-}
-
-bool setSceneTargetControl(const QByteArray &name, int value)
-{
-    if (name == "content_at_top" && (value == 0 || value == 1))
-        g_contentAtTop.storeRelease(value);
-    else if (name == "one_pixel_bucket" && (value == 0 || value == 1))
-        g_onePixelBucket.storeRelease(value);
-    else if (name == "allocation_steps" && value >= 0 && value <= 32)
-        g_allocationStepLimit.storeRelease(value);
-    else if (name == "skip_scissor" && (value == 0 || value == 1))
-        g_skipScissor.storeRelease(value);
-    else if (name == "oversize_viewport" && (value == 0 || value == 1))
-        g_oversizeViewport.storeRelease(value);
-    else
-        return false;
-    return true;
-}
-
-int sceneAllocationStepLimit()
-{
-    return g_allocationStepLimit.loadAcquire();
-}
-
-bool sceneScissorEnabled()
-{
-    return !g_skipScissor.loadAcquire();
-}
-
-bool sceneOversizeViewport()
-{
-    return g_oversizeViewport.loadAcquire();
+    return QRect(0, sceneContentAtTop() ? (yUpInFramebuffer ? 0 : slack)
+                                        : (yUpInFramebuffer ? slack : 0), w, h);
 }
 
 int clampSamples(const QList<int> &supported, int requested)
@@ -765,41 +717,8 @@ int clampSamples(const QList<int> &supported, int requested)
 }
 
 namespace {
-QAtomicInteger<quint64> g_removedGeneration { 0 };
-} // namespace
-
-void setRemovedSampleCounts(const QList<int> &removed)
-{
-    QMutexLocker lock(&removedMutex());
-    removedCounts() = removed;
-    g_removedGeneration.fetchAndAddOrdered(1);
-}
-
-quint64 removedSampleCountsGeneration()
-{
-    return g_removedGeneration.loadAcquire();
-}
-
-QList<int> removedSampleCounts()
-{
-    QMutexLocker lock(&removedMutex());
-    return removedCounts();
-}
-
-namespace {
-QAtomicInteger<int> g_skipDepthPrime { 0 };
 QAtomicInteger<qint64> g_depthPrimes { 0 };
 } // namespace
-
-void setSkipDepthPrime(bool skip)
-{
-    g_skipDepthPrime.storeRelease(skip ? 1 : 0);
-}
-
-bool skipDepthPrime()
-{
-    return g_skipDepthPrime.loadAcquire() != 0;
-}
 
 void countDepthPrime()
 {
@@ -807,19 +726,8 @@ void countDepthPrime()
 }
 
 namespace {
-QAtomicInteger<int> g_skipResolvePrime { 0 };
 QAtomicInteger<qint64> g_resolvePrimes { 0 };
 } // namespace
-
-void setSkipResolvePrime(bool skip)
-{
-    g_skipResolvePrime.storeRelease(skip ? 1 : 0);
-}
-
-bool skipResolvePrime()
-{
-    return g_skipResolvePrime.loadAcquire() != 0;
-}
 
 void countResolvePrimes(int primed)
 {
@@ -828,34 +736,12 @@ void countResolvePrimes(int primed)
 }
 
 namespace {
-QAtomicInteger<int> g_nearestFirstSample { 0 };
 QAtomicInteger<qint64> g_nearestResolves { 0 };
 } // namespace
 
-void setNearestFirstSample(bool firstOnly)
-{
-    g_nearestFirstSample.storeRelease(firstOnly ? 1 : 0);
-}
-
-bool nearestFirstSample()
-{
-    return g_nearestFirstSample.loadAcquire() != 0;
-}
-
 namespace {
-QAtomicInteger<int> g_resolveEveryRun { 0 };        // ABI 82, harness
 QAtomicInteger<qint64> g_resolvesSpared { 0 };      // ABI 82
 } // namespace
-
-void setResolveEveryRun(bool every)
-{
-    g_resolveEveryRun.storeRelease(every ? 1 : 0);
-}
-
-bool resolveEveryRun()
-{
-    return g_resolveEveryRun.loadAcquire() != 0;
-}
 
 void countNearestResolve()
 {

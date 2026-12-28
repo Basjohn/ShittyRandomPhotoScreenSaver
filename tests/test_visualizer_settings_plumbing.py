@@ -58,8 +58,7 @@ class TestRainbowGreyscaleFix:
     """Regression: rainbow hue shift invisible on white/grey because saturation=0."""
 
     SHADER_FILES = [
-        "spectrum.frag", "oscilloscope.frag",
-        "bubble.frag",
+        "spectrum.frag", "bubble.frag",
     ]
 
     def test_all_shaders_have_rainbow_uniform(self):

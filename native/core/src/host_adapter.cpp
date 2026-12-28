@@ -5,6 +5,7 @@
 #include "surfaces.h"
 #include "targets.h"
 #include "vulkan_context.h"
+#include "vulkan_harness.h" // injectDeviceLoss
 
 #include <rhi/qrhi.h>
 #include <rhi/qrhi_platform.h>
@@ -138,41 +139,6 @@ private:
 // ------------------------------------------------------------------------------------------------- Host
 
 Host::~Host() = default;
-
-bool Host::setProbe(const ProbeConfig *config, QString *error)
-{
-    if (!m_driver) {
-        *error = QStringLiteral("the host is not attached");
-        return false;
-    }
-    m_driver->setProbe(config);
-    return true;
-}
-
-bool Host::requestReadback(QString *error)
-{
-    if (!m_driver) {
-        *error = QStringLiteral("the host is not attached");
-        return false;
-    }
-    m_driver->requestReadback();
-    return true;
-}
-
-bool Host::takeProbeResult(QJsonObject *facts, QByteArray *rgba, int *width, int *height, qint64 *frame)
-{
-    return m_driver && m_driver->takeProbeResult(facts, rgba, width, height, frame);
-}
-
-bool Host::setLoad(const LoadConfig *config, QString *error)
-{
-    if (!m_driver) {
-        *error = QStringLiteral("the host is not attached");
-        return false;
-    }
-    m_driver->setLoad(config);
-    return true;
-}
 
 bool Host::setGpuTimer(const GpuTimerConfig &config, QString *error)
 {

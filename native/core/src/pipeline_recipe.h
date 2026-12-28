@@ -1,4 +1,4 @@
-// A pipeline as data (ABI 92; Docs/Tasks/Design/Shader_Preparation.md): everything the driver is given to compile one,
+// A pipeline as data (ABI 92; Docs/Architecture/Shader_Preparation.md): everything the driver is given to compile one,
 // and nothing of the objects it was made from. The compile threads make a twin from it (pipeline_prime.h), the door
 // notes it (pipeline_door.h), and as bytes it goes into a list that another process or a later start compiles.
 //

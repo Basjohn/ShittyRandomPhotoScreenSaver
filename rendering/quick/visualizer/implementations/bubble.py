@@ -197,11 +197,6 @@ def _gradient_values(parameters, layout: QuickBubbleLayout) -> tuple[float, floa
     return tuple(project_bubble_gradient(direction))
 
 
-#: BubbleDraw's members the Python renderer never writes (declared by the shader, read by none of its Quick paths):
-#: zero, as its uniforms were at link. The native core takes them as settings, since it fills no member silently (D12).
-BUBBLE_UNWRITTEN_MEMBERS = ("u_time", "u_playing", "u_overall_energy", "u_bass_energy", "u_mid_energy",
-                            "u_high_energy")
-
 #: BubbleDraw's per-frame members (``bubble_frame_values``): the native record's block fields
 #: (``core.visualizer_engine.bubble_native_schema``). The ambient points and occluders are the record's two streams.
 BUBBLE_FRAME_MEMBERS = ("u_bubbles_pos", "u_bubbles_extra", "u_bubbles_trail", "u_bubble_count", "u_big_class_bits",
@@ -274,8 +269,6 @@ def bubble_settings_values(logical, layout: QuickBubbleLayout, dpr: float) -> di
         ("u_pop_color", "bubble_pop_color"),
     ):
         values[uniform_name] = tuple(rgba(parameter(parameters, parameter_name)))
-    for name in BUBBLE_UNWRITTEN_MEMBERS:
-        values[name] = 0
     return values
 
 
@@ -332,7 +325,6 @@ def bubble_frame_values(logical) -> dict[str, object]:
 
 __all__ = [
     "BUBBLE_FRAME_MEMBERS",
-    "BUBBLE_UNWRITTEN_MEMBERS",
     "bubble_ambient_settings_values",
     "bubble_frame_scalars",
     "bubble_frame_values",

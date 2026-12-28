@@ -468,11 +468,6 @@ quint64 submitRecipeList(const QList<ListedRecipe> &recipes, QString *why);
 QJsonObject recipeListJson(quint64 ticket);      // empty: no such ticket
 void dropRecipeList(quint64 ticket);
 
-// GPU-free: the service's thread, latch, cancellation and teardown under a scripted backend. `scriptJson` is a list of
-// steps run in order on the calling (GUI) thread (tests/test_native_core_jobs.py documents them); the result is one JSON
-// object with each step's observations. Never registered under a device.
-QByteArray jobServiceSelfTestJson(const QByteArray &scriptJson);
-
 // The monotonic clock the job times use (ns).
 qint64 jobClockNs();
 

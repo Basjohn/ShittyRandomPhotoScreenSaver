@@ -63,8 +63,7 @@ def _frame():
     card = spectrum_presentation(presentation, composite_geometry(presentation), window_size=(1920.0, 1080.0),
                                  window_pixels=(1920, 1080))
     settings = spectrum_settings_values(
-        snapshot.logical, presentation, item_size=card["item_size"], oriented_size=card["oriented_size"],
-        content_rotation_quarters=card["quarters"], content_rect=card["content_rect"],
+        snapshot.logical, presentation, oriented_size=card["oriented_size"], content_rect=card["content_rect"],
         item_from_window=card["item_from_window"], window_from_target=card["window_from_target"],
         target_px=card["target_size"])
     return spectrum_native_schema.encode(snapshot.logical), card, settings

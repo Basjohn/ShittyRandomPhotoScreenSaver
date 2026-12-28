@@ -3,6 +3,7 @@
 
 #include "frame_abi_generated.h"
 #include "frame_work.h"
+#include "harness_switches.h"
 #include "mode_schema.h"
 #include "rhi_owned.h"
 
@@ -42,12 +43,6 @@ QAtomicInteger<qint64> g_streamWriteNs { 0 };
 QAtomicInteger<qint64> g_packNs { 0 };
 QAtomicInteger<qint64> g_packValuesNs { 0 };
 QAtomicInteger<quint64> g_meshGenerations { 0 };
-QAtomicInteger<int> g_hideDrawParameters { 0 };
-QAtomicInteger<int> g_hideDrawIndirect { 0 };     // ABI 41 (N5.2f, N4.c)
-QAtomicInteger<quint32> g_directFirstInstance { 0 };
-QAtomicInteger<int> g_recreateStreams { 0 };
-QAtomicInteger<int> g_skipMeshRelease { 0 };
-QAtomicInteger<int> g_instancesPastUsed { 0 };
 QAtomicInteger<qint64> g_drawsRefused { 0 };
 QAtomicInteger<qint64> g_entriesSkipped { 0 }; // ABI 42
 QAtomicInteger<qint64> g_persistentKept { 0 }; // ABI 60
@@ -584,20 +579,6 @@ void countEmptyRun() { g_emptyRuns.fetchAndAddRelaxed(1); }
 void countPersistentRun(bool kept) { (kept ? g_persistentKept : g_persistentRedrawn).fetchAndAddRelaxed(1); }
 void countBatched(bool indirect) { (indirect ? g_batchedIndirect : g_batchedLoop).fetchAndAddRelaxed(1); }
 void meshesCountUpload() { g_meshUploads.fetchAndAddRelaxed(1); }
-
-void setHideDrawParameters(bool hide) { g_hideDrawParameters.storeRelaxed(hide ? 1 : 0); }
-bool hideDrawParameters() { return g_hideDrawParameters.loadRelaxed() != 0; }
-void setDirectFirstInstance(quint32 first) { g_directFirstInstance.storeRelaxed(first); }
-quint32 directFirstInstance() { return g_directFirstInstance.loadRelaxed(); }
-void setRecreateStreams(bool recreate) { g_recreateStreams.storeRelaxed(recreate ? 1 : 0); }
-bool recreateStreams() { return g_recreateStreams.loadRelaxed() != 0; }
-void setSkipMeshRelease(bool skip) { g_skipMeshRelease.storeRelaxed(skip ? 1 : 0); }
-bool skipMeshRelease() { return g_skipMeshRelease.loadRelaxed() != 0; }
-void setInstancesPastUsed(bool past) { g_instancesPastUsed.storeRelaxed(past ? 1 : 0); }
-bool instancesPastUsed() { return g_instancesPastUsed.loadRelaxed() != 0; }
-
-void setHideDrawIndirect(bool hide) { g_hideDrawIndirect.storeRelaxed(hide ? 1 : 0); }
-bool hideDrawIndirect() { return g_hideDrawIndirect.loadRelaxed() != 0; }
 
 bool drawIndirectAvailable(QRhi *rhi)
 {

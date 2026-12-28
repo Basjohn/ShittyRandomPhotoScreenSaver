@@ -135,63 +135,6 @@ TransparencyGate transparencyGate(QRhi *rhi, bool multisampled);
 // reason. Under the harness's skipBlendGate control it answers true (its negative control).
 bool perTargetBlendReal(QRhi *rhi, QString *reason);
 
-// Harness controls (each D17 negative control; any thread; read where noted).
-void setSkipBlendGate(bool skip);               // the gates answer "admitted" whatever the device (read at a build)
-bool skipBlendGate();
-void setBlendFormatsMissing(bool missing);      // the blendable-format fact read as false (read at a gate)
-bool blendFormatsMissing();
-void setSampleShadingMissing(bool missing);     // the per-sample shading fact read as false (read at a gate)
-bool sampleShadingMissing();
-void setTransparencyFirstSample(bool first);    // the per-sample resolve reads sample 0 (read at a build)
-bool transparencyFirstSample();
-void setSkipBloomPrime(bool skip);              // the bloom upsample's rule C prime skipped (read per record)
-bool skipBloomPrime();
-void setBloomSameTexture(bool same);            // an upsample samples the level it draws into (read at a build)
-bool bloomSameTexture();
-// ABI 27's negative control: the bloom's grid and the composite's texel anchored at the target's origin again (as before
-// ABI 27), not at the item's own pixel (u_scene_item reads the whole target; read per record).
-void setBloomAtTargetOrigin(bool atOrigin);
-bool bloomAtTargetOrigin();
-// ABI 29's negative control: a turned card's scene anchored in the surface's (turned) frame, as ABI 28 anchors an
-// unturned one, not in the window's frame its composite declares (u_scene_from_target the surface's; read per record).
-void setSceneFrameSurface(bool surface);
-bool sceneFrameSurface();
-// ABI 32's negative control: the mode's v_uv passes on the surface draw over the full triangle again (as before ABI 32),
-// not over the card's own quad (mode_content.cpp cardQuad; read per record).
-void setCardTriangle(bool triangle);
-bool cardTriangle();
-// N5.2h's negative control: the mode's surface cleared at its first run by the full-triangle clearing draw again (as
-// before N5.2h and, on Vulkan, ABI 96), not by the pass's own clear (targets.h clearingRenderTarget; read per record).
-void setSurfaceClearDraw(bool draw);
-bool surfaceClearDraw();
-// N5.2h's scene negative control: a scene target's first run cleared by its clearing draw (scene_clear<n>) again, not by
-// its pass's own clear (scene_targets.h clearingTarget; read per record).
-void setSceneClearDraw(bool draw);
-bool sceneClearDraw();
-void setSkipStageRelease(bool skip);            // the stages' objects left behind at a release (counted)
-bool skipStageRelease();
-void setSkipReadChain(bool skip);               // the defocus run's chainShaderReads skipped (read per record)
-bool skipReadChain();
-// Harness only: fail this texture/target create attempt in one sync (0: off). The bound follows the stage limits.
-void setStageAllocationFailure(int attempt);
-void setStageBuildFailure(int attempt);         // the build/rebind's sampler, binding or pipeline create attempt
-// The defocus cost's diagnosis (the lead, 15 Nov), OpenGL only: GL timestamps before the gather, between it and the
-// sprites, and after them, read back latched (never waited for) at a later record; their sums join composite_live
-// (stage_defocus_timed, stage_gather_gpu_ns, stage_sprites_gpu_ns). Off: no query object and no call.
-void setTimeDefocusDraws(bool on);
-bool timeDefocusDraws();
-// Harness-only: the same external-command boundaries without queries. Query mode wins if both are enabled.
-void setFlushDefocusDraws(bool on);
-void setFlushDefocusBoundary(int mark, bool on); // harness: isolate one of the three existing sites (0..2)
-void setDeclareDefocusExternal(bool on);       // declaration only, without external-command boundaries or queries
-void setDisableDefocusComputeTracking(bool on); // tracking flag only; harness must prove the whole program has no compute
-void setSkipDefocusSprites(bool on);  // harness (19 Dec): no highlight sprites, to split the step's cost
-void setDefocusSpritesNoFill(bool on); // harness (19 Dec): the sprites under a 1x1 scissor (vertices, no fill)
-void setDefocusSpritesUncull(bool on); // harness (19 Dec): the sprites without their cull (today's instanced draw)
-void setDefocusGatherWhole(bool on);   // harness (21 Dec): the gather over the whole frame, no tiles (the A/B)
-// A new number at every control change (a content's gate is decided again only then).
-quint64 stageControlGeneration();
-
 // The process's stages (lifecycle proofs, composite_live, the destruction barrier's reading).
 struct StageCounts
 {

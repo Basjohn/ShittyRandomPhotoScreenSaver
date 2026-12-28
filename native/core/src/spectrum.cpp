@@ -74,7 +74,7 @@ int displayBarCount(int authoredBarCount, int quarters)
     return authored > capped ? authored : capped;
 }
 
-// spectrum_display_bar_count.resample_levels: `source` has `n` values; `count` out.
+// `source`'s `n` levels spread over `count` bars: linear between neighbours, the first and the last kept exactly.
 void resampleLevels(const double *source, int n, int count, double *out)
 {
     if (count == n || n == 0) {
@@ -282,7 +282,7 @@ bool SpectrumPresentation::operator==(const SpectrumPresentation &o) const
 
 const char *const kSpectrumFrameMembers[] = {
     "u_bars", "u_peaks", "u_bar_count", "u_bars_left", "u_bar_width_px", "u_bar_gap_px", "u_bar_span_px",
-    "u_rainbow_hue_offset", "u_ghost_hue_offset", "u_time", "u_playing", nullptr };
+    "u_rainbow_hue_offset", "u_ghost_hue_offset", "u_time", nullptr };
 
 bool SpectrumProgram::fromPack(const QByteArray &qsb, SpectrumProgram *out, QString *error)
 {
@@ -466,7 +466,6 @@ bool spectrumBlock(const QByteArray &bytes, const SpectrumPresentation &p, const
     BlockValues packed = program.packed;
     QString refused;
     const double barCount = double(count);
-    const double playing = record.flag("playing") ? 1.0 : 0.0;
     const double ghostHue = safeHue(animationTime * rainbowSpeed * 0.1);
     const double clock = pyMod(animationTime, 3600.0);
     if (!setFrame(packed, "u_bars", values.bars, count, &refused)
@@ -478,8 +477,7 @@ bool spectrumBlock(const QByteArray &bytes, const SpectrumPresentation &p, const
         || !setFrame(packed, "u_bar_span_px", span, &refused)
         || !setFrame(packed, "u_rainbow_hue_offset", hue, &refused)
         || !setFrame(packed, "u_ghost_hue_offset", ghostHue, &refused)
-        || !setFrame(packed, "u_time", clock, &refused)
-        || !setFrame(packed, "u_playing", playing, &refused)) {
+        || !setFrame(packed, "u_time", clock, &refused)) {
         *reason = QStringLiteral("the pack's block refuses a frame member: %1").arg(refused);
         if (refusedFrame)
             *refusedFrame = true;              // a value with no defined conversion: the frame is refused (N29 M4)

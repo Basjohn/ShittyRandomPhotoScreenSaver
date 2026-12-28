@@ -1121,18 +1121,14 @@ GENERIC_MODE_SCENE_VARIANTS: dict[str, Callable[[Any], Any]] = {
 }
 #: Bubble's settings function by name (its diagnostics and tests call it directly).
 BUBBLE_SETTINGS = _bubble_settings
-#: A generic mode with more than its one fragment pass (N5.1, Bubble): mode id -> ``(fragment pack, target sizes) ->
-#: {"passes", "targets", "streams"}``, and its explicit-size targets' sizes ``(snapshot, settings) -> {target: size}``,
-#: sent when they change (``NativeMode.target_size``) and again after a new program.
-GENERIC_MODE_PROGRAMS: dict[str, Callable[[bytes, dict], dict]] = {
-    "bubble": bubble_program,
-}
+#: A generic mode's explicit-size targets' sizes: mode id -> ``(snapshot, settings) -> {target: size}``, sent when they
+#: change (``NativeMode.target_size``) and again after a new program.
 GENERIC_MODE_TARGET_SIZES: dict[str, Callable[[Any, dict], dict]] = {
     "bubble": _bubble_target_sizes,
 }
-#: A generic mode whose program follows a Setting (N5.1, the Oscilloscope's Glow: D17 choice E, a stage turned on or
-#: off by its program at the Settings edge, never per frame): mode id -> ``(variant of the drawn snapshot, the variant's
-#: program builder)``. The route builds the variant's program at the bind and again only when the variant changes.
+#: A generic mode with more than its one fragment pass: mode id -> ``(variant of the drawn snapshot, the variant's
+#: program builder)``. What a Setting turns on or off (the Oscilloscope's Glow) is the variant, never a test per frame
+#: (N5.1, D17 choice E): the route builds its program at the bind and again only when the variant changes.
 GENERIC_MODE_PROGRAM_VARIANTS: dict[str, tuple[Callable[[Any], Any], Callable[[Any], dict]]] = {
     "oscilloscope": (oscilloscope_glow, oscilloscope_program),
     "bubble": (bubble_brightness_variant, bubble_brightness_program),
@@ -2196,9 +2192,8 @@ class NativeVisualizerRoute:
             return generic(snapshot, card)
         from rendering.quick.visualizer.implementations.spectrum import spectrum_settings_values
 
-        return spectrum_settings_values(snapshot.logical, snapshot.presentation, item_size=card["item_size"],
+        return spectrum_settings_values(snapshot.logical, snapshot.presentation,
                                         oriented_size=card["oriented_size"],
-                                        content_rotation_quarters=card["quarters"],
                                         content_rect=card["content_rect"], item_from_window=card["item_from_window"],
                                         window_from_target=card["window_from_target"],
                                         target_px=card["target_size"])
@@ -2411,12 +2406,10 @@ class _ModeContent:
 
     def shown_card(self, card: dict, snapshot: Any) -> dict:
         """The core members' card (``MODE_CARD_KEYS``, and under a turned card ``MODE_CARD_ORIENTED_KEYS``, ABI 35):
-        the route's card with the drawn border width (the Python renderer's ``presentation.border_width``)."""
+        of the route's card."""
         from rendering.native.mode import MODE_CARD_KEYS, MODE_CARD_ORIENTED_KEYS
 
-        shown = {key: card[key] for key in MODE_CARD_KEYS + MODE_CARD_ORIENTED_KEYS if key in card}
-        shown["border_width"] = float(getattr(snapshot.presentation, "border_width", 0.0) or 0.0)
-        return shown
+        return {key: card[key] for key in MODE_CARD_KEYS + MODE_CARD_ORIENTED_KEYS if key in card}
 
     def present(self, card: dict) -> None:
         self.item.card(card)
@@ -2444,15 +2437,14 @@ class _ModeContent:
         if self._pack is None or self._pack[0] != mode_id:
             self.load(mode_id)
         try:
-            build = GENERIC_MODE_PROGRAMS.get(mode_id)
             variants = GENERIC_MODE_PROGRAM_VARIANTS.get(mode_id)
-            if build is None and variants is None:
+            if variants is None:
                 self.item.program([ModePass(mode_id, self._pack[1], "alpha")], values)
                 self._program_storage = False
             else:
                 sizer = GENERIC_MODE_TARGET_SIZES.get(mode_id)
                 sizes = sizer(snapshot, values) if sizer is not None else {}
-                program = variants[1](variant) if variants is not None else build(self._pack[1], sizes)
+                program = variants[1](variant)
                 unread = {"unread": program["unread"]} if program.get("unread") else {}
                 images = program.get("images", ())
                 if images:
@@ -2465,12 +2457,9 @@ class _ModeContent:
                 self.item.program(program["passes"], values, targets=program["targets"],
                                   streams=program["streams"], **unread)
                 self._images = frozenset(image.name for image in images)
-                if variants is not None:
-                    # A variant's declarations hold its idle sizes: the drawn ones follow at once.
-                    self._sizes = {}
-                    self._send_sizes(sizes)
-                else:
-                    self._sizes = dict(sizes)              # the program's declarations hold them
+                # The program declares its idle sizes: the drawn ones follow at once.
+                self._sizes = {}
+                self._send_sizes(sizes)
         except Exception as exc:
             # A setup input (checkpoint audit 3 L2): latched by the route until one of its inputs changes, as
             # Spectrum's program at its bind, never tried again at every update.

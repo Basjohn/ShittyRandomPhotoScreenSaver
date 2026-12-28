@@ -107,7 +107,7 @@ def test_rotate_click_reaches_production_frame_without_changing_authoring(studio
     from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
     from rendering.quick.scene3d.frame import orient_visualizer_scene_frame
     from rendering.quick.visualizer.render_contract import QuickVisualizerRenderFrame
-    from widgets.spotify_visualizer.presentation_orientation import logical_uv_from_physical_uv
+    from widgets.spotify_visualizer.presentation_orientation import logical_rect_from_physical_rect
     controller, surface, draws = studio(mode)
     button = named(surface, "rotateContentButton")
     capable = get_visualizer_presentation_policy(mode).content_rotation_capable
@@ -141,8 +141,9 @@ def test_rotate_click_reaches_production_frame_without_changing_authoring(studio
         oriented = orient_visualizer_scene_frame(frame)
         assert oriented.logical_size == size
         assert oriented.snapshot.presentation.logical_viewport_extent == (extent[::-1] if q % 2 else extent)
-        # Actual QML inverse item mapping used by handle drags and terrain picks agrees with the shared oracle.
-        logical_uv = logical_uv_from_physical_uv((.21, .37), q)
+        # Actual QML inverse item mapping used by handle drags and terrain picks agrees with the shared owner.
+        logical_uv = logical_rect_from_physical_rect((.21, .37, 0., 0.), physical_size=(1., 1.),
+                                                     content_rotation_quarters=q)[:2]
         for name in ("handleLayer", "brushLayer"):
             layer, slot = named(surface, name), surface.host.slot
             point = layer.mapFromItem(slot, QPointF(slot.property("frameX") + physical[0] * .21,

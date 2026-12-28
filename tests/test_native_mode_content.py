@@ -274,14 +274,14 @@ def test_probe_rings_is_in_the_product_2d_shape_and_fills_each_member_from_one_s
 
 
 def test_the_product_2d_shaders_have_one_block_of_their_own_and_bubble_three_samplers():
-    # Audit N29 M5: the generic pass takes the product 2D shaders' shape. Oscilloscope and Spline Curve declare v_uv and
-    # one block of their own; Bubble also three samplers (the sampling primitive's, plan N4.a: its ambient target's two
+    # Audit N29 M5: the generic pass takes the product 2D shaders' shape. Spline Curve declares v_uv and one block of
+    # its own; Bubble also three samplers (the sampling primitive's, plan N4.a: its ambient target's two
     # and its tile pass's words). Proved over the real .qsb packs by checkPass in
     # tests/test_native_core_mode.py and the harness's blocks round.
     from tools import regen_qrc
 
     folder = regen_qrc.mode_shader_dir()
-    for name in ("oscilloscope.frag", "devcurve.frag", "bubble.frag"):
+    for name in ("devcurve.frag", "bubble.frag"):
         text = (folder / name).read_text(encoding="utf-8")
         blocks = own_blocks(text)
         assert len(blocks) == 1 and blocks[0][1] != 17, (name, blocks)
@@ -291,68 +291,6 @@ def test_the_product_2d_shaders_have_one_block_of_their_own_and_bubble_three_sam
     assert len(samplers) == len(set(samplers)) == 3
     # Negative control: a second block of its own is seen.
     assert len(own_blocks(text + "\nlayout(std140, binding = 19) uniform Second { float x; };\n")) == 2
-
-
-#: What a renderer reads from its presentation that is the card's (the rest of the presentation is its settings).
-_CARD_PRESENTATION = frozenset({"dpr", "border_width", "content_fade"})
-
-
-def card_members(source: str) -> set[str]:
-    """The block members a Python 2D renderer fills from its frame (the card) rather than from its settings or its
-    mode state: what the core's conventions must cover (audit N29 M5). Read from the source's syntax tree (round 2,
-    L7: any spelling of the assignment): each ``values["name"] = expression`` whose expression reads ``frame.<attr>``
-    (directly, or through a local that is ``frame.<attr>`` itself), the card's ``presentation.<dpr | border_width |
-    content_fade>``, or is a literal (the core's own constants)."""
-    import ast
-
-    tree = ast.parse(source)
-    aliases = {node.targets[0].id for node in ast.walk(tree)
-               if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
-               and isinstance(node.value, ast.Attribute) and isinstance(node.value.value, ast.Name)
-               and node.value.value.id == "frame"}
-
-    def from_card(expression) -> bool:
-        if isinstance(expression, ast.Constant) or (isinstance(expression, ast.Tuple) and all(
-                isinstance(element, ast.Constant) for element in expression.elts)):
-            return True
-        for node in ast.walk(expression):
-            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
-                if node.value.id == "frame" or (node.value.id == "presentation" and node.attr in _CARD_PRESENTATION):
-                    return True
-            if isinstance(node, ast.Name) and node.id in aliases:
-                return True
-        return False
-
-    taken = set()
-    for node in ast.walk(tree):
-        if not (isinstance(node, ast.Assign) and len(node.targets) == 1):
-            continue
-        target = node.targets[0]
-        if (isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name) and target.value.id == "values"
-                and isinstance(target.slice, ast.Constant) and isinstance(target.slice.value, str)
-                and from_card(node.value)):
-            taken.add(target.slice.value)
-    return taken
-
-
-def test_the_cores_conventions_cover_what_the_python_2d_renderers_take_from_the_card():
-    from rendering.native.mode import MODE_CORE_MEMBERS
-
-    folder = ROOT / "rendering" / "quick" / "visualizer" / "implementations"
-    for name in ("devcurve.py", "bubble.py", "oscilloscope.py"):
-        source = (folder / name).read_text(encoding="utf-8")
-        taken = card_members(source)
-        # 5a023f75b (29 Nov) removed the Python draw code: no renderer's values take anything from the frame any more
-        # (the card's layout arrives as ``layout``; the core owns the card members), so the scan finds nothing in the
-        # shipped sources. The scan's sensitivity is therefore proven by the controls below, on the removed spellings.
-        assert taken == set(), name
-        assert taken <= set(MODE_CORE_MEMBERS), (name, taken - set(MODE_CORE_MEMBERS))
-    # Negative controls: a new member taken from the frame is seen outside the table, in another spelling too (an
-    # alias of a frame attribute, a call around it).
-    assert card_members('values["u_frame_new"] = frame.logical_size\n') - set(MODE_CORE_MEMBERS) == {"u_frame_new"}
-    assert card_members('size = frame.logical_size\nvalues["u_frame_new"] = tuple(size)\n') == {"u_frame_new"}
-    assert card_members('values["u_frame_new"] = float(frame.logical_size[0])\n') == {"u_frame_new"}
-    assert card_members('values["u_setting"] = layout.scale\n') == set()                  # a setting is not
 
 
 def test_the_cores_conventions_table_is_the_faces():

@@ -145,31 +145,6 @@ def oriented_size(
     return (width, height)
 
 
-def logical_uv_from_physical_uv(
-    uv: Sequence[object],
-    content_rotation_quarters: object,
-) -> tuple[float, float]:
-    """Map physical item UV to the authored logical UV for clockwise rotation.
-
-    This is the CPU oracle for the shared Quick vertex-shader transform.  The
-    mapping is inverse-to-presentation: a logical image rotated clockwise once
-    is sampled from physical coordinates as ``(v, 1-u)``.
-    """
-
-    if len(uv) != 2:
-        raise ValueError("UV must contain two coordinates")
-    u = float(uv[0])
-    v = float(uv[1])
-    quarters = normalize_content_rotation_quarters(content_rotation_quarters)
-    if quarters == 0:
-        return (u, v)
-    if quarters == 1:
-        return (v, 1.0 - u)
-    if quarters == 2:
-        return (1.0 - u, 1.0 - v)
-    return (1.0 - v, u)
-
-
 def logical_rect_from_physical_rect(
     rect: Sequence[object],
     *,
@@ -206,7 +181,6 @@ __all__ = [
     "CONTENT_ROTATION_QUARTERS_PAYLOAD_KEY",
     "content_rotation_map_from_legacy",
     "logical_rect_from_physical_rect",
-    "logical_uv_from_physical_uv",
     "normalize_content_rotation_by_mode",
     "normalize_content_rotation_quarters",
     "oriented_size",

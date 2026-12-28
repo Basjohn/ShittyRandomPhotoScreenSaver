@@ -101,8 +101,7 @@ def _settings_for_card(card: dict) -> dict:
     """The card's settings with its placement members following the card (a re-placed or re-scaled card)."""
     settings = dict(card["settings"])
     settings.update({
-        "uItemSize": tuple(card["item_size"]), "u_resolution": tuple(card["oriented_size"]),
-        "uContentRotationQuarters": int(card["quarters"]), "u_dpr": float(card["dpr"]),
+        "u_resolution": tuple(card["oriented_size"]),
         "u_item_from_frag_x": tuple(card["item_from_window"][:3]),
         "u_item_from_frag_y": tuple(card["item_from_window"][3:]),
         "u_window_from_target_x": tuple(card["window_from_target"][:3]),

@@ -48,7 +48,7 @@ def test_uniform_reader_uses_reflected_offsets_and_actual_frame_values():
     values = dict(u_bars=.055, u_bars_left=9., u_bar_width_px=19.28125, u_bar_height_scale=1.85,
                   u_visual_scale=1., u_border_radius=4., u_fade=1., u_content_rect=(0., 0., 1380., 280.),
                   u_fill_color=(1., 0., 0., 1.), u_border_color=(1.,) * 4,
-                  u_segments=8, u_single_piece=0, u_quick_item_coords=1)
+                  u_segments=8, u_single_piece=0)
     block = bytearray(32 * len(values))
     members = []
     for index, (name, value) in enumerate(values.items()):
