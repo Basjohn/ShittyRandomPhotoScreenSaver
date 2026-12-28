@@ -120,8 +120,16 @@ def test_a_full_wake_pipe_never_blocks_the_worker_tick(monkeypatch):
         reader = PacketMailbox(role="reader")
         receiver, sender = multiprocessing.Pipe(duplex=False)
         writer = PacketMailbox(role="writer", attach=reader.mapping_name, wake_sender=sender)
-        send = (lambda conn: (conn.send_bytes(b"w"), True)[1]) if blocking else \
+        write = (lambda conn: (conn.send_bytes(b"w"), True)[1]) if blocking else \
             packet_mailbox.send_wake_byte_without_blocking
+        refused = []
+
+        def send(conn) -> bool:
+            sent = write(conn)
+            if not sent:
+                refused.append(True)
+            return sent
+
         done = threading.Event()
 
         def publish_many() -> None:
@@ -133,7 +141,7 @@ def test_a_full_wake_pipe_never_blocks_the_worker_tick(monkeypatch):
 
         threading.Thread(target=publish_many, daemon=True).start()
         finished = done.wait(3.0)
-        dropped = writer.wakes_dropped
+        dropped = len(refused)
         drained = 0
         if receiver.poll(1.0):                         # the pipe holds wakes for its reader
             receiver.recv_bytes()
