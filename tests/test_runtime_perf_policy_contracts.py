@@ -492,8 +492,8 @@ def test_replacement_runtime_first_frames_reseed_existing_prefetch_owner():
 
 
 def test_image_change_admission_is_transactional_and_never_snaps_active_transition():
+    """The engine's half; the batch's own is held by ``tests/test_image_batch.py``."""
     engine = (ROOT / "engine/screensaver_engine.py").read_text()
-    manager = (ROOT / "engine/display_manager.py").read_text()
 
     show_start = engine.index("    def _show_next_image")
     show_end = engine.index("    def _schedule_startup_first_image_retry", show_start)
@@ -512,43 +512,9 @@ def test_image_change_admission_is_transactional_and_never_snaps_active_transiti
     assert claim.index("has_transition_work_pending") < claim.index("self._loading_in_progress = True")
     assert "Image-change admission rejected while opening" in claim
 
-    assert "def has_admissible_transition_for_open_batch" in manager
-    assert "if not self.has_presented_image():" in manager
-    assert "return self._resolve_quick_transition_batch_spec() is not None" in manager
-
-    present_start = manager.index("    def _present_quick_captured_image")
-    present_end = manager.index("    def _on_quick_transition_finalized", present_start)
-    present = manager[present_start:present_end]
-    assert 'cancel(reason="image-replacement")' not in present
-    assert "still owns an active Quick transition" in present
-    source_none_start = present.index("if source is None:")
-    # The one-session startup desktop->wallpaper crossfade made the transition
-    # spec a conditional, so anchor on the block that follows the source-none
-    # direct-publish path rather than the old single-line resolve call.
-    source_none_end = present.index("startup_desktop_transition = (", source_none_start)
-    source_none = present[source_none_start:source_none_end]
-    assert source_none.index("_finish_quick_transition_batch_if_complete()") < source_none.index(
-        "_on_image_displayed(screen_index, image_path)"
-    )
-
-    spec_start = present.index("startup_desktop_transition = (")
-    spec_end = present.index("request = spec.build_request", spec_start)
-    spec_block = present[spec_start:spec_end]
-    assert "destination withheld" in spec_block
-    assert "publish(destination)" not in spec_block
-    assert 'return "base_published"' in present
-    assert 'return "transition_started"' in present
-
     pipeline = (ROOT / "engine/image_pipeline.py").read_text()
     assert '"base_image_published"' in pipeline
     assert '"transition_started"' in pipeline
-
-    finalized_start = manager.index("    def _on_quick_transition_finalized")
-    finalized_end = manager.index("    def _on_image_displayed", finalized_start)
-    finalized = manager[finalized_start:finalized_end]
-    assert finalized.index("_finish_quick_transition_batch_if_complete()") < finalized.index(
-        "self.transition_completed.emit(screen_index)"
-    )
 
 
 def test_fullscreen_compat_overscan_preserves_shared_edges_and_logs_device_sizes():

@@ -88,19 +88,17 @@ class _Host:
     def batch(self, seed: int | None = None) -> dict[str, dict]:
         """Admit one image batch on every display; each display's request parameters by its identity key."""
         if seed is not None:
-            self.manager._next_batch_seed = seed
+            self.manager.image_batch.next_seed = seed
         self.started.clear()
-        self.manager._begin_quick_transition_batch({unit.screen_index for unit in self.units})
+        self.manager.image_batch.open({unit.screen_index for unit in self.units})
         for unit in self.units:
-            self.manager._present_quick_captured_image(unit, _image(f"new-{unit.screen_index}"), "new")
+            self.manager.image_batch.present(unit, _image(f"new-{unit.screen_index}"), "new")
         requests = {key: request for key, request in self.started}
-        self.manager._quick_transition_paths.clear()
-        self.manager._transition_work_pending = False
-        self.manager._reset_quick_transition_batch()
+        self.manager.image_batch.end()
         return requests
 
     def close(self) -> None:
-        self.manager._cancel_idle_transition_warmup()
+        self.manager.transition_warmup.cancel()
         self.manager.displays = []
 
 
@@ -178,10 +176,10 @@ def test_idle_preparation_builds_one_displays_own_geometry_per_spaced_step(host_
         host.deferred.pop(0)()
         key, params, ticket = host.warmed[-1]
         # Each display warms its own run: the parameters its own geometry upload keys on.
-        assert params == dict(manager._display_transition_spec(
+        assert params == dict(manager.image_batch.spec_for(
             next(unit for unit in host.units if unit.runtime.display_identity.screen_key == key),
-            manager._idle_warm_spec, manager._idle_warm_seed).parameters)
-        manager._on_idle_warm_step_finished(ticket, True)
+            manager.transition_warmup._spec, manager.transition_warmup.seed).parameters)
+        manager.transition_warmup._step_finished(ticket, True)
         steps += 1
         # The next display's set is submitted only when the spaced chain reaches it, one set per submission.
         assert [len(args[1]) for _func, args in host.submitted] == [1] * min(steps + 1, len(host.units))

@@ -4,11 +4,10 @@ Display manager for multi-monitor support.
 Owns one authoritative Quick display unit for each selected screen.
 """
 import logging
-import random
 import weakref
 from copy import deepcopy
 from dataclasses import asdict, replace
-from typing import Any, Callable, Iterable, Dict, Optional, Set, Mapping
+from typing import Any, Callable, Dict, Optional, Set, Mapping
 from PySide6.QtCore import QObject, QPoint, Signal, Slot, Qt
 from PySide6.QtGui import QGuiApplication, QScreen
 
@@ -22,17 +21,17 @@ from core.settings.capability_activation import (
     apply_transition_menu_selection,
     is_widget_family_effective,
 )
-from core.settings.defaults import get_default_setting
 from core.settings.default_contract import require_canonical_default
 from core.settings.stored_values import freeze
-from core.constants.timing import TRANSITION_STAGGER_MS
+from engine.image_batch import ImageBatch
 from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews
 from engine.link_routes import leave_after_link, open_page, open_steam, while_current
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SAVER, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseState
 from engine.paused_overlay import PausedOverlay
 from engine.renewal_fades import RenewalFade, RenewalFades
 from engine.settings_input_hold import SettingsInputHold
-from engine.startup_reveal import StartupReveal, desktop_crossfade
+from engine.startup_reveal import StartupReveal
+from engine.transition_warmup import TransitionWarmup
 from rendering.display_modes import DisplayMode
 from rendering.quick.context_menu import (
     CARD_SETTINGS_ACTION,
@@ -63,23 +62,11 @@ from rendering.quick.state import (
     QuickWindowPolicy,
     QuickWindowRole,
 )
-from rendering.quick.transitions.request_resolution import (
-    RandomTransitionSelection,
-    ResolvedQuickTransitionSpec,
-    resolve_quick_transition_spec,
-)
-from rendering.quick.transitions.run_geometry import (
-    has_run_geometry,
-    prepare_display_run_geometry,
-)
+from rendering.quick.transitions.request_resolution import RandomTransitionSelection
 from core.authored_clock import authored_now
 
 logger = get_logger(__name__)
 MONITOR_RECONCILE_DELAY_MS = 250
-# Bound each off-frame preparation to one program/target operation, then
-# space the next job through the already-owned one-shot scheduler. No redraw.
-IDLE_TRANSITION_WARM_STEP_SPACING_MS = 200
-IDLE_TRANSITION_WARM_MAX_STEPS_PER_DISPLAY = 96
 MONITOR_TOPOLOGY_SCREEN_SIGNAL_NAMES = (
     "geometryChanged",
     "availableGeometryChanged",
@@ -87,13 +74,6 @@ MONITOR_TOPOLOGY_SCREEN_SIGNAL_NAMES = (
     "logicalDotsPerInchChanged",
     "physicalDotsPerInchChanged",
 )
-
-
-class _IdleTransitionWarmReporter(QObject):
-    """Brings a warm-up step's result from the render thread to its GUI owner, queued by Qt."""
-
-    finished = Signal(int, bool)
-
 
 
 def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
@@ -587,47 +567,13 @@ class DisplayManager(QObject):
         self._display_startup_ready_expected: Set[int] = set()
         self._display_startup_ready_seen: Set[int] = set()
         self._display_startup_ready_emitted_generation: int = -1
-        self._transition_work_pending = False
-        self._quick_transition_batch_spec: ResolvedQuickTransitionSpec | None = None
-        self._quick_transition_spec_resolved = False
-        # The resolved batch's seed: each display's run re-draws its run seeds from it and that display's stable
-        # identity (plan 1D.15), so seeded transitions differ per display under one shared type and Settings.
-        self._quick_transition_batch_seed: int | None = None
-        # The open batch's displays under the Expanded Visualizer (every display while paused), read once as it opens:
-        # their run is a Crossfade (plan 01 E0, option C; step 13.3; crossfade_screens).
-        self._quick_batch_crossfade_screens: frozenset[int] = frozenset()
-        # Engine-made Random pick for the next resolved batch; kept until the
-        # engine replaces it so Previous (no new pick) reuses the current one.
-        self._random_transition_selection: RandomTransitionSelection | None = None
+        self.image_batch = ImageBatch(self)
+        self.transition_warmup = TransitionWarmup(self)
         # Plan 1D.12 C: the Visualizer modes whose 3D control hint has played. The engine hands each generation its
         # session's one set (set_control_hint_memory); this default serves a manager used alone.
         self._control_hint_shown_modes: set[str] = set()
         # The number keys' layout slots: a slot shows itself before it loads or is replaced.
         self._layout_slot_previews = LayoutSlotPreviews(self)
-        # Drawn when the next batch's transition is prepared while idle; the batch resolves
-        # its randomised parameters from it, so it meets the same spec the displays warmed
-        # and the geometry COMPUTE already built (unless Settings changed meanwhile).
-        self._next_batch_seed: int | None = None
-        self._quick_transition_paths: dict[int, str] = {}
-        self._quick_batch_expected_screens: set[int] = set()
-        self._quick_batch_published_screens: set[int] = set()
-        # One owner across *all* displays: idle warm-up jobs never overlap and never
-        # begin before the last selected display completes its transition.
-        self._idle_warm_reporter = _IdleTransitionWarmReporter(self)
-        self._idle_warm_shot = None
-        self._idle_warm_reporter.finished.connect(
-            self._on_idle_warm_step_finished, Qt.ConnectionType.QueuedConnection,
-        )
-        self._idle_warm_serial = 0
-        self._idle_warm_ticket = -1
-        self._idle_warm_seed: int | None = None
-        self._idle_warm_generation = self._runtime_generation
-        self._idle_warm_order: tuple[object, ...] = ()
-        self._idle_warm_index = 0
-        self._idle_warm_steps = 0
-        self._idle_warm_transition_id = ""
-        self._idle_warm_parameters: dict[str, object] = {}
-        self._idle_warm_spec: ResolvedQuickTransitionSpec | None = None
         self._monitor_detection_app = None
         self._monitor_detection_connected = False
         self._monitor_reconcile_pending = False
@@ -3187,7 +3133,7 @@ class DisplayManager(QObject):
             self._refresh_quick_visualizer_edit_content_envelope
         )
         runtime.transition_finalized.connect(
-            lambda completion: live_unit_route(self._on_quick_transition_finalized, completion)
+            lambda completion: live_unit_route(self.image_batch.finalized, completion)
         )
         runtime.readiness_changed.connect(
             lambda readiness, generation=startup_generation: live_unit_route(
@@ -4123,7 +4069,7 @@ class DisplayManager(QObject):
         * every display's draw-only widget work and provider cadences stop through the widget hosts' suspension edge
           (``_project_widget_work_held``, as with the displays off); nothing is hidden or retired, and live edits still
           apply and render;
-        * image batches opened from now on run as the Crossfade on every display (``crossfade_screens``);
+        * image batches opened from now on run as the Crossfade on every display (``ImageBatch.crossfade_rule``);
         * the PAUSED overlay fades in. When the edge is the Settings session's open the fade is readied and the session
           starts it (``PausedOverlay.fade_in``: its dialog is built once the overlay is up); every other edge starts
           it at once. Unpaused, it lifts, unless the Settings exit's renewal reveal lifts it later.
@@ -5496,62 +5442,6 @@ class DisplayManager(QObject):
             for position, display in enumerate(self.displays)
         }
 
-    def _reset_quick_transition_batch(self) -> None:
-        self._quick_transition_batch_spec = None
-        self._quick_transition_batch_seed = None
-        self._quick_transition_spec_resolved = False
-        self._quick_batch_crossfade_screens = frozenset()
-        self._quick_transition_paths.clear()
-        self._quick_batch_expected_screens.clear()
-        self._quick_batch_published_screens.clear()
-
-    def _begin_quick_transition_batch(
-        self,
-        expected_screens: Set[int] | None = None,
-    ) -> None:
-        """Open one accepted destination-image batch exactly once."""
-
-        self._cancel_idle_transition_warmup()
-        if self._transition_work_pending:
-            if expected_screens:
-                self._quick_batch_expected_screens.update(
-                    int(screen) for screen in expected_screens
-                )
-            return
-        if self._quick_transition_paths or self.has_running_transition():
-            raise RuntimeError(
-                "cannot admit a new image batch while a Quick transition is active"
-            )
-        self._reset_quick_transition_batch()
-        self._quick_batch_expected_screens = {
-            int(screen)
-            for screen in (
-                expected_screens
-                if expected_screens is not None
-                else self._selected_destination_screen_indices()
-            )
-        }
-        # Coverage is read once, here: a display covered after this batch opened keeps the authored effect for it
-        # (it then runs under the card and finishes intact), one uncovered after it keeps its Crossfade.
-        self._quick_batch_crossfade_screens = self.crossfade_screens()
-        self._transition_work_pending = True
-
-    def _finish_quick_transition_batch_if_complete(self) -> bool:
-        """Close the batch after every admitted destination is authoritative."""
-
-        if not self._transition_work_pending:
-            return False
-        if self._quick_transition_paths or self.has_running_transition():
-            return False
-        if not self._quick_batch_expected_screens.issubset(
-            self._quick_batch_published_screens
-        ):
-            return False
-        self._transition_work_pending = False
-        self._reset_quick_transition_batch()
-        self.transition_batch_idle.emit()
-        return True
-
     def set_random_transition_selection(
         self,
         selection: RandomTransitionSelection | None,
@@ -5563,7 +5453,7 @@ class DisplayManager(QObject):
             RandomTransitionSelection,
         ):
             raise TypeError("selection must be a RandomTransitionSelection")
-        self._random_transition_selection = selection
+        self.image_batch.random_selection = selection
 
     def set_control_hint_memory(self, shown_modes: set[str]) -> None:
         """Adopt the session's control-hint memory (plan 1D.12 C) before any display binds.
@@ -5576,440 +5466,16 @@ class DisplayManager(QObject):
             raise TypeError("shown_modes must be a set")
         self._control_hint_shown_modes = shown_modes
 
-    def _resolve_quick_transition_batch_spec(
-        self,
-    ) -> ResolvedQuickTransitionSpec | None:
-        """Resolve Settings intent once, then share it across this batch.
-
-        Every batch has a seed: the one reserved while idle, else a fresh draw. Each display's run takes
-        ``_display_transition_spec``'s copy of this spec, its run seeds re-drawn from that seed and the display.
-        """
-
-        if not self._quick_transition_spec_resolved:
-            seed, self._next_batch_seed = self._next_batch_seed, None
-            if seed is None:
-                seed = random.getrandbits(64)
-            self._quick_transition_batch_spec = resolve_quick_transition_spec(
-                self.settings_manager,
-                random_selection=self._random_transition_selection,
-                random_source=random.Random(seed),
-            )
-            self._quick_transition_batch_seed = seed
-            self._quick_transition_spec_resolved = True
-            self._prepare_transition_run_geometry(self._quick_transition_batch_spec, seed, self.displays)
-        return self._quick_transition_batch_spec
-
-    @staticmethod
-    def _display_seed_key(display: object) -> str:
-        """The display's stable identity key (``get_screen_signature``, the one display moves bind to), never its
-        index; empty when the unit has no live runtime."""
-
-        try:
-            identity = getattr(getattr(display, "runtime", None), "display_identity", None)
-        except RuntimeError:
-            return ""  # a retired unit
-        return str(getattr(identity, "screen_key", "") or "")
-
-    def _display_transition_spec(
-        self,
-        display: object,
-        spec: ResolvedQuickTransitionSpec | None,
-        batch_seed: int | None,
-    ) -> ResolvedQuickTransitionSpec | None:
-        """One display's copy of a batch spec: its own run seeds (plan 1D.15), the batch's type and Settings. The
-        display under the Expanded Visualizer runs the batch as a Crossfade of the batch's duration (plan 01 E0,
-        option C): the same request path, timing and accounting, only the effect differs."""
-
-        if spec is not None and int(getattr(display, "screen_index", -1)) in self._crossfade_only_screens():
-            return spec.as_crossfade()
-        if spec is None or batch_seed is None or not spec.has_run_seed:
-            return spec
-        key = self._display_seed_key(display)
-        if not key:
-            logger.warning(
-                "[TRANSITION] Display has no stable identity; its run keeps the batch seed screen=%s",
-                getattr(display, "screen_index", None),
-            )
-            return spec
-        return spec.for_display(batch_seed, key)
-
     def prepare_next_transition(self, random_selection: RandomTransitionSelection | None) -> None:
-        """Reserve and prepare the next run only once the whole batch is idle.
+        """Prepare the next image change's transition while everything is idle (``engine.transition_warmup``)."""
 
-        Geometry is made on the pool, what the graphics card needs one step after the other on the render thread;
-        neither asks for a frame.
-        """
-
-        if self.has_transition_work_pending() or not self.startup_reveal.first_frames_shown:
-            return
-        if self._next_batch_seed is None:
-            self._next_batch_seed = random.getrandbits(64)
-        try:
-            spec = resolve_quick_transition_spec(
-                self.settings_manager,
-                random_selection=random_selection,
-                random_source=random.Random(self._next_batch_seed),
-            )
-        except Exception:
-            logger.debug("[TRANSITION] Next transition not resolved for warm-up", exc_info=True)
-            return
-        if spec is None:
-            return
-        parameters = dict(spec.parameters)
-        generation = self._runtime_generation
-        reserved_seed = self._next_batch_seed
-        if (self._idle_warm_seed == reserved_seed
-                and self._idle_warm_generation == generation
-                and self._idle_warm_transition_id == spec.transition_id
-                and self._idle_warm_parameters == parameters
-                and self._idle_warm_order == tuple(self.displays)):
-            return  # no duplicate geometry submission, module import or warm-up job
-        # Geometry is per display now (its own seed): the first display's here, each next one's when the spaced chain
-        # reaches it (_on_idle_warm_step_finished), so the idle gap never builds more than one set at a time.
-        self._prepare_transition_run_geometry(spec, reserved_seed, self.displays[:1])
-        # The renderer module's import (its shader text build) is the chain's first unit, not a burst here: the
-        # display's step runs it at a spaced, already-rendered frame (BackgroundRenderItem.schedule_warm_step).
-        self._cancel_idle_transition_warmup()
-        self._idle_warm_seed = reserved_seed
-        self._idle_warm_generation = generation
-        self._idle_warm_order = tuple(self.displays)
-        self._idle_warm_transition_id = spec.transition_id
-        self._idle_warm_parameters = parameters
-        self._idle_warm_spec = spec
-        self._arm_next_idle_warm_step()
-
-    def _cancel_idle_transition_warmup(self) -> None:
-        """Cancel the owned delay and invalidate results without touching a step that runs."""
-        shot, self._idle_warm_shot = self._idle_warm_shot, None
-        if shot is not None:
-            cancel = getattr(shot, "cancel", None)
-            if callable(cancel):
-                cancel()
-        for display in self._idle_warm_order:
-            cancel = getattr(display, "cancel_transition_warm_up", None)
-            if callable(cancel):
-                try:
-                    cancel()
-                except (RuntimeError, AttributeError):
-                    pass  # a retired Quick unit already invalidated the node
-        self._idle_warm_serial += 1
-        self._idle_warm_ticket = -1
-        self._idle_warm_seed = None
-        self._idle_warm_spec = None
-        self._idle_warm_order = ()
-        self._idle_warm_index = 0
-        self._idle_warm_steps = 0
-        # Each display's node cancels its own queued job when a run starts or
-        # its scene graph is invalidated. An in-flight job completes normally.
-
-    def _idle_warm_valid(self, serial: int) -> bool:
-        return bool(
-            serial == self._idle_warm_serial
-            and not self._retired
-            and self._idle_warm_seed is not None
-            and self._idle_warm_generation == self._runtime_generation
-            and self._next_batch_seed == self._idle_warm_seed
-            and self._idle_warm_order
-            and all(display in self.displays for display in self._idle_warm_order)
-            and not self.has_transition_work_pending()
-        )
-
-    def _arm_next_idle_warm_step(self) -> None:
-        """Arm one generation-owned GUI continuation via ThreadManager.
-
-        Bind the actual QObject owner and runtime generation instead of
-        handing the timer service an anonymous closure with no ownership.
-        """
-        scheduler = self._thread_manager
-        shot = getattr(scheduler, "single_shot", None)
-        if not callable(shot):
-            self._cancel_idle_transition_warmup()
-            return
-        try:
-            handle = shot(
-                IDLE_TRANSITION_WARM_STEP_SPACING_MS,
-                self._admit_idle_warm_step,
-                self._idle_warm_serial,
-            )
-            if handle is None or not getattr(handle, "active", True):
-                self._cancel_idle_transition_warmup()
-            else:
-                self._idle_warm_shot = handle
-        except Exception:
-            logger.exception("[TRANSITION] Idle preparation could not be scheduled")
-            self._cancel_idle_transition_warmup()
-
-    @Slot(int)
-    def _admit_idle_warm_step(self, serial: int) -> None:
-        """GUI owner: admit one preparation step, only for the current reservation."""
-        self._idle_warm_shot = None
-        if not self._idle_warm_valid(serial):
-            return
-        if self._idle_warm_index >= len(self._idle_warm_order):
-            self._cancel_idle_transition_warmup()
-            return
-        display = self._idle_warm_order[self._idle_warm_index]
-        self._idle_warm_serial += 1
-        ticket = self._idle_warm_serial
-        self._idle_warm_ticket = ticket
-        request = getattr(display, "schedule_transition_warm_step", None)
-        admitted = False
-        try:
-            if callable(request):
-                # The display warms its own run (its own seed, so its own geometry upload).
-                # A covered display warms the Crossfade it will run, never the authored effect.
-                own = self._display_transition_spec(display, self._idle_warm_spec, self._idle_warm_seed)
-                admitted = bool(request(own, self._idle_warm_reporter, ticket))
-        except Exception:
-            logger.debug("[TRANSITION] Idle warm-up step not admitted", exc_info=True)
-        if not admitted:
-            self._on_idle_warm_step_finished(ticket, True)
-
-    @Slot(int, bool)
-    def _on_idle_warm_step_finished(self, ticket: int, done: bool) -> None:
-        """GUI-thread completion; only now may another display begin a step."""
-        if ticket != self._idle_warm_ticket or not self._idle_warm_valid(ticket):
-            return
-        self._idle_warm_steps += 1
-        advanced = False
-        if done or self._idle_warm_steps >= IDLE_TRANSITION_WARM_MAX_STEPS_PER_DISPLAY:
-            self._idle_warm_index += 1
-            self._idle_warm_steps = 0
-            advanced = True
-        if self._idle_warm_index >= len(self._idle_warm_order):
-            logger.debug("[TRANSITION] Idle preparation completed for all displays")
-            self._cancel_idle_transition_warmup()
-        else:
-            if advanced:
-                # The chain reached the next display: its own geometry set, one unit for this spaced step.
-                self._prepare_transition_run_geometry(
-                    self._idle_warm_spec, self._idle_warm_seed,
-                    self._idle_warm_order[self._idle_warm_index:self._idle_warm_index + 1],
-                )
-            self._arm_next_idle_warm_step()
-
-    def _prepare_transition_run_geometry(
-        self,
-        spec: ResolvedQuickTransitionSpec | None,
-        batch_seed: int | None,
-        displays: Iterable[object],
-    ) -> None:
-        """Build per-run fracture geometry on COMPUTE while the batch images process.
-
-        Each of ``displays`` (in order: the next to run first) gets its own set, keyed by its own run seed and render
-        aspect, in one COMPUTE task that builds them one after another. A set already prepared or in flight is not
-        built again.
-
-        The spec resolves in the pre-queue preflight, well before any display
-        starts the run. The render thread uploads the prepared bytes, waits
-        briefly for this preparation if it is still in flight, or builds the
-        identical bytes itself. The key's aspect must be the renderer's own
-        (the background item's size, i.e. the R-63 window, not the monitor
-        rectangle), or every run misses and builds on the render thread.
-        """
-
-        if spec is None or not has_run_geometry(spec.transition_id):
-            return
-        submit = getattr(self._thread_manager, "submit_compute_task", None)
-        if not callable(submit):
-            return
-        jobs: list[tuple[dict[str, object], float]] = []
-        for display in displays:
-            render_size = getattr(display, "transition_logical_size", None)
-            if not callable(render_size):
-                continue
-            try:
-                width, height = render_size()
-            except Exception:
-                logger.debug("[TRANSITION] Render size unavailable for geometry preparation", exc_info=True)
-                continue
-            if width > 0.0 and height > 0.0:
-                own = self._display_transition_spec(display, spec, batch_seed)
-                if own.transition_id != spec.transition_id:
-                    continue  # the covered display's Crossfade has no run geometry
-                jobs.append((dict(own.parameters), width / height))
-        if not jobs:
-            return
-        try:
-            submit(
-                prepare_display_run_geometry,
-                spec.transition_id,
-                tuple(jobs),
-                spec.direction,
-                category="transition_geometry",
-            )
-        except Exception:
-            logger.debug("[TRANSITION] Geometry preparation not submitted", exc_info=True)
+        self.transition_warmup.prepare(random_selection)
 
     def has_admissible_transition_for_open_batch(self) -> bool:
-        """Validate transition availability before producer queue mutation.
+        """Whether the open image batch may take a picture from the queue (``ImageBatch.is_admissible``)."""
 
-        The initial base frame legitimately has no source and therefore needs no
-        transition.  Once any selected display owns image state, the already-open
-        image batch must resolve one concrete transition spec before the engine is
-        allowed to advance queue/history truth.
-        """
+        return self.image_batch.is_admissible()
 
-        if not self._transition_work_pending:
-            return False
-        if not self.has_presented_image():
-            return True
-        try:
-            return self._resolve_quick_transition_batch_spec() is not None
-        except Exception:
-            logger.exception(
-                "[TRANSITION] Open image batch failed transition preflight"
-            )
-            return False
-
-    def _present_quick_captured_image(
-        self,
-        display: object,
-        destination: PresentationImage,
-        image_path: str,
-        *,
-        implicit_expected_screens: Set[int] | None = None,
-    ) -> str:
-        """Publish or transition one already-detached image through a destination unit."""
-
-        if not isinstance(destination, PresentationImage):
-            raise TypeError("destination must be detached PresentationImage state")
-
-        screen_index = int(getattr(display, "screen_index"))
-
-        current_image = getattr(display, "current_image", None)
-        publish = getattr(display, "present_captured_image", None)
-        start_transition = getattr(display, "start_transition", None)
-        if not all(
-            callable(operation)
-            for operation in (current_image, publish, start_transition)
-        ):
-            raise TypeError("display unit has no Quick image/transition contract")
-
-        # Image-change admission is transactional at the engine/manager seam.
-        # Reaching publication while this display still owns an active transition
-        # is therefore an invariant failure: never cancel/snap that run merely to
-        # make room for a newer image.  The active destination must finish intact;
-        # the newer request is rejected before queue mutation by the batch owner.
-        if bool(getattr(display, "has_running_transition")()):
-            raise RuntimeError(
-                f"screen {screen_index} still owns an active Quick transition "
-                "during admitted image publication"
-            )
-
-        if not self._transition_work_pending:
-            self._begin_quick_transition_batch(
-                implicit_expected_screens or {screen_index}
-            )
-
-        source = current_image()
-        if source is None:
-            publish(destination)
-            self._quick_batch_published_screens.add(screen_index)
-            # Close the final first-frame batch before publishing authoritative
-            # readiness.  Replacement-runtime reseeding runs synchronously from
-            # that readiness signal and must observe genuinely idle batch state;
-            # otherwise a direct first frame would wait forever for a transition
-            # completion event that cannot exist.
-            self._finish_quick_transition_batch_if_complete()
-            self._on_image_displayed(screen_index, image_path)
-            return "base_published"
-
-        startup_desktop_transition = (
-            screen_index in self.startup_reveal.desktop_screens
-            and screen_index not in self.current_images
-        )
-        spec = (
-            desktop_crossfade()
-            if startup_desktop_transition
-            else self._resolve_quick_transition_batch_spec()
-        )
-        if spec is None:
-            # Once a source image exists, a missing/invalid transition is not
-            # permission to flash the destination directly.  Keep the current
-            # image authoritative and fail the batch loudly; startup with no
-            # source remains the only legitimate direct-publication path above.
-            logger.error(
-                "[TRANSITION] Image batch has no admissible transition; "
-                "destination withheld screen=%s image=%s",
-                screen_index,
-                image_path,
-            )
-            raise RuntimeError(
-                f"screen {screen_index} image batch has no admissible transition"
-            )
-        if not startup_desktop_transition:
-            # This display's own run seeds (plan 1D.15); the native route takes them in the same request. Under the
-            # Expanded Visualizer, or while paused, the run is the batch's Crossfade (plan 01 E0, option C; step 13.3).
-            spec = self._display_transition_spec(display, spec, self._quick_transition_batch_seed)
-            if screen_index in self._quick_batch_crossfade_screens:
-                logger.info(
-                    "[TRANSITION][BATCH] %s screen=%s runs Crossfade duration_ms=%s (batch effect %s)",
-                    "paused" if self._pause_state.paused else "covered",
-                    screen_index,
-                    spec.duration_ms,
-                    getattr(self._quick_transition_batch_spec, "transition_id", None),
-                )
-
-        request = spec.build_request(
-            runtime_generation=int(self._runtime_generation or 0),
-            source_image=source,
-            destination_image=destination,
-        )
-        if not startup_desktop_transition and len(self._quick_batch_expected_screens) > 1:
-            # The producer starts later displays after the authored long
-            # stagger. Extend only that display's request by the identical
-            # offset; do not mutate the shared Random/spec/settings authority.
-            ordered = sorted(self._quick_batch_expected_screens)
-            if screen_index in ordered:
-                extra_ms = ordered.index(screen_index) * TRANSITION_STAGGER_MS
-                if extra_ms:
-                    request = replace(request, duration_ms=request.duration_ms + extra_ms)
-        start_transition(request)
-        if startup_desktop_transition:
-            logger.info(
-                "[STARTUP_DESKTOP] Crossfade admitted screen=%s duration_ms=%s",
-                screen_index,
-                spec.duration_ms,
-            )
-        self._quick_transition_paths[screen_index] = str(image_path or "")
-        self._quick_batch_published_screens.add(screen_index)
-        return "transition_started"
-
-    def _on_quick_transition_finalized(
-        self,
-        display: QuickDisplayUnit,
-        completion: object,
-    ) -> None:
-        """Commit image/accounting truth only after destination finalization."""
-
-        screen_index = int(display.screen_index)
-        image_path = self._quick_transition_paths.pop(screen_index, None)
-        current = display.current_image()
-        destination_identity = str(
-            getattr(completion, "destination_image_identity", "") or ""
-        )
-        if (
-            image_path is not None
-            and current is not None
-            and current.identity == destination_identity
-        ):
-            self._on_image_displayed(screen_index, image_path)
-        elif image_path is not None and not self._retired:
-            logger.error(
-                "[TRANSITION] Finalized destination was not installed "
-                "screen=%s expected=%s current=%s",
-                screen_index,
-                destination_identity,
-                getattr(current, "identity", None),
-            )
-        # Reconcile whole-batch ownership before notifying downstream readiness
-        # consumers.  The final display completion is the event that makes
-        # transition work genuinely idle, allowing prefetch to resume without a
-        # 100 ms polling loop.
-        self._finish_quick_transition_batch_if_complete()
-        self.transition_completed.emit(screen_index)
-    
     def _on_image_displayed(self, screen_index: int, image_path: str) -> None:
         """Handle one authoritative authored image becoming fully displayed."""
         self.current_images[screen_index] = image_path
@@ -6053,11 +5519,7 @@ class DisplayManager(QObject):
         display = self._display_for_screen_index(screen_index)
         if display is None:
             raise IndexError(f"no selected display for screen index {screen_index}")
-        return self._present_quick_captured_image(
-            display,
-            presentation_image,
-            image_path,
-        )
+        return self.image_batch.present(display, presentation_image, image_path)
     
     def show_error(self, message: str, screen_index: Optional[int] = None) -> None:
         """
@@ -6085,13 +5547,12 @@ class DisplayManager(QObject):
     
     def clear_all(self) -> None:
         """Clear all displays (removes image but keeps windows visible)."""
-        self._cancel_idle_transition_warmup()
+        self.transition_warmup.cancel()
         for display in self.displays:
             display.clear()
         self.current_images.clear()
         self.startup_reveal.desktop_screens.clear()
-        self._transition_work_pending = False
-        self._reset_quick_transition_batch()
+        self.image_batch.end()
         logger.info("All displays cleared")
 
     def quiesce_all(self) -> None:
@@ -6325,99 +5786,22 @@ class DisplayManager(QObject):
     
     def has_running_transition(self) -> bool:
         """Return True if any display currently has a running transition."""
-        try:
-            for display in self.displays:
-                try:
-                    if hasattr(display, "has_running_transition") and display.has_running_transition():
-                        return True
-                except Exception as e:
-                    logger.debug("[DISPLAY_MANAGER] Exception suppressed: %s", e)
-                    continue
-        except Exception as e:
-            logger.debug("[DISPLAY_MANAGER] Exception suppressed: %s", e)
-            return False
-        return False
 
-    def set_transition_work_pending(
-        self,
-        pending: bool,
-        *,
-        screen_index: int | None = None,
-    ) -> None:
-        """Open/reconcile one accepted image batch before transition start."""
+        return any(display.has_running_transition() for display in self.displays)
 
-        destination_screens = self._selected_destination_screen_indices()
-        if pending and destination_screens:
-            expected = (
-                destination_screens
-                if screen_index is None
-                else {int(screen_index)}
-            )
-            self._begin_quick_transition_batch(expected)
-        elif not pending and destination_screens:
-            if screen_index is not None:
-                missing_screen = int(screen_index)
-                self._quick_batch_expected_screens.discard(missing_screen)
-                self._quick_batch_published_screens.discard(missing_screen)
-            else:
-                # The producer has no more displays to publish for this batch.
-                # Preserve every already-started/direct destination, but do not
-                # let a failed/omitted screen pin accepted-work truth forever.
-                self._quick_batch_expected_screens.intersection_update(
-                    self._quick_batch_published_screens
-                )
-            self._finish_quick_transition_batch_if_complete()
-        elif not destination_screens:
-            self._transition_work_pending = bool(pending)
+    def set_transition_work_pending(self, pending: bool, *, screen_index: int | None = None) -> None:
+        """The engine's word on an image change that is on its way or done with (``ImageBatch.mark``)."""
 
-    def crossfade_screens(self) -> frozenset[int]:
-        """Screens whose image transitions run as a Crossfade: every selected screen while the saver is paused
-        (design ``Pause_Controls_and_Hidden_Work.md`` decision 2: rotation keeps its interval, the effect is the cheap
-        one-pass Crossfade, which still guards against burn-in), else the one the Expanded Visualizer covers. One rule,
-        the pause owner's (``PauseState.crossfade_screens``).
-
-        Plan 01 E0 (``02_E0_Covered_Display_Admission.md``), option C (operator, 30 Nov 2026): the covered display stays
-        an ordinary destination of every batch (same rotation edge, queue, decode, stagger, accounting and the batch
-        spec's duration) and only its effect differs, a Crossfade, so the wallpaper under a translucent card still
-        changes gently while no authored effect's geometry, 3D scene or multi-pass work competes with the expanded
-        Visualizer's frame. Other displays keep the authored effect. The batch reads it once as it opens
-        (``_quick_batch_crossfade_screens``), so a batch already running when the pause begins or ends finishes with
-        the effect it opened with; the idle warm-up reads it for the next run.
-        """
-
-        coordinator = self._expanded_display_coordinator
-        unit = getattr(coordinator, "covered_unit", None) if coordinator is not None else None
-        covered = () if unit is None else (int(getattr(unit, "screen_index", -1)),)
-        return self._pause_state.crossfade_screens(self._selected_destination_screen_indices(), covered)
-
-    def _crossfade_only_screens(self) -> frozenset[int]:
-        """The open batch's Crossfade screens while it runs, else the current rule (the idle warm-up's next run)."""
-
-        if self._transition_work_pending:
-            return self._quick_batch_crossfade_screens
-        return self.crossfade_screens()
+        self.image_batch.mark(pending, screen_index)
 
     def has_transition_work_pending(self) -> bool:
-        """Return True if image-change work is pending or any transition is running."""
-        if self._transition_work_pending:
-            return True
-        try:
-            for display in self.displays:
-                try:
-                    has_pending = getattr(display, "has_transition_work_pending", None)
-                    if callable(has_pending) and has_pending():
-                        return True
-                except Exception as e:
-                    logger.debug("[DISPLAY_MANAGER] Exception suppressed: %s", e)
-                    continue
-        except Exception as e:
-            logger.debug("[DISPLAY_MANAGER] Exception suppressed: %s", e)
-            return False
-        return False
-    
+        """Whether an image change is on its way or its transitions still run."""
+
+        return self.image_batch.is_open
+
     def cleanup(self) -> None:
         """Retire every display generation through its authoritative owner."""
-        self._cancel_idle_transition_warmup()
+        self.transition_warmup.cancel()
         self.startup_reveal.cancel()
         # What PAUSED has running (a session's fade and its input hold too), the exit's fade-out and its reveal end with
         # the generation they belong to.
@@ -6473,8 +5857,7 @@ class DisplayManager(QObject):
 
         self.displays = failed_units
         self.current_images.clear()
-        self._transition_work_pending = False
-        self._reset_quick_transition_batch()
+        self.image_batch.end()
         self._quick_readiness_by_screen.clear()
         if cleanup_errors:
             raise RuntimeError(
@@ -6497,7 +5880,7 @@ class DisplayManager(QObject):
 
         if self._retired:
             return
-        self._cancel_idle_transition_warmup()
+        self.transition_warmup.cancel()
         coordinator = _takeover_coordinator(self)
         if coordinator is not None:
             coordinator.retire()
@@ -6510,8 +5893,7 @@ class DisplayManager(QObject):
         self._display_startup_ready_seen.clear()
         self._monitor_reconcile_pending = False
         self._monitor_resume_revalidation_pending = False
-        self._transition_work_pending = False
-        self._reset_quick_transition_batch()
+        self.image_batch.end()
 
         self._quick_custom_layout_owner.retire()
         self._layout_slot_previews.retire()

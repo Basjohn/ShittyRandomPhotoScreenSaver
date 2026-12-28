@@ -384,11 +384,10 @@ def test_seeded_first_image_uses_fixed_crossfade_without_settings_transition(qt_
         # A presentation-only desktop seed is deliberately NOT image/history
         # authority, so engine admission still treats this as the first image.
         assert manager.has_presented_image() is False
-        result = manager._present_quick_captured_image(
+        result = manager.image_batch.present(
             unit,
             destination,
             "first-wallpaper.jpg",
-            implicit_expected_screens={0},
         )
         assert result == "transition_started"
         assert unit.request is not None

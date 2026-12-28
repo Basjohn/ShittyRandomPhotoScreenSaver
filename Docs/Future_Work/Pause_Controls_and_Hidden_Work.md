@@ -74,7 +74,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
      making them jarring"; `IMPOSED_CROSSFADE_FRAME_STEP`, carried by the run's request as `frame_step` and gated in
      the native layer's `tick`). Every frame shown is within half a level of the frame the display's rate would draw,
      so it looks the same; the run's end is exact. A crossfade the operator chose keeps every frame.
-     `_crossfade_only_screens` returns every selected screen while the owner is paused. A batch already running
+     `ImageBatch.crossfade_rule` returns every selected screen while the owner is paused. A batch already running
      finishes with its authored effect, by the existing snapshot rule.
    - **Draw-only widget work:** suspended through the cover edge on every display. Each ticking or animating family
      binds a cover handler, not only the Clock. Live Settings edits still apply and render their frame.
@@ -505,7 +505,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
   ends, never counted as a failure, and Media's state is taken at unpark. `settings_session` and `covered` park warm.
   The edge also starts the PAUSED fade, calls every display's `set_ordinary_widgets_held` (joining the Expanded cover in
   the ordinary host's one suspension edge, `work_suspended` = covered or held; nothing is hidden), and opens image
-  batches as the Crossfade (`DisplayManager.crossfade_screens`, read once at batch open). Tests:
+  batches as the Crossfade (`ImageBatch.crossfade_rule`, read once at batch open). Tests:
   `tests/test_visualizer_pause_session_renewal.py`, `tests/test_settings_session_l1.py`, `tests/test_display_power.py`.
 - **The Settings exit lift** ends at full while another reason holds at close and at zero when none does, following the
   state as it changes; a reason clearing during the reveal never starts its own fade.

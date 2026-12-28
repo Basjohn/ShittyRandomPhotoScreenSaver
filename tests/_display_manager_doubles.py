@@ -7,7 +7,8 @@ follow the real surfaces instead of a copied list:
 
 * ``bare_display_manager``: ``DisplayManager.__new__`` (no resource or display construction; only its plain QObject
   base, which the manager parents its own children to, e.g. the PAUSED fade's coordinator since dc21cf797) carrying
-  every plain default ``DisplayManager.__init__`` assigns (``None``, constants, empty containers), read from its source.
+  every plain default ``DisplayManager.__init__`` assigns (``None``, constants, empty containers), read from its source,
+  and its real image batch and transition warm-up.
 * ``scene_controller_double`` / ``input_controller_double``: a no-op for every public ``set_*`` method of the real
   ``QuickSceneController`` / ``QuickInputController``; a name the real class lacks raises, so a double never
   invents a member.
@@ -80,11 +81,14 @@ def bare_display_manager(**attributes: Any):
     from PySide6.QtCore import QObject
 
     from engine.display_manager import DisplayManager
+    from engine.image_batch import ImageBatch
+    from engine.transition_warmup import TransitionWarmup
 
     manager = DisplayManager.__new__(DisplayManager)
     QObject.__init__(manager)             # the manager is a QObject: what it parents to itself needs a live base
     for name, builder in _display_manager_plain_defaults():
         setattr(manager, name, builder())
+    manager.image_batch, manager.transition_warmup = ImageBatch(manager), TransitionWarmup(manager)
     for name, value in attributes.items():
         setattr(manager, name, value)
     return manager
