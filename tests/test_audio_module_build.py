@@ -197,8 +197,9 @@ def test_the_judge_of_drawn_songs_hears_a_quiet_band_and_owns_up_to_what_proves_
     assert heard(loud + quiet * step, 0 * quiet)["missed"] > 0
     assert heard(loud + quiet * step, quiet / 500)["missed"] > 0                      # some rounding, far below the step
     assert heard(loud + quiet * 1.01, quiet / 500)["missed"] == 0                     # and this much it explains
-    too_much = heard(loud + quiet * step, quiet / 50)                                 # a step would drown in it: not judged, and told
+    too_much = heard(loud + quiet * step, quiet / 50)                                 # a step would drown in it, and that is told
     assert too_much["missed"] == 0 and too_much["unjudged"] > 0
+    assert heard(loud + quiet * 2, quiet / 50)["missed"] > 0                         # but no more than it explains
     assert heard(loud * step + quiet, quiet / 50)["missed"] > 0                       # only there
     empty = 1e-5 * np.sin(turns * 900)
     assert heard(loud + quiet + empty, 0 * quiet)["missed"] > 0                       # nothing may be where nothing is
@@ -250,12 +251,61 @@ def test_no_judge_lets_a_sound_pass_that_is_no_number(judges, kind):
         def wrong(sound):
             return judges.compared(file, judges.replace(mine, data=sound), judges.Unpacked(rate, 3, song))["wrong"]
 
-        let_pass = judges.unnoticed(file, mine, judges.Unpacked(rate, 3, song))
+        let_pass = judges.unnoticed(file, mine, judges.Unpacked(rate, 3, song), {})
         assert not [name for name in let_pass if name.startswith(tuple(judges.no_numbers(song)))]
     assert wrong(song) == []
     spoiled = judges.no_numbers(song)
     assert len(spoiled) == 2 and all(not np.isfinite(sound[-1, 0]) and wrong(sound) for sound in spoiled.values())
     assert judges.no_numbers(np.zeros((9, 2), np.int16)) == {}                       # there everything is a number
+
+
+def test_the_judge_lets_an_encoders_file_differ_by_its_own_rounding_and_by_nothing_else(judges, monkeypatch):
+    """Loud music stops, and the packet behind it holds what is left of FFmpeg's rounding of the loud one."""
+    random = np.random.default_rng(8)
+    packets, stop = 8, 5 * 2048
+    song = np.stack([np.sin(2 * np.pi * np.arange(packets * 2048) * turns / 2048) for turns in (88, 104)], 1) * 0.3
+    song += random.normal(0, 1e-3, song.shape)
+    song[stop:] *= 1e-3
+    there = np.zeros((len(song), 1))
+    there[stop:stop + 2048] = 3e-9
+    there[stop - 40:stop - 30] = 1e-6                                                # and one sharp place in the loud part
+    rounds = random.normal(0, 1, (8, *song.shape)) * (there + 1e-12)
+    file = judges.judge_files.File("song.aac", Path("song.aac"), "", "he_aac", rate=48000, original=song)
+    monkeypatch.setattr(judges, "beside_original", lambda file, mine, other, figures: other)
+    asked = []
+    mine = judges.Unpacked(48000, 3, song, rounds=lambda: asked.append(1) or rounds)
+
+    def judged(off, mine=mine):
+        return judges.compared(file, judges.replace(mine, data=song + off), judges.Unpacked(48000, 3, song))
+
+    right = random.normal(0, 1, song.shape) * there
+    right[stop - 35] = 3e-6                                                          # beyond the furthest that any file may differ
+    assert not judged(right / 1e4)["wrong"] and not asked                            # within every limit: nobody asks
+    figures = judged(right)
+    assert not figures["wrong"] and figures["rounded"]["samples"] and figures["rounded"]["places"] and asked
+    assert figures["rounded"]["packet"] == stop // 2048
+    assert len(judged(right, judges.replace(mine, rounds=None))["wrong"]) == 2       # by the limits for every file it is wrong twice
+    assert judged(right * 30)["wrong"]                                               # so much no rounding explains
+    assert judged(np.roll(right, 2048 + 100, axis=0))["wrong"]                       # nor the same in another place
+    kinds = judges.unnoticed(file, judges.replace(mine, data=song + right), judges.Unpacked(48000, 3, song), {**figures, "in FFmpeg's from": 0})
+    assert kinds == []                                                               # one step of a level in that very packet among them
+    deaf = {**figures["rounded"], "softest": None}
+    assert judges.unnoticed(file, mine, judges.Unpacked(48000, 3, song), {"rounded": deaf})
+    loose = judges.compared(file, judges.replace(mine, data=song + right, rounds=lambda: random.normal(0, 1e-5, rounds.shape)), judges.Unpacked(48000, 3, song))
+    assert any("prove nothing" in one for one in loose["wrong"])                     # a rounding so large excuses too much
+
+
+def test_what_the_core_itself_is_off_from_the_formulas_is_no_rounding(judges, monkeypatch, tmp_path):
+    def program(command, **_more):
+        np.zeros((8, 4096, 2), "<f4").tofile(command[3])
+        return types.SimpleNamespace(returncode=0, stdout=json.dumps({"from the formulas": apart, "loudest": 0.5}), stderr="")
+
+    monkeypatch.setattr(judges.subprocess, "run", program)
+    apart = 2.0 ** -25
+    assert judges.rounded(Path("program"), Path("song.aac"), tmp_path / "unpacked.raw", 2).shape == (8, 4096, 2)
+    for apart in (1e-6, float("nan")):
+        with pytest.raises(ValueError, match="from the format's formulas"):
+            judges.rounded(Path("program"), Path("song.aac"), tmp_path / "unpacked.raw", 2)
 
 
 def test_the_judge_of_noise_hears_the_very_end_and_a_second_time_that_is_no_number(judges):

@@ -34,7 +34,9 @@ import json
 import math
 import shutil
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass, replace
+from functools import cache, partial
 from pathlib import Path
 
 import av
@@ -80,6 +82,7 @@ class Unpacked:
     noise: np.ndarray | None = None  # AAC: what changes when the core draws other noise, if anything does
     measured: dict | None = None     # what the one pass over the file finds out
     needs: int = -1   # HE-AAC: packets that must be unpacked before the hungriest one, to sound as it does without a jump
+    rounds: Callable[[], np.ndarray] | None = None  # HE-AAC: what 32 bit roundings make of this very file, by rounds, frames and channels
 
 
 def asked(program: Path, file: Path, scratch: Path, jumps: int = 0, again: Path | None = None, part: int = 0) -> dict:
@@ -113,6 +116,21 @@ def ours(program: Path, file: Path, scratch: Path, jumps: int, is_aac: bool, is_
         raise ValueError(f"the pass that measures it finds {told['measured']['frames']} frames, not {len(data)}")
     return Unpacked(told["rate"], told["layout"], data, -1 if is_cut else told["told"], f"{told['type']}, {told['bits']} bit",
                     noise=noise, measured=told["measured"], needs=told["needs"])
+
+
+def rounded(program: Path, file: Path, scratch: Path, channels: int) -> np.ndarray:
+    """What 32 bit roundings make of an encoder's file, by the format's plain formulas (tests/rounded.cpp). They must also give the core's
+    own sound, but for the one rounding at its end: a fault of ours is no rounding."""
+    made = scratch.with_name("rounded.raw")
+    done = subprocess.run([str(program), "--rounded", str(file), str(made)], capture_output=True, text=True, errors="replace")
+    if done.returncode:
+        raise ValueError(f"the core's program cannot compute it: {(done.stdout + done.stderr).strip()[:500]}")
+    told = json.loads(done.stdout)
+    if not told["from the formulas"] <= 2 ** -24 * max(told["loudest"], 1):
+        raise ValueError(f"the core is {told['from the formulas']:.2e} from the format's formulas")
+    data = np.fromfile(made, "<f4").reshape(judge_drawn.ROUNDS, -1, channels).astype(np.float64)
+    made.unlink()
+    return data
 
 
 def in_parts(program: Path, file: judge_files.File, scratch: Path) -> tuple[list[Unpacked], list[int]]:
@@ -217,7 +235,7 @@ def referenced(program: Path, file: judge_files.File, scratch: Path, spoiled: di
         wrong = [] if good else [f"mean {found['mean']:.3f}, furthest {found['furthest']:.3f} steps from the reference"]
         bands = judge_drawn.agrees(data, other, None, file.packet)
         if bands["missed"]:
-            wrong.append(f"{bands['missed']} places further from FFmpeg's than its rounding explains, by up to {bands['over']:.1f} dB")
+            wrong.append(judge_drawn.missed(bands))
         return found | {"bands": bands["over"], "wrong": wrong}
 
     data = mine.data.astype(np.float64)
@@ -431,14 +449,27 @@ def compared(file: judge_files.File, mine: Unpacked, other: Unpacked) -> dict:
     if abs(figures["level"] - 1) > 0.001:
         wrong.append(f"its level is {figures['level']:.5f} of FFmpeg's")
     mean, furthest = TOLERANCES[file.judge]
-    if figures["mean"] > mean or figures["furthest"] > furthest:
-        wrong.append(f"mean error {figures['mean'] * 32768:.4f}, furthest {figures['furthest'] * 32768:.4f} of 16 bit steps")
     begin = -figures.get("in FFmpeg's from", 0) % 2048  # the pieces are the packets
-    if file.judge in HIGH and n - begin >= 2048:
-        bands = judge_drawn.agrees(one[begin:], two[begin:], None, 2048)
+    bands = judge_drawn.agrees(one[begin:], two[begin:], None, 2048) if file.judge in HIGH and n - begin >= 2048 else None
+    if bands:
         figures["bands"] = bands["over"]
-        if bands["missed"]:
-            wrong.append(f"{bands['missed']} places further from FFmpeg's than its rounding explains, by up to {bands['over']:.1f} dB")
+    far = ~(np.abs(off) <= furthest)
+    # A file that breaks a limit is asked what roundings make of itself, and just there it may differ by so much. The mean stays.
+    if mine.rounds and bands and (far.any() or bands["missed"]) and figures["mean"] <= mean:
+        rounds = mine.rounds()[:, :n]
+        explained = figures["rounded"] = {"places": bands["missed"], "samples": int(far.sum())}
+        far &= ~(off ** 2 <= judge_drawn.ABOVE_ROUNDING * (rounds ** 2).mean(axis=0))
+        number = bands["at"][0] if bands["missed"] else (int((off[begin:] ** 2).max(axis=1).argmax()) // 2048)
+        after = np.concatenate([one[begin:] for one in rounds])
+        bands = judge_drawn.agrees(one[begin:], two[begin:], after, 2048)
+        explained |= {"at worst": bands["over"], "unjudged": bands["unjudged"] / max(bands["places"], 1), "packet": number,
+                      "softest": judge_drawn.softest(two[begin:], after, 2048, number)}
+        if explained["unjudged"] > judge_drawn.UNJUDGED:
+            wrong.append(f"{explained['unjudged']:.1%} of its places prove nothing beside their rounding")
+    if figures["mean"] > mean or far.any():
+        wrong.append(f"mean error {figures['mean'] * 32768:.4f}, furthest {figures['furthest'] * 32768:.4f} of 16 bit steps")
+    if bands and bands["missed"]:
+        wrong.append(judge_drawn.missed(bands))
     return figures
 
 
@@ -456,7 +487,7 @@ def kind_of(file: judge_files.File) -> str:
     return "same" if file.judge in ("like", "cut", "published") else "he_aac" if file.judge in HIGH else file.judge
 
 
-def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked) -> list[str]:
+def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked, figures: dict) -> list[str]:
     """What the judge would let pass, were the core's sound spoiled so. Must be nothing."""
     data = mine.data
     one = data.copy()
@@ -465,12 +496,20 @@ def unnoticed(file: judge_files.File, mine: Unpacked, other: Unpacked) -> list[s
     spoiled = {"a frame late": replace(mine, data=np.concatenate([data[:1], data[:-1]])),
                "a frame short": replace(mine, data=data[:-1], told=-1),
                "one percent quieter": replace(mine, data=(data * 0.99).astype(data.dtype)),
-               "another speaker": replace(mine, layout=mine.layout ^ 0x600),
                "another rate": replace(mine, rate=mine.rate + 1),
                "one sample wrong": replace(mine, data=one),
                **{name: replace(mine, data=sound) for name, sound in no_numbers(data).items()}}
+    if data.shape[1] == other.data.shape[1]:  # of HE-AAC in mono FFmpeg says that it is stereo
+        spoiled["another speaker"] = replace(mine, layout=mine.layout ^ 0x600)
     if data.shape[1] > 1:
         spoiled["left and right changed"] = replace(mine, data=data[:, [1, 0, *range(2, data.shape[1])]])
+    if explained := figures.get("rounded"):  # in the packet that is let through a wrong level must still be heard
+        if not explained["softest"]:
+            return [f"any level in the packet {explained['packet']}"]
+        begin = -figures["in FFmpeg's from"] % 2048
+        wrong = data.astype(np.float64)
+        wrong[begin:] = judge_drawn.louder(wrong[begin:], 2048, explained["packet"], *explained["softest"])
+        spoiled["a level one step off in the packet that needs its rounding"] = replace(mine, data=wrong)
     if mine.noise is not None:  # the mean of two noises is 3 dB quieter than each, and all the rest is as it was
         spoiled["its noise too quiet"] = replace(mine, data=(data - mine.noise / 2).astype(data.dtype))
         spoiled |= {name + ", the second time": replace(mine, noise=sound) for name, sound in no_numbers(mine.noise).items()}
@@ -546,6 +585,8 @@ def main() -> int:
             opus = file.judge == "opus"
             cut = file.judge == "cut"
             mine = ours(program, file.path, scratch, 0 if opus or cut else 40 if file.judge in HIGH else 8, file.judge in ("aac", *HIGH), cut)
+            if file.judge in HIGH:
+                mine = replace(mine, rounds=cache(partial(rounded, program, file.path, scratch, mine.data.shape[1])))
             if cut and not file.frames:  # not one whole packet: nothing to compare
                 wrong = [f"{len(mine.data)} frames of a packet that is not all there"] if len(mine.data) else []
                 results[file.name] = {"encoder": file.encoder, "ours": mine.said, "wrong": wrong}
@@ -561,14 +602,19 @@ def main() -> int:
                 figures["measured"] = heard
             kind = "aac with noise" if mine.noise is not None else kind_of(file)
             fit = mine.data.shape[1] > 1 if mine.noise is None else "louder" in figures
-            fit = fit and (kind != "same" or bool(file.sha256))
-            if not figures["wrong"] and other.layout and fit and kind not in spoiled:
-                spoiled[kind] = unnoticed(file, mine, other)
-                figures["wrong"] += [f"the judge would not notice: {name}" for name in spoiled[kind]]
+            fit = fit and (kind != "same" or bool(file.sha256)) and kind not in spoiled
+            if not figures["wrong"] and other.layout and (fit or "rounded" in figures):
+                passed = unnoticed(file, mine, other, figures)
+                figures["wrong"] += [f"the judge would not notice: {name}" for name in passed]
+                if fit:
+                    spoiled[kind] = passed
         except (OSError, ValueError, KeyError, av.error.FFmpegError) as exc:
             figures = {"encoder": file.encoder, "wrong": [f"{type(exc).__name__}: {exc}"]}
         results[file.name] = figures
         told = "".join(f"  {name} {figures[name]:.3g}" for name in ("mean", "furthest", "further", "louder", "bands") if name in figures)
+        if explained := figures.get("rounded"):
+            told += (f", {explained['places']} places and {explained['samples']} samples beyond; with this file's own rounding {explained['at worst']:.3g},"
+                     f" {explained['unjudged']:.2%} of it prove nothing")
         if "later than the original" in figures:
             told += "  later than the original " + " and ".join(f"{one:+.2f}" for one in figures["later than the original"])
             told += f"  needs {figures['needs']} packets" + (f"  units {figures['units']} edits {figures['edits']}" if "units" in figures else "")

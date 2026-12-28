@@ -793,6 +793,46 @@ TEST(he_aac_damage_costs_only_itself)
     CHECK_SAME(track->gaps()[0].frames, int64_t(4 * 2048));
 }
 
+// The second judge asks it where an encoder's file breaks a fixed limit (judge.py).
+TEST(he_aac_a_rounding_is_felt_where_it_arises)
+{
+    for (const Arrangement *shape : { &kArrangements[0], &kArrangements[1], &kArrangements[5] }) {
+        const Case what("with " + std::to_string(shape->parts.size()) + " elements");
+        WholeSong song(44100, *shape, 12, 5 + shape->number, { .usual = true });
+        const Rounding all = rounding(described(song, Tells::InFront).lower.mp4(), 1);
+        CHECK(all.apart <= all.loudest * 0x1p-24); // what a sample is rounded by at the end
+        double energy = 0;
+        for (const float one : all.off)
+            energy += double(one) * one;
+        const double mean = std::sqrt(energy / double(all.off.size()));
+        CHECK(mean > all.loudest * 0x1p-26 && mean < all.loudest * 0x1p-14); // a filter drawn at random raises it far
+    }
+    // Loud packets, and then some that are 100 dB softer.
+    const auto part = [](uint32_t packets, double level) {
+        return WholeSong(44100, kArrangements[0], packets, 5, { .usual = true }, [](uint32_t) { return Change::Without; }, level).lower;
+    };
+    Song song = part(6, 3e3);
+    const Song soft = part(6, 0.03);
+    song.packets.insert(song.packets.end(), soft.packets.begin(), soft.packets.end());
+    BitWriter description;
+    description.put(5, 5), description.put(7, 4), description.put(1, 4), description.put(4, 4), description.put(2, 5), description.put(0, 3);
+    song.description = description.bytes;
+    song.sound.insert(song.sound.end(), soft.sound.begin(), soft.sound.end());
+    const Rounding found = rounding(song.mp4(), 4);
+    const size_t round = found.off.size() / 4;
+    const auto felt = [&](size_t from, size_t to) { // frames of the lower half
+        double energy = 0;
+        for (size_t r = 0; r < 4; ++r)
+            for (size_t i = 2 * from + 962; i < 2 * to + 962; ++i)
+                energy += double(found.off[r * round + i]) * found.off[r * round + i];
+        return 10 * std::log10(energy / double(8 * (to - from)));
+    };
+    const double loud = felt(5 * 1024, 6 * 1024), behind = felt(6 * 1024 + 400, 6 * 1024 + 800), later = felt(8 * 1024, 11 * 1024);
+    CHECK(behind < loud); // under the slope of the last loud block
+    CHECK(behind > later + 40);
+    CHECK(later < loud - 80);
+}
+
 // Songs for FFmpeg to judge (judge_drawn.py), each packed as a file, and beside it, eight times over, how far the formulas are from
 // themselves when they are rounded as FFmpeg rounds. Every fifth one says that its upper half does not double the rate. Beside the
 // first one lie two sounds that the judge must refuse.

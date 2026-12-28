@@ -14,7 +14,7 @@ import numpy as np
 LINES = 16        # of the spectrum, in one band of the filterbank
 ROUNDS = 8        # so often each song was made with roundings
 BELOW_BAND, BELOW_LOUDEST, ABOVE_ROUNDING = 1e-6, 1e-12, 1e2  # powers: 60, 120 and 20 dB
-JUDGED = 10 ** -2.5     # what may differ must be 25 dB softer than the band, or the place proves nothing
+JUDGED = 10 ** -2.5     # what may differ must be 25 dB softer than the band, or the place proves nothing about its level
 SOUNDING = 10 ** -9.5   # a band 95 dB softer than the packet's loudest one is empty
 NO_NUMBER = 9999.0      # dB: so far off is a sound that is none, or that has no end
 UNJUDGED = 0.05         # the largest part of all places with sound in them that may prove nothing
@@ -29,21 +29,40 @@ def energies(data: np.ndarray, packet: int) -> np.ndarray:
     return np.add.reduceat(bands, np.arange(0, len(blocks), 2), axis=0)
 
 
-def agrees(mine: np.ndarray, other: np.ndarray, rounded: np.ndarray | None, packet: int) -> dict:
-    """How far the core's sound is from FFmpeg's. ``rounded``: the formulas' own differences, one round behind the other. An encoder's
-    file has none."""
+def allowed(other: np.ndarray, rounded: np.ndarray | None, packet: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Of each place: its energy, how much may differ there, and whether it has sound and proves its level. ``rounded``: what
+    roundings make of the song, one round behind the other. Without it only what holds for every file may differ."""
     bands = energies(other, packet)
-    apart = energies(mine - other, packet)
     made = 0.0 if rounded is None else sum(energies(one, packet) for one in np.split(rounded, ROUNDS)) / ROUNDS
     loudest = bands.max(axis=(1, 2), keepdims=True)
     room = np.maximum(np.maximum(bands * BELOW_BAND, loudest * BELOW_LOUDEST), made * ABOVE_ROUNDING)
-    room[~np.isfinite(room)] = np.nan  # above no number: judged, and missed
+    room[~np.isfinite(room)] = np.nan  # above no number: missed
     sounding = bands > loudest * SOUNDING
-    judged = ~sounding | ~(room > bands * JUDGED)
-    over = 10 * np.log10(np.maximum(apart, 1e-300) / np.maximum(room, 1e-300))[judged]
+    return bands, room, np.where(sounding, np.where(room > bands * JUDGED, 0, 1), -1)
+
+
+def agrees(mine: np.ndarray, other: np.ndarray, rounded: np.ndarray | None, packet: int) -> dict:
+    """How far the core's sound is from FFmpeg's: at how many places too far, and where the furthest one is."""
+    _, room, proves = allowed(other, rounded, packet)
+    over = 10 * np.log10(np.maximum(energies(mine - other, packet), 1e-300) / np.maximum(room, 1e-300))
     over = np.nan_to_num(over, nan=NO_NUMBER, posinf=NO_NUMBER)
-    return {"places": int(sounding.sum()), "unjudged": int((sounding & ~judged).sum()), "missed": int((over > 0).sum()),
-            "over": float(over.max())}
+    return {"places": int((proves >= 0).sum()), "unjudged": int((proves == 0).sum()), "missed": int((over > 0).sum()),
+            "over": float(over.max()), "at": [int(one) for one in np.unravel_index(int(over.argmax()), over.shape)]}
+
+
+def missed(figures: dict) -> str:
+    """What ``agrees`` found, in words."""
+    number, band, channel = figures["at"]
+    return (f"{figures['missed']} places further from FFmpeg's than its rounding explains, by up to {figures['over']:.1f} dB: "
+            f"in the packet {number}, band {band}, channel {channel}")
+
+
+def softest(other: np.ndarray, rounded: np.ndarray, packet: int, number: int) -> tuple[int, int] | None:
+    """The softest band of one packet, and its channel, whose level is still proven."""
+    bands, _, proves = (one[number] for one in allowed(other, rounded, packet))
+    bands[proves != 1] = np.inf
+    band, channel = np.unravel_index(int(bands.argmin()), bands.shape)
+    return (int(band), int(channel)) if np.isfinite(bands[band, channel]) else None
 
 
 def louder(sound: np.ndarray, packet: int, number: int, band: int, channel: int) -> np.ndarray:
@@ -59,8 +78,7 @@ def louder(sound: np.ndarray, packet: int, number: int, band: int, channel: int)
 def judged(mine: np.ndarray, other: np.ndarray, rounded: np.ndarray, packet: int, spoiled: dict[str, np.ndarray]) -> dict:
     """The figures, and under "wrong" everything that is. ``spoiled``: sounds that must be refused."""
     figures = agrees(mine, other, rounded, packet)
-    figures["wrong"] = [f"{figures['missed']} places further from FFmpeg's than its rounding explains, by up to {figures['over']:.1f} dB"] \
-        if figures["missed"] else []
+    figures["wrong"] = [missed(figures)] if figures["missed"] else []
     figures["refused"] = {}
     for name, sound in {**spoiled, "a frame late": np.concatenate([mine[:1], mine[:-1]])}.items():
         bad = agrees(sound, other, rounded, packet)
