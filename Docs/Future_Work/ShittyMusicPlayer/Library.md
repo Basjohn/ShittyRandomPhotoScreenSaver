@@ -1,8 +1,8 @@
-# M4 · Library maturity and artwork
+# Steps 6 and 7 · What the library can do, and artwork
 
 ## Summary
 
-The chapter for M4, library maturity and artwork: favourites, at most three group memberships per track
+What the library can do, and artwork: favourites, at most three group memberships per track
 enforced in the database, browse modes, one filter owner, audiobooks as a special group, artwork and metadata through
 the native probe, safe handling of partial failure, and, late, Shuffle By with the moods it needs. All boxes are future
 work with their gate and proof requirements.
@@ -10,8 +10,7 @@ work with their gate and proof requirements.
 ## Index
 
 - [Scope and status](#scope-and-status)
-- [5. Library maturity is a pre-profile acceptance gate, not future
-  hand-waving](#5-library-maturity-is-a-pre-profile-acceptance-gate-not-future-hand-waving)
+- [5. What the library can do](#5-what-the-library-can-do)
   - [5.1 First-class favorites, groups and browse modes](#51-first-class-favorites-groups-and-browse-modes)
   - [5.2 Artwork and metadata](#52-artwork-and-metadata)
   - [5.3 Storage safety and partial failure](#53-storage-safety-and-partial-failure)
@@ -25,30 +24,34 @@ work with their gate and proof requirements.
 Admitted 23 Dec 2026, waits for its
 [step](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)
 
-Start from the [M2 repository](Workspace.md). [Mock R2 and R7–R11](04_Full_Player_Mock_2026-11-11.md) supplies the
-visual requirements. This M4 is independent of the earlier current-product Appearance Theme milestone.
+Start from the [library's storage](Workspace.md). [Mock R2 and R7–R11](04_Full_Player_Mock_2026-11-11.md) supplies the
+visual requirements. The library lives in [the music's process](Reentry.md#2a-one-player-per-user-session), its only
+writer; a window asks for each change named here. Scanner, tags, playlists and search come with step 6, groups,
+favourites and artwork with step 7, tag writing and online lookup later ([the
+order](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)).
 
 [Sorting lessons and tools](Library_Sorting/Library_Sorting_Lessons.md) hold what the operator's own library taught
 about names, duplicates and artwork lookup (26 Dec 2026). Research only: the boxes here own the requirements.
 
-**M4 | Full Library UX / metadata / art / favorites / three-group contract**
+**The library's use, metadata, art, favorites and the three-group contract**
 
 - [ ] All/Artists/Genres/Favorites/Groups, list and artwork grid; cached deterministic collages; manual tag edits; local
       covers; optional online lookup; portable group export; optional duplicate view.
-- [ ] Three memberships enforced under concurrent DB writes, favorites preserved across safe rescans, playlist
+- [ ] Three memberships enforced in the database, whoever asks, favorites preserved across safe rescans, playlist
       distinction, bounded art/scan/GUI performance, file backups/undo limitations explained.
-- [ ] **Gate M4:** functional test corpus for MP3/FLAC/Ogg/Opus/MP4 metadata without damage; valid group and edit
+- [ ] **Gate:** functional test corpus for MP3/FLAC/Ogg/Opus/MP4 metadata without damage; valid group and edit
       durability; large list/thumbnail benchmarks pass.
 
-- [ ] Prove durable track identity with a moved file, offline root and ambiguous pair before deriving favourites,
-  bookmarks or groups. Race two writers starting at two memberships. Only one distinct new membership may commit.
+- [ ] Prove [a song's identity](Workspace.md#song-identity) with a moved file, offline root and ambiguous pair before
+      deriving favourites, bookmarks or groups. Two windows ask at once for a third and another third membership: one is
+      given, the other is refused with its reason.
 - [ ] Exercise one library-only override through rescan and restart. Then interrupt an explicit tag write before
   replace and after replace but before DB acknowledgement. Reconcile the journal against the actual file without
   repeating the write or dropping unknown fields. Use disposable fixture copies exclusively.
 - [ ] Reorder and rapidly scroll while old thumbnail requests complete. Check stable item identity, stale art
   rejection and a bounded working set. Treat optional lookups, folder writes and tag writes as separate consent.
 
-## 5. Library maturity is a pre-profile acceptance gate, not future hand-waving
+## 5. What the library can do
 
 ### 5.1 First-class favorites, groups and browse modes
 
@@ -58,8 +61,8 @@ about names, duplicates and artwork lookup (26 Dec 2026). Research only: the box
       Transaction/DB enforcement (not UI-only). Group rename/reorder/delete; right-click Add to group / Create group /
       Remove, bulk-add bounded transaction; clear error upon fourth membership. Group is a dynamic collection/query, not
       an ordered playlist.
-- [ ] Explicit DB constraint (foreign keys + unique track/group; trigger or transaction-level enforced maximum with
-      multi-writer tests). Concurrent Dashboard/SMP attempts to add fourth membership cannot slip through.
+- [ ] Explicit DB constraint (foreign keys + unique track/group; trigger or transaction-level enforced maximum). A
+      fourth membership cannot slip through, also when two windows ask at the same moment.
 - [ ] Browse **All / Artists / Genres / Favorites / Groups**, with dense list and cached artwork grid; selection and
       keyboard navigation stable across category switches. Display group mosaics, accurate counts, search, sorting and
       drill-down. No synchronous high-resolution art decode in GUI delegates.
@@ -79,7 +82,7 @@ about names, duplicates and artwork lookup (26 Dec 2026). Research only: the box
 
 ### 5.2 Artwork and metadata
 
-Metadata and cover art are read by MC's native media probe
+Metadata and cover art are read by the core's media probe
 ([03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core)) on its own workers, independent of
 playback. There is no Python tag parser (Mutagen is dropped, 13 Dec) and no Qt Multimedia. If tag writing is admitted,
 TagLib is the writer, linked into the same core.
@@ -89,7 +92,7 @@ TagLib is the writer, linked into the same core.
       mosaic, detail) keyed by stable source identity/version. Verify dimension/file/decoder caps and error handling;
       never permit remote art to be a mandatory paint dependency.
 - [ ] Local tags: title, artist, album artist, album, track/disc numbers, year/date, genre, comments, composer, artwork
-      and technical properties when format supports, read through MC's probe. All reads off GUI/render.
+      and technical properties when format supports, read through the core's probe. All reads off GUI/render.
 - [ ] **Tag writes are explicit user transactions** through TagLib (above) with before/after validation, format
       capability matrix, backup/recovery and tested interruption behaviour, unknown-tag preservation, bulk-edit field
       review, read-only/missing/corrupt-file errors, and DB rescan after successful write. Never rewrite audio on
@@ -106,10 +109,10 @@ TagLib is the writer, linked into the same core.
   [`Measure`](06_Audio_Core_Design.md#measuring-a-song) gives loudness, highest value, height on two speakers, the seek
   bar's waveform (2 bytes a place), how loud every half second is and how high it goes (two bytes each; [Night Mode's
   plan](06_Audio_Core_Design.md#night-mode-planned-ahead) is made from it), the histogram for an album's loudness (4000
-  bytes, nearly all zeros, so it packs to a few hundred) and the hash of the sound's packets. The hash is the identity
-  of a moved, renamed or retagged file: its groups, plays and measured numbers go with it. It is not that of another
-  encoding of the same song. With the numbers stands the number of the way they were measured, which the core gives: a
-  song that has an older one is measured again.
+  bytes, nearly all zeros, so it packs to a few hundred) and the hash of the sound's packets. By the hash [a song is
+  known again](Workspace.md#song-identity), and its groups, plays and measured numbers go with it. Another encoding of
+  the same song has another hash. With the numbers stands the number of the way they were measured, which the core
+  gives: a song that has an older one is measured again.
 - [ ] Optional duplicate discovery distinguishes identical bytes, probable recording matches/different encodes and
       similar names; background hashes/fingerprints bounded, no automatic delete, never conflate live/remaster versions.
       User can retain, ignore or explicitly remove after confirmation.
@@ -131,6 +134,12 @@ TagLib is the writer, linked into the same core.
   described here and in §5.1 (tag writes as user transactions with backup, delete only after confirmation and
   path revalidation, group membership under the three-membership limit); the menu adds no new write path. Quick
   Tagging is a short tagging flow over the same metadata transaction, not a second tag writer.
+- [ ] **A delete is a move to the Recycle Bin, and it is checked.** Windows has deleted a whole folder for good, without
+      a word, where one path in it had 259 characters or more ([sorting
+      lessons](Library_Sorting/Library_Sorting_Lessons.md)). So before the delete the longest path is looked at, and
+      where it is too long nothing is deleted and the user is told why. Afterwards the item is proven to lie in the
+      Recycle Bin; only then is it reported as done. Test: a song, a folder, a path on either side of the limit, a drive
+      without a bin.
 - [ ] **Track Information alignment is swappable (full-player mock R11):** the Track Information panel (large
   artwork, title, artist, album and the format line) can swap its alignment, header included, in the way Now Playing
   does (side flip with one text group, mock R11); artwork comes from the §15 resolver and the format line
@@ -138,14 +147,14 @@ TagLib is the writer, linked into the same core.
 
 ### 5.3 Storage safety and partial failure
 
-- [ ] Deterministic schema version upgrades, backups before changes, restore testing and explicit library export;
-      concurrent readers/writers protected by SQLite transactions/WAL/locks. Lock contentions never block GUI or audio.
+- [ ] Deterministic schema version upgrades, backups before changes, restore testing and explicit library export; the
+      one writer and its readers protected by SQLite transactions. A busy database never blocks a window or the sound.
 - [ ] Bounded artwork cache with LRU/byte ceiling, invalid-source negative caching, permission/source change
       invalidation, cancellation at scan retirement and no age-based deletion of user-authored group data.
 - [ ] Protected paths: a library folder is not an instruction to rewrite or delete audio files. Tag writes and deletes
       require explicit action and source-path revalidation immediately before commit.
 - [ ] Indexed but missing tracks show unavailable status, remain in playlists and keep favorites/groups until an
-      explicit cleanup. A rescan never silently replaces the identity with a different recording of the same name.
+      explicit cleanup ([a song's identity](Workspace.md#song-identity)).
 
 ### 5.4 Shuffle By
 
@@ -232,15 +241,19 @@ measures have been tried).
 
 ## 15. SMP icon and artwork rules
 
-- [ ] **Icon:** `images/SMP.ico` is in the repo. It becomes `ShittyMusicPlayer.exe`'s icon in the build definition (M7;
-  follow the authorised build route at admission) and the Media card's provider glyph when the selected source is `smp`
-  (M5), in the existing glyph style and sizes, from the Qt resource pack like the other icons (regenerated by
+- [ ] **Icon:** `images/SMP.ico` is in the repo. It becomes `ShittyMusicPlayer.exe`'s icon in the build definition (step
+  11; follow the authorised build route) and the Media card's provider glyph when the selected source is `smp` (step 5),
+  in the existing glyph style and sizes, from the Qt resource pack like the other icons (regenerated by
   `tools/regen_qrc.py`; no runtime file read).
 - [ ] **Artwork precedence (operator's order, 25 Dec; replaces §5.2's first bullet and the order of November):**
   1. the picture the user set; 2. the cover embedded in the file; 3. `folder.jpg|png` in the track's folder;
   4. `album.jpg|png`; 5. `artist.jpg|png`, the dependable last resort by name; 6. any other image in the same folder
   (largest first, square preferred); 7. nothing: "Find a Picture" (below). Case-insensitive names; `.jpeg` counts as
   `.jpg`. The resolver is one function in the media/artwork owner with a table-driven test.
+- [ ] **A tiny `folder.*` does not win.** Windows Media Player left thousands of pictures of 75 to 200 pixels under that
+      name ([sorting lessons](Library_Sorting/Library_Sorting_Lessons.md)). A `folder.*` below a least size gives way to
+      a better picture that comes later in the order; if there is none, it is shown. The least size is one number in the
+      resolver, set on the operator's own library, and the table of its test has such a folder.
 - [ ] **Presentation:** the existing Media fade-in system is reused for artwork changes (identity-fenced, atomic
   publish, no stale art flash; plan 01 §G rules); row/tile/mosaic/detail variants come from the bounded cache (§5.3).
 - [ ] **An artist's picture (operator, 25 Dec).** It is a thing of its own beside a song's cover, whose order above
@@ -271,4 +284,4 @@ measures have been tried).
     file way still works.
   - Kept simple: one resolver, one chooser for artists and albums, no search over the whole library in the background.
     What is stored, and when, follows the table of the [lean library](Workspace.md#lean-library).
-- [ ] **Gate:** M4 for precedence and cache; M5 for the Media glyph; M7 for the exe icon.
+- [ ] **Gate:** step 5 for the Media glyph; step 7 for precedence and cache; step 11 for the exe icon.
