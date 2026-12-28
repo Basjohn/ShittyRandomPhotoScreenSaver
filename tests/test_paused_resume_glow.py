@@ -86,7 +86,7 @@ def test_every_resume_route_pulses_before_its_fade(frig, route):
     if route == "auto_reason":
         m.rig.engine.pause_owner.set_reason(PAUSE_AUTO_TIME, False)
     else:
-        m.manager._route_space(m.manager.displays[0])                  # the Space route: manual resume
+        m.manager.pause.press_space(m.manager.displays[0])                  # the Space route: manual resume
     fade = m.manager.paused_overlay._fade
     fade._timeline.pause()
     assert m.manager.paused_overlay._pulse is not None
@@ -117,7 +117,7 @@ def _resumed_over_a_renewal(m, monkeypatch, *, waits=True):
     owner, armed = _RenewingOwner(waits), []
     _paused_and_settled(m)
     monkeypatch.setattr(m.manager, "_quick_visualizer_owner", owner, raising=False)
-    monkeypatch.setattr(m.manager, "_apply_visualizer_pause",
+    monkeypatch.setattr(m.manager.pause, "_pause_visualizer",
                         lambda state: owner.set_park_reason("paused", bool(state.paused)))
 
     def single_shot(delay_ms, callback, *args):

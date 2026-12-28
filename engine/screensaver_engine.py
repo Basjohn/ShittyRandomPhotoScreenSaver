@@ -28,7 +28,6 @@ from enum import Enum, auto
 from pathlib import Path
 from typing import Callable, Optional, List, Dict
 from PySide6.QtCore import QObject, Signal, QTimer
-from PySide6.QtGui import QImage
 
 from core.threading import ThreadManager
 from core.settings import SettingsManager
@@ -54,12 +53,10 @@ from rendering.runtime_input import suppress_runtime_pointer_input
 from rendering.transition_registry import (
     canonicalize_transition_name,
     get_cycle_transition_names,
-    get_transition_setting_names,
     is_transition_available_for_hw,
 )
 from core.settings.capability_activation import (
     get_effective_random_pool,
-    is_transition_activated,
     normalize_transition_capability_state,
 )
 from rendering.quick.transitions.request_resolution import RandomTransitionSelection
@@ -936,7 +933,7 @@ class ScreensaverEngine(QObject):
     def _apply_work_held(self, _reason: str, _active: bool) -> None:
         """The pause owner's hidden-work rule on the two timers no display owns: the background RSS refresh and Media's
         reconcile wait while paused or dark, and each runs once at the end if it fell due (the widget providers follow
-        the same rule on their displays, ``DisplayManager._project_widget_work_held``)."""
+        the same rule on their displays, ``DisplaysPause``)."""
         held = self.pause_owner.state.work_held
         if held == self._work_held:
             return
@@ -1029,7 +1026,7 @@ class ScreensaverEngine(QObject):
             display_manager = self.display_manager
             # The pause owner's sink from here: a generation built while the displays are off, or while paused, starts
             # that way.
-            self.pause_owner.bind(display_manager)
+            self.pause_owner.bind(display_manager.pause)
             display_manager.set_random_transition_selection(
                 self._random_transition_history.current
             )
@@ -1037,7 +1034,7 @@ class ScreensaverEngine(QObject):
             if self._layout_slot_pictures is None:
                 self._layout_slot_pictures = LayoutSlotPictures(
                     self.settings_manager.get_settings_dir() / PICTURES_FOLDER)
-            display_manager.set_layout_slot_pictures(self._layout_slot_pictures)
+            display_manager.layout_slots.previews.set_pictures(self._layout_slot_pictures)
 
             def _connect_runtime_signal(signal_name: str, callback) -> None:
                 signal = getattr(display_manager, signal_name)

@@ -277,7 +277,7 @@ def test_new_display_bind_seeds_hint_capability_with_existing_owner(mode, retire
                 retired=retired)
             self._quick_readiness_by_screen = {}
             self._quick_custom_layout_owner = SimpleNamespace(undo_last_change=lambda: None)
-            self._layout_slot_previews = Mock()
+            self.context_menus, self.layout_slots, self.pause = Mock(), Mock(), Mock()
             self._control_hint_shown_modes = set()
             self.visualizer_view, self.visualizer_edit_frame = VisualizerView(self), VisualizerEditFrame(self)
             self.layout_edit = LayoutEdit(self)

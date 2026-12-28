@@ -1,8 +1,8 @@
 """The number keys' layout slots: a slot shows itself before it loads or is replaced (``Spec.md``, layout slots).
 
 ``LayoutSlotPreviews`` belongs to one display generation. It turns a slot key into the display's preview, or, on the
-second press, into the existing load and save owners (``DisplayManager._load_layout_slot`` and ``_save_layout_slot``,
-with their refusals). A first press reads the settings and writes nothing.
+second press, into the existing load and save owners (``engine.layout_slots``, with their
+refusals). A first press reads the settings and writes nothing.
 
 ``LayoutSlotPictures`` belongs to the session, across generations (a load replaces the generation and only the next one
 shows the new layout). It owns the picture files: one small JPEG a slot in ``layout_slots/`` beside the settings, never
@@ -28,6 +28,7 @@ from core.settings.layout_slots import (
     layout_slot_fingerprint, layout_slots_like, stored_layout_slot,
 )
 from core.settings.widget_family_catalog import given_widget_names
+from engine.edit_state import fullscreen_edit_open, takeover_blocks_layout
 from rendering.quick.layout_slot_preview import LOAD, NOTE, REPLACE, LayoutSlotCard, picture_width_px, sketch_layout
 
 logger = get_logger(__name__)
@@ -235,8 +236,8 @@ class LayoutSlotPreviews:
         manager = self._manager()
         if manager is None or manager.settings_manager is None:
             return
-        if manager._layout_slots_refused():
-            manager._load_layout_slot(slot_id)          # refuses, and says so
+        if fullscreen_edit_open(manager):
+            manager.layout_slots.load(slot_id)          # refuses, and says so
             return
         model = unit.runtime.layout_slot_preview
         widgets = self._widgets(manager)
@@ -249,15 +250,15 @@ class LayoutSlotPreviews:
             self._show(unit, self._slot_card(LOAD, widgets, slot_id, payload, keys=(slot_id,), then="again to load"))
             return
         model.dismiss()
-        if not manager._load_layout_slot(slot_id):
+        if not manager.layout_slots.load(slot_id):
             logger.warning("[LAYOUT_SLOT] Slot %s was shown but did not load", slot_id)
 
     def save_pressed(self, unit: Any, slot_id: str) -> None:
         manager = self._manager()
         if manager is None or manager.settings_manager is None:
             return
-        if manager._layout_slots_refused():
-            manager._save_layout_slot(slot_id)          # refuses, and says so
+        if fullscreen_edit_open(manager):
+            manager.layout_slots.save(slot_id)          # refuses, and says so
             return
         model = unit.runtime.layout_slot_preview
         widgets = self._widgets(manager)
@@ -268,7 +269,7 @@ class LayoutSlotPreviews:
             return
         self._read_scene(unit, widgets)                 # an empty slot saves at once: its picture is this frame
         shown = self._frame_of is widgets
-        if not manager._save_layout_slot(slot_id):
+        if not manager.layout_slots.save(slot_id):
             self._show(unit, LayoutSlotCard(NOTE, slot_id, "Not saved", names="The layout could not be saved here"))
             return
         widgets = self._widgets(manager)
@@ -361,9 +362,27 @@ class LayoutSlotPreviews:
         if self._start_read(manager, unit):
             self._frame_of = widgets
 
+    @staticmethod
+    def _picture_unit(manager: Any, pressed: Any | None) -> Any | None:
+        """The display a slot's picture shows: the one with the most cards of the layout (the Visualizer is one), and
+        where two have as many, the one whose key was pressed."""
+        return max(manager._live_quick_units(), default=None, key=lambda unit: (
+            unit.runtime.scene_controller.ordinary_widget_host.live_count + (unit is manager._quick_visualizer_unit),
+            unit is pressed))
+
+    @staticmethod
+    def _shows_plain_layout(manager: Any, unit: Any) -> bool:
+        """Whether its scene shows the layout as a load gives it: revealed and not fading, with no Edit, menu or PAUSED
+        over it, and not covered by the display-wide Visualizer."""
+        fades, scene = manager.renewal_fades, unit.runtime.scene_controller
+        return bool(manager.startup_reveal.is_complete and not fades.is_fading_out and not fades.is_revealing
+                    and not manager.pause.work_held and manager.paused_overlay.opacity <= 0.0
+                    and not manager._quick_custom_layout_owner.is_active and not takeover_blocks_layout(manager)
+                    and not scene.ordinary_widgets_covered and not unit.runtime.context_menu_model.menuVisible)
+
     def _start_read(self, manager: Any, pressed: Any | None) -> bool:
-        unit = manager._layout_picture_unit(pressed)
-        if unit is None or not manager._shows_plain_layout(unit):
+        unit = self._picture_unit(manager, pressed)
+        if unit is None or not self._shows_plain_layout(manager, unit):
             return False
         window = unit.runtime.window
         region = window.scene_pixels()

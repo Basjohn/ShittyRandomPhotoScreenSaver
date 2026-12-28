@@ -70,7 +70,6 @@ def test_number_key_slot_save_commits_custom_and_reloads_exactly_once() -> None:
     from types import SimpleNamespace
     from unittest.mock import Mock
 
-    from engine.display_manager import DisplayManager
     from tests._display_manager_doubles import bare_display_manager
 
     manager = bare_display_manager()
@@ -93,7 +92,7 @@ def test_number_key_slot_save_commits_custom_and_reloads_exactly_once() -> None:
     )
     manager.settings_manager = settings
 
-    assert DisplayManager._save_layout_slot(manager, "1") is True
+    assert manager.layout_slots.save("1") is True
 
     # One CUSTOM session capture (deferring topology), one deferred reconcile take.
     owner.save.assert_called_once_with(defer_topology_reconciliation=True)
@@ -110,7 +109,6 @@ def test_number_key_slot_load_ends_edit_and_asks_for_the_layout_exactly_once() -
     from types import SimpleNamespace
     from unittest.mock import Mock
 
-    from engine.display_manager import DisplayManager
     from tests._display_manager_doubles import bare_display_manager
 
     manager = bare_display_manager()
@@ -141,9 +139,9 @@ def test_number_key_slot_load_ends_edit_and_asks_for_the_layout_exactly_once() -
         save=Mock(),
     )
     manager.settings_manager = settings
-    manager._layout_slot_previews = Mock()
+    manager.layout_slots.previews = Mock()
 
-    assert DisplayManager._load_layout_slot(manager, "1") is True
+    assert manager.layout_slots.load("1") is True
 
     # The open Edit ends through its whole Cancel (this generation stays) before the store changes, then the layout is
     # asked for once, with what the displays show until then.

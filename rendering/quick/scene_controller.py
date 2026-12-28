@@ -3013,7 +3013,7 @@ class QuickSceneController(QObject):
 
     def set_ordinary_widgets_held(self, held: bool) -> bool:
         """The pause owner's hidden-work rule on this display's widget work: paused for any reason, or the displays
-        off (``PauseState.work_held``, ``DisplayManager._project_widget_work_held``).
+        off (``PauseState.work_held``, ``engine.displays_pause``).
 
         No visual change: the widgets stay drawn under the PAUSED dim, retained and live. The ordinary host's
         suspension edge, the one the Expanded Visualizer cover drives, stops their draw-only cadences and provider

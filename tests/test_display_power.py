@@ -404,17 +404,7 @@ def test_the_settings_session_park_is_warm_released_and_resumed_fenced_and_rebas
                      lambda owner: owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, False), ends_session=False)
 
 
-def _idle_layout_owner():
-    """A real ``QuickCustomLayoutOwner`` with no session open (the edge's Edit close, ``LayoutEdit.close_for``, finds
-    nothing to cancel; its own behaviour is ``test_qtquick_custom_layout_owner.py``'s)."""
-    from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
-
-    return QuickCustomLayoutOwner(settings_manager=None, participants_provider=lambda: (),
-                                  visualizer_provider=lambda: (None, None), reload_request=lambda _kind: None)
-
-
 def test_display_manager_applies_edges_in_generation_order_to_units_and_owner():
-    from engine.display_manager import DisplayManager
     from rendering.quick.display_unit import QuickDisplayUnit
 
     calls = []
@@ -427,16 +417,15 @@ def test_display_manager_applies_edges_in_generation_order_to_units_and_owner():
 
     # The bare SimpleNamespace() display is deliberate: a display entry that is not a unit must be skipped.
     manager = bare_display_manager(
-        _retired=False, displays=[unit, SimpleNamespace()], _display_power_on=True, _display_power_generation=0,
+        _retired=False, displays=[unit, SimpleNamespace()],
         _quick_visualizer_owner=visualizer_owner_double(
             None, set_display_power=lambda on: calls.append(("owner", on))),
-        _quick_custom_layout_owner=_idle_layout_owner(),
-        _refresh_all_quick_context_menus=lambda: calls.append(("menus",)))     # no Edit row while dark
-    assert DisplayManager.set_display_power(manager, False, generation=2) == 1
+        context_menus=dict(refresh_all=lambda: calls.append(("menus",))))     # no Edit row while dark
+    assert manager.pause.set_display_power(False, generation=2) == 1
     off = [("runtime", False), ("owner", False), ("widget work", True), ("menus",)]
-    assert calls == off and manager.display_power_on is False
-    assert DisplayManager.set_display_power(manager, True, generation=1) == 0   # stale edge
-    assert calls == off and manager.display_power_on is False
+    assert calls == off and manager.pause.power_on is False
+    assert manager.pause.set_display_power(True, generation=1) == 0   # stale edge
+    assert calls == off and manager.pause.power_on is False
 
 
 def test_paused_and_dark_hold_the_same_widget_work_until_neither_holds():
@@ -452,8 +441,8 @@ def test_paused_and_dark_hold_the_same_widget_work_until_neither_holds():
     unit._runtime = display_runtime_double()
     unit._runtime.set_display_power = lambda _on: True
     unit._runtime.scene_controller.set_ordinary_widgets_held = lambda value: held.append(value)
-    manager = bare_display_manager(_retired=False, displays=[unit], _quick_custom_layout_owner=_idle_layout_owner(),
-                                   _refresh_all_quick_context_menus=lambda: None)
+    manager = bare_display_manager(_retired=False, displays=[unit],
+                                   context_menus=dict(refresh_all=lambda: None))
     manager.paused_overlay.fade_to = lambda _target, *, start: None
     owner = bound_pause_owner(manager)
     assert not owner.state.work_held
@@ -594,7 +583,6 @@ def test_engine_pauses_rotation_and_clock_and_resumes_with_a_fresh_hold(monkeypa
 
 def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, monkeypatch):
     """Authority -> engine -> DisplayManager -> display runtime + Visualizer owner, through production methods."""
-    from engine.display_manager import DisplayManager
     from engine.screensaver_engine import EngineState, ScreensaverEngine
     from rendering.quick.display_unit import QuickDisplayUnit
     from rendering.quick.runtime import QuickDisplayRuntime
@@ -622,9 +610,7 @@ def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, m
 
     try:            # from the logical runtime's start: a failing setup must still stop its thread (else the run hangs)
         manager = bare_display_manager(_retired=False, displays=[unit], _quick_visualizer_owner=owner,
-                                       _display_power_on=True, _display_power_generation=0,
-                                       _quick_custom_layout_owner=_idle_layout_owner(),
-                                       _refresh_all_quick_context_menus=lambda: None)
+                                       context_menus=dict(refresh_all=lambda: None))
         engine = ScreensaverEngine.__new__(ScreensaverEngine)
         engine.kernel = ApplicationKernel()
         engine._state, engine._rotation_timer, engine.display_manager = EngineState.RUNNING, None, manager

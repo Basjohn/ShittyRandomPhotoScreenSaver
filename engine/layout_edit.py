@@ -40,7 +40,7 @@ class LayoutEdit:
     def refused(self) -> bool:
         """No Edit and no direct gesture while paused, for any reason, or with the displays off (operator, 14 Dec;
         Pause_Controls_and_Hidden_Work.md, decision 2). The menus offer no Edit row then."""
-        return self._manager_ref()._widget_work_held()
+        return self._manager_ref().pause.work_held
 
     # Opening ----------------------------------------------------------------------------------------------------------
     def start_from_shortcut(self, unit: QuickDisplayUnit) -> bool:
@@ -65,7 +65,7 @@ class LayoutEdit:
         manager = self._manager_ref()
         if self.refused:
             logger.info("[CUSTOM_LAYOUT] Edit refused: %s",
-                        "paused" if manager._pause_state.paused else "displays off")
+                        "paused" if manager.pause.state.paused else "displays off")
             return False
         if manager.renewal_fades.is_fading_out:
             logger.info("[CUSTOM_LAYOUT] Edit refused: the layer is fading out to be renewed")
@@ -116,7 +116,7 @@ class LayoutEdit:
             keep_visualizer_awake_for_edit(manager)
             if ordinary:
                 manager.visualizer_edit_frame.refresh()
-            manager._refresh_all_quick_context_menus()
+            manager.context_menus.refresh_all()
         return started
 
     def _start_fullscreen(self, unit: QuickDisplayUnit | None) -> bool:
@@ -165,7 +165,7 @@ class LayoutEdit:
             return
         if not saved and not fullscreen:        # saved, the stored Custom owns the places; Fullscreen Edit left them alone
             self.resume_authored_layout()
-        manager._refresh_all_quick_context_menus()
+        manager.context_menus.refresh_all()
         manager.visualizer_edit_frame.refresh()
         takeover_edit_exited(manager, saved=saved)
         if fullscreen:

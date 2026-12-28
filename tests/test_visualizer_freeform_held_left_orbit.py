@@ -58,7 +58,7 @@ def stage(qt_app, tmp_path, monkeypatch, request):
     manager = bare_display_manager(
         _quick_visualizer_owner=visualizer, _quick_visualizer_unit=unit, _runtime_generation=719,
         _widgets_config_snapshot=widgets, settings_manager=settings,
-        _refresh_all_quick_context_menus=lambda: None)
+        context_menus=dict(refresh_all=lambda: None))
     manager.visualizer_edit_frame.refresh = lambda *a: None
     _configure_visualizer(visualizer, playing=True)
     visualizer.configure_committed_layout(local_rect=(220., 180., 480., 210.), viewport_extent=(160., 90.))

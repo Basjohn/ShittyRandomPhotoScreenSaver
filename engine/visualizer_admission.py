@@ -183,9 +183,9 @@ class VisualizerAdmission:
             shadow_values=lambda: live()._shadow_values_snapshot,
             thread_manager=lambda: live()._thread_manager,
             process_supervisor=lambda: live()._process_supervisor,
-            display_power_on=lambda: live()._display_power_on,
-            paused=lambda: bool(live()._pause_state.reasons - {PAUSE_SETTINGS_SESSION}),
-            settings_session_paused=lambda: PAUSE_SETTINGS_SESSION in live()._pause_state.reasons,
+            display_power_on=lambda: live().pause.power_on,
+            paused=lambda: bool(live().pause.state.reasons - {PAUSE_SETTINGS_SESSION}),
+            settings_session_paused=lambda: live().pause.under_settings,
             set_construct_outcome=self.note,
             committed_layout_profile_resolver=self.layout_profile,
             edit_layout_profile_activator=self._activate_edit_profile,
@@ -200,7 +200,7 @@ class VisualizerAdmission:
             cycle_preset=lambda: self._input(lambda manager: manager.visualizer_change.request_preset()),
             volume_step=lambda direction: bool(self._input(
                 lambda manager: manager._request_quick_app_volume_step_from_visualizer(direction))),
-            refresh_context_menus=lambda: live()._refresh_all_quick_context_menus(),
+            refresh_context_menus=lambda: live().context_menus.refresh_all(),
             refresh_transfer_glyphs=lambda: live().hover_edit_glyphs.refresh_arrows(),
         ))
 

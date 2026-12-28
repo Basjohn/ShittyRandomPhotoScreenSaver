@@ -216,6 +216,6 @@ def test_choosing_settings_in_the_menu_does_not_open_the_link_beneath_it(product
     it. Choosing Settings opened a Reddit post that way."""
     asked: list[bool] = []
     cards.manager.settings_requested.connect(lambda: asked.append(True))
-    assert cards.manager._handle_quick_context_action(SimpleNamespace(), "settings", "") is True
+    assert cards.manager.context_menus.act(SimpleNamespace(), "settings", "") is True
     assert cards.click(link) is False
     assert (asked, product.queued, cards.exits) == ([True], [], [])

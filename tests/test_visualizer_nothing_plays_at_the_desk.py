@@ -10,7 +10,6 @@ import pytest
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QKeyEvent
 
-from engine.display_manager import DisplayManager
 from tests._display_manager_doubles import bare_display_manager, display_unit_double, visualizer_host_double
 from tests.test_visualizer_nothing_plays import (  # noqa: F401  (fixtures)
     HOLD_MS, _fall_silent, _no_device_and_a_fresh_run, _short_hold, _shown, _stands_still, pcm, rigs)
@@ -233,14 +232,14 @@ def test_a_layout_loaded_over_an_edit_on_a_waking_card_closes_it_at_once(desk, m
     at.settings.set_widgets_map(save_layout_slot(at.settings.get_widgets_map(), "1"))
     asked: list = []
     monkeypatch.setattr(at.manager, "_request_custom_layout_runtime_reload", lambda kind, **_kw: asked.append(kind))
-    at.manager._layout_slot_previews = SimpleNamespace(loaded=lambda *_args: None)
+    at.manager.layout_slots.previews = SimpleNamespace(loaded=lambda *_args: None)
     _fall_silent(at.rig, at.owner)
     place = at.owner.host.visualizer_item.presentation.outer_rect
     assert at.manager.layout_edit.start(at.unit)
     item = next(iter(at.edit.session.items()))
     item.set_geometry(item.current_global_rect.translated(25, 15))
     at.edit.session.notify_item_changed(item)
-    assert at.manager._load_layout_slot("1") and asked == ["slot_load"]
+    assert at.manager.layout_slots.load("1") and asked == ["slot_load"]
     assert not at.edit.is_active
     _shown(at.rig, at.owner)
     assert at.owner.host.visualizer_item.presentation.outer_rect == place    # what Edit had moved is back

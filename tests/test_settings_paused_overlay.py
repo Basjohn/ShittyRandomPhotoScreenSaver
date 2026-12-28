@@ -180,10 +180,10 @@ def test_the_displays_input_is_held_while_the_pause_fade_runs_as_the_modal_dialo
     windows = [unit.runtime.window for unit in m.manager.displays]
     sent = sum(_exit_gestures(window) for window in windows)
     assert exits == [] and m.rig.stops == []
-    assert m.manager._settings_input_hold.held == sent
+    assert m.manager.pause.input_hold.held == sent
     fade._timeline.setCurrentTime(PAUSED_FADE_MS)
     assert session.state == s.OPEN and session.dialog is not None
-    assert m.manager._settings_input_hold is None                        # the modal dialog holds them from here
+    assert m.manager.pause.input_hold is None                        # the modal dialog holds them from here
     _close(m.rig)
     assert m.rig.stops == []
 
@@ -200,7 +200,7 @@ def test_an_open_that_fails_to_build_releases_the_displays_input(frig):
         raise RuntimeError("constructor failed")
     m.rig.dialog_hook = boom
     fade._timeline.setCurrentTime(PAUSED_FADE_MS)
-    assert m.rig.engine._settings_session is None and m.manager._settings_input_hold is None
+    assert m.rig.engine._settings_session is None and m.manager.pause.input_hold is None
     _exit_gestures(m.manager.displays[0].runtime.window)
     assert exits                                                         # the displays take input again
 
@@ -213,14 +213,14 @@ def test_the_managers_cleanup_ends_a_running_pause_fade_and_its_hold(frig):
     m = frig
     fade = _opened_fade(m)
     s.abort_session(m.rig.engine)
-    hold = m.manager._settings_input_hold
+    hold = m.manager.pause.input_hold
     assert hold is not None                                              # a process exit's teardown follows the abort
     from tests.test_settings_live_family_presence_l3a import _retire_manager
 
     finished: list = []
     fade.completed.connect(lambda *_: finished.append(True))
     _retire_manager(m.app, m.manager)                                    # the teardown's cleanup()
-    assert m.manager._settings_input_hold is None and m.manager.paused_overlay._fade is None
+    assert m.manager.pause.input_hold is None and m.manager.paused_overlay._fade is None
     import shiboken6
     if shiboken6.isValid(fade) and shiboken6.isValid(fade._timeline):    # deleteLater may already have run
         fade._timeline.setCurrentTime(PAUSED_FADE_MS)                    # a cancelled coordinator completes nothing

@@ -7,7 +7,6 @@ from types import SimpleNamespace
 import pytest
 from PySide6.QtGui import QColor, QImage
 
-from engine.pause_owner import PauseState
 from rendering.quick.display_image_route import presentation_image_from_processed_qimage
 from rendering.quick.transitions.request_resolution import ResolvedQuickTransitionSpec
 from tests._display_manager_doubles import bare_display_manager
@@ -53,7 +52,7 @@ class _Display:
 @pytest.fixture
 def two(qt_app):
     """A bare manager over two displays, and the order in which it tells what happened."""
-    manager, told = bare_display_manager(_pause_state=PauseState(), _thread_manager=None, _runtime_generation=1), []
+    manager, told = bare_display_manager(_thread_manager=None, _runtime_generation=1), []
     manager.displays = [_Display(manager, 0), _Display(manager, 1)]
     manager.image_batch.resolve_spec = lambda selection, seed: SPEC
     manager._on_image_displayed = lambda screen, path: (

@@ -481,13 +481,13 @@ def _raise_at(m, point: str, live: bool = False):
         # refresh (the construct's, after the attach) is the failure under test.
         armed = []
         real_admit = m.manager.visualizer_admission.admit
-        real_refresh = m.manager._refresh_all_quick_context_menus
+        real_refresh = m.manager.context_menus.refresh_all
         m.monkeypatch.setattr(m.manager.visualizer_admission, "admit",
                               lambda units, **how: armed.append(True) or real_admit(units, **how))
-        m.monkeypatch.setattr(m.manager, "_refresh_all_quick_context_menus",
+        m.monkeypatch.setattr(m.manager.context_menus, "refresh_all",
                               lambda *a, **k: _boom() if armed else real_refresh(*a, **k))
     else:
-        m.monkeypatch.setattr(m.manager, "_refresh_all_quick_context_menus", _boom)
+        m.monkeypatch.setattr(m.manager.context_menus, "refresh_all", _boom)
 
 
 _RAISE_POINTS = ("authored layout", "input admissions", "context menus")
@@ -591,7 +591,7 @@ def test_failed_real_construct_keeps_existing_ownership_until_retry(real_owner_r
 
     try:
         with monkeypatch.context() as patch:
-            patch.setattr(m.manager, "_refresh_all_quick_context_menus", original_failure)
+            patch.setattr(m.manager.context_menus, "refresh_all", original_failure)
             if failure == "retirement":
                 patch.setattr(QuickDisplayVisualizerOwner, "retire", refuse)
             else:
@@ -637,14 +637,14 @@ def test_negative_control_s5_a_unit_that_keeps_the_detached_real_owner_keeps_it(
 
 def _record_paused_edges(m, events: list):
     """The pause owner's paused edges as the manager applies them, recorded as the session's park ("park", paused)."""
-    real_apply = type(m.manager).apply_pause_state
+    real_apply = type(m.manager.pause).apply_pause_state
 
     def apply(self, state, previous):
         if previous is not None and state.paused != previous.paused:
             events.append(("park", state.paused))
         return real_apply(self, state, previous)
 
-    m.monkeypatch.setattr(type(m.manager), "apply_pause_state", apply)
+    m.monkeypatch.setattr(type(m.manager.pause), "apply_pause_state", apply)
 
 
 def _record_order(m, events: list):

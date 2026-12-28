@@ -223,7 +223,7 @@ def _manager(screens=(0, 1), *, current=None, covered=None):
     idle, presented = [], []
     manager = bare_display_manager(
         displays=[SimpleNamespace(screen_index=screen, has_running_transition=lambda: False) for screen in screens],
-        current_images=dict(current or {}), _pause_state=PauseState(),
+        current_images=dict(current or {}),
         _expanded_display_coordinator=SimpleNamespace(
             covered_unit=None if covered is None else SimpleNamespace(screen_index=covered)),
         idle=idle, presented=presented,
@@ -331,11 +331,11 @@ def test_while_paused_every_display_crossfades_with_the_batchs_own_timing(host_f
     host = host_for()
     for seed in (5, 2**63 + 9):
         control = host.batch(seed, covered=None)
-        host.manager._pause_state = PauseState(reasons=frozenset({"user"}))
+        host.manager.pause.state = PauseState(reasons=frozenset({"user"}))
         try:
             paused = host.batch(seed, covered=None)
         finally:
-            host.manager._pause_state = PauseState()
+            host.manager.pause.state = PauseState()
         assert {request.transition_id for request in control.values()} == {_EFFECT}
         for screen, run in paused.items():
             assert run.transition_id == "crossfade" and run.parameters == ()
@@ -348,8 +348,8 @@ def test_the_pause_is_read_once_as_the_batch_opens(host_for):
     host = host_for()
     control = host.batch(19, covered=None)
     host.open(19)
-    host.manager._pause_state = PauseState(reasons=frozenset({"settings_session"}))    # paused after the batch opened
+    host.manager.pause.state = PauseState(reasons=frozenset({"settings_session"}))    # paused after the batch opened
     try:
         assert host.present() == control
     finally:
-        host.manager._pause_state = PauseState()
+        host.manager.pause.state = PauseState()

@@ -101,9 +101,9 @@ def test_the_settings_sessions_pause_holds_the_glyphs_back(frig):
 def test_pause_toggles_the_user_reason_and_resumes_like_paused(frig):
     m = frig
     unit = m.manager.displays[0]
-    m.manager._route_overlay_control(unit, "pause")
+    m.manager.pause.press_glyph(unit, "pause")
     assert _owner(m).state.reasons == {PAUSE_USER}
-    m.manager._route_overlay_control(unit, "pause")                   # shown as Resume: the one manual resume
+    m.manager.pause.press_glyph(unit, "pause")                   # shown as Resume: the one manual resume
     assert _owner(m).state.reasons == frozenset()
 
 
@@ -138,11 +138,11 @@ def test_a_click_while_settings_holds_or_on_a_glyph_not_drawn_changes_nothing(fr
     minimized = []
     m.manager.minimize_requested.connect(lambda: minimized.append(True))
     _owner(m).set_reason(PAUSE_SETTINGS_SESSION, True)
-    m.manager._route_overlay_control(unit, "pause")                   # a late click after Settings took over
+    m.manager.pause.press_glyph(unit, "pause")                   # a late click after Settings took over
     assert _owner(m).state.reasons == {PAUSE_SETTINGS_SESSION}
     _owner(m).set_reason(PAUSE_SETTINGS_SESSION, False)
-    m.manager._route_overlay_control(unit, "minimize")                # the saver draws no Minimize
-    m.manager._route_overlay_control(unit, "unknown")
+    m.manager.pause.press_glyph(unit, "minimize")                # the saver draws no Minimize
+    m.manager.pause.press_glyph(unit, "unknown")
     assert minimized == [] and _owner(m).state.reasons == frozenset()
 
 
@@ -150,11 +150,11 @@ def test_settings_and_exit_take_the_context_menus_own_route(frig, monkeypatch):
     m = frig
     unit = m.manager.displays[0]
     routed = []
-    monkeypatch.setattr(m.manager, "_handle_quick_context_action",
-                        lambda display, action, payload: routed.append((display, action, payload)) or True)
-    m.manager._route_overlay_control(unit, "settings")
-    m.manager._route_overlay_control(unit, "exit")
-    assert routed == [(unit, "settings", ""), (unit, "exit", "")]
+    monkeypatch.setattr(m.manager.context_menus, "act",
+                        lambda display, action: routed.append((display, action)) or True)
+    m.manager.pause.press_glyph(unit, "settings")
+    m.manager.pause.press_glyph(unit, "exit")
+    assert routed == [(unit, "settings"), (unit, "exit")]
 
 
 def test_a_minimize_click_on_the_dashboard_reaches_nothing_while_parked(frig, monkeypatch):
@@ -163,7 +163,7 @@ def test_a_minimize_click_on_the_dashboard_reaches_nothing_while_parked(frig, mo
                         lambda: QuickWindowPolicy(role=QuickWindowRole.DASHBOARD_TOOL))
     minimized = []
     m.manager.minimize_requested.connect(lambda: minimized.append(True))
-    m.manager._route_overlay_control(m.manager.displays[0], "minimize")
+    m.manager.pause.press_glyph(m.manager.displays[0], "minimize")
     assert minimized == [] and _owner(m).state.reasons == frozenset()
 
 
@@ -439,9 +439,9 @@ def test_a_pause_or_the_displays_off_hold_every_cards_hover_edit_glyphs(frig):
     assert _held(m) == ({True}, {True})
     _owner(m).set_reason(PAUSE_USER, False)
     assert _held(m) == ({False}, {False})
-    m.manager.set_display_power(False, generation=1)
+    m.manager.pause.set_display_power(False, generation=1)
     assert _held(m) == ({True}, {True})
-    m.manager.set_display_power(True, generation=2)
+    m.manager.pause.set_display_power(True, generation=2)
     assert _held(m) == ({False}, {False})
 
 
@@ -530,8 +530,8 @@ def test_pause_and_resume_arm_the_shared_pointer_guard_at_the_click(frig, monkey
     monkeypatch.setattr(runtime_input, "suppress_runtime_pointer_input",
                         lambda ms, *, reason: armed.append((ms, reason)))
     m = frig
-    m.manager._route_overlay_control(m.manager.displays[0], "pause")
-    m.manager._route_overlay_control(m.manager.displays[0], "pause")
+    m.manager.pause.press_glyph(m.manager.displays[0], "pause")
+    m.manager.pause.press_glyph(m.manager.displays[0], "pause")
     assert armed == [(700, "overlay_control")] * 2
 
 

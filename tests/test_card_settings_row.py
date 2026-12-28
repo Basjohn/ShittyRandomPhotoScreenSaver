@@ -169,7 +169,7 @@ def test_a_family_switched_off_or_a_mode_without_a_page_gives_no_row(saver):
     activation = dict(saver.settings.get("widgets.family_activation"))
     saver.settings.set("widgets.family_activation", {**activation, "weather": False})
     assert not _choose(model) and saver.targets == []                   # switched off under the open menu
-    saver.manager._refresh_all_quick_context_menus()
+    saver.manager.context_menus.refresh_all()
     assert model.menuVisible and not _row(model)
     assert not _row(saver.click())
     saver.settings.set("widgets.family_activation", activation)
@@ -290,7 +290,7 @@ def test_another_card_changes_one_label_and_builds_no_row_again(saver):
         assert row.y() + row.height() == settings.y()                   # right above Settings
         saver.app.processEvents()
         assert drawn() == over
-    saver.manager._refresh_all_quick_context_menus()                    # a refresh under the open menu keeps its card
+    saver.manager.context_menus.refresh_all()                    # a refresh under the open menu keeps its card
     assert _row(model) and drawn()[0]
     saver.click(ELSEWHERE)
     assert drawn() == away and built == []

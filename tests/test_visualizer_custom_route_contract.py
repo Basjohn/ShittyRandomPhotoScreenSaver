@@ -122,7 +122,7 @@ def test_now_playing_shows_the_media_card_of_the_other_live_display(
     visualizer_unit = _live_unit(1)
     manager = _manager("Custom")
     manager.displays = [media_unit, visualizer_unit]
-    manager._refresh_all_quick_context_menus = lambda: None
+    manager.context_menus.refresh_all = lambda: None
     owners = []
 
     class _Engine:

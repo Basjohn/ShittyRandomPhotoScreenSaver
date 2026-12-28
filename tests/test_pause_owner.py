@@ -2,7 +2,7 @@
 
 Qt-free: the owner composes reasons and display power, its one bound sink receives the composed state. The sink here
 records what a display generation applies: the paused edge (the Visualizer park, the PAUSED fade, the widget work
-edge) and the display power edge, the way ``DisplayManager.apply_pause_state`` reads them.
+edge) and the display power edge, the way ``DisplaysPause.apply_pause_state`` reads them.
 """
 from __future__ import annotations
 

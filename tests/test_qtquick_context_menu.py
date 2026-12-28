@@ -748,7 +748,6 @@ def test_images_submenu_actions_use_the_same_admission_and_click_through_guard(q
     """Nested Previous/Next/Save Image go model -> admitted action -> guarded manager route."""
     from types import SimpleNamespace
     import rendering.runtime_input as runtime_input
-    from engine.display_manager import DisplayManager
 
     guards = []
     monkeypatch.setattr(runtime_input, "suppress_runtime_pointer_input",
@@ -765,7 +764,7 @@ def test_images_submenu_actions_use_the_same_admission_and_click_through_guard(q
     owner = QObject()
     model = QuickContextMenuModel(screen_index=1, runtime_generation=1, parent=owner)
     model.replace_entries(_entries())
-    model.set_action_handler(lambda action, payload: DisplayManager._handle_quick_context_action(manager, unit, action, payload))
+    model.set_action_handler(lambda action, payload: manager.context_menus.act(unit, action, payload))
     for action in ("save_image", "previous", "next"):
         assert model.open_at(10.0, 10.0) is True
         assert model.requestAction(action, "", True) is True

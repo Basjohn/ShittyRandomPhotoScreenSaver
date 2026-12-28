@@ -1,6 +1,6 @@
 """What a pause looks like: one owner for the PAUSED overlay on every display of one generation.
 
-``DisplayManager.apply_pause_state`` says when the displays pause and resume; the renewal's fades
+``DisplaysPause.apply_pause_state`` says when the displays pause and resume; the renewal's fades
 (``engine.renewal_fades``) lift PAUSED at a Settings exit. This owner holds the rest, each as one eased scalar on the
 start-up reveal's coordinator (``engine.generation_fade``) and nothing between them:
 
@@ -129,7 +129,7 @@ class PausedOverlay:
         applied = [apply_paused_look(scene, manager.settings_manager)]
         # A display built mid-pause joins the spot; one mid-move keeps the dip (a look edit never pops PAUSED in).
         scene.set_paused_spot(self._spot, self._own_opacity)
-        scene.set_paused_resumable(manager._paused_click_resumes())
+        scene.set_paused_resumable(manager.pause.click_resumes)
         self.sync_move()                # Float on or off decides the moves
         return applied
 
@@ -158,7 +158,7 @@ class PausedOverlay:
         (``RenewalFades.start_fade_out``)."""
         manager = self._live_manager()
         if manager is not None:
-            self.fade_to(1.0 if manager._pause_state.paused else 0.0, start=True)
+            self.fade_to(1.0 if manager.pause.state.paused else 0.0, start=True)
 
     def fade_to(self, target: float, *, start: bool) -> None:
         """Fade PAUSED to ``target`` on every live display, from where it stands. Without ``start`` it waits for the
@@ -203,7 +203,7 @@ class PausedOverlay:
 
     def _lift(self, serial: int, cause: str) -> None:
         manager = self._live_manager()
-        if serial != self._lift_wait or manager is None or manager._pause_state.paused:
+        if serial != self._lift_wait or manager is None or manager.pause.state.paused:
             return                      # already lifted, or paused again: that edge owns the overlay
         self._drop_lift_wait()
         delay_ms = int(self._pulse.remaining_ms) if self._pulse is not None else 0
@@ -227,7 +227,7 @@ class PausedOverlay:
         if manager is None or self._fade is None or self._fade.is_started:
             return False
         self._on_faded = on_faded
-        manager._hold_settings_input()
+        manager.pause.hold_input()
         self._fade.start()
         return True
 
@@ -238,7 +238,7 @@ class PausedOverlay:
         manager = self._manager_ref()
         # Pausing: the dim and PAUSED are fully in, so the glow's pulse plays now (decision 13), before the session's
         # dialog is built (its modal loop keeps the pulse's animation running).
-        if self.opacity >= 1.0 and manager is not None and manager._pause_state.paused:
+        if self.opacity >= 1.0 and manager is not None and manager.pause.state.paused:
             self.start_glow_pulse()
         self.sync_move()
         try:
@@ -246,7 +246,7 @@ class PausedOverlay:
                 on_faded()              # the session builds and shows its modal dialog: it holds the displays from here
         finally:
             if manager is not None:
-                manager._release_settings_input_hold()
+                manager.pause.release_input()
 
     def cancel_fade(self) -> None:
         self._drop_lift_wait()          # a lift still waiting for the Visualizer goes with it
@@ -254,7 +254,7 @@ class PausedOverlay:
         self._on_faded = None
         manager = self._manager_ref()
         if manager is not None:
-            manager._release_settings_input_hold()
+            manager.pause.release_input()
         _end(fade)
 
     # The glow ---------------------------------------------------------------------------------------------------------------
@@ -318,7 +318,7 @@ class PausedOverlay:
     def _fully_shown_manager(self) -> Any | None:
         """The live manager while PAUSED is fully in on lit displays: the only time the moves run."""
         manager = self._shown_manager()
-        shown = manager is not None and manager._display_power_on and manager._pause_state.paused and self.opacity >= 1.0
+        shown = manager is not None and manager.pause.power_on and manager.pause.state.paused and self.opacity >= 1.0
         return manager if shown else None
 
     def sync_move(self) -> None:
@@ -332,7 +332,7 @@ class PausedOverlay:
         if manager is None:
             self._disarm_move()
             dark = self._manager_ref()
-            if self._move is not None and dark is not None and not dark._display_power_on:
+            if self._move is not None and dark is not None and not dark.pause.power_on:
                 self._cancel_move()
                 self._set_spot(self._spot, 1.0)
         elif self._move is not None:

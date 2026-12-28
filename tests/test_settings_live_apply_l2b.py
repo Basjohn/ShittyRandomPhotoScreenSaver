@@ -174,7 +174,7 @@ def live_rig(rig):  # noqa: F811
     manager.expanded_overlays = SimpleNamespace(publish=lambda: order.append("overlays"))
     manager.apply_live_hud_presentation = lambda refresh_menus=False: order.append(("hud", refresh_menus))
     manager.apply_live_context_menus = lambda: order.append("menus")
-    manager.apply_pause_state = paused_edges(
+    manager.pause.apply_pause_state = paused_edges(
         lambda on: order.append("park" if on else "unpark") or rig.park.append(bool(on)) or True)
     rig.order = order
     rig.live_manager = manager
@@ -369,7 +369,7 @@ def test_an_apply_failure_rebuilds_and_is_logged_once(live_rig, caplog, monkeypa
         return True
 
     if where == "unpark":
-        manager.apply_pause_state = paused_edges(park_refusing_the_unpark)
+        manager.pause.apply_pause_state = paused_edges(park_refusing_the_unpark)
     elif where == "overlays":
         manager.expanded_overlays.publish = boom
     else:

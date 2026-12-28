@@ -118,7 +118,7 @@ class RenewalFades:
         self._fade, self._on_faded = fade, on_faded
         self._fade_out = generation_fade(manager, sink, duration_ms, 0, self._fade_out_finished)
         if fade.holds_input:
-            manager._hold_settings_input()
+            manager.pause.hold_input()
         logger.info("[RENEWAL] %s: fade-out started generation=%s from=%.2f fade_ms=%d", fade.name,
                     manager._runtime_generation, start, duration_ms)
         self._fade_out.start()
@@ -137,7 +137,7 @@ class RenewalFades:
                 on_faded()          # the renewal, behind the closed gates, and the reveal
         finally:
             if held and manager is not None:
-                manager._release_settings_input_hold()
+                manager.pause.release_input()
 
     def cancel_fade_out(self, *, restore: bool) -> None:
         """End a running fade-out without its continuation; ``restore`` reopens the gates it was closing."""
@@ -148,7 +148,7 @@ class RenewalFades:
             return
         manager = self._manager_ref()
         if manager is not None and self._fade.holds_input:
-            manager._release_settings_input_hold()
+            manager.pause.release_input()
         coordinator.cancel()
         coordinator.deleteLater()
         logger.info("[RENEWAL] %s: fade-out cancelled restore=%s", self._fade.name, restore)
@@ -250,7 +250,7 @@ class RenewalFades:
         previous_value = [0.0]
 
         def sink(owner: Any, value: float) -> int:
-            end = 1.0 if owner._pause_state.paused else 0.0
+            end = 1.0 if owner.pause.state.paused else 0.0
             if base["end"] is not None and end != base["end"]:
                 base["opacity"], base["value"] = overlay.opacity, previous_value[0]
             base["end"] = end
@@ -262,7 +262,7 @@ class RenewalFades:
 
         # Resuming from a full PAUSED: the glow's pulse plays where the lift would start and the lift holds for it
         # (decision 13). A reason still holding keeps PAUSED at full: no resume, no pulse.
-        if not manager._pause_state.paused and overlay.opacity >= 1.0:
+        if not manager.pause.state.paused and overlay.opacity >= 1.0:
             delay_ms = max(int(delay_ms), overlay.start_glow_pulse(delay_ms=delay_ms))
         self._reveal = generation_fade(manager, sink, int(self._fade.paused_lift_ms or 0), delay_ms,
                                        self._reveal_finished)

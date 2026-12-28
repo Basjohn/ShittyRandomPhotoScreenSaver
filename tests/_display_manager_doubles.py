@@ -8,8 +8,8 @@ follow the real surfaces instead of a copied list:
 * ``bare_display_manager``: ``DisplayManager.__new__`` (no resource or display construction; only its plain QObject
   base, which the manager parents its own children to, e.g. the PAUSED fade's coordinator since dc21cf797) carrying
   every plain default ``DisplayManager.__init__`` assigns (``None``, constants, empty containers), read from its source,
-  its real image batch, transition warm-up, Edit, Visualizer's view with Edit's frame around it and the expanded view
-  with its overlays; its watch over the monitors is a stand-in.
+  and its real owners (``engine/``), a single name of which can be replaced; its watch over the monitors is a
+  stand-in.
 * ``scene_controller_double`` / ``input_controller_double``: a no-op for every public ``set_*`` method of the real
   ``QuickSceneController`` / ``QuickInputController``; a name the real class lacks raises, so a double never
   invents a member.
@@ -77,42 +77,60 @@ def _display_manager_plain_defaults() -> tuple[tuple[str, Any], ...]:
     return tuple(defaults.items())
 
 
-def bare_display_manager(*, layout_edit: dict[str, Any] | None = None, **attributes: Any):
-    """A ``DisplayManager`` built with ``__new__`` plus every plain ``__init__`` default; ``attributes`` override, and
-    ``layout_edit`` replaces single names of its real ``LayoutEdit``, each checked against the class."""
+def bare_display_manager(**attributes: Any):
+    """A ``DisplayManager`` built with ``__new__`` plus every plain ``__init__`` default and its real owners.
+    ``attributes`` override; one named like an owner is a dict that replaces single names of it, each checked."""
     from PySide6.QtCore import QObject
 
+    from engine.context_menus import ContextMenus
     from engine.display_manager import DisplayManager
+    from engine.displays_pause import DisplaysPause
     from engine.expanded_overlays import ExpandedOverlays
     from engine.expanded_view import ExpandedView
     from engine.hover_edit_glyphs import HoverEditGlyphs
     from engine.image_batch import ImageBatch
     from engine.layout_edit import LayoutEdit
+    from engine.layout_slots import LayoutSlots
     from engine.transition_warmup import TransitionWarmup
     from engine.visualizer_admission import VisualizerAdmission
     from engine.visualizer_change import VisualizerChange
     from engine.visualizer_edit_frame import VisualizerEditFrame
     from engine.visualizer_next_steps import VisualizerNextSteps
     from engine.visualizer_view import VisualizerView
+    from rendering.quick.custom_layout_owner import QuickCustomLayoutOwner
 
     manager = DisplayManager.__new__(DisplayManager)
     QObject.__init__(manager)             # the manager is a QObject: what it parents to itself needs a live base
     for name, builder in _display_manager_plain_defaults():
         setattr(manager, name, builder())
     manager.settings_manager = None
-    manager.image_batch, manager.transition_warmup = ImageBatch(manager), TransitionWarmup(manager)
-    manager.visualizer_view, manager.visualizer_edit_frame = VisualizerView(manager), VisualizerEditFrame(manager)
-    manager.visualizer_change, manager.visualizer_next_steps = VisualizerChange(manager), VisualizerNextSteps(manager)
-    manager.hover_edit_glyphs, manager.visualizer_admission = HoverEditGlyphs(manager), VisualizerAdmission(manager)
-    manager.expanded_view, manager.expanded_overlays = ExpandedView(manager), ExpandedOverlays(manager)
-    manager.layout_edit = LayoutEdit(manager)
-    for name, value in (layout_edit or {}).items():
-        assert hasattr(LayoutEdit, name), name
-        setattr(manager.layout_edit, name, value)
+    manager._quick_custom_layout_owner = QuickCustomLayoutOwner(                  # nothing is being edited
+        settings_manager=None, participants_provider=lambda: (), visualizer_provider=lambda: (None, None),
+        reload_request=lambda _kind: None)
+    owners = {"image_batch": ImageBatch, "transition_warmup": TransitionWarmup, "visualizer_view": VisualizerView,
+              "visualizer_edit_frame": VisualizerEditFrame, "visualizer_change": VisualizerChange,
+              "visualizer_next_steps": VisualizerNextSteps, "visualizer_admission": VisualizerAdmission,
+              "hover_edit_glyphs": HoverEditGlyphs, "expanded_view": ExpandedView, "expanded_overlays": ExpandedOverlays,
+              "layout_edit": LayoutEdit, "context_menus": ContextMenus, "layout_slots": LayoutSlots, "pause": DisplaysPause}
+    for name, owner in owners.items():
+        setattr(manager, name, owner(manager))
     manager.monitor_watch = SimpleNamespace(kept_identities=None, stop=lambda: None)      # the real one follows the app
     for name, value in attributes.items():
-        setattr(manager, name, value)
+        if name in owners and isinstance(value, dict):
+            owner = getattr(manager, name)
+            for part, instead in value.items():
+                assert hasattr(owner, part), (name, part)
+                setattr(owner, part, instead)
+        else:
+            setattr(manager, name, value)
     return manager
+
+
+def engine_parts() -> dict[str, Any]:
+    """What the engine reaches through a stand-in manager that shows nothing: the slots' pictures go nowhere, and a pause
+    changes nothing and fades nothing (so Settings' dialog is built at once)."""
+    return {"layout_slots": SimpleNamespace(previews=SimpleNamespace(set_pictures=lambda _pictures: None)),
+            "pause": SimpleNamespace(apply_pause_state=lambda _state, _previous: False)}
 
 
 def paused_edges(on_edge):
@@ -132,7 +150,7 @@ def bound_pause_owner(manager: Any):
     from engine.pause_owner import PauseOwner
 
     owner = PauseOwner()
-    owner.bind(manager)
+    owner.bind(manager.pause)
     return owner
 
 

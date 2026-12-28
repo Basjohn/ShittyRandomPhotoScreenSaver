@@ -179,7 +179,7 @@ def test_first_edit_entry_preserves_visible_visualizer_origin(qt_app):
     manager = bare_display_manager(
         displays=[unit], settings_manager=settings, _quick_custom_layout_owner=layout,
         _quick_visualizer_owner=visualizer, _quick_visualizer_unit=unit, _widgets_config_snapshot=widgets,
-        _refresh_all_quick_context_menus=lambda: None)
+        context_menus=dict(refresh_all=lambda: None))
     try:
         _configure_visualizer(visualizer, playing=True)
         # TEST INPUT, NOT A DEFAULT GOLDEN: stay inside the offscreen QPA's
@@ -869,10 +869,10 @@ def test_display_manager_menu_routes_one_quick_custom_owner(qt_app) -> None:
     manager.displays = [unit]
     owner = manager._quick_custom_layout_owner
     try:
-        manager._refresh_quick_context_menu(unit)
+        manager.context_menus.refresh(unit)
         entries = unit.runtime.context_menu_model.entries
         assert any(entry["actionId"] == "edit_layout" for entry in entries)
-        assert manager._handle_quick_context_action(
+        assert manager.context_menus.act(
             unit, "edit_layout", ""
         ) is True
         assert manager._quick_custom_layout_owner is owner
@@ -881,7 +881,7 @@ def test_display_manager_menu_routes_one_quick_custom_owner(qt_app) -> None:
         assert any(entry["actionId"] == "save_layout" for entry in entries)
         assert any(entry["actionId"] == "cancel_layout" for entry in entries)
 
-        assert manager._handle_quick_context_action(
+        assert manager.context_menus.act(
             unit, "cancel_layout", ""
         ) is True
         assert owner.is_active is False
@@ -911,6 +911,7 @@ def test_a_pause_or_the_displays_going_off_cancel_edit_before_the_park_and_refus
     no Edit row, the Edit request and a direct gesture are refused; the pause's end offers Edit again. Negative
     controls: without the close the pause leaves Edit open; with Cancel's activation refusal kept, a pause during a
     mode change leaves it open."""
+    from engine.displays_pause import DisplaysPause
     from engine.pause_owner import PAUSE_AUTO_IDLE, PAUSE_USER
     from tests._display_manager_doubles import bound_pause_owner
 
@@ -926,9 +927,9 @@ def test_a_pause_or_the_displays_going_off_cancel_edit_before_the_park_and_refus
     if pre_fix == "cancel_refuses":
         real_cancel = QuickCustomLayoutOwner.cancel
         monkeypatch.setattr(QuickCustomLayoutOwner, "cancel", lambda self, *, closing=False: real_cancel(self))
-    real_visualizer_pause = DisplayManager._apply_visualizer_pause
-    monkeypatch.setattr(DisplayManager, "_apply_visualizer_pause", lambda self, state: (
-        events.append("edit open at the park" if owner.is_active else "park"), real_visualizer_pause(self, state))[1])
+    real_visualizer_pause = DisplaysPause._pause_visualizer
+    monkeypatch.setattr(DisplaysPause, "_pause_visualizer", lambda self: (
+        events.append("edit open at the park" if owner.is_active else "park"), real_visualizer_pause(self))[1])
     real_runtime_power = unit.runtime.set_display_power
     monkeypatch.setattr(unit.runtime, "set_display_power", lambda on: (
         on or events.append("edit open at the runtime park" if owner.is_active else "runtime park"),
@@ -937,7 +938,7 @@ def test_a_pause_or_the_displays_going_off_cancel_edit_before_the_park_and_refus
     monkeypatch.setattr(owner, "begin_direct_visualizer_gesture", lambda: gestures.append("begin") or False)
     pause = bound_pause_owner(manager)
     try:
-        assert manager._handle_quick_context_action(unit, "edit_layout", "") is True
+        assert manager.context_menus.act(unit, "edit_layout", "") is True
         assert owner.is_active is True
         session = owner.session
         item = session.items()[0]
@@ -967,7 +968,7 @@ def test_a_pause_or_the_displays_going_off_cancel_edit_before_the_park_and_refus
         assert item.current_global_rect == saved_rect       # the baseline restored, nothing saved
         assert settings.save_calls == 0 and settings.widgets == widgets
         assert not _menu_offers(unit, "edit_layout")
-        assert manager._handle_quick_context_action(unit, "edit_layout", "") is False   # refused: nothing opens
+        assert manager.context_menus.act(unit, "edit_layout", "") is False   # refused: nothing opens
         assert owner.is_active is False
         assert manager.layout_edit.begin_gesture() is False and gestures == []
 
@@ -977,7 +978,7 @@ def test_a_pause_or_the_displays_going_off_cancel_edit_before_the_park_and_refus
             pause.set_reason(PAUSE_AUTO_IDLE if edge == "auto_idle" else PAUSE_USER, False)
         assert _menu_offers(unit, "edit_layout")
         assert manager.layout_edit.begin_gesture() is False and gestures == ["begin"]
-        assert manager._handle_quick_context_action(unit, "edit_layout", "") is True
+        assert manager.context_menus.act(unit, "edit_layout", "") is True
         assert owner.is_active is True
     finally:
         manager.displays = []

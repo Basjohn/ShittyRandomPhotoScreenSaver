@@ -41,13 +41,13 @@ def _slots(settings, manager):
 
     settings.set("widgets.clock3.enabled", False)
     settings.set("widgets.media.position", "Top Left")
-    assert manager._save_layout_slot("1")
+    assert manager.layout_slots.save("1")
     settings.set("widgets.clock.enabled", False)
     settings.set("widgets.clock3.enabled", True)
     settings.set("widgets.clock3.position", "Bottom Right")
     settings.set("widgets.media.position", "Bottom Left")
     settings.set("widgets.clock2.enabled", False)
-    assert manager._save_layout_slot("2")
+    assert manager.layout_slots.save("2")
     settings.set("widgets.clock2.enabled", True)
     settings.set("widgets.media.enabled", False)
     settings.set("widgets.clock.position", "Custom")
@@ -57,10 +57,10 @@ def _slots(settings, manager):
         for alias in get_screen_signature_aliases(unit.runtime.window.bound_screen):
             displays.setdefault(alias, {})["clock2"] = {"digital": dict(entry), "analog": dict(entry)}
     settings.set("widgets.custom_layout", {"version": CUSTOM_LAYOUT_VERSION, "displays": displays})
-    assert manager._save_layout_slot("3")
+    assert manager.layout_slots.save("3")
     settings.set("widgets.clock.position", "Top Right")
     settings.set("widgets.clock2.position", "Custom")
-    assert manager._save_layout_slot("4")
+    assert manager.layout_slots.save("4")
 
 
 @pytest.fixture
@@ -80,7 +80,7 @@ def lrig(frig, monkeypatch):  # noqa: F811
     m.lengths = LAYOUT_LOAD
     monkeypatch.setattr(layout_load, "LAYOUT_LOAD", replace(LAYOUT_LOAD, fade_out_ms=0, hold_ms=0, fade_in_ms=0))
     m.pictures = []
-    monkeypatch.setattr(type(m.manager._layout_slot_previews), "revealed", lambda self: m.pictures.append(_gates(m)))
+    monkeypatch.setattr(type(m.manager.layout_slots.previews), "revealed", lambda self: m.pictures.append(_gates(m)))
     _startup_revealed(m)
     _slots(m.rig.manager, m.manager)
     _load(m, "1")
@@ -90,7 +90,7 @@ def lrig(frig, monkeypatch):  # noqa: F811
 
 
 def _press(m, slot):
-    assert m.manager._load_layout_slot(slot) is True
+    assert m.manager.layout_slots.load(slot) is True
 
 
 def _load(m, slot):
@@ -216,7 +216,7 @@ def test_the_old_layer_fades_out_then_the_new_one_fades_in_with_no_paused_and_no
     assert m.lengths.fade_out_ms + m.lengths.hold_ms + m.lengths.fade_in_ms <= 1200      # a key answers in about a second
     _fade_out(m, 0.5)
     assert _gates(m) == {0.5} and not _retired(events) and _paused(m) == {0.0} and m.pictures == []
-    assert m.manager._settings_input_hold is None
+    assert m.manager.pause.input_hold is None
     _fade_out(m)
     assert _last(events, "retire") and events.index(("gate", 0.0)) < _first(events, "retire")
     assert _gates(m) == {0.0} and m.pictures == []
@@ -369,15 +369,15 @@ def test_a_load_in_the_hold_after_a_settings_close_takes_paused_away(lrig):
 def test_a_fading_layer_is_not_taken_for_a_layouts_picture(lrig):
     m = lrig
     unit = m.manager.displays[0]
-    assert m.manager._shows_plain_layout(unit)
+    assert m.manager.layout_slots.previews._shows_plain_layout(m.manager, unit)
     _stepped(m)
     _press(m, "2")
     m.rig.drain()
-    assert not m.manager._shows_plain_layout(unit)
+    assert not m.manager.layout_slots.previews._shows_plain_layout(m.manager, unit)
     _fade_out(m)
-    assert not m.manager._shows_plain_layout(unit)
+    assert not m.manager.layout_slots.previews._shows_plain_layout(m.manager, unit)
     _reveal(m)
-    assert m.manager._shows_plain_layout(unit)
+    assert m.manager.layout_slots.previews._shows_plain_layout(m.manager, unit)
 
 
 def test_a_layout_without_display_bindings_gets_a_fresh_starts(lrig, monkeypatch):
@@ -592,12 +592,12 @@ def vload(real_owner_rig, monkeypatch, qt_app):
     m.lengths = LAYOUT_LOAD
     monkeypatch.setattr(layout_load, "LAYOUT_LOAD", replace(LAYOUT_LOAD, fade_out_ms=0, hold_ms=0, fade_in_ms=0))
     m.pictures = []
-    monkeypatch.setattr(type(m.manager._layout_slot_previews), "revealed", lambda self: m.pictures.append(1))
+    monkeypatch.setattr(type(m.manager.layout_slots.previews), "revealed", lambda self: m.pictures.append(1))
     _startup_revealed(m)
     settings = m.rig.manager
-    assert m.manager._save_layout_slot("1")
+    assert m.manager.layout_slots.save("1")
     settings.set("widgets.spotify_visualizer.enabled", False)
-    assert m.manager._save_layout_slot("2")
+    assert m.manager.layout_slots.save("2")
     _load(m, "1")
     assert m.rig.stops == [] and _running(m) is not None
     return m

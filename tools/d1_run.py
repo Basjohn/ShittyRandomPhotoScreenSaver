@@ -1310,7 +1310,7 @@ class D1Driver:
         if engine.pause_owner.manually_resumable is on:
             raise RuntimeError(f"pause:{'on' if on else 'off'}: the glyph would do the other now (reasons {before})")
         manager = engine.display_manager
-        manager._route_overlay_control(manager.displays[0], PAUSE)
+        manager.pause.press_glyph(manager.displays[0], PAUSE)
         return {"reasons_before": before, "reasons": sorted(engine.pause_owner.reasons)}
 
     def _displays(self, on: bool) -> dict:

@@ -223,7 +223,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       Play/Pause (`rendering/runtime_input.py:450`); while a user or auto reason holds, it resumes and is consumed.
       It never starts a pause and never clears the Settings pause.
     - P (operator, 21 Dec: "add P to manual pause ... for easier pausing"): the Pause glyph's own toggle
-      (`DisplayManager._toggle_user_pause`), on every product whether or not it draws the glyph. One physical press,
+      (`DisplaysPause.toggle`), on every product whether or not it draws the glyph. One physical press,
       never its repeat; nothing in Edit, under the context menu or while Settings holds the pause.
 12. **What ends each AUTO-PAUSE reason (lead, 12 Dec, revisitable).**
     - `auto_idle` holds until a manual resume (operator, 13 Dec, revising the lead's 12 Dec rule that input movement
@@ -495,7 +495,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
   display generations. `set_reason(reason, active)` for the seven `PAUSE_REASONS` (an unknown one raises),
   `set_display_power` for the engine's power edge, `bind(sink)`/`unbind(sink)` for the live `DisplayManager` (brought to
   the current state at once). The composed `PauseState` goes to the one sink,
-  `DisplayManager.apply_pause_state(state, previous)`, one paused edge however many reasons compose it. The Settings
+  `DisplaysPause.apply_pause_state(state, previous)`, one paused edge however many reasons compose it. The Settings
   session sets `settings_session` (`engine/settings_session._set_session_pause`); a rebuild close clears it after the
   old generation unbinds.
 - **The paused edge** gives the Visualizer owner its park reasons (`VisualizerHostBinding.apply_paused`:

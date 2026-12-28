@@ -230,7 +230,7 @@ def test_the_ordinary_completion_runs_the_shared_work_and_announces_to_a_takeove
     the close renews the Visualizer instead.)"""
     manager = two_displays
     seen: list[str] = []
-    monkeypatch.setattr(manager, "_refresh_all_quick_context_menus", lambda: seen.append("menus"))
+    monkeypatch.setattr(manager.context_menus, "refresh_all", lambda: seen.append("menus"))
     monkeypatch.setattr(manager.visualizer_edit_frame, "refresh", lambda: seen.append("envelope"))
     monkeypatch.setattr(manager.expanded_overlays, "announce_preset", lambda: seen.append("announce"))
     manager._expanded_display_coordinator = SimpleNamespace(mode_activated=lambda: seen.append("mode_activated"))

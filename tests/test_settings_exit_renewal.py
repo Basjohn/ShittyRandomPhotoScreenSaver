@@ -141,14 +141,14 @@ def _record_order(m):
     retire = QuickDisplayPresenter.retire_live_family_widget
     m.monkeypatch.setattr(QuickDisplayPresenter, "retire_live_family_widget",
                           lambda self, widget_id: events.append(("retire", widget_id)) or retire(self, widget_id))
-    apply_pause = m.manager.apply_pause_state
+    apply_pause = m.manager.pause.apply_pause_state
 
     def recorded_pause(state, previous):
         if previous is not None and state.paused != previous.paused:
             events.append(("park", state.paused))                       # the pause owner's paused edge: the park
         return apply_pause(state, previous)
 
-    m.monkeypatch.setattr(m.manager, "apply_pause_state", recorded_pause)
+    m.monkeypatch.setattr(m.manager.pause, "apply_pause_state", recorded_pause)
     return events
 
 
@@ -262,7 +262,7 @@ def test_the_old_layer_fades_out_behind_the_held_dim_before_anything_is_renewed(
     session = m.rig.engine._settings_session
     assert fade is not None and fade.is_started and session is not None and session.state == s.CLOSING
     assert not [e for e in events if e[0] == "retire"] and _gates(m) == {1.0} and _paused(m) == {1.0}
-    assert m.manager._settings_input_hold is not None                    # no dialog holds the displays now
+    assert m.manager.pause.input_hold is not None                    # no dialog holds the displays now
     fade._timeline.setCurrentTime(FADE_OUT_MS // 2)
     (half,) = _gates(m)
     assert half == pytest.approx(0.5, abs=0.01) and _paused(m) == {1.0}  # eased, one value everywhere, the dim held
@@ -271,7 +271,7 @@ def test_the_old_layer_fades_out_behind_the_held_dim_before_anything_is_renewed(
     assert m.rig.engine._settings_session is None and m.rig.stops == []
     before = _gates_before_the_renewal(events)
     assert before == sorted(before, reverse=True) and len(before) > 2 and before[-1] == 0.0
-    assert _gates(m) == {1.0} and _paused(m) == {0.0} and m.manager._settings_input_hold is None
+    assert _gates(m) == {1.0} and _paused(m) == {0.0} and m.manager.pause.input_hold is None
 
 
 def test_negative_control_without_the_fade_out_the_old_layer_drops_in_one_step(frig):
@@ -293,9 +293,9 @@ def test_the_displays_input_is_held_while_the_old_layer_fades_out(frig):
     exits = _exits(m)
     _visit(m)
     sent = sum(_exit_gestures(unit.runtime.window) for unit in m.manager.displays)
-    assert exits == [] and m.manager._settings_input_hold.held == sent
+    assert exits == [] and m.manager.pause.input_hold.held == sent
     m.manager.renewal_fades._fade_out._timeline.setCurrentTime(FADE_OUT_MS)
-    assert m.manager._settings_input_hold is None and m.rig.stops == []
+    assert m.manager.pause.input_hold is None and m.rig.stops == []
 
 
 def test_a_process_exit_during_the_fade_out_renews_nothing(frig):
@@ -310,7 +310,7 @@ def test_a_process_exit_during_the_fade_out_renews_nothing(frig):
     s.abort_session(m.rig.engine)
     fade._timeline.setCurrentTime(FADE_OUT_MS)
     assert not [e for e in events if e[0] == "retire"] and m.rig.stops == []
-    assert m.manager.renewal_fades._fade_out is None and m.manager._settings_input_hold is None
+    assert m.manager.renewal_fades._fade_out is None and m.manager.pause.input_hold is None
 
 
 def test_a_running_fade_out_ends_with_the_managers_cleanup(frig):
@@ -325,7 +325,7 @@ def test_a_running_fade_out_ends_with_the_managers_cleanup(frig):
     fade.completed.connect(lambda *_: finished.append(True))
     s.abort_session(m.rig.engine)
     _retire_manager(m.app, m.manager)
-    assert m.manager.renewal_fades._fade_out is None and m.manager._settings_input_hold is None
+    assert m.manager.renewal_fades._fade_out is None and m.manager.pause.input_hold is None
     import shiboken6
     if shiboken6.isValid(fade) and shiboken6.isValid(fade._timeline):
         fade._timeline.setCurrentTime(FADE_OUT_MS)
@@ -920,11 +920,11 @@ def test_display_power_off_during_the_reveal_lets_it_finish_behind_the_dark_disp
     if phase == "lift":
         _step(m, hold + length)
         _step(m, LIFT_MS // 2)
-    m.manager.set_display_power(False, generation=1)
+    m.manager.pause.set_display_power(False, generation=1)
     assert m.manager.renewal_fades._reveal is not None             # not cancelled, not snapped
     _finish_the_reveal(m, hold, length)
     _settled(m)
-    m.manager.set_display_power(True, generation=2)
+    m.manager.pause.set_display_power(True, generation=2)
     _settled(m)
 
 
@@ -942,13 +942,13 @@ def test_display_power_off_during_the_fade_out_renews_an_owner_parked_until_powe
     _startup_revealed(m)
     _held_fade_out(m)
     _visit(m)
-    m.manager.set_display_power(False, generation=1)
+    m.manager.pause.set_display_power(False, generation=1)
     m.manager.renewal_fades._fade_out._timeline.setCurrentTime(FADE_OUT_MS)
     new = _running(m)
     assert m.rig.stops == [] and new is not None and new is not old
     assert new.park_reasons == frozenset({PARK_REASON_DISPLAY_POWER}) and new.is_unparked is False
     assert _gates(m) == {1.0} and _paused(m) == {0.0}
-    m.manager.set_display_power(True, generation=2)
+    m.manager.pause.set_display_power(True, generation=2)
     assert new.park_reasons == frozenset() and new.is_unparked is True
 
 
@@ -962,7 +962,7 @@ def test_negative_control_an_owner_that_ignores_the_power_edge_runs_behind_the_d
     _startup_revealed(m)
     _held_fade_out(m)
     _visit(m)
-    m.manager.set_display_power(False, generation=1)
+    m.manager.pause.set_display_power(False, generation=1)
     monkeypatch.setattr(QuickDisplayVisualizerOwner, "set_display_power", lambda self, on: False)
     m.manager.renewal_fades._fade_out._timeline.setCurrentTime(FADE_OUT_MS)
     assert _running(m).park_reasons == frozenset() and _running(m).is_unparked is True

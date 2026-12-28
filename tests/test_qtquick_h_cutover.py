@@ -962,18 +962,18 @@ def test_display_manager_owns_layout_slot_persistence_and_fenced_reload(
         )
     )
     try:
-        assert manager._save_layout_slot("1") is True
+        assert manager.layout_slots.save("1") is True
         settings.widgets["clock"]["position"] = "Bottom Right"
         settings.widgets["clock"]["display_mode"] = "analog"
         settings.widgets["clock"]["display_mode_overrides"] = {"screen:A": "digital"}
-        assert manager._load_layout_slot("1") is True
+        assert manager.layout_slots.load("1") is True
         assert settings.widgets["clock"]["position"] == "Top Left"
         assert settings.widgets["clock"]["display_mode"] == "digital"
         assert settings.widgets["clock"]["display_mode_overrides"] == {"screen:A": "analog"}
         assert settings.save_calls == 2
         assert reloads == [("slot_load", 702, id(manager))]
-        assert manager._save_layout_slot("bad") is False
-        assert manager._load_layout_slot("9") is False
+        assert manager.layout_slots.save("bad") is False
+        assert manager.layout_slots.load("9") is False
     finally:
         manager.disconnect_monitor_detection()
         manager.deleteLater()
@@ -1170,11 +1170,6 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
         assert manager.has_transition_work_pending() is True
         manager.set_transition_work_pending(False)
         assert manager.has_transition_work_pending() is False
-        manager.set_dimming_all_displays(True, 0.4)
-        assert published[-2:] == [
-            (2, "dimming", True, 0.4),
-            (5, "dimming", True, 0.4),
-        ]
         manager.quiesce_all()
         assert [unit.quiesce_calls for unit in manager.displays] == [1, 1]
         manager.clear_all()

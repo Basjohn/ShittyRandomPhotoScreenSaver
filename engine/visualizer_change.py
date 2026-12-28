@@ -136,7 +136,7 @@ class VisualizerChange:
         section = snapshot.get("spotify_visualizer")
         if isinstance(section, dict):
             section["mode"] = mode_id
-        manager._refresh_all_quick_context_menus()
+        manager.context_menus.refresh_all()
         manager.visualizer_view.publish_admission()
         manager.visualizer_edit_frame.refresh()
         manager.visualizer_next_steps.prepare()
@@ -218,7 +218,7 @@ class VisualizerChange:
     def settled(self) -> None:
         """What every completed activation in the same mode does once its state is stored."""
         manager = self._manager_ref()
-        manager._refresh_all_quick_context_menus()
+        manager.context_menus.refresh_all()
         manager.visualizer_edit_frame.refresh()
         manager.visualizer_next_steps.prepare()
 

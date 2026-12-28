@@ -12,6 +12,7 @@ import sys
 import pytest
 from PySide6.QtCore import SIGNAL, QCoreApplication, QObject, QTimer, Signal
 from PySide6.QtWidgets import QApplication
+from tests._display_manager_doubles import engine_parts
 
 import main
 from tests._engine_end import end_engine
@@ -80,6 +81,7 @@ def _display_manager_class(order: _Order, engines: list, shown: list):
         def __init__(self, *, runtime_generation, **_kwargs) -> None:
             super().__init__()
             self._runtime_generation = runtime_generation
+            vars(self).update(engine_parts())
             order.say("displays")
             services = engines[0].application_services
             self._lease = services.lease(SERVICE, generation=runtime_generation)
@@ -87,11 +89,7 @@ def _display_manager_class(order: _Order, engines: list, shown: list):
 
         def set_random_transition_selection(self, _selection) -> None: ...
         def set_control_hint_memory(self, _modes) -> None: ...
-        def set_layout_slot_pictures(self, _pictures) -> None: ...
         def set_process_supervisor(self, _supervisor) -> None: ...
-
-        def apply_pause_state(self, _state, _previous) -> bool:
-            return False
 
         def initialize_displays(self) -> int:
             return shown[0]

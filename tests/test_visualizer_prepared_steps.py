@@ -252,7 +252,7 @@ def _saver(store: SettingsManager, mode: str):
     compute = _InlineCompute()
     manager = bare_display_manager(_quick_visualizer_owner=owner.double, settings_manager=store,
                                    _thread_manager=compute)
-    manager._refresh_all_quick_context_menus = lambda: None
+    manager.context_menus.refresh_all = lambda: None
     manager.visualizer_edit_frame.refresh = lambda: None
     manager.visualizer_change._tell_takeover = lambda: None
     return manager, owner, compute
@@ -490,11 +490,11 @@ def test_another_widgets_write_settings_open_or_an_ended_admission_never_prepare
     store.set("widgets.clock.enabled", not store.get("widgets.clock.enabled", True))
     QCoreApplication_process()
     assert compute.submitted == ["visualizer_next_click"]             # not the Visualizer's inputs
-    manager._pause_state = SimpleNamespace(reasons={PAUSE_SETTINGS_SESSION})
+    manager.pause.state = SimpleNamespace(reasons={PAUSE_SETTINGS_SESSION})
     _orbit_save(store, mode)
     QCoreApplication_process()
     assert compute.submitted == ["visualizer_next_click"]             # parked: the exit's new owner prepares
-    manager._pause_state = SimpleNamespace(reasons=set())
+    manager.pause.state = SimpleNamespace(reasons=set())
     manager.visualizer_next_steps.end()                       # the admission ends: the watch goes
     _orbit_save(store, mode)
     QCoreApplication_process()

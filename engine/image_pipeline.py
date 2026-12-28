@@ -14,7 +14,6 @@ from functools import partial
 from typing import Any, Callable, Dict, Iterable, List, Optional, TYPE_CHECKING
 import time
 
-from PySide6.QtCore import QSize
 from PySide6.QtGui import QImage
 
 from core.logging.logger import (
@@ -28,7 +27,6 @@ from core.constants.timing import FIRST_IMAGE_STAGGER_MS, PREFETCH_STAGGER_MS, T
 from core.threading.manager import ThreadManager
 from core.process.types import WorkerType, MessageType
 from core.task_control import ExpectedTaskCancellation
-from core.settings import SettingsManager
 from core.settings.default_contract import require_canonical_default
 from rendering.display_modes import DisplayMode
 from rendering.image_decode import MAX_COVER_TARGETS

@@ -50,7 +50,7 @@ def card(qt_app, tmp_path, monkeypatch):
     manager = bare_display_manager(
         _quick_visualizer_owner=visualizer, _quick_visualizer_unit=unit, _quick_custom_layout_owner=layout,
         _runtime_generation=617, _widgets_config_snapshot=widgets, settings_manager=settings)
-    manager._refresh_all_quick_context_menus = lambda: None
+    manager.context_menus.refresh_all = lambda: None
     manager.visualizer_edit_frame.refresh = lambda *a: None
     _configure_visualizer(visualizer, playing=True)
     visualizer.configure_committed_layout(local_rect=(220., 180., 480., 210.), viewport_extent=(160., 90.))
@@ -332,7 +332,6 @@ def test_plain_edit_wheel_retains_outer_geometry_authoring(card):
 
 
 def test_scene_gesture_settlement_does_not_stop_held_wasd(card, monkeypatch):
-    from engine import display_manager
     from widgets.spotify_visualizer.view_orbit import view_orbit_values
     clock = [100.]
     monkeypatch.setattr(__import__("core.authored_clock").authored_clock, "authored_clock_source", lambda: clock[0])

@@ -21,6 +21,7 @@ import weakref
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Signal
+from tests._display_manager_doubles import engine_parts
 
 ROUND_TRIPS = 3
 
@@ -54,6 +55,7 @@ def _cyclic_display_manager_class():
         def __init__(self, *, runtime_generation, **_kwargs):
             super().__init__()
             self._runtime_generation = runtime_generation
+            vars(self).update(engine_parts())
             # The real manager's routes and helpers point back at it: its wrapper outlives its C++ object in a cycle.
             self._route = lambda: self
             self.payload = bytearray(1 << 20)
@@ -63,12 +65,6 @@ def _cyclic_display_manager_class():
 
         def set_control_hint_memory(self, _shown_modes) -> None:
             return None
-
-        def set_layout_slot_pictures(self, _pictures) -> None:
-            return None
-
-        def apply_pause_state(self, _state, _previous) -> bool:
-            return False                               # the pause owner's sink (engine.pause_owner.bind): nothing to pause
 
         def initialize_displays(self) -> int:
             return 1

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from engine.display_manager import DisplayManager
 from tests._display_manager_doubles import bare_display_manager
 
 
@@ -64,7 +63,7 @@ def _Manager(display: _Display, owner: _Owner):
     manager = bare_display_manager(
         _retired=False, _quick_visualizer_unit=display, _quick_visualizer_owner=owner,
         disconnect_calls=0, release_calls=0,
-        _refresh_all_quick_context_menus=lambda: None,
+        context_menus=dict(refresh_all=lambda: None),
     )
 
     def _release_now_playing_media() -> None:

@@ -13,7 +13,6 @@ from PySide6.QtCore import QObject, Qt, Signal
 
 from core.logging.logger import get_logger
 from engine.edit_state import takeover_coordinator
-from engine.pause_owner import PAUSE_SETTINGS_SESSION
 
 logger = get_logger(__name__)
 
@@ -164,7 +163,7 @@ class VisualizerNextSteps:
         and its exit admits a new one, which prepares at its admission."""
         manager = self._manager_ref()
         if (manager is not None and manager._quick_visualizer_owner is not None
-                and PAUSE_SETTINGS_SESSION not in manager._pause_state.reasons):
+                and not manager.pause.under_settings):
             self.prepare()
 
     def _submit(self) -> None:

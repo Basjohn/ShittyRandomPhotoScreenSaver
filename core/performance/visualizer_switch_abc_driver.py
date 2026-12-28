@@ -512,7 +512,7 @@ def install_abc_driver_if_enabled(
         display_manager = _dm()
         if display_manager is None:
             return False
-        return bool(display_manager._load_layout_slot(slot))
+        return bool(display_manager.layout_slots.load(slot))
 
     def _request_mode(target: str, on_complete: Callable[[str], None]) -> bool:
         display_manager = _dm()

@@ -19,7 +19,6 @@ from shiboken6 import isValid as _is_valid_qobject
 from core.logging.logger import get_logger
 from core.build_profile import is_diagnostic_build
 from core.performance.resource_metrics import log_lifecycle_resource_snapshot
-from core.settings import SettingsManager
 from core.threading.manager import ThreadManager
 from rendering.transition_registry import get_transition_descriptor, is_transition_available_for_hw
 from core.settings.capability_activation import (

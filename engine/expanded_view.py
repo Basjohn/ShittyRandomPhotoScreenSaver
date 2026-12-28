@@ -165,7 +165,7 @@ class ExpandedView:
         manager, unit = self._manager_ref(), self._unit_of(display)
         if unit is None or not manager._quick_custom_layout_owner.transfer_visualizer_presentation_to(unit):
             return False
-        manager._refresh_all_quick_context_menus()
+        manager.context_menus.refresh_all()
         return True
 
 

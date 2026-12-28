@@ -151,7 +151,7 @@ def test_negative_control_without_the_menu_apply_the_open_sessions_menu_still_of
     name = _pooled_transition(m.rig.manager)
     rows = _record_menu_rows(m, monkeypatch)
     monkeypatch.setattr(DisplayManager, "apply_live_context_menus", lambda self: None)
-    m.manager._refresh_all_quick_context_menus()
+    m.manager.context_menus.refresh_all()
     m.rig.open()
     _deactivate(m, name)
     assert name in rows[-1]

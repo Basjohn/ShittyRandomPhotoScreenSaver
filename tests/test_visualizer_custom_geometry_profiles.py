@@ -300,7 +300,7 @@ def test_mode_completion_promotes_only_the_authored_legacy_claim_and_preserves_s
         settings_manager=settings,
         _quick_visualizer_owner=owner,
         _widgets_config_snapshot=deepcopy(widgets),
-        _refresh_all_quick_context_menus=lambda: None,
+        context_menus=dict(refresh_all=lambda: None),
         visualizer_view=SimpleNamespace(publish_admission=lambda: None),
         visualizer_edit_frame=SimpleNamespace(refresh=lambda: None),
         visualizer_next_steps=SimpleNamespace(prepare=lambda: None),

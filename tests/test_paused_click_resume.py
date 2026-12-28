@@ -90,13 +90,13 @@ def test_the_route_resumes_like_space_and_a_late_click_changes_nothing(frig):
     m = frig
     unit = m.manager.displays[0]
     _owner(m).set_reason(PAUSE_SETTINGS_SESSION, True)
-    m.manager._route_paused_click(unit)                               # Settings holds: nothing
+    m.manager.pause.click_paused()                               # Settings holds: nothing
     assert _owner(m).state.reasons == {PAUSE_SETTINGS_SESSION}
     _owner(m).set_reason(PAUSE_SETTINGS_SESSION, False)
     _owner(m).set_reason(PAUSE_USER, True)
-    m.manager._route_paused_click(unit)
+    m.manager.pause.click_paused()
     assert _owner(m).state.reasons == frozenset()
-    m.manager._route_paused_click(unit)                               # a late click after the resume
+    m.manager.pause.click_paused()                               # a late click after the resume
     assert _owner(m).state.reasons == frozenset()
 
 
@@ -301,7 +301,7 @@ def test_a_display_built_during_a_pause_starts_with_the_shield_up(frig):
     owner.set_reason(PAUSE_USER, True)
     other = DisplayManager(settings_manager=m.rig.manager, runtime_generation=int(m.manager._runtime_generation) + 1)
     m.fresh.append(other)
-    owner.bind(other)
+    owner.bind(other.pause)
     assert other.initialize_displays() == len(m.manager.displays) > 0
     for unit in other.displays:
         assert unit.runtime.scene_controller.scene_root.property("pausedShielded") is True
@@ -320,10 +320,10 @@ def test_a_resume_by_click_leaves_nothing_for_a_double_clicks_second_press(frig,
     armed = []
     monkeypatch.setattr(runtime_input, "suppress_runtime_pointer_input",
                         lambda ms, *, reason: armed.append((ms, reason, _owner(m).state.reasons)))
-    m.manager._route_paused_click(m.manager.displays[0])              # not paused
+    m.manager.pause.click_paused()              # not paused
     assert armed == []
     _shown(m, PAUSE_USER)
-    m.manager._route_paused_click(m.manager.displays[0])
+    m.manager.pause.click_paused()
     assert armed == [(700, "paused_click", frozenset())]
 
 

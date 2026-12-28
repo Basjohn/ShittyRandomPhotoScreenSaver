@@ -79,7 +79,9 @@ class FakeUnit:
 
 
 def test_quick_runtime_callbacks_do_not_retain_retired_display_unit(monkeypatch):
-    from engine.layout_slot_previews import LayoutSlotPreviews
+    from engine.context_menus import ContextMenus
+    from engine.displays_pause import DisplaysPause
+    from engine.layout_slots import LayoutSlots
     from engine.layout_edit import LayoutEdit
     from engine.visualizer_edit_frame import VisualizerEditFrame
     from engine.visualizer_view import VisualizerView
@@ -96,7 +98,7 @@ def test_quick_runtime_callbacks_do_not_retain_retired_display_unit(monkeypatch)
             self._quick_custom_layout_owner = SimpleNamespace(undo_last_change=lambda: None)
             self._control_hint_shown_modes = set()
             # The real ones: they must not keep the unit either.
-            self._layout_slot_previews = LayoutSlotPreviews(self)
+            self.context_menus, self.layout_slots, self.pause = ContextMenus(self), LayoutSlots(self), DisplaysPause(self)
             self.visualizer_view, self.visualizer_edit_frame = VisualizerView(self), VisualizerEditFrame(self)
             self.layout_edit = LayoutEdit(self)
 

@@ -614,16 +614,18 @@ class SettingsSessionDriver:
                 pass
             return result
 
-        apply_pause = manager_class.apply_pause_state
+        from engine.displays_pause import DisplaysPause
 
-        def recorded_pause(manager, state, previous, *args, **kwargs):
+        apply_pause = DisplaysPause.apply_pause_state
+
+        def recorded_pause(displays, state, previous, *args, **kwargs):
             # The pause owner's edges as the live generation applies them: a paused edge is the session's park.
-            result = apply_pause(manager, state, previous, *args, **kwargs)
+            result = apply_pause(displays, state, previous, *args, **kwargs)
             if previous is not None and state.paused != previous.paused:
                 driver._note("park_calls", {"parked": bool(state.paused), "result": bool(result)})
             return result
 
-        patches = [(manager_class, "apply_pause_state", recorded_pause)]
+        patches = [(DisplaysPause, "apply_pause_state", recorded_pause)]
         from engine.renewal_fades import RenewalFades
 
         # The close fades the old layer (the parked Visualizer's last frame with it) out before the renewal: the resume gate
