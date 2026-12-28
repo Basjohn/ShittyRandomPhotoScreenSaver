@@ -71,7 +71,7 @@ QByteArray pipelineCacheSelfTestJson(const QString &directory)
     id.driverVersion = 0x12345678u;
     id.vendorId = 0x10deu;
     id.deviceId = 0x2684u;
-    for (int i = 0; i < kUuidBytes; ++i)
+    for (int i = 0; i < kPipelineCacheUuidBytes; ++i)
         id.cacheUuid.append(char(0x40 + i));
     PipelineCacheSections a;
     a.insert(kPipelineCacheJobQrhi, QByteArray(4096, 'a') + QByteArrayLiteral("end of a"));
@@ -119,7 +119,7 @@ QByteArray pipelineCacheSelfTestJson(const QString &directory)
     refuse("checksum", withByte(good, good.size() - 1, char(good.at(good.size() - 1) ^ 0x20)), id);
     refuse("magic", withByte(good, 0, 'X'), id);
     refuse("format", withByte(good, 4, char(kPipelineCacheFormat + 1)), id);
-    refuse("sections", withByte(good, kCountAt, char(u32At(good, kCountAt) + 1)), id);
+    refuse("sections", withByte(good, kPipelineCacheCountAt, char(pipelineCacheU32At(good, kPipelineCacheCountAt) + 1)), id);
     o.insert(QStringLiteral("refusals"), refusals);
     o.insert(QStringLiteral("refusals_left_sections"), refusalsLeftSections);
 

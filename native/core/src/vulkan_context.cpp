@@ -140,9 +140,8 @@ QString vkResultName(VkResult r)
     return QStringLiteral("VkResult %1").arg(int(r));
 }
 
-// Every debug-utils message, counted per phase. Qt's own QRhi filter hides two known false positives
-// ("Mapping an image with layout ..." and VUID-VkDescriptorSetAllocateInfo-descriptorPool-00307, facts E2); they are
-// counted apart, never as clean, and nothing else is set aside. Errors and warnings keep their phase, thread and the
+// Every debug-utils message, counted per phase. Qt's own QRhi filter hides two known false positives of its calls
+// (excusedOfQt); they are counted apart, never as clean, and nothing else is set aside. Errors and warnings keep their phase, thread and the
 // caller's stack, so the harness attributes each to its owner (Qt's recorded defects are excused only by id there).
 struct MessageStats
 {
@@ -265,9 +264,12 @@ QJsonArray callerStack()
 #endif
 }
 
-#ifdef Q_OS_LINUX
-bool linuxNotCallerFrame(const QString &frame)
+// Whether a frame of a caller's stack is the validation layer's or the loader's own.
+bool layerOrLoaderFrame(const QString &frame)
 {
+#ifndef Q_OS_LINUX
+    return frame.startsWith(QStringLiteral("VkLayer_")) || frame.startsWith(QStringLiteral("vulkan-1.dll"));
+#else
     const QString module = frame.section(QStringLiteral("+0x"), 0, 0);
     if (module.startsWith(QStringLiteral("libVkLayer_")) && module.endsWith(QStringLiteral(".so")))
         return true;
@@ -285,8 +287,35 @@ bool linuxNotCallerFrame(const QString &frame)
         }
     }
     return true;
-}
 #endif
+}
+
+// The module that made the Vulkan call: the first frame below the layer's and the loader's (vk_validation.py reads the
+// same one).
+QString callerModule(const QJsonArray &stack)
+{
+    qsizetype at = 0;
+    for (qsizetype i = 0; i < stack.size(); ++i) {
+        if (layerOrLoaderFrame(stack.at(i).toString()))
+            at = i + 1;
+    }
+    return at < stack.size() ? stack.at(at).toString().section(QStringLiteral("+0x"), 0, 0) : QString();
+}
+
+// The two messages Qt's own debug filter hides (facts E2), where Qt's QRhi made the call: the same words about a call of
+// ours, or of a vendor's library, count as any other message.
+bool excusedOfQt(const char *id, const char *message, const QString &caller)
+{
+#ifdef Q_OS_LINUX
+    const bool qtCalled = caller.startsWith(QStringLiteral("libQt6Gui.so"));
+#else
+    const bool qtCalled = caller.startsWith(QStringLiteral("Qt6Gui.dll"));
+#endif
+    const char *const pool = "VUID-VkDescriptorSetAllocateInfo-descriptorPool-00307";
+    return qtCalled
+        && (std::strstr(message, "Mapping an image with layout") != nullptr || std::strstr(id, pool) != nullptr
+            || std::strstr(message, pool) != nullptr);
+}
 
 VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(VkDebugUtilsMessageSeverityFlagBitsEXT severity,
                                              VkDebugUtilsMessageTypeFlagsEXT types,
@@ -295,9 +324,6 @@ VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(VkDebugUtilsMessageSeverityFlagBits
     auto *stats = static_cast<MessageStats *>(user);
     const char *message = (data && data->pMessage) ? data->pMessage : "";
     const char *id = (data && data->pMessageIdName) ? data->pMessageIdName : "";
-    const bool qtKnown = std::strstr(message, "Mapping an image with layout") != nullptr
-        || std::strstr(id, "VUID-VkDescriptorSetAllocateInfo-descriptorPool-00307") != nullptr
-        || std::strstr(message, "VUID-VkDescriptorSetAllocateInfo-descriptorPool-00307") != nullptr;
     const bool error = (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) != 0;
     const bool warning = (severity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT) != 0;
     QJsonArray stack;
@@ -306,6 +332,8 @@ VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(VkDebugUtilsMessageSeverityFlagBits
         stack = callerStack();
         thread = threadLabel();
     }
+    const QString caller = callerModule(stack);
+    const bool qtKnown = excusedOfQt(id, message, caller);
     QMutexLocker lock(&stats->mutex);
     MessageStats::Counts &c = stats->counts[stats->phase];
     if (qtKnown && (error || warning))
@@ -318,20 +346,8 @@ VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(VkDebugUtilsMessageSeverityFlagBits
         ++c.info;
     if (!(error || warning))
         return VK_FALSE;
-    // One entry per (phase, id, severity, the first caller below the layer and the loader), with a count: a message
-    // repeated every frame or every creation stays one entry, and two callers of one id stay apart.
-    QString caller;
-    for (qsizetype i = 0; i < stack.size(); ++i) {
-        const QString text = stack.at(i).toString();
-#ifdef Q_OS_LINUX
-        if (!linuxNotCallerFrame(text)) {
-#else
-        if (!text.startsWith(QStringLiteral("VkLayer_")) && !text.startsWith(QStringLiteral("vulkan-1.dll"))) {
-#endif
-            caller = text.section(QStringLiteral("+0x"), 0, 0);
-            break;
-        }
-    }
+    // One entry per (phase, id, severity, caller), with a count: a message repeated every frame or every creation stays
+    // one entry, and two callers of one id stay apart.
     const QString key = stats->phase + QStringLiteral("|") + QString::fromUtf8(id) + QStringLiteral("|")
         + (error ? QStringLiteral("error") : QStringLiteral("warning")) + QStringLiteral("|") + caller;
     const auto known = stats->entryIndex.constFind(key);
