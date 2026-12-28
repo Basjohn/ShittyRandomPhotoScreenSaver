@@ -62,19 +62,12 @@ below.
 - [ ] <a id="visualizer-owner"></a>**5, second half: the Visualizer's owner**
   (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`, 3,427 lines, 73 fields; its pause already stands in
   `visualizer_park.py`). First what is needless goes, then the rest is cut by who owns the state.
-  1. [ ] **Needless and certain,** by what it saves:
-     - 22 fields declared twice, in the class and in `__init__`, and the `getattr` fallbacks beside them: only for tests
-       that build an owner without its `__init__`. A shared double builds a real one.
-     - `request_mode_change`, `request_preset_change` and what they call: one list of eight arguments, three times.
-     - The list of names a card's look must have: the function that draws it asks for the same ones.
-     - A failed session's replacement and a renewed one: the same four steps written twice. So are the binding of a
-       hidden target and the late first bind, in process and with the engine's own process.
-     - `_configure_services` and `_thread_manager`: the controller holds both.
-     - `_engine_released_for_park`: started without holding the engine says it.
-     - `_bound`: the presentation's sync is there. `_bind_deferred`: it is there and no identity is bound.
-     - `_expanded_overlays_drawn` and `_drawn_world_published`: the display's scene and the controller remember them.
-     - `_apply_configuration`, `_forward_view`, two second names of one constant and one function, `outgoing` in a
-       request, a fade of no length, and what `retire` empties though nobody reads it afterwards.
+  1. [x] **Needless and certain** (28 Dec, unaudited): 3,230 lines, and one record of each fact. Gone are 22 fields
+     declared twice and the fallbacks beside them, for tests that built an owner without its `__init__`
+     (`bare_visualizer_owner` builds a real one); six second records (what the controller, the display's scene, the
+     presentation's sync or the engine's hold already say); one list of eight arguments written three times; the steps
+     that replaced a failed session and renewed one, and the ways to bind a hidden target, each written twice. A
+     lease had read the owner's private `_thread_manager`: it is handed over now.
   2. [ ] **Needless, and goes with its part below:** a sent commit (`_worker_commit`) copies the request it belongs to;
      `_worker_identity` says what the link was answered; `_recovery_stage`, `_renewing`, `_worker_failures` and
      `_worker_recovery` are one recovery; `_preparing_activation` repeats the bound identity; the first activation's
