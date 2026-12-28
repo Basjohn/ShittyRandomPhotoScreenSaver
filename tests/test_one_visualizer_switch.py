@@ -12,6 +12,7 @@ import logging
 from copy import deepcopy
 
 import pytest
+from PySide6.QtCore import QCoreApplication, Qt
 
 from core.settings import sst_io
 from core.settings.layout_slots import apply_layout_slot, save_layout_slot
@@ -248,10 +249,19 @@ def tab(vrig):  # noqa: F811
 
 
 def test_off_hides_everything_that_is_about_the_visualizer(tab):
+    def place():
+        QCoreApplication.processEvents()
+        return tab.vis_enabled_checkbox.mapTo(tab, tab.vis_enabled_checkbox.rect().center()).y()
+
+    tab.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    tab.resize(1000, 700)
+    tab.show()
     below = (tab._visualizers_controls_container, tab._nothing_plays_row)
+    stood = place()
     assert all(part.isVisibleTo(tab) for part in below)
     tab.vis_enabled_checkbox.click()
     assert not any(part.isVisibleTo(tab) for part in below)
+    assert place() == stood                                         # it stays under the mouse
     assert tab.vis_enabled_checkbox.isVisibleTo(tab) and tab.prepare_ahead_checkbox.isVisibleTo(tab)
     tab.vis_enabled_checkbox.click()
     assert all(part.isVisibleTo(tab) for part in below)

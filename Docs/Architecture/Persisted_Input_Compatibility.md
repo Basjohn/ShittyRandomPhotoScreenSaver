@@ -223,6 +223,13 @@ without the safe path below.
   bridge disappear. `Reset All Colours to Theme` stays a user-invoked action,
   never startup normalization.
 
+- **The second Visualizer switch** (`visualizers_enabled`, "Enable Visualizers", 28 Dec 2026). It stood above `enabled`
+  and the saver ran only with both on, so `enabled` alone stays, on only where both were; a missing one counts as on,
+  the default of both. A saved layout holds `enabled` alone: where the second switch was off, the Visualizer is off in
+  every layout too (`migrate_layout_slots_to_one_switch`, asked before the section's own step). A profile, a settings
+  file and their layouts pass this; a preset file or Custom preset drops the key, since a preset never turns the
+  Visualizer on or off. Bar: `tests/test_one_visualizer_switch.py`. *Blocked:* reading the key anywhere else, or turning
+  a Visualizer on that the user had not seen.
 - **Concrete Rain's split row** (`concrete_rain_strike_size`, 22 Dec 2026): it became a kick's and a snare's own row and
   hands its value to both (`SPLIT_VISUALIZER_KEYS`, `visualizer_migrations`). `concrete_rain_window_voice` (24 Dec 2026)
   hands its value to `concrete_rain_window_beat` the same way: the windows follow the drums now.

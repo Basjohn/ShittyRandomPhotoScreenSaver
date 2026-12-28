@@ -212,6 +212,9 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         shared_styles.apply_shared_label_style(self._nothing_plays_label, "FORM_ROW_LABEL_STYLE")
         self._nothing_plays_label.setContentsMargins(0, 0, 0, 0)    # not the role's lift: on one line with the tick's words
         self._nothing_plays_row = QWidget()
+        keeps_its_place = self._nothing_plays_row.sizePolicy()      # hidden with the Visualizer off: the line stays as high
+        keeps_its_place.setRetainSizeWhenHidden(True)
+        self._nothing_plays_row.setSizePolicy(keeps_its_place)
         nothing_plays_line = QHBoxLayout(self._nothing_plays_row)
         nothing_plays_line.setContentsMargins(0, 0, 0, 0)
         nothing_plays_line.setSpacing(14)
@@ -238,7 +241,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         detail_layout = QVBoxLayout(self._visualizers_controls_container)
         detail_layout.setContentsMargins(0, 0, 0, 0)
         detail_layout.setSpacing(14)
-        root.addWidget(self._visualizers_controls_container)
+        root.addWidget(self._visualizers_controls_container, 1)
+        root.addStretch()       # with the controls hidden it takes the free room: the tick stays where it was clicked
 
         self._nav_flow = FlowContainer(h_spacing=8, v_spacing=8)
         self._nav_group = QButtonGroup(self)
