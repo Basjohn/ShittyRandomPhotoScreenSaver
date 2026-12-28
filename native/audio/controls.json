@@ -1535,8 +1535,8 @@
   {
     "name": "track: far too loud is damage, in AAC",
     "file": "src/track.cpp",
-    "code": "const double most = stored ? kMostSound : kLoudest;",
-    "without": "const double most = stored ? kMostSound : 1e30 * kLoudest;",
+    "code": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : kLoudest;",
+    "without": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : 1e30 * kLoudest;",
     "test": "aac_what_would_be_far_too_loud_is_damaged"
   },
   {
@@ -4489,8 +4489,8 @@
   {
     "name": "track: far too loud is damage, in MP3",
     "file": "src/track.cpp",
-    "code": "constexpr double kLoudest = Loudness::kHighest;",
-    "without": "constexpr double kLoudest = 1e30;",
+    "code": "constexpr double kLoudestMp3 = 16;",
+    "without": "constexpr double kLoudestMp3 = 1e30;",
     "test": "mp3_a_wrong_bit_in_what_a_frame_says_of_its_loudness_frightens_nobody"
   },
   {
@@ -5035,15 +5035,15 @@
   {
     "name": "damage: a sound that is far too loud is noticed",
     "file": "src/track.cpp",
-    "code": "const double most = stored ? kMostSound : kLoudest;",
-    "without": "const double most = stored ? 1e300 : kLoudest;",
+    "code": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : kLoudest;",
+    "without": "const double most = stored ? 1e300 : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : kLoudest;",
     "test": "broken_wav_and_aiff_files_harm_nobody"
   },
   {
     "name": "damage: a lossy sound that is far too loud is noticed",
     "file": "src/track.cpp",
-    "code": "const double most = stored ? kMostSound : kLoudest;",
-    "without": "const double most = stored ? kMostSound : kLoudest * 1e300;",
+    "code": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? kLoudestMp3 : kLoudest;",
+    "without": "const double most = stored ? kMostSound : contents_.codec == CodecId::Mp3 ? 1e300 * kLoudestMp3 : kLoudest;",
     "test": "mp3_broken_files_harm_nobody"
   },
   {
@@ -5311,5 +5311,12 @@
     "code": "constexpr double kReadsHigh = 1.0076;",
     "without": "constexpr double kReadsHigh = 1.0;",
     "test": "what_lies_between_two_samples_stays_within_full_scale"
+  },
+  {
+    "name": "track: in MP3 a right packet may go beyond four",
+    "file": "src/track.cpp",
+    "code": "constexpr double kLoudestMp3 = 16;",
+    "without": "constexpr double kLoudestMp3 = 4;",
+    "test": "mp3_a_song_whose_frames_were_all_made_louder_plays_as_it_says"
   }
 ]

@@ -225,9 +225,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       thread waits for the system, and closing waits for the deck. On Windows `CancelSynchronousIo` on that thread ends
       it. Found by reading (the same audit, C1 point 6), not tried. It must be settled before the player has a window
       that closes.
-- [ ] **A damaged MP3 frame can still be up to 4 times too loud** (the same audit, A3 point 1; 16 times until 28 Dec):
-      one wrong bit lies below the bound. The limiter holds the burst at full scale. MP3's own checksum covers just
-      these bits and nobody reads it: where a file has one it proves the damage without any bound.
+- [ ] **A damaged MP3 frame can still be up to 16 times too loud** (the same audit, A3 point 1): one wrong bit lies
+      below the bound, and a lower bound refuses a right file (tried on 28 Dec: the MPEG vector `l3-si_huff` goes beyond
+      4). The limiter holds the burst at full scale. MP3's own checksum covers just these bits and nobody reads it:
+      where a file has one it proves the damage without any bound.
 - [ ] **An AIFF file whose program never came to fill in its length.** A WAV of that kind
       plays to its end since 26 December; an AIFF is called damaged, or plays nothing and counts as played
       (`native/audio/src/containers/pcm_file.cpp`, `AiffFile::open`). Rare: such programs mostly write WAV. Owner:

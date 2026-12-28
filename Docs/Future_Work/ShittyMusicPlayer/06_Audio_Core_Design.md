@@ -337,14 +337,15 @@ sound far louder than any music.
 
 **No damage is louder than music** (24 Dec 2026, from the audit of the audio core). In an MP3 one wrong bit makes a
 frame up to thousands of times louder, and until then the limiter only held that at full scale for its 26 ms. All lossy
-formats share one bound now, 4 times full scale (16 until 28 December; loud music comes to 2), in the one place that
-every packet passes (`Track::weigh`; behind such a packet nothing is heard before the codec's own run-up holds the
-bound, in HE-AAC one packet, because a decoder that began anew is quieter at first, and a song that is too loud
-throughout would come through in shreds): a packet beyond it is a damaged one. Below it the limiter holds a wrong packet
-at full scale, and it makes no song softer ([loudness](#loudness)). A WAV file says three times how wide its samples
-are. If the frame's size and the bytes a second both speak against the bits, the samples lie in the upper bytes of wider
-numbers, or the file is refused; read by the bits alone it was loud noise from start to end. And the last guard before
-the device holds every number without an end at full scale, also where the listener's own press opened it.
+formats are held to a bound in the one place that every packet passes (`Track::weigh`): 4 times full scale, and 16 in
+MP3. Loud music comes to 2; one of the MPEG vectors goes beyond 4 and is right, and so may a song whose gain was changed
+in its frames. A packet beyond the bound is a damaged one, and behind it nothing is heard before the codec's own run-up
+holds the bound (in HE-AAC one packet): a decoder that began anew is quieter at first, and a song that is too loud
+throughout would come through in shreds. Below it the limiter holds a wrong packet at full scale, and it makes no song
+softer ([loudness](#loudness)). A WAV file says three times how wide its samples are. If the frame's size and the bytes
+a second both speak against the bits, the samples lie in the upper bytes of wider numbers, or the file is refused; read
+by the bits alone it was loud noise from start to end. And the last guard before the device holds every number without
+an end at full scale, also where the listener's own press opened it.
 
 - **The samples have the last word on their width** `[~]`. Where a WAV file's frames are larger than its bits need, the
   lower bytes are looked at in sixteen places. Empty: whole numbers in the upper bytes, also if one of the other fields
@@ -1299,7 +1300,7 @@ What no file may do, however it is damaged:
 | Time, for opening it, five stretches of sound and four jumps | 10 s; 60 s under a checker | 0.8 s, beside other work |
 | Memory in one piece | 256 MB; under the memory checker 512 MB, the libraries' own pieces too | 2.8 MB |
 | Memory in all pieces it asks for, also those it gives back | 1 GB | 48 MB |
-| Loudness in a lossy format | [4 times full scale](#damage-inside-a-song) | |
+| Loudness in a lossy format | [4 times full scale, in MP3 16](#damage-inside-a-song) | |
 | Loudness where a file holds floats | 256 times, or it is told as a gap at just that frame. Not asked of Monkey's Audio: there they are what went in, and the mixer makes silent what is no sound | |
 | A refusal | says why | |
 
