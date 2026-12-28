@@ -135,10 +135,9 @@ def _build_system_stats_service(widget_id: str, widgets_config: Mapping[str, Any
 
 
 def _media_provider(widgets_config: Mapping[str, Any]) -> str:
-    from core.media.provider_registry import preserve_provider_setting
+    from core.settings.widget_settings import MEDIA
 
-    return preserve_provider_setting(
-        _section(widgets_config, "media").get("provider", require_canonical_default("widgets.media.provider")))
+    return MEDIA.value(widgets_config, "provider")
 
 
 def _build_media_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:

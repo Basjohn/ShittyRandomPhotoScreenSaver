@@ -30,10 +30,12 @@ def test_volume_width_default_is_a_valid_editable_outline_width() -> None:
 
 
 def test_the_card_reads_the_volume_outline_width() -> None:
+    from rendering.quick.widgets.media import MediaPresentationConfig
+
+    for stored, drawn in ((3.5, 3.5), (0.0, 0.0), (-2, 0.0), (90, 8.0)):
+        config = MediaPresentationConfig.from_mapping({"spotify_volume_border_width_px": stored})
+        assert config.app_volume_border_width_px == drawn
     model = source("rendering/quick/widgets/media.py")
-    assert 'app_volume_border_width_px: float' in model
-    assert 'merged["spotify_volume_border_width_px"]' in model
-    assert 'float(defaults["spotify_volume_border_width_px"]), 0.0, 8.0' in model
     assert 'def appVolumeBorderWidth(self) -> float:' in model
     assert 'return float(self.config.app_volume_border_width_px)' in model
 

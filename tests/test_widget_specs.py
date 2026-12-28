@@ -397,3 +397,60 @@ def test_a_player_this_system_does_not_have_is_kept_and_named(tab, store):
     assert store.get("widgets.media.provider") == "of another system"
     player.show("spotify")
     assert volume.isEnabledTo(page.widget) and player.widget.findData("of another system") < 0
+
+
+@pytest.mark.parametrize("key, attr, stored", [
+    (control.key, attr, stored)
+    for keys, attr, values in (
+        ("font_size", "font_size", (4, 9, 19.6, "21", 200, 900, "wide")),
+        ("artwork_size", "artwork_size", (10, 60, 400, 900, None)),
+        ("playback_progress_height", "playback_progress_height", (1, 6.7, 40)),
+        ("spotify_volume_border_width_px", "app_volume_border_width_px", (-1, 3.25, 99)),
+        ("mute_button_enabled", "system_mute_enabled", ("yes", "rubbish", [1])),
+        ("provider", "provider", ("SPOTIFY", "of another system", "")))
+    for control in MEDIA.page_controls if control.key == keys for stored in values])
+def test_medias_card_draws_what_its_page_says(tab, store, key, attr, stored):
+    """One reading: the page shows the same number, only held in its own box, and reading it writes nothing."""
+    from rendering.quick.widgets.media import MediaPresentationConfig
+
+    control = next(control for control in MEDIA.page_controls if control.key == key)
+    store.set(f"widgets.media.{key}", stored)
+    widgets = store.get("widgets")
+    tab.load_from_settings()
+    drawn = getattr(MediaPresentationConfig.from_mapping(widgets["media"]), attr)
+    assert drawn == MEDIA.read(widgets)[key] == MEDIA.value(widgets, key)
+    said = tab.media_page.field(key).said()
+    if isinstance(control, Slider):
+        places = 0 if control.integer else control.decimals
+        assert said == pytest.approx(max(control.low, min(control.high, round(drawn, places))), abs=10.0 ** -places)
+        low = control.low if control.admission_low is None else control.admission_low
+        high = control.high if control.admission_high is None else control.admission_high
+        assert low <= drawn <= high
+        if isinstance(stored, (int, float)) and low <= stored <= high:
+            assert abs(drawn - stored) <= 0.5                   # beyond the box but not beyond the card: drawn as stored
+    else:
+        assert said == drawn
+    tab.flush_pending_changes(force=True)
+    assert store.get(f"widgets.media.{key}") == stored
+
+
+def test_every_reader_of_medias_player_takes_the_one_reading():
+    from core.settings.widget_family_catalog import given_widget_names
+    from rendering import widget_runtime_services as services
+    from rendering.quick.widgets.logos import provider_logo, widget_logo
+
+    for stored in ("MUSICBEE", " musicbee ", None, "of another system"):
+        widgets = {"media": {"provider": stored}}
+        player = MEDIA.read(widgets)["provider"]
+        assert services._media_provider(widgets) == player
+        assert widget_logo("media", widgets, (0, 0, 0, 255)) == provider_logo(player)
+        assert given_widget_names(widgets) == given_widget_names({"media": {"provider": player}})
+
+
+def test_an_own_style_of_a_broken_value_is_what_the_card_draws():
+    from ui.studio.appearance.own_styles import _general_styles
+
+    said = dict(_general_styles({"media": {"spotify_volume_border_width_px": 90}}))
+    assert said["widgets.roles.media.volume.outline.width"] == 8.0
+    assert "widgets.roles.media.volume.outline.width" not in dict(
+        _general_styles({"media": {"spotify_volume_border_width_px": "rubbish"}}))

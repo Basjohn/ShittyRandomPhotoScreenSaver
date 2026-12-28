@@ -189,11 +189,19 @@ class WidgetSettings:
     def read(self, widgets: Mapping[str, Any]) -> dict[str, Any]:
         """The widget's values out of the ``widgets`` section, each admitted; the canonical default where there is
         none. ``Place`` is not among them."""
+        return self._admitted(widgets, (*self.page_controls, *self.offpage))
+
+    def value(self, widgets: Mapping[str, Any], key: str) -> Any:
+        """One of them, for who needs no other."""
+        wanted = (control for control in (*self.page_controls, *self.offpage) if control.key == key)
+        return self._admitted(widgets, (next(wanted),))[key]
+
+    def _admitted(self, widgets: Mapping[str, Any], controls: tuple[Control, ...]) -> dict[str, Any]:
         stored = widgets.get(self.widget_id)
         stored = stored if isinstance(stored, Mapping) else {}
         defaults = require_canonical_default(f"widgets.{self.widget_id}")
         return {control.key: control.admit(stored.get(control.key, defaults[control.key]), defaults[control.key])
-                for control in (*self.page_controls, *self.offpage)}
+                for control in controls}
 
     def control_attr(self, key: str) -> str:
         """The name a page's control has on the Widgets tab."""

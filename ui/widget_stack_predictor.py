@@ -18,6 +18,7 @@ from core.settings.capability_activation import is_widget_family_effective, is_w
 from core.settings.controls import finite_number
 from core.settings.widget_capacity_policy import clamp_list_capacity
 from core.settings.widget_family_catalog import get_family_id_for_widget, get_widget_member_label
+from core.settings.widget_settings import WIDGET_SETTINGS
 from widgets.spotify_visualizer.render_state import (
     CANONICAL_VISUALIZER_BASELINE_ASPECT_RATIO,
 )
@@ -474,6 +475,8 @@ def _resolved_widget_section(
         raise KeyError(f"Canonical Widget defaults are missing widgets.{section}")
     current = settings.get(section) if isinstance(settings, Mapping) else None
     merged = _merge_section_defaults(canonical, current if isinstance(current, Mapping) else None)
+    if spec := WIDGET_SETTINGS.get(section):
+        return {**merged, **spec.read(settings if isinstance(settings, Mapping) else {})}
     for key in _SIZES:          # no number there: the default's, as on the card; it would silence every page's line
         if key in canonical:
             number = finite_number(merged[key])

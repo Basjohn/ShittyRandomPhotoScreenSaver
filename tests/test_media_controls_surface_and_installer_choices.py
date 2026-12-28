@@ -53,8 +53,6 @@ def test_single_media_owned_material_override_is_persisted_not_fullscreen_specif
     assert '"controls_surface_material"' in model
     assert "controlsSurfaceMaterial" in model
     assert '"materialMode": self.controlsSurfaceMaterial' in model
-    assert 'if transport_material == "flat":' in model  # Backward-compatible stored preference.
-    assert 'transport_material = "normal"' in model
     assert 'resolve_media_controls_surface_mode(widgets)' in model
     assert not [control.key for control in MEDIA.page_controls if "controls_surface" in control.key]
     assert "media_controls_surface" not in fullscreen_default

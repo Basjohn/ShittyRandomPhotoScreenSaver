@@ -439,9 +439,9 @@ class SampleRuntimeManager(WidgetRuntimeManager):
         if widget_id not in SAMPLED_SERVICE_IDS and not widget_id.startswith("feeds_"):
             return None                          # no content: the family is not presented (the product's own rule)
         if widget_id == "spotify_volume":
-            media = widgets_config.get("media")
-            provider = media.get("provider") if isinstance(media, Mapping) else None
-            return SampleService(current=media_volume_snapshot(str(provider or "")))
+            from core.settings.widget_settings import MEDIA
+
+            return SampleService(current=media_volume_snapshot(MEDIA.value(widgets_config, "provider")))
         if widget_id == "mute_button":
             return SampleService(current=system_mute_snapshot())
         return SampleService()

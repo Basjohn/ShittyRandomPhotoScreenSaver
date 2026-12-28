@@ -17,6 +17,7 @@ from core.settings.surface_borders import (
 )
 from core.settings.surface_opacity import resolve_opacity_adjust
 from core.settings.widget_family_catalog import get_widget_member_label
+from core.settings.widget_settings import MEDIA, WIDGET_SETTINGS
 from ui.studio.appearance.part_fields import summary, swatches
 from ui.studio.appearance.parts import FOLLOWERS, PARENTS, PARTS
 
@@ -67,6 +68,8 @@ def _sections(widgets: Mapping[str, Any]) -> Iterator[tuple[str, Mapping[str, An
         if section == "reddit2":
             base = frozen_canonical_default("widgets.reddit")
             stored, defaults = {**(widgets.get("reddit") or {}), **stored}, {**base, **defaults}
+        elif spec := WIDGET_SETTINGS.get(section):
+            stored = spec.read(widgets)
         yield section, stored, defaults
 
 
@@ -107,10 +110,9 @@ def _general_styles(widgets: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
 
     if (width := resolve_card_border_width_px(widgets)) != float(frozen_canonical_default(CARD_BORDER_WIDTH_KEY)):
         yield _ROLES + "card.border.width", width
-    media = widgets.get("media")
-    outline = frozen_canonical_default("widgets.media.spotify_volume_border_width_px")
-    if isinstance(media, Mapping) and media.get("spotify_volume_border_width_px", outline) != outline:
-        yield _ROLES + "media.volume.outline.width", float(media["spotify_volume_border_width_px"])
+    outline = MEDIA.value(widgets, "spotify_volume_border_width_px")
+    if outline != frozen_canonical_default("widgets.media.spotify_volume_border_width_px"):
+        yield _ROLES + "media.volume.outline.width", outline
 
 
 def own_styles(widgets: Mapping[str, Any] | None, ui: Mapping[str, Any] | None) -> dict[str, tuple[OwnStyle, ...]]:

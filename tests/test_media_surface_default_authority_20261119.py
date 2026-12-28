@@ -31,10 +31,6 @@ def test_media_transport_projection_uses_canonical_defaults() -> None:
 
 
 def test_the_media_page_leaves_the_older_value_as_it_is_stored(qt_app, tmp_path) -> None:
-    projection = (ROOT / "rendering/quick/widgets/media.py").read_text(encoding="utf-8")
-    assert 'merged["controls_surface_material"]' in projection
-    assert 'get("controls_surface_material", "inherit")' not in projection
-
     store = SettingsManager(application="media_older_value", storage_base_dir=tmp_path)
     store.set_many({"widgets.family_activation.media": True, "widgets.media.controls_surface_material": "of an older profile"})
     tab = WidgetsTab(store)
