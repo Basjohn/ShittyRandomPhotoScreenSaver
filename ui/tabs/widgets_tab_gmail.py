@@ -917,6 +917,9 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_account_slot.setRange(0, 9)
     tab.gmail_account_slot.setValue(tab._default_int('gmail', 'account_slot'))
     tab.gmail_account_slot.setAccelerated(True)
+    tab.gmail_account_slot.setToolTip(
+        "Which account your browser opens mails and the inbox in, if several are signed in to Gmail there: "
+        "0 is the first one signed in, 1 the second.")
     tab.gmail_account_slot.valueChanged.connect(tab._save_settings)
     account_slot_row.addWidget(tab.gmail_account_slot)
     account_slot_row.addStretch()

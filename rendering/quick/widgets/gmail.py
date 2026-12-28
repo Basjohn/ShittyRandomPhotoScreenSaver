@@ -578,11 +578,10 @@ class GmailPresentationModel(ReadsThemeColours, CustomChildren, QObject):
         for item in display_rows:
             email = item.email if hasattr(item, "email") else item
             count = int(getattr(item, "count", 1))
-            message_id = email.imap_uid if email.provider in {"gmail", "imap"} and email.imap_uid else email.id
             rows.append(
                 GmailPresentationRow(
                     identity=str(email.thread_id or email.id) if config.group_threads else str(email.id),
-                    message_id=str(message_id),
+                    message_id=email.handle,
                     sender=clean_sender_name(
                         email.sender,
                         enabled=config.clean_sender_names,
