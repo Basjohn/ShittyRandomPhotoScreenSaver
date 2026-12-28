@@ -287,11 +287,12 @@ From the main checkout, on `main`:
 
 ## 7. Hard limits the lead keeps
 
-- **Displays.** Display 1 is the lead's, through `tools/d1_run.py`, bounded and hidden; look whether it is on first
-  (`--list-displays`), and if it is not, the run stays a pending box and holds nothing. Display 0 only for a specific
-  check nothing else can make (`--allow-primary`, the reason in the label), never in a test or recipe. **Invisible
-  windows may use Display 0 whenever Display 1 is not there** (operator, 28 Dec), those of tests and agents too; with
-  both on they stay on Display 1. Agents show no window on a real screen. A figure of time or memory says whether the
+- **Displays.** Runs go on Display 1, through `tools/d1_run.py`, bounded and hidden. **While Display 1 is off or absent
+  they go on Display 0 at once, tests' and agents' too: nobody waits for Display 1, asks for it or leaves a run
+  pending** (operator, 28 Dec). There a window shows no pixel, takes no click and never takes the focus. `--hidden`
+  falls back by itself and says so; a picture is compared only with one of the same display. A visible window on Display
+  0 is only for a specific check nothing else can make (the lead alone, `--allow-primary`, the reason in the label),
+  never in a test or recipe. Agents show no window on a real screen. A figure of time or memory says whether the
   displays were on.
 - **Sound** (operator, 27 Dec): the lead alone may play, rarely, softly, in the background, for a technical reading, and
   only our own program's sound is ever recorded. Exclusive use of a device needs the operator's yes for that one time.
