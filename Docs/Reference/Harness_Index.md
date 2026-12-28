@@ -338,9 +338,9 @@ rules for them: TestSuite 6.4 and Visualizer_Proofs section 10. `tools/music_rec
 
 | Claim | Command |
 | --- | --- |
-| Original Bubble settings parity over native clips | `-m tools.visualizer_replay.bubble_parity --output <scratch dir> --gpu` |
+| Original Bubble settings parity over native clips | `-m tools.visualizer_replay.bubble_parity --output <scratch dir>` |
 | Neon Lake pictures and GPU time against its previous self | `tools/neon_lake_capture.py --suite` |
-| Ordinary widget pixels and resize geometry | `-m tools.ordinary_widget_resize_capture --output <scratch dir>` |
+| Ordinary widget pixels and resize geometry | `-m tools.ordinary_widget_resize_capture --output <scratch dir>` (a real window on the main screen: the lead only) |
 | Deterministic replay floors | `-m pytest tests/test_visualizer_replay.py`; `-m tools.visualizer_replay` |
 | Reactivity on real recordings, per mode | `-m tools.visualizer_replay.mode_audit`, `sphere_ramp`, `sphere_zones`, `light_flicker`, `mode_load` |
 | Two trees draw the same pictures of a preset from any view | `tools/visualizer_replay/same_pictures.py` (with `pixel_keys.py`) |
@@ -363,10 +363,10 @@ and accepted 2D Bubble as the positive comparator.
 
 | Claim | `-m tools.visualizer_replay.<tool>` |
 | --- | --- |
-| Replay observation and paired GPU interventions | `extruded_bubble_forensics` (`--clip --output [--preset --size --capture --probe-controls]`) |
+| Replay observation | `extruded_bubble_forensics` |
 | What archived logs hold | `extruded_bubble_log_inventory` |
 | Steady support of held bands (not rapid hits) | `extruded_bubble_held_bands` |
-| Coverage, and a frozen world from twelve yaws with camera interventions | `extruded_bubble_coverage_probe`, `extruded_bubble_world_probe` |
+| Coverage | `extruded_bubble_coverage_probe` |
 | 2D and extruded response to identical source samples | `bubble_response_comparison` |
 
 Replay serves recorded post-DSP bands, so `--set` overrides cannot show live Settings effects; a changed source hash

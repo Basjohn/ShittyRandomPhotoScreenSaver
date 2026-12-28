@@ -1,4 +1,4 @@
-"""Render retained Reddit/Reddit2 states through a real Quick window."""
+"""Render retained Reddit/Reddit2 states on the native core's hidden host."""
 
 from __future__ import annotations
 
