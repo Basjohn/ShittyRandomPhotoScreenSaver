@@ -22,7 +22,7 @@ constexpr std::chrono::seconds kForgotten { 2 }; // after so long without a shor
 auto shown(const State &state)
 {
     const OutputState &output = state.output;
-    return std::tie(state.phase, state.track, state.codec, state.asOne, state.format, state.frames, state.waiting, state.open, state.given,
+    return std::tie(state.phase, state.track, state.codec, state.narrow, state.format, state.frames, state.waiting, state.open, state.given,
                     output.device, output.name, output.alone, output.raw, output.effects, output.ready, output.trouble.text,
                     output.devices, state.volume, state.muted, state.wishes, state.gain, state.equalized, state.highest, state.pregain, state.there,
                     state.staged, state.quieter, state.next, state.ring, state.pure, state.gaps);
@@ -868,7 +868,7 @@ void Engine::publish()
 {
     State::Phase phase = State::Phase::Empty;
     CodecId codec = CodecId::Pcm;
-    bool asOne = false;
+    bool narrow = false;
     Format format;
     int64_t frames = -1;
     const bool isOpen = deck_ && deck_->stage() == Deck::Stage::Open;
@@ -879,7 +879,7 @@ void Engine::publish()
         } else {
             phase = atEnd_ ? State::Phase::Ended : playing_ ? State::Phase::Playing : State::Phase::Paused;
             codec = deck_->song()->codec();
-            asOne = deck_->song()->asOne();
+            narrow = deck_->song()->narrow();
             frames = deck_->song()->frames();
         }
     }
@@ -888,7 +888,7 @@ void Engine::publish()
     state_.phase = phase;
     state_.track = deck_ ? deck_->song()->id() : 0;
     state_.codec = codec;
-    state_.asOne = asOne;
+    state_.narrow = narrow;
     state_.format = format;
     state_.frames = frames;
     state_.waiting = deck_ && deck_->tries();

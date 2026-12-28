@@ -45,8 +45,8 @@ JEDI_WITHIN, MAIL_WITHIN = 1000, 10_000
 #: What a file of one channel is multiplied by: it comes out of two loudspeakers. Qt did it, too, so both sounds stay as loud
 #: as they were.
 ONE_CHANNEL = math.sqrt(0.5)
-#: Of a file whose two sides are played as one (HE-AAC v2). It plays all the same.
-BOTH_AS_ONE = "This sound will be played, but the same on both sides: the file stores its stereo in a way that is not supported yet."
+#: Of a file whose stereo is narrower than it was made (HE-AAC v2). It plays all the same.
+NARROW = "This sound will be played in stereo, but narrower than it was made: the file stores the width in a way that is not supported yet."
 #: So many engines may still wait for their disk to let them go. With that many the disk is dead, and no new one is made.
 MOST_CLOSING = 4
 
@@ -108,8 +108,8 @@ class AppSounds:
         ThreadManager.run_on_ui_thread(self._jedi)
 
     def check(self, path: str, say: Callable[[str], object]) -> None:
-        """Whether a file can be played, without a sound: ``say`` gets the reason if it cannot, and a sentence if it can but not in
-        stereo as it was made."""
+        """Whether a file can be played, without a sound: ``say`` gets the reason if it cannot, and a sentence if it can but not as
+        wide as it was made."""
         ThreadManager.run_on_ui_thread(self._check, Path(path), say)
 
     def _mail(self, path: str, level: float, failed: Callable[[str], object] | None) -> None:
@@ -182,16 +182,14 @@ class AppSounds:
             self._fail(sound, gone["reason"], of_the_file=gone["kind"] == "track_failed")
         elif phase == "ended" or (phase == "paused" and sound.kind == "check"):
             self._end(sound)
-            if sound.kind == "check" and state["not_played"] == "stereo":
-                sound.say(BOTH_AS_ONE)
+            if sound.kind == "check" and state["not_played"] == "width":
+                sound.say(NARROW)
         elif phase == "playing":
             if state["open"]:           # told to play is not yet heard: a device may take long to open
                 sound.late.cancel()
         elif phase == "paused" and not sound.plays:     # the file is open
             sound.plays = True
-            # Two sides that are played as one channel are as loud as the two were; a sound made in one is not.
-            one = state["format"]["channels"] == 1 and state["not_played"] != "stereo"
-            sound.engine.command(_VOLUME, "volume", level=sound.level * (ONE_CHANNEL if one else 1.0))
+            sound.engine.command(_VOLUME, "volume", level=sound.level * (ONE_CHANNEL if state["format"]["channels"] == 1 else 1.0))
             sound.engine.command(_PLAY, "play")
 
     def _late(self, sound: _Sound) -> None:

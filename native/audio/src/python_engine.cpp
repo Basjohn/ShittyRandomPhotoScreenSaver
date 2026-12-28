@@ -342,7 +342,7 @@ PyObject *state(PyObject *self, PyObject *)
             static_cast<unsigned long long>(now.limited), "breaches",
             static_cast<unsigned long long>(now.breaches), "wakes", static_cast<unsigned long long>(now.wakes), "news",
             static_cast<unsigned long long>(now.news), "codec",
-            now.format.rate ? codecName(now.codec) : "", "not_played", notPlayed(now.asOne), "at", static_cast<unsigned long long>(here.track),
+            now.format.rate ? codecName(now.codec) : "", "not_played", notPlayed(now.narrow), "at", static_cast<unsigned long long>(here.track),
             static_cast<long long>(here.frame), "equalizer", "on", flag(now.equalized), "highest", now.highest, "pregain",
             now.pregain, "speakers", "on", flag(now.staged), "there", speakersIn(now.there), "quieter", now.quieter,
             "ring", now.ring.c_str());

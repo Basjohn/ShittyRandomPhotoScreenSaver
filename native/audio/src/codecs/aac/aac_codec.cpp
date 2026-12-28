@@ -2,7 +2,7 @@
 // aac_channel.cpp brings a channel from bits to its spectrum, this file joins pairs and knows which channel belongs to which
 // speaker, filterbank.cpp makes sound of it. In HE-AAC that is the lower half of the sound, at half the rate, and sbr_upper.cpp
 // makes the whole of it. The upper half stands behind each channel or pair, where older players find nothing they know. In its second
-// version HE-AAC tells there, too, how one channel becomes two sides. That is skipped: the one channel is what is heard.
+// version HE-AAC tells there, too, how one channel becomes two sides (sbr_places.cpp).
 //
 // The format has no checksum. Damage is noticed where the bits make no sense any more, where a packet's sound does not end
 // where the packet does, and where it would be far louder than any music is.
@@ -87,9 +87,10 @@ public:
             contents.frames = std::max<int64_t>(contents.frames - span(), 0);
         }
         contents.doubled = span() > kAacFrames;
-        contents.asOne = high_ && second_;
+        contents.narrow = second_;
         contents.late = high_ ? (kSbrDelay + 6 * kSbrBands) * span() / (2 * kAacFrames) : 0;
-        contents.format = { contents.doubled ? 2 * rate_ : rate_, uint32_t(std::popcount(layout_)), layout_, SampleType::F32, 32, false };
+        const uint32_t layout = second_ ? FrontLeft | FrontRight : layout_;
+        contents.format = { contents.doubled ? 2 * rate_ : rate_, uint32_t(std::popcount(layout)), layout, SampleType::F32, 32, false };
         return {};
     }
 
@@ -186,9 +187,9 @@ private:
         if (refusal.failed() && !ends && !leaves)
             return refusal;
         const uint32_t enough = std::min(all, 2u);
-        second_ = channels_.size() == 1 && (second_ || (spatial > 0 && spatial >= enough));
         if (said_ == Said::Nothing && (high == 0 || high < enough))
             high_ = false;
+        second_ = high_ && channels_.size() == 1 && (second_ || (spatial > 0 && spatial >= enough));
         if (!high_)
             uppers_.clear();
         return places_.empty() ? damaged("The beginning of the file is damaged.") : Reason {};
@@ -498,19 +499,23 @@ private:
         }
         if (!opened_)
             return; // the first packets are only looked at
-        const auto count = uint32_t(channels_.size()), frames = uint32_t(span());
+        const auto count = second_ ? 2 : uint32_t(channels_.size()), frames = uint32_t(span());
         float *const to = block.room<float>(parts * frames, count) + size_t(part) * frames * count;
-        double sound[kAacFrames], whole[2 * kAacFrames];
+        double sound[kAacFrames], whole[2][2 * kAacFrames];
         for (size_t place = 0; place < places_.size(); ++place)
             for (uint32_t side = 0; side < (places_[place].kind == Pair ? 2u : 1u); ++side) {
                 const uint32_t c = channelOf(places_[place].speakers[side]);
                 const AacWindows &windows = channels_[c].windows;
                 banks_[c].run(channels_[c].spectrum, windows.blocks, windows.kbd, sound);
-                if (high_)
-                    uppers_[place].run(side, sound, whole);
-                const double *const from = high_ ? whole : sound;
-                for (uint32_t i = 0; i < frames; ++i)
-                    to[size_t(i) * count + c] = float(from[i]);
+                if (second_)
+                    uppers_[place].runPlaced(sound, whole[0], whole[1]);
+                else if (high_)
+                    uppers_[place].run(side, sound, whole[0]);
+                for (uint32_t out = c; out < (second_ ? count : c + 1); ++out) {
+                    const double *const from = high_ ? whole[out - c] : sound;
+                    for (uint32_t i = 0; i < frames; ++i)
+                        to[size_t(i) * count + out] = float(from[i]);
+                }
             }
     }
 
@@ -518,7 +523,7 @@ private:
     enum class Said : uint8_t { Nothing, No, Yes } said_ = Said::Nothing; // by the description: whether there is an upper half
     bool high_ = false;   // there is one
     bool halved_ = false; // and it does not double the rate, because the file says so
-    bool second_ = false; // the file is of the second version: its only channel stands for two sides
+    bool second_ = false; // the file is of the second version: its only channel stands for two sides, and both are played
     Unexpected unexpected_, later_; // an upper half where there was none, and the second version where the first was
     uint32_t rate_ = 0, layout_ = 0; // the rate of the lower half
     AacBands bands_ { 44100 };
