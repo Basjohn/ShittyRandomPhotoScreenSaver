@@ -32,6 +32,7 @@ public:
     ~DeviceOutput() override;
 
     Format likely(const Format &track) override;
+    bool alone() override { return stream_ ? setup_.alone : route_.alone; }
     Reason open(const Format &track, Format &given) override;
     void start() override { } // the render thread starts the device as soon as it has filled it
     void stop() override;

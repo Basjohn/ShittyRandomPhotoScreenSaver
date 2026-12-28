@@ -66,8 +66,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Three of the jobs below run what the commit brings. All of them wait for this one.
+  asked:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMMIT: ${{ inputs.commit }}
+      RUN_TOKEN: ${{ inputs.token }}
+      TARGET: ${{ inputs.target }}
+    steps:
+      - name: Validate inputs
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo 'commit must be a full SHA' >&2; exit 1; }
+          # Whoever copies this repository can bring a commit to GitHub that is found by its number here too. Only one that
+          # lies on a branch of this repository is built. Commits alone are fetched for that.
+          git clone --quiet --bare --filter=tree:0 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$RUNNER_TEMP/branches"
+          [[ -n "$(git -C "$RUNNER_TEMP/branches" for-each-ref --contains "$COMMIT" refs/heads)" ]] \
+            || { echo 'the commit lies on no branch of this repository' >&2; exit 1; }
+          [[ "$RUN_TOKEN" =~ ^[0-9]{8}_[0-9]{6}_[0-9]{6}$ ]] || { echo 'token must be yyyyMMdd_HHmmss_ffffff' >&2; exit 1; }
+          [[ "$TARGET" == audio_module || "$TARGET" == audio_module_linux || "$TARGET" == apple_files ]] || { echo 'unknown target' >&2; exit 1; }
+
   # On the system that would build it, because the compiler comes with GitHub's machine and changes with it.
   find:
+    needs: asked
     if: ${{ inputs.product && inputs.target != 'apple_files' }}
     runs-on: ${{ inputs.target == 'audio_module_linux' && 'ubuntu-22.04' || 'windows-2025' }}
     timeout-minutes: 10
@@ -110,9 +134,9 @@ jobs:
 
   # One job for all, because GitHub ends the others of a matrix, and only of a matrix, when one of them fails.
   parts:
-    needs: find
+    needs: [asked, find]
     if: >-
-      ${{ !cancelled() && inputs.target != 'apple_files' && (needs.find.result == 'skipped'
+      ${{ !cancelled() && needs.asked.result == 'success' && inputs.target != 'apple_files' && (needs.find.result == 'skipped'
       || (needs.find.result == 'success' && needs.find.outputs.run_id == '')) }}
     name: ${{ matrix.part }}
     # Ubuntu 22.04: its glibc 2.35 is the oldest the module supports.
@@ -133,12 +157,6 @@ jobs:
       TARGET: ${{ inputs.target }}
       PART: ${{ matrix.part }}
     steps:
-      - name: Validate inputs
-        run: |
-          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo 'commit must be a full SHA' >&2; exit 1; }
-          [[ "$RUN_TOKEN" =~ ^[0-9]{8}_[0-9]{6}_[0-9]{6}$ ]] || { echo 'token must be yyyyMMdd_HHmmss_ffffff' >&2; exit 1; }
-          [[ "$TARGET" == audio_module || "$TARGET" == audio_module_linux ]] || { echo 'unknown target' >&2; exit 1; }
-
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ inputs.commit }}
@@ -377,6 +395,7 @@ jobs:
   # Files from Apple's own encoders for the second judge, of sounds we compute. Wanted once in a while: what comes out is
   # kept in native/audio/tests/apple. A standard runner, free for a public repository.
   apple_files:
+    needs: asked
     if: inputs.target == 'apple_files'
     runs-on: macos-15-intel # of the newer kind none was free, twice
     timeout-minutes: 15

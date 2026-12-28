@@ -307,7 +307,9 @@ TEST(a_device_used_alone_gets_every_number)
 
 TEST(a_device_that_cannot_be_had_alone_is_never_used_with_others)
 {
-    const Sound song = makeLoud(48000, 2, 16, 2 * kSecond);
+    Sound song = makeLoud(48000, 2, 16, 2 * kSecond);
+    for (int32_t &sample : song.samples)
+        sample /= 2; // within full scale between the samples too: else a shared device gets other numbers
     for (const Answer answer : { Answer::Busy, Answer::Barred, Answer::Unfit }) {
         const Case at("answer " + std::to_string(int(answer)));
         DevicePlayer player(computer());
@@ -331,6 +333,26 @@ TEST(a_device_that_cannot_be_had_alone_is_never_used_with_others)
         CHECK(state.phase == Phase::Playing && !state.output.alone && !state.output.trouble.failed());
         player.clean();
     }
+}
+
+TEST(a_song_whose_sound_is_changed_in_the_moment_it_begins_does_not_begin_twice)
+{
+    // The new treatment is so much work that the device could have had the old beginning long before.
+    const Format wide { 192000, 8, usualLayout(8), SampleType::F32, 32, false };
+    DevicePlayer player(computer());
+    player.unit("a").mix = wide;
+    player.track(makeWav(makeLoud(wide.rate, wide.channels, 16, wide.rate)), 1);
+    player.settle();
+    Wishes wishes;
+    wishes.equalizer.sliders = std::vector<double>(31, 3.0);
+    player.sound(wishes);
+    player.send(Kind::Play);
+    player.run(30);
+    const State state = player.state();
+    CHECK(state.phase == Phase::Playing && state.equalized && !state.segments.empty());
+    for (const Segment &one : state.segments)
+        CHECK_SAME(one.sound, one.frame);
+    player.clean();
 }
 
 TEST(what_a_device_really_takes_is_asked_once)

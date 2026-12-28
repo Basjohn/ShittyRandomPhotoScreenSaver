@@ -1,16 +1,19 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
+#include "true_peak.h"
+
 namespace srpss_audio {
 
-// Keeps every number within full scale: the last stage before the volume. It looks ahead. Where a sample would pass full
-// scale, the sound around it becomes quieter in time, all channels alike, and comes back slowly behind it: nothing is cut
-// off. A sound that stays within full scale goes through bit for bit.
+// Keeps every sample within full scale, and what lies between two of them: the last stage before the volume. It looks ahead.
+// Where the sound would pass full scale, it becomes quieter around that in time, all channels alike, and comes back slowly
+// behind it: nothing is cut off. A sound that stays within full scale goes through bit for bit.
 class Limiter {
 public:
-    static constexpr int64_t kMostFed = 4096; // frames at once
+    static constexpr int64_t kMostFed = TruePeak::kMostFed; // frames at once
 
     Limiter(uint32_t rate, uint32_t channels);
 
@@ -21,12 +24,15 @@ public:
 
     // How many frames behind the one that comes out it must know.
     int64_t ahead() const { return ahead_; }
+    // So many frames before a place must have gone in again before resume() there.
+    int64_t remembers() const { return ahead_ + std::max<int64_t>(late_, 1); }
     void begin(); // nothing came before
     // `count` frames go in, and as many come out in their place: those that lie ahead() before them, at first silence.
-    // `changed` says of each that comes out whether its numbers are other ones now, `after`, if somebody wants to know, of
-    // each that goes in what is remembered behind it.
-    void pass(double *frames, int64_t count, uint8_t *changed, Levels *after);
-    // It has begun once more, and the last ahead() + 1 frames of an earlier time have gone in again. This is what it
+    // `exact`, if there is any such, of each that goes in: its numbers are to come out as they are if no sample is too high.
+    // What lies between two of them is not looked at. `changed` says of each that comes out whether its numbers are other ones
+    // now, `after`, if somebody wants to know, of each that goes in what is remembered behind it.
+    void pass(double *frames, int64_t count, const uint8_t *exact, uint8_t *changed, Levels *after);
+    // It has begun once more, and the last remembers() frames of an earlier time have gone in again. This is what it
     // remembered then: from here on it is as if it had never stopped.
     void resume(const Levels &then);
 
@@ -40,7 +46,7 @@ private:
 
         int64_t next(int64_t level);
     };
-    // The level that a frame may have, by its highest sample.
+    // The level that a frame may have, by the highest value in it and behind it.
     struct Bound {
         int64_t frame = 0, level = 0;
     };
@@ -48,10 +54,16 @@ private:
     int64_t least(int64_t level);
     int64_t levelOf(double highest);
 
-    const uint32_t channels_;
-    const int64_t ahead_;
+    const uint32_t rate_, channels_;
+    TruePeak between_;
+    // Frames by which it learns later how high the sound goes between two samples than how high the samples are. They are a
+    // part of ahead_: it has so much less time to turn down.
+    const int64_t late_, ahead_;
     const double quickShare_, slowShare_, chargeShare_;
     std::vector<double> line_;   // the frames that have not come out yet, and room for those that go in
+    std::vector<double> tops_;   // the highest sample of each of the last late_ frames and of those that go in
+    std::vector<uint8_t> exact_; // and whether it is to come out as it is
+    std::vector<float> gaps_;    // the highest value between each frame of tops_ and the next
     std::vector<Bound> bounds_;  // of the last frames, rising: the first is the least of them all
     size_t first_ = 0, last_ = 0;
     int64_t fed_ = 0;

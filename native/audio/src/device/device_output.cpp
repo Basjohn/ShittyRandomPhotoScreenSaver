@@ -399,7 +399,7 @@ void DeviceOutput::look()
             found.raw = route_.raw && found.effects.empty();
         }
     }
-    found.alone = stream_ ? setup_.alone : route_.alone;
+    found.alone = alone();
     found.raw = stream_ ? setup_.raw : found.raw;
     const bool none = found.devices.empty();
     const Reason why = none ? nowhere() : Reason {};
