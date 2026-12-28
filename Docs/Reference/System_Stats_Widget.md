@@ -165,9 +165,11 @@ and Fill Opacity stand on the Fullscreen page, place and size in Fullscreen Edit
   stops at the same two bounds; a stored scale beyond them stays stored until a resize changes what is seen. A box lower
   than all the rows holds the first ones whole and lets the others go from the end, one glide each, as the card does;
   what height is left over the rows share, so they fill the box (operator, 27 Dec).
-- **Place.** The sections, not their text, stand on the margin: with the text on it they crowd the display's side.
-  It stands in its corner, level with its siblings. The 3D control hint, seen there once a mode for a few seconds, steps
-  in beside it; the other overlays keep below the hint where System Stats does not stand (`topRightReserve`).
+- **Place.** The sections, not their text, stand on the margin: with the text on it they crowd the display's side. It
+  stands in its corner, level with its siblings ([three in one
+  corner](../Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md#g-overlays)). The 3D control
+  hint, seen there once a mode for a few seconds, steps in beside it; the other overlays keep below the hint where
+  System Stats does not stand (`topRightReserve`).
 - **Edit** has a part for it only while it is shown.
 
 ## 10. Icon

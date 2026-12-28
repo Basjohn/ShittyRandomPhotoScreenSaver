@@ -30,9 +30,9 @@ from functools import partial
 from typing import Any, Optional, Protocol, runtime_checkable
 from weakref import ref
 
-from core.feeds.config import FEED_WIDGET_IDS, feed_widget_config
+from core.feeds.config import FEED_WIDGET_IDS
 from core.logging.logger import get_logger
-from core.settings.capability_activation import is_widget_switched_on
+from core.settings.capability_activation import is_widget_shown
 from core.settings.default_contract import require_canonical_default
 from rendering.widget_descriptors import widget_route_admits_screen
 from rendering.widget_runtime_services import get_runtime_service_ids_for_presentation
@@ -690,7 +690,7 @@ class FamilyAdapter:
         return {}
 
     def enabled_instance_ids(self, widgets_config: Mapping[str, object]) -> tuple[str, ...]:
-        return tuple(widget_id for widget_id in self.INSTANCE_IDS if is_widget_switched_on(widgets_config, widget_id))
+        return tuple(widget_id for widget_id in self.INSTANCE_IDS if is_widget_shown(widgets_config, widget_id))
 
     def presentation_component(self, widget_id: str) -> str | None:
         return self.component if widget_id in self.INSTANCE_IDS else None
@@ -882,16 +882,6 @@ class FeedFamilyAdapter(_LinkFamilyAdapter):
         )
 
         return FeedPresentationConfig, FeedPresentationStyle, FeedPresentationModel, RetainedFeedPresentation
-
-    def enabled_instance_ids(self, widgets_config: Mapping[str, object]) -> tuple[str, ...]:
-        """An enabled card without an address or a publisher would be a dead card: it is not shown and starts nothing."""
-        admitted: list[str] = []
-        for widget_id in FEED_WIDGET_IDS:
-            values = widgets_config.get(widget_id, {})
-            config = feed_widget_config(widget_id, values if isinstance(values, Mapping) else {})
-            if config.enabled and config.configured:
-                admitted.append(widget_id)
-        return tuple(admitted)
 
 
 class GmailFamilyAdapter(FamilyAdapter):

@@ -1,6 +1,6 @@
 """Every catalogued widget has a real display name, never its raw persistence key."""
 
-from core.feeds.news import NEWS_WIDGET_IDS
+from core.feeds.config import NEWS_WIDGET_IDS
 from core.settings.widget_family_catalog import (
     _MEMBER_LABELS,
     get_widget_family_catalog,

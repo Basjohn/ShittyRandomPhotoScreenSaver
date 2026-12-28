@@ -555,14 +555,20 @@ class FullscreenOverlayEdit:
         """
 
         slot = snapshot["slots"][overlay]
-        offset_x, offset_y = offsets_for_position(stage_position, slot["anchored"],
-                                                  (snapshot["safe_width"], snapshot["safe_height"]))
-        item.current_size_payload = {**item.current_size_payload, "offset_x": offset_x, "offset_y": offset_y}
-        self._project_value(self.draft_value())
-        drawn = self._geometry()
-        if drawn is None:
-            return
-        slot = drawn["slots"][overlay]
+        # An overlay that stood beside its corner's full column counts from the column once it is moved away: placed
+        # again from there it lies exactly where the pointer has it.
+        for _ in range(2):
+            anchored = slot["anchored"]
+            offset_x, offset_y = offsets_for_position(stage_position, anchored,
+                                                      (snapshot["safe_width"], snapshot["safe_height"]))
+            item.current_size_payload = {**item.current_size_payload, "offset_x": offset_x, "offset_y": offset_y}
+            self._project_value(self.draft_value())
+            drawn = self._geometry()
+            if drawn is None:
+                return
+            slot = drawn["slots"][overlay]
+            if slot["anchored"] == anchored:
+                break
         effective = offsets_for_position(slot["pos"], slot["anchored"], (drawn["safe_width"], drawn["safe_height"]))
         payload = item.current_size_payload
         if (payload.get("offset_x"), payload.get("offset_y")) != effective:

@@ -3,7 +3,6 @@ from __future__ import annotations
 from core.settings.widget_settings import SYSTEM_STATS
 from core.settings.defaults_snapshot_builder import build_defaults_snapshot
 
-import json
 from pathlib import Path
 
 import pytest

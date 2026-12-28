@@ -16,11 +16,11 @@ from functools import partial
 from typing import Any, List, Tuple
 
 from core.logging.logger import get_logger
-from core.settings.capability_activation import is_widget_family_effective, is_widget_switched_on
+from core.settings.capability_activation import is_widget_family_effective, is_widget_shown
 from core.settings.controls import finite_number
 from core.settings.widget_capacity_policy import clamp_list_capacity
 from core.settings.widget_family_catalog import get_family_id_for_widget, get_widget_member_label
-from core.settings.widget_settings import WIDGET_SETTINGS
+from core.settings.widget_settings import NEWS_FEEDS, OWN_FEEDS, WIDGET_SETTINGS
 from widgets.spotify_visualizer.render_state import (
     CANONICAL_VISUALIZER_BASELINE_ASPECT_RATIO,
 )
@@ -493,7 +493,7 @@ def build_widget_estimates(
 ) -> List[WidgetEstimate]:
     """Build enabled-widget estimates from current state over canonical defaults."""
     estimates: List[WidgetEstimate] = []
-    on = partial(is_widget_switched_on, settings)
+    on = partial(is_widget_shown, settings)
 
     # Clocks 2 and 3 look like the first one and are laid out by Edit together with it; where they stand is their own.
     clock = _resolved_widget_section(settings, defaults, "clock")
@@ -634,16 +634,11 @@ def build_widget_estimates(
             )
         )
 
-    # A Feed card presents only when enabled and configured (an address for a
-    # CUSTOM slot, a publisher for a NEWS card); its authored size is its box.
-    from core.feeds.config import FEED_WIDGET_IDS, feed_widget_config
-
-    for section in FEED_WIDGET_IDS:
+    for section in (card.widget_id for card in (*OWN_FEEDS, *NEWS_FEEDS)):
+        if not on(section):
+            continue
         card = _resolved_widget_section(settings, defaults, section)
         if str(card["position"]).strip().lower() == "custom":
-            continue
-        feed = feed_widget_config(section, card)
-        if not (feed.enabled and feed.configured):
             continue
         w, h = estimate_steam_card_size(
             int(card["font_size"]),

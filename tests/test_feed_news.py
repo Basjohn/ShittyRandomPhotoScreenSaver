@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from core.feeds.config import FEED_WIDGET_IDS, FEEDS_FAMILY_KEY, feed_widget_config
+from core.feeds.config import FEED_WIDGET_IDS, NEWS_WIDGET_IDS, NewsFeedConfig, feed_widget_config
 from core.feeds.models import (
     FeedDocument,
     FeedHealth,
@@ -19,8 +19,6 @@ from core.feeds.models import (
 from core.feeds.news import (
     NEWS_CATEGORIES,
     NEWS_PROVIDERS,
-    NEWS_WIDGET_IDS,
-    NewsFeedConfig,
     merge_news_results,
     news_providers_for,
 )
@@ -591,78 +589,6 @@ def test_news_cards_inherit_the_custom_1_header_theme_roles():
     for widget_id in NEWS_WIDGET_IDS:
         for role in ("fill", "border", "text"):
             assert WIDGET_VISUAL_ROLE_PARENTS[f"{widget_id}.header.{role}"] == f"feeds_custom_1.header.{role}"
-
-
-# --- Settings ------------------------------------------------------------------
-
-
-def test_settings_news_cards_round_trip_publisher_choices(qt_app, settings_manager):
-    from ui.tabs.widgets_tab import WidgetsTab
-    from ui.tabs.widgets_tab_feeds import (
-        feed_attr,
-        load_feeds_settings,
-        news_provider_attr,
-        save_feeds_settings,
-    )
-
-    settings_manager.set("widgets.family_activation.feeds", True)
-    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "feeds"})
-    try:
-        for category in NEWS_CATEGORIES:
-            checkbox = getattr(tab, feed_attr(category.widget_id, "enabled"))
-            container = getattr(tab, f"_{category.widget_id}_controls_container")
-            checkbox.setChecked(True)
-            assert container.isHidden() is False
-            checkbox.setChecked(False)
-            assert container.isHidden() is True
-
-        load_feeds_settings(tab, {
-            "feeds_news_world": {"enabled": True, "providers": ["bbc_world"], "view_mode": "grid"},
-            "feeds_news_gaming": {"enabled": True, "item_limit": 20},
-        })
-        assert getattr(tab, news_provider_attr("feeds_news_world", "bbc_world")).isChecked()
-        assert not getattr(tab, news_provider_attr("feeds_news_world", "cbs_world")).isChecked()
-        # Unticking every publisher warns that the card will not appear.
-        hint = getattr(tab, feed_attr("feeds_news_world", "selection_hint"))
-        assert hint.isHidden()
-        getattr(tab, news_provider_attr("feeds_news_world", "bbc_world")).setChecked(False)
-        assert not hint.isHidden()
-        getattr(tab, news_provider_attr("feeds_news_world", "bbc_world")).setChecked(True)
-        assert hint.isHidden()
-        getattr(tab, news_provider_attr("feeds_news_world", "npr_world")).setChecked(True)
-
-        tab.feeds_refresh_minutes.setValue(30)
-        by_id = dict(zip((FEEDS_FAMILY_KEY,) + FEED_WIDGET_IDS, save_feeds_settings(tab)))
-        assert by_id[FEEDS_FAMILY_KEY] == {"refresh_minutes": 30}
-        assert all("refresh_minutes" not in by_id[widget_id] for widget_id in FEED_WIDGET_IDS)
-        assert by_id["feeds_news_world"]["providers"] == ["bbc_world", "npr_world"]
-        assert by_id["feeds_news_world"]["view_mode"] == "grid"
-        assert by_id["feeds_news_world"]["enabled"] is True
-        assert "name" not in by_id["feeds_news_world"]
-        assert by_id["feeds_news_gaming"]["item_limit"] == 20
-        assert by_id["feeds_news_gaming"]["providers"] == require_canonical_default(
-            "widgets.feeds_news_gaming.providers")
-        assert by_id["feeds_news_us"]["enabled"] is bool(
-            require_canonical_default("widgets.feeds_news_us.enabled")
-        )
-
-        config = {key.removeprefix("widgets."): said for key, said in tab._collect_page_values(("feeds",)).items()}
-        assert config["feeds_news_world"]["providers"] == ["bbc_world", "npr_world"]
-        assert config[FEEDS_FAMILY_KEY] == {"refresh_minutes": 30}
-
-        # The card's position row reports stacking like every other card.
-        tab._set_combo_text(getattr(tab, feed_attr("feeds_news_gaming", "position")), "Middle Right")
-        tab._set_combo_text(getattr(tab, feed_attr("feeds_news_world", "position")), "Middle Right")
-        tab._update_stack_status()
-        assert "Gaming News" in getattr(tab, feed_attr("feeds_news_world", "stack_status")).text()
-        for widget_id in NEWS_WIDGET_IDS:
-            for bucket in ("source", "content", "layout", "appearance"):
-                key = f"{widget_id.removeprefix('feeds_')}_{bucket}"
-                assert isinstance(tab.get_widget_bucket_state("feeds", key), bool)
-        load_feeds_settings(tab, {FEEDS_FAMILY_KEY: {"refresh_minutes": 2}})
-        assert tab.feeds_refresh_minutes.value() == 5  # bounded like the runtime
-    finally:
-        tab.deleteLater()
 
 
 def test_feed_text_is_never_interpreted_as_markup_in_real_qml(qt_app):

@@ -12,8 +12,10 @@ nothing. A configured name such as `Nyaa` is presentation only and never becomes
 runtime registry identity. NEWS follows the same rule: category and provider IDs are independent of the current endpoint
 URL. This document describes behavior and exceptions; it is not a second hand-maintained membership list.
 
-`core.settings.default_settings.DEFAULT_SETTINGS` remains the product-default authority. `CustomFeedConfig` repairs
-missing/malformed headless values from that canonical root rather than embedding a parallel authored-default table.
+`core.settings.default_settings.DEFAULT_SETTINGS` remains the product-default authority. Every setting of a card and the
+family's refresh interval are declared once, in `FEEDS` (`core/settings/widget_settings.py`): the page, the configs
+(`core/feeds/config.py`) and the card read them there. An address is stored as the user typed it and completed where it
+is read.
 User-authored CUSTOM `feed_url` and `name` are preserved by global Reset; ordinary display/theme tuning remains
 resettable.
 
