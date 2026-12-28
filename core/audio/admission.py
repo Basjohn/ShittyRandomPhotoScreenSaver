@@ -28,7 +28,7 @@ def refusal(*, compiled: bool, desktop: str, wish: bool | None) -> str | None:
     if is_our_hidden_desktop(desktop):
         return f"this runs on {desktop}, a desktop of our own that nobody sees"
     if not compiled and not wish:
-        return f"a run from source has them with {APP_SOUNDS_FLAG}=on only"
+        return f"from source they need {APP_SOUNDS_FLAG}=on when the app is started"
     return None
 
 

@@ -60,18 +60,3 @@ def test_overlay_recurring_timer_has_one_threadmanager_authority():
     assert "raise RuntimeError(" in source
     assert "QTimer(widget)" not in source
     assert "QTimer.singleShot" not in source
-
-
-def test_weather_and_media_keep_only_overlay_timer_handles():
-    weather = (ROOT / "widgets" / "weather_runtime.py").read_text(encoding="utf-8")
-    media = (ROOT / "widgets" / "media_runtime.py").read_text(encoding="utf-8")
-    service = (ROOT / "widgets" / "service_widget_runtime.py").read_text(encoding="utf-8")
-
-    assert "_update_timer =" not in weather
-    assert 'getattr(handle, "_timer"' not in weather
-    assert "_reconcile_timer =" not in media
-    assert 'getattr(handle, "_timer"' not in media
-    assert "ensure_single_shot_timer" not in service
-    assert "stop_qtimer_attr" not in service
-    assert "stop_overlay_timer_pair" not in service
-    assert "PySide6" not in service

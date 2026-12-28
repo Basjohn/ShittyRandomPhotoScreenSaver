@@ -1,73 +1,66 @@
-"""Static guard for release-time Settings slider persistence."""
+"""A settings slider that is dragged and let go is saved: once, with its last value, and not before (its page's label
+follows the drag meanwhile). Real sliders on real pages, under a real mouse."""
+from __future__ import annotations
 
-import re
-from pathlib import Path
+from importlib import import_module
 
+import pytest
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QStyle, QStyleOptionSlider
 
-ROOT = Path(__file__).resolve().parents[1]
+from ui.tabs.shared_styles import NoWheelSlider
 
-
-def _source(rel: str) -> str:
-    return (ROOT / rel).read_text(encoding="utf-8")
-
-
-def _function_block(source: str, name: str, next_name: str) -> str:
-    start = source.index(f"    def {name}")
-    end = source.index(f"    def {next_name}", start)
-    return source[start:end]
-
-
-def test_shared_slider_exposes_event_driven_release_commit_without_timer() -> None:
-    source = _source("ui/tabs/shared_styles.py")
-    block = source[source.index("class NoWheelSlider"):]
-    block = re.split(r"\n(?=\S)", block, maxsplit=1)[0]                  # up to the next line at the margin
-    assert "valueCommitted = Signal(int)" in block
-    assert "sliderPressed.connect(self._begin_commit_drag)" in block
-    assert "sliderReleased.connect(self._finish_commit_drag)" in block
-    assert "self.valueChanged.connect(self._observe_commit_value)" in block
-    assert "self.valueCommitted.emit" in block
-    assert "Timer" not in block
-    assert "single_shot" not in block
+LEFT = Qt.MouseButton.LeftButton
+PAGES = {"accessibility_tab": "AccessibilityTab", "display_tab": "DisplayTab", "sources_tab": "SourcesTab",
+         "transitions_tab": "TransitionsTab"}
 
 
-def test_accessibility_sliders_keep_live_labels_but_save_only_on_commit() -> None:
-    source = _source("ui/tabs/accessibility_tab.py")
-    assert "dimming_opacity_slider.valueChanged.connect(self._on_dimming_opacity_changed)" in source
-    assert "dimming_opacity_slider.valueCommitted.connect(self._commit_dimming_opacity)" in source
-    assert "pixel_shift_rate_slider.valueChanged.connect(self._on_pixel_shift_rate_changed)" in source
-    assert "pixel_shift_rate_slider.valueCommitted.connect(self._commit_pixel_shift_rate)" in source
-    dimming = _function_block(source, "_on_dimming_opacity_changed", "_commit_dimming_opacity")
-    shift = _function_block(source, "_on_pixel_shift_rate_changed", "_commit_pixel_shift_rate")
-    assert "_settings.set" not in dimming
-    assert "_settings.set" not in shift
-    assert '"accessibility.dimming.opacity"' in _function_block(source, "_commit_dimming_opacity", "_on_pixel_shift_enabled_changed")
-    assert '"accessibility.pixel_shift.rate"' in _function_block(source, "_commit_pixel_shift_rate", "_update_dimming_controls_state")
+@pytest.fixture
+def page(qapp, settings_manager):
+    made = []
+
+    def build(module: str):
+        widget = getattr(import_module(f"ui.tabs.{module}"), PAGES[module])(settings_manager)
+        widget.resize(900, 900)
+        widget.ensurePolished()
+        made.append(widget)
+        return widget
+
+    yield build
+    for widget in made:
+        widget.deleteLater()
 
 
-def test_other_immediate_settings_sliders_use_commit_boundary() -> None:
-    display = _source("ui/tabs/display_tab.py")
-    assert "widget_glow_intensity_slider.valueCommitted.connect(self._save_settings)" in display
-    assert "widget_glow_distance_slider.valueCommitted.connect(self._save_settings)" in display
-    assert "widget_glow_intensity_slider.valueChanged.connect(self._save_settings)" not in display
-    assert "widget_glow_distance_slider.valueChanged.connect(self._save_settings)" not in display
+def _sliders(widget) -> dict[str, NoWheelSlider]:
+    return {name: control for name, control in vars(widget).items() if isinstance(control, NoWheelSlider)}
 
-    sources = _source("ui/tabs/sources_tab.py")
-    assert "ratio_slider.valueCommitted.connect(self._save_ratio)" in sources
-    ratio = _function_block(sources, "_on_ratio_slider_changed", "_save_ratio")
-    assert "_save_ratio(" not in ratio
 
-    transitions = _source("ui/tabs/transitions_tab.py")
-    slider_names = (
-        "duration_slider",
-        "blinds_feather_slider",
-        "burn_jaggedness_slider",
-        "burn_glow_intensity_slider",
-        "burn_char_width_slider",
-        "burn_smoke_density_slider",
-        "burn_ash_density_slider",
-    )
-    for name in slider_names:
-        assert f"{name}.valueCommitted.connect(self._save_settings)" in transitions
-        assert f"{name}.valueChanged.connect(self._save_settings)" not in transitions
-    duration = transitions[transitions.index("    def _on_duration_changed"):]
-    assert "_save_settings()" not in duration
+def _handle(slider) -> QPoint:
+    option = QStyleOptionSlider()
+    slider.initStyleOption(option)
+    return slider.style().subControlRect(QStyle.ComplexControl.CC_Slider, option,
+                                         QStyle.SubControl.SC_SliderHandle, slider).center()
+
+
+@pytest.mark.parametrize("module", PAGES)
+def test_a_dragged_slider_is_saved_once_when_let_go_and_with_its_last_value(page, settings_manager, module):
+    widget, last = page(module), {}
+    saves = []
+    settings_manager.settings_changed.connect(lambda key, _value: saves.append(key))
+    for name, slider in _sliders(widget).items():
+        slider.setEnabled(True)                                  # a row its own switch holds back has the same slider
+        slider.resize(400, 30)
+        start, grip = slider.value(), _handle(slider)
+        way = 1 if start < (slider.minimum() + slider.maximum()) / 2 else -1
+        QTest.mousePress(slider, LEFT, pos=grip)
+        saves.clear()                                            # a press that itself moves the handle saves there too
+        for step in (40, 90, 140):
+            QTest.mouseMove(slider, grip + QPoint(way * step, 0))
+        assert slider.value() != start and saves == [], f"{name} is not saved while it is dragged"
+        QTest.mouseRelease(slider, LEFT, pos=grip + QPoint(way * 140, 0))
+        assert saves and len(saves) == len(set(saves)), f"{name} is saved once: {saves}"
+        saves.clear()
+        last[name] = slider.value()
+    assert last
+    assert {name: slider.value() for name, slider in _sliders(page(module)).items()} == last

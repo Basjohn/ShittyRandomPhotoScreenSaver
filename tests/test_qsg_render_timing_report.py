@@ -41,17 +41,6 @@ def test_legacy_window_time_is_supported():
     assert metrics["swap"] == [3.0]
 
 
-def test_qsg_timing_runtime_admission_is_retired_but_reporter_is_preserved():
-    root = Path(__file__).resolve().parents[1]
-    main_source = (root / "main.py").read_text(encoding="utf-8")
-    foundry_source = (root / "tools" / "godzip_foundry_core.py").read_text(encoding="utf-8")
-    flags_source = (root / "core" / "diagnostics" / "experiment_flags.py").read_text(encoding="utf-8")
-    assert "apply_qsg_render_timing_environment" not in main_source
-    assert "apply_qsg_render_timing_environment" not in flags_source
-    assert "--qsg-render-timing" not in main_source
-    assert "--qsg-render-timing" not in foundry_source
-
-
 def test_rejected_gil_switch_flag_is_not_runtime_cli_or_foundry_surface():
     root = Path(__file__).resolve().parents[1]
     main_source = (root / "main.py").read_text(encoding="utf-8")

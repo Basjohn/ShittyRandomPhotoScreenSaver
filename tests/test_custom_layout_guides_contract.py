@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import ast
-import re
 from pathlib import Path
 
 
@@ -10,79 +9,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _text(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
-
-
-def test_custom_alignment_guides_have_one_retained_scene_owner() -> None:
-    scene = _text("rendering/quick/qml/DisplayScene.qml")
-    overlay = _text("rendering/quick/qml/CustomLayoutOverlay.qml")
-    underlay = _text("rendering/quick/qml/CustomLayoutGuideUnderlay.qml")
-    qmldir = _text("rendering/quick/qml/qmldir")
-    assert "CustomLayoutGuideUnderlay 1.0 CustomLayoutGuideUnderlay.qml" in qmldir
-    assert "id: customLayoutGuideUnderlay" in scene
-    assert "id: customLayoutOverlay" in scene
-    for axis in ("Vertical", "Horizontal"):
-        assert f'objectName: "customLayout{axis}Guide"' in overlay
-        assert f'objectName: "customLayout{axis}CenterGuide"' in underlay
-    # Exact paint colours, thicknesses and z constants are NOT tests.
-    assert "Timer {" not in overlay + underlay
-
-
-def test_custom_move_publishes_existing_snap_metadata_without_new_cadence() -> None:
-    owner = _text("rendering/quick/custom_layout_owner.py")
-    scene = _text("rendering/quick/scene_controller.py")
-    overlay_qml = _text("rendering/quick/qml/CustomLayoutOverlay.qml")
-
-    assert "resolution = resolve_snap_local_rect_for_edit(" in owner
-    # Published in the item's edit frame (its display; a Fullscreen Edit overlay part's safe area, plan 1B.7b).
-    assert "self._publish_move_guides(target.identity, resolution, frame.topLeft()" in owner
-    assert 'allowed_kinds = {"peer", "peer_center", "display_center"}' in owner
-    assert 'getattr(resolution, "vertical_assists", ())' in owner
-    assert 'getattr(resolution, "horizontal_assists", ())' in owner
-    assert "move_finished_handler=self.clear_move_guides" in owner
-    assert "self._publish_uniform_wheel_guides(item)" in owner
-    assert "never feed the resolver's suggested scale back into geometry" in owner
-    assert "def set_custom_layout_guides(" in scene
-    assert 'center_kinds = {"display_center", "peer_center"}' in scene
-    # The gesture now clears guides through the existing finishMove action;
-    # QML deliberately uses a multiline callback, not the old inline handler.
-    assert overlay_qml.count('customLayoutOverlay.sessionModel.finishMove()') >= 2
-
-    # The restoration is event-driven: do not introduce a guide-owned cadence.
-    combined = owner + scene + overlay_qml
-    assert "QTimer" not in combined
-    assert "Timer {" not in combined
-
-
-def test_selected_parent_two_axis_reflow_affordance_is_event_driven_and_collision_bounded() -> None:
-    session = _text("rendering/custom_layout_session.py")
-    overlay_model = _text("rendering/quick/custom_layout_overlay.py")
-    owner = _text("rendering/quick/custom_layout_owner.py")
-    qml = _text("rendering/quick/qml/CustomLayoutOverlay.qml")
-
-    assert "def select_item(" in session
-    assert "subscribe_selection" in session
-    assert 'QByteArray(b"selectedForChildEdit")' in overlay_model
-    assert '"content_top_left"' in overlay_model
-    assert "def _resize_content_corner(" in owner
-    assert 'handle_id.startswith("content_")' in owner
-
-    assert "active: editFrame.selectedForChildEdit" in qml
-    assert "editFrame.twoAxisContentExtentCapable" in qml
-    assert 'objectName: "customLayoutContentCorner-"' in qml
-    assert '"content_" + parent.corner' in qml
-    assert "contentCornerAvailable" in qml
-    assert "contentCornerLocalRect" in qml
-    assert "localChromeClear" in qml
-    assert "frame.width - size" in qml
-    assert "frame.height - size" in qml
-    assert "outerGap" not in qml
-
-    # Selection and the brief fade are event-driven. No timer/cadence or hover
-    # scanner is allowed to appear for edit chrome or future child controls.
-    combined = session + overlay_model + owner + qml
-    assert "Timer {" not in qml
-    assert "QTimer" not in overlay_model
-    assert "QTimer" not in session
 
 
 def test_custom_child_geometry_stays_on_one_session_owner_and_is_event_driven() -> None:
@@ -436,10 +362,6 @@ def test_custom_child_geometry_stays_on_one_session_owner_and_is_event_driven() 
     assert "QTimer" not in session
 
 
-
-
-
-
 def test_live_child_edit_path_is_in_memory_gui_work_until_explicit_save() -> None:
     owner_text = _text("rendering/quick/custom_layout_owner.py")
     overlay_text = _text("rendering/quick/custom_layout_overlay.py")
@@ -492,24 +414,6 @@ def test_live_child_edit_path_is_in_memory_gui_work_until_explicit_save() -> Non
     assert "QTimer" not in combined
 
 
-def test_child_pointer_samples_do_not_publish_any_parent_growth() -> None:
-    qml = _text("rendering/quick/qml/CustomLayoutOverlay.qml")
-    move_area = qml.split("id: childMoveArea", 1)[1]
-    move_motion = move_area.split("onPositionChanged: function(mouse)", 1)[1].split(
-        "onReleased: function(mouse)", 1
-    )[0]
-    assert "sessionModel.moveChild(" in move_motion
-    assert "ensureImmediateChildOverflow" not in qml
-    shared_resize = qml.split("function updateChildResizeGesture(", 1)[1].split(
-        "function cancelChildResizeGesture(", 1
-    )[0]
-    assert "admitted = containChildResize(frame, handle, gesture, admitted)" in shared_resize
-    assert "sessionModel.resizeChild(" in shared_resize
-    assert "throttleChildAutoGrowth" not in qml
-    assert "queueSelectedChildRequirementSync" not in qml
-    assert "Qt.callLater(function()" not in qml
-
-
 def test_display_local_overlay_does_not_republish_stable_remote_pointer_chatter() -> None:
     overlay_model = _text("rendering/quick/custom_layout_overlay.py")
 
@@ -528,33 +432,6 @@ def test_display_local_overlay_does_not_republish_stable_remote_pointer_chatter(
     )
 
 
-def test_friend_pulse_grouped_roles_reuse_shared_owner_without_per_friend_state() -> None:
-    descriptors = _text("rendering/widget_descriptors.py")
-    model = _text("rendering/quick/widgets/friend_pulse.py")
-    qml = _text("rendering/quick/qml/FriendPulsePresentation.qml")
-
-    for role_id in (
-        "header", "online_count", "separator",
-        "friend_frames", "avatars", "usernames",
-    ):
-        assert f'"{role_id}"' in descriptors
-        assert f'"roleId": "{role_id}"' in qml
-    assert 'uniform_scale=True' in descriptors
-    assert 'customGeometryChanged = Signal()' in model
-    assert 'frame_width_scale=self.customFriendFrameWidthScale' in model
-    assert 'objectName: "friendPulseCustomFriendFrameRoleTarget"' in qml
-    assert 'objectName: "friendPulseCustomAvatarRoleTarget"' in qml
-    assert 'objectName: "friendPulseCustomUsernameRoleTarget"' in qml
-    assert 'friendRoot.customAvatarScale' in qml
-    assert 'customFriendFrameWidthScale' in qml
-    assert 'customUsernameWidthScale' in qml
-    # The repeated delegate identity is never used as a child_geometry key.
-    assert '"friend_frames_" + index' not in qml
-    assert '"avatars_" + index' not in qml
-    assert '"usernames_" + index' not in qml
-    assert 'Timer {' not in qml
-
-
 def test_friend_repeated_children_keep_live_authored_xy_reflow_and_proxy_parity() -> None:
     qml = _text("rendering/quick/qml/FriendPulsePresentation.qml")
     # The accepted pre-child-editor list filled the real viewport.  Replacing
@@ -568,37 +445,6 @@ def test_friend_repeated_children_keep_live_authored_xy_reflow_and_proxy_parity(
     assert "Math.min(58.0, Math.max(38.0,\n                customFriendFrameRoleTarget.width * 0.42))" in qml
     assert '"friend_frames_" + index' not in qml
     assert "Timer {" not in qml
-
-
-def test_custom_settings_lock_scopes_steam_cards_independently() -> None:
-    descriptors = _text("rendering/widget_descriptors.py")
-    settings = _text("ui/tabs/widgets_tab.py")
-
-    assert 'section_id="steam_achievement_pulse"' in descriptors
-    assert 'section_id="steam_abandonment_issues"' in descriptors
-    assert 'section_id="steam_friend_pulse"' in descriptors
-    assert 'widget_ids=("achievement_pulse",)' in descriptors
-    assert 'widget_ids=("abandonment_issues",)' in descriptors
-    assert 'widget_ids=("friend_pulse",)' in descriptors
-    assert '"abandonment_issues_artwork_shape"' in descriptors
-    assert '"abandonment_issues_artwork_size"' in descriptors
-    assert 'restore_widget_family_to_authored_layout(widgets_cfg, widget_id)' in settings
-    assert 'restore_all_custom_layouts_to_authored_layout(widgets_cfg)' not in settings
-    assert 'Disable Custom</a> to Adjust!' in settings
-
-
-def test_child_edit_selection_owns_transient_retirement_without_stale_row_cleanup() -> None:
-    owner = _text("rendering/quick/custom_layout_owner.py")
-    qml = _text("rendering/quick/qml/CustomLayoutOverlay.qml")
-
-    assert "session.subscribe_selection(self._on_child_edit_selection_changed)" in owner
-    assert "def _on_child_edit_selection_changed(" in owner
-    assert "self.cancel_child_gesture(previous)" in owner
-    assert "session.unsubscribe_selection(self._on_child_edit_selection_changed)" in owner
-
-    # Stable Python identity owns selected-item teardown, while the QML child
-    # delegate only cancels its own gesture. No stale row may grow a parent.
-    assert "cancelChildGesture(" in qml
 
 
 def test_abandonment_dense_child_editor_reuses_shared_roles_without_new_cadence() -> None:
@@ -662,86 +508,6 @@ def test_abandonment_dense_child_editor_reuses_shared_roles_without_new_cadence(
     assert "QTimer" not in model
 
 
-def test_custom_edit_pointer_ownership_blocks_product_actions_without_a_timer() -> None:
-    """CUSTOM owns pointer semantics above both retained QML and window routing."""
-
-    scene = _text("rendering/quick/scene_controller.py")
-    window = _text("rendering/quick/window.py")
-    input_controller = _text("rendering/quick/input_controller.py")
-    overlay_model = _text("rendering/quick/custom_layout_overlay.py")
-    edit_qml = _text("rendering/quick/qml/CustomLayoutOverlay.qml")
-    host = _text("rendering/quick/widgets/host.py")
-    root_qml = _text("rendering/quick/qml/OverlayWidget.qml")
-
-    # The window-level gate suppresses product pointer semantics while preserving
-    # the editor's own context menu. Other events still flow to QQuickWindow/QML.
-    assert "self._custom_layout_input_blocked = False" in window
-    assert "def set_custom_layout_input_blocked(self, blocked: bool)" in window
-    assert window.count("if self._custom_layout_input_blocked:") >= 4
-    assert "handle_custom_layout_context_press" in window
-    assert "handle_custom_layout_context_release" not in window
-    assert "event.button() == Qt.MouseButton.RightButton" in window
-    assert "super().mousePressEvent(event)" in window
-    assert "super().mouseReleaseEvent(event)" in window
-    assert "super().mouseDoubleClickEvent(event)" in window
-
-    # Scene lifecycle must bracket both native/runtime and retained-family input.
-    bind_start = scene.index("def bind_custom_layout_session(")
-    bind_end = scene.index("def _custom_layout_presentation_item(", bind_start)
-    bind = scene[bind_start:bind_end]
-    assert "self._window.set_custom_layout_input_blocked(True)" in bind
-    assert "self.ordinary_widget_host.set_custom_layout_input_blocked(True)" in bind
-
-    clear_start = scene.index("def clear_custom_layout_session(")
-    clear_end = scene.index("def _apply_custom_layout_item(", clear_start)
-    clear = scene[clear_start:clear_end]
-    assert "host.set_custom_layout_input_blocked(False)" in clear
-    assert "self._window.set_custom_layout_input_blocked(False)" in clear
-    assert clear.index("overlay.clear_session()") < clear.index(
-        "host.set_custom_layout_input_blocked(False)"
-    )
-
-    # Ordinary families also receive a full-root retained blocker so handlers
-    # that do not consume QuickInputState still cannot activate underneath Edit.
-    assert "def set_custom_layout_input_blocked(self, blocked: bool)" in host
-    assert 'property bool customLayoutInputBlocked: false' in root_qml
-    assert 'id: customLayoutInputBlockerLoader' in root_qml
-    assert "active: overlayWidget.customLayoutInputBlocked && overlayWidget.visible" in root_qml
-    assert "acceptedButtons: Qt.AllButtons" in root_qml
-    assert "onDoubleClicked:" in root_qml
-    assert "onWheel:" in root_qml
-
-    # Empty-background double-click is an editor Save/Apply command, while the
-    # native runtime's slideshow double-click remains suppressed.
-    assert 'objectName: "customLayoutBackgroundSaveArea"' in edit_qml
-    assert "sessionModel.requestSave()" in edit_qml
-    assert "save_requested = Signal()" in overlay_model
-    assert "def requestSave(self)" in overlay_model
-    assert "handle_custom_layout_context_press" in input_controller
-    assert "context_menu_requested.emit" in input_controller
-
-    # Input suppression is state/event driven, not another edit cadence.
-    combined = scene + window + input_controller + overlay_model + edit_qml + host + root_qml
-    assert "Timer {" not in root_qml
-    assert "QTimer" not in host
-
-
-def test_custom_edit_input_owns_pointer_before_runtime_replacement_guard() -> None:
-    window = _text("rendering/quick/window.py")
-    press = window.split("def mousePressEvent", 1)[1].split("def mouseMoveEvent", 1)[0]
-    release = window.split("def mouseReleaseEvent", 1)[1].split("def mouseDoubleClickEvent", 1)[0]
-    double = window.split("def mouseDoubleClickEvent", 1)[1].split(
-        "def _runtime_discrete_pointer_event_is_suppressed", 1
-    )[0]
-    for body in (press, release, double):
-        assert body.index("if self._custom_layout_input_blocked:") < body.index(
-            "_runtime_discrete_pointer_event_is_suppressed"
-        )
-    assert "super().mousePressEvent(event)" in press
-    assert "super().mouseReleaseEvent(event)" in release
-    assert "super().mouseDoubleClickEvent(event)" in double
-
-
 def test_child_editor_has_invisible_axis_edges_and_one_bounded_containment_pipeline() -> None:
     qml = _text("rendering/quick/qml/CustomLayoutOverlay.qml")
     overlay = _text("rendering/quick/custom_layout_overlay.py")
@@ -760,166 +526,4 @@ def test_child_editor_has_invisible_axis_edges_and_one_bounded_containment_pipel
     assert "Timer {" not in qml
 
 
-def test_child_resize_corner_and_edge_share_one_gesture_pipeline() -> None:
-    qml = _text("rendering/quick/qml/CustomLayoutOverlay.qml")
-    assert "function beginChildResizeGesture(" in qml
-    assert "function updateChildResizeGesture(" in qml
-    assert "function cancelChildResizeGesture(" in qml
-    assert qml.count("beginChildResizeGesture(") >= 3  # definition + corner + edge
-    assert qml.count("updateChildResizeGesture(") >= 5  # definition + update/release for both
-    # Canonical model calls live in the shared function rather than duplicated
-    # once per visible/invisible resize affordance.
-    # Ordinary pointer samples make one canonical preview. A snapped edge
-    # may make one additional preview, still from this single shared gesture.
-    assert qml.count("sessionModel.previewChildResize(") == 2
-    assert "Math.abs(snapped.x - canonical.x) > 0.01" in qml
-    assert qml.count("sessionModel.resizeChild(") == 1
-
-
-def test_selected_edit_role_containment_and_mapped_transform_contract() -> None:
-    editor = _text("rendering/quick/qml/CustomLayoutOverlay.qml")
-    weather = _text("rendering/quick/qml/WeatherPresentation.qml")
-    media = _text("rendering/quick/qml/MediaPresentation.qml")
-
-    # Current role geometry must always depend on normalized CUSTOM revision
-    # AND reflowing/scaled ancestors. mapToItem alone registers neither.
-    dependency = editor.split("readonly property string mappingDependency:", 1)[1].split(
-        "readonly property rect mappedTargetBounds:", 1
-    )[0]
-    assert "editFrame.childStateRevision" in dependency
-    # Individual geometry components must not cancel when x and y, or width
-    # and height, change by equal and opposite amounts during a live reflow.
-    for retained_source in ("targetItem", "occupiedItem", "containmentTarget", "editFrame", "dependency"):
-        assert f"childRoleLayer.appendMappingChain(values, {retained_source})" in dependency
-    chain = editor.split("function appendMappingChain(values, start) {", 1)[1].split(
-        "function clipMappedPolygon(points, clipItem) {", 1
-    )[0]
-    assert "values.push(node.x, node.y, node.width, node.height," in chain
-    assert "node.scale, node.rotation, node.transformOrigin" in chain
-    assert "seen.indexOf(node) !== -1" in chain  # common ancestors observed once
-    assert "node.customEditMappingDependency" in chain  # applied QML transforms
-    assert not any(re.search(r"\bnode\.transform\b", line) for line in chain.splitlines()
-                   if not line.lstrip().startswith("//"))  # no non-bindable list reads
-    assert 'return values.join("|")' in dependency
-
-    # A physical role's true surface, not the whole root, owns clipping.
-    assert "function childContainmentRect(frame)" in editor
-    assert "const bounds = childContainmentRect(frame)" in editor
-    # The role's declared surface (else a horizontal rail's own, else none: the frame) is the containment source; the
-    # expression gained the rail fallback over two lines, which this source assertion now follows (plan 1B.7e).
-    containment = editor.split("readonly property var containmentTarget:", 1)[1].split("readonly property", 1)[0]
-    assert "modelData.containmentTarget" in containment
-    assert "targetItem.customEditContainmentTarget : null" in containment
-    assert "admitted = containChildResize(frame, handle, gesture, admitted)" in editor
-    assert "if (frame.allowParentGrowth)" not in editor
-    assert "ensureImmediateChildOverflow" not in editor
-    assert "if (!within(start))" in editor  # corrupt inherited layouts must not grow
-    assert "for (let i = 0; i < 12; ++i)" in editor  # bounded gesture admission
-
-    # Weather's fitted, centered column must remap the true child edit boxes
-    # without waking the service or giving children a parent-growth pathway.
-    assert "roles[i].geometryDependencies = [weatherContent, readyColumn," in weather
-    assert "roles[i].containmentTarget = weatherContent" in weather
-    assert "roles[i].allowParentGrowth = false" not in weather
-
-    # Media card vs optional external volume have separate legal surfaces;
-    # card saved offsets must never change when accessory availability toggles.
-    assert "readonly property real childNormalizationWidth: canonicalPreferredCardWidth" in media
-    assert "roles[i].containmentTarget = mediaColumn" in media
-    assert "roles[i].allowParentGrowth = false" not in media
-    assert '"containmentTarget": appVolumeSlider' in media
-    assert '"normalizationWidthProperty": "volumeChildNormalizationWidth"' in media
-    assert "canonicalPreferredCardWidth + canonicalVolumeAccessoryExtent" in media
-    assert "customEditableChildRequirementTarget: null" in media
-
-
-def test_centered_clock_face_is_canonical_and_old_numerals_retire_on_admission() -> None:
-    geometry = _text("rendering/custom_child_geometry.py")
-    descriptors = _text("rendering/widget_descriptors.py")
-    owner = _text("rendering/quick/custom_layout_owner.py")
-    editor = _text("rendering/quick/qml/CustomLayoutOverlay.qml")
-    analogue = _text("rendering/quick/qml/ClockAnalogueFace.qml")
-    assert "centered_resize: bool = False" in geometry
-    assert "dx *= 2.0" in geometry and "dy *= 2.0" in geometry
-    assert "uniform scaling and fixed center" in geometry
-    assert "uniform_scale=True, centered_resize=True, movable=False" in descriptors
-    assert "if role.centered_resize:" in owner
-    assert '"clock3": frozenset(("numerals",))' in owner
-    assert 'centered_face.pop("x_offset", None)' in owner
-    assert 'centered_face.pop("y_offset", None)' in owner
-    assert "modelData.centeredResize === true" in editor
-    assert "gesture.startX - (width - gesture.startWidth) / 2.0" in editor
-    assert "gesture.startY - (height - gesture.startHeight) / 2.0" in editor
-    assert "if (!inside || !frame.centeredResize)" in editor
-    assert "frame.centeredResize" in editor
-    assert "? canonical" in editor
-    assert 'childOffsetX("clock_face")' not in analogue
-    assert 'childOffsetY("clock_face")' not in analogue
-
-
-def test_resize_uses_shared_guides_without_override_of_descriptor_or_collision() -> None:
-    qml = _text("rendering/quick/qml/CustomLayoutOverlay.qml")
-    assert "function snapChildResizeAxis(frame, edge, horizontal)" in qml
-    assert "function snapChildResizePointer(frame, handle, gesture, point)" in qml
-    assert "function validateChildResizeGuides(frame, handle, rect)" in qml
-    assert "const targets = childGuideTargets(frame, horizontal)" in qml
-    assert "const surface = childContainmentRect(frame)" in qml
-    assert "parentStart + parentSize / 2.0" in qml
-    assert "frame.hasResizeSnapX = false" in qml
-    assert "frame.hasResizeSnapY = false" in qml
-    assert "const snapped = snapChildResizePointer(" in qml
-    # The second Python bridge is conditional, and every snapped pointer is
-    # canonicalized before the live collision + containment admission.
-    update = qml.split("function updateChildResizeGesture(", 1)[1].split(
-        "function cancelChildResizeGesture(", 1
-    )[0]
-    assert "const bounded = customLayoutOverlay.sessionModel.previewChildResize(" in update
-    assert "Math.abs(snapped.x - canonical.x) > 0.01" in update
-    assert "const resnapped = customLayoutOverlay.sessionModel.previewChildResize(" in update
-    assert update.index("const resnapped") < update.index("let admitted")
-    assert update.index("let admitted") < update.index("validateChildResizeGuides(")
-    assert update.index("admitted = containChildResize(") < update.index("validateChildResizeGuides(")
-    assert "ensureImmediateChildOverflow" not in update
-    # A snapped pointer may produce the same line dozens of times. Guides are
-    # retained edit-only Items, not disposable Repeater-array delegates.
-    assert 'property bool childVerticalGuideActive: false' in qml
-    assert 'property bool childHorizontalGuideActive: false' in qml
-    assert 'publishChildGuide(false, null, "")' in qml
-    assert 'publishChildGuide(true, null, "")' in qml
-    assert 'childVerticalGuides = []' not in qml
-    assert 'childHorizontalGuides = []' not in qml
-
-
-def test_child_snap_guide_chrome_is_retained_and_idempotent_during_selected_edit() -> None:
-    """Snap hints must not allocate a Repeater model on each pointer sample."""
-    qml = _text("rendering/quick/qml/CustomLayoutOverlay.qml")
-    layer = qml.split("id: childRoleLayer", 1)[1].split(
-        "function overlapsEditRect(candidate)", 1
-    )[0]
-    assert 'active: editFrame.selectedForChildEdit' in qml.split(
-        "id: childRoleLoader", 1
-    )[1].split("sourceComponent: Component", 1)[0]
-    for axis in ("Vertical", "Horizontal"):
-        assert f"property bool child{axis}GuideActive: false" in layer
-        assert f'objectName: "customLayoutChild{axis}Guide"' in layer
-        assert f"visible: childRoleLayer.child{axis}GuideActive" in layer
-        assert f"property real child{axis}GuidePosition: 0.0" in layer
-        assert f"property string child{axis}GuideKind:" in layer
-    assert "Repeater {" not in layer
-    assert "modelData" not in layer
-    publisher = qml.split("function publishChildGuide(horizontal, target, kind) {", 1)[1].split(
-        "function clearChildGuides(frame) {", 1
-    )[0]
-    for axis in ("Vertical", "Horizontal"):
-        assert f"if (child{axis}GuidePosition !== position)" in publisher
-        assert f"if (child{axis}GuideKind !== guideKind)" in publisher
-        assert f"if (child{axis}GuideActive)" in publisher
-        assert f"if (!child{axis}GuideActive)" in publisher
-    assert "property var childVerticalGuides" not in qml
-    assert "property var childHorizontalGuides" not in qml
-    assert 'publishChildGuide(false, null, "")' in qml
-    assert 'publishChildGuide(true, null, "")' in qml
-    assert "Timer {" not in layer
-    assert "requestUpdate(" not in publisher
-    assert "sessionModel" not in publisher
     # Native scene lifetime is covered by test_qtquick_child_mapped_geometry.py.

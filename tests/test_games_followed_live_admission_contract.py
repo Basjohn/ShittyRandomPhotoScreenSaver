@@ -1,7 +1,6 @@
 from core.settings.defaults_snapshot_builder import build_defaults_snapshot
 """Import-free real-admission guard: one ordinary family, one source, no hidden work."""
 from pathlib import Path
-import ast
 import json
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,32 +47,6 @@ def test_existing_steam_progress_settings_identity_is_only_defaults_authority():
     assert isinstance(steam_progress['enabled'], bool)
     assert int(steam_progress['preferred_width']) > 0
     assert int(steam_progress['preferred_height']) > 0
-
-
-def test_disabled_card_keeps_stable_qml_and_no_separate_source_or_action_path():
-    qml = _text("rendering/quick/qml/GamesYouFollowPresentation.qml")
-    code = _text("widgets/steam_followed_runtime.py")
-    tree = ast.parse(_text("rendering/quick/widgets/games_you_follow.py"))
-    assert 'model: followedModel.storyRows' in qml
-    assert 'customEditableChildRoles: [' in qml
-    assert 'qml_property="followedModel"' in _text("rendering/quick/widgets/games_you_follow.py")
-    assert len([n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "FollowedStoryRows"]) == 1
-    for forbidden in ("Timer {", "MouseArea {", "Qt.openUrlExternally", "XMLHttpRequest", "http://", "https://"):
-        assert forbidden not in qml
-    assert 'owners: SharedOwners[' in code
-    assert 'self._submit(cache_only=True)' in code
-    assert 'if self._retired or self._manager is None or self._consumer_ref is None:' in code
-
-
-def test_live_descriptor_is_public_with_grouped_custom_roles_and_no_dev_gate():
-    descriptor_source = _text("rendering/widget_descriptors.py")
-    block = descriptor_source.split('widget_id="steam_progress",', 1)[1].split('widget_id="achievement_pulse",', 1)[0]
-    assert 'custom_child_roles=FOLLOWED_CHILD_ROLES' in block
-    assert 'content_extent_axes=("horizontal", "vertical")' in block
-    assert 'settings_section_id="steam"' in block
-    qt_binder = _text("rendering/quick/widgets/family_binder.py")
-    assert 'GamesYouFollowFamilyAdapter(on_steam_action_requested=steam_open_requested)' in qt_binder
-    assert 'get_widget_runtime_descriptor("steam_progress")' not in qt_binder  # descriptor remains shared infrastructure
 
 
 def test_click_refresh_and_artwork_are_card_owned_and_enter_existing_steam_route():

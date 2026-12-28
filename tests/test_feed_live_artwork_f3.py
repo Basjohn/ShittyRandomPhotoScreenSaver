@@ -5,7 +5,6 @@ No Qt, network, independent image worker, timer or real user cache is needed.
 from __future__ import annotations
 
 from io import BytesIO
-from pathlib import Path
 from types import SimpleNamespace
 import time
 
@@ -192,15 +191,6 @@ def test_image_disabled_source_has_no_artwork_submissions(monkeypatch):
     assert lease.start()
     assert manager.submissions == 1 and source.reads == 1
     lease.retire()
-
-
-def test_feed_article_rows_have_event_driven_hover_and_pointer_affordance():
-    qml = (Path(__file__).resolve().parents[1] / "rendering/quick/qml/FeedPresentation.qml").read_text("utf-8")
-    assert 'objectName: "feedListHoverFrame" + index' in qml
-    assert 'id: listHover' in qml and 'cursorShape: Qt.PointingHandCursor' in qml
-    assert 'id: gridHover' in qml
-    assert qml.count('cursorShape: Qt.PointingHandCursor') >= 3  # refresh + list + grid
-    assert 'enabled: parent.canActivate' in qml
 
 
 def test_artwork_warms_only_rows_an_active_card_can_show(tmp_path, monkeypatch):

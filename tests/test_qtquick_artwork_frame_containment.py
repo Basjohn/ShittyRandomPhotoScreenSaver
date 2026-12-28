@@ -167,8 +167,9 @@ def _assert_contained(grab: QImage, frame: QQuickItem, label: str) -> None:
     assert not covered, f"{label}: {len(covered)} image pixels over the outline, e.g. {covered[:4]}"
 
 
-@pytest.mark.parametrize("view_mode", ["grid", "rows"])
-def test_friend_pulse_avatar_stays_inside_its_frame(qt_app, tmp_path, view_mode) -> None:
+@pytest.fixture
+def friend_pictures(qt_app, tmp_path):
+    """Friend Pulse drawn with one red picture for each friend named (online or not): the pixels and the frames."""
     from core.steam.friend_pulse import (
         FriendPulseEntry, FriendPulseProjection, FriendPulseRow, FriendPulseSnapshot)
     from core.steam.models import SteamResultStatus
@@ -176,29 +177,53 @@ def test_friend_pulse_avatar_stays_inside_its_frame(qt_app, tmp_path, view_mode)
         FriendPulsePresentationConfig, FriendPulsePresentationModel, FriendPulsePresentationStyle)
     from tests.test_qtquick_friend_pulse_presentation import _RuntimeService
 
-    avatar = _red_png(tmp_path / "avatar.png").as_uri()
-    config = FriendPulsePresentationConfig.from_widgets_mapping({"friend_pulse": {"view_mode": view_mode}})
-    model = FriendPulsePresentationModel(
-        config, FriendPulsePresentationStyle.project(config, dict(require_canonical_default("widgets.shadows"))),
-        runtime_generation=71)
-    model.set_runtime_service(_RuntimeService())
-    model.activate(object())
-    entry = FriendPulseEntry("opaque-0", "Ada", 10, "Half-Life")
-    snapshot = FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True,
-                                   online_count=1, entries=(entry,))
-    model.on_friend_pulse_runtime_snapshot(snapshot, FriendPulseProjection("ready", "1 friend playing", (
-        FriendPulseRow(primary="Ada", secondary="Half-Life", presence_text="Online", online=True,
-                       identity_fingerprint="opaque-0", avatar_url=avatar),)))
-    scene = _Scene("FriendPulsePresentation.qml", {"friendPulseModel": model},
-                   (model.authoredWidth, model.authoredHeight))
-    try:
-        grab = scene.grab()
-        name = "friendPulseGridAvatar_0" if view_mode == "grid" else "friendPulseRowAvatar_0"
-        frame = _visual(scene.root, name)
-        assert frame is not None
-        _assert_contained(grab, frame, f"Friend Pulse {view_mode} avatar")
-    finally:
+    scenes = []
+
+    def draw(view_mode: str, *online: bool) -> tuple[QImage, list[QQuickItem]]:
+        avatar = _red_png(tmp_path / "avatar.png").as_uri()
+        config = FriendPulsePresentationConfig.from_widgets_mapping({"friend_pulse": {"view_mode": view_mode}})
+        model = FriendPulsePresentationModel(
+            config, FriendPulsePresentationStyle.project(config, dict(require_canonical_default("widgets.shadows"))),
+            runtime_generation=71)
+        model.set_runtime_service(_RuntimeService())
+        model.activate(object())
+        snapshot = FriendPulseSnapshot(
+            status=SteamResultStatus.SUCCESS, authoritative=True, online_count=sum(online),
+            entries=tuple(FriendPulseEntry(f"opaque-{i}", f"Ada {i}", 10, "Half-Life") for i in range(len(online))))
+        model.on_friend_pulse_runtime_snapshot(snapshot, FriendPulseProjection("ready", "Friends", tuple(
+            FriendPulseRow(primary=f"Ada {i}", secondary="Half-Life", presence_text="Online" if on else "Offline",
+                           online=on, identity_fingerprint=f"opaque-{i}", avatar_url=avatar)
+            for i, on in enumerate(online))))
+        scenes.append(_Scene("FriendPulsePresentation.qml", {"friendPulseModel": model},
+                             (model.authoredWidth, model.authoredHeight)))
+        grab = scenes[-1].grab()
+        name = "friendPulseGridAvatar_" if view_mode == "grid" else "friendPulseRowAvatar_"
+        frames = [_visual(scenes[-1].root, f"{name}{i}") for i in range(len(online))]
+        assert None not in frames
+        return grab, frames
+
+    yield draw
+    for scene in scenes:
         scene.close()
+
+
+@pytest.mark.parametrize("view_mode", ["grid", "rows"])
+def test_friend_pulse_avatar_stays_inside_its_frame(friend_pictures, view_mode) -> None:
+    grab, (frame,) = friend_pictures(view_mode, True)
+    _assert_contained(grab, frame, f"Friend Pulse {view_mode} avatar")
+
+
+@pytest.mark.parametrize("view_mode", ["grid", "rows"])
+def test_an_offline_friends_picture_is_without_colour(friend_pictures, view_mode) -> None:
+    grab, frames = friend_pictures(view_mode, True, False)
+    seen = []
+    for frame in frames:
+        centre = frame.mapToScene(QPointF(frame.width() / 2.0, frame.height() / 2.0)) * grab.devicePixelRatio()
+        seen.append(grab.pixelColor(int(centre.x()), int(centre.y())))
+    online, offline = seen
+    assert _red(online)
+    channels = offline.red(), offline.green(), offline.blue()
+    assert max(channels) - min(channels) <= 4 and max(channels) > 10, f"grey, and still there: {channels}"
 
 
 def test_games_you_follow_artwork_stays_inside_its_frames(qt_app, tmp_path) -> None:

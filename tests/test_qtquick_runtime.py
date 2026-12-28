@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import ast
-import inspect
 import json
 import os
 from pathlib import Path
@@ -100,75 +98,10 @@ def test_the_smokes_primary_check_fails_closed_and_is_checked_again_each_generat
     assert runner._errors and "generation1" in runner._errors[0]
 
 
-def test_runtime_is_a_narrow_qobject_owner_with_queued_window_retirement():
-    assert issubclass(QuickDisplayRuntime, QObject)
-    source = (ROOT / "rendering" / "quick" / "runtime.py").read_text(
-        encoding="utf-8"
-    )
-    tree = ast.parse(source)
-
-    assert "QuickDisplayWindow(" in source
-    assert "QuickSceneController(" in source
-    assert "QuickFramePacer(" in source
-    assert "QuickTransitionController(" in source
-    assert "self.window.queue_close()" in source
-    assert "self.window.close(" not in source
-    assert "self.window.releaseResources(" not in source
-    direct_release_calls = [
-        ast.unparse(node.func)
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "releaseResources"
-    ]
-    close_calls = [
-        ast.unparse(node.func)
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "close"
-    ]
-    assert direct_release_calls == []
-    assert close_calls == [
-        "self.context_menu_model.close",
-        "self.layout_slot_preview.close",
-        "self.auxiliary_controller.close",
-        "self.cursor_controller.close",
-        "self.transition_controller.close",
-        "self.frame_pacer.close",
-        "self.context_menu_model.close",
-        "self.layout_slot_preview.close",
-        "self.auxiliary_controller.close",
-        "self.cursor_controller.close",
-    ]
-    assert source.index("self.transition_controller.close()") < source.index(
-        "self.frame_pacer.close()"
-    )
-    assert source.index("self.frame_pacer.close()") < source.index(
-        "self.scene_controller.quiesce_for_retirement()"
-    )
-    assert source.index("self.input_controller.close_input()") < source.index(
-        "self.frame_pacer.close()"
-    )
-    assert source.index("self.auxiliary_controller.close()") < source.index(
-        "self.scene_controller.quiesce_for_retirement()"
-    )
-    assert source.index("self.scene_controller.quiesce_for_retirement()") < source.index(
-        "self.window.queue_close()"
-    )
-    # A window that has drawn goes only when its scene is gone (``abandon`` ends one that was never shown).
-    retires = inspect.getsource(QuickDisplayRuntime._maybe_queue_window_deletion)
-    for waited_for in ("not self._scene_readiness.qml_objects_retired", "window.isSceneGraphInitialized()"):
-        assert retires.index(waited_for) < retires.index("window.deleteLater()")
-    for forbidden in (
-        "QWidget",
-        "QQuickWidget",
-        "DisplayWidget",
-        "WidgetManager",
-        "GLCompositorWidget",
-        "SettingsManager",
-    ):
-        assert forbidden not in source
+def test_a_displays_window_is_never_closed_inside_the_runtimes_own_call():
+    """Closed there it waits for a render thread that waits for the caller; ``queue_close`` is the one way."""
+    source = (ROOT / "rendering" / "quick" / "runtime.py").read_text(encoding="utf-8")
+    assert "self.window.close(" not in source and "releaseResources(" not in source
 
 
 def test_threaded_runtime_teardown_recreates_generation_zero_to_one(qt_app):

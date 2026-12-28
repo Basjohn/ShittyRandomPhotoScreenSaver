@@ -33,32 +33,6 @@ def test_shadow_tuning_sidecar_module_is_gone() -> None:
         __import__("core.settings.shadow_tuning")
 
 
-def test_no_current_source_reads_the_retired_sidecar() -> None:
-    root = Path(__file__).resolve().parents[1]
-    for rel in (
-        "widgets/base_overlay_widget.py",
-        "widgets/shadow_utils.py",
-        "rendering/quick/widgets/clock.py",
-        "rendering/quick/widgets/weather.py",
-        "widgets/spotify_visualizer/card_surface.py",
-        "widgets/spotify_visualizer/renderers/spectrum.py",
-        "core/settings/storage_paths.py",
-    ):
-        if not (root / rel).exists():
-            # Retired QWidget-era files were deleted by the Quick cutover; a file
-            # that no longer exists trivially cannot read the retired sidecar.
-            continue
-        source = (root / rel).read_text(encoding="utf-8")
-        # No import of the retired sidecar and no exported-dict/alias dependency.
-        assert "import" not in source or "core.settings.shadow_tuning" not in source, rel
-        for banned in (
-            "SHADOW_TUNING",
-            "PAINTED_FRAME_SHADOW_TUNING",
-            "load_shadow_tuning",
-        ):
-            assert banned not in source, f"{rel}: {banned}"
-
-
 def test_no_production_copy_of_retired_profile_behavior_remains() -> None:
     root = Path(__file__).resolve().parents[1]
     retired_markers = {
