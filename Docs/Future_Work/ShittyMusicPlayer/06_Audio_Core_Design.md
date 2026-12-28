@@ -83,8 +83,8 @@ that are worked in; `[~]` until it is built.
 
 **What is built, and what it was seen to do** (28 December, everything played into memory; the judges are formulas and
 decoders that are not ours; scripts and figures in `.artifacts/evidence/media/core_examination/20261228/`). `[~]` until
-the operator accepts it. The [examination](../../../Current_Plan.md#1-order-of-work-strict) goes on: devices, processor
-time and memory, and the reading of every part are still to come.
+the operator accepts it. The [examination](../../../Current_Plan.md#1-order-of-work-strict) goes on: real devices and
+the reading of every part are still to come.
 
 | What | Built | Seen |
 | --- | --- | --- |
@@ -101,6 +101,7 @@ time and memory, and the reading of every part are still to come.
 | Play, pause, seek, volume | as named | a seek is right to the frame; pause and play without a click in 30 ms; the volume rises by 20 dB a second |
 | Visualizers | the [ring](#5-the-ring-for-the-visualizers), half a second ahead, and [what they hear](#what-the-visualizers-hear) | every song at one level, with the equalizer, without the speakers and the volume; one look costs 8 microseconds |
 | Devices | Windows shared and alone, Linux shared, another device, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects) | pretended devices, and one [first reading on a real one](#the-operators-listening), shared; [still owed](#owed-on-a-real-device) |
+| Processor and memory | | 0.7 % of one core for a FLAC at 44.1 kHz, 1.2 % for AAC, 3 % for Monkey's Audio at its strongest; 1.7 % with conversion and ten sliders; 6.5 % with 31 sliders, surround on 7.1, bass and Night Mode at once, 8.9 % at 192 kHz. 45 MB with all of that. A song of four minutes is measured in half a second |
 | Host | the [event that wakes Python](#how-python-is-woken), a [small test player](#11-both-systems), `tools/smp_player.py` | |
 
 **What is not built:** the stereo of HE-AAC v2 ([page 07](07_HE_AAC.md#the-order-of-commits), step 8); [Vocal
