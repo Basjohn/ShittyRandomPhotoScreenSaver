@@ -47,6 +47,10 @@ The number is the one code comments cite ("settings proposal 3"). 7 was withdraw
 
 - **A preset or Custom apply replaces, never merges:** `restore_visualizer_snapshot`, never `.update()`. A preset file
   is written only through `visualizer_preset_file.py`, which checks that the target belongs to the mode.
+- **A widget's page stores what the user changed, each value under its own key** (`ui/tabs/page_values.py`,
+  `WidgetsTab._save_settings_now`; `test_widget_page_writes_what_changed.py`). A stored value it has no control for, one
+  written elsewhere meanwhile, and one its control can only show rounded all stay. No page writes a section, and none
+  carries values it does not show.
 - **Settings starts from what the runtime draws:** the selected preset is resolved by the shared authority before any
   control loads.
 - **Every default leaf is classified for the Settings exit** in `engine/settings_live_apply.py`. An unnamed key takes

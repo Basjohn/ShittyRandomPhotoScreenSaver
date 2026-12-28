@@ -146,11 +146,11 @@ def test_an_orbit_save_and_a_reset_are_narrow_reach_the_disk_and_reset_goes_home
     flown = {key: value for key, value in _moved_camera(mode, home).items()
              if key in pose_keys or spec is not None and key == spec.key("camera_position")}
     apply_presentation_vis_mode_kwargs(controller.presentation_state, flown)
-    manager._quick_view_orbit_pending = (mode, {key: flown[key] for key in pose_keys})
+    manager.visualizer_view._unsaved = (manager._quick_visualizer_owner, mode, {key: flown[key] for key in pose_keys})
     manager._widgets_config_snapshot["spotify_visualizer"] = settings.get(_SECTION)   # as the runtime's start holds it
 
     costs.arm()
-    manager._persist_quick_visualizer_view(settle_motion=False)
+    manager.visualizer_view.save(settle_motion=False)
     spent = costs.disarm()
 
     _assert_narrow(spent, mode)
@@ -162,7 +162,7 @@ def test_an_orbit_save_and_a_reset_are_narrow_reach_the_disk_and_reset_goes_home
     assert _flat({key: snapshot[key] for key in flown}) == _close(live)
 
     costs.arm()
-    manager._reset_quick_visualizer_camera()
+    manager.visualizer_view.reset()
     spent = costs.disarm()
     _assert_narrow(spent, mode)
     assert _flat(_live_camera(controller, mode, home)) == _close(home)
@@ -197,8 +197,8 @@ def test_a_studio_preset_camera_is_what_a_later_preset_change_loads_after_an_orb
     pose_keys = set(get_visualizer_view_pose_keys(mode))
     orbited = {key: value for key, value in _moved_camera(mode, home_view(mode, source)).items() if key in pose_keys}
     apply_presentation_vis_mode_kwargs(controller.presentation_state, orbited)
-    manager._quick_view_orbit_pending = (mode, orbited)
-    manager._persist_quick_visualizer_view(settle_motion=False)
+    manager.visualizer_view._unsaved = (manager._quick_visualizer_owner, mode, orbited)
+    manager.visualizer_view.save(settle_motion=False)
     assert _flat({key: settings.get(f"{_SECTION}.{key}") for key in orbited}) == _close(orbited)
 
     cycle = resolve_next_visualizer_runtime_preset(
@@ -209,7 +209,7 @@ def test_a_studio_preset_camera_is_what_a_later_preset_change_loads_after_an_orb
         f"{mode}: the preset change seeded another camera than the Studio saved into the preset"
     settings.replace_visualizer_runtime_preset_state(cycle.visualizer_config, cycle.custom_presets)
     apply_presentation_vis_mode_kwargs(controller.presentation_state, orbited)
-    manager._reset_quick_visualizer_camera()
+    manager.visualizer_view.reset()
     assert _flat(_live_camera(controller, mode, studio_camera)) == _close(studio_camera), \
         f"{mode}: Reset on the preset did not return to the Studio's saved camera"
 
@@ -217,7 +217,7 @@ def test_a_studio_preset_camera_is_what_a_later_preset_change_loads_after_an_orb
 @pytest.mark.parametrize("mode", ORBITING)
 def test_a_settings_owner_on_the_same_store_sees_the_view_and_its_save_keeps_it(manager, costs, mode):
     """Flow 3: a Settings dialog (or the Studio's Settings tab) on another manager of the same store reads the saved
-    view, its save (``_merge_visualizer_section_save`` over a fresh ``get('widgets')``, as the Widgets tab saves)
+    view, its save (``_merge_visualizer_section_save`` over a fresh ``get('widgets')``)
     keeps it, and the Studio's own camera save goes through the same narrow write."""
     from core.settings import SettingsManager
     from tests.test_visualizer_settings_context import _ContextHarness
@@ -236,8 +236,8 @@ def test_a_settings_owner_on_the_same_store_sees_the_view_and_its_save_keeps_it(
     pose_keys = set(get_visualizer_view_pose_keys(mode))
     orbited = {key: value for key, value in _moved_camera(mode, home_view(mode, index)).items() if key in pose_keys}
     apply_presentation_vis_mode_kwargs(controller.presentation_state, orbited)
-    manager._quick_view_orbit_pending = (mode, orbited)
-    manager._persist_quick_visualizer_view(settle_motion=False)
+    manager.visualizer_view._unsaved = (manager._quick_visualizer_owner, mode, orbited)
+    manager.visualizer_view.save(settle_motion=False)
     assert told and all(key.startswith(f"{_SECTION}.") for key in told), f"{mode}: the other manager was not told"
     assert _flat({key: other.get(f"{_SECTION}.{key}") for key in orbited}) == _close(orbited)
 

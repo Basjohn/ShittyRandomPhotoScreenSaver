@@ -25,7 +25,7 @@ def test_page_save_preserves_hidden_style_until_explicit_theme_reset(qt_app, set
     authored = {"color": [23, 45, 67, 210], "bg_color": [67, 45, 23, 170], "border_color": [90, 80, 70, 220]}
     defaults = settings_manager.get_widget_defaults(section)
     assert authored.keys() <= defaults.keys()
-    settings_manager.set(f"widgets.{section}", {**defaults, **authored, "retired_probe_field": "discard"})
+    settings_manager.set(f"widgets.{section}", {**defaults, **authored, "retired_probe_field": "kept"})
     settings_manager.set(f"widgets.family_activation.{page}", True)
     tab = None
     try:
@@ -34,7 +34,7 @@ def test_page_save_preserves_hidden_style_until_explicit_theme_reset(qt_app, set
         tab._save_settings_now()
         saved = settings_manager.get(f"widgets.{section}")
         assert {key: saved[key] for key in authored} == authored
-        assert "retired_probe_field" not in saved
+        assert saved["retired_probe_field"] == "kept"         # what a page does not know is not its to remove
         # The explicit reset remains authoritative; later saves cannot resurrect
         # the former local colours from cached/unexposed state.
         reset_widget_colours(settings_manager)

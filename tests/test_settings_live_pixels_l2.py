@@ -55,9 +55,9 @@ def _settle_the_renewal(app):
 def _as_after_the_startup_reveal(manager):
     """As on a running screensaver: the start-up reveal has completed and every gate is open (offscreen no wallpaper is
     ever displayed through the engine, so the rig's start-up reveal would otherwise stay primed and own the gates)."""
-    manager._cancel_quick_startup_reveal()
-    manager._startup_reveal_emitted = True
-    manager._apply_quick_startup_reveal_opacity(1.0)
+    manager.startup_reveal.cancel()
+    manager.startup_reveal.is_complete = True
+    manager.startup_reveal.set_gates(1.0)
 
 
 class _Display:
@@ -209,10 +209,10 @@ def scene(composed_scene, monkeypatch):
     """``composed_scene`` without the open session's PAUSED overlay and with the exit's reveal at once: these gates read
     the edits' own pixels against the frame before the session. The overlay, the reveal's timing and an edit seen
     through the overlay are proven in ``tests/test_settings_paused_overlay.py``."""
-    from engine import display_manager as dm
+    from engine import paused_overlay
 
-    monkeypatch.setattr(dm.DisplayManager, "_fade_settings_paused", lambda self, target, *, start: None)
-    monkeypatch.setattr(dm.DisplayManager, "_project_settings_paused_opacity", lambda self, opacity: None)
+    monkeypatch.setattr(paused_overlay.PausedOverlay, "fade_to", lambda self, target, *, start: None)
+    monkeypatch.setattr(paused_overlay.PausedOverlay, "set_opacity", lambda self, opacity: None)
     settings_exit_at_once(monkeypatch)
     return composed_scene
 

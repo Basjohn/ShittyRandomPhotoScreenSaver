@@ -59,7 +59,7 @@ CARD_FRAME = "card_frame"              # border width and the border choice: eve
 SHADOW = "shadow"                      # the menu shadow, then every bound family's card (and the Visualizer card's shadow)
 FAMILY = "family"                      # one family instance's own appearance leaves
 VISUALIZER_LOOK = "visualizer_look"    # the current mode's look: parked per edit, carried by the exit's renewal
-VISUALIZER_MODE = "visualizer_mode"    # L3-d: the running mode moves to the stored one (the ordinary mode request)
+VISUALIZER_MODE = "visualizer_mode"    # L3-d: the exit's renewal brings a new Visualizer in the stored mode
 VISUALIZER_STORE_READ = "visualizer_store_read"   # L3-d: read from the store when used; nothing to present
 VISUALIZER_HUD = "visualizer_hud"      # the Fullscreen overlays, display style included (``_publish_expanded_overlays``)
 HUD_INPUT = "hud_input"                # widget glow and halo
@@ -406,14 +406,14 @@ HELD_FOR_CLOSE_GROUPS = PARKED_DEFERRED_GROUPS | {SOURCES, THEME, GEOMETRY, RENE
 #: construct's own refusal is a fresh start's refusal, so the end state is the store's either way.
 VISUALIZER_PRESENCE = "visualizer_presence"
 _FAMILY_ACTIVATION_ROOT = "widgets.family_activation"
-#: The Visualizer section's own switches (``construct`` refuses the owner when either is off).
-VISUALIZER_PRESENCE_LEAVES = ("enabled", "visualizers_enabled")
+#: The Visualizer section's own switch (``construct`` refuses the owner when it is off).
+VISUALIZER_PRESENCE_LEAF = "enabled"
 
 
 VISUALIZER_FAMILY_ID = "visualizers"
 
 
-APPEARANCE_TABLE[_VISUALIZER_ROOT].update({leaf: VISUALIZER_PRESENCE for leaf in VISUALIZER_PRESENCE_LEAVES})
+APPEARANCE_TABLE[_VISUALIZER_ROOT][VISUALIZER_PRESENCE_LEAF] = VISUALIZER_PRESENCE
 # The Visualizer family's own activation. The families it requires (Media) are ordinary families too, so their switch
 # is L3-a's ``FAMILY_PRESENCE`` (below), which also names this group for it.
 APPEARANCE_TABLE.setdefault(_FAMILY_ACTIVATION_ROOT, {})[VISUALIZER_FAMILY_ID] = VISUALIZER_PRESENCE
@@ -561,20 +561,19 @@ RENEWED_GROUPS = frozenset({*_CARRIED_BY_A_NEW_VISUALIZER, VISUALIZER_PRESENCE, 
 
 
 def _visualizer_switched_on(section: Any) -> bool:
-    """The Visualizer section's own switches, as ``construct`` reads them (canonical default for a missing leaf)."""
+    """The Visualizer section's own switch, as ``construct`` reads it (canonical default for a missing leaf)."""
     from core.settings.default_contract import require_canonical_default
     from core.settings.settings_manager import SettingsManager
 
     values = section if isinstance(section, Mapping) else {}
-    return all(SettingsManager.to_bool(values.get(leaf, default), default)
-               for leaf in VISUALIZER_PRESENCE_LEAVES
-               for default in (bool(require_canonical_default(f"{_VISUALIZER_ROOT}.{leaf}")),))
+    default = bool(require_canonical_default(f"{_VISUALIZER_ROOT}.{VISUALIZER_PRESENCE_LEAF}"))
+    return SettingsManager.to_bool(values.get(VISUALIZER_PRESENCE_LEAF, default), default)
 
 
 def _presence_leaf_groups(key: str, start: Any, current: Any, leaves: list[str]) -> dict[str, str]:
     """``{leaf: presence group}`` for the changed leaves an owner turned on or off carries with it.
 
-    The Visualizer section whose own switches turn the owner on or off: a changed leaf the table names in a group the
+    The Visualizer section whose own switch turns the owner on or off: a changed leaf the table names in a group the
     new owner takes from the store at its admission (``_CARRIED_BY_A_NEW_VISUALIZER``: the mode, the per-mode look,
     the mode activation and the takeover's stored request) is carried by the presence. Every other leaf keeps its own
     classification (L3-b audit M1): the overlays stay ``VISUALIZER_HUD`` (the scene keeps them), geometry stays with

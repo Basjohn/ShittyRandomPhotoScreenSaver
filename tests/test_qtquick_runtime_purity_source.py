@@ -307,18 +307,14 @@ def test_startup_desktop_qpixmap_exception_has_one_production_callsite() -> None
             if count:
                 occurrences[path.relative_to(ROOT).as_posix()] = count
     assert set(occurrences) == {
-        "engine/display_manager.py",
+        "engine/startup_reveal.py",
         "rendering/quick/startup_desktop_capture.py",
     }
 
-    manager = _text("engine/display_manager.py")
-    prime = manager.split("def _prime_quick_startup_desktop_sources", 1)[1].split(
-        "def _startup_desktop_crossfade_spec", 1
-    )[0]
-    assert "screen.grabWindow(0)" in prime
-    assert "capture_startup_desktop_pixmap(" in prime
-    assert "display.present_captured_image(seed)" in prime
-    assert "self._startup_desktop_seed_screens.clear()" in prime
+    seed = _text("engine/startup_reveal.py").split("def seed_from_desktop", 1)[1].split("    def ", 1)[0]
+    assert "screen.grabWindow(0)" in seed
+    assert "display.present_captured_image(capture_startup_desktop_pixmap(" in seed
+    assert "self.desktop_screens.clear()" in seed
 
 
 def test_qtquick_pacer_state_has_no_retired_deadline_or_swap_fields() -> None:

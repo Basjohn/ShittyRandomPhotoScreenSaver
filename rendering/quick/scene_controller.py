@@ -3054,7 +3054,7 @@ class QuickSceneController(QObject):
     def set_settings_paused_opacity(self, opacity: float) -> bool:
         """The open Settings session's PAUSED overlay on this display at ``opacity`` (operator, 6 Dec: a full dim behind
         a bold centred PAUSED). Purely visual and input-transparent, with no fade of its own: the display manager's
-        coordinated fades write it frame by frame (``DisplayManager._fade_settings_paused`` and the exit's reveal).
+        coordinated fades write it frame by frame (``PausedOverlay.fade_to`` and the exit's reveal).
         Returns whether anything changed; a retired or closing scene changes nothing."""
 
         root = self._scene_root
@@ -3068,7 +3068,7 @@ class QuickSceneController(QObject):
         return True
 
     def set_paused_glow_factor(self, factor: float) -> bool:
-        """The PAUSED glow's pulse on this display at ``factor`` 0-1 (design decision 13): the display manager's pulse
+        """The PAUSED glow's pulse on this display at ``factor`` 0-1 (design decision 13): ``PausedOverlay``'s pulse
         writes it frame by frame, after the dim's fade in when pausing and before its fade out when resuming. Returns
         whether anything changed; a retired or closing scene changes nothing."""
 

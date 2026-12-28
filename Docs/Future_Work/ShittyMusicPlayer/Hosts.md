@@ -424,6 +424,9 @@ Use the later section-tree direction below for Full mode at every window size.
 - [ ] **What stands inside a panel can be shown, hidden and moved as well** (operator, 26 Dec):
   [A10](04_Full_Player_Mock_2026-11-11.md#4-the-leads-ux-adjustments-proposals-kept-apart-from-the-operators-requirements),
   with the buttons and lamps of the transport as its first case. Kept in the same layout record and slots.
+- [~] **And sized, with the widgets' own child editor** (operator, 28 Dec, not final):
+  [A12](04_Full_Player_Mock_2026-11-11.md#a12), the lead's proposal. To be tried on the Transport and Track Information
+  before the other sections get it.
 - [ ] **In Dashboard:** the two workspace panes are ordinary CUSTOM widgets (step 7): move, resize, per-display route,
   saved layout slots, Arrange, Edit-only keyboard controls, reset, exactly like every other family. Expanded Media (step
   8) collapses to the saved layout.

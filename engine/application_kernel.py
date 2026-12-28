@@ -152,8 +152,8 @@ class ApplicationKernel:
 
     def _begin_wake_settle(self) -> bool:
         """On what is live now; a replaced display generation's settle went with it."""
-        begin: Callable[[], bool] | None = getattr(self.pause_owner.sink, "begin_wake_settle", None)
-        return begin is not None and begin()
+        overlay = getattr(self.pause_owner.sink, "paused_overlay", None)
+        return overlay is not None and overlay.begin_wake_settle()
 
     def _schedule_auto_pause_deadline(self, seconds: float, callback):
         """AUTO-PAUSE's one single-shot deadline (a ``QTimer`` through the ThreadManager); +1 ms so a coarse timer that

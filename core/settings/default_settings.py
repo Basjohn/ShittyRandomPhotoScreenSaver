@@ -6004,7 +6004,6 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'sphere_turn': 0.0,
                                     'sphere_vocal_response': 0.95,
                                     'sphere_voxel_size_variation': 0.35,
-                                    'visualizers_enabled': True,
                                     'waveform_ribbon_attack': 0.045,
                                     'waveform_ribbon_audio_block_size': 256,
                                     'waveform_ribbon_auto_rotate': False,

@@ -199,7 +199,8 @@ _COURSE = ("EbIceCourse", "ice_course")
 
 def _lumps(pack, body, light, shafts):
     """The drifting ice (``rendering.gl_programs.extruded_bubble_ice_lumps``): the lumps, into the scene after the water."""
-    from rendering.gl_programs.extruded_bubble_ice_lumps import LUMPS, LUMP_VERTICES
+    from rendering.gl_programs.extruded_bubble_ice_lumps import LUMP_VERTICES
+    from widgets.spotify_visualizer.extruded_bubble_ice_lumps import LUMPS
     from rendering.native.mode import ModePass, PassGeometry, PassOutput
 
     return ModePass("ice_lumps", pack("eb_lumps.frag"), "replace", target=SCENE, samplers=(shafts,),
@@ -210,7 +211,8 @@ def _lumps(pack, body, light, shafts):
 def _troughs(pack) -> tuple:
     """The water the lumps move: a trough behind each, that bends the water, its rays and its surface. It reads a copy of them
     alone, taken before any lump or dust is drawn, so it never shows either a second time."""
-    from rendering.gl_programs.extruded_bubble_ice_lumps import LUMPS, TROUGH_PIECES
+    from rendering.gl_programs.extruded_bubble_ice_lumps import TROUGH_PIECES
+    from widgets.spotify_visualizer.extruded_bubble_ice_lumps import LUMPS
     from rendering.native.mode import CapturePass, ModePass, PassGeometry, PassOutput, PassSampler
 
     return (CapturePass("ice_water", SCENE),
@@ -262,7 +264,7 @@ def _habitat(pack, replace, shafts, rate, shelf=None, lit: tuple = ()) -> tuple:
     """The Kelp Habitat (``rendering.gl_programs.extruded_bubble_habitat``): its two compute entries on the record's
     ``kelp_layout``, its three draws into the scene (before the water, which is then drawn where they left room), what
     the lens blurs of it (its geometry and samplers), its buffers, the light grid's image and the sampler every reader
-    of it takes. ``shelf`` (``extruded_bubble_shelf.shelf_shadow``): the ground a sunlit ledge, the draws from its
+    of it takes. ``shelf`` (``core.extruded_shelf.shelf_shadow``): the ground a sunlit ledge, the draws from its
     packs, the fronds cast into the depth map first and read from it by the ledge and the kelp alike, so it has no
     light grid and, its stand withering near the eye, nothing the lens blurs. ``lit``: the lanterns' storage, while
     their light falls on the rock and the kelp (packs of their own)."""
@@ -594,8 +596,9 @@ def variant_of(snapshot: Any) -> tuple:
     from rendering.quick.visualizer.implementations.extruded_bubble import _scene_samples
 
     parameters = snapshot.logical.mode_state.parameters
-    from rendering.native.extruded_bubble_shelf import shelf_shadow
-    from rendering.native.extruded_bubble_values import glass_atmosphere, ice_parts
+    from core.extruded_ice import ice_parts
+    from core.extruded_shelf import shelf_shadow
+    from rendering.native.extruded_bubble_values import glass_atmosphere
 
     base = (int(_scene_samples(parameters)), bool(parameter(parameters, "extruded_bubble_kelp")),
             glass_atmosphere(parameters) > 0.0)
@@ -656,7 +659,7 @@ def _kelp_motion(qsb, replace, ground: str, target: str) -> tuple:
 
 def _lump_motion(qsb, replace, target: str) -> ModePass:
     """The drifting lumps' own motion over the camera's (``rendering.gl_programs.extruded_bubble_motion.lump_texts``)."""
-    from rendering.gl_programs.extruded_bubble_ice_lumps import LUMPS
+    from widgets.spotify_visualizer.extruded_bubble_ice_lumps import LUMPS
     from rendering.native.mode import ModePass, PassGeometry, PassOutput, PassSampler
 
     return ModePass("ice_lumps_move", qsb("eb_lumps_move.frag"), "replace", target=target, outputs=(PassOutput(True, replace),),

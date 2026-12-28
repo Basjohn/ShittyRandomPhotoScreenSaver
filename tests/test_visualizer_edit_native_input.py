@@ -57,9 +57,9 @@ def edit_scene(qt_app, monkeypatch):
     )
     scene = unit.runtime.scene_controller
     window = unit.runtime.window
-    manager = bare_display_manager(_quick_visualizer_owner=visualizer, _quick_view_orbit_pending=None)
-    manager._refresh_quick_visualizer_edit_content_envelope = lambda *a: None
-    scene.custom_layout_visualizer_orbit_requested.connect(manager._orbit_quick_visualizer_view_from_edit_drag)
+    manager = bare_display_manager(_quick_visualizer_owner=visualizer)
+    manager.visualizer_edit_frame.refresh = lambda *a: None
+    scene.custom_layout_visualizer_orbit_requested.connect(manager.visualizer_view.orbit_by_edit_drag)
     try:
         _configure_visualizer(visualizer, playing=True)
         visualizer.configure_committed_layout(

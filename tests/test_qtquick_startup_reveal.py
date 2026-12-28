@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
 from PySide6.QtCore import QCoreApplication, QEventLoop, QPauseAnimation, QTimer
 from PySide6.QtGui import QGuiApplication
 
@@ -278,64 +280,66 @@ def test_startup_reveal_cancel_during_delay_keeps_gate_closed() -> None:
     assert completions == []
 
 
-def test_startup_desktop_crossfade_is_one_shot_signal_driven_and_precedes_reveal() -> None:
+def test_the_widgets_gate_multiplies_their_own_fade() -> None:
     root = Path(__file__).resolve().parents[1]
-    manager = (root / "engine" / "display_manager.py").read_text(encoding="utf-8")
-    engine = (root / "engine" / "screensaver_engine.py").read_text(encoding="utf-8")
     overlay = (root / "rendering" / "quick" / "qml" / "OverlayWidget.qml").read_text(encoding="utf-8")
-
     assert QUICK_STARTUP_DESKTOP_CROSSFADE_DURATION_MS == 1300
-    assert "screen.grabWindow(0)" in manager
-    assert "capture_startup_desktop_pixmap" in manager
-    assert "display.capture_image(" not in manager
-    assert 'transition_id="crossfade"' in manager
-    assert "_startup_desktop_seed_screens" in manager
-    assert manager.index("_prime_quick_startup_desktop_sources(pending_displays)") < manager.index(
-        "_prepare_quick_startup_reveal(pending_displays)"
-    )
-    assert "self._startup_desktop_seed_screens.discard(int(screen_index))" in manager
-    assert "if not self._desktop_startup_crossfade_enabled:" in manager
-    assert "desktop_startup_crossfade_enabled=(self._runtime_generation == 0)" in engine
-    assert "startupRevealOpacity" in overlay
     assert "opacity: fadeOpacity * startupRevealOpacity" in overlay
 
-    # Startup staging must not introduce a recurring timer/poller. The existing
-    # reveal uses one Qt animation timeline (pause then QVariantAnimation)
-    # and the crossfade uses the retained transition lifecycle/finalization signal.
-    prime_start = manager.index("    def _prime_quick_startup_desktop_sources")
-    prime_end = manager.index("    def _apply_quick_startup_reveal_opacity", prime_start)
-    prime = manager[prime_start:prime_end]
-    assert "QTimer" not in prime
-    assert "singleShot" not in prime
 
+@pytest.mark.parametrize("first_generation", [True, False])
+def test_only_a_runs_first_displays_start_on_the_desktop_and_that_before_the_gates_close(qt_app, monkeypatch,
+                                                                                         first_generation) -> None:
+    """A replacement's displays never recapture the desktop: they would photograph the saver itself."""
+    from engine import display_manager as module
+    from engine.startup_reveal import StartupReveal
 
-
-def test_replacement_runtime_does_not_recapture_desktop() -> None:
-    from engine.display_manager import DisplayManager
-
-    app = _app()
-
-    class _MustNotBeTouched:
-        @property
-        def is_retired(self):
-            raise AssertionError("disabled desktop staging must return before display access")
-
-    manager = DisplayManager(
-        runtime_generation=4,
-        desktop_startup_crossfade_enabled=False,
-    )
-    manager._startup_desktop_seed_screens = {99}
+    calls = []
+    monkeypatch.setattr(module, "QuickSceneFactory", lambda **_kwargs: SimpleNamespace())
+    monkeypatch.setattr(module.DisplayManager, "_get_allowed_screen_indices", lambda self, _count: {0})
+    monkeypatch.setattr(module.DisplayManager, "_create_display_for_screen", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(module.DisplayManager, "_admit_quick_visualizer", lambda *_args: None)
+    monkeypatch.setattr(StartupReveal, "seed_from_desktop", lambda self, displays: calls.append("desktop"))
+    monkeypatch.setattr(StartupReveal, "prime", lambda self: calls.append("gates"))
+    manager = module.DisplayManager(runtime_generation=0 if first_generation else 4,
+                                    desktop_startup_crossfade_enabled=first_generation)
     try:
-        manager._prime_quick_startup_desktop_sources([_MustNotBeTouched()])
-        assert manager._startup_desktop_seed_screens == set()
+        manager.initialize_displays()
+        assert calls == (["desktop", "gates"] if first_generation else ["gates"])
     finally:
         manager.disconnect_monitor_detection()
+        manager._quick_scene_factory = None
         manager.deleteLater()
-        app.processEvents()
+
+
+def test_a_display_whose_desktop_cannot_be_captured_goes_without_and_the_others_do_not(qt_app, caplog) -> None:
+    from PySide6.QtGui import QColor, QPixmap
+
+    from tests._display_manager_doubles import bare_display_manager
+
+    def display(index, grab):
+        shown = []
+        screen = None if grab is None else SimpleNamespace(grabWindow=lambda _window: grab())
+        return SimpleNamespace(screen_index=index, is_retired=False, shown=shown, present_captured_image=shown.append,
+                               runtime=SimpleNamespace(window=SimpleNamespace(bound_screen=screen)))
+
+    def picture():
+        pixmap = QPixmap(4, 3)
+        pixmap.fill(QColor("#224466"))
+        return pixmap
+
+    def refused():
+        raise RuntimeError("no desktop")
+
+    displays = [display(0, picture), display(1, None), display(2, refused), display(3, QPixmap)]
+    reveal = bare_display_manager(displays=displays).startup_reveal
+    reveal.seed_from_desktop(displays)
+    assert reveal.desktop_screens == {0} and [len(each.shown) for each in displays] == [1, 0, 0, 0]
+    told = [record.getMessage() for record in caplog.records if "No picture of the desktop" in record.getMessage()]
+    assert len(told) == 3
+
 
 def test_seeded_first_image_uses_fixed_crossfade_without_settings_transition(qt_app) -> None:
-    from types import SimpleNamespace
-
     from PySide6.QtGui import QColor, QImage
 
     from engine.display_manager import DisplayManager
@@ -374,17 +378,16 @@ def test_seeded_first_image_uses_fixed_crossfade_without_settings_transition(qt_
     manager = DisplayManager(runtime_generation=23)
     unit = _Unit()
     manager.displays = [unit]
-    manager._startup_desktop_seed_screens = {0}
+    manager.startup_reveal.desktop_screens = {0}
     destination = _presentation(8, 5, "first-wallpaper.jpg")
     try:
         # A presentation-only desktop seed is deliberately NOT image/history
         # authority, so engine admission still treats this as the first image.
         assert manager.has_presented_image() is False
-        result = manager._present_quick_captured_image(
+        result = manager.image_batch.present(
             unit,
             destination,
             "first-wallpaper.jpg",
-            implicit_expected_screens={0},
         )
         assert result == "transition_started"
         assert unit.request is not None
@@ -396,7 +399,7 @@ def test_seeded_first_image_uses_fixed_crossfade_without_settings_transition(qt_
 
         manager._on_image_displayed(0, "first-wallpaper.jpg")
         assert manager.current_images == {0: "first-wallpaper.jpg"}
-        assert manager._startup_desktop_seed_screens == set()
+        assert manager.startup_reveal.desktop_screens == set()
         assert manager.has_presented_image() is True
     finally:
         manager.displays = []

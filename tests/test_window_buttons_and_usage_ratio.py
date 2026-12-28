@@ -8,13 +8,14 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QEnterEvent, QImage, QPainter
 
 from ui.settings_surface_composition import (
-    PLATE_STATE_STEP, RATIO_OFF_STEP, TITLEBAR_STROKE_FLOOR, _CONTENT, _SHELL, _surface,
+    RATIO_OFF_STEP, TITLEBAR_STROKE_FLOOR, _CONTENT, _SHELL, _surface,
 )
-from ui.settings_theme import _build_custom_styles
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, Rgba
-from ui.theme_semantics import composite_over, contrast_ratio
+from ui.theme_semantics import composite_over, contrast_ratio, relative_luminance
 
 ROOT = Path(__file__).resolve().parents[1]
 ROUNDING = .05                                  # of 8-bit channels
@@ -40,36 +41,244 @@ def _bare(theme) -> float:
     return _worst(theme, _SHELL, theme.color("window.titlebar.text"), theme.color("window.titlebar.button.surface"))
 
 
+def _look(theme, part) -> Rgba:
+    return theme.derived_color(f"titlebar.button.{part}")
+
+
 @pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
 def test_the_windows_buttons_are_seen_over_any_desktop(theme):
-    look = {part: theme.derived_color(f"titlebar.button.{part}")
-            for part in ("surface", "border", "text", "hover", "hover_text", "pressed", "pressed_text", "close_hover",
-                         "close_hover_text")}
-    assert _worst(theme, _SHELL, look["text"], look["surface"]) >= TITLEBAR_STROKE_FLOOR - ROUNDING
-    if _bare(theme) >= TITLEBAR_STROKE_FLOOR:           # nothing is wrong there: the theme's own, and no edge
-        own = {"surface": "button.surface", "text": "text", "hover": "button.hover", "pressed": "button.pressed",
-               "close_hover": "close.hover"}
-        assert {part: look[part] for part in own} == {
-            part: theme.color(f"window.titlebar.{role}") for part, role in own.items()}
-        assert look["border"].a == 0
-        return
-    assert (look["surface"], look["border"], look["text"]) == tuple(
-        theme.color(f"control.mode.{part}") for part in ("surface", "border", "text"))
-    for state in ("hover", "pressed", "close_hover"):
-        fill = look[state]
-        assert _worst(theme, _SHELL, look[f"{state}_text"], fill) >= TITLEBAR_STROKE_FLOOR - ROUNDING, state
-        assert _worst(theme, _SHELL, Rgba(fill.r, fill.g, fill.b), look["surface"]) >= PLATE_STATE_STEP - ROUNDING, state
+    """Strokes in the title's ink on the bare glass; where that is too clear for them, a shadow that can carry them."""
+    ink, halo = _look(theme, "text"), _look(theme, "halo")
+    assert ink == theme.color("window.titlebar.text")
+    assert bool(halo.a) is (_bare(theme) < TITLEBAR_STROKE_FLOOR)
+    solid = Rgba(halo.r, halo.g, halo.b)
+    if halo.a:
+        assert contrast_ratio(Rgba(ink.r, ink.g, ink.b), solid) >= TITLEBAR_STROKE_FLOOR
+    edge = _look(theme, "focus")
+    seen = (contrast_ratio(Rgba(edge.r, edge.g, edge.b), solid) if halo.a
+            else _worst(theme, _SHELL, edge, theme.color("window.titlebar.button.surface")))
+    assert seen >= TITLEBAR_STROKE_FLOOR - ROUNDING
 
 
-def test_both_kinds_of_theme_are_shipped_and_only_one_draws_an_edge():
-    bare, plated = [], []
-    for theme in _themes():
-        (plated if _bare(theme) < TITLEBAR_STROKE_FLOOR else bare).append(theme)
-    assert bare and plated
-    for themes, edge in ((bare, False), (plated, True)):
-        for theme in themes:
-            rule = _build_custom_styles(theme).split("#titleBarButton, #titleBarCloseButton {")[1].split("}")[0]
-            assert ("border: none" not in rule) is edge
+def _shot(kind, dots=1.0, **state):
+    """The button alone as it is drawn at ``dots`` device pixels to a logical one."""
+    from ui.widgets.window_button import paint_window_button
+    image = QImage(round(40 * dots), int(30 * dots), QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(0)
+    painter = QPainter(image)
+    painter.scale(dots, dots)
+    paint_window_button(painter, 40, 30, kind, **state)
+    painter.end()
+    return image
+
+
+KINDS = ("minimize", "maximize", "close")
+
+
+@pytest.fixture
+def in_theme(monkeypatch):
+    from ui.widgets import window_button
+    return lambda theme: monkeypatch.setattr(window_button, "get_active_settings_theme", lambda: theme)
+
+
+def _of_material(mode):
+    return next(theme for theme in _themes() if theme.backdrop.mode == mode)
+
+
+def test_a_box_stands_only_under_the_pointer_and_in_the_themes_own_colours(qt_app, in_theme):
+    from ui.widgets.window_button import fill_role
+    theme = _of_material("mica")
+    in_theme(theme)
+    assert [fill_role(kind, over=False, pressed=False) for kind in KINDS] == ["window.titlebar.button.surface"] * 3
+    assert theme.color("window.titlebar.button.surface").a == 0
+    for kind in KINDS:
+        assert _shot(kind).pixelColor(6, 15).alpha() == 0
+        for state in ({"over": True}, {"over": True, "pressed": True}):
+            own = theme.color(fill_role(kind, over=True, pressed="pressed" in state))
+            drawn = _shot(kind, **state).pixelColor(6, 15)
+            assert max(abs(a - b) for a, b in zip(drawn.getRgb()[:3], own.as_tuple())) <= 24, (kind, state)
+
+
+@pytest.mark.parametrize("dots", [1.0, 1.25, 1.5, 1.75, 2.0])
+@pytest.mark.parametrize("at", [(0.0, 0.0), (0.0, 5.0), (10.3, 5.5)])
+def test_a_box_ends_on_whole_pixels_and_its_corners_are_alike(qt_app, in_theme, dots, at):
+    """The operator, 28 Dec: "corner issues, bleed for the boxes": the bottom row was half a pixel of colour."""
+    in_theme(_of_material("off"))
+    from ui.widgets.window_button import paint_window_button
+    whole = QImage(round((at[0] + 40) * dots) + 4, round((at[1] + 30) * dots) + 4, QImage.Format.Format_ARGB32_Premultiplied)
+    whole.fill(0)
+    painter = QPainter(whole)
+    painter.scale(dots, dots)
+    painter.translate(*at)
+    paint_window_button(painter, 40, 30, "minimize", over=True)
+    painter.end()
+    left, top, right, bottom = _box(whole, lambda colour: colour.alpha() > 0)
+    assert left >= at[0] * dots - .02 and right + 1 <= (at[0] + 40) * dots + .02                # inside its button
+    assert top >= at[1] * dots - .02 and bottom + 1 <= (at[1] + 30) * dots + .02
+    image = whole.copy(left, top, right - left + 1, bottom - top + 1)
+    wide, high = image.width(), image.height()
+    assert wide > 40 * dots - 2 and high > 30 * dots - 2
+    full = image.pixelColor(wide // 5, high // 2).alpha()
+    assert full > 0
+    for middle in ((wide // 2, 0), (wide // 2, high - 1), (0, high // 2), (wide - 1, high // 2)):
+        assert image.pixelColor(*middle).alpha() == full, middle
+    reach = round(5 * dots)
+    corners = [[image.pixelColor(x if left else wide - 1 - x, y if top else high - 1 - y).alpha()
+                for y in range(reach) for x in range(reach)] for left in (True, False) for top in (True, False)]
+    assert all(max(abs(a - b) for a, b in zip(corners[0], other)) <= 3 for other in corners[1:])
+    assert corners[0][0] < full / 4                                                     # round, and nothing past it
+
+
+@pytest.mark.parametrize("mode", ["glass", "acrylic", "frosted", "mica", "smoked"])
+def test_a_box_wears_the_themes_material(qt_app, mode):
+    """Each by what it is known for, against the plain box in the same colour."""
+    from ui.widgets.window_button import material_box
+    fill = (90, 110, 130, 200)
+    box, plain = (material_box(80, 60, 8.0, fill, name, False) for name in (mode, "off"))
+    light = lambda image, x, y: image.pixelColor(x, y).lightness()                       # noqa: E731
+    assert [box.pixelColor(x, y).alpha() for x in (0, 2, 40) for y in (0, 30)] == [
+        plain.pixelColor(x, y).alpha() for x in (0, 2, 40) for y in (0, 30)]             # the glass shows through as much
+    assert light(box, 40, 0) > light(box, 40, 30) >= light(box, 40, 59)                  # lit from above
+    row = [light(box, x, 30) for x in range(10, 70)]
+    assert (sum(abs(a - b) for a, b in zip(row, row[1:])) > 60) is (mode in ("acrylic", "frosted", "smoked"))   # grain
+    if mode == "glass":
+        assert light(box, 8, 8) > light(box, 70, 50) + 20                                # light falling across
+    if mode == "frosted":
+        assert sum(row) > sum(light(plain, x, 30) for x in range(10, 70))                # milky
+    if mode == "smoked":
+        assert sum(row) < sum(light(plain, x, 30) for x in range(10, 70))                # dark
+    pressed = material_box(80, 60, 8.0, fill, mode, True)
+    assert light(pressed, 40, 59) > light(pressed, 40, 0)                                # pushed in
+
+
+def _box(image, where):
+    dots = [(x, y) for y in range(image.height()) for x in range(image.width()) if where(image.pixelColor(x, y))]
+    return min(x for x, _ in dots), min(y for _, y in dots), max(x for x, _ in dots), max(y for _, y in dots)
+
+
+def _clear_and_solid():
+    """A theme whose strokes need the shadow and one whose strokes do not, both with light ink."""
+    light = [theme for theme in _themes() if relative_luminance(theme.color("window.titlebar.text")) > .5]
+    return [next(theme for theme in light if (_bare(theme) < TITLEBAR_STROKE_FLOOR) is clear) for clear in (True, False)]
+
+
+@pytest.mark.parametrize("dots", [1.0, 1.25, 1.5, 1.75, 2.0])
+def test_the_strokes_stand_in_the_middle_of_their_button(qt_app, in_theme, dots):
+    """The operator, 28 Dec: "misaligned glyphs"."""
+    in_theme(_clear_and_solid()[1])
+    for kind in KINDS:
+        image = _shot(kind, dots)
+        left, top, right, bottom = _box(image, lambda colour: colour.alpha() > 127 and colour.lightness() > 127)
+        assert abs(left - (image.width() - 1 - right)) <= 1 and abs(top - (image.height() - 1 - bottom)) <= 1, kind
+        assert right - left >= 10 * dots
+
+
+@pytest.mark.parametrize("clear", [True, False])
+def test_a_tight_shadow_carries_the_strokes_only_where_the_glass_is_clear(qt_app, in_theme, clear):
+    in_theme(_clear_and_solid()[0 if clear else 1])
+    for kind in KINDS:
+        image = _shot(kind)
+        dark = [(x, y) for y in range(image.height()) for x in range(image.width())
+                if image.pixelColor(x, y).alpha() and image.pixelColor(x, y).lightness() < 60]
+        left, top, _right, _bottom = _box(image, lambda colour: colour.alpha() > 127 and colour.lightness() > 127)
+        # The title's cast falls to the lower right; the tight one lies all around.
+        assert dark and bool([1 for x, y in dark if y < top]) is clear and bool([1 for x, y in dark if x < left]) is clear
+        middle = image.width() // 2, image.height() // 2
+        assert max(abs(x - middle[0]) for x, _ in dark) <= 13 and max(abs(y - middle[1]) for _, y in dark) <= 13
+
+
+def test_on_the_studios_solid_bar_the_strokes_cast_nothing(qt_app, in_theme):
+    for theme in _clear_and_solid():
+        in_theme(theme)
+        for kind in KINDS:
+            image = _shot(kind, on_glass=False)
+            assert not [1 for y in range(image.height()) for x in range(image.width())
+                        if image.pixelColor(x, y).alpha() and image.pixelColor(x, y).lightness() < 60]
+
+
+@pytest.mark.parametrize("clear", [True, False])
+def test_keyboard_focus_is_an_edge_around_the_same_strokes(qt_app, in_theme, clear):
+    in_theme(_clear_and_solid()[0 if clear else 1])
+    for kind in KINDS:
+        resting, focused = _shot(kind), _shot(kind, focused=True)
+        wide, high = resting.width(), resting.height()
+        for side in ([(wide // 2, d) for d in range(7)], [(wide // 2, high - 1 - d) for d in range(7)],
+                     [(d, high // 2) for d in range(7)], [(wide - 1 - d, high // 2) for d in range(7)]):
+            assert sum(focused.pixelColor(*at).alpha() > 200 and focused.pixelColor(*at).lightness() > 90
+                       and resting.pixel(*at) != focused.pixel(*at) for at in side) >= 2
+        rim = [(x, y) for x in range(wide) for y in (0, high - 1)] + [(x, y) for y in range(high) for x in (0, wide - 1)]
+        assert all(focused.pixelColor(*at).alpha() < 40 for at in rim)              # nothing is cut off at the button's end
+
+
+def test_the_buttons_answer_the_pointer_the_keyboard_and_a_screen_reader(qt_app, monkeypatch):
+    from ui.settings_dialog import CustomTitleBar
+    from ui.widgets import window_button
+    drawn = []
+    monkeypatch.setattr(window_button, "paint_window_button",
+                        lambda _painter, _w, _h, kind, **state: drawn.append((kind, {k for k, on in state.items() if on})))
+    bar = CustomTitleBar()
+    try:
+        bar.resize(600, 40)
+        buttons = (bar.minimize_btn, bar.maximize_btn, bar.close_btn)
+        assert [button.accessibleName() for button in buttons] == ["Minimise", "Maximise", "Close"]
+        for button, kind in zip(buttons, KINDS):
+            assert not button.text() and not button.focusPolicy() & Qt.FocusPolicy.ClickFocus   # a click leaves no edge
+            QCoreApplication.sendEvent(button, QEnterEvent(QPointF(5, 5), QPointF(5, 5), QPointF(5, 5)))
+            button.grab()
+            assert drawn[-1] == (kind, {"over"})
+            QCoreApplication.sendEvent(button, QEvent(QEvent.Type.Leave))
+            button.grab()
+            assert drawn[-1] == (kind, set())
+        bar.maximize_btn.set_restores(True)
+        bar.maximize_btn.grab()
+        assert drawn[-1] == ("maximize", {"restores"}) and bar.maximize_btn.accessibleName() == "Restore"
+    finally:
+        bar.deleteLater()
+
+
+def test_the_buttons_stand_in_line_with_the_title_and_the_page(qt_app, settings_manager):
+    """The operator, 28 Dec: "weak and misplaced"."""
+    from PySide6.QtGui import QFontMetrics
+    from ui.settings_dialog import SettingsDialog
+
+    settings_manager.set("sources.folders", ["C:/Wallpapers"])
+    dialog = SettingsDialog(settings_manager)
+    try:
+        dialog.show()
+        QCoreApplication.processEvents()
+        bar, title = dialog.title_bar, dialog.title_bar.title_label
+        words = title.contentsRect()
+        metrics = QFontMetrics(title.font())
+        baseline = words.top() + (words.height() - metrics.height()) / 2 + metrics.ascent()
+        capitals = title.mapTo(dialog, QPoint(0, 0)).y() + baseline - metrics.capHeight() / 2
+        for button in (bar.minimize_btn, bar.maximize_btn, bar.close_btn):
+            assert abs(button.mapTo(dialog, QPoint(0, 0)).y() + button.height() / 2 - capitals) <= 1
+        page = dialog.content_stack
+        assert bar.close_btn.mapTo(dialog, QPoint(40, 0)).x() == page.mapTo(dialog, QPoint(page.width(), 0)).x()
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+
+
+def test_settings_opens_with_no_window_button_in_focus(qt_app, settings_manager):
+    from PySide6.QtCore import QCoreApplication
+    from ui.settings_dialog import SettingsDialog
+
+    settings_manager.set("sources.folders", ["C:/Wallpapers"])
+    dialog = SettingsDialog(settings_manager)
+    try:
+        dialog.show()
+        dialog.activateWindow()
+        QCoreApplication.processEvents()
+        bar = dialog.title_bar
+        assert dialog.focusWidget() not in (bar.minimize_btn, bar.maximize_btn, bar.close_btn)
+    finally:
+        dialog.close()
+        dialog.deleteLater()
+
+
+def test_both_kinds_of_theme_are_shipped():
+    assert len({_bare(theme) < TITLEBAR_STROKE_FLOOR for theme in _themes()}) == 2
 
 
 @pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)

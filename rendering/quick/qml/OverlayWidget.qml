@@ -121,6 +121,8 @@ Item {
     // rather than stretching. Families that do not opt in keep the historical
     // fill behaviour at scale 1, so this shared change is inert for them.
     property bool uniformScaleTransform: false
+    // A card lower than the box it was given stands at the box's top instead of its middle.
+    property bool heldAtTop: false
 
     readonly property real presentationScale: (
         overlayWidget.uniformScaleTransform
@@ -278,7 +280,7 @@ Item {
     readonly property real cardShadowVisualX:
         (width - authoredRoot.width * presentationScale) / 2.0
             + authoredCardX * presentationScale
-    readonly property real cardShadowVisualY: (height - cardShadowVisualHeight) / 2.0
+    readonly property real cardShadowVisualY: heldAtTop ? 0.0 : (height - cardShadowVisualHeight) / 2.0
 
     // Interaction feedback exists only for a real rendered card shell. Values
     // are in authoredRoot coordinates and inherit the whole-card CUSTOM transform.
@@ -333,6 +335,9 @@ Item {
             ? overlayWidget.preferredContentHeight
             : overlayWidget.height
         anchors.centerIn: parent
+        anchors.alignWhenCentered: !overlayWidget.heldAtTop
+        anchors.verticalCenterOffset: overlayWidget.heldAtTop
+            ? (height * scale - overlayWidget.height) / 2.0 : 0.0
         transformOrigin: Item.Center
         scale: overlayWidget.presentationScale
         clip: false

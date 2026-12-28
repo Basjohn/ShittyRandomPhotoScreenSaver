@@ -132,7 +132,7 @@ class QuickSceneReadiness:
     # The display's background drew a photo, published once at the first frame swap after it did (N5.2h audit item 1):
     # the native background layer's content recorded a frame with its photo (``NativeBackgroundLayer.photo_drawn``), or
     # the degraded display's image node holds one (``BackgroundRenderItem.background_drawn``). With the presented frame
-    # and the display's first authored wallpaper it is the reveal's input (``DisplayManager._startup_reveal_admits``):
+    # and the display's first authored wallpaper it is the reveal's input (``StartupReveal.readiness_changed``):
     # a presented frame alone may be black or the desktop.
     background_drawn: bool = False
 

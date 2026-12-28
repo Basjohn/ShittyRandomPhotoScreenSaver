@@ -260,9 +260,9 @@ older ones. No timer, polling or environment flag.
   reconcile. Each catches up once when neither the dark nor a pause holds it, if something fell due.
 
 **Keeps running:** windows stay shown and bound (wake input must reach them; hiding would expose the desktop and churn
-the scene graph); topology stays with the monitor reconciler; Media's native events keep arriving, and a content change
-still renders one frame; pixel shift (one shift per configured minute) and the `--usage` sampler continue. Measured cost
-while off: ~4% of a core median, GPU ~0-1%, ~0.6 swaps/s, 0 publishes/s (before the listener existed:
+the scene graph); topology stays with `engine/monitor_watch.py`; Media's native events keep arriving, and a content
+change still renders one frame; pixel shift (one shift per configured minute) and the `--usage` sampler continue.
+Measured cost while off: ~4% of a core median, GPU ~0-1%, ~0.6 swaps/s, 0 publishes/s (before the listener existed:
 ~142% of a core, ~10% GPU, 51 swaps/s all night).
 
 **Other pause reasons** (Settings open, the user's pause, covered fullscreen, auto-pause) compose with display power in

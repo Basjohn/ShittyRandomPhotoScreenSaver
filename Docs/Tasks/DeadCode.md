@@ -47,29 +47,68 @@ below.
     it imports the old classes (`surface_backdrop`, `TransitionCapture`), which are gone, so it can only fail.
   - `native/core/python/transition_references.py` and its pictures stay until these halves end ([finding
     12](../Audits/Code_Audit_Native_Core_2026-12-24.md#12-the-checks-reference-halves)).
-  - Eight smokes of single cards (`tools/qtquick_*_smoke.py`, all but the render node's) are covered by
-    `card_surface_capture` and `ordinary_widget_resize_capture`; one test names Achievement Pulse's.
   - In the product's own files only the old stage still draws `RIBBON_SPARK_*` (`rendering/gl_programs/ribbon.py`),
     `fog_march_source`, `fog_detail_noise` and `FOG_MARCH_*` (`fog_volume.py`, about 150 lines) and `FLAT`
     (`waveform_ribbon.py`): they go with it.
   - After it: `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
   - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
     neither opacity nor lens radii, so it no longer shows what the product draws.
-- [ ] **5. The display manager gets smaller** (`engine/display_manager.py`, 7,458 lines;
-  [B5](../Audits/Code_Audit_Python_2026-12-24.md)): the pause look, then the start-up reveal, each into an owner the
-  manager holds, as `engine/pause_owner.py` is. The [player's
+- [ ] **5. The display manager gets smaller** (`engine/display_manager.py`, 4,557 lines after 7,420;
+  [B5](../Audits/Code_Audit_Python_2026-12-24.md)). Owners of their own by now, all in `engine/`: the pause look
+  (`paused_overlay.py`), the start-up reveal (`startup_reveal.py`), the change of the wallpaper (`image_batch.py`) and
+  its warm-up (`transition_warmup.py`), the watch over the monitors (`monitor_watch.py`), the Visualizer's view
+  (`visualizer_view.py`), Edit's frame around it (`visualizer_edit_frame.py`) and the edit glyphs under the pointer
+  (`hover_edit_glyphs.py`). Every fade of a display generation is built in `generation_fade.py`; what Edit and the
+  expanded view are doing is asked in `edit_state.py`. Next: Edit's own session (its entry, Save, Cancel, the direct
+  gestures), or the Visualizer's change of mode and preset. The [player's
   plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
   before its first window. The Visualizer's owner has 3,427 lines.
-- [ ] **7. Harness code in the drawing core's product module,** about 2,700 lines and 40 entries that no product path
-  reaches ([finding 13](../Audits/Code_Audit_Native_Core_2026-12-24.md)). First step, with a build that is due anyway:
-  they move into files of their own. Whether the frozen build leaves them out is weighed then, for what ships would no
-  longer be the very file the checks ran.
+- [ ] **The bridge for old Media Center Feeds snapshots** (`core/feeds/mc_snapshot_bridge.py`, 111 lines and its tests):
+  [its page](../Architecture/Persisted_Input_Compatibility.md) gave it until one release after 5.0.8, and 5.2.1 is out.
+  Only the operator closes such a horizon, so it goes on their word.
+- [ ] <a id="manager-audit"></a>**After box 5, once:** the auditor of complex work reads `engine/display_manager.py`
+  whole, on extra effort (operator, 28 Dec: "ONLY Once completely done with display manager's dead code"). That is when
+  every part with an owner of its own is out of it and merged, and nothing in it is without a caller. Then its findings,
+  and the search for dead code goes on elsewhere.
+- [ ] <a id="widget-specs"></a>**5b. The ordinary widgets get a settings spec, and a tick writes one value.** The chain,
+  the frozen values and the one writer serve every setting; the one declaration (rule 6 of the [Settings
+  architecture](../Architecture/Settings_Architecture.md)) covers only the Visualizer (996 of 2,030 defaults) and 3D
+  Quality. The widgets' about 600 still have the shape that page was written against, in two ways:
+  - *By hand.* The Media card's mute switch stands in its default, its model (three times), its reader, its descriptor,
+    a list of leaves for the exit, and its page (built, loaded, saved). A key forgotten in one of them stays unseen:
+    `media_controls_surface_mode` has no default to this day ([SideDefects](SideDefects.md)).
+  - *The whole for one:* gone with step 1. A tick made 4 to 5 copies of the whole widgets section and one normalisation,
+    and dropped every stored value its page had no control for.
+
+  In this order, each step merged and audited by itself:
+  1. [~] The save first, without any spec (28 Dec): a page remembers what its controls said and stores what differs,
+     each value under its own key, in one `change_set()`. No copy (`widget_tick` and `widget_place` in `CONTRACTS`); a
+     tick with every page visited takes 4 ms on the GUI thread instead of 9. Chosen over binding 220 controls to their
+     keys by hand, which steps 2 and 3 would have done again. Until its page has a spec the tab still reads the controls
+     of the pages it has built (about 1 ms); that and `save_*_settings` go page by page.
+  2. [ ] One spec for a widget: the control kinds of `visualizer_mode_settings.py` (`Toggle`, `Slider`, `Choice`,
+     `Colour`, `Range`), not a second set. From it come the page's row, its load and its write, the model's fields, the
+     reader's defaults and the exit's entries. First System Audio OSD (17 keys).
+  3. [ ] The other pages, one at a time, Media first, then the small ones, Gmail and Steam last. Each widens
+     `test_settings_one_declaration.py` by its section and deletes its hand-written half.
+
+  Stored names never change, nothing migrates, no page looks different, and the card's running look follows an edit as
+  before. After the display manager. The player [waits for it in three
+  places](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates):
+  the spec and the Media page before its step 5, the table for the player's own settings before step 6, every page
+  before step 7.
 - [ ] **6. With the next build of the drawing core, not alone.** `u_ghost_alpha` in Spline Curve's shader
   (`devcurve.frag`, `DEVCURVE_UNWRITTEN_MEMBERS` in `rendering/quick/visualizer/implementations/devcurve.py`): nobody
   writes it; the mode's pixel keys are taken anew with it. And eight comments that name pages which have moved.
   `native/core/src/abi.h`, notes 82 (`Vulkan_Waste_Audit.md`) and 89 to 93 (`NativeCoreOneBuild.md`): both lie in
   `Docs/Historical_Work/` now. `scene_upscale.h` ("Steps 3," is "What the core's step does") and `upscalers.h` ("stage
-  2" is gone from that page). A comment there changes the module's identity, so it waits for a build that is due anyway.
+  2" is gone from that page). Line 1 of `pipeline_door.h`, `pipeline_prepare.h` and `pipeline_recipe.h` names the task
+  sheet, and means `Docs/Architecture/Shader_Preparation.md`. A comment there changes the module's identity, so it waits
+  for a build that is due anyway.
+- [ ] **7. Harness code in the drawing core's product module,** about 2,700 lines and 40 entries that no product path
+  reaches ([finding 13](../Audits/Code_Audit_Native_Core_2026-12-24.md)). First step, with a build that is due anyway:
+  they move into files of their own. Whether the frozen build leaves them out is weighed then, for what ships would no
+  longer be the very file the checks ran.
 
 ## When a part is done
 

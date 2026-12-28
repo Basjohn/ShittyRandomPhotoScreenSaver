@@ -144,7 +144,7 @@ class RibbonPrimitive:
         ``pulse_rim`` = (field buffer, ``uPulseRim``) brightens the light pass's rims where the pulse is; other
         shadings ignore it.
 
-        ``mist`` (``rendering.gl_programs.mist.mist_uniforms``) dims light and coverage by the scene's world mist;
+        ``mist`` (``core.waveform_ribbon_scene.mist_uniforms``) dims light and coverage by the scene's world mist;
         ``mist_frame`` translates the packet's frame into the mist's world (a flowing consumer's scroll).
         ``sweep_axis`` admits a monotonic world axis: cross sections remain perpendicular to it, and history knots
         become cubic B-spline controls for position/side/width/twist, with continuous slope and curvature. General

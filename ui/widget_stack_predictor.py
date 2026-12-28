@@ -673,7 +673,6 @@ def build_widget_estimates(
     if (
         bool(media["enabled"])
         and str(media["position"]).strip().lower() != "custom"
-        and bool(spotify_vis["visualizers_enabled"])
         and bool(spotify_vis["enabled"])
         and str(spotify_vis["position"]).strip().lower() != "custom"
     ):

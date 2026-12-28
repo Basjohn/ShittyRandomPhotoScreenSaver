@@ -30,7 +30,7 @@ FAREWELL_FROM = 0.8
 
 
 class Eye(NamedTuple):
-    """The camera as the bubbles meet it: what the drawn card sees of the water (``extruded_bubble_values.eye_of``)."""
+    """The camera as the bubbles meet it: what the drawn card sees of the water (``extruded_bubble_scene.eye_of``)."""
 
     at: tuple[float, float, float]
     right: tuple[float, float, float]

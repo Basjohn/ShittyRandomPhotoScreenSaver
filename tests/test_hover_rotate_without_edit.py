@@ -15,7 +15,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from engine.display_manager import DisplayManager
 from tests._display_manager_doubles import bare_display_manager, display_runtime_double, display_unit_double
 
 pytestmark = pytest.mark.qt
@@ -157,7 +156,7 @@ class _Stack:
         return normalize_content_rotation_by_mode(entry.size_payload.get("content_rotation_quarters_by_mode"))
 
     def rotate(self) -> bool:
-        return DisplayManager._route_hover_edit_glyph(self.manager, self.unit, "rotate", "spotify_visualizer")
+        return self.manager.hover_edit_glyphs.press(self.unit, "rotate", "spotify_visualizer")
 
     def close(self) -> None:
         if self.edit.is_active:
@@ -239,6 +238,7 @@ def _manager_for_edit_entry(widget_id: str):
     model = SimpleNamespace(
         _items=[target],
         restoreSize=lambda row: calls.append(("restoreSize", row)) or True,
+        closeItem=lambda row: calls.append(("closeItem", row)),
         requestToggleChildEditLockForWidget=lambda widget: calls.append(("lock", widget)))
     roles = SimpleNamespace(toVariant=lambda: [{"roleId": "artwork"}])
     presentation = SimpleNamespace(is_qt_alive=True, item=SimpleNamespace(property=lambda _name: roles))
@@ -263,11 +263,29 @@ def _manager_for_edit_entry(widget_id: str):
     ("restore", "spotify_visualizer", ("restoreSize", 0)),
     ("restore", "clock", ("restoreSize", 0)),
     ("lock", "media", ("lock", "media")),
+    ("close", "clock", ("closeItem", 0)),
 ])
 def test_restore_size_and_child_lock_still_enter_edit(action, widget_id, expected):
     """Operator, 14 Nov: Restore Size (widgets and the Visualizer) and Child Lock still open Edit and leave it open,
     with their action as its draft; only Rotate commits without Edit. Pinned so a later change cannot take them out
     of Edit by accident."""
     manager, source, calls = _manager_for_edit_entry(widget_id)
-    assert DisplayManager._route_hover_edit_glyph(manager, source, action, widget_id)
+    assert manager.hover_edit_glyphs.press(source, action, widget_id)
     assert calls == ["start", expected]               # Edit opened, the action ran, and nothing saved or cancelled
+
+
+def test_a_press_that_can_do_nothing_leaves_no_edit_open():
+    """Restore Size where the card has no size of its own any more: the Edit this press opened is cancelled."""
+    manager, source, calls = _manager_for_edit_entry("clock")
+    manager._quick_custom_layout_owner.session.items()[0].size_reset_capable = False
+    assert not manager.hover_edit_glyphs.press(source, "restore", "clock")
+    assert calls == ["start", "cancel"]
+
+
+@pytest.mark.parametrize("closed", [{"interaction_mode_enabled": False}, {"context_menu_active": True}, {"exiting": True},
+                                    {"admission_open": False}, {"always_show_glyphs": False}])
+def test_a_glyph_answers_only_while_widgets_take_clicks(closed):
+    manager, source, calls = _manager_for_edit_entry("clock")
+    vars(source.runtime.scene_controller._input_state).update(closed)
+    assert not manager.hover_edit_glyphs.press(source, "restore", "clock")
+    assert calls == []

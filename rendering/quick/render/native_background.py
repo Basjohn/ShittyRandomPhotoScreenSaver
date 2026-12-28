@@ -1,18 +1,16 @@
 """The display's background layer on the native core (N5.7a, D7 point 1; D10 point 3).
 
-On the Vulkan rehearsal path (the backend owner's choice, ``rendering.quick.bootstrap``) the display's wallpaper comes
-from the native core: ``BackgroundRenderItem`` keeps everything it owns (the presentation image, its identity rule, the
-transition run, the timing of every change) and hands each new image to this layer, a native composite item in it that
-draws the photo with N4.a's fullscreen pass as a still (``native/core/src/mode_content.h``, "Stills") into a target it
-keeps. On OpenGL nothing here is created: production keeps the Python presenter (the retained ``QSGImageNode``,
-07486d83) until the background family switches as one unit (N5.2h).
+The display's wallpaper comes from the native core on every backend: ``BackgroundRenderItem`` keeps everything it owns
+(the presentation image, its identity rule, the transition run, the timing of every change) and hands each new image to
+this layer, a native composite item in it that draws the photo with N4.a's fullscreen pass as a still
+(``native/core/src/mode_content.h``, "Stills") into a target it keeps. Only the degraded display, which has no core,
+shows the photo through a ``QSGImageNode`` (``degraded_background``).
 
 - The photo's textures are the core's: it reads the pixels where they are (the item's ``PresentationImage``, which it
   keeps; ABI 98) and uploads them by N3.8's job service on a Vulkan device with a second queue (in the frame
   elsewhere); the photo drawn changes at the frame edge its job is published at, and until then the previous photo
-  stays (never a blank between two photos). The wrapped-texture bridge of the Python presenter (PR-04) is OpenGL only
-  and is not used.
-- The fit and crop is the presenter's one owner, ``rendering.quick.background_placement`` (the Python presenter's
+  stays (never a blank between two photos).
+- The fit and crop is the presenter's one owner, ``rendering.quick.background_placement`` (the degraded display's
   ``QSGImageNode`` reads it too): the pass's ``u_source_uv``, over the item's own rect.
 - At rest nothing is drawn again: the layer's target is retained and the core records only when the photo, the placement
   or the item's size changed; Qt composites the retained texture, opaque, in its opaque pass as it does the retained

@@ -1,6 +1,6 @@
 """Clicking into the saver must not resize its placed display window (the focus-click black flicker).
 
-Every application activation edge (``DisplayManager._on_application_state_changed``) revalidates each Quick window's
+Every application activation edge (``engine.monitor_watch``) revalidates each Quick window's
 bound-screen geometry. That re-applied Qt's logical R-63 rect, which at a fractional DPR rounds to a different device
 rect than the device-exact one the window was placed at (3840 x 2162 instead of 2163 at 150 %), so every click into
 the saver resized the native window twice (Qt's rect, then the device-exact fix) and the swap chain showed a black

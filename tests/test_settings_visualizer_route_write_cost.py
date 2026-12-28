@@ -404,6 +404,13 @@ CONTRACTS: dict[str, dict[str, int]] = {
     # Visualizer section beside them is the stored one, which the memo knows by identity.
     "style_override_edit": dict(normalisations=1, shared_passes=0, own_passes=0, other_passes=0, model_builds=0,
                                 model_kwargs=0, section_copies=0),
+    # A tick, a slider let go or a new place on an ordinary widget's page, with every page of the tab visited: one leaf of
+    # ``widgets`` (and with a place the map Reset reads), the Visualizer section beside it known by identity. It was four
+    # copies of the whole section and a normalisation until 28 Dec.
+    "widget_tick": dict(normalisations=1, shared_passes=0, own_passes=0, other_passes=0, model_builds=0,
+                        model_kwargs=0, section_copies=0),
+    "widget_place": dict(normalisations=2, shared_passes=0, own_passes=0, other_passes=0, model_builds=0,
+                         model_kwargs=0, section_copies=0),
     # A layout slot's load up to its first fade: the key press (the slot laid over the stored root, one write) and the
     # reading of what it changed on screen. The slot holds the Visualizer's route, never a mode's own values: the one
     # section asked is remembered (a route not seen lately pays the shared slice, as a move's Save), and neither the
@@ -567,9 +574,10 @@ def _saver(store: SettingsManager, mode: str):
     saver = bare_display_manager(_quick_visualizer_owner=owner.double, settings_manager=store,
                                  _thread_manager=compute,
                                  _quick_custom_layout_owner=SimpleNamespace(is_direct=False, is_active=False))
-    for name in ("_refresh_all_quick_context_menus", "_refresh_quick_visualizer_edit_content_envelope",
-                 "_announce_quick_visualizer_activation_to_takeover", "_publish_quick_view_orbit_admission"):
-        setattr(saver, name, lambda *_args, **_kwargs: None)
+    for part, name in ((saver, "_refresh_all_quick_context_menus"), (saver.visualizer_edit_frame, "refresh"),
+                       (saver, "_announce_quick_visualizer_activation_to_takeover"),
+                       (saver.visualizer_view, "publish_admission")):
+        setattr(part, name, lambda *_args, **_kwargs: None)
     return saver, owner, compute
 
 
@@ -815,7 +823,7 @@ def visualizers_tab(qt_app, tmp_path):
         """The tab on ``mode``'s page, with ``chosen`` (``mode`` when not given) the Visualizer the saver shows."""
         manager = _manager(tmp_path)
         manager.set("widgets", {"spotify_visualizer": {
-            "enabled": True, "visualizers_enabled": True, "mode": chosen or mode,
+            "enabled": True, "mode": chosen or mode,
             "mode_activation": build_visualizer_mode_activation([mode, *([chosen] if chosen else ())]),
             f"preset_{mode}": get_custom_preset_index(mode)}})
         dialog = QDialog()
@@ -1053,6 +1061,44 @@ def test_a_style_override_pays_what_its_contract_allows(tmp_path, monkeypatch, q
                 _assert_contract("style_override_edit", spent, edit.__name__)
     finally:
         page.deleteLater()
+
+
+@pytest.mark.parametrize("control", (None, "shared_pass", "other_pass", "section_copy"))
+def test_a_widgets_page_pays_what_its_contracts_allow(tmp_path, monkeypatch, qt_app, one_more_pass, one_more_section_copy,
+                                                      memo_off, control):
+    from ui.tabs.widgets_tab import WidgetsTab
+    manager = _manager(tmp_path)
+    tab = WidgetsTab(manager)
+
+    def tick():
+        tab.weather_show_forecast.setChecked(not tab.weather_show_forecast.isChecked())
+        tab.flush_pending_changes()
+
+    def slider():
+        tab.weather_bg_opacity.setValue(40 if tab.weather_bg_opacity.value() != 40 else 50)
+        tab.flush_pending_changes()
+
+    def place():
+        combo = tab.weather_position
+        combo.setCurrentText("Top Left" if combo.currentText() != "Top Left" else "Top Right")
+        tab.flush_pending_changes()
+
+    edits = ((tick, "widget_tick"), (slider, "widget_tick"), (place, "widget_place"))
+    try:
+        for edit, _path in edits:
+            edit()
+        costs = cost_counters.install(monkeypatch, _floor(manager))
+        kinds = _control(control, one_more_pass, one_more_section_copy, memo_off) if control else ()
+        for edit, path in edits:
+            before = costs.snapshot()
+            edit()
+            spent = costs.since(before)
+            if control:
+                assert _breaks(path, spent, kinds), (edit.__name__, spent)
+            else:
+                _assert_contract(path, spent, edit.__name__)
+    finally:
+        tab.deleteLater()
 
 
 def _slot_loads(tmp_path):

@@ -98,7 +98,12 @@ class _Lock:
 
 
 def _note_of(path: Path) -> str:
-    return path.read_bytes()[:_LOCKED_BYTE].decode("utf-8", "replace") or "a run"
+    try:
+        # Unbuffered, so never past the note: the byte after it is locked while its run lives.
+        with open(path, "rb", buffering=0) as file:
+            return file.read(_LOCKED_BYTE).decode("utf-8", "replace") or "a run"
+    except OSError:
+        return "a run"
 
 
 def _last_on_the_card(pid: int) -> None:

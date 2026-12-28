@@ -11,7 +11,6 @@ itself is done and holds up nothing on Windows, which stays the reference produc
 - [Scope and status](#scope-and-status)
 - [1. Status by area](#1-status-by-area)
 - [2. Completed 8.20 milestone and residual follow-up](#2-completed-820-milestone-and-residual-follow-up)
-  - [Existing Linux backlog (not a gate)](#existing-linux-backlog-not-a-gate)
   - [Phase 2: runtime correctness](#phase-2-runtime-correctness)
   - [Phase 3: test suite on Linux](#phase-3-test-suite-on-linux)
   - [Phase 4: Linux backends](#phase-4-linux-backends)
@@ -145,8 +144,6 @@ implicit API switch or a photo-only route passing as native success.
   No publication or unauthorized run holds up the plan, and no native Linux PC is ever asked for ([the
   rule](Docs/Guardrails.md#hardware-we-never-have)).
 
-### Existing Linux backlog (not a gate)
-
 ### Phase 2: runtime correctness
 
 - [ ] Packaged credential dependencies: the native gate (`tests/test_linux_secret_service_real.py`, Linux only, its own
@@ -248,7 +245,7 @@ live/load and build holds apply; deferred physical proof is labelled, not silent
   Private Xvfb and Mesa software GL prove correctness and pixels only. Probe available Vulkan separately.
 - Real services when touched: MPRIS against a session-bus player, capture/volume against a test-owned PulseAudio
   null sink. No operator audio or personal profiles as fixtures.
-- Product: `tools/linux_smoke_dist.py <product dir>` after §2 C's native smoke upgrade; per-format install/
+- Product: `tools/linux_smoke_dist.py <product dir>` with its hidden native smoke; per-format install/
   upgrade/co-install/removal and launch checks after §2 D. Use authorized frozen artifacts only; CI clean
   baseline and Debian WSL execution are distinct receipts. WSLg is not physical Linux acceptance.
 - Record commit, environment, route/backend identity, test selection, controls and evidence with each slice.

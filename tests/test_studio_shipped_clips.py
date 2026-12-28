@@ -233,7 +233,7 @@ def test_opening_settings_never_reads_the_studio_clips(qt_app, tmp_path, monkeyp
     seen = _open_spy(monkeypatch)
     manager = SettingsManager(application="studio_clip_dormancy", storage_base_dir=tmp_path)
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
-    config.update({"enabled": True, "visualizers_enabled": True, "mode": "waveform_ribbon",
+    config.update({"enabled": True, "mode": "waveform_ribbon",
                    "mode_activation": build_visualizer_mode_activation(["waveform_ribbon"])})
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config

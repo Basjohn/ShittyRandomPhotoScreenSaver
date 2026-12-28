@@ -453,8 +453,8 @@ def test_paused_and_dark_hold_the_same_widget_work_until_neither_holds():
     unit._runtime.set_display_power = lambda _on: True
     unit._runtime.scene_controller.set_ordinary_widgets_held = lambda value: held.append(value)
     manager = bare_display_manager(_retired=False, displays=[unit], _quick_custom_layout_owner=_idle_layout_owner(),
-                                   _refresh_all_quick_context_menus=lambda: None,
-                                   _fade_settings_paused=lambda _target, *, start: None)
+                                   _refresh_all_quick_context_menus=lambda: None)
+    manager.paused_overlay.fade_to = lambda _target, *, start: None
     owner = bound_pause_owner(manager)
     assert not owner.state.work_held
     owner.set_display_power(False, generation=1)

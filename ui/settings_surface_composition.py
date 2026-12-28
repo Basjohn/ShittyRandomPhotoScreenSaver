@@ -272,18 +272,23 @@ def status_ink(raw, colors, native, kind):
     for desktops in ((255 - pole,), (0, 255)):
         ink = _correct_ink(ink, [(_surface(native, colors, stack, desktop), STATUS_TEXT_FLOOR)
                                  for stack in STATUS_TEXT_STACKS for desktop in desktops])
-    return ink
+    covered = colors[PANEL_RELIEF_ROLE].a / 255         # as far as the panels under them cover for their own words
+    if not covered:
+        return ink
+    most = max(ink.r, ink.g, ink.b, 1)                  # as bright as its colour goes, before it turns pale
+    vivid = Rgba(*(round(channel * 255 / most) for channel in (ink.r, ink.g, ink.b)))
+    raised = _raised(ink, (vivid, _pole(True)) if pole else (_pole(False),),
+                     [_surface(native, colors, stack, desktop) for stack in (_GROUP, _SUBSECTION) for desktop in (0, 255)])
+    return _mixed(ink, raised, covered)
 
 
 BUCKET_RAIL_ROLE = "@bucket.rail"
 
-# The window's buttons (minimise, maximise, close) lie on the window's glass with nothing under them. Where the glass lets
-# so much of the desktop through that their strokes fall under this contrast (WCAG's for things that are not text) over a
-# white or a black one, they take what the mode buttons on the same glass have: that surface, its edge and its ink. In
-# every other theme they are drawn from their own roles.
+# The window's buttons (minimise, maximise, close) are strokes on the window's glass, with nothing under them. Where the
+# glass lets so much of the desktop through that they fall under this contrast (WCAG's for things that are not text) over
+# a white or a black one, a tight shadow of the opposite pole lies around them (``ui/widgets/window_button.py``). They
+# never get a box to rest in: one was tried for a day and looked foreign on the glass (operator, 28 Dec).
 TITLEBAR_STROKE_FLOOR = 3.0
-# What a state's fill keeps from the plate it replaces: there the pointer has to change something one sees.
-PLATE_STATE_STEP = 1.35
 
 
 def _worst_contrast(native, colors, one, other):
@@ -292,29 +297,38 @@ def _worst_contrast(native, colors, one, other):
                for surface in (composite_over(other, _surface(native, colors, _SHELL, pole)) for pole in (0, 255)))
 
 
+# The title, the headings and the sidebar's words stand on the glass itself. A theme's cast shadow (a hard copy, a few
+# pixels away) belongs to them; over something bright behind clear glass it reads as a smear. In a theme where any of them
+# can fall under this contrast they all get a tight shadow around them instead, of the opposite pole.
+WORDS_ON_GLASS = (("window.titlebar.text", (*_SHELL, "window.titlebar.surface")), ("text.primary", _CONTENT),
+                  ("navigation.tab.text", (*_SIDEBAR, "navigation.tab.surface")))
+WORDS_ON_GLASS_FLOOR = 3.0
+
+
+def _words_on_glass(colors, native, ring):
+    ink = colors["window.titlebar.text"]
+    lost = any(contrast_ratio(composite_over(colors[role], surface), surface) < WORDS_ON_GLASS_FLOOR
+               for role, stack in WORDS_ON_GLASS
+               for surface in (_surface(native, colors, stack, desktop) for desktop in (0, 255)))
+    pole = 0 if _is_light_ink(ink) else 255
+    colors["@text.halo"] = Rgba(pole, pole, pole, round(255 * ring) if lost else 0)
+
+
 def _titlebar_buttons(colors, native):
-    ink, bare = colors["window.titlebar.text"], colors["window.titlebar.button.surface"]
-    states = {"hover": "window.titlebar.button.hover", "pressed": "window.titlebar.button.pressed",
-              "close_hover": "window.titlebar.close.hover"}
-    on_plate = _worst_contrast(native, colors, ink, bare) < TITLEBAR_STROKE_FLOOR
-    look = {"surface": bare, "border": Rgba(0, 0, 0, 0), "text": ink}
-    for state, role in states.items():
-        look[state], look[f"{state}_text"] = colors[role], ink
-    if on_plate:
-        plate, ink = colors["control.mode.surface"], colors["control.mode.text"]
-        look.update(surface=plate, border=colors["control.mode.border"], text=ink)
-        states.update(hover=CONTROL_STATE_SURFACES["hover"], pressed=CONTROL_STATE_SURFACES["checked"])
-        for state in states:
-            authored = colors[states[state]]
-            authored = fill = Rgba(authored.r, authored.g, authored.b, max(authored.a, plate.a))
-            for step in range(1, 101):              # the theme's own colour, or the least move toward the ink that shows
-                if _worst_contrast(native, colors, Rgba(fill.r, fill.g, fill.b), plate) >= PLATE_STATE_STEP:
-                    break
-                fill = Rgba(*(round(c + (i - c) * step / 100) for c, i in zip(authored.as_tuple()[:3], ink.as_tuple()[:3])),
-                            authored.a)
-            under = [(composite_over(fill, _surface(native, colors, _SHELL, pole)), TITLEBAR_STROKE_FLOOR) for pole in (0, 255)]
-            look[state], look[f"{state}_text"] = fill, _correct_ink(ink, under, state_ink=True)
-    colors.update((f"@titlebar.button.{part}", color) for part, color in look.items())
+    ink = colors["window.titlebar.text"]
+    bare = _worst_contrast(native, colors, ink, colors["window.titlebar.button.surface"])
+    edge = colors["control.mode.checked_border"]
+    pole = 0 if _is_light_ink(ink) else 255
+    colors["@titlebar.button.text"] = ink
+    colors["@titlebar.button.halo"] = Rgba(pole, pole, pole, 255 if bare < TITLEBAR_STROKE_FLOOR else 0)
+    # Keyboard focus: the edge the theme's choices and switches draw. Where the shadow has to carry it, it is one the
+    # shadow can carry; elsewhere it is held to the strokes' floor on the glass itself.
+    if bare < TITLEBAR_STROKE_FLOOR:
+        colors["@titlebar.button.focus"] = edge if edge.a and _is_light_ink(edge) == _is_light_ink(ink) else ink
+    else:
+        fills = [(composite_over(colors["window.titlebar.button.surface"], _surface(native, colors, _SHELL, desktop)),
+                  TITLEBAR_STROKE_FLOOR) for desktop in (0, 255)]
+        colors["@titlebar.button.focus"] = _correct_ink(edge, fills, state_ink=True)
 
 
 # Usage Ratio on the Sources page: a frame with a slider and two figures, straight on the page. The figures hold the text
@@ -364,6 +378,7 @@ def project_settings_composition(theme, adjustment, *, borderless=False):
     _readable_steppers(colors, native, [role for role in STEPPER_FIELD_ROLES if colors.get(role) is not None],
                        roles=RESTING_STEPPER_ROLES)
     _titlebar_buttons(colors, native)
+    _words_on_glass(colors, native, theme.values["text.ring"])
     _ratio_frame(theme.colors, colors, native)
     return colors, native
 
@@ -465,12 +480,170 @@ def _readable_steppers(colors, native, moved, roles=None):
         colors[role] = best[1]
 
 
-def _project_composition(theme, adjustment):
+def _semantic_inks(raw, colors, native):
+    locations = defaultdict(list)
+    for role, stack, large in SETTINGS_TEXT_STACKS:
+        if role not in raw or any(layer not in raw for layer in stack):
+            continue
+        # These actual shared styles render faint 10–11px runs; reserve only
+        # the ink headroom needed by native core-glyph antialiasing evidence.
+        minimum = 4.8 if role in ("text.tertiary", "text.helper") else 3.0 if large else 4.5
+        for pole in (0, 255):
+            locations[role].append((_surface(native, colors, stack, pole), minimum))
+    for role, surfaces in locations.items():
+        colors[role] = _correct_ink(raw[role], surfaces)
+
+
+# The small, quiet words of Settings stand on its panels (group boxes, the pages' sections). Clear glass lets a bright
+# desktop through them until the words are gone. There the panels cover more, by the least that keeps the words at this
+# contrast (WCAG's for large text and shapes) over any desktop, and the page around them stays clear (operator, 28 Dec).
+# A panel stays see-through: past this density of everything under the words it gets darker instead of denser.
+# The words come first by getting brighter themselves: what they gain, the panels need not cover.
+# One panel cannot serve light and dark words at once. Its main words lead: it covers for their side, and small words of
+# the other side go over to it. A theme says how much of all this it takes (``panel.backing``).
+PANEL_WORDS_FLOOR = 3.0
+PANEL_MOST_DENSITY = .70
+QUIET_WORDS_LIFT = .60
+PANEL_BACKING = "panel.backing"
+#: A panel, what lies under its words, and the words that lead on it.
+PANEL_ROLES = (("panel.group.surface", _GROUP, "text.primary"), ("panel.subsection.surface", _SUBSECTION, "text.primary"),
+               ("about.card.surface", (*_CONTENT, "about.card.surface"), "text.primary"),
+               ("bucket.closed.surface", (*_CONTENT, "bucket.closed.surface"), "bucket.closed.text"),
+               ("bucket.open.surface", (*_CONTENT, "bucket.open.surface"), "bucket.open.text"))
+#: Every small word on them. Each gets at least as bright as the floor asks on the panel as it is then.
+PANEL_WORDS = ("text.primary", "text.secondary", "text.tertiary", "text.helper", "panel.group.text", "about.blurb.text",
+               "about.hotkeys.text", "bucket.closed.text", "bucket.open.text", "control.checkbox.text")
+#: How much of the material's relief a panel wears (alpha), and what Guided Setup lays under the words on its page.
+PANEL_RELIEF_ROLE, CONTENT_VEIL_ROLE = "@panel.relief", "@content.veil"
+
+
+def _leading_side(colors, word):
+    """Whether ``word`` is a light one on its panel: as its panel's main words are."""
+    return _is_light_ink(colors[word if word.startswith("bucket.") else "text.primary"])
+
+
+def _least_cover(native, colors, stack, fill, ink, light):
+    """``fill`` as the top of ``stack``, with the least alpha at which ``ink`` holds the floor over any desktop;
+    ``light``: the panel covers for light words."""
+    trial = dict(colors)
+
+    def held(candidate):
+        trial[stack[-1]] = candidate
+        return min(contrast_ratio(composite_over(ink, surface), surface)
+                   for surface in (_surface(native, trial, stack, desktop) for desktop in (0, 255))) >= PANEL_WORDS_FLOOR
+
+    under = _density(native, colors, stack[:-1])
+    most = max(fill.a, round(255 * (1 - (1 - PANEL_MOST_DENSITY) / (1 - under)))) if under < PANEL_MOST_DENSITY else fill.a
+    away = 0 if light else 255
+    for step in range(0, 101, 4):
+        tone = [round(channel + (away - channel) * step / 100) for channel in fill.as_tuple()[:3]]
+        if held(Rgba(*tone, most)):
+            break
+    low, high = fill.a, most
+    while low < high:
+        middle = (low + high) // 2
+        low, high = (low, middle) if held(Rgba(*tone, middle)) else (middle + 1, high)
+    return Rgba(*tone, low)
+
+
+def _uncovered(colors) -> dict[str, Rgba]:
+    """Panels as their theme has them: no material laid on, and Guided Setup's fifth of black or white."""
+    pole = 0 if _is_light_ink(colors["panel.group.text"]) else 255
+    return {PANEL_RELIEF_ROLE: Rgba(255, 255, 255, 0), CONTENT_VEIL_ROLE: Rgba(pole, pole, pole, 51)}
+
+
+def _mixed(ink, other, share):
+    return Rgba(*(round(a + (b - a) * share) for a, b in zip(ink.as_tuple(), other.as_tuple())))
+
+
+def _raised(ink, targets, surfaces):
+    """``ink`` with the least of each colour in turn at which it holds the floor on every surface."""
+    for target in targets:
+        for step in range(0, 101, 5):
+            raised = Rgba(*_mixed(ink, target, step / 100).as_tuple()[:3], ink.a if step == 0 else 255)
+            if min((contrast_ratio(composite_over(raised, surface), surface) for surface in surfaces),
+                   default=PANEL_WORDS_FLOOR) >= PANEL_WORDS_FLOOR:
+                return raised
+        ink = raised
+    return ink
+
+
+def _pole(light):
+    """What light words are raised to, or dark ones."""
+    return Rgba(255, 255, 255) if light else Rgba(0, 0, 0)
+
+
+def _raise_words(colors, native):
+    surfaces = {True: [], False: []}
+    for role, stack, lead in PANEL_ROLES:
+        if role in colors:
+            surfaces[_is_light_ink(colors[lead])] += [_surface(native, colors, stack, desktop) for desktop in (0, 255)]
+    for role in PANEL_WORDS:
+        if role in colors:
+            light = _leading_side(colors, role)
+            colors[role] = _raised(colors[role], (_pole(light),), surfaces[light])
+
+
+def _covered(raw, bare, native) -> dict[str, Rgba]:
+    """``bare`` with panels that cover for their words, and the words that lie on them, as far as they can need it."""
+    colors, covers = dict(bare), False
+    main = _leading_side(colors, "text.secondary")
+    quiet = colors["text.secondary"]
+    ink = _mixed(quiet, Rgba(*_pole(main).as_tuple()[:3], quiet.a), QUIET_WORDS_LIFT)
+    for role, stack, lead in PANEL_ROLES:
+        if role not in raw or colors[role].a == 0:
+            continue
+        before, light = colors[role], _is_light_ink(colors[lead])
+        # A bucket whose title is of the other side than the page's words covers for its title alone.
+        now, then = (quiet, ink) if light == main else (colors[lead], colors[lead])
+        if _least_cover(native, colors, stack, before, now, light) != before:
+            covers = True
+            colors[role] = _least_cover(native, colors, stack, before, then, light)
+    if not covers:
+        return bare
+    colors[PANEL_RELIEF_ROLE] = Rgba(255, 255, 255, 255)
+    panel = colors["panel.group.surface"]
+    colors[CONTENT_VEIL_ROLE] = _least_cover(native, {**colors, CONTENT_VEIL_ROLE: panel}, (*_CONTENT, CONTENT_VEIL_ROLE),
+                                             Rgba(panel.r, panel.g, panel.b, 51), ink, main)
+    _semantic_inks({**raw, "text.secondary": ink}, colors, native)
+    _raise_words(colors, native)
+    return colors
+
+
+_last_cover: list = [None, {}]           # a theme and what its cover changes: the Opacity slider asks at every step
+
+
+def _what_the_cover_changes(theme) -> dict[str, tuple[int, ...]]:
+    """Of each colour, how far the whole cover moves it at the theme's own Opacity."""
+    if _last_cover[0] is not theme:
+        bare, native = _project_glass(theme, 0.0)
+        bare.update(_uncovered(bare))
+        _last_cover[:] = theme, {role: tuple(b - a for a, b in zip(bare[role].as_tuple(), color.as_tuple()))
+                                 for role, color in _covered(theme.colors, bare, native).items() if color != bare[role]}
+    return _last_cover[1]
+
+
+def _cover(theme, colors, native, adjustment) -> None:
+    """As much of the cover as the theme takes. Somebody who asks for clearer glass (Opacity below zero) gets it: what the
+    cover does at zero gives way in step, and a theme that has none there gets none."""
+    colors.update(_uncovered(colors))
+    share = theme.values[PANEL_BACKING] * (1.0 + min(0.0, adjustment))
+    if share <= 0.0:
+        return
+    if adjustment >= 0:
+        for role, color in _covered(theme.colors, colors, native).items():
+            colors[role] = _mixed(colors[role], color, share)
+        return
+    for role, moved in _what_the_cover_changes(theme).items():
+        colors[role] = Rgba(*(max(0, min(255, round(channel + by * share)))
+                              for channel, by in zip(colors[role].as_tuple(), moved)))
+
+
+def _project_glass(theme, adjustment):
+    """Every fill as dense as the material and Opacity have it, and the words' inks on them; no panel covers yet."""
     raw = theme.colors
     native_raw = theme.backdrop.native_tint()
     mode = theme.backdrop.mode
-    if mode == "off" and adjustment == 0:
-        return _state_inks(raw, dict(raw), native_raw)
     native = native_raw
     light = native_raw is not None and (.2126 * native_raw.r + .7152 * native_raw.g + .0722 * native_raw.b) >= 128
     if native_raw is not None:
@@ -504,17 +677,16 @@ def _project_composition(theme, adjustment):
         parent_density = _density(native, colors, parents)
         alpha = 0.0 if parent_density >= 1.0 else (target - parent_density) / (1.0 - parent_density)
         colors[role] = Rgba(color.r, color.g, color.b, round(255 * max(0.0, min(1.0, alpha))))
-    locations = defaultdict(list)
-    for role, stack, large in SETTINGS_TEXT_STACKS:
-        if role not in raw or any(layer not in raw for layer in stack):
-            continue
-        # These actual shared styles render faint 10–11px runs; reserve only
-        # the ink headroom needed by native core-glyph antialiasing evidence.
-        minimum = 4.8 if role in ("text.tertiary", "text.helper") else 3.0 if large else 4.5
-        for pole in (0, 255):
-            locations[role].append((_surface(native, colors, stack, pole), minimum))
-    for role, surfaces in locations.items():
-        colors[role] = _correct_ink(raw[role], surfaces)
+    _semantic_inks(raw, colors, native)
+    return colors, native
+
+
+def _project_composition(theme, adjustment):
+    raw = theme.colors
+    if theme.backdrop.mode == "off" and adjustment == 0:
+        return _state_inks(raw, {**raw, **_uncovered(raw)}, theme.backdrop.native_tint())
+    colors, native = _project_glass(theme, adjustment)
+    _cover(theme, colors, native, adjustment)
     if DISABLED_ACTION_TEXT_ROLE in raw and all(layer in raw for stack in DISABLED_ACTION_TEXT_STACKS
                                                  for layer in stack):
         colors[DISABLED_ACTION_TEXT_ROLE] = _correct_ink(

@@ -45,17 +45,6 @@ def _theme_qss_color(theme: SettingsThemeSpec, token: str) -> str:
     return render_qss_color(theme.color(token))
 
 
-def _derived_rgba(theme: SettingsThemeSpec, name: str) -> str:
-    """``_theme_rgba`` of a colour the composition derives (``ui/settings_surface_composition.py``)."""
-
-    return render_qss_rgba255(theme.derived_color(name))
-
-
-def _titlebar_button_border(theme: SettingsThemeSpec) -> str:
-    border = theme.derived_color("titlebar.button.border")
-    return f"1px solid {render_qss_rgba255(border)}" if border.a else "none"
-
-
 def _theme_scaled_alpha(theme: SettingsThemeSpec, token: str, scale: float) -> str:
     """Render a semantic colour with bounded derived alpha for disabled chrome."""
 
@@ -119,39 +108,6 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     color: %(titlebar_text)s;
                     padding-left: 10px;
                     padding-top: 3px;
-                }
-
-                #titleBarButton, #titleBarCloseButton {
-                    background-color: %(titlebar_button_surface)s;
-                    color: %(titlebar_button_text)s;
-                    border: %(titlebar_button_border)s;
-                    border-radius: %(r_titlebar_button)s;
-                    padding: 0px;
-                    margin: 0px;
-                    font-weight: bold;
-                }
-
-                #titleBarButton {
-                    font-size: 16px;
-                }
-
-                #titleBarCloseButton {
-                    font-size: 18px;
-                }
-
-                #titleBarButton:hover {
-                    background-color: %(titlebar_button_hover)s;
-                    color: %(titlebar_button_hover_text)s;
-                }
-
-                #titleBarButton:pressed {
-                    background-color: %(titlebar_button_pressed)s;
-                    color: %(titlebar_button_pressed_text)s;
-                }
-
-                #titleBarCloseButton:hover {
-                    background-color: %(titlebar_close_hover)s;
-                    color: %(titlebar_close_hover_text)s;
                 }
 
                 #sidebar {
@@ -373,15 +329,6 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
         "dialog_glass": render_qss_rgba255(theme.window_surface()),
         "titlebar_surface": _theme_rgba(theme, "window.titlebar.surface"),
         "titlebar_text": _theme_rgba(theme, "window.titlebar.text"),
-        "titlebar_button_surface": _derived_rgba(theme, "titlebar.button.surface"),
-        "titlebar_button_border": _titlebar_button_border(theme),
-        "titlebar_button_text": _derived_rgba(theme, "titlebar.button.text"),
-        "titlebar_button_hover": _derived_rgba(theme, "titlebar.button.hover"),
-        "titlebar_button_hover_text": _derived_rgba(theme, "titlebar.button.hover_text"),
-        "titlebar_button_pressed": _derived_rgba(theme, "titlebar.button.pressed"),
-        "titlebar_button_pressed_text": _derived_rgba(theme, "titlebar.button.pressed_text"),
-        "titlebar_close_hover": _derived_rgba(theme, "titlebar.button.close_hover"),
-        "titlebar_close_hover_text": _derived_rgba(theme, "titlebar.button.close_hover_text"),
         "sidebar_surface": _theme_rgba(theme, "navigation.sidebar.surface"),
         "tab_surface": _theme_rgba(theme, "navigation.tab.surface"),
         "tab_text": _theme_rgba(theme, "navigation.tab.text"),
@@ -503,7 +450,6 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
         "input_disabled_text": _theme_rgba(theme, "control.input.disabled_text"),
         # Corners: Borderless Settings rounds them, from the one source (core.settings.surface_borders). The caps
         # are half the least height of the control (a stylesheet cannot clamp a radius itself).
-        "r_titlebar_button": settings_corner_px(4, 10),
         "r_sidebar": settings_corner_px(8),
         "r_tab": settings_corner_px(6),
         "r_content": settings_corner_px(8),

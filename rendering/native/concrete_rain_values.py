@@ -13,7 +13,7 @@ from functools import lru_cache
 from typing import Any
 
 from core.settings.concrete_rain_streets import HEARD_SAMPLES, LAMPS, STREETS, WAVE_LINES, WAVE_ROUND, Street
-from rendering.gl_programs.steady_clock import steady
+from core.steady_clock import steady
 
 #: 3D Detail: how much of the view one step marches (Mpx: low enough that no frame of the music is late for it) and how many samples a place gets.
 DETAIL = {"High": (0.125, 96), "Balanced": (0.09, 80), "Performance": (0.06, 64), "KAK": (0.03, 48)}

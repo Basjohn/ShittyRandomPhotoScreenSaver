@@ -224,7 +224,7 @@ def test_a_retired_display_generation_ends_on_the_main_thread(frig):  # noqa: F8
     components = [value for value in vars(factory).values() if isinstance(value, QQmlComponent)]
     components += factory._ordinary_widget_family_components.values()
     assert len(components) > 3
-    watched = {"manager": manager, "warm reporter": manager._idle_warm_reporter,
+    watched = {"manager": manager, "warm reporter": manager.transition_warmup,
                "inputs watch": manager._prepared_step_inputs_watch[0],
                "countdown": manager._quick_visualizer_settle_edge, "factory": factory, "engine": factory._engine}
     watched.update((f"component {index}", component) for index, component in enumerate(components))

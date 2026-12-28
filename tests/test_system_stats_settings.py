@@ -83,7 +83,7 @@ def test_system_stats_settings_roundtrip_preserves_canonical_product_scope(
         assert payload["monitor"] == 2
         assert payload["font_family"] == "Jost"
         assert payload["font_size"] == 19
-        assert payload["metric_capacity"] == defaults["metric_capacity"]
+        assert "metric_capacity" not in payload     # no control shows it, so the page says nothing of it
         assert payload["sample_interval_seconds"] == 25
         assert payload["show_cpu"] is True
         assert payload["show_memory"] is False

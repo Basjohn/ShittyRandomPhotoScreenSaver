@@ -9,6 +9,7 @@ in it. Vulkan only.
 """
 from __future__ import annotations
 
+from core.extruded_shelf import SHELF_HEIGHT, SHELF_RISE
 from rendering.gl_programs import extruded_bubble_habitat as kelp
 from rendering.gl_programs.extruded_bubble_program import EB_SAMPLERS
 from rendering.gl_programs.extruded_bubble_relief import RELIEF_COMPUTE
@@ -30,16 +31,13 @@ BLADE_ROWS = 96
 STAND_PLACE, STAND_REACH = (-9.3, 3.6), 0.42
 #: The tallest stalk and the longest blade (world units, at Kelp Height and Leaf Size 1).
 STALK_TALLEST, BLADE_LONGEST = 3.0, 12.4
-#: The ledge's height, and what the map must cover of it (world x and z, low and high).
-SHELF_HEIGHT = -2.8
-#: How it rises along x and z, and the most its swells and stones stand over that: under it nothing is seen of a bubble.
-SHELF_RISE, SHELF_SWELL = (0.010, -0.080), 0.25
 #: How far a place (x, z) lies inside its far edge, before that is worn into bays: the world's middle, and how that runs
 #: along x right and left of it.
 SHELF_ENDS = (13.0, 0.40, 0.96)
 #: How far toward the home view it is seen before the water takes it.
 SHELF_NEAR = 24.0
 SHELF_EDGE = "{p}.y + " + "{0} + {1} * max({{p}}.x, 0.0) + {2} * min({{p}}.x, 0.0)".format(*SHELF_ENDS)
+#: What the map must cover of the ledge (world x and z, low and high).
 SHELF_LOW, SHELF_HIGH = (-13.0, -17.0), (17.0, 12.0)
 #: What the map holds is not quite what stands there. A far sun lays every frond's shadow the same way and as narrow as the
 #: frond, which the eye, low over the ledge, sees as a line: each plant's shadow turns its own way round the plant's foot
@@ -667,6 +665,6 @@ def cast_family():
                            samplers=SHELF_SAMPLERS)
 
 
-__all__ = ["BLADE_LONGEST", "SHADOWS", "SHELF_COMPUTE", "SHELF_HEIGHT", "SHELF_HIGH", "SHELF_LEAVES", "SHELF_LOW", "SHELF_MAP",
+__all__ = ["BLADE_LONGEST", "SHADOWS", "SHELF_COMPUTE", "SHELF_HIGH", "SHELF_LEAVES", "SHELF_LOW", "SHELF_MAP",
            "SHELF_STEMS", "STALK_TALLEST", "STAND_PLACE", "STAND_REACH", "cast_family", "draw_family", "shelf_backdrop",
            "shelf_vertices", "standing", "with_surface"]

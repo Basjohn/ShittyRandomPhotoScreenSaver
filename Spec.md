@@ -1006,8 +1006,8 @@ counts as on). It is event-driven, coalesces each event-loop turn to its latest 
 While off: rotation stops, each display runtime snaps an in-flight transition to its destination and suspends transition
 frames, the Visualizer's session ends as under a pause (no cadence, capture or helper process; its card is hidden, so
 the return has nothing to cut), and the shared clock ticker stops. Windows stay visible and bound (wake input must reach
-them), and topology stays with the monitor reconciler; a generation built while off starts paused. Hidden work stops as
-it does under a pause (`PauseState.work_held`, one rule for both): every widget provider but Media, the RSS wallpaper
+them), and topology stays with `engine/monitor_watch.py`; a generation built while off starts paused. Hidden work stops
+as it does under a pause (`PauseState.work_held`, one rule for both): every widget provider but Media, the RSS wallpaper
 refresh and Media's reconcile; Media's own events still arrive, and a content change still renders one frame. On: the
 Visualizer opens a fresh session and fades in (under a pause it shows one frame, then parks), rotation restarts from a
 full interval, and the hidden work catches up once unless a pause still holds it. Detail:
@@ -1102,15 +1102,15 @@ rotation never checks a ban per pick. Contract: `Docs/Contracts.md`, "Ban Image 
 
 ### Idle transition preparation
 
-- The next transition may be prepared only after all selected displays finished the current batch. The display manager
-  owns one serial stream for the runtime, in display order, never two monitors at once: steps 200 ms apart, at most 96
-  per display, each one GUI-thread unit of work after a frame that was rendered anyway (a module, a shader file, a
-  table). A new admission, a different reservation, a retirement or a generation change cancels the rest. A failed
-  preparation never strands the transition or image delivery.
+- The next transition may be prepared only after all selected displays finished the current batch. The display manager's
+  `engine/transition_warmup.py` owns one serial stream for the runtime, in display order, never two monitors at once:
+  steps 200 ms apart, at most 96 per display, each one GUI-thread unit of work after a frame that was rendered anyway (a
+  module, a shader file, a table). A new admission, a different reservation, a retirement or a generation change cancels
+  the rest. A failed preparation never strands the transition or image delivery.
 - **No repaint for warm-up.** The one exception (27 Dec): the last unit draws the next run once on a small stage out of
   sight (`rendering/quick/render/transition_rehearsal.py`), and for that unit alone the core asks for frames, 4 to 8 and
   up to about 30 while the driver compiles. A run ends its rehearsal at once.
-- The 200 ms one-shot (`ThreadManager.single_shot` on the bound `DisplayManager._admit_idle_warm_step`) is an accepted
+- The 200 ms one-shot (`ThreadManager.single_shot` on the bound `TransitionWarmup._take_step`) is an accepted
   exception to "timers are a last resort" (lead, 6 Nov): displays that render nothing have no frame edge to pace on, and
   pacing on frames left them cold. No other timer, `threading.Timer` or recurring clock.
 - First-image starts are 200 ms apart; later multi-display starts 400 ms, with duration compensation for the later

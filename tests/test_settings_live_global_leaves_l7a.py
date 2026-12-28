@@ -3,8 +3,8 @@
 * ``stacking_enabled`` is read by each display's presenter at its bind; the renewal keeps the presenters, so the apply
   sets it on each (``QuickDisplayPresenter.set_stacking_enabled``): on, one reflow of the ordinary cards; off, every
   ordinary card back on its unstacked base rectangle. Equal to a fresh start from the same store, both ways.
-* ``child_collision_enabled`` is Edit's: read from the store when an Edit session starts and refreshed by an active
-  one, so the close has nothing to present.
+* ``child_collision_enabled`` is Edit's: read from the store when an Edit session starts, and Settings ends an
+  open one, so the close has nothing to present.
 * ``opacity_base_version`` marks the Widget Opacity meaning; only the store's load and import bridges read it.
 
 The real display manager (two offscreen displays, never shown) through the real session over a test-owned store with

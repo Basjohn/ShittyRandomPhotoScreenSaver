@@ -27,7 +27,7 @@ def manager(tmp_path):
     QApplication.instance() or QApplication([])
     manager = SettingsManager(application="bucket_reopen", storage_base_dir=tmp_path)
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
-    config.update({"enabled": True, "visualizers_enabled": True, "mode": "extruded_bubble",
+    config.update({"enabled": True, "mode": "extruded_bubble",
                    "mode_activation": build_visualizer_mode_activation(["extruded_bubble", "shockwave_grid"])})
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config
@@ -209,7 +209,7 @@ def test_visualizers_tab_opens_on_the_stored_mode_over_another_remembered_mode_p
 def test_visualizers_tab_opens_on_the_active_mode_and_its_preset(manager):
     """Operator, 7 Dec: entering the Visualizers tab preselects the active Visualizer's mode and preset. The first entry
     of a visit to Settings (also after the Setup page was left current the last time) opens the active mode's page with
-    its preset row on the stored preset, and a later one comes back to the page left (24 Dec); with Enable Visualizers
+    its preset row on the stored preset, and a later one comes back to the page left (24 Dec); with Enable Visualizer
     off there is no active Visualizer and the remembered page (Setup) stays (the control)."""
     from core.settings.visualizer_presets import get_preset_names
     widgets = thaw(manager.get("widgets", {}))
@@ -241,7 +241,7 @@ def test_visualizers_tab_opens_on_the_active_mode_and_its_preset(manager):
 
     tab._setup_pill.click()
     QCoreApplication.processEvents()
-    tab.visualizers_enabled.setChecked(False)                           # no active Visualizer: the remembered page
+    tab.vis_enabled_checkbox.setChecked(False)                          # no active Visualizer: the remembered page
     QCoreApplication.processEvents()
     _close(dialog)
     dialog = _dialog(manager)

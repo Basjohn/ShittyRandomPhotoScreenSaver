@@ -2,14 +2,14 @@
 
 At the first requested time the runner makes the production orbit gesture on the shown display's runtime: a short
 drag (``view_orbit_requested`` steps, as ``RuntimeInputOwner`` emits them for a drag) and its release
-(``view_orbit_finished``), so ``DisplayManager._persist_quick_visualizer_view`` saves the view. At the second time it
+(``view_orbit_finished``), so ``VisualizerView.save`` (``engine.visualizer_view``) saves the view. At the second time it
 makes the camera reset (``view_camera_reset_requested``: the R key and the card glyph's one route,
-``DisplayManager._reset_quick_visualizer_camera``). Both write the view inside their handler through
-``_write_quick_visualizer_view`` (``SettingsManager.write_visualizer_view``: only the view's keys, on the GUI).
+``VisualizerView.reset``). Both write the view inside their handler through
+``store`` (``SettingsManager.write_visualizer_view``: only the view's keys, on the GUI).
 
 * **Recorded per gesture** (``view_orbit.json``, written after every edge): when it fired, and every GUI call of the
   write's path with its ``perf_counter_ns`` begin and end (the frame trace's clock): the gesture's own handler
-  (``_persist_quick_visualizer_view``, ``_reset_quick_visualizer_camera``), the view write inside them, and any
+  (``save``, ``reset``), the view write inside them (``store``), and any
   context-menu refresh (neither gesture makes one since 18 Dec: a recorded one is a regression).
 * **Read from the trace** (``analyse_view_orbit``): for each gesture's handler that holds a view write, the swap
   intervals on the GUI's screens that overlap it, the largest one, and whether it is past the budget (``LATE_MS`` of
@@ -31,11 +31,11 @@ from tools.live_check_settings_roundtrip import EXIT_AFTER_REASON, parse_setting
 DRAG_STEPS = 12
 DRAG_STEP_MS = 16
 DRAG_STEP = (0.5, 0.0)
-#: The GUI calls timed on the write's path (DisplayManager methods).
-TIMED_CALLS = ("_persist_quick_visualizer_view", "_reset_quick_visualizer_camera", "_write_quick_visualizer_view",
-               "_refresh_all_quick_context_menus")
+#: The GUI calls timed on the write's path: the view's, and the display manager's.
+TIMED_VIEW_CALLS = ("save", "reset", "store")
+TIMED_MANAGER_CALLS = ("_refresh_all_quick_context_menus",)
 #: The call that stores the view (inside the gesture's handler).
-WRITE_CALL = "_write_quick_visualizer_view"
+WRITE_CALL = "store"
 
 
 def parse_orbit_reset(text: str) -> list[float]:
@@ -64,11 +64,13 @@ class ViewOrbitDriver:
         self._revealed = False
         self._depth = 0
 
-    def install(self, *, engine_class=None, manager_class=None, patch=setattr) -> None:
+    def install(self, *, engine_class=None, manager_class=None, view_class=None, patch=setattr) -> None:
         if engine_class is None:
             from engine.screensaver_engine import ScreensaverEngine as engine_class
         if manager_class is None:
             from engine.display_manager import DisplayManager as manager_class
+        if view_class is None:
+            from engine.visualizer_view import VisualizerView as view_class
         driver = self
         initialize = engine_class.initialize
 
@@ -98,19 +100,20 @@ class ViewOrbitDriver:
 
         patches = [(engine_class, "initialize", initialize_and_schedule), (engine_class, "stop", recorded_stop),
                    (engine_class, "_freeze_revealed_generation", recorded_reveal)]
-        for name in TIMED_CALLS:
-            patches.append((manager_class, name, self._timed(name, getattr(manager_class, name))))
+        for timed_class, names in ((view_class, TIMED_VIEW_CALLS), (manager_class, TIMED_MANAGER_CALLS)):
+            for name in names:
+                patches.append((timed_class, name, self._timed(name, getattr(timed_class, name))))
         for owner, name, value in patches:
             patch(owner, name, value)
 
     def _timed(self, name: str, function):
         driver = self
 
-        def timed(manager, *args, **kwargs):
+        def timed(timed_self, *args, **kwargs):
             begin = time.perf_counter_ns()
             driver._depth += 1
             try:
-                return function(manager, *args, **kwargs)
+                return function(timed_self, *args, **kwargs)
             finally:
                 driver._depth -= 1
                 end = time.perf_counter_ns()

@@ -470,7 +470,7 @@ class VisualizerSettingsContextMixin:
         """
         config: dict[str, Any] = {}
         if isinstance(base_config, Mapping):
-            config.update(deepcopy(dict(base_config)))
+            config.update(base_config)                      # entries are assigned, never changed in place
 
         # This helper is used by stack-status/live-preview paths before every
         # lazy-built Media/Visualizer control necessarily exists. In that case,

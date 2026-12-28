@@ -155,7 +155,7 @@ def test_cross_profile_request_preserves_active_custom_edit_until_hidden_activat
     mgr = _make_manager(section, owner)
     draft = SimpleNamespace(is_editing=True, is_direct=False, is_active=True)
     mgr._quick_custom_layout_owner = draft
-    mgr._finish_quick_visualizer_gesture = lambda: pytest.fail("Edit draft was prematurely committed")
+    mgr.visualizer_view.finish = lambda: pytest.fail("Edit draft was prematurely committed")
 
     class _ReachedActivation(RuntimeError):
         pass
@@ -182,7 +182,7 @@ def test_cross_profile_request_finishes_direct_save_before_target_activation(mon
         boundaries.append("save_original_profile")
         layout.is_direct = layout.is_active = False
         return True
-    mgr._finish_quick_visualizer_gesture = finish
+    mgr.visualizer_view.finish = finish
     class _ReachedActivation(RuntimeError):
         pass
     def resolve(_section):
@@ -200,7 +200,7 @@ def test_same_profile_request_can_activate_without_finishing_edit(monkeypatch):
     owner.controller = SimpleNamespace(mode_id="spectrum")
     mgr = _make_manager({"mode": "spectrum", "mode_activation": build_visualizer_mode_activation(("spectrum", "bubble"))}, owner)
     mgr._quick_custom_layout_owner = SimpleNamespace(is_editing=True, is_direct=False, is_active=True)
-    mgr._finish_quick_visualizer_gesture = lambda: pytest.fail("same-family change must keep Edit transaction")
+    mgr.visualizer_view.finish = lambda: pytest.fail("same-family change must keep Edit transaction")
     class _ReachedActivation(RuntimeError):
         pass
     monkeypatch.setattr(visualizer_presets, "resolve_visualizer_activation_payload", lambda _section: (_ for _ in ()).throw(_ReachedActivation()))

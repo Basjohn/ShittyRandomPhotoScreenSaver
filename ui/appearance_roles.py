@@ -113,6 +113,10 @@ SETTINGS_ROLES: Mapping[str, AppearanceRole] = MappingProxyType({role.name: role
     AppearanceRole("window.opacity", BIAS, 0.0, low=-1.0, high=1.0),
     AppearanceRole("border.shown", FLAG, True),
     AppearanceRole("text.tone", TONE, "auto"),
+    # How much of the backing that keeps small words readable over a bright desktop the panels take: 0 is none.
+    AppearanceRole("panel.backing", FRACTION, 1.0, low=0.0, high=1.0),
+    # How strong the tight shadow around words on the clear glass itself is; 0: their own cast shadow in its place.
+    AppearanceRole("text.ring", FRACTION, 1.0, low=0.0, high=1.0),
 )})
 
 

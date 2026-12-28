@@ -116,7 +116,7 @@ def test_real_terrain_body_silent_roundtrip_and_save(qt_app, settings_manager, m
     pose = {"shockwave_grid_turn": 0.18, "shockwave_grid_tilt": 0.53,
             "shockwave_grid_scene_scale": 1.75, "shockwave_grid_scene_pan_x": -0.41, "shockwave_grid_scene_pan_y": 0.23}
     settings_manager.set("widgets", {"spotify_visualizer": {
-        "enabled": True, "visualizers_enabled": True, "mode": "shockwave_grid",
+        "enabled": True, "mode": "shockwave_grid",
         "mode_activation": build_visualizer_mode_activation(["shockwave_grid"]),
         "preset_shockwave_grid": get_custom_preset_index("shockwave_grid"), **pose,
         "shockwave_grid_terrain": FIELD,

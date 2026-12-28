@@ -306,12 +306,12 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
         # WidgetsTab section builder.
         loader_module="ui.tabs.widgets_tab_media",
         loader_name="load_visualizer_settings",
-        loader_guard_attrs=("visualizers_enabled", "vis_enabled_checkbox"),
+        loader_guard_attrs=("vis_enabled_checkbox",),
         saver_module="ui.tabs.widgets_tab_media",
         saver_name="save_visualizer_settings",
-        saver_guard_attrs=("visualizers_enabled", "vis_enabled_checkbox"),
+        saver_guard_attrs=("vis_enabled_checkbox",),
         persisted_widget_keys=("spotify_visualizer",),
-        signal_block_attrs=("visualizers_enabled", "vis_enabled_checkbox"),
+        signal_block_attrs=("vis_enabled_checkbox",),
         programmatic_dependency_section_ids=("defaults",),
     ),
     WidgetSettingsSectionDescriptor(
@@ -1102,54 +1102,25 @@ def _sync_surface_material_rows(owner: Any, widgets_config: Mapping[str, Any]) -
         sync_surface_material_rows(owner, widgets_config)
 
 
-def collect_widget_section_save_results(
-    owner: Any,
-    existing_widgets: Mapping[str, Any],
-    descriptors: tuple[WidgetSettingsSectionDescriptor, ...] | None = None,
-) -> Dict[str, Any]:
-    """Collect descriptor-owned WidgetsTab section save results, preserving unbuilt sections."""
+def collect_widget_page_values(owner: Any, descriptors: tuple[WidgetSettingsSectionDescriptor, ...]) -> Dict[str, Any]:
+    """What the controls of the pages of ``descriptors`` say, by the widget section they are stored in. A page whose
+    controls do not stand says nothing."""
 
     results: Dict[str, Any] = {}
-    descriptor_iter = descriptors if descriptors is not None else get_widget_settings_section_descriptors()
-
-    for descriptor in descriptor_iter:
+    for descriptor in descriptors:
         keys = descriptor.persisted_widget_keys
-        if not keys:
+        saver = descriptor.resolve_saver() if keys and descriptor.can_save_for_owner(owner) else None
+        if saver is None:
             continue
+        said = saver(owner)
+        said = (said,) if len(keys) == 1 else said
+        if not isinstance(said, tuple) or len(said) != len(keys):
+            raise ValueError(f"Saver for section {descriptor.section_id} returned unexpected payload shape")
+        results.update(zip(keys, said))
+    if getattr(owner, "_surface_material_rows", None):
+        from ui.tabs.widget_surface_material_row import apply_surface_material_rows
 
-        hydration_checker = getattr(owner, "_can_save_widget_section", None)
-        hydration_safe = True
-        if callable(hydration_checker):
-            hydration_safe = bool(hydration_checker(descriptor.section_id))
-
-        if hydration_safe and descriptor.can_save_for_owner(owner):
-            saver = descriptor.resolve_saver()
-            if saver is None:
-                continue
-            result = saver(owner)
-            if len(keys) == 1:
-                results[keys[0]] = result
-            else:
-                if not isinstance(result, tuple) or len(result) != len(keys):
-                    raise ValueError(
-                        f"Saver for section {descriptor.section_id} returned unexpected payload shape"
-                    )
-                for key_name, value in zip(keys, result):
-                    results[key_name] = value
-            continue
-
-        if not hydration_safe:
-            blocked_logger = getattr(owner, "_log_widget_hydration_blocked_save", None)
-            if callable(blocked_logger):
-                blocked_logger(descriptor.section_id)
-
-        for key_name in keys:
-            existing_value = existing_widgets.get(key_name, {})
-            if isinstance(existing_value, Mapping):
-                results[key_name] = dict(existing_value)
-            else:
-                results[key_name] = existing_value
-
+        apply_surface_material_rows(owner, results)
     return results
 
 
@@ -1167,33 +1138,6 @@ def collect_widget_section_save_result(
     if saver is None:
         return None
     return saver(owner)
-
-
-def apply_widget_section_save_results(
-    widgets_config: Dict[str, Any],
-    section_results: Mapping[str, Any],
-    *,
-    exclude_keys: tuple[str, ...] = (),
-    descriptors: tuple[WidgetSettingsSectionDescriptor, ...] | None = None,
-) -> Dict[str, Any]:
-    """Apply descriptor-owned save results back into a widgets config mapping.
-
-    This keeps standard section persistence ownership aligned with the same
-    descriptor registry that already owns the build/load/save routing. Callers
-    can exclude genuinely special keys, such as visualizer payloads that still
-    need custom merge semantics.
-    """
-
-    exclude = set(exclude_keys)
-    descriptor_iter = descriptors if descriptors is not None else get_widget_settings_section_descriptors()
-
-    for descriptor in descriptor_iter:
-        for key_name in descriptor.persisted_widget_keys:
-            if key_name in exclude or key_name not in section_results:
-                continue
-            widgets_config[key_name] = section_results[key_name]
-
-    return widgets_config
 
 
 @dataclass(frozen=True)

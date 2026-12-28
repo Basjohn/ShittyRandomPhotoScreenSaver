@@ -190,7 +190,7 @@ def test_display_manager_prepares_geometry_once_per_batch_on_compute(qt_app) -> 
         identity = quick_display_identity(index, f"hidden-key-{index}", (x, 0, int(width), int(height)))
         return display_unit_double(
             display_runtime_double(display_identity=identity),
-            display_bounds=lambda: SimpleNamespace(x=0.0, y=0.0, width=width, height=height),
+            screen_index=x,
             transition_logical_size=lambda: (width, height + 1.0),
         )
 
@@ -198,9 +198,9 @@ def test_display_manager_prepares_geometry_once_per_batch_on_compute(qt_app) -> 
     try:
         manager.displays = [_unit(0, 0, 2560.0, 1440.0), _unit(1, 2560, 1920.0, 1200.0)]
         manager.set_random_transition_selection(RandomTransitionSelection("Crumble"))
-        spec = manager._resolve_quick_transition_batch_spec()
+        spec = manager.image_batch.resolve()
         assert spec is not None and spec.transition_id == "crumble"
-        manager._resolve_quick_transition_batch_spec()
+        manager.image_batch.resolve()
 
         assert len(submitted) == 1
         func, args, kwargs = submitted[0]
@@ -211,7 +211,7 @@ def test_display_manager_prepares_geometry_once_per_batch_on_compute(qt_app) -> 
         # built it on the render thread (43-141 ms first moving frames).
         render_aspects = (2560.0 / 1441.0, 1920.0 / 1201.0)
         # Plan 1D.15: each display's own run (its own seed), in display order.
-        own = [manager._display_transition_spec(unit, spec, manager._quick_transition_batch_seed)
+        own = [manager.image_batch.spec_for(unit, spec, manager.image_batch._seed)
                for unit in manager.displays]
         assert args[1] == tuple((dict(display_spec.parameters), aspect)
                                 for display_spec, aspect in zip(own, render_aspects))
@@ -222,9 +222,9 @@ def test_display_manager_prepares_geometry_once_per_batch_on_compute(qt_app) -> 
         for display_spec, aspect in zip(own, render_aspects):  # the key QuickCrumbleRenderer asks for
             assert PREPARED_GEOMETRY.get(crumble_geometry_key(dict(display_spec.parameters), aspect)) is not None
 
-        manager._reset_quick_transition_batch()
+        manager.image_batch._forget()
         manager.set_random_transition_selection(RandomTransitionSelection("Slide"))
-        assert manager._resolve_quick_transition_batch_spec().transition_id == "slide"
+        assert manager.image_batch.resolve().transition_id == "slide"
         assert len(submitted) == 1
     finally:
         manager.displays = []
@@ -322,13 +322,13 @@ def test_native_jigsaw_run_finds_the_compute_preparation(qt_app, monkeypatch) ->
     identity = quick_display_identity(0, "hidden-key-0", (0, 0, 2560, 1440))
     unit = display_unit_double(
         display_runtime_double(display_identity=identity),
-        display_bounds=lambda: SimpleNamespace(x=0.0, y=0.0, width=2560.0, height=1440.0),
+        screen_index=0,
         transition_logical_size=lambda: (width, height),
     )
     manager = DisplayManager(settings_manager=_Settings(), thread_manager=_Threads(), runtime_generation=706)
     try:
         manager.displays = [unit]
-        spec = manager._resolve_quick_transition_batch_spec()
+        spec = manager.image_batch.resolve()
         assert spec is not None and spec.transition_id == "jigsaw"
         assert len(submitted) == 1
         func, args, _kwargs = submitted[0]
@@ -338,7 +338,7 @@ def test_native_jigsaw_run_finds_the_compute_preparation(qt_app, monkeypatch) ->
             raise AssertionError("the native run built the jigsaw geometry on the GUI thread")
 
         monkeypatch.setattr(jigsaw, "build_jigsaw_geometry", must_not_build)
-        own = manager._display_transition_spec(unit, spec, manager._quick_transition_batch_seed)
+        own = manager.image_batch.spec_for(unit, spec, manager.image_batch._seed)
         run = SimpleNamespace(request=SimpleNamespace(parameter_dict=lambda: dict(own.parameters)))
         geometry, aspect = jigsaw._run_geometry(run, (width, height))
         assert geometry is not None and aspect == width / height

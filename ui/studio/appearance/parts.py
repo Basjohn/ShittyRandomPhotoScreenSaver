@@ -65,7 +65,7 @@ _PLACES: Final = (
         "shadows.navigation.tab": "Page Buttons", "colors.navigation.subtab": "Pills",
     }),
     (SETTINGS_SCOPE, "Sections", "copy", {
-        "colors.panel": "Panels", "shadows.panel": "Panels", "colors.bucket.closed": "Closed Buckets",
+        "colors.panel": "Panels", "roles.panel": "Panels", "shadows.panel": "Panels", "colors.bucket.closed": "Closed Buckets",
         "shadows.bucket.closed": "Closed Buckets", "colors.bucket.open": "Open Buckets", "shadows.bucket.open": "Open Buckets",
     }),
     (SETTINGS_SCOPE, "Buttons", "button", {
@@ -169,14 +169,18 @@ WITHOUT_EFFECT: Final = frozenset({"settings.shadows.scrollbar", *(_WIDGETS_COLO
 ELSEWHERE: Final[Mapping[str, str]] = MappingProxyType({
     _WIDGETS_COLOURS + "media.mute.muted_icon": "on the mute button while the sound is off"} | {
     _SETTINGS_COLOURS + role: where for role, where in {
-    "panel.group.surface": "in Guided Setup and the Visualizer Studio", "panel.group.text": "in Guided Setup",
+    "panel.group.text": "in Guided Setup",
     "popup.input.focus_border": "in the Visualizer Studio", "window.titlebar.surface": "in the Visualizer Studio",
     "sources.ratio.disabled_surface": "on the Sources page while only folders or only feeds are used",
     "sources.ratio.disabled_border": "on the Sources page while only folders or only feeds are used",
 }.items()})
 #: What a page shows only in some themes, by how the key ends, and when.
 ONLY_WHEN: Final[Mapping[str, str]] = MappingProxyType({
-    ".guard": "behind a see-through surface", ".border.opacity": "with a see-through border",
+    ".guard": "behind a see-through surface", ".backing": "on see-through panels",
+    ".panel.group.surface": "in Guided Setup, in the Visualizer Studio and behind the smallest lines over clear glass",
+    ".text.ring": "around words on clear glass", ".border.opacity": "with a see-through border",
+    **{f"settings.shadows.text.{words}": "where the glass is not clear, or with Ring on Clear Glass at 0 %"
+       for words in ("title", "page", "section")},
     ".progress.disc": "with a see-through card",
 })
 
@@ -189,7 +193,7 @@ _NAMES: Final[Mapping[str, str]] = MappingProxyType({
     "settings.colors.chrome.outer_border": "Outer Border", "settings.colors.control.checkbox.text": "Check Box Label",
     "settings.shadows.shell.panel": "Panel Shadow", "settings.shadows.text.title": "Title Shadow",
     "settings.shadows.text.page": "Page Title Shadow", "settings.shadows.text.section": "Section Title Shadow",
-    "settings.roles.text.tone": "Tone", "settings.shadows.navigation.tab": "Shadow",
+    "settings.roles.text.tone": "Tone", "settings.roles.text.ring": "Ring on Clear Glass", "settings.roles.panel.backing": "Text Backing", "settings.shadows.navigation.tab": "Shadow",
     "settings.shadows.panel.group": "Shadow", "settings.shadows.bucket.closed": "Shadow",
     "settings.shadows.bucket.open": "Shadow", "settings.shadows.button.pill": "Shadow",
     "settings.shadows.input.spin_combo": "Shadow",

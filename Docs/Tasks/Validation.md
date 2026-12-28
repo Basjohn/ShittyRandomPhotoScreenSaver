@@ -14,8 +14,6 @@ Bubble evidence media.
 - [1B.14 Lead verification runs (operator, 11 Nov: "why can you not make tests that
   exercise…](#1b14-lead-verification-runs-operator-11-nov-why-can-you-not-make-tests-that-exercise-these)
 - [1B.16 Tooling (Docs/Reference/Tooling.md)](#1b16-tooling-docsreferencetoolingmd)
-- [1B.15 Housekeeping the lead decided (engineering choices, not operator
-  decisions)](#1b15-housekeeping-the-lead-decided-engineering-choices-not-operator-decisions)
 
 ### 1B.14 Lead verification runs (operator, 11 Nov: "why can you not make tests that exercise these?")
 
@@ -107,12 +105,3 @@ Other lead runs:
 - [ ] Fold the per-mode music-response scripts (Extruded Bubble, Waveform, Neon Lake) into one, and the eight
   reactivity audits behind `mode_audit.py` (tooling only; no reactivity change). Fold the EB one-question probes
   into `extruded_bubble_forensics.py` and the Bubble breathing pair into `bubble_response_comparison`.
-
-### 1B.15 Housekeeping the lead decided (engineering choices, not operator decisions)
-
-- [ ] Extruded Bubble evidence of 20 Oct: the references now point to
-  `.artifacts/evidence/visualizers/extruded_bubble/20261020/` (`RELOCATED` in `tools/artifact_migration.py`), but
-  neither that folder nor the old `Docs/Reference/Extruded_Bubble/Evidence/2026-10-20/` exists on disk any more: the
-  media `Docs/Historical_Work/Investigation.md` cites is gone. Say so in `Docs/Historical_Work/Investigation.md` (one
-  line under its evidence list) so nobody hunts for it; the 22 and 23 Oct folders are still referenced and still ignored
-  by git.

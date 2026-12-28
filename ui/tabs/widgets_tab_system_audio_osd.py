@@ -175,11 +175,7 @@ def load_system_audio_osd_settings(tab: "WidgetsTab", widgets: Mapping[str, Any]
 
 
 def save_system_audio_osd_settings(tab: "WidgetsTab") -> dict[str, Any]:
-    defaults = tab._widget_defaults.get("system_audio_osd")
-    if not isinstance(defaults, Mapping):
-        raise KeyError("Canonical widgets.system_audio_osd defaults are missing")
-    result = dict(defaults)
-    result.update({
+    return {
         "enabled": bool(tab.system_audio_osd_enabled.isChecked()),
         "position": tab.system_audio_osd_position.currentText(),
         "monitor": tab._monitor_value_from_combo("system_audio_osd", tab.system_audio_osd_monitor_combo),
@@ -190,5 +186,4 @@ def save_system_audio_osd_settings(tab: "WidgetsTab") -> dict[str, Any]:
         "bar_thickness": int(tab.system_audio_osd_bar_thickness.value()),
         "preferred_width": int(tab.system_audio_osd_preferred_width.value()),
         "preferred_height": int(tab.system_audio_osd_preferred_height.value()),
-    })
-    return result
+    }

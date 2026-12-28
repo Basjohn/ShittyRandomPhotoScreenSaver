@@ -74,7 +74,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
      making them jarring"; `IMPOSED_CROSSFADE_FRAME_STEP`, carried by the run's request as `frame_step` and gated in
      the native layer's `tick`). Every frame shown is within half a level of the frame the display's rate would draw,
      so it looks the same; the run's end is exact. A crossfade the operator chose keeps every frame.
-     `_crossfade_only_screens` returns every selected screen while the owner is paused. A batch already running
+     `ImageBatch.crossfade_rule` returns every selected screen while the owner is paused. A batch already running
      finishes with its authored effect, by the existing snapshot rule.
    - **Draw-only widget work:** suspended through the cover edge on every display. Each ticking or animating family
      binds a cover handler, not only the Clock. Live Settings edits still apply and render their frame.
@@ -246,8 +246,8 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
     - Settings: optional, ON by default (Accessibility, Pause, Indicator: Pause Glow, and Glow Strength shown only
       while the toggle is on; the stored keys keep their first names, `resume_glow_enabled` and
       `resume_glow_strength`). Off, there is no pulse and no hold: a resume fades at once.
-    - One place: the display manager sequences the pulse with the fades it owns (`DisplayManager._fade_settings_paused`
-      and the Settings exit's lift): the same coordinator as the fades, projected to every display's `pausedGlowFactor`.
+    - One place: `engine/paused_overlay.py` sequences the pulse with the fades (`PausedOverlay.fade_to` and the Settings
+      exit's lift): the same coordinator as the fades, projected to every display's `pausedGlowFactor`.
       A resume holds its fade for the pulse. A pulse always runs to its own end, which is 0, so it never vanishes: a
       pause arriving during the hold cancels only the fade (PAUSED stays and the pulse settles), and a resume during the
       arrival's pulse holds its fade for the rest of that pulse instead of starting another. Nothing runs while held
@@ -320,9 +320,9 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       double click's next image. Hover stops there too (16 Dec, seen in a real run: a card under PAUSED lit up and
       offered glyphs that took no click): the shield's `pausedShieldHover` blocks every hover beneath it, so no card
       glows, reveals glyphs or changes the cursor. It ends with the pause itself, not with the dim's fade. Exit on Click
-      is untouched. As built: `QuickSceneController.set_paused_shield` (from `DisplayManager`, and for a display built
-      while paused) arms `pausedShield` (a MouseArea over the dim, under the box) and the window (`QuickDisplayWindow`),
-      which then hands the event to Qt Quick alone, so the stacking order decides.
+      is untouched. As built: `QuickSceneController.set_paused_shield` (from `PausedOverlay.project_shield`, and for a
+      display built while paused) arms `pausedShield` (a MouseArea over the dim, under the box) and the window
+      (`QuickDisplayWindow`), which then hands the event to Qt Quick alone, so the stacking order decides.
     - Where a click reaches it: only where clicks reach the scene at all, in interaction mode or with Ctrl held, under
       the widgets' gate (admission open, not exiting, no context menu open; the scene controller's
       `apply_input_state`). Elsewhere a click exits the saver as it always did: PAUSED is no exception to Exit on Click.
@@ -419,7 +419,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       lost again is no return. Input in the dark, or in the settle, is the hand that woke the displays: it resumes
       nothing by itself, and after the settle it counts as the activity On Activity waits for. A click on PAUSED or the
       Resume glyph, and Space, resume at once as always.
-    - How the settle waits: the resume's own animation owner holds its gate (`DisplayManager.begin_wake_settle`,
+    - How the settle waits: the resume's own animation owner holds its gate (`PausedOverlay.begin_wake_settle`,
       `QuickStartupRevealCoordinator`): one finite `QPauseAnimation`, so no timer, no poll and no tick. It belongs to
       the display generation and ends with it; the next one's ready edge begins it again.
     - Without Auto-Resume a display that comes back still ends the pause its own loss began (decision 19), after the
@@ -479,10 +479,10 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       with its asker told when a pause, Settings or dark displays park it, or it retires. A click is judged when it is
       made. It never freezes while something waits, and a Cancel given up closes Edit at once.
     - **The setting.** `widgets.spotify_visualizer.when_nothing_plays`, `idle` (default) or `pause`: one key for every
-      mode, a shared key of the Visualizer section, no preset's. Visualizers, Setup, and once Guided Setup's Visualizer
-      page ask it with one control (`ui/widgets/nothing_plays_choice.py`), each on the line of the enable tick: a line
-      of its own made Setup scroll at the smallest window. In Guided Setup it starts the right-hand column, over the
-      mode's name. Both pages say what Pause looks like, since the word alone reads like pausing the music.
+      mode, a shared key of the Visualizer section, no preset's. The Visualizers page's head, and once Guided Setup's
+      Visualizer page, ask it with one control (`ui/widgets/nothing_plays_choice.py`), each on the line of the enable
+      tick: a line of its own made Setup scroll at the smallest window. In Guided Setup it starts the right-hand column,
+      over the mode's name. Both pages say what Pause looks like, since the word alone reads like pausing the music.
     - **Measured beside a pause** (median of five, real helper): from play to the first moving frame 1278 and 1271 ms
       for Spectrum on the engine worker, 1254 and 1250 for the Sphere, 280 and 279 in process. Frozen: no step, no
       presentation, and the helper gone. Memory is level over forty rounds.
@@ -505,7 +505,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
   ends, never counted as a failure, and Media's state is taken at unpark. `settings_session` and `covered` park warm.
   The edge also starts the PAUSED fade, calls every display's `set_ordinary_widgets_held` (joining the Expanded cover in
   the ordinary host's one suspension edge, `work_suspended` = covered or held; nothing is hidden), and opens image
-  batches as the Crossfade (`DisplayManager.crossfade_screens`, read once at batch open). Tests:
+  batches as the Crossfade (`ImageBatch.crossfade_rule`, read once at batch open). Tests:
   `tests/test_visualizer_pause_session_renewal.py`, `tests/test_settings_session_l1.py`, `tests/test_display_power.py`.
 - **The Settings exit lift** ends at full while another reason holds at close and at zero when none does, following the
   state as it changes; a reason clearing during the reveal never starts its own fade.

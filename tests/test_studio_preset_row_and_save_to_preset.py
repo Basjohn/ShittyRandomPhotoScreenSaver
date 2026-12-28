@@ -38,7 +38,7 @@ def _manager(tmp_path, mode, modes):
     manager = SettingsManager(organization="SRPSSFocusedTests", application="StudioPresetRow",
                               storage_base_dir=tmp_path / "profile")
     config = deepcopy(require_canonical_default("widgets.spotify_visualizer"))
-    config.update({"enabled": True, "visualizers_enabled": True, "mode": mode,
+    config.update({"enabled": True, "mode": mode,
                    "mode_activation": build_visualizer_mode_activation(list(modes))})
     widgets = thaw(manager.get("widgets", {}))
     widgets["spotify_visualizer"] = config

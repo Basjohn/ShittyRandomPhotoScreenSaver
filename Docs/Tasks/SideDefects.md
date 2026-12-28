@@ -129,17 +129,17 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
       in all light themes and give them the contrast the other themes have. Owner: the next theme round.
-- [ ] **Keyboard focus on the window's buttons cannot be seen, in any theme.** Minimise, maximise and close have no
-  `:focus` rule (`ui/settings_theme.py`). Cure: the focus edge the theme's other buttons have. Owner: the builder of the
-  readable Settings, second half.
-- [ ] <a id="clear-glass"></a>**Words in Ghost's sidebar look smeared over a bright wallpaper.** The shadow of the
-  words, not of the buttons, is strong there against a pale panel. Look at the text shadows of the clear-glass themes
-  over a bright desktop (`text.*` in `SETTINGS_SHADOW_STACKS`). Owner: the lead.
-- [ ] **The quiet words of Settings and Guided Setup vanish when something plain white lies behind clear glass.** The
-  panel covers a third, so over white it is 178 and the words (`text.secondary`, 170) stand at about 1.1 to 1, white
-  words at about 2 to 1. Over real wallpapers both read well. First a look at the real window over a white one, because
-  what Windows adds to the glass is not in the pictures; then the panel's cover follows how bright it is behind it,
-  never the words' colour alone. Owner: the lead, with the entry above.
+- [ ] <a id="blind-look"></a>**Small flaws two blind looks at Settings found (28 Dec).** The shadow of a button that
+  stands at the right end of its row is cut off straight (Move To Custom, Reset Widget Layouts); "Show Screensaver On:"
+  stands 5 pixels above the first of its choices; the heading LAYOUT is in capitals and no other page's is; over a white
+  desktop Ghost's chosen page in the sidebar is hardly darker than the others. Owner: the lead, with the focus edge of
+  the push buttons.
+- [ ] **The saver's window may stay under other programs after Settings closes** (seen once, 28 Dec, in a loaded run of
+  `tests/test_settings_owner_band.py`; alone it passes). Windows accepted the move to the topmost band and the window
+  was not in it. `set_topmost` (`core/windows/window_band.py`) passes on that yes without looking, and
+  `QuickDisplayWindow.set_settings_session_lowered` then forgets that it owes the return. Cure: it answers with the band
+  the window is in, asks a second time if that is the wrong one, and the window remembers what is still owed. Owner: the
+  lead.
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
@@ -164,16 +164,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   transition's duration) is announced as its kind alone. Cure to look at: the one place that already visits every field
   of a page with its column (`ui/settings_control_columns.py`) gives a nameless one the words of its row's label. (2)
   Tab passes the headers of all buckets before it enters the open one, because the headers are built first
-  (`build_bucket_toggle`'s callers); it should go from a header into its own body. Owner: the lead; nothing owed now.
+  (`build_bucket_toggle`'s callers); it should go from a header into its own body. (3) The pages' and the sidebar's push
+  buttons have no `:focus` rule either, so Tab is lost to the eye on them: only segmented choices, switches and, since
+  28 Dec, the window's buttons show it. Cure: the window buttons' focus edge for all. Owner: the lead.
 - [ ] **A screen reader hears a segmented choice's name and never which one is chosen.** `SegmentedChoice`
       (`ui/widgets/segmented_choice.py`) is one painted widget without a value for assistive tools: every quality row in
       Settings, and Guided Setup's picture fit and 3D Quality since. Cure: an accessible interface with one radio button
       per segment. Owner: the lead.
-- [ ] **A System Stats card with nothing to show is an empty card.** With CPU, memory, uptime and network off
-  and the GPU's row off too, or on where no card can be read, the header stands over an empty box of full height
-  (`SystemStatsPresentation.qml`, `rowsHeight` holds four rows whatever is shown). Older than the GPU row, which only
-  adds the second way there. Cure to choose: the page keeps the last box ticked, or the card says in one line that
-  nothing is chosen. Owner: the lead.
 - [ ] **Onboarding media disagree with their generator.** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`

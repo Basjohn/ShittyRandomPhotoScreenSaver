@@ -249,7 +249,7 @@ def test_visualizer_quality_views_share_3d_tab_keys_without_changing_art(qt_app,
 
     manager = _manager(tmp_path, "shared_views")
     config = deepcopy(manager.get("widgets.spotify_visualizer"))
-    config.update(mode=mode, enabled=True, visualizers_enabled=True,
+    config.update(mode=mode, enabled=True,
                   mode_activation=build_visualizer_mode_activation([mode]))
     manager.set("widgets.spotify_visualizer", config)
     page = Scene3DTab(manager)

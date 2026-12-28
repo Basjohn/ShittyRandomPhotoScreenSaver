@@ -263,7 +263,7 @@ def test_settings_dialog_tab_switching(qapp, settings_manager):
 
 def test_a_click_on_a_tab_changes_the_page_at_once(qapp, settings_manager):
     """The page stands when the click returns: nothing waits for a fade, and nothing is left to write to a dialog that
-    closed meanwhile. The page's own state is restored and the tab remembered by then."""
+    closed meanwhile. The page's own state is restored by then; the store learns of the tab at the close."""
     dialog = SettingsDialog(settings_manager)
     index = dialog._tab_index_for_key("transitions")
     assert dialog.content_stack.currentIndex() != index
@@ -277,7 +277,13 @@ def test_a_click_on_a_tab_changes_the_page_at_once(qapp, settings_manager):
     assert dialog.content_stack.currentIndex() == index
     assert dialog.content_stack.currentWidget() is dialog.content_stack.widget(index)
     assert restored == [(index, index)]
-    assert settings_manager.get("ui.last_tab_key") == "transitions"
+    before = settings_manager._settings.state_revision
+    dialog._switch_tab(dialog._tab_index_for_key("display"))
+    dialog._switch_tab(index)
+    assert settings_manager._settings.state_revision == before          # from page to page nothing is written
+    dialog._finish_close(QCloseEvent())
+    assert settings_manager.get("ui.last_tab_key") == "transitions" and "display" in dialog._tab_state_cache
+    assert settings_manager.get("ui.tab_state") == dialog._tab_state_cache
 
 
 def test_settings_dialog_has_size_grip(qapp, settings_manager):
@@ -679,7 +685,7 @@ def test_settings_dialog_restores_media_on_widgets_and_visualizer_on_visualizers
     the canonical top-level VisualizersTab owner (V7 rehost)."""
     settings_manager.set("widgets", {
         "media": {"enabled": True, "position": "Bottom Right", "monitor": "ALL"},
-        "spotify_visualizer": {"enabled": False, "visualizers_enabled": True, "mode": "bubble"},
+        "spotify_visualizer": {"enabled": False, "mode": "bubble"},
         "shadows": {"enabled": True, "text_enabled": True, "header_enabled": True},
         "global": {"card_border_width_px": 3},
     })
@@ -983,7 +989,7 @@ def test_widgets_tab_save_batching_keeps_one_timer_and_flushes_on_close(qapp, se
             qapp.processEvents()
         tab = dialog.widgets_tab
         writes = []
-        monkeypatch.setattr(tab, "_save_settings_now", lambda token=None: writes.append(token))
+        monkeypatch.setattr(tab, "_save_settings_now", lambda token=None, *, everything=False: writes.append(token))
         handles = []
         for _ in range(5):  # a slider drag
             tab._save_settings()

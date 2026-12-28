@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from core.settings.default_contract import require_canonical_default
 from engine.application_kernel import ApplicationKernel, screen_key_present
 from engine.auto_pause import DISPLAY_LOSS_GRACE_S, AutoPause
-from engine.display_manager import WAKE_SETTLE_MS
+from engine.paused_overlay import WAKE_SETTLE_MS
 from engine.pause_owner import PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PauseOwner
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import frig, two_displays  # noqa: F401  (fixtures)
@@ -511,95 +511,87 @@ from types import SimpleNamespace  # noqa: E402
 from engine.display_manager import DisplayManager  # noqa: E402
 
 
-class _Emit:
-    def __init__(self) -> None:
-        self.count = 0
-        self.args: list = []
-
-    def emit(self, *args) -> None:
-        self.count += 1
-        self.args.append(args)
-
-
-def _manager(old_signature, new_signature, *, shown=("a", "b")):
-    """``shown``: the screen keys of the displays SRPSS is shown on; the screen list's keys follow the new signature."""
-    return SimpleNamespace(
-        _monitor_detection_connected=True, _sync_monitor_screen_connections=lambda: None,
-        screen_count=len(old_signature), _screen_signature=old_signature,
-        _current_screen_signature=lambda: new_signature, displays=[],
-        _live_screen_keys=lambda: set(shown), _present_screen_keys=lambda: set(new_signature),
-        monitors_changed=_Emit(), display_lost=_Emit(),
-        _revalidate_quick_display_geometry_after_resume=lambda: None,
-        _shown_displays_unchanged=lambda: False,      # decided in test_qtquick_monitor_wake_reconcile.py
-        _disconnect_monitor_screen=lambda screen: None, _schedule_monitor_reconcile=lambda reason: None)
-
-
-def _screen(key: str):
-    return SimpleNamespace(name=lambda: key, serialNumber=lambda: key, manufacturer=lambda: "", model=lambda: "")
-
-
-def test_the_screen_removed_edge_emits_display_lost_for_a_shown_display_only():
+def _running(monkeypatch, screens, shown):
+    """A manager over fake ``screens``, shown on ``shown``, the app and the timer; and what it tells."""
+    from engine import display_manager as module
     from rendering.custom_layout_contract import get_screen_signature
+    from tests.test_qtquick_monitor_wake_reconcile import _Unit, _manager
 
-    key = get_screen_signature(_screen("b"))
-    manager = _manager(("a", "b"), ("a",), shown=("a", key))
-    DisplayManager._on_screen_removed(manager, _screen("b"))
-    assert manager.display_lost.args == [(key,)]
-    unshown = _manager(("a", "b"), ("a",), shown=("a",))                    # the MSI at 05:12: not shown on
-    DisplayManager._on_screen_removed(unshown, _screen("b"))
-    assert unshown.display_lost.count == 0
-
-
-def test_the_topology_loss_reconcile_emits_each_shown_display_gone_and_nothing_else():
-    lost = _manager(("a", "b"), ("a",))
-    DisplayManager._reconcile_monitor_topology(lost, "test")
-    assert lost.display_lost.args == [("b",)] and lost.monitors_changed.count == 1
-    unshown = _manager(("a", "b"), ("a",), shown=("a",))
-    DisplayManager._reconcile_monitor_topology(unshown, "test")
-    assert unshown.display_lost.count == 0 and unshown.monitors_changed.count == 1
-    gained = _manager(("a",), ("a", "b"))
-    DisplayManager._reconcile_monitor_topology(gained, "test")
-    assert gained.display_lost.count == 0 and gained.monitors_changed.count == 1      # negative control
-    same = _manager(("a", "b"), ("a", "b"))
-    DisplayManager._reconcile_monitor_topology(same, "test")
-    assert same.display_lost.count == 0
+    manager, app, scheduler = _manager(monkeypatch, screens)
+    monkeypatch.setattr(module, "QuickDisplayUnit", _Unit)
+    for screen in shown:
+        unit = _Unit(screens.index(screen))
+        unit.runtime.display_identity = SimpleNamespace(screen_key=get_screen_signature(screen))
+        manager.displays.append(unit)
+    lost, changed = [], []
+    manager.display_lost.connect(lost.append)
+    manager.monitors_changed.connect(changed.append)
+    return manager, app, scheduler, lost, changed
 
 
-def _serial_less(name: str, x: int):
-    from PySide6.QtCore import QRect
+def _key(screen) -> str:
+    from rendering.custom_layout_contract import get_screen_signature, screen_presence_key
 
-    return SimpleNamespace(name=lambda: name, serialNumber=lambda: "", manufacturer=lambda: "ACME",
-                           model=lambda: "TV", geometry=lambda: QRect(x, 0, 1920, 1080))
+    return screen_presence_key(get_screen_signature(screen))
+
+
+@pytest.mark.parametrize("edge", ("screenRemoved", "primaryScreenChanged"))
+def test_a_lost_display_is_told_only_when_srpss_was_shown_on_it(qt_app, monkeypatch, edge):
+    """By the removal's own signal, at once, and by the look after it, which may come without one."""
+    from tests.test_qtquick_monitor_wake_reconcile import _Screen
+
+    for shown_on_the_lost_one in (True, False):
+        kept, gone = _Screen("A", 0), _Screen("B", 1920)
+        manager, app, scheduler, lost, changed = _running(
+            monkeypatch, [kept, gone], [kept, gone] if shown_on_the_lost_one else [kept])
+        app.screens = [kept]
+        getattr(app, edge).emit(gone if edge == "screenRemoved" else kept)
+        assert lost == ([_key(gone)] if shown_on_the_lost_one and edge == "screenRemoved" else [])
+        lost.clear()
+        scheduler.run_next()
+        assert lost == ([_key(gone)] if shown_on_the_lost_one else []) and changed == [1]
+        manager.disconnect_monitor_detection()
+
+
+def test_a_display_that_comes_loses_none(qt_app, monkeypatch):
+    from tests.test_qtquick_monitor_wake_reconcile import _Screen
+
+    first, second = _Screen("A", 0), _Screen("B", 1920)
+    manager, app, scheduler, lost, changed = _running(monkeypatch, [first], [first])
+    app.screens = [first, second]
+    app.screenAdded.emit(second)
+    scheduler.run_next()
+    assert changed == [2] and not lost
+    manager.disconnect_monitor_detection()
 
 
 def test_a_display_without_a_serial_is_the_same_display_wherever_the_desktop_puts_it(qt_app, monkeypatch):
     # Audit, 14 Dec: a monitor without an EDID serial is keyed with its position, so a survivor the desktop shifted
     # after another display's loss read as lost, and a display back at another position never cleared the pause.
+    from PySide6.QtCore import QRect
     from PySide6.QtGui import QGuiApplication
 
-    from engine import display_manager as dm
-    from engine.screensaver_engine import ScreensaverEngine
     from rendering.custom_layout_contract import get_screen_signature
+    from tests.test_qtquick_monitor_wake_reconcile import _Screen
 
-    left, right = _serial_less("DISPLAY1", 0), _serial_less("DISPLAY2", 1920)
+    left, right = _Screen("DISPLAY1", 0), _Screen("DISPLAY2", 1920)
+    for screen in (left, right):
+        screen.serialNumber = lambda: ""
     assert "geom:" in get_screen_signature(left)      # a saved CUSTOM layout still tells identical monitors apart
-    units = [SimpleNamespace(screen_index=index, runtime=SimpleNamespace(
-        display_identity=SimpleNamespace(screen_key=get_screen_signature(screen)))) for index, screen in
-        enumerate((left, right))]
-    manager = _manager(("a", "b"), ("a",))
-    manager._live_quick_units = lambda: units
-    screens = [_serial_less("DISPLAY2", 0)]           # the left one is gone and the desktop moved the right one over
-    monkeypatch.setattr(dm, "QGuiApplication", SimpleNamespace(screens=lambda: screens))
-    monkeypatch.setattr(QGuiApplication, "screens", staticmethod(lambda: screens))
-    lost = DisplayManager._live_screen_keys(manager) - DisplayManager._present_screen_keys(manager)
-    assert len(lost) == 1 and "DISPLAY1" in next(iter(lost))           # only the display that really went
-    manager._live_screen_keys = lambda: DisplayManager._live_screen_keys(manager)
-    DisplayManager._on_screen_removed(manager, left)
-    assert manager.display_lost.args == [tuple(lost)]
-    screens[:] = [_serial_less("DISPLAY1", 1920), _serial_less("DISPLAY2", 0)]     # back, on the other side
-    assert screen_key_present(next(iter(lost)))
-    screens[:] = [_serial_less("DISPLAY2", 0)]
-    assert not screen_key_present(next(iter(lost)))  # negative control: still gone
+    manager, app, scheduler, lost, _changed = _running(monkeypatch, [left, right], [left, right])
+    gone = _key(left)
+    right.set_geometry(QRect(0, 0, 1920, 1080))       # the left one goes and the desktop moves the right one over
+    app.screens = [right]
+    app.screenRemoved.emit(left)
+    scheduler.run_next()
+    assert set(lost) == {gone} and "DISPLAY1" in gone                   # only the display that really went
+    monkeypatch.setattr(QGuiApplication, "screens", staticmethod(lambda: app.screens))
+    left.set_geometry(QRect(1920, 0, 1920, 1080))
+    app.screens = [left, right]                       # back, on the other side
+    assert screen_key_present(gone)
+    app.screens = [right]
+    assert not screen_key_present(gone)               # negative control: still gone
+    manager.disconnect_monitor_detection()
 
 
 def test_the_engine_routes_the_loss_the_change_and_the_ready_edge_to_auto_pause(qt_app):
@@ -797,11 +789,11 @@ def test_a_historical_string_false_reads_as_off():
 def test_the_paused_look_apply_answers_true_when_applied_and_false_for_a_closed_admission(frig):
     manager = frig.manager
     unit = manager.displays[0]
-    assert manager._apply_quick_paused_look(unit) == [True]
-    assert manager._apply_quick_paused_look(unit) == [True]                 # re-callable, unchanged: still applied
+    assert manager.paused_overlay.apply_look(unit) == [True]
+    assert manager.paused_overlay.apply_look(unit) == [True]                 # re-callable, unchanged: still applied
     controller = unit.runtime.scene_controller
     controller._scene_root = None                                           # a closed admission
-    assert manager._apply_quick_paused_look(unit) == [False]
+    assert manager.paused_overlay.apply_look(unit) == [False]
 
 
 # ------------------------------------------------------------------------------ the single-shot deadline (decision 9)
