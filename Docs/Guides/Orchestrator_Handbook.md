@@ -18,8 +18,9 @@ a successor could take over, audits had slackened, and agents went in circles. S
   While they are away the lead goes on with the Visual Auditor. **Why:** Concrete Rain's first look, built so, was
   approved in 3.5 hours; ice went through 27 agents in four days. But the rain had been judged from stills, and its
   motion took another 30 hours.
-- **Two builders at once, on medium effort,** for everything that is not in the lines around this one, exact and
-  mechanical visual work included.
+- **Few at once** (operator, 28 Dec: "Keep agent counts modest"): one builder on medium effort, for everything that is
+  not in the lines around this one, exact and mechanical visual work included; beside it one auditor or one builder for
+  the cores. What runs is never interrupted for this.
 - **One builder on extra effort, only for** the cores, C++ and what is extremely delicate, foundational or tricky:
   mostly the player's core, and faults or improvements found in the drawing core. Without such work it is not filled.
 
@@ -35,7 +36,7 @@ files): **the brief names the functions and parts to read, never a large file as
 as several. At 400k the hook tells the helper, and the lead when it writes to one; the next working stage is then its
 last. A builder that repeats itself is stopped, and the lead plans the task anew before anyone goes on.
 
-**Side defects and quality of life run along all the time:** one of the two builders' next tasks comes from
+**Side defects and quality of life run along all the time:** every second task of the builder comes from
 [SideDefects](../Tasks/SideDefects.md) or is an improvement a user would feel. Every task is weighed by what it does for
 the user.
 
