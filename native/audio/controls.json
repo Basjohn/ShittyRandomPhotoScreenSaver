@@ -669,56 +669,273 @@
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "(second_ || (spatial > 0 && spatial >= enough))",
     "without": "second_",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
     "name": "he-aac: the second version told behind what older players read",
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "second_ = in.read(11) == 0x548 && in.read(1);",
     "without": "second_ = in.read(11) == 0x548 && in.read(1) && false;",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
     "name": "he-aac: the second version that comes later is told",
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "later_.note(!second_ && isSpatial());",
     "without": "later_.note(false);",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
     "name": "he-aac: one packet of the second version proves nothing",
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "spatial >= enough",
     "without": "spatial >= 1",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
     "name": "he-aac: a file that already has two sides has them",
     "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "second_ = channels_.size() == 1 && (second_",
-    "without": "second_ = (second_",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "code": "second_ = high_ && channels_.size() == 1 && (second_",
+    "without": "second_ = high_ && (second_",
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
-    "name": "he-aac: that two sides are played as one is no fault",
+    "name": "he-aac: that the width is missing is no fault",
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "later_.note(!second_ && isSpatial());",
     "without": "later_.note(isSpatial());",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
-    "name": "he-aac: the state says that two sides are played as one",
+    "name": "he-aac: the state says that the width is missing",
     "file": "src/engine/engine.cpp",
-    "code": "state_.asOne = asOne;",
-    "without": "state_.asOne = asOne && false;",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "code": "state_.narrow = narrow;",
+    "without": "state_.narrow = narrow && false;",
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
-    "name": "he-aac: the measurement says that two sides are played as one",
+    "name": "he-aac: the measurement says that the width is missing",
     "file": "src/measure.cpp",
-    "code": "song.asOne()",
+    "code": "song.narrow()",
     "without": "false",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
+  },
+  {
+    "name": "he-aac, two sides: a level is a ratio of powers",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "(step > 0 ? -decibels : decibels) / 10)",
+    "without": "(step > 0 ? -decibels : decibels) / 20)",
+    "test": "sbr_where_two_sides_lie_is_read_as_it_was_written"
+  },
+  {
+    "name": "he-aac, two sides: a band has the mean of the levels inside of it",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "left[band] = sum / bands.inside[band];",
+    "without": "left[band] = share();",
+    "test": "sbr_where_two_sides_lie_is_read_as_it_was_written"
+  },
+  {
+    "name": "he-aac, two sides: ten levels lie by twos in the bands",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "std::fill_n(now + band * wide, wide, int8_t(level));",
+    "without": "now[band] = int8_t(level);",
+    "test": "sbr_where_two_sides_lie_is_read_as_it_was_written"
+  },
+  {
+    "name": "he-aac, two sides: a moment is told by its last step",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "in.read(5) + 1 : kSbrSteps",
+    "without": "in.read(5) : kSbrSteps",
+    "test": "sbr_where_two_sides_lie_is_read_as_it_was_written"
+  },
+  {
+    "name": "he-aac, two sides: moments that go back make no sense",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "if (i > 0 && places.steps[i] < places.steps[i - 1])",
+    "without": "if (i > 0 && places.steps[i] < places.steps[i - 1] && false)",
+    "test": "sbr_places_that_make_no_sense_are_the_middle"
+  },
+  {
+    "name": "he-aac, two sides: a level beyond the last one makes no sense",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "                if (!inTime || known_)\n                    return false;\n",
+    "without": "",
+    "test": "sbr_places_that_make_no_sense_are_the_middle"
+  },
+  {
+    "name": "he-aac, two sides: differences go on from the levels of another kind",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "        header_ = header, told_ = true;\n",
+    "without": "        if (header.levels != header_.levels || header.fine != header_.fine)\n            std::fill(std::begin(before_), std::end(before_), int8_t(0));\n        header_ = header, told_ = true;\n",
+    "test": "sbr_places_without_levels_and_levels_of_another_kind"
+  },
+  {
+    "name": "he-aac, two sides: ten levels go on from two of twenty each",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "inTime ? before_[band * wide] : level",
+    "without": "inTime ? before_[band] : level",
+    "test": "sbr_places_without_levels_and_levels_of_another_kind"
+  },
+  {
+    "name": "he-aac, two sides: a band behind the last of twenty lay in the middle",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "std::copy_n(now, std::size(before_), before_);",
+    "without": "std::copy_n(now, header_.levels * wide, before_);",
+    "test": "sbr_places_without_levels_and_levels_of_another_kind"
+  },
+  {
+    "name": "he-aac, two sides: without levels the middle is reached at the first moment",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "if (header_.levels == 0 && places.moments == 0)",
+    "without": "if (header_.levels == 0)",
+    "test": "sbr_places_without_levels_and_levels_of_another_kind"
+  },
+  {
+    "name": "he-aac, two sides: behind a packet without levels a difference is one to the middle",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "        std::fill(std::begin(before_), std::end(before_), int8_t(0)), known_ = true;\n",
+    "without": "        known_ = true;\n",
+    "test": "sbr_places_without_levels_and_levels_of_another_kind"
+  },
+  {
+    "name": "he-aac, two sides: a packet without levels says where all lies, whatever was lost",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "int8_t(0)), known_ = true;",
+    "without": "int8_t(0));",
+    "test": "sbr_places_without_levels_and_levels_of_another_kind"
+  },
+  {
+    "name": "he-aac, two sides: a part that ends elsewhere makes no sense",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "return in.at() <= end;",
+    "without": "return in.at() <= end + 1;",
+    "test": "sbr_where_two_sides_lie_is_read_as_it_was_written"
+  },
+  {
+    "name": "he-aac, two sides: without levels all is in the middle",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "        std::fill_n(places.left[0], places.moments * kSbrBands, 0.5);\n",
+    "without": "",
+    "test": "sbr_where_two_sides_lie_is_read_as_it_was_written"
+  },
+  {
+    "name": "he-aac, two sides: before the first header nobody knows what is told",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "    if (!told_)\n        return false;\n",
+    "without": "",
+    "test": "sbr_places_that_make_no_sense_are_the_middle"
+  },
+  {
+    "name": "he-aac, two sides: nonsense is put in the middle",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "    places = SbrPlaces::middle();\n    return false;\n",
+    "without": "    return false;\n",
+    "test": "sbr_places_that_make_no_sense_are_the_middle"
+  },
+  {
+    "name": "he-aac, two sides: behind a lost packet levels stand alone or are not known",
+    "file": "src/codecs/aac/sbr_places.h",
+    "code": "void miss() { known_ = false; }",
+    "without": "void miss() { }",
+    "test": "sbr_places_that_make_no_sense_are_the_middle"
+  },
+  {
+    "name": "he-aac, two sides: a lost packet is lost for the places too",
+    "file": "src/codecs/aac/sbr_data.cpp",
+    "code": "    now_.sides.miss();\n",
+    "without": "",
+    "test": "sbr_places_that_make_no_sense_are_the_middle"
+  },
+  {
+    "name": "he-aac, two sides: a side turns evenly from place to place",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "turn = turnedBy(std::atan2(between.im, between.re) / (end - begin));",
+    "without": "turn = turnedBy(std::atan2(between.im, between.re) / (end - begin) / 2);",
+    "test": "sbr_two_sides_lie_where_the_formula_puts_them"
+  },
+  {
+    "name": "he-aac, two sides: a place is reached at its moment",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "gain = step + 1 < end ? gain * turn : there;",
+    "without": "gain = step < end ? gain * turn : there, turn = step + 2 < end ? turn : Complex { 1, 0 };",
+    "test": "sbr_two_sides_lie_where_the_formula_puts_them"
+  },
+  {
+    "name": "he-aac, two sides: the first places hold from the beginning on",
+    "file": "src/codecs/aac/sbr_places.cpp",
+    "code": "if (!begun_ && places.moments > 0)",
+    "without": "if (!begun_ && places.moments > 0 && false)",
+    "test": "sbr_two_sides_lie_where_the_formula_puts_them"
+  },
+  {
+    "name": "he-aac, two sides: a packet that says nothing of it changes nothing",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "there_ ? reader_.places() : SbrPlaces::middle()",
+    "without": "there_ && reader_.places().moments ? reader_.places() : SbrPlaces::middle()",
+    "test": "sbr_two_sides_lie_where_the_formula_puts_them"
+  },
+  {
+    "name": "he-aac, two sides: a packet without an upper half is in the middle",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "there_ ? reader_.places() : SbrPlaces::middle()",
+    "without": "there_ ? reader_.places() : SbrPlaces {}",
+    "test": "sbr_two_sides_lie_where_the_formula_puts_them"
+  },
+  {
+    "name": "he-aac, two sides: at a song's beginning a difference is one to the middle",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": ": nullptr, packet == 0);",
+    "without": ": nullptr, false);",
+    "test": "sbr_two_sides_lie_where_the_formula_puts_them"
+  },
+  {
+    "name": "he-aac, two sides: behind a jump nobody knows the levels before",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": ": nullptr, packet == 0);",
+    "without": ": nullptr, true);",
+    "test": "sbr_behind_a_jump_two_sides_lie_where_they_are_told_anew"
+  },
+  {
+    "name": "he-aac, two sides: behind a jump the header is known",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "if (next == placesHeaders_.begin() || next[-1].header != *header)",
+    "without": "if (next == placesHeaders_.end() && next != next)",
+    "test": "he_aac_a_jump_begins_as_far_back_as_the_codec_asks"
+  },
+  {
+    "name": "he-aac, two sides: behind a jump the places begin anew",
+    "file": "src/codecs/aac/sbr_upper.cpp",
+    "code": "    placer_.reset();\n",
+    "without": "",
+    "test": "sbr_behind_a_jump_two_sides_lie_where_they_are_told_anew"
+  },
+  {
+    "name": "he-aac, two sides: a part that does not end where it says is told to the judge",
+    "file": "tests/crossed.cpp",
+    "code": "last <= end && last + 8 > end &&",
+    "without": "last <= end &&",
+    "test": "he_aac_the_mark_of_two_sides_can_be_crossed_out"
+  },
+  {
+    "name": "he-aac, two sides: in the judge's copy each lowest band has one level",
+    "file": "tests/crossed.cpp",
+    "code": "std::fill(levels.begin() + first, levels.begin() + end,",
+    "without": "std::fill(levels.begin() + first, levels.begin() + end - 1,",
+    "test": "he_aac_the_mark_of_two_sides_can_be_crossed_out"
+  },
+  {
+    "name": "he-aac, two sides: where no band is cut the judge's copy says what the file says",
+    "file": "tests/crossed.cpp",
+    "code": "        all.even = all.alike;\n",
+    "without": "        all.even = all.even;\n",
+    "test": "he_aac_the_mark_of_two_sides_can_be_crossed_out"
+  },
+  {
+    "name": "he-aac, two sides: the format's way is straight in the lowest bands, too, where they are not cut",
+    "file": "tests/sbr_song.h",
+    "code": "straight && (whole || k >= cut)",
+    "without": "straight && (!whole || k >= cut)",
+    "test": "he_aac_where_the_two_sides_of_a_file_lie_can_be_judged"
   },
   {
     "name": "he-aac: a packet leans on two before it",
@@ -1285,7 +1502,7 @@
     "file": "src/codecs/aac/aac_codec.cpp",
     "code": "second_ = kind == 29;",
     "without": "second_ = false;",
-    "test": "he_aac_its_second_version_plays_as_one_channel_and_says_so"
+    "test": "he_aac_its_second_version_has_two_sides_and_says_what_is_missing"
   },
   {
     "name": "aac: damage that looks like another kind",
@@ -1549,8 +1766,8 @@
   {
     "name": "sbr: the noise begins again under a new header",
     "file": "src/codecs/aac/sbr_upper.cpp",
-    "code": "since_[c] = since(after(packet)[-1], packet, c);\n        tone_[c] = after(packet)[-1].tone[c] + since_[c];",
-    "without": "since_[c] = since(after(packet)[-1], packet, c);\n        since_[c] = tone_[c] = after(packet)[-1].tone[c] + since_[c];",
+    "code": "since_[c] = since(header, packet, c);\n        tone_[c] = header.tone[c] + since_[c];",
+    "without": "since_[c] = since(header, packet, c);\n        since_[c] = tone_[c] = header.tone[c] + since_[c];",
     "test": "sbr_the_upper_half_is_what_the_formulas_give"
   },
   {
@@ -1752,8 +1969,8 @@
   {
     "name": "sbr: a jump onto a header finds it as new as it was",
     "file": "src/codecs/aac/sbr_upper.cpp",
-    "code": "const auto known = after(packet - 1);",
-    "without": "const auto known = after(packet);",
+    "code": "const auto known = after(headers_, packet - 1);",
+    "without": "const auto known = after(headers_, packet);",
     "test": "sbr_after_a_jump_the_upper_half_goes_on_as_before"
   },
   {

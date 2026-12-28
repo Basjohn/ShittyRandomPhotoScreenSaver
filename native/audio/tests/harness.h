@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -61,10 +62,11 @@ int program(int argc, char **argv); // everything main() does
 
 // For the second judge (unpack.cpp).
 int unpack(const std::string &from, const std::string &to, const std::string &again, int jumps, uint64_t part);
-// These three main.cpp asks for: sbr_test.cpp, rounded.cpp and crossed.cpp.
+// These four main.cpp asks for: sbr_test.cpp, rounded.cpp twice, and crossed.cpp.
 int draw(const std::string &folder, int count);
 int rounded(const std::string &from, const std::string &to);
-int crossOut(const std::string &from, const std::string &to);
+int placedFiles(const std::string &from, const std::string &folder);
+int crossOut(const std::string &from, const std::string &one, const std::string &alike, const std::string &even, const std::string &later);
 
 // What 32 bit roundings make of an HE-AAC file, by the format's plain formulas (rounded.cpp).
 struct Rounding {
@@ -73,8 +75,14 @@ struct Rounding {
     double apart, loudest;  // how far the core's sound is from the exact one, at most, and the loudest sample
 };
 Rounding rounding(const std::vector<uint8_t> &file, int rounds);
-// A file of HE-AAC v2 whose packets no longer say that there are two sides (crossed.cpp). `marks`: in how many of them that stood.
-std::vector<uint8_t> crossedOut(std::vector<uint8_t> file, int &marks);
+// The two sides of a file of HE-AAC v2 by the formulas, all of its coded sound (rounded.cpp).
+struct Placed {
+    Rounding ours; // how far the core's are from them
+    // What has to be added to them, both sides of each frame: for the format's way between two steps, or to misplace them as a judge must
+    // notice.
+    std::map<std::string, std::vector<float>> sounds;
+};
+Placed placedSides(const std::vector<uint8_t> &file);
 
 // The larger one, or the one that is no number, which std::max(most, value) would leave out: a sound that is none would pass.
 template <typename T>

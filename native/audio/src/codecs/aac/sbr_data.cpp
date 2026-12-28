@@ -40,9 +40,10 @@ bool isFilled(Bits in, uint64_t end)
 
 } // namespace
 
-void SbrReader::begin(const SbrHeader *header)
+void SbrReader::begin(const SbrHeader *header, const SbrPlacesHeader *places, bool first)
 {
     now_ = {};
+    now_.sides.begin(places, first);
     if (header)
         now_.header = *header, now_.divided = now_.bands.divide(*header, rate_);
 }
@@ -51,6 +52,7 @@ void SbrReader::miss()
 {
     for (Before &one : now_.before)
         one = {};
+    now_.sides.miss();
 }
 
 bool SbrReader::read(Bits in, uint64_t end, bool checked)
@@ -98,10 +100,16 @@ bool SbrReader::read(Bits in, uint64_t end, bool checked)
         if (in.read(1))
             for (uint32_t i = 0; i < next.bands.levels[1]; ++i)
                 sides[c].tones[i] = in.read(1) != 0;
+    SbrPlaces places;
     if (in.read(1)) { // something that came later, each with a number
         uint32_t count = in.read(4);
         count += count == 15 ? in.read(8) : 0;
         next.spatial = !pair && count > 0 && in.peek(2) == 2;
+        if (next.spatial) {
+            Bits part = in;
+            part.skip(2);
+            next.sides.read(part, in.at() + uint64_t(count) * 8, places);
+        }
         in.skip(uint64_t(count) * 8);
     }
     if (!isFilled(in, end))
@@ -116,6 +124,7 @@ bool SbrReader::read(Bits in, uint64_t end, bool checked)
     }
     now_ = next;
     std::copy_n(sides, 2, sides_);
+    places_ = places;
     return true;
 }
 
