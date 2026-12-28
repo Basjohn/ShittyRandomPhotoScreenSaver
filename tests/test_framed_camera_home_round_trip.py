@@ -306,9 +306,9 @@ def test_o_turns_the_view_and_its_stop_saves_where_it_turned_without_rearming(ma
     """The O key's route (operator, 19 Dec): the view turns at once at the mode's Auto Rotate Speed; the second press
     stops it, saves the turned view once as a finished gesture does, and leaves no swivel armed (a stop stays
     stopped). Custom: no authored preset is read (presets are mutable)."""
-    import engine.display_manager as dm
+    from engine import visualizer_view
     clock = [100.0]
-    monkeypatch.setattr(dm, "authored_now", lambda: clock[0])
+    monkeypatch.setattr(visualizer_view, "authored_now", lambda: clock[0])
     writes = []
     write = manager.visualizer_view.store
     manager.visualizer_view.store = lambda *args: writes.append(dict(args[1])) or write(*args)

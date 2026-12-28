@@ -441,7 +441,7 @@ def test_layout_slot_restores_mode_before_exact_profile_hydration_and_does_not_o
 
 
 def test_transferred_manager_resolves_target_profile_on_current_display():
-    from engine.display_manager import DisplayManager
+    from tests._display_manager_doubles import bare_display_manager
 
     class _Unit:
         def __init__(self, screen, index):
@@ -467,11 +467,8 @@ def test_transferred_manager_resolves_target_profile_on_current_display():
     widgets["custom_layout"]["displays"][get_screen_signature(b)] = {
         "spotify_visualizer": {EXTRUDED: _entry(.5, .3, .4, .5)},
     }
-    manager = DisplayManager.__new__(DisplayManager)
-    manager._retired = False; manager.displays = [source, target]
-    manager._quick_visualizer_owner = owner; manager._quick_visualizer_unit = source
-    manager._quick_visualizer_settle_edge = None   # the constructor's: no next-click countdown armed
-    manager._widgets_config_snapshot = widgets
+    manager = bare_display_manager(_retired=False, displays=[source, target], _quick_visualizer_owner=owner,
+                                   _quick_visualizer_unit=source, _widgets_config_snapshot=widgets)
     assert manager._resolve_quick_visualizer_layout_profile("extruded_spectrum")[0] == (120., 80., 360., 160.)
     assert manager._transfer_quick_visualizer_unit(target)
     resolved = manager._resolve_quick_visualizer_layout_profile("extruded_spectrum")
