@@ -3,9 +3,8 @@ their end, and the pictures handed to them. What else a display can do is one pa
 ``engine.display_connections`` ties what a display asks for to the part that does it."""
 import logging
 import weakref
-from copy import deepcopy
 from dataclasses import asdict
-from typing import Any, Mapping
+from typing import Any
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QGuiApplication
 
@@ -17,10 +16,9 @@ from core.settings.default_contract import require_canonical_default
 from core.threading.manager import ThreadManager
 from engine.context_menus import ContextMenus
 from engine.display_connections import connect_display
-from engine.displays_look import DisplaysLook
+from engine.displays_look import LAYOUT, DisplaysLook
 from engine.displays_pause import DisplaysPause
 from engine.displays_renewal import DisplaysRenewal
-from engine.edit_state import takeover_coordinator
 from engine.expanded_overlays import ExpandedOverlays
 from engine.expanded_view import ExpandedView
 from engine.hover_edit_glyphs import HoverEditGlyphs
@@ -93,9 +91,6 @@ class DisplayManager(QObject):
     minimize_requested = Signal()
     # An open Settings session's display windows out of the topmost band (set_settings_session_lowered, R-279).
     _settings_session_lowered = False
-    # The stored widgets (frozen) the displays still show while a layout load's write waits to reach them; None: they
-    # show the store (``engine.layout_load``).
-    layout_shown: Mapping[str, Any] | None = None
     settings_target_requested = Signal(str)  # runtime widget -> semantic Settings target
     # The exact DisplayManager identity is a pointer-width Python integer.
     custom_layout_reload_requested = Signal(str, int, object)
@@ -132,31 +127,26 @@ class DisplayManager(QObject):
         self._quick_scene_factory: QuickSceneFactory | None = None
         self._quick_ctrl_coordinator = SharedCtrlCoordinator()
         self._quick_readiness_by_screen: dict[int, QuickSceneReadiness] = {}
-        self._quick_visualizer_owner: Any | None = None
         # Expanded Visualizer (plan 01 M2): the takeover coordinator beside the host binding. Created only when a
         # capable mode or a saved intent needs it, so an incapable Visualizer constructs and imports nothing new.
         self._expanded_display_coordinator: Any | None = None
-        self._quick_visualizer_unit: QuickDisplayUnit | None = None
         self.visualizer_admission = VisualizerAdmission(self)
         self._quick_custom_layout_owner = QuickCustomLayoutOwner(
             settings_manager=settings_manager,
             participants_provider=lambda: tuple(self.displays),
-            visualizer_provider=lambda: (
-                self._quick_visualizer_owner,
-                self._quick_visualizer_unit,
-            ),
+            visualizer_provider=lambda: (self.visualizer_admission.visualizer, self.visualizer_admission.display),
             reload_request=self._request_custom_layout_runtime_reload,
             visualizer_unit_transfer=self.visualizer_admission.move_to,
-            live_config_commit=self._commit_quick_custom_layout_config_snapshot,
+            before_write=lambda: self.look.hold(LAYOUT),
+            live_config_commit=self._layout_write_is_shown,
             visualizer_leave=self.visualizer_admission.leave,
             # Fullscreen Edit (M3c): Settings waits while its draft is unsaved; the menus show it.
             fullscreen_draft_listener=lambda _pending: self.context_menus.refresh_all(),
         )
         self._retiring_quick_units: dict[int, QuickDisplayUnit] = {}
         self._retire_manager_when_quick_complete = False
-        self._widgets_config_snapshot: dict[str, Any] = {}
         self._shadow_values_snapshot: dict[str, Any] = {}
-        self.current_images: dict[int, str] = {}  # screen_index -> image_path
+        self.current_images: dict[int, str] = {}        # the wallpaper each screen shows in full, from its first on
         self._display_startup_generation = 0
         self._display_startup_ready_expected: set[int] = set()
         self._display_startup_ready_seen: set[int] = set()
@@ -265,26 +255,18 @@ class DisplayManager(QObject):
             always_on_top=always_on_top,
         )
 
-    def _commit_quick_custom_layout_config_snapshot(
-        self, widgets: Mapping[str, object]
-    ) -> None:
-        """Advance retained widget-config truth after an in-generation Edit Save."""
+    def _layout_write_is_shown(self) -> None:
+        """An Edit's Save is on the running displays already."""
 
         if self._retired:
             raise RuntimeError("cannot commit CUSTOM config into a retired manager")
-        if not isinstance(widgets, Mapping):
-            raise TypeError("CUSTOM live config commit requires a mapping")
-        self._widgets_config_snapshot = deepcopy(dict(widgets))
-        if self._quick_visualizer_unit is not None:         # the Save may have closed the Media card it showed
-            self.expanded_overlays.bind_media(self._quick_visualizer_unit)
+        self.look.release(LAYOUT)
+        if (shown_on := self.visualizer_admission.display) is not None:     # the Save may have closed its Media card
+            self.expanded_overlays.bind_media(shown_on)
 
-    def _request_custom_layout_runtime_reload(self, request_kind: str, *, shown: Any = None) -> None:
-        """Publish one manager-identity-fenced runtime layout reload request. ``shown``: the stored widgets before the
-        write that asks for it, which the displays still show (Edit's Save and Reset keep their own); of several
-        requests before the displays follow, the first one's (``engine.layout_load``)."""
+    def _request_custom_layout_runtime_reload(self, request_kind: str) -> None:
+        """Publish one manager-identity-fenced runtime layout reload request."""
 
-        if self.layout_shown is None:
-            self.layout_shown = shown if shown is not None else self._quick_custom_layout_owner.take_stored_before_write()
         generation = self._runtime_generation
         self.custom_layout_reload_requested.emit(
             str(request_kind),
@@ -365,13 +347,9 @@ class DisplayManager(QObject):
             return 0
         self._settings_session_lowered = lowered
         moved = 0
-        for unit in list(getattr(self, "displays", ()) or ()):
-            window = getattr(getattr(unit, "runtime", None), "window", None)
-            setter = getattr(window, "set_settings_session_lowered", None)
-            if not callable(setter):
-                continue
+        for unit in self.displays:
             try:
-                moved += bool(setter(lowered))
+                moved += bool(unit.runtime.window.set_settings_session_lowered(lowered))
             except Exception:
                 logger.exception("[SETTINGS_SESSION] Display window band edge failed lowered=%s", lowered)
         logger.info("[SETTINGS_SESSION] Display windows %s the topmost band moved=%d",
@@ -420,7 +398,6 @@ class DisplayManager(QObject):
         else:
             from core.settings.models import ShadowSettings
 
-            self._widgets_config_snapshot = {}
             # Headless/focused construction still receives the same canonical
             # resolved shadow contract; downstream Quick consumers are strict.
             self._shadow_values_snapshot = asdict(ShadowSettings())
@@ -478,14 +455,11 @@ class DisplayManager(QObject):
 
         A section read used to copy the whole section (every mode's settings, presets and references): ~14 ms a read on
         a real profile, asked once per candidate mode for ``mode_activation`` by the double-click cycle (audit G3a part
-        1). A manager that has no value (None) falls back to the engine's snapshot, as the section read did."""
+        1)."""
 
         settings = self.settings_manager
         value = None if settings is None else settings.get(f"widgets.spotify_visualizer.{key}")
-        if value is None:
-            snapshot = self._widgets_config_snapshot.get("spotify_visualizer", {})
-            value = snapshot.get(key, default) if isinstance(snapshot, Mapping) else default
-        return value
+        return default if value is None else value
 
     def _live_quick_units(self) -> tuple[QuickDisplayUnit, ...]:
         return tuple(display for display in self.displays
@@ -517,19 +491,19 @@ class DisplayManager(QObject):
             self._quick_readiness_by_screen[display.screen_index] = display.runtime.scene_readiness
             screen = screens[int(screen_index)]
             display.bind_families(
-                widgets_config=self._widgets_config_snapshot,
+                widgets_config=self.look.widgets,
                 shadow_values=self._shadow_values_snapshot,
                 thread_manager=self._thread_manager,
                 committed_rect_resolver=lambda widget_id, live_screen=screen: (
                     resolve_quick_committed_geometry(
-                        self._widgets_config_snapshot,
+                        self.look.widgets,
                         live_screen,
                         widget_id,
                     )
                 ),
                 committed_entry_resolver=lambda widget_id, live_screen=screen: (
                     resolve_quick_committed_entry(
-                        self._widgets_config_snapshot,
+                        self.look.widgets,
                         live_screen,
                         widget_id,
                     )
@@ -537,7 +511,7 @@ class DisplayManager(QObject):
                 committed_variant_state_resolver=(
                     lambda widget_id, variant, live_screen=screen: (
                         resolve_quick_committed_variant_state(
-                            self._widgets_config_snapshot,
+                            self.look.widgets,
                             live_screen,
                             widget_id,
                             geometry_variant=variant,
@@ -547,13 +521,10 @@ class DisplayManager(QObject):
                     )
                 ),
             )
-            apply_quick_committed_payloads(
-                display,
-                self._widgets_config_snapshot,
-            )
+            apply_quick_committed_payloads(display, self.look.widgets)
             self.look.configure(display)
             self.context_menus.refresh(display)
-            if not self.pause.power_on:
+            if not self.pause.state.display_power_on:
                 display.runtime.set_display_power(False)
             if self.pause.work_held:
                 display.runtime.scene_controller.set_ordinary_widgets_held(True)
@@ -598,8 +569,8 @@ class DisplayManager(QObject):
                 self.visualizer_admission.binding.release_routes(display)
                 if display in self.displays:
                     self.displays.remove(display)
-                if self._quick_visualizer_unit is not None:         # on another display, which goes on
-                    self.expanded_overlays.bind_media(self._quick_visualizer_unit)
+                if (shown_on := self.visualizer_admission.display) is not None:     # another display, which goes on
+                    self.expanded_overlays.bind_media(shown_on)
             if startup_generation is not None and startup_generation == self._display_startup_generation:
                 expected = self._display_startup_ready_expected
                 was_pending = id(display) in expected
@@ -730,9 +701,9 @@ class DisplayManager(QObject):
         """Retain the process owner used by admitted generation services."""
 
         self._process_supervisor = supervisor
-        owner = self._quick_visualizer_owner
-        if owner is not None:
-            owner.controller.process_supervisor = supervisor
+        visualizer = self.visualizer_admission.visualizer
+        if visualizer is not None:
+            visualizer.controller.process_supervisor = supervisor
 
     def _display_for_screen_index(self, screen_index: int) -> object | None:
         """Return the selected Quick display bound to ``screen_index``."""
@@ -800,20 +771,7 @@ class DisplayManager(QObject):
     ) -> tuple[DisplayProcessingDescriptor, ...]:
         """Return immutable per-display inputs without exposing presenter objects."""
 
-        targets: list[DisplayProcessingDescriptor] = []
-        for display in self.displays:
-            snapshot = getattr(display, "processing_descriptor", None)
-            if not callable(snapshot):
-                raise TypeError(
-                    "display collection member has no processing-target contract"
-                )
-            target = snapshot(self.display_mode)
-            if not isinstance(target, DisplayProcessingDescriptor):
-                raise TypeError(
-                    "display unit returned an invalid processing-target snapshot"
-                )
-            targets.append(target)
-        return tuple(targets)
+        return tuple(display.processing_descriptor(self.display_mode) for display in self.displays)
 
     def has_presented_image(self) -> bool:
         """Return whether any selected display has accepted current image state."""
@@ -836,18 +794,12 @@ class DisplayManager(QObject):
         states: list[dict[str, Any]] = []
         for display in self.displays:
             try:
-                describe = getattr(display, "describe_runtime_state", None)
-                if callable(describe):
-                    state = describe()
-                else:
-                    runtime = getattr(display, "runtime", None)
-                    runtime_describe = getattr(runtime, "describe_runtime_state", None)
-                    state = runtime_describe() if callable(runtime_describe) else None
+                state = display.runtime.describe_runtime_state()
             except Exception as exc:
                 # Lifecycle snapshots are telemetry, never teardown authority. A
                 # poisoned/deleted Qt wrapper must be visible in diagnostics but
                 # cannot prevent the actual generation destruction from running.
-                screen_index = getattr(display, "screen_index", "?")
+                screen_index = display.screen_index
                 logger.exception(
                     "[LIFECYCLE] Display-state diagnostic failed screen=%s; "
                     "continuing teardown",
@@ -857,8 +809,7 @@ class DisplayManager(QObject):
                     "screen_index": screen_index,
                     "diagnostic_error": f"{type(exc).__name__}: {exc}",
                 }
-            if isinstance(state, dict):
-                states.append(state)
+            states.append(state)
         return tuple(states)
 
     def describe_resource_ownership(self) -> dict[str, Any]:
@@ -877,7 +828,7 @@ class DisplayManager(QObject):
         for display in self.displays:
             snapshot = display.resource_ownership_snapshot(
                 first_frame_ready=(
-                    display.screen_index in self.startup_reveal.wallpaper_screens
+                    display.screen_index in self.current_images
                 )
             )
             generation_key = str(snapshot["runtime_generation"])
@@ -1032,9 +983,6 @@ class DisplayManager(QObject):
         window and scene of it has told its end. A replacement waits for that (the destruction barrier)."""
         if self._retired:
             return
-        coordinator = takeover_coordinator(self)
-        if coordinator is not None:
-            coordinator.retire()
         self._retired = True
         self.disconnect_monitor_detection()
         self.disconnect_runtime_signal_connections()

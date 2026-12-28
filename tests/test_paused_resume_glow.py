@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from tests._display_manager_doubles import settings_exit_lengths, start_exit_lift
+from tests._display_manager_doubles import admit_double, settings_exit_lengths, start_exit_lift
 from engine import paused_overlay
 from engine.pause_owner import PAUSE_AUTO_TIME, PAUSE_USER
 from tests.test_settings_live_edit_l2c import real_rig  # noqa: F401  (fixture)
@@ -116,7 +116,7 @@ def _resumed_over_a_renewal(m, monkeypatch, *, waits=True):
 
     owner, armed = _RenewingOwner(waits), []
     _paused_and_settled(m)
-    monkeypatch.setattr(m.manager, "_quick_visualizer_owner", owner, raising=False)
+    admit_double(m.manager, owner)
     monkeypatch.setattr(m.manager.pause, "_pause_visualizer",
                         lambda: owner.set_park_reason("paused", m.manager.pause.state.paused))
 

@@ -246,7 +246,8 @@ class QuickCustomLayoutOwner:
         visualizer_provider: Callable[[], tuple[Any | None, Any | None]],
         reload_request: Callable[[str], None],
         visualizer_unit_transfer: Callable[[Any], bool] | None = None,
-        live_config_commit: Callable[[Mapping[str, object]], None] | None = None,
+        before_write: Callable[[], None] = lambda: None,
+        live_config_commit: Callable[[], None] | None = None,
         visualizer_leave: Callable[[], bool] | None = None,
         fullscreen_draft_listener: Callable[[bool], None] | None = None,
     ) -> None:
@@ -255,7 +256,8 @@ class QuickCustomLayoutOwner:
         self._visualizer_provider = visualizer_provider
         self._reload_request = reload_request
         #: The runtime reload the latest Save (or Cancel) asked for, if any: a move that ends in one is not a move.
-        self._stored_before_write: Any = None   # the stored widgets before a Save's or Reset's write (frozen)
+        #: Told before a Save or a Reset writes a layout, and (``live_config_commit``) once the displays show it.
+        self._before_write = before_write
         self._visualizer_unit_transfer = visualizer_unit_transfer
         self._live_config_commit = live_config_commit
         self._visualizer_leave = visualizer_leave
@@ -305,16 +307,6 @@ class QuickCustomLayoutOwner:
         self._fullscreen_draft_listener = fullscreen_draft_listener
         self._fullscreen_pending = False
         self._retired = False
-
-    def _note_stored_before_write(self) -> None:
-        peek = getattr(self._settings_manager, "peek_store_key", None)
-        self._stored_before_write = peek("widgets") if callable(peek) else None
-
-    def take_stored_before_write(self) -> Any:
-        """What the displays showed before the Save or Reset that asks for a reload: the stored widgets before its write
-        (frozen, read only), once; None when nothing says."""
-        stored, self._stored_before_write = self._stored_before_write, None
-        return stored
 
     @property
     def is_editing(self) -> bool:
@@ -946,9 +938,7 @@ class QuickCustomLayoutOwner:
         commit_custom_session(
             widgets, self._session, self._descriptors, self._bindings, held=self._held,
         )
-        self._note_stored_before_write()
-        self._settings_manager.set_widgets_map(widgets, emit_change=False)
-        self._settings_manager.save()
+        self._store_layout(widgets)
         topology_reason = self._live_commit_topology_reason()
         # A cross-display gesture has already moved the retained pixels.
         # Visualizer ownership moves atomically during the gesture; ordinary
@@ -998,6 +988,8 @@ class QuickCustomLayoutOwner:
                     "[CUSTOM_LAYOUT] Unexpected live geometry promotion defect; "
                     "NOT converting programming error into runtime reconstruction"
                 )
+                if self._live_config_commit is not None:
+                    self._live_config_commit()          # it is stored: these displays go on from there
                 raise
         else:
             logger.info(
@@ -1031,6 +1023,16 @@ class QuickCustomLayoutOwner:
                 self._reload_request("save_continue")
         logger.info("[CUSTOM_LAYOUT] Saved one Quick session")
         return True
+
+    def _store_layout(self, widgets: Any) -> None:
+        self._before_write()
+        try:
+            self._settings_manager.set_widgets_map(widgets, emit_change=False)
+            self._settings_manager.save()
+        except Exception:
+            if self._live_config_commit is not None:       # nothing comes that would show it: nothing is held back for it
+                self._live_config_commit()
+            raise
 
     def _save_fullscreen(self) -> bool:
         """Fullscreen Edit's Save: exactly the overlays' placement, written into their one canonical value."""
@@ -1234,9 +1236,7 @@ class QuickCustomLayoutOwner:
             changed = restore_widget_family_to_authored_layout(widgets, widget_id) or changed
         if not changed:
             return False
-        self._note_stored_before_write()
-        self._settings_manager.set_widgets_map(widgets, emit_change=False)
-        self._settings_manager.save()
+        self._store_layout(widgets)
         cleanup_corruption = self._finish()
         if cleanup_corruption:
             logger.error(
@@ -3783,7 +3783,7 @@ class QuickCustomLayoutOwner:
                 raise RetainedRuntimeIncoherenceError(
                     "CUSTOM live commit has no retained config snapshot owner"
                 )
-            commit(widgets)
+            commit()
 
     def _finish(self) -> tuple[str, ...]:
         """Close one shared CUSTOM session on every display, even if one is corrupt."""

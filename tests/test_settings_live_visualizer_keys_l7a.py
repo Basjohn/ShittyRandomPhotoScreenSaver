@@ -18,6 +18,7 @@ from __future__ import annotations
 import pytest
 
 from engine import settings_live_apply as live
+from tests._display_manager_doubles import displays_stay_behind
 from tests.test_settings_exit_renewal import REBUILD, _visit
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: F401  (fixture)
@@ -165,7 +166,7 @@ def test_negative_control_an_owner_holding_the_session_start_activation_cycles_o
 def test_negative_control_an_owner_admitted_from_the_session_start_snapshot_runs_the_disabled_mode(vrig):
     m = vrig
     running, _stale_next, _start = _disable_the_running_mode(m)
-    m.monkeypatch.setattr(type(m.manager.look), "take_snapshots", lambda self: None)
+    displays_stay_behind(m.manager, m.monkeypatch)
     _close(m.rig)
     assert _running(m).controller.mode_id == running
     with pytest.raises(AssertionError):
@@ -201,7 +202,7 @@ def _takeover_ready(m):
 
 def _expanded(m) -> bool:
     coordinator = m.manager._expanded_display_coordinator
-    return coordinator is not None and coordinator.covered_unit is m.manager._quick_visualizer_unit is not None
+    return coordinator is not None and coordinator.covered_unit is m.manager.visualizer_admission.display is not None
 
 
 def _assert_the_takeover_is_a_fresh_starts(m):

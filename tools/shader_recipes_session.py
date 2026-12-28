@@ -136,7 +136,7 @@ class ShaderSession:
             return compiles or running or not self._ran
         if compiles:
             return True
-        owner = manager._quick_visualizer_owner
+        owner = manager.visualizer_admission.visualizer
         return owner is None or owner._mode_transition_phase != "idle"
 
     # -- Settings while the app compiles ahead -----------------------------------------------------------------------

@@ -59,7 +59,7 @@ class MediaPlayRig:
 
     @property
     def owner(self) -> Any:
-        return self.manager._quick_visualizer_owner
+        return self.manager.visualizer_admission.visualizer
 
     @property
     def hears_playing(self) -> bool:

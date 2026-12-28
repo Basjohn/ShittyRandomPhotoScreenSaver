@@ -193,7 +193,7 @@ def test_the_owner_a_settings_close_renews_is_told_before_it_follows_playback(vr
     m.monkeypatch.setattr(stand_in, "follow_playback", lambda self, lease: told.append((self, "follows")), raising=False)
     store = m.rig.manager
     for value in (WHEN_NOTHING_PLAYS_IDLE, WHEN_NOTHING_PLAYS_PAUSE):
-        if m.manager._quick_visualizer_owner is None:
+        if m.manager.visualizer_admission.visualizer is None:
             store.set(_KEY, value)
             _admit_at_start(m)
         else:

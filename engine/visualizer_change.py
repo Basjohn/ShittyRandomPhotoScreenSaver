@@ -8,11 +8,9 @@ from __future__ import annotations
 
 import weakref
 from collections.abc import Callable, Mapping
-from copy import deepcopy
 from typing import Any
 
 from core.logging.logger import get_logger
-from core.settings.stored_values import freeze
 from engine.edit_state import takeover_coordinator
 
 logger = get_logger(__name__)
@@ -27,7 +25,7 @@ class VisualizerChange:
         manager = self._manager_ref()
         if manager is None:
             return None
-        owner, settings = manager._quick_visualizer_owner, manager.settings_manager
+        owner, settings = manager.visualizer_admission.visualizer, manager.settings_manager
         return None if owner is None or owner.is_retired or settings is None else (manager, owner, settings)
 
     # The mode ---------------------------------------------------------------------------------------------------------
@@ -104,7 +102,7 @@ class VisualizerChange:
     def cycle_mode(self) -> None:
         """A double click, or the menu: the next of the modes that are switched on."""
         manager = self._manager_ref()
-        owner = None if manager is None else manager._quick_visualizer_owner
+        owner = None if manager is None else manager.visualizer_admission.visualizer
         if owner is None or owner.is_retired:
             return
         from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id, visualizer_mode_cycle_order
@@ -129,15 +127,12 @@ class VisualizerChange:
         settings = None if manager is None else manager.settings_manager
         if settings is None:
             raise RuntimeError("visualizer mode completion has no Settings authority")
-        snapshot, mode_id, owner = manager._widgets_config_snapshot, str(mode_id), manager._quick_visualizer_owner
-        _claim_older_geometry(owner, settings, snapshot)
+        mode_id, owner = str(mode_id), manager.visualizer_admission.visualizer
+        _claim_older_geometry(owner, settings)
         settings.set("widgets.spotify_visualizer.mode", mode_id)
         settings.save()
         if owner is not None:                                   # claimed for good, now that it is stored
             owner._legacy_layout_profile = owner._legacy_layout_source_variant = None
-        section = snapshot.get("spotify_visualizer")
-        if isinstance(section, dict):
-            section["mode"] = mode_id
         manager.context_menus.refresh_all()
         manager.visualizer_view.publish_admission()
         manager.visualizer_edit_frame.refresh()
@@ -195,7 +190,7 @@ class VisualizerChange:
     def preset_completed(self, mode_id: str, *, expected_owner: Any, target: Any) -> None:
         """Stored only for the Visualizer that was asked, still in that mode, once the preset is fully visible."""
         manager = self._manager_ref()
-        owner = None if manager is None else manager._quick_visualizer_owner
+        owner = None if manager is None else manager.visualizer_admission.visualizer
         if (owner is None or owner is not expected_owner or owner.is_retired
                 or not str(mode_id) == str(owner.controller.mode_id) == str(target.mode)):
             logger.warning("[VIS_PRESETS] Dropped stale Quick preset completion mode=%s target=%s", mode_id,
@@ -207,10 +202,6 @@ class VisualizerChange:
         settings.replace_visualizer_runtime_preset_state(target.visualizer_config, target.custom_presets)
         # The hidden activation rebased the motion before its first picture: it does not start again at the authored pose.
         manager.visualizer_view.drop_unsaved()
-        # The manager's own top level (it writes ``mode`` and the expanded intent into it) over the section's frozen
-        # values (proposal 3): no copy of the section.
-        manager._widgets_config_snapshot["spotify_visualizer"] = {
-            key: freeze(value) for key, value in target.visualizer_config.items()}
         self.settled()
         logger.info("[VIS_PRESETS] Persisted Quick preset mode=%s source=%s target=%s custom_cache_changed=%s",
                     target.mode, target.source_index, target.target_index, target.custom_presets_changed)
@@ -272,12 +263,12 @@ def _resolve_preset(settings: Any, mode: str, direction: int, index: int | None)
     return target, *resolve_visualizer_mode_activation(target.visualizer_config, target.mode)
 
 
-def _claim_older_geometry(owner: Any, settings: Any, snapshot: dict[str, Any]) -> None:
+def _claim_older_geometry(owner: Any, settings: Any) -> None:
     """A place stored before each layout profile had its own goes to the profile that used it, once a mode change
     completes."""
     profile = getattr(owner, "_legacy_layout_profile", None)
     source = getattr(owner, "_legacy_layout_source_variant", None)
-    custom_map = snapshot.get("custom_layout", {})
+    custom_map = settings.get("widgets.custom_layout", {})
     displays = custom_map.get("displays", {}) if isinstance(custom_map, Mapping) else {}
     older = {variant for layouts in (displays.values() if isinstance(displays, Mapping) else ())
              if isinstance(layouts, Mapping) and isinstance(layouts.get("spotify_visualizer"), Mapping)
@@ -303,7 +294,6 @@ def _claim_older_geometry(owner: Any, settings: Any, snapshot: dict[str, Any]) -
         migrate_visualizer_legacy_geometry(widgets, target_profile=profile or get_visualizer_layout_profile(authored),
                                            source_variant=source)
         settings.set_widgets_map(widgets, emit_change=False)
-        snapshot["custom_layout"] = deepcopy(widgets["custom_layout"])
 
 
 def prepare_upscalers_for(section: Any) -> None:

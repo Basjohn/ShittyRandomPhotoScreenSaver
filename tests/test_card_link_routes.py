@@ -15,6 +15,7 @@ from engine.link_routes import family_adapters
 from rendering import runtime_input
 from rendering.quick.widgets import family_binder
 from tests import _products
+from tests._display_manager_doubles import show_widgets
 
 STEAM_ID = "76561198000000001"
 SAVER, DASHBOARD, DIAGNOSTIC, DIAGNOSTIC_ON_SECURE, LINUX_SAVER = (
@@ -126,7 +127,7 @@ def test_a_message_gmail_opened_itself_ends_the_saver(product, cards, kind, leav
                                             ({"exit_on_click": "false"}, False)])
 def test_reddits_switch_decides_whether_a_link_ends_the_saver(product, cards, stored, leaves) -> None:
     """Off, the saver stays and the next link opens too. Every other card's link ends it whatever Reddit's switch says."""
-    cards.manager._widgets_config_snapshot = {"reddit": stored}
+    show_widgets(cards.manager, {"reddit": stored})
     assert cards.click("reddit") is cards.click("reddit") is True
     assert (len(product.queued), len(cards.exits)) == (2, 2 if leaves else 0)
     assert cards.click("feed") is True
@@ -134,7 +135,7 @@ def test_reddits_switch_decides_whether_a_link_ends_the_saver(product, cards, st
 
 
 def test_the_inbox_is_the_chosen_accounts(product, cards) -> None:
-    cards.manager._widgets_config_snapshot = {"gmail": {"account_slot": "1"}}
+    show_widgets(cards.manager, {"gmail": {"account_slot": "1"}})
     assert cards.click("gmail inbox") is True
     assert product.queued[0][0] == "https://mail.google.com/mail/u/1/#inbox"
 

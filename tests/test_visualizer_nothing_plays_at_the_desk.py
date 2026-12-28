@@ -37,13 +37,13 @@ class _Desk:
         self.unit = display_unit_double(runtime, screen_index=0, presenter=SimpleNamespace(
             bound_widget_ids=(), presentation_for_widget_id=lambda _id: None))
         self.manager = bare_display_manager(
-            _retired=False, displays=[self.unit], settings_manager=self.settings, _quick_visualizer_unit=self.unit,
-            _quick_visualizer_owner=self.owner, _widgets_config_snapshot={}, _runtime_generation=runtime.runtime_generation,
+            _retired=False, displays=[self.unit], settings_manager=self.settings, visualizer_on=self.unit,
+            visualizer=self.owner, _runtime_generation=runtime.runtime_generation,
             layout_edit=dict(rest_authored_layout=lambda: None, resume_authored_layout=lambda: None))
         self.edit = self.manager._quick_custom_layout_owner = QuickCustomLayoutOwner(
             settings_manager=self.settings, participants_provider=lambda: (self.unit,),
             visualizer_provider=lambda: (self.owner, self.unit), reload_request=lambda _reason: None,
-            live_config_commit=self.manager._commit_quick_custom_layout_config_snapshot)
+            live_config_commit=self.manager._layout_write_is_shown)
         self.input = QuickInputState(screen_index=0, runtime_generation=runtime.runtime_generation)
         self.interact(interaction_mode_enabled=True)
 

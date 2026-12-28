@@ -88,7 +88,7 @@ class LayoutEdit:
             return False                        # until the Visualizer has settled on the display Edit is to capture
         excluded: tuple[QuickDisplayUnit, ...] = ()
         if coordinator is not None:
-            shown_on = manager._quick_visualizer_unit
+            shown_on = manager.visualizer_admission.display
             coordinator.edit_entered(on_view_display=unit is None or unit is shown_on)
             if coordinator.fullscreen_edit:
                 return self._open(lambda: self._start_fullscreen(shown_on), ordinary=False)
@@ -200,7 +200,7 @@ class LayoutEdit:
         if (layout.is_active or takeover_blocks_layout(manager) or self.refused     # its Save would wait for the pause's
                 or manager.renewal_fades.is_fading_out):                            # end; this layer is to be replaced
             return False
-        visualizer = manager._quick_visualizer_owner
+        visualizer = manager.visualizer_admission.visualizer
         if visualizer is not None and visualizer.returning:
             return False                        # just woken (nothing played): the gesture's next step tries again
         self.rest_authored_layout()
@@ -242,9 +242,9 @@ class LayoutEdit:
         if not self._authored_layout_stored():
             return
         manager = self._manager_ref()
-        owner = manager._quick_visualizer_owner
+        owner = manager.visualizer_admission.visualizer
         host = None if owner is None else owner.ordinary_host
-        visualizer_unit = manager._quick_visualizer_unit if host is None else next(
+        visualizer_unit = manager.visualizer_admission.display if host is None else next(
             (unit for unit in manager._live_quick_units() if unit.runtime is host), None)
         for unit in tuple(manager.displays):
             if not unit.is_retired:

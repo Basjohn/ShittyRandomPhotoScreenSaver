@@ -57,7 +57,7 @@ def family_adapters(manager: Any) -> Any:
 
 def _setting(manager: Any, card: str, key: str) -> Any:
     """What the card on the displays was made with."""
-    section = manager._widgets_config_snapshot.get(card)
+    section = manager.look.widgets.get(card)
     if isinstance(section, Mapping) and key in section:
         return section[key]
     return require_canonical_default(f"widgets.{card}.{key}")

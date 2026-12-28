@@ -78,7 +78,6 @@ class QuickDisplayPresenter:
         self._binder: OrdinaryFamilyPresentationBinder | None = None
         self._geometry_bindings: list[tuple[str, OverlayGeometryBinding]] = []
         self._display_bounds: OverlayWidgetGeometry | None = None
-        self._widgets_config: Mapping[str, object] = {}
         self._stacking_enabled = False
         self._authored_layout_enabled = True
         self._stack_order: list[str] = []
@@ -240,7 +239,6 @@ class QuickDisplayPresenter:
         config: Mapping[str, object] = (
             widgets_config if isinstance(widgets_config, Mapping) else {}
         )
-        self._widgets_config = config
         global_config = config.get("global", {})
         if not isinstance(global_config, Mapping):
             global_config = {}
@@ -669,7 +667,6 @@ class QuickDisplayPresenter:
         """Re-resolve committed/authored placement without reconnecting or replacing retained families."""
         if self._retired or self._binder is None:
             raise RetainedRuntimeIncoherenceError("geometry refresh needs a live family binder")
-        self._widgets_config = widgets_config
         self._layout_suspended += 1
         try:
             policies = {}
@@ -893,7 +890,6 @@ class QuickDisplayPresenter:
         for _widget_id, binding in self._geometry_bindings:
             binding.retire()
         self._geometry_bindings = []
-        self._widgets_config = {}
         self._committed_resolvers = _NO_COMMITTED_RESOLVERS
         self._authored_layout_enabled = False
         self._stack_order = []

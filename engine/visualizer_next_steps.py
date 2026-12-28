@@ -145,7 +145,7 @@ class VisualizerNextSteps:
             return
         if self.countdown is None:
             self.countdown = PresentedFrameCountdown(weakref.WeakMethod(self._submit), manager)
-        unit = manager._quick_visualizer_unit
+        unit = manager.visualizer_admission.display
         try:
             window = unit.runtime.window if unit is not None else None
         except (AttributeError, RuntimeError):
@@ -162,7 +162,7 @@ class VisualizerNextSteps:
         """Every prepared step was resolved from the old settings. Not while Settings is open: the Visualizer is parked
         and its exit admits a new one, which prepares at its admission."""
         manager = self._manager_ref()
-        if (manager is not None and manager._quick_visualizer_owner is not None
+        if (manager is not None and manager.visualizer_admission.display is not None
                 and not manager.pause.under_settings):
             self.prepare()
 
@@ -170,7 +170,7 @@ class VisualizerNextSteps:
         manager = self._manager_ref()
         if manager is None or manager._retired:
             return
-        owner, settings = manager._quick_visualizer_owner, manager.settings_manager
+        owner, settings = manager.visualizer_admission.visualizer, manager.settings_manager
         submit = getattr(manager._thread_manager, "submit_compute_task", None)
         prepare_steps = getattr(settings, "prepare_visualizer_preset_steps", None)
         if owner is None or owner.is_retired or not callable(submit) or not callable(prepare_steps):

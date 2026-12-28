@@ -14,6 +14,7 @@ from PySide6.QtGui import QGuiApplication
 
 from core.settings.default_contract import require_canonical_default
 from engine import settings_live_apply as live
+from tests._display_manager_doubles import admit_double
 from tests._products import DASHBOARD, SCREENSAVER, run_as
 
 
@@ -57,8 +58,7 @@ def _two_displays(qt_app, settings_manager, monkeypatch, qtbot, *, unentried: bo
     try:
         yield manager
     finally:
-        manager._quick_visualizer_owner = None
-        manager._quick_visualizer_unit = None
+        admit_double(manager)
         manager._expanded_display_coordinator = None
         if manager.displays:
             manager.cleanup()
@@ -237,7 +237,7 @@ def test_the_ordinary_completion_runs_the_shared_work_and_announces_to_a_takeove
     manager._expanded_display_coordinator = SimpleNamespace(mode_activated=lambda: seen.append("mode_activated"))
     mode, _mine, _theirs = _two_modes()
     owner = _owner(mode, [])
-    manager._quick_visualizer_owner = owner
+    admit_double(manager, owner, manager.visualizer_admission.display)
     target = SimpleNamespace(mode=mode, visualizer_config={"mode": mode}, custom_presets={}, source_index=0,
                              target_index=0, custom_presets_changed=False)
     persisted: list = []
@@ -254,10 +254,9 @@ def test_the_overlays_apply_publishes_every_option_not_only_the_display_style(tw
     from widgets.spotify_visualizer.expanded_overlays import resolve_expanded_overlay_config
     manager = two_displays
     heard: list = []
-    manager._quick_visualizer_owner = SimpleNamespace(
+    admit_double(manager, SimpleNamespace(
         is_retired=False, controller=SimpleNamespace(mode_id=_two_modes()[0]),
-        set_expanded_display_style=lambda style: heard.append(style) or True)
-    manager._quick_visualizer_unit = manager.displays[0]
+        set_expanded_display_style=lambda style: heard.append(style) or True), manager.displays[0])
     size = int(require_canonical_default("widgets.spotify_visualizer.fullscreen_overlays.font_size"))
     settings_manager.set("widgets.spotify_visualizer.fullscreen_overlays.font_size", size + 6)
     scene = manager.displays[0].runtime.scene_controller
@@ -267,8 +266,7 @@ def test_the_overlays_apply_publishes_every_option_not_only_the_display_style(tw
     assert dict(scene._visualizer_overlay_config) == dict(expected)
     assert dict(scene._visualizer_overlay_config) != before                   # the option, not only the style, moved
     assert heard                                                              # and the style refresh ran with it
-    manager._quick_visualizer_owner = None
-    manager._quick_visualizer_unit = None
+    admit_double(manager)
 
 
 def test_the_routes_overlay_publish_runs_only_when_the_shared_slice_changed(two_displays, settings_manager):
@@ -279,10 +277,9 @@ def test_the_routes_overlay_publish_runs_only_when_the_shared_slice_changed(two_
     from core.settings.stored_values import SlicedSection
 
     manager = two_displays
-    manager._quick_visualizer_owner = SimpleNamespace(
+    admit_double(manager, SimpleNamespace(
         is_retired=False, controller=SimpleNamespace(mode_id=_two_modes()[0]),
-        set_expanded_display_style=lambda _style: True)
-    manager._quick_visualizer_unit = manager.displays[0]
+        set_expanded_display_style=lambda _style: True), manager.displays[0])
     published: list = []
     real = manager.expanded_overlays.publish
     manager.expanded_overlays.publish = lambda: published.append(1) or real()
@@ -306,8 +303,7 @@ def test_the_routes_overlay_publish_runs_only_when_the_shared_slice_changed(two_
         manager.expanded_overlays.publish_if_changed()
         assert published == [1, 1, 1], "an overlay write did not publish"
     finally:
-        manager._quick_visualizer_owner = None
-        manager._quick_visualizer_unit = None
+        admit_double(manager)
 
 
 def test_every_input_the_overlays_publish_is_in_the_shared_slice():

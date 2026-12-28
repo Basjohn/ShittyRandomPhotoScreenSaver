@@ -47,8 +47,8 @@ def test_studio_click_routes_to_lifecycle_target_with_live_mode_without_entering
     unit = display_unit_double(display_runtime_double(scene_controller=scene))
     owner = visualizer_owner_double(SimpleNamespace(mode_id="spectrum", presentation_state=object()))
     signals = SignalCollector()
-    manager = bare_display_manager(_retired=False, displays=[unit], _quick_visualizer_unit=unit,
-                                   _quick_visualizer_owner=owner, settings_target_requested=signals,
+    manager = bare_display_manager(_retired=False, displays=[unit], visualizer_on=unit,
+                                   visualizer=owner, settings_target_requested=signals,
                                    layout_edit=dict(start=lambda _entry: (_ for _ in ()).throw(
                                        AssertionError("Studio click must not enter CUSTOM"))))
     assert manager.hover_edit_glyphs.press(unit, "studio", "spotify_visualizer")
@@ -64,8 +64,8 @@ def test_studio_action_rejected_for_wrong_identity_or_closed_admission(monkeypat
     scene = _scene()
     unit = display_unit_double(display_runtime_double(scene_controller=scene))
     signals = SignalCollector()
-    manager = bare_display_manager(_retired=False, displays=[unit], _quick_visualizer_unit=unit,
-                                   _quick_visualizer_owner=visualizer_owner_double(
+    manager = bare_display_manager(_retired=False, displays=[unit], visualizer_on=unit,
+                                   visualizer=visualizer_owner_double(
                                        SimpleNamespace(mode_id="spectrum", presentation_state=object())),
                                    settings_target_requested=signals)
     assert not manager.hover_edit_glyphs.press(unit, "studio", "clock")
@@ -105,8 +105,8 @@ def test_fullscreen_rotate_uses_existing_edit_card_and_model(monkeypatch):
     coordinator = SimpleNamespace(phase=Phase.EXPANDED, blocks_ordinary_layout=True)
     owner = visualizer_owner_double(SimpleNamespace(presentation_policy=SimpleNamespace(
         content_rotation_capable=True)))
-    manager = bare_display_manager(_retired=False, displays=[unit], _quick_visualizer_unit=unit,
-                                   _quick_visualizer_owner=owner, _quick_custom_layout_owner=layout,
+    manager = bare_display_manager(_retired=False, displays=[unit], visualizer_on=unit,
+                                   visualizer=owner, _quick_custom_layout_owner=layout,
                                    _expanded_display_coordinator=coordinator,
                                    layout_edit=dict(start=lambda _entry: actions.append("start") or True,
                                                     save=lambda: actions.append("save") or True))
@@ -132,7 +132,7 @@ def test_2d_mode_offers_studio_without_3d_camera_orbit():
     owner = visualizer_owner_double(SimpleNamespace(mode_id="spectrum",
                                                     presentation_policy=SimpleNamespace(
                                                         content_rotation_capable=True)))
-    manager = bare_display_manager(_quick_visualizer_owner=owner)
+    manager = bare_display_manager(visualizer=owner)
     manager.visualizer_view.can_orbit = lambda: False
     unit = display_unit_double(display_runtime_double(input_controller=ic, scene_controller=sc))
     manager.visualizer_view.admit_input(unit)
