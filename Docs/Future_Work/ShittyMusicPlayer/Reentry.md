@@ -178,8 +178,9 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 - [ ] One playback service and one queue authority per user session, in the media host
       ([§2A](#2a-one-player-per-user-session)). No dual command ownership via Media, playlist pane, SMTC or external
       GSMTC. These are control adapters to the service.
-- [ ] Audio output and visualizer analysis are distinct: actual audio can play with no visualizer; external-provider
-      Media can be selected while SMP keeps playing; source choice is explicit and never feeds an internal track both
+- [ ] Audio output and visualizer analysis are distinct: actual audio can play with no visualizer; choosing
+      another player pauses SMP ([one switch](Media.md#42-source-and-media-provider-arbitration)); source choice is
+      explicit and never feeds an internal track both
       through decoded PCM and WASAPI simultaneously.
 - [ ] Metadata scanning/editing is bounded, cancellable and off GUI/render/audio-critical lanes. No auto rewriting tags,
       modifying artwork inside sound files or auto deleting duplicates. User groups/favorites persist in the library

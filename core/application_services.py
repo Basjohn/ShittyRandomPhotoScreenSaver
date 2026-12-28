@@ -60,7 +60,7 @@ class ApplicationServiceDescriptor:
     capability: Callable[[], bool] | None = None
 
 
-# Every application service the product declares. Empty until SMP M2 adds its LibraryRepository (behind --smp).
+# Every application service the product declares. Empty until the music player adds its client (behind --smp).
 APPLICATION_SERVICE_CATALOG: tuple[ApplicationServiceDescriptor, ...] = ()
 
 

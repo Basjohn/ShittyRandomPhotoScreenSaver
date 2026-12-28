@@ -268,11 +268,12 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
 - [ ] <a id="song-identity"></a>**A song's identity.** A song has a track ID of its own; its path is only where it lies.
       Once it has been read whole, which happens while it plays, its identity is the [hash of its
       sound](06_Audio_Core_Design.md#measuring-a-song). A song that was never read whole is found again by size, length
-      and tags, if exactly one new file fits. If several fit or none does, the file is a new song, and the old one is
-      kept as missing, never deleted, with what the user gave it (hearts, groups). No pass reads the whole library for
-      it. Two recordings are never made one because title and length are the same, and a rescan writes over a song's
-      fields only after it is known to be that song. Proved on real files: moved, renamed, retagged, two that fit, none
-      that fits.
+      and tags, if exactly one new file fits. A moved song that has its hash is found the same way, because its new file
+      is unread; the hash confirms it at its next play. If several fit or none does, the file is a new song, and the old
+      one is kept as missing, never deleted, with what the user gave it (hearts, groups). No pass reads the whole
+      library for it. Two recordings are never made one because title and length are the same, and a rescan writes over
+      a song's fields only after it is known to be that song. Proved on real files: moved, renamed, retagged, two that
+      fit, none that fits.
 - [ ] **Bounded scanning:** journal scan progress and failures, batch inserts/index updates, honour cancellation, yield
       to interactive reads and writes; explicit roots, no surprise whole-drive scans, symlink cycles or unbounded
       directory walks.

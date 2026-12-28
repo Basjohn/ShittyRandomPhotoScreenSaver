@@ -67,6 +67,9 @@ and features must be very gentle on SSDs but still get the job done."
 - [ ] A run with consent is **soft**: a limiter behind everything holds it at -40 dBFS peak or less, it starts from
   silence with a fade, and the system's and other programs' volume are never changed.
 - [ ] Exclusive output takes the device from everything else, so it needs a yes of its own that says so.
+- [ ] Before step 5 it is decided how the operator hears their music in a run from source. Proposed: the development
+  entry loads the test player's own module ([06, section 11](06_Audio_Core_Design.md)), and their press on Play is the
+  consent; tests and builders keep the memory output.
 - [ ] WSL is no way round it: WSLg's sound server plays on the Windows speakers. Linux tests start a server of their own
   with a null output, or use the memory output.
 
@@ -84,7 +87,7 @@ and features must be very gentle on SSDs but still get the job done."
       over a whole library for loudness and waveforms runs only when the user starts it, one file at a time, and says
       what it will read. For [a song's identity](Workspace.md#song-identity) there is none.
 - [ ] Writes are gathered into one transaction. Position and play counts are written at pause, stop, track change and
-  exit, never on a timer while playing.
+  exit, and while a song plays once a minute at most, so that a crash costs no more than a minute of a long one.
 - [ ] The artwork cache writes an image once, has a byte limit and never rewrites what is unchanged.
 - [ ] A test counts bytes: an hour of playing and an unchanged rescan of 50,000 tracks. Goal: under 1 MB written in the
   hour, nothing written by the rescan.

@@ -163,9 +163,9 @@ OSD), shows media-first content and needs no Pop Out. The takeover, lifecycle an
 - [ ] Media and EB takeover on one display are mutually exclusive **presentation states**. Use one authoritative display
       takeover policy, not two flags that can both control background/widget admission; switching expansion types is an
       ordered exit/enter transaction with predictable persistence and safe restoration.
-- [ ] Distinguish selected Media provider from the audio service. Expanded Media may show external Spotify while SMP
-      continues playing invisibly; no implicit switch, queue reset or ownership transfer. The currently active source is
-      labelled.
+- [ ] Distinguish selected Media provider from the audio service. When Expanded Media shows another player, SMP is
+      paused and keeps its queue and its place ([one switch](#42-source-and-media-provider-arbitration)); no implicit
+      switch, queue reset or ownership transfer. The currently active source is labelled.
 - [ ] Show OSD and genuine system-volume changes in existing lane; avoid overlay collisions with play/seek and album
       art; no extra volume poll. Existing Media double-click refresh semantics survive in mini and get a deliberately
       specified expanded action (not an accidental mode switch).
