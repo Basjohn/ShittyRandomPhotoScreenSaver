@@ -41,7 +41,7 @@ def test_context_module_has_no_widgetstab_import_dependency():
     """The extracted owner seam must not depend on WidgetsTab itself.
 
     This is an AST-level import check, not a substring scan: the shared lazy-body
-    helper ``ui.tabs.widgets_tab_media`` is explicitly allowed (the old substring
+    helper ``ui.tabs.visualizers_page_settings`` is explicitly allowed (the old substring
     guard collided with it), while importing the ``ui.tabs.widgets_tab`` module or
     the ``WidgetsTab`` class from anywhere is rejected.
     """
@@ -50,7 +50,7 @@ def test_context_module_has_no_widgetstab_import_dependency():
 
     def _is_widgets_tab_module(name: str) -> bool:
         # Exactly the WidgetsTab module or a submodule of it, but NOT the distinct
-        # ``widgets_tab_media`` helper (which does not start with "widgets_tab.").
+        # ``visualizers_page_settings`` helper (which does not start with "widgets_tab.").
         return name == "ui.tabs.widgets_tab" or name.startswith("ui.tabs.widgets_tab.")
 
     offending: list[str] = []
@@ -71,7 +71,7 @@ def test_context_module_has_no_widgetstab_import_dependency():
         "Visualizer Settings context must not import WidgetsTab: " + ", ".join(offending)
     )
     # The shared lazy-body helper remains a permitted dependency.
-    assert "ui.tabs.widgets_tab_media" in source
+    assert "ui.tabs.visualizers_page_settings" in source
 
 
 def test_unhydrated_visualizer_merge_preserves_stored_mapping_exactly():
