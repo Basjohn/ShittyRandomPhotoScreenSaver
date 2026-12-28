@@ -467,7 +467,9 @@ def test_the_owner_releases_its_preparation_once_its_transition_settles(monkeypa
 
     released: list = []
     monkeypatch.setattr(native_route, "release_preparations", lambda: released.append(True))
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._retired, owner._worker, owner._worker_identity = False, None, None
     owner._sync = SimpleNamespace(sync_latest=lambda: True)
     owner._preparation_held = True
@@ -612,9 +614,11 @@ def test_the_worker_path_prepares_the_first_mode_too(monkeypatch):
     prepared: list = []
     monkeypatch.setattr(native_route, "prepare_mode",
                         lambda mode, pool, parameters=None: prepared.append((mode, pool)) or True)
-    owner = object.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._retired, owner._configured, owner._engine_worker_admitted = False, False, True
-    owner._controller = SimpleNamespace(mode_id="waveform_ribbon")
+    owner._controller = SimpleNamespace(mode_id="waveform_ribbon", presentation_state=SimpleNamespace())
     owner._configure_on_engine_worker = lambda inputs, playing: True
     pool = object()
     owner.configure(logical_kwargs={}, presentation_kwargs={}, thread_manager=pool, activation={"x": 1})
@@ -753,7 +757,9 @@ def test_the_owners_first_mode_reservation_is_released_when_it_settles_or_the_di
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
     def owner(mode_id):
-        made = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+        from tests._display_manager_doubles import bare_visualizer_owner
+
+        made = bare_visualizer_owner()
         made._retired, made._worker, made._worker_identity = False, None, None
         made._started = True
         made._sync = SimpleNamespace(sync_latest=lambda: True)

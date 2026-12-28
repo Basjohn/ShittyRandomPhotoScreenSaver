@@ -21,7 +21,9 @@ from widgets.spotify_visualizer.quick_display_visualizer_owner import (
 
 def _gate(mode: str, *, playing: bool) -> bool:
     # Bypass the heavy __init__; the gate reads only controller.playing / mode_id.
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._controller = SimpleNamespace(playing=playing, mode_id=mode)
     return owner._target_reveals_paused_idle_without_engine_frame()
 

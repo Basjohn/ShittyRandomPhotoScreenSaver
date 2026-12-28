@@ -73,7 +73,8 @@ def test_visualizer_owner_join_timeout_is_not_reported_as_retired() -> None:
     retirement, because generation/window teardown must remain blocked.
     """
 
-    runtime = SimpleNamespace(runtime_generation=91, screen_index=0)
+    runtime = SimpleNamespace(runtime_generation=91, screen_index=0,
+                              set_visualizer_expanded_overlays_drawn=lambda _drawn: None)
     owner = _make_owner(
         runtime,
         bar_count=32,
@@ -106,7 +107,8 @@ def test_visualizer_owner_join_timeout_is_not_reported_as_retired() -> None:
 def test_visualizer_owner_stop_exception_is_not_swallowed() -> None:
     """A stop/join exception is a teardown failure, not successful retirement."""
 
-    runtime = SimpleNamespace(runtime_generation=92, screen_index=0)
+    runtime = SimpleNamespace(runtime_generation=92, screen_index=0,
+                              set_visualizer_expanded_overlays_drawn=lambda _drawn: None)
     owner = _make_owner(
         runtime,
         bar_count=32,
@@ -116,7 +118,7 @@ def test_visualizer_owner_stop_exception_is_not_swallowed() -> None:
     logical = _ExplodingRuntime()
     owner.controller._logical_runtime = logical  # type: ignore[assignment]
 
-    with pytest.raises(Exception):
+    with pytest.raises(OSError, match="join failed"):
         owner.retire()
 
     assert owner.is_retired is False

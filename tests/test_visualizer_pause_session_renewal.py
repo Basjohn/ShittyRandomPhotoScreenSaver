@@ -84,7 +84,7 @@ def _no_device_and_a_fresh_run(monkeypatch):
     monkeypatch.setattr("widgets.spotify_visualizer.audio_worker.create_audio_capture", _device)
     monkeypatch.setattr(EngineSession, "LIVE_EDGE_TIMEOUT_S", 10.0)
     # A pause waits for a first appearance still fading in (C2): short here, so a pump of half a second is past it.
-    monkeypatch.setattr(owner_module, "_ACTIVATION_SCENE_FADE_DURATION_S", 0.25)
+    monkeypatch.setattr(owner_module, "ACTIVATION_SCENE_FADE_DURATION_S", 0.25)
     engine_worker_link.reset_run_state_for_testing()
     yield
     engine_worker_link.reset_run_state_for_testing()
@@ -251,7 +251,7 @@ def test_a_renewal_has_the_first_modes_maps_made_on_the_pool_again(qt_app, pcm, 
     decoded Waveform's floor maps on the GUI thread (156 ms, the overnight run of 15 Dec)."""
     asked = []
     monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_prepare_first_mode",
-                        lambda self, pool: asked.append(pool))
+                        lambda self: asked.append(self._controller.thread_manager))
     stand_in, rig, owner = _stand_in_rig(pcm, host_state={"display_power_on": False})
     try:
         assert asked == []                                                                # dark: nothing to draw
@@ -707,7 +707,7 @@ def test_a_resume_before_the_owed_frame_leaves_it_running_on_its_session(qt_app,
 @pytest.mark.qt
 def test_a_pause_during_the_first_appearance_freezes_it_in_full(qt_app, pcm, monkeypatch):
     """Frozen where it stood, a card caught fading in stayed faint for the whole pause."""
-    monkeypatch.setattr(owner_module, "_ACTIVATION_SCENE_FADE_DURATION_S", 0.8)
+    monkeypatch.setattr(owner_module, "ACTIVATION_SCENE_FADE_DURATION_S", 0.8)
     stand_in, rig, owner = _stand_in_rig(pcm)
     try:
         _pump(rig, 5.0, until=lambda: 0.05 < owner._activation_scene_fade() < 0.6 and len(rig.published) > 1)

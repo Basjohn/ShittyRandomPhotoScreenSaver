@@ -411,7 +411,9 @@ def test_an_owner_tells_once_that_its_first_frame_is_shown(qt_app):
             self.told += 1
 
     host, came = _Host(), []
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._retired, owner._mode_transition_phase, owner._worker = False, "idle", None
     owner._preparation_held = owner._first_preparation_held = False
     owner._sync = SimpleNamespace(sync_latest=lambda: came.pop(0))

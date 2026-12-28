@@ -117,6 +117,9 @@ class RecordedPlayback:
     def __init__(self, playing: bool) -> None:
         self._playing, self._visualizer = playing, None
 
+    def set_thread_manager(self, _manager) -> None:
+        pass
+
     def attach_consumer(self, visualizer: Any) -> None:
         self._visualizer = visualizer
 

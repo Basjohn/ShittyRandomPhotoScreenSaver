@@ -2,13 +2,17 @@
 card's reading and what the close of Settings renews all come from the one spec. Held for every widget that has one."""
 from __future__ import annotations
 
+from itertools import combinations
+
 import pytest
-from PySide6.QtWidgets import QToolButton
+from PySide6.QtWidgets import QComboBox, QToolButton
 
 from core.media.provider_registry import iter_media_providers
 from core.settings.controls import Choice, Colour, FontFamily, Range, Slider, Text, Toggle
 from core.settings.default_contract import require_canonical_default
-from core.settings.widget_settings import MEDIA, PLACE_KEYS, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, Folded, Kept
+from core.settings.widget_settings import (
+    CLOCK, MEDIA, PLACE_KEYS, REDDIT, REDDIT2, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, Folded,
+)
 from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL, get_widget_family_descriptors, get_widget_position_option_labels,
 )
@@ -16,6 +20,8 @@ from ui.tabs.spec_page import SpecPage
 from ui.tabs.widgets_tab import WidgetsTab
 
 SPECS = list(WIDGET_SETTINGS.values())
+#: Those with a page: Clocks 2 and 3 stand among the first clock's rows.
+PAGES = [spec for spec in SPECS if not any(spec in page.sections[1:] for page in SPECS)]
 ROWS = [(spec, control) for spec in SPECS for control in spec.page_controls]
 NAMES = [f"{spec.widget_id}.{control.key}" for spec, control in ROWS]
 
@@ -32,7 +38,9 @@ def _another(control, value):
         return [10, 20, 30, 40] if value != [10, 20, 30, 40] else [9, 9, 9, 9]
     if isinstance(control, Text):
         return "Lima" if value != "Lima" else "Oslo"
-    if isinstance(control, Kept):                           # the one there is: Media's player
+    if control.key == "timezone":
+        return "Asia/Tokyo" if value != "Asia/Tokyo" else "UTC"
+    if control.key == "provider":
         return next(player.provider_id for player in iter_media_providers() if player.provider_id != value)
     return control.low if value != control.low else control.high
 
@@ -71,7 +79,7 @@ def _widgets_page(store, *cards):
 def tab(store, request):
     """The page with the card a case is about; for a case about none, with them all."""
     spec = getattr(request.node, "callspec", None) and request.node.callspec.params.get("spec")
-    yield from _widgets_page(store, *([spec.widget_id] if spec else []))
+    yield from _widgets_page(store, *(page.widget_id for page in PAGES if spec in page.sections))
 
 
 @pytest.fixture
@@ -106,10 +114,12 @@ def test_a_row_stores_its_one_key_and_shows_what_is_stored(tab, store, spec, con
     assert field.said() == control.admit(first, first) and page.changed == {}
 
 
-@pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.widget_id)
+@pytest.mark.parametrize("spec", PAGES, ids=lambda spec: spec.widget_id)
 def test_the_rows_are_there_while_the_widget_is_on(tab, store, spec):
     page = _page(tab, spec)
     switch = getattr(tab, spec.control_attr(spec.switch.key))
+    if any(isinstance(row, Folded) and row.while_on is not None for row in spec.rows):
+        pytest.skip("this page keeps headings by a rule of its own: test_what_two_cards_share_...")
     for on in (False, True):
         switch.setChecked(on)
         assert page._rows.isHidden() is not on
@@ -191,6 +201,71 @@ def test_the_sizes_are_edits_while_the_card_stands_where_edit_put_it(tab, spec):
         assert [box.isEnabledTo(page.widget) for box in sizes] == [enabled] * len(sizes)
 
 
+def _clocks(store):
+    return store.get("widgets.clock.position"), store.get("widgets.clock2.position"), store.get("widgets.clock3.position")
+
+
+@pytest.mark.parametrize("spec", [CLOCK], ids=["clock"])
+def test_while_edit_places_the_clocks_every_box_says_so_and_the_first_one_leads_back(tab, store, spec):
+    """28 Dec: the boxes of Clocks 2 and 3 said a corner that did nothing, and with Clock 1 off no box led back."""
+    page = _page(tab, spec)
+    first, *others = (section.field("position") for section in (page, *page._sections))
+    row = next(rule.widget for rule in page._ruled if rule.or_when)
+    assert row.isAncestorOf(first.widget)
+    assert len(others) == 2
+    others[0].show("Top Center")
+    tab._save_settings_now()
+    before = _clocks(store)
+    first.show("Custom")
+    page.field("enabled").show(False)
+    page._sections[0].field("enabled").show(True)
+    tab._save_settings_now()
+    assert _clocks(store) == ("Custom", *before[1:])         # what is said of 2 and 3 is not theirs to store
+    tab.load_from_settings()
+    assert [one.said() for one in others] == ["Custom", "Custom"]
+    assert not any(one.widget.isEnabled() for one in others) and all(one.widget.toolTip() for one in others)
+    assert not row.isHidden() and first.widget.isEnabled()
+    first.show("Top Left")
+    assert row.isHidden()                                    # its clock is off, and nothing is left to undo here
+    assert [one.said() for one in others] == list(before[1:])
+    assert all(one.widget.isEnabled() and not one.widget.toolTip() for one in others)
+
+
+@pytest.mark.parametrize("spec", [CLOCK], ids=["clock"])
+def test_the_further_clocks_never_offer_custom_and_show_a_corner_where_it_is_stored(tab, store, spec):
+    store.set("widgets.clock2.position", "Custom")
+    tab.load_from_settings()
+    for section in _page(tab, spec)._sections:
+        combo = section.field("position").widget
+        assert not combo.model().item(combo.findText("Custom")).isEnabled()
+        assert combo.currentText() == require_canonical_default(f"widgets.{section.spec.widget_id}.position")
+
+
+@pytest.mark.parametrize("spec", [REDDIT], ids=["reddit"])
+def test_the_sizes_are_edits_while_any_card_of_the_page_stands_where_edit_put_it(tab, spec):
+    for section in (_page(tab, spec), *_page(tab, spec)._sections):
+        place = section.field("position")
+        before = place.said()
+        place.show("Custom")
+        tab._refresh_custom_resize_lock_state()
+        assert not getattr(tab, spec.control_attr(spec.sizes[0])).isEnabled(), section.spec.widget_id
+        place.show(before)
+        tab._refresh_custom_resize_lock_state()
+        assert getattr(tab, spec.control_attr(spec.sizes[0])).isEnabled()
+
+
+@pytest.mark.parametrize("spec", PAGES, ids=lambda spec: spec.widget_id)
+def test_a_page_says_each_control_and_explains_what_its_spec_explains(tab, spec):
+    for section in spec.sections:
+        for control in section.page_controls:
+            widget = getattr(tab, section.control_attr(control.key))
+            if getattr(control, "label", ""):               # a swatch says "Colour" after it
+                assert widget.accessibleName().startswith(control.label.rstrip(":")), control.key
+    if spec.place is not None:
+        assert getattr(tab, spec.control_attr("position")).toolTip() == spec.place.position_tip
+        assert getattr(tab, spec.control_attr("monitor")).toolTip() == spec.place.display_tip
+
+
 @pytest.mark.parametrize("spec", SPECS, ids=lambda spec: spec.widget_id)
 def test_the_display_can_be_any_and_its_control_is_known_to_who_assigns_it(tab, store, spec):
     combo = getattr(tab, f"{spec.widget_id}_monitor_combo")
@@ -212,7 +287,7 @@ def test_a_control_says_what_the_spec_says(tab, spec, control):
     elif isinstance(control, Slider):
         assert (widget.minimum(), widget.maximum(), widget.singleStep(), widget.suffix()) == (
             control.low, control.high, control.step / control.scale, control.suffix)
-    elif isinstance(control, Choice):
+    elif isinstance(control, Choice) and isinstance(widget, QComboBox):       # Clock's face is a tick
         assert [widget.itemText(row) for row in range(widget.count())] == list(control.labels or control.choices)
 
 
@@ -330,6 +405,9 @@ def test_only_what_can_move_the_line_asks_for_it(tab, spec):
         _hand(page, control, _another(control, page._fields[control.key].said()))
         assert bool(said) is (control.key in spec.stack_keys), control.key
     for key, value in (("position", CUSTOM_POSITION_OPTION_LABEL), ("position", "Top Left"), ("monitor", "3"), ("monitor", "ALL")):
+        if key not in page._fields:                         # Clock 2's position is not on the page
+            assert spec.line is not None
+            continue
         said.clear()
         page._fields[key].show(value)
         assert said, key
@@ -350,8 +428,11 @@ def test_a_key_that_changes_the_cards_size_is_named_as_one(tab, monkeypatch, spe
         return [(card.widget_type, card.estimated_width, card.estimated_height) for card in cards]
 
     small = {**plain, **{control.key: control.low for control in spec.page_controls if isinstance(control, Slider)}}
-    moving = {control.key for beside in (plain, small) for control in spec.page_controls
-              for value in ((control.low, control.high) if isinstance(control, Slider) else (_another(control, plain[control.key]),))
+    choices = {control.key: _another(control, plain[control.key]) for control in spec.page_controls if isinstance(control, Choice)}
+    none = {control.key: False for control in spec.page_controls if isinstance(control, Toggle) and control is not spec.switch}
+    moving = {control.key for beside in (plain, small, {**small, **choices}, {**plain, **choices, **none})
+              for control in spec.page_controls
+              for value in ((control.low, control.high) if isinstance(control, Slider) else (_another(control, beside[control.key]),))
               if size({**beside, control.key: value}) != size(beside)}
     assert moving == spec.stack_keys - set(PLACE_KEYS)
 
@@ -424,7 +505,7 @@ def test_what_another_control_greys_or_hides_follows_it_in_chains_and_when_it_lo
             widget = widget.parentWidget()
         return False
 
-    ruled = [widget for widget, when, _enabled in page._ruled if when]
+    ruled = [rule.widget for rule in page._ruled if rule.when]
     for load in (False, True):
         for bar in (False, True):
             for part in (False, True):
@@ -511,25 +592,32 @@ def test_medias_card_draws_what_its_page_says(media_tab, store, key, attr, store
 
 
 def _card_config(spec):
+    from rendering.quick.widgets.clock import ClockPresentationConfig
     from rendering.quick.widgets.media import MediaPresentationConfig
+    from rendering.quick.widgets.reddit import RedditPresentationConfig
     from rendering.quick.widgets.weather import WeatherPresentationConfig
 
-    return {MEDIA: MediaPresentationConfig, WEATHER: WeatherPresentationConfig}[spec]
+    if spec is CLOCK:
+        return lambda values: ClockPresentationConfig.from_mapping("clock", values)
+    return {MEDIA: MediaPresentationConfig, REDDIT: RedditPresentationConfig, WEATHER: WeatherPresentationConfig}[spec].from_mapping
 
 
-@pytest.mark.parametrize("spec, shared", [(MEDIA, {"controls_surface_material"}), (WEATHER, set())],   # the bar's: all cards'
-                         ids=("media", "weather"))
+@pytest.mark.parametrize("spec, shared", [(MEDIA, {"controls_surface_material"}), (WEATHER, set()), (CLOCK, set()), (REDDIT, set())],
+                         ids=("media", "weather", "clock", "reddit"))         # the bar's surface is all cards'
 def test_each_setting_reaches_its_own_place_on_the_card_and_no_other(spec, shared):
     own = {"color": "text_color", "bg_color": "background_color", "bg_opacity": "background_opacity",
-           "mute_button_enabled": "system_mute_enabled"}
+           "mute_button_enabled": "system_mute_enabled", "format": "time_format", "timezone": "timezone_name"}
     config = _card_config(spec)
-    first, plain = spec.read({}), vars(config.from_mapping({}))
+    first, plain = spec.read({}), vars(config({}))
     moved_by: dict[str, str] = {}
     for control in (*spec.page_controls, *spec.offpage):
-        if control.key in ("enabled", "surface_material"):      # the family's switch, and the frame every card has
+        # The family's switch, the frame every card has, and the faces by display (their own test below).
+        if control.key in ("enabled", "surface_material", "display_mode_overrides"):
+            continue
+        if spec is REDDIT and control.key in ("provider", "exit_on_click"):     # its service's and its links'
             continue
         value = _another(control, first[control.key])
-        now = vars(config.from_mapping({control.key: value}))
+        now = vars(config({control.key: value}))
         place = own.get(control.key, control.key.replace("spotify_volume", "app_volume"))
         assert now[place] == (tuple(value) if isinstance(control, Colour) else value), control.key
         for field in (field for field in now if now[field] != plain[field]):
@@ -571,6 +659,16 @@ def test_the_studio_names_the_style_a_card_draws_and_not_the_one_that_is_stored(
     beyond, held = ({"media": {"show_background": True, "bg_opacity": opacity}} for opacity in (7, MEDIA.read(
         {"media": {"bg_opacity": 7}})["bg_opacity"]))
     assert own_styles(beyond, {}) == own_styles(held, {}) != {}
+
+
+def test_the_studio_names_every_card_that_an_own_colour_is_drawn_on():
+    from core.settings.default_settings import DEFAULT_SETTINGS
+    from ui.studio.appearance.own_styles import own_styles
+
+    widgets = DEFAULT_SETTINGS["widgets"]
+    for first, cards in (("reddit", ("Reddit 1", "Reddit 2")), ("clock", ("Clock", "Clock 2", "Clock 3")), ("gmail", ("Gmail",))):
+        said = own_styles({**widgets, first: {**widgets[first], "color": [1, 2, 3, 4]}}, {})["widgets.colors.card.text"]
+        assert [set(style.widgets) for style in said] == [set(cards)]
 
 
 def test_an_own_style_of_a_broken_value_is_what_the_card_draws():
@@ -624,7 +722,7 @@ def test_weathers_icon_row_and_card_colours_go_with_their_switches(tab, store):
                     page.field(key).show(shown)
                 tab.flush_pending_changes()
             for key in ("icon_alignment", "icon_size", "bg_color", "border_opacity"):
-                hosts = [host for host, when, _enabled in page._ruled if when and host.isAncestorOf(page.field(key).widget)]
+                hosts = [rule.widget for rule in page._ruled if rule.when and rule.widget.isAncestorOf(page.field(key).widget)]
                 assert [host.isHidden() for host in hosts] == [not shown], key
 
 
@@ -633,3 +731,175 @@ def test_a_stored_margin_is_what_weathers_page_shows(tab, store):
     store.set("widgets.weather.margin", 111)
     tab.load_from_settings()
     assert tab.weather_page.field("margin").said() == 111 and tab.weather_page.changed == {}
+
+
+# Three clocks, three stored sections, one page -------------------------------------------------------------------------
+
+def _clock(widgets, widget_id, display=None):
+    from rendering.quick.widgets.clock import ClockPresentationConfig
+
+    return vars(ClockPresentationConfig.from_widgets_mapping(widget_id, widgets, display_signature=display))
+
+
+def test_a_further_clock_looks_like_the_first_and_keeps_its_own_zone_and_faces():
+    first = {control.key: _another(control, CLOCK.read({})[control.key]) for control in CLOCK.page_controls}
+    widgets = {"clock": {**first, "display_mode_overrides": {"serial:A": first["display_mode"]}},
+               "clock2": {"timezone": "UTC+3", "display_mode_overrides": {"serial:A": "analog", "serial:B": " DIGITAL ", "serial:C": 7}},
+               "clock3": "broken"}
+    shown = _clock(widgets, "clock")
+    for widget_id, zone in (("clock2", "UTC+3"), ("clock3", "local")):
+        assert _clock(widgets, widget_id) == {**shown, "widget_id": widget_id, "timezone_name": zone}
+    assert [_clock(widgets, "clock2", f"serial:{name}")["display_mode"] for name in "ABC"] == ["analog", "digital", first["display_mode"]]
+
+
+@pytest.mark.parametrize("load", (False, True))
+def test_what_clocks_page_shows_follows_the_day_the_date_and_the_face(tab, store, load):
+    page = tab.clock_page
+
+    def there(key):
+        """Whether every host of the control that a rule can hide is shown."""
+        widget = page.field(key).widget
+        return not any(rule.widget.isHidden() for rule in page._ruled if rule.when and rule.widget.isAncestorOf(widget))
+
+    for day in (False, True):
+        for date in (True, False):
+            for line in (True, False):
+                for face in ("digital", "analog"):
+                    said = {"show_day_of_week": day, "show_date": date, "show_separator": line, "display_mode": face}
+                    if load:
+                        store.set_many({f"widgets.clock.{key}": value for key, value in said.items()})
+                        tab.load_from_settings()
+                    else:
+                        for key, value in said.items():
+                            page.field(key).show(value)
+                    assert there("calendar_font_size") is (day or date) and there("calendar_layout") is (day and date)
+                    assert page.field("show_separator").widget.isEnabledTo(page.widget) is (day or date)
+                    assert page.field("separator_thickness").widget.isEnabledTo(page.widget) is ((day or date) and line)
+                    assert there("show_numerals") is there("analog_face_shadow") is (face == "analog")
+
+
+def test_a_timezone_that_is_not_in_the_list_is_shown_and_kept(tab, store):
+    """The button and the setup guide store the zone the system names; the old page then stood on the default."""
+    for widget_id in ("clock", "clock3"):
+        store.set(f"widgets.{widget_id}.timezone", "Africa/Nairobi")
+        tab.load_from_settings()
+        page = getattr(tab, f"{widget_id}_page")
+        assert page.field("timezone").said() == "Africa/Nairobi" and page.changed == {}
+        assert "Africa/Nairobi" in page.field("timezone").widget.currentText()
+
+
+@pytest.mark.parametrize("found", ("Europe/Paris", "Africa/Nairobi"))
+def test_auto_detect_stores_this_computers_zone_for_the_first_clock_alone(tab, store, monkeypatch, found):
+    from PySide6.QtWidgets import QPushButton
+
+    monkeypatch.setattr("ui.tabs.clock_rows.get_local_timezone", lambda: found)
+    others = {name: store.get(f"widgets.{name}.timezone") for name in ("clock2", "clock3")}
+    next(button for button in tab.clock_page.widget.findChildren(QPushButton) if button.text() == "Auto-Detect").click()
+    tab.flush_pending_changes()
+    assert store.get("widgets.clock.timezone") == found
+    assert {name: store.get(f"widgets.{name}.timezone") for name in others} == others
+
+
+def test_a_further_clock_is_counted_where_it_stands_and_as_large_as_it_is(tab, store):
+    """Its place is its own, on no page; the old page counted it in the first clock's corner, or with a size of its own."""
+    from rendering.quick.widgets.geometry_resolver import OverlayAnchor, resolve_overlay_geometry_policy
+    from rendering.widget_descriptors import build_widget_stack_preview_config
+    from ui.widget_stack_predictor import build_widget_estimates
+
+    store.set_many({"widgets.clock.enabled": True, "widgets.clock.position": "Top Left", "widgets.clock2.enabled": True,
+                    "widgets.clock2.position": "Middle Right"})
+    tab.load_from_settings()
+    widgets = build_widget_stack_preview_config(tab)
+    cards = {card.widget_type.value: card for card in build_widget_estimates(widgets, defaults=tab._widget_defaults)}
+    assert (cards["clock"].position, cards["clock2"].position) == ("Top Left", "Middle Right")
+    assert resolve_overlay_geometry_policy("clock2", widgets).anchor is OverlayAnchor.from_setting("Middle Right")
+    assert (cards["clock"].estimated_width, cards["clock"].estimated_height) == (
+        cards["clock2"].estimated_width, cards["clock2"].estimated_height)
+    tab.clock_page.field("position").show(CUSTOM_POSITION_OPTION_LABEL)             # Edit lays them out together
+    estimates = build_widget_estimates(build_widget_stack_preview_config(tab), defaults=tab._widget_defaults)
+    assert not {"clock", "clock2"} & {card.widget_type.value for card in estimates}
+
+
+def test_the_words_over_the_further_clocks_are_no_row_of_the_fold(tab):
+    from PySide6.QtWidgets import QLabel
+
+    words = [label for label in tab.clock_page.widget.findChildren(QLabel) if label.text().startswith("Additional Clocks (")]
+    assert [label.property("settingsAnnotation") for label in words] == [True]
+
+
+#: Of each page with further cards: the heading that always stays, those that are the first card's, and its own rows
+#: under the headings the cards share.
+SHARING = {CLOCK: ("Additional Clocks", set(), ("position", "margin", "timezone")), REDDIT: ("Reddit 2", {"Reddit 1"}, ("margin",))}
+SOME_ON = [(spec, set(on)) for spec in SHARING for names in [[section.widget_id for section in spec.sections]]
+           for count in range(len(names) + 1) for on in combinations(names, count)]
+
+
+@pytest.mark.parametrize("load", (False, True))
+@pytest.mark.parametrize("spec, on", SOME_ON, ids=["+".join(sorted(on)) or f"no {spec.widget_id}" for spec, on in SOME_ON])
+def test_what_two_cards_share_stays_while_one_of_them_is_on(tab, store, spec, on, load):
+    """The further cards can always be reached; what is the first one's alone goes with it."""
+    page, (always, of_the_first, rows) = _page(tab, spec), SHARING[spec]
+    for section in spec.sections:
+        if load:
+            store.set(f"widgets.{section.widget_id}.enabled", section.widget_id in on)
+        else:
+            _page(tab, section).field("enabled").show(section.widget_id in on)
+    if load:
+        tab.load_from_settings()
+
+    def shown(widget) -> bool:
+        return widget.isVisibleTo(page.widget)
+    headings = {button.text(): shown(button) for button in page.widget.findChildren(QToolButton) if button.text()}
+    first_on = spec.widget_id in on
+    assert headings.pop(always) and {headings.pop(title) for title in of_the_first} <= {first_on}
+    assert set(headings.values()) == {bool(on)}
+    if spec is REDDIT:                                      # it stands under no heading
+        assert shown(page.field("provider").widget) is bool(on)
+    own = [rule.widget for rule in page._ruled if rule.when == (("enabled", (True,)),)]
+    for key in rows:
+        host = next(host for host in own if host.isAncestorOf(page.field(key).widget))
+        assert host.isHidden() is not first_on, key
+
+
+@pytest.mark.parametrize("spec", CLOCK.sections[1:], ids=lambda spec: spec.widget_id)
+def test_a_further_clocks_position_is_its_own_and_moves_its_line(tab, store, spec):
+    page, others = _page(tab, spec), [section for section in CLOCK.sections if section is not spec]
+    before = [store.get(f"widgets.{section.widget_id}.position") for section in others]
+    said = page.field("position").said()
+    combo = page.field("position").widget
+    assert said == store.get(f"widgets.{spec.widget_id}.position")
+    wanted = next(text for text in get_widget_position_option_labels(spec.widget_id) if text not in (said, CUSTOM_POSITION_OPTION_LABEL))
+    combo.setCurrentText(wanted)
+    assert page.changed == {"position": wanted} and "position" in spec.stack_keys
+    tab.flush_pending_changes()
+    assert store.get(f"widgets.{spec.widget_id}.position") == wanted
+    assert [store.get(f"widgets.{section.widget_id}.position") for section in others] == before
+
+
+@pytest.mark.parametrize("spec", REDDIT.sections, ids=lambda spec: spec.widget_id)
+def test_a_reddit_tick_writes_one_value_and_leaves_the_other_cards_alone(tab, store, spec):
+    other = next(section for section in REDDIT.sections if section is not spec)
+    for section in REDDIT.sections:
+        store.set(f"widgets.{section.widget_id}.enabled", True)
+    tab.load_from_settings()
+    told: dict = {}
+    store.settings_changed.connect(lambda changed, value: told.__setitem__(changed, value))
+    for on in (False, True):
+        told.clear()
+        _page(tab, spec).field("enabled").widget.setChecked(on)
+        tab.flush_pending_changes()
+        assert told == {f"widgets.{spec.widget_id}.enabled": on}
+        assert store.get(f"widgets.{other.widget_id}.enabled") is True and _page(tab, other).on
+
+
+def test_the_second_reddit_card_takes_from_the_first_what_it_has_no_setting_for():
+    from rendering.quick.widgets.reddit import RedditPresentationConfig
+
+    first = {"font_family": "Consolas", "font_size": 33, "show_separators": False, "subreddit": "one", "limit": 7,
+             "color": [1, 2, 3, 200], "bg_color": [4, 5, 6, 255], "border_color": [7, 8, 9, 255], "border_opacity": 0.4,
+             "bg_opacity": 0.9, "show_background": False, "header_fill_color": [9, 9, 9, 9]}
+    widgets = {"reddit": first, "reddit2": {"subreddit": "two", "limit": 9}}
+    shown, card = (vars(RedditPresentationConfig.from_widgets_mapping(widgets, widget_id=name)) for name in ("reddit", "reddit2"))
+    own = {"widget_id": "reddit2", "subreddit": card["subreddit"], "limit": 9}
+    assert card == {**shown, **own} and "two" in card["subreddit"]
+    assert (card["font_family"], card["font_size"], card["show_background"]) == ("Consolas", 33, False)

@@ -98,7 +98,9 @@ def _real_owner(manager, mode: str):
     (the owner tests' construction); only the rendering edges (route, present, park body, runtime start) are stubbed."""
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
-    owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
+    from tests._display_manager_doubles import bare_visualizer_owner
+
+    owner = bare_visualizer_owner()
     owner._host = SimpleNamespace(runtime_generation=f"l3d-{id(owner)}")
     owner._retired = False
     owner._started = True

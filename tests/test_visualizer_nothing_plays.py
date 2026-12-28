@@ -263,7 +263,7 @@ def test_nothing_plays_at_the_start_shows_one_full_frame_then_stands_still(qt_ap
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
 
     monkeypatch.setattr(visualizer_park, "NOTHING_PLAYS_HOLD_MS", 1)      # the hold is long over before it has appeared
-    monkeypatch.setattr(owner_module, "_ACTIVATION_SCENE_FADE_DURATION_S", 0.6)
+    monkeypatch.setattr(owner_module, "ACTIVATION_SCENE_FADE_DURATION_S", 0.6)
     with engine_worker_link.recorded_capture_for_testing(pcm=pcm[0], pcm_rate=pcm[1]):
         stand_in, rig, owner = _stand_in_rig(pcm, playing=False)
         try:

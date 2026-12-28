@@ -100,7 +100,6 @@ class VisualizerPark:
     _park_reasons: frozenset = frozenset()
     # Parked for no reason; ``_apply_park``, ``_end_session_for_park`` and ``_renew_session`` own the instance value.
     _unparked = True
-    _engine_released_for_park = False
     # 6B-1 (decision 2): the session ended for a park and its renewal's path; ``set_park_reason`` owns the instance values.
     _session_ended = False
     _renew_on_worker = False
@@ -354,7 +353,7 @@ class VisualizerPark:
     def _owes_paused_frame(self) -> bool:
         """Whether a pause finds nothing of this Visualizer to freeze: no frame yet, or one still on its way in (the
         first appearance, a reveal). A frame on its way out is one, kept at the fade it is drawn at."""
-        if not self._bound or self._mode_transition_phase == "failed":
+        if self._sync is None or self._mode_transition_phase == "failed":
             return False
         if self._mode_transition_phase == "recovering":
             recovery = self._worker_recovery
@@ -405,22 +404,20 @@ class VisualizerPark:
             if park_logical_side(controller, engine_acquired=self._engine_acquired,
                                  clear_reader=controller.logical_mailbox.clear):
                 self._engine_acquired = False
-                self._engine_released_for_park = True
             logger.info("[SPOTIFY_VIS][PARK] Visualizer parked reasons=%s mode=%s", self._reasons_text(),
                         controller.mode_id)
             return True
         unpark_logical_side(
             controller,
             started=self._started,
-            released_for_display_power=self._engine_released_for_park,
-            on_reacquired=self._on_engine_reacquired,
+            released_for_display_power=not self._engine_acquired,
+            on_reacquired=self._on_engine_acquired,
         )
         logger.info("[SPOTIFY_VIS][PARK] Visualizer resumed mode=%s", controller.mode_id)
         return True
 
-    def _on_engine_reacquired(self) -> None:
+    def _on_engine_acquired(self) -> None:
         self._engine_acquired = True
-        self._engine_released_for_park = False
 
     def _end_session_for_park(self) -> bool:
         """The first session-ending park reason (6B-1, Pause_Controls_and_Hidden_Work.md decision 2, operator 14 Dec:
@@ -461,7 +458,7 @@ class VisualizerPark:
                      else getattr(link.mailbox if link is not None else controller.logical_mailbox, "last_taken", None))
             if shown is not None:
                 self._hide_in_the_dark(shown, max(int(shown.revision), recovery["revision"] if recovery else 0))
-            elif self._bound:
+            elif self._sync is not None:
                 self._stand_empty_in_the_dark()
             self._drop_recovery_hold()                # a recovery's held frame too (A7-L3)
         if self._mode_transition_phase == "fading_out":
@@ -480,11 +477,9 @@ class VisualizerPark:
             if park_logical_side(controller, engine_acquired=self._engine_acquired,
                                  clear_reader=controller.logical_mailbox.clear):
                 self._engine_acquired = False
-                self._engine_released_for_park = True
         if link is None:
-            end_session = getattr(controller.engine, "end_session", None)
-            if callable(end_session):
-                end_session()
+            if controller.engine is not None:
+                controller.engine.end_session()
         self._unparked = False
         self._say_whether_it_runs()
         self._stop_saying_preparing()
@@ -514,7 +509,7 @@ class VisualizerPark:
         self._unparked = True
         self._say_whether_it_runs()
         self._project_expanded_overlays()
-        if self._worker_recovery is None and self._bound and self._mode_transition_phase != "failed":
+        if self._worker_recovery is None and self._sync is not None and self._mode_transition_phase != "failed":
             self._begin_worker_recovery()             # none began at the session's end (a phase that had none then)
         else:
             self._rearm_recovery_deadline()           # the recovery's deadline runs from the renewal
@@ -526,7 +521,7 @@ class VisualizerPark:
             # A card that has not drawn yet (built parked or dark) has its maps made on the pool while the helper
             # starts; the park dropped the first request, and the first draw then decoded them on this thread (156 ms,
             # 15 Dec). Nothing is made again for a card that holds them.
-            self._prepare_first_mode(self._thread_manager)
+            self._prepare_first_mode()
         logger.info("[SPOTIFY_VIS][PAUSE] Visualizer session renewing mode=%s%s", controller.mode_id,
                     " (engine worker)" if on_worker else "")
         if on_worker and link_module.worker_disabled_for_run():
@@ -534,19 +529,15 @@ class VisualizerPark:
             return True
         if on_worker:
             try:
-                replacement = self._open_engine_worker_session(
-                    self._activation_inputs, self._configure_services.get("process_supervisor"))
-                self._adopt_engine_worker_session(replacement, self._activation_inputs)
-                if self._started:
-                    replacement.start(bool(controller.playing), ring=controller.ring)
+                self._replace_engine_worker_session()
             except Exception as exc:
                 self._fall_back_in_process(f"renewal failed: {exc}", count_for_run=False)
             return True
         engine = unpark_logical_side(
             controller,
             started=self._started,
-            released_for_display_power=self._engine_released_for_park,
-            on_reacquired=self._on_engine_reacquired,
+            released_for_display_power=not self._engine_acquired,
+            on_reacquired=self._on_engine_acquired,
         )
         if engine is not None:
             engine.set_playback_state(bool(controller.playing))   # Media's state, carried through the pause

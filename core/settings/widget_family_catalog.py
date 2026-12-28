@@ -39,8 +39,8 @@ class WidgetFamilyDescriptor:
     # This is the single neutral dependency authority (e.g. Visualizers requires
     # Media); do not scatter per-family ``if family_id == ...`` checks elsewhere.
     required_family_ids: tuple[str, ...] = ()
-    # The settings section whose ``enabled`` switches every member beside its own switch (Steam). Whether a widget is on
-    # is ``capability_activation.is_widget_switched_on``; nothing else reads this rule.
+    # The settings section, itself no card, whose ``enabled`` switches every member beside its own switch (Steam). Whether
+    # a widget is on is ``capability_activation.is_widget_switched_on``; nothing else reads this rule.
     shared_switch_section: str | None = None
 
 

@@ -444,7 +444,7 @@ def test_the_framed_view_the_worker_tick_reads_follows_the_owners_controller(qt_
                 main.set_layout_metrics_observer(None)
                 # The end of every presentation also forwards the view (forward_presentation_inputs), so the
                 # control silences that second route too: only then is the forwarding wholly disabled.
-                owner._forward_view = lambda: None
+                owner.forward_presentation_inputs = lambda: False
             seen = []
             main.set_custom_viewport_override((800.0, 400.0), {"spectrum": 1})
             rig.settle()                                 # sent at the end of the GUI turn, never awaited
