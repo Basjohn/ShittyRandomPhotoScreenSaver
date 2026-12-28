@@ -8,7 +8,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from rendering.gl_programs.steady_clock import PACES, ROUND, STEADY_CLOCK_GLSL, TICKS, steady
+from core.steady_clock import PACES, ROUND, TICKS, steady
+from rendering.gl_programs.steady_clock import STEADY_CLOCK_GLSL
 
 ROOT = Path(__file__).resolve().parents[1]
 #: After so many seconds the count of ticks begins again.

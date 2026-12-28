@@ -35,8 +35,9 @@ from rendering.gl_programs.scene3d_optics import SCENE3D_OPTICS_GLSL
 from tools.gl_reference.defocus import SCENE_DEFOCUS_GLSL, DefocusLayer
 from tools.gl_reference.probe import SCENE3D_PROBE_GLSL, SceneProbe
 from rendering.gl_programs.scene3d_spheres import SCENE3D_SPHERES_GLSL, SCENE3D_SPHERES_VERTEX_GLSL
-from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL, water_sun_below
-from rendering.gl_programs.steady_clock import steady
+from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL
+from core.steady_clock import steady
+from core.water_sun import water_sun_below
 from tools.gl_reference.gl_resources import compile_program, delete_program
 from tools.gl_reference.resources import MeshResources
 from tools.gl_reference.target import SCENE_OIT_GLSL, SceneTarget

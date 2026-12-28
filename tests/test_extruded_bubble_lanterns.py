@@ -16,7 +16,7 @@ from OpenGL import GL as gl
 
 from core import abyssal_lanterns as clock
 from rendering.gl_programs import extruded_bubble_lanterns as lanterns
-from rendering.gl_programs.steady_clock import steady
+from core.steady_clock import steady
 
 _MODULE = Path(__file__).resolve().parents[1] / "release" / "native_module"
 _P = "extruded_bubble_"

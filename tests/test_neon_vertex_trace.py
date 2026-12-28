@@ -209,7 +209,7 @@ def test_the_sky_drifts_up_to_a_third_faster_with_the_music_and_never_slower():
 def test_the_clouds_and_the_nebula_drift_on_their_own_clock():
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
     from rendering.quick.visualizer.implementations.shockwave_grid import NEBULA_STREAM
-    from rendering.gl_programs.steady_clock import steady
+    from core.steady_clock import steady
     from tests.test_neon_lake_renderer import _snapshot as preview
 
     snapshot = preview(**{"shockwave_grid_sky_enabled": True, "shockwave_grid_volumetric_clouds": True,

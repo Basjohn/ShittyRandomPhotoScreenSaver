@@ -373,13 +373,14 @@ Fresnel, thin film, sphere refraction and hollow-sphere light-path tracing (up t
 caustics, Snell's window and medium absorption. Consumers: Extruded Bubble (`extruded_bubble_glass_glsl.py`,
 `extruded_bubble_populations_glsl.py`, `extruded_bubble_scene.py`); the sky functions by Neon Lake
 (`neon_celestial.py`). Whatever moves in them, and in any mode, asks a clock for a pace and never gets the time as a
-float (`rendering/gl_programs/steady_clock.py`, which says what to know). Tests:
+float (`rendering/gl_programs/steady_clock.py`, which says what to know). What the engine's steps share with them is in
+`core/steady_clock.py`, `core/sky_lattice.py` and `core/water_sun.py`, without shader text. Tests:
 `test_scene3d_spheres.py`, `test_scene3d_spheres_mirrors.py`, `test_scene3d_optics_water.py`, `test_scene3d_sky.py`,
 `test_scene3d_glsl_mirrors.py`. Native: **N4.g** ("sphere impostors, shared optics and underwater light (Extruded
 Bubble)"). No class stated. Notes: rough transmission and dispersion were evaluated and recorded unnecessary for the
-target (`Scene3D_Resources.md`); `scene3d_spheres.py` assumes OpenGL's -1..1 depth and is an open side defect
-(plan item 8b, N1.4's remainder); the vertex-stage variant compiles out the `fwidth` coverage overload
-because strict compilers reject derivatives in a vertex shader. Native status: built with Extruded Bubble (N5.6).
+target (`Scene3D_Resources.md`); `scene3d_spheres.py` assumes OpenGL's -1..1 depth and is an open side defect (plan item
+8b, N1.4's remainder); the vertex-stage variant compiles out the `fwidth` coverage overload because strict compilers
+reject derivatives in a vertex shader. Native status: built with Extruded Bubble (N5.6).
 
 <a id="e19"></a>
 ### E19. Defocus layer

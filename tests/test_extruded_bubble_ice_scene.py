@@ -23,7 +23,7 @@ def test_the_lumps_turn_on_from_where_they_are_when_their_pace_is_changed():
 
 
 def test_a_part_of_the_scene_at_nothing_is_not_in_the_program():
-    from rendering.native.extruded_bubble_values import ice_parts
+    from core.extruded_ice import ice_parts
 
     alone = {"ice": True, "frost": [0.0, 0.0], "light_type": "Sunlit Surface"}
     assert ice_parts(_parameters(**alone, ice_chunks=[0.0, 0.0], ice_sheet=0.0)) == ()
@@ -36,7 +36,8 @@ def test_a_part_of_the_scene_at_nothing_is_not_in_the_program():
 
 def test_the_settings_reach_the_core_only_for_the_parts_that_are_drawn():
     """The core refuses a value no pass reads, so a part that is off hands on none."""
-    from rendering.native.extruded_bubble_values import ice_look, ice_parts
+    from core.extruded_ice import ice_parts
+    from rendering.native.extruded_bubble_values import ice_look
 
     alone = {"ice": True, "frost": [0.0, 0.0], "light_type": "Sunlit Surface"}
     assert ice_look(_parameters(**alone)) == {}
@@ -153,7 +154,8 @@ def test_joining_changes_neither_the_size_nor_the_place_of_a_bubble_near_the_eye
 def test_a_tail_is_as_narrow_as_its_bubble_is_drawn():
     from core.constants.extruded_bubble_world import WAKE_RADIUS, WAKE_STRIDE
     from rendering.gl_programs.extruded_bubble_scene import CLUSTER_FLOATS, bubble_instances
-    from rendering.native.extruded_bubble_values import _held_small, eye_of
+    from rendering.gl_programs.extruded_bubble_scene import eye_of
+    from rendering.native.extruded_bubble_values import _held_small
 
     eye = eye_of(_parameters(ice=True, light_type="Sunlit Surface", ice_sheet=0.5, emission_geometry="SCENE"), 16.0 / 9.0, 1.0)
     near = np.asarray(eye.at) - 4.0 * np.asarray(eye.back)
@@ -271,7 +273,7 @@ def test_switched_off_the_last_that_led_goes_its_way_and_none_follows_and_switch
 
 def _covers(made, there):
     """How many bubbles of a like size, or a bubble and a lump, stand before one another as the scene's home view sees them."""
-    from rendering.gl_programs.extruded_bubble_ice_lumps import LumpsUnderWay
+    from widgets.spotify_visualizer.extruded_bubble_ice_lumps import LumpsUnderWay
 
     places, half = LumpsUnderWay((18.0, 0.78 * 8.0, 0.0), 0.42).at(made._travel)
     bodies = [(np.array(b[2:5]), b[5], True) for b in there] + [(at, r, False) for at, r in zip(places[0], half[0])]
@@ -300,7 +302,7 @@ def _place_by_the_plain_forms(self, large, leads, radius, controls, direction, f
     """``_led_place`` in its plain form: every place by the geometry's own functions, each held against every bubble and lump anew."""
     from core.constants.extruded_bubble_world import WORLD_CENTER
     from core.extruded_ice import own_way
-    from rendering.gl_programs.extruded_bubble_ice_lumps import LumpsUnderWay
+    from widgets.spotify_visualizer.extruded_bubble_ice_lumps import LumpsUnderWay
     from widgets.spotify_visualizer import extruded_bubble_simulation as sim
     from widgets.spotify_visualizer.extruded_bubble_geometry import box_entry, scene_track_length, stream_basis, upstream_source
 
@@ -416,7 +418,7 @@ def test_large_bubbles_of_the_ice_scene_never_set_out_where_a_loud_song_makes_th
 
 
 def test_the_order_of_the_ice_scene_is_only_the_ice_scenes():
-    from rendering.native.extruded_bubble_values import ice_leads
+    from core.extruded_ice import ice_leads
 
     ice = {"ice": True, "light_type": "Sunlit Surface", "emission_geometry": "SCENE", "ice_sheet": 0.5}
     assert ice_leads(_parameters(**ice))
@@ -484,7 +486,7 @@ _LUMPS_SCENE = {"frost": (0.0, 0.0), "stream_direction": [-1.0, 0.0, 0.0, 1.0, 0
 def _lumps_seen(travel, much, size=_SIZE):
     """Each lump of that scene in the picture: column, row, half width (pixels), how far behind the eye it is (units) and how much
     of its full width is left of it."""
-    from rendering.gl_programs.extruded_bubble_ice_lumps import LumpsUnderWay
+    from widgets.spotify_visualizer.extruded_bubble_ice_lumps import LumpsUnderWay
     from rendering.gl_programs.extruded_bubble_scene import parameter_camera
     from rendering.native.extruded_bubble_values import card_geometry
     from ui.studio.native_viewport import studio_presentation
@@ -633,7 +635,7 @@ def test_drawn_the_sun_is_seen_through_the_ice_and_keeps_its_place_while_the_ice
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_the_ice_goes_round_its_map_without_a_jump(drawn):
     from rendering.gl_programs.extruded_bubble_ice_sheet import SHEET_ALONG, SHEET_SPAN
-    from rendering.gl_programs.steady_clock import PACES
+    from core.steady_clock import PACES
     from rendering.native.extruded_bubble_values import ice_look
 
     x, z = ice_look(_parameters(ice=True, **{key: value for key, value in _CEILING.items() if key != "identity"}))["ice_sheet_way"][:2]

@@ -692,7 +692,7 @@ class ExtrudedBubbleSimulation:
             seen = self._led_seen = _LedSeen(steps[:, None, None] * np.array(direction) - _LED_EYE, np.empty((many[0], 3, many[1])), np.empty(many), np.empty(many), np.empty(many[1]))
             if controls.lumps > 0.0:
                 if self._led_lumps is None or self._led_lumps.asked != (tuple(direction), controls.lumps):
-                    from rendering.gl_programs.extruded_bubble_ice_lumps import LumpsUnderWay
+                    from widgets.spotify_visualizer.extruded_bubble_ice_lumps import LumpsUnderWay
 
                     self._led_lumps = LumpsUnderWay(direction, controls.lumps)
                 at, half = self._led_lumps.at(self._travel + steps, None if controls.drift_ice is None else self._course)

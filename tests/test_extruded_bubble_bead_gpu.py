@@ -2,7 +2,7 @@
 from core.constants.extruded_bubble_world import WAKE_STRIDE
 import numpy as np
 import pytest
-from rendering.gl_programs.steady_clock import steady
+from core.steady_clock import steady
 from tools.gl_reference.gl_resources import delete_program
 
 

@@ -1,8 +1,8 @@
 """Extruded Bubble's sunlit shelf on the native core (N4.h, Canopy Cut): Ground's second choice. What the program, its
 values and its variant take from the settings; the texts are ``rendering.gl_programs.extruded_bubble_shelf``'s.
 
-``shelf_shadow`` says whether a scene stands on it and which shadow it has, for whoever only needs that; ``shelf_of``
-reads the rest. Both are None for every other scene, whose variant then has no name for it and whose program holds none
+``core.extruded_shelf.shelf_shadow`` says whether a scene stands on it and which shadow it has, for whoever only needs that;
+``shelf_of`` reads the rest. Both are None for every other scene, whose variant then has no name for it and whose program holds none
 of its passes, targets or samplers; without Leaf Shadows the shelf itself has no map.
 """
 from __future__ import annotations
@@ -11,6 +11,8 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
+
+from core.extruded_shelf import SHELF_HEIGHT, WIDEST_SEEN, on_shelf, shelf_shadow
 
 #: Per 3D Detail tier: the side of the sun's depth map, and the taps the ledge takes of it (as many to find what stands in
 #: the light as to read its edge).
@@ -28,10 +30,6 @@ GLARE_TURN, GLARE_HEIGHT = 36.0, 0.45
 SURFACE_FIELD = "shelf_surface"
 #: The current's way in the valley, and where the shelf's stream rises straight up (x right, z toward the home view).
 CURRENT_WAY = (0.94, 0.342)
-#: The most of the picture's height a bubble covers, however near it drifts.
-WIDEST_SEEN = 0.21
-#: The water over the ledge that bubbles rise in, as the home view sees it (``OpenWater``'s numbers, in order).
-WATER_SEEN = (15.0, 6.5, 32.0, 1.08, 17.0, (-1.5, 12.5))
 #: The haze takes a bubble's glass: from and to how far off, and how much of it.
 PALE_FROM, PALE_TO, PALE = 11.0, 31.0, 0.52
 #: The height over the ledge the bead chains come in over: their feet stand on it.
@@ -62,18 +60,6 @@ def _own(parameters: Mapping[str, Any], name: str) -> Any:
     from rendering.quick.visualizer.implementation_values import parameter
 
     return parameter(parameters, f"extruded_bubble_{name}")
-
-
-def shelf_shadow(parameters: Mapping[str, Any]) -> str | None:
-    """The shadow the shelf's packs are built with (``extruded_bubble_shelf.SHADOWS``); None for a scene off the shelf."""
-    if (not _own(parameters, "kelp") or _own(parameters, "kelp_ground") != "Shelf"
-            or _own(parameters, "light_type") != "Sunlit Surface"):
-        return None
-    return "map" if float(_own(parameters, "shelf_shadow")) > 0.0 else "none"
-
-
-def on_shelf(parameters: Mapping[str, Any]) -> bool:
-    return shelf_shadow(parameters) is not None
 
 
 def shelf_of(parameters: Mapping[str, Any]) -> ShelfLook | None:
@@ -128,21 +114,6 @@ def surface_way(parameters: Mapping[str, Any]) -> tuple[float, float]:
     return -x * long_, -z * long_
 
 
-def ledge(parameters: Mapping[str, Any]) -> tuple[float, float, float] | None:
-    """The ground the bubbles rise from: its height at the world's middle, over its swells, and its rise along x and z;
-    None off the shelf, whose bubbles rise out of the deep."""
-    from rendering.gl_programs.extruded_bubble_shelf import SHELF_HEIGHT, SHELF_RISE, SHELF_SWELL
-
-    return (SHELF_HEIGHT - 5.0 * SHELF_RISE[1] + SHELF_SWELL, *SHELF_RISE) if on_shelf(parameters) else None
-
-
-def open_water(parameters: Mapping[str, Any]):
-    """The water over that ground, which bubbles rise from all of; None off the shelf."""
-    from widgets.spotify_visualizer.extruded_bubble_geometry import OpenWater
-
-    return OpenWater(*WATER_SEEN) if on_shelf(parameters) else None
-
-
 def surface_travel(parameters: Mapping[str, Any], state: Any) -> float:
     """How far the scene's surface has gone: the ledge's by its own slow clock (the simulation's), every other's by the
     music's."""
@@ -190,7 +161,7 @@ def shelf_fit(sun, height: float, leaf: float, side: int = MAP_SIDES["High"]):
     """The sun's view of the stand, cut to the ledge its shadow lands on. Everything in it is a setting's, nothing the
     music's or the camera's, so the map stands still."""
     from rendering.gl_programs.extruded_bubble_shelf import (
-        BLADE_LONGEST, SHADOW_FAN, SHELF_HEIGHT, SHELF_HIGH, SHELF_LOW, STALK_TALLEST, STAND_PLACE, STAND_REACH)
+        BLADE_LONGEST, SHADOW_FAN, SHELF_HIGH, SHELF_LOW, STALK_TALLEST, STAND_PLACE, STAND_REACH)
     from rendering.native.light_fit import box_corners, fit_light
 
     # A stalk leans by a third of its height; its blade trails from its tip, to any side of the stand.
@@ -334,6 +305,6 @@ def map_sizes(parameters: Mapping[str, Any]) -> dict:
     return {SHELF_MAP: (side, side)}
 
 
-__all__ = ["ShelfLook", "cast_passes", "current_way", "held_small", "ledge", "ledge_edge", "map_samplers", "map_sizes", "map_targets", "on_shelf", "open_water", "paled", "shelf_counts", "shelf_density",
-           "shelf_fit", "shelf_knobs", "shelf_of", "shelf_shadow", "shelf_values",
+__all__ = ["ShelfLook", "cast_passes", "current_way", "held_small", "ledge_edge", "map_samplers", "map_sizes", "map_targets", "paled", "shelf_counts", "shelf_density",
+           "shelf_fit", "shelf_knobs", "shelf_of", "shelf_values",
            "surface_fields", "surface_travel", "surface_way"]
