@@ -367,30 +367,32 @@ def _titlebar_buttons(colors, native):
         colors["@titlebar.button.focus"] = _correct_ink(edge, fills, state_ink=True)
 
 
-# Usage Ratio on the Sources page: a frame with a slider and two figures, straight on the page. The figures hold the text
-# bar on the frame's own fill, on and off. A theme may give the frame any fill for "off", and many give it their accent,
-# which made it the loudest thing on the page: it is drawn no further than this from the fill it has while it is on, and its
-# edge no further from that fill than a switched-off field's.
-RATIO_ON, RATIO_OFF = "sources.ratio.surface", "sources.ratio.disabled_surface"
-RATIO_OFF_STEP = 1.5
+# Usage Ratio on the Sources page is a panel like the group boxes and stays one while it is off: only what stands in it
+# goes quiet. Its figures are the panel's own words, dimmed as far as switched-off words may be over any desktop, and always
+# by a fifth; its slider and notches are the panels' edge, brought as near to the panel's fill as a switched-off field's is.
+QUIET_WORDS_SHARE = .8
 
 
-def _toward(color, target, most):
-    """``color``, or the least move toward ``target`` that brings it within ``most`` of it; its own alpha."""
-    for step in range(101):
-        moved = Rgba(*(round(c + (t - c) * step / 100) for c, t in zip(color.as_tuple()[:3], target.as_tuple()[:3])), color.a)
-        if contrast_ratio(Rgba(moved.r, moved.g, moved.b), Rgba(target.r, target.g, target.b)) <= most:
-            break
-    return moved
+def _switched_off_on_a_panel(raw, colors, native):
+    fill, words = colors[_SUBSECTION[-1]].as_tuple()[:3], colors["text.primary"]
+    surfaces = [_surface(native, colors, _SUBSECTION, desktop) for desktop in (0, 255)]
 
+    def read(ink):
+        return min(contrast_ratio(composite_over(ink, surface), surface) for surface in surfaces)
 
-def _ratio_frame(raw, colors, native):
-    off = _toward(colors[RATIO_OFF], colors[RATIO_ON], RATIO_OFF_STEP)
-    look = {"off_surface": off, "off_border": _toward(colors["sources.ratio.disabled_border"], off, SWITCHED_OFF_FRAMES[0][1])}
-    for part, ink, fill in (("text", colors["text.primary"], colors[RATIO_ON]), ("off_text", raw["text.disabled"], off)):
-        look[part] = _correct_ink(ink, [(composite_over(fill, _surface(native, colors, _CONTENT, pole)), 4.5)
-                                        for pole in (0, 255)])
-    colors.update((f"@sources.ratio.{part}", color) for part, color in look.items())
+    def nearer(color, holds):
+        """``color`` moved toward the fill, as far as it holds."""
+        best = Rgba(*color.as_tuple()[:3])
+        for step in range(1, 101):
+            moved = Rgba(*(round(c + (t - c) * step / 100) for c, t in zip(color.as_tuple()[:3], fill)))
+            if not holds(moved):
+                break
+            best = moved
+        return best
+
+    least = min(DISABLED_TEXT_FLOOR, read(words) * QUIET_WORDS_SHARE)
+    colors["@panel.off_text"] = nearer(words, lambda ink: read(ink) >= least)
+    colors["@panel.off_line"] = nearer(raw["panel.border"], lambda line: contrast_ratio(line, Rgba(*fill)) >= SWITCHED_OFF_FRAMES[0][1])
 
 
 def project_settings_composition(theme, adjustment, *, borderless=False):
@@ -412,7 +414,7 @@ def project_settings_composition(theme, adjustment, *, borderless=False):
     _readable_steppers(colors, native)
     _titlebar_buttons(colors, native)
     _words_on_glass(colors, native, theme.values["text.ring"])
-    _ratio_frame(theme.colors, colors, native)
+    _switched_off_on_a_panel(theme.colors, colors, native)
     return colors, native
 
 

@@ -127,11 +127,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   - [ ] **What is off, and what is chosen:** a switched-off row is hardly dimmer in two themes and nearly gone in
     Default Dark; a popup's main button has the other's fill and only a paler edge.
   - [ ] A faint relief for popups, value fields, slider handles. None for lists, text fields, menus and tooltips.
-- [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in
-      `ui/studio/appearance/parts.py`. In Settings: the size grip, disabled helper text, group title text, the slider's
-      recommended mark, the ghost action's own colours, the check box's four edge colours twice, the popup's own
-      container, button and input colours, two popup icons, the context submenu and the colour dialog's own palette. In
-      the widgets: `gmail.action.hover`, `media.mute.border`, `media.mute.inner_border`, `media.transport.separator`,
+- [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in `ui/studio/appearance/parts.py`. In
+      Settings: the size grip, disabled helper text, group title text, the slider's recommended mark, the ghost action's
+      own colours, the check box's four edge colours twice, the popup's own container, button and input colours, two
+      popup icons, the context submenu, the colour dialog's own palette and Usage Ratio's four colours. In the widgets:
+      `gmail.action.hover`, `media.mute.border`, `media.mute.inner_border`, `media.transport.separator`,
       `steam.panel.alt_surface`, `steam.artwork.surface`, `steam.artwork.stripe`, `system_audio_osd.icon`,
       `context.menu.disabled_text`, `context.submenu.checked_surface` (since 23 Dec the lit bar is the pointer's alone,
       and a ring marks the chosen row). Each control takes another role today (the mute button the transport bar's
