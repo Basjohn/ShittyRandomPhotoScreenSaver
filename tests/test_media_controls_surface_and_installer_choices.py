@@ -32,6 +32,9 @@ def test_installers_always_bring_the_themes_and_replace_presets_only_by_their_de
         assert all("Tasks:" not in l and r"\SRPSS\themes" in l for l in themes)
         assert [l for l in deletes.splitlines() if l.startswith("Type:") and r"\SRPSS\themes" in l] == [
             r'Type: files; Name: "{commonappdata}\SRPSS\themes\*.srappearance"']
+        # What the last OpenGL versions left on the disk, up to 64 MB; the shaders' folders beside it are in use.
+        assert [l for l in deletes.splitlines() if l.startswith("Type:") and "gl_program_cache" in l] == [
+            r'Type: filesandordirs; Name: "{localappdata}\SRPSS\gl_program_cache"']
         if path.endswith("SRPSS_Screensaver_Installer.iss"):
             # Frozen executable extraction is independent from asset-preservation tasks.
             assert r'Type: filesandordirs; Name: "{localappdata}\SRPSS\onefile"' in deletes

@@ -8,7 +8,7 @@ first, the same way: it imports one module (a module already imported costs noth
 (``ui/studio/theme.py`` keeps its last two derivations). Nothing user-visible changes; the open only stops waiting.
 
 The modules are the Studio's shared ones, leaves first so each step imports little more than one module's own body
-(the native viewport's route and capture modules are steps of their own), and every mode's open path (each adapter
+(what brings many others has the largest of them before it), and every mode's open path (each adapter
 reads its recordings through ``waveform_adapter``, loads clips through ``waveform_recorded_inputs`` and replays through
 ``feature_replay`` and ``logical_frame_capture``); then the adapter module the registry names for the stored mode. A
 module this list misses is imported by the open, as before.
@@ -36,7 +36,18 @@ STUDIO_OPEN_MODULES: tuple[str, ...] = (
     "ui.studio.session",
     "ui.studio.presence",
     "ui.studio.chrome",
+    # What the native viewport's route brings with it, 148 modules: one step held the window for a quarter of a second.
+    "numpy",
+    "core.process.supervisor",
+    "widgets.spotify_visualizer.audio_worker",
+    "widgets.spotify_visualizer.render_state",
+    "rendering.native.gpu_timing",
+    "rendering.native.loader",
+    "rendering.native.mode",
+    "rendering.native.extruded_bubble_values",
     "rendering.native.extruded_spectrum_values",
+    "rendering.quick.bootstrap",
+    "widgets.spotify_visualizer.quick_display_visualizer_owner",
     "rendering.quick.visualizer.native_capture",
     "rendering.quick.visualizer.native_route",
     "ui.studio.native_viewport",
@@ -47,13 +58,20 @@ STUDIO_OPEN_MODULES: tuple[str, ...] = (
     "ui.studio.settings_entry",
     "ui.studio.settings_link",
     "ui.studio.waveform_recorded_inputs",
+    "core.waveform_ribbon_beads",
+    "core.waveform_ribbon_scene",
+    "core.waveform_ribbon_dynamics",
+    "core.settings.visualizer_mode_settings",
     "ui.studio.waveform_adapter",
+    "core.settings.models.visualizer",
     "widgets.spotify_visualizer.feature_replay",
     "widgets.spotify_visualizer.logical_frame_capture",
     # The Theme Studio's own (its preview's surfaces are imported in the preview's process, never here).
     "ui.studio.appearance.preview_protocol",
     "ui.studio.appearance.preview_link",
     "ui.studio.appearance.draft",
+    "ui.studio.appearance.theme_files",
+    "ui.studio.appearance.bridge",
     "ui.studio.appearance.controller",
     "ui.studio.appearance.surface",
     "ui.studio.appearance.settings_link",

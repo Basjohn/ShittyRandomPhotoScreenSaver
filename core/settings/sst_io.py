@@ -515,6 +515,9 @@ def import_from_sst(mgr: "SettingsManager", path: str, merge: bool = True, categ
         merge = True
 
     try:
+        # What does not fit is refused before the file's theme is saved among the user's own.
+        with mgr._lock:
+            _project_import_state(mgr, {key: value for key, value in normalized_root.items() if key != "appearance"}, merge=merge)
         from ui.appearance_transport import incoming_snapshot
         normalized_root = incoming_snapshot(mgr, normalized_root)
         with mgr._lock:

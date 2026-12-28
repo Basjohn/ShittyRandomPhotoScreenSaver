@@ -72,6 +72,7 @@ class SegmentedChoice(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._say()
 
     # ---- value ----------------------------------------------------------------------------
 
@@ -89,7 +90,12 @@ class SegmentedChoice(QWidget):
         the choice does not have leaves the shown one."""
         if value in self._values:
             self._index = self._values.index(value)
+            self._say()
             self.update()
+
+    def _say(self) -> None:
+        """What is chosen, for a screen reader: a painted control has no value of its own to tell."""
+        self.setAccessibleDescription(f"{self._labels[self._index]}, {self._index + 1} of {len(self._labels)}")
 
     def set_item_enabled(self, value: str, enabled: bool, reason: str = "") -> None:
         """A choice a device cannot run is disabled with ``reason`` as its tooltip."""
@@ -200,6 +206,7 @@ class SegmentedChoice(QWidget):
         if not self._enabled[index] or index == self._index:
             return
         self._index = index
+        self._say()
         self.update()
         self.value_changed.emit(self._values[index])
 

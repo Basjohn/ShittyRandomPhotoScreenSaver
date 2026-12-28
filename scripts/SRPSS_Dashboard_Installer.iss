@@ -111,6 +111,8 @@ Filename: "{app}\SRPSS_Dashboard.exe"; Description: "Launch SRPSS - Dashboard"; 
 Type: filesandordirs; Name: "{app}"
 
 [InstallDelete]
+; Compiled OpenGL programs of versions up to 5.1: nothing of ours compiles one any more.
+Type: filesandordirs; Name: "{localappdata}\SRPSS\gl_program_cache"
 ; Reset both Dashboard settings paths so migration cannot restore a reset snapshot.
 ; Each folder's one-file profile and its v3 owner files with the commit record (all five names).
 Type: files; Name: "{userappdata}\SRPSS_Dashboard\settings_v2.json"; Tasks: resetsettings
