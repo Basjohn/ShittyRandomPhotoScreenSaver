@@ -241,9 +241,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 - [ ] <a id="aac-small-things"></a>**Four small things of the audio core, with its next build** (audit of HE-AAC v2, 28
   Dec). A damaged AAC file can burst up to full scale, because a packet is refused only from 16 times that on
-  (`native/audio/src/track.cpp`); loud music reaches about 2, so 4 would do. A jump to the very last frame of an
-  HE-AAC file gives other numbers than playing to it. A piece cut out of an HE-AAC v2 stream says only on its way that
-  it is v2. ALAC in MP4 loads a packet as large as the file's table claims, up to the file's size; AAC no longer does.
+  (`native/audio/src/track.cpp`); loud music reaches about 2, so 4 would do. A jump to the very last frame of an HE-AAC
+  file gives other numbers than playing to it. An HE-AAC v2 file whose version 2 data comes later than its first
+  packets, as in a piece cut out of a stream or the published `al_sbr_ps_04_new.mp4`, plays right and does not say that
+  its stereo is left out. ALAC in MP4 loads a packet as large as the file's table claims, up to the file's size; AAC no
+  longer does.
 - [ ] <a id="between-samples"></a>**The limiter looks at samples and not between them:** sound that is far too loud
   leaves it up to 3 dB above full scale there (measured 28 Dec). What a song needs less is taken from its true peak, so
   with ReplayGain on it does not come to that. The same stage, looking at four times as many points ([page
