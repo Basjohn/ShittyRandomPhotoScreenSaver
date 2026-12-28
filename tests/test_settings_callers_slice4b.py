@@ -178,7 +178,7 @@ def test_migration_backup_goes_through_the_atomic_helper_and_leaves_no_partial_f
 def test_studio_draft_config_writes_the_custom_cache_inside_one_change_set(manager, monkeypatch):
     """``_draft_config`` reads the section saving would store; the merge it calls also writes the Custom cache. Every
     write the merge makes is one store revision and one notice (the draft is not a stream of revisions)."""
-    import ui.tabs.widgets_tab_media as media
+    import ui.tabs.visualizers_page_settings as media
     from ui.studio.settings_link import VisualizerSettingsStore
 
     mode = "shockwave_grid"

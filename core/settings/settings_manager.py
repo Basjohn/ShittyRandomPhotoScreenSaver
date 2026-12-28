@@ -432,7 +432,8 @@ class SettingsManager(QObject):
             self._clear_cache_locked()
 
     def _drop_retired_widget_leaves(self) -> None:
-        """Take the stored widget leaves nothing reads any more out of the profile and its stored layouts, once."""
+        """Take the stored widget leaves nothing reads any more out of the profile and its stored layouts, once; the
+        Media bar's surface moves to its present key with it."""
 
         from core.settings.retired_widget_leaves import drop_retired_widget_leaves
         with self._lock:

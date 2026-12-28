@@ -72,22 +72,20 @@ def test_visualizer_volume_wheel_is_event_only_and_custom_gated() -> None:
 
 
 def test_media_settings_expose_collapsed_appearance_seek_and_volume_buckets() -> None:
-    source = _text("ui/tabs/widgets_tab_media.py")
-    # Bucket identity/state is the behavior contract. Human-facing captions are
+    from core.settings.widget_settings import MEDIA, Folded
+
+    # Bucket identity is the contract; that each one's state is kept: ``test_widget_specs.py``. Human-facing captions are
     # editable copy and must not become source-string oracles.
-    for state_key in ("appearance", "seek_bar", "volume_control"):
-        assert f'get_widget_bucket_state("media", "{state_key}")' in source
-        assert f'set_widget_bucket_state("media", "{state_key}", checked)' in source
-    for attr in (
-        "media_volume_track_color_btn",
-        "media_volume_fill_color_btn",
-        "media_volume_border_color_btn",
-        "media_playback_progress_track_color_btn",
-        "media_playback_progress_fill_color_btn",
-        "media_playback_progress_shadow_color_btn",
-        "media_playback_progress_glow_color_btn",
-    ):
-        assert attr in source
+    assert {"appearance", "seek_bar", "volume_control"} <= {row.key for row in MEDIA.rows if isinstance(row, Folded)}
+    assert {
+        "spotify_volume_track_color",
+        "spotify_volume_fill_color",
+        "spotify_volume_border_color",
+        "playback_progress_track_color",
+        "playback_progress_fill_color",
+        "playback_progress_shadow_color",
+        "playback_progress_glow_color",
+    } <= {control.key for control in MEDIA.page_controls}
 
 
 def test_media_new_visual_role_defaults_are_persisted() -> None:
