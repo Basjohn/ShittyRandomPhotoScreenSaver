@@ -1664,7 +1664,7 @@ class DisplayManager(QObject):
         settings_session = PAUSE_SETTINGS_SESSION in state.reasons
         paused = bool(state.reasons - {PAUSE_SETTINGS_SESSION})
         try:
-            return self.visualizer_admission.host.apply_paused(paused, settings_session=settings_session)
+            return self.visualizer_admission.binding.apply_paused(paused, settings_session=settings_session)
         except Exception:
             logger.exception("[PAUSE] Visualizer park edge failed paused=%s settings_session=%s", paused,
                              settings_session)
@@ -2383,7 +2383,7 @@ class DisplayManager(QObject):
                     exc_info=True,
                 )
             else:
-                self.visualizer_admission.host.release_routes(display)
+                self.visualizer_admission.binding.release_routes(display)
                 if display in self.displays:
                     self.displays.remove(display)
                 if self._quick_visualizer_unit is not None:         # on another display, which goes on
@@ -2864,7 +2864,7 @@ class DisplayManager(QObject):
                 # generation we are tearing down. ``close_runtime`` owns silent
                 # transition terminalization and scene retirement.
                 self._begin_quick_unit_retirement(unit)
-                self.visualizer_admission.host.release_routes(unit)
+                self.visualizer_admission.binding.release_routes(unit)
             except Exception as exc:
                 failed_units.append(unit)
                 cleanup_errors.append(

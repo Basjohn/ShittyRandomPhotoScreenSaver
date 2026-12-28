@@ -77,7 +77,7 @@ class VisualizerAdmission:
             if chosen is None:
                 self.note("rejected", refusal)
                 return False
-            placed = self.host.construct(chosen) if renewed else self.construct_on(chosen)
+            placed = self.binding.construct(chosen) if renewed else self.construct_on(chosen)
             if placed:
                 self.note("admitted")
             return placed
@@ -108,7 +108,7 @@ class VisualizerAdmission:
     def construct_on(self, unit: QuickDisplayUnit) -> bool:
         """Build, bind and start it on ``unit``, and ask once for the view the user left it in, before the displays are
         revealed."""
-        built = self.host.construct(unit)
+        built = self.binding.construct(unit)
         if built:
             self._live()._expanded_display_ready()
         return built
@@ -147,7 +147,7 @@ class VisualizerAdmission:
         manager = self._live()
         if manager._retired:
             return False
-        left = self.host.retire()
+        left = self.binding.retire()
         return left is None or bool(left) and manager._quick_visualizer_owner is None
 
     def move_to(self, unit: QuickDisplayUnit) -> bool:
@@ -158,7 +158,7 @@ class VisualizerAdmission:
         own = coordinator is not None and coordinator.transfer_in_flight
         if takeover_blocks_layout(manager) and not own:
             raise RuntimeError("visualizer display transfer refused while the view is display-wide")
-        moved = self.host.transfer(unit)
+        moved = self.binding.transfer(unit)
         if moved and coordinator is not None:
             if not own:
                 coordinator.display_transferred()
@@ -167,7 +167,7 @@ class VisualizerAdmission:
 
     # What its binding asks and tells ----------------------------------------------------------------------------------
     @cached_property
-    def host(self) -> VisualizerHostBinding:
+    def binding(self) -> VisualizerHostBinding:
         from engine.visualizer_change import presentation_values
         from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding, VisualizerHostServices
 

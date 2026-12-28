@@ -38,7 +38,7 @@ _MODE = f"{_SECTION}.mode"
 
 def _failure_wiring(manager):
     """The owner's ``transition_failure_callback`` exactly as a fresh start wires it (the host binding's service)."""
-    return manager.visualizer_admission.host._services.transition_failure
+    return manager.visualizer_admission.binding._services.transition_failure
 
 
 class _Owner:
@@ -220,7 +220,7 @@ def _fresh_start(manager, monkeypatch) -> dict:
         manager._widgets_config_snapshot = manager.settings_manager.get_widgets_map()
         try:
             with pytest.raises(_ConstructProbe):
-                manager.visualizer_admission.host.construct(manager.displays[0])
+                manager.visualizer_admission.binding.construct(manager.displays[0])
         finally:
             manager._quick_visualizer_owner, manager._widgets_config_snapshot = admitted, snapshot
     return seen

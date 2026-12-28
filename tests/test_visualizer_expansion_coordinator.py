@@ -847,7 +847,7 @@ def test_only_the_takeovers_own_transfer_passes_the_layout_wait():
     coordinator = SimpleNamespace(blocks_ordinary_layout=True, transfer_in_flight=False,
                                   display_transferred=lambda: reported.append(1))
     manager = bare_display_manager(_expanded_display_coordinator=coordinator, _publish_expanded_overlays=lambda: None)
-    manager.visualizer_admission.host = SimpleNamespace(transfer=lambda target: moved.append(target) or True)
+    manager.visualizer_admission.binding = SimpleNamespace(transfer=lambda target: moved.append(target) or True)
     seam = manager.visualizer_admission.move_to
     with pytest.raises(RuntimeError):
         seam("target")

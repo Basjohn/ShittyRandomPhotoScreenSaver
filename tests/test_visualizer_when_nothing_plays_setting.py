@@ -186,7 +186,7 @@ def test_the_owner_a_settings_close_renews_is_told_before_it_follows_playback(vr
 
     m, told = vrig, []
     stand_in = owner_module.QuickDisplayVisualizerOwner
-    binding = m.manager.visualizer_admission.host
+    binding = m.manager.visualizer_admission.binding
     m.monkeypatch.setattr(binding, "_services", replace(binding._services, playback_lease=lambda: object()))
     m.monkeypatch.setattr(stand_in, "pause_when_nothing_plays",
                           lambda self, on: told.append((self, "pause" if on else "idle")), raising=False)

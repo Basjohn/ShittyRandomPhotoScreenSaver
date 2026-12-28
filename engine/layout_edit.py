@@ -258,7 +258,7 @@ class LayoutEdit:
                 unit.presenter.set_authored_layout_enabled(True, reflow=unit is not visualizer_unit)
         if owner is None or visualizer_unit is None or visualizer_unit.is_retired:
             return
-        if not manager.visualizer_admission.host.install_authored_layout(
+        if not manager.visualizer_admission.binding.install_authored_layout(
                 visualizer_unit, owner, install_observer=True):
             visualizer_unit.presenter.set_authored_layout_enabled(True, reflow=True)    # no relation to it applies here
 

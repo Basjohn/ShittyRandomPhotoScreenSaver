@@ -149,7 +149,7 @@ def _fresh_start_refuses(m) -> bool:
         m.manager._quick_visualizer_owner = None
         m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
         try:
-            return m.manager.visualizer_admission.host.construct(_expected_unit(m)) is False
+            return m.manager.visualizer_admission.binding.construct(_expected_unit(m)) is False
         except _Built:
             return False
         finally:
