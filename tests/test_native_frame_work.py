@@ -23,7 +23,7 @@ _QRHI = ("beginPass", "endPass", "beginComputePass", "endComputePass", "draw", "
 _BARE = re.compile(rf"(?:->|\.)(?:{'|'.join(_QRHI)})\s*\("
                    r"|\bvkCmd(?:Draw|Dispatch|PipelineBarrier|Blit|Copy|Clear|Resolve|Fill|Update|BeginRender)\w*\s*\(")
 #: A mesh stage's draw is no command of QRhi's: its own pass's ``draw`` counts it beside Vulkan's command.
-_THE_MESH_PASS = ("mode_content.cpp", "p.mesh->draw(")
+_THE_MESH_PASS = ("mode_content.cpp", "form->draw(rhi, cb, ")
 
 
 def _code(text: str) -> str:

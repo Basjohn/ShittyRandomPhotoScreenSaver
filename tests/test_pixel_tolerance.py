@@ -66,12 +66,12 @@ def _tolerances() -> dict:
     trc = _harness("transition_route_check")
     mbc = _harness("mesh_buffer_check")
     stc = _harness("scene_target_check")
-    return {"composite": parity.composite_tolerance(), "fragment_a": trc.FRAGMENT_PASS_RULE_A,
+    return {"composite": parity.composite_tolerance(), "beam_b": trc.BEAM_RULE_B,
             "fragment_b": trc.FRAGMENT_PASS_RULE_B, "seven_b": trc.SEVEN_RULE_B, "geometry": mbc.GEOMETRY_TOLERANCE,
-            "scene_a": stc.SCENE_RULE_A, "scene_b": stc.SCENE_RULE_B}
+            "scene_b": stc.SCENE_RULE_B}
 
 
-@pytest.mark.parametrize("name", ("composite", "fragment_a", "fragment_b", "seven_b", "geometry", "scene_a", "scene_b"))
+@pytest.mark.parametrize("name", ("composite", "beam_b", "fragment_b", "seven_b", "geometry", "scene_b"))
 def test_the_audit_regressions_fail_every_harness_tolerance(name):
     from tools import pixel_tolerance as pt
 
@@ -237,10 +237,10 @@ def test_a_statistical_bound_judges_shares_and_still_counts_the_classes():
         assert not pt.judge(candidate, reference, other)["pass"], name
 
 
-def test_the_fragment_pass_flip_is_one_isolated_pixel_on_an_edge():
+def test_the_admitted_flip_is_one_isolated_pixel_on_an_edge():
     from tools import pixel_tolerance as pt
 
-    tolerance = _tolerances()["fragment_a"]
+    tolerance = _tolerances()["beam_b"]
     reference = _card()[..., :3]
     flip = reference.copy()
     flip[39, 60] = (230, 235, 253)                              # on the bar's edge
@@ -253,7 +253,7 @@ def test_the_fragment_pass_flip_is_one_isolated_pixel_on_an_edge():
     two[39, 90] = (230, 235, 253)
     assert not pt.judge(two, reference, tolerance)["pass"]
     for name, other in _tolerances().items():
-        if name != "fragment_a":
+        if name != "beam_b":
             assert not pt.judge(flip, reference, other)["pass"], name
 
 
@@ -346,25 +346,23 @@ def test_the_scene_target_rules_judge_through_the_shared_tolerance(tmp_path):
 
     colour = np.full((40, 60, 4), 0.5, np.float16)
     reference = {"dpr1": {"ambient.coverage": entry(_card(40, 60), "rgba8"), "scene.colour": entry(colour, "rgba16f")}}
-    stc._save(tmp_path, "parity_reference", reference)
+    stc._save(tmp_path, "parity_opengl", reference)
 
-    def verdicts(coverage, scene):
+    def verdict(coverage, scene):
         frames = {"dpr1": {"ambient.coverage": entry(coverage, "rgba8"), "scene.colour": entry(scene, "rgba16f")}}
-        stc._save(tmp_path, "parity_opengl", frames)
         stc._save(tmp_path, "parity_vulkan", frames)
-        result = stc.cross_compare(tmp_path)
-        return result["rule_a"]["pass"], result["rule_b"]["pass"]
+        return stc.cross_compare(tmp_path)["rule_b"]["pass"]
 
-    assert verdicts(_card(40, 60), colour) == (True, True)
+    assert verdict(_card(40, 60), colour)
     # A float texel within one float16 ulp: the format's own rounding.
     ulp = colour.copy()
     ulp[3, 3, 0] = np.nextafter(np.float16(0.5), np.float16(1.0))
-    assert verdicts(_card(40, 60), ulp) == (True, True)
+    assert verdict(_card(40, 60), ulp)
     # Controls: an opaque RGBA8 texture shifted by one level, or 8 texels at 207 levels.
-    assert verdicts(_shift(_card(40, 60)), colour)[0] is False
+    assert not verdict(_shift(_card(40, 60)), colour)
     wild = _card(40, 60)
     wild[5:13, 50, :3] = 219
-    assert verdicts(wild, colour)[0] is False
+    assert not verdict(wild, colour)
 
 
 def test_the_transition_routes_rule_b_judges_through_the_shared_tolerance(tmp_path):

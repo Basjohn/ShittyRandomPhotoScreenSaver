@@ -757,8 +757,8 @@ Vec3 = tuple[float, float, float]
 
 # ---- std140 uniform blocks (pure layout) ----
 
-# The uniform-buffer binding every compute program declares its dispatch block at (``tools.gl_reference.compute``
-# binds it; see ``COMPUTE_BLOCK_BINDING`` there for why this number).
+# The uniform-buffer binding every compute program declares its dispatch block at: clear of every binding
+# the compute programs use for samplers, images and storage, and of the draws' scene block (15).
 SCENE3D_COMPUTE_BLOCK_BINDING = 16
 # The uniform-buffer binding reserved in every shader for the conventions block (``SrpssConventions``,
 # ``rendering.gl_programs.conventions``, N0.3 rule 3): written once per context when the first program that declares
@@ -766,13 +766,12 @@ SCENE3D_COMPUTE_BLOCK_BINDING = 16
 # uses (the draws' scene block 15, the dispatch block 16) and of the ones Qt Quick's own shaders use (the low ones).
 SCENE3D_CONVENTIONS_BLOCK_BINDING = 17
 # The uniform-buffer binding a draw program declares its pass block at (N1.6: a program's loose uniforms gathered into
-# one std140 block, ``PassBlocks`` in ``tools.gl_reference.uniforms``). Each pass binds its own copy for its draws
+# one std140 block). Each pass binds its own copy for its draws
 # and leaves the point unbound, so nothing inherits it; clear of the scene block (15), the dispatch block (16) and the
 # conventions block (17). A program's samplers take the low bindings (their texture units), so on Vulkan, where
 # samplers and blocks share one binding namespace per program, nothing collides.
 SCENE3D_PASS_BLOCK_BINDING = 18
-# A renderer's per-frame draw blocks (``tools.gl_reference.uniforms.UniformBlock``): their sources state it, and
-# ``attach`` points a program's block at it too.
+# A renderer's per-frame draw blocks: their sources state it.
 SCENE3D_FRAME_BLOCK_BINDING = 15
 
 # type -> (base alignment, size, struct format), per the std140 rules for these types.

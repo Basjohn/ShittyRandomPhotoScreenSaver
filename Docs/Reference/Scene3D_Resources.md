@@ -8,9 +8,9 @@ design](../Future_Work/Native_Core_P2_Engine_Design.md)); shader texts are GLSL 
 fallback. `rendering/quick/scene3d/` holds what the core's passes are made of: shader texts, block layouts, sizes and
 values.
 
-**Sections marked "reference stage" describe `tools/gl_reference/`**, the Python OpenGL owners two labs, the core's
-checks and tests draw with; no product module may import them (`tests/test_product_imports_no_pyopengl.py`). Their
-geometry, limits and rejected approaches bind the native owner too, which `Primitives.md` names.
+**Sections marked "reference stage" describe the old Python drawing stage**, which is gone since 28 Dec, its tests with
+it; a file called "former" was one of its own. Their geometry, limits and rejected approaches bind the native owner too,
+which `Primitives.md` names.
 
 Visualizer content quarter-turns use the shared scene-frame orientation and the target's final composite. The logical
 camera viewport swaps axes for odd turns at unchanged pixel scale; integer texels map back into the fixed physical stage
@@ -184,7 +184,7 @@ drawing into: that stalls the GPU ~0.55 ms at 2560x1440 whatever the region's si
 
 ## Fog volume and detail march (S3D-7; reference stage)
 
-- **`tools/gl_reference/fog_volume.py:FogVolume`:** one camera's coarse froxel grid.
+- **`former fog_volume.py:FogVolume`:** one camera's coarse froxel grid.
   - x and y follow the viewport; z is exponential in view depth. One view matrix and lens serve both projections.
   - A consumer's `fogMedium(world, radiance, extinction, steady)` compute source (`gl_programs/fog_volume.py`) is
     evaluated per cell.
@@ -201,9 +201,6 @@ drawing into: that stalls the GPU ~0.55 ms at 2560x1440 whatever the region's si
   - Two RGBA16F 3D textures per volume (medium, integral) and an R16F steady share, plus one 2D target and the noise
     per march. All allocate at first use, are reused at a size, and are released in the owning context.
   - A mirrored reflection camera uses its own instances.
-- **Proof:** `tests/test_scene3d_fog_volume.py` proves exact slab transmittance and in-scatter in both projections,
-  world anchoring (a moved clear sphere; a moved eye), the steady share surviving full erosion with erodible coverage
-  as the control, and lazy allocation, bounds, foreign-context rejection and release.
 - **Cost:** the coarse update is cheap (0.03-0.15 ms on an RTX 4090 at 820x718); the detail march is not (0.4-1.2 ms,
   its mirrored one 0.2-0.7 ms) and is too costly for a full screen until it takes a precomputed clear-air direction in
   place of six gradient fetches a step, fewer steps and a lower scale.
@@ -221,7 +218,7 @@ drawing into: that stalls the GPU ~0.55 ms at 2560x1440 whatever the region's si
 
 ## Planar reflections and rough receivers (S3D-5; reference stage)
 
-`tools/gl_reference/reflection.py:PlanarReflection` owns one mipmapped RGBA16F target and depth renderbuffer, allocated
+`former reflection.py:PlanarReflection` owns one mipmapped RGBA16F target and depth renderbuffer, allocated
 lazily at the requested size. `gl_programs/reflection.py:mirror_view` mirrors the physical camera in a horizontal plane.
 The caller draws the same scene snapshot, excludes the receiver, disables winding culling and admits only geometry above
 the plane: this primitive does not yet clip crossing geometry. `end()` builds mips.
@@ -233,8 +230,7 @@ a coarse probe of the target's alpha and widens the footprint with it. Emitters 
 height into alpha and blending alpha ONE, ONE in the reflection pass. The ribbon light and spark passes do; scene
 targets keep alpha with ZERO, ONE. This is a bounded directional filter, not a full microfacet ray-traced reflection.
 
-`tests/test_scene3d_reflection.py` proves mirrored object registration in both projections with camera translation,
-foreign-context rejection and lazy reuse/retirement; `test_ribbon_material.py` proves the light pass's height alpha.
+`test_ribbon_material.py` proves the light pass's height alpha.
 Not built: the receiver's inclusion of transparent bodies and volumes, clipping and the resize and failure paths.
 
 What makes a wet floor read (Waveform's floor):
@@ -365,19 +361,17 @@ collisions). The mirror test proves every unit-circle corner grazes the silhouet
 
 ## Scene probe (reference stage)
 
-`tools/gl_reference/probe.py`: `SceneProbe(label, size)` owns one RGBA16F cube with a full mip chain, a depth
+`former probe.py`: `SceneProbe(label, size)` owns one RGBA16F cube with a full mip chain, a depth
 renderbuffer and a framebuffer. `capture(draw)` renders the six faces (GL's cube convention; each face's 3x3
 world-to-view rotation and a 90-degree projection are handed to the callback), then pre-filters every mip level from the
 one above over a Gaussian cone (32 taps, sampled across face edges, about two texels of that level wide), so blurred
 lookups are a smooth, rotation-invariant filter (GL's per-face mipmaps read as blocks). Nothing is allocated after the
 first capture. GLSL `sceneProbe(probe, direction, blur, levels)`. It is how glass, water and bubbles show the scene they
-sit in (the light, beams, lit particulate) instead of painted highlights. `test_scene3d_probe.py`: face rotations follow
-the cube convention, every direction reads back what the scene put there (with a mirrored-face negative control), blur
-is the same filter across faces and full blur is the hemisphere.
+sit in (the light, beams, lit particulate) instead of painted highlights.
 
 ## Defocus layer and HDR scenes (reference stage)
 
-`tools/gl_reference/defocus.py`: `DefocusLayer` is depth of field for objects near the lens. The near objects are drawn
+`former defocus.py`: `DefocusLayer` is depth of field for objects near the lens. The near objects are drawn
 sharp into an RGBA16F premultiplied colour and an alpha-weighted circle of confusion (`SCENE_DEFOCUS_GLSL`
 `sceneDefocusWrite(premultiplied, alpha, cocPixels)`; colour masks are per draw buffer index, so an inherited mask once
 dropped every circle); `composite(max_radius)` spreads every pixel evenly over its own circle (64 golden-angle taps,
@@ -393,15 +387,10 @@ The full-resolution gather must cover at least the wide gather's actual mip-texe
 an intermediate circle can be too small for that mip while receiving neither fine-gather nor
 resolved-highlight coverage. The split remains smooth, with fixed tap counts and the caller's budget.
 
-`test_scene3d_defocus.py`: a bright point becomes an even filled disc of its circle holding its light, a sharp pixel
-stays exactly in place; a highlight under a wide circle is one even round disc (and the gather alone, the case it
-guards, is measurably lumpier).
-
 `SceneTarget.scope(..., hdr=exposure)` (overlay with bloom only): colour, background capture and resolve are
 half-float, so light brighter than white survives for every pass that reads the scene (refraction, reflection,
 bloom), and the overlay composite tone maps it once (ACES fit) at that exposure to an ordinary display. This is HDR
-rendering, not an HDR display. Without `hdr` everything is as before. `test_scene3d_target.py` proves light past
-white in the background capture and a smooth monotonic tone curve, single- and multisampled.
+rendering, not an HDR display. Without `hdr` everything is as before.
 
 ## Shared optics and underwater light
 
@@ -451,38 +440,14 @@ summed blending. Off, the program declares no such pass: no target, texture or b
 
 ## Change boundaries and regression routes
 
-The `test_scene3d_*` files hold the reference stage and the shader texts, `native/core/python/*_check.py` the core.
+The `test_scene3d_*` files hold the shader texts and the layouts, `native/core/python/*_check.py` the core, and
+`tools/visualizer_replay/pixel_keys.py` the pictures.
 
-- `test_scene3d_resources.py`: real static mesh pixels, untouched generic bindings, partial-upload retirement and
-  rebuild.
-- `test_scene3d_dsa_targets.py`: immutable scene and post storage, and injected partial-allocation failures that leave
-  no owned names behind.
-- `test_scene3d_stream.py`: driver-reported std430 offsets and strides equal the layout; every reused slot waited on its
-  fence; fixed loud capacity; release returns to zero and rebuilds.
-- `test_scene3d_uniforms.py`: std140 layout and values.
+- `test_scene3d_uniforms.py`: std140 and std430 offsets, strides and bytes.
 - `test_transition_warmup.py`: the idle preparation of the next run.
 - `test_scene3d_population.py`: live ids, slots, states and the indirect count equal a CPU reference exactly from 1 to
   300,000 members, survivors keep their order when membership changes: the transitions' own three texts and values on
   the tests' small compute rig (`tests/_gl_compute_rig.py`).
-- `test_scene3d_compute.py`: the compute tile max equals the column-then-row reference exactly on random, tied,
-  single-texel and still fields with partial edge tiles (a non-strict tie rule fails it); the dispatch is followed by a
-  texture-fetch barrier before the gather; fixed loud tile capacity; release returns to zero and rebuilds; failed
-  compute compiles/links leave no shader or program.
-- `test_scene3d_target.py` (G1, shafts): a depth-texture target draws the same pixels as the renderbuffer one; its
-  mid-scope background holds the colour and nearest depth at 1 and 4 samples and drawing resumes exactly where it was;
-  targets that ask for neither allocate no depth texture or background; the shafts composite is one transform of the
-  overlay composite and its programs warm with the target.
-- `test_scene3d_target.py` (G3A): overlapping translucent layers give the same pixels in either draw order at 1 and
-  4 samples (ordinary alpha blending of the same layers, the negative control, differs by over 40 levels), the nearer
-  layer outweighs the farther, an opaque wall hides the layer behind it, blend/depth state comes back, and nothing is
-  allocated without `oit`.
-- `test_scene3d_target.py` (G3A near plane): eight bright (HDR) translucent layers at the eye stay finite, keep light
-  past white and give the same picture in either order (it failed before the weight cap).
-- `test_scene3d_target.py` (G1 scale): one logical card on a 100% then a 200% display reallocates to its device pixels
-  and matches a direct draw at 1 and 4 samples with depth texture and OIT on; so does a 3x2 px card.
-- `test_scene3d_target.py` (G1 lifetime): with depth texture, background, OIT and HDR all on, every attachment
-  reallocates when the rect outgrows its bucket and no GL object survives `release` (negative control: skipping one
-  OIT texture's delete fails it).
 - `test_qtquick_extruded_spectrum.py`: translucent bars draw in a painter's order for any view, projection and heights
   equal their mirrors on the GPU, and the owner keeps a wallpaper only while its mode reflects.
 

@@ -131,9 +131,9 @@ def test_actual_strand_shader_holds_birth_look_before_its_authored_gentle_eol(qt
     from OpenGL import GL as gl
     from tools.gl_reference.offscreen_target import OffscreenRenderTarget
     from core.ribbon_style import RibbonStrays, RibbonMaterial
-    from tools.gl_reference.ribbon import RibbonPrimitive
+    from tests._gl_draw_rig import DrawRig
     from tests.test_ribbon_gpu import parallel_mvp
-    target=OffscreenRenderTarget(240,160);primitive=RibbonPrimitive();p=packet()
+    target=OffscreenRenderTarget(240,160);rig=DrawRig();p=packet()
     births=np.zeros((1,256,COHORT_ROWS,4),np.float32);births[:,:,0,0]=1.;births[:,:,0,2]=2.
     births[:,:,1]=[4.,1.,2.,4.];births[:,:,2]=[5.,.3,.2,1.];births[:,:,3]=[30.,12.,1.,0.]
     view=tuple(np.identity(4).flatten(order='F'));mvp=parallel_mvp((6.,4.),.1,100.)
@@ -144,7 +144,7 @@ def test_actual_strand_shader_holds_birth_look_before_its_authored_gentle_eol(qt
         with target.current():
             for now,chance in ((1.,0.),(1.,1.),(.001,1.),(10.,1.),(1000.,1.)):
                 target.bind(clear=(0.,0.,0.,0.));gl.glDisable(gl.GL_DEPTH_TEST)
-                primitive.draw(p,tuple(mvp.flatten(order='F')),shading='strays',view=view,now=now,
+                rig.ribbon(p,tuple(mvp.flatten(order='F')),shading='strays',view=view,now=now,
                     sweep_axis=(1.,0.,0.),material=RibbonMaterial(cross_curve=.3),
                     strays=RibbonStrays(per_knot=8,length=32. if chance else 4.,reach=4. if chance else 1.,
                         chance=chance,width=.1 if chance else 2.,light=0. if chance else 4.,peel_time=4. if chance else .3),
@@ -155,28 +155,25 @@ def test_actual_strand_shader_holds_birth_look_before_its_authored_gentle_eol(qt
             assert images[2].sum()<images[0].sum()*.1
             assert images[3].sum()>=images[0].sum()*.9
             assert images[4].max()==0
-            assert primitive.strand_stream.has_resources
-            primitive.release_strands()
-            assert primitive.strand_stream is None and primitive.strand_resources is None
     finally:
-        with target.current():primitive.release()
+        with target.current():rig.release()
         target.close()
 
 
 @pytest.mark.qt
 def test_production_tip_fade_is_broad_slow_and_reaches_roots_last(qt_app):
     from tools.gl_reference.offscreen_target import OffscreenRenderTarget
-    from tools.gl_reference.resources import MeshResources
+    from tests._gl_draw_rig import DrawRig
     from rendering.gl_programs.fog_volume import FOG_FULLSCREEN_VERTEX
     from rendering.gl_programs.ribbon import STRAND_LIFE_GLSL
     from OpenGL import GL as gl
-    target=OffscreenRenderTarget(100,8);resources=MeshResources('tip fade proof')
+    target=OffscreenRenderTarget(100,8);rig=DrawRig()
     try:
         shader='#version 460 core\nlayout(location=0) in vec2 vNdc;out vec4 FragColor;uniform float uAge;\n'+STRAND_LIFE_GLSL+'''
 void main(){float front=strandRemaining(uAge,vec4(5,4.4,1,0));
 float fade=strandLifeCoverage(front,vNdc.x*0.5+0.5);FragColor=vec4(fade);}
 '''
-        program=resources.program('fade',FOG_FULLSCREEN_VERTEX,shader);vao,_=resources.mesh('quad',bytes(36),(3,))
+        program=rig.program('fade',FOG_FULLSCREEN_VERTEX,shader);vao,_=rig.mesh('quad',bytes(36),(3,))
         images=[]
         for age in (.2,.6+4.4/3,.6+4.4/3+1/60,.6+8.8/3,5.):
             target.bind();gl.glDisable(gl.GL_DEPTH_TEST);gl.glDisable(gl.GL_BLEND)
@@ -186,7 +183,7 @@ float fade=strandLifeCoverage(front,vNdc.x*0.5+0.5);FragColor=vec4(fade);}
         assert images[0].min()==255 and images[1][10]>images[1][90]+40 and 40<images[1][90]<160
         assert np.abs(images[2]-images[1]).max()<=4.
         assert 10<images[3][10]<200 and images[3][90]<15 and images[4].max()==0
-    finally:resources.release_resources();target.close()
+    finally:rig.release();target.close()
 
 
 @pytest.mark.qt
@@ -196,9 +193,9 @@ def test_repeat_pulse_temporarily_extends_actual_strands_and_adds_glow(qt_app):
     from OpenGL import GL as gl
     from tools.gl_reference.offscreen_target import OffscreenRenderTarget
     from core.ribbon_style import RibbonStrays, RibbonMaterial
-    from tools.gl_reference.ribbon import RibbonPrimitive
+    from tests._gl_draw_rig import DrawRig
     from tests.test_ribbon_gpu import parallel_mvp
-    p=packet();target=OffscreenRenderTarget(360,200);primitive=RibbonPrimitive()
+    p=packet();target=OffscreenRenderTarget(360,200);rig=DrawRig()
     births=np.zeros((1,256,COHORT_ROWS,4),np.float32)
     births[0,100,0]=[1.,0.,1.,0.]
     births[0,100,1]=[8.,1.,2.,4.];births[0,100,2]=[5.,.3,.2,1.];births[0,100,3]=[30.,12.,1.,0.]
@@ -214,7 +211,7 @@ def test_repeat_pulse_temporarily_extends_actual_strands_and_adds_glow(qt_app):
                     (1.15,.2,2.,1.,0.),(1.15,.2,2.,1.15,previous)):
                 births[0,100,0,2:]=[pulse_time,seed]
                 target.bind(clear=(0.,0.,0.,0.));gl.glDisable(gl.GL_DEPTH_TEST)
-                primitive.draw(p,tuple(matrix.flatten(order='F')),shading='strays',view=view,now=now,
+                rig.ribbon(p,tuple(matrix.flatten(order='F')),shading='strays',view=view,now=now,
                     sweep_axis=(1.,0.,0.),material=RibbonMaterial(cross_curve=.3),
                     strays=RibbonStrays(per_knot=8,length=8.,reach=1.,width=2.,light=4.,peel_time=.3,
                         pulse_growth=growth,pulse_glow=glow),strand_births=births.tobytes(),strand_origin=0.)
@@ -225,5 +222,5 @@ def test_repeat_pulse_temporarily_extends_actual_strands_and_adds_glow(qt_app):
             assert np.abs(images[3]-images[4]).sum()<.1*np.abs(images[2]-images[0]).sum()
             assert np.max(np.abs(images[5]-images[6]))<=1  # Retrigger keeps the in-flight envelope.
     finally:
-        with target.current():primitive.release()
+        with target.current():rig.release()
         target.close()

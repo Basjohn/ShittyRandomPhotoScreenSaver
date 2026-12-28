@@ -58,7 +58,7 @@ Stages (N3.4, decision D17; ``native/core/src/post_stages.h``), each data in the
 depth-aware order-independent transparency (:class:`TransparencyTarget`, its passes with their sorted packs, and a
 :class:`TransparencyResolve`), bloom (:class:`BloomStep`), the composite onto the card with the HDR tone map
 (:class:`CompositeStep`) and the defocus layer (a ``mips`` :class:`ModeTarget` and a :class:`DefocusStep`). The core's
-shaders draw them (the Python oracles: ``tools/gl_reference/target.py``, ``post.py``, ``defocus.py``); their
+shaders draw them; their
 strengths, exposure, radius and level are block members the settings or the record fill.
 """
 from __future__ import annotations

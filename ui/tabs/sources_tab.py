@@ -290,6 +290,7 @@ class SourcesTab(QWidget):
         self.rss_input = QLineEdit()
         self.rss_input.setObjectName("rssFeedInput")
         self.rss_input.setPlaceholderText("Feed or image-listing URL…")
+        self.rss_input.setAccessibleName("Feed or Image-Listing Address")
         self.rss_input.setToolTip(custom_feed_hint)
         shared_styles.bind_shared_styles(
             self.rss_input, "RSS_INPUT_STYLE", base_style=""

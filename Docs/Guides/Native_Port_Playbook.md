@@ -98,9 +98,9 @@ extremes, one from the last 15 s of each take, each starting early enough to fil
 ### 2.2 A transition port
 
 Fidelity and performance, no takes and no response tools. `native/core/python/transition_route_check.py` draws the whole
-duration over several pairs of pictures. Its older rule judges against stored Python frames (`transition_references.py`,
-which refuses a missing or changed one); they cannot be drawn again. Its tolerances have names, each with its reason and
-measured worst (`N52C_*`, `N52D_EDGE_FLIPS_*`, `JIGSAW_RULE_A`, `BLINDS_FLAT_RULE_A`, `BEAM_RULE_B`): they admit the
+duration and judges Vulkan against the core's OpenGL picture; what a transition looks like is held by its keys
+(`tools/visualizer_replay/transition_keys.py`: a new transition or style adds its row and takes its key). Its tolerances
+have names, each with its reason and measured worst (`N52C_*`, `N52D_EDGE_FLIPS_B`, `BEAM_RULE_B`): they admit the
 flips two rasterisers make on moving edges, never a shifted piece, a patch, a colour shift or a streak across the
 motion.
 
@@ -184,7 +184,7 @@ motion.
   colour prime takes every layer.
 - Proof: standard; `scene_target_check.py` (analytic nearest depth within 8.7e-8 against the sample-0 control, the
   clamp, the drag across bucket edges against the no-hysteresis control, `--rounds prime_control` on Vulkan alone,
-  `python_cost` and `cost_parts` at 4K; multisampled output judged repeat-relative, D14 point 8).
+  `cost_parts` at 4K; multisampled output judged repeat-relative, D14 point 8).
 - Native OpenGL's odd-width `r16f` harness readback temporarily sets tight pixel packing while Qt executes
   the reads and restores the context's previous alignment. `scene_target_check.py --rounds r16f_readback`
   checks every pixel on odd and aligned widths.
@@ -406,8 +406,8 @@ motion.
 - Contract: the pyramid is built from the core's background layer texture only when changed and only while demand is
   above zero, within 0.3 ms at 2560 x 1440 and 0.6 ms at 4K; the photo upload is an async job (D7; D13 point 4; D9).
 - Traps: the protected clip and background commits are never retuned.
-- Proof: standard; `backdrop_pyramid_check.py` and `background_layer_check.py` (pyramid levels against stored
-  references, one build per photo or dimming change, demand 0 builds nothing).
+- Proof: standard; `backdrop_pyramid_check.py` and `background_layer_check.py` (one build per photo or dimming
+  change, demand 0 builds nothing); the levels' pictures: `tools/visualizer_replay/backdrop_keys.py`.
 
 <a id="pb-e1"></a>
 ### E1 and E27 The item quad, the composite and the program cache (D5.2; catalogue: [E1](../Reference/Primitives.md#e1), [E27](../Reference/Primitives.md#e27))

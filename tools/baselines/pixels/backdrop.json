@@ -1,0 +1,69 @@
+{
+ "size": [
+  1280,
+  720
+ ],
+ "card": {
+  "device_name": "NVIDIA GeForce RTX 4090",
+  "driver_version": 2559967232
+ },
+ "packs": "d33a950748ab1b91",
+ "entries": {
+  "eighth": {
+   "taken": "2026-12-28",
+   "why": "the first keys: the pictures of 28 Dec, when both APIs still agreed",
+   "pictures": [
+    "428389d2cf14751390b98e5a4a367666aab1fc4fe6935faa4b14c3cd011095e7f538cf3ba97e5d58be0bafccfe6d9b04b5df80f2da6da236cbba315e5ebcf2557659972a90e5e0d4753615a619c130f675de7af2809affc9cd8064cf00346d9a2fd85f2bf79f460f62bc30b14d20141ceae1b30f0a92bc7f2d43ce5401c891a1"
+   ]
+  },
+  "half": {
+   "taken": "2026-12-28",
+   "why": "the first keys: the pictures of 28 Dec, when both APIs still agreed",
+   "pictures": [
+    "a6159a7d7f00811e8390163ef2f6e54b2468dc457d48d3777b01a1c7fc2f21d7b5163408d33b9e3c88e0c60ef30192cbb96a45ab2a84aaab6af8d770e376c151e6e0e6b50902b94547255b6c65fc50a4e3aeb1f86876998ffb1509b0d98f14280460350eabbf2fb2f143547e780cf121cd3620d2e0d84d28694e954785db5ad7"
+   ]
+  },
+  "heavy": {
+   "taken": "2026-12-28",
+   "why": "the first keys: the pictures of 28 Dec, when both APIs still agreed",
+   "pictures": [
+    "cb393d612ab893c58189963ce59fd12a86d2410f29a650c27be367979212ed2fef8a91edf646997e8824de38bddf2a2bc016a0e86fb39af43b73ffe28bc44f868556d47200400140939de028750ad1d04491cde629bfe23ffee5130e3e302b8107be98be6581b20f29ecad5d1f3fa651985236fbcd4a92a1bd5cab18ac8c3ff7"
+   ]
+  },
+  "light": {
+   "taken": "2026-12-28",
+   "why": "the first keys: the pictures of 28 Dec, when both APIs still agreed",
+   "pictures": [
+    "eb0783f8a2c904c2909da9f4dd92abf9caed3577de1ced3f43eb7e19106a53d3922f19050ef5d986371d8c82d168c2b371b5de01dd72de4da7d2543f5b95be8dcdea0df3fed0b29d113c97ae2aa1d7a6535cfeb6fa9b574c1334743b5ff61485c0eca23b5ab8187ea034db9acc3b7c4b71b9cd0b09efa9ba0fd2dc2746014f6d"
+   ]
+  },
+  "quarter": {
+   "taken": "2026-12-28",
+   "why": "the first keys: the pictures of 28 Dec, when both APIs still agreed",
+   "pictures": [
+    "48b1b9ca8b816ef2e71dc5c8dfbf1dd94fe7c22032937b692457a4e4d8f5824c0592ba5fdb848db26b791465c3040482fc443ecf7d7cb4d352444fe04676e49fb9d734d114fa5f88ae8d01a0525202814850507322e8383824461fbecd805316a0f7ac71393065f4e6dd74cc514b6ea262260e554cbec3b78c97bf6534871630"
+   ]
+  },
+  "scratch": {
+   "taken": "2026-12-28",
+   "why": "the first keys: the pictures of 28 Dec, when both APIs still agreed",
+   "pictures": [
+    "d4cd6faf9fb01bd24fcdbf1f73a2a5de246f79e4559add1a63a15b00740aad0634311462eb7670f0e98a0663922e76a287492ac7e751d1e0c8ba517f16701adea743cfa27435f5fd7a4dd5c8a823e62a4e30356c6f7a1689a67e38740d19b736e936bfe05542ea92c5972abbbf6059cacf51e665f9da597a4833e6e60c03f9ba"
+   ]
+  },
+  "sixteenth": {
+   "taken": "2026-12-28",
+   "why": "the first keys: the pictures of 28 Dec, when both APIs still agreed",
+   "pictures": [
+    "c78af23f62d2038ba693da346c43bdc8a9594aedd2690d5fa6e63a91076a416ec0ad034ac7914c1431f46317044aa3be04d121cead3878ee9c0f2ba3b31899c177eeaa67a9e98f7266b3eeadca2059ef39085c83a27625b4016381b0b9039af4edf2f70fee4fa23beef2a7909bc98d7619763638ee01afe14a89a7ba48d3cffd"
+   ]
+  },
+  "thirty_second": {
+   "taken": "2026-12-28",
+   "why": "the first keys: the pictures of 28 Dec, when both APIs still agreed",
+   "pictures": [
+    "0db6e509fc92f63b4d9b71a7fd77528dc39325abc8f780d6c2332ba4f088d3b1c11fd95c786eec07642ab3d14dd909e8f829cc7baa78d0f7ec419de555ef32e2aa0c2175edc210d3321b863e9749656d5f060e280aac1138b0b7759b1c4919c2f1116397e0be73d26e2a43505273002f6ac42fc966ead1639b38a673311b6ea1"
+   ]
+  }
+ }
+}

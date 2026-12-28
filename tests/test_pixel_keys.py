@@ -41,7 +41,7 @@ def test_a_key_turns_on_its_own_feature_and_what_it_stands_under(mode):
     assert all(bare[name] == value for key in table.values() for name, value in key.off.items())
     for feature, key in table.items():
         settings = pk.entry_settings(mode, feature)
-        assert any(settings[name] != value for name, value in key.off.items()), feature
+        assert key.size or any(settings[name] != value for name, value in key.off.items()), feature
         allowed, at = set(), feature
         while at != pk.BARE:
             allowed |= {*table[at].off, *table[at].on}

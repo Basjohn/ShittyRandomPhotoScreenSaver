@@ -646,7 +646,7 @@ moved, and the replacement of stored references, belong to `Docs/Guides/Visualiz
   (sitting between states). `range` divides by the median, so lifting the median shrinks it even when the
   absolute swing is unchanged — also compare **absolute p05/median/p95** of radius/nominal.
 - Plot curves before trusting medians: the first EB overlay showed the *input* was pinned, which no
-  simulation metric revealed. Then render native pixels (layer P of `Docs/Guides/Visualizer_Proofs.md`;
+  simulation metric revealed. Then render native pixels (sections 2 and 3 of `Docs/Guides/Visualizer_Proofs.md`;
   `extruded_bubble_forensics` no longer captures pixels) for the same window before and after.
 - Compare against the previous revision from a temporary `git worktree` with the current sidecar tools copied in.
 - Tests should state Parity as a **relative** oracle (mode vs 2D on the same clip and window, e.g.

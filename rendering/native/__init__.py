@@ -6,7 +6,7 @@ side (D5.1). ``load()`` checks the module's Qt version and ABI and fails in one 
 frame-trace records (N2.6). The product's one caller is the backend owner, ``rendering.quick.bootstrap`` (N2.7).
 
 Where a comment here or in the modes says "the Python renderer", it means the former stage in Python and OpenGL from which
-the core's drawing was ported. No product holds it any more; what the checks still read of it is ``tools/gl_reference``. In the
+the core's drawing was ported. It is gone. In the
 transitions it means the ``Quick...Renderer`` class that still owns a run's values, which the core draws.
 """
 from rendering.native.composite import (

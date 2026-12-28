@@ -53,6 +53,7 @@ class File:
     references: list[Path] = field(default_factory=list)  # vectors, he_reference(_v2): the reference's own sound of each part; drawn: how
                                                           # far roundings move the song, and spoiled ones that must be refused
     packet: int = 0   # drawn, he_reference: frames in a packet
+    not_played: str = ""  # drawn: what the core must say of it from the beginning on
     original: np.ndarray | None = None  # HE-AAC: frames by channels, full scale being 1
 
 
@@ -495,6 +496,7 @@ def make_drawn(maker: Maker, program: Path) -> None:
         sounds = [name.split(".")[0] + "_rounded", *about.get("spoiled", [])]
         if maker.only in name:
             maker.files.append(File(name, maker.folder / name, "drawn at random", "drawn", rate=about["rate"], packet=about["packet"],
+                                    not_played=about.get("not_played", ""),
                                     references=[maker.folder / f"{one}.raw" for one in sounds]))
 
 

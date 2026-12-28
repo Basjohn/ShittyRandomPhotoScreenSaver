@@ -69,9 +69,11 @@ def test_failed_retirement_restores_context_and_can_be_retried(qt_app, monkeypat
     second = OffscreenRenderTarget(16, 16)
     try:
         with monkeypatch.context() as patch:
-            def fail_release():
+            from OpenGL import GL as gl
+
+            def fail_delete(*_args):
                 raise RuntimeError("injected retirement failure")
-            patch.setattr(first._mesh, "release_resources", fail_release)
+            patch.setattr(gl, "glDeleteVertexArrays", fail_delete)
             with pytest.raises(RuntimeError, match="injected retirement"):
                 first.close()
         assert not first.closed

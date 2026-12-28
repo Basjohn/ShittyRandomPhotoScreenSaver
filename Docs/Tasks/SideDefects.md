@@ -71,9 +71,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       Python audit](../Audits/Code_Audit_Python_2026-12-24.md), not tried). A playing one follows by itself, an ordinary
       card is placed anew. To see it: full display, music paused, change the display's resolution; the picture must be
       drawn anew at the new size.
-- [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
-  historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
-  owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
 - [~] **Back Alley's cables stood in steps while the view moved: mended 27 Dec, to be seen by the operator, who had
       called the stills jagged.** Each cable is now drawn where it hangs, by its own numbers ([a moving
       view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
@@ -149,14 +146,12 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [~] **Eight product faults the Theme Studio's coverage found are mended, each with its test:** roles a theme
   sets and a surface did not show, and things unreadable in some themes (the list: this file at `491ebdec6`). Close with
   the Studio's acceptance.
-- [ ] **Settings by keyboard and screen reader.** (1) One
-  control in nine has no name a screen reader can say: a box or slider behind a label (Position, Margin, Monitor, a
-  transition's duration) is announced as its kind alone. Cure to look at: the one place that already visits every field
-  of a page with its column (`ui/settings_control_columns.py`) gives a nameless one the words of its row's label. (2)
-  Tab passes the headers of all buckets before it enters the open one, because the headers are built first
-  (`build_bucket_toggle`'s callers); it should go from a header into its own body. (3) The pages' and the sidebar's push
-  buttons have no `:focus` rule either, so Tab is lost to the eye on them: only segmented choices, switches and, since
-  28 Dec, the window's buttons show it. Cure: the window buttons' focus edge for all. Owner: the lead.
+- [ ] <a id="button-focus"></a>**Tab is lost to the eye on the push buttons of Settings:** only segmented choices,
+      switches and the window's buttons show that the keyboard stands on them. Cure: the edge the window's buttons have
+      (`ui/widgets/window_button.py`), for the page's and the sidebar's as well, only where the keyboard brought the
+      focus and never after a click, held against pictures in light, dark and clear themes. Owner: the next UX builder,
+      with Porcelain Cobalt and Ghost above. (Every field says its name and Tab follows the page since 28 Dec:
+      `ui/settings_reading_order.py`.)
 - [ ] **Onboarding media disagree with their generator.** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
@@ -318,8 +313,9 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   host, timer, upscale-step and run-drawable test files on the current module, draw one frame of each mode and look.
 - [ ] `tools/ordinary_widget_resize_capture.py` shows a real window on the main screen and writes "OpenGL" into its
       ledger whatever drew: it takes a hidden host and records the backend in use. Until then only the lead runs it.
-- [ ] `native/core/python/transition_references.py` finds its references only in a scratch folder on D:. They move to
-      the kept evidence, or the tool says plainly how to take them again.
+
+- [ ] **The game's stand-in load has not run since the old OpenGL stage left the tools** (`visualizer_live_check.py
+      --load game60`; its parts import). Owner: the lead, ten minutes at most, on Display 1, while nobody plays.
 
 ## Said once, not enough to start
 

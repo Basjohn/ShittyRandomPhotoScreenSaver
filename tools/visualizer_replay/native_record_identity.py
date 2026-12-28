@@ -1,7 +1,7 @@
 """Layer L of the fast long-clip proof (``Docs/Guides/Visualizer_Proofs.md``, section 1): per input, what
 the native path receives, digested and judged against the stored reactivity baselines. CPU only, nothing is drawn.
 
-    python tools/visualizer_replay/native_record_identity.py --mode bubble --recording <take> --layers L --store compare
+    python tools/visualizer_replay/native_record_identity.py --mode bubble --recording <take> --store compare
         --out .artifacts/evidence/native_core/fast_proof/<YYYYMMDD>_<label>/
     python tools/visualizer_replay/native_record_identity.py --mode bubble --recording <take> --seconds 60
         --out <evidence dir> [--variant a|b] [--deliveries <folder>] [--control ulp@<input> | drop@<input>]
@@ -22,8 +22,8 @@ byte against the stored baselines (``reactivity_store``), stopping at the first 
 stores them (a lead decision, ``--reason``). The per-input comparison against the Python renderer's own draw, and its
 cached reference, went with the Python renderer (the one renderer): the stored baselines are the reference.
 
-Outside L (declared per mode, ``positional``): members that place the draw in its window or target. They are layer P's
-(``--layers P``: the run's delivery stream played by ``native_stream_player.py``).
+Outside L (declared per mode, ``positional``): members that place the draw in its window or target. They show in the
+pixels, which ``pixel_keys.py`` and ``same_pictures.py`` judge.
 
 Standing controls (``--control``, ``tests/test_native_record_identity.py``): ``ulp`` (a record field one f64 ulp up),
 ``drop`` (a frame never reaching the core), ``setting`` (a delivered setting raised by 0.25) and ``block`` (a packed
@@ -69,7 +69,7 @@ class LMode:
     """One native mode's layer L declaration.
 
     ``layouts``: () -> {pass name: its block layout} (where the block control finds a member). ``positional``: members
-    and settings that place the draw in its window or target, with the reason (layer P's; the controls leave them
+    and settings that place the draw in its window or target, with the reason (the pixels'; the controls leave them
     alone). ``ulp_field``: the record field the one-ulp control perturbs (its first element). ``drawn``: (decoded native
     record) -> whether the native program draws any pass this frame (None: whenever shown). ``register``: () -> a
     context manager registering a mode the product's route does not draw yet, for the run only."""
@@ -81,7 +81,7 @@ class LMode:
     register: Callable[[], Any] | None = None
 
 
-_WINDOW = "places the draw in its window or target (layer P's pixels)"
+_WINDOW = "places the draw in its window or target (the pixels)"
 
 
 def _spectrum_layouts() -> dict:
@@ -254,7 +254,7 @@ def _neon_stroke(terrain) -> dict:
 
 
 def neon_coverage_script(clip_frames, mode: str, settings: dict) -> list:
-    """The parity script (``owner_render_parity.parity_script``, unchanged: it is in every P reference's key) with Neon
+    """The parity script (``owner_render_parity.parity_script``, unchanged) with Neon
     Lake's coverage edits (``NEON_COVERAGE_AT``) inserted before the input at each time. The stroke paints the
     terrain the run's own activation resolves (the rig's Settings section with ``settings`` laid over it)."""
     from tools.visualizer_replay import owner_render_parity as parity
@@ -323,50 +323,50 @@ MODES: dict[str, LMode] = {
     "bubble": LMode(
         "bubble", _bubble_layouts, positional={"uMatrix": _WINDOW, "u_target_px": _WINDOW}, ulp_field="u_bubbles_pos"),
     # The graticule's pass draws only when it shows; the scene target, bloom and composite are the core's own steps
-    # (layer P's pixels).
+    # (the pixels).
     "oscilloscope": LMode(
         "oscilloscope", _oscilloscope_layouts, positional={"uMatrix": _WINDOW}, ulp_field="u_widen",
         drawn=lambda record: int(record["osc_segments"]) > 0, register=_oscilloscope_registered),
     # Every pass of the one program (its stages' passes draw nothing while off); its scene targets, bloom and composite
-    # are the core's own steps (layer P's pixels).
+    # are the core's own steps (the pixels).
     "waveform_ribbon": LMode(
         "waveform_ribbon", _waveform_layouts,
-        positional={"u_target_px": "the core's target pixels: the scene's placement in its bucket (layer P)"},
+        positional={"u_target_px": "the core's target pixels: the scene's placement in its bucket (the pixels)"},
         ulp_field="ribbon_u_mvp"),
     # Every drawn pass of the one program (``extruded_bubble_program``); its drift entries, probe prefilter, capture,
-    # resolve, defocus, bloom and composite are the core's own steps (layer P's pixels).
+    # resolve, defocus, bloom and composite are the core's own steps (the pixels).
     "extruded_bubble": LMode(
         "extruded_bubble", _eb_layouts,
-        positional={"u_target_px": "the core's target pixels: the pass's placement in its target (layer P)"},
+        positional={"u_target_px": "the core's target pixels: the pass's placement in its target (the pixels)"},
         ulp_field="backdrop_u_time"),
     # The bars' passes of the one program (``extruded_spectrum_program``: one bar pass by the fill, the reflection,
-    # the ghost). The box mesh, the wallpaper textures, the scene target and the composite are layer P's.
+    # the ghost). The box mesh, the wallpaper textures, the scene target and the composite are judged by the pixels.
     "extruded_spectrum": LMode(
         "extruded_spectrum", _es_layouts,
         positional={"uMatrix": _WINDOW, "u_target_px": _WINDOW, "u_window_from_target_x": _WINDOW,
                     "u_window_from_target_y": _WINDOW, "bars_u_backdrop_map": _WINDOW},
         ulp_field="bars_u_hue_shift", drawn=lambda record: int(record["drawn"]) > 0),
     # Every pass with a block (the sky's three, the basin's five, the skyline, the shafts' two gathers). Its scene
-    # target, shafts downsample, bloom and composite are the core's own steps (layer P's pixels).
+    # target, shafts downsample, bloom and composite are the core's own steps (the pixels).
     "shockwave_grid": LMode(
         "shockwave_grid", _neon_layouts,
         positional={"uMatrix": _WINDOW, "u_target_px": _WINDOW,
-                    "uLight": "the light in the scene target's uv (its allocation): layer P",
-                    "rays_u_light": "the light in the scene target's uv (its allocation): layer P",
-                    "uOutlineLiftNdc": "two pixels of the drawn target's clip: layer P",
-                    "skyline_u_outline_lift_ndc": "two pixels of the drawn target's clip: layer P",
-                    "uPointPx": "the marks' device pixels by the item transform's scale: layer P",
-                    "basin_u_point_px": "the marks' device pixels by the item transform's scale: layer P"},
+                    "uLight": "the light in the scene target's uv (its allocation): the pixels",
+                    "rays_u_light": "the light in the scene target's uv (its allocation): the pixels",
+                    "uOutlineLiftNdc": "two pixels of the drawn target's clip: the pixels",
+                    "skyline_u_outline_lift_ndc": "two pixels of the drawn target's clip: the pixels",
+                    "uPointPx": "the marks' device pixels by the item transform's scale: the pixels",
+                    "basin_u_point_px": "the marks' device pixels by the item transform's scale: the pixels"},
         ulp_field="basin_u_time", drawn=lambda record: int(record["drawn"]) > 0),
     # Every draw of the one block (``sphere_program``: the shadow's soft layer, the shadow, the hero, each with its
-    # outtake draw). The voxel mesh, the wallpaper textures, the scene target and the composite are layer P's.
+    # outtake draw). The voxel mesh, the wallpaper textures, the scene target and the composite are judged by the pixels.
     "sphere": LMode(
         "sphere", _sphere_layouts,
         positional={"uMatrix": _WINDOW, "u_target_px": _WINDOW,
                     "u_window_from_target_x": _WINDOW, "u_window_from_target_y": _WINDOW,
                     "sphere_u_backdrop_map": _WINDOW},
         ulp_field="sphere_u_rotation_phase", drawn=lambda record: int(record["drawn"]) > 0),
-    # Its kept images, samplers, bloom and composite are layer P's; what is marched is in the record itself.
+    # Its kept images, samplers, bloom and composite are judged by the pixels; what is marched is in the record itself.
     "concrete_rain": LMode(
         "concrete_rain", _concrete_rain_layouts, positional={"uMatrix": _WINDOW, "u_resolution": _WINDOW},
         ulp_field="u_water"),
@@ -416,7 +416,7 @@ ES_COVERAGE_AT = {"wallpaper": 4.0, "translucent": 8.0, "edges": 11.0, "nothing"
 
 
 def es_coverage_script(clip_frames, mode: str, settings: dict) -> list:
-    """The parity script (unchanged: it is in every P reference's key) with Extruded Spectrum's coverage edits
+    """The parity script (unchanged) with Extruded Spectrum's coverage edits
     (``ES_COVERAGE_AT``), each a live Settings edit of the presentation (``present``) or the rig's second photograph
     (``reflect``). The fill keeps the run's own colour (the rig's Settings with ``settings`` over it), its alpha moved."""
     from tools.visualizer_replay import owner_render_parity as parity
@@ -446,7 +446,7 @@ SPHERE_COVERAGE_AT = {"wallpaper": 4.0, "hard": 7.0, "shadow_off": 10.0, "back":
 
 
 def sphere_coverage_script(clip_frames, mode: str, settings: dict) -> list:
-    """The parity script (unchanged: it is in every P reference's key) with Sphere's coverage edits
+    """The parity script (unchanged) with Sphere's coverage edits
     (``SPHERE_COVERAGE_AT``). The shadow comes back with the run's own softness (``settings``, the base run's)."""
     from tools.visualizer_replay import owner_render_parity as parity
 
@@ -1345,7 +1345,7 @@ class IdentityMirror:
             return {"input": index, "response_observed": selected}
         self.index = index
         selected = self.window is None or self.window[0] <= index < self.window[1]
-        # The native packer is stateless. Warm the entire owner, but do not pack blocks that neither L nor P uses.
+        # The native packer is stateless. Warm the entire owner, but do not pack blocks that L does not use.
         skip_blocks = not selected and self.deliveries is None and not self.controls
         native = self._native(pack_blocks=False) if skip_blocks else self._native()
         if self.deliveries is not None:
@@ -1515,7 +1515,7 @@ def normalize_delivery_presentation(mode: str, value: dict) -> dict:
 def with_preset_at(script: list, mode: str, seconds: float) -> list:
     """``script`` with the rig's same-mode preset re-activation (``("preset", mode)``, which arms Auto Rotate as the
     product's preset activation does) once, before the first input at or after ``seconds`` into the take. The script
-    itself (the parity script, hashed into every P key) is not changed."""
+    itself (the parity script) is not changed."""
     inputs = [(i, v) for i, (kind, v) in enumerate(script) if kind == "input"]
     if not inputs:
         raise ValueError("--preset-at needs a take with inputs")
@@ -1567,7 +1567,7 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
                              "no module, deliveries, expansion, restart, placement, variant override or L expectation")
         acceptance = collect_response = True
     if collect_response and (delivery_only or not acceptance or expect is not None):
-        raise ValueError("response capture requires original acceptance inputs without an L expectation or P delivery")
+        raise ValueError("response capture requires original acceptance inputs without an L expectation or a delivery")
     if delivery_only:
         from tools.visualizer_replay.virtual_display import VirtualDisplay, normalize
 
@@ -1777,73 +1777,6 @@ def run(mode: str, *, recording: str | None = None, seconds: float = 60.0, varia
     return report
 
 
-#: Where a stored-baseline run's delivery streams are written for layer P (each removed once its player ran).
-SCRATCH = Path("D:/Temp/Scratch/SRPSS/reactivity_baselines")
-
-
-def _reference_runtime_compatible(previous: dict, current: dict) -> bool:
-    """Permit driver, ABI and Qt patch changes; retain device and other identity checks."""
-    if previous == current and isinstance(previous, dict):
-        return True
-    if not isinstance(previous, dict) or not isinstance(current, dict):
-        return False
-    def qt_version(value):
-        if not isinstance(value, str):
-            return None
-        parts = value.split('.')
-        return tuple(int(part) for part in parts) if len(parts) == 3 and all(p.isascii() and p.isdigit() for p in parts) else None
-    old_qt, new_qt = qt_version(previous.get('qt_runtime')), qt_version(current.get('qt_runtime'))
-    if old_qt is None or new_qt is None or old_qt[:2] != new_qt[:2]:
-        return False
-    old_device, new_device = previous.get('device'), current.get('device')
-    if not isinstance(old_device, dict) or not isinstance(new_device, dict):
-        return False
-    driver_fields = {'driver_version', 'pipeline_cache_uuid', 'api_version'}
-    if old_device.keys() != new_device.keys() or not driver_fields <= old_device.keys():
-        return False
-    return ({k: v for k, v in previous.items() if k not in ('qt_runtime', 'device', 'module_abi')} ==
-            {k: v for k, v in current.items() if k not in ('qt_runtime', 'device', 'module_abi')} and
-            {k: v for k, v in old_device.items() if k not in driver_fields} ==
-            {k: v for k, v in new_device.items() if k not in driver_fields})
-
-
-def _probe_runtime(module_dir: Path, out: Path, abi: int) -> dict:
-    """Ask the native player for its selected Vulkan device before replaying material."""
-    import subprocess
-    from tools.visualizer_replay import reactivity_store as rs
-
-    out = Path(out)
-    out.mkdir(parents=True, exist_ok=True)
-    result_file = out / 'native_stream_player.json'
-    result_file.unlink(missing_ok=True)
-    command = [sys.executable, str(ROOT / 'tools/visualizer_replay/native_stream_player.py'),
-               '--probe-runtime', '--module-dir', str(module_dir), '--out', str(out)]
-    try:
-        proc = subprocess.run(command, capture_output=True, text=True, cwd=str(ROOT), timeout=30)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        raise rs.Refused(f'runtime probe failed: {error}') from error
-    (out / 'probe.log').write_text(proc.stdout + proc.stderr, encoding='utf-8')
-    try:
-        report = json.loads(result_file.read_text(encoding='utf-8'))
-        identity = report['runtime_identity']
-        device = identity['device']
-        numbers = ('driver_version', 'vendor_id', 'device_id', 'api_version')
-        uuid = device['pipeline_cache_uuid']
-        valid = (proc.returncode == 0 and not report.get('error') and report.get('material_frames') == 0
-                 and (report.get('teardown') or {}).get('ok') is True
-                 and identity['backend'] == 'vulkan' and identity['module_abi'] == abi
-                 and isinstance(identity['qt_runtime'], str) and bool(identity['qt_runtime'])
-                 and isinstance(device['device_name'], str) and bool(device['device_name'])
-                 and all(isinstance(device[k], int) and not isinstance(device[k], bool)
-                         and 0 <= device[k] <= 0xffffffff for k in numbers)
-                 and isinstance(uuid, str) and len(uuid) == 32 and all(c in '0123456789abcdef' for c in uuid))
-    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
-        raise rs.Refused(f'runtime probe failed or returned incomplete identity: {error}') from error
-    if not valid:
-        raise rs.Refused(f'runtime probe failed or returned incomplete identity (exit {proc.returncode})')
-    return identity
-
-
 def _material_manifest_sha256(mode: str, item: dict, manifest: dict) -> str:
     """Bind this recording and mode's selected window, excluding unrelated corpus/window admissions.
 
@@ -1872,25 +1805,13 @@ def covers_all_material(structured, material) -> bool:
     return {rs.material_key(item) for item in structured} == {rs.material_key(item) for item in material}
 
 
-def whole_store_files(file_layers: dict, structured, material, *, convert: bool) -> dict:
-    """Store file -> whether this capture re-draws it wholly, judged per file: an L file by a capture of every L run of
-    the mode's ``material``, a P file by one of every P run, so a P-only re-baseline replaces the P files without
-    re-taking L. A conversion re-draws nothing (it re-stores the runs it proves)."""
-    whole = {}
-    for file, (layer, _api) in file_layers.items():
-        chosen = [item for item in structured if layer in item.get('layers', ())]
-        declared = [item for item in material if layer in item.get('layers', ())]
-        whole[file] = bool(declared) and not convert and covers_all_material(chosen, declared)
-    return whole
-
-
-def stage_store_files(files, staged: Path, out: Path, *, complete: "bool | dict", replace_backend: bool) -> dict:
+def stage_store_files(files, staged: Path, out: Path, *, complete: bool, replace_backend: bool) -> dict:
     """Copy the existing store ``files`` into ``staged`` for a capture. A store drawn under another graphics API than
     this process's (``quick_backend_api``; one without ``drawn_on`` is OpenGL-made) is replaced only by a capture of the
     mode's whole material and only with ``replace_backend``: it is then not copied, but kept in ``out`` as
     ``*.before.json.xz``. Returns file name -> the API it was drawn under, for each one replaced. Otherwise it is copied
-    and a scoped capture into it is refused by ``reactivity_store.check``. ``complete`` is one answer for every file or
-    a mapping file -> whether the capture covers every run of the material that file holds (its layer's)."""
+    and a scoped capture into it is refused by ``reactivity_store.check``. ``complete``:
+    whether the capture covers every run of the mode's material."""
     import shutil
     from rendering.quick.bootstrap import quick_backend_api
     from tools.visualizer_replay import reactivity_store as rs
@@ -1903,8 +1824,7 @@ def stage_store_files(files, staged: Path, out: Path, *, complete: "bool | dict"
             made = rs.load(source).get('drawn_on') or rs.OLD_DRAWN_ON
         except Exception:                                    # unreadable: copied as it is, the capture's own checks judge it
             made = quick_backend_api()
-        whole = complete.get(source, False) if isinstance(complete, dict) else complete
-        if whole and made != quick_backend_api():
+        if complete and made != quick_backend_api():
             if not replace_backend:
                 raise rs.BackendMismatch(
                     f"{source.name} was drawn under {made}, this run draws under {quick_backend_api()}: a capture of the "
@@ -1919,15 +1839,12 @@ def stage_store_files(files, staged: Path, out: Path, *, complete: "bool | dict"
 
 
 def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
-                  layers: tuple[str, ...] = ("L",), apis: tuple[str, ...] | None = None,
-                  controls: tuple[tuple[str, int], ...] = (), shader_control: str | None = None,
-                  reason: str | None = None, scratch: Path | None = None, full: bool = False,
-                  milestone_reason: str | None = None, convert: bool = False, proof: Path | None = None,
+                  controls: tuple[tuple[str, int], ...] = (), reason: str | None = None, full: bool = False,
+                  milestone_reason: str | None = None, convert: bool = False,
                   replace_backend: bool = False) -> dict:
-    """Compare references or publish a complete staged set with an interruption marker. ``convert`` (a capture of L
-    only): each stored run is replayed once and re-stored with named digests under its own key, only when every column
-    the old capture judges is identical at every input, or, where it judges none, ``proof`` (a comparison report) holds
-    a passing P compare of the same material (Visualizer_Proofs.md 10); a run that cannot convert keeps its
+    """Compare references or publish a complete staged set with an interruption marker. ``convert`` (a
+    capture): each stored run is replayed once and re-stored with named digests under its own key, only when every column
+    the old capture judges is identical at every input; a run that cannot convert keeps its
     stored digests and is reported (``not_converted``); the old file is kept in ``out``."""
     import shutil
     import tempfile
@@ -1940,39 +1857,20 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
         raise rs.Refused(f'{marker}: prior publication was interrupted; inspect and recover the reference set before removing this marker')
     if action == 'capture' and (not reason or not reason.strip()):
         raise rs.Refused('capture requires a nonempty rebaseline reason')
-    if action == 'capture' and (controls or shader_control):
+    if action == 'capture' and controls:
         raise rs.Refused('negative controls are permitted only on comparison, never capture')
-    if (convert or proof is not None) and (action != 'capture' or tuple(layers) != ('L',)):
-        raise rs.Refused('--convert is a capture of layer L only (--store capture --layers L)')
-    if proof is not None and not convert:
-        raise rs.Refused('--proof goes with --convert')
+    if convert and action != 'capture':
+        raise rs.Refused('--convert goes with --store capture')
     if convert:
-        before_file = rs.path(mode, 'L', store=target)
+        before_file = rs.path(mode, target)
         if not before_file.is_file():
             raise rs.Refused(f'{before_file}: no stored L to convert')
         Path(out).mkdir(parents=True, exist_ok=True)
         shutil.copy2(before_file, Path(out) / before_file.name.replace('.json.xz', '.before.json.xz'))
-    apis = tuple(apis) if apis else rs.P_APIS.get(mode, ())
     runs = tuple(runs)
-    if 'P' in layers:
-        rs.refuse_unjudged(mode, action, (), apis, store)
-        from tools.visualizer_replay import native_stream_player
-        if mode not in native_stream_player.MODES:
-            raise rs.Refused(f'{mode}: layer P has no native stream player adapter')
-    kwargs = dict(out=out, module_dir=module_dir, layers=layers, apis=apis, controls=controls,
-                  shader_control=shader_control, reason=reason, scratch=scratch, full=full,
-                  milestone_reason=milestone_reason, convert=convert, proof=proof)
-    files = []
-    file_layers = {}
-    if any(isinstance(item, dict) and 'L' in item.get('layers', ()) for item in runs) and 'L' in layers:
-        file = rs.path(mode, 'L', store=target)
-        files.append(file)
-        file_layers[file] = ('L', None)
-    if any(isinstance(item, dict) and 'P' in item.get('layers', ()) for item in runs) and 'P' in layers:
-        for api in apis:
-            file = rs.path(mode, 'P', api, target)
-            files.append(file)
-            file_layers[file] = ('P', api)
+    kwargs = dict(out=out, module_dir=module_dir, controls=controls, reason=reason, full=full,
+                  milestone_reason=milestone_reason, convert=convert)
+    files = [rs.path(mode, target)]
     from tools import recording_corpus as corpus
     def snapshot():
         return {file: corpus.sha256_of(file)[0] if file.is_file() else None for file in files}
@@ -2007,7 +1905,9 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
         staged = Path(temporary)
         # A capture of the mode's whole material under another graphics API than the store was drawn under replaces the
         # store (every run is re-drawn); a scoped one keeps it and is refused by ``check`` (a mixed store means nothing).
-        complete = whole_store_files(file_layers, structured, frozen_material, convert=bool(kwargs.get('convert')))
+        # A conversion re-draws nothing (it re-stores the runs it proves).
+        complete = not convert and covers_all_material(
+            structured, [item for item in frozen_material if 'L' in item['layers']])
         replaced = stage_store_files(files, staged, Path(out), complete=complete, replace_backend=replace_backend)
         report = _baseline_runs(mode, action, runs, store=staged, **kwargs)
         if replaced:
@@ -2026,29 +1926,26 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
                     report_file.write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
                 raise rs.Refused(error)
 
-            if not files or any(not (staged / file.name).is_file() for file in files):
+            if any(not (staged / file.name).is_file() for file in files):
                 refuse_staged('capture passed without every staged reference file; nothing was published')
             if material_snapshot()[1] != frozen_signature:
                 refuse_staged('mode material changed during capture; no staged files were published, repeat the capture')
             retired = {}
             for source in files:
-                layer, api = file_layers[source]
                 file = staged / source.name
                 document = rs.load(file)
-                if (document.get('mode'), document.get('layer'), document.get('api')) != (mode, layer, api):
+                if (document.get('mode'), document.get('layer')) != (mode, 'L'):
                     raise rs.Refused(f'{file}: staged reference identity does not match publication target')
                 rs.check(document)
                 for item in structured:
-                    if layer not in item['layers']:
-                        continue
                     key = rs.material_key(item)
-                    if layer == 'L' and (((report.get('runs') or {}).get(key) or {}).get('L') or {}).get('not_converted'):
+                    if (((report.get('runs') or {}).get(key) or {}).get('L') or {}).get('not_converted'):
                         continue     # kept exactly as stored (a conversion that could not prove it): not re-declared
                     provenance = document.get('runs', {}).get(key, {}).get('provenance', {})
                     if (provenance.get('material') != item
                             or provenance.get('material_manifest_sha256') != frozen_signature[key][0]):
                         refuse_staged(f'{file}: selected capture provenance does not match the pre-capture declaration')
-                admitted = {rs.material_key(item) for item in frozen_material if layer in item['layers']}
+                admitted = {rs.material_key(item) for item in frozen_material if 'L' in item['layers']}
                 removed = sorted(set(document['runs']) - admitted)
                 if removed:
                     for key in removed:
@@ -2076,41 +1973,8 @@ def baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, 
             for name, keys in retired.items():
                 print(f'[BASELINE] {mode}: retired {len(keys)} obsolete keys from {name}: {keys}', flush=True)
             report['sizes'] = rs.sizes(target)
-            for entry in report.get('runs', {}).values():
-                for api, result in (entry.get('P', {}).get('results') or {}).items():
-                    result['file'] = str(rs.path(mode, 'P', api, target))
             (Path(out) / 'reactivity_baselines.json').write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
         return report
-
-
-def _validate_expanded_capture(folder: Path, mode: str, presentation: dict, result: dict,
-                               expected_end: int | None) -> None:
-    """Require the completed owner result AND exact persisted input-zero prefix before launching native work."""
-    from tools.visualizer_replay import reactivity_store as rs
-
-    expected = result.get('clip_frames') if expected_end is None else expected_end
-    if (type(expected) is not int or expected < 1 or result.get('complete') is not True
-            or any(result.get(key) != expected for key in ('captured_inputs', 'inputs', 'clip_frames'))
-            or result.get('presentation') != presentation
-            or result.get('route_failures') != 0 or result.get('resource_failures') != 0):
-        raise rs.Refused('expanded delivery capture did not complete the exact expected prefix')
-    try:
-        with (Path(folder) / 'deliveries.jsonl').open(encoding='utf-8') as stream:
-            header = json.loads(next(stream))
-            if (header.get('mode') != mode or header.get('format') != 3 or header.get('keep') is not None
-                    or header.get('presentation') != presentation):
-                raise ValueError('mismatched expanded delivery header')
-            count = drawn = 0
-            for count, text in enumerate(stream, 1):
-                row = json.loads(text)
-                if type(row.get('input')) is not int or row['input'] != count - 1 or type(row.get('drawn')) is not bool:
-                    raise ValueError('noncontiguous, duplicate or malformed delivery input')
-                drawn += int(row['drawn'])
-            if (count != expected or drawn < 1 or drawn != result.get('drawn_inputs')
-                    or expected - drawn != result.get('undrawn_inputs')):
-                raise ValueError('delivery prefix/counts do not match the completed owner result')
-    except (OSError, ValueError, TypeError, StopIteration) as error:
-        raise rs.Refused(f'expanded delivery capture refused before native playback: {error}') from error
 
 
 def _response_failure(mode, accepted, *, recording, seconds, run_key, window, fixture, controls, out):
@@ -2135,10 +1999,9 @@ def _response_failure(mode, accepted, *, recording, seconds, run_key, window, fi
                 'wall_s': round(time.perf_counter() - started, 1)}
 
 
-def _conversion_problem(mode: str, key: str, old: dict | None, digests: dict, proof: Path | None) -> str | None:
+def _conversion_problem(mode: str, key: str, old: dict | None, digests: dict) -> str | None:
     """Why a stored run cannot be converted to named digests from this replay (None: it can). The replay's unnamed
-    digests must equal every column the old capture judges at every input; a capture judging none needs ``proof``,
-    a comparison report holding a passing P compare of the same material key."""
+    digests must equal every column the old capture judges at every input; one judging none cannot convert."""
     from tools.visualizer_replay import reactivity_store as rs
 
     if old is None:
@@ -2157,16 +2020,7 @@ def _conversion_problem(mode: str, key: str, old: dict | None, digests: dict, pr
             return f"{name} differs from the stored run from input {first} ({len(differing)} inputs)"
     if judged:
         return None
-    if proof is None:
-        return "the stored run judges no column (11.2): converting it needs --proof, a passing P compare of it"
-    try:
-        report = json.loads(Path(proof).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        return f"{proof}: unreadable ({error})"
-    p_entry = ((report.get("runs") or {}).get(key) or {}).get("P") or {}
-    if report.get("mode") != mode or report.get("action") != "compare" or p_entry.get("pass") is not True:
-        return f"{proof}: holds no passing P compare of {key}"
-    return None
+    return "the stored run judges no column: capture it again"
 
 
 def settings_sha256(mode: str, configuration, *, legacy: bool = False) -> str:
@@ -2315,39 +2169,9 @@ def refuse_newer_features(mode: str, runs, stored: dict) -> None:
 
 # ---------------------------------------------------------------------------- the conversion proof's identity
 
-def proof_identity_problem(proof: Path, mode: str, module: dict, runtime: dict | None,
-                           os_context: str | None) -> str | None:
-    """Why ``proof`` (a comparison report, ``--proof``) cannot prove this conversion's replay (None: it can): its P
-    compare must have run on this replay's module (ABI, commit, SHA-256), runtime identity (backend, device and driver,
-    Qt, module ABI) and OS, as its ``module_context`` and ``runtime_context`` record them."""
-    try:
-        report = json.loads(Path(proof).read_text(encoding='utf-8'))
-    except (OSError, ValueError) as error:
-        return f'--proof {proof}: unreadable ({error})'
-    if report.get('mode') != mode or report.get('action') != 'compare':
-        return f'--proof {proof}: not a compare of {mode}'
-    recorded_module = (report.get('module_context') or {}).get('current')
-    recorded_runtime = (report.get('runtime_context') or {}).get('current') or {}
-    if not isinstance(recorded_module, dict) or not isinstance(recorded_runtime.get('runtime_identity'), dict):
-        return f'--proof {proof}: records no module or runtime identity of its P compare'
-
-    def differing(prefix: str, then, now) -> list[str]:
-        if isinstance(then, dict) and isinstance(now, dict):
-            return [name for k in sorted(set(then) | set(now))
-                    for name in differing(f'{prefix}.{k}', then.get(k), now.get(k))]
-        return [] if then == now else [f'{prefix} {json.dumps(then)} (this replay: {json.dumps(now)})']
-
-    found = (differing('module', recorded_module, module)
-             + differing('runtime', recorded_runtime['runtime_identity'], runtime)
-             + differing('os', recorded_runtime.get('os'), os_context))
-    if found:
-        return (f'--proof {proof}: its P compare ran on another module or runtime than this replay: ' + '; '.join(found))
-    return None
-
 
 def readmit_provenance(mode: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
-                       layers: tuple[str, ...] = ('L',), apis: tuple[str, ...] | None = None,
-                       scratch: Path | None = None, full: bool = False, milestone_reason: str | None = None) -> dict:
+                       full: bool = False, milestone_reason: str | None = None) -> dict:
     """Re-admit the stored runs of ``runs`` under the current settings identity, never re-capturing a value. Per stored
     run: already current (nothing); holding the earlier definition's identity of today's inputs (rewritten without a
     replay: its equality proves the inputs are what was stored); or differing in the settings identity alone (replayed
@@ -2364,7 +2188,6 @@ def readmit_provenance(mode: str, runs, *, out: Path, module_dir: Path, store: P
     marker = target / f'.{mode}.publication-incomplete.json'
     if marker.exists():
         raise rs.Refused(f'{marker}: prior publication was interrupted; inspect and recover the reference set before removing this marker')
-    apis = tuple(apis) if apis else rs.P_APIS.get(mode, ())
     runs = tuple(runs)
     manifest = corpus.load_manifest()
     declared = rs.material(mode, manifest)
@@ -2372,54 +2195,46 @@ def readmit_provenance(mode: str, runs, *, out: Path, module_dir: Path, store: P
         raise rs.Refused('material provenance does not match the manifest')
     current = material_identities(mode, runs, manifest)
     earlier = material_identities(mode, runs, manifest, legacy=True)
-    files: dict = {}
-    outcome: dict = {}
-    replay = {layer: [] for layer in ('L', 'P')}
+    file = rs.path(mode, target)
+    try:
+        document = rs.check(rs.load(file), drawn_on=drawn_on)
+    except rs.BackendMismatch:
+        raise
+    except (OSError, ValueError) as error:
+        raise rs.Refused(f'{file}: unreadable store: {error}') from error
+    verdicts: dict = {}
+    outcome = {file.name: verdicts}
+    replay = []
     for item in runs:
         key = rs.material_key(item)
-        for layer in set(layers) & set(item['layers']):
-            for api in (apis if layer == 'P' else (None,)):
-                file = rs.path(mode, layer, api, target)
-                document = files.get(file)
-                if document is None:
-                    try:
-                        document = files[file] = rs.check(rs.load(file), drawn_on=drawn_on)
-                    except rs.BackendMismatch:
-                        raise
-                    except (OSError, ValueError) as error:
-                        raise rs.Refused(f'{file}: unreadable store: {error}') from error
-                stored = (document.get('runs') or {}).get(key)
-                if stored is None:
-                    raise rs.Refused(f'{file}: holds no run {key}')
-                prov = stored.get('provenance')
-                if prov == current[key]:
-                    verdict = 'current'
-                elif prov == earlier[key]:
-                    verdict = 'rewritten without replay'
-                elif _without_settings(prov) == _without_settings(current[key]):
-                    verdict = 'replayed'
-                    if item not in replay[layer]:
-                        replay[layer].append(item)
-                else:
-                    different = sorted(name for name in set(prov or {}) | set(current[key]) if (prov or {}).get(name) != current[key].get(name))
-                    raise rs.Refused(f'{file}: {key} differs in {different}, not in the settings identity alone')
-                outcome.setdefault(file.name, {})[key] = verdict
+        stored = (document.get('runs') or {}).get(key)
+        if stored is None:
+            raise rs.Refused(f'{file}: holds no run {key}')
+        prov = stored.get('provenance')
+        if prov == current[key]:
+            verdicts[key] = 'current'
+        elif prov == earlier[key]:
+            verdicts[key] = 'rewritten without replay'
+        elif _without_settings(prov) == _without_settings(current[key]):
+            verdicts[key] = 'replayed'
+            replay.append(item)
+        else:
+            different = sorted(name for name in set(prov or {}) | set(current[key]) if (prov or {}).get(name) != current[key].get(name))
+            raise rs.Refused(f'{file}: {key} differs in {different}, not in the settings identity alone')
     report: dict = {'mode': mode, 'stores': outcome, 'replays': {}}
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    for layer, chosen in replay.items():
-        if not chosen:
-            continue
-        sub = out / f'replay_{layer}'
-        result = _baseline_runs(mode, 'compare', chosen, out=sub, module_dir=module_dir, store=store, layers=(layer,),
-                                apis=apis, scratch=scratch, full=full, milestone_reason=milestone_reason,
-                                settings_drift=frozenset(rs.material_key(item) for item in chosen))
-        report['replays'][layer] = {'runs': len(chosen), 'pass': bool(result.get('pass')), 'elapsed_s': result.get('elapsed_s')}
+    if replay:
+        sub = out / 'replay_L'
+        result = _baseline_runs(mode, 'compare', replay, out=sub, module_dir=module_dir, store=store, full=full,
+                                milestone_reason=milestone_reason,
+                                settings_drift=frozenset(rs.material_key(item) for item in replay))
+        report['replays']['L'] = {'runs': len(replay), 'pass': bool(result.get('pass')), 'elapsed_s': result.get('elapsed_s')}
         if not result.get('pass'):
             report['pass'] = False
             (out / 'readmit_provenance.json').write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
-            raise rs.Refused(f'{mode} {layer}: a replayed run is not identical to its store; nothing was written (see {sub})')
-    changed = {file for file in files if any(v != 'current' for v in outcome[file.name].values())}
+            raise rs.Refused(f'{mode}: a replayed run is not identical to its store; nothing was written (see {sub})')
+    changed = [file] if any(v != 'current' for v in verdicts.values()) else []
     if changed:
         target.mkdir(parents=True, exist_ok=True)
         before = {file: corpus.sha256_of(file)[0] for file in changed}
@@ -2430,7 +2245,7 @@ def readmit_provenance(mode: str, runs, *, out: Path, module_dir: Path, store: P
                 rs.check(document, drawn_on=drawn_on)
                 for item in runs:
                     key = rs.material_key(item)
-                    if outcome[file.name].get(key, 'current') != 'current':
+                    if verdicts.get(key, 'current') != 'current':
                         document['runs'][key]['provenance'] = current[key]
                 rs.save(staged / file.name, document)
             try:
@@ -2450,42 +2265,27 @@ def readmit_provenance(mode: str, runs, *, out: Path, module_dir: Path, store: P
 
 
 def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path, store: Path | None = None,
-                  layers: tuple[str, ...] = ("L",), apis: tuple[str, ...] | None = None,
-                  controls: tuple[tuple[str, int], ...] = (), shader_control: str | None = None,
-                  reason: str | None = None, scratch: Path | None = None, full: bool = False,
-                  milestone_reason: str | None = None, convert: bool = False, proof: Path | None = None,
+                  controls: tuple[tuple[str, int], ...] = (), reason: str | None = None, full: bool = False,
+                  milestone_reason: str | None = None, convert: bool = False,
                   settings_drift: frozenset = frozenset()) -> dict:
     """The stored reactivity baselines (``reactivity_store``) of structured manifest material ``runs``, each native
-    only: layer L's digests from ``run`` and, with ``"P" in layers``, its delivery stream played by
-    ``native_stream_player.py --store`` per API. ``action``: ``capture`` stores them, ``compare`` judges them against
-    the store (byte identity on L; P by ``reactivity_store.compare_p``). The report, rewritten after every run.
+    only: layer L's digests from ``run``. ``action``: ``capture`` stores them, ``compare`` judges them against
+    the store (byte identity). The report, rewritten after every run.
 
     Before anything runs, ``reactivity_store.guard`` prints the runs and their estimated minutes (the measured times
-    stored with the baselines) and refuses (``Refused``) a run that cannot judge, or an invocation past ten minutes
+    stored with the baselines) and refuses (``Refused``) an invocation past ten minutes
     (or of unknown cost) without ``full``, naming the scoped command.
 
     Every capture records the graphics API its settings were drawn under (``drawn_on``, the process's
     ``quick_backend_api``) and every compare refuses a store drawn under the other one (``reactivity_store.check``)."""
-    import shutil
-    import subprocess
     from rendering.quick.bootstrap import quick_backend_api
     drawn_on = quick_backend_api()
 
     from tools.visualizer_replay import reactivity_store as rs
-    from tools.visualizer_replay import native_stream_player as pixel_player
     from tools import recording_corpus as corpus
 
-    # Each mode's judged backends are declared by reactivity_store.P_APIS.
-    apis = tuple(apis) if apis else rs.P_APIS.get(mode, ())
     runs = tuple(runs)
-    presentation = rs.P_PRESENTATIONS.get(mode)
-    p_header = {"mode": mode}
-    if presentation is not None:
-        p_header["presentation"] = normalize_delivery_presentation(mode, presentation)
-    p_scale = "card" if presentation is not None else "4k"
     if not runs or any(not isinstance(item, dict) for item in runs):
-        if 'P' in layers:
-            rs.refuse_unjudged(mode, action, (), apis, store)
         raise rs.Refused('material provenance requires structured manifest material, not legacy run tuples')
     manifest = corpus.load_manifest()
     declared = rs.material(mode, manifest)
@@ -2493,7 +2293,7 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
         raise rs.Refused('material provenance does not match the manifest')
     for item in runs:
         rs.select_material(mode, recording=item['recording'], window=item['window'], role=item['role'],
-                           run=item['run'], layers=layers, manifest=manifest)
+                           run=item['run'], manifest=manifest)
     if action == 'capture':
         # A selected capture still creates accepted reference material. Require the
         # complete mode declaration and actual settings-to-program coverage here;
@@ -2501,11 +2301,6 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
         blockers = rs.material_problems(mode, manifest) + rs.uncovered_variants(mode)
         if blockers:
             raise rs.Refused('capture requires complete mode material/program coverage: ' + '; '.join(blockers))
-    if 'P' in layers and any('P' in item['layers'] for item in runs) and presentation is None:
-        raise rs.Refused(f'{mode}: acceptance P needs a verified expanded presentation policy; '
-                         'target-allocation playback is diagnostic only')
-    if controls and not ('L' in layers and any('L' in item['layers'] for item in runs)):
-        raise rs.Refused('record/settings/block controls require selected ordinary L; use shader controls for P')
     fixture = rs.fixture(mode)
     if fixture is not None:
         load_settings_fixture(fixture, mode)
@@ -2523,41 +2318,28 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
     manifest_hash = corpus.manifest_digest()
     entries = corpus.admitted(manifest)
     identities = material_identities(mode, runs, manifest)
-    prior_p_runtime = []
     prior_modules = []
     captured = {}                       # material key -> the stored run a replay of it is judged against (11.2)
+    l_file = rs.path(mode, store)
+    stored_l = {}
+    if action == 'compare' or convert:
+        try:
+            stored_l = rs.check(rs.load(l_file), drawn_on=drawn_on)['runs']
+        except rs.BackendMismatch:
+            raise
+        except (OSError, ValueError, KeyError) as error:
+            raise rs.Refused(f'{l_file}: missing or stale material provenance') from error
     if action == 'compare':
         for item in runs:
             key = rs.material_key(item)
-            for layer in sorted(set(layers) & set(item['layers'])):          # L first: its run names the capture
-                for api in (apis if layer == 'P' else (None,)):
-                    file = rs.path(mode, layer, api, store)
-                    try:
-                        old = rs.check(rs.load(file), drawn_on=drawn_on)['runs'][key]
-                    except rs.BackendMismatch:
-                        raise
-                    except (OSError, ValueError, KeyError) as error:
-                        raise rs.Refused(f'{file}: missing or stale material provenance for {key}') from error
-                    prior_module = old.get('module') or {}
-                    drifted = (key in settings_drift and _without_settings(old.get('provenance')) == _without_settings(identities[key]))
-                    if ((old.get('provenance') != identities[key] and not drifted) or not prior_module.get('sha256')
-                            or type(prior_module.get('abi')) is not int or prior_module['abi'] < 0):
-                        raise rs.Refused(f'{file}: missing or stale material provenance for {key}')
-                    prior_modules.append({'store': str(file), 'material_key': key, 'module': prior_module})
-                    captured.setdefault(key, old)
-                    if layer == 'P' and rs.vacuous(old):
-                        raise rs.NoJudge(f'{file}: stored floor cannot judge {key}')
-                    if layer == 'P':
-                        if (not isinstance(old.get('runtime_identity'), dict) or
-                                old['runtime_identity'].get('module_abi') != prior_module['abi']):
-                            raise rs.Refused(f'{file}: inconsistent stored module ABI for {key}')
-                        window = None if item['window'] is None else [item['start_input'], item['start_input'] + item['length']]
-                        if old.get('render') != pixel_player.render_definition(p_scale, window, p_header):
-                            raise rs.Refused(f'{file}: incompatible render scale/window for {key}')
-                        prior_p_runtime.append((file, key, old.get('runtime_identity'), old.get('os_context')))
-    l_file = rs.path(mode, "L", store=store)
-    needs_l = 'L' in layers and any('L' in item['layers'] for item in runs)
-    stored_l = rs.check(rs.load(l_file), drawn_on=drawn_on)["runs"] if (action == "compare" or convert) and needs_l else {}
+            old = stored_l.get(key) or {}
+            prior_module = old.get('module') or {}
+            drifted = (key in settings_drift and _without_settings(old.get('provenance')) == _without_settings(identities[key]))
+            if ((old.get('provenance') != identities[key] and not drifted) or not prior_module.get('sha256')
+                    or type(prior_module.get('abi')) is not int or prior_module['abi'] < 0):
+                raise rs.Refused(f'{l_file}: missing or stale material provenance for {key}')
+            prior_modules.append({'store': str(l_file), 'material_key': key, 'module': prior_module})
+            captured[key] = old
     if convert:
         captured = stored_l
     if action == 'compare' or convert:
@@ -2571,236 +2353,119 @@ def _baseline_runs(mode: str, action: str, runs, *, out: Path, module_dir: Path,
             end = item['start_input'] + item['length']
             seconds = corpus.input_seconds(corpus.working_folder() / spec['file'], [end - 1])[end - 1] + 0.1
         timed.append({**item, '_seconds': seconds})
-    plan = rs.guard(mode, action, timed, layers, apis, store=store, full=full, milestone_reason=milestone_reason)
-    needs_p = 'P' in layers and any('P' in item['layers'] for item in runs)
-    # A conversion's --proof is bound to this replay's module and runtime, so its runtime is probed too.
-    runtime = (_probe_runtime(module_dir, Path(out) / 'runtime_preflight', module['abi'])
-               if needs_p or proof is not None else None)
-    for file, key, previous, _ in prior_p_runtime:
-        if not _reference_runtime_compatible(previous, runtime):
-            raise rs.Refused(f'{file}: missing or changed selected-device runtime identity for {key}')
-    os_context = None
-    if needs_p or proof is not None:
-        import platform
-        os_context = platform.platform()
-    if proof is not None:
-        problem = proof_identity_problem(proof, mode, module, runtime, os_context)
-        if problem is not None:
-            raise rs.Refused(problem)
+    plan = rs.guard(mode, action, timed, store=store, full=full, milestone_reason=milestone_reason)
     print(rs.describe(plan), flush=True)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    scratch = Path(scratch) if scratch is not None else SCRATCH
-    report: dict = {"mode": mode, "action": action, "layers": list(layers), "apis": list(apis),
+    report: dict = {"mode": mode, "action": action,
                     "manifest_sha256": manifest_hash,
                     "estimated_s": plan["total_s"],
-                    "controls": [list(c) for c in controls], "shader_control": shader_control, "runs": {}}
+                    "controls": [list(c) for c in controls], "runs": {}}
     if action == 'compare':
         report['module_context'] = {'current': module, 'references': prior_modules}
-    if action == 'compare' and needs_p:
-        report['runtime_context'] = {
-            'current': {'runtime_identity': runtime, 'os': os_context},
-            'references': [{'store': str(file), 'material_key': key, 'runtime_identity': previous, 'os': os_name}
-                           for file, key, previous, os_name in prior_p_runtime],
-        }
     started = time.perf_counter()
     for item, timed_item in zip(runs, timed):
         take, run_key, seconds = item['recording'], item['run'], timed_item['_seconds']
         key = rs.material_key(item)
-        active_layers = set(layers) & set(item['layers'])
         window = None if item['window'] is None else (item['start_input'], item['start_input'] + item['length'])
         entry: dict = {"take": take, "run": run_key, "seconds": seconds}
         report["runs"][key] = entry
-        folder = scratch / f"{mode}_{rs.digest(key)}"
-        if folder.exists():
-            shutil.rmtree(folder)
-        wants_p = "P" in active_layers
-        if "L" in active_layers:
-            old = stored_l.get(key)
-            # Ordinary L has its own owner; no expanded settings/resources/card or delivery capture reaches it.
-            judged = None if old is None else rs.judged_columns(old, mode)
-            expect = None if old is None or action == "capture" else {name: rs.split(value)
-                                                                      for name, value in old["columns"].items()
-                                               if judged is None or name in judged}
-            t0 = time.perf_counter()
-            # A capture digests by name (11.2) and keeps the names; a compare against a capture that names what it
-            # digested digests over exactly its names; one stored before names is judged by the unnamed digests.
-            names = "collect" if action == "capture" else (old or {}).get("names")
-            result = run(mode, recording=take, seconds=seconds, module_dir=module_dir, controls=controls,
-                         run_key=run_key, expect=expect, window=window, settings_file=fixture, acceptance=True,
-                         collect_response=action == 'capture', digest_names=names, legacy_digests=convert)
-            digests = result["digests"]
-            stopped = result.get("stopped_at")
-            entry["L"] = {"wall_s": round(time.perf_counter() - t0, 1), "inputs": digests["inputs"],
-                          "complete": result["complete"], "switch_input": result["switch_input"],
-                          "stopped_at": stopped,
-                          "halves": {name: {k: h[k] for k in ("expected", "compared", "both_undrawn")}
-                                     for name, h in result["halves"].items()}}
-            conversion = (_conversion_problem(mode, key, stored_l.get(key), digests, proof)
-                          if convert and result["complete"] else None)
-            digests = {k: v for k, v in digests.items() if k not in ("legacy_columns", "left_out")} \
-                if action == "capture" else digests
-            if digests.get("left_out"):
-                entry["L"]["left_out"] = digests["left_out"]          # names delivered that the capture predates
-            if action == "capture" and not result["complete"]:
-                entry["L"]["error"] = "the run did not judge every input of its shown span: not stored"
-            elif conversion is not None:
-                # This run keeps its stored (unnamed) digests, judged as before; the others still convert.
-                entry["L"]["not_converted"] = conversion
-            elif action == "capture":
-                from tools.visualizer_replay.response_view import compare_views
+        old = stored_l.get(key)
+        # Ordinary L has its own owner; no expanded settings/resources/card or delivery capture reaches it.
+        judged = None if old is None else rs.judged_columns(old, mode)
+        expect = None if old is None or action == "capture" else {name: rs.split(value)
+                                                                  for name, value in old["columns"].items()
+                                           if judged is None or name in judged}
+        t0 = time.perf_counter()
+        # A capture digests by name (11.2) and keeps the names; a compare against a capture that names what it
+        # digested digests over exactly its names; one stored before names is judged by the unnamed digests.
+        names = "collect" if action == "capture" else (old or {}).get("names")
+        result = run(mode, recording=take, seconds=seconds, module_dir=module_dir, controls=controls,
+                     run_key=run_key, expect=expect, window=window, settings_file=fixture, acceptance=True,
+                     collect_response=action == 'capture', digest_names=names, legacy_digests=convert)
+        digests = result["digests"]
+        stopped = result.get("stopped_at")
+        entry["L"] = {"wall_s": round(time.perf_counter() - t0, 1), "inputs": digests["inputs"],
+                      "complete": result["complete"], "switch_input": result["switch_input"],
+                      "stopped_at": stopped,
+                      "halves": {name: {k: h[k] for k in ("expected", "compared", "both_undrawn")}
+                                 for name, h in result["halves"].items()}}
+        conversion = (_conversion_problem(mode, key, stored_l.get(key), digests)
+                      if convert and result["complete"] else None)
+        digests = {k: v for k, v in digests.items() if k not in ("legacy_columns", "left_out")} \
+            if action == "capture" else digests
+        if digests.get("left_out"):
+            entry["L"]["left_out"] = digests["left_out"]          # names delivered that the capture predates
+        if action == "capture" and not result["complete"]:
+            entry["L"]["error"] = "the run did not judge every input of its shown span: not stored"
+        elif conversion is not None:
+            # This run keeps its stored (unnamed) digests, judged as before; the others still convert.
+            entry["L"]["not_converted"] = conversion
+        elif action == "capture":
+            from tools.visualizer_replay.response_view import compare_views
 
-                view = result.get('response_view')
-                try:
-                    compare_views(view, view)
-                except ValueError as error:
-                    raise rs.Refused(f'captured response view refused: {error}') from error
-                if (view['mode'] != mode or (view['start_input'], view['end_input'])
-                        != (window if window is not None else (0, result['clip_frames']))):
-                    raise rs.Refused('captured response view does not match the selected L material')
-                stored = {**digests, "seconds": seconds, "switch_input": result["switch_input"],
-                          "wall_s": entry["L"]["wall_s"],                # the measured time later plans estimate by
-                          "clip_frames": result["clip_frames"],
-                          "module": rs.module_identity(result["module"] or {}, module_dir),
-                          "provenance": identities[key], "response_view": view,
-                          "settings_keys": run_settings_keys(mode, run_key)}     # what a later run is newer than (11.2)
-                if convert:
-                    old = stored_l[key]
-                    stored["converted_from"] = {"stored": old.get("stored"), "reason": old.get("reason"),
-                                                "module": old.get("module"),
-                                                "judged": sorted(rs.judged_columns(old, mode) or ()) or "P (--proof)"}
-                entry["L"]["stored_bytes"] = rs.store_run(l_file, mode=mode, layer="L", api=None, key=key,
-                                                          entry=stored, reason=reason,
-                                                          drawn_on=drawn_on)
-            else:
-                if old is None:
-                    entry["L"].update({"pass": False, "error": f"{l_file.name} holds no run {key!r}"})
-                else:
-                    columns = {name: rs.split(value) for name, value in digests["columns"].items()}
-                    against = old
-                    if stopped is not None:
-                        # Judged over the inputs it ran: the first differing one and the count up to it.
-                        width = 2 * rs.DIGEST_BYTES * digests["inputs"]
-                        against = {"inputs": digests["inputs"],
-                                   "columns": {name: value[:width] for name, value in old["columns"].items()}}
-                    against = {**against, "response_view": old.get("response_view"), "names": old.get("names")}
-                    entry["L"].update(rs.compare_l(against, columns, mode), stored_module=old.get("module"))
-                    if window is not None and entry["L"].get("first_differing_input") is not None:
-                        entry["L"]["first_differing_input"] += window[0]
-                    entry["L"]["pass"] = entry["L"]["identical"] and stopped is None and result["complete"]
-                    if not entry['L']['pass']:
-                        diagnostic = _response_failure(mode, old.get('response_view'), recording=take, seconds=seconds,
-                            run_key=run_key, window=window, fixture=fixture, controls=controls,
-                            out=out / f'response_{rs.digest(key)}')
-                        entry['L']['response_diagnostic'] = diagnostic
-                        print(f"[RESPONSE DIAGNOSTIC] {mode} {key}: {json.dumps(diagnostic)}", flush=True)
-            print(f"[BASELINE L] {mode} {key}: {digests['inputs']} inputs in {entry['L']['wall_s']} s; "
-                  + (f"NOT CONVERTED (kept as stored): {conversion}" if conversion is not None else
-                     f"stored ({entry['L'].get('stored_bytes')} bytes in {l_file.name})"
-                     + (" converted to names" if convert else "") if action == "capture" else
-                     f"first differing input {entry['L'].get('first_differing_input')}, "
-                     f"{entry['L'].get('differing_inputs')} differing"
-                     + (f" (stopped there, {stopped['column']})" if stopped else "")
-                     + (f"; not judged: {', '.join(entry['L']['not_judged'])} (11.2: the capture predates them)"
-                        if entry['L'].get('not_judged') else "")
-                     + ": " + ("IDENTICAL" if entry['L'].get('pass') else
-                               "NOTHING JUDGED" if entry['L'].get('nothing_judged') else "CHANGED")), flush=True)
-        l_failed = ('L' in active_layers and not entry['L'].get('pass' if action == 'compare' else 'complete'))
-        if wants_p and l_failed:
-            reason_skip = "ordinary layer L failed; expanded owner was not started"
-            entry["P"] = {"pass": False, "skipped": reason_skip, "results": None,
-                          "errors": {}, "exit_code": None}
-            print(f"[BASELINE P] {mode} {key}: not played ({entry['P']['skipped']})", flush=True)
-            shutil.rmtree(folder, ignore_errors=True)
-        elif wants_p:
-            p_out = out / f"p_{rs.digest(key)}"
-            meta = p_out / "meta.json"
-            p_out.mkdir(parents=True, exist_ok=True)
-            t0 = time.perf_counter()
+            view = result.get('response_view')
             try:
-                delivery = run(mode, recording=take, seconds=seconds, module_dir=None, run_key=run_key,
-                               deliveries=folder, out=p_out / 'delivery_capture', settings_file=fixture,
-                               delivery_only=True, delivery_presentation=presentation,
-                               capture_end_input=None if window is None else window[1])
-                delivery_wall_s = round(time.perf_counter() - t0, 1)
-                _validate_expanded_capture(folder, mode, presentation, delivery, None if window is None else window[1])
-            except (OSError, ValueError, RuntimeError) as error:
-                entry['P'] = {'pass': False, 'exit_code': None, 'results': None, 'errors': {'delivery': str(error)},
-                              'delivery_wall_s': round(time.perf_counter() - t0, 1)}
-                print(f"[BASELINE P] {mode} {key}: capture refused ({error})", flush=True)
-                shutil.rmtree(folder, ignore_errors=True)
-                (out / 'reactivity_baselines.json').write_text(json.dumps(report, indent=1, default=str), encoding='utf-8')
-                break
-            meta.write_text(json.dumps({"seconds": seconds, "delivery_wall_s": delivery_wall_s,
-                                       "module": module,
-                                       "provenance": identities[key], "runtime_identity": runtime,
-                                       "os_context": os_context,
-                                       **({"settings_keys": run_settings_keys(mode, run_key)}
-                                          if action == "capture" else {})}), encoding="utf-8")
-            command = [sys.executable, str(ROOT / "tools" / "visualizer_replay" / "native_stream_player.py"),
-                       "--deliveries", str(folder), "--out", str(p_out), "--apis", *apis, "--store", action,
-                       "--key", key, "--module-dir", str(module_dir), "--meta", str(meta)]
-            command += ["--scale", p_scale, "--drawn-on", drawn_on]
-            if window is not None:
-                command += ["--readback-start-input", str(window[0]), "--readback-end-input", str(window[1])]
-            if store is not None:
-                command += ["--store-dir", str(store)]
-            if shader_control:
-                command += ["--shader-control", shader_control]
-            if reason:
-                command += ["--reason", reason]
-            player = p_out / "native_stream_player.json"
-            player.unlink(missing_ok=True)       # an earlier successful report cannot certify this invocation
-            t0 = time.perf_counter()
-            proc = subprocess.run(command, capture_output=True, text=True, cwd=str(ROOT))
-            (p_out / "player.log").write_text(proc.stdout + proc.stderr, encoding="utf-8")
-            played = json.loads(player.read_text(encoding="utf-8")) if player.is_file() else {}
-            entry["P"] = {"render_wall_s": round(time.perf_counter() - t0, 1), "delivery_wall_s": delivery_wall_s,
-                          "delivery": {name: delivery[name] for name in ('captured_inputs', 'drawn_inputs',
-                                       'undrawn_inputs', 'complete', 'route_failures', 'resource_failures')},
-                          "exit_code": proc.returncode,
-                          "results": played.get("results"),
-                          "errors": {api: c.get("error") for api, c in (played.get("children") or {}).items()
-                                     if c.get("error")}}
-            results = played.get('results') or {}
-            if (set(results) != set(apis) or any(r.get('pass') is not True for r in results.values())
-                    or (action == 'capture' and any(type(r.get('stored_bytes')) is not int or r['stored_bytes'] < 1
-                                                   for r in results.values()))):
-                entry['P']['errors']['results'] = 'player did not successfully finish every requested API'
-            if action == "compare":
-                entry["P"]["pass"] = proc.returncode == 0 and not entry['P']['errors'] and bool(played.get("results")) and all(
-                    r.get("pass") for r in played["results"].values())
-            for api, r in (played.get("results") or {}).items():
-                print(f"[BASELINE P] {mode} {key} {api}: {r.get('frames')} frames; "
-                      + ((f"stored{' with floor ' + str(r['floor_frames']) if 'floor_frames' in r else ''}"
-                          if r.get('stored_bytes') and r.get('pass') is not False else
-                          f"rejected: {r.get('error', 'no stored result')}"
-                          + (f" at input {r['first_difference_input']}" if 'first_difference_input' in r else ''))
-                         if action == "capture" else
-                         f"{r.get('rule')}: first differing frame {r.get('first_differing_frame')}, "
-                         f"{r.get('differing_frames')} differing"
-                         + (f", {r['outside_floor']} outside the floor (allowed {r['allowed']}"
-                            + ("; the floor covers every frame: no judge" if r.get("vacuous") else "") + ")"
-                            if "outside_floor" in r else "")
-                         + f": {'PASS' if r.get('pass') else 'FAIL'}"), flush=True)
-            if entry["P"]["errors"]:
-                print(f"[BASELINE P] {mode} {key}: ERRORS {entry['P']['errors']}", flush=True)
-            shutil.rmtree(folder, ignore_errors=True)
+                compare_views(view, view)
+            except ValueError as error:
+                raise rs.Refused(f'captured response view refused: {error}') from error
+            if (view['mode'] != mode or (view['start_input'], view['end_input'])
+                    != (window if window is not None else (0, result['clip_frames']))):
+                raise rs.Refused('captured response view does not match the selected L material')
+            stored = {**digests, "seconds": seconds, "switch_input": result["switch_input"],
+                      "wall_s": entry["L"]["wall_s"],                # the measured time later plans estimate by
+                      "clip_frames": result["clip_frames"],
+                      "module": rs.module_identity(result["module"] or {}, module_dir),
+                      "provenance": identities[key], "response_view": view,
+                      "settings_keys": run_settings_keys(mode, run_key)}     # what a later run is newer than (11.2)
+            if convert:
+                old = stored_l[key]
+                stored["converted_from"] = {"stored": old.get("stored"), "reason": old.get("reason"),
+                                            "module": old.get("module"),
+                                            "judged": sorted(rs.judged_columns(old, mode) or ())}
+            entry["L"]["stored_bytes"] = rs.store_run(l_file, mode=mode, key=key,
+                                                      entry=stored, reason=reason,
+                                                      drawn_on=drawn_on)
+        else:
+            if old is None:
+                entry["L"].update({"pass": False, "error": f"{l_file.name} holds no run {key!r}"})
+            else:
+                columns = {name: rs.split(value) for name, value in digests["columns"].items()}
+                against = old
+                if stopped is not None:
+                    # Judged over the inputs it ran: the first differing one and the count up to it.
+                    width = 2 * rs.DIGEST_BYTES * digests["inputs"]
+                    against = {"inputs": digests["inputs"],
+                               "columns": {name: value[:width] for name, value in old["columns"].items()}}
+                against = {**against, "response_view": old.get("response_view"), "names": old.get("names")}
+                entry["L"].update(rs.compare_l(against, columns, mode), stored_module=old.get("module"))
+                if window is not None and entry["L"].get("first_differing_input") is not None:
+                    entry["L"]["first_differing_input"] += window[0]
+                entry["L"]["pass"] = entry["L"]["identical"] and stopped is None and result["complete"]
+                if not entry['L']['pass']:
+                    diagnostic = _response_failure(mode, old.get('response_view'), recording=take, seconds=seconds,
+                        run_key=run_key, window=window, fixture=fixture, controls=controls,
+                        out=out / f'response_{rs.digest(key)}')
+                    entry['L']['response_diagnostic'] = diagnostic
+                    print(f"[RESPONSE DIAGNOSTIC] {mode} {key}: {json.dumps(diagnostic)}", flush=True)
+        print(f"[BASELINE L] {mode} {key}: {digests['inputs']} inputs in {entry['L']['wall_s']} s; "
+              + (f"NOT CONVERTED (kept as stored): {conversion}" if conversion is not None else
+                 f"stored ({entry['L'].get('stored_bytes')} bytes in {l_file.name})"
+                 + (" converted to names" if convert else "") if action == "capture" else
+                 f"first differing input {entry['L'].get('first_differing_input')}, "
+                 f"{entry['L'].get('differing_inputs')} differing"
+                 + (f" (stopped there, {stopped['column']})" if stopped else "")
+                 + (f"; not judged: {', '.join(entry['L']['not_judged'])} (11.2: the capture predates them)"
+                    if entry['L'].get('not_judged') else "")
+                 + ": " + ("IDENTICAL" if entry['L'].get('pass') else
+                           "NOTHING JUDGED" if entry['L'].get('nothing_judged') else "CHANGED")), flush=True)
         (out / "reactivity_baselines.json").write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
-        if l_failed or (wants_p and (entry['P'].get('exit_code') != 0 or entry['P'].get('errors'))):
+        if not entry['L'].get('pass' if action == 'compare' else 'complete'):
             break
     report["elapsed_s"] = round(time.perf_counter() - started, 1)
-    if action == "compare":
-        report["pass"] = len(report["runs"]) == len(runs) > 0 and all(
-            entry.get(layer, {}).get("pass") for item, entry in zip(runs, report["runs"].values())
-            for layer in set(layers) & set(item['layers']))
-    else:
-        # A capture stores only whole runs: every input judged, and every API's player drawn without an error.
-        report["pass"] = len(report["runs"]) == len(runs) > 0 and all(
-            ('L' not in (set(layers) & set(item['layers'])) or entry["L"]["complete"])
-                and ('P' not in (set(layers) & set(item['layers']))
-                or (entry["P"]["exit_code"] == 0 and entry["P"]["results"] and not entry["P"]["errors"]))
-            for item, entry in zip(runs, report["runs"].values()))
+    # A capture stores only whole runs: every input judged.
+    report["pass"] = len(report["runs"]) == len(runs) > 0 and all(
+        entry["L"].get("pass" if action == "compare" else "complete") for entry in report["runs"].values())
     report["sizes"] = rs.sizes(store)
     (out / "reactivity_baselines.json").write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
     return report
@@ -2887,43 +2552,29 @@ def main(argv=None) -> int:
                         help="the stored reactivity baselines (reactivity_store.py): capture stores this take's (or with --stored every accepted run's) digests, "
                              "compare judges them against the store")
     parser.add_argument("--convert", action="store_true",
-                        help="with --store capture --layers L: re-store each stored run with named digests (11.2), only "
+                        help="with --store capture: re-store each stored run with named digests (11.2), only "
                              "where every column the old capture judges is identical at every input; the old file is "
                              "kept in --out")
     parser.add_argument("--readmit-provenance", action="store_true",
                         help="with --store compare: re-admit the selected stored runs under the current settings identity "
-                             "(L and P stores; no value is re-captured): a run holding the earlier definition's identity is "
+                             "(no value is re-captured): a run holding the earlier definition's identity is "
                              "rewritten without a replay, one differing in the settings identity alone is replayed and must "
                              "be IDENTICAL, anything else refuses the whole store and nothing is written")
     parser.add_argument("--replace-backend", action="store_true",
                         help="with --store capture of the mode's whole material: replace a store drawn under another "
                              "graphics API than this run's (the old file is kept in --out as *.before.json.xz)")
-    parser.add_argument("--proof", type=Path, default=None,
-                        help="with --convert: a comparison report (reactivity_baselines.json) whose passing P compare "
-                             "proves a run whose old L judges no column; it must have run on this replay's module, "
-                             "runtime and OS, else it is refused by name before the replay (11.2)")
     parser.add_argument("--stored", action="store_true",
-                        help="with --store: all declared material for the requested layers; refuses unselected windows")
+                        help="with --store: all the mode's declared material; refuses unselected windows")
     parser.add_argument("--window", help="manifest window name for a scoped acceptance run")
     parser.add_argument("--role", help="material role for a scoped acceptance run")
-    parser.add_argument("--layers", nargs="+", default=["L"], choices=("L", "P"),
-                        help="with --store: L (the digests) and/or P (each run's delivery stream played by "
-                             "native_stream_player.py --store on --apis)")
-    parser.add_argument("--apis", nargs="+", default=None, choices=("opengl", "vulkan"),
-                        help="with --store and P: the backends (default the mode's judged ones, reactivity_store.P_APIS)")
     parser.add_argument("--store-dir", type=Path, default=None,
                         help="with --store: the store's folder (default tools/baselines/reactivity)")
-    parser.add_argument("--shader-control", default=None,
-                        help="with --store and P: a shader control of native_stream_player.SHADER_CONTROLS drawn on "
-                             "every API (ulp_ring for Bubble, ulp_water for Extruded Bubble)")
     parser.add_argument("--reason", default=None,
                         help="with --store capture: why the runs are (re-)baselined (a lead decision)")
     parser.add_argument("--full", action="store_true",
                         help="with --store: allow an invocation estimated past ten minutes (the full set, once, at the "
                              "end of an optimisation pass); without it the tool refuses and prints the scoped command")
     parser.add_argument("--milestone-reason", help="recorded decision for a run estimated over 15 minutes")
-    parser.add_argument("--scratch", type=Path, default=None,
-                        help=f"with --store and P: where the delivery streams are written (default {SCRATCH})")
     args = parser.parse_args(argv)
     if args.response_only and (args.store is not None or not args.recording or args.delivery_only
             or args.deliveries is not None or args.no_blocks or args.module_dir != parser.get_default('module_dir')
@@ -2955,12 +2606,11 @@ def main(argv=None) -> int:
     elif any(v is not None for v in (args.presentation, args.display_pixels, args.dpr, args.display_style,
                                    args.capture_end_input)):
         parser.error("presentation/display-pixels/dpr/display-style/capture-end-input require --delivery-only")
-    if args.store is None and (args.stored or args.shader_control or args.reason or args.full):
-        parser.error("--stored, --shader-control, --reason and --full need --store")
-    if args.store is None and (args.window is not None or args.role is not None or args.apis is not None
-                               or args.layers != ["L"] or args.store_dir is not None or args.scratch is not None
+    if args.store is None and (args.stored or args.reason or args.full):
+        parser.error("--stored, --reason and --full need --store")
+    if args.store is None and (args.window is not None or args.role is not None or args.store_dir is not None
                                or args.milestone_reason is not None):
-        parser.error("acceptance window/role/layers/APIs/store options need --store; "
+        parser.error("acceptance window/role/store options need --store; "
                      "direct diagnostics use --start-input/--end-input and the separate native_stream_player")
     if args.store is not None and (args.seconds != parser.get_default("seconds") or args.placement != "display"
                                   or args.deliveries is not None or args.no_blocks):
@@ -3008,31 +2658,25 @@ def main(argv=None) -> int:
                 parser.error("--store needs --recording (a take) or --stored")
             runs = reactivity_store.select_material(args.mode, recording=args.recording, window=args.window,
                         role=args.role, run=args.run or ("" if args.variant == "a" else ":b"),
-                        all_material=args.stored, layers=tuple(args.layers))
+                        all_material=args.stored)
             if args.readmit_provenance:
                 if args.store != "compare":
                     parser.error("--readmit-provenance goes with --store compare")
                 report = readmit_provenance(args.mode, runs, out=args.out, module_dir=args.module_dir.resolve(),
-                                            store=args.store_dir, layers=tuple(args.layers),
-                                            apis=tuple(args.apis) if args.apis else None, scratch=args.scratch,
-                                            full=args.full, milestone_reason=args.milestone_reason)
+                                            store=args.store_dir, full=args.full, milestone_reason=args.milestone_reason)
                 print(f"[READMIT] {args.mode}: {json.dumps(report['stores'])}; replays {json.dumps(report['replays'])}", flush=True)
                 del app
                 return 0
             report = baseline_runs(args.mode, args.store, runs, out=args.out, module_dir=args.module_dir.resolve(),
-                                   store=args.store_dir, layers=tuple(args.layers),
-                                   apis=tuple(args.apis) if args.apis else None, controls=tuple(args.control),
-                                   shader_control=args.shader_control, reason=args.reason, scratch=args.scratch,
-                                   full=args.full, milestone_reason=args.milestone_reason,
-                                   convert=args.convert, proof=args.proof,
+                                   store=args.store_dir, controls=tuple(args.control), reason=args.reason,
+                                   full=args.full, milestone_reason=args.milestone_reason, convert=args.convert,
                                    replace_backend=args.replace_backend)
         except reactivity_store.Refused as refused:
             print(refused, flush=True)
             del app
             return 2
         print(f"[BASELINE] {args.mode} {args.store}: {len(report['runs'])} runs in {report['elapsed_s']} s; "
-              + (("stored " if report["pass"] else "INCOMPLETE (a run did not judge every input or a player "
-                  "failed) ") + json.dumps(report["sizes"]) if args.store == "capture" else
+              + (("stored " if report["pass"] else "INCOMPLETE (a run did not judge every input) ") + json.dumps(report["sizes"]) if args.store == "capture" else
                  ("SAME AS THE STORE" if report["pass"] else "NOT THE STORE")), flush=True)
         del app
         return 0 if report["pass"] else 1
@@ -3051,7 +2695,7 @@ def main(argv=None) -> int:
         del app
         return 0 if report['complete'] else 1
     if args.delivery_only:
-        print(f"[P DELIVERY DIAGNOSTIC] {args.mode}: captured {report['captured_inputs']} inputs from zero "
+        print(f"[DELIVERY DIAGNOSTIC] {args.mode}: captured {report['captured_inputs']} inputs from zero "
               f"({report['drawn_inputs']} drawn, {report['undrawn_inputs']} undrawn); "
               f"route/resource failures {report['route_failures']}/{report['resource_failures']}; "
               f"{'COMPLETE' if report['complete'] else 'INCOMPLETE'} in {report['elapsed_s']} s", flush=True)

@@ -53,9 +53,7 @@ Not in the target: hard cast shadows without a demonstrated receiver, GTAO or sc
 an actual target need. **Operator, 20 Oct:** the fiery example's debris/gas/smoky appearance,
 proper stream source points and useful EB camera control/centring are in scope, with whatever bounded runtime or shared
 architecture the examples require; no blanket exclusion of volumetric smoke or fire may exclude needed gas, wisps or
-volume. EB's open volume need not inherit Neon Lake's camera restrictions. `tools/labs/extruded_bubble_lab.py` and its
-`ExBubble1`–`ExBubble6Diagonal` variants are comparison assets; matching a lab still does not establish the product's
-emitters, lifetimes, reactivity or physical camera.
+volume. EB's open volume need not inherit Neon Lake's camera restrictions.
 
 **The physical world.** Simulation positions and radii are world units in the fixed domain owned by
 `extruded_bubble_geometry`; all ordinary, union and wake packing preserves them directly. The camera neither spawns nor
@@ -189,8 +187,7 @@ simulation's immutable frame snapshot.
   in the library unused by Extruded Bubble.
 - **Highlights and colour (operator 2026-10-17):** highlights sit toward the light and inset from the rim, never
   merging with the edge; glints read as light on glass, not stars; bubble colour follows the scene's water and light.
-- **Look:** parity with all six mocks, judged side by side at full resolution with crops
-  (`tools/labs/extruded_bubble_lab.py` renders one variant per mock against it).
+- **Look:** parity with all six mocks, judged side by side at full resolution with crops.
 
 - **Presets (operator 2026-10-18):** each mock must eventually be an easily achievable preset.
 - **A preset is a whole scene (operator, 8 Dec: "the scene feels like a true scene without gaps from all

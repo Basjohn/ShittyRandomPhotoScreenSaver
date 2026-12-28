@@ -5,7 +5,7 @@ import pytest
 from core.ribbon_continuation import (_jet_arithmetic,_prepare_jet,anchors,endpoint_jet,continued_values,cloth_points,
                                       cloth_values,frustum_axial_span)
 from core.ribbon_ring import RibbonRing
-from core.waveform_ribbon_scene import SPEC,FLOOR_CONTACT,Recipe,VIEW_SLOPE
+from core.waveform_ribbon_scene import FLOOR_CONTACT
 from rendering.quick.visualizer.implementations.waveform_ribbon import physical_view
 from tests.test_waveform_ribbon_camera import camera
 
@@ -94,18 +94,16 @@ def test_frustum_culling_contains_every_visible_fixed_world_point(aspect):
 
 
 @pytest.mark.qt
-def test_native_continuation_vertices_and_atmosphere_share_one_world_field(qt_app):
+def test_the_drawn_continuation_joins_the_history_and_stays_above_the_floor(qt_app):
     from OpenGL import GL as gl
     from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from tools.gl_reference.offscreen_target import OffscreenRenderTarget
-    from tools.gl_reference.ribbon import RibbonPrimitive
-    from tools.gl_reference.waveform_field import WaveformField
-    from rendering.quick.scene3d.waveform_values import colour_grade
+    from tests._gl_draw_rig import DrawRig
     from core.ribbon_geometry import BOW_STRIPS
     from rendering.gl_programs.ribbon import RIBBON_CONTINUOUS_VERTEX,RIBBON_FRAGMENT
     from core.ribbon_style import RibbonMaterial
-    packet,knots=packet_and_knots();target=OffscreenRenderTarget(80,60);primitive=RibbonPrimitive();gpu=WaveformField()
+    packet,knots=packet_and_knots();target=OffscreenRenderTarget(80,60);rig=DrawRig()
     # Capture the real extension draw's world positions without replacing surface calculations.
     source=RIBBON_CONTINUOUS_VERTEX.replace('void main() {','void ribbonMain() {',1)+'''
 layout(std430,binding=1) buffer Captured { vec4 captured[]; };
@@ -113,80 +111,30 @@ void main(){ribbonMain();if(drawnContinuation.w>0.0)captured[drawnVertex]=vec4(v
 '''
     # One draw holds the body and both extensions (N5.4); the +x extension's vertices are captured by their index in
     # the extension's strip.
-    segments=256;vertices=segments*6*BOW_STRIPS;buffer=0;distance_buffer=0
+    segments=256;vertices=segments*6*BOW_STRIPS;buffer=0
     try:
-        primitive.resources.program('diagnostic_continuous',source,RIBBON_FRAGMENT)
+        rig.program('diagnostic continued',source,RIBBON_FRAGMENT)
         buffer=int(np.asarray(gl.glGenBuffers(1)).reshape(-1)[0]);gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER,buffer)
         gl.glBufferData(gl.GL_SHADER_STORAGE_BUFFER,vertices*16,None,gl.GL_STREAM_READ)
         gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER,1,buffer)
         gl.glEnable(gl.GL_RASTERIZER_DISCARD)
-        matrix=tuple(np.identity(4).flatten(order='F'));age=(10.,0.,100.,0.)
-        recipe=Recipe();fog=recipe.fog
-        with primitive.packet_scope(packet):
-            primitive.draw(packet,matrix,material=RibbonMaterial(cross_curve=1.),sweep_axis=(1.,0.,0.),
-                           floor=FLOOR_CONTACT,continuation=(float(packet.world_origin[0]+knots[0,0,0]),200.,segments))
-            gl.glMemoryBarrier(gl.GL_BUFFER_UPDATE_BARRIER_BIT)
-            gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER,buffer)
-            points=np.frombuffer(gl.glGetBufferSubData(gl.GL_SHADER_STORAGE_BUFFER,0,vertices*16),np.float32).reshape(-1,4)[:,:3]
-            points+=np.asarray(packet.world_origin)
-            gpu.update(packet,translation=(0.,0.,0.),span=fog.field_span,grade=colour_grade(recipe,.4))
-        gl.glDisable(gl.GL_RASTERIZER_DISCARD);gl.glMemoryBarrier(gl.GL_TEXTURE_UPDATE_BARRIER_BIT)
-        table=np.empty((8,1024,4),np.float32);gl.glGetTextureImage(gpu.texture,0,gl.GL_RGBA,gl.GL_FLOAT,table.nbytes,table)
-        xs=np.linspace(*fog.field_span)
+        matrix=tuple(np.identity(4).flatten(order='F'))
+        rig.ribbon(packet,matrix,material=RibbonMaterial(cross_curve=1.),sweep_axis=(1.,0.,0.),
+                   floor=FLOOR_CONTACT,continuation=(float(packet.world_origin[0]+knots[0,0,0]),200.,segments))
+        gl.glMemoryBarrier(gl.GL_BUFFER_UPDATE_BARRIER_BIT)
+        gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER,buffer)
+        points=np.frombuffer(gl.glGetBufferSubData(gl.GL_SHADER_STORAGE_BUFFER,0,vertices*16),np.float32).reshape(-1,4)[:,:3]
+        points+=np.asarray(packet.world_origin)
         phase=float(np.frombuffer(packet.payload,np.float32).reshape(packet.instances,-1,4)[0,1,3])
-        expected=cloth_values(knots,xs-packet.world_origin[0],phase=phase)  # the anchored history and its continuation
-        expected[:,:2]+=np.asarray(packet.world_origin)[None,1:]
-        expected[:,3]+=np.frombuffer(packet.payload,np.float32).reshape(packet.instances,-1,4)[0,1,0]
-        np.testing.assert_allclose(table[0],expected,atol=4e-4,rtol=4e-4)
-        assert not table[2:].any()  # absent ribbons neither clear nor illuminate the atmosphere
-        with primitive.packet_scope(packet):
-            gpu.update(packet,translation=(0.,0.,0.),span=fog.field_span,grade=colour_grade(recipe,.4))
-            gl.glMemoryBarrier(gl.GL_TEXTURE_UPDATE_BARRIER_BIT)
-            after=np.empty_like(table);gl.glGetTextureImage(gpu.texture,0,gl.GL_RGBA,gl.GL_FLOAT,after.nbytes,after)
-            np.testing.assert_array_equal(after,table)  # API has no camera input to distort the field
         assert np.min(points[:,1])>=FLOOR_CONTACT[0]+FLOOR_CONTACT[1]-1e-5
         assert points[:,0].max()==pytest.approx(200.,abs=1e-5)
         # Last extension draw is the +x side; it joins at the head anchor (the drawn history's end) without a cap.
         assert points[:,0].min()==pytest.approx(anchors(knots,phase)[1]+packet.world_origin[0],abs=1e-5)
-        # Run the actual mist's far-table clearance function over the real raster vertex-stage output.
-        from rendering.gl_programs.waveform_atmosphere import WORLD_FIELD_GLSL
-        shader='#version 460 core\n'+WORLD_FIELD_GLSL+'''
-layout(local_size_x=64) in;
-layout(std430,binding=1) readonly buffer Samples { vec4 samples[]; };
-layout(std430,binding=2) writeonly buffer Distances { float distances[]; };
-uniform float uCount;
-void main(){int i=int(gl_GlobalInvocationID.x);if(i<int(uCount))distances[i]=bodyField(samples[i].xyz+uFieldOrigin.xyz).a;}
-'''
-        program=gpu.resources.compute_program('far physical clearance test',shader);gl.glUseProgram(program)
-        gl.glBindTextureUnit(14,gpu.texture)
-        gl.glUniform1i(gl.glGetUniformLocation(program,'uBodyField'),14)
-        step=(fog.field_span[1]-fog.field_span[0])/(fog.field_span[2]-1)
-        gl.glUniform2f(gl.glGetUniformLocation(program,'uBodySpan'),fog.field_span[0]-.5*step,
-                       1/(fog.field_span[1]-fog.field_span[0]+step))
-        gl.glUniform4f(gl.glGetUniformLocation(program,'uFieldOrigin'),*packet.world_origin,1.)
-        gl.glUniform4f(gl.glGetUniformLocation(program,'uBodyShape'),FLOOR_CONTACT[0]+FLOOR_CONTACT[1],FLOOR_CONTACT[2],1.,.3)
-        gl.glUniform1f(gl.glGetUniformLocation(program,'uCount'),vertices)
-        distance_buffer=int(np.asarray(gl.glGenBuffers(1)).reshape(-1)[0])
-        gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER,distance_buffer)
-        gl.glBufferData(gl.GL_SHADER_STORAGE_BUFFER,vertices*4,None,gl.GL_STREAM_READ)
-        gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER,2,distance_buffer)
-        with primitive.packet_scope(packet):gl.glDispatchCompute(-(-vertices//64),1,1)
-        gl.glMemoryBarrier(gl.GL_BUFFER_UPDATE_BARRIER_BIT)
-        distances=np.frombuffer(gl.glGetBufferSubData(gl.GL_SHADER_STORAGE_BUFFER,0,vertices*4),np.float32)
-        assert distances.max()<.04  # interpolation/polyline error stays inside the .3-unit physical clearance
-        # Exact continuation beyond the fixed texture, no side-wall fade: at the corners the drawn sheet shares with the
-        # mist's eight pieces across it (the sheet's others lie on the curve between them).
-        drawn=np.arange(vertices);across=drawn//6%BOW_STRIPS+np.isin(drawn%6,(2,3,5))
-        shared=(across*8%BOW_STRIPS==0)&(points[:,0]>81.)
-        assert np.count_nonzero(shared)>1000 and distances[shared].max()<1e-4
-        gl.glUseProgram(0)
     finally:
         gl.glDisable(gl.GL_RASTERIZER_DISCARD);gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER,1,0)
-        gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER,2,0)
         gl.glBindBuffer(gl.GL_SHADER_STORAGE_BUFFER,0)
         if buffer:gl.glDeleteBuffers(1,[buffer])
-        if distance_buffer:gl.glDeleteBuffers(1,[distance_buffer])
-        gpu.release();primitive.release();target.close()
+        rig.release();target.close()
 
 
 def test_the_point_solve_is_the_cloths_exact_value():

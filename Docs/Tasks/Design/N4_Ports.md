@@ -125,8 +125,9 @@ and Size Variety, a bright oblique beam across a dark Depth Colour, Clarity up, 
 ### Fine fog and Veil Study
 
 Waveform, [picture](Plates/Veil_Study.jpg). The coarse fog exists; the fine one, a detail march at reduced size put back
-together by depth, is not begun. Smoke does not stand on it. The reference is
-`tools/gl_reference/fog_volume.py::FogMarch` with `rendering/gl_programs/fog_volume.py`; the core's level handling is in
+together by depth, is not begun. Smoke does not stand on it. Its texts wait in `rendering/gl_programs/fog_volume.py`
+(`fog_march_source`, `FOG_MARCH_*`, `FOG_COMPOSITE_*`, `fog_detail_noise`), the class that drew them in git
+(`git show 09b9b2512:tools/gl_reference/fog_volume.py`, `FogMarch`); the core's level handling is in
 `native/core/src/post_stages.cpp`, its depth in `scene_targets.cpp`.
 
 1. **In a harness first:** depth limits and the mapping of content to allocation, the nearest surface at multisampled

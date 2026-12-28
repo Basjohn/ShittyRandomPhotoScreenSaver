@@ -23,15 +23,15 @@ ASKEW = SURFACE_VERTEX.replace("vAcross=.5+pixel.y*uSheet.y;", "vAcross=.5+(pixe
 def _askew(parts, material, tilt, across_per_pixel):
     """The sheet's own light, each pixel's phase left alone, its lines rising ``tilt`` pixels a pixel."""
     parts.target.bind(clear=(0., 0., 0., 0.))
-    program = parts.resources.program("askew sheet", ASKEW.replace("vPhase=uSheet.z+pixel.x*uSheet.x;", "vPhase=uSheet.z;"),
+    program = parts.rig.program("askew sheet", ASKEW.replace("vPhase=uSheet.z+pixel.x*uSheet.x;", "vPhase=uSheet.z;"),
                                       RIBBON_LIGHT_FRAGMENT)
     gl.glUseProgram(program)
     gl.glUniform3f(gl.glGetUniformLocation(program, "uSheet"), tilt, across_per_pixel, 0.)
     gl.glDisable(gl.GL_DEPTH_TEST)
     gl.glDisable(gl.GL_BLEND)
     gl.glBindVertexArray(parts.target.vao)
-    with parts.resources.pass_blocks.bound(pack_block(RIBBON_BLOCK, {**material.uniforms(), "uEnds": (1e6, 2e6, 1., 0.)})):
-        gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
+    parts.rig.block(pack_block(RIBBON_BLOCK, {**material.uniforms(), "uEnds": (1e6, 2e6, 1., 0.)}))
+    gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
     return parts.target.read_rgba()[:, :, 0].astype(float)
 
 
@@ -81,7 +81,7 @@ def test_a_bowed_sheet_of_light_has_no_dark_lane_from_any_side(scene, turn):  # 
     gl.glDisable(gl.GL_DEPTH_TEST)
     gl.glEnable(gl.GL_BLEND)                                # the part folded back adds its light, as in the scene
     gl.glBlendFunc(gl.GL_ONE, gl.GL_ONE)
-    parts.primitive.draw(ring.packet(), mvp, shading="light", view=view, viewport=(W, H), material=material)
+    parts.rig.ribbon(ring.packet(), mvp, shading="light", view=view, viewport=(W, H), material=material)
     gl.glDisable(gl.GL_BLEND)
     picture = parts.target.read_rgba()[:, :, :3].astype(float).max(axis=2)
     lanes = []
@@ -108,7 +108,7 @@ def test_a_bowed_ribbon_keeps_its_rim_on_both_outlines_where_its_edge_folds_away
     gl.glDisable(gl.GL_DEPTH_TEST)
     gl.glEnable(gl.GL_BLEND)
     gl.glBlendFunc(gl.GL_ONE, gl.GL_ONE)
-    scene.primitive.draw(ring.packet(), mvp, shading="light", view=view, viewport=(W, H), material=material)
+    scene.rig.ribbon(ring.packet(), mvp, shading="light", view=view, viewport=(W, H), material=material)
     picture = scene.target.read_rgba()[:, :, :3].astype(float).max(axis=2)
     for column in range(W//2-30, W//2+31, 6):
         lit = np.flatnonzero(picture[:, column] > 12.)
@@ -128,7 +128,7 @@ def test_a_free_strand_is_one_line_and_not_a_row_of_dots(scene):  # noqa: F811
     gl.glDisable(gl.GL_DEPTH_TEST)
     gl.glEnable(gl.GL_BLEND)
     gl.glBlendFunc(gl.GL_ONE, gl.GL_ONE)
-    scene.primitive.draw(ring.packet(), mvp, shading="strays", strays=strand, now=12., view=view, viewport=(W, H))
+    scene.rig.ribbon(ring.packet(), mvp, shading="strays", strays=strand, now=12., view=view, viewport=(W, H))
     gl.glDisable(gl.GL_BLEND)
     shown = scene.target.read_rgba()[:, :, 0].astype(float)
     lit = np.flatnonzero(shown.max(axis=0) > 8.)
@@ -172,7 +172,7 @@ def test_water_shows_one_tone_where_a_ripple_throws_neighbouring_pixels_far_apar
 
     def shown(apart):
         scene.target.bind(clear=(0., 0., 0., 0.))
-        program = scene.resources.program("water", _WATER_VERTEX, _WATER_FRAGMENT)
+        program = scene.rig.program("water", _WATER_VERTEX, _WATER_FRAGMENT)
         gl.glUseProgram(program)
         gl.glUniform1i(gl.glGetUniformLocation(program, "uClothPicture"), 0)
         gl.glUniform1f(gl.glGetUniformLocation(program, "uApart"), apart)

@@ -95,19 +95,3 @@ def test_failing_images_are_capped_but_every_failure_is_recorded(tmp_path):
                            images_dir=tmp_path / "images")
     assert len(result["failed_frames"]) == count
     assert len(list((tmp_path / "images").glob("*_difference_x64.png"))) == player.MAX_FAILING_IMAGES
-
-
-def test_a_hash_only_run_stores_no_frames():
-    from tools.visualizer_replay import owner_render_parity as parity
-
-    store = parity._LastFrame()
-    for index in range(5):
-        store.append(((1,), bytes([index])))
-    assert len(store) == 5 and store[4] == ((1,), bytes([4]))
-    try:
-        store[3]
-    except IndexError:
-        pass
-    else:
-        raise AssertionError("an earlier frame must not be kept")
-    assert sys.getsizeof(store) < 1000

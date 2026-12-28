@@ -133,7 +133,7 @@ The builder proves a saving with the keyed pictures (same pictures) and measured
   future 3D visualizers do not turn the tab into a permanent wall of controls. Preserve one Settings/capability/CUSTOM
   ownership path rather than adding EB-local UI authority.
 
-## Target and lab registry
+## Target registry
 
 `asset_manifest.json` owns each current target path and its `lab_recipe` identity. Renamed originals were
 reconciled by exact SHA-256 equality to the historical inventory, not by guessed preset order. In particular,
@@ -149,10 +149,6 @@ Goal filenames are operator assignments; historical recipe identities do not ren
 | [Preset5Goal](Targets/Originals/Preset5Goal.png) | ExBubble5CameraAbyss |
 | [Preset6Goal](Targets/Originals/Preset6Goal.png) | ExBubble5Cameradown |
 | [Preset7Goal](Targets/Originals/Preset7Goal.png) | ExBubble6Diagonal |
-
-The executable composition lab `tools/labs/extruded_bubble_lab.py` resolves paths through that registry before
-creating GL resources. Missing/duplicate associations fail loudly; archived lab output is never substituted.
-Archived recipe payloads may be absent from slim handoffs and are not required by the current executable lab.
 
 ## History
 

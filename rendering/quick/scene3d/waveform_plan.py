@@ -1,8 +1,7 @@
 """Waveform Ribbon's frame plan: every per-frame value its passes draw with, GL-free (N5.4).
 
 Why it exists: the native core draws Waveform from a record and settings filled by name, and this module is
-the one owner of the arithmetic behind them: the record and the settings are packed from its values. The reference stage
-of the checks (``tools.gl_reference.waveform.WaveformScene``) reads it too.
+the one owner of the arithmetic behind them: the record and the settings are packed from its values.
 
 ``frame_geometry`` is the frame's cameras, history mirror, scroll, culled span and the ribbons' shared draw inputs
 (the scene's ``_render_packet``); the other functions give one program's members each: the world field's receivers
@@ -292,7 +291,7 @@ def frame_geometry(packet, *, capacity, now, travel, recipe, size, view, project
                    floor_give=None):
     """The frame's shared geometry (``WaveformScene._render_packet``'s): the scroll, the scene's clip matrix, the
     Travel Direction mirror, the ribbons' and the mirrored camera's views and clip matrices, the culled span and the
-    ribbons' draw inputs (``draw``: ``RibbonPrimitive.draw``'s keywords in their values form: ``pulse_rim`` = (rim,
+    ribbons' draw inputs (``draw``: ``RibbonValues.ribbon``'s keywords: ``pulse_rim`` = (rim,
     shape) or None, ``floor_give`` = (uFloorGive[, side]) or None). ``grade``: ``colour_grade`` of the frame."""
     width, height = size
     environment, flow = recipe.environment, recipe.flow

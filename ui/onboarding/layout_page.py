@@ -48,6 +48,7 @@ class LayoutPage(SectionPills, Page):
         self.slots_toggle.setToolTip("Save whole widget layouts to numbered slots and load them back.")
         slots.addWidget(text_label("Slots include fonts, positions, monitors, Clock modes and widget visibility. Load into the editor to review before applying."))
         self.slots = StyledComboBox(); slots.addWidget(self.slots)
+        self.slots.setAccessibleName("Layout Slot")
         row = QHBoxLayout()
         row.addWidget(action("Load into editor", self.load_slot))
         self.save_slot_button = action("Save to slot", self.save_slot)

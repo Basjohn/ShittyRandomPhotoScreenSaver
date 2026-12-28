@@ -147,9 +147,8 @@ its foundation. The native core provides host, composite, targets, mesh and buff
 ## 3. Existing primitives
 
 The native core draws whatever is built of these; each entry's status says what is not. A module under `rendering/` or
-`core/` holds the shader texts, layouts and values the core's packs are baked from. A module under `tools/gl_reference/`
-is the OpenGL reference the labs, checks and tests draw with; the product loads none of it
-(`tests/test_product_imports_no_pyopengl.py`).
+`core/` holds the shader texts, layouts and values the core's packs are baked from. The classes of the old Python
+drawing stage went on 28 Dec.
 
 Every entry: module; what it does; consumers (modes and transitions by display name, never by preset); harness or test;
 native-ladder id and potential class; notes. All are lazy and released with their run or mode. Constructing one costs
@@ -165,7 +164,7 @@ quad's values in its own pass block). Consumers: nearly every transition and Vis
 (`transitions/fullscreen_pass.py`, `visualizer/framed_view.py`, Beam, Blinds, Cube Turn, Disintegrate, Edge Bloom,
 Capillary Bloom, Chromatic Shear, Liquid Lens, Oscilloscope, Neon Lake, Extruded Bubble, Extruded Spectrum, Sphere,
 Waveform Ribbon, Page Curl, Surface Tension, VHS, Volumetric Dissolve and others). Tests:
-`test_scene3d_item_pixel_rect.py`, `test_scene3d_content_orientation.py`. Native: replaced by D5.2's texture-node
+`test_scene3d_item_pixel_rect.py`. Native: replaced by D5.2's texture-node
 composite and N3.7's orientation contract (N3.7's box). Notes: the item quad keeps "the bottom-up convention the
 transition fragments were authored in" (`gl_programs/item_quad.py`); the N0.3 rule 2 (core targets top-left, Y down)
 puts one flip at the substrate boundary (Decisions). Native status: built for the composite (D5.2, N2.4); the
@@ -173,10 +172,9 @@ orientation contract N3.7 is open. Port rules and proof: [playbook](../Guides/Na
 
 <a id="e2"></a>
 ### E2. Program, mesh and image-binding resources
-`rendering/quick/scene3d/resources.py` (the image underlay's program, `pack_floats`) and, for the reference,
-`tools/gl_reference/resources.py` (`MeshResources`, `warm_programs`, `bind_frame`, `ProgramUnavailable`). A mode or
+`rendering/quick/scene3d/resources.py` (the image underlay's program, `pack_floats`). A mode or
 transition gives its meshes as bytes and attribute names; the core uploads each once and owns it. Consumers: every
-scene. Test: `test_scene3d_resources.py`. Native: N3.2 (D15, `native/core/src/mesh_buffers.*`: meshes as program data
+scene. Native: N3.2 (D15, `native/core/src/mesh_buffers.*`: meshes as program data
 uploaded once and content-owned, instance, storage and indirect streams from record `f32` fields, every block in one
 arena at dynamic offsets, a pass's own vertex stage with per-record front face, instanced quads in place of point
 sprites, indirect and batched draws; `mesh_buffer_check.py`) and N3.6 (lifetime, warm-up). Native status: built (D15,
@@ -187,41 +185,38 @@ N3.2). Port rules and proof:
 ### E3. Scene target (colour, depth, post-process attachments)
 `native/core/src/scene_targets.*` (targets as program data, sampled D32F depth, the capture step, several attachments
 with their own blends, one owner of the sample request, `scene3d.scene_samples`) and `post_stages.*` (the transparency
-target and its per-sample resolve, the composite step with the HDR tone map and dither); the reference is
-`tools/gl_reference/target.py` (`SceneTarget`). A multisampled colour and depth target for any pixel rect, composited
-back through the item quad. Opt-in: velocity (motion blur), an overlay with emission for bloom, a mid-scene background
-capture, weighted-blended transparency, HDR with an ACES tone map, a shaft source. Consumers: Blinds, Block Spins,
-Crumble, Cube Turn, Depth Cascade, Disintegrate, Exploding Tiles, Glass Shatter, Jigsaw, Membrane, Page Curl, Pixel
-Accretion, Volumetric Dissolve (transitions); Bubble (its ambient target, held at the smallest bucket while the ambience
-is off), Oscilloscope, Neon Lake, Extruded Bubble, Extruded Spectrum, Sphere, Waveform Ribbon, Concrete Rain (modes).
-Tests: `scene_target_check.py`, `post_stage_check.py`; `test_scene3d_target.py`, `test_scene3d_dsa_targets.py`. Native:
-N3.1 (D14), N3.4 (D17). Notes: allocation rounds to 64 px; no `glBlitFramebuffer` resolves (about 0.5 ms at 1440p;
-Lessons); per-sample reads (`sampler2DMS`, `gl_SampleID`) are the N1.8 resolve-first set; QRhi's own depth resolve is
-wrong on both backends, so the core's nearest pass reads every sample, and `texelFetch` on a multisampled D32F works on
-both (D14 point 10); the velocity is one RGBA16F attachment (its .xy; two R16F ones cost 0.42 ms a 4K frame at four
-samples); Waveform's 4 samples and the Oscilloscope's 1 are declared fixed requests of `scene3d.scene_samples` (D14
-point 7); a 1-sample multisampled renderbuffer does not rasterise like a direct draw (Lessons). Native status: targets
-are built (D14, N3.1); OIT, bloom and HDR are built and audited (N3.4, D17). The remaining defocus investigation is
-non-blocking; consumer-specific proof remains required. Port rules and proof:
-[playbook](../Guides/Native_Port_Playbook.md#pb-e3).
+target and its per-sample resolve, the composite step with the HDR tone map and dither). A multisampled colour and depth
+target for any pixel rect, composited back through the item quad. Opt-in: velocity (motion blur), an overlay with
+emission for bloom, a mid-scene background capture, weighted-blended transparency, HDR with an ACES tone map, a shaft
+source. Consumers: Blinds, Block Spins, Crumble, Cube Turn, Depth Cascade, Disintegrate, Exploding Tiles, Glass Shatter,
+Jigsaw, Membrane, Page Curl, Pixel Accretion, Volumetric Dissolve (transitions); Bubble (its ambient target, held at the
+smallest bucket while the ambience is off), Oscilloscope, Neon Lake, Extruded Bubble, Extruded Spectrum, Sphere,
+Waveform Ribbon, Concrete Rain (modes). Tests: `scene_target_check.py`, `post_stage_check.py`. Native: N3.1 (D14), N3.4
+(D17). Notes: allocation rounds to 64 px; no `glBlitFramebuffer` resolves (about 0.5 ms at 1440p; Lessons); per-sample
+reads (`sampler2DMS`, `gl_SampleID`) are the N1.8 resolve-first set; QRhi's own depth resolve is wrong on both backends,
+so the core's nearest pass reads every sample, and `texelFetch` on a multisampled D32F works on both (D14 point 10); the
+velocity is one RGBA16F attachment (its .xy; two R16F ones cost 0.42 ms a 4K frame at four samples); Waveform's 4
+samples and the Oscilloscope's 1 are declared fixed requests of `scene3d.scene_samples` (D14 point 7); a 1-sample
+multisampled renderbuffer does not rasterise like a direct draw (Lessons). Native status: targets are built (D14, N3.1);
+OIT, bloom and HDR are built and audited (N3.4, D17). The remaining defocus investigation is non-blocking;
+consumer-specific proof remains required. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e3).
 
 <a id="e4"></a>
 ### E4. Bloom chain
 The core's bloom step (`native/core/src/post_stages.*`: four RGBA16F textures, one a level, its 13-tap and tent shaders
-held to the reference by `tests/test_native_post_stages.py`, its source sampled linear and clamped); the reference is
-`tools/gl_reference/post.py` (`BloomChain`). Four halvings of emitted light then tent upsamples, about a third of a
-full-screen pass; only emitted light glows (alpha in a scene with bloom, or an overlay's emission image). Consumers:
-every bloom-enabled consumer in E3. `rendering/quick/scene3d/post.py` holds the full-screen vertex stage the passes
-over a whole target share. Native: N3.4. Notes: photographs write 0
+and its source, sampled linear and clamped (R-224), held by `tests/test_native_post_stages.py`). Four halvings of
+emitted light then tent upsamples, about a third of a full-screen pass; only emitted light glows (alpha in a scene with
+bloom, or an overlay's emission image). Consumers: every bloom-enabled consumer in E3. `rendering/quick/scene3d/post.py`
+holds the full-screen vertex stage the passes over a whole target share. Native: N3.4. Notes: photographs write 0
 investigation non-blocking, with consumer-specific proof required. Port rules and proof:
 [playbook](../Guides/Native_Port_Playbook.md#pb-e4).
 
 <a id="e5"></a>
 ### E5. Motion blur (velocity plus tile max)
-`rendering/quick/scene3d/motion.py` (the texts, `motion_blur_tile`; reference `tools/gl_reference/motion.py`). Analytic
+`rendering/quick/scene3d/motion.py` (the texts, `motion_blur_tile`). Analytic
 screen velocity over a shutter, a compute tile max (one workgroup per K x K tile, K = target height / 40) and a bounded
 3 x 3 neighbourhood gather; Off compiles and dispatches nothing. Consumers: Block Spins, Crumble, Exploding Tiles, Glass
-Shatter, Pixel Accretion. Tests: `test_scene3d_compute.py`, `test_scene3d_target.py`. Native: **N4.i** ("five
+Shatter, Pixel Accretion. Native: **N4.i** ("five
 transitions", N4.i's box), N5.2d. Notes: a target needing tiles over about 10,000 px high is a loud error. Native
 status: built (N5.2d). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e5).
 
@@ -245,30 +240,26 @@ Native status: built for the transitions, Extruded Spectrum and Sphere (N5.2f, N
 
 <a id="e8"></a>
 ### E8. Stream ring (persistently mapped)
-`tools/gl_reference/stream.py` (`StreamRing`), reference only: one immutable persistently mapped, fenced buffer. The
-core has none: one of D5.3's services, built **only if** it beats QRhi's dynamic buffers by 0.05 ms at the product's
-ring sizes, and every QRhi route from 4 KiB to 288 KiB is within that of the pair's floor (D5.3's row has the figures;
-the core's streams are QRhi `Dynamic` and `Static` buffers, D15 point 4). Test: `test_scene3d_stream.py`. Notes: a new
-transport earns its place by removed calls, not by being modern; never rewrite bytes a submitted draw may still read.
-Native status: measured and not built (D15 point 7). Port rules and proof:
+One immutable persistently mapped, fenced buffer. The core has none: one of D5.3's services, built **only if** it beats
+QRhi's dynamic buffers by 0.05 ms at the product's ring sizes, and every QRhi route from 4 KiB to 288 KiB is within that
+of the pair's floor (D5.3's row has the figures; the core's streams are QRhi `Dynamic` and `Static` buffers, D15 point
+4). Notes: a new transport earns its place by removed calls, not by being modern; never rewrite bytes a submitted draw
+may still read. Native status: measured and not built (D15 point 7). Port rules and proof:
 [playbook](../Guides/Native_Port_Playbook.md#pb-e8).
 
 <a id="e9"></a>
 ### E9. Uniform blocks, pass blocks and layouts
-`tools/gl_reference/uniforms.py` (`UniformBlock`, `PassBlocks`, `SCENE3D_UNIFORM_BINDING = 15`) with the pure
-layouts in `rendering/gl_programs/scene3d.py` (`Scene3DBlockLayout` per Decisions, `Scene3DStorageLayout`).
+The pure layouts in `rendering/gl_programs/scene3d.py` (`Scene3DBlockLayout` per Decisions, `Scene3DStorageLayout`).
 std140 and std430 declarations plus packers (and numpy dtypes). Consumers: Spectrum, Sphere (the shared
 `SphereFrameBlock`), Disintegrate, Exploding Tiles, Volumetric Dissolve, and every program converted in N1.6. Tests:
-`test_scene3d_uniforms.py`, `test_scene3d_stream.py`, `tools/conventions_identity.py`. Native: the Python packer is the
+`test_scene3d_uniforms.py`, `tools/conventions_identity.py`. Native: the Python packer is the
 oracle the C++ packer is first tested against (Decisions); N1.2 and N1.3, N1.6. Notes: block bindings 16
 (compute), 17 (conventions), 18 (pass block) are reserved, 15 is the per-frame uniform block (section 7). Native status:
 built as the block arena (D15 point 3). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e9).
 
 <a id="e10"></a>
 ### E10. Compute seam and blend scopes
-`tools/gl_reference/compute.py` (`dispatch(groups, barriers)`, `bound_image`, `DispatchBlocks`,
-`COMPUTE_BLOCK_BINDING = 16`) and `tools/gl_reference/passes.py` (`blend_scope`). The reference's seam; no queue,
-scheduler, worker, readback or polling. Tests: `test_scene3d_compute.py`. Native: **N3.3** (D16,
+No queue, scheduler, worker, readback or polling. Native: **N3.3** (D16,
 `native/core/src/compute_passes.*`, ABI 19: compute entries in a program's pass list, each its own QRhi compute pass
 under a `frame` or record-field trigger; storage buffers and 2D/3D images shared with draws; barriers from the bindings'
 declared access, checked against `qsb`'s reflection; no product readback but D4's pair self-check) and D9 where a job is
@@ -292,24 +283,23 @@ population's state is one `vec4` . Native status: built (N4.c, ABI 41: indirect 
 
 <a id="e12"></a>
 ### E12. Ribbon, strip and event sparks
-`tools/gl_reference/ribbon.py` (`RibbonPrimitive`, `ribbon_grade`), `ribbon_bursts.py` (`RibbonBurstRenderer`), with
-`core/ribbon_geometry.py`, `core/ribbon_packet.py` (a sample's bounds, the packet) and the GLSL in
-`rendering/gl_programs/ribbon.py`. An oriented SSBO strip with a body pass (inside `transparent_writes`) and a light
-pass (inside `emission_writes`), strays, cohorts and sparks. Consumer: Waveform Ribbon (through
-`tools/gl_reference/waveform.py`). Tests: `test_ribbon_gpu.py`, `test_ribbon_material.py`, `test_ribbon_bursts.py`,
-`test_ribbon_continuation*.py`. Native: **N4.b** (S3D-1; N4.b's box), ported with Waveform Ribbon (N5.4). No class
-stated. Notes: history carried shape needs band-limiting and monotone-cubic knot interpolation (Lessons); thin emissive
-sheets scale light by path length and widen sub-pixel stretches; clamp interpolants before `exp`; hash per-object
-constants only through `flat` varyings. Path reference: `Docs/Reference/Ribbon_Path.md`. Native status: built as program
-data in Waveform Ribbon's port (N5.4), with no stage of its own. Port rules and proof:
-[playbook](../Guides/Native_Port_Playbook.md#pb-e12).
+`core/ribbon_geometry.py`, `core/ribbon_packet.py` (a sample's bounds, the packet),
+`rendering/quick/scene3d/ribbon_values.py` (each draw's values) and the GLSL in `rendering/gl_programs/ribbon.py` and
+`ribbon_bursts.py`. An oriented SSBO strip with a body pass (inside `transparent_writes`) and a light pass (inside
+`emission_writes`), free strands in cohorts and event sparks. Consumer: Waveform Ribbon. Tests: `test_ribbon_gpu.py`,
+`test_ribbon_material.py`, `test_ribbon_bursts.py`, `test_ribbon_continuation*.py`. Native: **N4.b** (S3D-1; N4.b's
+box), ported with Waveform Ribbon (N5.4). No class stated. Notes: history carried shape needs band-limiting and
+monotone-cubic knot interpolation (Lessons); thin emissive sheets scale light by path length and widen sub-pixel
+stretches; clamp interpolants before `exp`; hash per-object constants only through `flat` varyings. Path reference:
+`Docs/Reference/Ribbon_Path.md`. Native status: built as program data in Waveform Ribbon's port (N5.4), with no stage of
+its own. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e12).
 
 <a id="e13"></a>
 ### E13. Planar reflection and rough receivers
-`tools/gl_reference/reflection.py` (`PlanarReflection`) with `rendering/gl_programs/reflection.py` (`mirror_view`, the
+`rendering/gl_programs/reflection.py` (`mirror_view`, the
 receiver's declarations). One lazily allocated mipmapped RGBA16F target and depth renderbuffer; the receiver samples it
 itself (Waveform's floor with its own column taps); emitters opt in to contact hardening by writing luminance times
-world height into alpha. Consumer: Waveform Ribbon (floor). Test: `test_scene3d_reflection.py`. Native:
+world height into alpha. Consumer: Waveform Ribbon (floor). Native:
 [N4.d](../Tasks/Design/N4_d_Receivers.md), planar reflections, rough receivers and wet ground. Notes: the primitive does
 **not** yet clip geometry crossing the plane; what makes a wet floor read is in `Scene3D_Resources.md`. Neon Lake's
 water reflection is analytic in its own basin shader and needs none of this. Native status: partly built: wet ground
@@ -320,25 +310,24 @@ are not proved (N4.d). Port rules and proof: [playbook](../Guides/Native_Port_Pl
 
 <a id="e14"></a>
 ### E14. Scene probe
-`tools/gl_reference/probe.py` (`SceneProbe`). One RGBA16F cube with a full mip chain, rendered in six faces and
+One RGBA16F cube with a full mip chain, rendered in six faces and
 pre-filtered over a Gaussian cone (32 taps, across face edges); GLSL `sceneProbe(probe, direction, blur, levels)`.
-Consumer: Extruded Bubble. Test: `test_scene3d_probe.py`. Native: **N4.d** ("the scene probe (Extruded Bubble)");
+Consumer: Extruded Bubble. Native: **N4.d** ("the scene probe (Extruded Bubble)");
 the core draws six faces a level (Decisions D5.6 row 18; a layered draw is experimental in QRhi).
 Native status: built (N5.6 box 1, ABI 42). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e13).
 
 <a id="e15"></a>
 ### E15. Fog volume and fog march
-`tools/gl_reference/fog_volume.py` (`FogVolume`, `FogMarch`) with `rendering/gl_programs/fog_volume.py` and `mist.py`.
-`FogVolume`: a camera's coarse froxel grid evaluated from a consumer's `fogMedium` compute source into an RGBA16F 3D
-texture (plus an R16F steady share) that the mist functions sample. `FogMarch`: a reduced-resolution detail march that
-erodes the non-steady coverage with a baked 3D noise. Consumers: `FogVolume`: Waveform Ribbon; **`FogMarch` has no
-production consumer** (only `tests/test_scene3d_fog_volume.py` uses it), as the plan says (N4.f2's box). Test:
-`test_scene3d_fog_volume.py`. Native: **N4.f1** (the fog volume port, before N5.4) and **N4.f2** (reduced-resolution
-volumes and mixed-resolution soft layers, "after N5.6, before Expanded Visualizer M6"; N4.f1 and N4.f2's boxes) and the
-base of **N6.3**. Notes: the march is too costly at full size (`Scene3D_Resources.md`, with what makes mist read); the
-steady share must never be eroded. Native status: partly built: the fog volume in Waveform (N4.f1, ABI 33 and 40) and
-Extruded Bubble's shafts (N5.6); the fog march and N4.f2 not built. Port rules and proof:
-[playbook](../Guides/Native_Port_Playbook.md#pb-e15).
+`rendering/gl_programs/fog_volume.py` and `mist.py`. The volume: a camera's coarse froxel grid evaluated from a
+consumer's `fogMedium` compute source into an RGBA16F 3D texture (plus an R16F steady share) that the mist functions
+sample. The march: a reduced-resolution detail march that erodes the non-steady coverage with a baked 3D noise.
+Consumers: the volume: Waveform Ribbon; **the march has none yet: its texts wait for [the fine
+fog](../Tasks/Design/N4_Ports.md#fine-fog-and-veil-study)** (N4.f2). Native: **N4.f1** (the fog volume port, before
+N5.4) and **N4.f2** (reduced-resolution volumes and mixed-resolution soft layers, "after N5.6, before Expanded
+Visualizer M6"; N4.f1 and N4.f2's boxes) and the base of **N6.3**. Notes: the march is too costly at full size
+(`Scene3D_Resources.md`, with what makes mist read); the steady share must never be eroded. Native status: partly built:
+the fog volume in Waveform (N4.f1, ABI 33 and 40) and Extruded Bubble's shafts (N5.6); the fog march and N4.f2 not
+built. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e15).
 
 <a id="e16"></a>
 ### E16. Edge field
@@ -383,9 +372,9 @@ reject derivatives in a vertex shader. Native status: built with Extruded Bubble
 
 <a id="e19"></a>
 ### E19. Defocus layer
-`tools/gl_reference/defocus.py` (`DefocusLayer`). Depth of field for objects near the lens: an RGBA16F colour plus
+Depth of field for objects near the lens: an RGBA16F colour plus
 alpha-weighted circle of confusion, a 64-tap golden-angle gather (light conserved) and an optional highlight split into
-instanced discs. Consumer: Extruded Bubble. Test: `test_scene3d_defocus.py`. Native: N3.4 ("the defocus layer": a mipped
+instanced discs. Consumer: Extruded Bubble. Native: N3.4 ("the defocus layer": a mipped
 target and a defocus step, mips by QRhi's `generateMips`, every level equal to Python's on OpenGL, the read level capped
 where levels come from odd sizes; D17) and N5.6. No class stated. Notes: the EB abyss near defocus measured 3.3 ms of
 its GPU budget (largely the near shells drawn into the layer; `Scene3D_Resources.md`); masks are per draw-buffer
@@ -395,9 +384,9 @@ and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e4).
 
 <a id="e20"></a>
 ### E20. Light shafts
-`tools/gl_reference/shafts.py` (`LightShafts`, `ShaftLight`) through `SceneTarget(shafts=True)`: a half-size R16F
+A half-size R16F
 downsample and two 16-tap radial gathers (256 effective taps, geometrically spaced; `uThrow` below 1 carries the rays
-farther). Consumer: Neon Lake. Test: `test_scene3d_target.py` (shafts). Native: **N4.k, high potential, "ported with
+farther). Consumer: Neon Lake. Native: **N4.k, high potential, "ported with
 Extruded Bubble, then used by Neon Lake"** (N4.k's box): Extruded Bubble has its **own second implementation** of shafts
 that the item merges onto one owner. Notes: the shaft source downsample reads `sampler2DMS` (an N1.8 resolve-first use,
 plan item 8b, N1.8's box). Native status: built in Extruded Bubble and Neon Lake, one pass each; a shared
@@ -430,9 +419,9 @@ Page Curl.
 
 <a id="e23"></a>
 ### E23. Shared particle pass
-`rendering/quick/scene3d/particles.py` (`particle_budget`; `draw_particles` in `tools/gl_reference/`). One instanced
+`rendering/quick/scene3d/particles.py` (`particle_budget`). One instanced
 camera-facing streak or soft-sprite pass added as light, depth untouched, with the per-tier budget. Consumers: Exploding
-Tiles' sparks; `RibbonBurstRenderer` (E12) draws Waveform's event sparks through it. Native: part of N4.l (Exploding
+Tiles' sparks; Waveform's event sparks (E12) are drawn the same way. Native: part of N4.l (Exploding
 Tiles' particles) and of N3.2 (instanced quads in place of `gl_PointSize`). Notes: point sprites are a restructured
 draw, not a missing feature (Decisions D5.6 row 11). Native status: built as instanced quads (D15 point 5); no separate
 shared pass exists (N4.l). First product consumer of the instanced quads: Bubble (N5.1), its ambient points and
@@ -464,12 +453,11 @@ box), status `[~]`.
 
 <a id="e26"></a>
 ### E26. Waveform's own fields (borderline: mode code in a shared folder)
-`tools/gl_reference/waveform.py` (`WaveformScene`), `waveform_field.py` (`WaveformField`), `floor_give.py`
-(`FloorGiveField`), `pulse_rim.py` (`PulseRimField`). Each is imported only by the Waveform scene, with fixed-world
-compute fields reduced once per frame without readback. They are Waveform Ribbon's own code (N5.4's "its five compute
-passes and three rings, floor and pulse-rim textures"), not primitives for other modes. Listed so nobody mistakes them
-for shared ones. What they taught of wet floors and mist is in `Scene3D_Resources.md`.
-Native status: mode code, not a primitive.
+Its field, its yielding floor and its pulse rim: fixed-world compute fields reduced once per frame without readback
+(their values: `rendering/quick/scene3d/waveform_values.py`). They are Waveform Ribbon's own code (N5.4's "its five
+compute passes and three rings, floor and pulse-rim textures"), not primitives for other modes. Listed so nobody
+mistakes them for shared ones. What they taught of wet floors and mist is in `Scene3D_Resources.md`. Native status: mode
+code, not a primitive.
 
 <a id="e27"></a>
 ### E27. The one link function
@@ -561,7 +549,7 @@ one and which proofs a new use owes.
 | **Vulkan device ownership** (D6) | + | **proved N0.6** (our instance and device host Qt Quick pixel-identical; teardown, resize, second queue) | one device per window; Vulkan by default at NF |
 | **Backdrop pyramid** (D7) | +; N5.7b | built 14 Nov (N5.7b; D7 "as built"; `backdrop_pyramid_check.py`) | materials that follow a transition frame |
 | **Conventions include** `srpss_conventions.glsl` (N0.3) | `rendering/gl_programs/conventions.py`; Decisions | built; proved on Vulkan, OpenGL, D3D11 and D3D12 | the only place a shader learns a backend convention: `fragPixel/fragTexel/fragUv`, `ndcToUv/uvToNdc`, `viewDepthFromDepthTexture`; `SrpssConventions` block at binding 17, written once per context |
-| **Portable programs / pass blocks** (N1.6) | `rendering/gl_programs/portable.py`; `tools/gl_reference/uniforms.py` `PassBlocks` | built | loose uniforms become one std140 block at binding 18, samplers get `binding = unit`, varyings get locations; arithmetic untouched (`tools/conventions_identity.py`) |
+| **Portable programs / pass blocks** (N1.6) | `rendering/gl_programs/portable.py` | built | loose uniforms become one std140 block at binding 18, samplers get `binding = unit`, varyings get locations; arithmetic untouched (`tools/conventions_identity.py`) |
 | **Shader readiness ratchet** | `tests/test_vulkan_shader_readiness.py`; `qsb` bakes | active; "discovers compute sources and bakes every target" (N1.6's box) | no non-bakeable shader can be added silently |
 | **Pipeline and warm-up policy** (N3.6) | `pipeline_prime.cpp`, `gl_warm.cpp` | the warm-up class is built (ABI 59) | every state combination is a pre-built pipeline warmed gradually; `VK_EXT_device_fault` logged once |
 | **Framed camera** (D5.5, N0.4) | `core/settings/framed_camera.py`; Decisions | built: the worker publishes the finished camera | one camera for every framed 3D mode (section 7) |
@@ -721,9 +709,9 @@ state ([Proofs](../Guides/Visualizer_Proofs.md), 7).
   primitive: one that needs more takes a Vulkan-only pack, as N6.7's mesh stages do.
 - **No 64-bit types** in any shader on any backend (D4).
 - **Reserved block bindings**: 16 `SCENE3D_COMPUTE_BLOCK_BINDING`, 17 `SCENE3D_CONVENTIONS_BLOCK_BINDING`, 18
-  `SCENE3D_PASS_BLOCK_BINDING` (`rendering/gl_programs/scene3d.py`); the per-frame uniform block sits on
-  15 (`tools/gl_reference/uniforms.py`). Samplers, images, storage and blocks share one binding namespace on Vulkan;
-  in OpenGL a texture or image unit is that number (`Scene3D_Resources.md`).
+  `SCENE3D_PASS_BLOCK_BINDING` (`rendering/gl_programs/scene3d.py`); the per-frame uniform block sits on 15. Samplers,
+  images, storage and blocks share one binding namespace on Vulkan; in OpenGL a texture or image unit is that number
+  (`Scene3D_Resources.md`).
 - **No loose uniforms** in a portable program: one std140 block per program (N1.6); C++ packs from reflected offsets,
   never hand-computed ones (N0.3 rule 5); `vec3` aligns to 16, scalar arrays have a 16-byte stride.
 - **Conventions**: core-owned targets are top-left, Y down on every backend; matrices stay in OpenGL form from one

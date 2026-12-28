@@ -35,7 +35,7 @@ def checked_open(path, *args, **kwargs):
     return real_open(path, *args, **kwargs)
 Path.open = checked_open
 report = plan.describe_selection('shockwave_grid',
-    case='test_neon_branch', layers=('L',))
+    case='test_neon_branch')
 assert len(report['selected']) == 1
 assert report['selected'][0]['window'] == 'test_neon_branch'
 assert report['selected'][0]['run'] == ':test_neon_branch'
@@ -78,14 +78,13 @@ def test_selected_execute_forwards_without_claiming_or_resolving_coverage(monkey
 
 
 @pytest.mark.parametrize('blocker', ['material', 'variants'])
-@pytest.mark.parametrize('layers', [('L',), ('P',)])
 def test_any_capture_refuses_incomplete_coverage_before_native_budget_or_replay(
-        tmp_path, monkeypatch, blocker, layers):
+        tmp_path, monkeypatch, blocker):
     from tools.visualizer_replay import native_record_identity as identity
     from tools.visualizer_replay import reactivity_store as rs
     import rendering.native as native
     mode = 'oscilloscope'
-    selected = rs.select_material(mode, recording='nightsolong_acousticsoft1', layers=layers)
+    selected = rs.select_material(mode, recording='nightsolong_acousticsoft1')
     calls = []
     monkeypatch.setattr(rs, 'material_problems', lambda *args: calls.append('material') or
                         (['missing declared window'] if blocker == 'material' else []))
@@ -94,7 +93,7 @@ def test_any_capture_refuses_incomplete_coverage_before_native_budget_or_replay(
     def forbidden(*args, **kwargs):
         pytest.fail('incomplete capture reached fixture/module/budget/probe/replay/publication')
     for owner, names in ((rs, ('fixture', 'guard', 'save')), (native, ('load',)),
-                         (identity, ('run', '_probe_runtime'))):
+                         (identity, ('run',))):
         for name in names:
             monkeypatch.setattr(owner, name, forbidden)
     store = tmp_path / 'store'
@@ -103,7 +102,7 @@ def test_any_capture_refuses_incomplete_coverage_before_native_budget_or_replay(
     existing.write_bytes(b'preserve reference')
     with pytest.raises(rs.Refused, match='capture requires complete mode material/program coverage'):
         identity.baseline_runs(mode, 'capture', selected, out=tmp_path / 'out', module_dir=tmp_path,
-                               store=store, layers=layers, reason='test explicit capture')
+                               store=store, reason='test explicit capture')
     assert calls == ['material', 'variants']
     assert existing.read_bytes() == b'preserve reference'
     assert sorted(path.name for path in store.iterdir()) == [existing.name]

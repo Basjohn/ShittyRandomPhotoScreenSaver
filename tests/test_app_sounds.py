@@ -242,22 +242,19 @@ def test_two_sides_that_are_played_as_one_are_as_loud_as_two(sounds):
     assert given[0] == given[1]
 
 
-def test_a_file_whose_two_sides_are_played_as_one_is_taken_and_that_is_said_once(sounds):
-    """Apple's encoder has made it: HE-AAC v2. Beside it one of version 1, of which everything is played."""
+def test_a_file_whose_stereo_is_narrower_than_it_was_made_is_a_sound_like_any_other(sounds):
+    """Apple's encoder has made it: HE-AAC v2. The core tells of its width, and Settings and a mail say nothing of it."""
     said: list[str] = []
-    kept = ROOT / "native/audio/tests/apple"
-    sounds.check(str(kept / "he_aac_v2.m4a"), said.append)
+    path = str(ROOT / "native/audio/tests/apple/he_aac_v2.m4a")
+    sounds.check(path, said.append)
     _until(lambda: sounds.engines[-1].closed)
-    assert said == [module.BOTH_AS_ONE]
-    sounds.check(str(kept / "he_aac.m4a"), said.append)
-    _until(lambda: sounds.engines[-1].closed)
-    assert len(said) == 1 and not any(_plays(engine) for engine in sounds.engines)
-    sounds.mail(str(kept / "he_aac_v2.m4a"), 80, said.append)
+    assert not _plays(sounds.engines[-1])
+    sounds.mail(path, 80, said.append)
     engine = sounds.engines[-1]
     _until(lambda: _plays(engine))
     heard = engine.heard(3)
-    assert np.abs(heard).max() > 0.05 and (heard[:, 0] == heard[:, 1]).all(), "it is heard, and in both ears"
-    assert len(said) == 1 and len(sounds.engines) == 3, "a mail says nothing of it and plays no other sound"
+    assert np.abs(heard).max(axis=0).min() > 0.05 and (heard[:, 0] != heard[:, 1]).any(), "it is heard in both ears, and in stereo"
+    assert engine.state()["not_played"] == "width" and not said and len(sounds.engines) == 2, "no other sound is played"
 
 
 def test_a_sound_that_is_not_heard_in_time_is_given_up_and_never_comes(sounds, monkeypatch):

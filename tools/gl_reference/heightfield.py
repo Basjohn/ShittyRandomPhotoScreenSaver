@@ -11,7 +11,6 @@ import ctypes
 from OpenGL import GL as gl
 
 from rendering.gl_programs.heightfield import HEIGHTFIELD_MAX_SIZE
-from tools.gl_reference import gl_query
 
 
 class HeightfieldTexture:
@@ -65,7 +64,7 @@ class HeightfieldTexture:
             gl.glTextureParameteri(self._texture, gl.GL_TEXTURE_WRAP_S, gl.GL_CLAMP_TO_EDGE)
             gl.glTextureParameteri(self._texture, gl.GL_TEXTURE_WRAP_T, gl.GL_CLAMP_TO_EDGE)
             self._size = size
-        prior = {name: gl_query.get_int(name) for name in (
+        prior = {name: int(gl.glGetIntegerv(name)) for name in (
             gl.GL_PIXEL_UNPACK_BUFFER_BINDING, gl.GL_UNPACK_ALIGNMENT,
             gl.GL_UNPACK_ROW_LENGTH, gl.GL_UNPACK_SKIP_ROWS, gl.GL_UNPACK_SKIP_PIXELS,
         )}
@@ -89,10 +88,10 @@ class HeightfieldTexture:
     def bound(self, unit: int):
         if not self._texture or self._data is None:
             raise RuntimeError(f"{self.label}: cannot sample an unprepared heightfield")
-        active = gl_query.get_int(gl.GL_ACTIVE_TEXTURE)
+        active = int(gl.glGetIntegerv(gl.GL_ACTIVE_TEXTURE))
         gl.glActiveTexture(gl.GL_TEXTURE0 + int(unit))
-        prior_texture = gl_query.get_int(gl.GL_TEXTURE_BINDING_2D)
-        prior_sampler = gl_query.get_indexed_int(gl.GL_SAMPLER_BINDING, int(unit))
+        prior_texture = int(gl.glGetIntegerv(gl.GL_TEXTURE_BINDING_2D))
+        prior_sampler = int(gl.glGetIntegeri_v(gl.GL_SAMPLER_BINDING, int(unit)))
         try:
             gl.glBindTexture(gl.GL_TEXTURE_2D, self._texture)
             gl.glBindSampler(int(unit), 0)

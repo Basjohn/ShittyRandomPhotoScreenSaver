@@ -36,7 +36,8 @@ do not quietly retain a stale image and call that success.
   `tools/_native_snapshot_capture.py` does). Never monkeypatch module globals or copy a renderer into a lab.
 - Admission to the product binds the **same** components to registration, the one logical clock, typed Settings,
   presets, the lifecycle and Studio; nothing is rewritten on the way.
-- Labs written before the native core keep their own programs; do not copy that into a new one.
+- Concrete Rain's first look lab (`tools/labs/concrete_rain/lab.py`) keeps programs of its own from before the
+  native core; do not copy that into a new one.
 
 Time is an explicit fixture or replay input. No lab scheduler, DSP, Settings schema, palette, preset store or second
 simulation becomes an authority.
@@ -51,12 +52,5 @@ renderer retirement is still required before successful exit. See [Qt/QML observ
 Prove driver capture, resize, interleaved context ownership, failure cleanup and idempotent retirement at the shared
 boundary (`tests/test_lab_render_target.py`). Then prove the mode's same-scene low/high output and measured warm GPU
 cost; a successful FBO read is not visual or musical acceptance. Native Settings/runtime rendering and operator
-acceptance remain separate gates. Adopters include the release-media Visualizer cases,
-Foundry's production visualizer captures and the Extruded Bubble composition lab.
-
-## Waveform Ribbon's labs
-
-`tools/labs/waveform_ribbon_lab.py` renders flat landmarks and lit pictures beside the mock around the retained
-`tools/gl_reference/waveform.py:WaveformScene` (the native core draws the product's); `waveform_ribbon_preflight.py`
-prepares reference and projection. Explicit output goes to `.artifacts/evidence/`, disposable checks to
-`.artifacts/scratch/`.
+acceptance remain separate gates. Adopters include the release-media Visualizer cases and
+Foundry's production visualizer captures.

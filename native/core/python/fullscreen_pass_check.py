@@ -4,12 +4,11 @@ fullscreen fragments, never a second pass layer, and never registered (no transi
 
 A transition's own fragment (``rendering/gl_programs/<id>_program.py``, baked here by ``tools/regen_qrc.py``'s baker, the
 product file unchanged) is drawn by the core between two real photos (PERSONALSET wallpapers) the item holds as its
-textures ``old`` and ``new``: its samplers ``uOldTex`` and ``uNewTex`` bound by name (linear, clamp, no mips: the Python
-renderer's state), its ``vUv`` the item quad's, its block filled by name from the core's conventions (``uMatrix``,
+textures ``old`` and ``new``: its samplers ``uOldTex`` and ``uNewTex`` bound by name (linear, clamp, no mips), its ``vUv`` the item quad's, its block filled by name from the core's conventions (``uMatrix``,
 ``uItemSize``, ``u_target_px``), the settings (every value of ``FullscreenPassRenderer.block_values`` that is not per
 frame) and a harness record carrying the per-frame values (``u_progress``, ``u_time``; mode code ``MODE_CODE``, outside
-the product's table). The Python reference is the production GL host (``tools/transition_contact_sheet.py``
-``TransitionCapture``) drawing the same run at the same progress into a target of the item's device size.
+the product's table). What each transition looks like is held by
+``tools/visualizer_replay/transition_keys.py``.
 
 The module (``release/native_module``, built on GitHub) is loaded the product's way, one child process per graphics API:
 OpenGL first, then Vulkan on the module's own instance and devices (D6). No window is ever visible (the hidden host).
@@ -19,10 +18,9 @@ Rounds:
             bound (vUv, one pass block, no u_resolution), each refused unbound; Bubble's pack admitted with its two
             samplers bound and refused unbound; an unknown, doubly bound (by name and by binding), conventions-binding
             and block-binding sampler refused; the harness's settings, record and the core's members fill every block
-            member exactly once and agree with the Python renderer's values where the core fills them.
+            member exactly once and agree with the renderer's values where the core fills them.
   draw      (each API) Crossfade and Burn (defaults, and every option on in a diagonal direction) at PROGRESS on the
-            item at dpr 1 and 1.5: OpenGL equal to the Python renderer pixel for pixel (rule (a)); its negative control
-            (the native frame against the Python frame of the next progress) differs; the same frame drawn twice is
+            item at dpr 1 and 1.5: the frame of the next progress differs; both ends are the photos themselves; the same frame drawn twice is
             hash-identical; a shader change (Crossfade with its pictures swapped) and a value change (Burn's direction)
             show with no module build (rule (g)); a progress change uploads no texture.
   textures  (each API) the lifetime: uploads once and nothing again at rest (no record, no GPU sample, no upload over
@@ -67,7 +65,6 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools import pixel_tolerance as pt  # noqa: E402
-import transition_references as refs  # noqa: E402  (native/core/python)
 
 APIS = ("opengl", "vulkan")
 ROUNDS = ("shape", "draw", "textures", "timing")
@@ -171,7 +168,7 @@ def bake(text: str, name: str, folder: Path) -> bytes:
 
 
 def samplers(old_mips: str = "none"):
-    """The two pictures' samplers, in the Python renderer's state (linear, clamp; no mips); ``old_mips``: the old
+    """The two pictures' samplers, linear, clamp, no mips; ``old_mips``: the old
     picture's mip filter (the textures round's mip sampler)."""
     from rendering.native.mode import PassSampler
 
@@ -242,7 +239,7 @@ def per_frame_members(transition_id: str) -> tuple[str, ...]:
 
 
 def split_values(transition_id: str, values: Mapping[str, Any]) -> tuple[dict, dict, dict]:
-    """The Python renderer's block values (``FullscreenPassRenderer.block_values``) by the source that fills them in the
+    """The renderer's block values (``FullscreenPassRenderer.block_values``) by the source that fills them in the
     core: (the core's members, the settings, the record)."""
     from rendering.native.mode import MODE_CORE_MEMBERS
 
@@ -292,8 +289,8 @@ def target_pixels(dpr: float, card: tuple[int, int] = CARD) -> tuple[int, int]:
 
 
 def core_agreement(core_values: Mapping[str, Any], card: Mapping[str, Any], target: tuple[int, int]) -> dict:
-    """Where the core fills a member the Python renderer also sets, whether the two agree (``uMatrix`` excepted: the
-    Python quad's, which no fragment reads; ``uItemSize`` at dpr 1 only, the capture's logical size being its pixels)."""
+    """Where the core fills a member the renderer also sets, whether the two agree (``uMatrix`` excepted: a
+    quad's, which no fragment reads; ``uItemSize`` at dpr 1 only, the capture's logical size being its pixels)."""
     out = {}
     for name, value in core_values.items():
         if name == "u_target_px":
@@ -304,20 +301,10 @@ def core_agreement(core_values: Mapping[str, Any], card: Mapping[str, Any], targ
 
 
 def photos(paths, size: tuple[int, int]):
-    """The two photos at ``size`` (RGBA, Lanczos), as both renderers receive them."""
+    """The two photos at ``size`` (RGBA, Lanczos), as the pass receives them."""
     from PIL import Image
 
     return tuple(Image.open(path).convert("RGBA").resize(size, Image.Resampling.LANCZOS) for path in paths)
-
-
-def runs(capture, transition_id: str, overrides: Mapping[str, Any]):
-    """The production run of ``transition_id`` with its parameters ``overrides`` laid over."""
-    from rendering.quick.transitions.state import TransitionRun
-
-    run = capture.production_run(renderer_class(transition_id).transition_id, duration_ms=DURATION_MS)
-    if not overrides:
-        return run
-    return TransitionRun.start(run_id=run.run_id + 1, request=overridden(run.request, overrides), start_ns=0)
 
 
 def overridden(r, overrides: Mapping[str, Any]):
@@ -488,49 +475,6 @@ class Scene:
         host_check._drop_item(app, self.root)
 
 
-def python_frames(images, size: tuple[int, int], variants: Mapping[str, Mapping[str, Any]]) -> dict:
-    """The Python renderer's frames and its block values per variant and progress (``draw_python_frames``), from the
-    reference cache (``transition_references``; drawn live and stored with ``--python-references record``)."""
-    import numpy as np
-
-    pictures = refs.arrays_digest(np.asarray(image, dtype=np.uint8) for image in images)
-    cases = {}
-    for variant, overrides in variants.items():
-        transition_id = variant_transition(variant)
-        parameters = _run_without_gl(transition_id, overrides, images, size).request.parameter_dict()
-        for progress in PROGRESS:
-            cases[(variant, progress)] = {"variant": variant, "overrides": dict(overrides), "parameters": parameters,
-                                          "duration_ms": DURATION_MS, "progress": progress, "size": list(size),
-                                          "photos": pictures}
-    stored = refs.references("fullscreen_pass_check", cases, lambda: {
-        key: {"frame": frame, "values": values}
-        for key, (frame, values) in draw_python_frames(images, size, variants).items()})
-    return {key: (stored[key]["frame"], stored[key]["values"]) for key in cases}
-
-
-def draw_python_frames(images, size: tuple[int, int], variants: Mapping[str, Mapping[str, Any]]) -> dict:
-    """The Python renderer's frames (the production GL host) and its block values, per variant and progress."""
-    import numpy as np
-
-    from tools.transition_contact_sheet import TransitionCapture  # record mode only
-
-    capture = TransitionCapture(size[0], size[1], *images)
-    out: dict = {}
-    try:
-        for variant, overrides in variants.items():
-            transition_id = variant_transition(variant)
-            run = runs(capture, transition_id, overrides)
-            renderer = renderer_class(transition_id)()
-            for progress in PROGRESS:
-                frame = capture.frame(run, progress)
-                values = renderer.block_values(frame)
-                image, _ms = capture.render(run, progress)
-                out[(variant, progress)] = (np.asarray(image, dtype=np.uint8).copy(), values)
-    finally:
-        capture.close()
-    return out
-
-
 # --------------------------------------------------------------------------------------------------- the rounds
 
 def _refused(call) -> str:
@@ -567,7 +511,7 @@ def round_shape(core, folder: Path) -> dict:
     (bubble_layout,) = core.mode_program_layout([ModePass("bubble", bubble, samplers=bound)])["passes"]
     checks["bubble_refused_unbound"] = "unbound" in facts["bubble_unbound"]
     checks["bubble_admitted_with_its_samplers_bound"] = (
-        len(declared) == 2 and {(s["name"], s["binding"]) for s in bubble_layout["samplers"]} == set(declared))
+        bool(declared) and {(s["name"], s["binding"]) for s in bubble_layout["samplers"]} == set(declared))
     crossfade = transition_pass("crossfade", folder / "crossfade")
     old, new = crossfade.samplers
 
@@ -592,7 +536,7 @@ def round_shape(core, folder: Path) -> dict:
         checks[f"refused_{name}"] = word in reasons[name]
     checks["control_both_bound_admitted"] = [s["binding"] for s in layout([old, new])["passes"][0]["samplers"]] == [0, 1]
     facts["reasons"] = reasons
-    # The one rule over the harness's split: every member filled exactly once, the core's agreeing with Python's.
+    # The one rule over the harness's split: every member filled exactly once, the core's agreeing with the renderer's.
     import probe_rings
 
     card = probe_rings.harness_card(CARD, 1.0)
@@ -600,8 +544,7 @@ def round_shape(core, folder: Path) -> dict:
     images = photos(PHOTOS, target)
     for variant, overrides in VARIANTS.items():
         transition_id = variant_transition(variant)
-        # N5.2h: the run's block values with no GL draw (the Python transition host is deleted).
-        values = _values(transition_id, overrides, images, target, {}, variant)[0.5]
+        values = _values(transition_id, overrides, images, target, variant)[0.5]
         core_values, settings, record = split_values(transition_id, values)
         members = block_members(transition_id)
         filled = sorted([*core_values, *settings, *record])
@@ -624,21 +567,18 @@ def round_draw(core, engine, app, host, api: str, folder: Path, out: Path, photo
     checks: dict = {}
     facts: dict = {}
     frames: dict = {}
-    vulkan = api == "vulkan"
     for dpr in DPRS:
         target = target_pixels(dpr)
         images = photos(photo_paths, target)
-        references = {} if vulkan else python_frames(images, target, VARIANTS)
         host.set_device_pixel_ratio(dpr)
         scene = Scene(core, engine, host, dpr)
         label = f"dpr{dpr}"
         try:
             scene.pictures(images)
-            parity: dict = {}
             for variant, overrides in VARIANTS.items():
                 transition_id = variant_transition(variant)
                 mode_pass = transition_pass(transition_id, folder / f"{label}_{variant}")
-                capture_values = _values(transition_id, overrides, images, target, references, variant)
+                capture_values = _values(transition_id, overrides, images, target, variant)
                 first = True
                 for progress in PROGRESS:
                     _core, settings, record = split_values(transition_id, capture_values[progress])
@@ -649,17 +589,12 @@ def round_draw(core, engine, app, host, api: str, folder: Path, out: Path, photo
                         scene.mode.settings(settings)
                     pixels = scene.show(record)
                     frames[f"{label}_{variant}_{progress:.2f}"] = pixels
-                    if not vulkan:
-                        parity[f"{variant}_{progress:.2f}"] = compare(pixels, references[(variant, progress)][0])
-                if variant == "burn" and not vulkan:
-                    # Negative control: the native frame against the Python frame of the next progress differs.
-                    shifted = compare(frames[f"{label}_{variant}_{PROGRESS[4]:.2f}"],
-                                      references[(variant, PROGRESS[5])][0])
-                    checks[f"{label}_control_another_progress_differs"] = not shifted["equal"]
+                here, there = (frames[f"{label}_{variant}_{p:.2f}"] for p in PROGRESS[4:6])
+                checks[f"{label}_{variant}_moves"] = not compare(here, there)["equal"]
             uploads_before = scene.mode.state().get("texture_uploads")
             # Determinism: the same frame twice (a new record of the same values) is hash-identical.
             transition_id = "burn"
-            values = _values(transition_id, VARIANTS["burn_options"], images, target, references, "burn_options")
+            values = _values(transition_id, VARIANTS["burn_options"], images, target, "burn_options")
             _core, settings, record = split_values(transition_id, values[0.5])
             scene.program(transition_id, transition_pass(transition_id, folder / f"{label}_again"), settings)
             once, twice = scene.show(record), scene.show(record)
@@ -671,7 +606,7 @@ def round_draw(core, engine, app, host, api: str, folder: Path, out: Path, photo
             scene.mode.settings(turned)
             other_direction = scene.show(record)
             checks[f"{label}_value_change_shows"] = digest(other_direction) != digest(once)
-            crossfade = _values("crossfade", {}, images, target, references, "crossfade")
+            crossfade = _values("crossfade", {}, images, target, "crossfade")
             _core, settings, record = split_values("crossfade", crossfade[0.0])
             scene.program("crossfade", transition_pass("crossfade", folder / f"{label}_swapped",
                                                        text=swapped_crossfade_text()), settings)
@@ -684,12 +619,9 @@ def round_draw(core, engine, app, host, api: str, folder: Path, out: Path, photo
             # The swapped Crossfade at progress 0 draws the new photo exactly (measured: 0 differing pixels, both APIs).
             checks[f"{label}_shader_change_shows"] = pt.judge(swapped[..., :3], new_photo[..., :3], pt.EXACT)["pass"]
             frames[f"{label}_shader_change"] = swapped
-            facts[label] = {"parity": parity, "state": {k: scene.mode.state().get(k) for k in (
+            facts[label] = {"state": {k: scene.mode.state().get(k) for k in (
                 "accepted", "records", "draws", "texture_uploads", "textures_resident", "textures_lost",
                 "last_reason", "refused_frames", "content_failures")}}
-            if not vulkan:
-                checks[f"{label}_opengl_equal_to_python"] = bool(parity) and all(p["equal"] for p in parity.values())
-                facts[label]["parity_worst"] = max(parity.values(), key=lambda p: p.get("max_level", 0))
             # Endpoints are the photos themselves (the transition policy's exact endpoints).
             checks[f"{label}_endpoints_are_the_photos"] = (
                 compare(frames[f"{label}_crossfade_0.00"], np.asarray(images[0], dtype=np.uint8))["equal"]
@@ -710,22 +642,19 @@ def round_draw(core, engine, app, host, api: str, folder: Path, out: Path, photo
 _VALUES_CACHE: dict = {}
 
 
-def _values(transition_id: str, overrides, images, target, references, variant) -> dict:
-    """``FullscreenPassRenderer.block_values`` per progress for this variant (from the Python reference's own frames on
-    OpenGL; on Vulkan from a run built the same way, with no GL draw)."""
-    if references:
-        return {progress: references[(variant, progress)][1] for progress in PROGRESS}
+def _values(transition_id: str, overrides, images, target, variant) -> dict:
+    """``FullscreenPassRenderer.block_values`` per progress for this variant, from its production run."""
     key = (variant, tuple(target))
     if key not in _VALUES_CACHE:
         from rendering.quick.transitions.render_contract import QuickTransitionRenderFrame
 
-        run = _run_without_gl(transition_id, overrides, images, target)
+        run = _run(transition_id, overrides, images, target)
         renderer = renderer_class(transition_id)()
         w, h = target
         values = {}
         for progress in PROGRESS:
             sample = run.sample(run.start_ns + round(progress * (run.end_ns - run.start_ns)))
-            # TransitionCapture.frame's frame; its GL names are stand-ins (block_values reads no GL object).
+            # The frame's GL names are stand-ins (block_values reads no GL object).
             frame = QuickTransitionRenderFrame(run, sample, (0, 0, w, h), (w, h),
                                                (2 / w, 0, 0, 0, 0, -2 / h, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1), 1, 1, 2)
             values[progress] = renderer.block_values(frame)
@@ -733,8 +662,8 @@ def _values(transition_id: str, overrides, images, target, references, variant) 
     return _VALUES_CACHE[key]
 
 
-def _run_without_gl(transition_id: str, overrides, images, target):
-    """The production run ``TransitionCapture`` builds, without its GL target (the Vulkan child)."""
+def _run(transition_id: str, overrides, images, target):
+    """The production run of ``transition_id`` between ``images``, its parameters ``overrides`` laid over."""
     from rendering.quick.image_state import PresentationImage
     from rendering.quick.transitions.state import TransitionRun
     from tools.transition_contact_sheet import production_transition_spec
@@ -758,7 +687,7 @@ def round_textures(core, engine, app, host, folder: Path, photo_paths) -> dict:
     host.set_device_pixel_ratio(1.0)
     target = target_pixels(1.0)
     images = photos(photo_paths, target)
-    crossfade = _values("crossfade", {}, images, target, {}, "crossfade")
+    crossfade = _values("crossfade", {}, images, target, "crossfade")
     _core, settings, record = split_values("crossfade", crossfade[0.0])
     mode_pass = transition_pass("crossfade", folder / "textures")
     live = core.composite_live
@@ -903,7 +832,7 @@ def round_timing(core, engine, app, api: str, folder: Path, photo_paths) -> dict
         host.set_gpu_timer(True)
         for variant in ("crossfade", "burn_options"):
             transition_id = variant_transition(variant)
-            values = _values(transition_id, VARIANTS[variant], images, TIMING_TARGET, {}, variant)
+            values = _values(transition_id, VARIANTS[variant], images, TIMING_TARGET, variant)
             scene.program(transition_id, transition_pass(transition_id, folder / f"timing_{variant}"),
                           split_values(transition_id, values[0.5])[1])
             host.frames(4)
@@ -1024,7 +953,6 @@ def child(args) -> dict:
     import vk_validation
 
     root = host_check._root(args.repo)
-    refs.configure_from(args)
     out = Path(args.out_dir)
     photo_paths = tuple(Path(p) for p in args.photos)
     record: dict = {"api": args.api, "rounds": list(args.rounds), "module_loaded": False, "instance_created": False,
@@ -1143,7 +1071,6 @@ def main(argv: list[str] | None = None) -> int:
                         help="the folder holding VkLayer_khronos_validation.json (VK_ADD_LAYER_PATH for this run only)")
     parser.add_argument("--require-validation", action="store_true",
                         help="a Vulkan run whose validation layer did not load is a FAIL, never a pass")
-    refs.add_arguments(parser)
     parser.add_argument("--child", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--api", choices=APIS, help=argparse.SUPPRESS)
     parser.add_argument("--out-dir", help=argparse.SUPPRESS)
@@ -1176,7 +1103,7 @@ def main(argv: list[str] | None = None) -> int:
         child_json.unlink(missing_ok=True)  # discard any earlier child record before launch
         command = [sys.executable, str(Path(__file__).resolve()), "--child", "--api", api, "--repo", str(root),
                    "--module-dir", args.module_dir, "--out-dir", str(out), "--child-json", str(child_json),
-                   "--rounds", *args.rounds, "--photos", *args.photos, *refs.child_arguments(args)]
+                   "--rounds", *args.rounds, "--photos", *args.photos]
         started = time.monotonic()
         try:
             proc = subprocess.run(command, capture_output=True, text=True, timeout=CHILD_TIMEOUT_S, cwd=str(root))

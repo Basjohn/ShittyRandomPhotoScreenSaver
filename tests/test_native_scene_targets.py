@@ -38,12 +38,10 @@ if str(HARNESS) not in sys.path:
 
 # ------------------------------------------------------------------------------------------------- the rules
 
-def test_the_bucket_is_the_python_renderers():
-    from tools.gl_reference import target
-
-    assert SCENE_BUCKET == target.SCENE_TARGET_BUCKET
+def test_a_bucket_is_the_least_whole_number_of_steps_that_holds_the_pixels():
     for pixels in range(1, 4400, 7):
-        assert bucket_pixels(pixels) == target._bucket(pixels)
+        bucket = bucket_pixels(pixels)
+        assert bucket % SCENE_BUCKET == 0 and bucket - SCENE_BUCKET < pixels <= bucket
 
 
 def _drag(rule, sizes):
@@ -171,9 +169,9 @@ def test_every_visualizer_asks_for_samples_the_core_draws_at_every_tier(tier):
 
 
 def test_the_fixed_requests_are_declared_once_through_the_owner():
-    from tools.gl_reference import waveform
+    from rendering.quick.scene3d import waveform_plan
 
-    assert waveform.SCENE_SAMPLES == scene_samples(None, fixed=2) == 2
+    assert waveform_plan.SCENE_SAMPLES == scene_samples(None, fixed=2) == 2
     with pytest.raises(ValueError):
         scene_samples(None)                                                     # a tier request needs its tier
 

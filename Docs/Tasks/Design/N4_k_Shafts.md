@@ -22,9 +22,9 @@ backdrop. Preserve both physical source models. Checked 16 Dec: neither shaft pa
 so what interrupts EB's shafts is the light grid of the kelp's valley ([Kelp
 Habitat](../../Reference/Extruded_Bubble/Kelp_Habitat.md#light-and-water)).
 
-- [ ] Capture asymmetric source and receiver frames in each mode. Compare target sizing, content versus
-  allocation, clamping, pass order, light coordinates, resolve and blending. Trace the original shared
-  `tools/gl_reference/shafts.py` contract and [volume rules](../../Guides/Native_Port_Playbook.md#pb-e15).
+- [ ] Capture asymmetric source and receiver frames in each mode. Compare target sizing, content versus allocation,
+  clamping, pass order, light coordinates, resolve and blending. Trace the original shared contract
+  (`git show 09b9b2512:tools/gl_reference/shafts.py`) and [volume rules](../../Guides/Native_Port_Playbook.md#pb-e15).
 - [ ] Factor the shared target, sampling and filtering declarations into one native program-building owner,
   moving one caller at a time. Keep source and final receiver inputs explicit. Resolve MSAA before source
   sampling. Any actual 3D volume uses a compute write in one pass, never slice rendering.

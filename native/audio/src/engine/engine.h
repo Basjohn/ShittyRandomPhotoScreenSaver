@@ -70,7 +70,7 @@ struct State {
     Phase phase = Phase::Empty;
     uint64_t track = 0;
     CodecId codec = CodecId::Pcm; // of the track, as long as its format is known
-    bool asOne = false;  // the track has two sides, and both are played as one channel. That is no fault
+    bool narrow = false; // how wide the track's sounds are is not played. That is no fault
     Format format;       // of the track as it begins. Its frames are counted at this rate, whatever it may change to
     int64_t frames = -1; // its length, -1: unknown until its end
     bool waiting = false; // the drive gives nothing just now and is tried again. What is unpacked already plays on

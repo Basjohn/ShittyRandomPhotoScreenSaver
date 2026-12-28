@@ -17,7 +17,6 @@ DELETED = (
 NAMES = ("background_family_available_on_backend", "BACKGROUND_FAMILY_BACKENDS", "_publishes_frame_presented")
 #: Names deleted from modules that stay: the Python transition host's GL capture (now ``NativeTransitionCapture``).
 DELETED_NAMES = {"tools.transition_contact_sheet": ("TransitionCapture",)}
-RECORD_ONLY = "# record mode only"
 SCANNED = ("rendering", "core", "ui", "widgets", "tools", "native/core/python", "tests")
 
 
@@ -41,10 +40,6 @@ def _importers(dotted: str) -> list[str]:
     for path in _sources():
         text = path.read_text(encoding="utf-8", errors="replace")
         relative = path.relative_to(ROOT).as_posix()
-        if relative.startswith("native/core/python/"):
-            # A reference check records its Python references live only with --python-references record, on a
-            # checkout that still holds the Python route (transition_references.py): those imports carry the marker.
-            text = "\n".join(line for line in text.split("\n") if not line.endswith(RECORD_ONLY))
         # Docstrings and comments name the deleted modules' history: only code lines count.
         text = "\n".join(line for line in text.split("\n") if re.match(r"\s*(from|import)\s", line))
         if dotted.endswith(".render_host") and relative.startswith("rendering/quick/visualizer/"):
@@ -66,13 +61,12 @@ def test_nothing_imports_a_deleted_python_route_module():
 
 
 def _name_importers(module: str, name: str) -> list[str]:
-    """Code lines importing ``name`` from ``module`` (a line ending in the record-only marker excepted), and the
-    module still defining it."""
+    """Code lines importing ``name`` from ``module``, and the module still defining it."""
     pattern = re.compile(rf"from\s+{re.escape(module)}\s+import\s+[^\n#]*\b{name}\b")
     hits = []
     for path in _sources():
         lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
-        if any(pattern.search(line) and not line.rstrip().endswith(RECORD_ONLY) for line in lines):
+        if any(pattern.search(line) for line in lines):
             hits.append(path.relative_to(ROOT).as_posix())
     owner = (ROOT / Path(*module.split("."))).with_suffix(".py")
     if re.search(rf"^(class|def)\s+{name}\b|^{name}\s*=", owner.read_text(encoding="utf-8"), re.MULTILINE):

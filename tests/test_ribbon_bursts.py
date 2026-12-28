@@ -184,30 +184,3 @@ def test_sparks_off_builds_no_admission_owner_and_publishes_nothing():
         snapshot=model.advance(1/60,bands=(.8,.8,.8),intensity=.8,presence=1.,hit=float(index%15==0),accent=1.)
     assert model._bursts is None and snapshot.particles==b'' and snapshot.particle_serial==0
     assert config.scene(snapshot).sparks is None
-
-
-def test_authored_glow_draws_a_halo_outside_the_particle_core(qt_app):
-    from tools.gl_error_policy import disable_per_call_gl_error_checking
-    disable_per_call_gl_error_checking()
-    from OpenGL import GL as gl
-    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
-    from tools.gl_reference.ribbon_bursts import RibbonBurstRenderer
-    from rendering.gl_programs.mist import FOG_OFF
-    renderer=RibbonBurstRenderer();target=OffscreenRenderTarget(160,120)
-    record=np.zeros((CAPACITY,16),np.float32)
-    record[0]=(0.,.03,0.,0.,0.,0.,0.,2.,1.,1.,1.,4.,12.,0.,0.,0.)
-    images=[]
-    try:
-        with target.current():
-            for glow in (0.,1.):
-                record[0,15]=glow;target.bind(clear=(0.,0.,0.,0.))
-                gl.glDisable(gl.GL_DEPTH_TEST)
-                renderer.draw(record.tobytes(),mvp=tuple(np.identity(4).flatten(order='F')),now=.2,
-                    viewport=(160,120),mist=FOG_OFF,grade={})
-                images.append(target.read_rgba()[:,:,:3].astype(float))
-            core,halo=images
-            assert np.count_nonzero(halo.max(axis=2)>2) > 4*np.count_nonzero(core.max(axis=2)>2)
-            assert halo[58:62,78:82].max() >= core[58:62,78:82].max()
-    finally:
-        with target.current():renderer.release()
-        target.close()

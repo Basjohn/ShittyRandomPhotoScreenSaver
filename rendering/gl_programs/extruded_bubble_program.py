@@ -1,9 +1,8 @@
 """Extruded Bubble's GLSL programs: the underwater water and light, volumetric shafts, traced glass shells (and the
 near-field defocus layer), fused clusters and particulate.
 
-Proven in the composition lab (``tools/labs/extruded_bubble_lab.py``, against the operator's mocks) and drawn by the
-mode's renderer (``rendering/quick/visualizer/implementations/extruded_bubble.py``): one source for both, so every
-lab comparison is a comparison of the product's shaders. Uniforms are documented where they are declared.
+Drawn by the mode's renderer (``rendering/quick/visualizer/implementations/extruded_bubble.py``) through the
+native core. Uniforms are documented where they are declared.
 
 This file assembles the programs (the version headers, stage outputs and per-instance attribute swaps) and keeps their
 final texts. The GLSL bodies live beside it: ``extruded_bubble_water_glsl`` (the shared scene block, backdrop and

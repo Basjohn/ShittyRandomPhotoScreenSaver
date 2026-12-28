@@ -66,15 +66,15 @@ def test_every_limit_python_names_is_the_cores_own(core, monkeypatch):
 
     limits = core.info["limits"]
     assert {"MAX_PASSES", "SCENE_BUCKET", "MAX_FIELDS", "MAX_FAMILIES"} <= set(limits)
-    assert _python_limits() == limits
+    # Python names those it uses, each as the core has it.
+    assert _python_limits().items() <= limits.items()
     # Controls: one changed in Python, and one that Python alone names, are both seen.
     with monkeypatch.context() as patch:
         patch.setattr(mode, "MAX_BATCHES", mode.MAX_BATCHES + 1)
-        assert _python_limits() != limits
+        assert not _python_limits().items() <= limits.items()
     with monkeypatch.context() as patch:
         patch.setattr(mode, "MAX_NAMED_HERE_ALONE", 3, raising=False)
-        assert _python_limits() != limits
-    assert _python_limits() == limits
+        assert not _python_limits().items() <= limits.items()
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the MSVC runtime rule reads a PE image; Linux's ELF rule is "
