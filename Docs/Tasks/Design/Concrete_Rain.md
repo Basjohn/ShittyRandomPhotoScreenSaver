@@ -251,13 +251,13 @@ code.
   told to, both upscalers washed the rings out; flat wet ground is said to come from outside the picture (`openWater`)
   except within seven pixels of an edge, and `open.frag` enlarges the water itself after the step. No frame of a turn,
   zoom or new size is dark.
-- [~] 6e. **The street built lightly, its text compiled quickly:** [the
+- [x] 6e. **The street built lightly, its text compiled quickly:** [the
   handover](Concrete_Rain_Handover.md#6e-step-by-step). The times are accepted and the bar of 1.5 ms over a standing
-  frame is dropped (lead, 24 Dec). Preparing shaders ahead, with a visible step, is [planned](../QoL.md).
-- [ ] 6c. **The alley** (Preset 2), `[~]`, held to "equal or better" than the plate (operator, 22 Dec: "moving slowly to
+  frame is dropped (lead, 24 Dec). Its shaders are [prepared ahead](../../Architecture/Shader_Preparation.md).
+- [~] 6c. **The alley** (Preset 2), held to "equal or better" than the plate (operator, 22 Dec: "moving slowly to
   the quality parity part now instead of 1:1 placement"; "a dark oppressive scene not a disco"; "Our windows are better
-  than the mock now": leave their look; keep our colours). Left: the sky above the far building wants more mist and
-  distortion. It is in the mode as Back Alley.
+  than the mock now": leave their look; keep our colours). It is in the mode as Back Alley.
+  - [ ] The sky above the far building wants more mist and distortion.
 - [~] 6f. **Silhouettes in the lit windows** (optional, `concrete_window.py`). Studio Window panel: In the Window
   (Nobody, Human, SBR) and Slow Rock, a very slow lean that also runs while idle. The SBR shape is a cartoon box a
   little wider at the top, thin arms with round hands, two short legs with round feet, a rope tied round its lower third

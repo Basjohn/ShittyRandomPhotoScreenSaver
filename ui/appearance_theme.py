@@ -3,7 +3,7 @@
 Two scopes that never read each other: ``settings`` (the native Settings window) and ``widgets`` (the retained Quick
 scene). Each holds its semantic colours and its ``roles``, every authored value that is not a colour
 (``ui/appearance_roles.py``). ``ui/appearance_projection.py`` turns a document into the two flat records the renderers
-read. Design and precedence: ``Docs/Tasks/Design/M4_Appearance.md``.
+read. Design and precedence: ``Docs/Architecture/Settings_Theme_Architecture.md``.
 
 A document is admitted whole or refused whole. The scopes check themselves when they are built, so a document made in
 memory and one read from disk meet the same rules; the older ``.srtheme`` and ``.srwtheme`` readers build the same

@@ -1,4 +1,4 @@
-"""The Appearance Theme document and its two projections (Docs/Tasks/Design/M4_Appearance.md).
+"""The Appearance Theme document and its two projections (Docs/Architecture/Settings_Theme_Architecture.md).
 
 Behaviour only: a document is admitted whole or refused whole, a role inherits, a user's Style Override applies once,
 one element's value changes no other element, and a failed activation leaves the old pair in place.

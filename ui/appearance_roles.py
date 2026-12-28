@@ -5,7 +5,7 @@ nearest authored parent, then to the asked role's own default. A default is what
 saying otherwise, so an element that differs from its role (the Media card's rounder corners) carries its own, and a role
 that a light theme needs otherwise (``card.opacity``) has a second one for it.
 
-A role exists only if a renderer draws it (``Docs/Tasks/Design/M4_Appearance.md``). Colour roles are declared by
+A role exists only if a renderer draws it (``Docs/Architecture/Settings_Theme_Architecture.md``). Colour roles are declared by
 ``ui/widget_visual_roles.py`` and the two compiled Default Dark maps. Qt-free.
 """
 from __future__ import annotations

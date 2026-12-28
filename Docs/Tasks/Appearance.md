@@ -87,11 +87,11 @@ below own the status.
   - [~] The overlay roles seeded in the QoL round (`overlay.control.*`, `overlay.paused`) move into the unified theme
     with the other roles; their defaults stay today's look.
   - [~] **Semantic completeness alongside unification (operator, 18 Nov; built 22 Dec, [the
-    roles](Design/M4_Appearance.md)):** typed roles for the elements that genuinely have an authored surface/ink purpose
-    (the Media Control Bar, volume child, branded headers, seekbar track/fill, overlay controls), each seeded with
-    today's effective value so the default theme is visually unchanged, proved by before/after pixels before any
-    re-authoring; fullscreen Now Playing's two fill-opacity biases stay neutral zero adjustments. Detail:
-    `Docs/Architecture/Settings_Theme_Architecture.md`, "M4 Unified Appearance Theme".
+    roles](../Architecture/Settings_Theme_Architecture.md#the-roles-that-are-not-colours)):** typed roles for the
+    elements that genuinely have an authored surface/ink purpose (the Media Control Bar, volume child, branded headers,
+    seekbar track/fill, overlay controls), each seeded with today's effective value so the default theme is visually
+    unchanged, proved by before/after pixels before any re-authoring; fullscreen Now Playing's two fill-opacity biases
+    stay neutral zero adjustments. Detail: `Docs/Architecture/Settings_Theme_Architecture.md`, "One Appearance Theme".
   - [~] **Media application-volume child border thickness becomes semantic (operator, 19 Nov; built 22 Dec):** a typed
     `media.volume.outline.width` role (baseline the current 2.5 logical px) that the Widgets -> Media -> Volume Control
     Outline Width setting then overrides; an untouched value inherits the theme, non-default widths (zero included)
