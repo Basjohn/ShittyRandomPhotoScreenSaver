@@ -134,10 +134,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   stands 5 pixels above the first of its choices; the heading LAYOUT is in capitals and no other page's is; over a white
   desktop Ghost's chosen page in the sidebar is hardly darker than the others. Owner: the lead, with the focus edge of
   the push buttons.
-- [ ] **Going from page to page in Settings writes the settings file every time.** Only to remember the page
-      (`ui.tab_state`, `_save_tab_state_cache` in `ui/settings_dialog.py`): 42 KB by the writer thread, never the GUI
-      thread, so nothing is felt; but it wakes the disk for each click. Cure: it is set in memory as now and saved when
-      Settings closes or hides. Owner: the lead, with [the widgets' save](DeadCode.md#widget-specs).
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older
@@ -174,10 +170,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
       generation labels name the old host. Owner: the next onboarding media regeneration, proposed to the operator
       first.
-- [ ] **Guided Setup's list of Visualizers scrolls after six of ten at every window size** (28 Dec), with free room
-  below it. The list (`VisualizerPage`, `ui/onboarding/selection_pages.py`) asks for 290 px and stands at the top of its
-  column, so it never grows; the line One Switch freed is on another page. Cure: the list grows with its column up to
-  its last row: all ten fit from about 150 px above the smallest window, nearly seven there. Owner: the lead.
 - [ ] **Letters show through Guided Setup's picture of Spectrum.** The preview has another
   text's lettering behind it. Owner: whoever takes those pictures next.
 - [ ] **One step of the Studio's warm-up holds Settings for 0.15 to 0.2 s.** `ui/studio/warm_up.py` imports
