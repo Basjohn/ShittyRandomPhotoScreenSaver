@@ -54,7 +54,7 @@ class _Desk:
         self.runtime.scene_controller.apply_input_state(self.input)
 
     def touch(self, route, *args) -> None:
-        self.manager._route_quick_visualizer_touch(self.unit, getattr(self.manager, route), *args)
+        self.manager._route_quick_visualizer_touch(self.unit, getattr(self.manager.visualizer_view, route), *args)
 
     def glyph(self, action) -> bool:
         return self.manager._route_hover_edit_glyph(self.unit, action, "spotify_visualizer")
@@ -96,16 +96,16 @@ def desk(qt_app, rigs, tmp_path):  # noqa: F811
 def test_a_drag_that_rests_keeps_it_awake_until_it_is_let_go_and_is_saved(desk):
     at = desk()
     _fall_silent(at.rig, at.owner)
-    at.touch("_start_quick_visualizer_move")                             # wakes it; the drag takes hold once it runs
+    at.touch("start_move")                             # wakes it; the drag takes hold once it runs
     assert at.owner.is_unparked and not at.edit.is_direct
     _shown(at.rig, at.owner)
     before = at.layout()[0]
-    at.touch("_start_quick_visualizer_move")
-    at.touch("_move_quick_visualizer", QPoint(30, 20), QPoint(130, 120))
+    at.touch("start_move")
+    at.touch("move", QPoint(30, 20), QPoint(130, 120))
     assert at.edit.is_direct
     at.rest()
     assert at.owner.park_state is ParkState.RUNNING                      # held still, but still held
-    at.touch("_finish_quick_visualizer_gesture")
+    at.touch("finish")
     assert not at.edit.is_active and at.layout()[0] not in (None, before)
     _stands_still(at.rig, at.owner)
     assert at.manager._start_quick_custom_layout_session(at.unit) and at.edit.is_editing      # Edit opens as ever
@@ -177,11 +177,11 @@ def test_a_transfer_arrow_that_is_given_up_lets_the_prepared_display_go(desk, mo
 
 
 @pytest.mark.parametrize("route, key, clears", [
-    ("_set_quick_view_orbit_rates", Qt.Key.Key_A, lambda keys: keys.cancel_view_orbit_for_camera_reset()),
-    ("_set_quick_view_orbit_rates", Qt.Key.Key_A, lambda keys: keys.set_framed_flight_enabled(True)),
-    ("_set_quick_view_orbit_rates", Qt.Key.Key_A, lambda keys: keys.set_view_orbit_enabled(False)),
-    ("_set_quick_framed_flight_rates", Qt.Key.Key_W, lambda keys: keys.cancel_view_orbit_for_camera_reset()),
-    ("_set_quick_framed_flight_rates", Qt.Key.Key_W, lambda keys: keys.set_view_orbit_enabled(False)),
+    ("set_orbit_rates", Qt.Key.Key_A, lambda keys: keys.cancel_view_orbit_for_camera_reset()),
+    ("set_orbit_rates", Qt.Key.Key_A, lambda keys: keys.set_framed_flight_enabled(True)),
+    ("set_orbit_rates", Qt.Key.Key_A, lambda keys: keys.set_view_orbit_enabled(False)),
+    ("set_flight_rates", Qt.Key.Key_W, lambda keys: keys.cancel_view_orbit_for_camera_reset()),
+    ("set_flight_rates", Qt.Key.Key_W, lambda keys: keys.set_view_orbit_enabled(False)),
 ], ids=("orbit-reset", "orbit-to-flight", "orbit-off", "flight-reset", "flight-off"))
 def test_a_held_camera_key_keeps_it_awake_only_until_somebody_clears_it(desk, route, key, clears):
     from rendering.runtime_input import RuntimeInputOwner
@@ -189,8 +189,8 @@ def test_a_held_camera_key_keeps_it_awake_only_until_somebody_clears_it(desk, ro
     flies = "flight" in route
     at = desk(mode="extruded_bubble" if flies else "sphere")
     keys = RuntimeInputOwner(interaction_mode_provider=lambda: True)
-    keys.view_orbit_rates_changed.connect(lambda *rates: at.touch("_set_quick_view_orbit_rates", *rates))
-    keys.view_framed_flight_rates_changed.connect(lambda *rates: at.touch("_set_quick_framed_flight_rates", *rates))
+    keys.view_orbit_rates_changed.connect(lambda *rates: at.touch("set_orbit_rates", *rates))
+    keys.view_framed_flight_rates_changed.connect(lambda *rates: at.touch("set_flight_rates", *rates))
     keys.set_view_orbit_enabled(True)
     keys.set_framed_flight_enabled(flies)
     _fall_silent(at.rig, at.owner)

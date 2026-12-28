@@ -133,8 +133,9 @@ def test_2d_mode_offers_studio_without_3d_camera_orbit():
     owner = visualizer_owner_double(SimpleNamespace(mode_id="spectrum",
                                                     presentation_policy=SimpleNamespace(
                                                         content_rotation_capable=True)))
-    manager = bare_display_manager(_quick_visualizer_owner=owner, _quick_view_orbit_admitted=lambda: False)
+    manager = bare_display_manager(_quick_visualizer_owner=owner)
+    manager.visualizer_view.can_orbit = lambda: False
     unit = display_unit_double(display_runtime_double(input_controller=ic, scene_controller=sc))
-    DisplayManager._configure_quick_visualizer_input_admission(manager, unit)
+    manager.visualizer_view.admit_input(unit)
     assert ("orbit", False) in calls
     assert ("glyphs", (True, True)) in calls

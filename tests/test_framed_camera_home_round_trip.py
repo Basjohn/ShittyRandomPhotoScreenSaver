@@ -41,9 +41,9 @@ def manager(qt_app, tmp_path, preset_root):
     from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
     settings = SettingsManager(application=f"CameraHome_{uuid.uuid4().hex}", storage_base_dir=tmp_path / "profile")
     manager = bare_display_manager(settings_manager=settings, _widgets_config_snapshot={})
-    manager._refresh_quick_visualizer_edit_content_envelope = lambda *a: None
+    manager.visualizer_edit_frame.refresh = lambda *a: None
     manager._refresh_all_quick_context_menus = lambda: None
-    manager._quick_view_orbit_admitted = lambda: True
+    manager.visualizer_view.can_orbit = lambda: True
 
     def own(mode_id, preset_index):
         from widgets.spotify_visualizer.presentation_state import install_default_presentation_state
@@ -153,7 +153,7 @@ def test_reset_camera_returns_to_the_camera_saved_into_the_preset(manager, mode)
     elsewhere = _moved_camera(mode, saved)              # the viewer flies away from the saved camera
     apply_presentation_vis_mode_kwargs(controller.presentation_state, elsewhere)
     assert _flat(_live_camera(controller, mode, saved)) != _close((saved))
-    manager._reset_quick_visualizer_camera()
+    manager.visualizer_view.reset()
     assert _flat(_live_camera(controller, mode, saved)) == _close((saved)), \
         f"{mode}: Reset Camera did not return to the camera saved into the preset"
     persisted = manager.settings_manager.get("widgets.spotify_visualizer")
@@ -204,7 +204,7 @@ def test_custom_returns_to_the_camera_saved_for_it(manager, mode):
     """Operator, 17 Dec: after saving Custom's camera in the Studio, Reset Camera on the card went to the mode's
     factory view and wrote the factory lens over Custom's own."""
     controller, saved = _custom_with_a_saved_camera(manager, mode)
-    manager._reset_quick_visualizer_camera()
+    manager.visualizer_view.reset()
     assert _flat(_live_camera(controller, mode, saved)) == _close(saved)
     stored = manager.settings_manager.get("widgets.spotify_visualizer")
     assert _flat({key: stored[key] for key in saved}) == _close(saved)
@@ -239,13 +239,13 @@ def test_the_in_saver_save_writes_the_flown_camera_and_leaves_the_home(manager, 
     flown = {key: value for key, value in _moved_camera(mode, home).items()
              if key in pose_keys or spec is not None and key == spec.key("camera_position")}
     apply_presentation_vis_mode_kwargs(controller.presentation_state, flown)
-    manager._quick_view_orbit_pending = (mode, {key: flown[key] for key in pose_keys})
-    manager._persist_quick_visualizer_view(settle_motion=False)
+    manager.visualizer_view._unsaved = (manager._quick_visualizer_owner, mode, {key: flown[key] for key in pose_keys})
+    manager.visualizer_view.save(settle_motion=False)
     persisted = manager.settings_manager.get("widgets.spotify_visualizer")
     assert _flat({key: persisted[key] for key in flown}) == _close((_live_camera(controller, mode, flown))), \
         f"{mode}: the in-saver save left part of the flown camera unsaved"
     assert _flat(home_view(mode, index)) == _close((home)), f"{mode}: a gesture moved the preset's home"
-    manager._reset_quick_visualizer_camera()
+    manager.visualizer_view.reset()
     assert _flat(_live_camera(controller, mode, home)) == _close((home))
 
 
@@ -259,16 +259,16 @@ def test_a_camera_save_and_reset_write_the_view_and_refresh_no_context_menu(mana
     refreshed = []
     manager._refresh_all_quick_context_menus = lambda: refreshed.append(True)
     writes = []
-    write = manager._write_quick_visualizer_view
-    manager._write_quick_visualizer_view = lambda *args: writes.append(args[0]) or write(*args)
+    write = manager.visualizer_view.store
+    manager.visualizer_view.store = lambda *args: writes.append(args[0]) or write(*args)
     custom = vp.get_custom_preset_index(mode)      # Custom: no authored preset is read (presets are mutable)
     controller = manager.own(mode, custom)
     pose_keys = set(get_visualizer_view_pose_keys(mode))
     flown = {key: value for key, value in _moved_camera(mode, home_view(mode, custom)).items() if key in pose_keys}
     apply_presentation_vis_mode_kwargs(controller.presentation_state, flown)
-    manager._quick_view_orbit_pending = (mode, flown)
-    manager._persist_quick_visualizer_view(settle_motion=False)
-    manager._reset_quick_visualizer_camera()
+    manager.visualizer_view._unsaved = (manager._quick_visualizer_owner, mode, flown)
+    manager.visualizer_view.save(settle_motion=False)
+    manager.visualizer_view.reset()
     assert writes == [mode, mode], f"{mode}: the save and the reset each write the view once"
     assert refreshed == [], f"{mode}: a camera gesture rebuilt the context menus"
 
@@ -310,17 +310,17 @@ def test_o_turns_the_view_and_its_stop_saves_where_it_turned_without_rearming(ma
     clock = [100.0]
     monkeypatch.setattr(dm, "authored_now", lambda: clock[0])
     writes = []
-    write = manager._write_quick_visualizer_view
-    manager._write_quick_visualizer_view = lambda *args: writes.append(dict(args[1])) or write(*args)
+    write = manager.visualizer_view.store
+    manager.visualizer_view.store = lambda *args: writes.append(dict(args[1])) or write(*args)
     controller = manager.own(mode, vp.get_custom_preset_index(mode))
     pres = controller.presentation_state
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
     turn_key = get_visualizer_mode_descriptor(mode).view_orbit_settings[0]
     before = float(getattr(pres, f"_{turn_key}"))
-    manager._toggle_quick_visualizer_auto_rotate()
+    manager.visualizer_view.toggle_auto_rotate()
     assert getattr(pres, "_view_orbit_auto_rotate") is not None and writes == []
     clock[0] = 103.0
-    manager._toggle_quick_visualizer_auto_rotate()
+    manager.visualizer_view.toggle_auto_rotate()
     turned = float(getattr(pres, f"_{turn_key}"))
     assert turned != pytest.approx(before), f"{mode}: three seconds of O left the view where it was"
     assert getattr(pres, "_view_orbit_auto_rotate") is None, f"{mode}: the stop re-armed the swivel"

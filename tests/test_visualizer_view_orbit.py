@@ -246,14 +246,14 @@ def _manager(section, mode="extruded_spectrum"):
     from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
 
     controller = SimpleNamespace(mode_id=mode, presentation_state=_host())
-    return bare_display_manager(
+    manager = bare_display_manager(
         _quick_visualizer_owner=visualizer_owner_double(controller),
-        _quick_view_orbit_pending=None,
         settings_manager=_Settings(section),
         _widgets_config_snapshot={},
         _refresh_all_quick_context_menus=lambda: None,
-        _refresh_quick_visualizer_edit_content_envelope=lambda: None,
     )
+    manager.visualizer_edit_frame.refresh = lambda: None
+    return manager
 
 
 def test_held_keys_turn_the_view_on_the_logical_clock_and_settle_when_released():
@@ -291,17 +291,16 @@ def test_held_keys_turn_the_view_on_the_logical_clock_and_settle_when_released()
 
 def test_the_view_is_saved_once_when_orbiting_stops_never_per_step():
     from core.settings.visualizer_presets import get_custom_preset_index
-    from engine.display_manager import DisplayManager
 
     section = {**deepcopy(_DEFAULTS), "mode": "extruded_spectrum",
                "preset_extruded_spectrum": get_custom_preset_index("extruded_spectrum")}
     manager = _manager(section)
     for _ in range(30):
-        DisplayManager._orbit_quick_visualizer_view(manager, 0.5, 0.25)    # a drag's steps
-    DisplayManager._set_quick_view_orbit_rates(manager, 1.0, 0.0)          # then a held key
+        manager.visualizer_view.orbit(0.5, 0.25)    # a drag's steps
+    manager.visualizer_view.set_orbit_rates(1.0, 0.0)          # then a held key
     assert manager.settings_manager.writes == []                  # live only while orbiting
-    DisplayManager._persist_quick_visualizer_view(manager)
-    DisplayManager._persist_quick_visualizer_view(manager)        # a second release saves nothing
+    manager.visualizer_view.save()
+    manager.visualizer_view.save()        # a second release saves nothing
     assert len(manager.settings_manager.writes) == 1
     mode, saved = manager.settings_manager.writes[0]
     live = view_orbit_values(manager._quick_visualizer_owner.controller.presentation_state, "extruded_spectrum")
@@ -557,7 +556,6 @@ def test_sphere_inertia_cleared_when_preset_rebases_without_held_keys():
 
 
 def test_framed_orbit_settlement_preserves_the_complete_internal_pose():
-    from engine.display_manager import DisplayManager
     from widgets.spotify_visualizer.view_orbit import transform_visualizer_scene
     from core.settings.visualizer_mode_registry import get_visualizer_view_pose_keys
     mode = 'shockwave_grid'
@@ -566,8 +564,8 @@ def test_framed_orbit_settlement_preserves_the_complete_internal_pose():
     transform_visualizer_scene(manager._quick_visualizer_owner.controller.presentation_state, mode, {
         'shockwave_grid_scene_scale': 1.7, 'shockwave_grid_scene_pan_x': .4, 'shockwave_grid_scene_pan_y': -.3,
     })
-    DisplayManager._orbit_quick_visualizer_view(manager, 1., .5)
-    DisplayManager._persist_quick_visualizer_view(manager)
+    manager.visualizer_view.orbit(1., .5)
+    manager.visualizer_view.save()
     written_mode, saved = manager.settings_manager.writes[0]
     assert written_mode == mode
     assert saved['shockwave_grid_scene_scale'] == 1.7

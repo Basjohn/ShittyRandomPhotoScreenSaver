@@ -430,10 +430,8 @@ def test_display_manager_routes_through_the_binding_with_one_owner(constructed) 
         reload_request=lambda _kind: None)
     manager._refresh_all_quick_context_menus = lambda: None
     manager._refresh_quick_visualizer_transfer_glyphs = lambda: None
-    manager._quick_scene_view_gesture = None
-    manager._quick_view_pose_owner = None
-    manager._quick_view_orbit_admitted = lambda: False
-    manager._configure_quick_visualizer_input_admission = lambda *_args, **_kwargs: None
+    manager.visualizer_view.can_orbit = lambda: False
+    manager.visualizer_view.admit_input = lambda *_args, **_kwargs: None
 
     assert manager._admit_quick_visualizer([display]) is True
     assert manager._construct_quick_visualizer_owner_on(second_host) is False
@@ -463,10 +461,8 @@ def test_an_owner_built_during_a_settings_session_starts_parked_and_the_close_re
         reload_request=lambda _kind: None)
     manager._refresh_all_quick_context_menus = lambda: None
     manager._refresh_quick_visualizer_transfer_glyphs = lambda: None
-    manager._quick_scene_view_gesture = None
-    manager._quick_view_pose_owner = None
-    manager._quick_view_orbit_admitted = lambda: False
-    manager._configure_quick_visualizer_input_admission = lambda *_args, **_kwargs: None
+    manager.visualizer_view.can_orbit = lambda: False
+    manager.visualizer_view.admit_input = lambda *_args, **_kwargs: None
 
     assert manager._quick_visualizer_owner is None
     pause = bound_pause_owner(manager)

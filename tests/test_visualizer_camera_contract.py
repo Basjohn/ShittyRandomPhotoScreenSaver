@@ -69,9 +69,9 @@ def manager(qt_app, tmp_path):
     from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
     settings = SettingsManager(application=f"CameraContract_{uuid.uuid4().hex}", storage_base_dir=tmp_path)
     manager = bare_display_manager(settings_manager=settings, _widgets_config_snapshot={})
-    manager._refresh_quick_visualizer_edit_content_envelope = lambda *a: None
+    manager.visualizer_edit_frame.refresh = lambda *a: None
     manager._refresh_all_quick_context_menus = lambda: None
-    manager._quick_view_orbit_admitted = lambda: True
+    manager.visualizer_view.can_orbit = lambda: True
 
     def own(mode_id):
         from widgets.spotify_visualizer.presentation_state import install_default_presentation_state
@@ -100,7 +100,7 @@ class _Recorder:
 def test_freeform_modes_offer_reset_camera_on_the_card(manager, mode_id):
     manager.own(mode_id)
     runtime = SimpleNamespace(input_controller=_Recorder(), scene_controller=_Recorder())
-    manager._configure_quick_visualizer_input_admission(SimpleNamespace(runtime=runtime), admitted=True)
+    manager.visualizer_view.admit_input(SimpleNamespace(runtime=runtime), admitted=True)
     assert runtime.scene_controller.calls["set_visualizer_camera_reset_available"] == (True,), \
         f"{mode_id}: the in-card Reset Camera glyph is not offered"
     assert runtime.input_controller.calls["set_framed_flight_enabled"] == (False,)   # no physical camera flight
@@ -118,7 +118,7 @@ def test_reset_camera_returns_a_freeform_view_to_its_home_and_saves_it(manager, 
     assert orbited != home
     apply_presentation_vis_mode_kwargs(controller.presentation_state, orbited)
     assert view_pose_values(controller.presentation_state, mode_id) == pytest.approx(orbited)
-    manager._reset_quick_visualizer_camera()
+    manager.visualizer_view.reset()
     assert view_pose_values(controller.presentation_state, mode_id) == pytest.approx(home), \
         f"{mode_id}: Reset Camera left the orbited view"
     saved = manager.settings_manager.get("widgets.spotify_visualizer")

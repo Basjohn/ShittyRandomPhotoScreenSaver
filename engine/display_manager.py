@@ -32,6 +32,8 @@ from engine.renewal_fades import RenewalFade, RenewalFades
 from engine.settings_input_hold import SettingsInputHold
 from engine.startup_reveal import StartupReveal
 from engine.transition_warmup import TransitionWarmup
+from engine.visualizer_edit_frame import VisualizerEditFrame
+from engine.visualizer_view import VisualizerView
 from rendering.display_modes import DisplayMode
 from rendering.quick.context_menu import (
     CARD_SETTINGS_ACTION,
@@ -127,14 +129,13 @@ def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
         layout = live._quick_custom_layout_owner
         # Fullscreen Edit, and an Edit beside the expanded view (plan 1B.1), hold no Visualizer item: a capable ->
         # capable switch has no profile to stage.
-        return (not layout.is_editing or not _edit_holds_visualizer(live)
+        return (not layout.is_editing or not live.edit_holds_visualizer()
                 or layout.activate_edit_visualizer_profile(target))
 
     def _release_view_state() -> None:
         live = _live()
-        live._persist_quick_visualizer_view()
-        live._quick_scene_view_gesture = None
-        live._quick_view_pose_owner = None
+        live.visualizer_view.save()
+        live.visualizer_view.forget()
 
     # Input admissions live on a scene controller: a late click after the
     # manager is gone is ignored, never raised into Qt's event handler.
@@ -180,7 +181,7 @@ def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
         playback_lease=_playback_lease,
         bind_now_playing=lambda unit: _live()._bind_now_playing_media(unit),
         release_now_playing=lambda: _live()._release_now_playing_media(),
-        publish_view_orbit_admission=lambda: _live()._publish_quick_view_orbit_admission(),
+        publish_view_orbit_admission=lambda: _live().visualizer_view.publish_admission(),
         release_view_state=_release_view_state,
         cycle_mode=_cycle_mode,
         cycle_preset=_cycle_preset,
@@ -235,13 +236,6 @@ def _edit_open_on(manager: Any, unit: Any) -> bool:
         return False
     edits_display = getattr(layout, "edits_display", None)
     return True if edits_display is None else bool(edits_display(unit))
-
-
-def _edit_holds_visualizer(manager: Any) -> bool:
-    """The open Edit session edits the Visualizer's ordinary card (never Fullscreen Edit, which edits the overlays,
-    nor an Edit beside the expanded view, whose session leaves the view's display out)."""
-    return (not _fullscreen_edit_open(manager)
-            and _edit_open_on(manager, getattr(manager, "_quick_visualizer_unit", None)))
 
 
 def _fullscreen_draft_pending(manager: Any) -> bool:
@@ -519,18 +513,12 @@ class DisplayManager(QObject):
         # core.display_power authority; new units and owners inherit it.
         self._display_power_on = True
         self._display_power_generation = 0
-        # A live W/A/S/D view orbit not yet saved: (mode id, {setting: value}).
-        self._quick_view_orbit_pending: tuple[str, dict[str, float]] | None = None
         # The worker job that prepares the next click's settings (``_prepare_quick_visualizer_next_steps``): one at a
         # time, and whether another was asked for while it ran.
         self._quick_visualizer_next_steps_running = False
         self._quick_visualizer_next_steps_again = False
         # The countdown of presented frames before that job starts (``_PresentedFrameCountdown``).
         self._quick_visualizer_settle_edge: _PresentedFrameCountdown | None = None
-        self._quick_view_pose_owner = None
-        # Press-scoped internal pan baseline: owner, mode, generation, pan x/y.
-        self._quick_scene_view_gesture = None
-        self._quick_visualizer_edit_orbit_sample: tuple[object, ...] | None = None
         self._quick_visualizer_unit: QuickDisplayUnit | None = None
         self._quick_visualizer_media_model: Any | None = None
         self._quick_visualizer_construct_result = "not_attempted"
@@ -561,6 +549,8 @@ class DisplayManager(QObject):
         self._display_startup_ready_emitted_generation: int = -1
         self.image_batch = ImageBatch(self)
         self.transition_warmup = TransitionWarmup(self)
+        self.visualizer_view = VisualizerView(self)
+        self.visualizer_edit_frame = VisualizerEditFrame(self)
         # Plan 1D.12 C: the Visualizer modes whose 3D control hint has played. The engine hands each generation its
         # session's one set (set_control_hint_memory); this default serves a manager used alone.
         self._control_hint_shown_modes: set[str] = set()
@@ -677,429 +667,10 @@ class DisplayManager(QObject):
                 # A replacement generation can retire between snapshot and push.
                 continue
 
-    def _quick_view_orbit_admitted(self) -> bool:
-        owner = self._quick_visualizer_owner
-        if owner is None or owner.is_retired:
-            return False
-        from widgets.spotify_visualizer.view_orbit import view_orbit_settings
-
-        return bool(view_orbit_settings(owner.controller.mode_id))
-
-    def _publish_quick_view_orbit_admission(self) -> None:
-        """Tell every live Quick input whether W/A/S/D orbit the shown Visualizer."""
-
-        admitted = self._quick_view_orbit_admitted()
-        owner = self._quick_visualizer_owner
-        flight = getattr(owner.controller.presentation_state, '_view_framed_flight_motion', None) \
-            if owner is not None else None
-        if flight is not None and flight.mode_id != str(owner.controller.mode_id):
-            # A flight abandoned by a mode switch must never resume in a new mode.
-            setattr(owner.controller.presentation_state, '_view_framed_flight_motion', None)
-        if admitted and owner is not None:
-            # A completed startup or mode/preset swap starts Auto Rotate at once (when the mode has it on).
-            from widgets.spotify_visualizer.view_orbit import arm_view_auto_rotate
-            arm_view_auto_rotate(owner.controller.presentation_state, str(owner.controller.mode_id), authored_now(),
-                                 immediate=True)
-        for display in tuple(self.displays):
-            if not isinstance(display, QuickDisplayUnit) or display.is_retired:
-                continue
-            try:
-                self._configure_quick_visualizer_input_admission(display, admitted=admitted)
-            except RuntimeError:
-                # A replacement generation can retire between snapshot and push.
-                continue
-
-    def _configure_quick_visualizer_input_admission(
-        self, unit: QuickDisplayUnit, *, admitted: bool | None = None,
-    ) -> None:
-        """One mode-capability projection for initial/replacement binds and mode edges."""
-        from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-
-        admitted = self._quick_view_orbit_admitted() if admitted is None else admitted
-        owner = self._quick_visualizer_owner
-        mode = str(owner.controller.mode_id) if owner is not None and not owner.is_retired else ""
-        framed = bool(admitted and mode and get_visualizer_mode_descriptor(mode).scene_transform_settings)
-        runtime = unit.runtime
-        runtime.input_controller.set_view_orbit_enabled(admitted)
-        from core.settings.framed_camera import spec_for_mode
-        from core.settings.visualizer_mode_registry import visualizer_camera_reset_offered
-        physical = bool(admitted and mode and spec_for_mode(mode) is not None)
-        runtime.input_controller.set_framed_flight_enabled(physical)
-        runtime.scene_controller.set_visualizer_camera_reset_available(
-            bool(admitted and mode and visualizer_camera_reset_offered(mode)))
-        # This is *mode* availability, not 3D orbit admission: Studio and content rotation
-        # also belong to Spectrum, Bubble and Oscilloscope (the orbit bit is false there).
-        from ui.studio.registry import has_studio
-        active = bool(owner is not None and owner.is_started and not owner.is_retired and mode)
-        runtime.scene_controller.set_visualizer_studio_rotate_glyphs(
-            bool(active and has_studio(mode)),
-            bool(active and owner.controller.presentation_policy.content_rotation_capable),
-        )
-        runtime.scene_controller.set_visualizer_control_hints_available(framed)
-        runtime.scene_controller.set_visualizer_control_hint_memory(
-            mode if framed else "", self._control_hint_shown_modes)
-        runtime.input_controller.set_scene_transform_enabled(framed, mode_id=mode)
-
-    def _set_quick_view_orbit_rates(self, turn_steps: float, tilt_steps: float) -> None:
-        """Held orbit keys changed: the shown 3D view turns at the new rates on the logical clock."""
-
-        owner = self._quick_visualizer_owner
-        if owner is None or owner.is_retired:
-            return
-        from widgets.spotify_visualizer.view_orbit import set_view_orbit_rates
-
-        owner.keep_awake("orbit keys", bool(turn_steps or tilt_steps))
-        mode_id = str(owner.controller.mode_id)
-        turning = getattr(owner.controller.presentation_state, "_view_orbit_motion", None)
-        if not (turn_steps or tilt_steps) and (turning is None or turning.mode_id != mode_id):
-            return                              # let go in another mode than it was pressed in: nothing turns here
-        values = set_view_orbit_rates(
-            owner.controller.presentation_state, mode_id, turn_steps, tilt_steps, authored_now()
-        )
-        if values:
-            self._quick_view_orbit_pending = (mode_id, values)
-            self._quick_view_pose_owner = owner
-            self._refresh_quick_visualizer_edit_content_envelope()
-
-    def _set_quick_framed_flight_rates(self, yaw: float, pitch: float,
-                                       strafe: float, travel: float) -> None:
-        """Framed physical camera flight and yaw/pitch on the existing capture clock."""
-        owner = self._quick_visualizer_owner
-        if owner is None or owner.is_retired:
-            return
-        from core.settings.framed_camera import spec_for_mode
-        mode_id = str(owner.controller.mode_id)
-        framed = spec_for_mode(mode_id) is not None
-        # Said for every mode: the mode may have changed under a held key, and its release counts all the same.
-        owner.keep_awake("flight keys", framed and bool(yaw or pitch or strafe or travel))
-        if not framed:
-            return
-        from widgets.spotify_visualizer.view_orbit import set_framed_flight_rates
-        values = set_framed_flight_rates(owner.controller.presentation_state,
-                                        mode_id, yaw, pitch, strafe, travel, authored_now())
-        if values:
-            self._quick_view_orbit_pending = (mode_id, values)
-            self._quick_view_pose_owner = owner
-            self._refresh_quick_visualizer_edit_content_envelope()
-
-    def _orbit_quick_visualizer_view(self, turn_steps: float, tilt_steps: float) -> None:
-        """Step the shown 3D Visualizer's view live (a drag); nothing is saved until orbiting stops."""
-
-        owner = self._quick_visualizer_owner
-        if owner is None or owner.is_retired:
-            return
-        from widgets.spotify_visualizer.view_orbit import orbit_visualizer_view
-
-        mode_id = str(owner.controller.mode_id)
-        now = authored_now()
-        values = orbit_visualizer_view(
-            owner.controller.presentation_state, mode_id, turn_steps, tilt_steps, now
-        )
-        if values:
-            self._quick_view_orbit_pending = (mode_id, values)
-            self._quick_view_pose_owner = owner
-            self._refresh_quick_visualizer_edit_content_envelope()
-
-    def _orbit_quick_visualizer_view_from_edit_drag(
-        self, delta_x: float, delta_y: float
-    ) -> None:
-        """Route Edit's Alt-left pixels through the established orbit gesture scale."""
-
-        from rendering.runtime_input import RuntimeInputOwner
-
-        turn_steps, tilt_steps = RuntimeInputOwner.view_orbit_drag_steps(delta_x, delta_y)
-        self._orbit_quick_visualizer_view(turn_steps, tilt_steps)
-
-    def _refresh_quick_visualizer_edit_content_envelope(
-        self, logical: Any = None, presentation: Any = None,
-    ) -> None:
-        """Publish one renderer-derived 3D framing record at an authored Edit edge.
-
-        Geometry, selection, mode/preset and orbit edges call it. The existing
-        GUI wake delivers frozen input during selected held orbit, or once for
-        a pending first visible source. Ordinary audio has no framing observer.
-        """
-
-        owner = self._quick_visualizer_owner
-        unit = self._quick_visualizer_unit
-        if (
-            owner is None
-            or owner.is_retired
-            or unit is None
-            or unit.is_retired
-        ):
-            return
-        scene = unit.runtime.scene_controller
-        publish = getattr(scene, "set_visualizer_edit_content_envelope", None)
-        if not callable(publish):
-            return
-        from core.settings.visualizer_mode_registry import get_visualizer_geometry_kind
-
-        custom_owner = self._quick_custom_layout_owner
-        # Fullscreen Edit frames the overlays, never the Visualizer, and an Edit beside the expanded view leaves the
-        # Visualizer's display out: no 3D framing record for either.
-        holds_visualizer = _edit_holds_visualizer(self)
-        session = custom_owner.session if holds_visualizer else None
-        selected = None if session is None else session.selected_item()
-        from_publication = logical is not None
-        # A non-present audio packet is never a new visible scene. Keep the
-        # one-shot first-visible-source wake armed, but don't re-project cage
-        # geometry on audio-only updates during an activation gap.
-        if from_publication and not bool(getattr(logical, "present_frame", False)):
-            return
-        motion = getattr(owner.controller.presentation_state, "_view_orbit_motion", None)
-        selected_visualizer = bool(
-            selected is not None
-            and selected.current_enabled
-            and not selected.removed
-            and selected.source_key.widget_id == "spotify_visualizer"
-            and selected.geometry_kind == "freeform_3d"
-        )
-        track_orbit = bool(
-            selected_visualizer
-            and motion is not None
-            and motion.mode_id == owner.controller.mode_id
-            and (motion.turn_rate != 0.0 or motion.tilt_rate != 0.0)
-        )
-        if (
-            not holds_visualizer
-            or get_visualizer_geometry_kind(owner.controller.mode_id) != "freeform_3d"
-        ):
-            owner.set_edit_orbit_publication_callback(None)
-            self._quick_visualizer_edit_orbit_sample = None
-            publish(None)
-            return
-        if presentation is None:
-            try:
-                presentation = scene.visualizer_item.presentation
-            except RuntimeError:
-                return
-        if presentation is None:
-            owner.set_edit_orbit_publication_callback(None)
-            return
-        if from_publication and owner.controller.mode_id == "extruded_spectrum":
-            from rendering.quick.visualizer.render_contract import snapshot_is_render_admissible
-
-            accepted_snapshot = owner.controller.render_bridge.peek()
-            if (accepted_snapshot is None or accepted_snapshot.logical is not logical
-                    or not snapshot_is_render_admissible(accepted_snapshot)):
-                logical = None
-                from_publication = False
-        if logical is None and owner.controller.mode_id == "extruded_spectrum":
-            # Edit edges inspect the existing immutable render input. The node
-            # keeps the consumed snapshot; the bridge may hold a newer accepted
-            # publication before its first render. Neither is copied/cached here.
-            item = scene.visualizer_item
-            identity = owner.controller.render_identity
-            snapshot = item.retained_snapshot(identity)
-            if snapshot is None:
-                snapshot = owner.controller.render_bridge.peek()
-            if snapshot is not None and identity is not None:
-                candidate = snapshot.logical
-                from rendering.quick.visualizer.render_contract import snapshot_is_render_admissible
-
-                if ((candidate.runtime_generation, candidate.engine_generation,
-                     candidate.activation_id, candidate.mode_id) ==
-                    (identity.runtime_generation, identity.engine_generation,
-                     identity.activation_id, identity.mode_id)
-                    and snapshot_is_render_admissible(snapshot)):
-                    logical = candidate
-        pending_first_frame = bool(
-            selected_visualizer and owner.controller.mode_id == "extruded_spectrum"
-            and (logical is None or presentation.content_fade <= 0.0)
-        )
-        # The same GUI wake admits one first visible source after Enter/preset
-        # switch, then disarms even when that valid scene is legitimately empty.
-        # Ordinary audio therefore has no ongoing framing observer.
-        owner.set_edit_orbit_publication_callback(
-            self._refresh_quick_visualizer_edit_content_envelope if track_orbit or pending_first_frame else None
-        )
-        from rendering.quick.visualizer.edit_content_envelope import (
-            edit_content_envelope_parameters,
-            resolve_edit_content_envelope,
-            resolve_owner_edit_content_envelope,
-        )
-        accepted_parameters = None
-        if from_publication:
-            accepted_parameters = edit_content_envelope_parameters(
-                logical.mode_id, logical.mode_state.parameters, bar_count=logical.common.bar_count,
-            )
-        if accepted_parameters is not None and logical.mode_id in ('sphere','shockwave_grid'):
-            # A pointer drag changes the saved presentation view directly with
-            # no held-key rate.  Use that same live camera for every accepted
-            # Edit refresh, including after a new audio packet lands.
-            from widgets.spotify_visualizer.view_orbit import view_pose_values
-            accepted_parameters.update(view_pose_values(
-                owner.controller.presentation_state, logical.mode_id, authored_now()))
-        if track_orbit and accepted_parameters is not None:
-            shadow_style = None
-            alpha_style = None
-            if logical.mode_id == "extruded_spectrum":
-                alpha_style = (logical.common.style["fill_color"][3], logical.common.style["border_color"][3])
-                if (accepted_parameters["extruded_spectrum_shadow_enabled"]
-                        and float(accepted_parameters["extruded_spectrum_shadow_strength"]) > 0.0):
-                    shadow_style = (presentation.shell_style["shadow_offset"], presentation.shell_style["shadow_color"])
-            sample = (logical.mode_id, tuple(accepted_parameters.items()), presentation.outer_rect,
-                      presentation.content_rect, presentation.logical_viewport_extent,
-                      presentation.uniform_visual_scale, shadow_style, alpha_style)
-            if sample == getattr(self, "_quick_visualizer_edit_orbit_sample", None):
-                return
-            self._quick_visualizer_edit_orbit_sample = sample
-        else:
-            self._quick_visualizer_edit_orbit_sample = None
-        from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-
-        descriptor = get_visualizer_mode_descriptor(owner.controller.mode_id)
-        def publish_footprint(record):
-            # Semantic orbit admission survives an empty scene; it is never a
-            # manufactured rectangle or an allocation-reach fallback.
-            publish({**({"admitted": False} if record is None else record),
-                     "mode": descriptor.mode_id, "orbit_admitted": bool(descriptor.view_orbit_settings)})
-
-        if logical is not None and accepted_parameters is not None:
-            publish_footprint(resolve_edit_content_envelope(
-                logical.mode_id, presentation,
-                accepted_parameters,
-                logical=logical,
-            ))
-        else:
-            publish_footprint(resolve_owner_edit_content_envelope(owner, presentation, logical=logical))
-
-    def _reset_quick_visualizer_camera(self) -> None:
-        """Reset the current mode's real camera home, independent of edit/card geometry.
-
-        R and the card glyph share this single generation-scoped route. A reset
-        also cancels held orbit/inertia, pending scene pan/zoom and auto-rotation.
-        Preset starting_view is read but NEVER mutated; Custom's home is the camera last saved for it.
-        """
-        owner = self._quick_visualizer_owner
-        settings = self.settings_manager
-        if owner is None or owner.is_retired or settings is None:
-            return
-        mode = str(owner.controller.mode_id)
-        from core.settings.visualizer_mode_registry import visualizer_camera_reset_offered
-        if not visualizer_camera_reset_offered(mode):
-            return
-        from core.settings.framed_camera import custom_slot_camera, home_view
-        from core.settings.visualizer_mode_registry import get_visualizer_view_pose_keys
-        from core.settings.visualizer_presets import get_active_preset_index, get_custom_preset_index
-        from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
-        pres = owner.controller.presentation_state
-        from core.settings.visualizer_drawable import drawable_preset_index
-        preset_index = drawable_preset_index(mode, get_active_preset_index(settings, mode))
-        # The one home record (framed_camera.home_view): the pose AND the lens/eye offset the preset's save wrote.
-        custom = custom_slot_camera(mode, settings.get) if preset_index == get_custom_preset_index(mode) else None
-        camera = home_view(mode, preset_index, custom=custom)
-        pose_keys = frozenset(get_visualizer_view_pose_keys(mode))
-        home = {key: value for key, value in camera.items() if key in pose_keys}
-        lens = {key: value for key, value in camera.items() if key not in pose_keys}
-        for display in tuple(self.displays):
-            if isinstance(display, QuickDisplayUnit) and not display.is_retired:
-                display.runtime.input_controller.cancel_view_orbit_for_camera_reset()
-        for field in ("_view_orbit_motion", "_view_orbit_drag_velocity", "_view_orbit_inertia",
-                      "_view_orbit_auto_rotate", "_view_framed_flight_motion"):
-            setattr(pres, field, None)
-        self._quick_scene_view_gesture = None
-        self._quick_view_orbit_pending = None
-        self._quick_view_pose_owner = None
-        apply_presentation_vis_mode_kwargs(pres, {**home, **lens})
-        logger.info("[VIS_ORBIT] Camera reset to preset home mode=%s index=%s view=%s lens=%s", mode, preset_index, home, lens)
-
-        # The view and nothing else: the context menu reads no camera value and builds its rows when it opens
-        # (Settings_Bucket_Persistence_Contract, scoped camera saves).
-        self._write_quick_visualizer_view(mode, {**home, **lens})
-        self._refresh_quick_visualizer_edit_content_envelope()
-
-    def _toggle_quick_visualizer_auto_rotate(self) -> None:
-        """O: the current mode's 3D view starts turning now at its Auto Rotate Speed, or stops where it has turned,
-        that view then saved as a finished orbit's is (never re-armed: a stop stays stopped until the next camera
-        gesture or swap). Not a setting: Auto Rotate and its After delay are untouched."""
-        owner = self._quick_visualizer_owner
-        if owner is None or owner.is_retired:
-            return
-        from widgets.spotify_visualizer.view_orbit import toggle_view_auto_rotate, view_pose_values
-
-        mode_id = str(owner.controller.mode_id)
-        pres = owner.controller.presentation_state
-        now = authored_now()
-        turning = toggle_view_auto_rotate(pres, mode_id, now)
-        logger.info("[VIS_ORBIT] Auto rotate %s mode=%s", {True: "started", False: "stopped"}.get(turning, "unavailable"),
-                    mode_id)
-        if turning is False:
-            self._quick_view_orbit_pending = (mode_id, view_pose_values(pres, mode_id, now))
-            self._quick_view_pose_owner = owner
-            self._persist_quick_visualizer_view(settle_motion=False)
-
-    def _persist_quick_visualizer_view(self, *, settle_motion: bool = True) -> None:
-        """Settle and save a finished orbit once (no key held and no drag on any more)."""
-
-        owner = self._quick_visualizer_owner
-        if owner is not None and settle_motion:
-            from widgets.spotify_visualizer.view_orbit import stop_view_orbit_motion, settle_framed_flight
-
-            now = authored_now()
-            pres = owner.controller.presentation_state
-            settle_framed_flight(pres, now)
-            settled = stop_view_orbit_motion(pres, now)
-            if settled is not None:
-                self._quick_view_orbit_pending = settled
-            from widgets.spotify_visualizer.view_orbit import arm_view_auto_rotate, release_view_orbit_inertia
-            mode_id = str(owner.controller.mode_id)
-            endpoint = release_view_orbit_inertia(pres, mode_id, now)
-            if endpoint is not None:
-                self._quick_view_orbit_pending = (mode_id, endpoint)
-            # Orbiting stopped: the swivel resumes after the mode's Auto Rotate After without camera input.
-            arm_view_auto_rotate(pres, mode_id, now, immediate=False)
-        pending = self._quick_view_orbit_pending
-        self._quick_view_orbit_pending = None
-        pose_owner = getattr(self, '_quick_view_pose_owner', None)
-        self._quick_view_pose_owner = None
-        self._refresh_quick_visualizer_edit_content_envelope()
-        settings = self.settings_manager
-        if pending is None or settings is None:
-            return
-        mode_id, values = pending
-        if (owner is None or owner.is_retired or str(owner.controller.mode_id) != mode_id
-                or pose_owner is not None and pose_owner is not owner):
-            return  # stale mode/generation gesture never writes another view
-        from widgets.spotify_visualizer.view_orbit import view_pose_values
-        current_pose = view_pose_values(owner.controller.presentation_state, mode_id, authored_now())
-        saved_view = dict({**current_pose, **values} if settle_motion else current_pose)
-        from core.settings.framed_camera import spec_for_mode
-        spec = spec_for_mode(mode_id)
-        if spec is not None:
-            # A gesture moves the pose and the eye offset (never the lens). They belong to the live view, never a
-            # curated preset: only a preset save moves the home (framed_camera.home_view) that Reset returns to.
-            position_key = spec.key('camera_position')
-            saved_view[position_key] = list(getattr(owner.controller.presentation_state, '_' + position_key))
-        if self._write_quick_visualizer_view(mode_id, saved_view) is not None:   # no menu refresh: as the reset
-            logger.info("[VIS_ORBIT] Saved mode=%s view=%s", mode_id, saved_view)
-
-    def _write_quick_visualizer_view(self, mode_id: str, values: Mapping[str, Any]) -> dict | None:
-        """Store a camera view (orbit save, camera reset) on the GUI, in proportion to its change.
-
-        ``SettingsManager.write_visualizer_view`` patches only the view's keys into the stored section (no section or
-        Custom-cache read, copy or normalisation) and announces each changed key alone, so no whole-section listener
-        re-runs for a view the live presentation already shows. Measured on a copy of a real profile (29 Nov), it
-        replaces a 57-60 ms COMPUTE prepare that held the GIL and an 11 ms GUI commit (30-38 ms under load). The
-        write is in the store at once, so retirement and the Settings flush have nothing pending to drain. The
-        manager's own section copy (``_widgets_config_snapshot``) takes the stored values. None when nothing was
-        stored.
-        """
-        settings = self.settings_manager
-        if settings is None:
-            return None
-        try:
-            stored = settings.write_visualizer_view(mode_id, values)
-        except Exception:
-            logger.exception("[VIS_ORBIT] View write failed")
-            return None
-        if not stored:
-            return None
-        snapshot = self._widgets_config_snapshot.get("spotify_visualizer")
-        if isinstance(snapshot, Mapping):
-            self._widgets_config_snapshot["spotify_visualizer"] = {**snapshot, **stored}
-        return stored
+    def edit_holds_visualizer(self) -> bool:
+        """The open Edit works on the Visualizer's ordinary card: never Fullscreen Edit, which works on the overlays,
+        nor an Edit beside the expanded view, whose session leaves the view's display out."""
+        return not _fullscreen_edit_open(self) and _edit_open_on(self, self._quick_visualizer_unit)
 
     def _quick_custom_layout_active(self) -> bool:
         # Edit's own keys (undo, lock, Save/Cancel) belong to Edit, never to a direct gesture.
@@ -1131,125 +702,6 @@ class DisplayManager(QObject):
         elif self._authored_layout_allowed_by_settings():
             self._set_quick_authored_layout_enabled(True)
         return began
-
-    def _quick_scene_view_context(self):
-        """Descriptor-admitted internal transform using the current immutable interior."""
-        owner = self._quick_visualizer_owner
-        if owner is None or owner.is_retired:
-            return None
-        from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-        descriptor = get_visualizer_mode_descriptor(owner.controller.mode_id)
-        if not descriptor.scene_transform_settings:
-            return None
-        return owner, descriptor, owner.host.visualizer_item.presentation
-
-    def _capture_quick_scene_view_gesture(self, owner, descriptor) -> None:
-        _scale, pan_x, pan_y = descriptor.scene_transform_settings
-        state = owner.controller.presentation_state
-        self._quick_scene_view_gesture = (
-            owner, descriptor.mode_id, getattr(self, '_runtime_generation', None),
-            float(getattr(state, f'_{pan_x}')), float(getattr(state, f'_{pan_y}')),
-        )
-
-    def _quick_scene_view_gesture_current(self, owner, descriptor) -> bool:
-        sample = getattr(self, '_quick_scene_view_gesture', None)
-        return bool(sample is not None and sample[0] is owner and sample[1] == descriptor.mode_id
-                    and sample[2] == getattr(self, '_runtime_generation', None))
-
-    def _publish_quick_scene_view(self, owner, descriptor, values) -> None:
-        from widgets.spotify_visualizer.view_orbit import transform_visualizer_scene
-        pose = transform_visualizer_scene(owner.controller.presentation_state, descriptor.mode_id, values)
-        if pose:
-            self._quick_view_orbit_pending = (descriptor.mode_id, pose)
-            self._quick_view_pose_owner = owner
-            self._refresh_quick_visualizer_edit_content_envelope()
-
-    def _start_quick_visualizer_move(self) -> None:
-        """Rebase each native press; framed scenes never enter direct CUSTOM."""
-        self._quick_scene_view_gesture = None
-        context = self._quick_scene_view_context()
-        if context is not None:
-            owner, descriptor, _presentation = context
-            self._capture_quick_scene_view_gesture(owner, descriptor)
-            return
-        if self._begin_quick_visualizer_gesture():
-            self._quick_custom_layout_owner.rebase_direct_visualizer_drag()
-
-    def _move_quick_visualizer(self, offset: QPoint, cursor: QPoint) -> None:
-        context = self._quick_scene_view_context()
-        if context is not None:
-            self._pan_quick_scene_from_press(context, offset)   # Alt+right: the same pan rule as held-right
-            return
-        if getattr(self, '_quick_scene_view_gesture', None) is not None:
-            return  # a mode replacement cannot turn an old pan into outer movement
-        if self._begin_quick_visualizer_gesture():
-            self._quick_custom_layout_owner.move_direct_visualizer(offset, cursor)
-
-    def _start_quick_scene_pan(self) -> None:
-        """Held-right pan began (plan 1B.13): rebase the press-scoped baseline (pan-capable modes only)."""
-        self._quick_scene_view_gesture = None
-        context = self._quick_scene_view_context()
-        if context is not None:
-            owner, descriptor, _presentation = context
-            self._capture_quick_scene_view_gesture(owner, descriptor)
-
-    def _pan_quick_visualizer_scene(self, offset: QPoint) -> None:
-        """Held-right pan: the pointer's global offset since the press, in the Studios' own feel (plan 1B.13)."""
-        context = self._quick_scene_view_context()
-        if context is not None:
-            self._pan_quick_scene_from_press(context, offset)
-
-    def _pan_quick_scene_from_press(self, context, offset: QPoint) -> None:
-        """Held-right and Alt+right pan: the press baseline plus ``scene_pan_delta`` (the Studio's rule, one owner:
-        ``widgets/spotify_visualizer/view_orbit.py``) over the live card's content rect, bounded by the canonical
-        spec (``transform_visualizer_scene`` clamps). A mode switch or replaced owner since the press pans nothing."""
-        from widgets.spotify_visualizer.view_orbit import scene_pan_delta
-        owner, descriptor, presentation = context
-        if not self._quick_scene_view_gesture_current(owner, descriptor) or presentation is None:
-            return
-        width, height = presentation.content_rect[2:]
-        if width <= 0 or height <= 0:
-            return
-        sample = self._quick_scene_view_gesture
-        _scale, pan_x, pan_y = descriptor.scene_transform_settings
-        delta_x, delta_y = scene_pan_delta(offset.x(), offset.y(), width, height)
-        self._publish_quick_scene_view(owner, descriptor, {pan_x: sample[3] + delta_x, pan_y: sample[4] + delta_y})
-
-    def _scale_quick_visualizer(self, angle_delta_y: int) -> None:
-        context = self._quick_scene_view_context()
-        if context is not None:
-            owner, descriptor, _presentation = context
-            if getattr(self, '_quick_scene_view_gesture', None) is None:
-                self._capture_quick_scene_view_gesture(owner, descriptor)
-            if not self._quick_scene_view_gesture_current(owner, descriptor):
-                return
-            scale_key, _pan_x, _pan_y = descriptor.scene_transform_settings
-            state = owner.controller.presentation_state
-            step = max(-100.0, min(100.0, float(angle_delta_y) / 120.0))
-            self._publish_quick_scene_view(owner, descriptor, {
-                scale_key: float(getattr(state, f'_{scale_key}')) * descriptor.scene_scale_step ** step,
-            })
-            return
-        if getattr(self, '_quick_scene_view_gesture', None) is not None:
-            return
-        if self._begin_quick_visualizer_gesture():
-            self._quick_custom_layout_owner.scale_direct_visualizer(angle_delta_y)
-
-    def _finish_quick_visualizer_gesture(self) -> None:
-        """Settle internal pose once; frameless direct gestures retain Edit's Save."""
-        sample = getattr(self, '_quick_scene_view_gesture', None)
-        if sample is not None:
-            self._quick_scene_view_gesture = None
-            owner = self._quick_visualizer_owner
-            if (owner is sample[0] and owner is not None and not owner.is_retired
-                    and str(owner.controller.mode_id) == sample[1]
-                    and getattr(self, '_runtime_generation', None) == sample[2]):
-                self._persist_quick_visualizer_view(settle_motion=False)
-            elif getattr(self, '_quick_view_pose_owner', None) is sample[0]:
-                self._quick_view_orbit_pending = None
-                self._quick_view_pose_owner = None
-            return
-        self._finish_direct_visualizer_session()
 
     def _finish_direct_visualizer_session(self) -> None:
         """Commit and release the chrome-less direct session (a gesture's, or Rotate's outside Edit), then restore the
@@ -1635,7 +1087,7 @@ class DisplayManager(QObject):
         """What every completed same-mode activation does after its state is persisted (or already stored)."""
 
         self._refresh_all_quick_context_menus()
-        self._refresh_quick_visualizer_edit_content_envelope()
+        self.visualizer_edit_frame.refresh()
         self._prepare_quick_visualizer_next_steps()
 
     def _prepare_quick_visualizer_next_steps(self) -> None:
@@ -2138,7 +1590,7 @@ class DisplayManager(QObject):
                     # Direct Alt placement has the same session identity but no
                     # chrome. Finish it through its one existing Save boundary
                     # before selecting the target profile.
-                    self._finish_quick_visualizer_gesture()
+                    self.visualizer_view.finish()
                     if layout.is_active:
                         return False
         resolved = resolve_activation(target)
@@ -2405,8 +1857,8 @@ class DisplayManager(QObject):
         if isinstance(section, dict):
             section["mode"] = str(mode_id)
         self._refresh_all_quick_context_menus()
-        self._publish_quick_view_orbit_admission()
-        self._refresh_quick_visualizer_edit_content_envelope()
+        self.visualizer_view.publish_admission()
+        self.visualizer_edit_frame.refresh()
         self._prepare_quick_visualizer_next_steps()
         logger.info("[SPOTIFY_VIS] Persisted Quick visualizer mode=%s", mode_id)
         coordinator = _takeover_coordinator(self)
@@ -2453,7 +1905,7 @@ class DisplayManager(QObject):
         persist(target.visualizer_config, target.custom_presets)
         # Motion was rebased by the hidden activation transaction before its
         # first capture. Completion must not restart it at the authored pose.
-        self._quick_view_orbit_pending = None
+        self.visualizer_view.drop_unsaved()
         # The manager's own top level (it assigns ``mode`` and the expanded intent into it) over the section's frozen
         # values (proposal 3): no copy of the section.
         self._widgets_config_snapshot["spotify_visualizer"] = {
@@ -2508,21 +1960,6 @@ class DisplayManager(QObject):
         runtime.cycle_transition_requested.connect(
             self.cycle_transition_requested.emit
         )
-        runtime.view_orbit_rates_changed.connect(
-            lambda *args, callback=self._set_quick_view_orbit_rates: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
-            )
-        )
-        runtime.view_framed_flight_rates_changed.connect(
-            lambda *args, callback=self._set_quick_framed_flight_rates: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
-            )
-        )
-        runtime.view_orbit_requested.connect(
-            lambda *args, callback=self._orbit_quick_visualizer_view: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
-            )
-        )
         runtime.scene_controller.paused_resume_clicked.connect(lambda: live_unit_route(self._route_paused_click))
         runtime.scene_controller.overlay_control_clicked.connect(
             lambda control: live_unit_route(self._route_overlay_control, control))
@@ -2532,51 +1969,24 @@ class DisplayManager(QObject):
                     display, self._cycle_quick_visualizer_preset, step), direction
             )
         )
-        runtime.view_camera_reset_requested.connect(
-            lambda *args, callback=self._reset_quick_visualizer_camera: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
-            )
-        )
-        runtime.view_auto_rotate_toggle_requested.connect(
-            lambda *args, callback=self._toggle_quick_visualizer_auto_rotate: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
-            )
-        )
-        runtime.view_orbit_finished.connect(
-            lambda *args, callback=self._persist_quick_visualizer_view: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
-            )
-        )
-        runtime.visualizer_move_started.connect(
-            lambda *args, callback=self._start_quick_visualizer_move: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
-            )
-        )
-        runtime.visualizer_move_requested.connect(
-            lambda *args, callback=self._move_quick_visualizer: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
-            )
-        )
-        runtime.visualizer_scale_requested.connect(
-            lambda *args, callback=self._scale_quick_visualizer: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
-            )
-        )
-        runtime.visualizer_gesture_finished.connect(
-            lambda *args, callback=self._finish_quick_visualizer_gesture: live_unit_route(
-                lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
-            )
-        )
-        # Held-right pan (plan 1B.13): the same press-scoped baseline and the live view pose's own save.
-        for signal, callback in ((runtime.scene_pan_started, self._start_quick_scene_pan),
-                                 (runtime.scene_pan_requested, self._pan_quick_visualizer_scene),
-                                 (runtime.scene_pan_finished, self._finish_quick_visualizer_gesture)):
-            signal.connect(
-                lambda *args, callback=callback: live_unit_route(
-                    lambda display, *values: self._route_quick_visualizer_touch(display, callback, *values), *args
-                )
-            )
-        self._configure_quick_visualizer_input_admission(unit)
+        view = self.visualizer_view
+        for signal, moves in (
+            (runtime.view_orbit_rates_changed, view.set_orbit_rates),
+            (runtime.view_framed_flight_rates_changed, view.set_flight_rates),
+            (runtime.view_orbit_requested, view.orbit),
+            (runtime.view_orbit_finished, view.save),
+            (runtime.view_camera_reset_requested, view.reset),
+            (runtime.view_auto_rotate_toggle_requested, view.toggle_auto_rotate),
+            (runtime.visualizer_move_started, view.start_move),
+            (runtime.visualizer_move_requested, view.move),
+            (runtime.visualizer_scale_requested, view.scale),
+            (runtime.visualizer_gesture_finished, view.finish),
+            (runtime.scene_pan_started, view.start_pan),
+            (runtime.scene_pan_requested, view.pan),
+            (runtime.scene_pan_finished, view.finish),
+        ):
+            signal.connect(lambda *args, moves=moves: live_unit_route(self._route_quick_visualizer_touch, moves, *args))
+        self.visualizer_view.admit_input(unit)
         runtime.context_menu_requested.connect(
             lambda position: live_unit_route(self._refresh_quick_context_menu, position)
         )
@@ -2683,16 +2093,16 @@ class DisplayManager(QObject):
             )
         )
         runtime.scene_controller.custom_layout_visualizer_orbit_requested.connect(
-            self._orbit_quick_visualizer_view_from_edit_drag
+            self.visualizer_view.orbit_by_edit_drag
         )
         runtime.scene_controller.custom_layout_visualizer_orbit_finished.connect(
-            self._persist_quick_visualizer_view
+            self.visualizer_view.save
         )
         runtime.scene_controller.custom_layout_visualizer_geometry_changed.connect(
-            self._refresh_quick_visualizer_edit_content_envelope
+            self.visualizer_edit_frame.refresh
         )
         runtime.scene_controller.custom_layout_selection_changed.connect(
-            self._refresh_quick_visualizer_edit_content_envelope
+            self.visualizer_edit_frame.refresh
         )
         runtime.transition_finalized.connect(
             lambda completion: live_unit_route(self.image_batch.finalized, completion)
@@ -3082,7 +2492,7 @@ class DisplayManager(QObject):
             return False
         layout = self._quick_custom_layout_owner
         if layout.is_direct:
-            self._finish_quick_visualizer_gesture()
+            self.visualizer_view.finish()
             if layout.is_direct:
                 return False                    # its Save is refused (a mode is on its way): there is no Edit to show
         if layout.is_active:
@@ -3128,7 +2538,7 @@ class DisplayManager(QObject):
             _takeover_edit_exited(self, saved=False)
             return False
         _keep_visualizer_awake_for_edit(self)
-        self._refresh_quick_visualizer_edit_content_envelope()
+        self.visualizer_edit_frame.refresh()
         self._refresh_all_quick_context_menus()
         return True
 
@@ -3184,7 +2594,7 @@ class DisplayManager(QObject):
             # A geometry-only Save stays in this generation. Keep authored
             # placement dormant now that persisted CUSTOM owns the geometry.
             self._refresh_all_quick_context_menus()
-            self._refresh_quick_visualizer_edit_content_envelope()
+            self.visualizer_edit_frame.refresh()
             _takeover_edit_exited(self, saved=True)
             if fullscreen:
                 # The overlays show the committed value (the draft just saved).
@@ -3209,7 +2619,7 @@ class DisplayManager(QObject):
             if not fullscreen and self._authored_layout_allowed_by_settings():
                 self._set_quick_authored_layout_enabled(True)
             self._refresh_all_quick_context_menus()
-            self._refresh_quick_visualizer_edit_content_envelope()
+            self.visualizer_edit_frame.refresh()
             _takeover_edit_exited(self, saved=False)
             if fullscreen:
                 # The overlays return to the committed value (the pre-Edit geometry, exactly).

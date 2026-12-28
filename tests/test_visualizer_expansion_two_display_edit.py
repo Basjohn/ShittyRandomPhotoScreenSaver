@@ -178,7 +178,7 @@ class _Rig:
         host._authored_layout_allowed_by_settings = lambda: True
         host._refresh_all_quick_context_menus = lambda: [host._refresh_quick_context_menu(unit)
                                                          for unit in self.units]
-        host._refresh_quick_visualizer_edit_content_envelope = lambda *a, **k: None
+        host.visualizer_edit_frame = SimpleNamespace(refresh=lambda *a, **k: None)
         host._publish_expanded_overlays = lambda: host.published.append(1)
         host.settings_requested = SimpleNamespace(emit=lambda: host.settings_emits.append(1))
         for name in self.MANAGER_ROUTES:

@@ -301,8 +301,8 @@ def test_mode_completion_promotes_only_the_authored_legacy_claim_and_preserves_s
         _quick_visualizer_owner=owner,
         _widgets_config_snapshot=deepcopy(widgets),
         _refresh_all_quick_context_menus=lambda: None,
-        _publish_quick_view_orbit_admission=lambda: None,
-        _refresh_quick_visualizer_edit_content_envelope=lambda: None,
+        visualizer_view=SimpleNamespace(publish_admission=lambda: None),
+        visualizer_edit_frame=SimpleNamespace(refresh=lambda: None),
         _prepare_quick_visualizer_next_steps=lambda: None,
     )
 
