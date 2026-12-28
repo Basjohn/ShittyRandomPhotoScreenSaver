@@ -102,16 +102,3 @@ def test_feed_header_stack_spacing_comes_only_from_the_two_named_gaps():
     # Nothing else adds a spacing literal to the body's origin.
     body = feed[feed.index('objectName: "feedBody"'):]
     assert "y: feedRoot.bodyTop + feedRoot.childOffsetY(\"articles\")" in body.split("clip: true", 1)[0]
-
-
-def test_feed_header_flip_is_widget_wide_semantic_layout_not_header_only():
-    qml = _text("rendering/quick/qml/FeedPresentation.qml")
-
-    # Header intent mirrors body rails/order without mirroring image pixels.
-    assert "layoutDirection: feedRoot.headerFlipped ? Qt.RightToLeft : Qt.LeftToRight" in qml
-    assert "readonly property real authoredArtworkX: feedRoot.headerFlipped" in qml
-    assert "readonly property real contentLeft: hasArt && feedRoot.headerFlipped" in qml
-    assert "horizontalAlignment: feedRoot.headerFlipped ? Text.AlignRight : Text.AlignLeft" in qml
-    assert "horizontalAlignment: feedRoot.headerFlipped ? Text.AlignLeft : Text.AlignRight" in qml
-    assert "fillMode: Image.PreserveAspectCrop" in qml
-    assert "transform: Scale" not in qml

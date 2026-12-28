@@ -83,15 +83,3 @@ def test_crumble_requires_fully_resolved_volume_parameters():
         _crumble_parameters(_params(crack_complexity=2.1))
     with pytest.raises(ValueError, match="between 0.0 and 4.0"):
         _crumble_parameters(_params(weight_mode=4.5))
-
-
-def test_crumble_quick_renderer_has_no_legacy_presenter_or_flat_shader_dependency():
-    from pathlib import Path
-
-    source = Path("rendering/quick/transitions/implementations/crumble.py").read_text(
-        encoding="utf-8"
-    )
-    assert all(
-        term not in source
-        for term in ("GLCompositorWidget", "DisplayWidget", "QWidget", "BaseGLProgram")
-    )

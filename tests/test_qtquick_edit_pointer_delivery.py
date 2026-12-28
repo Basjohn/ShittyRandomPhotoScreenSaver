@@ -11,12 +11,14 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, QRect, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtQuick import QQuickItem, QQuickWindow
+from PySide6.QtTest import QTest
 
 from rendering.custom_child_geometry import CustomChildRoleDescriptor
 from rendering.custom_layout_session import CustomLayoutKey, CustomLayoutSession, CustomLayoutSessionItem
 from rendering.quick.custom_layout_overlay import RetainedCustomLayoutOverlay
 from rendering.quick.scene_controller import QuickSceneFactory
 from rendering.quick.widgets.host import OrdinaryWidgetPresentationHost, OverlayWidgetGeometry
+from tests.test_cursor_shapes_over_controls import display, edit  # noqa: F401  (fixtures)
 
 
 def _walk(root: QQuickItem):
@@ -148,3 +150,20 @@ def test_edit_header_and_empty_top_rail_select_and_flip_without_moving(qt_app) -
         factory.deleteLater()
         window.deleteLater()
         qt_app.processEvents()
+
+
+@pytest.mark.qt
+def test_a_double_click_beside_the_cards_saves_the_edit_and_only_afterwards_is_the_shows_again(edit) -> None:  # noqa: F811
+    asked = []
+    edit.scene.custom_layout_save_requested.connect(lambda: asked.append("save"))
+    edit.runtime.next_requested.connect(lambda: asked.append("next picture"))
+    card = edit.scene.ordinary_widget_host.create_widget(
+        object_name="reddit", model_identity="reddit", geometry=OverlayWidgetGeometry(20.0, 20.0, 60.0, 60.0))
+    beside = QPoint(*(int(at) for at in edit.empty))
+    QTest.mouseDClick(edit.window, Qt.MouseButton.LeftButton, pos=beside)
+    assert asked == ["save"]
+    assert card.item.property("customLayoutInputBlocked") is True, "a card answers nothing while it is edited"
+    edit.scene.clear_custom_layout_session()
+    QTest.mouseDClick(edit.window, Qt.MouseButton.LeftButton, pos=beside)
+    assert asked == ["save", "next picture"]
+    assert card.item.property("customLayoutInputBlocked") is False

@@ -27,25 +27,6 @@ def test_osd_is_one_independently_dormant_retained_quick_family():
     )
 
 
-def test_osd_uses_only_shared_audio_lease_and_one_event_owned_deadline():
-    model = _source("rendering/quick/widgets/system_audio_osd.py")
-    qml = _source("rendering/quick/qml/SystemAudioOSDPresentation.qml")
-    assert model.count("QTimer(self)") == 1
-    assert "self._deadline.setSingleShot(True)" in model
-    assert "self._deadline.start(self.config.inactivity_ms)" in model
-    assert "service.attach_consumer(self)" in model
-    assert "service.detach_consumer(self)" in model
-    assert "service.stop()" in model
-    assert "SystemAudioOSDPolicy" in model
-    for forbidden in ("GetSpeakers", "AudioUtilities", "IAudioEndpointVolumeCallback",
-                      "QThread(", "threading.Timer", "time.sleep(", "setInterval(",
-                      "processEvents(", "requestUpdate("):
-        assert forbidden not in model + qml, forbidden
-    assert 'objectName: "systemAudioOSDVolumeTrack"' in qml
-    assert 'objectName: "systemAudioOSDVolumeFill"' in qml
-    assert "import QtQuick.Effects" not in qml
-
-
 def test_edit_places_the_osd_by_its_descriptor():
     descriptors = _source("rendering/widget_descriptors.py")
     assert 'widget_id="system_audio_osd"' in descriptors

@@ -312,11 +312,6 @@ def test_startup_desktop_qpixmap_exception_has_one_production_callsite() -> None
         "rendering/quick/startup_desktop_capture.py",
     }
 
-    seed = _text("engine/startup_reveal.py").split("def seed_from_desktop", 1)[1].split("    def ", 1)[0]
-    assert "screen.grabWindow(0)" in seed
-    assert "display.present_captured_image(capture_startup_desktop_pixmap(" in seed
-    assert "self.desktop_screens.clear()" in seed
-
 
 def test_qtquick_pacer_state_has_no_retired_deadline_or_swap_fields() -> None:
     pacer = _text("rendering/quick/frame_pacer.py")

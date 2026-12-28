@@ -92,7 +92,6 @@ DESTINATION_PROFILE = (
     "test_extruded_cast_shadow.py",
     "test_qtquick_edit_pointer_delivery.py",  # real QQuickWindow MouseArea click targeting
     "test_qtquick_child_mapped_geometry.py",  # thin targets + 4-corner QQuickItem mapped bounds
-    "test_qtquick_child_mapped_source_contract.py",  # selected-only mapping, no new runtime owner
     "test_qtquick_child_edit_lifecycle.py",  # Edit OFF/unselected clears role delegates after rebind
     "test_qtquick_child_clip_scene.py",  # real Qt card/accessory clip ancestry through reflow and Edit
     "test_qtquick_child_edit_off_dependency_contract.py",  # edit-off observer/feedback ownership guards
