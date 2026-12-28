@@ -92,8 +92,8 @@ class StartupReveal:
                              "without a fade", display.screen_index, screen is not None)
                 continue
             try:
-                display.present_captured_image(
-                    capture_startup_desktop_pixmap(desktop, screen_index=int(display.screen_index)))
+                display.present_captured_image(capture_startup_desktop_pixmap(
+                    desktop, screen_index=int(display.screen_index)))
             except Exception:
                 logger.exception("[STARTUP_DESKTOP] The desktop's picture was refused screen=%s; the first image comes "
                                  "without a fade", display.screen_index)
