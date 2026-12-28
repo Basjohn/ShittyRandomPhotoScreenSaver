@@ -1398,7 +1398,9 @@ class SettingsManager(QObject):
             if dotted.startswith("widgets.") and dotted.endswith(".monitor"):
                 # Some defaults hold the number itself: by their type "ALL" would be refused and the card sent to them.
                 from core.settings.monitor_routes import route_text
-                return route_text(value) or canonical
+                route = route_text(value)
+                # A number stays the number it was: what is imported is what was exported.
+                return canonical if route is None else value if type(value) is int else route
             if isinstance(canonical, bool):
                 return self.to_bool(value, default=canonical)
             if isinstance(canonical, int) and not isinstance(canonical, bool):
