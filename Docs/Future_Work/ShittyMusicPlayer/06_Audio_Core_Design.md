@@ -81,7 +81,9 @@ This page owns the core's shape. Chapter 03 owns what it must be able to do, `Ve
 for sound and drives. Nothing here is a setting or a screen. Accepted by the lead on 23 December 2026, with seven points
 that are worked in; `[~]` until it is built.
 
-**What stands in the code** (read from the code itself, 28 December, 21,700 lines), all of it `[~]`:
+**What the core offers** (from its interface, its files and some of its headers, 28 December, 21,700 lines), all of it
+`[~]`. Its parts are still to be [examined one by one](../../../Current_Plan.md#1-order-of-work-strict); until then this
+table says what is there and not how good it is:
 
 | What | How far |
 | --- | --- |
