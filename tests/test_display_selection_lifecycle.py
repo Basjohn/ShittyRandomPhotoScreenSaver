@@ -64,6 +64,23 @@ def test_initialization_distinguishes_selection_from_window_failure(
         engine._state = EngineState.SHUTTING_DOWN
 
 
+@pytest.mark.parametrize("generation", [0, 1])
+def test_only_a_runs_first_displays_start_on_a_picture_of_the_desktop(qt_app, tmp_path, monkeypatch, generation):
+    """Displays built later in a run stand where the saver already shows: they would photograph the saver."""
+    engine = ScreensaverEngine()
+    engine.settings_manager = SettingsManager(application="DesktopStart", storage_base_dir=tmp_path)
+    engine._runtime_generation = generation
+    monkeypatch.setattr(DisplayManager, "initialize_displays", lambda manager: 1)
+    try:
+        assert engine._initialize_display()
+        assert engine.display_manager._desktop_startup_crossfade_enabled is (generation == 0)
+    finally:
+        engine.display_manager.disconnect_monitor_detection()
+        engine._refresh_transition_gate.close()
+        lifecycle_window.close_window()
+        engine._state = EngineState.SHUTTING_DOWN
+
+
 def test_suspended_engine_has_no_queue_retry_workers_or_watchdog(qt_app, monkeypatch):
     import engine.screensaver_engine as module
 

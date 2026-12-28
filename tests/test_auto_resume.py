@@ -630,6 +630,8 @@ def test_the_real_displays_wake_to_paused_and_lift_it_once_they_have_settled(fri
     first = manager.paused_overlay._settle
     auto.on_displays_changed()                                      # another change: it starts over
     assert manager.paused_overlay._settle is not first and owner.paused
+    _ended(first)                                                   # the one before it is over: it lifts nothing
+    assert owner.paused and manager.paused_overlay._settle is not None
     _ended(manager.paused_overlay._settle)
     assert not owner.paused and manager.paused_overlay._settle is None
     for coordinator in (manager.paused_overlay._pulse, manager.paused_overlay._fade):     # to their ends, if running

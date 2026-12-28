@@ -1,10 +1,10 @@
 """The display's background layer on the native core (N5.7a, D7 point 1; D10 point 3).
 
-The display's wallpaper comes from the native core on every backend: ``BackgroundRenderItem`` keeps everything it owns (the presentation image, its identity rule, the
-transition run, the timing of every change) and hands each new image to this layer, a native composite item in it that
-draws the photo with N4.a's fullscreen pass as a still (``native/core/src/mode_content.h``, "Stills") into a target it
-keeps. Only the degraded display, which has no core, shows the photo through a ``QSGImageNode``
-(``degraded_background``).
+The display's wallpaper comes from the native core on every backend: ``BackgroundRenderItem`` keeps everything it owns
+(the presentation image, its identity rule, the transition run, the timing of every change) and hands each new image to
+this layer, a native composite item in it that draws the photo with N4.a's fullscreen pass as a still
+(``native/core/src/mode_content.h``, "Stills") into a target it keeps. Only the degraded display, which has no core,
+shows the photo through a ``QSGImageNode`` (``degraded_background``).
 
 - The photo's textures are the core's: it reads the pixels where they are (the item's ``PresentationImage``, which it
   keeps; ABI 98) and uploads them by N3.8's job service on a Vulkan device with a second queue (in the frame

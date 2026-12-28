@@ -262,6 +262,20 @@ def test_a_look_edit_during_a_move_keeps_the_dip(mrig):
     assert _scene(m) == {(1, 1.0)}
 
 
+def test_a_display_that_joins_a_pause_shows_paused_where_the_others_do_and_takes_the_click(mrig):
+    m = mrig
+    _paused(m)
+    _move(m)
+    joined = m.manager.displays[-1]
+    scene = joined.runtime.scene_controller
+    resumable = scene.scene_root.property("pausedResumable")
+    assert resumable is True and _scene(m) == {(1, 1.0)}
+    scene.set_paused_spot(0, 1.0)                           # as a scene is built
+    scene.set_paused_resumable(False)
+    m.manager.paused_overlay.apply_look(joined)
+    assert _scene(m) == {(1, 1.0)} and scene.scene_root.property("pausedResumable") is True
+
+
 def test_five_moves_visit_every_quadrant_and_come_back_to_the_centre(mrig):
     m = mrig
     _paused(m)
