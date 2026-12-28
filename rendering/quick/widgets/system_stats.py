@@ -84,7 +84,6 @@ class SystemStatsPresentationConfig:
     show_uptime: bool
     show_network: bool
     show_gpu: bool
-    metric_capacity: int
     authored_width: int
 
     @classmethod
@@ -150,12 +149,6 @@ class SystemStatsPresentationConfig:
             show_uptime=as_bool(merged.get("show_uptime"), bool(_DEFAULTS["show_uptime"])),
             show_network=as_bool(merged.get("show_network"), bool(_DEFAULTS["show_network"])),
             show_gpu=as_bool(merged.get("show_gpu"), bool(_DEFAULTS["show_gpu"])),
-            metric_capacity=bounded_int(
-                merged.get("metric_capacity"),
-                int(_DEFAULTS["metric_capacity"]),
-                4,
-                4,
-            ),
             authored_width=bounded_int(
                 merged.get("preferred_width"),
                 int(_DEFAULTS["preferred_width"]),
@@ -228,12 +221,10 @@ class SystemStatsPresentationConfig:
             track_color=track,
         )
 
-    @property
-    def authored_height(self) -> int:
-        """The height for up to ``metric_capacity`` rows; the card's QML adds ``EXTRA_ROW_HEIGHT`` for one more."""
-        return 110 + self.metric_capacity * 80
 
-
+#: The rows the card's own height is for; its QML adds ``EXTRA_ROW_HEIGHT`` for one more.
+METRIC_CAPACITY = 4
+AUTHORED_HEIGHT = 110 + METRIC_CAPACITY * 80
 #: The least logical height a card with a row can be given (the descriptor's ``content_extent_minimum_size``).
 LEAST_ROWS_HEIGHT = 190
 
@@ -243,7 +234,7 @@ def height_with_rows_again(widgets: Mapping[str, object], extent: tuple[float, f
     every other box. Only that card is lower than ``LEAST_ROWS_HEIGHT``, and no row fits into it."""
     config = SystemStatsPresentationConfig.from_widgets_mapping(widgets)
     chosen = any(getattr(config, f"show_{row}") for row in ROW_ORDER)
-    return float(config.authored_height) if chosen and round(extent[1]) < LEAST_ROWS_HEIGHT else None
+    return float(AUTHORED_HEIGHT) if chosen and round(extent[1]) < LEAST_ROWS_HEIGHT else None
 
 
 def saved_box_extent(widgets: Mapping[str, object], width: float, height: float) -> tuple[float, float]:
@@ -257,7 +248,7 @@ def saved_box_extent(widgets: Mapping[str, object], width: float, height: float)
     config = SystemStatsPresentationConfig.from_widgets_mapping(widgets)
     logical = config.authored_width * height / width
     rounding = logical * (1.0 / width + 1.0 / height)
-    for rows in (config.authored_height, config.authored_height + EXTRA_ROW_HEIGHT):
+    for rows in (AUTHORED_HEIGHT, AUTHORED_HEIGHT + EXTRA_ROW_HEIGHT):
         if abs(logical - rows) <= rounding:
             logical = float(rows)
     return float(config.authored_width), logical
@@ -848,16 +839,16 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     def authoredHeight(self) -> float:
         if self._content_extent is not None:
             return float(self._content_extent[1])
-        return float(self.config.authored_height)
+        return float(AUTHORED_HEIGHT)
 
     @Property(float, constant=True)
     def baseAuthoredHeight(self) -> float:
-        return float(self.config.authored_height)
+        return float(AUTHORED_HEIGHT)
 
     @Property(int, constant=True)
     def metricCapacity(self) -> int:
         """How many rows ``baseAuthoredHeight`` holds."""
-        return self.config.metric_capacity
+        return METRIC_CAPACITY
 
     @Property(float, constant=True)
     def extraRowHeight(self) -> float:

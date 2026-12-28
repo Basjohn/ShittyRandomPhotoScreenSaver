@@ -134,6 +134,15 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   stands 5 pixels above the first of its choices; the heading LAYOUT is in capitals and no other page's is; over a white
   desktop Ghost's chosen page in the sidebar is hardly darker than the others. Owner: the lead, with the focus edge of
   the push buttons.
+- [ ] <a id="two-switches"></a>**Two settings on the pages do nothing (found 28 Dec, the lead's).** Both worked until
+      the old window host went (`85772e9fc`) and are to work again, not to go.
+      - *Reddit, "Exit Screensaver When Reddit Links Are Opened":* a link always ends the saver. Off should open the
+        link and stay, so that one can open several. The route is `open_page` (`engine/link_routes.py`), called by the
+        family adapters' callbacks; mend it once the emptied display manager is on main.
+      - *Gmail, "Account Slot":* messages and the inbox always open the browser's first signed-in account.
+        `build_open_url` and `gmail_inbox_url` (`core/gmail/gmail_deeplinks.py`) take the slot and nobody hands it to
+        them. The row has no tooltip either: it should say that 0 is the account signed in first.
+      - Both leaves then leave `INERT_LEAVES` (`core/settings/session_changes.py`) for the leaves the close renews.
 - [ ] **The Media bar's surface choice has no default of its own.**
       `widgets.global.media_controls_surface_mode` is missing in `default_settings.py`:
       `resolve_media_controls_surface_mode` (`rendering/quick/widgets/surface_material.py`) lets the older

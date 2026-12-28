@@ -14,6 +14,7 @@ from core.settings.widget_family_catalog import get_widget_family_descriptor
 from core.system_stats.source import CpuRamSample
 from rendering.quick.widgets.registry import ordinary_widget_family_component
 from rendering.quick.widgets.system_stats import (
+    AUTHORED_HEIGHT,
     SystemStatsPresentationConfig,
     SystemStatsPresentationModel,
     SystemStatsPresentationStyle,
@@ -66,13 +67,11 @@ def _model(service: _RuntimeService | None = None) -> SystemStatsPresentationMod
     return model
 
 
-def test_fixed_metric_capacity_owns_base_geometry_and_values_do_not() -> None:
+def test_the_card_has_one_height_of_its_own_whatever_its_values() -> None:
     config = SystemStatsPresentationConfig.from_widgets_mapping(
-        {"system_stats": {"preferred_width": 600, "metric_capacity": 99}}
+        {"system_stats": {"preferred_width": 600}}
     )
-    assert config.metric_capacity == 4
     assert config.authored_width == 600
-    assert config.authored_height == 430
 
     service = _RuntimeService()
     model = _model(service)
@@ -1147,7 +1146,7 @@ def test_a_box_saved_before_the_gpu_row_draws_the_card_it_was_saved_as(qt_app) -
         return entry_with_its_box(entry, {}, screen).size_payload.get("content_extent")
 
     config = SystemStatsPresentationConfig.from_widgets_mapping({})
-    tall, wide = config.authored_height, config.authored_width
+    tall, wide = AUTHORED_HEIGHT, config.authored_width
     for scale in (0.61, 0.837, 1.0, 1.373):
         for rows in (tall, tall + 83):
             assert logical(round(wide * scale), round(rows * scale), {}) == [wide, rows], (scale, rows)

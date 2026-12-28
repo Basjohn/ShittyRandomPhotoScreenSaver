@@ -371,14 +371,18 @@ def estimate_gmail_size(font_size: int, item_count: int, width: int = 600) -> Tu
     )
 
 
-def _system_stats_extra_height(section: Mapping[str, Any]) -> int:
-    """What the GPU's row adds to a System Stats card that shows every other row too."""
+def _system_stats_height(section: Mapping[str, Any]) -> int:
+    """The card's own height, and what the GPU's row adds where every other row is shown too."""
     from core import gpu_load
-    from rendering.quick.widgets.system_stats import EXTRA_ROW_HEIGHT
+    from rendering.quick.widgets.system_stats import AUTHORED_HEIGHT, EXTRA_ROW_HEIGHT
 
     rows = ("show_cpu", "show_memory", "show_uptime", "show_network", "show_gpu")
     full = all(bool(section[row]) for row in rows)
-    return EXTRA_ROW_HEIGHT if full and gpu_load.driver_present() else 0
+    return AUTHORED_HEIGHT + (EXTRA_ROW_HEIGHT if full and gpu_load.driver_present() else 0)
+
+
+#: About how large the two Steam cards stand that say their size themselves (by their artwork's shape and their fields).
+_STEAM_CARD_SIZES = {"achievement_pulse": (600, 334), "abandonment_issues": (600, 331)}
 
 
 def estimate_steam_card_size(font_size: int, width: int = 420, height: int = 180) -> Tuple[int, int]:
@@ -611,8 +615,7 @@ def build_widget_estimates(
         else:
             w, h = estimate_steam_card_size(
                 int(steam_card["font_size"]),
-                int(steam_card["preferred_width"]),
-                int(steam_card["preferred_height"]),
+                *_STEAM_CARD_SIZES.get(section) or (int(steam_card["preferred_width"]), int(steam_card["preferred_height"])),
             )
         estimates.append(WidgetEstimate(
             widget_type=widget_type,
@@ -631,7 +634,7 @@ def build_widget_estimates(
         w, h = estimate_steam_card_size(
             int(system_stats["font_size"]),
             int(system_stats["preferred_width"]),
-            int(system_stats["preferred_height"]) + _system_stats_extra_height(system_stats),
+            _system_stats_height(system_stats),
         )
         estimates.append(
             WidgetEstimate(

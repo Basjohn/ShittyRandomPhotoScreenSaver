@@ -7,7 +7,7 @@ from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QToolButton
 
 from core.settings.defaults import get_default_settings
-from rendering.quick.widgets.system_stats import EXTRA_ROW_HEIGHT
+from rendering.quick.widgets.system_stats import AUTHORED_HEIGHT, EXTRA_ROW_HEIGHT
 from rendering.widget_descriptors import collect_widget_section_save_result
 from ui.tabs.widgets_tab import WidgetsTab
 from ui.widget_stack_predictor import WidgetType, build_widget_estimates
@@ -83,7 +83,6 @@ def test_system_stats_settings_roundtrip_preserves_canonical_product_scope(
         assert payload["monitor"] == 2
         assert payload["font_family"] == "Jost"
         assert payload["font_size"] == 19
-        assert "metric_capacity" not in payload     # no control shows it, so the page says nothing of it
         assert payload["sample_interval_seconds"] == 25
         assert payload["show_cpu"] is True
         assert payload["show_memory"] is False
@@ -146,4 +145,4 @@ def test_system_stats_participates_in_the_shared_stack_predictor(
     assert stats.monitor == "1"
     system_defaults = defaults["system_stats"]
     assert stats.estimated_width == int(system_defaults["preferred_width"])
-    assert stats.estimated_height == int(system_defaults["preferred_height"]) + extra
+    assert stats.estimated_height == AUTHORED_HEIGHT + extra
