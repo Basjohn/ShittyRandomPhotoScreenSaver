@@ -187,13 +187,14 @@ def drop_retired_rss_images(engine: ScreensaverEngine, coordinator: Any = None, 
     return removed
 
 
-def _show_first_picture(engine: ScreensaverEngine, coordinator: Any, queue: Any) -> None:
-    """A queue that was empty has been filled, or the fetch that should have filled it is over: on the GUI thread the
-    displays get their first picture, or say that there is none yet."""
+def show_first_picture(engine: ScreensaverEngine, coordinator: Any, queue: Any) -> None:
+    """A queue that was empty has been filled, the fetch that should have filled it is over, or the sources are others
+    now: on the GUI thread displays without a picture get their first one, or say that there is none yet."""
     generation, display_manager = engine._capture_runtime_identity()
 
     def _resume_on_ui() -> None:
-        if (engine._shutting_down or coordinator.is_stopped or engine.rss_coordinator is not coordinator
+        if (engine._shutting_down or engine.rss_coordinator is not coordinator
+                or coordinator is not None and coordinator.is_stopped
                 or engine.image_queue is not queue
                 or not engine._is_runtime_identity_current(generation, display_manager)
                 or not engine.is_running() or engine._display_selection_suspended()
@@ -251,7 +252,7 @@ def load_rss_images_async(engine: ScreensaverEngine) -> None:
         merge_rss_images_from_refresh(engine, to_merge, shuffle=False, retire_stale=False,
                                       coordinator=coordinator, queue=queue)
         if was_empty:
-            _show_first_picture(engine, coordinator, queue)
+            show_first_picture(engine, coordinator, queue)
 
     coordinator.load_async(on_images=_on_new_images, runtime_generation=engine._runtime_generation)
 
@@ -376,7 +377,7 @@ def background_refresh_rss(engine: ScreensaverEngine) -> None:
                 was_empty = queue.total_images() == 0
                 merge_rss_images_from_refresh(engine, images, coordinator=coordinator, queue=queue)
                 if was_empty and queue.total_images() > 0:
-                    _show_first_picture(engine, coordinator, queue)     # not only at the next change of the wallpaper
+                    show_first_picture(engine, coordinator, queue)     # not only at the next change of the wallpaper
             except Exception as e:
                 logger.warning(f"[FALLBACK] Background RSS refresh failed: {e}")
 
