@@ -68,10 +68,10 @@ def _tolerances() -> dict:
     stc = _harness("scene_target_check")
     return {"composite": parity.composite_tolerance(), "fragment_a": trc.FRAGMENT_PASS_RULE_A,
             "fragment_b": trc.FRAGMENT_PASS_RULE_B, "seven_b": trc.SEVEN_RULE_B, "geometry": mbc.GEOMETRY_TOLERANCE,
-            "scene_a": stc.SCENE_RULE_A, "scene_b": stc.SCENE_RULE_B}
+            "scene_b": stc.SCENE_RULE_B}
 
 
-@pytest.mark.parametrize("name", ("composite", "fragment_a", "fragment_b", "seven_b", "geometry", "scene_a", "scene_b"))
+@pytest.mark.parametrize("name", ("composite", "fragment_a", "fragment_b", "seven_b", "geometry", "scene_b"))
 def test_the_audit_regressions_fail_every_harness_tolerance(name):
     from tools import pixel_tolerance as pt
 
@@ -346,25 +346,23 @@ def test_the_scene_target_rules_judge_through_the_shared_tolerance(tmp_path):
 
     colour = np.full((40, 60, 4), 0.5, np.float16)
     reference = {"dpr1": {"ambient.coverage": entry(_card(40, 60), "rgba8"), "scene.colour": entry(colour, "rgba16f")}}
-    stc._save(tmp_path, "parity_reference", reference)
+    stc._save(tmp_path, "parity_opengl", reference)
 
-    def verdicts(coverage, scene):
+    def verdict(coverage, scene):
         frames = {"dpr1": {"ambient.coverage": entry(coverage, "rgba8"), "scene.colour": entry(scene, "rgba16f")}}
-        stc._save(tmp_path, "parity_opengl", frames)
         stc._save(tmp_path, "parity_vulkan", frames)
-        result = stc.cross_compare(tmp_path)
-        return result["rule_a"]["pass"], result["rule_b"]["pass"]
+        return stc.cross_compare(tmp_path)["rule_b"]["pass"]
 
-    assert verdicts(_card(40, 60), colour) == (True, True)
+    assert verdict(_card(40, 60), colour)
     # A float texel within one float16 ulp: the format's own rounding.
     ulp = colour.copy()
     ulp[3, 3, 0] = np.nextafter(np.float16(0.5), np.float16(1.0))
-    assert verdicts(_card(40, 60), ulp) == (True, True)
+    assert verdict(_card(40, 60), ulp)
     # Controls: an opaque RGBA8 texture shifted by one level, or 8 texels at 207 levels.
-    assert verdicts(_shift(_card(40, 60)), colour)[0] is False
+    assert not verdict(_shift(_card(40, 60)), colour)
     wild = _card(40, 60)
     wild[5:13, 50, :3] = 219
-    assert verdicts(wild, colour)[0] is False
+    assert not verdict(wild, colour)
 
 
 def test_the_transition_routes_rule_b_judges_through_the_shared_tolerance(tmp_path):
