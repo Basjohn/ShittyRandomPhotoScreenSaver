@@ -195,6 +195,7 @@ class VisualizerPresetSlider(QWidget):
 
         self._custom_action_btn = OutlinedButton("Move To Custom", role="secondary")
         self._custom_action_btn.setFixedWidth(140)
+        self._custom_action_btn.setProperty("endsItsRow", True)
         self._custom_action_btn.clicked.connect(self._on_custom_action_clicked)
         row.addWidget(self._custom_action_btn)
 
