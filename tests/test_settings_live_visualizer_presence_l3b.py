@@ -22,7 +22,7 @@ from engine import presentation_renewal
 from engine import settings_live_apply as live
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SETTINGS_SESSION
 from engine.renewal_fades import SETTINGS_EXIT
-from tests._display_manager_doubles import bound_pause_owner
+from tests._display_manager_doubles import admit_double, bound_pause_owner
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_apply_l2b_manager import two_displays  # noqa: F401  (fixture)
 from tests.test_settings_live_mode_switch_l3d import _fresh_start
@@ -90,25 +90,24 @@ def vrig(real_rig, monkeypatch):  # noqa: F811
             owner = unit.visualizer_owner
             if owner is not None:
                 unit.detach_visualizer_owner(owner)
-        manager._quick_visualizer_owner = None
-        manager._quick_visualizer_unit = None
+        admit_double(manager)
 
 
 def _admit_at_start(m):
     """The generation's Visualizer as a fresh start admits it from the current store (setup, before any session)."""
     m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
     assert m.manager.visualizer_admission.admit(list(m.manager._live_quick_units())) is True
-    return m.manager._quick_visualizer_owner
+    return m.manager.visualizer_admission.visualizer
 
 
 def _start_off(m):
     m.rig.manager.set(_SWITCH, False)
     m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
-    assert m.manager._quick_visualizer_owner is None
+    assert m.manager.visualizer_admission.visualizer is None
 
 
 def _running(m):
-    owner = m.manager._quick_visualizer_owner
+    owner = m.manager.visualizer_admission.visualizer
     return None if owner is None or owner.is_retired else owner
 
 
@@ -140,19 +139,21 @@ def _fresh_start_refuses(m) -> bool:
     def _build(*_args, **_kwargs):
         raise _Built
 
-    admitted, snapshot = m.manager._quick_visualizer_owner, m.manager._widgets_config_snapshot
+    admission, snapshot = m.manager.visualizer_admission, m.manager._widgets_config_snapshot
+    admitted = admission.visualizer, admission.display
     with m.monkeypatch.context() as patch:
         import widgets.spotify_visualizer.quick_display_visualizer_owner as owner_module
 
         patch.setattr(owner_module, "QuickDisplayVisualizerOwner", _build)
-        m.manager._quick_visualizer_owner = None
+        admit_double(m.manager)
         m.manager._widgets_config_snapshot = m.rig.manager.get_widgets_map()
         try:
             return m.manager.visualizer_admission.binding.construct(_expected_unit(m)) is False
         except _Built:
             return False
         finally:
-            m.manager._quick_visualizer_owner, m.manager._widgets_config_snapshot = admitted, snapshot
+            admit_double(m.manager, *admitted)
+            m.manager._widgets_config_snapshot = snapshot
 
 
 def _assert_the_store_runs(m):
@@ -163,7 +164,7 @@ def _assert_the_store_runs(m):
         assert owner is None and _attached(m) == []
         return
     assert owner is not None and _attached(m) == [owner]
-    assert m.manager._quick_visualizer_unit is _expected_unit(m)
+    assert m.manager.visualizer_admission.display is _expected_unit(m)
     assert owner.is_started and not owner.session_parked          # built parked, reached by the session's resume
     fresh = _fresh_start(m.manager, m.monkeypatch)
     assert owner.controller.mode_id == fresh["init"]["initial_mode"]
@@ -505,7 +506,7 @@ def test_s1_a_construct_raising_after_the_attach_releases_the_unit(vrig, point):
     with pytest.raises(RuntimeError, match="synthetic failure"):
         m.manager.visualizer_admission.admit(list(m.manager._live_quick_units()))
     assert len(m.owners) == 1 and m.owners[0].is_retired
-    assert _attached(m) == [] and m.manager._quick_visualizer_owner is None
+    assert _attached(m) == [] and m.manager.visualizer_admission.visualizer is None
     assert all(_unit_retire_would_succeed(unit) for unit in m.manager.displays)
     assert m.manager.visualizer_admission.result == "exception"
 
@@ -536,7 +537,7 @@ def real_owner_rig(real_rig):  # noqa: F811
     try:
         yield m
     finally:
-        if manager._quick_visualizer_owner is not None:
+        if manager.visualizer_admission.visualizer is not None:
             manager.visualizer_admission.leave()
 
 
@@ -596,7 +597,7 @@ def test_failed_real_construct_keeps_existing_ownership_until_retry(real_owner_r
                 patch.setattr(QuickDisplayUnit, "detach_visualizer_owner", refuse)
             with pytest.raises(RuntimeError, match="^original construct failure$"):
                 m.manager.visualizer_admission.admit(list(m.manager._live_quick_units()))
-        owner, unit = m.manager._quick_visualizer_owner, m.manager._quick_visualizer_unit
+        owner, unit = m.manager.visualizer_admission.visualizer, m.manager.visualizer_admission.display
         assert type(owner) is QuickDisplayVisualizerOwner
         assert unit is not None and unit.visualizer_owner is owner
         assert owner.is_retired == (failure == "detach")
@@ -609,7 +610,7 @@ def test_failed_real_construct_keeps_existing_ownership_until_retry(real_owner_r
             assert unit.is_retired
             assert m.manager._retiring_quick_units == {}
         assert owner.is_retired and unit.visualizer_owner is None
-        assert m.manager._quick_visualizer_owner is None and m.manager._quick_visualizer_unit is None
+        assert m.manager.visualizer_admission.visualizer is None and m.manager.visualizer_admission.display is None
     finally:
         pause.set_reason(PAUSE_SETTINGS_SESSION, False)
 
@@ -830,7 +831,7 @@ def test_the_overlay_config_at_a_kept_close_is_what_a_fresh_bind_publishes(vrig)
     m.rig.open()
     m.rig.manager.set(key, int(require_canonical_default(key)) + 6)
     _deliver()
-    scene = m.manager._quick_visualizer_unit.runtime.scene_controller
+    scene = m.manager.visualizer_admission.display.runtime.scene_controller
     stale = dict(scene._visualizer_overlay_config)
     _close(m.rig)
     assert m.rig.stops == [] and owner.is_retired and _running(m) is not owner
@@ -876,10 +877,10 @@ def test_a_media_flip_with_the_real_visualizer_running_never_leaves_it_bound_to_
     _media_flip(m, True)
     first = m.manager.expanded_overlays.media_model
     assert _running(m) is not None and first is not None
-    assert first is m.manager.expanded_overlays._card_model("media", m.manager._quick_visualizer_unit)
+    assert first is m.manager.expanded_overlays._card_model("media", m.manager.visualizer_admission.display)
     _media_flip(m, False)
     assert _running(m) is not None and m.manager.expanded_overlays.media_model is None   # on Media's slot, unbound
     _media_flip(m, True)
     renewed = m.manager.expanded_overlays.media_model
     assert renewed is not None and renewed is not first
-    assert renewed is m.manager.expanded_overlays._card_model("media", m.manager._quick_visualizer_unit)
+    assert renewed is m.manager.expanded_overlays._card_model("media", m.manager.visualizer_admission.display)

@@ -223,7 +223,7 @@ def test_now_playing_shows_a_media_card_that_is_there(stage):
     manager = rig.manager
     models = [card.model for card in rig.cards()]
     assert manager.expanded_view.make_coordinator() is not None           # a full display could be drawn now
-    scene = manager._quick_visualizer_unit.runtime.scene_controller
+    scene = manager.visualizer_admission.display.runtime.scene_controller
     assert manager.expanded_overlays.media_model is scene.visualizer_overlay_media_model is models[0]
     for unit, then in zip(tuple(manager.displays), (models[1], None)):
         assert unit.presenter.retire_live_custom_layout_item("media")

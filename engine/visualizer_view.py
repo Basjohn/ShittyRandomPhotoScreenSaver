@@ -67,7 +67,7 @@ class VisualizerView:
     def _owner(self) -> Any | None:
         """The live Visualizer."""
         manager = self._manager_ref()
-        owner = None if manager is None else manager._quick_visualizer_owner
+        owner = None if manager is None else manager.visualizer_admission.visualizer
         return None if owner is None or owner.is_retired else owner
 
     def _moved(self, owner: Any, mode_id: str, values: dict[str, Any] | None) -> None:
@@ -213,7 +213,7 @@ class VisualizerView:
         manager = self._manager_ref()
         if manager is None:
             return
-        shown = manager._quick_visualizer_owner             # settled also as it retires; stored only while it lives
+        shown = manager.visualizer_admission.visualizer      # settled also as it retires; stored only while it lives
         if shown is not None and settle_motion:
             self._settle(shown)
         unsaved, self._unsaved = self._unsaved, None

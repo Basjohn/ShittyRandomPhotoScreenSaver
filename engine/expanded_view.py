@@ -78,8 +78,8 @@ class ExpandedView:
             return service
 
         coordinator = manager._expanded_display_coordinator = ExpandedDisplayCoordinator(ExpandedDisplayServices(
-            admitted_owner=while_there(lambda live: live._quick_visualizer_owner),
-            admitted_unit=while_there(lambda live: live._quick_visualizer_unit),
+            admitted_owner=while_there(lambda live: live.visualizer_admission.visualizer),
+            admitted_unit=while_there(lambda live: live.visualizer_admission.display),
             requested=while_there(lambda _live: self.is_wanted(), False),
             persist_requested=while_there(lambda _live, wanted: self._store_wanted(wanted)),
             mode_capable=while_there(lambda _live, mode_id: self.is_capable(mode_id), False),
@@ -98,7 +98,7 @@ class ExpandedView:
     def visualizer_ready(self) -> None:
         """A Visualizer has been admitted, perhaps on another display than the last: the view the user left is restored."""
         manager = self._manager_ref()
-        owner = manager._quick_visualizer_owner
+        owner = manager.visualizer_admission.visualizer
         if owner is None or owner.is_retired:
             return
         coordinator = takeover_coordinator(manager)
@@ -113,7 +113,7 @@ class ExpandedView:
     def press_glyph(self, unit: QuickDisplayUnit, expand: bool) -> bool:
         manager = self._manager_ref()
         coordinator = takeover_coordinator(manager)
-        if coordinator is None or unit is not manager._quick_visualizer_unit or not takes_a_press(unit):
+        if coordinator is None or unit is not manager.visualizer_admission.display or not takes_a_press(unit):
             return False
         return coordinator.glyph_pressed(unit, bool(expand))
 
@@ -122,7 +122,7 @@ class ExpandedView:
         is asked now, by the rule the glyph was offered by; from there it is one move of the view's coordinator."""
         manager = self._manager_ref()
         coordinator = takeover_coordinator(manager)
-        if (coordinator is None or side not in (-1, 1) or unit is not manager._quick_visualizer_unit
+        if (coordinator is None or side not in (-1, 1) or unit is not manager.visualizer_admission.display
                 or not takes_a_press(unit)):
             return False
         left, right = self._neighbours(unit)
@@ -132,7 +132,7 @@ class ExpandedView:
     def press_key(self, source: QuickDisplayUnit) -> bool:
         """The V key on ``source`` is a press of the Visualizer's glyph, in the direction it shows, with all its rules."""
         manager = self._manager_ref()
-        unit = manager._quick_visualizer_unit
+        unit = manager.visualizer_admission.display
         if manager._retired or not takes_a_press(source) or unit is None or unit.is_retired:
             return False
         _available, expanded = unit.runtime.scene_controller.visualizer_expand_glyph

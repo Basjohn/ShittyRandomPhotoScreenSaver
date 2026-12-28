@@ -490,9 +490,7 @@ def install_abc_driver_if_enabled(
 
     def _owner():
         display_manager = _dm()
-        return None if display_manager is None else getattr(
-            display_manager, "_quick_visualizer_owner", None
-        )
+        return None if display_manager is None else display_manager.visualizer_admission.visualizer
 
     def _active_mode() -> str | None:
         owner = _owner()

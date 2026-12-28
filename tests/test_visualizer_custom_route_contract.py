@@ -10,6 +10,7 @@ import pytest
 from engine import visualizer_admission
 from engine.display_manager import DisplayManager
 from rendering.quick.display_unit import QuickDisplayUnit
+from tests._display_manager_doubles import admit_double
 
 
 class _Presenter:
@@ -80,8 +81,7 @@ def _manager(position: str) -> DisplayManager:
 
     manager = bare_display_manager()      # every plain __init__ default, then this test's own state
     manager._runtime_generation = 805
-    manager._quick_visualizer_owner = None
-    manager._quick_visualizer_unit = None
+    admit_double(manager)
     manager._quick_custom_layout_owner = SimpleNamespace(is_active=False)
     manager.visualizer_admission.result = "not_attempted"
     manager.visualizer_admission.refusal = None
@@ -192,11 +192,11 @@ def test_now_playing_shows_the_media_card_of_the_other_live_display(
         assert manager.visualizer_admission.admit(manager.displays) is True
         assert len(owners) == 1
         owner = owners[0]
-        assert manager._quick_visualizer_owner is owner
+        assert manager.visualizer_admission.visualizer is owner
         # The first click is prepared once the first frame is shown, not while the start still loads.
         assert owner.first_shown == manager.visualizer_next_steps.prepare
         assert manager.visualizer_next_steps.countdown is None
-        assert manager._quick_visualizer_unit is visualizer_unit
+        assert manager.visualizer_admission.display is visualizer_unit
         assert visualizer_unit._visualizer_owner is owner
         assert media_unit._visualizer_owner is None
         assert visualizer_unit.presenter.presentation_for_widget_id("media") is None
@@ -223,10 +223,9 @@ def test_two_live_units_keep_custom_route_independent_of_media(
     messages: list[str] = []
 
     def _construct(unit: QuickDisplayUnit) -> bool:
-        assert manager._quick_visualizer_owner is None
+        assert manager.visualizer_admission.visualizer is None
         constructed.append(unit)
-        manager._quick_visualizer_owner = object()
-        manager._quick_visualizer_unit = unit
+        admit_double(manager, object(), unit)
         return True
 
     manager.visualizer_admission.construct_on = _construct
@@ -239,10 +238,10 @@ def test_two_live_units_keep_custom_route_independent_of_media(
     assert manager.visualizer_admission.admit(participants) is True
     assert len(constructed) == 1
     assert constructed[0] is participants[expected_screen]
-    assert manager._quick_visualizer_unit is participants[expected_screen]
-    assert manager._quick_visualizer_owner is not None
+    assert manager.visualizer_admission.display is participants[expected_screen]
+    assert manager.visualizer_admission.visualizer is not None
     assert (
-        sum(unit is manager._quick_visualizer_unit for unit in participants) == 1
+        sum(unit is manager.visualizer_admission.display for unit in participants) == 1
     )
 
     route_records = [
@@ -311,7 +310,7 @@ def test_assigned_display_unavailable_suppresses_owner_without_delayed_work(
     monkeypatch.setattr(visualizer_admission.logger, 'info',
                         lambda message, *args: messages.append(message % args))
     assert manager.visualizer_admission.admit(participants) is False
-    assert manager._quick_visualizer_owner is None
+    assert manager.visualizer_admission.visualizer is None
     trace = next(message for message in messages if '[VIS_ROUTING]' in message)
     assert 'requested_screen=1' in trace
     assert 'chosen_screen=None' in trace
@@ -329,8 +328,7 @@ def test_returning_display_restores_assignment_with_one_owner(position) -> None:
 
     def construct(unit):
         constructed.append(unit)
-        manager._quick_visualizer_owner = object()
-        manager._quick_visualizer_unit = unit
+        admit_double(manager, object(), unit)
         return True
 
     manager.visualizer_admission.construct_on = construct

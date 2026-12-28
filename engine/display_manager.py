@@ -132,19 +132,14 @@ class DisplayManager(QObject):
         self._quick_scene_factory: QuickSceneFactory | None = None
         self._quick_ctrl_coordinator = SharedCtrlCoordinator()
         self._quick_readiness_by_screen: dict[int, QuickSceneReadiness] = {}
-        self._quick_visualizer_owner: Any | None = None
         # Expanded Visualizer (plan 01 M2): the takeover coordinator beside the host binding. Created only when a
         # capable mode or a saved intent needs it, so an incapable Visualizer constructs and imports nothing new.
         self._expanded_display_coordinator: Any | None = None
-        self._quick_visualizer_unit: QuickDisplayUnit | None = None
         self.visualizer_admission = VisualizerAdmission(self)
         self._quick_custom_layout_owner = QuickCustomLayoutOwner(
             settings_manager=settings_manager,
             participants_provider=lambda: tuple(self.displays),
-            visualizer_provider=lambda: (
-                self._quick_visualizer_owner,
-                self._quick_visualizer_unit,
-            ),
+            visualizer_provider=lambda: (self.visualizer_admission.visualizer, self.visualizer_admission.display),
             reload_request=self._request_custom_layout_runtime_reload,
             visualizer_unit_transfer=self.visualizer_admission.move_to,
             live_config_commit=self._commit_quick_custom_layout_config_snapshot,
@@ -275,8 +270,8 @@ class DisplayManager(QObject):
         if not isinstance(widgets, Mapping):
             raise TypeError("CUSTOM live config commit requires a mapping")
         self._widgets_config_snapshot = deepcopy(dict(widgets))
-        if self._quick_visualizer_unit is not None:         # the Save may have closed the Media card it showed
-            self.expanded_overlays.bind_media(self._quick_visualizer_unit)
+        if (shown_on := self.visualizer_admission.display) is not None:     # the Save may have closed its Media card
+            self.expanded_overlays.bind_media(shown_on)
 
     def _request_custom_layout_runtime_reload(self, request_kind: str, *, shown: Any = None) -> None:
         """Publish one manager-identity-fenced runtime layout reload request. ``shown``: the stored widgets before the
@@ -598,8 +593,8 @@ class DisplayManager(QObject):
                 self.visualizer_admission.binding.release_routes(display)
                 if display in self.displays:
                     self.displays.remove(display)
-                if self._quick_visualizer_unit is not None:         # on another display, which goes on
-                    self.expanded_overlays.bind_media(self._quick_visualizer_unit)
+                if (shown_on := self.visualizer_admission.display) is not None:     # another display, which goes on
+                    self.expanded_overlays.bind_media(shown_on)
             if startup_generation is not None and startup_generation == self._display_startup_generation:
                 expected = self._display_startup_ready_expected
                 was_pending = id(display) in expected
@@ -730,9 +725,9 @@ class DisplayManager(QObject):
         """Retain the process owner used by admitted generation services."""
 
         self._process_supervisor = supervisor
-        owner = self._quick_visualizer_owner
-        if owner is not None:
-            owner.controller.process_supervisor = supervisor
+        visualizer = self.visualizer_admission.visualizer
+        if visualizer is not None:
+            visualizer.controller.process_supervisor = supervisor
 
     def _display_for_screen_index(self, screen_index: int) -> object | None:
         """Return the selected Quick display bound to ``screen_index``."""

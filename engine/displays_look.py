@@ -87,7 +87,7 @@ class DisplaysLook:
         for unit in manager._live_quick_units():
             if False in self._apply_chrome(unit):
                 raise RuntimeError("a scene refused the card chrome (its admission is closed)")
-        owner = manager._quick_visualizer_owner
+        owner = manager.visualizer_admission.visualizer
         if owner is not None and not owner.is_retired:
             owner.apply_card_chrome(resolve_visualizer_card_shadow_kwargs(
                 manager._widgets_config_snapshot, manager._shadow_values_snapshot))

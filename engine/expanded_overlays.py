@@ -30,7 +30,7 @@ class ExpandedOverlays:
         self._published_from: Any = None
 
     def _scene(self) -> Any | None:
-        unit = self._manager_ref()._quick_visualizer_unit
+        unit = self._manager_ref().visualizer_admission.display
         return None if unit is None or unit.is_retired else unit.runtime.scene_controller
 
     # The stored options -----------------------------------------------------------------------------------------------
@@ -73,7 +73,7 @@ class ExpandedOverlays:
         from core.settings.fullscreen_overlays import resolve_display_style
 
         manager = self._manager_ref()
-        owner = manager._quick_visualizer_owner
+        owner = manager.visualizer_admission.visualizer
         if owner is None or owner.is_retired or manager._retired:
             return False
         return bool(owner.set_expanded_display_style(
@@ -132,7 +132,7 @@ class ExpandedOverlays:
         if not isinstance(section, Mapping):
             section = manager._widgets_config_snapshot.get("system_stats")
         scene.set_visualizer_overlay_stats_model(
-            self._card_model("system_stats", manager._quick_visualizer_unit)
+            self._card_model("system_stats", manager.visualizer_admission.display)
             if system_stats_overlay_wanted(section) else None)
 
     def _card_model(self, widget_id: str, nearest: QuickDisplayUnit) -> Any | None:
@@ -146,13 +146,13 @@ class ExpandedOverlays:
     # Pressed ----------------------------------------------------------------------------------------------------------
     def press_media_control(self, unit: QuickDisplayUnit, control: str) -> bool:
         manager = self._manager_ref()
-        return (control in _MEDIA_CONTROLS and unit is manager._quick_visualizer_unit and takes_a_press(unit)
+        return (control in _MEDIA_CONTROLS and unit is manager.visualizer_admission.display and takes_a_press(unit)
                 and manager.media_routes.press(unit, control))
 
     def seek(self, unit: QuickDisplayUnit, fraction: float) -> bool:
         """To ``fraction`` of the song, by the first display that has the Media card (plan 1B.7g)."""
         manager = self._manager_ref()
-        if unit is not manager._quick_visualizer_unit or manager._retired or not takes_a_press(unit):
+        if unit is not manager.visualizer_admission.display or manager._retired or not takes_a_press(unit):
             return False
         return any(not each.is_retired and each.request_media_seek(float(fraction))
                    for each in (unit, *(other for other in manager.displays if other is not unit)))

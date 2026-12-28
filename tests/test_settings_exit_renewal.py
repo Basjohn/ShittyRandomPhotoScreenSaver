@@ -703,7 +703,7 @@ def _renewed_through_the_seam(m, mode):
     _visit(m)
     old = _running(m)
     assert m.rig.stops == [] and old is not None and old.controller.mode_id == mode
-    scene = m.manager._quick_visualizer_unit.runtime.scene_controller
+    scene = m.manager.visualizer_admission.display.runtime.scene_controller
     item = scene._visualizer_item
     old_bridge, old_identity = item._bridge, item.render_identity
     assert old_bridge is old.controller.render_bridge and old_identity is not None
@@ -715,7 +715,7 @@ def _renewed_through_the_seam(m, mode):
         item._native_route = None
     new = _running(m)
     assert m.rig.stops == [] and new is not None and new is not old
-    assert m.manager._quick_visualizer_unit.runtime.scene_controller._visualizer_item is item     # the item is kept
+    assert m.manager.visualizer_admission.display.runtime.scene_controller._visualizer_item is item     # the item is kept
     return seam, old_bridge, old_identity, new.controller.render_bridge
 
 
@@ -774,7 +774,7 @@ def _expanded_start(m, monkeypatch):
     monkeypatch.setattr(view_class, "_show_glyph", lambda *a: None)
     _admit_at_start(m)                                   # its admission evaluates the takeover's intent: restored
     coordinator = m.manager._expanded_display_coordinator
-    unit = m.manager._quick_visualizer_unit
+    unit = m.manager.visualizer_admission.display
     assert coordinator is not None and coordinator.covered_unit is unit
     assert unit.runtime.scene_controller._scene_root.property("ordinaryWidgetsCovered") is True
     return unit, capable
@@ -811,7 +811,7 @@ def test_a_display_the_takeover_covers_again_changes_cover_only_behind_the_close
     _visit(m)
     assert m.rig.stops == []
     coordinator = m.manager._expanded_display_coordinator
-    assert coordinator.covered_unit is m.manager._quick_visualizer_unit is expanded
+    assert coordinator.covered_unit is m.manager.visualizer_admission.display is expanded
     assert _covered(expanded) is True and _covered(other) is False
     # The retirement's takeover uncover and the restore's cover both happen while the gate is closed: never seen.
     assert changes[id(expanded.runtime.scene_controller)] == [(False, 0.25, 0.0), (True, 0.0, 0.0)]

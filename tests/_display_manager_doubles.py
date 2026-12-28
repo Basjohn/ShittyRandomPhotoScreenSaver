@@ -9,7 +9,8 @@ follow the real surfaces instead of a copied list:
   base, which the manager parents its own children to, e.g. the PAUSED fade's coordinator since dc21cf797) carrying
   every plain default ``DisplayManager.__init__`` assigns (``None``, constants, empty containers), read from its source,
   and its real owners (``engine/``), a single name of which can be replaced; its watch over the monitors is a
-  stand-in.
+  stand-in. ``visualizer`` and ``visualizer_on`` stand for an admitted Visualizer and its display.
+* ``admit_double``: the same on a manager that is there already; with neither, it has no Visualizer.
 * ``scene_controller_double`` / ``input_controller_double``: a no-op for every public ``set_*`` method of the real
   ``QuickSceneController`` / ``QuickInputController``; a name the real class lacks raises, so a double never
   invents a member.
@@ -77,7 +78,15 @@ def _display_manager_plain_defaults() -> tuple[tuple[str, Any], ...]:
     return tuple(defaults.items())
 
 
-def bare_display_manager(**attributes: Any):
+def admit_double(manager: Any, visualizer: Any = None, display: Any = None) -> None:
+    """``manager``'s Visualizer is ``visualizer`` on ``display`` from now on, with nothing built, told or ended."""
+    from engine.visualizer_admission import _Admitted
+
+    nothing = visualizer is None and display is None
+    manager.visualizer_admission._admitted = None if nothing else _Admitted(visualizer, display)
+
+
+def bare_display_manager(*, visualizer: Any = None, visualizer_on: Any = None, **attributes: Any):
     """A ``DisplayManager`` built with ``__new__`` plus every plain ``__init__`` default and its real owners.
     ``attributes`` override; one named like an owner is a dict that replaces single names of it, each checked."""
     from PySide6.QtCore import QObject
@@ -131,6 +140,8 @@ def bare_display_manager(**attributes: Any):
                 setattr(owner, part, instead)
         else:
             setattr(manager, name, value)
+    if visualizer is not None or visualizer_on is not None:
+        admit_double(manager, visualizer, visualizer_on)
     return manager
 
 
@@ -309,6 +320,7 @@ def quick_display_identity(screen_index: int, screen_key: str, geometry: tuple[i
 
 
 __all__ = [
+    "admit_double",
     "bare_display_manager",
     "display_runtime_double",
     "display_unit_double",

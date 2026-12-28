@@ -31,7 +31,7 @@ class MediaRoutes:
         """The player's volume, one step up or down."""
         step = (direction > 0) - (direction < 0)
         return bool(step) and any(unit.request_app_volume_step(step)
-                                  for unit in self._from(self._manager_ref()._quick_visualizer_unit))
+                                  for unit in self._from(self._manager_ref().visualizer_admission.display))
 
     def wake(self) -> int:
         """What reads the player starts again after its rest: every card's, or without a card the Visualizer's own."""
@@ -41,8 +41,8 @@ class MediaRoutes:
             if service is not None:
                 service.wake_from_idle()
                 awakened += 1
-        if not awakened and manager._quick_visualizer_owner is not None:
-            awakened = int(manager._quick_visualizer_owner.wake_playback())
+        if not awakened and (visualizer := manager.visualizer_admission.visualizer) is not None:
+            awakened = int(visualizer.wake_playback())
         return awakened
 
 

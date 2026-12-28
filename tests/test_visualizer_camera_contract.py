@@ -18,6 +18,7 @@ import pytest
 from core.settings.visualizer_mode_registry import (
     get_visualizer_mode_descriptor, iter_visualizer_mode_descriptors,
 )
+from tests._display_manager_doubles import admit_double
 
 ROOT = Path(__file__).resolve().parents[1]
 FREEFORM = ("sphere", "extruded_spectrum")
@@ -82,7 +83,7 @@ def manager(qt_app, tmp_path):
         controller = VisualizerRuntimeController(runtime_generation=0, initial_mode=mode_id,
                                                  engine_factory=lambda _n: None)
         install_default_presentation_state(controller.presentation_state)
-        manager._quick_visualizer_owner = visualizer_owner_double(controller)
+        admit_double(manager, visualizer_owner_double(controller), manager.visualizer_admission.display)
         return controller
     manager.own = own
     return manager

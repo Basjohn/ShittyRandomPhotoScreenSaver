@@ -22,6 +22,7 @@ from core.settings.visualizer_mode_registry import (
     get_visualizer_layout_profile,
     iter_all_visualizer_mode_descriptors,
 )
+from tests._display_manager_doubles import admit_double
 
 # The registry owns the extensible mode catalogue.  These explicit profile
 # names are fixture identities, not a second catalogue of active modes.
@@ -298,7 +299,7 @@ def test_mode_completion_promotes_only_the_authored_legacy_claim_and_preserves_s
     from tests._display_manager_doubles import bare_display_manager
     manager = bare_display_manager(
         settings_manager=settings,
-        _quick_visualizer_owner=owner,
+        visualizer=owner,
         _widgets_config_snapshot=deepcopy(widgets),
         context_menus=dict(refresh_all=lambda: None),
         visualizer_view=SimpleNamespace(publish_admission=lambda: None),
@@ -467,8 +468,8 @@ def test_transferred_manager_resolves_target_profile_on_current_display():
     widgets["custom_layout"]["displays"][get_screen_signature(b)] = {
         "spotify_visualizer": {EXTRUDED: _entry(.5, .3, .4, .5)},
     }
-    manager = bare_display_manager(_retired=False, displays=[source, target], _quick_visualizer_owner=owner,
-                                   _quick_visualizer_unit=source, _widgets_config_snapshot=widgets,
+    manager = bare_display_manager(_retired=False, displays=[source, target], visualizer=owner,
+                                   visualizer_on=source, _widgets_config_snapshot=widgets,
                                    _quick_custom_layout_owner=SimpleNamespace(is_editing=False))
     assert manager.visualizer_admission.layout_profile("extruded_spectrum")[0] == (120., 80., 360., 160.)
     assert manager.visualizer_admission.move_to(target)
@@ -517,7 +518,7 @@ def test_production_manager_startup_hydrates_exact_named_profile_before_first_re
     manager = DisplayManager(settings_manager=settings, runtime_generation=965)
     try:
         assert manager.initialize_displays() == len(qt_app.screens())
-        owner = manager._quick_visualizer_owner; profile = MODE_PROFILE[mode]
+        owner = manager.visualizer_admission.visualizer; profile = MODE_PROFILE[mode]
         assert owner is not None and owner.controller.mode_id == mode
         assert owner._committed_layout_rect == rects[profile]
         presentation = owner._resolve_current_presentation()
@@ -670,13 +671,13 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
         ctrl_coordinator=SharedCtrlCoordinator(), adapters=())
     from tests._display_manager_doubles import bare_display_manager
     manager = bare_display_manager(displays=[unit]); manager._widgets_config_snapshot = deepcopy(widgets)
-    manager.settings_manager = _Settings(widgets); manager._quick_visualizer_unit = unit
+    manager.settings_manager = _Settings(widgets); admit_double(manager, manager.visualizer_admission.visualizer, unit)
     manager._quick_custom_layout_owner = SimpleNamespace(is_editing=False, is_direct=False, is_active=False)
     engine = _ManagerVisualizerEngine()
     owner = QuickDisplayVisualizerOwner(unit.runtime, bar_count=32, initial_mode=start_mode,
         engine_factory=lambda _count: engine, card_shadow_kwargs=neutral_card_shadow_kwargs(),
         committed_layout_profile_resolver=manager.visualizer_admission.layout_profile)
-    manager._quick_visualizer_owner = owner; unit.attach_visualizer_owner(owner)
+    admit_double(manager, owner, manager.visualizer_admission.display); unit.attach_visualizer_owner(owner)
     monkeypatch.setattr(owner, "_start_logical_runtime", lambda **_kwargs: None)
     lookups = []; real_resolver = owner._committed_layout_profile_resolver
     owner._committed_layout_profile_resolver = lambda mode: lookups.append((mode, owner._mode_transition_fade)) or real_resolver(mode)

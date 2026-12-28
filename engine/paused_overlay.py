@@ -179,7 +179,7 @@ class PausedOverlay:
         session has brought a frame, so it never leaves an old, frozen picture behind; after ``RESUME_LIFT_DEADLINE_MS``
         it lifts all the same. False when no renewal is waiting (no Visualizer, the Settings session's warm park, dark
         displays): the fade runs at once."""
-        wait = getattr(manager._quick_visualizer_owner, "call_when_renewed", None)
+        wait = getattr(manager.visualizer_admission.visualizer, "call_when_renewed", None)
         if not callable(wait):
             return False
         serial, overlay_ref = self._lift_wait, weakref.ref(self)

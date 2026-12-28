@@ -367,7 +367,7 @@ class LayoutSlotPreviews:
         """The display a slot's picture shows: the one with the most cards of the layout (the Visualizer is one), and
         where two have as many, the one whose key was pressed."""
         return max(manager._live_quick_units(), default=None, key=lambda unit: (
-            unit.runtime.scene_controller.ordinary_widget_host.live_count + (unit is manager._quick_visualizer_unit),
+            unit.runtime.scene_controller.ordinary_widget_host.live_count + (unit is manager.visualizer_admission.display),
             unit is pressed))
 
     @staticmethod

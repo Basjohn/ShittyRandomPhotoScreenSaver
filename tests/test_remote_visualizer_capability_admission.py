@@ -12,7 +12,7 @@ def test_final_create_blocked_when_required_capability_deactivated(family):
     target = _live_unit(1)
     manager._widgets_config_snapshot['family_activation'][family] = False
     assert manager.visualizer_admission.construct_on(target) is False
-    assert manager._quick_visualizer_owner is None
+    assert manager.visualizer_admission.visualizer is None
     assert target._visualizer_owner is None
     assert manager.visualizer_admission.refusal == 'visualizer_capability_not_effective'
 
@@ -34,6 +34,6 @@ def test_capability_changed_between_route_selection_and_create_fails_closed(fami
         return original_construct(unit)
     manager.visualizer_admission.construct_on = construct_after_capability_change
     assert manager.visualizer_admission.admit([_live_unit(0), target]) is False
-    assert manager._quick_visualizer_owner is None
+    assert manager.visualizer_admission.visualizer is None
     assert target._visualizer_owner is None
     assert manager.visualizer_admission.refusal == 'visualizer_capability_not_effective'

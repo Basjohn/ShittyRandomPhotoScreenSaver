@@ -42,6 +42,7 @@ from rendering.quick.scene_controller import QuickSceneFactory
 from rendering.quick.state import QuickWindowPolicy
 from rendering.quick.frame_pacer import QuickFrameDemand
 from rendering.widget_runtime_manager import WidgetRuntimeManager
+from tests._display_manager_doubles import admit_double
 from widgets.spotify_visualizer import tick_pipeline
 from tests._visualizer_presentation import neutral_card_shadow_kwargs
 from widgets.spotify_visualizer.presentation_geometry import (
@@ -484,8 +485,8 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
     owner_runtime = None
     try:
         assert manager.initialize_displays() == len(qt_app.screens())
-        owner = manager._quick_visualizer_owner
-        chosen = manager._quick_visualizer_unit
+        owner = manager.visualizer_admission.visualizer
+        chosen = manager.visualizer_admission.display
         assert owner is not None
         assert chosen in manager.displays
         participating = [
@@ -666,7 +667,7 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
         assert [unit._visualizer_owner is not None for unit in manager.displays].count(True) == 1
 
         manager.cleanup()
-        assert manager._quick_visualizer_owner is None
+        assert manager.visualizer_admission.visualizer is None
         assert owner.is_retired is True
         assert owner_runtime.is_running() is False
         assert engine.release_count == 1
@@ -719,7 +720,7 @@ def test_preset_completion_drops_replaced_and_retired_visualizer_owners(
         controller=SimpleNamespace(mode_id="bubble"),
     )
     try:
-        manager._quick_visualizer_owner = replacement_owner
+        admit_double(manager, replacement_owner, manager.visualizer_admission.display)
         manager.visualizer_change.preset_completed(
             "bubble",
             expected_owner=expected_owner,
@@ -727,7 +728,7 @@ def test_preset_completion_drops_replaced_and_retired_visualizer_owners(
         )
 
         expected_owner.is_retired = True
-        manager._quick_visualizer_owner = expected_owner
+        admit_double(manager, expected_owner, manager.visualizer_admission.display)
         manager.visualizer_change.preset_completed(
             "bubble",
             expected_owner=expected_owner,
@@ -736,7 +737,7 @@ def test_preset_completion_drops_replaced_and_retired_visualizer_owners(
 
         assert settings.persisted == []
     finally:
-        manager._quick_visualizer_owner = None
+        admit_double(manager)
         manager.retire_runtime()
         qt_app.processEvents()
 

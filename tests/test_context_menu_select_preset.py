@@ -125,7 +125,7 @@ class _Owner:
 
 def _saver(store: SettingsManager, mode: str, monkeypatch):
     owner = _Owner(mode)
-    manager = bare_display_manager(_quick_visualizer_owner=owner.double, settings_manager=store)
+    manager = bare_display_manager(visualizer=owner.double, settings_manager=store)
     finished: list[bool] = []
     monkeypatch.setattr(manager.visualizer_change, "settled", lambda: finished.append(True))
     saves: list[bool] = []

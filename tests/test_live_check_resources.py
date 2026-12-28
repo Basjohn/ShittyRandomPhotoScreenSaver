@@ -219,7 +219,7 @@ def _fake_engine_classes(*, completes: bool):
     class _Manager:
         def __init__(self) -> None:
             controller = SimpleNamespace(mode_id="spectrum", settings_model=SimpleNamespace(mode_activation=None))
-            self._quick_visualizer_owner = visualizer_owner_double(controller)
+            self.visualizer_admission = SimpleNamespace(visualizer=visualizer_owner_double(controller))
             self.visualizer_change = _Change(self)
 
     class _Change:
@@ -228,12 +228,12 @@ def _fake_engine_classes(*, completes: bool):
 
         def cycle_mode(self) -> None:
             self.cycles += 1
-            target = next_visualizer_mode_id(self.manager._quick_visualizer_owner.controller.mode_id, None)
+            target = next_visualizer_mode_id(self.manager.visualizer_admission.visualizer.controller.mode_id, None)
             if completes:
                 QTimer.singleShot(20, lambda: self._presented(target))
 
         def _presented(self, mode: str) -> None:
-            self.manager._quick_visualizer_owner.controller.mode_id = mode
+            self.manager.visualizer_admission.visualizer.controller.mode_id = mode
             self.mode_completed(mode)
 
         def mode_completed(self, mode_id: str) -> None:
@@ -367,7 +367,7 @@ def _cycling_manager(phase):
     controller = SimpleNamespace(mode_id="devcurve", settings_model=SimpleNamespace(mode_activation=_RUN_ACTIVATION))
     manager = bare_display_manager(settings_manager=None,
                                    _widgets_config_snapshot={"spotify_visualizer": {"mode_activation": _RUN_ACTIVATION}},
-                                   _quick_visualizer_owner=visualizer_owner_double(controller))
+                                   visualizer=visualizer_owner_double(controller))
     requested: list[str] = []
     manager.visualizer_change.request_mode = lambda target, **_kw: requested.append(str(target)) or True
     if phase is not None:

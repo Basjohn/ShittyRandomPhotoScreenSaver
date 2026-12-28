@@ -571,7 +571,7 @@ def _saver(store: SettingsManager, mode: str):
     from tests._display_manager_doubles import bare_display_manager
     owner = _ClickOwner(mode)
     compute = _DeferredCompute()
-    saver = bare_display_manager(_quick_visualizer_owner=owner.double, settings_manager=store,
+    saver = bare_display_manager(visualizer=owner.double, settings_manager=store,
                                  _thread_manager=compute,
                                  _quick_custom_layout_owner=SimpleNamespace(is_direct=False, is_active=False))
     for part, name in ((saver.context_menus, "refresh_all"), (saver.visualizer_edit_frame, "refresh"),

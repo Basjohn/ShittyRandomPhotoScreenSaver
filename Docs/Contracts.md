@@ -1234,19 +1234,20 @@ drains and terminal stop force-stops only the registry's engine. A controller ge
 shared engine, Studio/offline/replay controllers inject theirs, and a controller with neither raises. The logical tick
 never resolves a process service (`tests/test_beat_engine_single_authority.py`).
 
-**Host binding.** `engine/visualizer_admission.py` decides which unit hosts the Visualizer, with no delayed relocation;
-the ordinary CUSTOM record stays the placement authority. Everything that binds the one owner to a host unit lives in
-one host-neutral binding, `widgets/spotify_visualizer/visualizer_host_binding.py`: construction (the only construction
-site, and the rejection of a second owner), bind/start, committed-CUSTOM hydration, authored placement and Media
-docking, the double-click / middle-click / wheel input admissions, the transactional cross-host transfer, route release
-(which clears the admissions) and Edit retirement. A host is any unit with the display-unit surface the binding names.
-Of the place the Visualizer is shown in, the owner and the binding know one written interface and nothing behind it,
-`VisualizerHost` (`widgets/spotify_visualizer/visualizer_host.py`): the rectangle, the item that draws, what the place
-tells the owner, a move, the input. A display's runtime is the only one there is. The caller keeps only the admitted
-(owner, unit) record and reaches the binding through `VisualizerHostServices`, whose callables hold it weakly.
-`DisplayManager` never imports or builds the owner; a future host (Expanded Visualizer, SMP dock or Pop Out) binds
-through the same binding and never adds a second construction site. Whether music plays the Visualizer hears itself: its
-owner holds a lease on the shared Media runtime (`widgets/media_runtime.py::MediaPlaybackLease`, given to it through
+**Host binding.** `engine/visualizer_admission.py` decides which unit hosts the Visualizer and keeps the one record of
+it (`visualizer`, `display`), with no delayed relocation; the ordinary CUSTOM record stays the placement authority.
+Everything that binds the one owner to a host unit lives in one host-neutral binding,
+`widgets/spotify_visualizer/visualizer_host_binding.py`: construction (the only construction site, and the rejection of
+a second owner), bind/start, committed-CUSTOM hydration, authored placement and Media docking, the double-click /
+middle-click / wheel input admissions, the transactional cross-host transfer, route release (which clears the
+admissions) and Edit retirement. A host is any unit with the display-unit surface the binding names. Of the place the
+Visualizer is shown in, the owner and the binding know one written interface and nothing behind it, `VisualizerHost`
+(`widgets/spotify_visualizer/visualizer_host.py`): the rectangle, the item that draws, what the place tells the owner, a
+move, the input. A display's runtime is the only one there is. The caller keeps only the admitted (owner, unit) record
+and reaches the binding through `VisualizerHostServices`, whose callables hold it weakly. `DisplayManager` never imports
+or builds the owner; a future host (Expanded Visualizer, SMP dock or Pop Out) binds through the same binding and never
+adds a second construction site. Whether music plays the Visualizer hears itself: its owner holds a lease on the shared
+Media runtime (`widgets/media_runtime.py::MediaPlaybackLease`, given to it through
 `VisualizerHostServices.playback_lease`), so it moves on any display, with a Media card, without one, and on while a
 card is closed. It is told before every card, because its capture opens with that edge. Only the full-display Now
 Playing reads a Media card: its own display's, else the next one's; no second card is built for it.

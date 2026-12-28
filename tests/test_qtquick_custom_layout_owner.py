@@ -178,7 +178,7 @@ def test_first_edit_entry_preserves_visible_visualizer_origin(qt_app):
         visualizer_provider=lambda: (visualizer, unit), reload_request=lambda _kind: None)
     manager = bare_display_manager(
         displays=[unit], settings_manager=settings, _quick_custom_layout_owner=layout,
-        _quick_visualizer_owner=visualizer, _quick_visualizer_unit=unit, _widgets_config_snapshot=widgets,
+        visualizer=visualizer, visualizer_on=unit, _widgets_config_snapshot=widgets,
         context_menus=dict(refresh_all=lambda: None))
     try:
         _configure_visualizer(visualizer, playing=True)
@@ -1554,13 +1554,13 @@ def test_display_manager_visualizer_transfer_moves_unit_retirement_authority(fai
     source.visualizer_owner = visualizer
     refreshed = []
     def refresh():
-        refreshed.append(manager._quick_visualizer_unit)
+        refreshed.append(manager.visualizer_admission.display)
         if fail_projection:
             raise RuntimeError("projection failed")
     manager = bare_display_manager(
         _retired=False,
-        _quick_visualizer_owner=visualizer,
-        _quick_visualizer_unit=source,
+        visualizer=visualizer,
+        visualizer_on=source,
         displays=[source, target],
     )
     manager.hover_edit_glyphs.refresh_arrows = refresh
@@ -1568,12 +1568,12 @@ def test_display_manager_visualizer_transfer_moves_unit_retirement_authority(fai
     if fail_projection:
         with pytest.raises(RuntimeError, match="projection failed"):
             manager.visualizer_admission.move_to(target)
-        assert manager._quick_visualizer_unit is source
+        assert manager.visualizer_admission.display is source
         assert source.visualizer_owner is visualizer and target.visualizer_owner is None
         assert visualizer.host is source.runtime
         return
     assert manager.visualizer_admission.move_to(target) is True
-    assert manager._quick_visualizer_unit is target
+    assert manager.visualizer_admission.display is target
     assert source.visualizer_owner is None
     assert target.visualizer_owner is visualizer
     assert visualizer.host is target.runtime

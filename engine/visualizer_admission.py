@@ -1,13 +1,14 @@
 """Which display the one Visualizer is on: how it gets there, moves and leaves.
 
-``DisplayManager`` keeps the record (its ``_quick_visualizer_owner`` and ``_quick_visualizer_unit``), which every route
-reads. The choice, the refusals and what follows a change of it are here; how an owner is built, bound, moved and ended
-is ``VisualizerHostBinding``'s, which reaches the manager through this owner and never keeps it alive. GUI thread only."""
+The record is here and nowhere else: ``visualizer`` and ``display`` are there together or not at all, and only what its
+binding does changes them. ``display`` alone answers whether there is one. The choice, the refusals and what follows a
+change are here too; how a Visualizer is built, bound, moved and ended is ``VisualizerHostBinding``'s, which reaches the
+manager through this owner and never keeps it alive. GUI thread only."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from functools import cached_property
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 import weakref
 
 from core.logging.logger import get_logger
@@ -17,6 +18,7 @@ from engine.pause_owner import PAUSE_SETTINGS_SESSION
 
 if TYPE_CHECKING:
     from rendering.quick.display_unit import QuickDisplayUnit
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
     from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding
 
 logger = get_logger(__name__)
@@ -42,15 +44,30 @@ def visualizer_screen_index(widgets: object, screens: tuple[str, ...] | None = N
     return requested_visualizer_screen_index(monitor)
 
 
+class _Admitted(NamedTuple):
+    visualizer: QuickDisplayVisualizerOwner
+    display: QuickDisplayUnit
+
+
 class VisualizerAdmission:
     """One manager's Visualizer: on one display or on none."""
 
     def __init__(self, manager: Any) -> None:
         self._manager_ref = weakref.ref(manager)
+        self._admitted: _Admitted | None = None
         #: How the last try to place it ended, and why it did not get a display.
         self.result = "not_attempted"
         self.refusal: str | None = None
         self._told = False
+
+    @property
+    def visualizer(self) -> QuickDisplayVisualizerOwner | None:
+        return None if self._admitted is None else self._admitted.visualizer
+
+    @property
+    def display(self) -> QuickDisplayUnit | None:
+        """The one it is on; None: there is no Visualizer."""
+        return None if self._admitted is None else self._admitted.display
 
     def _live(self) -> Any:
         manager = self._manager_ref()
@@ -68,7 +85,7 @@ class VisualizerAdmission:
         Settings exit, a layout load), where ``DisplaysRenewal.finish`` asks for the expanded view later and no monitor
         is bound (a start binds them before its snapshot)."""
         manager = self._live()
-        if manager._quick_visualizer_owner is not None:
+        if self._admitted is not None:
             raise RuntimeError("Quick visualizer owner already admitted")
         self.note("not_attempted")
         chosen = None
@@ -148,7 +165,7 @@ class VisualizerAdmission:
         if manager._retired:
             return False
         left = self.binding.retire()
-        return left is None or bool(left) and manager._quick_visualizer_owner is None
+        return left is None or bool(left) and self._admitted is None
 
     def move_to(self, unit: QuickDisplayUnit) -> bool:
         manager = self._live()
@@ -173,8 +190,8 @@ class VisualizerAdmission:
 
         live, manager_ref = self._live, self._manager_ref
         return VisualizerHostBinding(VisualizerHostServices(
-            admitted_owner=lambda: live()._quick_visualizer_owner,
-            admitted_unit=lambda: live()._quick_visualizer_unit,
+            admitted_owner=lambda: self.visualizer,
+            admitted_unit=lambda: self.display,
             record_admission=self._record,
             record_unit=self._record_unit,
             live_units=lambda: live().displays,
@@ -212,7 +229,7 @@ class VisualizerAdmission:
 
     def _record(self, owner: Any, unit: Any) -> None:
         manager = self._live()
-        manager._quick_visualizer_owner, manager._quick_visualizer_unit = owner, unit
+        self._admitted = None if owner is None else _Admitted(owner, unit)
         if owner is None:           # the one place an admission ends: retired, reloaded, Settings, monitors, a failed build
             manager.visualizer_next_steps.end()
             takeover_owner_retired(manager)
@@ -222,7 +239,7 @@ class VisualizerAdmission:
 
     def _record_unit(self, unit: Any) -> None:
         manager = self._live()
-        manager._quick_visualizer_unit = unit
+        self._admitted = self._admitted._replace(display=unit)
         manager.visualizer_next_steps.display_changed()
 
     def _playback_lease(self) -> Any:
@@ -261,9 +278,9 @@ class VisualizerAdmission:
         )
 
         manager = self._live()
-        unit, owner = manager._quick_visualizer_unit, manager._quick_visualizer_owner
-        if unit is None or owner is None:
+        if self._admitted is None:
             raise RuntimeError("visualizer profile activation has no admitted display owner")
+        owner, unit = self._admitted
         if owner.host is not unit.runtime:
             raise RuntimeError("visualizer profile display disagrees with the owner's host")
         screen = owner.ordinary_host.visualizer_screen

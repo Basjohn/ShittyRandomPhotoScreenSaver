@@ -17,6 +17,7 @@ from core.settings.widget_family_catalog import get_widget_family_catalog, get_w
 from engine.link_routes import open_settings_at
 from rendering.quick.context_menu import CARD_SETTINGS_ACTION
 from rendering.quick.widgets.host import OverlayWidgetGeometry
+from tests._display_manager_doubles import admit_double
 from tests.test_settings_bucket_reopen_real_dialog import _close, _dialog
 from tests.test_settings_live_apply_l2b_manager import _two_displays
 from ui.settings_launch_targets import resolve_settings_launch_target
@@ -61,9 +62,10 @@ def saver(qt_app, settings_manager, monkeypatch, qtbot):
         return runtime.context_menu_model
 
     def run_visualizer(mode=MODES[0], unit=0):
-        manager._quick_visualizer_owner = SimpleNamespace(
+        admit_double(manager, SimpleNamespace(
             is_started=True, is_retired=False, controller=SimpleNamespace(mode_id=mode, settings_model=SimpleNamespace(
-                mode_activation=settings_manager.get("widgets.spotify_visualizer.mode_activation"))))
+                mode_activation=settings_manager.get("widgets.spotify_visualizer.mode_activation")))),
+            manager.displays[unit])
         scene = manager.displays[unit].runtime.scene_controller
         scene._ensure_visualizer_items()
         root = scene._visualizer_root
@@ -72,7 +74,7 @@ def saver(qt_app, settings_manager, monkeypatch, qtbot):
         loader = root.parentItem()
         for name, value in (("x", 100.0), ("y", 100.0), ("width", 200.0), ("height", 120.0)):
             loader.setProperty(name, value)
-        return manager._quick_visualizer_owner.controller
+        return manager.visualizer_admission.visualizer.controller
 
     yield SimpleNamespace(manager=manager, settings=settings_manager, targets=targets, put=put, click=click, host=host,
                           run_visualizer=run_visualizer, app=qt_app)

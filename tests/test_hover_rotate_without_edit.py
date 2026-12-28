@@ -74,7 +74,7 @@ class _Stack:
         self.authored: list[bool] = []
         self.manager = bare_display_manager(
             _retired=False, displays=[self.unit], settings_manager=self.settings,
-            _quick_visualizer_unit=self.unit, _quick_visualizer_owner=self.owner, _widgets_config_snapshot={},
+            visualizer_on=self.unit, visualizer=self.owner, _widgets_config_snapshot={},
             layout_edit=dict(rest_authored_layout=lambda: self.authored.append(False),
                              resume_authored_layout=lambda: (self.manager.layout_edit._authored_layout_stored()
                                                              and self.authored.append(True))))
@@ -253,7 +253,7 @@ def _manager_for_edit_entry(widget_id: str):
         ordinary_widget_host=SimpleNamespace(presentation_for_model_identity=lambda _identity: presentation))))
     owner = SimpleNamespace(is_editing=False, is_active=False, session=session,
                             _bindings={"source": SimpleNamespace(identity="source", unit=source)})
-    manager = bare_display_manager(_retired=False, displays=[source], _quick_visualizer_unit=source,
+    manager = bare_display_manager(_retired=False, displays=[source], visualizer_on=source,
                                    _quick_custom_layout_owner=owner,
                                    layout_edit=dict(start=lambda _entry: calls.append("start") or True,
                                                     cancel=lambda: calls.append("cancel") or True,

@@ -917,7 +917,7 @@ def test_fullscreen_excursion_returns_to_the_ordinary_card(qt_app, quiet_ticks, 
             finish()
 
         live_unit = rig.current["unit"]
-        manager = bare_display_manager(_retired=False, _quick_visualizer_unit=live_unit,
+        manager = bare_display_manager(_retired=False, visualizer_on=live_unit,
                                        _expanded_display_coordinator=coordinator)
 
         def collapse():

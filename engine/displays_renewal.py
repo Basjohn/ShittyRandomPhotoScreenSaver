@@ -30,7 +30,7 @@ class DisplaysRenewal:
         manager = self._manager_ref()
         units = list(manager._live_quick_units())
         manager.renewal_fades.close_gates(fade)
-        if manager._quick_visualizer_owner is not None and not manager.visualizer_admission.leave():
+        if manager.visualizer_admission.display is not None and not manager.visualizer_admission.leave():
             raise RuntimeError("the Visualizer owner refused its retirement")
         self._renew_cards(units)
         admitted = manager.visualizer_admission.admit(units, renewed=True)
@@ -67,8 +67,8 @@ class DisplaysRenewal:
         for unit in manager._live_quick_units():
             apply_quick_committed_payloads(unit, snapshot, reset_missing=unit.presenter.custom_widget_ids)
             unit.presenter.refresh_live_geometry(snapshot)
-        if manager._quick_visualizer_owner is not None:
-            manager._quick_visualizer_owner.refresh_stored_layout()
+        if (visualizer := manager.visualizer_admission.visualizer) is not None:
+            visualizer.refresh_stored_layout()
         manager.layout_edit.resume_authored_layout()
 
     def finish(self, has_visualizer: bool) -> None:

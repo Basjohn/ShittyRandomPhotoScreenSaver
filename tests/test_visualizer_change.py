@@ -75,7 +75,7 @@ def rig(qt_app, monkeypatch):
 
     owner, settings = _Owner(), _Settings()
     manager = bare_display_manager(
-        _quick_visualizer_owner=owner, settings_manager=settings,
+        visualizer=owner, settings_manager=settings,
         _widgets_config_snapshot={"spotify_visualizer": {"mode": "spectrum"}},
         context_menus={"refresh_all": says("menus")},
         visualizer_view={"publish_admission": says("admission"), "drop_unsaved": says("view"), "finish": says("finish")},

@@ -201,7 +201,7 @@ def _takeover_ready(m):
 
 def _expanded(m) -> bool:
     coordinator = m.manager._expanded_display_coordinator
-    return coordinator is not None and coordinator.covered_unit is m.manager._quick_visualizer_unit is not None
+    return coordinator is not None and coordinator.covered_unit is m.manager.visualizer_admission.display is not None
 
 
 def _assert_the_takeover_is_a_fresh_starts(m):

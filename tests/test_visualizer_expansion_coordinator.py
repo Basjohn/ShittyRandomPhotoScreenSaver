@@ -15,6 +15,7 @@ import pytest
 
 from core.expanded_visualizer_takeover import Phase
 from engine.display_connections import connect_display, pass_input
+from tests._display_manager_doubles import admit_double
 from widgets.spotify_visualizer.expanded_display_coordinator import (
     ExpandedDisplayCoordinator,
     ExpandedDisplayServices,
@@ -646,13 +647,13 @@ def _arranged(rects, *, on: int, accept: bool = True, mode: str = CAPABLE, reque
     indices = list(indices) if indices is not None else list(reversed(range(len(rects))))
     units = [_placed(index, rect) for index, rect in zip(indices, rects)]
     manager.displays = units
-    manager._quick_visualizer_unit = units[on]
+    admit_double(manager, manager.visualizer_admission.visualizer, units[on])
     moves: list[object] = []
 
     def move(target) -> bool:
         moves.append(target)
         if accept:
-            manager._quick_visualizer_unit = target
+            admit_double(manager, manager.visualizer_admission.visualizer, target)
         return accept
     manager._quick_custom_layout_owner = SimpleNamespace(is_active=False, transfer_visualizer_presentation_to=move)
     manager.context_menus.refresh_all = lambda: None
@@ -743,7 +744,7 @@ def test_a_side_press_moves_to_that_neighbour_and_expands_there(on, side):
     assert manager.expanded_view.press_side(units[on], side)
     assert owner.calls == [("move", True)] and moves == []
     owner.finish()
-    assert moves == [target] and manager._quick_visualizer_unit is target
+    assert moves == [target] and manager.visualizer_admission.display is target
     coordinator = manager._expanded_display_coordinator
     assert coordinator.phase is Phase.EXPANDED and manager.expanded_view.is_wanted() is True
     # The row on the new display shows that display's own neighbours, its glyph the collapse.
@@ -796,7 +797,7 @@ def test_a_diagonal_moves_the_expanded_view_to_that_neighbour(side, accept):
     assert owner.calls[-1] == ("move", True)               # never a collapse on the source first
     owner.finish()
     landed = units[1 + side] if accept else units[1]
-    assert moves == [units[1 + side]] and manager._quick_visualizer_unit is landed
+    assert moves == [units[1 + side]] and manager.visualizer_admission.display is landed
     assert owner.calls[-1] == ("move", True) and owner.expanded_display
     assert manager._expanded_display_coordinator.phase is Phase.EXPANDED
     assert manager.expanded_view.is_wanted() is writes
@@ -816,14 +817,14 @@ def test_the_edit_holds_refuse_a_side_move(on_view_display):
     for side in (LEFT, RIGHT):
         assert not manager.expanded_view.press_side(units[1], side)
     assert moves == [] and owner.calls == calls and coordinator.phase is Phase.EXPANDED
-    assert manager._quick_visualizer_unit is units[1]
+    assert manager.visualizer_admission.display is units[1]
 
 
 def test_v_still_expands_on_the_current_display():
     manager, owner, units, moves = _arranged(_row_rects(3), on=1)
     assert manager.expanded_view.press_key(units[1])
     owner.finish()
-    assert moves == [] and manager._quick_visualizer_unit is units[1]
+    assert moves == [] and manager.visualizer_admission.display is units[1]
     assert manager._expanded_display_coordinator.phase is Phase.EXPANDED
 
 
@@ -894,7 +895,7 @@ def _manager(mode: str, *, requested: bool):
         set_visualizer_overlay_stats_model=lambda model: overlays.append(("stats", model)))
     section = {"mode": mode, "expanded_display_requested": requested}
     manager = bare_display_manager(
-        _quick_visualizer_owner=owner, _quick_visualizer_unit=unit, displays=[unit],
+        visualizer=owner, visualizer_on=unit, displays=[unit],
         _widgets_config_snapshot={"spotify_visualizer": section},
         _quick_custom_layout_owner=SimpleNamespace(is_active=False), overlay_publications=overlays)
     # The stand-in displays count as Quick ones (the manager's own filter asks for the real class).
@@ -977,7 +978,7 @@ def _v_key_manager(mode: str):
     """The manager harness with the V route, the glyph's route and the generation gate, admitted input on the
     Visualizer's display, and a scene that retains the published glyph."""
     manager, owner, _published = _manager(mode, requested=False)
-    unit = manager._quick_visualizer_unit
+    unit = manager.visualizer_admission.display
     stub = vars(unit.runtime.scene_controller)
     unit.runtime.scene_controller = _GlyphScene(**{k: v for k, v in stub.items()
                                                    if k != "set_visualizer_expand_glyph"})

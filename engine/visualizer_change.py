@@ -27,7 +27,7 @@ class VisualizerChange:
         manager = self._manager_ref()
         if manager is None:
             return None
-        owner, settings = manager._quick_visualizer_owner, manager.settings_manager
+        owner, settings = manager.visualizer_admission.visualizer, manager.settings_manager
         return None if owner is None or owner.is_retired or settings is None else (manager, owner, settings)
 
     # The mode ---------------------------------------------------------------------------------------------------------
@@ -104,7 +104,7 @@ class VisualizerChange:
     def cycle_mode(self) -> None:
         """A double click, or the menu: the next of the modes that are switched on."""
         manager = self._manager_ref()
-        owner = None if manager is None else manager._quick_visualizer_owner
+        owner = None if manager is None else manager.visualizer_admission.visualizer
         if owner is None or owner.is_retired:
             return
         from rendering.quick.visualizer.double_click_admission import next_visualizer_mode_id, visualizer_mode_cycle_order
@@ -129,7 +129,7 @@ class VisualizerChange:
         settings = None if manager is None else manager.settings_manager
         if settings is None:
             raise RuntimeError("visualizer mode completion has no Settings authority")
-        snapshot, mode_id, owner = manager._widgets_config_snapshot, str(mode_id), manager._quick_visualizer_owner
+        snapshot, mode_id, owner = manager._widgets_config_snapshot, str(mode_id), manager.visualizer_admission.visualizer
         _claim_older_geometry(owner, settings, snapshot)
         settings.set("widgets.spotify_visualizer.mode", mode_id)
         settings.save()
@@ -195,7 +195,7 @@ class VisualizerChange:
     def preset_completed(self, mode_id: str, *, expected_owner: Any, target: Any) -> None:
         """Stored only for the Visualizer that was asked, still in that mode, once the preset is fully visible."""
         manager = self._manager_ref()
-        owner = None if manager is None else manager._quick_visualizer_owner
+        owner = None if manager is None else manager.visualizer_admission.visualizer
         if (owner is None or owner is not expected_owner or owner.is_retired
                 or not str(mode_id) == str(owner.controller.mode_id) == str(target.mode)):
             logger.warning("[VIS_PRESETS] Dropped stale Quick preset completion mode=%s target=%s", mode_id,

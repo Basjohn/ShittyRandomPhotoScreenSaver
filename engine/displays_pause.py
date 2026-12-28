@@ -178,7 +178,7 @@ class DisplaysPause:
         """Settings parks it warm, and its close renews it with everything else. Any other pause ends its session behind
         its last frame, and the resume fades a new one in (decision 2, 6B-1; ``VisualizerHostBinding.apply_paused``)."""
         manager = self._manager_ref()
-        if manager._quick_visualizer_owner is None or manager._retired:
+        if manager.visualizer_admission.display is None or manager._retired:
             return False
         paused, under_settings = bool(self.state.reasons - {PAUSE_SETTINGS_SESSION}), self.under_settings
         try:
@@ -209,7 +209,7 @@ class DisplaysPause:
                 changed += bool(unit.runtime.set_display_power(on))
             except Exception:
                 logger.exception("[DISPLAY_POWER] Display runtime power edge failed screen=%s", unit.screen_index)
-        owner = manager._quick_visualizer_owner
+        owner = manager.visualizer_admission.visualizer
         if owner is not None:
             try:
                 changed += bool(owner.set_display_power(on))

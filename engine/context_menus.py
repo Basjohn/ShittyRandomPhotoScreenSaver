@@ -40,7 +40,7 @@ class ContextMenus:
         self._preset_rows, self._slot_rows = rows.QuickPresetMenuRows(), rows.QuickLayoutSlotMenuRows()
 
     def _running_visualizer(self) -> Any | None:
-        owner = self._manager_ref()._quick_visualizer_owner
+        owner = self._manager_ref().visualizer_admission.visualizer
         return owner if owner is not None and owner.is_started and not owner.is_retired else None
 
     @staticmethod

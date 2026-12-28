@@ -11,7 +11,7 @@ from PySide6.QtCore import QCoreApplication, QObject, Signal
 import engine.visualizer_next_steps as steps_module
 from core.settings.session_changes import STORE_RELOADED
 from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
-from tests._display_manager_doubles import bare_display_manager
+from tests._display_manager_doubles import admit_double, bare_display_manager
 
 
 class _Window(QObject):
@@ -55,8 +55,8 @@ def rig(qt_app, monkeypatch):
                                prepare_visualizer_preset_steps=lambda mode: resolved.append(("presets", mode)),
                                observe_store_changes=observe)
     pool, window = _Pool(), _Window()
-    manager = bare_display_manager(settings_manager=settings, _thread_manager=pool, _quick_visualizer_owner=owner,
-                                   _quick_visualizer_unit=SimpleNamespace(runtime=SimpleNamespace(window=window)))
+    manager = bare_display_manager(settings_manager=settings, _thread_manager=pool, visualizer=owner,
+                                   visualizer_on=SimpleNamespace(runtime=SimpleNamespace(window=window)))
     return SimpleNamespace(manager=manager, steps=manager.visualizer_next_steps, pool=pool, window=window, ahead=ahead,
                            resolved=resolved, observers=observers, settings=settings, owner=owner)
 
@@ -90,7 +90,7 @@ def test_the_store_is_no_longer_watched_when_the_admission_ends(rig):
 
 
 def test_a_write_without_a_visualizer_prepares_nothing(rig):
-    rig.manager._quick_visualizer_owner = None
+    admit_double(rig.manager)
     rig.steps.settings_written()
     assert rig.steps.countdown is None and rig.pool.jobs == []
 
@@ -117,7 +117,8 @@ def test_a_running_count_goes_on_the_new_display(rig):
     assert rig.steps.countdown is None                          # nothing ran
     rig.steps.prepare()
     other = _Window()
-    rig.manager._quick_visualizer_unit = SimpleNamespace(runtime=SimpleNamespace(window=other))
+    admit_double(rig.manager, rig.manager.visualizer_admission.visualizer,
+                 SimpleNamespace(runtime=SimpleNamespace(window=other)))
     rig.steps.display_changed()
     _present(rig.window, 5)
     assert rig.pool.jobs == []

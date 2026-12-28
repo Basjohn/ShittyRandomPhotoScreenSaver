@@ -418,7 +418,7 @@ def test_display_manager_applies_edges_in_generation_order_to_units_and_owner():
     # The bare SimpleNamespace() display is deliberate: a display entry that is not a unit must be skipped.
     manager = bare_display_manager(
         _retired=False, displays=[unit, SimpleNamespace()],
-        _quick_visualizer_owner=visualizer_owner_double(
+        visualizer=visualizer_owner_double(
             None, set_display_power=lambda on: calls.append(("owner", on))),
         context_menus=dict(refresh_all=lambda: calls.append(("menus",))))     # no Edit row while dark
     assert manager.pause.set_display_power(False, generation=2) == 1
@@ -609,7 +609,7 @@ def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, m
     from tests._display_manager_doubles import bare_display_manager, bound_pause_owner
 
     try:            # from the logical runtime's start: a failing setup must still stop its thread (else the run hangs)
-        manager = bare_display_manager(_retired=False, displays=[unit], _quick_visualizer_owner=owner,
+        manager = bare_display_manager(_retired=False, displays=[unit], visualizer=owner,
                                        context_menus=dict(refresh_all=lambda: None))
         engine = ScreensaverEngine.__new__(ScreensaverEngine)
         engine.kernel = ApplicationKernel()

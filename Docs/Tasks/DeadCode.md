@@ -68,10 +68,8 @@ below.
   displays; all are mended (`tests/test_display_faults.py`, each broken once to see its test fail). The displays' end
   was right.
 - [ ] <a id="after-the-manager"></a>**What that audit found needless, in this order:**
-  1. The Visualizer's record (`_quick_visualizer_owner`, `_quick_visualizer_unit`) moves from the manager into
-     `engine/visualizer_admission.py`, its only writer, under public names. 58 of the 239 reads of the manager's private
-     names are of these two, and the player's hand-over [needs it](../Future_Work/ShittyMusicPlayer/Hosts.md). Before
-     the Visualizer's owner is cut.
+  1. [x] The Visualizer's record is `engine/visualizer_admission.py`'s, its only writer: one record, read as
+     `visualizer` and `display`. The player's hand-over [builds on it](../Future_Work/ShittyMusicPlayer/Hosts.md).
   2. The widgets the displays show become the store's frozen root. Four modules patch the held copy by hand today
      (`_widgets_config_snapshot`), and `layout_shown` is there because of it.
   3. Small ones: `pause.power_on` says what `pause.state` says; `current_images` what `startup_reveal.wallpaper_screens`
