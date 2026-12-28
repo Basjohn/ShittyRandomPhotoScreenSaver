@@ -6,11 +6,13 @@ There is no recurring poller.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from types import SimpleNamespace
 
 from PySide6.QtCore import QRect, Qt
 
 import engine.display_manager as display_module
+import engine.monitor_watch as watch_module
 from engine.display_manager import DisplayManager
 
 
@@ -103,8 +105,8 @@ class _Scheduler:
     def __init__(self) -> None:
         self.calls: list[tuple[int, object]] = []
 
-    def single_shot(self, delay_ms: int, callback) -> None:
-        self.calls.append((int(delay_ms), callback))
+    def single_shot(self, delay_ms: int, callback, *args) -> None:
+        self.calls.append((int(delay_ms), lambda: callback(*args)))
 
     def run_next(self) -> None:
         _delay, callback = self.calls.pop(0)
@@ -123,6 +125,7 @@ class _Window:
 class _Runtime:
     window: _Window
     binding_loss: object | None = None
+    display_identity: object = field(default_factory=lambda: SimpleNamespace(screen_key="Fixture|Panel"))
 
 
 class _Unit:
@@ -139,7 +142,8 @@ class _Unit:
 def _manager(monkeypatch, screens: list[_Screen]):
     app = _App(screens)
     _FakeQGuiApplication.app = app
-    monkeypatch.setattr(display_module, "QGuiApplication", _FakeQGuiApplication)
+    for module in (display_module, watch_module):
+        monkeypatch.setattr(module, "QGuiApplication", _FakeQGuiApplication)
     scheduler = _Scheduler()
     manager = DisplayManager(thread_manager=scheduler)
     return manager, app, scheduler
@@ -159,13 +163,13 @@ def test_same_count_screen_metric_change_rebuilds_generation_authority(monkeypat
     screen.availableGeometryChanged.emit(screen.availableGeometry())
 
     assert len(scheduler.calls) == 1
-    assert manager._monitor_reconcile_pending is True
+    assert manager.monitor_watch._is_pending is True
 
     scheduler.run_next()
 
     assert changes == [1]
-    assert manager.screen_count == 1
-    assert manager._screen_signature[0][-2] == (-1920, 0, 1920, 1080)
+    assert len(manager.monitor_watch.signature) == 1
+    assert manager.monitor_watch.signature[0][-2] == (-1920, 0, 1920, 1080)
     manager.disconnect_monitor_detection()
 
 
@@ -187,7 +191,7 @@ def test_work_area_only_change_does_not_rebuild_healthy_displays(monkeypatch):
     scheduler.run_next()
 
     assert changes == []
-    assert manager.screen_count == 1
+    assert len(manager.monitor_watch.signature) == 1
     manager.disconnect_monitor_detection()
 
 
@@ -222,7 +226,7 @@ def test_same_signature_screen_replacement_rebuilds_displaced_runtime(monkeypatc
     manager.displays = [unit]
     changes: list[int] = []
     manager.monitors_changed.connect(changes.append)
-    original_signature = manager._screen_signature
+    original_signature = manager.monitor_watch.signature
 
     # Windows re-enumerates the same physical monitor with a new QScreen. The
     # first add/remove edge owns the callback; binding loss arrives later in
@@ -233,12 +237,12 @@ def test_same_signature_screen_replacement_rebuilds_displaced_runtime(monkeypatc
     app.screenAdded.emit(replacement)
     app.screenRemoved.emit(original)
     unit.runtime.binding_loss = object()
-    manager._schedule_monitor_reconcile("quick_binding_loss")
+    manager.monitor_watch.look_again("quick_binding_loss")
     assert len(scheduler.calls) == 1
 
     scheduler.run_next()
 
-    assert manager._screen_signature == original_signature
+    assert manager.monitor_watch.signature == original_signature
     assert changes == [1]
     assert unit.runtime.window.revalidations == 0
     assert unit.reanchors == 0
@@ -275,8 +279,8 @@ def test_inactive_application_state_does_not_schedule_reconcile(monkeypatch):
     app.applicationStateChanged.emit(Qt.ApplicationState.ApplicationInactive)
 
     assert scheduler.calls == []
-    assert manager._monitor_reconcile_pending is False
-    assert manager._monitor_resume_revalidation_pending is False
+    assert manager.monitor_watch._is_pending is False
+    assert manager.monitor_watch._has_resumed is False
     manager.disconnect_monitor_detection()
 
 
@@ -297,14 +301,14 @@ def test_metric_edge_then_resume_edge_preserves_same_signature_revalidation(monk
     app.applicationStateChanged.emit(Qt.ApplicationState.ApplicationActive)
 
     assert len(scheduler.calls) == 1
-    assert manager._monitor_reconcile_pending is True
-    assert manager._monitor_resume_revalidation_pending is True
+    assert manager.monitor_watch._is_pending is True
+    assert manager.monitor_watch._has_resumed is True
 
     scheduler.run_next()
 
     assert unit.runtime.window.revalidations == 1
     assert unit.reanchors == 1
-    assert manager._monitor_resume_revalidation_pending is False
+    assert manager.monitor_watch._has_resumed is False
     manager.disconnect_monitor_detection()
 
 def test_primary_screen_change_is_part_of_topology_signature(monkeypatch):
@@ -314,8 +318,8 @@ def test_primary_screen_change_is_part_of_topology_signature(monkeypatch):
     changes: list[int] = []
     manager.monitors_changed.connect(changes.append)
 
-    assert manager._screen_signature[0][5] is True
-    assert manager._screen_signature[1][5] is False
+    assert manager.monitor_watch.signature[0][5] is True
+    assert manager.monitor_watch.signature[1][5] is False
 
     app.primary = right
     app.primaryScreenChanged.emit(right)
@@ -323,8 +327,8 @@ def test_primary_screen_change_is_part_of_topology_signature(monkeypatch):
     scheduler.run_next()
 
     assert changes == [2]
-    assert manager._screen_signature[0][5] is False
-    assert manager._screen_signature[1][5] is True
+    assert manager.monitor_watch.signature[0][5] is False
+    assert manager.monitor_watch.signature[1][5] is True
     manager.disconnect_monitor_detection()
 
 
@@ -341,11 +345,11 @@ def test_monitor_detection_disconnect_fences_screen_and_resume_edges(monkeypatch
     assert screen.availableGeometryChanged.callback_count == 0
     assert app.applicationStateChanged.callback_count == 0
     assert app.primaryScreenChanged.callback_count == 0
-    assert manager._monitor_resume_revalidation_pending is False
+    assert manager.monitor_watch._has_resumed is False
 
     scheduler.run_next()
-    assert manager._monitor_reconcile_pending is False
-    assert manager._monitor_resume_revalidation_pending is False
+    assert manager.monitor_watch._is_pending is False
+    assert manager.monitor_watch._has_resumed is False
 
     # Later stale Qt edges are fully detached and cannot schedule more work.
     screen.geometryChanged.emit(screen.geometry())
@@ -368,7 +372,7 @@ def test_distinct_settled_wake_topologies_reconcile_independently(monkeypatch):
     assert len(scheduler.calls) == 1
     scheduler.run_next()
     assert changes == [1]
-    assert [part[1] for part in manager._screen_signature] == ["MSI"]
+    assert [part[1] for part in manager.monitor_watch.signature] == ["MSI"]
 
     # A distinct topology arriving after that coalesced pass is real new authority,
     # not another edge from the first burst. It must schedule a second reconcile.
@@ -378,7 +382,7 @@ def test_distinct_settled_wake_topologies_reconcile_independently(monkeypatch):
     assert len(scheduler.calls) == 1
     scheduler.run_next()
     assert changes == [1, 2]
-    assert [part[1] for part in manager._screen_signature] == ["MSI", "LG"]
+    assert [part[1] for part in manager.monitor_watch.signature] == ["MSI", "LG"]
     manager.disconnect_monitor_detection()
 
 
@@ -398,7 +402,7 @@ def _running_on(monkeypatch, tmp_path, screens, shown, *, selection=None):
     settings.set("display.show_on_monitors", [index + 1 for index in shown] if selection is None else selection)
     manager.settings_manager = settings
     manager.displays = [_Unit(index) for index in shown]
-    manager._generation_screens = tuple(manager._screen_facts(screen) for screen in screens)      # as initialize does
+    manager.monitor_watch.built_on(screens)                 # as initialize does
     rebuilt, kept = [], []
     manager.monitors_changed.connect(rebuilt.append)
     manager.displays_kept.connect(lambda: kept.append(True))
@@ -421,15 +425,15 @@ def test_a_monitor_it_is_not_shown_on_leaves_returns_and_becomes_primary_without
 
     tv.set_geometry(QRect(0, 0, 2560, 1440))
     _settle(app, scheduler, [tv], tv)
-    assert (rebuilt, len(kept), manager.screen_count) == ([], 1, 1)
-    assert [part[1] for part in manager._screen_signature] == ["TV"]
+    assert (rebuilt, len(kept), len(manager.monitor_watch.signature)) == ([], 1, 1)
+    assert [part[1] for part in manager.monitor_watch.signature] == ["TV"]
     assert (unit.screen_index, unit.runtime.window.revalidations, unit.reanchors) == (1, 1, 1)
 
     tv.set_geometry(QRect(2560, 0, 2560, 1440))
     _settle(app, scheduler, [msi, tv], msi)
     _settle(app, scheduler, [msi, tv], tv)
     _settle(app, scheduler, [tv, msi], tv)
-    assert (rebuilt, len(kept), manager.screen_count, lost) == ([], 4, 2, [])
+    assert (rebuilt, len(kept), len(manager.monitor_watch.signature), lost) == ([], 4, 2, [])
     assert manager.displays == [unit] and not unit.is_retired
     manager.disconnect_monitor_detection()
 
@@ -485,10 +489,10 @@ def test_a_kept_generation_resolves_its_visualizer_route_by_the_numbers_it_start
     manager, app, scheduler, _rebuilt, _kept = _running_on(monkeypatch, tmp_path, [msi, tv], [1])
     widgets = {"spotify_visualizer": {"position": "Custom", "monitor": "2"},
                BINDINGS_KEY: {"spotify_visualizer": {"monitor": "2", "screen": get_screen_signature(tv)}}}
-    assert manager._kept_screen_identities is None                     # nothing changed yet: the live list, as always
+    assert manager.monitor_watch.kept_identities is None                     # nothing changed yet: the live list, as always
     tv.set_geometry(QRect(0, 0, 2560, 1440))
     _settle(app, scheduler, [tv], tv)
     resolve = manager._resolve_visualizer_requested_screen_index
-    assert resolve(widgets, manager._kept_screen_identities) == manager.displays[0].screen_index == 1
+    assert resolve(widgets, manager.monitor_watch.kept_identities) == manager.displays[0].screen_index == 1
     assert resolve(widgets) == 0                                       # control: the live list calls it 0 now
     manager.disconnect_monitor_detection()

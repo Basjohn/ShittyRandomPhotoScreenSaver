@@ -837,9 +837,9 @@ Only a rejected replay hands the first image to the bounded startup retry, and i
 excludes `availableGeometry`, and each window re-applies its bound screen geometry on that edge. **A monitor SRPSS is
 not shown on changes nothing** (decision 19, 16 Dec): the running displays stay when none of them lost its screen, each
 still has its identity, size and scale, and the displays the selection now asks for are exactly those
-(`DisplayManager._shown_displays_unchanged`). Such a change moves their place in the list, their position or which one
+(`engine/monitor_watch.py`). Such a change moves their place in the list, their position or which one
 is primary; the window follows its own screen's position, and the generation keeps the numbers it started with
-(`_generation_screens`); from then on its Visualizer route resolves against that list (`_kept_screen_identities`).
+(`MonitorWatch.built_on`); from then on its Visualizer route resolves against that list (`kept_identities`).
 Anything else rebuilds the whole generation: a display to add (screen indices shift and routing, Visualizer ownership
 and CUSTOM layout are generation-wide, R-96), a monitor without a serial that moved (its saved layout is keyed by
 position), and a shown window Qt put on another screen, its own still there or not: a live generation is never rebound

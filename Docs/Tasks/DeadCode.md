@@ -51,13 +51,13 @@ below.
   - After it: `pixel_keys.py check`, one L compare, and `visualizer_live_check.py --load game60` starts.
   - `tools/labs/extruded_bubble_lab.py` goes too: the core draws its scenes now, and it feeds the bubbles' programs
     neither opacity nor lens radii, so it no longer shows what the product draws.
-- [ ] **5. The display manager gets smaller** (`engine/display_manager.py`, 5,910 lines after 7,420;
+- [ ] **5. The display manager gets smaller** (`engine/display_manager.py`, 5,470 lines after 7,420;
   [B5](../Audits/Code_Audit_Python_2026-12-24.md)). The pause look (`engine/paused_overlay.py`), the start-up reveal
   (`engine/startup_reveal.py`), the change of the wallpaper (`engine/image_batch.py`) and its warm-up
-  (`engine/transition_warmup.py`) have owners of their own, and every fade of a display generation is built in
-  `engine/generation_fade.py`. Next: the monitors (detection, wake, reconcile). The [player's
-  plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) wants the largest owners cut
-  before its first window. The Visualizer's owner has 3,427 lines.
+  (`engine/transition_warmup.py`) and the watch over the monitors (`engine/monitor_watch.py`) have owners of their own,
+  and every fade of a display generation is built in `engine/generation_fade.py`. Next: the Visualizer's view gestures
+  (turn, move, scale). The [player's plan](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)
+  wants the largest owners cut before its first window. The Visualizer's owner has 3,427 lines.
 - [ ] **The bridge for old Media Center Feeds snapshots** (`core/feeds/mc_snapshot_bridge.py`, 111 lines and its tests):
   [its page](../Architecture/Persisted_Input_Compatibility.md) gave it until one release after 5.0.8, and 5.2.1 is out.
   Only the operator closes such a horizon, so it goes on their word.

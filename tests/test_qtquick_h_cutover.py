@@ -1114,7 +1114,8 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
         qobjects, python_owners = manager.collect_runtime_retirement_roots()
         assert qobjects[0] is manager
         assert qobjects[1:] == [
-            manager.transition_warmup,               # the one helper it has here ends with it (R-318)
+            manager.transition_warmup,               # the helpers it has here end with it (R-318)
+            manager.monitor_watch,
             manager.displays[0].retirement_qobject,
             manager.displays[1].retirement_qobject,
         ]

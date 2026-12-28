@@ -6,17 +6,16 @@ Owns one authoritative Quick display unit for each selected screen.
 import logging
 import weakref
 from copy import deepcopy
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from typing import Any, Callable, Dict, Optional, Set, Mapping
-from PySide6.QtCore import QObject, QPoint, Signal, Slot, Qt
-from PySide6.QtGui import QGuiApplication, QScreen
+from PySide6.QtCore import QObject, QPoint, Signal, Qt
+from PySide6.QtGui import QGuiApplication
 
 from core.logging.logger import (
     get_logger,
     is_perf_metrics_enabled,
 )
 from core.resources.manager import ResourceManager
-from core.screen_labels import screen_labels
 from core.settings.capability_activation import (
     apply_transition_menu_selection,
     is_widget_family_effective,
@@ -25,6 +24,7 @@ from core.settings.default_contract import require_canonical_default
 from core.settings.stored_values import freeze
 from engine.image_batch import ImageBatch
 from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews
+from engine.monitor_watch import MonitorWatch
 from engine.link_routes import leave_after_link, open_page, open_steam, while_current
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SAVER, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseState
 from engine.paused_overlay import PausedOverlay
@@ -66,14 +66,6 @@ from rendering.quick.transitions.request_resolution import RandomTransitionSelec
 from core.authored_clock import authored_now
 
 logger = get_logger(__name__)
-MONITOR_RECONCILE_DELAY_MS = 250
-MONITOR_TOPOLOGY_SCREEN_SIGNAL_NAMES = (
-    "geometryChanged",
-    "availableGeometryChanged",
-    "virtualGeometryChanged",
-    "logicalDotsPerInchChanged",
-    "physicalDotsPerInchChanged",
-)
 
 
 def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
@@ -574,26 +566,9 @@ class DisplayManager(QObject):
         self._control_hint_shown_modes: set[str] = set()
         # The number keys' layout slots: a slot shows itself before it loads or is replaced.
         self._layout_slot_previews = LayoutSlotPreviews(self)
-        self._monitor_detection_app = None
-        self._monitor_detection_connected = False
-        self._monitor_reconcile_pending = False
-        # A resume edge may arrive while another topology edge already owns the
-        # coalesced one-shot. Preserve that semantic intent independently of the
-        # first scheduling reason so same-signature native-window revalidation
-        # cannot be lost to event ordering.
-        self._monitor_resume_revalidation_pending = False
-        self._monitor_detection_screens: list[QScreen] = []
-        self._screen_signature: tuple[tuple[object, ...], ...] = ()
-        # The screen list this generation was built on (``_screen_facts``), by the index its displays carry.
-        self._generation_screens: tuple[tuple[str, int, int, float], ...] = ()
-        # Its identities, once a monitor change left the running displays alone: their numbers are no longer the
-        # live list's, so a route resolves against the list they came from.
-        self._kept_screen_identities: tuple[str, ...] | None = None
         self._selection_suspended = False
         
-        # Monitor hotplug detection
-        self.screen_count = 0
-        self._setup_monitor_detection()
+        self.monitor_watch = MonitorWatch(self)
         
         logger.info("DisplayManager initialized (mode=%s, same_image=%s)" % (display_mode, same_image_mode))
 
@@ -627,383 +602,10 @@ class DisplayManager(QObject):
                     exc_info=True,
                 )
     
-    def _setup_monitor_detection(self) -> None:
-        """Setup event-driven monitor/topology detection.
-
-        ``screenAdded``/``screenRemoved`` are not sufficient on Windows sleep/wake:
-        Qt can keep the same ``QScreen`` wrapper while its geometry/DPI/virtual
-        desktop facts change, or resume with the same final signature after the
-        native fullscreen window was displaced.  Subscribe to Qt's existing
-        topology/metric/application-state edges and coalesce all of them through
-        the single monitor reconcile owner below.  There is no polling cadence.
-        """
-
-        app = QGuiApplication.instance()
-        if app:
-            app.screenAdded.connect(self._on_screen_added)
-            app.screenRemoved.connect(self._on_screen_removed)
-            primary_changed = getattr(app, "primaryScreenChanged", None)
-            if primary_changed is not None:
-                primary_changed.connect(self._on_primary_screen_changed)
-            application_state_changed = getattr(app, "applicationStateChanged", None)
-            if application_state_changed is not None:
-                application_state_changed.connect(self._on_application_state_changed)
-            self._monitor_detection_app = app
-            self._monitor_detection_connected = True
-            self._sync_monitor_screen_connections()
-
-            # Store initial screen count/signature only after every live screen is
-            # subscribed, so a wake edge cannot land in a construction gap.
-            self._screen_signature = self._current_screen_signature()
-            self.screen_count = len(self._screen_signature)
-            logger.info("Monitor detection enabled (%d screens)" % self.screen_count)
-
-    def _connect_monitor_screen(self, screen: QScreen) -> None:
-        if any(bound is screen for bound in self._monitor_detection_screens):
-            return
-        for name in MONITOR_TOPOLOGY_SCREEN_SIGNAL_NAMES:
-            try:
-                signal = getattr(screen, name, None)
-            except (RuntimeError, AttributeError):
-                signal = None
-            if signal is None:
-                continue
-            try:
-                signal.connect(self._on_screen_metrics_changed)
-            except (RuntimeError, TypeError, AttributeError):
-                logger.debug(
-                    "[DISPLAY_MANAGER] QScreen metric signal connect skipped signal=%s",
-                    name,
-                    exc_info=True,
-                )
-        self._monitor_detection_screens.append(screen)
-
-    def _disconnect_monitor_screen(self, screen: QScreen) -> None:
-        for name in MONITOR_TOPOLOGY_SCREEN_SIGNAL_NAMES:
-            try:
-                signal = getattr(screen, name, None)
-            except (RuntimeError, AttributeError):
-                signal = None
-            if signal is None:
-                continue
-            try:
-                signal.disconnect(self._on_screen_metrics_changed)
-            except (RuntimeError, TypeError, AttributeError):
-                pass
-        self._monitor_detection_screens = [
-            bound for bound in self._monitor_detection_screens if bound is not screen
-        ]
-
-    def _sync_monitor_screen_connections(self) -> None:
-        if not self._monitor_detection_connected:
-            return
-        try:
-            current = list(QGuiApplication.screens())
-        except Exception:
-            logger.debug(
-                "[DISPLAY_MANAGER] Failed to synchronize QScreen metric signals",
-                exc_info=True,
-            )
-            return
-        current_ids = {id(screen) for screen in current}
-        for screen in tuple(self._monitor_detection_screens):
-            if id(screen) not in current_ids:
-                self._disconnect_monitor_screen(screen)
-        for screen in current:
-            self._connect_monitor_screen(screen)
-
     def disconnect_monitor_detection(self) -> None:
-        """Detach every manager-owned Qt topology edge before replacement."""
+        """Follow the monitors no more (``MonitorWatch.stop``): this generation is being replaced."""
 
-        app = self._monitor_detection_app
-        if app is None or not self._monitor_detection_connected:
-            self._monitor_reconcile_pending = False
-            self._monitor_resume_revalidation_pending = False
-            return
-        try:
-            app.screenAdded.disconnect(self._on_screen_added)
-        except Exception:
-            logger.debug("[DISPLAY_MANAGER] screenAdded disconnect skipped", exc_info=True)
-        try:
-            app.screenRemoved.disconnect(self._on_screen_removed)
-        except Exception:
-            logger.debug("[DISPLAY_MANAGER] screenRemoved disconnect skipped", exc_info=True)
-        for signal_name, callback in (
-            ("primaryScreenChanged", self._on_primary_screen_changed),
-            ("applicationStateChanged", self._on_application_state_changed),
-        ):
-            signal = getattr(app, signal_name, None)
-            if signal is None:
-                continue
-            try:
-                signal.disconnect(callback)
-            except Exception:
-                logger.debug(
-                    "[DISPLAY_MANAGER] %s disconnect skipped",
-                    signal_name,
-                    exc_info=True,
-                )
-        for screen in tuple(self._monitor_detection_screens):
-            self._disconnect_monitor_screen(screen)
-        self._monitor_reconcile_pending = False
-        self._monitor_resume_revalidation_pending = False
-        self._monitor_detection_connected = False
-        self._monitor_detection_app = None
-
-    @staticmethod
-    def _call_screen_attr(obj: object, name: str, default: object = None) -> object:
-        try:
-            attr = getattr(obj, name)
-        except Exception:
-            return default
-        try:
-            return attr() if callable(attr) else attr
-        except Exception:
-            return default
-
-    def _screen_signature_part(self, index: int, screen: QScreen) -> tuple[object, ...]:
-        """Facts whose change requires a whole-generation rebuild.
-
-        Work area (``availableGeometry``) is deliberately absent: a taskbar
-        move or auto-hide edge changes no window, scene or routing fact, and
-        each Quick window already re-applies its bound screen geometry on that
-        edge. Rebuilding every healthy display for it was pure churn. The
-        work-area signal stays subscribed as a wake/reconcile edge.
-        """
-        geometry = self._call_screen_attr(screen, "geometry")
-
-        def _geom_part(rect: object) -> tuple[int, int, int, int]:
-            if rect is None:
-                return (0, 0, 0, 0)
-            return (
-                int(self._call_screen_attr(rect, "x", 0) or 0),
-                int(self._call_screen_attr(rect, "y", 0) or 0),
-                int(self._call_screen_attr(rect, "width", 0) or 0),
-                int(self._call_screen_attr(rect, "height", 0) or 0),
-            )
-
-        dpr = self._call_screen_attr(screen, "devicePixelRatio", 1.0)
-        try:
-            dpr = round(float(dpr), 3)
-        except Exception:
-            dpr = 1.0
-        try:
-            primary = QGuiApplication.primaryScreen()
-        except Exception:
-            primary = None
-        labels = screen_labels(screen)
-        return (
-            index,
-            labels.name,
-            labels.manufacturer,
-            labels.model,
-            labels.serial,
-            bool(screen is primary),
-            _geom_part(geometry),
-            dpr,
-        )
-
-    def _screen_facts(self, screen: QScreen) -> tuple[str, int, int, float]:
-        """What is a display's own: its identity, size and scale. Its place in the list, its position and which one is
-        primary are not: a monitor SRPSS is not shown on moves them."""
-        from rendering.custom_layout_contract import get_screen_signature, normalize_screen_signature
-
-        geometry = screen.geometry()
-        return (normalize_screen_signature(get_screen_signature(screen)), int(geometry.width()),
-                int(geometry.height()), round(float(screen.devicePixelRatio()), 3))
-
-    def _shown_displays_unchanged(self) -> bool:
-        """Whether the displays the selection asks for now are exactly the ones running (``Docs/Contracts.md``, "Runtime
-        replacement and monitor topology"). The caller has ruled out a lost screen binding."""
-        units = self._live_quick_units()
-        if not units or len(units) != len(self.displays):
-            return False
-        try:
-            shown = {self._generation_screens[unit.screen_index] for unit in units}
-            screens = [self._screen_facts(screen) for screen in QGuiApplication.screens()]
-            wanted = [screens[index] for index in self._get_allowed_screen_indices(len(screens))]
-        except Exception:
-            logger.warning("[DISPLAY_MANAGER] Screen facts unreadable; the displays are rebuilt", exc_info=True)
-            return False
-        return len(wanted) == len(units) and set(wanted) == shown
-
-    def _current_screen_signature(self) -> tuple[tuple[object, ...], ...]:
-        try:
-            screens = QGuiApplication.screens()
-        except Exception:
-            logger.debug("[DISPLAY_MANAGER] Failed to read screen signature", exc_info=True)
-            return ()
-        return tuple(self._screen_signature_part(index, screen) for index, screen in enumerate(screens))
-
-    def _schedule_monitor_reconcile(self, reason: str) -> None:
-        """Coalesce Qt screen churn into one settled topology reconcile.
-
-        Windows display wake can emit screenAdded/screenRemoved while
-        QGuiApplication.screens() still reports a stale count.  Rechecking a
-        short moment later by full screen signature avoids both missed rebuilds
-        and per-event rebuild storms.
-        """
-
-        if not self._monitor_detection_connected:
-            return
-        if reason == "applicationStateChanged":
-            # Preserve resume semantics even when another edge (for example a
-            # QScreen metric change) scheduled the coalesced pass first.
-            self._monitor_resume_revalidation_pending = True
-        if self._monitor_reconcile_pending:
-            logger.debug("[DISPLAY_MANAGER] Monitor reconcile already pending reason=%s", reason)
-            return
-        self._monitor_reconcile_pending = True
-
-        manager_ref = weakref.ref(self)
-
-        def _run() -> None:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or not manager._monitor_detection_connected
-            ):
-                return
-            manager._monitor_reconcile_pending = False
-            resume_revalidation = manager._monitor_resume_revalidation_pending
-            manager._monitor_resume_revalidation_pending = False
-            manager._reconcile_monitor_topology(
-                reason,
-                resume_revalidation=resume_revalidation,
-            )
-
-        _run._srpss_runtime_generation = self._runtime_generation
-
-        if self._thread_manager is None or not hasattr(self._thread_manager, "single_shot"):
-            self._monitor_reconcile_pending = False
-            self._monitor_resume_revalidation_pending = False
-            logger.warning(
-                "[DISPLAY_MANAGER][FALLBACK] Monitor topology reconcile skipped: "
-                "ThreadManager single_shot unavailable"
-            )
-            return
-
-        try:
-            self._thread_manager.single_shot(MONITOR_RECONCILE_DELAY_MS, _run)
-        except Exception:
-            self._monitor_reconcile_pending = False
-            self._monitor_resume_revalidation_pending = False
-            logger.warning(
-                "[DISPLAY_MANAGER][FALLBACK] Monitor topology reconcile scheduling failed; "
-                "ThreadManager single_shot rejected the request",
-                exc_info=True,
-            )
-
-    def _reconcile_monitor_topology(
-        self,
-        reason: str,
-        *,
-        resume_revalidation: bool = False,
-    ) -> None:
-        if not self._monitor_detection_connected:
-            logger.debug("[DISPLAY_MANAGER] Ignoring monitor reconcile after manager disconnect reason=%s", reason)
-            return
-
-        self._sync_monitor_screen_connections()
-        old_count = self.screen_count
-        old_signature = self._screen_signature
-        new_signature = self._current_screen_signature()
-        new_count = len(new_signature)
-        # Qt can replace a QScreen during wake with another object exposing the
-        # same monitor facts. Binding loss permanently closes the old runtime;
-        # identical signature facts do not make that generation usable again.
-        binding_loss_screens = tuple(
-            unit.screen_index
-            for unit in self.displays
-            if isinstance(unit, QuickDisplayUnit)
-            and not unit.is_retired
-            and getattr(unit.runtime, "binding_loss", None) is not None
-        )
-        if (new_count == old_count and new_signature == old_signature
-                and not binding_loss_screens):
-            if resume_revalidation:
-                self._revalidate_quick_display_geometry_after_resume()
-            logger.debug("[DISPLAY_MANAGER] Monitor reconcile no-op reason=%s count=%d", reason, new_count)
-            return
-
-        if not binding_loss_screens and self._shown_displays_unchanged():
-            self.screen_count = new_count
-            self._screen_signature = new_signature
-            self._kept_screen_identities = tuple(facts[0] for facts in self._generation_screens)
-            logger.info("[DISPLAY_MANAGER] Monitor change left the running displays alone reason=%s old_count=%d "
-                        "new_count=%d shown=%s old_signature=%s new_signature=%s", reason, old_count, new_count,
-                        [unit.screen_index for unit in self.displays], old_signature, new_signature)
-            self._revalidate_quick_display_geometry_after_resume()      # the settled position, as after a resume
-            self.displays_kept.emit()
-            return
-
-        if new_count < old_count:           # the topology-loss edge (the reconcile's own, beside screenRemoved)
-            for key in sorted(self._live_screen_keys() - self._present_screen_keys()):
-                self.display_lost.emit(key)
-        self.screen_count = new_count
-        self._screen_signature = new_signature
-        logger.info(
-            "[DISPLAY_MANAGER] Monitor topology reconciled reason=%s old_count=%d new_count=%d old_signature=%s new_signature=%s binding_loss_screens=%s",
-            reason,
-            old_count,
-            new_count,
-            old_signature,
-            new_signature,
-            binding_loss_screens,
-        )
-        self.monitors_changed.emit(new_count)
-
-    def _revalidate_quick_display_geometry_after_resume(self) -> None:
-        """Repair native Quick placement when resume keeps the same topology.
-
-        A suspend/resume can restore the same final ``QScreen`` signature while
-        leaving an existing borderless native window displaced across the virtual
-        desktop.  Reapply each runtime's already-authoritative bound ``QScreen``
-        geometry and then re-anchor retained content.  This is an event-edge
-        repair only; it does not create a timer or a second topology authority.
-        """
-
-        for unit in tuple(self.displays):
-            if not isinstance(unit, QuickDisplayUnit) or unit.is_retired:
-                continue
-            runtime = unit.runtime
-            if getattr(runtime, "binding_loss", None) is not None:
-                continue
-            window = runtime.window
-            revalidate = getattr(window, "revalidate_bound_screen_geometry", None)
-            if not callable(revalidate):
-                continue
-            try:
-                revalidate()
-                if getattr(runtime, "binding_loss", None) is not None:
-                    continue
-                unit.reanchor_for_current_bounds()
-            except Exception:
-                logger.warning(
-                    "[DISPLAY_MANAGER] Resume display revalidation failed screen=%s",
-                    unit.screen_index,
-                    exc_info=True,
-                )
-
-    def _on_screen_metrics_changed(self, *_args: object) -> None:
-        """Treat live QScreen metric changes as topology evidence, not local-only geometry."""
-
-        self._schedule_monitor_reconcile("screenMetricsChanged")
-
-    def _on_primary_screen_changed(self, _screen: QScreen | None) -> None:
-        self._sync_monitor_screen_connections()
-        self._schedule_monitor_reconcile("primaryScreenChanged")
-
-    def _on_application_state_changed(self, state: object) -> None:
-        # Only the transition back to an active application is a resume/recovery
-        # edge. Inactive/suspended transitions must not schedule redundant work.
-        if state != Qt.ApplicationState.ApplicationActive:
-            return
-        # Resume/activation is an event edge, not a cadence. If the signature
-        # changed the normal rebuild path runs; if it did not, the settled pass
-        # reapplies the authoritative bound-screen geometry once.
-        self._schedule_monitor_reconcile("applicationStateChanged")
+        self.monitor_watch.stop()
 
     def _get_allowed_screen_indices(self, screen_count: int) -> set[int]:
         """Resolve physical saver selection before admitting any Quick resources.
@@ -1027,46 +629,6 @@ class DisplayManager(QObject):
         allowed = {number - 1 for number in numbers if number <= screen_count}
         logger.info("[DISPLAY] Physical selection allowed screen indices=%s", sorted(allowed))
         return allowed
-
-    def _on_screen_added(self, screen: QScreen) -> None:
-        """Handle screen added event."""
-        size = screen.geometry().size()
-        logger.info("Screen added: %s (%dx%d)", screen_labels(screen).name, size.width(), size.height())
-        self._connect_monitor_screen(screen)
-        self._schedule_monitor_reconcile("screenAdded")
-    
-    def _on_screen_removed(self, screen: QScreen) -> None:
-        """Handle screen removed event."""
-        logger.info("Screen removed: %s", screen_labels(screen).name)
-        from rendering.custom_layout_contract import get_screen_signature, screen_presence_key
-
-        key = screen_presence_key(get_screen_signature(screen))
-        if key in self._live_screen_keys():     # only a display SRPSS is shown on counts (decision 19)
-            self.display_lost.emit(key)
-        self._disconnect_monitor_screen(screen)
-        self._schedule_monitor_reconcile("screenRemoved")
-
-    def _live_screen_keys(self) -> set[str]:
-        """The presence keys (``screen_presence_key``: the CUSTOM layout's screen key less geometry) of the displays
-        SRPSS is shown on."""
-        from rendering.custom_layout_contract import screen_presence_key
-
-        keys = set()
-        for unit in self._live_quick_units():
-            try:
-                keys.add(screen_presence_key(str(unit.runtime.display_identity.screen_key)))
-            except Exception:
-                logger.debug("[DISPLAY_MANAGER] No screen key screen=%s", unit.screen_index, exc_info=True)
-        return keys
-
-    def _present_screen_keys(self) -> set[str]:
-        from rendering.custom_layout_contract import get_screen_signature, screen_presence_key
-
-        try:
-            return {screen_presence_key(get_screen_signature(screen)) for screen in QGuiApplication.screens()}
-        except Exception:
-            logger.debug("[DISPLAY_MANAGER] Failed to read the screen keys", exc_info=True)
-            return set()
 
     def _quick_window_policy(self) -> QuickWindowPolicy:
         """Resolve the production top-level role without importing QWidget policy."""
@@ -3144,7 +2706,7 @@ class DisplayManager(QObject):
             lambda _identity: live_unit_route(lambda display: display.reanchor_for_current_bounds())
         )
         runtime.topology_loss_detected.connect(
-            lambda _loss: self._schedule_monitor_reconcile("quick_binding_loss")
+            lambda _loss: self.monitor_watch.look_again("quick_binding_loss")
         )
         runtime.retirement_completed.connect(
             lambda _generation, idx=screen_index: self._on_quick_runtime_retired(idx)
@@ -4185,7 +3747,7 @@ class DisplayManager(QObject):
         # every assigned screen is absent. No Quick/provider owner is needed
         # until a normal topology replacement can admit a selected screen.
         allowed_indices = self._get_allowed_screen_indices(screen_count)
-        self._generation_screens = tuple(self._screen_facts(screen) for screen in screens)
+        self.monitor_watch.built_on(screens)
         self._selection_suspended = not allowed_indices
         if self._selection_suspended:
             logger.info("[DISPLAY] No selected physical screens present; awaiting topology change")
@@ -4502,7 +4064,7 @@ class DisplayManager(QObject):
                 reason="visualizer_capability_not_effective",
             )
 
-        requested = self._resolve_visualizer_requested_screen_index(widgets, self._kept_screen_identities)
+        requested = self._resolve_visualizer_requested_screen_index(widgets, self.monitor_watch.kept_identities)
 
         from rendering.quick.visualizer_admission import (
             resolve_quick_visualizer_owner_unit,
@@ -5891,8 +5453,6 @@ class DisplayManager(QObject):
         self._display_startup_generation += 1
         self._display_startup_ready_expected.clear()
         self._display_startup_ready_seen.clear()
-        self._monitor_reconcile_pending = False
-        self._monitor_resume_revalidation_pending = False
         self.image_batch.end()
 
         self._quick_custom_layout_owner.retire()
