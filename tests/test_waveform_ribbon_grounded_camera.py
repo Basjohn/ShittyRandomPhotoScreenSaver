@@ -118,8 +118,7 @@ def test_near_level_native_ground_coverage_and_approach_grows_real_geometry(qt_a
     from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
-    from core.ribbon_geometry import PathSample
-    from core.ribbon_packet import pack_ribbons
+    from tests.test_ribbon_ring import PathSample, pack_ribbons
     from rendering.gl_programs.waveform_ribbon import FLOOR_WORLD_GLSL
     from tests.test_waveform_infinite_floor import probe_floor_vertex
     from tools.gl_reference.offscreen_target import OffscreenRenderTarget

@@ -129,10 +129,6 @@ class NativeField:
     def size(self) -> int:
         return _KINDS[self.kind][1] * self.count
 
-    @property
-    def is_array(self) -> bool:
-        return self.count > 1
-
 
 @dataclass(frozen=True, slots=True)
 class NativeLayout:

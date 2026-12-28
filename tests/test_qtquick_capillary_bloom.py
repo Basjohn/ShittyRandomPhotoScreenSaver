@@ -16,7 +16,8 @@ from rendering.gl_programs.capillary_field import (
     CAPILLARY_COST, CAPILLARY_COST_MIN, CAPILLARY_FIELD_GLSL, CAPILLARY_SCALE, CAPILLARY_STRETCH,
     capillary_cost,
 )
-from rendering.gl_programs.scene3d import SCENE3D_GLSL, scene3d_random
+from rendering.gl_programs.scene3d import SCENE3D_GLSL
+from tests._scene3d_maths import scene3d_random
 from rendering.quick.transitions.parameter_resolution import resolve_parameterized_phase_c_inputs
 from tools.native_transition_capture import NativeTransitionCapture
 

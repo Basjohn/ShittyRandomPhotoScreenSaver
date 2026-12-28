@@ -119,7 +119,7 @@ def test_failed_logical_join_retains_runtime_ownership_and_clears_admission() ->
 
     controller = _controller()
     runtime = _UnjoinedRuntime()
-    controller.adopt_logical_runtime(runtime)  # type: ignore[arg-type]
+    controller._logical_runtime = runtime  # type: ignore[assignment]
     controller.logical_mailbox.publish("stale", generation=0)
     controller.logical_present_pending = True
 
@@ -139,7 +139,7 @@ def test_exception_during_logical_stop_closes_admission_and_retains_owner() -> N
 
     controller = _controller()
     runtime = _ExplodingRuntime()
-    controller.adopt_logical_runtime(runtime)  # type: ignore[arg-type]
+    controller._logical_runtime = runtime  # type: ignore[assignment]
     controller.logical_mailbox.publish("stale", generation=0)
     controller.logical_present_pending = True
 
@@ -160,7 +160,7 @@ def test_running_generation_scoped_runtime_cannot_be_retargeted() -> None:
 
     controller = _controller(generation=0)
     runtime = _LiveRuntime()
-    controller.adopt_logical_runtime(runtime)  # type: ignore[arg-type]
+    controller._logical_runtime = runtime  # type: ignore[assignment]
 
     controller.runtime_generation = 0
     with pytest.raises(RuntimeError, match="generation-scoped"):
@@ -170,14 +170,14 @@ def test_running_generation_scoped_runtime_cannot_be_retargeted() -> None:
     assert controller.logical_runtime is runtime
 
 
-def test_controller_mailbox_remains_single_slot_and_generation_fenced() -> None:
+def test_controller_mailbox_remains_single_slot() -> None:
     controller = _controller(generation=0)
     mailbox = controller.logical_mailbox
     assert isinstance(mailbox, LatestStateMailbox)
 
     mailbox.publish("old", generation=0, activation_id=0)
     mailbox.publish("latest", generation=0, activation_id=1)
-    publication = mailbox.take_for_generation(0)
+    publication = mailbox.take()
 
     assert publication is not None
     assert publication.state == "latest"

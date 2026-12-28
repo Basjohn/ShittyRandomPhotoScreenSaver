@@ -157,7 +157,7 @@ def _layout_problems(layout) -> list[str]:
     for field in sorted(layout.fields, key=lambda f: f.offset):
         if field.offset < end:
             problems.append(f"{field.name} overlaps")
-        if (field.is_array or field.kind == "f64x4") and field.offset % native_schema.NATIVE_ALIGNMENT:
+        if (field.count > 1 or field.kind == "f64x4") and field.offset % native_schema.NATIVE_ALIGNMENT:
             problems.append(f"{field.name} not 16-byte aligned")
         if field.kind == "f64" and field.offset % 8:
             problems.append(f"{field.name} not 8-byte aligned")

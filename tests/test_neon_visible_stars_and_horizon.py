@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from rendering.gl_programs.neon_starscape import _star_hash, reset_beat_star_choices, starscape_beat_cells
+from rendering.gl_programs.neon_starscape import _BEAT_CELLS, _star_hash, starscape_beat_cells
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,9 +15,9 @@ FIELD = (0.0, 0.0, 1800.0, 1000.0)
 @pytest.fixture(autouse=True)
 def _fresh_beat_choices():
     """Each test is a new scene: no beat's stars were chosen yet."""
-    reset_beat_star_choices()
+    _BEAT_CELLS.clear()
     yield
-    reset_beat_star_choices()
+    _BEAT_CELLS.clear()
 
 
 def _view(turn=.016, tilt=.05, **pose):
@@ -86,7 +86,7 @@ def test_a_reactive_star_keeps_its_world_direction_when_the_camera_turns_or_tilt
     for age in (.5,1.,2.):
         moved=starscape_beat_cells(((age,)+beat[1:],),later)
         assert [_cell_direction(star) for star in moved]==directions
-    reset_beat_star_choices()        # camera-space placement: chosen from whatever view is current
+    _BEAT_CELLS.clear()        # camera-space placement: chosen from whatever view is current
     camera_space=starscape_beat_cells((beat,),later)
     assert [_cell_direction(star) for star in camera_space]!=directions
 
@@ -101,7 +101,7 @@ def test_selection_tries_clear_candidates_around_the_body_and_caches_terrain_che
     ray=_star_ray(plain[0])
     body=tuple(eye[i]+ray[i]*8 for i in range(3))+(.18,)
     assert not _body_clear(plain[0],eye,body)
-    reset_beat_star_choices()        # a new scene with the body in it
+    _BEAT_CELLS.clear()        # a new scene with the body in it
     chosen=starscape_beat_cells(event,view,body=body)
     assert len(chosen)==3 and chosen[0][:2]!=plain[0][:2]
     assert all(_body_clear(cell,eye,body) for cell in chosen)

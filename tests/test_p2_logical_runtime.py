@@ -127,23 +127,6 @@ class TestMailbox:
         assert mailbox.peek().state == "a"
         assert mailbox.take().state == "a"
 
-    def test_a_retired_generation_frame_is_rejected(self):
-        mailbox = LatestStateMailbox()
-        mailbox.publish("stale", generation=4)
-
-        assert mailbox.take_for_generation(5) is None, (
-            "a retired generation's frame reached the replacement runtime"
-        )
-        assert mailbox.take() is None, "the stale frame was left in the slot"
-
-    def test_a_current_generation_frame_is_delivered(self):
-        mailbox = LatestStateMailbox()
-        mailbox.publish("live", generation=5)
-
-        publication = mailbox.take_for_generation(5)
-
-        assert publication is not None and publication.state == "live"
-
     def test_clear_empties_the_slot(self):
         mailbox = LatestStateMailbox()
         mailbox.publish("a", generation=1)
@@ -407,25 +390,6 @@ class TestRuntimeRobustness:
             runtime.stop()
 
         assert runtime.describe()["slow_steps"] >= 1
-
-
-class TestGenerationFencing:
-    def test_a_retired_runtime_cannot_publish_into_a_new_generation(self):
-        mailbox = LatestStateMailbox()
-        old = _runtime(
-            lambda ts: mailbox.publish("old", generation=1, activation_id=1),
-            generation=1,
-        )
-        old.start()
-        try:
-            deadline = time.monotonic() + 1.0
-            while mailbox.revision == 0 and time.monotonic() < deadline:
-                time.sleep(0.005)
-        finally:
-            assert old.stop() is True
-
-        # The replacement generation samples the same mailbox.
-        assert mailbox.take_for_generation(2) is None
 
 
 # ---------------------------------------------------------------------------

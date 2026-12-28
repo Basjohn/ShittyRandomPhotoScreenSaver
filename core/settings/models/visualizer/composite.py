@@ -377,15 +377,6 @@ class VisualizerSettings:
     def resolve_bar_count(self, mode: str) -> int:
         return self._resolve_mode_value_with(mode, "bar_count")
 
-    def resolve_bar_fill_color(self, mode: str) -> list:
-        return self._resolve_mode_value_with(mode, "bar_fill_color")
-
-    def resolve_bar_border_color(self, mode: str) -> list:
-        return self._resolve_mode_value_with(mode, "bar_border_color")
-
-    def resolve_bar_border_opacity(self, mode: str) -> float:
-        return self._resolve_mode_value_with(mode, "bar_border_opacity")
-
     def resolve_spectrum_lane_transient_mix(self) -> float:
         """The Spectrum transient lane's mix: the Spectrum slice's, built or borrowed."""
         return float(getattr(self, "spectrum_lane_transient_mix"))

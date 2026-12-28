@@ -146,7 +146,6 @@ def test_bridge_is_one_latest_slot_with_exact_zero_identity_fencing() -> None:
 
     assert bridge.publish(_snapshot(revision=1, logical_timestamp=1.0)) is True
     assert bridge.publish(_snapshot(revision=2, logical_timestamp=2.0)) is True
-    assert bridge.superseded_count == 1
 
     latest = bridge.take_for_render(
         runtime_generation=0,
@@ -212,7 +211,6 @@ def test_bridge_rejects_stale_generation_and_activation_without_displacing_lates
             logical_timestamp=3.0,
         )
     ) is False
-    assert bridge.rejected_count == 4
     assert bridge.peek() is current
 
 

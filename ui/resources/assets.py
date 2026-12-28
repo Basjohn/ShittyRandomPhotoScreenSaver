@@ -1,8 +1,8 @@
-"""Canonical paths and byte access for registered immutable Qt resources."""
+"""Canonical paths for registered immutable Qt resources."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QFile, QIODevice
+from PySide6.QtCore import QFile
 
 from .registration import ensure_core_resources
 
@@ -29,22 +29,10 @@ def resource_url(name: str) -> str:
     return "qrc" + resource_path(name)
 
 
-def resource_bytes(name: str) -> bytes:
-    """Read an immutable resource without extracting it to the filesystem."""
-
-    source = QFile(resource_path(name))
-    if not source.open(QIODevice.OpenModeFlag.ReadOnly):
-        raise FileNotFoundError(f"Qt resource is unavailable: {name}")
-    try:
-        return bytes(source.readAll())
-    finally:
-        source.close()
-
-
 def resource_exists(name: str) -> bool:
     """Check a registered resource without consulting the filesystem."""
 
     return QFile.exists(resource_path(name))
 
 
-__all__ = ["resource_bytes", "resource_exists", "resource_path", "resource_url"]
+__all__ = ["resource_exists", "resource_path", "resource_url"]

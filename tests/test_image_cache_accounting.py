@@ -28,8 +28,6 @@ def test_qimage_exact_bytes_drive_the_retention_budget():
 
     cache.put("image", image)
 
-    assert cache.memory_usage() == image.sizeInBytes()
-    assert cache.tracked_memory_usage() == image.sizeInBytes()
     snapshot = cache.get_accounting_snapshot()
     assert snapshot["total_tracked_bytes"] == image.sizeInBytes()
     assert snapshot["resources"][0]["owner"] == "decode-cache"
@@ -50,7 +48,7 @@ def test_runtime_image_cache_rejects_qpixmap_entries(qt_app):
         cache.put("pixmap", pixmap)
 
     assert cache.size() == 0
-    assert cache.tracked_memory_usage() == 0
+    assert cache.get_stats()["tracked_memory_bytes"] == 0
 
 
 def test_exact_counter_follows_replacement_eviction_remove_and_clear():
@@ -60,18 +58,18 @@ def test_exact_counter_follows_replacement_eviction_remove_and_clear():
 
     cache.put("same", first)
     cache.put("same", replacement)
-    assert cache.tracked_memory_usage() == replacement.sizeInBytes()
+    assert cache.get_stats()["tracked_memory_bytes"] == replacement.sizeInBytes()
 
     other = QImage(2, 2, QImage.Format.Format_ARGB32)
     cache.put("other", other)
     assert not cache.contains("same")
-    assert cache.tracked_memory_usage() == other.sizeInBytes()
+    assert cache.get_stats()["tracked_memory_bytes"] == other.sizeInBytes()
 
     assert cache.remove("other") is True
-    assert cache.tracked_memory_usage() == 0
+    assert cache.get_stats()["tracked_memory_bytes"] == 0
     cache.put("again", first)
     cache.clear()
-    assert cache.tracked_memory_usage() == 0
+    assert cache.get_stats()["tracked_memory_bytes"] == 0
 
 
 def test_identical_put_reuses_existing_entry_without_metadata_churn():
@@ -86,7 +84,7 @@ def test_identical_put_reuses_existing_entry_without_metadata_churn():
     assert cache.get_accounting_snapshot()["resources"][0] is initial_snapshot["resources"][0]
     assert stats["replacements"] == 0
     assert stats["idempotent_puts_avoided"] == 1
-    assert cache.tracked_memory_usage() == image.sizeInBytes()
+    assert cache.get_stats()["tracked_memory_bytes"] == image.sizeInBytes()
 
 
 def test_snapshot_reads_precomputed_metadata_not_live_qt_objects():
@@ -125,8 +123,7 @@ def test_exact_byte_budget_evicts_even_below_item_limit():
 
     assert not cache.contains("first")
     assert cache.contains("second")
-    assert cache.memory_usage() == second.sizeInBytes()
-    assert cache.memory_usage() <= cache.max_memory_bytes
+    assert cache.get_stats()["tracked_memory_bytes"] == second.sizeInBytes() <= cache.max_memory_bytes
 
 
 def test_cache_stats_separate_raw_and_display_ready_churn():

@@ -101,7 +101,6 @@ class SteamCredentialInputStatus:
     """UI-safe validation result for proposed Steam credential input."""
 
     can_test: bool
-    can_save_after_test: bool
     message: str
 
 
@@ -347,31 +346,26 @@ def validate_credential_input(api_key: str | None, profile_identifier: str | Non
     if not IS_LINUX and not steam_storage_available():
         return SteamCredentialInputStatus(
             can_test=False,
-            can_save_after_test=False,
             message="Strict Steam credential storage is unavailable on this platform.",
         )
     normalized_api_key = normalize_api_key(api_key)
     if len(normalized_api_key) < 16:
         return SteamCredentialInputStatus(
             can_test=False,
-            can_save_after_test=False,
             message="Enter a Steam API key before testing.",
         )
     if not normalized_api_key.isalnum():
         return SteamCredentialInputStatus(
             can_test=False,
-            can_save_after_test=False,
             message="Steam API keys contain letters and numbers only, with no spaces.",
         )
     if not isinstance(profile_identifier, str) or not profile_identifier.strip():
         return SteamCredentialInputStatus(
             can_test=False,
-            can_save_after_test=False,
             message="Enter a Steam profile identifier before testing.",
         )
     return SteamCredentialInputStatus(
         can_test=True,
-        can_save_after_test=False,
         message="Ready to test. Credentials should be saved only after a successful test.",
     )
 

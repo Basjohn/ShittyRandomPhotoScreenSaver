@@ -216,7 +216,7 @@ def test_the_classification_and_the_ulp_bound():
 
 def test_the_cpu_bilinear_fact_matches_the_product_sampler():
     import numpy as np
-    from rendering.gl_programs.heightfield import sample_heightfield
+    from tests.test_heightfield import sample_heightfield
 
     ft = _ft()
     size = 17

@@ -1,6 +1,6 @@
 """Incremental ribbon producer for the WR-02 packet ABI; no GL, clock, timer or simulation.
 
-The stateless route (`strip_path` frames -> `pack_ribbons`) rebuilds every knot and stays the test oracle.
+The stateless route rebuilds every knot: the oracle in `tests/test_ribbon_ring.py`.
 This owner keeps the packet as a persistent float32 staging array with ring addressing, so admitting one
 knot per ribbon is O(ribbons) vectorised work and publication is one bytes copy (cached until the next
 change). All ribbons share one sampling lattice: one coordinate, one ring cursor. The consuming logical
@@ -20,9 +20,8 @@ import math
 import numpy as np
 
 from core.ribbon_continuation import CONTINUATION_WAVE
-from core.ribbon_frames import CUSP_COSINE, MAX_SUBDIVISIONS
-from core.ribbon_geometry import (MAX_COORDINATE_MAGNITUDE, MAX_PATH_SAMPLES, MAX_TWIST_MAGNITUDE,
-                                  MAX_WORLD_MAGNITUDE)
+from core.ribbon_geometry import (CUSP_COSINE, MAX_COORDINATE_MAGNITUDE, MAX_PATH_SAMPLES, MAX_SUBDIVISIONS,
+                                  MAX_TWIST_MAGNITUDE, MAX_WORLD_MAGNITUDE)
 from core.ribbon_packet import KNOT_ROWS, MAX_LOCAL_SPAN, MAX_RIBBONS, RibbonPacket
 
 HEADER_ROWS = 4  # meta, extra, colourA, colourB (vec4 each; colourB.a: the wave it goes on with past its history)
@@ -133,7 +132,7 @@ class RibbonRing:
         if not (np.isfinite(p).all() and np.isfinite(w).all() and np.isfinite(tw).all()):
             raise ValueError('Ribbon knots require finite positions, widths and twists')
         if (np.abs(p) > MAX_WORLD_MAGNITUDE).any() or (np.abs(tw) > MAX_TWIST_MAGNITUDE).any():
-            raise ValueError('Ribbon position or twist exceeds the reference range')
+            raise ValueError("Ribbon position or twist exceeds the ribbon's range")
         if (w < MIN_HALF_WIDTH).any() or (w > MAX_WORLD_MAGNITUDE).any():
             raise ValueError('Ribbon half-width must be resolvable and bounded')
         full = self._count == self.capacity

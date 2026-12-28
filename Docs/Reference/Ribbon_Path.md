@@ -1,17 +1,17 @@
 # The ribbon: its path, frames, packet and material
 
-The strip the Waveform Ribbon is drawn from: what a sample may be (`core/ribbon_geometry.py`), its frames
-(`core/ribbon_frames.py`), the packet (`core/ribbon_packet.py`), the incremental producer (`core/ribbon_ring.py`), the
-shader texts (`rendering/gl_programs/ribbon.py`), the look's values (`core/ribbon_style.py`) and the numbers of each
-draw (`rendering/quick/scene3d/ribbon_values.py`). The native core draws it for the Waveform Ribbon, its only mode.
+The strip the Waveform Ribbon is drawn from: its limits (`core/ribbon_geometry.py`), the packet
+(`core/ribbon_packet.py`), the incremental producer (`core/ribbon_ring.py`), the shader texts
+(`rendering/gl_programs/ribbon.py`), the look's values (`core/ribbon_style.py`) and the numbers of each draw
+(`rendering/quick/scene3d/ribbon_values.py`). The native core draws it for the Waveform Ribbon, its only mode.
 `tools/gl_reference/ribbon.py` (`RibbonPrimitive`) is the reference drawing the checks use; the product never runs it.
 How the mode looks is owned by [Waveform Ribbon](Waveform_Ribbon.md).
 
-## What a sample may be, and the curve through them
+## What a knot may be, and the curve through them
 
-- A `PathSample` is finite, with a positive half-width. Bounds: position and width 1e6 world units, unwrapped twist 1e6
-  radians, absolute coordinate 1e12. They are limits of the arithmetic, not of a setting. Anything else is refused by
-  name.
+- `RibbonRing.append` takes finite knots with a half-width of at least 1e-4. Bounds: position and width 1e6 world units,
+  unwrapped twist 1e6 radians, absolute coordinate 1e12. They are limits of the arithmetic, not of a setting. Anything
+  else is refused, and the ring stays as it was.
 - A coordinate is the caller's logical sample time, on its own sampling lattice: never a distance, a share of the point
   count or the renderer's clock. Coordinates rise strictly; positions may repeat or turn back.
 - The curve is centripetal Catmull-Rom (intervals by the root of the chord). Repeated points give a constant piece,
@@ -21,45 +21,19 @@ How the mode looks is owned by [Waveform Ribbon](Waveform_Ribbon.md).
   consumer keeps guard knots before it claims a still edge.
 - 64-bit coordinates are never cast to 32 bit as they are: large absolute phases would be lost.
 
-## Width frames, stations and continuation
+## Width frames
 
-`width_frame` consumes an explicit finite tangent; the caller owns derivative evaluation/sampling. Minimal-rotation
-transport carries `base_side`, never the already-twisted `side`. Authored unwrapped twist applies once at each
-station. Tangent, twisted width and their cross-product form a right-handed orthonormal centre-line frame.
-`strip_station` emits left/right points at centre +/- half-width, with UVs `(absolute_coordinate, 0/1)`.
-Frame normals describe the centre line only; the displaced/twisted surface derives its normals from its
-actual expanded geometry. Two-sided shading orients those normals by face direction rather than
-changing world geometry, forcing positive normals, or disabling required occlusion.
-
-No hidden frame cache exists. Batch continuation passes its last valid `WidthFrame` as `initial_frame`;
-eviction retains the anchor preceding the first evaluated station. The caller keeps an anchor to its own
-path and sampling lattice. Reseeding a new oldest point can change global roll and is not equivalent.
-`strip_path` validates bounded sample/tangent pairs, preserves explicit gaps and returns immutable records.
-It accepts at most `(256-1)*8+1 = 2041` stations, from the caps on samples and subdivisions.
-
-Zero-length tangents yield None: no visible station and no triangle bridge across the gap. A first oriented frame
-requires a non-parallel authored seed, projected onto the tangent-normal plane; it does not silently invent a world
-axis. Camera-facing mode can use its well-defined camera side if that seed is parallel. Tangent cosine <= -1+1e-6 raises
-`FrameDiscontinuity`: split the strip with an explicit new seed, or admit better-resolved tangents. This refuses the
-arbitrary roll at a true/near reversal rather than quietly flipping UVs. Input errors never mutate an immutable caller
-anchor.
-
-**Camera-facing width** exists in this CPU reference only; the shader has none. It uses the actual eye-to-position
-sight (Perspective is the only projection). At a camera pole, cross(tangent,sight) has no unique width. The declared
-pole treatment hemisphere-aligns that camera side to the transported base and smoothstep-blends from transported width
-to camera width over sine(angle) 0..0.05; `camera_parallel` reports this band and a harness must show it. When the
-candidate camera width is nearly perpendicular to the transported anchor (absolute dot below 0.1), hemisphere choice is
-roll-ambiguous and raises `FrameDiscontinuity` before blending. It cannot silently choose one of two almost-opposite
-rolls from a tiny azimuth change. The caller must provide a consistent anchor or split the strip, not suppress the
-error. A positive width whose two edges collapse at current coordinate precision also raises; rebase geometry rather
-than inventing a minimum width. It is a defined geometric singularity treatment, not an error-recovery path. It cannot
-make an end-on sheet broad without altering geometry; no width inflation is applied. Twist still applies after this
-operation.
+Each knot carries its tangent and its untwisted side. The side goes from one knot to the next by the least rotation
+between their tangents, never the already twisted one; the authored twist is applied once, in the shader. A knot after
+a start, a clear or a reversal (tangent cosine at or below -1 + 1e-6) has no frame until the next chord seeds one, so a
+strip never bridges a break or flips its roll. The normals of the drawn surface come from its own expanded geometry;
+two-sided shading turns them by the face's direction.
 
 ## The packet and what the vertex stage makes of it
 
-`core/ribbon_packet.py` owns immutable std430 packet admission; the shader expands centripetal centre-line knots into
-independent oriented triangles. Neither owns a camera, target, depth, blend, clock, simulation or material.
+`core/ribbon_packet.py` says how the std430 packet is laid out, `RibbonRing` admits the knots and publishes it whole;
+the shader expands centripetal centre-line knots into independent oriented triangles. None of them owns a camera,
+target, depth, blend, clock, simulation or material.
 
 - At most 8 admitted paths, 256 knots/path and 1–8 subdivisions/interval. Bounds apply before anything is uploaded.
   Empty/non-drawable input allocates/uploads/draws nothing.
@@ -85,16 +59,16 @@ independent oriented triangles. Neither owns a camera, target, depth, blend, clo
     of the packet and the clock. `halo` adds a soft glow around each filament and `glow` scales its bloom share.
   - Material `glow` scales the light pass's emission (its bloom share) without changing its colour output;
     `hot` whitens the brightest hashed strands' cores. 1 and 0 leave the look unchanged.
-- Positions upload relative to the first active knot's float64 packet origin. The owner composes the supplied
-  world MVP with that translation in float64 before float32 uniform upload; logical positions/eye remain fixed.
-  Packets enforce a 1024-unit local spatial domain and float32 quantization checks. The spline derivative uses
-  segment-local differences, so exact large-coordinate input cannot erase a tangent. Shader position varyings are
-  packet-local; lights, probes and eye inputs use that same coordinate frame and never mix local and absolute spaces.
-- Absolute CPU coordinates remain unchanged. Local float32 coordinates rebase to the oldest knot with a span ceiling
-  of `MAX_LOCAL_SPAN` (128 s: the Waveform's idle history spans up to 85 s) and strictly preserved ordering. Periodic
-  phase = CPU-reduced origin phase + local/period; at most 4096 periods/window. Twist similarly rebases to a reduced
-  origin angle with at most 32 local turns. Nonfinite, collapsed-width or unrepresentable float32 positions/widths fail
-  before upload. These limits are explicit admission, not silent Settings clamps.
+- Positions upload relative to the packet's float64 origin: the middle of the ribbons' knots at the ring's last rebase.
+  The owner composes the supplied world MVP with that translation in float64; logical positions/eye remain fixed. The
+  ring rebases when a new knot lies over 64 units, 16 s or 8 turns from its origins, and refuses one that would leave a
+  retained knot over 128 units (`MAX_POSITION_SPREAD`) away. The spline derivative uses segment-local differences, so
+  large coordinates cannot erase a tangent. Positions, lights, probes and eye share the packet-local frame.
+- Absolute CPU coordinates remain unchanged. Local float32 coordinates count from the last rebase's knot, so older ones
+  are negative. The retained span ends at `MAX_LOCAL_SPAN` (128 s: the Waveform's idle history spans up to 85 s), and a
+  step is at least 1e-4 s, so the order holds. Periodic phase = CPU-reduced origin phase + local/period; at most 4096
+  periods/window. Twist counts from a reduced origin angle, a retained knot at most 32 turns from it. These limits are
+  explicit admission, not silent Settings clamps.
 - Vertex-stage expansion emits two independent triangles per subdivision. Both endpoint stations must be valid
   before any of their six vertices emit. Invalid/gap intervals cannot leave one vertex at an offscreen sentinel
   and stretch a surviving triangle across the viewport. Invalid outer support knots are replaced by endpoint
@@ -107,11 +81,10 @@ The reference drawing saves and restores program, VAO and SSBO binding 0/range, 
 caller's framebuffer, viewport, scissor, depth, blend and texture state alone, and refuses a foreign context before it
 touches a resource.
 
-### The CPU route is an oracle
+### The oracle
 
-`strip_path` frames packed by `pack_ribbons` rebuild every knot. That is the correctness oracle for the shader and the
-ring, never a path for each frame: at the cap one rebuild takes about 90 ms, where the ring admits a knot in some 0.2
-ms.
+`tests/test_ribbon_ring.py` rebuilds every knot's frame and the whole packet (`strip_frames`, `pack_ribbons`): the ring
+and the shader are held to it. The product has no such route.
 
 ### Incremental producer
 

@@ -74,10 +74,6 @@ class ServiceLease:
         self._revoked = False
 
     @property
-    def is_live(self) -> bool:
-        return self._registry._resolve(self) is not None
-
-    @property
     def service(self) -> object | None:
         return self._registry._resolve(self)
 

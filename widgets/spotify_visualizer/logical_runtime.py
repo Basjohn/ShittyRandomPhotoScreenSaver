@@ -308,24 +308,6 @@ class LatestStateMailbox:
                 self._last_taken = publication
             return publication
 
-    def take_for_generation(self, generation: int) -> Optional[LogicalPublication]:
-        """Take the freshest publication only if it belongs to `generation`.
-
-        A retired generation's frame must never reach a replacement runtime.
-        """
-
-        with self._lock:
-            publication = self._publication
-            if publication is None:
-                return None
-            self._consumed = publication.revision       # taken or dropped, it is never projected later
-            if int(publication.generation) != int(generation):
-                self._publication = None
-                return None
-            self._publication = None
-            self._last_taken = publication
-            return publication
-
     @property
     def last_taken(self) -> Optional[LogicalPublication]:
         """The newest publication a take handed out, or None: the owner holds it while a parked session is renewed

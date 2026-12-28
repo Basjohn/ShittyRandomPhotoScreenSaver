@@ -16,11 +16,38 @@ import numpy as np
 import pytest
 
 from rendering.gl_programs import scene3d as lib
+from tests._scene3d_maths import scene3d_random
 from tools.gl_reference.gl_resources import delete_program
 from rendering.gl_programs.scene3d import (
-    SCENE3D_CAMERA, SCENE3D_FAR, SCENE3D_KEY_LIGHT, SCENE3D_NEAR, Vec3, _apply, _cross, _dot, _mix,
-    _normalize, _smoothstep,
+    SCENE3D_CAMERA, SCENE3D_FAR, SCENE3D_KEY_LIGHT, SCENE3D_NEAR, Vec3,
 )
+
+
+def _dot(a: Vec3, b: Vec3) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _cross(a: Vec3, b: Vec3) -> Vec3:
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _normalize(a: Vec3) -> Vec3:
+    length = math.sqrt(_dot(a, a))
+    return (a[0] / length, a[1] / length, a[2] / length)
+
+
+def _smoothstep(edge0: float, edge1: float, value: float) -> float:
+    t = max(0.0, min(1.0, (value - edge0) / (edge1 - edge0)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _mix(a: Vec3, b: Vec3, t: float) -> Vec3:
+    return tuple(x + (y - x) * t for x, y in zip(a, b))
+
+
+def _apply(matrix: tuple[float, ...], vector: tuple[float, float, float, float]) -> list[float]:
+    # Column-major 4x4, as Qt/OpenGL uniforms.
+    return [sum(matrix[column * 4 + row] * vector[column] for column in range(4)) for row in range(4)]
 
 
 def scene3d_reflection_uv(ray: Vec3) -> tuple[float, float]:
@@ -407,7 +434,7 @@ def _check(gpu: np.ndarray, cpu: list, *, tolerance: float = 2e-4) -> None:
 
 
 def _unit(rng: random.Random) -> tuple[float, float, float]:
-    return lib._normalize((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)))
+    return _normalize((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)))
 
 
 def test_impulse_and_departure_match(probe):
@@ -513,7 +540,7 @@ def test_rotation_hash_and_colour_functions_match(probe):
     keys = [(rng.randrange(0, 1 << 20), rng.randrange(0, 64), rng.randrange(1, 65536)) for _ in range(256)]
     gpu = probe.run("vec4 a = arg(0); FragColor = vec4(sceneRandom(uint(a.x), uint(a.y), uint(a.z)));",
                     [[k] for k in keys])
-    _check(gpu, [lib.scene3d_random(*k) for k in keys], tolerance=1e-6)
+    _check(gpu, [scene3d_random(*k) for k in keys], tolerance=1e-6)
 
     embers = [rng.uniform(-0.2, 1.2) for _ in range(64)]
     gpu = probe.run("FragColor = vec4(sceneEmber(arg(0).x), 0.0);", [[(t,)] for t in embers])
@@ -614,7 +641,7 @@ def test_a_drifted_mirror_is_caught(probe):
 
 
 def test_the_hash_is_uniform():
-    values = [lib.scene3d_random(key, 7, 713) for key in range(20000)]
+    values = [scene3d_random(key, 7, 713) for key in range(20000)]
     counts, _edges = np.histogram(values, bins=20, range=(0.0, 1.0))
     assert counts.min() > 850 and counts.max() < 1150
     assert abs(float(np.mean(values)) - 0.5) < 0.01
@@ -661,7 +688,7 @@ def _facing(rng: random.Random, normal) -> tuple[float, float, float]:
     """A random unit vector on the normal's side."""
     while True:
         value = _unit(rng)
-        if lib._dot(value, normal) > 0.05:
+        if _dot(value, normal) > 0.05:
             return value
 
 
@@ -729,13 +756,13 @@ def test_lights_match_and_end_where_they_should(probe):
 
 
 def test_materials_behave_physically():
-    n, v = (0.0, 0.0, 1.0), lib._normalize((0.3, 0.0, 1.0))
-    l = lib._normalize((-0.3, 0.0, 1.0))                                                 # the mirror direction
+    n, v = (0.0, 0.0, 1.0), _normalize((0.3, 0.0, 1.0))
+    l = _normalize((-0.3, 0.0, 1.0))                                                 # the mirror direction
     rough = scene3d_brdf_light(Scene3DMaterial((0.5,) * 3, 0.8, 0.0), n, v, l, (1.0,) * 3)
     glossy = scene3d_brdf_light(Scene3DMaterial((0.5,) * 3, 0.2, 0.0), n, v, l, (1.0,) * 3)
     assert glossy[0] > rough[0]                                                          # a sharper highlight peak
     metal = Scene3DMaterial((0.9, 0.5, 0.2), 0.5, 1.0)
-    away = scene3d_brdf_light(metal, n, v, lib._normalize((0.9, 0.0, 0.2)), (1.0,) * 3)
+    away = scene3d_brdf_light(metal, n, v, _normalize((0.9, 0.0, 0.2)), (1.0,) * 3)
     assert away[0] > away[2]                                                             # a metal's tint is its colour
     assert scene3d_brdf_light(metal, n, v, (0.0, 0.0, -1.0), (1.0,) * 3) == (0.0, 0.0, 0.0)  # lit from behind
     # A white, rough dielectric lit head-on reflects most of what arrives and never more.

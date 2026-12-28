@@ -1,4 +1,4 @@
-"""Depth cards: a shared, import-safe primitive (GLSL plus CPU mirrors, no GL) for pictures split
+"""Depth cards: a shared, import-safe primitive (GLSL text, no GL) for pictures split
 into a few large flat cards that move in depth (Depth Card Cascade first; any layered-plate or
 parallax effect can reuse it rather than building its own geometry).
 
@@ -6,9 +6,9 @@ parallax effect can reuse it rather than building its own geometry).
   centred, y up) into ``count`` rectangles that tile it exactly: the largest card is cut across its
   longer side, 35-65% along, until there are enough. Stable for a seed, so a run's cards never
   reshuffle between frames;
-* ``CARD_GLSL`` / ``card_pose``: a card point given its offset from the card's centre, turned
+* ``CARD_GLSL``: a card point given its offset from the card's centre, turned
   rigidly about an in-plane axis through that centre, lifted toward the viewer and slid;
-* ``cardShadow`` / ``card_shadow``: where a lifted point's shadow falls on the picture plane under a
+* ``cardShadow``: where a lifted point's shadow falls on the picture plane under a
   directional light (``light`` pointing toward the light, ``z > 0``).
 
 Cards are opaque and drawn with depth, so they need no sort; their shadows go on the picture
@@ -17,7 +17,6 @@ beneath them first.
 
 from __future__ import annotations
 
-import math
 import random
 
 Rect = tuple[float, float, float, float]          # x0, y0, x1, y1
@@ -54,18 +53,3 @@ vec2 cardShadow(vec3 world, vec3 light) {
     return world.xy - light.xy / light.z * world.z;
 }
 """
-
-
-def card_pose(offset, centre, axis, turn: float, lift: float, slide) -> tuple[float, float, float]:
-    """CPU mirror of ``cardPose`` (Rodrigues' rotation)."""
-    v, k = (offset[0], offset[1], 0.0), (axis[0], axis[1], 0.0)
-    c, s = math.cos(turn), math.sin(turn)
-    cross = (k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0])
-    dot = sum(a * b for a, b in zip(k, v))
-    turned = tuple(v[i] * c + cross[i] * s + k[i] * dot * (1.0 - c) for i in range(3))
-    return centre[0] + slide[0] + turned[0], centre[1] + slide[1] + turned[1], lift + turned[2]
-
-
-def card_shadow(world, light) -> tuple[float, float]:
-    """CPU mirror of ``cardShadow``."""
-    return world[0] - light[0] / light[2] * world[2], world[1] - light[1] / light[2] * world[2]

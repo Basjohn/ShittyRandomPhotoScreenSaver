@@ -120,7 +120,7 @@ def test_custom_rotation_swaps_only_effective_logical_extent_and_survives_mode_i
     controller = _controller()
     controller.set_custom_viewport_override((630.0, 280.0), 1)
 
-    assert controller.presentation_physical_viewport_extent == (630.0, 280.0)
+    assert controller.presentation_layout_metrics[0] == (630.0, 280.0)
     assert controller.presentation_viewport_extent == (280.0, 630.0)
     assert controller.presentation_content_rotation_quarters == 1
 

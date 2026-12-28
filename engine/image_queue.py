@@ -743,16 +743,6 @@ class ImageQueue:
         with self._lock:
             return list(self._images)
     
-    def is_empty(self) -> bool:
-        """
-        Check if queue is empty.
-        
-        Returns:
-            True if no images available
-        """
-        available = self._images if self._eligible_images is None else self._eligible_images
-        return len(available) == 0
-    
     def get_history(self, count: int = 10) -> List[str]:
         """
         Get recent image history.

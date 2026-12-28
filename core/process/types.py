@@ -1,7 +1,7 @@
 """
 Type definitions for process isolation module.
 
-Defines worker types, message schemas, shared memory headers,
+Defines worker types, message schemas
 and health status structures for multiprocessing communication.
 """
 from __future__ import annotations
@@ -190,104 +190,6 @@ class WorkerResponse:
             shm_handle=data.get("shm_handle"),
             processing_time_ms=data.get("processing_time_ms", 0.0),
         )
-
-
-@dataclass
-class SharedMemoryHeader:
-    """
-    Base header for shared memory buffers.
-    
-    Includes ownership tracking and generation counters
-    for freshness detection.
-    """
-    handle: str                    # Shared memory name
-    size_bytes: int                # Total buffer size
-    producer_pid: int              # PID of producing process
-    generation: int                # Monotonic counter for freshness
-    timestamp: float = field(default_factory=time.time)
-    valid: bool = True             # False if buffer should be discarded
-    
-    def to_bytes(self) -> bytes:
-        """Serialize header to bytes for shared memory prefix."""
-        import struct
-        # Format: handle (64 bytes), size (8), pid (4), gen (4), ts (8), valid (1)
-        handle_bytes = self.handle.encode('utf-8')[:64].ljust(64, b'\x00')
-        return struct.pack(
-            '64sQIIdB',
-            handle_bytes,
-            self.size_bytes,
-            self.producer_pid,
-            self.generation,
-            self.timestamp,
-            1 if self.valid else 0,
-        )
-    
-    @classmethod
-    def from_bytes(cls, data: bytes) -> "SharedMemoryHeader":
-        """Deserialize header from bytes."""
-        import struct
-        handle_bytes, size, pid, gen, ts, valid = struct.unpack('64sQIIdB', data[:89])
-        return cls(
-            handle=handle_bytes.rstrip(b'\x00').decode('utf-8'),
-            size_bytes=size,
-            producer_pid=pid,
-            generation=gen,
-            timestamp=ts,
-            valid=valid == 1,
-        )
-    
-    HEADER_SIZE = 89  # Size in bytes
-
-
-@dataclass
-class RGBAHeader(SharedMemoryHeader):
-    """
-    Header for RGBA image data in shared memory.
-    
-    Extends base header with image-specific metadata.
-    """
-    width: int = 0
-    height: int = 0
-    stride: int = 0
-    format: str = "RGBA8"  # RGBA8, RGB8, etc.
-    
-    def to_bytes(self) -> bytes:
-        """Serialize RGBA header to bytes."""
-        import struct
-        base = super().to_bytes()
-        format_bytes = self.format.encode('utf-8')[:16].ljust(16, b'\x00')
-        return base + struct.pack(
-            'III16s',
-            self.width,
-            self.height,
-            self.stride,
-            format_bytes,
-        )
-    
-    @classmethod
-    def from_bytes(cls, data: bytes) -> "RGBAHeader":
-        """Deserialize RGBA header from bytes."""
-        import struct
-        base = SharedMemoryHeader.from_bytes(data)
-        offset = SharedMemoryHeader.HEADER_SIZE
-        width, height, stride, format_bytes = struct.unpack(
-            'III16s', data[offset:offset + 28]
-        )
-        return cls(
-            handle=base.handle,
-            size_bytes=base.size_bytes,
-            producer_pid=base.producer_pid,
-            generation=base.generation,
-            timestamp=base.timestamp,
-            valid=base.valid,
-            width=width,
-            height=height,
-            stride=stride,
-            format=format_bytes.rstrip(b'\x00').decode('utf-8'),
-        )
-    
-    HEADER_SIZE = SharedMemoryHeader.HEADER_SIZE + 28
-
 
 
 @dataclass

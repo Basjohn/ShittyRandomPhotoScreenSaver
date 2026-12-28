@@ -313,9 +313,9 @@ def viewport_tangents(fov_y_degrees: float, aspect: float, aperture_scale: float
                       fov_range: tuple[float, float] = FOV_RANGE) -> tuple[float, float]:
     """Centred aperture through the authored lens; aspect always matches the real target.
 
-    The one lens every framed consumer projects with (renderers, Studio, edit envelopes, the Expanded Visualizer,
-    ``project_point``). The horizontal view is capped at ``FRAMED_MAX_HORIZONTAL_FOV_DEG``: past it the vertical
-    tangent is solved from the capped horizontal one, so the target's pixel aspect still holds exactly."""
+    The one lens every framed consumer projects with (renderers, Studio, edit envelopes, the Expanded Visualizer).
+    The horizontal view is capped at ``FRAMED_MAX_HORIZONTAL_FOV_DEG``: past it the vertical tangent is solved from the
+    capped horizontal one, so the target's pixel aspect still holds exactly."""
     if not math.isfinite(aspect) or aspect <= 0 or not math.isfinite(aperture_scale) or aperture_scale <= 0:
         raise ValueError('Framed aperture dimensions must be finite and positive')
     tan_y = tan_half_fov(fov_y_degrees, fov_range) * aperture_scale
@@ -340,18 +340,3 @@ def perspective_matrix(tan: tuple[float, float], near: float, far: float):
     """Projection from the very same aperture used by ray, optical and landmark consumers."""
     return (1. / tan[0], 0., 0., 0., 0., 1. / tan[1], 0., 0., 0., 0.,
             (far + near) / (near - far), -1., 0., 0., 2. * far * near / (near - far), 0.)
-
-
-def project_point(spec: FramedCameraSpec, point, eye, turn: float, tilt: float, aspect: float,
-                  fov_y_degrees: float, *, axes=None, aperture_scale: float = 1.) -> tuple[float, float, float] | None:
-    """Normalized device x, y (y up) and view depth of a world point; None behind the eye."""
-    axes = camera_axes(spec, turn, tilt,eye=eye) if axes is None else axes
-    right, up, back = axes[:3], axes[3:6], axes[6:9]
-    rel = tuple(p - e for p, e in zip(point, eye))
-    depth = -sum(a * b for a, b in zip(rel, back))
-    if depth <= 1e-6:
-        return None
-    tan_x, tan_y = viewport_tangents(fov_y_degrees, aspect, aperture_scale, spec.fov_range)
-    x = sum(a * b for a, b in zip(rel, right)) / (depth * tan_x)
-    y = sum(a * b for a, b in zip(rel, up)) / (depth * tan_y)
-    return x, y, depth

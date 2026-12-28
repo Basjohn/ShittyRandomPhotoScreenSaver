@@ -373,12 +373,11 @@ LIFECYCLE = (f"[STUDIO] open mode={LOGGED_MODE}", f"[STUDIO] presented mode={LOG
 
 def test_the_studio_sidecar_and_the_main_log_receive_the_whole_lifecycle(qt_app, logging_into, mode_dialog,
                                                                          no_gl_checks):
-    from core.logging.logger import flush_logging, is_studio_logging_enabled, resolve_logging_bootstrap_profile
+    from core.logging.logger import flush_logging, resolve_logging_bootstrap_profile
     assert resolve_logging_bootstrap_profile(("--studio",)).studio_trace is True
     assert resolve_logging_bootstrap_profile(()).studio_trace is False
     assert resolve_logging_bootstrap_profile((), diagnostic_build=True).studio_trace is True
     folder = logging_into(True)
-    assert is_studio_logging_enabled()
     _session_through_close(mode_dialog)
     assert flush_logging(5.0)
     sidecar = (folder / "screensaver_studio.log").read_text(encoding="utf-8")

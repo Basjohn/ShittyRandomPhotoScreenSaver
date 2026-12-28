@@ -6,7 +6,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from rendering.gl_programs.scene3d import SCENE3D_GLSL, scene3d_random
+from rendering.gl_programs.scene3d import SCENE3D_GLSL
+from tests._scene3d_maths import scene3d_random
 from rendering.quick.scene3d.population import (_COMMAND, _COUNTS, _DISPATCH_BLOCK, _IDS, _OFFSETS, _STATES,
                                                 POPULATION_GROUP, POPULATION_SCAN_SOURCE, population_count_source,
                                                 population_scatter_source)

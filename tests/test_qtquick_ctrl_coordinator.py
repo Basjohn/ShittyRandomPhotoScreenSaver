@@ -22,8 +22,6 @@ def test_global_held_is_or_across_displays() -> None:
 
     publish_a(True)
     assert coord.is_held() is True  # A holds -> globally held
-    assert coord.is_display_held(0) is True
-    assert coord.is_display_held(1) is False
 
     publish_b(True)
     assert coord.is_held() is True

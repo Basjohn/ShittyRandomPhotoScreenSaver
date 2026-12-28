@@ -9,9 +9,24 @@ import random
 
 import pytest
 
-from rendering.gl_programs.depth_cards import CARD_GLSL, card_partition, card_pose, card_shadow
+from rendering.gl_programs.depth_cards import CARD_GLSL, card_partition
 
 ASPECT = 16 / 9
+
+
+def card_pose(offset, centre, axis, turn: float, lift: float, slide) -> tuple[float, float, float]:
+    """CPU mirror of ``cardPose`` (Rodrigues' rotation)."""
+    v, k = (offset[0], offset[1], 0.0), (axis[0], axis[1], 0.0)
+    c, s = math.cos(turn), math.sin(turn)
+    cross = (k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0])
+    dot = sum(a * b for a, b in zip(k, v))
+    turned = tuple(v[i] * c + cross[i] * s + k[i] * dot * (1.0 - c) for i in range(3))
+    return centre[0] + slide[0] + turned[0], centre[1] + slide[1] + turned[1], lift + turned[2]
+
+
+def card_shadow(world, light) -> tuple[float, float]:
+    """CPU mirror of ``cardShadow``."""
+    return world[0] - light[0] / light[2] * world[2], world[1] - light[1] / light[2] * world[2]
 
 
 @pytest.mark.parametrize("count", (1, 4, 8, 14))

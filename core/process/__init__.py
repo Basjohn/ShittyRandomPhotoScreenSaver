@@ -16,8 +16,6 @@ from .types import (
     MessageType,
     WorkerMessage,
     WorkerResponse,
-    SharedMemoryHeader,
-    RGBAHeader,
     HealthStatus,
 )
 
@@ -27,8 +25,6 @@ __all__ = [
     "MessageType",
     "WorkerMessage",
     "WorkerResponse",
-    "SharedMemoryHeader",
-    "RGBAHeader",
     "HealthStatus",
     "ProcessSupervisor",
 ]

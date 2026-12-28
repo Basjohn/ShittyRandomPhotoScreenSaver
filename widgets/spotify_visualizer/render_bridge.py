@@ -51,8 +51,6 @@ class VisualizerSnapshotBridge:
         self._snapshot: VisualizerRenderSnapshot | None = None
         self._protected_edges: dict[str, VisualizerProtectedEdge] = {}
         self._last_revision = 0
-        self._superseded_count = 0
-        self._rejected_count = 0
         self._presentation_mismatch_count = 0
         # Owner-installed admission run at the synchronization consume, before
         # the slot is taken (see ``admit_at_sync``). Never a queue or a clock.
@@ -79,16 +77,6 @@ class VisualizerSnapshotBridge:
         """The newest logical revision admitted for the current identity (0 until one is, or while closed)."""
         with self._lock:
             return self._last_revision
-
-    @property
-    def superseded_count(self) -> int:
-        with self._lock:
-            return self._superseded_count
-
-    @property
-    def rejected_count(self) -> int:
-        with self._lock:
-            return self._rejected_count
 
     @property
     def presentation_mismatch_count(self) -> int:
@@ -177,7 +165,6 @@ class VisualizerSnapshotBridge:
                 or snapshot_identity != self._identity
                 or snapshot.logical_revision <= self._last_revision
             ):
-                self._rejected_count += 1
                 return False
             merged_edges = self._merge_protected_edges(
                 snapshot.logical.protected_edges
@@ -185,8 +172,6 @@ class VisualizerSnapshotBridge:
             if merged_edges != snapshot.logical.protected_edges:
                 logical = replace(snapshot.logical, protected_edges=merged_edges)
                 snapshot = replace(snapshot, logical=logical)
-            if self._snapshot is not None:
-                self._superseded_count += 1
             self._snapshot = snapshot
             self._last_revision = snapshot.logical_revision
             return True

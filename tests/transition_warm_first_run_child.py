@@ -139,10 +139,13 @@ def main() -> None:
     run = TransitionRun.start(run_id=1, request=request, start_ns=1_000_000_000)
     units: list[dict] = []
     if warm == "import":                                   # the control: the warm-up before the split (the import alone)
-        from rendering.quick.transitions.implementation_registry import preload_quick_transition_implementation
+        from importlib import import_module
+
+        from rendering.quick.transitions.implementation_registry import iter_quick_transition_implementations
 
         before, started = set(sys.modules), time.perf_counter()
-        preload_quick_transition_implementation(transition_id)
+        import_module(next(entry.module_name for entry in iter_quick_transition_implementations()
+                           if entry.transition_id == transition_id))
         units.append({"builds": _BUILDS["count"], "imported": len(set(sys.modules) - before),
                       "ms": (time.perf_counter() - started) * 1000.0})
     elif warm == "product":

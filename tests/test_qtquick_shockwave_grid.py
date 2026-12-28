@@ -15,13 +15,15 @@ import pytest
 
 from rendering.gl_programs.shockwave_grid_program import (
     SHOCKWAVE_CAPACITY,
+    SHOCKWAVE_DECAY,
     SHOCKWAVE_DEPTH,
+    SHOCKWAVE_ECHO_SPEED,
     SHOCKWAVE_EVENT_MEMORY,
     SHOCKWAVE_EVENT_RING,
     SHOCKWAVE_LIFETIME,
     SHOCKWAVE_MIN_GAP,
+    SHOCKWAVE_WIDTH,
     shockwave_event_records,
-    shockwave_height,
     shockwave_origin,
     shockwave_strength,
 )
@@ -50,6 +52,30 @@ class _Onsets:
 
     def after(self, serial):
         return tuple(onset for onset in self.published if onset.serial > serial)
+
+
+def _smoothstep(edge0: float, edge1: float, value: float) -> float:
+    t = max(0.0, min(1.0, (value - edge0) / (edge1 - edge0)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def shockwave_height(x: float, z: float, events, amplitude: float, speed: float) -> tuple[float, float]:
+    """CPU mirror of ``shockwaveHeight``: (surface height, crest light) at grid point (x, z)
+    from ``events`` [(age, ox, oz, strength), ...] (``ox`` already in world units)."""
+    height = crest = 0.0
+    for age, ox, oz, strength in events:
+        fade = math.exp(-age / SHOCKWAVE_DECAY) * _smoothstep(0.0, 0.06, age)
+        over = max(0.0, strength - 1.0)                    # a big hit's share above a full wave
+        lift = min(strength, 1.0) + 0.5 * over             # taller, but more slowly
+        width = SHOCKWAVE_WIDTH * (1.0 + 0.6 * over)       # and wider
+        distance = math.hypot(x - ox, z - oz)
+        d = distance - speed * age
+        bump = math.exp(-(d / width) ** 2)
+        trough = math.exp(-((d + 1.8 * width) / width) ** 2)
+        echo = math.exp(-((distance - SHOCKWAVE_ECHO_SPEED * speed * age) / width) ** 2)
+        height += amplitude * fade * (lift * (bump - 0.35 * trough) + 0.6 * over * echo)
+        crest += fade * (strength * bump + 0.6 * over * echo)
+    return height, crest
 
 
 def _record(runtime, bus, now, playing=True):

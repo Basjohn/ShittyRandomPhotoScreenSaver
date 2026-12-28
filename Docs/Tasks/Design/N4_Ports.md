@@ -33,9 +33,9 @@ All of it is harness work on Vulkan, with the [shared proof](README.md#shared-pr
 Harness names stand under `native/core/python/`.
 
 - [ ] **Ribbons.** `waveform_check.py` holds only the `item` round. Give it the ribbon history at its wrap, one through
-  several ribbons, repeated knots, steep turns, reversed travel and the camera-facing width; compare centre, edges and
+  several ribbons, repeated knots, steep turns and reversed travel; compare centre, edges and
   reflected positions, and look at the near end's joins in motion. Control: one continuous index shifted. The way there:
-  `core/ribbon_packet.py`, `core/ribbon_frames.py`, `rendering/quick/scene3d/waveform_plan.py::frame_geometry`,
+  `core/ribbon_packet.py`, `rendering/quick/scene3d/waveform_plan.py::frame_geometry`,
   `rendering/quick/visualizer/native_route.py::waveform_program`.
 - [ ] **Compacted populations.** The command's count and the members' order against a CPU reference at no member, a few,
   all, and a number that is no multiple of the workgroup (`compute_pass_check.py`;
