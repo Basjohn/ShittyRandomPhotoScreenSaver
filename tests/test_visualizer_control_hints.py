@@ -257,7 +257,7 @@ def test_new_display_bind_seeds_hint_capability_with_existing_owner(mode, retire
     unit.runtime.scene_controller.set_visualizer_control_hints_available = lambda value: projected.update(hint=value)
 
     connect_display(bare_display_manager(
-        _quick_visualizer_owner=None if mode is None else visualizer_owner_double(
+        visualizer=None if mode is None else visualizer_owner_double(
             VisualizerRuntimeController(runtime_generation=0, initial_mode=mode, engine_factory=lambda _n: None),
             retired=retired)), unit, 0)
     assert projected == {"hint":expected, "transform":expected}

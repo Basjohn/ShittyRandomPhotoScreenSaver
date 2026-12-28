@@ -62,8 +62,9 @@ class VisualizerEditFrame:
 
     def refresh(self, logical: Any = None, presentation: Any = None) -> None:
         manager = self._manager_ref()
-        owner, unit = (None, None) if manager is None else (manager._quick_visualizer_owner,
-                                                            manager._quick_visualizer_unit)
+        if manager is None:
+            return
+        owner, unit = manager.visualizer_admission.visualizer, manager.visualizer_admission.display
         if owner is None or owner.is_retired or unit is None or unit.is_retired:
             return
         is_handed = logical is not None

@@ -51,7 +51,7 @@ class _SectionSettings:
 
 
 def _make_manager(section: dict, owner: _Owner) -> DisplayManager:
-    return bare_display_manager(_quick_visualizer_owner=owner, settings_manager=_SectionSettings(section))
+    return bare_display_manager(visualizer=owner, settings_manager=_SectionSettings(section))
 
 
 def test_request_rejects_disabled_mode_without_activation():

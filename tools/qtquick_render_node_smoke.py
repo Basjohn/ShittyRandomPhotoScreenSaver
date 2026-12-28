@@ -8,11 +8,13 @@ hosts after each generation's runtime roots are destroyed. The deleted Python no
 samples, midpoint colours) is gone with it; the transitions' pixels are judged on the core's own hidden host
 (``tools/native_transition_capture.py``). Opens real windows: operator-run (Transitions.md), never an agent probe.
 
-Screens: never the primary display (Display 0, the operator's). The windows go on ``--screens`` (Qt screen indices,
+Screens: not the primary display (Display 0, the operator's). The windows go on ``--screens`` (Qt screen indices,
 the primary refused), by default every non-primary screen in Qt's order; each window is invisible and click-through
-(``keep_off_screen``). With fewer such screens than ``--windows`` the smoke runs the ones there are (reported as
-``concurrent_windows``) and none at all is an error; ``--topology-recreate`` needs two of them (its plan, the first
-and second selected screens: both, the second alone, both again)."""
+(``keep_off_screen``). With ``--primary-if-needed`` the primary fills in, last, where there are fewer others than
+``--windows`` (the operator, 28 Dec: invisible windows may use it whenever Display 1 is not there). With fewer such
+screens than ``--windows`` the smoke runs the ones there are (reported as ``concurrent_windows``) and none at all is
+an error; ``--topology-recreate`` needs two of them (its plan, the first and second selected screens: both, the second
+alone, both again)."""
 
 from __future__ import annotations
 
@@ -193,20 +195,22 @@ def _same_screen(screen: Any, primary: Any) -> bool:
 
 
 def selectable_screen_indices(screens: list[QScreen], primary: QScreen | None,
-                              requested: list[int] | None = None) -> tuple[list[int], str | None]:
+                              requested: list[int] | None = None, *, fill_up_to: int = 0) -> tuple[list[int], str | None]:
     """The Qt screen indices the smoke may open windows on, and the refusal if any: ``requested`` (or every
-    non-primary screen in Qt's order), never the primary display (Display 0, the operator's). Fails closed: with no
-    primary, or none of ``screens`` the primary (a stale or rewrapped QScreen), nothing is selectable, since every
-    screen might be the primary."""
+    non-primary screen in Qt's order), and the primary display (Display 0, the operator's) only where the others are
+    fewer than ``fill_up_to``, after them. Fails closed: with no primary, or none of ``screens`` the primary (a stale
+    or rewrapped QScreen), nothing is selectable, since every screen might be the primary."""
     primary_indices = {index for index, screen in enumerate(screens) if _same_screen(screen, primary)}
     if screens and (primary is None or not primary_indices):
         return [], "no screen matched the primary display, so any screen might be it: the smoke refuses"
+    others = [index for index in range(len(screens)) if index not in primary_indices]
+    fills = len(others) < fill_up_to
     if requested is None:
-        return [index for index in range(len(screens)) if index not in primary_indices], None
+        return others + (sorted(primary_indices) if fills else []), None
     missing = [index for index in requested if index >= len(screens)]
     if missing:
         return [], f"--screens {missing} are not screens (available={len(screens)})"
-    refused = [index for index in requested if index in primary_indices]
+    refused = [index for index in requested if index in primary_indices and not fills]
     if refused:
         return [], f"--screens {refused} is the primary display, which the smoke never uses"
     return list(requested), None
@@ -222,6 +226,8 @@ def _arguments(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--screens", type=_parse_screens, default=None,
                         help="comma-separated Qt screen indices, never the primary (default: every non-primary "
                              "screen)")
+    parser.add_argument("--primary-if-needed", action="store_true",
+                        help="the primary fills in, last, where there are fewer other screens than --windows")
     parser.add_argument("--size", type=_parse_size, default=QSize(480, 270))
     parser.add_argument("--phase-delay-ms", type=int, default=350)
     parser.add_argument(
@@ -399,7 +405,8 @@ class _SmokeRunner(QObject):
         self._topology_replacements: list[dict[str, Any]] = []
         self._active_topology_generation: dict[str, Any] | None = None
         self._topology_displacement: dict[str, Any] | None = None
-        self._screens: list[int] = []      # the Qt screen indices the windows open on: never the primary
+        self._screens: list[int] = []      # the Qt screen indices the windows open on
+        self._fill_up_to = args.windows if args.primary_if_needed else 0
 
     def start(self) -> None:
         screens = QGuiApplication.screens()
@@ -407,7 +414,7 @@ class _SmokeRunner(QObject):
             self._finish_with_error("Qt reported no physical screens")
             return
         selectable, refusal = selectable_screen_indices(
-            list(screens), QGuiApplication.primaryScreen(), self._args.screens
+            list(screens), QGuiApplication.primaryScreen(), self._args.screens, fill_up_to=self._fill_up_to
         )
         if refusal is not None:
             self._finish_with_error(refusal)
@@ -419,14 +426,14 @@ class _SmokeRunner(QObject):
             return
         if self._args.topology_recreate and len(selectable) < 2:
             self._finish_with_error(
-                "topology recreate requires two non-primary physical QScreens"
+                "topology recreate requires two physical QScreens it may use"
             )
             return
         window_count = min(self._args.windows, len(selectable))
         if window_count < self._args.windows:
             print(
                 f"[QUICK-A2] requested={self._args.windows} available={len(selectable)} "
-                f"non-primary using={window_count}",
+                f"using={window_count}",
                 flush=True,
             )
         self._window_count = window_count
@@ -466,7 +473,8 @@ class _SmokeRunner(QObject):
             return
         # Checked again each generation: a topology change between generations can move the primary onto an index
         # chosen at start.
-        _, refusal = selectable_screen_indices(current_screens, QGuiApplication.primaryScreen(), selected_indices)
+        _, refusal = selectable_screen_indices(current_screens, QGuiApplication.primaryScreen(), selected_indices,
+                                               fill_up_to=self._fill_up_to)
         if refusal is not None:
             self._errors.append(f"generation{self._generation}: {refusal}")
             self._finish_report()

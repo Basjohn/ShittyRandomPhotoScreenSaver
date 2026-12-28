@@ -12,7 +12,7 @@ from PySide6.QtCore import QPoint
 from core.settings.framed_camera import spec_for_mode
 from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 from tests._display_manager_doubles import (
-    bare_display_manager,
+    admit_double, bare_display_manager,
     display_runtime_double,
     display_unit_double,
     scene_controller_double,
@@ -44,7 +44,7 @@ def at(qt_app, tmp_path, monkeypatch):
     clock = [100.0]
     monkeypatch.setattr(visualizer_view, "authored_now", lambda: clock[0])
     settings = SettingsManager(application=f"View_{uuid.uuid4().hex}", storage_base_dir=tmp_path)
-    manager = bare_display_manager(settings_manager=settings, _widgets_config_snapshot={})
+    manager = bare_display_manager(settings_manager=settings)
     manager.visualizer_edit_frame.refresh = lambda *_args: None
     manager.layout_edit.finish_gesture = lambda: None
     view, stored = manager.visualizer_view, []
@@ -52,8 +52,8 @@ def at(qt_app, tmp_path, monkeypatch):
     view.store = lambda mode_id, values: stored.append((mode_id, dict(values))) or store(mode_id, values)
 
     def show(mode_id):
-        manager._quick_visualizer_owner = _shown(mode_id)
-        return manager._quick_visualizer_owner
+        admit_double(manager, _shown(mode_id), manager.visualizer_admission.display)
+        return manager.visualizer_admission.visualizer
 
     return SimpleNamespace(manager=manager, view=view, stored=stored, show=show, clock=clock)
 
@@ -171,8 +171,8 @@ def framed(qt_app, monkeypatch):
         session = SimpleNamespace(selected_item=lambda: None)
         edit = SimpleNamespace(is_editing=True, session=session)
         manager = bare_display_manager(
-            _quick_visualizer_owner=owner, _quick_custom_layout_owner=edit,
-            _quick_visualizer_unit=display_unit_double(display_runtime_double(scene_controller=scene)))
+            visualizer=owner, _quick_custom_layout_owner=edit,
+            visualizer_on=display_unit_double(display_runtime_double(scene_controller=scene)))
         return SimpleNamespace(owner=owner, edit=edit, frame=manager.visualizer_edit_frame, manager=manager)
 
     return SimpleNamespace(show=show, made=made, shown=shown, callbacks=callbacks)

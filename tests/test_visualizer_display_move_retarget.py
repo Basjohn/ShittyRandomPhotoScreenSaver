@@ -97,7 +97,7 @@ class _Rig:
         self.layout = QuickCustomLayoutOwner(
             settings_manager=self.settings, participants_provider=lambda: self.units,
             visualizer_provider=lambda: (self.owner, self.current["unit"]), reload_request=self.reloads.append,
-            visualizer_unit_transfer=self._transfer, live_config_commit=lambda _widgets: None)
+            visualizer_unit_transfer=self._transfer, live_config_commit=lambda: None)
         _configure_visualizer(self.owner, playing=True)
         self.owner.set_authored_outer_origin(100., 100.)
         self.owner.bind(engine_generation=3, activation_id=5)
@@ -917,7 +917,7 @@ def test_fullscreen_excursion_returns_to_the_ordinary_card(qt_app, quiet_ticks, 
             finish()
 
         live_unit = rig.current["unit"]
-        manager = bare_display_manager(_retired=False, _quick_visualizer_unit=live_unit,
+        manager = bare_display_manager(_retired=False, visualizer_on=live_unit,
                                        _expanded_display_coordinator=coordinator)
 
         def collapse():

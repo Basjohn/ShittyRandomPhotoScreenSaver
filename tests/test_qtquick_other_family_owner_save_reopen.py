@@ -263,7 +263,7 @@ def test_other_family_real_owner_save_live_promotion_fresh_generation_and_reedit
         owner = QuickCustomLayoutOwner(
             settings_manager=settings, participants_provider=lambda: (unit,),
             visualizer_provider=lambda: (None, None), reload_request=reloads.append,
-            live_config_commit=lambda _widgets: None,
+            live_config_commit=lambda: None,
         )
         owners.append(owner)
         assert owner.start()
@@ -328,7 +328,7 @@ def test_other_family_real_owner_save_live_promotion_fresh_generation_and_reedit
         reopened_owner = QuickCustomLayoutOwner(
             settings_manager=settings, participants_provider=lambda: (new_unit,),
             visualizer_provider=lambda: (None, None), reload_request=reloads.append,
-            live_config_commit=lambda _widgets: None,
+            live_config_commit=lambda: None,
         )
         owners.append(reopened_owner)
         assert reopened_owner.start()
@@ -352,7 +352,7 @@ def test_other_family_real_owner_save_live_promotion_fresh_generation_and_reedit
         second_owner = QuickCustomLayoutOwner(
             settings_manager=settings, participants_provider=lambda: (new_unit,),
             visualizer_provider=lambda: (None, None), reload_request=reloads.append,
-            live_config_commit=lambda _widgets: None,
+            live_config_commit=lambda: None,
         )
         owners.append(second_owner)
         assert second_owner.start()
@@ -402,7 +402,7 @@ def test_other_family_real_owner_save_live_promotion_fresh_generation_and_reedit
         third_owner = QuickCustomLayoutOwner(
             settings_manager=settings, participants_provider=lambda: (third_unit,),
             visualizer_provider=lambda: (None, None), reload_request=reloads.append,
-            live_config_commit=lambda _widgets: None,
+            live_config_commit=lambda: None,
         )
         owners.append(third_owner)
         assert third_owner.start()

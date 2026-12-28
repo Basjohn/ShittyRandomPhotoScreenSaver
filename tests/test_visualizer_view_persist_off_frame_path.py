@@ -146,8 +146,7 @@ def test_an_orbit_save_and_a_reset_are_narrow_reach_the_disk_and_reset_goes_home
     flown = {key: value for key, value in _moved_camera(mode, home).items()
              if key in pose_keys or spec is not None and key == spec.key("camera_position")}
     apply_presentation_vis_mode_kwargs(controller.presentation_state, flown)
-    manager.visualizer_view._unsaved = (manager._quick_visualizer_owner, mode, {key: flown[key] for key in pose_keys})
-    manager._widgets_config_snapshot["spotify_visualizer"] = settings.get(_SECTION)   # as the runtime's start holds it
+    manager.visualizer_view._unsaved = (manager.visualizer_admission.visualizer, mode, {key: flown[key] for key in pose_keys})
 
     costs.arm()
     manager.visualizer_view.save(settle_motion=False)
@@ -158,7 +157,7 @@ def test_an_orbit_save_and_a_reset_are_narrow_reach_the_disk_and_reset_goes_home
     assert _flat({key: settings.get(f"{_SECTION}.{key}") for key in flown}) == _close(live)
     on_disk = _store_file(settings)["widgets"]["spotify_visualizer"]
     assert _flat({key: on_disk[key] for key in flown}) == _close(live), f"{mode}: the orbit save did not reach the disk"
-    snapshot = manager._widgets_config_snapshot["spotify_visualizer"]
+    snapshot = manager.look.widgets["spotify_visualizer"]
     assert _flat({key: snapshot[key] for key in flown}) == _close(live)
 
     costs.arm()
@@ -197,7 +196,7 @@ def test_a_studio_preset_camera_is_what_a_later_preset_change_loads_after_an_orb
     pose_keys = set(get_visualizer_view_pose_keys(mode))
     orbited = {key: value for key, value in _moved_camera(mode, home_view(mode, source)).items() if key in pose_keys}
     apply_presentation_vis_mode_kwargs(controller.presentation_state, orbited)
-    manager.visualizer_view._unsaved = (manager._quick_visualizer_owner, mode, orbited)
+    manager.visualizer_view._unsaved = (manager.visualizer_admission.visualizer, mode, orbited)
     manager.visualizer_view.save(settle_motion=False)
     assert _flat({key: settings.get(f"{_SECTION}.{key}") for key in orbited}) == _close(orbited)
 
@@ -236,7 +235,7 @@ def test_a_settings_owner_on_the_same_store_sees_the_view_and_its_save_keeps_it(
     pose_keys = set(get_visualizer_view_pose_keys(mode))
     orbited = {key: value for key, value in _moved_camera(mode, home_view(mode, index)).items() if key in pose_keys}
     apply_presentation_vis_mode_kwargs(controller.presentation_state, orbited)
-    manager.visualizer_view._unsaved = (manager._quick_visualizer_owner, mode, orbited)
+    manager.visualizer_view._unsaved = (manager.visualizer_admission.visualizer, mode, orbited)
     manager.visualizer_view.save(settle_motion=False)
     assert told and all(key.startswith(f"{_SECTION}.") for key in told), f"{mode}: the other manager was not told"
     assert _flat({key: other.get(f"{_SECTION}.{key}") for key in orbited}) == _close(orbited)

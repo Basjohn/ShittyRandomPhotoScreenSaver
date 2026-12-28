@@ -739,7 +739,7 @@ def test_the_display_manager_hands_over_the_cards_own_model_only_by_choice():
     own, other = QObject(), QObject()
 
     def publish(section, *units):
-        manager = bare_display_manager(_quick_visualizer_unit=units[0], displays=list(units),
+        manager = bare_display_manager(visualizer_on=units[0], displays=list(units),
                                        settings_manager=SimpleNamespace(get=lambda key: section))
         manager.expanded_overlays.show_stats()
         return handed[-1]

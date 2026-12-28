@@ -55,7 +55,8 @@ def startup(qt_app, tmp_path, monkeypatch):
     engine.thread_manager = tasks
     engine.display_manager = SimpleNamespace(
         is_selection_suspended=lambda: False, has_presented_image=lambda: False,
-        has_admissible_transition_for_open_batch=lambda: True,
+        has_admissible_transition_for_open_batch=lambda: True, has_transition_work_pending=lambda: False,
+        picture_notice=SimpleNamespace(say_why=lambda _engine: None, nothing_came=lambda _engine: None),
     )
     engine.rss_coordinator = module.RSSCoordinator(
         feed_urls=[], cache_dir=tmp_path / "rss", required_size=(2560, 1440),

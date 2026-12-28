@@ -18,7 +18,7 @@ from core.settings.session_changes import ABSENT
 from engine import settings_live_apply as live
 from engine import settings_session as s
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (the journal tests' rig fixture)
-from tests._display_manager_doubles import bare_display_manager, paused_edges
+from tests._display_manager_doubles import show_widgets, bare_display_manager, paused_edges
 
 
 # --- the classifier ----------------------------------------------------------------------------------------------------
@@ -659,13 +659,13 @@ def test_the_scene_chrome_entries_follow_the_new_snapshot(qt_app):
         material = next(m for m in SURFACE_MATERIALS if m not in {NORMAL, "inherit", "theme"})
         manager = bare_display_manager(_shadow_values_snapshot=_shadows())
         unit = SimpleNamespace(runtime=runtime)
-        manager._widgets_config_snapshot = {"global": {"surface_material": NORMAL}}
+        show_widgets(manager, {"global": {"surface_material": NORMAL}})
         assert manager.look._apply_chrome(unit) and all(manager.look._apply_chrome(unit))
         root = runtime.scene_controller._scene_root
-        manager._widgets_config_snapshot = {"global": {"surface_material": material}}
+        show_widgets(manager, {"global": {"surface_material": material}})
         assert all(manager.look._apply_chrome(unit))
         assert root.property("contextMenuSurfaceMaterial") == material
-        manager._widgets_config_snapshot = {"global": {"surface_material": NORMAL}}
+        show_widgets(manager, {"global": {"surface_material": NORMAL}})
         assert all(manager.look._apply_chrome(unit))
         assert root.property("contextMenuSurfaceMaterial") == NORMAL
     finally:
@@ -675,11 +675,11 @@ def test_the_scene_chrome_entries_follow_the_new_snapshot(qt_app):
 def test_the_manager_replaces_its_snapshot_and_never_edits_the_held_one(settings_manager):
     manager = bare_display_manager(settings_manager=settings_manager)
     held = {"global": {"widget_opacity_adjust": 0.0}}
-    manager._widgets_config_snapshot = held
+    show_widgets(manager, held)
     manager._shadow_values_snapshot = {}
     settings_manager.set("widgets.global.widget_opacity_adjust", 0.3)
     manager.look.take_snapshots()
-    assert manager._widgets_config_snapshot is not held
+    assert manager.look.widgets is not held
     assert held == {"global": {"widget_opacity_adjust": 0.0}}
-    assert manager._widgets_config_snapshot["global"]["widget_opacity_adjust"] == 0.3
+    assert manager.look.widgets["global"]["widget_opacity_adjust"] == 0.3
     assert manager._shadow_values_snapshot

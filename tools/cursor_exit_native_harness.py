@@ -35,7 +35,8 @@ the child process ends.
 Options:
 
 * ``--production-flags``: the production window policy (Frameless | SplashScreen | WindowStaysOnTopHint, accepts
-  focus) and activation, still 320x200 at most. It takes the keyboard focus for at most 2 s.
+  focus) and activation, still 320x200 at most. It takes the keyboard focus for at most 2 s, so it is refused while
+  the pointer is on the primary display.
 * priming (default): Windows does not re-hit-test a still pointer when a window appears under it, so the child
   takes and releases its own window's mouse capture once (Qt's own SetCapture/ReleaseCapture) to make Windows
   re-hit-test where the pointer is; ``--no-prime`` skips it. With a non-activating window priming is unreliable
@@ -128,6 +129,8 @@ def _child(path: str, production_flags: bool = False, prime_pointer: bool = True
     stays = path.startswith("stay_")
     pos = QCursor.pos()
     screen = QGuiApplication.screenAt(pos) or app.primaryScreen()
+    if production_flags and screen == app.primaryScreen():
+        raise SystemExit("REFUSED: --production-flags takes the focus, never on the primary display (the operator's)")
     dpr = float(screen.devicePixelRatio())
     width = int(MAX_WINDOW_DEVICE_PX[0] / dpr) - 2
     height = int(MAX_WINDOW_DEVICE_PX[1] / dpr) - 2

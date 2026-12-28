@@ -135,10 +135,10 @@ changes with a mode. A *capability* says what is built in and may run: displays,
 - [ ] **The Visualizer outlives the displays it came from** (audit of the display manager, 28 Dec). Today it cannot:
       `QuickDisplayUnit.retire` ends it, `VisualizerHostBinding.transfer` takes only a display of the running
       generation, the admission raises once its manager is gone, and the Visualizer has its generation's number from its
-      first host. First its record moves out of the display manager ([DeadCode, step
-      1](../../Tasks/DeadCode.md#after-the-manager)). Then one hand-over in the binding lets go of the owner without
-      ending it and takes any `VisualizerHost`, and the kernel holds the owner between the two windows. Mini to Full on
-      one display needs none of this.
+      first host. Its record already stands outside the display manager (`engine/visualizer_admission.py`:
+      `visualizer`, `display`). What is missing: one hand-over in the binding lets go of the owner without ending it and
+      takes any `VisualizerHost`, and the kernel holds the owner between the two windows. Mini to Full on one display
+      needs none of this.
 
 ### One program on the screen, one for the music (lead, 23 Dec 2026)
 

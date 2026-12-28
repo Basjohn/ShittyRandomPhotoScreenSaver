@@ -165,7 +165,7 @@ class ModeSwitchDriver:
     @staticmethod
     def _owner(engine):
         manager = getattr(engine, "display_manager", None)
-        owner = getattr(manager, "_quick_visualizer_owner", None)
+        owner = None if manager is None else manager.visualizer_admission.visualizer
         if owner is None or getattr(owner, "is_retired", False):
             return manager, None
         return manager, owner

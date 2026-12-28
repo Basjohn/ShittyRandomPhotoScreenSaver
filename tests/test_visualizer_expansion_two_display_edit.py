@@ -155,10 +155,10 @@ class _Rig:
             settings_manager=settings, participants_provider=lambda: self.units,
             visualizer_provider=lambda: (None, None) if plain else (self.visualizer, self.view),
             reload_request=self.reloads.append,
-            live_config_commit=lambda _widgets: None)
+            live_config_commit=lambda: None)
         host = bare_display_manager(
-            _quick_custom_layout_owner=self.owner, _quick_visualizer_unit=self.view,
-            _quick_visualizer_owner=self.visualizer, settings_manager=settings, displays=list(self.units),
+            _quick_custom_layout_owner=self.owner, visualizer_on=self.view,
+            visualizer=self.visualizer, settings_manager=settings, displays=list(self.units),
             authored_calls=[], published=[], settings_emits=[], _live_quick_units=lambda: self.units,
             renewal_fades=SimpleNamespace(is_fading_out=False, is_revealing=False),    # running: Edit is admitted
             layout_edit=dict(rest_authored_layout=lambda: host.authored_calls.append(False),

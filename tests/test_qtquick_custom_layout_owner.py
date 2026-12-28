@@ -14,6 +14,7 @@ from PySide6.QtGui import QKeyEvent
 from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, resolve_effective_enabled_modes
 
 from engine.display_manager import DisplayManager
+from tests._display_manager_doubles import WidgetsStore as _Settings
 from tests._display_manager_doubles import bare_display_manager, display_runtime_double, display_unit_double
 from rendering.custom_layout_contract import (
     get_screen_layout_entries_for_screen,
@@ -71,50 +72,6 @@ def _configure_visualizer(owner, *, playing=False):
     owner.controller.technical_config_cache = build_technical_cache(None, model)
     owner.configure(playing=playing, logical_kwargs=model.kwargs(), presentation_kwargs=model.kwargs(),
         technical_config=resolve_technical_config(owner.controller.technical_config_cache, mode))
-
-
-class _Settings:
-    def __init__(self, widgets: dict) -> None:
-        self.widgets = deepcopy(widgets)
-        self.save_calls = 0
-
-    def get_widgets_map(self):
-        return deepcopy(self.widgets)
-
-    def set_widgets_map(self, widgets, *, emit_change=True) -> None:
-        self.widgets = deepcopy(widgets)
-
-    def save(self) -> None:
-        self.save_calls += 1
-
-    def get(self, key: str, default=None):
-        current = self.widgets if key == "widgets" else {"widgets": self.widgets}
-        for part in key.split("."):
-            if not isinstance(current, dict) or part not in current:
-                return default
-            current = current[part]
-        return deepcopy(current)
-
-    def get_bool(self, key: str) -> bool:
-        return bool(self.get(key, require_canonical_default(key)))
-
-    def resolve_visualizer_mode_activation(self, mode: str):
-        from core.settings.visualizer_mode_activation import resolve_visualizer_mode_activation
-
-        section = self.widgets.get("spotify_visualizer")
-        return resolve_visualizer_mode_activation(deepcopy(section), mode) if isinstance(section, dict) else None
-
-    def set(self, key: str, value) -> None:
-        if key == "widgets":
-            self.widgets = deepcopy(value)
-            return
-        parts = key.split(".")
-        if parts[0] == "widgets":
-            parts = parts[1:]
-        current = self.widgets
-        for part in parts[:-1]:
-            current = current.setdefault(part, {})
-        current[parts[-1]] = deepcopy(value)
 
 
 def _clock_widgets() -> dict:
@@ -178,7 +135,7 @@ def test_first_edit_entry_preserves_visible_visualizer_origin(qt_app):
         visualizer_provider=lambda: (visualizer, unit), reload_request=lambda _kind: None)
     manager = bare_display_manager(
         displays=[unit], settings_manager=settings, _quick_custom_layout_owner=layout,
-        _quick_visualizer_owner=visualizer, _quick_visualizer_unit=unit, _widgets_config_snapshot=widgets,
+        visualizer=visualizer, visualizer_on=unit, shown_widgets=widgets,
         context_menus=dict(refresh_all=lambda: None))
     try:
         _configure_visualizer(visualizer, playing=True)
@@ -576,7 +533,7 @@ def test_single_quick_custom_owner_cancel_restores_same_retained_item(qt_app) ->
         participants_provider=lambda: (unit,),
         visualizer_provider=lambda: (None, None),
         reload_request=reloads.append,
-        live_config_commit=lambda widgets: None,
+        live_config_commit=lambda: None,
     )
     try:
         presentation = unit.presenter.presentation_for_widget_id("clock")
@@ -630,7 +587,7 @@ def test_single_quick_custom_owner_save_commits_geometry_size_and_enabled(
         participants_provider=lambda: (unit,),
         visualizer_provider=lambda: (None, None),
         reload_request=reloads.append,
-        live_config_commit=lambda widgets: None,
+        live_config_commit=lambda: None,
     )
     try:
         assert owner.start() is True
@@ -717,7 +674,7 @@ def test_quick_custom_save_keeps_moved_content_entry_live_in_same_generation(
         participants_provider=lambda: (unit,),
         visualizer_provider=lambda: (None, None),
         reload_request=lambda _kind: pytest.fail("Save must not recreate a healthy runtime"),
-        live_config_commit=lambda widgets: None,
+        live_config_commit=lambda: None,
     )
     try:
         assert owner.start() is True
@@ -1099,14 +1056,14 @@ def test_live_promotion_retires_visualizer_through_manager_owned_presence_seam()
         _bindings={},
         _visualizer_provider=lambda: (object(), object()),
         _visualizer_leave=lambda: retired.append(False) or True,
-        _live_config_commit=lambda widgets: snapshot_commits.append(widgets),
+        _live_config_commit=lambda: snapshot_commits.append("shown"),
     )
     widgets = {"spotify_visualizer": {"enabled": False}}
 
     QuickCustomLayoutOwner._promote_live_geometry_commit(owner, widgets)
 
     assert retired == [False]
-    assert snapshot_commits == [widgets]
+    assert snapshot_commits == ["shown"]
 
 def test_cross_display_transfer_coherence_gate_is_fail_safe() -> None:
     """Interactive Save may live-commit a cross-display Visualizer move only when
@@ -1431,7 +1388,7 @@ def test_routed_ordinary_custom_transfer_moves_same_item_cancel_and_save(qt_app)
         participants_provider=lambda: routes,
         visualizer_provider=lambda: (None, None),
         reload_request=reloads.append,
-        live_config_commit=lambda widgets: None,
+        live_config_commit=lambda: None,
     )
     source_host = units[0].runtime.scene_controller.ordinary_widget_host
     target_host = units[1].runtime.scene_controller.ordinary_widget_host
@@ -1554,13 +1511,13 @@ def test_display_manager_visualizer_transfer_moves_unit_retirement_authority(fai
     source.visualizer_owner = visualizer
     refreshed = []
     def refresh():
-        refreshed.append(manager._quick_visualizer_unit)
+        refreshed.append(manager.visualizer_admission.display)
         if fail_projection:
             raise RuntimeError("projection failed")
     manager = bare_display_manager(
         _retired=False,
-        _quick_visualizer_owner=visualizer,
-        _quick_visualizer_unit=source,
+        visualizer=visualizer,
+        visualizer_on=source,
         displays=[source, target],
     )
     manager.hover_edit_glyphs.refresh_arrows = refresh
@@ -1568,12 +1525,12 @@ def test_display_manager_visualizer_transfer_moves_unit_retirement_authority(fai
     if fail_projection:
         with pytest.raises(RuntimeError, match="projection failed"):
             manager.visualizer_admission.move_to(target)
-        assert manager._quick_visualizer_unit is source
+        assert manager.visualizer_admission.display is source
         assert source.visualizer_owner is visualizer and target.visualizer_owner is None
         assert visualizer.host is source.runtime
         return
     assert manager.visualizer_admission.move_to(target) is True
-    assert manager._quick_visualizer_unit is target
+    assert manager.visualizer_admission.display is target
     assert source.visualizer_owner is None
     assert target.visualizer_owner is visualizer
     assert visualizer.host is target.runtime

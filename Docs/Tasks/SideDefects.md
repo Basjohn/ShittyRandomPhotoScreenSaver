@@ -120,10 +120,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 <a id="stats-hover"></a>
 - [~] **System Stats over the fullscreen Visualizer comes back on hover,** as Now Playing does (operator, 27 Dec).
       Built, waiting for the operator's eye: [System Stats](../Reference/System_Stats_Widget.md) 9.1, "When it shows".
-- [ ] **Three overlays in one corner of the fullscreen Visualizer may lie over each other when the text is very large.**
-      Each is stacked beyond the one before (`takePlace` in `ExpandedVisualizerOverlays.qml`) and then clamped to the
-      screen, so one that no longer fits is pushed back onto its neighbour (read in the code by the auditor, 27 Dec, not
-      seen). Cure: what does not fit goes to the free side of the corner, or the rows get smaller. Owner: the next free
+- [ ] <a id="large-overlays"></a>**Three overlays in one corner of the fullscreen Visualizer lie over each other when
+      the text is very large.** Measured 28 Dec, all three with their panels: at 1707 x 960 from a text size of about 60
+      (the largest is 72; the preset's name lies 67 to 156 px over Now Playing), at 1280 x 720 from 48. Each is stacked
+      beyond the one before (`stackPlace` in `ExpandedVisualizerOverlays.qml`) and then clamped to the screen, back onto
+      its neighbour. Decided (lead): what no longer fits in the column stands beside it, a gap from the widest, and
+      keeps its text size; the places kept for Show On Hover, the glide and Edit's offsets follow. Two overlays never
+      reach it below 72. The measuring test lies in `.artifacts/handover/large_overlay_text/`. Owner: the next UX
       builder.
 - [ ] **Porcelain Cobalt shows two chosen things too faintly.** The dot of
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
@@ -290,15 +293,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       goes by Windows' count of a process, which said 50 to 69 % of a card that was full. A clip's reading is mended
       ([Benchmarks](../Reference/Benchmarks.md#how-much-of-the-computer-a-scene-takes)): until this one is, scenes are
       weighed by clips and `--app` is for the processor and the pictures a second.
-- [ ] **Two tests of `tests/test_qtquick_runtime.py` can never run on this PC.** They want two displays beside
-      the primary, three in all, so that nothing shows on the operator's own. Tests stand on a hidden desktop today,
-      where nothing shows on any display: there the primary may count, and two displays are enough.
-- [ ] **Two test files cannot share a process in this order.**
-  `tests/test_logging_config.py` before `tests/test_visualizer_engine_worker_lifetime.py`: the CUSTOM reload test there
-  reaches the real `QCoreApplication.exit(1)`, because the old display generation is never released and its barrier
-  times out. Alone, and after other files, it passes. Likely what the logging tests leave set up keeps a record that
-  refers to the generation. Cure: find what holds it (`gc.get_referrers` at the timeout) and have the logging tests put
-  it back. Owner: the lead; until then a chunk that draws this order fails there.
 - [ ] **One timing check of the job thread fails now and then on an idle card.** `job_service_check.py --rounds
   swap`, `image_change_frames_cheaper_than_in_frame`: medians of 5 and 10 frames jump between 0.7 and 3.7 ms with the
   card's clock (ABI 92 and 93 alike, 1 of 17 runs failed). Fix: more frames of each kind in turn. Owner: the next core
@@ -308,6 +302,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   cause: the same build with the shadow's text of before `65c8caf98` (the levels read as a smooth curve) gives 0.045,
   as ABI 84 did. Look at the edge first; then mend the text, or say why this step is right. Owner: whoever holds
   Shadow Theatre.
+- [ ] **The Linux Dashboard's build must be told which build of the drawing core to take** (`native_run_id` in
+      `linux-build.yml`), so Build Runner has one made each time, of the same source or not. For the audio core the same
+      workflow finds the earlier green build of that source by itself. One way for both, with the next change to the
+      Linux build, not alone (operator asked, 28 Dec; it costs two minutes a build today).
 - [ ] **Some tests of the core never run on Linux.** They name the Windows folder and the `.pyd` themselves
   (`test_neon_*`, `test_waveform_cloth_mirror`, `_puddles`, `_smoke`, `test_extruded_bubble_ice`, `_lanterns` and a few
   more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.

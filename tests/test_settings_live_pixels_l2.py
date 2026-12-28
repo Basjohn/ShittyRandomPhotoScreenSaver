@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 from PySide6.QtCore import QCoreApplication
 
-from tests._display_manager_doubles import settings_exit_at_once
+from tests._display_manager_doubles import admit_double, settings_exit_at_once
 from engine import settings_session as s
 from rendering.quick.image_state import PresentationImage
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
@@ -191,8 +191,7 @@ def composed_scene(rig, settings_manager, qt_app, monkeypatch):  # noqa: F811
     finally:
         _deliver()
         display.release()
-        manager._quick_visualizer_owner = None
-        manager._quick_visualizer_unit = None
+        admit_double(manager)
         manager._expanded_display_coordinator = None
         if manager.displays:
             manager.cleanup()

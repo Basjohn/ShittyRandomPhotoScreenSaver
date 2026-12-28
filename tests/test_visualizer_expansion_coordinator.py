@@ -15,6 +15,7 @@ import pytest
 
 from core.expanded_visualizer_takeover import Phase
 from engine.display_connections import connect_display, pass_input
+from tests._display_manager_doubles import admit_double
 from widgets.spotify_visualizer.expanded_display_coordinator import (
     ExpandedDisplayCoordinator,
     ExpandedDisplayServices,
@@ -452,8 +453,7 @@ def test_an_incapable_mode_collapse_a_failed_enter_and_a_retirement_bring_the_wi
     retired.owner = None                                      # the admission ended (reload, Visualizer off)
     retired.coordinator.owner_retired("reload")
     assert retired.covers[-1] == (key, False, HALF)           # with the fade the owner had
-    retired.coordinator.retire()
-    assert retired.covers[-1] == (key, False, HALF) and len(retired.covers) == 2
+    assert len(retired.covers) == 2
 
 
 def test_twenty_cycles_balance_the_cover_on_the_owning_display_only():
@@ -646,18 +646,16 @@ def _arranged(rects, *, on: int, accept: bool = True, mode: str = CAPABLE, reque
     indices = list(indices) if indices is not None else list(reversed(range(len(rects))))
     units = [_placed(index, rect) for index, rect in zip(indices, rects)]
     manager.displays = units
-    manager._quick_visualizer_unit = units[on]
+    admit_double(manager, manager.visualizer_admission.visualizer, units[on])
     moves: list[object] = []
 
     def move(target) -> bool:
         moves.append(target)
         if accept:
-            manager._quick_visualizer_unit = target
+            admit_double(manager, manager.visualizer_admission.visualizer, target)
         return accept
     manager._quick_custom_layout_owner = SimpleNamespace(is_active=False, transfer_visualizer_presentation_to=move)
     manager.context_menus.refresh_all = lambda: None
-    manager.settings_manager = SimpleNamespace(set=lambda key, value: None, save=lambda: None,
-                                               get=lambda key, default=None: None)   # the snapshot keeps the intent
     manager.expanded_view.visualizer_ready()
     return manager, owner, units, moves
 
@@ -743,7 +741,7 @@ def test_a_side_press_moves_to_that_neighbour_and_expands_there(on, side):
     assert manager.expanded_view.press_side(units[on], side)
     assert owner.calls == [("move", True)] and moves == []
     owner.finish()
-    assert moves == [target] and manager._quick_visualizer_unit is target
+    assert moves == [target] and manager.visualizer_admission.display is target
     coordinator = manager._expanded_display_coordinator
     assert coordinator.phase is Phase.EXPANDED and manager.expanded_view.is_wanted() is True
     # The row on the new display shows that display's own neighbours, its glyph the collapse.
@@ -796,7 +794,7 @@ def test_a_diagonal_moves_the_expanded_view_to_that_neighbour(side, accept):
     assert owner.calls[-1] == ("move", True)               # never a collapse on the source first
     owner.finish()
     landed = units[1 + side] if accept else units[1]
-    assert moves == [units[1 + side]] and manager._quick_visualizer_unit is landed
+    assert moves == [units[1 + side]] and manager.visualizer_admission.display is landed
     assert owner.calls[-1] == ("move", True) and owner.expanded_display
     assert manager._expanded_display_coordinator.phase is Phase.EXPANDED
     assert manager.expanded_view.is_wanted() is writes
@@ -816,14 +814,14 @@ def test_the_edit_holds_refuse_a_side_move(on_view_display):
     for side in (LEFT, RIGHT):
         assert not manager.expanded_view.press_side(units[1], side)
     assert moves == [] and owner.calls == calls and coordinator.phase is Phase.EXPANDED
-    assert manager._quick_visualizer_unit is units[1]
+    assert manager.visualizer_admission.display is units[1]
 
 
 def test_v_still_expands_on_the_current_display():
     manager, owner, units, moves = _arranged(_row_rects(3), on=1)
     assert manager.expanded_view.press_key(units[1])
     owner.finish()
-    assert moves == [] and manager._quick_visualizer_unit is units[1]
+    assert moves == [] and manager.visualizer_admission.display is units[1]
     assert manager._expanded_display_coordinator.phase is Phase.EXPANDED
 
 
@@ -863,14 +861,22 @@ def test_only_the_takeovers_own_transfer_passes_the_layout_wait():
     assert seam("other") and reported == [1]                         # an ordinary Edit hop is reported
 
 
-def test_after_retire_nothing_is_called():
+def test_after_the_visualizers_end_what_comes_late_does_nothing():
+    """The display manager's end is the end of its Visualizer's admission, and needs no word of its own: a fade that ends
+    later, a press, a mode and an Edit are all stale."""
     host = _expanded_by_user()
-    host.coordinator.retire()
-    calls, writes = list(host.owner.calls), list(host.writes)
-    host.coordinator.generation_ready()
-    host.press(False)
+    assert host.press(False)                                  # its fade still runs as the admission ends
+    owner, host.owner = host.owner, None
+    host.coordinator.owner_retired("the manager's end")
+    said = list(owner.calls), list(host.writes), list(host.covers), list(host.glyphs)
+    owner.finish()
+    assert not host.press(True)
     host.coordinator.mode_activated()
-    assert host.owner.calls[: len(calls)] == calls and host.writes == writes
+    host.coordinator.edit_entered()
+    host.coordinator.edit_exited(saved=False)
+    host.coordinator.display_transferred()
+    assert (owner.calls, host.writes, host.covers, host.glyphs) == said
+    assert host.coordinator.phase is Phase.RETIRING and host.coordinator.covered_unit is None
 
 
 # ----------------------------------------------------------------------------- display manager: lazy, dormant
@@ -878,7 +884,7 @@ def test_after_retire_nothing_is_called():
 
 def _manager(mode: str, *, requested: bool):
     """A display manager with its real expanded view and overlays, over one stand-in display."""
-    from tests._display_manager_doubles import bare_display_manager
+    from tests._display_manager_doubles import WidgetsStore, bare_display_manager
 
     owner = _Owner(mode)
     unit = _unit()
@@ -894,8 +900,8 @@ def _manager(mode: str, *, requested: bool):
         set_visualizer_overlay_stats_model=lambda model: overlays.append(("stats", model)))
     section = {"mode": mode, "expanded_display_requested": requested}
     manager = bare_display_manager(
-        _quick_visualizer_owner=owner, _quick_visualizer_unit=unit, displays=[unit],
-        _widgets_config_snapshot={"spotify_visualizer": section},
+        visualizer=owner, visualizer_on=unit, displays=[unit],
+        settings_manager=WidgetsStore({"spotify_visualizer": section}),
         _quick_custom_layout_owner=SimpleNamespace(is_active=False), overlay_publications=overlays)
     # The stand-in displays count as Quick ones (the manager's own filter asks for the real class).
     manager._live_quick_units = lambda: tuple(unit for unit in manager.displays if not unit.is_retired)
@@ -920,8 +926,8 @@ def test_a_capable_visualizer_gets_one_coordinator_at_admission(mode, requested,
     from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, build_visualizer_mode_activation
 
     manager, owner, published = _manager(mode, requested=requested)
-    manager._widgets_config_snapshot["spotify_visualizer"]["mode_activation"] = build_visualizer_mode_activation(
-        VISUALIZER_MODE_IDS)
+    manager.settings_manager.set("widgets.spotify_visualizer.mode_activation",
+                                 build_visualizer_mode_activation(VISUALIZER_MODE_IDS))
     manager.expanded_view.visualizer_ready()
     coordinator = manager._expanded_display_coordinator
     assert coordinator is not None and owner.calls == calls and published[-1] == glyph
@@ -977,7 +983,7 @@ def _v_key_manager(mode: str):
     """The manager harness with the V route, the glyph's route and the generation gate, admitted input on the
     Visualizer's display, and a scene that retains the published glyph."""
     manager, owner, _published = _manager(mode, requested=False)
-    unit = manager._quick_visualizer_unit
+    unit = manager.visualizer_admission.display
     stub = vars(unit.runtime.scene_controller)
     unit.runtime.scene_controller = _GlyphScene(**{k: v for k, v in stub.items()
                                                    if k != "set_visualizer_expand_glyph"})
@@ -986,9 +992,8 @@ def _v_key_manager(mode: str):
         input_state=SimpleNamespace(admission_open=True, context_menu_active=False))
     manager._runtime_generation = 1
     manager.intent_writes = []
-    manager.settings_manager = SimpleNamespace(
-        set=lambda key, value: manager.intent_writes.append((key, value)), save=lambda: None,
-        get=lambda key, default=None: None)                         # sections fall back to the snapshot
+    store = manager.settings_manager.set
+    manager.settings_manager.set = lambda key, value: manager.intent_writes.append((key, value)) or store(key, value)
     manager.expanded_view.visualizer_ready()
     return manager, owner, unit
 

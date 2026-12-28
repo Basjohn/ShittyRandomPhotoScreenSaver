@@ -47,10 +47,10 @@ def card(qt_app, tmp_path, monkeypatch):
         engine_factory=lambda count: _LiveCommitEngine())
     unit.attach_visualizer_owner(visualizer)
     layout = QuickCustomLayoutOwner(settings_manager=settings, participants_provider=lambda: (unit,),
-        visualizer_provider=lambda: (visualizer, unit), reload_request=lambda reason: None, live_config_commit=lambda config: None)
+        visualizer_provider=lambda: (visualizer, unit), reload_request=lambda reason: None, live_config_commit=lambda: None)
     manager = bare_display_manager(
-        _quick_visualizer_owner=visualizer, _quick_visualizer_unit=unit, _quick_custom_layout_owner=layout,
-        _runtime_generation=617, _widgets_config_snapshot=widgets, settings_manager=settings)
+        visualizer=visualizer, visualizer_on=unit, _quick_custom_layout_owner=layout,
+        _runtime_generation=617, shown_widgets=widgets, settings_manager=settings)
     manager.context_menus.refresh_all = lambda: None
     manager.visualizer_edit_frame.refresh = lambda *a: None
     _configure_visualizer(visualizer, playing=True)
