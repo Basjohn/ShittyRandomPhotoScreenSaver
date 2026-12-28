@@ -2579,8 +2579,9 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
 
     def forward_presentation_inputs(self) -> bool:
         """Send the session the framed view and presentation inputs (Edit's orbit, the camera keys, Auto Rotate, Home...)
-        changed since the last send (engine worker only; latest wins, at most one in flight). Runs at the end of every presentation; a host that changes them outside
-        one (a rig's scripted orbit) calls it at once. Whether a send went out."""
+        changed since the last send (engine worker only; latest wins, at most one in flight). Runs at the end of every
+        presentation; a host that changes them outside one (a rig's scripted orbit) calls it at once. Whether a send
+        went out."""
         link = self._worker
         return bool(link is not None and link.send_view())
 
@@ -2792,6 +2793,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         else:
             return False
         self._abandon_worker_commit()
+        # Held, but not for ever: a change under way keeps its deadline, which reloads the display and brings the old mode
+        # back.
         self._mode_transition_phase = 'failed'
         self._worker_identity = None
         link.retire()
@@ -2954,6 +2957,11 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 self._engine_acquired = False
         identity = self.engine_identity()
         now = float(self._transition_clock())
+        if (self._worker_recovery is None and self._mode_transition_phase == "fading_out"
+                and self._pending_mode_activation is not None):
+            self._recovery_held = None                # a change asked before the worker's first answer goes on in process
+            self._bind_replacement(identity, now, reveal=False)
+            return
         if self._worker_recovery is None:
             self._begin_worker_recovery()
         recovery = self._worker_recovery
@@ -3162,9 +3170,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             wake.close()
         if self._started:
             self._host.clear_visualizer_input()
-        if self._expanded_drawn():
-            # The full-display overlays leave with the owner (a reload or Visualizer off; a retiring scene ignores it).
-            self._host.set_visualizer_expanded_overlays_drawn(False)
+        # The full-display overlays leave with the owner (a reload or Visualizer off; a retiring scene ignores it).
+        self._host.set_visualizer_expanded_overlays_drawn(False)
         if self._quiet_drawn:
             self._quiet_drawn = False
             self._host.set_visualizer_quiet(False, 0.0)
@@ -3209,6 +3216,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._worker_recovery = None
         self._recovery_held = None
         self._worker_commit = None
+        self._recovery_stage = 0
         # A takeover fade dies with the owner; its completion is never reported to a retired generation.
         try:
             self._abandon_display_move()

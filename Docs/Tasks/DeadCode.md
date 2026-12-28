@@ -62,12 +62,13 @@ below.
 - [ ] <a id="visualizer-owner"></a>**5, second half: the Visualizer's owner**
   (`widgets/spotify_visualizer/quick_display_visualizer_owner.py`, 3,427 lines, 73 fields; its pause already stands in
   `visualizer_park.py`). First what is needless goes, then the rest is cut by who owns the state.
-  1. [x] **Needless and certain** (28 Dec, unaudited): 3,230 lines, and one record of each fact. Gone are 22 fields
-     declared twice and the fallbacks beside them, for tests that built an owner without its `__init__`
+  1. [x] **Needless and certain** (28 Dec, audited: old and new side by side over 700 random sequences; one fault found
+     and mended, a change asked before the worker's first answer): 3,230 lines, and one record of each fact. Gone are 22
+     fields declared twice and the fallbacks beside them, for tests that built an owner without its `__init__`
      (`bare_visualizer_owner` builds a real one); six second records (what the controller, the display's scene, the
      presentation's sync or the engine's hold already say); one list of eight arguments written three times; the steps
-     that replaced a failed session and renewed one, and the ways to bind a hidden target, each written twice. A
-     lease had read the owner's private `_thread_manager`: it is handed over now.
+     that replaced a failed session and renewed one, and the ways to bind a hidden target, each written twice. A lease
+     had read the owner's private `_thread_manager`: it is handed over now.
   2. [ ] **Needless, and goes with its part below:** a sent commit (`_worker_commit`) copies the request it belongs to;
      `_worker_identity` says what the link was answered; `_recovery_stage`, `_renewing`, `_worker_failures` and
      `_worker_recovery` are one recovery; `_preparing_activation` repeats the bound identity; the first activation's

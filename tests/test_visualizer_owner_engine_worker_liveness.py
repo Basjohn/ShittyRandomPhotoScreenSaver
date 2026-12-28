@@ -862,3 +862,46 @@ def test_a_paused_switch_on_the_worker_reveals_as_in_process(qt_app, mode, targe
     assert reveal and worker["phases"] == in_process["phases"], (reveal[:3], next(
         (i for i, (a, b) in enumerate(zip(worker["phases"], in_process["phases"])) if a != b), None))
     assert worker["digests"] == in_process["digests"]
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("kind", ("mode", "preset"))
+def test_a_change_asked_before_the_workers_first_answer_is_shown_when_it_is_reported_done(qt_app, pcm, monkeypatch, kind):
+    """The first answer never comes. 28 Dec: the owner fell back in process and forgot the change, yet told it as done: the
+    old mode was stored again, or the new preset while the old one was drawn."""
+    from widgets.spotify_visualizer import engine_worker_link
+    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
+
+    monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 1500)
+    target, done, began = "spectrum", [], []
+
+    def settle(rig):
+        def reported() -> bool:
+            owner = rig.owner
+            if owner is None or not owner.is_started:
+                return False
+            if not began:
+                began.append(time.monotonic())
+            if began[0] and time.monotonic() - began[0] >= 0.8:      # its own deadline then ends after the first answer's
+                began[0] = 0.0
+                inputs = gate.activation_inputs(rig.widgets, target)
+                inputs["technical_cache"]["asked for"] = {}
+                owner.set_playing(False)                             # its resting scene needs no sound
+                assert owner.render_identity is None
+                ask = owner.request_mode_change if kind == "mode" else owner.request_preset_change
+                assert ask(target, **inputs, on_complete=done.append)
+            return bool(done)
+        gate._event_loop_for(rig.app, 9.0, until=reported)
+
+    monkeypatch.setattr(gate.OwnerRig, "settle", settle)
+    stand_in = _HungSupervisor()
+    rig = gate.OwnerRig("oscilloscope" if kind == "mode" else target, worker=True, supervisor=stand_in, cadence="thread")
+    try:
+        with engine_worker_link.recorded_capture_for_testing(pcm=pcm[0], pcm_rate=pcm[1]):
+            with pytest.raises(RuntimeError, match="fell back in process"):
+                rig.build()
+        assert done == [target] and rig.owner.controller.mode_id == target
+        assert "asked for" in rig.owner.controller.technical_config_cache
+    finally:
+        rig.close()
+        stand_in.close()
