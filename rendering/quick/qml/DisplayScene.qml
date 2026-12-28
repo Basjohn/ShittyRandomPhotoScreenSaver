@@ -54,6 +54,7 @@ Item {
     property color contextSubmenuNormalSurfaceColor: contextSubmenuSurfaceColor
     property var contextMenuSurfaceBackdrop: null
     property var layoutSlotPreviewModel: null
+    property string pictureNotice: ""               // what is said while no wallpaper is there (engine/picture_notice.py)
     property bool perfHudEnabled: false
     property string perfHudText: ""
 
@@ -613,6 +614,14 @@ Item {
             clip: false
             z: 30
         }
+    }
+
+    PictureNotice {
+        anchors.fill: parent
+        z: 28
+        text: displayScene.pictureNotice
+        look: displayScene.layoutSlotPreviewModel ? displayScene.layoutSlotPreviewModel.look : ({})
+        surfaceBackdrop: displayScene.contextMenuSurfaceBackdrop
     }
 
     CustomLayoutOverlay {

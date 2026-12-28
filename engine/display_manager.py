@@ -31,6 +31,7 @@ from engine.link_routes import family_adapters
 from engine.media_routes import MediaRoutes
 from engine.monitor_watch import MonitorWatch
 from engine.paused_overlay import PausedOverlay
+from engine.picture_notice import PictureNotice
 from engine.renewal_fades import RenewalFades
 from engine.startup_reveal import StartupReveal
 from engine.transition_warmup import TransitionWarmup
@@ -172,7 +173,7 @@ class DisplayManager(QObject):
         self.context_menus, self.layout_slots, self.pause = ContextMenus(self), LayoutSlots(self), DisplaysPause(self)
         self.look, self.renewal, self.media_routes = DisplaysLook(self), DisplaysRenewal(self), MediaRoutes(self)
         self.startup_reveal, self.paused_overlay = StartupReveal(self), PausedOverlay(self)
-        self.renewal_fades = RenewalFades(self)
+        self.renewal_fades, self.picture_notice = RenewalFades(self), PictureNotice(self)
         # Plan 1D.12 C: the Visualizer modes whose 3D control hint has played. The engine hands each generation its
         # session's one set (set_control_hint_memory); this default serves a manager used alone.
         self._control_hint_shown_modes: set[str] = set()
@@ -752,6 +753,7 @@ class DisplayManager(QObject):
         display = self._display_for_screen_index(screen_index)
         if display is None:
             raise IndexError(f"no selected display for screen index {screen_index}")
+        self.picture_notice.say("")
         return self.image_batch.present(display, presentation_image, image_path)
 
     def quiesce_all(self) -> None:

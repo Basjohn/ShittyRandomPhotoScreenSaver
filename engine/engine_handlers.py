@@ -1123,6 +1123,12 @@ def reinitialize_sources_in_place(engine: ScreensaverEngine) -> bool:
             logger.debug("Skipping cache and prefetcher rebuild — image cache not initialized yet")
         stage = "RSS refresh admission"
         engine._start_rss_background_refresh_if_needed()
+        stage = "first picture"
+        displays = engine.display_manager
+        if was_running and displays is not None and not displays.has_presented_image():
+            from engine.engine_rss import show_first_picture
+
+            show_first_picture(engine, engine.rss_coordinator, engine.image_queue)
         rebuilt = True
         return True
     except Exception as exc:

@@ -90,7 +90,7 @@ Item {
         color: Qt.rgba(0.0, 0.0, 0.0, preview.lightInk ? 0.7 : 0.38)
     }
 
-    OverlayCard {
+    LookCard {
         id: shell
         objectName: "layoutSlotPreviewCard"
         readonly property real restingY: 30.0          // the widgets' own margin
@@ -109,31 +109,8 @@ Item {
             NumberAnimation { duration: 170; easing.type: Easing.InOutSine }
         }
 
-        padding: 14.0 + borderWidth
-        backgroundColor: preview.look.background || "black"
-        borderColor: preview.look.border || "white"
-        borderWidth: preview.look.borderWidth || 0.0
-        cornerRadius: preview.look.cornerRadius || 0.0
-        cornerRadii: preview.look.cornerRadii
-            ? Qt.vector4d(preview.look.cornerRadii[0], preview.look.cornerRadii[1],
-                          preview.look.cornerRadii[2], preview.look.cornerRadii[3])
-            : Qt.vector4d(0, 0, 0, 0)
-        surfaceMaterial: preview.look.material || "normal"
-        surfaceOpacityAdjust: preview.look.opacityAdjust || 0.0
+        look: preview.look
         surfaceBackdrop: preview.surfaceBackdrop
-        surfaceTextColor: preview.look.surfaceText || "white"
-        guard: preview.look.guard !== false
-        borderSurfaceMode: preview.look.borderMode || "inherit"
-        borderSurfaceOpacityAdjust: preview.look.borderOpacityAdjust || 0.0
-        shadowEnabled: preview.look.shadowEnabled === true
-        shadowColor: preview.look.shadowColor || "transparent"
-        shadowBlur: preview.look.shadowBlur || 0.0
-        shadowOffsetX: preview.look.shadowOffsetX || 0.0
-        shadowOffsetY: preview.look.shadowOffsetY || 0.0
-        shadowExtendLeft: preview.look.shadowExtend ? preview.look.shadowExtend[0] : 0.0
-        shadowExtendTop: preview.look.shadowExtend ? preview.look.shadowExtend[1] : 0.0
-        shadowExtendRight: preview.look.shadowExtend ? preview.look.shadowExtend[2] : 0.0
-        shadowExtendBottom: preview.look.shadowExtend ? preview.look.shadowExtend[3] : 0.0
 
         Face {
             id: faceA

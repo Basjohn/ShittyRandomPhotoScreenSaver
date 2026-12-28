@@ -44,7 +44,7 @@ class DisplaysLook:
             self._apply_hud(unit)
 
     def _apply_hud(self, unit: QuickDisplayUnit) -> None:
-        """Dimming, pixel shift, the halo, the cards' glow, PAUSED and the glyphs over the picture."""
+        """Dimming, pixel shift, the halo, the cards' glow, PAUSED, the glyphs over the picture and the line instead of one."""
         from rendering.quick.display_look import apply_halo_and_glow, apply_overlay_controls
 
         manager = self._manager_ref()
@@ -55,6 +55,7 @@ class DisplaysLook:
                 settings.get_bool("accessibility.pixel_shift.enabled"), self._whole("accessibility.pixel_shift.rate"))
             apply_halo_and_glow(unit.runtime, settings)
         manager.paused_overlay.apply_look(unit)
+        manager.picture_notice.apply(unit)
         scene = unit.runtime.scene_controller
         apply_overlay_controls(scene, manager._quick_window_policy().role)
         scene.set_overlay_controls_held(manager.pause.glyphs_refused)

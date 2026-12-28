@@ -186,6 +186,13 @@ Start reruns it by hand. It edits a draft: nothing persists until Finish (or Kee
 Arrange step, and Settings → Layout's, draw the saver's own geometry and admit no provider, scene or audio runtime.
 Contract: `Docs/Contracts.md` "Guided Setup / Quick Start ownership"; product detail: `Docs/Reference/Guided_Setup.md`.
 
+## A saver without a picture
+
+A start whose sources bring none (online sources alone, and no network) never leaves the desktop on show: the displays
+go dark, the widgets come, and one line low on each display says what it waits for, after 2.5 s. The first picture, from
+a later refresh or from sources changed meanwhile, comes at once, beneath widgets that stand still, and takes the line
+with it. Owners: `engine/picture_notice.py`, `StartupReveal.go_without_a_wallpaper`.
+
 ## Runtime Widget Themes / semantic visuals
 
 The Widget Theme is the widget half of the selected Appearance Theme. The Themes page's Style Overrides has a row for

@@ -7,7 +7,9 @@
   ``QUICK_STARTUP_REVEAL_STALL_DEADLINE_MS``; it gets a fade of its own when it is ready.
 
 A display is ready once its first authored wallpaper was displayed, its scene has presented a frame and its background
-drew a photo (N5.2h audit item 1): without the last two the widgets would fade in over black or the desktop.
+drew a photo (N5.2h audit item 1): without the last two the widgets would fade in over black or the desktop. A start that
+finds no picture at all stops waiting for one (``go_without_a_wallpaper``): the displays go dark, for the desktop is no
+picture to leave on show, and the widgets come. The first wallpaper, whenever it comes, crossfades in beneath them.
 
 ``DisplayManager`` holds the owner and tells it what happens to its displays; a later renewal closes and opens the same
 gates (``engine.renewal_fades``). GUI thread only; the one deadline is the generation's, and nothing polls."""
@@ -57,8 +59,9 @@ class StartupReveal:
         self._forget()
 
     def _forget(self) -> None:
-        #: Screens that still show the desktop's picture: no wallpaper, and never queue, history or current-image truth.
+        #: Screens that still show the desktop's picture, or the dark after it: no wallpaper, and never queue, history or current-image truth.
         self.desktop_screens: set[int] = set()
+        self._without_wallpaper = False         # a start that found no picture (``go_without_a_wallpaper``)
         self.wallpaper_screens: set[int] = set()        # whose first authored wallpaper was displayed
         self.first_frames_shown = False                 # on every awaited display (``authoritative_first_frames_ready``)
         self.is_complete = False                        # the shared fade has ended (``startup_reveal_completed``)
@@ -139,10 +142,10 @@ class StartupReveal:
         """A display's scene moved on; its reveal starts with its first drawn wallpaper, here or in
         ``wallpaper_displayed``, whichever comes last."""
         screen = int(screen)
-        if not (readiness.scene_presentable and readiness.frame_presented and readiness.background_drawn
-                and screen in self.wallpaper_screens):
+        if not (readiness.scene_presentable and readiness.frame_presented and (
+                self._without_wallpaper or readiness.background_drawn and screen in self.wallpaper_screens)):
             return
-        if screen not in self._ready:
+        if screen not in self._ready and not self._without_wallpaper:
             from rendering.quick.bootstrap import quick_backend_api
 
             logger.info("[STARTUP_REVEAL] Display ready: its first wallpaper is displayed and its background drew it "
@@ -156,6 +159,36 @@ class StartupReveal:
         self._tell_first_frames()
         if readiness is not None:
             self.readiness_changed(screen, readiness)
+
+    def go_without_a_wallpaper(self) -> None:
+        """No picture was found and none is on its way: the widgets wait no longer."""
+        manager = self._live_manager()
+        if manager is None or self._without_wallpaper or self.is_complete or self._started:
+            return
+        self._without_wallpaper = True
+        logger.info("[STARTUP_REVEAL] No wallpaper to wait for: the widgets come without one")
+        for display in tuple(manager.displays):
+            if not display.is_retired and int(display.screen_index) in self.desktop_screens:
+                self._darken(display)
+        for screen, readiness in tuple(manager._quick_readiness_by_screen.items()):
+            self.readiness_changed(screen, readiness)
+
+    @staticmethod
+    def _darken(display: Any) -> None:
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QImage
+
+        from rendering.quick.image_boundary import capture_qimage
+
+        dark = QImage(display.target_size(), QImage.Format.Format_RGB32)
+        dark.fill(Qt.GlobalColor.black)
+        name = f"__startup_dark_screen_{int(display.screen_index)}__"
+        try:
+            display.present_captured_image(capture_qimage(
+                dark, identity=f"{name}@{dark.width()}x{dark.height()}", source_path=name,
+                device_pixel_ratio=float(display.runtime.window.bound_screen.devicePixelRatio())))
+        except Exception:
+            logger.exception("[STARTUP_DESKTOP] The desktop's picture stays screen=%s", display.screen_index)
 
     def display_failed(self, screen: int) -> None:
         """``screen`` cannot present this generation: its siblings stop waiting for it."""

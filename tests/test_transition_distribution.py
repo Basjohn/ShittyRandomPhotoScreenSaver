@@ -507,7 +507,7 @@ def test_empty_queue_result_releases_opened_batch_and_shows_nothing() -> None:
     # transition is resolved *before* queue selection by design. When the queue
     # then yields no image, the opened batch must be released (pending cleared to
     # False) and no image may be loaded/displayed — the ownership must never leak.
-    calls = {"prepare": 0, "load": 0, "pending": []}
+    calls = {"prepare": 0, "load": 0, "pending": [], "said": 0}
     lock = threading.Lock()
 
     class _Queue:
@@ -531,6 +531,7 @@ def test_empty_queue_result_releases_opened_batch_and_shows_nothing() -> None:
         _current_image=None,
         _end_replacement_watchdog=lambda _reason: None,
     )
+    display_manager.picture_notice = SimpleNamespace(say_why=lambda _engine: calls.__setitem__("said", calls["said"] + 1))
     # Exercise the real image-change admission gate (it marks the batch pending
     # True through the current transition-work contract) rather than stubbing it.
     _admission_engine_stub(engine)
@@ -544,6 +545,7 @@ def test_empty_queue_result_releases_opened_batch_and_shows_nothing() -> None:
     assert calls["prepare"] == 1
     assert calls["load"] == 0
     assert calls["pending"] == [True, False]
+    assert calls["said"] == 1                   # the displays say why (``engine.picture_notice``)
     assert engine._refresh_transition_gate.snapshot[0] is False
     assert engine._current_image is None
 

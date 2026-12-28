@@ -336,6 +336,22 @@ def test_the_in_place_rebuild_equals_a_fresh_start_and_arms_the_refresh_it_confi
     assert engine.states == ["REINITIALIZING", "RUNNING"]
 
 
+@pytest.mark.parametrize("shown", (False, True))
+def test_new_sources_bring_displays_without_a_picture_their_first_one_at_once(sources_store, shown):
+    """A saver that found none, and then a folder in Settings: not only at the next change of the wallpaper."""
+    settings, folders, tmp_path = sources_store
+    engine = _fresh_start(settings)
+    asked: list = []
+    engine.display_manager = SimpleNamespace(has_presented_image=lambda: shown)
+    engine._capture_runtime_identity = lambda: (1, engine.display_manager)
+    engine._is_runtime_identity_current = lambda *_a: True
+    engine.is_running, engine._loading_in_progress, engine._replacement_watchdog_label = (lambda: True), False, None
+    engine.thread_manager.single_shot = lambda _ms, call: call()
+    engine._show_next_image = lambda *, origin: asked.append(engine.image_queue.total_images()) or True
+    assert h.reinitialize_sources_in_place(engine) is True
+    assert (asked == []) if shown else (len(asked) == 1 and asked[0] > 0)
+
+
 def test_the_in_place_rebuild_stops_the_old_timer_and_coordinator_and_drops_the_refresh_with_the_feed(
         sources_store, qt_app):
     from PySide6.QtCore import QCoreApplication, QEvent

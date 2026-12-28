@@ -20,6 +20,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
+from PySide6.QtCore import QSize
 
 import engine.startup_reveal as startup_reveal_module
 from engine.display_manager import DisplayManager
@@ -269,6 +270,36 @@ def test_retired_manager_deadline_never_reveals(two_display_manager, qtbot):
     assert coordinator.is_started is False
     assert reveals == []
     assert [widgets.value for _unit, widgets, _vis in units] == [0.0, 0.0]
+
+
+@pytest.mark.parametrize("drawn", (True, False), ids=("over the desktop", "over black"))
+def test_a_start_that_finds_no_picture_shows_its_widgets_without_one(two_display_manager, qtbot, drawn):
+    manager, coordinator, units, reveals, first_frames = two_display_manager
+    manager.startup_reveal.desktop_screens.update((0, 1))
+    first, second = manager.displays
+    shown: dict[int, object] = {}
+    for unit in manager.displays:
+        unit.target_size = lambda: QSize(64, 36)
+        unit.runtime.window = SimpleNamespace(bound_screen=SimpleNamespace(devicePixelRatio=lambda: 1.5))
+        unit.present_captured_image = lambda image, screen=unit.screen_index: shown.__setitem__(screen, image)
+    known = replace(_ready(0), background_drawn=drawn)
+    manager._on_quick_readiness_changed(first, known, manager._display_startup_generation)
+    manager.startup_reveal.go_without_a_wallpaper()
+    assert coordinator.is_started is False                              # the other display is not up yet
+    # Dark behind closed gates: the desktop is not left on show.
+    assert set(shown) == {0, 1} and all("dark" in image.source_path for image in shown.values())
+    manager._on_quick_readiness_changed(second, replace(_ready(1), background_drawn=drawn),
+                                        manager._display_startup_generation)
+    qtbot.waitUntil(lambda: reveals == [GENERATION], timeout=2000)
+    assert [gate.value for gate in _gates(units)] == [1.0] * 4
+    # The first wallpaper still comes out of the desktop's picture, and moves no widget.
+    assert manager.startup_reveal.desktop_screens == {0, 1} and first_frames == []
+    written = [len(gate.history) for gate in _gates(units)]
+    for screen in (0, 1):
+        _show_wallpaper(manager, screen, "at last.jpg")
+    qtbot.wait(400)
+    assert first_frames == [GENERATION] and reveals == [GENERATION]
+    assert [len(gate.history) for gate in _gates(units)] == written
 
 
 def _presented_without_background(screen_index: int) -> QuickSceneReadiness:

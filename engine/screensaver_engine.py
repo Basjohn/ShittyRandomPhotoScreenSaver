@@ -1574,6 +1574,7 @@ class ScreensaverEngine(QObject):
             if show_first_image and not suspended:
                 if self._rss_startup_image_pending():
                     logger.info("[RSS] First wallpaper awaits startup IO completion")
+                    self.display_manager.picture_notice.say_why(self)
                     if self._replacement_watchdog_label is not None:
                         from core.diagnostics.hang_watchdog import disarm
                         disarm(self._replacement_watchdog_label)
@@ -1762,14 +1763,13 @@ class ScreensaverEngine(QObject):
 
             if not image_meta:
                 logger.warning("[FALLBACK] No image from queue")
+                self.display_manager.picture_notice.say_why(self)
                 # No first frame can follow; this is not a wedged generation.
                 self._end_replacement_watchdog("no_image")
                 with self._loading_lock:
                     self._loading_in_progress = False
                 try:
-                    mark_pending = getattr(self.display_manager, "set_transition_work_pending", None)
-                    if callable(mark_pending):
-                        mark_pending(False)
+                    self.display_manager.set_transition_work_pending(False)
                 except Exception as e:
                     logger.debug("[TRANSITION] Failed to clear transition work pending: %s", e)
                 if self._refresh_transition_gate is not None:
@@ -1825,6 +1825,8 @@ class ScreensaverEngine(QObject):
                 max_attempts,
             )
             self._end_replacement_watchdog("first_image_retry_exhausted")
+            if self.display_manager is not None:
+                self.display_manager.startup_reveal.go_without_a_wallpaper()
             return
 
         delay_ms = 180
