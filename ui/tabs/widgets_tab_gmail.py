@@ -478,7 +478,7 @@ def _on_gmail_auth_failed(tab: WidgetsTab, message: str) -> None:
 
 
 def _on_gmail_browse_sound(tab: WidgetsTab) -> None:
-    """Open a file dialog to pick the notification sound, and say at once if it cannot be played, or not in stereo."""
+    """Open a file dialog to pick the notification sound, and say at once if it cannot be played."""
     from PySide6.QtWidgets import QFileDialog
 
     from core.audio.app_sounds import FILES, app_sounds
@@ -506,7 +506,7 @@ def _on_gmail_test_sound(tab: WidgetsTab) -> None:
 
 
 def _say_of_sound(tab: WidgetsTab, why: str) -> None:
-    """The one sentence about a sound that is not heard, or not as it was made. Its file may have taken seconds: the page can be gone."""
+    """The one sentence about a sound that is not heard. Its file may have taken seconds: the page can be gone."""
     if Shiboken.isValid(tab):
         StyledPopup.show_warning(tab, "Notification Sound", why)
 

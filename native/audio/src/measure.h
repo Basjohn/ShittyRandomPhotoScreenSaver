@@ -10,6 +10,11 @@
 
 namespace srpss_audio {
 
+// The way in which songs are measured. It rises with every change of what a decoder makes of a file, or of what is
+// measured in it: numbers that were kept with an older one are no longer true, and their song is measured again.
+// 1: HE-AAC v2 played as one channel. 2: it has two sides.
+constexpr int kMeasuredBy = 2;
+
 // What one pass over a song has found out about its sound: all that the library and the player want to know of it, so that
 // no file is unpacked twice.
 struct Measurement {
@@ -23,7 +28,7 @@ struct Measurement {
     Digest::Value packets {};       // of all packets in the file. A tag or another name changes nothing of it
     int64_t frames = 0;             // as the player counts them: at the rate the song begins with
     CodecId codec = CodecId::Pcm;
-    bool asOne = false;             // it has two sides, and both are played as one channel. That is no trouble
+    bool narrow = false;            // how wide its sounds are is not played. That is no trouble
     Format format;                  // rate 0: the file could not be opened, and `trouble` says why
     std::vector<Gap> gaps;
     Reason trouble;                 // why it is not all of the song

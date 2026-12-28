@@ -343,11 +343,12 @@ def test_it_says_that_it_waits_for_the_drive_while_it_opens_a_song_and_while_it_
     state = {"phase": "opening", "waiting": False, "format": {"rate": 0}}
     opening = smp_player.facts(state, None)
     assert smp_player.facts(state | {"waiting": True}, None) == f"{opening} · waiting for the drive"
-    state |= {"phase": "playing", "format": {"rate": 48000, "channels": 2, "bits": 16, "type": "s16"}, "codec": "PCM", "track": 1,
+    state |= {"phase": "playing", "format": {"rate": 48000, "channels": 2, "bits": 16, "type": "s16"}, "codec": "PCM", "not_played": "", "track": 1,
               "at": (1, 48000), "frames": 480000, "gain": {"source": "none", "given": 0.0, "limit": ""}}
     playing = smp_player.facts(state, None)
     assert "waiting" not in playing
     assert smp_player.facts(state | {"waiting": True}, None) == f"{playing} · waiting for the drive"
+    assert "width" not in playing and "width" in smp_player.facts(state | {"not_played": "width"}, None)
 
 
 @needs_module
