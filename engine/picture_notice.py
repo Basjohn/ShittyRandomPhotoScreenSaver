@@ -13,7 +13,9 @@ logger = get_logger(__name__)
 
 WAITING = "Waiting for the first picture"
 NONE_FETCHED = "No pictures from your online sources yet. Trying again by itself."
+NONE_READ = "None of the pictures in your folders could be read"
 NONE_LEFT = "There is no picture left to show"
+FAILED = "The pictures tried so far could not be read"
 
 
 class PictureNotice:
@@ -24,7 +26,21 @@ class PictureNotice:
     def say_why(self, engine: Any) -> None:
         """``engine`` asked for a picture and has none to show."""
         self.say(WAITING if engine._rss_startup_image_pending()
-                 else NONE_LEFT if engine.image_queue.total_images() else NONE_FETCHED)
+                 else NONE_LEFT if engine.image_queue.total_images()
+                 else NONE_READ if engine.rss_coordinator is None else NONE_FETCHED)
+
+    def nothing_came(self, engine: Any) -> None:
+        """The start's tries are over, or a load ended without a picture: the widgets come without one. A load that still
+        runs ends in a picture or comes back here (``engine.image_pipeline``)."""
+        manager = self._manager_ref()
+        if (manager is None or manager._retired or engine._loading_in_progress or manager.has_presented_image()
+                or manager.has_transition_work_pending()):       # a picture is fading in
+            return
+        if engine.image_queue.total_images() and self.text != NONE_LEFT:
+            self.say(FAILED)
+        else:
+            self.say_why(engine)
+        manager.startup_reveal.go_without_a_wallpaper()
 
     def say(self, text: str) -> None:
         """``text`` on every display, or nothing; a run that has shown a picture keeps it and says nothing."""
@@ -45,4 +61,4 @@ class PictureNotice:
             logger.debug("[IMAGE] The picture notice failed screen=%s", unit.screen_index, exc_info=True)
 
 
-__all__ = ["NONE_FETCHED", "NONE_LEFT", "PictureNotice", "WAITING"]
+__all__ = ["FAILED", "NONE_FETCHED", "NONE_LEFT", "NONE_READ", "PictureNotice", "WAITING"]
