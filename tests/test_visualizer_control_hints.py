@@ -257,6 +257,8 @@ def _manager_method(name):
     ("bubble",False,False), (None,False,False), ("extruded_bubble",True,False),
 ])
 def test_new_display_bind_seeds_hint_capability_with_existing_owner(mode, retired, expected):
+    from engine.visualizer_edit_frame import VisualizerEditFrame
+    from engine.visualizer_view import VisualizerView
     from tests._display_manager_doubles import visualizer_owner_double
     from tests.test_neon_settings_lifecycle_and_editor import FakeUnit
     from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
@@ -268,8 +270,6 @@ def test_new_display_bind_seeds_hint_capability_with_existing_owner(mode, retire
     unit.runtime.scene_controller.set_visualizer_control_hints_available = lambda value: projected.update(hint=value)
 
     class Manager:
-        _quick_view_orbit_admitted = _manager_method("_quick_view_orbit_admitted")
-        _configure_quick_visualizer_input_admission = _manager_method("_configure_quick_visualizer_input_admission")
         def __init__(self):
             self._quick_visualizer_owner = None if mode is None else visualizer_owner_double(
                 VisualizerRuntimeController(runtime_generation=0, initial_mode=mode, engine_factory=lambda _n: None),
@@ -277,6 +277,8 @@ def test_new_display_bind_seeds_hint_capability_with_existing_owner(mode, retire
             self._quick_readiness_by_screen = {}
             self._quick_custom_layout_owner = SimpleNamespace(undo_last_change=lambda: None)
             self._layout_slot_previews = Mock()
+            self._control_hint_shown_modes = set()
+            self.visualizer_view, self.visualizer_edit_frame = VisualizerView(self), VisualizerEditFrame(self)
         def __getattr__(self, name):
             if name in ("previous_requested", "next_requested", "cycle_transition_requested", "jedi_mode_requested",
                         "pointer_moved"):

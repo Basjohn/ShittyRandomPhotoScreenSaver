@@ -253,7 +253,7 @@ def _saver(store: SettingsManager, mode: str):
     manager = bare_display_manager(_quick_visualizer_owner=owner.double, settings_manager=store,
                                    _thread_manager=compute)
     manager._refresh_all_quick_context_menus = lambda: None
-    manager._refresh_quick_visualizer_edit_content_envelope = lambda: None
+    manager.visualizer_edit_frame.refresh = lambda: None
     manager._announce_quick_visualizer_activation_to_takeover = lambda: None
     return manager, owner, compute
 
@@ -442,7 +442,7 @@ def _orbit_saver(tmp_path):
 
 
 def _orbit_save(store, mode):
-    """What an orbit save stores (``DisplayManager._write_quick_visualizer_view``): the mode's pose, turned a little."""
+    """What an orbit save stores (``DisplayManager.visualizer_view.store``): the mode's pose, turned a little."""
     from core.settings.visualizer_mode_registry import get_visualizer_view_pose_keys
 
     section = store.get("widgets.spotify_visualizer")

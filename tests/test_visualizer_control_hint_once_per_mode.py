@@ -130,21 +130,10 @@ def test_with_the_set_bypassed_the_second_visit_reveals_again(display, monkeypat
 
 def test_display_manager_hands_every_display_the_sessions_one_set():
     """Mode switches and display moves project from the one set the engine hands each generation."""
-    import ast
-    import weakref
-    from pathlib import Path
     from types import SimpleNamespace
 
-    from tests._display_manager_doubles import visualizer_owner_double
+    from tests._display_manager_doubles import bare_display_manager, visualizer_owner_double
     from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
-
-    source = (Path(__file__).resolve().parents[1] / "engine" / "display_manager.py").read_text(encoding="utf-8")
-    cls = next(node for node in ast.parse(source).body
-               if isinstance(node, ast.ClassDef) and node.name == "DisplayManager")
-    scope = {"QuickDisplayUnit": object, "weakref": weakref}
-    for name in ("_configure_quick_visualizer_input_admission", "set_control_hint_memory"):
-        node = next(item for item in cls.body if isinstance(item, ast.FunctionDef) and item.name == name)
-        exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])), "<manager>", "exec"), scope)
 
     projected: list[tuple[str, int, object]] = []
 
@@ -159,28 +148,20 @@ def test_display_manager_hands_every_display_the_sessions_one_set():
                                  set_scene_transform_enabled=lambda value, **kw: None)
         return SimpleNamespace(runtime=SimpleNamespace(scene_controller=scene, input_controller=inputs))
 
-    class Manager:
-        _configure_quick_visualizer_input_admission = scope["_configure_quick_visualizer_input_admission"]
-        set_control_hint_memory = scope["set_control_hint_memory"]
-
-        def __init__(self, mode):
-            self._control_hint_shown_modes = set()
-            self._quick_visualizer_owner = visualizer_owner_double(
-                VisualizerRuntimeController(runtime_generation=0, initial_mode=mode, engine_factory=lambda _n: None))
-
-        def _quick_view_orbit_admitted(self):
-            return True
+    def Manager(mode):
+        return bare_display_manager(_quick_visualizer_owner=visualizer_owner_double(
+            VisualizerRuntimeController(runtime_generation=0, initial_mode=mode, engine_factory=lambda _n: None)))
 
     session: set[str] = set()
     first = Manager(FIRST)
     first.set_control_hint_memory(session)
-    first._configure_quick_visualizer_input_admission(unit(1), admitted=True)
-    first._configure_quick_visualizer_input_admission(unit(2), admitted=True)   # the Visualizer on another display
+    first.visualizer_view.admit_input(unit(1), admitted=True)
+    first.visualizer_view.admit_input(unit(2), admitted=True)   # the Visualizer on another display
     replacement = Manager(FIRST)                                                 # a new runtime generation
     replacement.set_control_hint_memory(session)
-    replacement._configure_quick_visualizer_input_admission(unit(1), admitted=True)
+    replacement.visualizer_view.admit_input(unit(1), admitted=True)
     assert [(mode, index) for mode, index, _memory in projected] == [(FIRST, 1), (FIRST, 2), (FIRST, 1)]
     assert all(memory is session for _mode, _index, memory in projected)
     projected.clear()
-    first._configure_quick_visualizer_input_admission(unit(1), admitted=False)  # not admitted: no mode to read
+    first.visualizer_view.admit_input(unit(1), admitted=False)  # not admitted: no mode to read
     assert projected[0][0] == ""

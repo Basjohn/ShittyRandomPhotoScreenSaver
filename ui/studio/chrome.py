@@ -7,7 +7,9 @@
   (``ui.widgets.control_shadow.cast_shadow_path``), the fill and the border stroked as ONE continuous path
   (``ui.widgets.continuous_border.rounded_border_path``), so a translucent border never seams.
 
-Both are ``QQuickPaintedItem``s: they paint only when a property or their size changes (a cached texture
+* ``StudioWindowButton`` paints ``ui.widgets.window_button.paint_window_button``: Settings' own window buttons.
+
+All are ``QQuickPaintedItem``s: they paint only when a property or their size changes (a cached texture
 otherwise), so they cost nothing per frame and never ask the window, or the viewport under it, for a frame.
 """
 from __future__ import annotations
@@ -166,6 +168,44 @@ class StudioWindowEdge(_PaintedChrome):
                                  system_clipped=system_rounds_corners())
 
 
+class StudioWindowButton(_PaintedChrome):
+    """Minimise, maximise or close, painted by Settings' own painter: strokes on the glass, a box of the theme's material
+    under the pointer. The painter asks the active theme; ``themeColours`` is bound so that a change of theme repaints."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self._action = "close"
+        self._hovered = self._pressed = self._restores = False
+        self._themeColours = None
+
+    def _get_action(self) -> str:
+        return self._action
+
+    def _set_action(self, value: str) -> None:
+        self._action = str(value)
+        self.changed.emit()
+        self.update()
+
+    def _get_theme_colours(self):
+        return self._themeColours
+
+    def _set_theme_colours(self, value) -> None:
+        self._themeColours = value
+        self.update()
+
+    action = Property(str, _get_action, _set_action, notify=_PaintedChrome.changed)
+    hovered = Property(bool, *_bool_property("hovered"), notify=_PaintedChrome.changed)
+    pressed = Property(bool, *_bool_property("pressed"), notify=_PaintedChrome.changed)
+    restores = Property(bool, *_bool_property("restores"), notify=_PaintedChrome.changed)
+    themeColours = Property("QVariant", _get_theme_colours, _set_theme_colours, notify=_PaintedChrome.changed)
+
+    def paint(self, painter: QPainter) -> None:  # noqa: D401 - Qt override
+        from ui.widgets.window_button import paint_window_button
+        self.paints += 1
+        paint_window_button(painter, self.width(), self.height(), self._action, over=self._hovered,
+                            pressed=self._pressed, restores=self._restores, on_glass=False)
+
+
 def register_chrome_types() -> None:
     """Make the chrome items importable from QML (``import SRPSS.StudioChrome``); once per process."""
     global _registered
@@ -174,7 +214,8 @@ def register_chrome_types() -> None:
     from PySide6.QtQml import qmlRegisterType
     qmlRegisterType(StudioFrame, QML_MODULE, 1, 0, "StudioFrame")
     qmlRegisterType(StudioWindowEdge, QML_MODULE, 1, 0, "StudioWindowEdge")
+    qmlRegisterType(StudioWindowButton, QML_MODULE, 1, 0, "StudioWindowButton")
     _registered = True
 
 
-__all__ = ["QML_MODULE", "StudioFrame", "StudioWindowEdge", "register_chrome_types"]
+__all__ = ["QML_MODULE", "StudioFrame", "StudioWindowButton", "StudioWindowEdge", "register_chrome_types"]

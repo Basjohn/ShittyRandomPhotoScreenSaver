@@ -567,9 +567,10 @@ def _saver(store: SettingsManager, mode: str):
     saver = bare_display_manager(_quick_visualizer_owner=owner.double, settings_manager=store,
                                  _thread_manager=compute,
                                  _quick_custom_layout_owner=SimpleNamespace(is_direct=False, is_active=False))
-    for name in ("_refresh_all_quick_context_menus", "_refresh_quick_visualizer_edit_content_envelope",
-                 "_announce_quick_visualizer_activation_to_takeover", "_publish_quick_view_orbit_admission"):
-        setattr(saver, name, lambda *_args, **_kwargs: None)
+    for part, name in ((saver, "_refresh_all_quick_context_menus"), (saver.visualizer_edit_frame, "refresh"),
+                       (saver, "_announce_quick_visualizer_activation_to_takeover"),
+                       (saver.visualizer_view, "publish_admission")):
+        setattr(part, name, lambda *_args, **_kwargs: None)
     return saver, owner, compute
 
 

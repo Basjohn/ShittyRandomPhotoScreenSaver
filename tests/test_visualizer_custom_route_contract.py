@@ -82,7 +82,6 @@ def _manager(position: str) -> DisplayManager:
     manager._runtime_generation = 805
     manager._quick_visualizer_owner = None
     manager._quick_visualizer_unit = None
-    manager._quick_view_orbit_pending = None
     manager._quick_visualizer_construct_result = "not_attempted"
     manager._quick_visualizer_construct_reject_reason = None
     manager._quick_visualizer_routing_trace_emitted = False

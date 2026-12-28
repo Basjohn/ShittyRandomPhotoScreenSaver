@@ -63,22 +63,21 @@ class _Display:
 def _Manager(display: _Display, owner: _Owner):
     manager = bare_display_manager(
         _retired=False, _quick_visualizer_unit=display, _quick_visualizer_owner=owner,
-        _quick_scene_view_gesture=object(), _quick_view_pose_owner=object(),
         disconnect_calls=0, release_calls=0,
         _refresh_all_quick_context_menus=lambda: None,
-        _publish_quick_view_orbit_admission=lambda: None,
     )
 
     def _release_now_playing_media() -> None:
         manager.disconnect_calls += 1
 
-    def _persist_quick_visualizer_view() -> None:
+    def _save_view() -> None:
         # Route release saves a held orbit exactly once, while still admitted.
         assert manager._quick_visualizer_owner is not None
         manager.release_calls += 1
 
     manager._release_now_playing_media = _release_now_playing_media
-    manager._persist_quick_visualizer_view = _persist_quick_visualizer_view
+    manager.visualizer_view.save = _save_view
+    manager.visualizer_view.publish_admission = lambda: None
     return manager
 
 

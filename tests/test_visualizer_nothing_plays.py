@@ -383,21 +383,22 @@ def test_a_touch_wakes_it_the_hold_runs_from_the_last_one_and_a_held_one_keeps_i
 
 
 def test_a_flight_key_released_in_a_mode_without_flight_no_longer_keeps_it_awake(monkeypatch):
-    from core.settings import framed_camera
-    from engine.display_manager import DisplayManager
+    from engine import visualizer_view
+    from tests._display_manager_doubles import bare_display_manager
     from widgets.spotify_visualizer import view_orbit
 
     kept = {}
     controller = SimpleNamespace(mode_id="framed", presentation_state=None)
     owner = SimpleNamespace(is_retired=False, controller=controller, keep_awake=kept.__setitem__)
-    manager = SimpleNamespace(_quick_visualizer_owner=owner)
-    monkeypatch.setattr(framed_camera, "spec_for_mode", lambda mode: object() if mode == "framed" else None)
+    manager = bare_display_manager(_quick_visualizer_owner=owner)
+    view = manager.visualizer_view
+    monkeypatch.setattr(visualizer_view, "spec_for_mode", lambda mode: object() if mode == "framed" else None)
     monkeypatch.setattr(view_orbit, "set_framed_flight_rates", lambda *_args: None)
 
-    DisplayManager._set_quick_framed_flight_rates(manager, 0.0, 0.0, 0.0, 1.0)
+    view.set_flight_rates(0.0, 0.0, 0.0, 1.0)
     assert kept == {"flight keys": True}
     controller.mode_id = "flat"                                          # another mode while the key is down
-    DisplayManager._set_quick_framed_flight_rates(manager, 0.0, 0.0, 0.0, 0.0)
+    view.set_flight_rates(0.0, 0.0, 0.0, 0.0)
     assert kept == {"flight keys": False}
 
 

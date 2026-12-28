@@ -250,9 +250,9 @@ def mrig(real_rig, monkeypatch):  # noqa: F811
     # The completion's projections read the real owner's presentation state; recorded here (the L2-b manager tests'
     # way): that the ordinary completion ran them is what this box needs, their bodies are not changed by it.
     completed: list[str] = []
-    for name in ("_refresh_all_quick_context_menus", "_publish_quick_view_orbit_admission",
-                 "_refresh_quick_visualizer_edit_content_envelope"):
-        monkeypatch.setattr(manager, name, lambda _n=name: completed.append(_n))
+    for part, name in ((manager, "_refresh_all_quick_context_menus"), (manager.visualizer_view, "publish_admission"),
+                       (manager.visualizer_edit_frame, "refresh")):
+        monkeypatch.setattr(part, name, lambda _n=name: completed.append(_n))
     reloads: list[str] = []
     manager.custom_layout_reload_requested.connect(lambda kind, _generation, _identity: reloads.append(kind))
     try:

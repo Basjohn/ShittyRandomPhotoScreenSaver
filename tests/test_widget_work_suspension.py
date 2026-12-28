@@ -11,18 +11,18 @@ ThreadManager), its clock is injected, and its source is a counting stand-in: no
 """
 from __future__ import annotations
 
-import ast
-from pathlib import Path
-from types import SimpleNamespace
+import importlib
+from types import MethodType, SimpleNamespace
+from typing import get_args, get_origin
 
 import pytest
 
+from rendering.quick.widgets.card_scaffold import InteractiveCard, RetainedCard
 from rendering.quick.widgets.work_suspension import ProviderWorkSuspension
 from tests.test_feed_runtime import _Consumer, _Manager, _Source, _config, _result, _no_real_artwork_io  # noqa: F401
 from widgets import feed_runtime
 from widgets.feed_runtime import FeedRuntimeConfig, FeedRuntimeLease
 
-ROOT = Path(__file__).resolve().parents[1]
 #: The provider-backed families whose service stop and start are reusable dormancy edges.
 SUSPENDED_FAMILIES = ("weather", "gmail", "feeds", "reddit", "games_you_follow", "friend_pulse", "system_stats",
                       "abandonment_issues", "achievement_pulse")
@@ -140,14 +140,36 @@ def test_negative_control_without_the_suspension_the_cadence_fetches_while_nobod
     assert feeds.source.refresh_calls == 1
 
 
+def _retained_card_and_model(family):
+    """The family's one retained presentation and the model it is declared for."""
+    module = importlib.import_module(f"rendering.quick.widgets.{family}")
+    cards = [(value, get_args(base)[0]) for value in vars(module).values()
+             if isinstance(value, type) and value.__module__ == module.__name__
+             for base in getattr(value, "__orig_bases__", ()) if get_origin(base) in (RetainedCard, InteractiveCard)]
+    assert len(cards) == 1
+    return cards[0]
+
+
 @pytest.mark.parametrize("family", SUSPENDED_FAMILIES)
-def test_each_provider_backed_family_binds_its_model_to_the_suspension_edge(family):
+def test_a_covered_card_stops_its_own_service_and_an_uncovered_one_lets_it_go_on(family):
     """The family's retained presentation is a ``RetainedCard``, which binds ``set_presentation_covered`` of its model
-    (tests/test_card_scaffold.py), and the model hands its own runtime service to ``ProviderWorkSuspension``."""
-    tree = ast.parse((ROOT / "rendering" / "quick" / "widgets" / f"{family}.py").read_text(encoding="utf-8"))
-    binds = [node for node in ast.walk(tree) if isinstance(node, ast.ClassDef)
-             and any(ast.unparse(base).startswith(("RetainedCard[", "InteractiveCard[")) for base in node.bases)]
-    methods = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
-               and node.name == "set_presentation_covered"
-               and f"self._work_suspension.apply(covered, self.{_SERVICE_ATTR.get(family, '_runtime_service')}" in ast.unparse(node)]
-    assert len(binds) == 1 and len(methods) == 1
+    (tests/test_card_scaffold.py); here the model hands its own runtime service to ``ProviderWorkSuspension``."""
+    _card, model = _retained_card_and_model(family)
+    applied = []
+
+    class Stand:                                  # the model's own methods over the few values the edge reads
+        _active, _retired, _covered, _overlay_shown = True, False, False, False
+        _work_suspension = SimpleNamespace(
+            apply=lambda covered, service, *, active: applied.append((covered, service, active)) or True)
+
+        def __getattr__(self, name):
+            return MethodType(getattr(model, name), self)
+
+    stand = Stand()
+    service = object()
+    setattr(stand, _SERVICE_ATTR.get(family, "_runtime_service"), service)
+    model.set_presentation_covered(stand, True)
+    model.set_presentation_covered(stand, False)
+    stand._retired = True
+    model.set_presentation_covered(stand, True)
+    assert applied == [(True, service, True), (False, service, True), (True, service, False)]

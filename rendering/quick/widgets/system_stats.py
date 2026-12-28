@@ -234,6 +234,18 @@ class SystemStatsPresentationConfig:
         return 110 + self.metric_capacity * 80
 
 
+#: The least logical height a card with a row can be given (the descriptor's ``content_extent_minimum_size``).
+LEAST_ROWS_HEIGHT = 190
+
+
+def height_with_rows_again(widgets: Mapping[str, object], extent: tuple[float, float]) -> float | None:
+    """The logical height of a box that was sized while the card had nothing to show, now that a row is chosen; None for
+    every other box. Only that card is lower than ``LEAST_ROWS_HEIGHT``, and no row fits into it."""
+    config = SystemStatsPresentationConfig.from_widgets_mapping(widgets)
+    chosen = any(getattr(config, f"show_{row}") for row in ROW_ORDER)
+    return float(config.authored_height) if chosen and round(extent[1]) < LEAST_ROWS_HEIGHT else None
+
+
 def saved_box_extent(widgets: Mapping[str, object], width: float, height: float) -> tuple[float, float]:
     """The logical box of a card the user placed as ``width`` x ``height`` on the display and never gave one of its own
     (only its corner, the wheel or its parts were used): the authored width, and the height of the saved shape.
@@ -541,7 +553,9 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
         # minimum for every enabled metric prevents the requested compaction,
         # and makes the owner hit its floor while the card appears to shrink.
         resolved_width = max(440, min(1800, resolved_width))
-        resolved_height = max(190, min(3000, resolved_height))
+        # Without a row the card is as low as its one line, and so may its box be.
+        least = LEAST_ROWS_HEIGHT if self.enabled_metric_count or self.gpuPlaceKept else 1
+        resolved_height = max(least, min(3000, resolved_height))
         extent = (resolved_width, resolved_height)
         if extent == self._content_extent:
             return False
@@ -699,6 +713,11 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     def rowOrder(self) -> list[str]:
         """The rows the user chose, top to bottom. The GPU's is in it whenever it may show."""
         return [row for row in ROW_ORDER if getattr(self.config, f"show_{row}")]
+
+    @Property(str, notify=stateChanged)
+    def emptyText(self) -> str:
+        """What the card says when it has no row to show."""
+        return "No graphics card can be read here." if self.config.show_gpu else "Nothing is chosen for this card."
 
     @Property(bool, notify=stateChanged)
     def showCpu(self) -> bool:

@@ -1047,7 +1047,7 @@ The native core draws it (`rendering/native/extruded_spectrum_program.py`). The 
   `core/settings/framed_camera.py`: preset home, lens and position) or, for a freeform mode, `home` through the
   descriptor's `view_camera_reset` (turn/tilt to the preset's home, which is the canonical view because freeform
   presets author no starting view; no physical camera, flight or lens), or `none: <reason>`. R and the in-card Reset
-  Camera glyph share one route (`DisplayManager._reset_quick_visualizer_camera`); the glyph consumes its own
+  Camera glyph share one route (`VisualizerView.reset`, `engine/visualizer_view.py`); the glyph consumes its own
   double-click (`Docs/Guardrails/Visualizer_Presentation.md` §14A). The freeform modes keep their look, framing and
   free orbit: the renderer is untouched and a reset is pixel-identical to the never-orbited home view. Inertia and
   wrap are declared per mode; `tests/test_visualizer_camera_contract.py` holds the registry to this table:
