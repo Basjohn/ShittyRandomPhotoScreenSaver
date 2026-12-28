@@ -324,9 +324,8 @@ class PacketMailbox(LatestStateMailbox):
                     refusal.sequence = packet.sequence      # a malformed record: refused as its head would be
                     raise
                 generation, activation_id = _identity(packet.runtime_generation), _identity(packet.activation_id)
-                produced = packet.logical_timestamp
             else:
-                generation, activation_id, produced, state = frame_codec.decode(packet.payload)
+                generation, activation_id, _produced, state = frame_codec.decode(packet.payload)
         except PayloadRefused as refusal:
             self._peeked = None                       # a failed stream hands out nothing more, peeked or not
             self._refuse(refusal)
@@ -336,7 +335,7 @@ class PacketMailbox(LatestStateMailbox):
             state = completion(state)
         self._peeked = LogicalPublication(
             state=state, revision=(packet.sequence-FIRST_SEQUENCE)//2+1, generation=generation,
-            activation_id=activation_id, produced_ts=produced,
+            activation_id=activation_id,
         )
         self._peeked_sequence = packet.sequence
         self._peeked_publish_ns = packet.publish_ns

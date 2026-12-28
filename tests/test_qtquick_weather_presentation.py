@@ -632,7 +632,6 @@ def test_weather_qml_and_registry_are_static_presentation_only() -> None:
     assert len(weather_descriptors) == 1
     descriptor = ordinary_widget_family_component("weather")
     assert descriptor.qml_filename == "WeatherPresentation.qml"
-    assert descriptor.presentation_model_kind == "WeatherPresentationModel"
 
 
 @pytest.mark.parametrize("ink, dark", (((24, 28, 36, 255), True), ((245, 246, 250, 255), False)))

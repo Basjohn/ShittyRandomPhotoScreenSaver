@@ -33,7 +33,6 @@ class CacheFamilyDescriptor:
 
 @dataclass(frozen=True)
 class CacheClearResult:
-    selected_ids: tuple[str, ...]
     removed_files: int
     removed_bytes: int
     skipped_files: int
@@ -158,7 +157,6 @@ def clear_cache_families(
         skipped_files,
     )
     return CacheClearResult(
-        selected_ids=selected,
         removed_files=removed_files,
         removed_bytes=removed_bytes,
         skipped_files=skipped_files,

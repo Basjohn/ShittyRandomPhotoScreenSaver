@@ -948,7 +948,6 @@ def test_static_registry_maps_clock_family_without_member_duplication() -> None:
     assert len(clock_descriptors) == 1
     descriptor = clock_descriptors[0]
     assert descriptor.qml_filename == "ClockPresentation.qml"
-    assert descriptor.presentation_model_kind == "ClockPresentationModel"
     registry_source = (
         ROOT / "rendering" / "quick" / "widgets" / "registry.py"
     ).read_text(encoding="utf-8")

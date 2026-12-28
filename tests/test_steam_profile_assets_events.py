@@ -84,7 +84,7 @@ def test_asset_cache_writes_valid_image_with_injected_fetcher_and_prunes(
 
     assert isinstance(asset, SteamAssetRecord)
     assert asset.path.exists()
-    assert asset.image_kind == "jpg"
+    assert asset.path.suffix == ".jpg"
 
     for idx in range(3):
         (tmp_path / f"{idx:024x}.png").write_bytes(b"\x89PNG\r\n\x1a\nx")

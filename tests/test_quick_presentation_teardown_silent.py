@@ -33,7 +33,7 @@ def _friend_pulse(host, tmp_path):
         _RuntimeService, _model)
     model = _model(_RuntimeService(), view_mode="grid")
     model.activate(object())
-    snapshot = FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True, playing_count=1,
+    snapshot = FriendPulseSnapshot(status=SteamResultStatus.SUCCESS, authoritative=True,
                                    online_count=1, entries=(FriendPulseEntry("opaque", "Ada", 10, "Half-Life"),))
     model.on_friend_pulse_runtime_snapshot(snapshot, FriendPulseProjection(
         "ready", "1 friend playing",

@@ -152,7 +152,6 @@ def test_cached_news_paints_before_one_source_owned_artwork_completion(tmp_path,
     assert len(requested) == 2
     shown = project_feed(final.snapshot, view_mode="grid", item_limit=3,
                          local_artwork_by_item=dict(final.local_artwork_by_item))
-    assert shown.image_mode == "complete"
     assert all(row.image_source.startswith("file:") for row in shown.rows)
     assert len(tuple((tmp_path / "artwork").glob("*.png"))) == 2
     assert not any("http" in source for _, source in final.local_artwork_by_item)

@@ -169,11 +169,6 @@ class TestTaskResult:
         assert result.success is False
         assert result.error == error
 
-    def test_result_with_execution_time(self):
-        """Test TaskResult with execution time."""
-        result = TaskResult(success=True, execution_time=1.5)
-        assert result.execution_time == 1.5
-
     def test_result_with_task_id(self):
         """Test TaskResult with task ID."""
         result = TaskResult(success=True, task_id="task_123")

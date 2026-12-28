@@ -234,7 +234,6 @@ def run(output_dir: Path) -> dict[str, object]:
     friend_snapshot = FriendPulseSnapshot(
         status=SteamResultStatus.SUCCESS,
         authoritative=True,
-        playing_count=4,
         online_count=7,
         entries=(
             FriendPulseEntry(

@@ -81,7 +81,6 @@ def test_general_cache_clear_confirms_selected_scope_and_reports_completion(
             general_tab,
             "clear_cache_families",
             lambda selected_ids, *, descriptors: CacheClearResult(
-                selected_ids=tuple(selected_ids),
                 removed_files=3,
                 removed_bytes=1536,
                 skipped_files=0,
@@ -127,7 +126,7 @@ def test_general_cache_clear_zero_disk_files_reports_actual_scope_and_live_state
                             lambda callback: callback())
         monkeypatch.setattr(general_tab, "clear_cache_families",
                             lambda selected_ids, *, descriptors: CacheClearResult(
-                                selected_ids=tuple(selected_ids), removed_files=0,
+                                removed_files=0,
                                 removed_bytes=0, skipped_files=0, errors=(),
                             ))
         general_tab._on_clear_selected_caches(tab)
