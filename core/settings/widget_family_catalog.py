@@ -186,6 +186,7 @@ def given_widget_names(widgets: Mapping[str, Any] | None) -> dict[str, str]:
 
     from core.media.provider_registry import get_media_provider
     from core.reddit_preparation import subreddit_slug
+    from core.settings.widget_settings import MEDIA
 
     def chosen(widget_id: str, key: str) -> str:
         section = widgets.get(widget_id) if isinstance(widgets, Mapping) else None
@@ -196,7 +197,7 @@ def given_widget_names(widgets: Mapping[str, Any] | None) -> dict[str, str]:
     for widget_id in get_widget_family_descriptor("reddit").member_widget_ids:
         slug = subreddit_slug(chosen(widget_id, "subreddit"))
         names[widget_id] = f"r/{slug}" if slug else ""
-    player = get_media_provider(chosen("media", "provider"))
+    player = get_media_provider(MEDIA.value(widgets, "provider")) if isinstance(widgets, Mapping) else None
     names["media"] = player.display_name.partition(" (")[0] if player is not None else ""
     return {widget_id: name for widget_id, name in names.items() if name}
 

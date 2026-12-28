@@ -114,7 +114,7 @@ below.
   Quality. The widgets' about 600 still have the shape that page was written against, in two ways:
   - *By hand.* The Media card's mute switch stands in its default, its model (three times), its reader, its descriptor,
     a list of leaves for the exit, and its page (built, loaded, saved). A key forgotten in one of them stays unseen:
-    `media_controls_surface_mode` has no default to this day ([SideDefects](SideDefects.md)).
+    `media_controls_surface_mode` had no default until Media's page moved.
   - *The whole for one:* gone with step 1. A tick made 4 to 5 copies of the whole widgets section and one normalisation,
     and dropped every stored value its page had no control for.
 
@@ -132,22 +132,28 @@ below.
   3. [ ] The other pages, one at a time.
      - [x] System Stats (28 Dec, audited), the old page to the pixel. It brought what most pages have: headings that
        fold (`Folded`), ticks in columns (`Checks`), the surface material, the line that says what the card runs into
-       (`Place(stacks=True)`), a switch that stays greyed while the widget is off (`WhileOff`). Eight stored settings of
-       five widgets that no card reads go with it, [by their own step at the
+       (`Place(stacks=...)` names the keys that change its size), a switch that stays greyed while the widget is off
+       (`WhileOff`). Eight stored settings of five widgets that no card reads go with it, [by their own step at the
        load](../Architecture/Persisted_Input_Compatibility.md).
-     - [ ] Then Media (its bar's surface gets its missing default with it), the small ones, Gmail and Steam last. Each
-       deletes its page file and its lines in `engine/settings_live_apply.py`. What they still need of the spec, each
-       with the first page that has it: a row that another one hides or greys; colours, sliders in percent and with a
-       decimal place, text and buttons (the page refuses them until then); the margin's row; more than one section on a
-       page, as Clock, Reddit, Steam and Feeds have. With the last one go `ui/tabs/page_values.py` and the loader and
-       saver fields of `WidgetSettingsSectionDescriptor`.
-     - **Media, by the audit of 28 Dec,** has all of these: colour swatches, and sliders in percent beside one; a number
-       with decimals; rows that hide or grey, in chains (bar on, then its shadow or glow); the margin's row; a tick
-       beside a number or a material. Its provider's parts are its own: a button, two notes, words that differ by
-       system, a volume switch greyed by what the player can do, and a stored player this system does not have, which is
-       kept and named, never shown as the default. `widgets_tab_media.py` also loads and saves the Visualizers page:
-       that moves out first. The surface material's list and its tooltip stand twice, in the spec and in the shared row,
-       until every page has moved.
+     - [x] Media (28 Dec), the old page to the pixel, but for two hand-edited cases: an opacity beyond 100 % reads 100
+       %, and a fraction where a whole number belongs is rounded, on the page and on the card alike. It brought colours,
+       percents and decimals, the margin's row, rows that another one hides or greys (`Rows`), and a place for the
+       widget's own code (`Own`). Its card, player, logo, name and size in the corner's line read the spec, and its
+       bar's surface has one key with a default ([the move](../Architecture/Persisted_Input_Compatibility.md)).
+     - [x] Weather (28 Dec), the old page to the pixel, but for its margin: the old page never read the stored one and
+       showed the default. It brought a line of text (`Text`, which `helped_by` gives its completer) and words that
+       stand on the page (`Note`). `detail_icon_size` went by its step at the load: no page, Edit or layout ever wrote
+       another value than its default, and the card draws 30 px at least.
+     - [~] Clock (28 Dec), the first page of three stored sections: a section can stand among another one's rows
+       (`WidgetSettings.sections`) and stays one of its own. It brought a section in one line (`Line`), names whose list
+       the system gives (`Kept.offered_by`), a word for each display (`ByDisplay`) and a rule on any of several keys.
+       Clocks 2 and 3 stored eight settings of a look that no card read; they went by the step at the load. Their
+       `position` and `margin` do count: the card stands there while Clock 1 is not on Custom, and no page shows it.
+     - [ ] Then the small ones, Gmail and Steam last. Each deletes its page file and its lines in
+       `engine/settings_live_apply.py`. What they still need of the spec, each with the first page that has it: buttons
+       (a feed's Test, the accounts and dialogs of Gmail and Steam). The surface material's list and its tooltip stand
+       twice, in the spec and in the shared row, until every page has moved. With the last one go
+       `ui/tabs/page_values.py` and the loader and saver fields of `WidgetSettingsSectionDescriptor`.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
      `controls.py`'s.
 

@@ -219,6 +219,7 @@ def test_explanatory_and_live_stack_captions_do_not_extend_parent_rail(qt_app, m
     target = SimpleNamespace(status_label=status, widget_type_key=widgets_tab.WidgetType.CLOCK.value,
                              position_value="Bottom Left", monitor_value="ALL")
     monkeypatch.setattr(widgets_tab, "collect_widget_stack_status_targets", lambda owner: (target,))
+    monkeypatch.setattr(widgets_tab, "build_widget_estimates", lambda *args, **kwargs: [])
     monkeypatch.setattr(widgets_tab, "get_position_status_for_widget",
                         lambda *args, **kwargs: (True, "Live contextual status"))
     owner = SimpleNamespace(_build_current_widgets_config=lambda: {}, _widget_defaults={})

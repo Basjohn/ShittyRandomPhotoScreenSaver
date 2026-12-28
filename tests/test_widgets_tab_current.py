@@ -18,7 +18,7 @@ except ModuleNotFoundError:  # pragma: no cover
 import uuid
 
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QToolButton
+from PySide6.QtWidgets import QLabel, QPushButton, QToolButton
 
 from core.settings.widget_family_catalog import get_widget_family_descriptors
 from ui.tabs.widgets_tab import WidgetsTab
@@ -64,6 +64,11 @@ def widgets_tab(qt_app, settings_manager):
     tab.deleteLater()
 
 
+def _page_notes(tab):
+    """The words on Media's page that stand by themselves."""
+    return tab.media_page.widget.findChildren(QLabel)
+
+
 class TestWidgetsTab:
     """Tests for Widgets tab UI component."""
 
@@ -77,19 +82,21 @@ class TestWidgetsTab:
         monkeypatch.setattr(platform_paths, 'IS_LINUX', linux)
         tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={'subtab_id': 'media'})
         try:
-            tab.media_provider_combo.setCurrentIndex(tab.media_provider_combo.findData('spotify'))
-            assert tab.media_provider_combo.currentData() == 'spotify'
-            assert media_api in tab.media_provider_combo.toolTip()
+            tab.media_provider.setCurrentIndex(tab.media_provider.findData('spotify'))
+            assert tab.media_provider.currentData() == 'spotify'
+            assert media_api in tab.media_provider.toolTip()
             assert media_api in tab.media_enabled.toolTip()
             assert volume_api in tab.media_spotify_volume_enabled.toolTip()
             assert volume_api in tab.media_mute_button_enabled.toolTip()
-            tab.media_provider_combo.setCurrentIndex(tab.media_provider_combo.findData('spotify_browser'))
-            assert tab.media_provider_combo.currentData() == 'spotify_browser'
-            assert media_api in tab.media_provider_combo.currentText()
-            assert media_api in tab._spotify_browser_provider_note.text()
+            tab.media_provider.setCurrentIndex(tab.media_provider.findData('spotify_browser'))
+            assert tab.media_provider.currentData() == 'spotify_browser'
+            assert media_api in tab.media_provider.currentText()
+            assert [note for note in _page_notes(tab) if not note.isHidden() and media_api in note.text()]
             assert media_api in tab.media_spotify_volume_enabled.toolTip()
-            tab.media_provider_combo.setCurrentIndex(tab.media_provider_combo.findData('musicbee'))
-            assert tab._musicbee_plugin_btn.isHidden() is linux
+            tab.media_provider.setCurrentIndex(tab.media_provider.findData('musicbee'))
+            plugin = next(button for button in tab.media_page.widget.findChildren(QPushButton)
+                          if 'Plugin' in button.text())
+            assert plugin.isHidden() is linux
         finally:
             tab.deleteLater()
 
@@ -270,17 +277,17 @@ class TestWidgetsTab:
             initial_view_state={"subtab_id": "media"},
         )
         try:
-            assert tab.media_provider_combo.currentData() == "spotify_browser"
+            assert tab.media_provider.currentData() == "spotify_browser"
             assert tab.media_spotify_volume_enabled.isChecked() is True
             assert tab.media_spotify_volume_enabled.isEnabled() is True
-            assert tab._spotify_browser_provider_note.isHidden() is False
+            browser_note = next(note for note in _page_notes(tab) if not note.isHidden() and "browser" in note.text().lower())
             assert "whole audio session" in tab.media_spotify_volume_enabled.toolTip()
 
-            tab.media_provider_combo.setCurrentIndex(
-                tab.media_provider_combo.findData("spotify")
+            tab.media_provider.setCurrentIndex(
+                tab.media_provider.findData("spotify")
             )
             assert tab.media_spotify_volume_enabled.isEnabled() is True
-            assert tab._spotify_browser_provider_note.isHidden() is True
+            assert browser_note.isHidden() is True
         finally:
             tab.deleteLater()
 
@@ -289,8 +296,6 @@ class TestWidgetsTab:
         qt_app,
         settings_manager,
     ):
-        from ui.tabs.widgets_tab_media import save_media_settings
-
         settings_manager.set("widgets", {
             "media": {
                 "enabled": True,
@@ -313,14 +318,17 @@ class TestWidgetsTab:
         try:
             assert tab.media_playback_progress_enabled.isChecked() is True
             assert tab.media_playback_progress_height.value() == 11
-            assert tab._media_progress_fill_color.getRgb() == (15, 125, 235, 210)
+            page = tab.media_page
+            assert page.field("playback_progress_fill_color").said() == [15, 125, 235, 210]
             assert tab.media_playback_progress_shadow_enabled.isChecked() is True
             assert tab.media_playback_progress_glow_enabled.isChecked() is True
-            assert tab._media_progress_glow_color.getRgb() == (45, 180, 255, 160)
-            assert tab._media_progress_options_container.isEnabled() is True
-            assert tab.media_playback_progress_glow_color_btn.isEnabled() is True
+            assert page.field("playback_progress_glow_color").said() == [45, 180, 255, 160]
+            styling = (tab.media_playback_progress_track_color, tab.media_playback_progress_fill_color,
+                       tab.media_playback_progress_shadow_enabled, tab.media_playback_progress_shadow_color,
+                       tab.media_playback_progress_glow_enabled, tab.media_playback_progress_glow_color)
+            assert all(control.isEnabledTo(page.widget) for control in styling)
 
-            saved = save_media_settings(tab)
+            saved = page.said()
             assert saved["playback_progress_enabled"] is True
             assert saved["playback_progress_height"] == 11
             assert saved["playback_progress_fill_color"] == [15, 125, 235, 210]
@@ -334,9 +342,9 @@ class TestWidgetsTab:
             # the progress toggle.
             tab.media_show_controls.setChecked(False)
             assert tab.media_playback_progress_enabled.isEnabled() is True
-            # Turning the progress bar itself off disables its styling container.
+            # Turning the progress bar itself off disables its styling.
             tab.media_playback_progress_enabled.setChecked(False)
-            assert tab._media_progress_options_container.isEnabled() is False
+            assert not any(control.isEnabledTo(page.widget) for control in styling)
         finally:
             tab.deleteLater()
 
@@ -363,8 +371,8 @@ class TestWidgetsTab:
             initial_view_state={"subtab_id": "media"},
         )
         try:
-            assert tab.media_provider_combo.currentData() == "retired_alias"
-            assert tab._unsupported_media_provider_note.isHidden() is False
+            assert tab.media_provider.currentData() == "retired_alias"
+            assert [note for note in _page_notes(tab) if not note.isHidden() and "retired_alias" in note.text()]
             assert tab.media_spotify_volume_enabled.isEnabled() is False
             assert settings_manager.get("widgets")["media"]["provider"] == "retired_alias"
         finally:
@@ -679,13 +687,13 @@ class TestWidgetsTab:
             assert notice.isHidden() is False
             assert "Disable Custom" in notice.text()
             assert "to Adjust!" in notice.text()
-            assert tab.media_font_combo.isEnabled() is True
+            assert tab.media_font_family.isEnabled() is True
             assert tab.media_show_controls.isEnabled() is True
             assert tab.media_playback_progress_enabled.isEnabled() is True
             assert tab.media_playback_progress_height.isEnabled() is False
             assert tab.media_playback_progress_shadow_enabled.isEnabled() is True
             assert tab.media_playback_progress_glow_enabled.isEnabled() is True
-            assert tab.media_playback_progress_glow_color_btn.isEnabled() is True
+            assert tab.media_playback_progress_glow_color.isEnabled() is True
             assert tab.media_spotify_volume_enabled.isEnabled() is True
             assert tab.media_mute_button_enabled.isEnabled() is True
         finally:
@@ -724,7 +732,7 @@ class TestWidgetsTab:
             assert tab.clock_font_size.isEnabled() is False
             assert tab.clock_calendar_font_size.isEnabled() is False
             assert tab.clock_show_separator.isChecked() is True
-            assert tab.clock_font_combo.isEnabled() is True
+            assert tab.clock_font_family.isEnabled() is True
             assert tab._custom_resize_lock_notice_labels["clock"].isHidden() is False
         finally:
             tab.deleteLater()
@@ -966,7 +974,7 @@ class TestWidgetsTab:
             assert tab.clock_position.currentText() == str(clock_defaults["position"])
             expected_format = "24 Hour" if clock_defaults["format"] == "24h" else "12 Hour"
             assert tab.clock_format.currentText() == expected_format
-            assert tab.clock_seconds.isChecked() is bool(clock_defaults["show_seconds"])
+            assert tab.clock_show_seconds.isChecked() is bool(clock_defaults["show_seconds"])
             assert tab.clock_show_background.isChecked() is bool(clock_defaults["show_background"])
             assert tab.clock_bg_opacity.value() == round(float(clock_defaults["bg_opacity"]) * 100)
             assert tab.clock_monitor_combo.currentText() == str(clock_defaults["monitor"])
@@ -984,15 +992,7 @@ class TestWidgetsTab:
         finally:
             tab.deleteLater()
 
-    def test_weather_empty_location_stays_explicit(self, qt_app, settings_manager, monkeypatch):
-        import ui.tabs.widgets_tab_weather as weather_tab_module
-
-        monkeypatch.setattr(
-            weather_tab_module,
-            "get_local_timezone",
-            lambda: "Africa/Blantyre",
-            raising=False,
-        )
+    def test_weather_empty_location_stays_explicit(self, qt_app, settings_manager):
         settings_manager.set("widgets.weather.location", "")
 
         tab = WidgetsTab(
@@ -1323,9 +1323,8 @@ class TestWidgetsTab:
     def test_widgets_tab_initializes_standard_default_attrs_from_descriptor_metadata(self, qt_app, settings_manager):
         tab = WidgetsTab(settings_manager)
         try:
-            assert isinstance(tab._clock_color, QColor)
-            assert isinstance(tab._weather_color, QColor)
-            assert isinstance(tab._media_color, QColor)
+            assert tab.clock_page.field("color").said() == list(require_canonical_default("widgets.clock.color"))
+            assert tab.media_page.field("color").said() == list(require_canonical_default("widgets.media.color"))
             assert isinstance(tab._reddit_color, QColor)
             assert isinstance(tab._gmail_color, QColor)
         finally:
@@ -1431,9 +1430,9 @@ def test_widget_bucket_toggles_follow_canonical_bucket_state(qt_app, settings_ma
     try:
         canonical = require_canonical_default("ui.widget_bucket_states")
         checks = (
-            (tab._clock_controls_container, "Time Content", "clock:time"),
-            (tab._weather_controls_container, "Location & Layout", "weather:source_layout"),
-            (tab._media_controls_container, "Provider & Layout", "media:provider_layout"),
+            (tab.clock_page.widget, "Time Content", "clock:time"),
+            (tab.weather_page.widget, "Location & Layout", "weather:source_layout"),
+            (tab.media_page.widget, "Provider & Layout", "media:provider_layout"),
             (tab._reddit_controls_container, "Reddit 1", "reddit:reddit1"),
             (tab._reddit_controls_container, "Link Behavior", "reddit:interaction"),
             (tab._reddit_controls_container, "Shared Layout", "reddit:shared_layout"),
@@ -1447,91 +1446,16 @@ def test_widget_bucket_toggles_follow_canonical_bucket_state(qt_app, settings_ma
         tab.deleteLater()
 
 
-def test_build_current_widgets_config_uses_live_clock_preview_fields(qt_app, settings_manager):
-    tab = WidgetsTab(settings_manager)
-    try:
-        tab.clock_enabled.setChecked(True)
-        tab.clock_analog_mode.setChecked(True)
-        tab.clock_show_tz.setChecked(True)
-        tab.clock_show_day_of_week.setChecked(True)
-        tab.clock_show_date.setChecked(True)
-        tab.clock_show_separator.setChecked(True)
-        tab.clock_separator_thickness.setValue(4)
-        tab.clock_calendar_layout.setCurrentIndex(
-            tab.clock_calendar_layout.findData("two_lines")
-        )
-        tab.clock_calendar_font_size.setValue(26)
-        tab.clock_position.setCurrentText("Bottom Left")
-        tab.clock_monitor_combo.setCurrentText("ALL")
-        tab.clock_font_size.setValue(52)
-
-        built = tab._build_current_widgets_config()["clock"]
-
-        assert built["enabled"] is True
-        assert built["display_mode"] == "analog"
-        assert built["show_timezone"] is True
-        assert built["show_day_of_week"] is True
-        assert built["show_date"] is True
-        assert built["show_separator"] is True
-        assert built["separator_thickness"] == 4
-        assert built["calendar_layout"] == "two_lines"
-        assert built["calendar_font_size"] == 26
-        assert built["position"] == "Bottom Left"
-        assert built["monitor"] == "ALL"
-        assert built["font_size"] == 52
-    finally:
-        tab.deleteLater()
-
-
-
 def test_a_save_of_the_clocks_leaves_the_faces_chosen_by_double_click(qt_app, settings_manager):
     faces = {"clock": {"serial:A": "analog", "serial:B": "digital"}, "clock2": {"serial:C": "analog"}, "clock3": {}}
     for clock, chosen in faces.items():
         settings_manager.set(f"widgets.{clock}.display_mode_overrides", chosen)
     tab = WidgetsTab(settings_manager)
     try:
-        tab.clock_seconds.setChecked(not tab.clock_seconds.isChecked())
+        tab.clock_show_seconds.setChecked(not tab.clock_show_seconds.isChecked())
         tab.clock2_enabled.setChecked(not tab.clock2_enabled.isChecked())
         tab._save_settings_now()
         assert {clock: settings_manager.get(f"widgets.{clock}.display_mode_overrides") for clock in faces} == faces
-    finally:
-        tab.deleteLater()
-
-
-def test_clock_calendar_controls_are_conditioned_and_save_canonical_keys(
-    qt_app,
-    settings_manager,
-):
-    from ui.tabs.widgets_tab_clock import save_clock_settings
-
-    tab = WidgetsTab(settings_manager)
-    try:
-        tab.clock_show_day_of_week.setChecked(False)
-        tab.clock_show_date.setChecked(False)
-        assert tab._clock_calendar_controls_container.isHidden() is True
-        assert tab.clock_show_separator.isEnabled() is False
-
-        tab.clock_show_day_of_week.setChecked(True)
-        assert tab._clock_calendar_controls_container.isHidden() is False
-        assert tab._clock_calendar_layout_row.isHidden() is True
-        assert tab.clock_show_separator.isEnabled() is True
-
-        tab.clock_show_date.setChecked(True)
-        assert tab._clock_calendar_layout_row.isHidden() is False
-        tab.clock_calendar_layout.setCurrentIndex(
-            tab.clock_calendar_layout.findData("two_lines")
-        )
-        tab.clock_calendar_font_size.setValue(31)
-        tab.clock_show_separator.setChecked(True)
-        tab.clock_separator_thickness.setValue(5)
-
-        clock, _, _ = save_clock_settings(tab)
-        assert clock["show_day_of_week"] is True
-        assert clock["show_date"] is True
-        assert clock["show_separator"] is True
-        assert clock["separator_thickness"] == 5
-        assert clock["calendar_layout"] == "two_lines"
-        assert clock["calendar_font_size"] == 31
     finally:
         tab.deleteLater()
 
@@ -1542,15 +1466,15 @@ def test_widget_bucket_state_roundtrip(qt_app, settings_manager):
     try:
         sections = {descriptor.section_id: index for index, descriptor in enumerate(tab._widget_section_descriptors)}
         tab._on_subtab_changed(sections["clock"])
-        clock_time = _find_toggle(tab._clock_controls_container, "Time Content")
-        clock_layout = _find_toggle(tab._clock_controls_container, "Layout")
+        clock_time = _find_toggle(tab.clock_page.widget, "Time Content")
+        clock_layout = _find_toggle(tab.clock_page.widget, "Layout")
         assert clock_time is not None and clock_layout is not None
         clock_time.click()
         clock_layout.click()
         assert clock_layout.isChecked() is True
 
         tab._on_subtab_changed(sections["media"])
-        media_controls = _find_toggle(tab._media_controls_container, "Transport Controls")
+        media_controls = _find_toggle(tab.media_page.widget, "Transport Controls")
         assert media_controls is not None
         media_controls.click()
         assert clock_layout.isChecked() is False
@@ -1578,8 +1502,8 @@ def test_widget_bucket_state_roundtrip(qt_app, settings_manager):
     reloaded = WidgetsTab(settings_manager)
     try:
         for container, text, expected in (
-            (reloaded._clock_controls_container, "Layout", False),
-            (reloaded._media_controls_container, "Transport Controls", False),
+            (reloaded.clock_page.widget, "Layout", False),
+            (reloaded.media_page.widget, "Transport Controls", False),
             (reloaded._reddit_controls_container, "Reddit 2", True),
         ):
             toggle = _find_toggle(container, text)

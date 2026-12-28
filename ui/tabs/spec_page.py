@@ -1,6 +1,9 @@
 """A widget's Settings page out of its spec (``core/settings/widget_settings.py``): the rows, what they show, and which
 values the user changed. The tab stores those, each under its own key (``WidgetsTab._save_settings_now``).
 
+A section that stands among another one's rows (``WidgetSettings.sections``) is a ``SpecPage`` too, without a box and a
+heading of its own: it shows, remembers and stores its own values, and knows nothing of the page around it.
+
 A control stands on the tab under ``WidgetSettings.control_attr`` too: the owners of what every page has (the note while
 Edit owns a size, the display assignment) find it there.
 """
@@ -8,19 +11,23 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from importlib import import_module
 from typing import Any, TYPE_CHECKING
 
-from PySide6.QtCore import SignalInstance
-from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QCheckBox, QGroupBox, QLabel, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, SignalInstance
+from PySide6.QtGui import QColor, QFont
+from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QGroupBox, QLabel, QLineEdit, QSlider, QSpinBox, QVBoxLayout, QWidget
 
-from core.settings.controls import Choice, FontFamily, Slider, Toggle
-from core.settings.widget_settings import Checks, Control, Folded, Place, WhileOff, WidgetSettings
+from core.settings.controls import Choice, Colour, FontFamily, Slider, Text, Toggle, control_condition
+from core.settings.widget_settings import (
+    Checks, Control, Folded, Kept, Line, Margin, Note, Own, Place, Rows, Strength, WhileOff, WidgetSettings,
+)
 from rendering.widget_descriptors import get_widget_position_option_labels
 from ui.tabs.shared_styles import (
-    STATUS_LABEL_STYLE, add_aligned_row, add_check_columns, add_font_row, add_pair_row, add_row_note, apply_shared_label_style,
-    build_bucket_toggle, finalize_bucket_body, fit_group_layout, fit_nested_rows, style_group_box,
+    STATUS_LABEL_STYLE, NoWheelSlider, add_aligned_row, add_check_columns, add_colour_strength_row, add_font_row, add_pair_row, add_row_note, apply_shared_label_style,
+    bind_shared_styles, build_bucket_toggle, create_inline_label, finalize_bucket_body, fit_group_layout, fit_nested_rows, mark_label_annotation, style_group_box,
 )
+from ui.styled_popup import ColorSwatchButton
 from ui.tabs.widget_card_rows import page_around
 from ui.widgets import StyledComboBox, StyledFontComboBox
 
@@ -29,53 +36,120 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class _Field:
+class Field:
+    """A control as it stands. ``show`` puts a value on it; ``said`` is the value it stands for."""
+
     widget: QWidget
     changed: SignalInstance
     show: Callable[[Any], object]
     said: Callable[[], Any]
+    value: QLabel | None = None        # the words beside a slider
 
 
-def _field(control: Control) -> _Field:
-    """The control's widget. A kind no widget's page has needed yet has none, and a rule none has needed is refused: a row
-    that ought to be hidden or greyed would only stand there."""
-    if ruled := [rule for rule in ("when", "enabled_when", "bucket") if getattr(control, rule, None)]:
+def _field(control: Control) -> Field:
+    """The control's widget. A kind no widget's page has needed yet has none, and a rule none has needed is refused: a
+    control that ought to go away would only stand there (``Rows`` hides)."""
+    if ruled := [rule for rule in ("when", "needs", "bucket") if getattr(control, rule, None)]:
         raise TypeError(f"no widget's page knows {', '.join(ruled)} yet: {control.key!r}")
     if isinstance(control, Toggle):
         check = QCheckBox(control.text)
         check.setProperty("circleIndicator", True)
-        field = _Field(check, check.toggled, check.setChecked, check.isChecked)
+        field = Field(check, check.toggled, check.setChecked, check.isChecked)
     elif isinstance(control, Slider) and control.integer and control.scale == 1:
         box = QSpinBox()
         box.setRange(int(control.low), int(control.high))
         box.setSingleStep(control.step)
         box.setSuffix(control.suffix)
-        field = _Field(box, box.valueChanged, box.setValue, box.value)
+        box.setAccelerated(control.accelerated)
+        field = Field(box, box.valueChanged, box.setValue, box.value)
+    elif isinstance(control, Slider) and control.percent:
+        slider, value = NoWheelSlider(Qt.Orientation.Horizontal), QLabel()
+        slider.setRange(control.position(control.low), control.position(control.high))
+        slider.setTickPosition(QSlider.TickPosition.TicksBelow)
+        slider.setTickInterval(control.tick)
+        value.setMinimumWidth(50)
+        slider.valueChanged.connect(lambda position: value.setText(control.text(position)))
+
+        def show(number: float) -> None:
+            slider.setValue(control.position(number))
+            value.setText(control.text(slider.value()))         # a page loads with its signals silent
+        field = Field(slider, slider.valueChanged, show, lambda: slider.value() / control.scale, value)
+    elif isinstance(control, Slider) and not control.integer:
+        number = QDoubleSpinBox()
+        number.setRange(control.low, control.high)
+        number.setDecimals(control.decimals)
+        number.setSingleStep(control.step / control.scale)
+        number.setSuffix(control.suffix)
+        field = Field(number, number.valueChanged, number.setValue, number.value)
+    elif isinstance(control, Colour):
+        swatch = ColorSwatchButton(title=control.title, show_alpha=control.alpha)
+        field = Field(swatch, swatch.color_changed, lambda value: swatch.set_color(QColor(*value)),
+                      lambda: list(swatch.color().getRgb()))
     elif isinstance(control, Choice):
         combo = StyledComboBox()
         for label, value in zip(control.labels or control.choices, control.choices, strict=True):
             combo.addItem(label, value)
-        field = _Field(combo, combo.currentIndexChanged, lambda value: combo.setCurrentIndex(combo.findData(value)),
+        field = Field(combo, combo.currentIndexChanged, lambda value: combo.setCurrentIndex(combo.findData(value)),
                        combo.currentData)
+    elif isinstance(control, Kept) and control.offered_by:
+        module, _, name = control.offered_by.partition(":")
+        names = StyledComboBox()
+        for words, value in getattr(import_module(module), name)():
+            names.addItem(words, value)
+
+        def show_name(value: str) -> None:
+            if names.findData(value) < 0:                       # not one of the list: it is what is stored all the same
+                names.addItem(value, value)
+            names.setCurrentIndex(names.findData(value))
+        field = Field(names, names.currentIndexChanged, show_name, names.currentData)
     elif isinstance(control, FontFamily):
         fonts = StyledFontComboBox()
-        field = _Field(fonts, fonts.currentFontChanged, lambda name: fonts.setCurrentFont(QFont(name)),
+        field = Field(fonts, fonts.currentFontChanged, lambda name: fonts.setCurrentFont(QFont(name)),
                        lambda: fonts.currentFont().family())
+    elif isinstance(control, Text):
+        line = QLineEdit()
+        line.setPlaceholderText(control.placeholder)
+        if control.helped_by:
+            module, _, name = control.helped_by.partition(":")
+            getattr(import_module(module), name)(line)          # it belongs to the field
+        field = Field(line, line.textChanged, line.setText, lambda: line.text().strip())
     else:
         raise TypeError(f"no row for {type(control).__name__} {control.key!r}")
+    if control.label:                                           # for who hears the page: the label is a widget beside it
+        field.widget.setAccessibleName(control.label.rstrip(":"))
     if control.tooltip:
         field.widget.setToolTip(control.tooltip)
     return field
 
 
 class SpecPage:
-    """The page of one widget. ``changed``: what the user changed and the tab has not stored yet."""
+    """The rows of one section. ``changed``: what the user changed and the tab has not stored yet. ``among``: the rows of
+    the page it stands on, where it is not a page itself."""
 
-    def __init__(self, spec: WidgetSettings, tab: "WidgetsTab") -> None:
+    def __init__(self, spec: WidgetSettings, tab: "WidgetsTab", among: QVBoxLayout | None = None) -> None:
         self.spec = spec
         self.changed: dict[str, Any] = {}
         self._tab = tab
-        self._fields: dict[str, _Field] = {}
+        self._fields: dict[str, Field] = {}
+        self._ruled: list[tuple[QWidget, tuple, tuple]] = []
+        self._sections: list[SpecPage] = []
+        self._rows: QWidget | None = None
+        self._reasons: list[tuple[QWidget, QLabel]] = []
+        setattr(tab, spec.page_attr, self)
+        if among is None:
+            self._build_page()
+        else:
+            if spec.line is None:
+                among.addWidget(self._add(spec.switch.key, _field(spec.switch)))
+            for row in spec.rows:
+                self._add_row(among, row)
+        self._show({})
+        self._fields[spec.switch.key].widget.toggled.connect(self._switched)
+        for key, field in self._fields.items():
+            field.changed.connect(lambda *_said, key=key: self._changed(key))
+
+    def _build_page(self) -> None:
+        spec = self.spec
         group = QGroupBox(spec.title)
         style_group_box(group)
         self.widget = page_around(group)
@@ -85,7 +159,7 @@ class SpecPage:
         self._rows = QWidget()
         rows = fit_nested_rows(QVBoxLayout(self._rows))
         if any(isinstance(row, Folded) for row in spec.rows):   # headings stand further apart than rows
-            rows.setContentsMargins(0, 0, 0, 8)
+            rows.setContentsMargins(0, 0, 0, spec.foot)
             rows.setSpacing(12)
         for row in spec.rows:
             if isinstance(row, Folded):
@@ -93,17 +167,36 @@ class SpecPage:
             else:
                 self._add_row(rows, row)
         root.addWidget(self._rows)
-        self.load({})
-        self._fields[spec.switch.key].widget.toggled.connect(self._switched)
-        for key, field in self._fields.items():
-            field.changed.connect(lambda *_said, key=key: self._changed(key))
 
-    def _add(self, key: str, field: _Field) -> QWidget:
+    def make(self, control: Control) -> Field:
+        """The control's widget, greyed as its spec says."""
+        field = _field(control)
+        if terms := control_condition(control, "enabled_when"):
+            self._ruled.append((field.widget, (), terms))
+        return field
+
+    def field(self, key: str) -> Field:
+        """The control of ``key``, for the widget's own code."""
+        return self._fields[key]
+
+    def _follow_rules(self) -> None:
+        """What another control hides or greys, by what the controls say now, stored or not."""
+        def holds(terms: tuple) -> bool:
+            return all(any(self._fields[one].said() in accepted for one in ((key,) if isinstance(key, str) else key))
+                       for key, accepted in terms)
+
+        for widget, when, enabled_when in self._ruled:
+            if when:
+                widget.setVisible(holds(when))
+            if enabled_when:                                    # Edit greys a size too, and neither undoes the other
+                self._tab._set_custom_lock_aware_enabled(widget, holds(enabled_when))
+
+    def _add(self, key: str, field: Field) -> QWidget:
         self._fields[key] = field
         setattr(self._tab, self.spec.control_attr(key), field.widget)
         return field.widget
 
-    def _add_labelled(self, layout: QVBoxLayout, label: str, key: str, field: _Field) -> None:
+    def _add_labelled(self, layout: QVBoxLayout, label: str, key: str, field: Field) -> None:
         line, _label = add_aligned_row(layout, label)
         line.addWidget(self._add(key, field))
         line.addStretch()
@@ -126,8 +219,46 @@ class SpecPage:
             self._add_row(inner, row)
         finalize_bucket_body(toggle, body)
 
+    def _add_half(self, half: QVBoxLayout, control: Control) -> None:
+        """A switch has its words itself; anything else stands behind a label."""
+        if isinstance(control, Toggle):
+            half.addWidget(self._add(control.key, self.make(control)))
+        else:
+            self._add_labelled(half, control.label, control.key, self.make(control))
+
     def _add_row(self, rows: QVBoxLayout, row) -> None:
-        if isinstance(row, Place):
+        if isinstance(row, Rows):
+            host = QWidget()
+            inner = fit_nested_rows(QVBoxLayout(host))
+            for one in row.rows:
+                self._add_row(inner, one)
+            rows.addWidget(host)
+            self._ruled.append((host, control_condition(row), control_condition(row, "enabled_when")))
+        elif isinstance(row, WidgetSettings):
+            self._sections.append(SpecPage(row, self._tab, rows))
+        elif isinstance(row, Line):
+            line, _label = add_aligned_row(rows, row.label)
+            line.addWidget(self._add(self.spec.switch.key, _field(self.spec.switch)))
+            for label, key, field in (("Display:", "monitor", self._monitor()),
+                                      (row.control.label, row.control.key, self.make(row.control))):
+                line.addWidget(create_inline_label(label))
+                line.addWidget(self._add(key, field))
+            line.addStretch()
+        elif isinstance(row, Note):
+            words = QLabel(row.words)
+            bind_shared_styles(words, row.style, base_style="")
+            mark_label_annotation(words, row.style == "INFO_LABEL_STYLE")       # it hangs on no branch of the fold
+            rows.addWidget(words)
+        elif isinstance(row, Own):
+            module, _, name = row.built_by.partition(":")
+            self._add(row.control.key, getattr(import_module(module), name)(self, rows, row.control))
+        elif isinstance(row, Strength):
+            colour, opacity = self.make(row.colour), self.make(row.opacity)
+            add_colour_strength_row(rows, row.label, self._add(row.colour.key, colour),
+                                    self._add(row.opacity.key, opacity), opacity.value)
+        elif isinstance(row, Margin):
+            self._add_labelled(rows, row.box.label, "margin", self.make(row.box))
+        elif isinstance(row, Place):
             position_half, display_half = add_pair_row(rows)
             self._add_labelled(position_half, "Position:", "position", self._position())
             self._add_labelled(display_half, "Display:", "monitor", self._monitor())
@@ -137,45 +268,56 @@ class SpecPage:
                 add_row_note(rows, status)
                 setattr(self._tab, self.spec.stack_status_attr, status)
         elif isinstance(row, Checks):
-            says = QLabel(row.says)
-            apply_shared_label_style(says, "INFO_LABEL_STYLE")
-            rows.addWidget(says)
+            if row.says:
+                says = QLabel(row.says)
+                apply_shared_label_style(says, "INFO_LABEL_STYLE")
+                rows.addWidget(says)
             columns = add_check_columns(rows)
             for toggle in row.toggles:
-                columns.addWidget(self._add(toggle.key, _field(toggle)))
+                columns.addWidget(self._add(toggle.key, self.make(toggle)))
         elif not isinstance(row, tuple):
-            self._add_labelled(rows, row.label, row.key, _field(row))
+            self._add_half(rows, row)
         elif isinstance(row[0], FontFamily):
-            add_font_row(rows, *(self._add(control.key, _field(control)) for control in row))
+            add_font_row(rows, *(self._add(control.key, self.make(control)) for control in row))
         else:
             for half, control in zip(add_pair_row(rows), row, strict=True):
-                self._add_labelled(half, control.label, control.key, _field(control))
+                self._add_half(half, control)
 
-    def _position(self) -> _Field:
+    def _position(self) -> Field:
         combo = StyledComboBox()
         combo.addItems(list(get_widget_position_option_labels(self.spec.widget_id)))
-        return _Field(combo, combo.currentTextChanged, lambda value: self._tab._set_combo_text(combo, str(value)),
+        return Field(combo, combo.currentTextChanged, lambda value: self._tab._set_combo_text(combo, str(value)),
                       combo.currentText)
 
-    def _monitor(self) -> _Field:
+    def _monitor(self) -> Field:
         combo = StyledComboBox()
         combo.addItems(["ALL", "1", "2", "3"])
-        return _Field(combo, combo.currentTextChanged, lambda value: self._tab._set_combo_text(combo, str(value)),
+        return Field(combo, combo.currentTextChanged, lambda value: self._tab._set_combo_text(combo, str(value)),
                       lambda: self._tab._monitor_value_from_combo(self.spec.widget_id, combo))
 
     def load(self, widgets: Mapping[str, Any]) -> None:
         """Show what ``widgets`` holds, each value admitted. What was changed and not stored is given up."""
+        self._show(widgets)
+        for section in self._sections:
+            section.load(widgets)
+
+    def _show(self, widgets: Mapping[str, Any]) -> None:
         widget_id = self.spec.widget_id
         stored = widgets.get(widget_id)
         stored = stored if isinstance(stored, Mapping) else {}
         values = self.spec.read(widgets)
+        if self.spec.margin is not None:
+            default = self._tab._widget_default(widget_id, "margin")
+            values["margin"] = self.spec.margin.box.admit(stored.get("margin", default), default)
         for key, field in self._fields.items():
             field.show(values[key] if key in values else stored.get(key, self._tab._widget_default(widget_id, key)))
         self._switched(values[self.spec.switch.key])
+        self._follow_rules()
         self.changed.clear()
 
     def _switched(self, on: bool) -> None:
-        self._rows.setVisible(on)
+        if self._rows is not None:
+            self._rows.setVisible(on)
         for switch, reason in self._reasons:
             switch.setEnabled(on)
             reason.setVisible(not on)
@@ -185,11 +327,12 @@ class SpecPage:
         return {key: field.said() for key, field in self._fields.items()}
 
     def _changed(self, key: str) -> None:
+        self._follow_rules()
         if self._tab._loading:
             return
         self.changed[key] = self._fields[key].said()
         self._tab._save_settings()
-        if self.spec.place is not None and self.spec.place.stacks:
+        if key in self.spec.stack_keys:
             self._tab._update_stack_status()
 
     def stored(self, values: Mapping[str, Any]) -> None:
@@ -200,13 +343,11 @@ class SpecPage:
 
 
 def build_spec_page(spec: WidgetSettings, tab: "WidgetsTab") -> QWidget:
-    page = SpecPage(spec, tab)
-    setattr(tab, spec.page_attr, page)
-    return page.widget
+    return SpecPage(spec, tab).widget
 
 
 def load_spec_page(spec: WidgetSettings, tab: "WidgetsTab", widgets: Mapping[str, Any]) -> None:
     getattr(tab, spec.page_attr).load(widgets)
 
 
-__all__ = ["SpecPage", "build_spec_page", "load_spec_page"]
+__all__ = ["Field", "SpecPage", "build_spec_page", "load_spec_page"]

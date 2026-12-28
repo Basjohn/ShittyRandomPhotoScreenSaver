@@ -9,15 +9,17 @@ This module is ONLY used by the settings dialog and does not affect runtime.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Dict, List, Mapping, Tuple
+from typing import Any, List, Tuple
 
 from core.logging.logger import get_logger
 from core.settings.capability_activation import is_widget_family_effective, is_widget_switched_on
 from core.settings.controls import finite_number
 from core.settings.widget_capacity_policy import clamp_list_capacity
 from core.settings.widget_family_catalog import get_family_id_for_widget, get_widget_member_label
+from core.settings.widget_settings import WIDGET_SETTINGS
 from widgets.spotify_visualizer.render_state import (
     CANONICAL_VISUALIZER_BASELINE_ASPECT_RATIO,
 )
@@ -474,6 +476,8 @@ def _resolved_widget_section(
         raise KeyError(f"Canonical Widget defaults are missing widgets.{section}")
     current = settings.get(section) if isinstance(settings, Mapping) else None
     merged = _merge_section_defaults(canonical, current if isinstance(current, Mapping) else None)
+    if spec := WIDGET_SETTINGS.get(section):
+        return {**merged, **spec.read(settings if isinstance(settings, Mapping) else {})}
     for key in _SIZES:          # no number there: the default's, as on the card; it would silence every page's line
         if key in canonical:
             number = finite_number(merged[key])
@@ -489,54 +493,24 @@ def build_widget_estimates(
     """Build enabled-widget estimates from current state over canonical defaults."""
     estimates: List[WidgetEstimate] = []
 
+    # Clocks 2 and 3 look like the first one and are laid out by Edit together with it; where they stand is their own.
     clock = _resolved_widget_section(settings, defaults, "clock")
-    if bool(clock["enabled"]) and str(clock["position"]).strip().lower() != "custom":
+    if str(clock["position"]).strip().lower() != "custom":
         w, h = estimate_clock_size(
-            int(clock["font_size"]),
-            bool(clock["show_seconds"]),
-            bool(clock["show_timezone"]),
-            str(clock["display_mode"]),
-            bool(clock["show_day_of_week"]),
-            bool(clock["show_date"]),
-            str(clock["calendar_layout"]),
-            int(clock["calendar_font_size"]),
+            clock["font_size"], clock["show_seconds"], clock["show_timezone"], clock["display_mode"],
+            clock["show_day_of_week"], clock["show_date"], clock["calendar_layout"], clock["calendar_font_size"],
         )
-        estimates.append(WidgetEstimate(
-            widget_type=WidgetType.CLOCK,
-            position=str(clock["position"]),
-            monitor=str(clock["monitor"]),
-            enabled=True,
-            estimated_width=w,
-            estimated_height=h,
-        ))
-
-    # Clock 2/3 have their own persisted appearance/position state. They do not
-    # expose Clock 1's calendar extensions, so those capability-only arguments
-    # remain disabled rather than borrowing another widget's product defaults.
-    for section, widget_type in (("clock2", WidgetType.CLOCK2), ("clock3", WidgetType.CLOCK3)):
-        extra_clock = _resolved_widget_section(settings, defaults, section)
-        if not bool(extra_clock["enabled"]):
-            continue
-        if str(extra_clock["position"]).strip().lower() == "custom":
-            continue
-        w, h = estimate_clock_size(
-            int(extra_clock["font_size"]),
-            bool(extra_clock["show_seconds"]),
-            bool(extra_clock["show_timezone"]),
-            str(extra_clock["display_mode"]),
-            False,
-            False,
-            "shared_line",
-            0,
-        )
-        estimates.append(WidgetEstimate(
-            widget_type=widget_type,
-            position=str(extra_clock["position"]),
-            monitor=str(extra_clock["monitor"]),
-            enabled=True,
-            estimated_width=w,
-            estimated_height=h,
-        ))
+        for section, widget_type in (("clock", WidgetType.CLOCK), ("clock2", WidgetType.CLOCK2), ("clock3", WidgetType.CLOCK3)):
+            card = _resolved_widget_section(settings, defaults, section)
+            if card["enabled"]:
+                estimates.append(WidgetEstimate(
+                    widget_type=widget_type,
+                    position=str(card["position"]),
+                    monitor=str(card["monitor"]),
+                    enabled=True,
+                    estimated_width=w,
+                    estimated_height=h,
+                ))
 
     weather = _resolved_widget_section(settings, defaults, "weather")
     if bool(weather["enabled"]) and str(weather["position"]).strip().lower() != "custom":
@@ -848,6 +822,7 @@ def get_position_status_for_widget(
     monitor: str,
     *,
     defaults: Mapping[str, Any],
+    estimates: List[WidgetEstimate] | None = None,
 ) -> Tuple[bool, str]:
     """Get stacking status for a specific widget configuration.
     
@@ -859,6 +834,7 @@ def get_position_status_for_widget(
         widget_type: Widget being configured
         position: Position being set
         monitor: Monitor selection ("ALL", "1", "2", "3")
+        estimates: ``build_widget_estimates`` of the same settings, from who asks for several widgets
         
     Returns:
         Tuple of (can_stack: bool, status_message: str)
@@ -869,7 +845,8 @@ def get_position_status_for_widget(
     if not bool(global_cfg["stacking_enabled"]):
         return (True, "")
 
-    estimates = build_widget_estimates(settings, defaults=defaults)
+    if estimates is None:
+        estimates = build_widget_estimates(settings, defaults=defaults)
     
     # Determine the effective screen height for prediction
     # If this widget or any conflicting widget is on "ALL", use minimum height

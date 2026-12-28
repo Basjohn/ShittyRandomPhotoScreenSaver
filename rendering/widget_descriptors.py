@@ -21,7 +21,7 @@ from core.settings.widget_family_catalog import (
     get_widget_family_descriptor,
     get_widget_family_descriptors,  # noqa: F401 - compatibility re-export
 )
-from core.settings.widget_settings import SYSTEM_AUDIO_OSD, SYSTEM_STATS, WidgetSettings
+from core.settings.widget_settings import CLOCK, MEDIA, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER, WidgetSettings
 from rendering.games_followed_child_roles import FOLLOWED_CHILD_ROLES
 from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM, FEED_CUSTOM_CHILD_ROLES
 from core.feeds.config import CUSTOM_FEED_WIDGET_IDS, FEED_WIDGET_IDS, FEEDS_FAMILY_KEY
@@ -217,16 +217,18 @@ class WidgetCustomPositionOptionDescriptor:
     combo_attr: str
 
 
-def _spec_section(spec: WidgetSettings, *, button_label: str) -> WidgetSettingsSectionDescriptor:
+def _spec_section(spec: WidgetSettings, *, button_label: str,
+                  built_with: tuple[str, ...] = ()) -> WidgetSettingsSectionDescriptor:
     """The page of a widget that has a spec."""
     return WidgetSettingsSectionDescriptor(
         section_id=spec.widget_id,
         button_label=button_label,
         button_attr_name=f"_btn_{spec.widget_id}",
         container_attr_name=f"_{spec.widget_id}_container",
-        loader_guard_attrs=(spec.page_attr,),
-        persisted_widget_keys=(spec.widget_id,),
-        signal_block_attrs=spec.control_attrs,
+        loader_guard_attrs=tuple(section.page_attr for section in spec.sections),
+        persisted_widget_keys=tuple(section.widget_id for section in spec.sections),
+        signal_block_attrs=tuple(name for section in spec.sections for name in section.control_attrs),
+        programmatic_dependency_section_ids=built_with,
         spec=spec,
     )
 
@@ -241,82 +243,9 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
         default_selected=True,
         bootstrap_in_lazy_mode=True,
     ),
-    WidgetSettingsSectionDescriptor(
-        section_id="clock",
-        button_label="Clocks",
-        button_attr_name="_btn_clocks",
-        container_attr_name="_clocks_container",
-        builder_module="ui.tabs.widgets_tab_clock",
-        builder_name="build_clock_ui",
-        loader_module="ui.tabs.widgets_tab_clock",
-        loader_name="load_clock_settings",
-        loader_guard_attrs=("clock_enabled",),
-        saver_module="ui.tabs.widgets_tab_clock",
-        saver_name="save_clock_settings",
-        saver_guard_attrs=("clock_enabled",),
-        persisted_widget_keys=("clock", "clock2", "clock3"),
-        signal_block_attrs=(
-            "clock_enabled", "clock_format", "clock_seconds", "clock_timezone",
-            "clock_show_tz", "clock_show_day_of_week", "clock_show_date",
-            "clock_show_separator", "clock_separator_thickness",
-            "clock_calendar_layout", "clock_calendar_font_size",
-            "clock_position", "clock_font_combo", "clock_font_size",
-            "clock_margin", "clock_show_background", "clock_bg_opacity",
-            "clock_border_opacity", "clock_monitor_combo",
-            "clock2_enabled", "clock2_timezone", "clock2_monitor_combo",
-            "clock3_enabled", "clock3_timezone", "clock3_monitor_combo",
-        ),
-    ),
-    WidgetSettingsSectionDescriptor(
-        section_id="weather",
-        button_label="Weather",
-        button_attr_name="_btn_weather",
-        container_attr_name="_weather_container",
-        builder_module="ui.tabs.widgets_tab_weather",
-        builder_name="build_weather_ui",
-        loader_module="ui.tabs.widgets_tab_weather",
-        loader_name="load_weather_settings",
-        loader_guard_attrs=("weather_enabled",),
-        saver_module="ui.tabs.widgets_tab_weather",
-        saver_name="save_weather_settings",
-        saver_guard_attrs=("weather_enabled",),
-        persisted_widget_keys=("weather",),
-        signal_block_attrs=(
-            "weather_enabled", "weather_location", "weather_position",
-            "weather_font_combo", "weather_font_size", "weather_show_forecast",
-            "weather_show_five_day_forecast",
-            "weather_show_background", "weather_bg_opacity", "weather_border_opacity",
-            "weather_margin", "weather_monitor_combo",
-        ),
-    ),
-    WidgetSettingsSectionDescriptor(
-        section_id="media",
-        button_label="Media",
-        button_attr_name="_btn_media",
-        container_attr_name="_media_container",
-        builder_module="ui.tabs.widgets_tab_media",
-        builder_name="build_media_ui",
-        loader_module="ui.tabs.widgets_tab_media",
-        loader_name="load_media_settings",
-        loader_guard_attrs=("media_enabled",),
-        saver_module="ui.tabs.widgets_tab_media",
-        saver_name="save_media_settings",
-        saver_guard_attrs=("media_enabled",),
-        persisted_widget_keys=("media",),
-        signal_block_attrs=(
-            "media_enabled", "media_provider_combo", "media_position", "media_monitor_combo",
-            "media_font_combo", "media_font_size", "media_margin",
-            "media_show_background", "media_bg_opacity", "media_border_opacity",
-            "media_volume_fill_color_btn", "media_volume_border_color_btn",
-            "media_artwork_size", "media_rounded_artwork",
-            "media_show_header_frame", "media_show_album", "media_show_playback_state",
-            "media_show_controls",
-            "media_spotify_volume_enabled", "media_mute_button_enabled",
-            "media_playback_progress_enabled", "media_playback_progress_height",
-            "media_playback_progress_shadow_enabled", "media_playback_progress_glow_enabled",
-        ),
-        programmatic_dependency_section_ids=("defaults",),
-    ),
+    _spec_section(CLOCK, button_label="Clocks"),
+    _spec_section(WEATHER, button_label="Weather"),
+    _spec_section(MEDIA, button_label="Media", built_with=("defaults",)),
     WidgetSettingsSectionDescriptor(
         section_id="visualizers",
         button_label="Visualizers",
@@ -325,10 +254,10 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
         # V7: this descriptor remains the canonical Visualizer persistence
         # binding; presentation is owned by top-level VisualizersTab, not a
         # WidgetsTab section builder.
-        loader_module="ui.tabs.widgets_tab_media",
+        loader_module="ui.tabs.visualizers_page_settings",
         loader_name="load_visualizer_settings",
         loader_guard_attrs=("vis_enabled_checkbox",),
-        saver_module="ui.tabs.widgets_tab_media",
+        saver_module="ui.tabs.visualizers_page_settings",
         saver_name="save_visualizer_settings",
         saver_guard_attrs=("vis_enabled_checkbox",),
         persisted_widget_keys=("spotify_visualizer",),
@@ -565,42 +494,17 @@ def _spec_resize_lock(spec: WidgetSettings) -> WidgetCustomResizeLockDescriptor:
     return WidgetCustomResizeLockDescriptor(
         section_id=spec.widget_id,
         settings_section_id=spec.widget_id,
-        widget_ids=(spec.widget_id,),
-        position_combo_attrs=(spec.control_attr("position"),),
+        widget_ids=tuple(section.widget_id for section in spec.sections),
+        position_combo_attrs=tuple(section.control_attr("position") for section in spec.sections if section.place),
         control_attrs=tuple(spec.control_attr(key) for key in spec.sizes),
         anchor_attr=spec.control_attr(spec.sizes[0]),
     )
 
 
 WIDGET_CUSTOM_RESIZE_LOCK_DESCRIPTORS: tuple[WidgetCustomResizeLockDescriptor, ...] = (
-    WidgetCustomResizeLockDescriptor(
-        section_id="clock",
-        settings_section_id="clock",
-        widget_ids=("clock", "clock2", "clock3"),
-        position_combo_attrs=("clock_position", "clock2_position", "clock3_position"),
-        control_attrs=("clock_font_size", "clock_calendar_font_size"),
-        anchor_attr="clock_font_size",
-    ),
-    WidgetCustomResizeLockDescriptor(
-        section_id="weather",
-        settings_section_id="weather",
-        widget_ids=("weather",),
-        position_combo_attrs=("weather_position",),
-        control_attrs=("weather_font_size", "weather_icon_size"),
-        anchor_attr="weather_font_size",
-    ),
-    WidgetCustomResizeLockDescriptor(
-        section_id="media",
-        settings_section_id="media",
-        widget_ids=("media",),
-        position_combo_attrs=("media_position",),
-        control_attrs=(
-            "media_font_size",
-            "media_artwork_size",
-            "media_playback_progress_height",
-        ),
-        anchor_attr="media_font_size",
-    ),
+    _spec_resize_lock(CLOCK),
+    _spec_resize_lock(WEATHER),
+    _spec_resize_lock(MEDIA),
     WidgetCustomResizeLockDescriptor(
         section_id="reddit",
         settings_section_id="reddit",
@@ -2538,8 +2442,6 @@ def _read_preview_attr(owner: Any, field: WidgetPreviewFieldDescriptor) -> Any:
             return int(widget.currentText())
         if field.reader == "text":
             return widget.text()
-        if field.reader == "clock_display_mode":
-            return "analog" if bool(widget.isChecked()) else "digital"
         return widget
     except (RuntimeError, ValueError):                      # a deleted page's control; a combo without a number
         return _NOTHING_SAID
@@ -2589,24 +2491,6 @@ class WidgetDefaultInitDescriptor:
 
 
 WIDGET_DEFAULT_INIT_DESCRIPTORS: tuple[WidgetDefaultInitDescriptor, ...] = (
-    WidgetDefaultInitDescriptor("_clock_color", "clock", "color", "color"),
-    WidgetDefaultInitDescriptor("_weather_color", "weather", "color", "color"),
-    WidgetDefaultInitDescriptor("_clock_border_color", "clock", "border_color", "color"),
-    WidgetDefaultInitDescriptor("_clock_bg_color", "clock", "bg_color", "color"),
-    WidgetDefaultInitDescriptor("_weather_bg_color", "weather", "bg_color", "color"),
-    WidgetDefaultInitDescriptor("_weather_border_color", "weather", "border_color", "color"),
-    WidgetDefaultInitDescriptor("_media_color", "media", "color", "color"),
-    WidgetDefaultInitDescriptor("_media_bg_color", "media", "bg_color", "color"),
-    WidgetDefaultInitDescriptor("_media_border_color", "media", "border_color", "color"),
-    WidgetDefaultInitDescriptor("_media_header_fill_color", "media", "header_fill_color", "color"),
-    WidgetDefaultInitDescriptor("_media_header_border_color", "media", "header_border_color", "color"),
-    WidgetDefaultInitDescriptor("_media_volume_track_color", "media", "spotify_volume_track_color", "color"),
-    WidgetDefaultInitDescriptor("_media_volume_fill_color", "media", "spotify_volume_fill_color", "color"),
-    WidgetDefaultInitDescriptor("_media_volume_border_color", "media", "spotify_volume_border_color", "color"),
-    WidgetDefaultInitDescriptor("_media_progress_track_color", "media", "playback_progress_track_color", "color"),
-    WidgetDefaultInitDescriptor("_media_progress_fill_color", "media", "playback_progress_fill_color", "color"),
-    WidgetDefaultInitDescriptor("_media_progress_shadow_color", "media", "playback_progress_shadow_color", "color"),
-    WidgetDefaultInitDescriptor("_media_progress_glow_color", "media", "playback_progress_glow_color", "color"),
     # NOTE: the Visualizer's shared Bar Appearance colours are per-mode spec controls held in the Visualizers
     # page's value cache (``visualizer_mode_binding.FAMILY_CACHE_ATTR``), never seeded here.
     WidgetDefaultInitDescriptor("_reddit_color", "reddit", "color", "color"),
@@ -2621,7 +2505,6 @@ WIDGET_DEFAULT_INIT_DESCRIPTORS: tuple[WidgetDefaultInitDescriptor, ...] = (
     WidgetDefaultInitDescriptor("_gmail_header_border_color", "gmail", "header_border_color", "color"),
     WidgetDefaultInitDescriptor("_gmail_separator_color", "gmail", "separator_color", "color"),
     WidgetDefaultInitDescriptor("_gmail_boundary_separator_color", "gmail", "boundary_separator_color", "color"),
-    WidgetDefaultInitDescriptor("_media_artwork_size", "media", "artwork_size", "int"),
 )
 
 
@@ -2638,81 +2521,9 @@ def _spec_stack_preview(spec: WidgetSettings) -> WidgetStackPreviewDescriptor:
 
 
 WIDGET_STACK_PREVIEW_DESCRIPTORS: tuple[WidgetStackPreviewDescriptor, ...] = (
-    WidgetStackPreviewDescriptor(
-        widget_id="clock",
-        widget_type_key="clock",
-        status_attr_name="clock_stack_status",
-        position_attr_name="clock_position",
-        monitor_attr_name="clock_monitor_combo",
-        fields=(
-            WidgetPreviewFieldDescriptor("enabled", "clock_enabled", "checked"),
-            WidgetPreviewFieldDescriptor("display_mode", "clock_analog_mode", "clock_display_mode"),
-            WidgetPreviewFieldDescriptor("position", "clock_position", "current_text"),
-            WidgetPreviewFieldDescriptor("monitor", "clock_monitor_combo", "current_text"),
-            WidgetPreviewFieldDescriptor("font_size", "clock_font_size", "value"),
-            WidgetPreviewFieldDescriptor("show_seconds", "clock_seconds", "checked"),
-            WidgetPreviewFieldDescriptor("show_timezone", "clock_show_tz", "checked"),
-            WidgetPreviewFieldDescriptor("show_day_of_week", "clock_show_day_of_week", "checked"),
-            WidgetPreviewFieldDescriptor("show_date", "clock_show_date", "checked"),
-            WidgetPreviewFieldDescriptor("show_separator", "clock_show_separator", "checked"),
-            WidgetPreviewFieldDescriptor("separator_thickness", "clock_separator_thickness", "value"),
-            WidgetPreviewFieldDescriptor("calendar_layout", "clock_calendar_layout", "current_data"),
-            WidgetPreviewFieldDescriptor("calendar_font_size", "clock_calendar_font_size", "value"),
-        ),
-    ),
-    WidgetStackPreviewDescriptor(
-        widget_id="clock2",
-        widget_type_key="clock2",
-        status_attr_name="clock2_stack_status",
-        position_attr_name="clock_position",
-        monitor_attr_name="clock2_monitor_combo",
-        fields=(
-            WidgetPreviewFieldDescriptor("enabled", "clock2_enabled", "checked"),
-            WidgetPreviewFieldDescriptor("position", "clock_position", "current_text"),
-            WidgetPreviewFieldDescriptor("monitor", "clock2_monitor_combo", "current_text"),
-        ),
-    ),
-    WidgetStackPreviewDescriptor(
-        widget_id="clock3",
-        widget_type_key="clock3",
-        status_attr_name="clock3_stack_status",
-        position_attr_name="clock_position",
-        monitor_attr_name="clock3_monitor_combo",
-        fields=(
-            WidgetPreviewFieldDescriptor("enabled", "clock3_enabled", "checked"),
-            WidgetPreviewFieldDescriptor("position", "clock_position", "current_text"),
-            WidgetPreviewFieldDescriptor("monitor", "clock3_monitor_combo", "current_text"),
-        ),
-    ),
-    WidgetStackPreviewDescriptor(
-        widget_id="weather",
-        widget_type_key="weather",
-        status_attr_name="weather_stack_status",
-        position_attr_name="weather_position",
-        monitor_attr_name="weather_monitor_combo",
-        fields=(
-            WidgetPreviewFieldDescriptor("enabled", "weather_enabled", "checked"),
-            WidgetPreviewFieldDescriptor("position", "weather_position", "current_text"),
-            WidgetPreviewFieldDescriptor("monitor", "weather_monitor_combo", "current_text"),
-            WidgetPreviewFieldDescriptor("font_size", "weather_font_size", "value"),
-            WidgetPreviewFieldDescriptor("show_forecast", "weather_show_forecast", "checked"),
-            WidgetPreviewFieldDescriptor("show_five_day_forecast", "weather_show_five_day_forecast", "checked"),
-        ),
-    ),
-    WidgetStackPreviewDescriptor(
-        widget_id="media",
-        widget_type_key="media",
-        status_attr_name="media_stack_status",
-        position_attr_name="media_position",
-        monitor_attr_name="media_monitor_combo",
-        fields=(
-            WidgetPreviewFieldDescriptor("enabled", "media_enabled", "checked"),
-            WidgetPreviewFieldDescriptor("position", "media_position", "current_text"),
-            WidgetPreviewFieldDescriptor("monitor", "media_monitor_combo", "current_text"),
-            WidgetPreviewFieldDescriptor("font_size", "media_font_size", "value"),
-            WidgetPreviewFieldDescriptor("artwork_size", "media_artwork_size", "value"),
-        ),
-    ),
+    *(_spec_stack_preview(section) for section in CLOCK.sections),
+    _spec_stack_preview(WEATHER),
+    _spec_stack_preview(MEDIA),
     WidgetStackPreviewDescriptor(
         widget_id="reddit",
         widget_type_key="reddit",
