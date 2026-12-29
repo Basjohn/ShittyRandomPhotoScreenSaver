@@ -1,5 +1,7 @@
 #include "container.h"
 
+#include <algorithm>
+
 #include "../base/bytes.h"
 #include "tags.h"
 
@@ -18,7 +20,7 @@ bool isBox(const uint8_t *head)
 
 } // namespace
 
-std::unique_ptr<Container> openContainer(Reader &reader, uint64_t part, Contents &contents, Reason &reason)
+std::unique_ptr<Container> openContainer(Reader &reader, uint64_t part, Contents &contents, Reason &reason, TagListener *also)
 {
     Window window(reader);
     // ID3 tags may stand before any of these, more than one of them.
@@ -26,7 +28,7 @@ std::unique_ptr<Container> openContainer(Reader &reader, uint64_t part, Contents
     LoudnessNotes notes;
     for (const uint8_t *tag; (tag = window.at(start, 10)) && std::memcmp(tag, "ID3", 3) == 0;) {
         const uint64_t size = id3Size(tag);
-        readId3Tag(window, start, notes);
+        readId3Tag(window, start, { &notes, also });
         start += size;
     }
     bool behind = false; // whether an APE tag may stand at the end
@@ -55,10 +57,10 @@ std::unique_ptr<Container> openContainer(Reader &reader, uint64_t part, Contents
             container = makeFrameFile(reader, part ? part : start), behind = true; // MP3 and AAC have no mark of their own: it looks for frames
     }
     if (container)
-        reason = container->open(contents);
+        reason = container->open(contents, also);
     if (container && behind && reason.fault == Fault::NotThisFormat) { // nor has FLAC that was cut out of a stream
         container = makeFlacFile(reader, start, part);
-        reason = container->open(contents);
+        reason = container->open(contents, also);
     }
     if (container && !reason.failed()) {
         // What the file's own kind of note says counts first, then the APE tag: programs that change an MP3's loudness
@@ -66,9 +68,12 @@ std::unique_ptr<Container> openContainer(Reader &reader, uint64_t part, Contents
         LoudnessNotes last;
         if (behind) {
             const uint64_t end = reader.size();
-            if (const uint8_t *tag = nullptr; !readApeTag(window, end, last) && end >= 128 && (tag = window.at(end - 128, 3))
-                && std::memcmp(tag, "TAG", 3) == 0)
-                readApeTag(window, end - 128, last);
+            const TagListeners who { &last, also };
+            uint64_t size = readApeTag(window, end, who);
+            if (!size && readId3Last(window, end, who))
+                size = 128 + readApeTag(window, end - 128, who);
+            if (contents.codec == CodecId::WavPack)
+                contents.packed -= std::min(contents.packed, size); // it reads block after block, and does not ask for its end
         }
         contents.loudness.add(last.found());
         contents.loudness.add(notes.found());

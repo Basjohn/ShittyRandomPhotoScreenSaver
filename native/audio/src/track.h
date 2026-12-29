@@ -29,7 +29,8 @@ struct Gap {
 class Track {
 public:
     // `part`: where in the file it begins, as next() of the part before it says. 0: the file from its beginning.
-    static std::unique_ptr<Track> open(std::unique_ptr<Reader> reader, Reason &reason, uint64_t part = 0);
+    // `also` hears, while the file is opened, what its tags say beside the loudness.
+    static std::unique_ptr<Track> open(std::unique_ptr<Reader> reader, Reason &reason, uint64_t part = 0, TagListener *also = nullptr);
 
     const Format &format() const { return contents_.format; }
     CodecId codec() const { return contents_.codec; }
@@ -39,6 +40,7 @@ public:
     uint64_t next() const { return contents_.next; }
     bool narrow() const { return contents_.narrow; } // how wide its sounds are is not played
     const Loudness &loudness() const { return contents_.loudness; }
+    uint64_t packed() const { return contents_.packed; } // bytes that its sound takes in the file
     int64_t position() const { return position_; }
 
     // Up to `wanted` frames in format(). Fewer: the track has ended, ending() says how.

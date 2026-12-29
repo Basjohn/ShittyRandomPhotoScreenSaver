@@ -14,17 +14,31 @@ namespace srpss_audio {
 
 namespace {
 
+// What a comment tells of the speakers of an unusual channel set.
+class Speakers final : public TagListener {
+public:
+    void begin(TagKind) override { }
+    bool wants(std::string_view name, uint64_t letters) const override { return name.empty() && letters <= 512; }
+    void note(std::string_view name, std::string_view text) override
+    {
+        if (!layout && name == "WAVEFORMATEXTENSIBLE_CHANNEL_MASK")
+            layout = uint32_t(std::strtoul(std::string(text).c_str(), nullptr, 0));
+    }
+
+    uint32_t layout = 0;
+};
+
 class FlacFile final : public Container {
 public:
     FlacFile(Reader &reader, uint64_t start, uint64_t part) : reader_(reader), window_(reader), start_(start), part_(part) { }
 
-    Reason open(Contents &contents) override
+    Reason open(Contents &contents, TagListener *also) override
     {
         end_ = reader_.size();
         while (const uint64_t size = lastTag(window_, start_ + 4, end_))
             end_ -= size;
         std::vector<uint8_t> setup, bytes;
-        uint32_t layout = 0;
+        Speakers speakers;
         LoudnessNotes notes;
         if (part_ && isMark(part_))
             start_ = part_; // a whole file behind the first one, with a description of its own
@@ -36,7 +50,7 @@ public:
                 return unknownFormat();
             setup = describeFlac(first_);
             info_ = readFlacInfo(setup.data());
-        } else if (Reason reason = readBlocks(setup, layout, notes); reason.failed()) {
+        } else if (Reason reason = readBlocks(setup, { &notes, &speakers, also }); reason.failed()) {
             return reason;
         }
         if (inside)
@@ -61,9 +75,9 @@ public:
         }
         findEnd();
         contents = { CodecId::Flac, std::move(setup),
-                     flacFormat({ 0, 0, first_.rate, first_.channels, width_, 0 }), 0, frames_, {} };
-        if (layout && uint32_t(std::popcount(layout)) == first_.channels)
-            contents.format.layout = layout;
+                     flacFormat({ 0, 0, first_.rate, first_.channels, width_, 0 }), 0, frames_, end_ - std::min(firstFrame_, end_), {} };
+        if (speakers.layout && uint32_t(std::popcount(speakers.layout)) == first_.channels)
+            contents.format.layout = speakers.layout;
         contents.loudness = notes.found();
         contents.next = next_;
         return {};
@@ -301,8 +315,9 @@ private:
     }
 
     // The blocks in front of the sound. By the rules the description is the first of them, but not in every file.
-    Reason readBlocks(std::vector<uint8_t> &setup, uint32_t &layout, LoudnessNotes &notes)
+    Reason readBlocks(std::vector<uint8_t> &setup, const TagListeners &who)
     {
+        const Look look = [this](uint64_t where, size_t n) { return window_.at(where, n); };
         uint64_t at = start_ + 4, behind = at;
         bool lost = false;
         for (bool last = false; !last && !lost;) {
@@ -324,7 +339,9 @@ private:
             } else if (kind == 3 && !lost) {
                 readSeekTable(at, size);
             } else if (kind == 4 && !lost) {
-                layout = readNotes(at, size, notes);
+                readComments(look, at, at + size, who);
+            } else if (kind == 6 && !lost) {
+                readPictureBlock(look, at, at + size, who);
             }
             at += size;
         }
@@ -411,20 +428,6 @@ private:
                 break;
             points_.push_back({ int64_t(be64(p)), be64(p + 8) });
         }
-    }
-
-    // The comments: how loud the song is, and the speakers of an unusual channel set.
-    uint32_t readNotes(uint64_t at, uint32_t size, LoudnessNotes &notes)
-    {
-        static constexpr std::string_view kName = "WAVEFORMATEXTENSIBLE_CHANNEL_MASK=";
-        const Look look = [this](uint64_t where, size_t n) { return window_.at(where, n); };
-        uint32_t layout = 0;
-        eachComment(look, at, at + size, [&layout](std::string_view comment) {
-            if (!layout && comment.size() > kName.size() && comment.substr(0, kName.size()) == kName)
-                layout = uint32_t(std::strtoul(std::string(comment.substr(kName.size())).c_str(), nullptr, 0));
-        });
-        readComments(look, at, at + size, notes);
-        return layout;
     }
 
     Reader &reader_;

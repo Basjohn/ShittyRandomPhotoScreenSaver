@@ -126,7 +126,7 @@ std::vector<Piece> framesOf(const Bytes &file)
     MemoryReader reader(file);
     Contents contents;
     const auto container = makeFlacFile(reader, 0, 0);
-    CHECK(!container->open(contents).failed());
+    CHECK(!container->open(contents, nullptr).failed());
     std::vector<Piece> pieces;
     Packet packet;
     Reason reason;
