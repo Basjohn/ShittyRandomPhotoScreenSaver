@@ -18,12 +18,14 @@ class VoiceLine {
 public:
     static constexpr double kPerSecond = 50.0;
 
-    // Two bytes for every place: the height, 1 to 228 in steps of a 72nd of an octave from kLowest on, and how sure it is.
+    // Two bytes for every place: the height, 1 to 228 in steps of a 72nd of an octave from kLowest on, and how sure it is, of
+    // the phrase and not of the syllable: whoever goes by it must not waver with every one.
     explicit VoiceLine(std::vector<uint8_t> line) : line_(std::move(line)) { }
 
     struct Tone {
         double height = 0.0; // Hz
         double sure = 0.0;   // 0 to 1. 0: nobody sings, and there is no height
+        bool known = false;  // there is a line at all
     };
     Tone at(double second) const; // between two places it goes from the one to the other, unless the voice leaps there
 

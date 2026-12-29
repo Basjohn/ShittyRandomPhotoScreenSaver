@@ -204,11 +204,9 @@ TEST(the_line_says_how_high_the_leading_voice_sings)
             const double good = right(line, 12.0);
             note(shown(good, 1) + " % of the places");
             CHECK(good > 95.0);
-            // While it breathes nobody is as sure.
-            double sings = 0.0, breathes = 0.0;
-            for (int i = 1; i < 19; ++i)
-                sings += line.at(i * kNote + 0.25).sure, breathes += line.at(i * kNote - 0.05).sure;
-            CHECK(breathes < 0.5 * sings);
+            // It does not waver from note to note, though it breathes after each.
+            for (double t = 1.0; t < 11.0; t += 0.02)
+                CHECK(std::abs(line.at(t + 0.1).sure - line.at(t).sure) < 0.15);
         }
 }
 
@@ -259,10 +257,10 @@ TEST(measuring_a_song_finds_its_line)
     CHECK(found.has_value());
     CHECK_SAME(found->voice.size(), size_t(2 * 12 * 50));
     CHECK(right(VoiceLine(found->voice), 12.0) > 95.0);
-    CHECK_SAME(kMeasuredBy > 3, true); // what was kept before that has no line
+    CHECK_SAME(kMeasuredBy > 4, true); // what was kept before that has no line, or a worse one
 }
 
-TEST(what_lies_on_the_voices_overtones_is_raised_and_nothing_else)
+TEST(what_lies_on_the_voices_overtones_is_raised_and_what_lies_beside_them_a_little)
 {
     const double height = VoiceLine::heightOf(1.0 + std::round(72.0 * std::log2(300.0 / VoiceLine::kLowest)));
     for (const uint32_t rate : { 44100u, 48000u, 96000u }) {
@@ -282,13 +280,13 @@ TEST(what_lies_on_the_voices_overtones_is_raised_and_nothing_else)
         note(shown(gain(third, 0), 2) + ", " + shown(gain(beside, 0), 2) + ", " + shown(gain(fifth, 0), 2) + " dB");
         // A little is lost at the edges of what counts as the overtone.
         CHECK(std::abs(gain(third, 0) - Lift::kMore) < 0.5 && std::abs(gain(third, 1) - Lift::kMore) < 0.5);
-        CHECK(std::abs(gain(beside, 0)) < 0.3 && std::abs(gain(beside, 1)) < 0.3);
+        CHECK(std::abs(gain(beside, 0) - Lift::kSteady) < 0.3 && std::abs(gain(beside, 1) - Lift::kSteady) < 0.3);
         // What stands on one side gets that side's part only: three tenths of what is added.
         CHECK(std::abs(gain(fifth, 0) - decibels(1.0 + 0.3 * (std::pow(10.0, Lift::kMore / 20.0) - 1.0), 1.0)) < 0.5);
         // Half as sure, half of that is added.
         const Mixed half = whole(row.with(steady(height, 3.0, 0.5)), lifting(of(rate, 2)));
         const double is = decibels(strength(half.sound, rate, 2, 0, third, 1.0, 1.0), strength(plain.sound, rate, 2, 0, third, 1.0, 1.0));
-        CHECK(std::abs(is - decibels(1.0 + 0.5 * (std::pow(10.0, Lift::kMore / 20.0) - 1.0), 1.0)) < 0.5);
+        CHECK(std::abs(is - decibels(0.5 * (std::pow(10.0, Lift::kMore / 20.0) + std::pow(10.0, Lift::kSteady / 20.0)), 1.0)) < 0.5);
     }
 }
 
@@ -441,11 +439,10 @@ TEST(a_part_of_a_song_goes_by_the_songs_own_seconds)
         late.insert(late.end(), { 100, 255 });
     const auto voice = std::make_shared<const VoiceLine>(late);
     std::vector<Cue> cues = row.with(voice);
-    const Numbers plain = whole(row.cues).sound, first = whole(cues, lifting(format), 48000).sound;
-    checkSame(first, Numbers(plain.begin(), plain.begin() + 96000));
+    const Numbers first = whole(cues, lifting(format), 48000).sound;
     cues[0].since = 2.0; // it is the song's second part
     const Numbers second = whole(cues, lifting(format), 48000).sound;
-    CHECK(!std::equal(second.begin(), second.end(), plain.begin()));
+    CHECK(!std::equal(second.begin(), second.end(), first.begin()));
 }
 
 TEST(the_engine_raises_the_voice_of_a_song_that_was_measured)

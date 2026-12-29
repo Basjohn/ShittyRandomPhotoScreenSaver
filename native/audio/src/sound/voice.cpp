@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <numeric>
 
 #include "speakers.h"
 #include "surround.h"
@@ -15,15 +16,17 @@ constexpr double kHighest = 10000.0; // Hz: what is looked at
 constexpr int64_t kSide = 3;         // blocks to either side that a block's shares are taken from as well
 constexpr size_t kLooked = size_t(2 * kSide + 1);
 constexpr int kOvertones = 12;       // with the voice's own height, each with
-constexpr double kFainter = 0.86;    // so much of the weight of the one below it
-constexpr double kBeside = 0.35;     // what a side alone counts against what both share: a voice may be spread wide
+constexpr double kFainter = 0.8;     // so much of the weight of the one below it
+constexpr double kBeside = 0.1;      // what a side alone counts against what both share: a voice may be spread wide
 constexpr double kLeap = 0.12;       // what a quarter tone from place to place costs,
-constexpr double kMostLeap = 1.5;    // and at most: between two phrases a voice begins anywhere
-constexpr int kNear = 12;            // quarter tones up to which kLeap counts
+constexpr double kMostLeap = 6.0;    // and one that is no step of a voice: between two phrases it begins anywhere
+constexpr int kNear = 12;            // quarter tones that are a step
 constexpr size_t kLater = 1024;      // places after which nothing changes any more how the way went
 constexpr int kSteps = 3;            // of the line's numbers in a quarter tone
-constexpr double kFloor = 0.3;       // the part of the frequencies that is quieter than what counts as the ground
+constexpr double kFloor = 0.8;       // the part of the frequencies that is quieter than what counts as the ground
 constexpr double kSure = 0.75;       // as sure as in this part of the song's places it is all there
+constexpr int64_t kPhrase = 12;      // places to either side over which that is held
+constexpr double kHeld = 0.8;        // as sure as in this part of them
 constexpr int kMostHeight = 1 + 75 * kSteps + kSteps / 2;
 
 } // namespace
@@ -37,11 +40,13 @@ VoiceLine::Tone VoiceLine::at(double second) const
     const auto number = [&](int64_t i, int which) { return i >= 0 && i < all ? double(line_[size_t(2 * i + which)]) : 0.0; };
     const auto i = int64_t(before);
     const double one = number(i, 0), two = number(i + 1, 0);
+    if (all == 0)
+        return {};
     const double sure = ((1.0 - part) * number(i, 1) + part * number(i + 1, 1)) / 255.0;
     if (one > 0.0 && two > 0.0 && std::abs(one - two) <= 2 * kSteps)
-        return { heightOf(one + part * (two - one)), sure };
+        return { heightOf(one + part * (two - one)), sure, true };
     const double height = part < 0.5 ? one : two;
-    return height > 0.0 ? Tone { heightOf(height), sure } : Tone {};
+    return height > 0.0 ? Tone { heightOf(height), sure, true } : Tone { .known = true };
 }
 
 // What it takes to look at one rate.
@@ -114,7 +119,8 @@ public:
             const double least = std::sqrt(std::min(left, right)), most = std::sqrt(std::max(left, right));
             const double middle = least > 0.0 ? centreOf(std::min(both / (least * most), 1.0), left, right, both) : 0.0;
             const double *const is = here + kRow * k;
-            level[k] = float(middle * std::sqrt(std::max(is[0] + is[1] + 2.0 * is[2], 0.0)) + kBeside * (std::sqrt(is[0]) + std::sqrt(is[1]))
+            // The more alike the sides are, the more it counts, and once more: what is only half in the middle is no lead.
+            level[k] = float(2.0 * middle * middle * std::sqrt(std::max(is[0] + is[1] + 2.0 * is[2], 0.0)) + kBeside * (std::sqrt(is[0]) + std::sqrt(is[1]))
                              + std::sqrt(is[3]));
         }
         std::copy(level.begin() + 1, level.end(), sorted.begin());
@@ -306,8 +312,31 @@ std::vector<uint8_t> VoiceFinder::line() const
         return line;
     const auto all = some.begin() + ptrdiff_t(double(some.size() - 1) * kSure);
     std::nth_element(some.begin(), all, some.end());
-    for (size_t i = 0; i < sure_.size(); ++i)
-        if (const long is = std::lround(255.0 * std::clamp(double(sure_[i] / *all), 0.0, 1.0)); is > 0)
+    const float most = *all;
+    std::vector<float> sure(sure_.size());
+    std::transform(sure_.begin(), sure_.end(), sure.begin(), [most](float is) { return std::clamp(is / most, 0.0f, 1.0f); });
+    // Twice over the places around each, without those where there is nothing: as sure as most of them are, then their mean.
+    const auto held = [](const std::vector<float> &from, const auto &of) {
+        std::vector<float> to(from.size()), around;
+        for (int64_t i = 0; i < int64_t(from.size()); ++i) {
+            if (from[size_t(i)] <= 0.0f)
+                continue;
+            around.clear();
+            for (int64_t k = std::max<int64_t>(i - kPhrase, 0); k <= std::min(i + kPhrase, int64_t(from.size()) - 1); ++k)
+                if (from[size_t(k)] > 0.0f)
+                    around.push_back(from[size_t(k)]);
+            to[size_t(i)] = of(around);
+        }
+        return to;
+    };
+    sure = held(sure, [](std::vector<float> &around) {
+        const auto is = around.begin() + ptrdiff_t(double(around.size() - 1) * kHeld);
+        std::nth_element(around.begin(), is, around.end());
+        return *is;
+    });
+    sure = held(sure, [](const std::vector<float> &around) { return std::accumulate(around.begin(), around.end(), 0.0f) / float(around.size()); });
+    for (size_t i = 0; i < sure.size(); ++i)
+        if (const long is = std::lround(255.0f * sure[i]); is > 0)
             line[2 * i] = heights_[i], line[2 * i + 1] = uint8_t(is);
     return line;
 }

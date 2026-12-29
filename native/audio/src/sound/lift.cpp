@@ -80,7 +80,7 @@ const Lift::Trail::Look &Lift::look(Trail &trail, int64_t block, const Sound &so
 bool Lift::make(Trail &trail, int64_t block, const Sound &sound, const Tones &tones) const
 {
     const VoiceLine::Tone tone = tones(block * hop_); // its middle
-    if (tone.sure <= 0.0)
+    if (!tone.known)
         return false;
     const Trail::Look *around[2 * kSide + 1];
     double weights[2 * kSide + 1];
@@ -92,10 +92,13 @@ bool Lift::make(Trail &trail, int64_t block, const Sound &sound, const Tones &to
     std::vector<double> &work = trail.work;
     const double *const spectra = around[kSide]->spectra.data();
     const double step = double(stream.rate) / double(size_), scale = 1.0 / double(size_);
-    const double more = tone.sure * (std::pow(10.0, kMore / 20.0) - 1.0);
+    const double more = std::pow(10.0, kMore / 20.0) - 1.0, steady = std::pow(10.0, kSteady / 20.0) - 1.0;
+    // How much of a frequency is an overtone, and how surely.
     const auto shareOf = [&](size_t k) {
+        if (tone.sure <= 0.0)
+            return 0.0;
         const double at = double(k) * step / tone.height, off = (at - std::round(at)) * tone.height / kWide;
-        return at < 0.5 ? 0.0 : more * range_[k] * std::exp(-0.5 * off * off);
+        return at < 0.5 ? 0.0 : tone.sure * std::exp(-0.5 * off * off);
     };
     // Two sounds are one complex one, and going back is going forth with both parts changed over.
     const auto put = [&](size_t k, double re, double im, double re2, double im2) {
@@ -112,7 +115,7 @@ bool Lift::make(Trail &trail, int64_t block, const Sound &sound, const Tones &to
     };
     work.assign(2 * size_, 0.0);
     for (size_t k = 1; k <= lines_; ++k) {
-        const double share = shareOf(k);
+        const double share = shareOf(k), whole = range_[k] * (kShared * more * share + steady * (1.0 - share));
         double left = 0.0, right = 0.0, both = 0.0;
         for (size_t i = 0; i < std::size(around); ++i) {
             const double *const power = around[i]->powers.data() + 3 * k;
@@ -120,16 +123,18 @@ bool Lift::make(Trail &trail, int64_t block, const Sound &sound, const Tones &to
         }
         both = std::max(both, 0.0);
         const double least = std::sqrt(std::min(left, right)), most = std::sqrt(std::max(left, right));
-        const double middle = least > 0.0 ? kShared * centreOf(std::min(both / (least * most), 1.0), left, right, both) : 0.0;
-        const double *const is = spectra + kRow * k, own = 1.0 - kShared;
+        const double middle = least > 0.0 ? whole * centreOf(std::min(both / (least * most), 1.0), left, right, both) : 0.0;
+        const double *const is = spectra + kRow * k, own = (1.0 - kShared) * more * share * range_[k];
         const double re = middle * (is[0] + is[2]), im = middle * (is[1] + is[3]);
-        put(k, share * (re + own * is[0]), share * (im + own * is[1]), share * (re + own * is[2]), share * (im + own * is[3]));
+        put(k, re + own * is[0], im + own * is[1], re + own * is[2], im + own * is[3]);
     }
     back(0, 1);
     if (at_[2] >= 0) {
         work.assign(2 * size_, 0.0);
-        for (size_t k = 1; k <= lines_; ++k)
-            put(k, shareOf(k) * spectra[kRow * k + 4], shareOf(k) * spectra[kRow * k + 5], 0.0, 0.0);
+        for (size_t k = 1; k <= lines_; ++k) {
+            const double share = shareOf(k), whole = range_[k] * (more * share + steady * (1.0 - share));
+            put(k, whole * spectra[kRow * k + 4], whole * spectra[kRow * k + 5], 0.0, 0.0);
+        }
         back(2, kOut);
     }
     return true;

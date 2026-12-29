@@ -5721,7 +5721,7 @@
   {
     "name": "mp3 sum: a measurement made without them is not true any more",
     "file": "src/measure.h",
-    "code": "constexpr int kMeasuredBy = 4;",
+    "code": "constexpr int kMeasuredBy = 5;",
     "without": "constexpr int kMeasuredBy = 2;",
     "test": "mp3_a_wrong_checksum_says_nothing_of_the_first_and_the_last_frame_nor_among_others"
   },
@@ -5833,7 +5833,7 @@
   {
     "name": "voice: a side alone counts, for a voice that is spread wide",
     "file": "src/sound/voice.cpp",
-    "code": "constexpr double kBeside = 0.35;",
+    "code": "constexpr double kBeside = 0.1;",
     "without": "constexpr double kBeside = 0.0;",
     "test": "a_voice_that_is_spread_wide_has_a_line_too"
   },
@@ -5847,23 +5847,23 @@
   {
     "name": "lift: a part of it goes to each side as it is",
     "file": "src/sound/lift.cpp",
-    "code": "own = 1.0 - kShared;",
+    "code": "own = (1.0 - kShared) * more * share * range_[k];",
     "without": "own = 0.0;",
-    "test": "what_lies_on_the_voices_overtones_is_raised_and_nothing_else"
+    "test": "what_lies_on_the_voices_overtones_is_raised_and_what_lies_beside_them_a_little"
   },
   {
     "name": "lift: only what lies on an overtone is raised",
     "file": "src/sound/lift.cpp",
     "code": "std::exp(-0.5 * off * off)",
     "without": "std::exp(-0.0 * off * off)",
-    "test": "what_lies_on_the_voices_overtones_is_raised_and_nothing_else"
+    "test": "what_lies_on_the_voices_overtones_is_raised_and_what_lies_beside_them_a_little"
   },
   {
     "name": "lift: as sure as the line is",
     "file": "src/sound/lift.cpp",
-    "code": "more = tone.sure * (",
-    "without": "more = (tone.sure > 0.0 ? 1.0 : 0.0) * (",
-    "test": "what_lies_on_the_voices_overtones_is_raised_and_nothing_else"
+    "code": "0.0 : tone.sure * std::exp(",
+    "without": "0.0 : 1.0 * std::exp(",
+    "test": "what_lies_on_the_voices_overtones_is_raised_and_what_lies_beside_them_a_little"
   },
   {
     "name": "lift: a voice in a channel of its own",
@@ -5913,5 +5913,19 @@
     "code": "part.cue.voice->at(part.cue.since + ",
     "without": "part.cue.voice->at(0.0 * part.cue.since + ",
     "test": "a_part_of_a_song_goes_by_the_songs_own_seconds"
+  },
+  {
+    "name": "voice: as sure of a phrase as of most of it",
+    "file": "src/sound/voice.cpp",
+    "code": "constexpr int64_t kPhrase = 12;",
+    "without": "constexpr int64_t kPhrase = 0;",
+    "test": "the_line_says_how_high_the_leading_voice_sings"
+  },
+  {
+    "name": "lift: a little under it all the time",
+    "file": "src/sound/lift.h",
+    "code": "kSteady = 2.0;",
+    "without": "kSteady = 0.0;",
+    "test": "what_lies_on_the_voices_overtones_is_raised_and_what_lies_beside_them_a_little"
   }
 ]
