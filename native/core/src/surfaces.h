@@ -256,6 +256,8 @@ public:
     static qint64 windowsInvalidatedTotal();
     // Any thread: the window's live registry, or null; never makes one (the hidden host's per-frame release).
     static std::shared_ptr<WindowSurfaces> existing(QQuickWindow *window);
+    // Any thread: the entries the process holds, one for each live registry (ABI 102's proof).
+    static int registered();
     static qint64 retiredAfterInvalidationTotal();
     // Any thread: entries waiting in every window (the destruction barrier's reading), and the ones left to their
     // services when a registry went.
@@ -301,9 +303,10 @@ private:
     // window on its own (GUI) thread, dropped by Qt if the window goes first.
     void requestFrame();
 
-    // Set by forWindow. Read by requestFrame (a retire) to queue the window's update with the window as context, so
-    // ~QObject drops it if the window goes first; after the window's invalidation a retire never reaches it
-    // (m_invalidated, plan 13.1), and Qt invalidates every window with a scene graph before it goes.
+    // Set by forWindow, and the key of this registry's entry. Read by requestFrame (a retire) to queue the window's
+    // update with the window as context, so ~QObject drops it if the window goes first; after the window's invalidation a
+    // retire never reaches it (m_invalidated, plan 13.1), and Qt invalidates every window with a scene graph before it
+    // goes.
     QQuickWindow *m_window = nullptr;
     QAtomicInteger<qint64> m_frameRequests { 0 };
     mutable QMutex m_mutex;

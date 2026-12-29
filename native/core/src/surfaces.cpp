@@ -426,17 +426,14 @@ std::shared_ptr<WindowSurfaces> WindowSurfaces::existing(QQuickWindow *window)
 
 std::shared_ptr<WindowSurfaces> WindowSurfaces::forWindow(QQuickWindow *window)
 {
+    // A destroyed window's registry an item still held at this address: let go after the lock, which its end takes.
+    std::shared_ptr<WindowSurfaces> former;
     QMutexLocker lock(&registryMutex());
-    // Plan 13.1 audit: entries whose window or registry went leave the map (it grew with every window ever hosted).
-    for (auto it = registry().begin(); it != registry().end();) {
-        if (it.key() != window && (it->window.isNull() || it->surfaces.expired()))
-            it = registry().erase(it);
-        else
-            ++it;
-    }
     RegistryEntry &entry = registry()[window];
     std::shared_ptr<WindowSurfaces> surfaces = entry.surfaces.lock();
-    if (!surfaces || entry.window.isNull()) {
+    if (entry.window.isNull())
+        former.swap(surfaces);
+    if (!surfaces) {
         surfaces = std::make_shared<WindowSurfaces>();
         surfaces->m_window = window;
         entry.window = window;
@@ -588,8 +585,21 @@ std::shared_ptr<Surface> WindowSurfaces::backgroundSource() const
 
 // ------------------------------------------------------------------------------------------------- the retire list (N3.8)
 
+int WindowSurfaces::registered()
+{
+    QMutexLocker lock(&registryMutex());
+    return int(registry().size());
+}
+
 WindowSurfaces::~WindowSurfaces()
 {
+    {
+        // Its entry leaves with it, unless a registry made since holds the window's address (forWindow).
+        QMutexLocker lock(&registryMutex());
+        const auto entry = registry().constFind(m_window);
+        if (entry != registry().constEnd() && entry->surfaces.expired())
+            registry().erase(entry);
+    }
     // No driver released these (none attached, or the nodes went after the driver's release): their services destroy
     // them when they stop, after Qt's QRhi is gone (D9 as built point 6). Nothing here may release them earlier.
     for (const QMetaObject::Connection &edge : std::as_const(m_windowEdges))

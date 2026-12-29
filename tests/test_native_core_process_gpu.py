@@ -1,6 +1,7 @@
 """The native core over a process's whole life, in processes of its own: how one ends with the core's objects still open,
-that NVIDIA's NGX is asked its one question about the graphics card once, ahead of the first window, and that no upscaler
-starts before the windows of a start have their devices.
+that NVIDIA's NGX is asked its one question about the graphics card once, ahead of the first window, that no upscaler
+starts before the windows of a start have their devices, that a window's registry leaves no entry behind, and that what
+Qt is excused for is counted where the call is ours.
 
 Hidden only: no window is ever shown. Needs the built module (skipped where there is none).
 """
@@ -176,3 +177,52 @@ os._exit(0)
     seen = json.loads(lines[-1])
     assert seen["during"] == [[0, True]] * 2, "an upscaler started while a window of the start had no device"
     assert seen["after"] == 2 and seen["answered"], "the upscalers did not start once the windows were made"
+
+
+def test_a_windows_registry_leaves_no_entry_behind():
+    """The core's table of windows held the entry of every window that had gone until another one was made."""
+    code, lines = _run("""
+import shiboken6
+from PySide6.QtCore import QCoreApplication, QEvent
+entries = lambda: core.composite_live()["window_registries"]
+seen = [entries()]
+host = core.hidden_host(64, 64)
+item = QQuickItem()
+host.set_content(item)
+host.frames(2)
+window = QQuickWindow()
+shown = core.attach_host(window)
+seen.append(entries())
+shown.close()
+shiboken6.delete(window)
+QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+seen.append(entries())
+host.close()
+QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+seen.append(entries())
+print(json.dumps(seen), flush=True)
+os._exit(0)
+""")
+    _skip_without_vulkan(lines)
+    assert code == 0, lines
+    assert json.loads(lines[-1]) == [0, 2, 1, 0]
+
+
+#: What Qt's own debug filter hides, by id and by text (``vulkan_context.cpp`` excusedOfQt).
+_QTS_TWO = [("VUID-VkDescriptorSetAllocateInfo-descriptorPool-00307", "the pool has no set left"),
+            ("UNASSIGNED-a-name-of-ours", "Mapping an image with layout VK_IMAGE_LAYOUT_PREINITIALIZED can be undefined")]
+
+
+def test_what_qt_is_excused_for_is_counted_where_the_call_is_ours():
+    code, lines = _run(f"""
+core.set_vulkan_phase("ours")
+said = [core.module.validation_message(name, text) for name, text in {_QTS_TWO!r}]
+told = core.destroy_vulkan_instance()
+print(json.dumps([said, told.get("messages", {{}}).get("per_phase", {{}}).get("ours"), told.get("error")]), flush=True)
+os._exit(0)
+""")
+    _skip_without_vulkan(lines)
+    assert code == 0, lines
+    said, counts, error = json.loads(lines[-1])
+    assert said == [True, True] and error is None
+    assert counts["errors"] >= len(_QTS_TWO) and counts["qt_known_false_positives"] == 0

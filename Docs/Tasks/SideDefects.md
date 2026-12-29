@@ -32,22 +32,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       twentieth of its strength; ice on it turns into a dark veil. Rarer since 27 Dec, when such a bubble is let go for
       good. Cure to weigh: the highlight fades with the square of the glass's share. Owner: Extruded Bubble's builder,
       together with the [dissolve](VisualImprovements.md) (box 13): the same glass, one film for the operator.
-- [ ] **The inner ring of a big, out-of-focus bubble near the eye is stepped: to be smoothed (decided by the lead, 27
-      Dec)** ([the rule](../Guardrails.md#accepted-looks)). Looked at in normal size: the steps show there too, on the
-      bubble at the upper right of picture 2168 of `cindarellaman_heavy2`, and the glass of before the cuts has them as
-      well. The picture is `near_bubble_stepped_ring.png` in
-      `.artifacts/evidence/visualizers/shared/held_faults/20261227_lead_look/for_operator/`. Likely cause, not proven:
-      the near layer's blur is read from a smaller copy, chosen by the widest blur of the layer (`DefocusStep`,
-      `u_defocus_level`), so a bubble that is only a little out of focus comes back up in blocks. Where: the gather in
-      `native/core/shaders/defocus_gather.frag` (its fine taps, which read the full size, and the share of the wide ones
-      from the smaller copy). First prove which of the two, by switching each off. Owner: the builder of the cores, with
-      a build of the core that is due anyway.
-- [ ] **A control of the post stages' check no longer sees its fault (28 Dec).** `post_stage_check.py`, round
-      `barriers`: with `skip_read_chain` on, the validation layer must report a write after a read, and reports nothing.
-      It did at ABI 82 (21 Dec, eight times) and does not at ABI 99. Either the near layer is no longer read in two
-      shader stages of one pass, then `chainShaderReads` in `mode_content.cpp` is a barrier for nothing and goes with
-      its switch; or the case no longer draws the defocus pass, then it gets one that does. Owner: the builder of the
-      stepped ring.
 - [ ] **A Studio slider that sets a pace throws the pattern once after a long run.**
       Where a pace comes from a setting (Extruded Bubble's surface way, light width, path length), a new value applies
       to the whole way gone so far, so the pattern jumps while the slider moves. Cure: keep the way gone at a change and

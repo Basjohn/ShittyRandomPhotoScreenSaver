@@ -20,7 +20,7 @@
   "device_name": "NVIDIA GeForce RTX 4090",
   "driver_version": 2559967232
  },
- "packs": "38a735a9479c2c2e",
+ "packs": "ded8c9dc842e52b6",
  "settings": [
   "devcurve_adaptive_sensitivity",
   "devcurve_agc_strength",

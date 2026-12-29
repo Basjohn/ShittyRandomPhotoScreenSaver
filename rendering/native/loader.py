@@ -50,7 +50,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 101  # what only checks and tests ask of the core stands in files of its own (28 Dec).
+EXPECTED_ABI = 102  # the taps of the circles between, Qt's two messages, a window's registry entry (29 Dec).
 HOST_KINDS = ("window", "hidden")
 
 
@@ -392,20 +392,16 @@ class NativeCore:
             return str(self.module.pipeline_cache_directory())
         return str(self.module.pipeline_cache_directory(str(directory)))
 
-    def gl_shader_warm(self, sets: Sequence[Sequence[bytes]]) -> int | None:
+    def gl_shader_warm(self, sets: Sequence[Sequence[bytes]]) -> int:
         """N5.2h Fix 7, GUI thread, OpenGL only: each stage set (a compute pack, a fragment pack the core draws with its
         triangle, or a vertex and a fragment pack) linked on the core's warmer thread, so Qt's program binary disk cache
         holds the program before a record creates it on the render thread (``gl_warm.h``). Returns the sets queued
-        (each set once a process); None from a module built before the warmer (it warms nothing)."""
-        warm = getattr(self.module, "gl_shader_warm", None)
-        if warm is None:
-            return None
-        return int(warm([[bytes(pack) for pack in stage_set] for stage_set in sets]))
+        (each set once a process)."""
+        return int(self.module.gl_shader_warm([[bytes(pack) for pack in stage_set] for stage_set in sets]))
 
-    def gl_shader_warm_state(self, with_log: bool = False) -> dict | None:
-        """The OpenGL warmer's facts (``gl_warm.h``); None from a module built before it."""
-        state = getattr(self.module, "gl_shader_warm_state", None)
-        return None if state is None else json.loads(state(bool(with_log)))
+    def gl_shader_warm_state(self, with_log: bool = False) -> dict:
+        """The OpenGL warmer's facts (``gl_warm.h``)."""
+        return json.loads(self.module.gl_shader_warm_state(bool(with_log)))
 
     #: The work a runtime destruction barrier waits for (audit N38 M3): only work in flight, which ends by itself (a job
     #: queued or running, a release queued to its job thread, a replaced output waiting for the frames that sampled it,

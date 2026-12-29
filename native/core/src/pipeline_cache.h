@@ -53,13 +53,13 @@ using PipelineCacheSections = QHash<quint32, QByteArray>;
 // The file's form: magic, format, abi, driver version, vendor, device (6 x 4), the UUID, the backend, the section count
 // (4), the payload's size (8), its MD5 (16).
 constexpr quint32 kPipelineCacheFormat = 1;
-constexpr int kUuidBytes = 16;    // VK_UUID_SIZE
-constexpr int kBackendBytes = 16; // the backend's name, zero padded
-constexpr int kUuidAt = 24;
-constexpr int kBackendAt = kUuidAt + kUuidBytes;
-constexpr int kCountAt = kBackendAt + kBackendBytes;
-constexpr int kPipelineCacheHeaderBytes = kCountAt + 4 + 8 + 16;
-inline quint32 u32At(const QByteArray &in, qsizetype at)
+constexpr int kPipelineCacheUuidBytes = 16;    // VK_UUID_SIZE
+constexpr int kPipelineCacheBackendBytes = 16; // the backend's name, zero padded
+constexpr int kPipelineCacheUuidAt = 24;
+constexpr int kPipelineCacheBackendAt = kPipelineCacheUuidAt + kPipelineCacheUuidBytes;
+constexpr int kPipelineCacheCountAt = kPipelineCacheBackendAt + kPipelineCacheBackendBytes;
+constexpr int kPipelineCacheHeaderBytes = kPipelineCacheCountAt + 4 + 8 + 16;
+inline quint32 pipelineCacheU32At(const QByteArray &in, qsizetype at)
 {
     return qFromLittleEndian<quint32>(in.constData() + at);
 }

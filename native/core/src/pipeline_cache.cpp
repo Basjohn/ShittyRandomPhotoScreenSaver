@@ -23,7 +23,7 @@ namespace srpss_core {
 namespace {
 
 const char kMagic[4] = { 'S', 'R', 'P', 'C' };
-constexpr int kSizeAt = kCountAt + 4;
+constexpr int kSizeAt = kPipelineCacheCountAt + 4;
 constexpr int kHashAt = kSizeAt + 8;
 static_assert(kPipelineCacheHeaderBytes == kHashAt + 16);
 
@@ -87,8 +87,8 @@ QByteArray encodePipelineCache(const PipelineCacheIdentity &identity, const Pipe
     putU32(&out, identity.driverVersion);
     putU32(&out, identity.vendorId);
     putU32(&out, identity.deviceId);
-    out.append(fixedBytes(identity.cacheUuid, kUuidBytes));
-    out.append(fixedBytes(identity.backend.toLatin1(), kBackendBytes));
+    out.append(fixedBytes(identity.cacheUuid, kPipelineCacheUuidBytes));
+    out.append(fixedBytes(identity.backend.toLatin1(), kPipelineCacheBackendBytes));
     putU32(&out, quint32(tags.size()));
     putU64(&out, quint64(payload.size()));
     out.append(QCryptographicHash::hash(payload, QCryptographicHash::Md5));
@@ -104,21 +104,23 @@ QString decodePipelineCache(const QByteArray &file, const PipelineCacheIdentity 
         return QStringLiteral("short");
     if (std::memcmp(file.constData(), kMagic, 4) != 0)
         return QStringLiteral("magic");
-    if (u32At(file, 4) != kPipelineCacheFormat)
+    if (pipelineCacheU32At(file, 4) != kPipelineCacheFormat)
         return QStringLiteral("format");
-    if (u32At(file, 8) != quint32(SRPSS_NATIVE_CORE_ABI))
+    if (pipelineCacheU32At(file, 8) != quint32(SRPSS_NATIVE_CORE_ABI))
         return QStringLiteral("abi");
-    if (file.mid(kBackendAt, kBackendBytes) != fixedBytes(identity.backend.toLatin1(), kBackendBytes))
+    if (file.mid(kPipelineCacheBackendAt, kPipelineCacheBackendBytes)
+        != fixedBytes(identity.backend.toLatin1(), kPipelineCacheBackendBytes))
         return QStringLiteral("backend");
-    if (u32At(file, 12) != identity.driverVersion)
+    if (pipelineCacheU32At(file, 12) != identity.driverVersion)
         return QStringLiteral("driver_version");
-    if (u32At(file, 16) != identity.vendorId)
+    if (pipelineCacheU32At(file, 16) != identity.vendorId)
         return QStringLiteral("vendor");
-    if (u32At(file, 20) != identity.deviceId)
+    if (pipelineCacheU32At(file, 20) != identity.deviceId)
         return QStringLiteral("device");
-    if (file.mid(kUuidAt, kUuidBytes) != fixedBytes(identity.cacheUuid, kUuidBytes))
+    if (file.mid(kPipelineCacheUuidAt, kPipelineCacheUuidBytes)
+        != fixedBytes(identity.cacheUuid, kPipelineCacheUuidBytes))
         return QStringLiteral("cache_uuid");
-    const quint32 count = u32At(file, kCountAt);
+    const quint32 count = pipelineCacheU32At(file, kPipelineCacheCountAt);
     const quint64 size = u64At(file, kSizeAt);
     if (size != quint64(file.size() - kPipelineCacheHeaderBytes))
         return QStringLiteral("size");
@@ -130,7 +132,7 @@ QString decodePipelineCache(const QByteArray &file, const PipelineCacheIdentity 
     for (quint32 i = 0; i < count; ++i) {
         if (payload.size() - at < 12)
             return QStringLiteral("sections");
-        const quint32 tag = u32At(payload, at);
+        const quint32 tag = pipelineCacheU32At(payload, at);
         const quint64 bytes = u64At(payload, at + 4);
         at += 12;
         if (bytes > quint64(payload.size() - at) || parsed.contains(tag))

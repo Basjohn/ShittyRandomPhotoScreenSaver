@@ -573,4 +573,9 @@
 //    nobody set, and the OpenGL diagnosis of the defocus draws (time_defocus_draws, flush_defocus_*,
 //    declare_defocus_external, disable_defocus_compute_tracking) with composite_live's seven counts of it.
 //    scene_target_next_allocation takes a third argument, anchored. Backward compatible for a program.
-#define SRPSS_NATIVE_CORE_ABI 101
+// 102 (Docs/Tasks/Audit.md, 1D.10; the inner ring of a bubble a little out of focus, 29 Dec): the defocus gather takes
+//    the circles between its fine and its wide taps by 32 taps of their own, and a highlight disc stands where its
+//    texel's light is; nothing out of focus, nothing changed. The two messages Qt's own filter hides are excused only
+//    where Qt6Gui made the call (validation_message(id, text) says one in our name). A window's registry entry leaves
+//    with the registry: composite_live's "window_registries". Backward compatible for a program.
+#define SRPSS_NATIVE_CORE_ABI 102

@@ -60,6 +60,15 @@ PyObject *vulkan_set_phase(PyObject *, PyObject *args)
     Py_RETURN_NONE;
 }
 
+PyObject *validation_message(PyObject *, PyObject *args)
+{
+    const char *id = nullptr;
+    const char *text = nullptr;
+    if (!PyArg_ParseTuple(args, "ss", &id, &text))
+        return nullptr;
+    return PyBool_FromLong(srpss_core::submitValidationMessage(id, text) ? 1 : 0);
+}
+
 PyObject *host_reattach(PyObject *, PyObject *args)
 {
     long long handle = 0;
@@ -279,6 +288,7 @@ PyObject *composite_live(PyObject *, PyObject *)
     o.insert(QStringLiteral("surfaces"), srpss_core::Surface::liveSurfaces());
     o.insert(QStringLiteral("surface_resources"), srpss_core::Surface::liveResourcesTotal());
     o.insert(QStringLiteral("handles"), int(composites().live.size()));
+    o.insert(QStringLiteral("window_registries"), srpss_core::WindowSurfaces::registered()); // ABI 102
     o.insert(QStringLiteral("spectrum_sources"), srpss_core::SpectrumSource::liveSources());
     o.insert(QStringLiteral("spectrum_resources"), srpss_core::spectrumContentObjects());
     o.insert(QStringLiteral("mode_sources"), srpss_core::ModeSource::liveSources());
@@ -1307,6 +1317,8 @@ PyMethodDef srpss_module::kHarnessMethods[] = {
       "() -> JSON str: handles, GDI and USER objects, threads, private bytes, working set (lifecycle proofs)." },
     { "vulkan_set_phase", vulkan_set_phase, METH_VARARGS,
       "(phase) -> None: the phase the validation messages that follow are counted under." },
+    { "validation_message", validation_message, METH_VARARGS,
+      "(id, text) -> bool: an error said about a call of this module's own (what Qt alone is excused for)." },
     { "host_reattach", host_reattach, METH_VARARGS, "(handle) -> None: a new frame driver on the host's window." },
     { "host_detach", host_detach, METH_VARARGS,
       "(handle, at_frame_edge=False) -> None: the frame driver stops and releases on the render thread; at_frame_edge "

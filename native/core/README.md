@@ -38,7 +38,8 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     resolves, tested at each texel's centre; skipped only for an admitted overflow), the quarter turn, Qt's opacity.
     Its geometry comes from `rendering/native/composite.py`.
   - `surfaces.*`: the composite's target (owned by its node, on the render thread) and the per-window registry the
-    frame driver records from; a surface records only when its content changed (nothing at rest).
+    frame driver records from; a surface records only when its content changed (nothing at rest). The registry's entry
+    in the process's table goes with it (`composite_live`'s `window_registries`).
   - `gpu_timer.*` (N2.6, D8 plus 2): the per-pass GPU timer in the frame driver: each pass bracketed whole, outside any
     render pass (a harness may ask for a run's parts, which are bracketed inside it: `time_scene_run_parts`), through
     `beginExternal` (raw timestamps on Vulkan, `GL_TIME_ELAPSED` on OpenGL), QRhi's whole-frame figure where the host's
@@ -346,7 +347,8 @@ worked example (harness-only); a product mode does the same in the product's pla
    circle (both RGBA16F, drawn premultiplied over and MAX) and a `DefocusStep(name, layer, onto)` with
    `u_defocus_radius`, `u_defocus_highlight` and `u_defocus_level` (Python resolves the level, `defocus.py`
    `_read_size`; the core refuses one past `defocusReadLevelCap`, the layer's last level less two; the layer holds the
-   core's top-first rows, so the gather's taps are mirrored). Members are settings or record fields by
+   core's top-first rows, so the gather's taps are mirrored; every circle is gathered at texels it is wide against, the
+   small, the middle and the wide ones each by taps of their own). Members are settings or record fields by
    the one rule; a stage is turned on or off by the program, never per record. On a device without `independentBlend` a
    pass writing its attachments with differing states is refused: the mode is not offered on that backend (logged once
    by Python).

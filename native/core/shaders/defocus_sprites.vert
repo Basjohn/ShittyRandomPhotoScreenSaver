@@ -33,6 +33,21 @@ float sceneHighlightAt(sampler2D colour, ivec2 texel, int level, float floorLeve
     float local = dot(textureLod(colour, uv, float(level + 2)).rgb, vec3(0.2126, 0.7152, 0.0722));
     return max(floorLevel, local);
 }
+// Where in the read level the texel's light stands: the middle of what is brighter than the limit, by the level two finer.
+// Discs in the texels' own middles drew a thin ring of light as a chain of steps, each as wide as a texel (28 Dec).
+vec2 lightMiddle(ivec2 texel, int level, float limit) {
+    int finer = max(level - 2, 0);
+    int side = 1 << (level - finer);
+    vec3 sum = vec3(0.0);
+    for (int y = 0; y < side; ++y) {
+        for (int x = 0; x < side; ++x) {
+            ivec2 part = texel * side + ivec2(x, y);
+            float light = dot(texelFetch(uColour, part, finer).rgb, vec3(0.2126, 0.7152, 0.0722));
+            sum += vec3((vec2(part) + 0.5) / float(side), 1.0) * max(light - limit, 0.0);
+        }
+    }
+    return sum.z > 0.0 ? sum.xy / sum.z : vec2(texel) + 0.5;
+}
 void main() {
     int uLevel = u_defocus_level;
     vec2 uSize = vec2(textureSize(uColour, 0));
@@ -54,6 +69,6 @@ void main() {
     vLight = c.rgb * (1.0 - limit / l) * share * texelPx * texelPx / (3.14159265 * circle * circle);
     vCircle = circle;
     vOffset = corner * (circle + 1.0);
-    vec2 centre = (vec2(texel) + 0.5) * texelPx;
+    vec2 centre = lightMiddle(texel, uLevel, limit) * texelPx;
     gl_Position = vec4((centre + vOffset) / uSize * 2.0 - 1.0, 0.0, 1.0);
 }

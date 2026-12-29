@@ -249,6 +249,24 @@ QJsonObject extensionListFailuresJson()
     return o;
 }
 
+bool submitValidationMessage(const QByteArray &id, const QByteArray &text)
+{
+    QVulkanInstance *instance = processVulkanInstance();
+    if (!instance)
+        return false;
+    const auto submit = reinterpret_cast<PFN_vkSubmitDebugUtilsMessageEXT>(
+        instance->getInstanceProcAddr("vkSubmitDebugUtilsMessageEXT"));
+    if (!submit)
+        return false;
+    VkDebugUtilsMessengerCallbackDataEXT data = {};
+    data.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CALLBACK_DATA_EXT;
+    data.pMessageIdName = id.constData();
+    data.pMessage = text.constData();
+    submit(instance->vkInstance(), VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT,
+           VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT, &data);
+    return true;
+}
+
 bool takeDeviceCreateFailure()
 {
     return g_createFailures.take();

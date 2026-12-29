@@ -1,8 +1,9 @@
 // Vulkan failing on purpose, for the checks: a submit answered as lost, a device that cannot be made, a list of
-// extensions that fails. The product arms none of it (module_harness.cpp and host_adapter.h injectDeviceLoss do);
-// vulkan_context.cpp asks here at the three places a driver could fail.
+// extensions that fails, a message about a call of ours. The product arms none of it (module_harness.cpp and
+// host_adapter.h injectDeviceLoss do); vulkan_context.cpp asks here at the three places a driver could fail.
 #pragma once
 
+#include <QtCore/QByteArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QString>
 
@@ -28,6 +29,10 @@ QJsonObject deviceCreateFailuresJson();
 void setExtensionListFailures(int failures, int incomplete);
 // "failures" and "incomplete", each with remaining and forced.
 QJsonObject extensionListFailuresJson();
+
+// ABI 102: our own module hands the process instance's messenger an error of this id and text, as the layer would about a
+// call of ours. False where there is no instance, or none that takes messages.
+bool submitValidationMessage(const QByteArray &id, const QByteArray &text);
 
 // vulkan_context.cpp's questions: whether this creation, or this list, is one of those that fail now (each answer true is
 // one spent). A device's own destruction takes an armed loss with it, before resetDeviceFunctions frees the table.
