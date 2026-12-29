@@ -280,10 +280,10 @@
   },
   "near_layer": {
    "taken": "2026-12-29",
-   "why": "the ring of a bubble a little out of focus is gathered by taps of its own (ABI 102)",
+   "why": "The blur of a near bubble parts its circles by the taps' spacing: its ring and highlights are even at every card height",
    "settings": 182,
    "pictures": [
-    "94512e9f85f6141ac4633fb61d20cc1b771ed91266eaa368d3ab333b95b5696a8ed4026ea4b36ca190ff0a5a3204463199dd1f2792dd94954cb094ea49765ef2104604a43dd588e77dd0492632209d95601ee292105e4cbba27dfbb199c6c31f583f67e5e1eeac0ca3459a82adb9bc11788e252d85a7ba678ef8d090d34fadf7",
+    "94512e9f85f6141ac4633fb61d20cc1b771ed91266eaa368d3ab333b95b5696a8ed4026ea4b36ca190ff0a5a3204463199dd1f2792dd94954cb094ea49765ef2104604a43dd588e77dd0492632209d95601ee292105e4cbb464400f1909e20a6583f67e5e1eeac0ca3459a82adb9bc11788e252d85a7ba676dd8367cba48c297",
     "5fcc4bce5ee1f7104812e8edfd5b067c183312afd0853ca4cc045ee3a15e820360b2b2fd34251656b62bc6bc7e25a6d872fc74207b4a4b5aa05ab84bb6b824bca675854771496106c42172a42c71f13c25a11f8208d2301044dc171b4b0b0ee64bd8c4b8ef87796a2a36ffe14244817266ce12bb85cc561b6a11732079931f31"
    ]
   },
@@ -370,10 +370,10 @@
   },
   "all": {
    "taken": "2026-12-29",
-   "why": "the ring of a bubble a little out of focus is gathered by taps of its own (ABI 102)",
+   "why": "The blur of a near bubble parts its circles by the taps' spacing: its ring and highlights are even at every card height",
    "settings": 182,
    "pictures": [
-    "526b98f70ccc2d37c673f3e5ada03c34619eb6418a1b3f7056bd97649da0d7dfa8da789edb78b0270f8399d8f5d22530ca340f9c1fe38970d369af96116c3b199e44899ecb3c6a7738952302244c58b584b927f6854abf1c49690c40144af989b2a023c49b10ad1b16a55bc0c1fc90688b96cae43a0b858c757d48d92bf34cf8",
+    "526b98f7474756d95c918b97ada03c34619eb6418a1b3f7056bd97649da0d7dfa8da789eaba1cbbcd7c1674e5b417804ca340f9c1fe38970d369af96116c3b199e44899ecb3c6a7738952302244c58b584b927f6854abf1ce0af5553d8d2a60db2a023c49b10ad1b16a55bc0c1fc90688b96cae43a0b858c9860b8bfd7a6017e",
     "347c8fe86d860694e1c2001394e6b32cdc1f6cc501dd68cf0f8b5d80551cccf48087d153ef4411d51db4cf2dbcd3e4c3f09dac9be3f47b8624a849ee7342296c8d562b8acb87ab141fae8cb09d908001f00940728dd6b571ea40df6e9a222c2b5c7a5868196a5a0d2c74fdabbe4e7c3021e3abb14b1737daad8e4fc332dd6568"
    ]
   }

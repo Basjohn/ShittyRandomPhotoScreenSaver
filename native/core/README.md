@@ -247,7 +247,8 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     loader's runtime rule); Qt's types instead.
 - `shaders/`: GLSL 440 sources (`.vert`, `.frag`, `.comp`), each baked by PySide6's `qsb` for every shipped backend
   and embedded in the module; the workflow's staging requires one `.qsb` per source. `srpss_conventions.glsl` is the
-  production conventions include (`rendering/gl_programs/conventions.py`), spliced in at `//@srpss_conventions` by
+  production conventions include (`rendering/gl_programs/conventions.py`), spliced in at `//@srpss_conventions`, and
+  `defocus_rule.glsl` what the defocus step's shaders have to agree on, at `//@srpss_defocus`, by
   `cmake/compose_shader.cmake` before the bake.
 - `python/`: one check a subsystem, each a script of its own that draws on the hidden host and judges readbacks, plus
   the libraries they share. Which one proves what is the [Harness Index,
@@ -347,11 +348,11 @@ worked example (harness-only); a product mode does the same in the product's pla
    circle (both RGBA16F, drawn premultiplied over and MAX) and a `DefocusStep(name, layer, onto)` with
    `u_defocus_radius`, `u_defocus_highlight` and `u_defocus_level` (Python resolves the level, `defocus.py`
    `_read_size`; the core refuses one past `defocusReadLevelCap`, the layer's last level less two; the layer holds the
-   core's top-first rows, so the gather's taps are mirrored; every circle is gathered at texels it is wide against, the
-   small, the middle and the wide ones each by taps of their own). Members are settings or record fields by
-   the one rule; a stage is turned on or off by the program, never per record. On a device without `independentBlend` a
-   pass writing its attachments with differing states is refused: the mode is not offered on that backend (logged once
-   by Python).
+   core's top-first rows, so the gather's taps are mirrored; the small, the middle and the wide circles are each
+   gathered by taps of their own, and every tap reads as wide as the square it stands for: `shaders/defocus_rule.glsl`,
+   one text for all the step's shaders). Members are settings or record fields by the one rule; a stage is turned on or
+   off by the program, never per record. On a device without `independentBlend` a pass writing its attachments with
+   differing states is refused: the mode is not offered on that backend (logged once by Python).
 5. **What is refused, with its reason:** a setting or a record field no pass declares (unknown); a member no source
    fills (unfilled); a name with two owners (a setting or a field naming a core member, a setting naming a field); a
    value of the wrong size or without a defined conversion (a refused frame keeps the last drawn one); a sampler the

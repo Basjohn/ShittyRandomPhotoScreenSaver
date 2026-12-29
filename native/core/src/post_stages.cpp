@@ -992,8 +992,7 @@ bool PostStages::defocusBindings(Defocus &d)
         }
     }
     d.clipBindings->setBindings({ block(fragment), conventions,
-        QRhiShaderResourceBinding::sampledTexture(1, fragment, d.colour, d.mipSampler.get()),
-        QRhiShaderResourceBinding::sampledTexture(2, fragment, d.circle, d.mipSampler.get()) });
+        QRhiShaderResourceBinding::sampledTexture(1, fragment, d.colour, d.mipSampler.get()) });
     d.gatherBindings->setBindings({ block(fragment), conventions,
         QRhiShaderResourceBinding::sampledTexture(1, fragment, d.colour, d.mipSampler.get()),
         QRhiShaderResourceBinding::sampledTexture(2, fragment, d.circle, d.mipSampler.get()),
@@ -1136,8 +1135,9 @@ bool PostStages::build(QRhi *rhi, const SceneTargets &targets, const QShader &vs
                 break;
             }
             const QByteArray label = QByteArrayLiteral("srpss core defocus ") + QByteArray::number(d.spec.pass);
-            // Python's layer sampler: LINEAR_MIPMAP_NEAREST min, LINEAR mag, clamped; the read level's: LINEAR.
-            d.mipSampler.reset(rhi->newSampler(QRhiSampler::Linear, QRhiSampler::Linear, QRhiSampler::Nearest,
+            // The layer's: between its levels too, since a tap reads as wide as the square it stands for
+            // (shaders/defocus_rule.glsl) and that is no level's texel; the read level's has one level.
+            d.mipSampler.reset(rhi->newSampler(QRhiSampler::Linear, QRhiSampler::Linear, QRhiSampler::Linear,
                                                QRhiSampler::ClampToEdge, QRhiSampler::ClampToEdge));
             countPipelineObjects(1);
             d.mipSampler->setName(label + QByteArrayLiteral(" layer sampler"));

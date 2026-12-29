@@ -107,7 +107,7 @@ FRAME_RULE_B = pt.Tolerance("post stages frame, rule (b)", masked_level=1)
 # grid, which took the interpolation's share out: 5 ulps before). Measured worst 24, times 1.5.
 TEXTURE_RULE_B = pt.Tolerance("post stages texture, rule (b)", masked_level=1, tie_pixels=36, tie_level=3,
                               edge_class=True)
-# The defocus gather's unit on the texels it blends (in float16 ulps): its 96 bilinear taps land at mirrored subtexel
+# The defocus gather's unit on the texels it blends (in float16 ulps): its 64 to 128 taps land at mirrored subtexel
 # positions in the core (rows top first) and the hardware's 8-bit subtexel weights round each apart; measured worst
 # 4.84 ulps (OpenGL against Python, the highlight and the disc's edge).
 DEFOCUS_ULPS = 5
@@ -1229,14 +1229,15 @@ def round_barriers(core, engine, app, api: str, packs: dict) -> dict:
                                                                 changes={"u_hdr_exposure": 0.0}), CONTROL_RECORDS)
             # The read chain: two defocus steps over one layer, so the second's generateMips is the next barrier on what
             # the first one read. One step alone shows nothing without the chain since ABI 96: the core clears the surface
-            # after it, and that barrier (targets.h primeForClear) waits for every read before it. Then with the chain:
-            # clean, outside the control's phase.
+            # after it, and that barrier (targets.h primeForClear) waits for every read before it. With the chain first,
+            # which has to be clean: the layer says one id ten times an instance, so a control run first would leave it
+            # nothing to say.
             from rendering.native.mode import DefocusStep
 
             passes, targets, values = build(CASE["eb_1x"], packs)
             after = next(i for i, p in enumerate(passes) if p.name == "defocus") + 1
             passes = (*passes[:after], DefocusStep("again", "near", "scene"), *passes[after:])
-            for skipped in (True, False):
+            for skipped in (False, True):
                 phase("n34 control read chain" if skipped else "n34 after controls")
                 _controls(core, ("skip_read_chain",), skipped)
                 try:
@@ -1255,6 +1256,7 @@ def round_barriers(core, engine, app, api: str, packs: dict) -> dict:
                         _close(scene, host, app)
                 finally:
                     _controls(core, ("skip_read_chain",), False)
+            phase("n34 after controls")
     finally:
         host.close()
         host_check._flush_deletes(app)
@@ -1386,7 +1388,7 @@ DEFOCUS_SPLIT = (
     ("no_defocus", "no_defocus", {}),
     ("near_only", "near_only", {}),                       # + the near pass into the mipped layer
     ("radius_0", "full", {"u_defocus_radius": 0.4}),      # + generateMips, the clip, a gather that returns its own texel
-    ("no_sprites", "full", {"u_defocus_highlight": 1e6}),  # + the gather's 96 taps, the sprites' vertex stage (culled)
+    ("no_sprites", "full", {"u_defocus_highlight": 1e6}),  # + the gather's taps (up to 128), the sprites' vertex stage (culled)
     ("full", "full", {}),                                 # + the sprites' raster
     # The same two without the capture step (which samples the scene's colour earlier in the record): whether the
     # sprites' raster depends on what else read the target it draws into.

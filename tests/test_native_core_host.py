@@ -38,7 +38,8 @@ def _composed(name: str, *, splice: bool = True) -> str:
     """cmake/compose_shader.cmake's splice, in Python."""
     text = (SHADERS / name).read_text(encoding="utf-8")
     if splice:
-        text = text.replace("//@srpss_conventions", (SHADERS / "srpss_conventions.glsl").read_text(encoding="utf-8"))
+        for marker, include in (("//@srpss_conventions", "srpss_conventions.glsl"), ("//@srpss_defocus", "defocus_rule.glsl")):
+            text = text.replace(marker, (SHADERS / include).read_text(encoding="utf-8"))
     return text
 
 
