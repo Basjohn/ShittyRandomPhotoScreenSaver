@@ -873,16 +873,29 @@ Shared memory, one writer (the mixer), any number of readers. The layout is plai
 | What is seen against what is heard, for a song at its own level | the same numbers; -150.5 dB where 32 bit floats fade over |
 | Silent after a pause | 91 ms after the wish on a real sound server, the fade and the server's own delay in it |
 
-**What the analysis does with other rates,** when a sound device has one. It meets them and does not correct for them:
+**What the analysis does with other rates:** it never meets one (built `[~]`, 29 December). `bar_computation.py`
+spreads the bars over the transform's bins by number, and Neon Lake and the Sphere read bars as frequencies of 48 kHz
+(`raw_audio_scale.ANALYSIS_SAMPLE_RATE`), so every sound comes to it at 48 kHz:
 
-- The Windows capture opens at the device's own rate (`utils/audio_capture.py`). The drawn history of Waveform and the
-  Oscilloscope carries that rate along and is right.
-- The bars are not. `bar_computation.py` transforms the newest block, at most 2048 samples, and spreads the bars over
-  the transform's bins by number. So for one block size the frequencies of a bar move with the rate: about 8 % lower on
-  a 44.1 kHz device than on 48 kHz, twice as high on 96 kHz, four times on 192 kHz.
-- Neon Lake and the Sphere turn bars into frequencies and assume 48 kHz (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`).
+- The player's ring, whatever the song has, by its reader ([below](#what-the-visualizers-hear)).
+- A sound device of another rate, at one place, `AudioCaptureBackend._to_analysis_rate` (`utils/audio_capture.py`), by
+  the same filter (`utils/audio_rate.py`). The driver's packets come as they are and are cut behind the filter, once,
+  into the mode's blocks; on Auto a packet is a block. So blocks come after the same packets as at 48 kHz, 16 frames
+  later (0.33 to 0.36 ms, 1 ms at 16 kHz).
+- A device at 48 kHz is not touched: the same call with the same array.
+- Nothing old comes into new. A new stream, an overflow, a rejected packet and a pause begin with a clean filter. A
+  pause is when nothing came for 0.1 s more than the packet lasts; in the ten recordings the longest wait is 0.03 s.
+- On Linux the sound server gives 48 kHz.
 
-The player's sound reaches it at 48 kHz, whatever the song has, so none of this touches it.
+| A device of another rate | Measured, ten recordings, 30 s each, every mode, lined up by the filter's delay |
+| --- | --- |
+| 44.1 kHz against the same recording at 48 | bars at most 0.04 % apart, bands 0.26 %; 133 of 28 100 onsets missing or new |
+| 88.2 kHz | bars at most 0.13 %, bands 0.19 %; 129 onsets |
+| 96 and 192 kHz | bars at most 0.1 %, bands 0.1 %; 91 and 90 onsets |
+| Not lined up: the same blocks, 16 frames of sound later | bars up to 21 % apart, half of all onsets others: the chance of every start |
+| One packet of 10 ms, stereo | 0.07 to 0.09 ms, 0.7 to 1 % of one core; with 8 channels in blocks of 128 at most 0.27 ms. At 48 kHz nothing |
+
+`tools/visualizer_replay/device_rate_gate.py` measures it; `tests/test_audio_capture_rates.py` holds it.
 
 ### What the Visualizers hear
 
@@ -892,11 +905,11 @@ analysis behind it is today's, unchanged.
 
 | What the analysis is given | The system's sound, today | The player's ring |
 | --- | --- | --- |
-| Rate | the device's own, nearly always 48 kHz | 48 kHz, whatever the song has |
+| Rate | 48 kHz, whatever the device has | 48 kHz, whatever the song has |
 | Block | the mode's own: 128, 256 or 512 frames, or the device's 10 ms | the same |
 | How often | the newest block at each step of the engine, at most 90 a second | the same |
 | Level | after every program's volume; the ten recordings are -19.8 LUFS in the middle | every song at -18 LUFS, times 0.8, never after a volume |
-| How late | 8 to 10 ms from delivery to analysis, and up to one block | a block ends between 4.7 ms ahead of the ear and 5.6 ms behind it |
+| How late | 8 to 10 ms from delivery to analysis, and up to one block; 0.35 ms more from a device of another rate | a block ends between 4.7 ms ahead of the ear and 5.6 ms behind it |
 
 - **One source at a time,** the system's, a recording's or the player's. A change while the Visualizer runs is one step
   on the capture's own lane: the old source is fenced at once and closed before the new one opens. The noise floor, the

@@ -18,7 +18,8 @@ from typing import Any, Callable
 import numpy as np
 
 from smp.audio.ring import RingGone, RingReader
-from utils.audio_capture import AudioCaptureBackend, AudioCaptureConfig, SoundSource, mixed_to_mono
+from utils.audio_capture import AudioCaptureBackend, AudioCaptureConfig, SoundSource
+from utils.audio_rate import ToAnalysis
 from widgets.spotify_visualizer.raw_audio_scale import ANALYSIS_SAMPLE_RATE as RATE
 
 #: What the ring's numbers are multiplied by. The modes are tuned to the recordings of the system's sound, which are
@@ -143,44 +144,5 @@ class PlayerSound(AudioCaptureBackend):
         return self._reader.heard(frames, ahead=LEAD_S + to.reach / to.rate, now=now)
 
     def _at_rate(self, rate: int) -> None:
-        self._to_rate, self._next = _ToAnalysis(rate), None
-
-
-class _ToAnalysis:
-    """From the stream's rate to the one of the analysis: a windowed sine, for every place between two frames that occurs
-    one row of factors. The ring lies far ahead, so the frames behind the place are there and nothing is late by it."""
-
-    #: Frames on either side at the lower one of the two rates.
-    HALF = 16
-    BETA = 7.0
-
-    def __init__(self, rate: int) -> None:
-        common = math.gcd(RATE, rate)
-        self.rate, self._up, self._down = rate, RATE // common, rate // common
-        if rate == RATE:
-            self.reach = 0
-            return
-        cut = min(1.0, RATE / rate)
-        self.reach = half = math.ceil(self.HALF / cut)
-        away = np.arange(1 - half, half + 1) - np.arange(self._up)[:, None] / self._up
-        window = np.i0(self.BETA * np.sqrt(np.maximum(0.0, 1.0 - (away / half) ** 2)))
-        rows = np.sinc(away * cut) * window
-        self._rows = (rows / rows.sum(axis=1, keepdims=True) * LEVEL).astype(np.float32)
-
-    def frames(self, place: int) -> int:
-        """How many frames of the analysis lie before this frame of the stream."""
-        return place * self._up // self._down
-
-    def begin(self, frame: int) -> int:
-        """The first frame of the stream that this frame of the analysis is made of."""
-        return frame * self._down // self._up + (1 - self.reach if self.reach else 0)
-
-    def block(self, sound: np.ndarray, origin: int, frame: int, count: int) -> np.ndarray:
-        """``count`` frames of the analysis from ``frame`` on. ``sound`` begins with the stream's frame ``origin``."""
-        begin = self.begin(frame) - origin
-        if not self.reach:
-            return mixed_to_mono(np, sound[begin:begin + count]) * np.float32(LEVEL)
-        whole, part = np.divmod(np.arange(frame, frame + count) * self._down, self._up)
-        whole -= whole[0]
-        mono = mixed_to_mono(np, sound[begin:begin + int(whole[-1]) + 2 * self.reach])
-        return np.einsum("ij,ij->i", np.lib.stride_tricks.sliding_window_view(mono, 2 * self.reach)[whole], self._rows[part])
+        # The ring lies far ahead, so the frames behind a place are there and nothing is late by the filter.
+        self._to_rate, self._next = ToAnalysis(rate, RATE, LEVEL), None

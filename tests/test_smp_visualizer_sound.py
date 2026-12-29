@@ -150,7 +150,7 @@ def test_at_every_rate_the_analysis_gets_the_same_sound(listening, monkeypatch, 
     if rate != RATE:
         ring = SimpleNamespace(rate=rate, reach=0, frames=lambda place: place, begin=lambda frame: frame,
                                block=lambda sound, origin, frame, count: sound[frame - origin:frame - origin + count, 0] * 0.8)
-        monkeypatch.setattr(visualizer_sound, "_ToAnalysis", lambda _rate: ring)
+        monkeypatch.setattr(visualizer_sound, "ToAnalysis", lambda *_rates: ring)
         assert error(listening(**kwargs)) > 0.05
 
 
