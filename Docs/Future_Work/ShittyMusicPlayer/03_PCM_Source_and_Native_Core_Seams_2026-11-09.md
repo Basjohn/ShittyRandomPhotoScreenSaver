@@ -373,27 +373,22 @@ host's and still open.
 - [~] Each is neutral to the last bit when it is off, warms up as the page on [the filters'
   memory](06_Audio_Core_Design.md#13-the-resampler-and-the-filters-memory) says, and has one row in Settings.
 - [ ] **Vocal Boost, small, off by default** (operator, 26 Dec: "A small boost will be interesting if it is reliable";
-  no AI model). First a trial, then the decision to build.
-  - *What studies say:* listeners like the voice [about 3 to 6 dB
-    louder](https://journals.sagepub.com/doi/full/10.1177/20592043221142712) than pop songs have it (2022, three online
-    tests, not everyone alike). For films, raising only the middle of a stereo sound by 3.8 dB [was judged better in
-    sound than the original](https://new.eurasip.org/Proceedings/Eusipco/Eusipco2015/papers/1570096395.pdf) by 13
-    listeners (2015, no training of any kind). Music was not tested there.
-  - *How:* surround already finds what both channels share, frequency by frequency. The boost lifts that share in the
-    voice's range only, by **one amount for the whole song, settled before it plays** (operator, 27 Dec: prepared
-    beforehand or static, because "Dynamics ALWAYS fail in music"). How far a song's voice stands out already is part of
-    what is measured of it once and kept in the library; a song nobody has measured gets the usual amount. It follows no
-    loudness, stands behind the Visualizers' tap, and changes nothing at 0.
-  - *Where it must miss:* a mono song has no middle, there it can only be a gentle lift of the voice's range; a voice
-    spread wide gets little; a guitar, a snare or a synth in the middle rises with it.
-  - *Trial:* on stereo songs of unlike kinds, how much the voice gains against the rest, how much a wrong instrument
-    does, and what is added to the sound. The recorded songs here are mono, so others are needed, some with the voice as
-    a track of its own, which measures it without a guess. Nothing waits for the operator's ear (28 Dec): the lead
-    settles the strength from those numbers, and the operator turns it on when they like.
-  - *Begun 27 Dec by the lead, four of the operator's songs, 24 s of each song's fullest part:* 4 dB on what
-    `surround` finds to be shared, against 4 dB on all that left and right have in common. The middle in the voice's
-    range is 15 to 26 % of the whole there. At equal loudness the first gives it 2.1 to 2.9 dB and takes 1.1 to 1.9 dB
-    from everything else; the second gives 1.2 to 2.4 and takes 1.6 to 2.8, because it raises more that is no voice, and
-    it narrows the song more. So `surround`'s way is the better one by the numbers. How much of the middle is the voice
-    they cannot say: the operator's library has no song that is also there without its voice. The files wait for their
-    ear in `.artifacts/evidence/media/vocal_boost/20261227_trial/`.
+  no AI model). The way and the strength are settled (29 Dec, by measuring); it is not built.
+  - *How:* **the leading voice's pitch is followed through the whole song before it is heard,** once, with the pass that
+    measures a song, and kept in the library (a number for every 21 ms, about 12 kB a song). While the song plays, the
+    voice's overtones from 120 Hz to 9 kHz are raised along that line, by one amount for the whole song: 9 dB, seven
+    parts of it on what `surround` finds both sides to share, three on each side as it is, so that a voice spread wide
+    does not fall behind. Nothing follows the loudness (operator, 27 Dec: "Dynamics ALWAYS fail in music"). It stands
+    behind the Visualizers' tap and changes nothing when it is off. A song nobody has measured plays without it.
+  - *What it gives,* measured on made voices in the operator's songs: the voice stands about 4 dB further forward
+    against the music, 3 with much room around it, 0.3 when it is spread wide, 2.5 when it is very soft; one song in ten
+    gets 1.5 or less. Listeners [liked 3 to 6 dB](https://journals.sagepub.com/doi/full/10.1177/20592043221142712)
+    (2022, not everyone alike). In 21 of 24 songs it does more where the song's own singer sings than where nobody does.
+  - *What was dropped,* on songs of the same kind: raising all that is shared (2 dB forward, a wide voice falls 1
+    behind), lowering the rest as well (a wide voice falls 2 behind), leaving out steady and sudden sounds (little or
+    nothing gained), and curves of the equalizer (nothing, because the music rises with the voice). Finding what repeats
+    in a song was not tried: that way is patented.
+  - *Where it must miss:* where nobody sings, the leading instrument is raised instead, about 2 dB. Drums and breath
+    have no pitch and stay as they are. How it sounds nobody has judged yet. The first thing after building it is what a
+    moving gain leaves in the music, in memory, at 6 and at 9 dB.
+  - *Figures and scripts:* `.artifacts/evidence/media/vocal_boost/20261229_truth/`.

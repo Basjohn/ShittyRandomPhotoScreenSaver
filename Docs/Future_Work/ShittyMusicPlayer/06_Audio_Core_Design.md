@@ -115,15 +115,15 @@ it, the queue, the settings, the library, is not in it.
 | | Parts |
 | --- | --- |
 | Built and seen to work: 26 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; limiter; what lies between two samples in it; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; Windows alone; a device that is unplugged; the way past the PC's effects; what the host is told; a file's title, artists and picture (29 December); Linux, by [the best that can be done](#on-a-real-device-seen-once) |
-| Not built: 4 | Vocal Boost (a trial); the beat map; reading from the network; a place for effects of the user's own |
+| Not built: 4 | Vocal Boost (its way and strength are settled); the beat map; reading from the network; a place for effects of the user's own |
 
 **What is not built,** in more words: [Vocal
-Boost](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), of which there is a trial
-only (the test player's curve "Voices" is a setting of the equalizer and lifts everything in the voice's range); the
-[beat map](#a-beat-map-per-song); reading
-from the network, which radio needs last of all; DSD, ASIO and PipeWire without its Pulse side, which nothing here
-promises. The player that uses all this, with its queue, settings and saved state, is not begun (`smp/` holds the ring's
-reader). Whoever builds something more begins at [For the next builder](#14-for-the-next-builder).
+Boost](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), whose way and strength are
+settled (the test player's curve "Voices" is a setting of the equalizer and lifts everything in the voice's range); the
+[beat map](#a-beat-map-per-song); reading from the network, which radio needs last of all; DSD, ASIO and PipeWire
+without its Pulse side, which nothing here promises. The player that uses all this, with its queue, settings and saved
+state, is not begun (`smp/` holds the ring's reader). Whoever builds something more begins at [For the next
+builder](#14-for-the-next-builder).
 
 ## The path of a sample
 

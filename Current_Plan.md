@@ -101,8 +101,8 @@ build if `main` is clean.
      System Stats over the fullscreen Visualizer, [Idle or
      Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec), the strip that tells shaders
      are being prepared, the new sources page, the two opaque Neon Lake looks.
-  4. [ ] Night Mode is judged from the loudness of its three pairs; Vocal Boost gets one strength from its trial, or is
-         dropped.
+  4. [ ] Night Mode is judged from the loudness of its three pairs; Vocal Boost has its way and strength
+         (29 Dec) and is built with the core's other missing parts.
   5. [ ] All shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`): the switch
          stands ready.
   6. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.
