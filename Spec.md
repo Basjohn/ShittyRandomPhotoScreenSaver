@@ -5,31 +5,8 @@ Canonical durable architecture and product-behavior contracts. [Current Plan](Cu
 regression/failed-method history belongs under `Docs/Historical_Bugs/`, while ordinary chronology belongs in source
 control.
 
-Reddit acquisition and independent Reddit 1/2 setup are owned by
-[`Docs/Reference/Reddit.md`](Docs/Reference/Reddit.md). Arctic Shift is the canonical default provider for new
-profiles; explicit saved provider choices remain respected. The existing provider, reservoir and SettingsDraft
-owners govern transport, last-good content and setup edits; no automatic provider substitution is introduced.
-
-Recurring service timer handles are terminal on stop: the owning handle stops and
-defers Qt destruction, which releases callbacks and passive resource registration.
-Gmail's retained family adapter carries the display generation into its shared
-runtime lease, including generation 0; final lease retirement removes the shared
-owner without shutting down the process-wide backend.
-
-Operator music capture and replay format are documented in `Docs/Reference/Harness_Index.md`;
-`Docs/Guides/Visualizer_Proofs.md` owns the Vulkan reactivity fingerprint method, local recording-corpus
-protection, durable reference compatibility across driver, Windows and ABI updates, warm-window proof budgets and native
-timing identity/coverage limits; `Current_Plan.md` owns any remaining proof work. Native performance admission and
-Vulkan upscaling eligibility are owned by `Docs/Guardrails/Performance_Optimization_Contract.md`; investigate waste and
-churn before upscaling. Spectrum's display-filter ownership, physical motion-span transport and retained family behavior
-are documented in `Docs/Reference/Visualizer_Reference.md` under Spectrum display filtering; measured evidence and
-acceptance limits live in `Docs/Historical_Work/Spectrum_Filter_Reproduction.md`. `tools/music_recorder.py` is the
-standalone DPR-aware 60-second clip UI. Capture remains private to the tool, with no added runtime owner or idle
-recorder timer. GODZIP Foundry's FOUNDRIES page starts the operator's tools; its entries and launch contract live in
-that same Harness Index.
-
-Visualizer defaults and hover/Edit preset-navigation controls are documented in
-[Visualizer Reference](Docs/Reference/Visualizer_Reference.md#preset-navigation-glyphs).
+Read the section of your subject. [Index](Index.md) finds a page by the question you have, and
+[Contracts](Docs/Contracts.md) says which module owns what.
 
 ## Product priorities
 
@@ -79,7 +56,7 @@ accepted on Windows; on Linux run only under WSL2, a physical desktop and PipeWi
 `Docs/Contracts.md` "Process path".
 
 The exact PySide6/Qt runtime pin is owned by `requirements.txt`; the native SDK/private headers must match it.
-Vulkan (the native core) is the default production graphics API since the flip
+Vulkan (the native core) is the default production graphics API
 (`Docs/Future_Work/Native_Core_P3_Decisions.md` D10); OpenGL is the user's alternative and the Windows startup fallback
 described below. The OpenGL backend requests OpenGL
 4.6 Core and uses GLSL 460 core. The existing render-context initialization boundary records actual
@@ -145,6 +122,25 @@ The legacy `DisplayWidget` / QRhiWidget / `GLCompositorWidget` physical path is 
 the sole production presentation authority; the old path is not rollback architecture, a facade, test convenience or
 fallback. Caller-dead residue is cleanup debt and must not be rebuilt merely to satisfy stale tests.
 
+The Quick runtime is the sole production owner:
+
+```text
+selected display
+-> one QuickDisplayRuntime
+-> one display-owned WidgetRuntimeManager
+-> canonical capability/ordinary-instance resolution
+-> existing neutral runtime/service leases
+-> stable family presentation models
+-> QuickSceneController
+-> retained family items
+```
+
+Do not run old/new production runtime managers in parallel or restore the deleted physical presenter/backend.
+Preserve semantic cardinality. Ordinary committed Visualizer viewport extent remains authoritative outside CUSTOM
+and the temporary CUSTOM working override wins only while editing. Surviving compatibility and persisted-schema
+migration bridges are architecture (`Docs/Architecture/Persisted_Input_Compatibility.md`: user-data protection,
+horizon-gated).
+
 ## Settings state
 
 `SettingsManager -> JsonSettingsStore -> OrderedSettingsPersistence` is the one settings authority: meaning and
@@ -177,7 +173,7 @@ membership. A user's own themes lie in `%APPDATA%\SRPSS\themes`; installers repl
 folder. Light palettes use a reversible font-weight step that keeps the user's stored font. Settings disclosure rails
 follow the real widget hierarchy. Widgets → General → Appearance owns Show Glyphs and Show 3D Control Hints (on by
 default: artwork in eligible bordered 3D views for one five-second hover, never restarted by a menu or Ctrl).
-`themes/dark.qss` is retired. Contract: `Docs/Architecture/Settings_Theme_Architecture.md` (themes, files, native
+Contract: `Docs/Architecture/Settings_Theme_Architecture.md` (themes, files, native
 backdrop, painting).
 
 ## Guided Setup / Quick Start
@@ -318,10 +314,10 @@ choose their own safe bounds/pivot/fit; this does not change the unframed Voxel 
 gesture timer, view-pose persistence schema or per-mode GPU camera owner. Large and small card pixels/DPR require
 deliberate fit, LOD and glow-footprint validation, not a global bloom boost.
 
-**Consumer-driven prerequisites:** framed modes consume proven G0/G1/FC/G3A and only the G2/G3B subset
-demanded by their actual materials. Shared work stays import-safe/dormant for nonconsumers; ribbons/volumes are
-not blanket prerequisites. `Current_Plan.md` owns active sequencing/acceptance, `Future_Work.md` routes deferred
-consumers, and `Docs/Reference/Scene3D_Resources.md` / `Docs/Reference/Visualizer_Reference.md` own shared contracts.
+**Consumer-driven prerequisites:** a framed mode consumes only the shared work its own materials demand. Shared work
+stays import-safe/dormant for nonconsumers; ribbons/volumes are not blanket prerequisites. `Current_Plan.md` owns active
+sequencing/acceptance, `Future_Work.md` routes deferred consumers, and `Docs/Reference/Scene3D_Resources.md` /
+`Docs/Reference/Visualizer_Reference.md` own shared contracts.
 
 **Extruded Bubble** (`extruded_bubble`) is its own mode with its own population, evolution, settings and frame runtime
 on the sole Visualizer clock; original Bubble stays independent and is its minimum response-scale reference. What it
@@ -341,6 +337,7 @@ failures (history): `Docs/Historical_Work/Investigation.md`.
 
 Future 3D modes and effects begin by inventorying the files above, then add the smallest missing substrate the vertical
 feature needs. Do not copy Block Spins' transition-specific projection, or distort a helper to claim reuse.
+
 ## Ordinary widgets
 
 Ordinary CUSTOM semantics are divided between family-owned retained QML paint/reflow and the shared session-owned
@@ -372,6 +369,11 @@ the same root, sharing its geometry, lifecycle and display route. Corner and whe
 extent reflows only the card, its height also the volume track; the card shadow stays card-wide. On by default, it
 exists only while Media and the provider's app volume are effective. An independently movable volume, or volume back
 inside the card, would be a new explicit feature (`Docs/Contracts.md`, "Scene-local accessory lane").
+
+Reddit acquisition and independent Reddit 1/2 setup are owned by
+[`Docs/Reference/Reddit.md`](Docs/Reference/Reddit.md). Arctic Shift is the canonical default provider for new
+profiles; explicit saved provider choices remain respected. The existing provider, reservoir and SettingsDraft
+owners govern transport, last-good content and setup edits; no automatic provider substitution is introduced.
 
 ### Last-good cache / freshness policy
 
@@ -770,13 +772,12 @@ stream-burst state. They must not add a clock, mutate authored motion settings, 
 pulse/radius authority. Motion diagnostics report renderer-normalized, pre-collision stream/drift contributions; final
 trajectory can still be changed by the existing impulse and collision stages.
 
-Registry-wide viewport capability is part of the destination contract and the core Bubble reflow path has landed.
-Bubble's per-head specular mutation and light ellipse use the canonical content aspect at the current uniform
-scale/inset; edge resizing changes playroom without stretching or rotating the local highlight. Do not reintroduce a
-Bubble false capability gate to conceal a viewport ownership or spatial-domain defect. **R-69 is golden for
-optimization:** wide/tall geometry may not globally compress renderer-facing Bubble head radius, already-normalized
-Ghost/history displacement, or another mode's authored musical response/freshness. If an extreme Bubble full-expansion
-tail is too large, fix only that proven tail.
+Registry-wide viewport capability is part of the destination contract. Bubble's per-head specular mutation and light
+ellipse use the canonical content aspect at the current uniform scale/inset; edge resizing changes playroom without
+stretching or rotating the local highlight. Do not reintroduce a Bubble false capability gate to conceal a viewport
+ownership or spatial-domain defect. **R-69 is golden for optimization:** wide/tall geometry may not globally compress
+renderer-facing Bubble head radius, already-normalized Ghost/history displacement, or another mode's authored musical
+response/freshness. If an extreme Bubble full-expansion tail is too large, fix only that proven tail.
 
 Committed viewport extent is ordinary runtime truth. While CUSTOM is active, its working extent may temporarily override
 that committed value. Ending CUSTOM removes the temporary override: Save leaves the newly committed extent
@@ -805,6 +806,7 @@ Spectrum, Extruded Spectrum and Neon Lake (`shockwave_grid`) enter that pipeline
 activation. Its host seam (lazy wiring, independent dormancy, private settings prefix) suits future experimental modes;
 its audio logic, settings and shaders are no shared foundation. Curated Sphere snapshots are the operator's and are
 **never test oracles**. Settings contract: `Docs/Reference/Sphere_Visualizer.md`.
+
 ## Visualizer Settings declarations
 
 Future modes use the lab-first method and shared offscreen target described in `Docs/Guides/Visualizer_Labs.md`.
@@ -924,6 +926,9 @@ stays Normal. Frosted and glass overlays that sample the desktop are for ShittyM
 
 ## Visualizer interactions
 
+Visualizer defaults and hover/Edit preset-navigation controls are documented in
+[Visualizer Reference](Docs/Reference/Visualizer_Reference.md#preset-navigation-glyphs).
+
 Double-click inside the active retained Visualizer advances to the next visualizer mode. Middle-click is a separate
 action: it advances exactly one preset in the current mode with wraparound and consumes no next-image, exit or
 context-menu action. The Custom slot is user-owned: leaving it snapshots the exact normalized **mode-owned** payload and
@@ -963,6 +968,7 @@ widgets until that display returns or the user changes the route. ALL picks the 
 may draw the same Visualizer on another display; collapsing (`V` or the down glyph) returns it to its last ordinary
 placement. It moves on any display by the music itself, with or without a Media card. Host ownership:
 `Docs/Contracts.md`, "Visualizer ownership".
+
 ## Transitions
 
 Transition membership is owned by the canonical transition registry and lazy Quick implementation host; this
@@ -993,7 +999,14 @@ Slide adds no effect-local timer, clock, worker or resource owner; true Perspect
   `Docs/Reference/Feeds.md`.
 - A new transition enters the one transition registry and lazy Quick render host, with removable, dormant resources; no
   parallel engine. Slide's modifiers stay in Slide.
+
 ## Lifecycle
+
+Recurring service timer handles are terminal on stop: the owning handle stops and
+defers Qt destruction, which releases callbacks and passive resource registration.
+Gmail's retained family adapter carries the display generation into its shared
+runtime lease, including generation 0; final lease retirement removes the shared
+owner without shutting down the process-wide backend.
 
 Every RUN with a display generation, in every build and on every desktop (R-291), opens Settings in the live session:
 the displays show PAUSED, edits apply through their owners, and every kept exit is the gentle partial rebuild (the
@@ -1060,49 +1073,33 @@ process-scoped resource exactly once through `ApplicationKernel.end`, a bare `QC
 **Settings-teardown failure stays fatal.** When `stop(reason="settings")` raises, no half-retired generation can be
 proven gone, so there is no safe host for a replacement: live services are retired first (exactly once, on the UI
 thread) so devices and database handles close, then the process exits with code 1.
-## Production authority
 
-The accepted Quick destination is the sole production owner:
+## Measurement, proof and tools
 
-```text
-selected display
--> one QuickDisplayRuntime
--> one display-owned WidgetRuntimeManager
--> canonical capability/ordinary-instance resolution
--> existing neutral runtime/service leases
--> stable family presentation models
--> QuickSceneController
--> retained family items
-```
+Operator music capture and replay format are documented in `Docs/Reference/Harness_Index.md`;
+`Docs/Guides/Visualizer_Proofs.md` owns the Vulkan reactivity fingerprint method, local recording-corpus
+protection, durable reference compatibility across driver, Windows and ABI updates, warm-window proof budgets and native
+timing identity/coverage limits; `Current_Plan.md` owns any remaining proof work. Native performance admission and
+Vulkan upscaling eligibility are owned by `Docs/Guardrails/Performance_Optimization_Contract.md`; investigate waste and
+churn before upscaling. Spectrum's display-filter ownership, physical motion-span transport and retained family behavior
+are documented in `Docs/Reference/Visualizer_Reference.md` under Spectrum display filtering; measured evidence and
+acceptance limits live in `Docs/Historical_Work/Spectrum_Filter_Reproduction.md`. `tools/music_recorder.py` is the
+standalone DPR-aware 60-second clip UI. Capture remains private to the tool, with no added runtime owner or idle
+recorder timer. GODZIP Foundry's FOUNDRIES page starts the operator's tools; its entries and launch contract live in
+that same Harness Index.
 
-Do not run old/new production runtime managers in parallel or restore the deleted physical presenter/backend. Preserve
-semantic cardinality. Ordinary committed Visualizer viewport extent remains authoritative outside CUSTOM and the
-temporary CUSTOM working override wins only while editing.
-
-Current source must be reasoned about from present owners/contracts rather than the former F/G/H/I/J cutover phase
-labels. Surviving compatibility and persisted-schema migration bridges are documented as architecture in
-`Docs/Architecture/Persisted_Input_Compatibility.md` (user-data protection, horizon-gated); active product/bug work
-lives in `Current_Plan.md`.
-
-## Documentation roles
-
-- `Current_Plan.md`: active work/next acceptance debt;
-- `Spec.md`: durable product/architecture;
-- focused docs/guardrails: durable subsystem contracts;
-- `Docs/TestSuite.md`: test rules, how to run, subject to test files;
-- `Docs/Architecture/Persisted_Input_Compatibility.md`: persisted-input compatibility-bridge guard (user-data
-  protection, horizon-gated);
-- `Future_Work.md`: deferred features, their admission rules and dormant order;
-- `Docs/Historical_Bugs/`: durable regression/failed-method history; ordinary chronology remains in source control.
+What each place in the documents is for: [Documentation Maintenance](Docs/Guides/Documentation_Maintenance.md#roles).
 
 ## Runtime integration details
 
-### Voxel Sphere orbit, authored alpha and Extruded cast shadows
+### Voxel Sphere orbit, authored alpha and Extruded shadow
 
 An Alt+left-drag release on Voxel Sphere adds a finite momentum tail on the logical capture clock; only the resolved
 endpoint persists, and a re-grab, held-key orbit or preset activation cancels it (R132). Extruded bodies take the fill
-swatch's alpha and their edge lines the border swatch's. **Extruded cast shadows are disabled**; stored settings
-cannot bring them back (`Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`).
+swatch's alpha and their edge lines the border swatch's. Extruded Spectrum's **cast shadow** is an option: a flat
+strip on the floor behind each bar (operator, 22 Dec; `[~]`;
+[Visualizer Reference](Docs/Reference/Visualizer_Reference.md), Extruded Spectrum). The swept screen-space cast
+stays rejected (`Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`).
 
 ### Persistent Ban Image
 

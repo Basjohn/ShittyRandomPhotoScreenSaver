@@ -10,15 +10,14 @@ deferred maintenance items and ideas moved out of the plan. Landed items move to
 
 - [Scope and status](#scope-and-status)
 - [1. Admission rules](#1-admission-rules)
-- [2. Graphics API horizon.](#2-graphics-api-horizon)
+- [2. Graphics API horizon](#2-graphics-api-horizon)
 - [3. Visual concepts](#3-visual-concepts)
   - [Primitives after the ice (deferred, 27 Dec 2026)](#primitives-after-the-ice-deferred-27-dec-2026)
   - [Usu Moonscape: character/world foundations (deferred)](#usu-moonscape-characterworld-foundations-deferred)
 - [4. Deferred maintenance / product work](#4-deferred-maintenance--product-work)
-  - [Qt distance-field antialiasing set through the environment (moved from the 6
-    Dec…](#qt-distance-field-antialiasing-set-through-the-environment-moved-from-the-6-dec-foundations-audit-11-dec-2026)
+  - [Qt distance-field antialiasing set through the
+    environment](#qt-distance-field-antialiasing-set-through-the-environment)
   - [Neon Lake water, deferred](#neon-lake-water-deferred)
-- [5. Boundary](#5-boundary)
   - [Shared widget glyph reveal / developer captures: R38 follow-up (not
     closed)](#shared-widget-glyph-reveal--developer-captures-r38-follow-up-not-closed)
   - [No animation catalogue](#no-animation-catalogue)
@@ -26,7 +25,8 @@ deferred maintenance items and ideas moved out of the plan. Landed items move to
     2026-10-31)](#eb-vectorised-logical-simulation-deferred-by-the-operator-2026-10-31)
   - [EB glass at the surface: the surround approach (parked 19 Dec
     2026)](#eb-glass-at-the-surface-the-surround-approach-parked-19-dec-2026)
-- [Moved from the plan, 5 Dec 2026](#moved-from-the-plan-5-dec-2026)
+- [5. Ideas without a consumer](#5-ideas-without-a-consumer)
+- [6. Boundary](#6-boundary)
 
 ## Scope and status
 
@@ -54,7 +54,7 @@ For any deferred feature that becomes active:
 Transition and Visualizer membership is deliberately **count-neutral** here. Source registries own the current catalog;
 future docs should not encode a cardinality that becomes stale when another effect is registered.
 
-## 2. Graphics API horizon.
+## 2. Graphics API horizon
 
 Vulkan is the product's default and new work is Vulkan only; OpenGL is kept working as the fallback
 ([rule](Docs/Guardrails.md#non-negotiable-boundaries),
@@ -148,7 +148,7 @@ Keep these deferred unless new evidence or an explicit request promotes them:
   deliberate compatibility mappings, goldens, geometry/state oracles, architecture-negative bars and wording contracts;
   do not turn the advisory queues into a standing release blocker or a project-wide rewrite campaign.
 
-### Qt distance-field antialiasing set through the environment (moved from the 6 Dec foundations audit, 11 Dec 2026)
+### Qt distance-field antialiasing set through the environment
 
 `rendering/quick/bootstrap.py` sets `QSG_DISTANCEFIELD_ANTIALIASING` through `os.environ` (`QUICK_TEXT_ANTIALIASING`;
 commit `395341905`).
@@ -169,12 +169,6 @@ existing Settings owners. Design the height representation first; each part is m
   water that is really land.
 - [ ] A water-edge glow with its own strength and colour along the true wet/dry contour, also round raised water.
   Shore Glow covers flat water; Water Line Glow keeps its meaning.
-
-## 5. Boundary
-
-This is not a changelog or a completed-work register. When a deferred item lands, move its durable contract to the
-appropriate current authority and remove it from this file. Retired/rejected work is routed through Historical Bugs and
-source control, not kept here as a museum list.
 
 ### Shared widget glyph reveal / developer captures: R38 follow-up (not closed)
 
@@ -221,9 +215,9 @@ findings, kept on the local branch `park/eb-glass-surround` (`51e176a8d`, tools 
 - Unmeasured risks: the probe's shafts are analytic where the frame's are marched; the surround has no kelp or specks;
   coarse texels weaken `behindSoft`'s bright-hold weighting over the ripple band.
 
-## Moved from the plan, 5 Dec 2026
+## 5. Ideas without a consumer
 
-Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only with a named consumer.
+Taken out of `Current_Plan.md` (5 Dec 2026). Admit one back only with a named consumer.
 
 - Circle selector for direction controls (operator, 22 Nov; much later, with the Studio work): Bubble's gradient
   direction and the other direction controls use the circular `DirectionMapper` / `DirectionChoiceMapper`
@@ -267,3 +261,9 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
   `Docs/Future_Work/Usu_Blender_Work.md`); the static silhouette approval stays a separate hard gate, and the
   foundations S19-S27 (asset bake, skinning, animation graph, secondary motion, felt/fuzz, world-view projection, sphere
   world/starscape) plus S3D-6 are proved first.
+
+## 6. Boundary
+
+This is not a changelog or a completed-work register. When a deferred item lands, move its durable contract to the
+appropriate current authority and remove it from this file. Retired/rejected work is routed through Historical Bugs and
+source control, not kept here as a museum list.

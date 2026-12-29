@@ -77,8 +77,8 @@ calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by ho
   over any field, against a limit of three.
 - [~] **5. Extruded Spectrum: a cast shadow** flat on the ground, square to the standing spectrum, from its foot, live
   with the bars; an option in the Studio. *Built 22 Dec:* on the floor behind the bars, sharp at the foot and soft at
-  the tips, twice or five times as long as each bar is high; off in every preset (Silver Shine had it stored as on from
-  before; turned off, since from the front it only darkened the ghosts). It needs a tilted or turned view to be seen.
+  the tips (its length: D below). From the front it only darkens the ghosts; it needs a tilted or turned view to be
+  seen.
 - [~] **6. Waveform's Shadow Theatre: clean shadow edges** at no more GPU cost. *Built 22 Dec:* the shadow is read as a
   smooth curve between the light map's cells. The auditor prefers the new edges; two finer points stay open on the
   shadow's own page ([N4.h](Design/N4_h_Shadows.md)).
@@ -92,7 +92,7 @@ calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by ho
     text all presets share). The operator, after seeing old and new: "I don't see a loss so far", then "The rim light
     should be restored but the smoothness of these ribbons maintained." So: rims as bright and strong as before, no
     stairs; reflections no weaker than before (measured the same in 1 to 8, 10 and 11; Rain Slick's light on the water
-    came out weaker and is to come back).
+    came out weaker; it was brought back, larger and brighter, as above).
 - **8. Waveform's Smoke Signals: a new design** is deferred (operator, 27 Dec) with [every new
   primitive](../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026); the preset is out of the app. Two
   tries were turned down; the plate, the direction and what was learnt are in [the design](Design/N6_3_Smoke.md).
@@ -102,8 +102,7 @@ calm version softened comes halfway back (box A). Boxes 8 and 9 are judged by ho
   defect](SideDefects.md#other-visualizers)). Left, small: a lone hit's ring still looks drawn, short barred strips
   beside it, a smooth patch in the far channel, two upright creases in crests ([list](Design/N4_k_Shafts.md)).
 
-The Visual Auditor's follow-ups to boxes 1 to 5 (22 Dec; c2434deeb is merged as it is), after boxes 6 to 8, in this
-order:
+The Visual Auditor's follow-ups to boxes 1 to 5 (22 Dec), after boxes 6 to 8, in this order:
 
 - [~] **A. Sphere: every hit visibly lights its own place**, quickly, and a light still up sinks far enough for the next
   hit to be seen. *Built 23 Dec, halfway between the old lights and the first calm ones:* a hit brightens its place by
@@ -125,17 +124,16 @@ order:
 - [~] **D. Extruded Spectrum's shadow shows itself:** see-through tops cast a lighter shadow than the solid bars, or
   none; from behind it shows on the glossy floor where the mirror image hides its foot; a preset of its own with a
   turned view and Distant. Check whether it is cut at the card's edge or only at the test picture's. *Built 23 Dec:* a
-  ghost's shadow has 0.6 of a bar's strength; the shadow lies over the mirror image; preset 5, Long Shadows, is seen
-  from behind with the shadow running toward the viewer. Only the test picture cut it: with Allow Overflow its target
-  holds all of it up to the window's edge. Kept to the card it is shortened to what fits, and the row gives up 15 % of
-  its size at most (from behind it had shrunk to a strip). *Turned round, 23 Dec* (operator: "the Extruded shadow should
-  be behind the bars not facing us/users"): it lies on the far side of the row from every view, in plain perspective;
-  going round, it draws in to nothing where the view looks along the row and grows out on the other side. Preset 5 is
-  seen from high up and a little from the side, with fewer bars and no mirror image. On a nearly black wallpaper it
-  hardly shows. Pictures: `extruded_spectrum/cast_shadow/20261223_far_side/`. *The bars' own shape, 23 Dec* (the lead:
-  it read as soot; the operator: "half the length they should be"): twice as long (Nearby 1.0, Distant 1.9 bar heights),
-  its end firm enough to read each bar's height in it, the gaps between neighbours closed soon behind the foot. The
-  expanded view steps back until it holds the whole shadow. Pictures:
+  ghost's shadow has 0.6 of a bar's strength; the shadow lies over the mirror image. Only the test picture cut it: with
+  Allow Overflow its target holds all of it up to the window's edge. Kept to the card it is shortened to what fits, and
+  the row gives up 15 % of its size at most (from behind it had shrunk to a strip). *Turned round, 23 Dec* (operator:
+  "the Extruded shadow should be behind the bars not facing us/users"): it lies on the far side of the row from every
+  view, in plain perspective; going round, it draws in to nothing where the view looks along the row and grows out on
+  the other side. Preset 5 is seen from high up and a little from the side, with fewer bars and no mirror image. On a
+  nearly black wallpaper it hardly shows. Pictures: `extruded_spectrum/cast_shadow/20261223_far_side/`. *The bars' own
+  shape, 23 Dec* (the lead: it read as soot; the operator: "half the length they should be"): twice as long (Nearby 1.0,
+  Distant 1.9 bar heights), its end firm enough to read each bar's height in it, the gaps between neighbours closed soon
+  behind the foot. The expanded view steps back until it holds the whole shadow. Pictures:
   `extruded_spectrum/cast_shadow/20261223_bars_shape/`.
 
 Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, after the boxes above:

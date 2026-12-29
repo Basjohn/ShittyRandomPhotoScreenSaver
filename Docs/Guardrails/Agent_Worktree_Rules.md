@@ -149,5 +149,6 @@ or owners that contradict each other, with the one that should win.
 - About 56 hosted windows a process (one Vulkan device each; the 57th `vkCreateDevice` failed with -3).
 - A capture waits for a settled draw: `DrawWatch(settled=True)` (`rendering/quick/visualizer/native_capture.py`).
 - Never run `onboarding_preview_foundry.py --assemble-manifest` on the shipped folder: it rewrites the shipped manifest.
-- A shape guard is red (`tests/test_product_shape.py`, `BY_HAND`) and your code belongs where it is: do not bend the
-  design. Leave it red, go on, and say in the report what needs room and why ([rule](../Guardrails.md#shape)).
+- A shape guard is red (`tests/test_product_shape.py`, `tests/test_settings_one_declaration.py`) and your code belongs
+  where it is: do not bend the design. Leave it red, go on, and say in the report what needs room and why
+  ([rule](../Guardrails.md#shape)).

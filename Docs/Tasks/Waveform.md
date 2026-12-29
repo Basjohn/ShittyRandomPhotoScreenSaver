@@ -139,8 +139,8 @@ Tests establish mechanisms, not visual acceptance.
 - Operator, 5 Nov: "where the pulse is that section of the ribbon's rim can be even brighter with falloff"; awaiting the
   lead's review
 
-- Evidence `.artifacts/evidence/visualizers/waveform_ribbon/pulse_rim/20261107_pulse_rim/`; design in the Migration
-  Plan's Reaction bucket.
+- Evidence `.artifacts/evidence/visualizers/waveform_ribbon/pulse_rim/20261107_pulse_rim/`; design in the reference's
+  Reaction bucket.
 
 - [~] Lead review on rendered strips: the rims (line and rim glow) brighten on the pulse with the field's own smooth
   falloff, in every Reaction Mode and both Travel Directions.
@@ -244,8 +244,8 @@ Tests establish mechanisms, not visual acceptance.
     before. Below a travel of about 1.3 a quick beat packs its bumps into a regular ripple: the slow end stays there.
 - [~] **More sections in the Studios' top bar** (operator, 21 Dec, with a picture of Waveform's four tabs in a mostly
   empty bar: "Plenty of room for more control sections in the bar as well, applies to all studios but this one the most
-  it seems"). Built 21 Dec (candidate, the operator has not seen it): one page table for all nine Studios
-  (`ui/studio/pages.py`; five adapters built their tabs from the buckets by copies of one loop); Neon Lake 7 pages (5;
+  it seems"). Built 21 Dec (candidate, the operator has not seen it): one page table for every Studio
+  (`ui/studio/pages.py`); Neon Lake 7 pages (5;
   its Sky was one list of 33 rows), Extruded Bubble 7 (5), Bubble 5 (4), Sphere 4 (3), Spline Curve 4 (3); Spectrum,
   Extruded Spectrum and Oscilloscope keep their count with fuller panels.
 - [ ] Stable eye height above the floor, approach/retreat and orbit, waveform always in view and no

@@ -115,6 +115,10 @@ without the safe path below.
   filled the present ones in. `gmail.account_slot` is written as a number since then. A stored text stays as it is until
   the user changes the box, and names the same account, from 0 to 99; the box itself offers 0 to 9. Tests:
   `tests/test_retired_widget_leaves.py`.
+- **What only a hand edit can store in the Media card's settings reads as on the page (28 Dec 2026).** An opacity
+  beyond 100 % reads 100 %, a fraction where a whole number belongs is rounded (19.6 draws 20), and what is no value of
+  its kind (a colour as a word, a tick that is neither, a player or a place of the icon that no page offers) gives the
+  default, on the page and on the card alike.
 - **The Media bar's surface has one key (28 Dec 2026).** `widgets.media.controls_surface_material` counted wherever
   `widgets.global.media_controls_surface_mode` was absent, so it was migrated at every read. The present key has its
   default now, and the same step says the older choice in it first (`_bar_surface_moved`), only where the present key is

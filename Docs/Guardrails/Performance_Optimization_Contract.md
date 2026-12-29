@@ -19,10 +19,10 @@ compiled native core. An old repair's 30-second/no-paint workaround is not curre
 
 ## Lossy rendering
 
-**Vulkan lossy-optimisation policy (operator override 1 Dec; VRS/quality-UX refinement 4 Dec 2026):** the earlier
-DLSS/FSR prohibition is withdrawn now that the native Vulkan core is in use, and Render Method (Native | DLSS | FSR) is
-accepted for Extruded Bubble's whole scene ([Upscalers guide](../Guides/Upscalers_DLSS_FSR.md) owns placement and
-proof); temporal reconstruction was not the initial lossy route. First remove avoidable exact work and
+**Vulkan lossy-optimisation policy (operator override 1 Dec; VRS/quality-UX refinement 4 Dec 2026):** Render Method
+(Native | DLSS | FSR) is accepted for Extruded Bubble's whole scene ([Upscalers
+guide](../Guides/Upscalers_DLSS_FSR.md) owns placement and proof), and temporal reconstruction is not the first lossy
+route. First remove avoidable exact work and
 allocation/resource churn. Then, where a measured 4K pass is fragment-shader-heavy and spatially smooth, test **Variable
 Rate Shading before temporal reconstruction or blanket render scaling**, following
 `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6. Sharp lines, dots, particles, silhouettes, UI/text and
@@ -138,23 +138,21 @@ Further GC work is admitted only when a similarly clear mechanism exists.
 `RuntimeGCPolicy` freezes each display generation's tracked heap at that generation's coordinated reveal (the engine's
 warm-up end, `ScreensaverEngine._freeze_revealed_generation`, RUNNING only) and `teardown_display_runtime` thaws it
 before its destruction barrier on every path; a thaw schedules no collection, so the barrier judges every retiring
-generation by reference counting alone (R-53/R-154). (Until 7 Nov the freeze was a one-shot 45 s timer and the first
-Settings visit thawed the RUN for good, so every later gen2 rescanned the whole long-lived heap.) The policy's one
-explicit collection is `collect_retired_generations()`: once per replacement, in
-`_construct_and_start_replacement_runtime`, after the retiring generation's barrier (and the Settings dialog's) has
-completed and before the replacement exists (R-175). The RUN thresholds practically never run a deep collection, so
-without it every retired generation's cycles stayed for the session (~11 MB of the ~20 MB a Settings round trip grew);
-it costs ~60-90 ms inside the lifecycle window, never at frame time, never during a teardown and never before the
-barrier has judged. A forced gen2 over a frozen Visualizer replay heap costs 0.01-0.09 ms against 37-44 ms unfrozen. The
-freeze lands on a visible frame (the reveal's end, the Visualizer already presenting), so its boundary is O(1):
-`gc.freeze()` and the threshold restore, reported as `freeze_boundary_ms`. Nothing there walks the heap. The frozen
-count (`gc.get_freeze_count()`, a list walk: ~33 ms over an ~816k-object heap) is observed at the thaw, behind the
-closed gates or inside a teardown, and logged there; with `--frame-trace` the heap census runs there too, after the
-unfreeze (R-289: until 12 Dec both ran at the reveal, a ~350 ms stall of the just-revealed Visualizer at the end of
-every Settings exit and start-up reveal). With `--frame-trace` every collection is a `GC_BEGIN`/`GC_END` pair
-(`tools/frame_trace_report.py` prints pauses per hour per generation, steady vs lifecycle). No gc callback or census
-exists without the trace. The original thresholds and frozen set are restored on policy stop. Resource retirement must
-still break its own references.
+generation by reference counting alone (R-53/R-154). The policy's one explicit collection is
+`collect_retired_generations()`: once per replacement, in `_construct_and_start_replacement_runtime`, after the retiring
+generation's barrier (and the Settings dialog's) has completed and before the replacement exists (R-175). The RUN
+thresholds practically never run a deep collection, so without it every retired generation's cycles stayed for the
+session (~11 MB of the ~20 MB a Settings round trip grew); it costs ~60-90 ms inside the lifecycle window, never at
+frame time, never during a teardown and never before the barrier has judged. A forced gen2 over a frozen Visualizer
+replay heap costs 0.01-0.09 ms against 37-44 ms unfrozen. The freeze lands on a visible frame (the reveal's end, the
+Visualizer already presenting), so its boundary is O(1): `gc.freeze()` and the threshold restore, reported as
+`freeze_boundary_ms`. Nothing there walks the heap. The frozen count (`gc.get_freeze_count()`, a list walk: ~33 ms over
+an ~816k-object heap) is observed at the thaw, behind the closed gates or inside a teardown, and logged there; with
+`--frame-trace` the heap census runs there too, after the unfreeze (R-289: run at the reveal, both stalled the
+just-revealed Visualizer ~350 ms at the end of every Settings exit and start-up reveal). With `--frame-trace` every
+collection is a `GC_BEGIN`/`GC_END` pair (`tools/frame_trace_report.py` prints pauses per hour per generation, steady vs
+lifecycle). No gc callback or census exists without the trace. The original thresholds and frozen set are restored on
+policy stop. Resource retirement must still break its own references.
 
 - Do not tune GC thresholds merely to reduce collection counts.
 - Do not trade immutable/stable input snapshots for shared mutable state without a correctness proof.
@@ -460,7 +458,7 @@ smoothness by frame-spacing tails **and fresh-state age**, not average FPS alone
 regime, not a steady-runtime target. `ThreadManager` ``TaskPriority`` is currently metadata on a FIFO
 ``ThreadPoolExecutor``; never treat ``LOW`` as Qt/Windows scheduling priority. Best-effort CPU speculation must not use
 a heavyweight helper process or normal-priority shared COMPUTE lane by assumption: it needs a bounded lane of its own,
-where its semantics tolerate delay (the ThreadManager's background lane had no user left and is gone since 27 Dec).
+where its semantics tolerate delay.
 
 ### Cutting a logical tick without changing a bit
 

@@ -330,7 +330,6 @@ def run(part: str, left: Sequence[Cell], *, clip: Path, salt: int, core_files: P
         settings["widgets.spotify_visualizer.enabled"] = False
     else:
         what = ["--mode", part, "--preset", str(left[0].preset + 1)]
-        settings.update({"widgets.media.monitor": "1", "widgets.spotify_visualizer.monitor": "1"})
     settings.update(more or {})
     d1_run.main(["--private-desktop", "--display", "1", "--seconds", f"{d1_run.MAX_SECONDS:g}", "--clip", str(clip),
                  "--salt", str(salt), "--core-files", str(core_files), "--out", str(out), f"--shader-session={plan}", *what,

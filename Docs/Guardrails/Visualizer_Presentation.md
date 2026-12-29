@@ -63,8 +63,8 @@ GPU/RHI resources.
 Do not classify settings by legacy widget field, Settings subsection, or whether a name sounds "visual" or "technical".
 What authored logical evolution or a mode's logical frame runtime (Spectrum, Oscilloscope, Bubble, Spline Curve
 `devcurve`) consumes is presentation-neutral resolved logical configuration. Renderer-only colour, glow, card, chrome
-and style stays presentation-owned. Never solve missing neutral configuration by copying every `SpotifyVisualizerWidget`
-attribute into the controller.
+and style stays presentation-owned. Never solve missing neutral configuration by copying presentation attributes
+wholesale into the controller.
 
 The resolved technical cache splits by consumer:
 
@@ -74,8 +74,8 @@ The resolved technical cache splits by consumer:
   state, even though their settings are "technical";
 - a bar-count change keeps controller `bar_count`, shared-engine reconfiguration and generation, and the logical
   display-bar mirror and freshness coherent;
-- legacy overlay mirrors do not survive because the old QWidget applier wrote them; needing the shared BeatEngine is no
-  reason to keep a QWidget owner.
+- no mirror survives because something once wrote it, and needing the shared BeatEngine is no reason to keep a QWidget
+  owner.
 
 The engine worker is the default on every platform (`Docs/Contracts.md` "Process path"): its `WorkerType.VISUALIZER`
 session configures these same controller-owned boundaries from the host binding's activation and `presentation_kwargs`,
@@ -194,7 +194,7 @@ must first repeat that proof on the current runtime (a newer version alone reope
   card (R-188; `tests/test_visualizer_card_clip_contract.py`, every registered mode, steady and retained).
 - The card is drawn on whole device pixels (`resolve_card_drawn_rect`; the record stays exact) and the clip ends exactly
   at the frame's inner edge as Qt Quick draws it (`resolve_card_clip_path`), so along straight edges no pixel is part
-  frame, part content, and no card surface shows between them (1C.4: a blended edge pixel over bright content reads as
+  frame, part content, and no card surface shows between them (a blended edge pixel over bright content reads as
   content reaching into the border; an inset leaves a dark seam, a defect). Corners are the frame's inner arc,
   anti-aliased by Qt. Pixel shift moves cards by whole device pixels. `content_rect` stays the authored geometry (R-21).
 - Edit's Visualizer outline and handles sit on the drawn card (`drawnCardRect`), while a move's arithmetic keeps the
@@ -281,8 +281,8 @@ place.
 ## 11. Fade
 
 One authored fade authority applies to the whole visualizer presentation root. It resolves into two derived layer values
-on `ResolvedVisualizerPresentation`: `scene_fade` (root/card opacity) and `content_fade` (the shader's `u_fade`, the
-bars-stagger successor, so content arrives after the card). `content_fade` is a layer value, always a pure function of
+on `ResolvedVisualizerPresentation`: `scene_fade` (root/card opacity) and `content_fade` (the shader's `u_fade`, so
+content arrives after the card). `content_fade` is a layer value, always a pure function of
 the same progress as `scene_fade`: no independent animation, timer or second authority.
 
 In the Quick path `QuickDisplayVisualizerOwner` eases `scene_fade` 0 to 1 once per activation (`_activation_scene_fade`,

@@ -1,6 +1,7 @@
 # Contracts — Current Owner Map
 
-`Current_Plan.md` owns work admission. This file owns fast current-owner routing.
+`Current_Plan.md` owns work admission. This file owns fast current-owner routing: find your subject among the headings
+and read that section.
 
 ## Physical presentation
 
@@ -146,6 +147,7 @@ resolver, one feature registry, mode descriptors declaring the feature IDs they 
 rows. No feature gets its own persistence or UI lane, enters Visualizer presets or a Studio, or grows `Scene3DDetail`;
 a user-facing control reports its effective result without rewriting the stored choice. Open features:
 `Docs/Tasks/Performance.md` 8.10.
+
 **Pointer handover:** entering Custom Layout and retiring, hiding or deactivating a window finish its held Visualizer
 pointer gestures through the existing input and capture owners. Custom admission refuses when native orbit cleanup has
 failed and remains pending; the retained cleanup may be retried. Ordinary wheel events retain their gesture lifetime.
@@ -188,9 +190,7 @@ Windows displays (`tools/cursor_exit_native_harness.py`, `tools/cursor_exit_obse
 `QQuickWidget`, selectable old-presenter fallback and a second accelerated runtime surface are prohibited.
 Ordinary-widget glyph capabilities are resolved by the scene factory and supplied as immutable presentation flags before
 host attachment. The presentation-only host must not import the widget registry or its transitive Settings/provider
-dependencies; it releases the injected resolver with the display generation. The Qt Quick cutover is complete: deleted
-`DisplayWidget`/old-presenter paths are history, not compatibility architecture. Do not preserve or recreate a presenter
-facade merely because a stale test/comment once referenced it.
+dependencies; it releases the injected resolver with the display generation.
 
 ## Explicit frame-trace admission and evidence
 
@@ -293,7 +293,7 @@ Product details and maintenance: `Docs/Reference/Guided_Setup.md`.
 | read or write a settings or preset file from a dialog | `core/settings/disk_owner.py` (`run_file_action`) |
 | know what a write changed | `SettingsManager.observe_store_changes`; `sliced_roots.keys_of_changed_slices` |
 
-**Storage data root (2026-10-24):** settings are per profile; everything else is shared.
+**Storage data root:** settings are per profile; everything else is shared.
 `json_store.determine_storage_path` owns each profile's settings folder (`SRPSS` or `SRPSS_Dashboard`: the `settings_v3`
 owner files, `backups/`, `banned_images/`). `core/settings/storage_paths` resolves the data root, the one `SRPSS` folder
 for all products' profiles: Steam/Gmail credentials, every cache (Feeds, RSS, imgur, Weather, Gmail, Steam incl. Friend
@@ -347,6 +347,7 @@ Only the semantic selection persists; content is anchored at the top, never a re
 generation and drops references to child QObjects before `deleteLater()`. Follow-up refreshes validate the C++ QObject
 and prune stale wrappers. Never keep hidden bodies alive, pump the event loop, add a retry timer or special-case a
 family against a deleted-object failure.
+
 ## Production runtime chain
 
 The production runtime connects exactly once:
@@ -403,7 +404,8 @@ The cutover sequence is history; current code is governed by present ownership a
 | old physical presenter/backend/software fallback | retired and absent; not rollback architecture |
 | aliases/compatibility adapters | keep only while a named supported import/profile horizon requires them; horizon-gated per `Docs/Architecture/Persisted_Input_Compatibility.md` |
 
-Historical code is not reference-protected merely because the product once needed it during cutover.
+Historical code is not reference-protected merely because the product once needed it during cutover. Do not preserve or
+recreate a presenter facade because a stale test or comment once referenced it.
 
 ## Tooling authority
 
@@ -860,20 +862,21 @@ Only a rejected replay hands the first image to the bounded startup retry, and i
 excludes `availableGeometry`, and each window re-applies its bound screen geometry on that edge. **A monitor SRPSS is
 not shown on changes nothing** (decision 19, 16 Dec): the running displays stay when none of them lost its screen, each
 still has its identity, size and scale, and the displays the selection now asks for are exactly those
-(`engine/monitor_watch.py`). Such a change moves their place in the list, their position or which one
-is primary; the window follows its own screen's position, and the generation keeps the numbers it started with
-(`MonitorWatch.built_on`); from then on its Visualizer route resolves against that list (`kept_identities`).
-An open Settings session puts a rebuild off until its close; until then a Visualizer that stands still draws the frame
-it shows once more at its display's new size, its fades as they stand (`QuickDisplayVisualizerOwner._follow_place`).
-Anything else rebuilds the whole generation: a display to add (screen indices shift and routing, Visualizer ownership
-and CUSTOM layout are generation-wide, R-96), a monitor without a serial that moved (its saved layout is keyed by
-position), and a shown window Qt put on another screen, its own still there or not: a live generation is never rebound
-(R-79). Windows does that when a returning primary monitor takes the desktop position the shown display had, so that
-return still rebuilds. A selected display's loss and return, its power-on handshake included, rebuilds too: retargeting
-the live window to the returned screen was weighed and rejected (lead and operator, 14 Dec), because the rebuild is
-clean and unseen on a display that is itself dark, and a generation outliving its `QScreen` would be an unproven GPU and
-lifecycle path. Every application quit is queued through `engine.runtime_destruction.request_application_quit(reason)`
-(Guardrails § Lifecycle). Bars: `tests/test_monitor_replay_admission.py`, `tests/test_replacement_hang_window.py`,
+(`engine/monitor_watch.py`). Such a change moves their place in the list, their position or which one is primary; the
+window follows its own screen's position, and the generation keeps the numbers it started with
+(`MonitorWatch.built_on`); from then on its Visualizer route resolves against that list (`kept_identities`). An open
+Settings session puts a rebuild off until its close; until then a Visualizer that stands still draws the frame it shows
+once more at its display's new size, its fades as they stand (`QuickDisplayVisualizerOwner._follow_place`). Anything
+else rebuilds the whole generation: a display to add (screen indices shift and routing, Visualizer ownership and CUSTOM
+layout are generation-wide, R-96), a monitor without a serial that moved (its saved layout is keyed by position), and a
+shown window Qt put on another screen, its own still there or not: a live generation is never rebound (R-79). Windows
+does that when a returning primary monitor takes the desktop position the shown display had, so that return still
+rebuilds. A selected display's loss and return, its power-on handshake included, rebuilds too: retargeting the live
+window to the returned screen was weighed and rejected (lead and operator, 14 Dec), because the rebuild is clean and
+unseen on a display that is itself dark, and a generation outliving its `QScreen` would be an unproven GPU and lifecycle
+path. Every application quit is queued through `engine.runtime_destruction.request_application_quit(reason)`
+([why](Guardrails/Visualizer_Presentation.md#qt-render-thread--python-gil-blocking-boundary)). Bars:
+`tests/test_monitor_replay_admission.py`, `tests/test_replacement_hang_window.py`,
 `tests/test_qtquick_monitor_wake_reconcile.py`, `tests/test_quit_request_render_thread_gil.py`.
 
 ### Current feature admission and selected-Edit churn boundary
@@ -976,7 +979,7 @@ loud `[MEDIA_EVENT][DEGRADED]` and relies on the watchdog — the old 1–2.5s a
 poll is never reactivated. The watchdog logs `[MEDIA_EVENT][MISSED_EVENT]` when it
 finds a non-position change no native event delivered. Progress position is not
 interpolated locally, so timeline edges (~4s for Spotify) are the progress-bar
-freshness source — acceptable and comparable to the retired ~2.5s poll.
+freshness source, which is accepted.
 
 ## Actions / images
 
@@ -1159,9 +1162,9 @@ Clock analogue geometry remains the explicit family exception.
 
 ## Transition / visualizer
 
-The expanded transition catalog and Slide Perspective Push are described in `Docs/Reference/Transitions.md`. Shared mesh
-primitives are lazy, context-local and clock-free; per-effect geometry/material/state remain local. The new effects do
-not change Sphere, Bubble, Visualizer cadence or the single-surface presentation contract.
+The transition catalog and Slide Perspective Push are described in `Docs/Reference/Transitions.md`. Shared mesh
+primitives are lazy, context-local and clock-free; per-effect geometry/material/state remain local. A transition's
+effect does not change Sphere, Bubble, Visualizer cadence or the single-surface presentation contract.
 
 Transitions: canonical registry/settings -> activation/admission -> immutable request/run -> lazy Quick implementation
 (scene/block values) -> the native core's display item. Old compositor transition pixels are debris after caller proof.
@@ -1328,9 +1331,9 @@ world uniformly (R-181).
 Every registered Visualizer mode must support viewport extent through its declared presentation capability. Bubble is
 not an exception and must not be re-gated to hide a defect. Preserve focused reflow proof and the stored Bubble
 references (`Docs/Guides/Visualizer_Proofs.md`), including equal renderer-content stream/drift head/trail travel
-for the same consume-once transient at canonical, wide and tall extents. Bubble presentation now uses
-`sqrt(content_width * content_height / 1.5)` as its response-height reference, following the operator rejection of
-height-only aspect coupling. The full logical radius waveform remains unchanged; same-area reshaping preserves pixel
+for the same consume-once transient at canonical, wide and tall extents. Bubble presentation uses
+`sqrt(content_width * content_height / 1.5)` as its response-height reference (the operator rejected height-only aspect
+coupling). The full logical radius waveform remains unchanged; same-area reshaping preserves pixel
 response and large views continue to grow. Line-visualizer Gaussian halo distance is measured normal to the curve in
 logical pixels; its width follows the visible content area's square-root scale against 420x280. DPR and whole-widget
 scaling remain physical projection concerns. Authored-world encoding must not compress the halo; line-core AA and
@@ -1498,7 +1501,7 @@ where the view stands: at an end the way back answers at once, and what the grou
 Extruded Bubble's eye may stand 15 to each side and 5 up and down of the world's middle (`bound_eye`, never through the
 ground); at zoom 1 Neon Lake's Pan goes 1.0 of the card to each side, or until the eye meets the ground, Concrete Rain's
 0.1 (`concrete_rain_camera.PAN_LIMIT`), Waveform Ribbon's 0.35 (`scene_pan_envelope`); Sphere, Extruded Spectrum and the
-flat modes have no pan. **Held-right pan (plan 1B.13).** Outside Edit, over a pan-capable card (the held-left plain
+flat modes have no pan. **Held-right pan.** Outside Edit, over a pan-capable card (the held-left plain
 orbit's admission: interaction or Ctrl mode, not exiting, no menu open, view orbit admitted, and the mode declares
 `scene_transform_settings`; the expanded card is the whole display), a plain right press opens nothing and arms a
 pending pan in `QuickDisplayWindow`'s one pending -> capture machine (its gesture kind `'pan'`). Travel past the system
@@ -1507,8 +1510,8 @@ under the press (`VisualizerView.start_pan`, `engine/visualizer_view.py`) and pa
 release, focus loss, mode edge, input close or display loss ends it through the live view pose's existing save. A
 release without that travel opens the retained menu at the release point through the one `context_menu_requested` route,
 so `context_menu_active` never becomes true for a pan. Every other right press (another widget, the wallpaper, Edit,
-Alt-right, a mode that cannot pan, outside interaction/Ctrl) takes the unchanged press path (measured when it merged:
-press-to-menu on that path 300-308 us before, 311-314 us after, run-to-run noise 300-426). No timer or hold delay. Plain
+Alt-right, a mode that cannot pan, outside interaction/Ctrl) takes the unchanged press path (measured: press-to-menu on
+that path 300-308 us without the pan, 311-314 us with it, run-to-run noise 300-426). No timer or hold delay. Plain
 CUSTOM geometry controls retain their ordinary behavior. Its fixed card rectangle owns selection; the projected internal
 guide is clipped derivative paint. See [Neon Lake](Reference/Neon_Lake_Basin.md). Wheel input preserves signed movement
 on either Qt axis; zero movement is a no-op. Geometry/settings/orbit edges refresh framing; ordinary audio and
@@ -1541,7 +1544,7 @@ separate and keeps its existing per-value publication guard.
 Ordinary uniform CUSTOM scale is absolute against stable authored/preferred geometry with a shared 40% floor;
 re-entering CUSTOM must not compound shrink. New ordinary cards default to the `ordinary_uniform` descriptor mode and
 whole-card scaling remains the stable outer transform even for families that additionally opt into shared side-axis
-`content_extent`. Every current resizable ordinary non-Clock family now uses admitted content-extent reflow: Weather,
+`content_extent`. Every current resizable ordinary non-Clock family uses admitted content-extent reflow: Weather,
 Media, Reddit/Reddit2, Gmail, Achievement Pulse, Abandonment Issues, Friend Pulse, System Stats and every FEEDS card.
 Dense authored families may resolve their side-axis logical floor against the live authored reference once at edit
 admission so working/persisted geometry cannot become smaller than the canvas QML actually renders. Clock alone retains
@@ -1554,7 +1557,7 @@ extent has enough room for the compact card plus the extra section; the provider
 existing request/cadence rather than a second fetch owner. Visualizer is intentionally separate: `uniform_visual_scale`
 and `viewport_extent` remain independent intents.
 
-### Edit-mode hit targeting and semantic timestamp rails (2026-09-19)
+### Edit-mode hit targeting and semantic timestamp rails
 
 The shared edit parent MouseArea covers its entire parent footprint; only explicit higher-z chrome owns a restricted hit
 target. An entire top-strip exclusion is not a close-button collision solution. The child-alignment flip glyph may have
