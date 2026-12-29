@@ -129,9 +129,10 @@ What a user would feel most, first. Each line leads to its box.
     shader text: Extruded Bubble 117 (348), 78 of it the text; Neon Lake 48 (271), 23; Sphere 12 (238), 3; Extruded
     Spectrum 10 (98), 3. **They stay so (28 Dec):** a click pays it only where the modes were not loaded ahead yet, and
     a generated table of fields would be one more file to keep in step.
-- [~] <a id="find-a-setting"></a>**Find a setting.** One box above the sidebar finds a setting by its words, goes to the
-  control and marks it ([how](../Architecture/Settings_Architecture.md#find-a-setting)). A Visualizer's setting leads to
-  the button of its Studio, not into it. Built, audited and mended (29 Dec); to be accepted.
+- [~] <a id="find-a-setting"></a>**Find a setting.** A magnifier in the title bar, or Ctrl+F, finds a setting by its
+  words, goes to the control and marks it ([how](../Architecture/Settings_Architecture.md#find-a-setting)). A
+  Visualizer's setting leads to the button of its Studio, not into it. Built, audited and mended (29 Dec); to be
+  accepted.
 - [~] <a id="one-switch"></a>**One switch for the Visualizer, not two.** `enabled` stays, "Enable Visualizers"
   (`visualizers_enabled`) is gone: one tick at the head of the Visualizers page, the same in Guided Setup, a loaded
   layout and an imported file; the family's own on the Widgets page stays. On only where both were

@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QWidget, QPushButton,
     QLabel, QStackedWidget, QGraphicsDropShadowEffect, QSizeGrip,
     QFileDialog, QMenu, QScrollArea, QStyle, QStyleOptionButton,
-    QSizePolicy, QStylePainter,
+    QStylePainter,
 )
 from PySide6.QtCore import Qt, QPoint, QRect, QRectF, Signal, QEvent, QPointF
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QGuiApplication, QPainterPath
@@ -195,6 +195,11 @@ class CustomTitleBar(QWidget):
         for button in (self.minimize_btn, self.maximize_btn, self.close_btn):
             self._buttons.addWidget(button)
         layout.addLayout(self._buttons)
+
+    def add_button(self, button: WindowButton) -> None:
+        """Left of the window's own buttons, as one of them."""
+        self._buttons.insertWidget(0, button)
+        QWidget.setTabOrder(button, self.minimize_btn)
 
     def add_status(self, widget: QWidget) -> None:
         """Into the free room left of the window's buttons and of what was put there before, which stay where they are."""
@@ -457,8 +462,6 @@ class TabButton(QPushButton):
     # The one height of every sidebar button (tabs and Quick Start). The #tabButton sheet's padding and font made
     # them 54 px (above the old 52 px minimum); the operator asked for them 5 % smaller (L2-d): 54 * 0.95 = 51.
     _HEIGHT = 51
-    # In the smallest window (760 px) they give a little, or the search box above them would push Revert Changes out.
-    _LEAST_HEIGHT = 47
     TEXT_WEIGHT_CSS = 600  # the label's resting weight (QFont.DemiBold), for sidebar controls that are not tabs
 
     def __init__(
@@ -475,9 +478,7 @@ class TabButton(QPushButton):
         self.setAccessibleName(text)
         self.setCheckable(True)
         self.setObjectName("tabButton")
-        self.setMinimumHeight(self._LEAST_HEIGHT)
-        self.setMaximumHeight(self._HEIGHT)
-        self.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Maximum)
+        self.setFixedHeight(self._HEIGHT)
 
         content_layout = QHBoxLayout(self)
         content_layout.setContentsMargins(23, 0, 20, 0)
@@ -1162,13 +1163,6 @@ class SettingsDialog(QDialog):
         sidebar_layout.setContentsMargins(10, 10, 10, 10)
         sidebar_layout.setSpacing(5)
         
-        from ui.settings_search import SettingsSearch
-        self.search_box = SettingsSearch(self)
-        found_row = QVBoxLayout()
-        found_row.setContentsMargins(3, 0, 5, 0)     # the #tabButton margin (3px left, 5px right)
-        found_row.addWidget(self.search_box)
-        sidebar_layout.addLayout(found_row)
-
         # Tab buttons, one per available registry descriptor (``<key>_tab_btn``).
         self._tab_button_by_key = {}
         for descriptor in self._tab_descriptors:
@@ -1225,6 +1219,8 @@ class SettingsDialog(QDialog):
         self._shell_stack = QStackedWidget()
         self._shell_stack.addWidget(self._shell_content)
         main_layout.addWidget(self._shell_stack, 1)
+        from ui.settings_search import SettingsSearch
+        self.search_box = SettingsSearch(self)
 
         # Bottom margin placeholder (separator line painted in paintEvent)
         bottom_spacer = QWidget()

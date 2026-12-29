@@ -135,7 +135,7 @@ def _theme_gradient(token: str, theme: SettingsThemeSpec | None = None) -> str:
 # (``field_radius_px``), so a field and its cast always have the same corners. They were written twice before
 # (literals here, "fields are pills" in the cast), and the cast's corners disagreed with the field's (5 Dec).
 FIELD_RADIUS_PX = {
-    "spin": 20, "line": 20, "theme_filter": 14,
+    "spin": 20, "line": 20, "theme_filter": 14, "search": 8,
     "combo": 18, "combo.regular": 20, "combo.compact": 17,
 }
 
@@ -150,7 +150,7 @@ def field_radius_px(widget) -> float | None:
     if isinstance(widget, QAbstractSpinBox):
         return float(FIELD_RADIUS_PX["spin"])
     if isinstance(widget, QLineEdit):
-        return float(FIELD_RADIUS_PX["theme_filter" if widget.objectName() == "themeFilterInput" else "line"])
+        return float(FIELD_RADIUS_PX[getattr(widget, "field_kind", "line")])
     return None
 
 
@@ -1602,7 +1602,6 @@ def _build_theme_filter_input_style() -> str:
         color: @@color:control.input.text@@;
         background-color: @@color:control.input.surface@@;
         border: 2px solid transparent;
-        border-radius: @@fieldradius:theme_filter@@;
         padding: 0px 8px 0px 14px;
         font-family: 'Jost';
         font-weight: 600;

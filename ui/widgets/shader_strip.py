@@ -41,14 +41,15 @@ def plate_rect(widget: QWidget) -> QRectF:
     return QRectF(ROOM, _TOP, widget.width() - 2 * ROOM, PLATE_HEIGHT)
 
 
-def plate_radius(plate: QRectF) -> float:
-    return settings_corner_radius(plate.height() / 2.0, plate.height() / 2.0)
+def plate_radius() -> float:
+    """The corners of Settings' buttons (operator, 29 Dec: rounder ones stick out)."""
+    return settings_corner_radius(8.0, 15.0)
 
 
 def paint_plate(painter: QPainter, widget: QWidget, fill: QColor) -> None:
     """The mode controls' surface and outline, and their cast as far as the bar has room."""
     bounds = plate_rect(widget)
-    radius = plate_radius(bounds)
+    radius = plate_radius()
     cast = control_shadow.PILL_BUTTON_SHADOW
     offset = QPointF(min(ROOM, max(-ROOM, cast.offset.x())),
                      min(2 * ROOM - _TOP, max(-_TOP / 2.0, cast.offset.y())))
@@ -115,7 +116,7 @@ def _button_style() -> str:
     colour = shared_styles._theme_qss_color
     ink = shared_styles.render_qss_color(shared_styles._SETTINGS_THEME.mode_state_ink("hover"))
     return (f"QPushButton {{ background-color: transparent; color: {colour('control.mode.text')};"
-            f" border: 1px solid {colour('control.mode.border')}; border-radius: {shared_styles._corner(12, 13)};"
+            f" border: 1px solid {colour('control.mode.border')}; border-radius: {shared_styles._corner(4, 10)};"
             f" padding: 0px; margin: 0px; min-height: {_BUTTON_HEIGHT - 2}px; max-height: {_BUTTON_HEIGHT - 2}px;"
             " font-size: 13px; font-weight: 600; }"
             f"QPushButton:hover {{ background-color: {colour('control.mode.hover_surface')}; color: {ink}; }}"

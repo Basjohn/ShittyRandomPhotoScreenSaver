@@ -45,7 +45,7 @@ class OpenGLNote(QPushButton):
         self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         shared_styles.bind_shared_styles(self, base_style="", trailing_style=lambda: f"QPushButton {{ {WORDS_STYLE} }}")
         QWidget.setTabOrder(dialog.title_bar.close_btn, self)
-        self._search.installEventFilter(self)
+        dialog._shell_content.installEventFilter(self)
         self.clicked.connect(self._lead)
 
     def _lead(self) -> None:
@@ -53,7 +53,7 @@ class OpenGLNote(QPushButton):
 
     def eventFilter(self, watched, event) -> bool:  # noqa: N802
         """Guided Setup stands in place of the pages: there is no row to go to meanwhile."""
-        if watched is self._search and event.type() in (QEvent.Type.Show, QEvent.Type.Hide):
+        if watched is not self and event.type() in (QEvent.Type.Show, QEvent.Type.Hide):
             self.setEnabled(event.type() == QEvent.Type.Show)
             self.setCursor(Qt.CursorShape.PointingHandCursor if self.isEnabled() else Qt.CursorShape.ArrowCursor)
         return super().eventFilter(watched, event)
@@ -67,8 +67,7 @@ class OpenGLNote(QPushButton):
         return QSize(2 * ROOM + PLATE_HEIGHT, self.sizeHint().height())
 
     def focus_body(self) -> tuple[QRectF, float]:
-        body = plate_rect(self)
-        return body, plate_radius(body)
+        return plate_rect(self), plate_radius()
 
     def hitButton(self, at: QPoint) -> bool:  # noqa: N802
         return plate_rect(self).contains(at)                    # beside the plate is the bar, which moves the window

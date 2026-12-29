@@ -102,7 +102,7 @@ class FilterField(QLineEdit):
     """A field that finds something while it is typed in: the theme filter, and the search box of Settings."""
 
     BORDER_WIDTH = 2.0
-    RADIUS = 14.0
+    field_kind = "theme_filter"             # its corner, in ``shared_styles.FIELD_RADIUS_PX``
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -111,7 +111,9 @@ class FilterField(QLineEdit):
         self.setObjectName("themeFilterInput")
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        shared_styles.bind_shared_styles(self, "THEME_FILTER_INPUT_STYLE", base_style="")
+        shared_styles.bind_shared_styles(
+            self, "THEME_FILTER_INPUT_STYLE", base_style="",
+            trailing_style=f"QLineEdit#themeFilterInput {{ border-radius: {shared_styles.field_radius_px(self):g}px; }}")
 
         self._clear_action.setToolTip(CLEAR_TOOLTIP)
         self._clear_action.triggered.connect(self.clear)
@@ -134,7 +136,7 @@ class FilterField(QLineEdit):
     def paintEvent(self, event) -> None:  # noqa: N802
         super().paintEvent(event)
         token = "control.input.disabled_border" if not self.isEnabled() else "control.input.border"
-        stroke_rounded_border(self, theme_color(token), self.BORDER_WIDTH, self.RADIUS)
+        stroke_rounded_border(self, theme_color(token), self.BORDER_WIDTH, shared_styles.field_radius_px(self))
 
 
 class ThemeFilterField(FilterField):

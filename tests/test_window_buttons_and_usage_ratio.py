@@ -73,7 +73,7 @@ def _shot(kind, dots=1.0, **state):
     return image
 
 
-KINDS = ("minimize", "maximize", "close")
+KINDS = ("find", "minimize", "maximize", "close")
 
 
 @pytest.fixture
@@ -90,7 +90,7 @@ def test_a_box_stands_only_under_the_pointer_and_in_the_themes_own_colours(qt_ap
     from ui.widgets.window_button import fill_role
     theme = _of_material("mica")
     in_theme(theme)
-    assert [fill_role(kind, over=False, pressed=False) for kind in KINDS] == ["window.titlebar.button.surface"] * 3
+    assert [fill_role(kind, over=False, pressed=False) for kind in KINDS] == ["window.titlebar.button.surface"] * len(KINDS)
     assert theme.color("window.titlebar.button.surface").a == 0
     for kind in KINDS:
         assert _shot(kind).pixelColor(6, 15).alpha() == 0
@@ -222,7 +222,7 @@ def test_the_buttons_answer_the_pointer_the_keyboard_and_a_screen_reader(qt_app,
         bar.resize(600, 40)
         buttons = (bar.minimize_btn, bar.maximize_btn, bar.close_btn)
         assert [button.accessibleName() for button in buttons] == ["Minimise", "Maximise", "Close"]
-        for button, kind in zip(buttons, KINDS):
+        for button, kind in zip(buttons, KINDS[1:]):
             assert not button.text() and not button.focusPolicy() & Qt.FocusPolicy.ClickFocus   # a click leaves no edge
             QCoreApplication.sendEvent(button, QEnterEvent(QPointF(5, 5), QPointF(5, 5), QPointF(5, 5)))
             button.grab()
