@@ -740,6 +740,7 @@ def main() -> int:
     parser.add_argument("--absent-allowed", action="store_true",
                         help="a file of others whose server does not answer is no failure (a product's build)")
     args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")        # what songs are called; Windows' runner has another one
     program, compare = (Path(shutil.which(str(path.absolute())) or path) for path in (args.program, args.opus_compare))
     av.logging.set_libav_level(av.logging.ERROR)  # what FFmpeg has to say about a failure belongs into the log
     av.logging.restore_default_callback()

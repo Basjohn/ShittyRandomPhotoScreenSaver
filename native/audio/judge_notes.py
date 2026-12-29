@@ -66,7 +66,7 @@ def written_by_ffmpeg(path: Path, codec: str, sound: judge_files.Music, notes: d
             words[word] = f"{notes[name]}/{notes[most]}" if most in notes else str(notes[name])
     stored = sound.stored()
     with av.open(str(path), "w", format=container, options=options) as out:
-        stream = out.add_stream(codec, rate=sound.rate, layout="stereo")
+        stream = out.add_stream(codec, rate=sound.rate, layout="stereo", options={"strict": "experimental"} if codec == "vorbis" else {})
         out.metadata.update(words)
         planar = np.ascontiguousarray(stored.reshape(1, -1))
         fifo = av.AudioFifo()
@@ -89,11 +89,12 @@ def make(maker: judge_files.Maker, on_linux: bool) -> None:
 
     def ffmpeg(name: str, codec: str, *without: str, container: str | None = None, options: dict | None = None, sound=sound) -> None:
         notes = wished(*without, cover=False)
+        notes["artists"] = [";".join(notes["artists"])]     # it writes one text, and nobody may guess that these are two
         maker.add(f"notes_ffmpeg_{name}", f"FFmpeg, {codec}", "notes", sound,
                   lambda path: written_by_ffmpeg(path, codec, sound, notes, container, options or {}), wishes=notes)
 
     ffmpeg("flac.flac", "flac")
-    ffmpeg("vorbis.ogg", "libvorbis")
+    ffmpeg("vorbis.ogg", "vorbis")
     ffmpeg("opus.opus", "libopus", sound=opus_sound)
     ffmpeg("v23.mp3", "libmp3lame", options={"id3v2_version": "3"})
     ffmpeg("v24.mp3", "libmp3lame", options={"id3v2_version": "4"})
