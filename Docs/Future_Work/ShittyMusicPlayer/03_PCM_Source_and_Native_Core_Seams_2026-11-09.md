@@ -30,12 +30,13 @@ handling and an audio quality target. Nothing of it reaches a Screensaver or Das
 ## Scope and status
 
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
-Steps 0 to 4 admitted
+Admitted 23 Dec 2026; steps 1 to 4 are built `[~]`
 
 The order and the operator's decisions are in
 [02](02_ShittyMusicPlayer_Implementation_Plan.md#decided-by-the-operator-23-december-2026); the audio core's shape is in
 [06](06_Audio_Core_Design.md). Audio is C++ from the first audible slice (operator), and the core is built first so that
 nothing is ported later.
+
 ## 1. What already exists, and what must stay independent
 
 | Present code | What it does not give |
@@ -45,7 +46,7 @@ nothing is ported later.
 | `recorded_capture.py` feeds PCM into the worker, and `SpotifyVisualizerAudioWorker.set_sound_source` changes the source while it runs; the player's ring is one source ([what the Visualizers hear](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`). | Nothing in a product offers the player's sound yet. |
 | `widgets/spotify_visualizer/bar_computation.py` maps bars to fixed bins of the newest 2048 samples and takes them for 48 kHz; its gains fit loopback peaks of 0.14 to 0.30. | Another rate or level changes every mode's reaction, so the ring's reader hands over 48 kHz at one fixed level, and the capture brings a device of another rate to 48 kHz. |
 | `core/application_services.py` gives generation-fenced leases; `core/visualizer_engine/packet_mailbox.py` carries frames to the native reader. | The frame mailbox must never serve as the audio output queue. |
-Recheck these paths at admission with [P2–P4](Reentry.md). Do not widen the frame ABI now; identify the exact consumer
+Recheck these paths at re-entry with [P2–P4](Reentry.md). Do not widen the frame ABI now; identify the exact consumer
 for any extra source identity or timing field before changing a versioned protocol.
 
 <a id="mc-native-media-core"></a>
@@ -329,7 +330,8 @@ for the Visualizer, and the analysis tap never holds playback back.
 - [~] **Transport quality** (built [in the core](06_Audio_Core_Design.md#7-commands-and-state)): seeks right to the
   frame with a short fade, play, pause and stop fade in 30 ms, a device that changes keeps the place. *Open:* that
   fade's length as a setting (it is fixed), and what is the host's: the place after a restart, A-B repeat.
-- [ ] **Adjustability exposed in the SMP Settings tab (§14) Playback and Audio pills:** output device and mode,
+- [ ] **Adjustability exposed in the player's `Playback` and `Sound` tabs
+  ([§14](Settings.md#14-the-smp-settings-tab-with-pills-operator-box-item-live-target)):** output device and mode,
   exclusive on/off, buffer size, sample-rate policy, bit depth, dither, resampler quality, ReplayGain mode, EQ, fades
   and crossfade, with tooltips carrying the explanations; every value a canonical default.
 - [ ] **Beyond MusicBee where cheap** (in the core `[~]`: what the readout is made of, and the Visualizers' tap; the
