@@ -1,0 +1,426 @@
+// Voice Boost: the leading voice's line is found when a song is measured, and along it the voice's overtones are raised while
+// the song plays, for the ear and not for the Visualizers. The same place always gets the same numbers.
+#include <functional>
+
+#include "../src/engine/finish.h"
+#include "../src/measure.h"
+#include "../src/sound/lift.h"
+#include "../src/sound/voice.h"
+#include "numbers.h"
+#include "player.h"
+
+using namespace srpss_audio;
+using namespace test;
+
+namespace {
+
+Format of(uint32_t rate, uint32_t channels) { return { rate, channels, usualLayout(channels), SampleType::F32, 32, false }; }
+
+constexpr double kNotes[] = { 220.0, 262.0, 294.0, 247.0, 330.0, 196.0, 392.0, 294.0 };
+constexpr double kNote = 0.6; // seconds of each, and in the last tenth of them nobody sings
+
+// How high the made voice sings at a time, 0: it breathes.
+double sungAt(double t)
+{
+    const double in = std::fmod(t, kNote);
+    return in > kNote - 0.1 ? 0.0 : kNotes[size_t(t / kNote) % std::size(kNotes)] * std::exp2(0.02 * std::sin(kTurn * 5.5 * in));
+}
+
+struct Song {
+    bool voice = true, music = true;
+    double wide = 0.0; // 1: the voice's two sides share nothing
+};
+
+// A voice with ten overtones in the middle, and round it noise and four notes that each stand to one side.
+Numbers made(uint32_t rate, uint32_t channels, double seconds, const Song &song = {}, double from = 0.0)
+{
+    Random random(3);
+    Numbers all;
+    double phase = 0.0;
+    for (int64_t i = 0; i < int64_t((from + seconds) * rate); ++i) {
+        const double t = double(i) / rate, high = sungAt(t), in = std::fmod(t, kNote);
+        phase += (high > 0.0 ? high : 200.0) / rate;
+        const double loud = high > 0.0 ? std::min({ 1.0, in / 0.03, (kNote - 0.1 - in) / 0.03 }) : 0.0;
+        double sung = 0.0, other = 0.0;
+        for (int h = 1; h <= 10; ++h) {
+            sung += std::sin(kTurn * phase * h + h * h) / h;
+            other += std::sin(kTurn * phase * h + h * h + song.wide * kTurn * 0.25 * (h % 2 ? 1 : 3)) / h;
+        }
+        const double noise = random.unit() - 0.5, more = random.unit() - 0.5;
+        const double sides[2] = { 0.05 * std::sin(kTurn * 415.3 * t) + 0.05 * std::sin(kTurn * 1109.0 * t) + 0.02 * noise,
+                                  0.05 * std::sin(kTurn * 622.3 * t) + 0.02 * more + 0.03 * std::sin(kTurn * 60.0 * t) };
+        if (t < from)
+            continue;
+        for (uint32_t c = 0; c < channels; ++c)
+            all.push_back((song.voice ? 0.06 * loud * (c % 2 ? other : sung) : 0.0)
+                          + (!song.music ? 0.0 : channels == 1 ? (sides[0] + sides[1]) / 2.0 : sides[c % 2]));
+    }
+    return all;
+}
+
+Bytes wav(uint32_t rate, uint32_t channels, const Numbers &sound)
+{
+    std::vector<float> all;
+    for (const double value : sound)
+        all.push_back(float(value));
+    return floatWav(rate, channels, all);
+}
+
+std::vector<uint8_t> lineOf(uint32_t rate, uint32_t channels, const Numbers &sound, uint64_t seed = 1, double begins = 0.0)
+{
+    Random random(seed);
+    VoiceFinder finder;
+    finder.begin(of(rate, channels), begins);
+    const auto all = int64_t(sound.size() / channels);
+    for (int64_t at = 0; at < all;) {
+        const int64_t part = std::min<int64_t>(1 + random.below(5000), all - at);
+        finder.feed(sound.data() + at * channels, part);
+        at += part;
+    }
+    finder.finish();
+    return finder.line();
+}
+
+using Voice = std::shared_ptr<const VoiceLine>;
+
+// One that sings the same note all the time, as sure as can be.
+Voice steady(double height, double seconds, double sure = 1.0)
+{
+    std::vector<uint8_t> line;
+    for (int i = 0; i < int(seconds * VoiceLine::kPerSecond); ++i) {
+        line.push_back(uint8_t(std::lround(1.0 + 72.0 * std::log2(height / VoiceLine::kLowest))));
+        line.push_back(uint8_t(std::lround(255.0 * sure)));
+    }
+    return std::make_shared<const VoiceLine>(std::move(line));
+}
+
+// How many places of the made voice have its height, to a half tone, of a hundred.
+double right(const VoiceLine &line, double seconds, double later = 0.0)
+{
+    int all = 0, good = 0;
+    for (double t = 0.1; t < seconds - 0.1; t += 0.02) {
+        const double in = std::fmod(t, kNote);
+        if (in < 0.06 || in > kNote - 0.16)
+            continue;
+        ++all;
+        const VoiceLine::Tone tone = line.at(t + later);
+        good += tone.sure > 0.5 && std::abs(12.0 * std::log2(tone.height / sungAt(t))) < 0.5 ? 1 : 0;
+    }
+    return 100.0 * good / all;
+}
+
+// Songs behind one another, without the mixer's fades.
+struct Row {
+    Bell mixer, control;
+    std::vector<Cue> cues;
+
+    explicit Row(const std::vector<Bytes> &songs)
+    {
+        for (const Bytes &song : songs) {
+            const auto deck = std::make_shared<Deck>(std::make_shared<srpss_audio::Song>(cues.size() + 1, Player::reading(song)), 0, mixer, control);
+            while (!deck->ready())
+                std::this_thread::yield();
+            cues.push_back({ deck, nullptr, SpeakerMap(deck->format(), deck->format()), 1.0, {} });
+        }
+    }
+    std::vector<Cue> with(const Voice &voice) const
+    {
+        std::vector<Cue> all = cues;
+        for (Cue &cue : all)
+            cue.voice = voice;
+        return all;
+    }
+};
+
+struct Mixed {
+    Numbers sound;
+    std::vector<float> seen;
+    std::vector<uint8_t> depths;
+};
+
+Mixed mixOn(Finish &finish, const Format &format, int64_t most, uint64_t seed = 1)
+{
+    Random random(seed);
+    Mixed all;
+    while (int64_t(all.depths.size()) < most && !finish.over()) {
+        const size_t had = all.depths.size(), channels = format.channels;
+        const int64_t wanted = std::min<int64_t>(most - int64_t(had), 1 + random.below(random.below(2) ? 100 : 4096));
+        all.depths.resize(had + size_t(wanted));
+        all.sound.resize(all.depths.size() * channels);
+        all.seen.resize(all.sound.size());
+        const Finish::Piece piece = finish.mix(&all.sound[had * channels], &all.depths[had], &all.seen[had * channels], wanted);
+        all.depths.resize(had + size_t(piece.frames));
+        all.sound.resize(all.depths.size() * channels);
+        all.seen.resize(all.sound.size());
+        if (piece.frames == 0)
+            std::this_thread::yield();
+    }
+    return all;
+}
+
+Mixed whole(const std::vector<Cue> &row, const Treatment &treatment = {}, int64_t most = kNever, int64_t from = 0, uint64_t seed = 1)
+{
+    const Format format = of(row[0].deck->format().rate, row[0].deck->format().channels);
+    Finish finish(format, format.rate / 2);
+    finish.begin(row, from, treatment);
+    return mixOn(finish, format, most, seed);
+}
+
+Treatment lifting(const Format &format) { return { .lift = std::make_shared<const Lift>(format) }; }
+
+// How strong a tone is in one channel of a piece of sound.
+double strength(const Numbers &sound, uint32_t rate, uint32_t channels, uint32_t channel, double frequency, double from, double seconds)
+{
+    double a = 0.0, b = 0.0, all = 0.0;
+    const auto count = int64_t(seconds * rate);
+    for (int64_t i = 0; i < count; ++i) {
+        const double t = from + double(i) / rate, weight = 0.5 - 0.5 * std::cos(kTurn * double(i) / double(count));
+        const double value = sound[size_t((int64_t(from * rate) + i) * channels + channel)] * weight;
+        a += value * std::sin(kTurn * frequency * t), b += value * std::cos(kTurn * frequency * t), all += weight;
+    }
+    return 2.0 * std::hypot(a, b) / all;
+}
+
+double decibels(double one, double other) { return 20.0 * std::log10(one / other); }
+
+void checkSame(const Numbers &got, const Numbers &wanted)
+{
+    CHECK_SAME(got.size(), wanted.size());
+    const auto unlike = std::mismatch(got.begin(), got.end(), wanted.begin()).first - got.begin();
+    const Case at("the first number that is another one: " + std::to_string(unlike));
+    CHECK(unlike == int64_t(got.size()));
+}
+
+} // namespace
+
+TEST(the_line_says_how_high_the_leading_voice_sings)
+{
+    for (const uint32_t rate : { 22050u, 44100u, 48000u, 96000u })
+        for (const uint32_t channels : { 1u, 2u }) {
+            const Case at(std::to_string(rate) + " Hz, " + std::to_string(channels));
+            const VoiceLine line(lineOf(rate, channels, made(rate, channels, 12.0)));
+            const double good = right(line, 12.0);
+            note(shown(good, 1) + " % of the places");
+            CHECK(good > 95.0);
+            // While it breathes nobody is as sure.
+            double sings = 0.0, breathes = 0.0;
+            for (int i = 1; i < 19; ++i)
+                sings += line.at(i * kNote + 0.25).sure, breathes += line.at(i * kNote - 0.05).sure;
+            CHECK(breathes < 0.5 * sings);
+        }
+}
+
+TEST(a_voice_that_is_spread_wide_has_a_line_too)
+{
+    CHECK(right(VoiceLine(lineOf(48000, 2, made(48000, 2, 12.0, { .wide = 1.0 }))), 12.0) > 90.0);
+}
+
+TEST(the_line_is_the_same_however_the_song_is_cut_and_moves_with_its_beginning)
+{
+    const Numbers song = made(44100, 2, 45.0); // longer than what is open at once
+    const std::vector<uint8_t> line = lineOf(44100, 2, song);
+    CHECK_SAME(line.size(), size_t(2 * 45 * 50));
+    CHECK(line == lineOf(44100, 2, song, 7));
+    CHECK(right(VoiceLine(line), 45.0) > 95.0);
+    const std::vector<uint8_t> later = lineOf(44100, 2, song, 1, 3.0);
+    CHECK_SAME(later.size(), line.size() + 300);
+    CHECK(std::all_of(later.begin(), later.begin() + 300, [](uint8_t is) { return is == 0; }));
+    CHECK(std::equal(line.begin(), line.end(), later.begin() + 300));
+    // Silence has none.
+    const std::vector<uint8_t> none = lineOf(48000, 2, Numbers(96000 * 2, 0.0));
+    CHECK(std::all_of(none.begin(), none.end(), [](uint8_t is) { return is == 0; }));
+    CHECK(VoiceLine(none).at(1.0).sure == 0.0 && VoiceLine({}).at(1.0).sure == 0.0);
+}
+
+TEST(measuring_a_song_finds_its_line)
+{
+    const Bytes song = wav(48000, 2, made(48000, 2, 12.0));
+    MemoryReader reader(song);
+    const auto found = measure(reader, 10, kNoStop);
+    CHECK(found.has_value());
+    CHECK_SAME(found->voice.size(), size_t(2 * 12 * 50));
+    CHECK(right(VoiceLine(found->voice), 12.0) > 95.0);
+}
+
+TEST(what_lies_on_the_voices_overtones_is_raised_and_nothing_else)
+{
+    const double height = VoiceLine::heightOf(1.0 + std::round(72.0 * std::log2(300.0 / VoiceLine::kLowest)));
+    for (const uint32_t rate : { 44100u, 48000u, 96000u }) {
+        const Case at(std::to_string(rate) + " Hz");
+        // In the middle the voice's third overtone; half way to the next one something else. On the left alone its fifth.
+        const double third = 3.0 * height, beside = 3.5 * height, fifth = 5.0 * height;
+        Numbers sound;
+        for (int64_t i = 0; i < int64_t(rate) * 3; ++i) {
+            const double t = double(i) / rate, middle = 0.02 * std::sin(kTurn * third * t) + 0.02 * std::sin(kTurn * beside * t);
+            sound.push_back(middle + 0.02 * std::sin(kTurn * fifth * t)), sound.push_back(middle);
+        }
+        const Row row({ wav(rate, 2, sound) });
+        const Mixed plain = whole(row.cues), lifted = whole(row.with(steady(height, 3.0)), lifting(of(rate, 2)));
+        const auto gain = [&](double frequency, uint32_t channel) {
+            return decibels(strength(lifted.sound, rate, 2, channel, frequency, 1.0, 1.0), strength(plain.sound, rate, 2, channel, frequency, 1.0, 1.0));
+        };
+        note(shown(gain(third, 0), 2) + ", " + shown(gain(beside, 0), 2) + ", " + shown(gain(fifth, 0), 2) + " dB");
+        // A little is lost at the edges of what counts as the overtone.
+        CHECK(std::abs(gain(third, 0) - Lift::kMore) < 0.5 && std::abs(gain(third, 1) - Lift::kMore) < 0.5);
+        CHECK(std::abs(gain(beside, 0)) < 0.3 && std::abs(gain(beside, 1)) < 0.3);
+        // What stands on one side gets that side's part only: three tenths of what is added.
+        CHECK(std::abs(gain(fifth, 0) - decibels(1.0 + 0.3 * (std::pow(10.0, Lift::kMore / 20.0) - 1.0), 1.0)) < 0.5);
+        // Half as sure, half of that is added.
+        const Mixed half = whole(row.with(steady(height, 3.0, 0.5)), lifting(of(rate, 2)));
+        const double is = decibels(strength(half.sound, rate, 2, 0, third, 1.0, 1.0), strength(plain.sound, rate, 2, 0, third, 1.0, 1.0));
+        CHECK(std::abs(is - decibels(1.0 + 0.5 * (std::pow(10.0, Lift::kMore / 20.0) - 1.0), 1.0)) < 0.5);
+    }
+}
+
+TEST(a_voice_in_a_channel_of_its_own_and_a_song_in_mono_are_raised_whole)
+{
+    const double height = VoiceLine::heightOf(120.0), third = 3.0 * height;
+    for (const uint32_t channels : { 1u, 6u }) {
+        Numbers sound;
+        for (int64_t i = 0; i < 48000 * 3; ++i)
+            for (uint32_t c = 0; c < channels; ++c)
+                sound.push_back(channels == 1 || c == 2 || c == 4 ? 0.03 * std::sin(kTurn * third * double(i) / 48000.0) : 0.0);
+        const Row row({ wav(48000, channels, sound) });
+        const Mixed plain = whole(row.cues), lifted = whole(row.with(steady(height, 3.0)), lifting(of(48000, channels)));
+        const auto gain = [&](uint32_t channel) {
+            return decibels(strength(lifted.sound, 48000, channels, channel, third, 1.0, 1.0), strength(plain.sound, 48000, channels, channel, third, 1.0, 1.0));
+        };
+        CHECK(std::abs(gain(channels == 1 ? 0 : 2) - Lift::kMore) < 0.5);
+        if (channels == 6)
+            CHECK(std::abs(gain(4)) < 0.01); // nobody sings behind the listener
+    }
+}
+
+TEST(the_lift_does_not_follow_how_loud_the_music_is)
+{
+    const Numbers song = made(48000, 2, 4.0);
+    Numbers soft = song;
+    for (double &value : soft)
+        value *= 0.125;
+    const Voice voice = std::make_shared<const VoiceLine>(lineOf(48000, 2, song));
+    const Row one({ wav(48000, 2, song) }), other({ wav(48000, 2, soft) });
+    const Numbers loud = whole(one.with(voice), lifting(of(48000, 2))).sound, quiet = whole(other.with(voice), lifting(of(48000, 2))).sound;
+    CHECK_SAME(loud.size(), quiet.size());
+    for (size_t i = 0; i < loud.size(); ++i)
+        CHECK(std::abs(loud[i] * 0.125 - quiet[i]) < 1e-9);
+}
+
+TEST(the_visualizers_hear_the_song_as_it_is_with_and_without_an_equalizer)
+{
+    const Bytes song = wav(44100, 2, made(44100, 2, 4.0));
+    const Row row({ song });
+    const Format format = of(44100, 2);
+    const Voice voice = std::make_shared<const VoiceLine>(lineOf(44100, 2, made(44100, 2, 4.0)));
+    Curve curve;
+    CHECK(!curve.draw({ .sliders = { 6.0, 0.0, -4.0, 0.0, 3.0, 0.0, 0.0, 5.0, 0.0, -6.0 } }).failed());
+    const auto equalizer = std::make_shared<const Equalizer>(curve, 44100);
+    for (const bool curved : { false, true }) {
+        const Case at(curved ? "with an equalizer" : "without one");
+        Treatment plain, lifted = lifting(format);
+        if (curved)
+            plain.equalizer = lifted.equalizer = equalizer;
+        const Mixed is = whole(row.with(voice), lifted), was = whole(row.cues, plain);
+        CHECK_SAME(is.seen.size(), was.seen.size());
+        for (size_t i = 0; i < is.seen.size(); ++i)
+            CHECK(std::abs(is.seen[i] - was.seen[i]) < 1e-6f);
+        double unlike = 0.0;
+        for (size_t i = 0; i < is.sound.size(); ++i)
+            unlike = std::max(unlike, std::abs(is.sound[i] - was.sound[i]));
+        CHECK(unlike > 0.02); // the ear does not
+    }
+}
+
+TEST(a_song_without_a_line_stays_as_it_is_to_the_last_bit)
+{
+    const Row row({ wav(48000, 2, made(48000, 2, 3.0)) });
+    const Mixed is = whole(row.cues, lifting(of(48000, 2))), was = whole(row.cues);
+    checkSame(is.sound, was.sound);
+    CHECK(is.depths == was.depths && is.seen == was.seen);
+    // And where nobody sings nothing is said to be changed.
+    CHECK(std::none_of(is.depths.begin(), is.depths.end(), [](uint8_t depth) { return depth == kAltered; }));
+}
+
+TEST(a_lifted_place_sounds_the_same_from_wherever_one_comes_to_it)
+{
+    for (const uint32_t rate : { 44100u, 96000u }) {
+        const Case at(std::to_string(rate) + " Hz");
+        const Format format = of(rate, 2);
+        const Numbers song = made(rate, 2, 5.0);
+        const Row row({ wav(rate, 2, song), wav(rate, 2, made(rate, 2, 2.0, {}, 5.0)) });
+        const Voice voice = std::make_shared<const VoiceLine>(lineOf(rate, 2, song));
+        const std::vector<Cue> cues = row.with(voice);
+        const Treatment treatment = lifting(format);
+        const Numbers all = whole(cues, treatment).sound;
+        checkSame(whole(cues, treatment, kNever, 0, 5).sound, all); // cut in other pieces
+        // Steps back, again and again.
+        Random random(rate);
+        Finish finish(format, rate / 2);
+        finish.begin(cues, 0, treatment);
+        Numbers again;
+        while (!finish.over()) {
+            const Mixed piece = mixOn(finish, format, 1 + random.below(rate / 2), 3);
+            again.insert(again.end(), piece.sound.begin(), piece.sound.end());
+            if (finish.over())
+                break;
+            const int64_t place = int64_t(again.size() / 2), back = std::max<int64_t>(place - random.below(rate / 3), 0);
+            finish.back(back);
+            again.resize(size_t(back) * 2);
+        }
+        checkSame(again, all);
+        // Behind a jump its blocks lie elsewhere, and what it adds is nearly the same.
+        const int64_t jump = 2 * int64_t(rate) + 17;
+        const Numbers behind = whole(cues, treatment, rate, jump).sound;
+        const Numbers plain = whole(row.cues).sound;
+        double off = 0.0, added = 0.0;
+        for (size_t i = 0; i < behind.size(); ++i)
+            off += std::pow(behind[i] - all[size_t(jump) * 2 + i], 2.0), added += std::pow(all[size_t(jump) * 2 + i] - plain[size_t(jump) * 2 + i], 2.0);
+        note(shown(10.0 * std::log10(off / added), 1) + " dB off behind a jump");
+        CHECK(off < 0.02 * added);
+        // Switched on under way, and off again.
+        Finish other(format, rate / 2);
+        other.begin(row.cues, 0);
+        mixOn(other, format, 2 * int64_t(rate));
+        const int64_t place = 2 * int64_t(rate) - 5000;
+        CHECK(other.change(cues, treatment));
+        other.back(place);
+        const Numbers on = mixOn(other, format, rate / 2).sound;
+        for (size_t i = 0; i < on.size(); ++i)
+            CHECK(std::abs(on[i] - all[size_t(place) * 2 + i]) < 1e-9);
+        CHECK(other.change(row.cues));
+        other.back(place + 9000);
+        const Numbers gone = mixOn(other, format, rate / 2).sound;
+        for (size_t i = 0; i < gone.size(); ++i)
+            CHECK(std::abs(gone[i] - plain[size_t(place + 9000) * 2 + i]) < 1e-9);
+    }
+}
+
+TEST(the_engine_raises_the_voice_of_a_song_that_was_measured)
+{
+    const Numbers sound = made(48000, 2, 4.0);
+    const Bytes song = wav(48000, 2, sound);
+    const auto play = [&](bool voice, const std::vector<uint8_t> &line) {
+        Player player;
+        player.engine.command({ ++player.number, Kind::Track, 1, 0, Player::reading(song), 1.0, false, {}, 0, {}, {}, {}, line });
+        player.sound({ .voice = voice });
+        player.send(Kind::Play);
+        player.run(48000 * 2);
+        CHECK(player.state().wishes.voice == voice);
+        return player.run(48000);
+    };
+    const std::vector<uint8_t> line = lineOf(48000, 2, sound);
+    const Bytes off = play(false, line), unknown = play(true, {}), on = play(true, line);
+    CHECK(off == unknown && on != off);
+    const auto numbers = [](const Bytes &bytes) {
+        Numbers all(bytes.size() / 4);
+        for (size_t i = 0; i < all.size(); ++i) {
+            float value = 0.0f;
+            std::memcpy(&value, bytes.data() + 4 * i, 4);
+            all[i] = value;
+        }
+        return all;
+    };
+    // The bass, where no voice is, is softer by what makes room for it.
+    const double less = decibels(strength(numbers(on), 48000, 2, 1, 60.0, 0.0, 1.0), strength(numbers(off), 48000, 2, 1, 60.0, 0.0, 1.0));
+    note(shown(less, 2) + " dB beside the voice");
+    CHECK(std::abs(less + Lift::kQuieter) < 0.05);
+}

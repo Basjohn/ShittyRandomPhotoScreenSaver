@@ -270,6 +270,7 @@ add_executable(srpss_audio_tests
     tests/staging_test.cpp
     tests/stop_test.cpp
     tests/unpack.cpp
+    tests/voice_test.cpp
     tests/vorbis_test.cpp
     tests/wavpack_test.cpp)
 target_compile_options(srpss_audio_tests PRIVATE ${_options})
