@@ -192,12 +192,11 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     # its one presentation, rebuilt by the apply.
     "transitions.activation": TRANSITION_MENU,
     # L7-a: the fixed transition, Random and its pool, read the same way (``_transition_rotation_pool``,
-    # ``resolve_quick_transition_spec``) and shown by the same rows; the C key's cycle starts from the stored type
-    # (``engine_handlers._sync_cycle_cursor``).
+    # ``resolve_quick_transition_spec``) and shown by the same rows.
     "transitions.type": TRANSITION_MENU,
     "transitions.random_always": TRANSITION_MENU,
     "transitions.pool": TRANSITION_MENU,
-    # L7-a: the hardware gate, read the same way, by the menu's Random row and by the C key's cycle.
+    # L7-a: the hardware gate, read the same way, by the menu's Random row too.
     "display.hw_accel": TRANSITION_MENU,
     # L7-a: each transition's duration and its own section, read by every request (``resolve_quick_transition_spec``);
     # the idle warm-up and the run geometry are keyed by the resolved parameters, so the next transition runs them.

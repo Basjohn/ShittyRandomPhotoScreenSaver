@@ -2064,7 +2064,7 @@ class ScreensaverEngine(QObject):
             display_manager.set_random_transition_selection(selection)
 
     def _on_previous_requested(self, *, _gate_reserved: bool = False) -> None:
-        """Handle previous image request (Z key).
+        """Handle previous image request (context menu).
 
         Uses per-display history so each display reverts to its own
         previous image instead of sharing a single queue pointer.
@@ -2125,7 +2125,7 @@ class ScreensaverEngine(QObject):
                 self._clear_unaccepted_image_change_work()
 
     def _on_next_requested(self) -> None:
-        """Handle next image request (X key)."""
+        """Handle next image request (context menu, double click)."""
         logger.info("Next image requested")
         if self._show_next_image(origin="manual_next"):
             self._rebase_rotation_timer(reason="manual_next")

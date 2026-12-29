@@ -5,8 +5,8 @@ Read at use, so the close keeps the generation and the next reader runs them:
 * ``display.resample_filter`` and ``.sharpen_downscale``: each picture's processing request reads both
   (``image_pipeline._get_display_quality_settings``) and the derivative's cache key carries them, so the next picture
   is processed with them and nothing prepared before is reused (``PICTURE_ROTATION``).
-* ``display.hw_accel``: every rotation and request, the menu's transition rows and the C key's cycle read the hardware
-  gate (``TRANSITION_MENU``).
+* ``display.hw_accel``: every rotation and request and the menu's transition rows read the hardware gate
+  (``TRANSITION_MENU``).
 * ``scene3d.*``: the transitions' tier is read by every transition request (``TRANSITION_READ``); the general,
   Visualizers and per-mode tiers by the Visualizer's admission, which the renewal runs (``VISUALIZER_ADMISSION_READ``).
 

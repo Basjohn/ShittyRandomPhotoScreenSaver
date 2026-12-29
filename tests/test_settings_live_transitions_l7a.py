@@ -2,15 +2,13 @@
 
 * ``type``, ``random_always`` and ``pool`` are read from the store by every rotation (``_transition_rotation_pool``) and
   every request (``resolve_quick_transition_spec``); the context menu's transition rows present them, rebuilt by the
-  apply as for ``activation`` (``TRANSITION_MENU``). The C key's cycle starts from the stored type, as a fresh start's
-  cursor does (before, from a cursor synced only when the engine started).
+  apply as for ``activation`` (``TRANSITION_MENU``).
 * ``durations`` and each transition's own section are read by every request (``TRANSITION_READ``): the next transition
   runs them. Idle warm-up and run geometry are keyed by the resolved parameters, so nothing prepared before is reused.
 * ``duration_ms`` is read by the Transitions tab only (``DIALOG_READ``).
 
-The real display manager (two offscreen displays, never shown) through the real session over a real store; the C key's
-cycle runs the real handler on a stand-in engine over the store. Controls: without the entries the close rebuilds; the
-cycle from a stale cursor lands elsewhere than a fresh start's.
+The real display manager (two offscreen displays, never shown) through the real session over a real store. Control: without
+the entries the close rebuilds.
 """
 from __future__ import annotations
 

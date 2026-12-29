@@ -6,7 +6,7 @@ one process.
 
 * **Runner side** (``TransitionSessionDriver``): before every image-change batch the engine's own fixed-transition seam
   (``ScreensaverEngine._prepare_random_transition_if_needed``) reads ``transitions.type``; the driver writes the current
-  name of the list there first (through the engine's SettingsManager, as the C-key cycle does) and records the call. Every
+  name of the list there first (through the engine's SettingsManager) and records the call. Every
   transition run the Quick scene is handed (``QuickSceneController.set_transition_run``) is recorded with its run id and
   the transition it resolved to, so the parent never infers which run was which from the order alone. The cursor moves on
   only when a run of the written name starts: the product's own startup reveal is a Crossfade run that follows the first

@@ -1,6 +1,6 @@
 """Final transition admission fencing against activation (Phase E, doc 07 §2.3/§5.6).
 
-These cross the real engine random/cycle preparation seam and prove that a
+These cross the real engine random preparation seam and prove that a
 transition deactivated (or made hardware-invalid) *after* a choice was prepared
 can never instantiate merely because it was resolved earlier or because a
 candidate list became empty. A deactivated Crossfade last-resort must never run;
@@ -9,7 +9,7 @@ not a renderer bypass. The render-time final-admission fail-closed seam moved of
 the retired ``TransitionFactory`` to the Quick request resolver — its stale-choice
 rejection (deactivated / hardware-invalid / out-of-pool) is now proven by
 ``test_qtquick_transition_request_resolution`` — so only the still-live engine
-random-prep and C-key cycle seams remain here.
+random-prep seam remains here.
 
 They are inert while every transition is activated (the shipped default).
 """
