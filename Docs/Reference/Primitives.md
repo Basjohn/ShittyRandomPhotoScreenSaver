@@ -365,9 +365,11 @@ them is in `core/steady_clock.py`, `core/sky_lattice.py` and `core/water_sun.py`
 `test_scene3d_spheres.py`, `test_scene3d_spheres_mirrors.py`, `test_scene3d_optics_water.py`, `test_scene3d_sky.py`,
 `test_scene3d_glsl_mirrors.py`. Native: **N4.g** ("sphere impostors, shared optics and underwater light (Extruded
 Bubble)"). No class stated. Notes: rough transmission and dispersion were evaluated and recorded unnecessary for the
-target (`Scene3D_Resources.md`); `scene3d_spheres.py` assumes OpenGL's -1..1 depth and is an open side defect (plan item
-8b, N1.4's remainder); the vertex-stage variant compiles out the `fwidth` coverage overload because strict compilers
-reject derivatives in a vertex shader. Native status: built with Extruded Bubble (N5.6).
+target (`Scene3D_Resources.md`); `sceneSphereDepth` wants the camera in OpenGL's form (clip depth -1..1) and returns
+window depth 0..1, which is right on Vulkan too as long as the vertex stage converts its clip depth once
+(`conventions.srpssTargetClip`, as Extruded Bubble does); a matrix the core has already corrected would be wrong; the
+vertex-stage variant compiles out the `fwidth` coverage overload because strict compilers reject derivatives in a vertex
+shader. Native status: built with Extruded Bubble (N5.6).
 
 <a id="e19"></a>
 ### E19. Defocus layer
