@@ -70,8 +70,8 @@ Consequences, all learned the hard way:
   overreacted after a preset hotswap. A fixed scale follows playback volume instead: quieter listening reacts less,
   consistently. Near-silence is gated on the absolute scale only (`transient_bus.audible`). `musical_weight`'s second
   factor, presence against a 6 s running level, is itself a learned level: a quieter passage after a loud one reads
-  less until the running level catches up, then more. Waveform Ribbon dropped it (7 Nov); the other modes still use it
-  (known and accepted while reactivity is closed; it changes only when the operator asks).
+  less until the running level catches up, then more. Waveform Ribbon dropped it (7 Nov); the modes §2B lists still use
+  it (known and accepted while reactivity is closed; it changes only when the operator asks).
 - **Memoryless means the same music draws the same response (operator, 7 Nov 2026: "Adaptivity is the enemy").** The
   rule, what counts as adaptive and what replaces it are in §2B; every response path obeys it.
 - **A clamp is not a normaliser.** The 2.5 clamp on the live lane is a safety bound; ordinary music saturates it, so
@@ -322,13 +322,13 @@ gentle fall, and each one ramps on its own: particle population and power, fragm
 fires*, tracer speed, spin velocity, glow. Scaling only the size of a reward while its admission frequency stays
 constant reads as "reacts to everything the same" (Sphere's 2026-10-03 log: ~2 packets per 0.5 s at every level).
 
-The shared ramp is `transient_bus.passage_ramp(intensity, quiet)`: `quiet` for a quiet passage, 1 for a loud one,
-on the FIXED real-music scale (`PassageIntensity`), convex. Multiply by an absolute near-silence gate
-(`transient_bus.audible`) so near-silence earns nothing. Any lane that is
-**self-relative** (the bus's `bass/mid/high_transient` is flux over its own adaptive threshold) needs this ramp at
-its consumer: on its own, a kick in a quiet passage reads as large as one in a loud passage, and near-silence fires
-hardest. DevCurve's transients layer was inverted this way (Human's quiet passages swung it twice as hard as its loud
-ones) until it took the ramp (2026-10-04). Bubble reads the same lane but keeps its golden; do not gate it in the bus.
+The shared ramp is `transient_bus.passage_ramp(intensity, quiet)`: `quiet` for a quiet passage, 1 for a loud one, on the
+FIXED real-music scale (`PassageIntensity`), convex. Multiply by an absolute near-silence gate (`transient_bus.audible`)
+so near-silence earns nothing. Any lane that is **self-relative** (the bus's `bass/mid/high_transient` is flux over its
+own adaptive threshold) needs this ramp at its consumer: on its own, a kick in a quiet passage reads as large as one in
+a loud passage, and near-silence fires hardest. The transients layer of DevCurve (the code's name for Spline Curve) was
+inverted this way (Human's quiet passages swung it twice as hard as its loud ones) until it took the ramp (2026-10-04).
+Bubble reads the same lane but keeps its golden; do not gate it in the bus.
 
 **Slow passage drive (DevCurve, operator 2026-10-04).** Travel speed, undulation speed and slope must follow the music
 without ever lurching. DevCurve once kept one speed and slope whatever the music did: the undulation drifted on
@@ -647,7 +647,7 @@ moved, and the replacement of stored references, belong to `Docs/Guides/Visualiz
   absolute swing is unchanged — also compare **absolute p05/median/p95** of radius/nominal.
 - Plot curves before trusting medians: the first EB overlay showed the *input* was pinned, which no
   simulation metric revealed. Then render native pixels (sections 2 and 3 of `Docs/Guides/Visualizer_Proofs.md`;
-  `extruded_bubble_forensics` no longer captures pixels) for the same window before and after.
+  `extruded_bubble_forensics` captures no pixels) for the same window before and after.
 - Compare against the previous revision from a temporary `git worktree` with the current sidecar tools copied in.
 - Tests should state Parity as a **relative** oracle (mode vs 2D on the same clip and window, e.g.
   `test_active_recorded_phrase_breathes_at_least_like_accepted_2d_in_each_class`), with a negative control on
@@ -657,7 +657,7 @@ moved, and the replacement of stored references, belong to `Docs/Guides/Visualiz
 - **The quiet handle sets the floor of contraction.** Breathing's quiet handle 0.05 puts large rest at 0.71 of
   nominal, so no envelope change can contract further; measure presets at their own handles and report it.
 
-After block normalisation and the knee and gate change, at block 512 large p95/p05 is
+With block normalisation, the knee and the gate, at block 512 large p95/p05 is
 2.5–4.6× (2D 2.6–9×), range 0.62–1.93 vs 2D 0.73–1.01, top reversals 0. anything_mixed2 stays below 2D range
 (0.62 vs 0.88) because its median sits high. Evidence: `Docs/Historical_Work/Investigation.md` §65–66.
 
