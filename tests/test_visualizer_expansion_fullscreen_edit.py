@@ -49,6 +49,7 @@ from tests.test_visualizer_expansion_overlays import (
     _run,
     _settle,
     _slot,
+    stats_card,  # noqa: F401  (a fixture)
 )
 
 WIDTH, HEIGHT = 1280, 720
@@ -838,6 +839,40 @@ def test_an_overlay_that_stands_beside_a_full_column_is_dragged_and_saved_exactl
     _run(display, 400)
     now = _rect(slot, root)
     assert (now.x(), now.y()) == pytest.approx((put.x(), put.y()), abs=1.0)
+
+
+@pytest.mark.qt
+def test_edit_takes_up_a_moved_overlay_where_it_stands_without_its_offset(display, stats_card, tmp_path):  # noqa: F811
+    """Its offset would lead onto a neighbour, so it stands without it: Edit opens on it there, and it follows the
+    pointer from there."""
+    settings = _manager(tmp_path)
+    both = {"corner": "top_left", "always_show": True, "card": True}
+    seeded = _seed(settings, preset={**both, "offset_x": 0.25, "offset_y": -0.2},
+                   now_playing={**both, "media_controls": True}, system_stats=both)
+    seeded["font_size"] = 72
+    from core.settings.fullscreen_overlays import FULLSCREEN_OVERLAYS_KEY
+
+    settings.set(FULLSCREEN_OVERLAYS_KEY, seeded)
+    settings.save()
+    display.scene.set_visualizer_overlay_stats_model(stats_card.model)
+    _draw(display, media=_Media(), preset="Echo", config=_projection(_value(settings)))
+    _open(display)
+    _shown_and_settled(display)
+    _run(display, 3000)
+    slot, root = _slot(display, "expandedOverlayPreset"), _root(display)
+    stood = _rect(slot, root)
+    assert slot.property("offsetStands") is False                       # the case is there
+    edit = _Fullscreen(display, settings)
+    assert edit.start()
+    _shown_and_settled(display)
+    assert _rect(slot, root) == stood
+    start = edit.frames()["preset"]
+    for dx, dy in ((40, 30), (-30, 60)):
+        before = edit.frames()["preset"]
+        edit.drag("preset", start[0] + dx - before[0], start[1] + dy - before[1], steps=1)
+        assert edit.frames()["preset"][:2] == pytest.approx((start[0] + dx, start[1] + dy), abs=12)
+        assert edit.drawn()["preset"] == pytest.approx(edit.frames()["preset"], abs=1)
+    edit.owner.cancel()
 
 
 # ------------------------------------------------------------------- single-axis sizing (ordinary side handles)

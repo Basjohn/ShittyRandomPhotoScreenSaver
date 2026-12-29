@@ -863,6 +863,8 @@ still has its identity, size and scale, and the displays the selection now asks 
 (`engine/monitor_watch.py`). Such a change moves their place in the list, their position or which one
 is primary; the window follows its own screen's position, and the generation keeps the numbers it started with
 (`MonitorWatch.built_on`); from then on its Visualizer route resolves against that list (`kept_identities`).
+An open Settings session puts a rebuild off until its close; until then a Visualizer that stands still draws the frame
+it shows once more at its display's new size, its fades as they stand (`QuickDisplayVisualizerOwner._follow_place`).
 Anything else rebuilds the whole generation: a display to add (screen indices shift and routing, Visualizer ownership
 and CUSTOM layout are generation-wide, R-96), a monitor without a serial that moved (its saved layout is keyed by
 position), and a shown window Qt put on another screen, its own still there or not: a live generation is never rebound

@@ -285,7 +285,7 @@ handlers.
 | The place, read anew for every record | `visualizer_screen` (the monitor it stands on; a committed layout is kept for one), `visualizer_area`, `visualizer_exact_area` (to the device pixel; the same as the first until the window says it), `visualizer_pixel_ratio`, `screen_index` (log and trace), `runtime_generation` (whose end cancels the owner's delayed work) | its window's monitor and ratio, the panel's rectangle |
 | The surface | `visualizer_item`: the production item, which answers for its renderer itself (prepared, how far, still at it, whether it shows from its first drawn frame); there is none, and asking raises, until the first source is bound or the first record applied | the same item; the panel places it |
 | Whose frames it draws | `bind_visualizer_render_source` | the same |
-| What it tells the owner | `bind_visualizer_view` (Edit's temporary size and turn, the framed view, the motion span, "the picture behind changed") and `release_visualizer_view`; `resolve_visualizer_framed_view` (was private) | no Edit of its own at first: it reports the framed view and its picture |
+| What it tells the owner | `bind_visualizer_view` (Edit's temporary size and turn, the framed view, the motion span, "the picture behind changed", "the place changed") and `release_visualizer_view`; `resolve_visualizer_framed_view` (was private) | no Edit of its own at first: it reports the framed view and its picture |
 | The picture behind | `visualizer_environment`: the picture and, while it is coming in, over how many seconds | [8.6](../Future_Work/ShittyMusicPlayer/Hosts.md)'s environment source |
 | A frame | `apply_visualizer_presentation`, `request_visualizer_present`, `drop_visualizer_retained_frame` | the same |
 | A move | on the target `begin_visualizer_prewarm`, `feed_visualizer_prewarm`, `visualizer_prewarm_prepared`, `end_visualizer_prewarm`; on the source `capture_visualizer_history`, `visualizer_history_captured` | the same, so it is warmed while a display still draws |
@@ -336,8 +336,8 @@ owner lets go of its host. Only then the unit drops what the item still draws (`
   (`visualizer_overlay_transport_requested`, `visualizer_overlay_seek_requested`). A panel that shows the same item is
   deaf to all of them until its own window wires those it wants.
 - A size that changes while nothing plays. The owner reads the place with each record, so a playing Visualizer follows
-  by itself; a still one needs one call to redraw its record. A display that gets another resolution places its cards
-  anew and so redraws the ordinary Visualizer; a still full-display one looks to be left out today (read, not tried).
+  by itself; for a still one the host calls `place_listener` when its area or pixel ratio changed, and the owner draws
+  the frame that is shown once more at the new size. A panel calls it at each new size of its own.
 - What the display manager puts on a scene around the Visualizer (glyphs, control hints, preset toast, Edit) is not
   asked by the owner. It stays the display's, and the panel brings its own.
 

@@ -224,9 +224,11 @@ class QuickDisplayRuntime(QObject):
         self._retired_context_menu_state: dict[str, Any] | None = None
         self._retired_transition_state: dict[str, Any] | None = None
 
+        self._visualizer_place_listener: Callable[[], None] | None = None
         self._window.display_identity_changed.connect(
             self._on_display_identity_changed
         )
+        self._window.scene_rect_changed.connect(self._tell_visualizer_place)
         self._window.binding_lost.connect(self._on_window_binding_lost)
         self._window.visibleChanged.connect(self._on_visibility_changed)
         self._window.destroyed.connect(self._on_window_destroyed)
@@ -632,6 +634,7 @@ class QuickDisplayRuntime(QObject):
         framed_view_sink: Callable[[object], None],
         motion_span_sink: Callable[[float | None], None],
         environment_listener: Callable[[], None],
+        place_listener: Callable[[], None],
     ) -> None:
         """Bind the visualizer CUSTOM viewport/orientation ownership once.
 
@@ -644,21 +647,25 @@ class QuickDisplayRuntime(QObject):
         object enters logical state, and no second config map/queue/timer/clock
         is introduced. ``framed_view_sink`` (the controller's ``set_framed_view``)
         receives the drawn card's framed view at the scene's geometry edges (N0.4);
-        ``environment_listener`` hears that ``visualizer_environment`` changed.
+        ``environment_listener`` hears that ``visualizer_environment`` changed, ``place_listener`` that
+        ``visualizer_area``, ``visualizer_exact_area`` or ``visualizer_pixel_ratio`` did.
         """
 
         if self._phase in (QuickRuntimePhase.RETIRING, QuickRuntimePhase.RETIRED):
             raise RuntimeError("cannot bind the visualizer's view on a retiring runtime")
         for name, sink in (("viewport override sink", override_sink), ("framed view sink", framed_view_sink),
-                           ("motion span sink", motion_span_sink), ("environment listener", environment_listener)):
+                           ("motion span sink", motion_span_sink), ("environment listener", environment_listener),
+                           ("place listener", place_listener)):
             if not callable(sink):
                 raise TypeError(f"visualizer {name} must be callable")
         scene = self.scene_controller
         scene.set_visualizer_viewport_config_sink(
             override_sink, framed_view_sink=framed_view_sink, motion_span_sink=motion_span_sink)
         scene.set_presentation_image_listener(environment_listener)
+        self._visualizer_place_listener = place_listener
 
     def release_visualizer_view(self) -> None:
+        self._visualizer_place_listener = None
         scene = self._scene
         if scene is not None:
             scene.set_visualizer_viewport_config_sink(None)
@@ -838,6 +845,11 @@ class QuickDisplayRuntime(QObject):
         if self._cursor is not None:
             self._cursor.refresh_display_metrics()
         self.display_identity_changed.emit(identity)
+        self._tell_visualizer_place()
+
+    def _tell_visualizer_place(self, *_args: object) -> None:
+        if self._visualizer_place_listener is not None:
+            self._visualizer_place_listener()
 
     def _on_window_binding_lost(self, loss: QuickDisplayBindingLoss) -> None:
         if (

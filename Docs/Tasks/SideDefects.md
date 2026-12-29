@@ -41,10 +41,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Other Visualizers
 
-- [ ] **A Visualizer that stands still over the whole display may not follow a change of the resolution** (read in [the
-      Python audit](../Audits/Code_Audit_Python_2026-12-24.md), not tried). A playing one follows by itself, an ordinary
-      card is placed anew. To see it: full display, music paused, change the display's resolution; the picture must be
-      drawn anew at the new size.
+- [ ] **Arrange's save while the Visualizer stands still may leave its picture cut** (29 Dec, read and not tried):
+      `refresh_stored_layout` (`quick_display_visualizer_owner.py`) gives the card its new size, but not the frame that
+      is drawn in it, until it runs again. Cure: `redraw_still` there, as for a display of another size. Owner: the next
+      builder of the Visualizer's owner.
 - [~] **Back Alley's cables stood in steps while the view moved: mended 27 Dec, to be seen by the operator, who had
       called the stills jagged.** Each cable is now drawn where it hangs, by its own numbers ([a moving
       view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
@@ -88,13 +88,9 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Settings, themes and widgets
 
-- [ ] <a id="overlay-glides"></a>**Three small flaws of the fullscreen overlays, seen by the audit of 28 Dec** (none at
-      rest; the scripts: `.artifacts/handover/audits_20261228/overlays/scripts/`). *A long preset name's room stays
-      after it:* with text of 60 to 72 at 1280x720 the next short name stands mid-screen until it fades and comes again;
-      it should give the room back when the song changes (`presetSlot.forgetRoom()`). *A glide crosses a neighbour:* 260
-      to 400 ms, up to 96x117 px, when a long name pushes another aside; `takeStand` should fade instead where the
-      straight way meets one. *An overlay moved by hand and then pushed out of its column* is drawn with its offset,
-      which the search for a place leaves out: it may land on a neighbour (only read). Owner: the next UX builder.
+- [ ] **An overlay whose corner is changed in Settings jumps over what stands there,** for up to 0.6 s (29 Dec, as
+      before): the anchor in `ExpandedOverlaySlot.qml` is not animated. Cure: it fades out and in there too, as where
+      its way meets another (`wayMeets`). Owner: the next UX builder.
 - [ ] <a id="material-audit"></a>**Raised parts of Settings without the material** (operator, 28 Dec: Settings looked at
       as a whole; raised sections and buttons carry a dense, readable hint of the material, as long as it costs no
       speed). The lead and the Visual Auditor looked at 35 pages in four themes, each for itself

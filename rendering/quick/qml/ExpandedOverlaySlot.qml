@@ -101,8 +101,12 @@ Item {
     // The frame follows the content's size; on a visible card it eases to a new size behind a content swap.
     readonly property real fullWidth: naturalWidth + 2.0 * padding
     readonly property real fullHeight: naturalHeight + 2.0 * padding
-    property real frameWidth: fullWidth
-    property real frameHeight: fullHeight
+    // ``frameHeld``: its content is new, and it keeps the size it had until who must leave its way has faded out.
+    property bool frameHeld: false
+    property real heldWidth: 0.0
+    property real heldHeight: 0.0
+    property real frameWidth: frameHeld ? heldWidth : fullWidth
+    property real frameHeight: frameHeld ? heldHeight : fullHeight
     Behavior on frameWidth { enabled: slot.cardOn && slot.presence > 0.0 && !slot.editing
         NumberAnimation { duration: slot.resizeMs; easing.type: Easing.InOutSine } }
     Behavior on frameHeight { enabled: slot.cardOn && slot.presence > 0.0 && !slot.editing
@@ -110,17 +114,13 @@ Item {
     property int resizeMs: 380
     width: frameWidth
     height: frameHeight
-    // The room it is placed by: the size it is going to have, and with ``keepsRoom`` the largest it had since it came,
-    // so contents of changing length (the preset's name) do not send it to and fro.
+    // The room it is placed by: the size it is going to have, and with ``keepsRoom`` the greatest height it had since it
+    // came: a long name, drawn smaller, is lower than a short one, and that alone does not send it to and fro.
     property bool keepsRoom: false
-    property real keptWidth: 0.0
     property real keptHeight: 0.0
-    readonly property real roomWidth: Math.max(fullWidth, keptWidth)
+    readonly property real roomWidth: fullWidth
     readonly property real roomHeight: Math.max(fullHeight, keptHeight)
-    function forgetRoom() {
-        keptWidth = 0.0
-        keptHeight = 0.0
-    }
+    function forgetRoom() { keptHeight = 0.0 }
 
     // Its place in its corner (the stage's stackPlace), as distances from the corner: ``x`` from its side (0 = the
     // corner's column, more = the column beside it; -1 = there is no room for it), ``y`` from its edge.
@@ -128,27 +128,44 @@ Item {
     // The place it had when it last faded out: Show On Hover finds it and brings it back there. An event that makes
     // it appear, a change of the options and Fullscreen Edit forget it (the stage).
     property point keptPlace: Qt.point(0.0, 0.0)
+    property bool keptOffset: true
+    function forgetPlace() {
+        keptPlace = Qt.point(0.0, 0.0)
+        keptOffset = true
+    }
+    // Its offset leads from that place to a free one. Where it leads onto another overlay, it stands without it.
+    readonly property bool offsetFits: stage ? stage.offsetFits(slot) : true
     // Where it stands on the way there. Within its column, and beside a column that grows wider or narrower, it glides.
-    // From one to the other it would cross its neighbours: it fades out, they glide, and it fades in where it now
-    // belongs. Without room it stays away until there is some (not in Fullscreen Edit, where it stays to be grabbed).
+    // From one to the other, and wherever the straight way meets another overlay, it fades out, they glide, and it
+    // fades in where it now belongs. Without room it stays away until there is some (not in Fullscreen Edit, where it
+    // stays to be grabbed).
     property real stackShift: 0.0
     property real stackAside: 0.0
+    property bool offsetStands: true
     property real placeYield: 1.0
     property bool hasRoom: true
     property bool leaving: false
     property int stackGlideMs: 650
-    // Who stood where at its last move: with the same ones only a size changed, and it glides as that card eases.
-    property string neighbours: ""
+    // How long it takes to its place. With the same ones around it only a size changed, and it glides as that card
+    // eases.
+    readonly property int fadeOutOfWayMs: Math.round(stackGlideMs * 0.3)
     property int glideMs: stackGlideMs
+    function wayMs() { return stage.neighbourhood() === stage.neighbours ? resizeMs : stackGlideMs }
     onPlaceChanged: takeStand()
+    onOffsetFitsChanged: takeStand()
     onEditingChanged: takeStand()
-    function takeStand() {
-        const aside = Math.max(0.0, place.x), room = editing || place.x >= 0.0
-        const now = stage ? stage.neighbourhood() : ""
-        const glideFor = now === neighbours ? resizeMs : stackGlideMs
-        neighbours = now
+    // A drag counts its offset from its place again.
+    onOffsetXChanged: if (editing) offsetStands = true
+    onOffsetYChanged: if (editing) offsetStands = true
+    // ``leaversOnly``: who must fade out begins to; the others wait for that (the stage's giveWay).
+    function takeStand(leaversOnly) {
         if (presence > 0.0 && !editing) {
-            if ((aside > 0.0) !== (stackAside > 0.0) || room !== hasRoom) {
+            if (stage.held && leaversOnly !== true)
+                return
+            const aside = Math.max(0.0, place.x), glideFor = wayMs()
+            const moves = stackShift !== place.y || stackAside !== aside
+            if ((aside > 0.0) !== (stackAside > 0.0) || (place.x >= 0.0) !== hasRoom || offsetFits !== offsetStands
+                    || (moves && stage.wayMeets(slot))) {
                 if (!leaving) {
                     leaving = true
                     changeBack.stop()
@@ -156,6 +173,8 @@ Item {
                 }
                 return
             }
+            if (leaversOnly === true)
+                return
             if (glide.running ? glide.to !== place.y : stackShift !== place.y) {
                 glideMs = glideFor
                 glide.to = place.y
@@ -192,7 +211,10 @@ Item {
         stackAside = Math.max(0.0, place.x)
         stackShift = place.y
         hasRoom = editing || place.x >= 0.0
+        if (!editing)
+            offsetStands = offsetFits
     }
+    readonly property bool gliding: glide.running || glideAside.running
     NumberAnimation {
         id: glide
         target: slot
@@ -209,9 +231,9 @@ Item {
     }
     SequentialAnimation {
         id: changeColumn
-        NumberAnimation { target: slot; property: "placeYield"; to: 0.0; duration: slot.stackGlideMs * 0.3
+        NumberAnimation { target: slot; property: "placeYield"; to: 0.0; duration: slot.fadeOutOfWayMs
             easing.type: Easing.InOutSine }
-        PauseAnimation { duration: slot.stackGlideMs * 0.7 }
+        PauseAnimation { duration: slot.stackGlideMs - slot.fadeOutOfWayMs }
         ScriptAction { script: { slot.leaving = false; slot._standThere(); slot._comeBack() } }
     }
     NumberAnimation {
@@ -242,7 +264,7 @@ Item {
     // An overlay whose lines must end on whole pixels gives the display's pixels to one of ours (0: placed freely).
     property real pixelGrid: 0.0
     function onGrid(value) { return pixelGrid > 0.0 ? Math.round(value * pixelGrid) / pixelGrid : value }
-    x: stage ? onGrid(insideX(anchoredX + offsetX * stage.safeWidth, width)) : 0.0
+    x: stage ? onGrid(insideX(anchoredX + (offsetStands ? offsetX * stage.safeWidth : 0.0), width)) : 0.0
     function insideX(left, wide) { return clamp(left, stage.safeInset, stage.width - stage.safeInset - wide) }
     // Wherever an overlay reaches into the column of the card's right-hand controls (from any corner), it keeps
     // clear of them vertically: no overlay ever sits under the collapse glyph, Reset Camera or the preset steps.
@@ -253,18 +275,27 @@ Item {
     function bottomBound(right) {
         return right > stage.rightControlsLeft ? Math.max(stage.safeInset, stage.bottomRightReserve) : stage.safeInset
     }
-    y: stage ? onGrid(insideY(anchoredY + offsetY * stage.safeHeight, x + width, height)) : 0.0
+    y: stage ? onGrid(insideY(anchoredY + (offsetStands ? offsetY * stage.safeHeight : 0.0), x + width, height)) : 0.0
     function insideY(top, right, high) {
         return clamp(top, topBound(right), stage.height - bottomBound(right) - high)
     }
     // For the stage's stacking: the room it takes at a place, ``moved`` with its offset, and whether that place lies
     // beyond the safe area's far end.
-    function rectAt(place, moved) {
-        const wide = roomWidth, high = roomHeight
-        const left = insideX(anchorX(place.x, wide) + (moved ? offsetX * stage.safeWidth : 0.0), wide)
-        return Qt.rect(left, insideY(anchorY(place.y, high) + (moved ? offsetY * stage.safeHeight : 0.0), left + wide,
+    function rectAt(place, moved) { return rectOf(place.x, place.y, roomWidth, roomHeight, moved) }
+    function rectOf(aside, shift, wide, high, moved) {
+        const left = insideX(anchorX(aside, wide) + (moved ? offsetX * stage.safeWidth : 0.0), wide)
+        return Qt.rect(left, insideY(anchorY(shift, high) + (moved ? offsetY * stage.safeHeight : 0.0), left + wide,
                                      high), wide, high)
     }
+    // Where it is ``ms`` from now on its straight way to ``place``, its card easing to its new size meanwhile.
+    function rectOnWay(place, ms) {
+        const part = (from, to, long) => from + (to - from) * (0.5 - 0.5 * Math.cos(Math.PI * Math.min(1.0, ms / long)))
+        const along = wayMs(), eases = cardOn ? resizeMs : 1
+        return rectOf(part(stackAside, Math.max(0.0, place.x), along), part(stackShift, place.y, along),
+                      part(frameWidth, fullWidth, eases), part(frameHeight, fullHeight, eases), offsetStands)
+    }
+    // There is something of it to see.
+    readonly property bool inSight: presence > 0.001 && hasRoom && (cardOn || contentOpacity > 0.001)
     function overflowsAt(place) {
         const wide = roomWidth, high = roomHeight
         const right = insideX(anchorX(place.x, wide) + offsetX * stage.safeWidth, wide) + wide
@@ -308,10 +339,17 @@ Item {
     readonly property bool interactive: presence > 0.6 && osdYield > 0.6 && placeYield > 0.6 && !!stage
         && stage.inputAdmitted
 
-    function reveal() {
+    function _stopCycle() {
         editPresenceFade.stop()
         editContentFade.stop()
         cycle.stop()
+        wayOut.stop()
+        stay.stop()
+        _releaseFrame()
+    }
+
+    function reveal() {
+        _stopCycle()
         hideAnimation.stop()
         swapOnCycle = true
         swapOut.to = 0.0
@@ -323,10 +361,7 @@ Item {
             order = stage ? stage.nextRevealOrder(slot) : order + 1
         }
         shown = true
-        // A hidden overlay that comes where a showing one stands waits while that one makes room.
-        const makeRoom = !showing && !!stage && stage.peerInTheWay(slot)
         swapOut.duration = showing ? Math.round(swapOutMs * contentOpacity) : 0
-        settle.duration = showing && cardOn ? resizeMs : (makeRoom ? stackGlideMs : 0)
         fadeIn.duration = Math.round(fadeInMs * (1.0 - Math.min(1.0, presence)))
         contentIn.duration = showing ? swapInMs : 0
         hold.duration = holding ? 0 : holdMs
@@ -344,10 +379,8 @@ Item {
             reveal()
             return
         }
-        cycle.stop()
+        _stopCycle()
         hideAnimation.stop()
-        editPresenceFade.stop()
-        editContentFade.stop()
         shown = true
         if (presence < 1.0) {
             editPresenceFade.duration = Math.max(1, Math.round(fadeInMs * (1.0 - presence)))
@@ -371,9 +404,7 @@ Item {
     // fade out), holding at full instead while something holds it (Always Show, Edit, the pointer resting on it).
     // ``keepPlace``: in a shared corner it comes back at its old place, beside what stands, instead of at the edge.
     function _showAgain(keepPlace) {
-        editPresenceFade.stop()
-        editContentFade.stop()
-        cycle.stop()
+        _stopCycle()
         hideAnimation.stop()
         const showing = presence > 0.001
         if (!showing) {
@@ -387,9 +418,7 @@ Item {
         swapOnCycle = false
         swapOut.to = contentOpacity  // keep the existing latched art/text; no zero-opacity transition
         const holdsNow = alwaysShow || hoverHeld || (!!stage && stage.editing === true)
-        const makeRoom = !showing && !!stage && stage.peerInTheWay(slot)
         swapOut.duration = 0
-        settle.duration = makeRoom ? stackGlideMs : 0
         fadeIn.duration = Math.round(fadeInMs * (1.0 - Math.min(1.0, presence)))
         contentIn.duration = showing ? Math.round(swapInMs * (1.0 - contentOpacity)) : 0
         hold.duration = holdsNow ? 0 : holdMs
@@ -444,9 +473,7 @@ Item {
     }
 
     function conceal() {
-        editPresenceFade.stop()
-        editContentFade.stop()
-        cycle.stop()
+        _stopCycle()
         if (presence <= 0.0) {
             shown = false
             return
@@ -455,21 +482,49 @@ Item {
         hideAnimation.start()
     }
 
+    // The faded-out content is swapped for the new one. Where that has another size, whoever must leave the way first
+    // fades out; then the card eases to its size, the others glide along, and the content fades in.
     function _swap() {
         if (presence <= 0.001) {
             contentOpacity = 1.0      // an appearing overlay fades in whole; only a showing one fades its content
             forgetRoom()
-        } else if (keepsRoom) {
-            keptWidth = roomWidth
-            keptHeight = roomHeight
+            swapContent()
+            return false
         }
+        if (keepsRoom)
+            keptHeight = roomHeight
+        heldWidth = frameWidth
+        heldHeight = frameHeight
+        frameHeld = true
         swapContent()
+        return stage.giveWay()
+    }
+    function _swapped() {
+        if (swapOnCycle && _swap())
+            wayOut.start()
+        else
+            _goOn()
+    }
+    function _goOn() {
+        const showing = presence > 0.001
+        _releaseFrame()
+        // A hidden overlay that comes where a showing one stands waits while that one makes room.
+        settle.duration = showing ? (swapOnCycle && (cardOn || stage.anyGlides()) ? resizeMs : 0)
+                                  : (stage.peerInTheWay(slot) ? stackGlideMs : 0)
+        stay.start()
+    }
+    function _releaseFrame() {
+        if (!frameHeld)
+            return
+        frameHeld = false
+        stage.takeStands()
     }
 
     function _settled() {
         if (presence > 0.0 || !shown)
             return
         keptPlace = Qt.point(stackAside, stackShift)
+        keptOffset = offsetStands
         shown = false
         takeStand()
     }
@@ -493,7 +548,15 @@ Item {
         id: cycle
         NumberAnimation { id: swapOut; target: slot; property: "contentOpacity"; to: 0.0
             easing.type: Easing.InOutSine }
-        ScriptAction { script: { if (slot.swapOnCycle) slot._swap() } }
+        ScriptAction { script: slot._swapped() }
+    }
+    PauseAnimation {
+        id: wayOut
+        duration: slot.fadeOutOfWayMs
+        onFinished: slot._goOn()
+    }
+    SequentialAnimation {
+        id: stay
         PauseAnimation { id: settle }
         ParallelAnimation {
             NumberAnimation { id: fadeIn; target: slot; property: "presence"; to: 1.0

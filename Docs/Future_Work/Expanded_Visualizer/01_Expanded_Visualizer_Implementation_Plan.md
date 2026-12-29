@@ -292,12 +292,15 @@ OSD owns volume), no permanent timer or poller, no second transport controller.
   taken too, at the nearest free place of the display. The text keeps its size. Everything that fits stands in the one
   column, also a little nearer to its neighbour than the gap (down to half of it). The newest of each corner is placed
   first, then those behind them, so none waits for another. Only what has no free place on the whole display, the
-  oldest, fades away until there is one; Fullscreen Edit shows it. Between the column and beside an overlay does not
-  travel across the others: it fades out, they glide, it fades in at its new place. Places follow the size a card is
-  going to have, and neighbours glide as it eases; the preset's name keeps the room of the largest name since it came
-  (or an option changed), so long and short names in turn leave it standing. A moved overlay's offset counts from its
-  place in the endless column as long as that puts it inside the safe area, else from its place beside, so an
-  arrangement made in Edit stays as it was made (`allPlaces` and `freePlace` in `ExpandedVisualizerOverlays.qml`).
+  oldest, fades away until there is one; Fullscreen Edit shows it. No overlay
+  travels across another: between the column and beside, and wherever the straight way would meet one (`wayMeets`), it
+  fades out, they glide, it fades in at its new place. Places follow the size a card is going to have, and neighbours
+  glide as it eases; a card whose new content sends somebody away keeps its size until that one has faded out. The
+  preset's name gives back the width of a long name with the next one, and keeps the height of the highest until the
+  song changes, so that names drawn larger and smaller in turn leave it standing. A moved overlay's offset counts from
+  its place in the endless column as long as that puts it inside the safe area, so an arrangement made in Edit stays as
+  it was made; else from its place beside, and there only while it leads onto nobody (`offsetFits`): meanwhile the
+  overlay stands without it (`allPlaces` and `freePlace` in `ExpandedVisualizerOverlays.qml`).
 - **Always Show** turned off fades an overlay at once; turned on, it comes to stand.
 - **Fades** are one-shot QML animations from the event, never vanishing, never looping.
 - **Priority:** the volume OSD over the overlay (which fades aside), then collapse, camera and preset controls, then the

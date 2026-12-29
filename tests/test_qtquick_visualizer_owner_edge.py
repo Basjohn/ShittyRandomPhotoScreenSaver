@@ -397,7 +397,8 @@ def test_display_transfer_moves_publication_edge_without_recreating_controller()
     assert target_views == [{"override_sink": controller.set_custom_viewport_override,
                              "framed_view_sink": controller.set_framed_view,
                              "motion_span_sink": controller.set_display_motion_span_px,
-                             "environment_listener": owner._refresh_backdrop}]
+                             "environment_listener": owner._refresh_backdrop,
+                             "place_listener": owner._follow_place}]
 
     assert owner.retire() is True
     assert wake.closed is True

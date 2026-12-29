@@ -1182,7 +1182,8 @@ def test_one_that_changes_its_column_does_it_unseen_and_the_others_glide(display
 
 @pytest.mark.qt
 def test_a_longer_song_in_the_column_moves_what_stands_beside_it_in_sight(display, stats_card):
-    """Now Playing grows wider with its song: the name beside it glides on, it neither fades nor jumps."""
+    """Now Playing grows wider with its song, not past the rows above it: the name beside it glides on, it neither
+    fades nor jumps."""
     config = _large_config(48, "top_left")
     config["nowPlaying"]["mediaControls"] = False          # they alone make it as wide as it may be
     media = _Media(title="Go", artist="A")
@@ -1196,7 +1197,7 @@ def test_a_longer_song_in_the_column_moves_what_stands_beside_it_in_sight(displa
     preset = _slot(display, "expandedOverlayPreset")
     assert float(_prop(preset, "stackAside")) > 0.0
     before, seen = preset.x(), []
-    media.update(title="A Much Longer Song", artist="B")
+    media.update(title="Gone", artist="B")
     _run(display, 1500, lambda: seen.append((preset.x(), float(preset.opacity()))))
     assert preset.x() > before + 20.0
     assert min(opacity for _, opacity in seen) >= 1.0
@@ -1257,11 +1258,92 @@ def test_while_now_playing_grows_with_its_song_nothing_lies_over_it(monkeypatch,
         worst.append(min(both.width(), both.height()))
         widths.append(track.width())
 
-    for title in ("A Much Longer Song Title", "Go"):
+    for title in ("Goings", "Go"):
         media.update(title=title)
         _run(display, 1500, sample)
     assert max(widths) > min(widths) + 100.0                             # the case is there
     assert max(worst) <= 1.0 and min(float(slot.opacity()) for slot in (preset, track)) >= 1.0
+
+
+def _in_one_corner_of_two(size, **preset):
+    """The name at the top left, the track and the rows at the top right, all with a card."""
+    config = _split_config(size, "top_left", "top_right", "top_right")
+    return {**config, "preset": {**config["preset"], **preset}}
+
+
+def _lies_over(display, worst):
+    """A sample: the deepest two overlays that can be seen lie over each other."""
+    slots, root = [_slot(display, name) for name in ALL], _root(display)
+
+    def sample():
+        seen = [(_rect(slot, root), float(slot.opacity())) for slot in slots if slot.isVisible()]
+        for index, (rect, opacity) in enumerate(seen):
+            for other, others_opacity in seen[index + 1:]:
+                both = rect.intersected(other)
+                if min(opacity, others_opacity) > 0.05:
+                    worst.append(min(both.width(), both.height()))
+
+    return sample
+
+
+LONG_NAME = "A Very Long Preset Name That Must Wrap Or Shrink To Fit The Room And Then Goes On Further Still"
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("wide, high", [(1280, 720), (1707, 960), (2560, 1440)])
+def test_a_name_of_another_length_leads_nobody_over_another_and_leaves_no_room_behind(monkeypatch, request, wide, high):
+    """At every text size the long name comes, a long song, a short song, the short name: whoever must go past another
+    fades out and in once, and at the end all stand as before the long name."""
+    monkeypatch.setattr(sys.modules[__name__], "WIDTH", wide)
+    monkeypatch.setattr(sys.modules[__name__], "HEIGHT", high)
+    display, card = request.getfixturevalue("display"), request.getfixturevalue("stats_card")
+    media = _Media(title="Go")
+    display.scene.set_visualizer_overlay_stats_model(card.model)
+    _draw(display, media=media, preset="Echo", config=_in_one_corner_of_two(44))
+    for name in ALL:
+        for key, value in {**FAST, "resizeMs": 130, "stackGlideMs": 220}.items():
+            _slot(display, name).setProperty(key, value)
+    _pointer(display, QPointF(wide * 0.5, 2.0))
+    _open(display)
+    worst, moved = [0.0], 0
+    sample = _lies_over(display, worst)
+
+    def stand():
+        _run(display, 700, sample)
+        return {name: _rect(_slot(display, name), _root(display)) for name in ALL}
+
+    for size in (24, 44, 60, 72):
+        display.scene.set_visualizer_expanded_overlay_config(_in_one_corner_of_two(size))
+        _run(display, 700)
+        worst[:] = [0.0]
+        before = stand()
+        for step in (lambda: display.scene.announce_visualizer_preset(LONG_NAME),
+                     lambda: media.update(title="A Much Longer Song Title Than That"),
+                     lambda: media.update(title="Go"), lambda: display.scene.announce_visualizer_preset("Echo")):
+            step()
+            after = stand()
+            moved += after[NOW_PLAYING].topLeft() != before[NOW_PLAYING].topLeft()
+            assert max(worst) <= 1.0, (size, after)
+        assert after == before, size
+    assert moved or wide > 1707                                          # the case is there
+
+
+@pytest.mark.qt
+def test_one_moved_by_hand_and_out_of_its_column_lies_on_nobody_and_returns_when_it_is_free(display, stats_card):
+    """The three in one corner are too many for its column: the name stands beside it, and its offset leads from there
+    onto the track. Without the rows the place it was given is free."""
+    config = _large_config(72, "top_left", preset={"offset_x": 0.25, "offset_y": -0.2})
+    _draw_three(display, stats_card, config)
+    rects = _stand(display)
+    assert float(_prop(_slot(display, SLOTS[0]), "stackAside")) > 0.0    # the case is there
+    for name, rect in rects.items():
+        assert not any(rect.intersects(other) for peer, other in rects.items() if peer != name), rects
+    display.scene.set_visualizer_overlay_media_model(_Media(hasTrack=False))
+    display.scene.set_visualizer_overlay_stats_model(None)
+    _settle(display, lambda: _hidden(display, STATS) and _hidden(display, NOW_PLAYING))
+    alone, layer = _stand(display, SLOTS[:1])[SLOTS[0]], _layer(display)
+    inset = float(layer.property("safeInset"))
+    assert (alone.x(), alone.y()) == pytest.approx((inset + 0.25 * float(layer.property("safeWidth")), inset), abs=1.0)
 
 
 @pytest.mark.qt
