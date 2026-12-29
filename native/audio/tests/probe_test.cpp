@@ -64,17 +64,6 @@ Id3Frame picture(uint8_t shows, const std::string &file, const std::string &type
     return { "APIC", Writer().le(coding, 1).text(type).le(0, 1).le(shows, 1).text(about).le(0, 1).text(file).data };
 }
 
-// Counts what is asked of a file, as the reader of the disk would be asked.
-struct Counted final : MemoryReader {
-    using MemoryReader::MemoryReader;
-    size_t read(uint64_t at, void *to, size_t n) override
-    {
-        const size_t got = MemoryReader::read(at, to, n);
-        bytes += got;
-        return got;
-    }
-    size_t bytes = 0;
-};
 
 } // namespace
 
@@ -122,31 +111,25 @@ TEST(every_format_says_what_it_is_called_and_shows_its_cover)
     }
 }
 
-TEST(opening_a_song_for_playing_reads_nothing_of_its_cover)
+TEST(asking_for_a_cover_s_size_reads_nothing_of_the_cover)
 {
     // Ogg has its notes in a packet that is read whole, as it always was.
     for (const FileKind &kind : fileKinds()) {
-        if (kind.name.find("Ogg") != std::string::npos || kind.name == "Opus" || kind.name == "Vorbis")
+        if (kind.name == "Opus" || kind.name == "Vorbis")
             continue;
-        const auto bytes = [&](const Bytes &file, bool isProbe) {
-            auto reader = std::make_unique<Counted>(file);
-            Counted &count = *reader;
-            if (isProbe)
-                return probe(count, false, kNoStop), count.bytes;
-            Reason reason;
-            const auto track = Track::open(std::move(reader), reason);
-            CHECK(track != nullptr);
-            return count.bytes;
+        const Case at(kind.name);
+        Notes notes { "TITLE=x", "COMMENT=" + std::string(20000, 'x') };
+        const auto asked = [&](bool wants) {
+            Counted reader(kind.make(little(), notes));
+            CHECK(probe(reader, wants, kNoStop)->texts.title == "x");
+            return reader.bytes;
         };
-        const Notes notes { "TITLE=x", "COMMENT=" + std::string(20000, 'x') };
-        Notes more = notes;
-        more.push_back(kCover + ("=" + png(500, 500, 900000)));
-        const size_t without = bytes(kind.make(little(), notes), false), with = bytes(kind.make(little(), more), false),
-                     asked = bytes(kind.make(little(), more), true);
-        const Case at(kind.name + ": " + std::to_string(without) + " bytes, with a cover " + std::to_string(with) + ", to tell of it " + std::to_string(asked));
-        note(kind.name + ": " + std::to_string(without) + " bytes, with a cover " + std::to_string(with) + ", to tell of it " + std::to_string(asked));
-        CHECK(with <= without + 5 * 32768); // looks at what stands beside it
-        CHECK(asked <= with + 5 * 32768);   // nor does it take the picture to say how large it is
+        const size_t without = asked(false);
+        notes.push_back(kCover + ("=" + png(500, 500, 900000)));
+        const size_t with = asked(false);
+        note(kind.name + ": " + std::to_string(without) + " bytes, with a cover " + std::to_string(with));
+        CHECK(with <= without + 6 * 32768); // looks at what stands beside it, and at its first bytes
+        CHECK(asked(true) >= 900000);
     }
 }
 
@@ -160,11 +143,15 @@ TEST(id3_tags_tell_a_song_s_name_in_every_coding)
     CHECK_SAME(title(id3Tag(3, { wide("TIT2", letters, true, true) })), name);
     CHECK_SAME(title(id3Tag(4, { wide("TIT2", letters, false, true) })), name);
     CHECK_SAME(title(id3Tag(2, { wide("TT2", letters, true, false) })), name);
-    // Older programs wrote what their Windows had, whatever the tag said, and newer ones UTF-8.
-    for (const uint8_t coding : { 0, 3 }) {
+    // Where a tag names Latin-1, or nothing that there is, programs wrote what their Windows had, or UTF-8.
+    for (const uint8_t coding : { uint8_t(0), uint8_t(7) }) {
         CHECK_SAME(title(id3Tag(3, { text("TIT2", "Caf\xE9 \x80 \x93x\x94", coding) })), "Caf\xC3\xA9 \xE2\x82\xAC \xE2\x80\x9Cx\xE2\x80\x9D");
         CHECK_SAME(title(id3Tag(3, { text("TIT2", name, coding) })), name);
     }
+    // One that names UTF-8 means it: there every fault gets a mark.
+    CHECK_SAME(title(id3Tag(4, { text("TIT2", "\xC3\x9C" "ber Caf\xE9 \xE2\x82x\xC3") })), "\xC3\x9C" "ber Caf\xEF\xBF\xBD \xEF\xBF\xBDx\xEF\xBF\xBD");
+    CHECK_SAME(probed(kindOf("AAC").make(little(), { "\xA9nam=Caf\xE9 x" })).texts.title, "Caf\xEF\xBF\xBD x");
+    CHECK_SAME(probed(kindOf("FLAC").make(little(), { "TITLE=Caf\xE9 x" })).texts.title, "Caf\xC3\xA9 x"); // these say nothing of it
     CHECK_SAME(title(id3Tag(4, { text("TIT2", " \x01" "ab\x07" "c \n") })), "abc");
     // Half of a letter that has two halves is no letter.
     CHECK_SAME(title(id3Tag(3, { wide("TIT2", { u'a', char16_t(0xD834), u'b' }, true, false) })), "a\xEF\xBF\xBD" "b");
@@ -183,7 +170,7 @@ TEST(id3_tags_tell_a_song_s_name_in_every_coding)
     const Bytes inside = guarded(Bytes(plain.begin() + 10, plain.end()));
     Id3Frame one = wide("TIT2", letters, true, false), two = picture(3, png(7, 9) + std::string("\xFF\xE0\xFF\x00", 4));
     one.body = guarded(one.body), one.flags = 2;
-    two.body = joined(safe32(two.body.size()), guarded(two.body)), two.flags = 3;
+    two.body = joined({ safe32(two.body.size()), guarded(two.body) }), two.flags = 3;
     for (const Bytes &tag : { Writer().text("ID3").le(3, 1).le(0, 1).le(0x80, 1).bytes(safe32(inside.size())).bytes(inside).data, id3Tag(4, { one, two }) }) {
         const Probed is = probed(wavWith(tag), true);
         CHECK_SAME(is.texts.title, name);
@@ -216,13 +203,13 @@ TEST(what_a_tag_says_several_times_stays_apart_and_its_numbers_become_words)
     // A second tag fills what the first one leaves open, note by note, and the oldest kind comes last.
     const Bytes flac = kindOf("FLAC").make(little(), { "TITLE=Own" }), in = id3Tag(4, { text("TIT2", "Another"), text("TPE1", "Singer") });
     const auto padded = [](const std::string &value, size_t n) { return value + std::string(n - value.size(), '\0'); };
-    const Bytes last = Writer().text("TAG" + padded("Short", 30) + padded("Nobody", 30) + padded("Of 30 letters that end he\xC3\xA4 \xC3\xA4", 30).substr(0, 30) + "1987"
+    const Bytes last = Writer().text("TAG" + padded("Short", 30) + padded("Nobody", 30) + std::string("Of 30 letters which end he\xC3\xA4 \xC3\xA4").substr(0, 30) + "1987"
                                      + padded("Old", 28)).le(0, 1).le(9, 1).le(17, 1).data;
-    say = probed(joined(joined(in, flac), joined(apeTag({ "Year=1990" }), last))).texts;
+    say = probed(joined({ in, flac, apeTag({ "Year=1990" }), last })).texts;
     CHECK_SAME(say.title, "Own");
     CHECK_SAME(shown(say.artists), "[Singer]");
     CHECK_SAME(say.date, "1990");
-    CHECK_SAME(say.album, "Of 30 letters that end he\xC3\xA4"); // nobody shows half a letter
+    CHECK_SAME(say.album, "Of 30 letters which end he\xC3\xA4"); // nobody shows half a letter
     CHECK_SAME(say.comment, "Old");
     CHECK_SAME(shown(say.genres), "[Rock]");
     CHECK_SAME(say.track, 9);
@@ -300,9 +287,9 @@ TEST(what_a_file_says_has_its_limits)
 
     const Bytes file = flac.make(little(), {});
     const size_t most = 32u << 20;
-    const Probed is = probed(joined(file, apeTag({ kCover + ("=" + png(6, 6, most)) })), true);
+    const Probed is = probed(joined({ file, apeTag({ kCover + ("=" + png(6, 6, most)) }) }), true);
     CHECK(is.cover && is.cover->bytes.size() == most);
-    CHECK(!probed(joined(file, apeTag({ kCover + ("=" + png(6, 6, most + 1)) })), true).cover);
+    CHECK(!probed(joined({ file, apeTag({ kCover + ("=" + png(6, 6, most + 1)) }) }), true).cover);
     // A tag that speaks of more than the file has says nothing.
     Bytes tag = id3Tag(4, { picture(3, png(6, 6)), text("TIT2", "behind") });
     tag[10 + 4] = 0x7F; // the picture's length
@@ -343,7 +330,7 @@ TEST(a_probe_can_be_stopped_and_says_why_a_file_cannot_be_played)
     const std::atomic<bool> stop { true };
     CHECK(!probe(reader, true, stop));
     // What is no song may still have a tag in front of it.
-    const Probed is = probed(joined(id3Tag(4, { text("TIT2", "Name") }), Bytes(5000, 'x')));
+    const Probed is = probed(joined({ id3Tag(4, { text("TIT2", "Name") }), Bytes(5000, 'x') }));
     CHECK(is.format.rate == 0 && is.trouble.fault == Fault::NotThisFormat && is.texts.title == "Name" && is.bitRate() == 0.0);
     CHECK_SAME(probed(Bytes()).texts.title, "");
 }

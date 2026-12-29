@@ -63,8 +63,8 @@ private:
     int rank_ = -1;          // of the cover
 };
 
-// Text as it stands in a tag, made UTF-8 without a fault: what is none is read as Windows-1252, which older programs wrote
-// whatever the tag said. Without spaces and marks that nobody sees around it.
+// Text of a tag that names no coding, or Latin-1, made UTF-8 without a fault: what is none is read as Windows-1252, which older
+// programs wrote there. Without marks that nobody sees, and without spaces around it.
 std::string readable(std::string_view text);
 
 } // namespace srpss_audio

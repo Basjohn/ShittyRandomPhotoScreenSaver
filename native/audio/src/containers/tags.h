@@ -40,7 +40,8 @@ public:
     virtual void begin(TagKind kind) = 0;
     // Whether a note of this name and of at most so many letters is wanted. No name: that can only be told by reading it.
     virtual bool wants(std::string_view name, uint64_t letters) const = 0;
-    // What it says. Where one note says several things a zero stands between them. Others listen too, so it may be unwanted.
+    // What it says: as UTF-8 where the tag names a coding, else as it stands there. Where one note says several things a zero
+    // stands between them. Others listen too, so it may be unwanted.
     virtual void note(std::string_view name, std::string_view text) = 0;
     virtual bool wantsPictures() const { return false; }
     virtual void picture(const TagPicture &picture) { (void)picture; }
@@ -135,6 +136,10 @@ bool alike(std::string_view one, std::string_view other);
 
 // One letter more, as UTF-8.
 void addLetter(std::string &text, uint32_t letter);
+// How many bytes the UTF-8 letter at `at` has. 0: there is no good one. `isCut`: the text ends inside it.
+size_t letterAt(std::string_view text, size_t at, bool &isCut);
+// Text that a tag calls UTF-8, with a mark (U+FFFD) for what is none in it.
+std::string mended(std::string_view text);
 // Letters of 16 bits as UTF-8, up to a zero or to the end of `n` bytes, which is then how many were taken. `big`: the higher
 // half comes first. A mark in front of the letters may say otherwise, and that holds for whatever follows them, too.
 std::string narrowed(const uint8_t *p, size_t &n, bool &big);

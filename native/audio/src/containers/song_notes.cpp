@@ -109,28 +109,6 @@ void addGenres(std::string_view text, std::vector<std::string> &genres)
         genres.emplace_back(text);
 }
 
-// How many bytes the UTF-8 letter at `at` has. 0: there is no good one. `isCut`: the text ends inside it.
-size_t letterAt(std::string_view text, size_t at, bool &isCut)
-{
-    const auto byte = [&text](size_t i) { return uint32_t(uint8_t(text[i])); };
-    const uint32_t first = byte(at);
-    if (first < 0x80)
-        return 1;
-    const size_t n = first >= 0xC2 && first < 0xE0 ? 2 : first >= 0xE0 && first < 0xF0 ? 3 : first >= 0xF0 && first < 0xF5 ? 4 : 0;
-    uint32_t letter = first & (0x7Fu >> n);
-    for (size_t i = 1; i < n; ++i) {
-        if (at + i == text.size()) {
-            isCut = true;
-            return 0;
-        }
-        if ((byte(at + i) & 0xC0) != 0x80)
-            return 0;
-        letter = (letter << 6) | (byte(at + i) & 0x3F);
-    }
-    const bool isGood = n < 3 || (n == 3 ? letter >= 0x800 && (letter < 0xD800 || letter >= 0xE000) : letter >= 0x10000 && letter < 0x110000);
-    return isGood ? n : 0;
-}
-
 } // namespace
 
 std::string readable(std::string_view text)

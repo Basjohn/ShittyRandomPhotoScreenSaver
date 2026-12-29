@@ -361,8 +361,8 @@ TEST(an_aiff_file_that_was_never_finished_plays_to_its_end)
         proveExact(file, sound.format(), sound.stored());
     // One that is finished and has no sound in it: what stands behind that is none either.
     Bytes empty = with(uint32_t(chunk + 8 + 408 - 8), 0, 8);
-    empty.resize(chunk + 8);
-    empty = Writer().bytes(empty).text("ANNO").be(400, 4).bytes(Bytes(400, 0x55)).data;
+    empty.resize(chunk);
+    empty = Writer().bytes(empty).be(0, 8).text("ANNO").be(400, 4).bytes(Bytes(400, 0x55)).data;
     Reason reason;
     const auto track = openTrack(empty, reason);
     CHECK(track != nullptr);

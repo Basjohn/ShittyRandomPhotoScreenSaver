@@ -21,6 +21,7 @@ constexpr uint64_t kMostSetup = 1u << 16;
 // Bytes that a number of ALAC fills at most: its longest code of 9 and 32 bits, the lowest bits, and a run of zeros behind it,
 // which may be none. Beside them a packet has some hundred bytes for each channel, and room for others' data.
 constexpr uint64_t kMostAlacNumber = 9, kAlacBeside = 65536;
+constexpr uint32_t kUtf8 = 1, kUtf16 = 2; // how the text of a tag is written, as it says itself
 constexpr uint32_t kMostAacPacket = 8 * 6144 / 8; // bytes: the format gives each channel 6144 bits, and eight are the most we play
 
 class Mp4File final : public Container {
@@ -334,7 +335,8 @@ private:
                 continue;
             const auto *text = reinterpret_cast<const char *>(p) + 8;
             if (called != "iTunSMPB") {
-                who.note(called, { text, size_t(data.size()) - 8 });
+                const std::string_view says(text, size_t(data.size()) - 8);
+                who.note(called, be32(p) == kUtf8 ? mended(says) : says);
                 continue;
             }
             if (data.size() < 8 + 44)
@@ -373,11 +375,12 @@ private:
             } else if (isPlace || name == "gnre") {
                 if (const size_t least = isPlace ? 6 : 2; size >= least && be16(p + 8 + least - (isPlace ? 4 : 2)) > 0) // 0: nobody says
                     who.note(name, isPlace ? std::to_string(be16(p + 10)) + "/" + std::to_string(be16(p + 12)) : std::to_string(be16(p + 8) - 1));
-            } else if (size_t n = size_t(size); be32(p) == 2) { // letters of 16 bits
+            } else if (size_t n = size_t(size); be32(p) == kUtf16) {
                 bool big = true;
                 who.note(name, narrowed(p + 8, n, big));
             } else {
-                who.note(name, { reinterpret_cast<const char *>(p) + 8, n });
+                const std::string_view says(reinterpret_cast<const char *>(p) + 8, n);
+                who.note(name, be32(p) == kUtf8 ? mended(says) : says);
             }
         }
     }

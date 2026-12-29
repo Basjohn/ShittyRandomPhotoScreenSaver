@@ -175,6 +175,18 @@ private:
     Bytes data_;
 };
 
+// Counts what is asked of a file, as the reader of the disk would be asked.
+struct Counted final : MemoryReader {
+    using MemoryReader::MemoryReader;
+    size_t read(uint64_t at, void *to, size_t n) override
+    {
+        const size_t got = MemoryReader::read(at, to, n);
+        bytes += got;
+        return got;
+    }
+    size_t bytes = 0;
+};
+
 // A disk that gives nothing beyond a point until it is told to.
 struct Gate {
     std::mutex mutex;

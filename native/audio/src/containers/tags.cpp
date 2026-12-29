@@ -60,8 +60,9 @@ std::vector<uint8_t> withoutGuards(const uint8_t *p, size_t n)
 // The texts of an ID3 frame from `at` on, each up to its zero.
 class Texts {
 public:
-    // Letters of one byte (0) and UTF-8 (3) come as they are, those of 16 bits (1 with a mark in front, 2) as UTF-8.
-    Texts(const std::vector<uint8_t> &frame, size_t at, uint8_t coding) : frame_(frame), at_(at), wide_(coding == 1 || coding == 2), big_(coding == 2) { }
+    // Letters of one byte (0) come as they are, UTF-8 (3) mended, and those of 16 bits (1 with a mark in front, 2) as UTF-8.
+    Texts(const std::vector<uint8_t> &frame, size_t at, uint8_t coding)
+        : frame_(frame), at_(at), wide_(coding == 1 || coding == 2), isUtf8_(coding == 3), big_(coding == 2) { }
 
     bool more() const { return at_ < frame_.size(); }
     size_t at() const { return at_; } // behind the zero
@@ -77,13 +78,14 @@ public:
         }
         const auto from = frame_.begin() + ptrdiff_t(at_), to = std::find(from, frame_.end(), uint8_t(0));
         at_ += size_t(to - from) + 1;
-        return std::string(from, to);
+        const std::string text(from, to);
+        return isUtf8_ ? mended(text) : text;
     }
 
 private:
     const std::vector<uint8_t> &frame_;
     size_t at_;
-    const bool wide_;
+    const bool wide_, isUtf8_;
     bool big_;
 };
 
@@ -209,6 +211,44 @@ void addLetter(std::string &text, uint32_t letter)
     text += char(kFirst[more] | (letter >> (6 * more)));
     for (int i = more - 1; i >= 0; --i)
         text += char(0x80 | ((letter >> (6 * i)) & 0x3F));
+}
+
+size_t letterAt(std::string_view text, size_t at, bool &isCut)
+{
+    const auto byte = [&text](size_t i) { return uint32_t(uint8_t(text[i])); };
+    const uint32_t first = byte(at);
+    if (first < 0x80)
+        return 1;
+    const size_t n = first >= 0xC2 && first < 0xE0 ? 2 : first >= 0xE0 && first < 0xF0 ? 3 : first >= 0xF0 && first < 0xF5 ? 4 : 0;
+    uint32_t letter = first & (0x7Fu >> n);
+    for (size_t i = 1; i < n; ++i) {
+        if (at + i == text.size()) {
+            isCut = true;
+            return 0;
+        }
+        if ((byte(at + i) & 0xC0) != 0x80)
+            return 0;
+        letter = (letter << 6) | (byte(at + i) & 0x3F);
+    }
+    const bool isGood = n < 3 || (n == 3 ? letter >= 0x800 && (letter < 0xD800 || letter >= 0xE000) : letter >= 0x10000 && letter < 0x110000);
+    return isGood ? n : 0;
+}
+
+std::string mended(std::string_view text)
+{
+    std::string out;
+    for (size_t at = 0; at < text.size();) {
+        bool isCut = false;
+        if (const size_t n = letterAt(text, at, isCut)) {
+            out += text.substr(at, n);
+            at += n;
+            continue;
+        }
+        addLetter(out, 0xFFFD);
+        while (++at < text.size() && (uint8_t(text[at]) & 0xC0) == 0x80) // the rest of what is no letter
+            continue;
+    }
+    return out;
 }
 
 std::string narrowed(const uint8_t *p, size_t &n, bool &big)
