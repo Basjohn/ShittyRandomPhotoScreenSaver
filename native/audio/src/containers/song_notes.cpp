@@ -27,11 +27,17 @@ constexpr struct Known {
     { "TRK", SongNotes::Track, 1 }, { "TRCK", SongNotes::Track, 1 }, { "TPA", SongNotes::Disc, 1 }, { "TPOS", SongNotes::Disc, 1 },
     { "TDRC", SongNotes::Date, 1 }, { "TYE", SongNotes::Date, 2 }, { "TYER", SongNotes::Date, 2 }, { "TDRL", SongNotes::Date, 3 },
     { "TDA", SongNotes::DayAndMonth, 1 }, { "TDAT", SongNotes::DayAndMonth, 1 }, { "TCO", SongNotes::Genre, 1 }, { "TCON", SongNotes::Genre, 1 },
+    { "TST", SongNotes::TitleSort, 1 }, { "TSOT", SongNotes::TitleSort, 1 }, { "TSP", SongNotes::ArtistSort, 1 }, { "TSOP", SongNotes::ArtistSort, 1 },
+    { "TSA", SongNotes::AlbumSort, 1 }, { "TSOA", SongNotes::AlbumSort, 1 }, { "TS2", SongNotes::AlbumArtistSort, 1 }, { "TSO2", SongNotes::AlbumArtistSort, 1 },
+    { "TSC", SongNotes::ComposerSort, 1 }, { "TSOC", SongNotes::ComposerSort, 1 }, { "TCP", SongNotes::Compilation, 1 }, { "TCMP", SongNotes::Compilation, 1 },
+    { "TDOR", SongNotes::Original, 1 }, { "TOR", SongNotes::Original, 2 }, { "TORY", SongNotes::Original, 2 },
     { "TCM", SongNotes::Composer, 1 }, { "TCOM", SongNotes::Composer, 1 }, { "COM", SongNotes::Comment, 1 }, { "COMM", SongNotes::Comment, 1 },
     // MP4's items
     { "\xA9nam", SongNotes::Title, 1 }, { "\xA9" "ART", SongNotes::Artist, 1 }, { "aART", SongNotes::AlbumArtist, 1 }, { "\xA9" "alb", SongNotes::Album, 1 },
     { "trkn", SongNotes::Track, 1 }, { "disk", SongNotes::Disc, 1 }, { "\xA9" "day", SongNotes::Date, 1 }, { "\xA9gen", SongNotes::Genre, 1 },
     { "gnre", SongNotes::Genre, 2 }, { "\xA9wrt", SongNotes::Composer, 1 }, { "\xA9" "cmt", SongNotes::Comment, 1 },
+    { "sonm", SongNotes::TitleSort, 1 }, { "soar", SongNotes::ArtistSort, 1 }, { "soal", SongNotes::AlbumSort, 1 }, { "soaa", SongNotes::AlbumArtistSort, 1 },
+    { "soco", SongNotes::ComposerSort, 1 }, { "cpil", SongNotes::Compilation, 1 },
     // the words of Vorbis' comments, of APE tags and of what ID3 leaves to everybody
     { "TITLE", SongNotes::Title, 2 }, { "ARTIST", SongNotes::Artist, 2 }, { "ALBUMARTIST", SongNotes::AlbumArtist, 2 },
     { "ALBUM ARTIST", SongNotes::AlbumArtist, 3 }, { "ALBUM_ARTIST", SongNotes::AlbumArtist, 4 }, { "ALBUM", SongNotes::Album, 2 },
@@ -39,6 +45,10 @@ constexpr struct Known {
     { "DISCNUMBER", SongNotes::Disc, 2 }, { "DISC", SongNotes::Disc, 3 }, { "DISCTOTAL", SongNotes::Discs, 1 }, { "TOTALDISCS", SongNotes::Discs, 2 },
     { "DATE", SongNotes::Date, 4 }, { "YEAR", SongNotes::Date, 5 }, { "GENRE", SongNotes::Genre, 2 }, { "COMPOSER", SongNotes::Composer, 2 },
     { "COMMENT", SongNotes::Comment, 2 }, { "DESCRIPTION", SongNotes::Comment, 3 },
+    { "ARTISTS", SongNotes::Artists, 1 }, { "ALBUMARTISTS", SongNotes::AlbumArtists, 1 }, { "ALBUM ARTISTS", SongNotes::AlbumArtists, 2 },
+    { "TITLESORT", SongNotes::TitleSort, 2 }, { "ARTISTSORT", SongNotes::ArtistSort, 2 }, { "ALBUMSORT", SongNotes::AlbumSort, 2 },
+    { "ALBUMARTISTSORT", SongNotes::AlbumArtistSort, 2 }, { "COMPOSERSORT", SongNotes::ComposerSort, 2 }, { "COMPILATION", SongNotes::Compilation, 2 },
+    { "ORIGINALDATE", SongNotes::Original, 3 }, { "ORIGINALYEAR", SongNotes::Original, 4 },
     // RIFF's chunks and AIFF's
     { "INAM", SongNotes::Title, 1, true }, { "IART", SongNotes::Artist, 1, true }, { "IPRD", SongNotes::Album, 1, true },
     { "IPRT", SongNotes::Track, 1, true }, { "ITRK", SongNotes::Track, 2, true }, { "ICRD", SongNotes::Date, 1, true },
@@ -111,6 +121,63 @@ void addGenres(std::string_view text, std::vector<std::string> &genres)
         text.remove_prefix(1);
     if (!text.empty())
         genres.emplace_back(text);
+}
+
+std::string_view trimmed(std::string_view text)
+{
+    const size_t begin = text.find_first_not_of(' ');
+    return begin == std::string_view::npos ? std::string_view() : text.substr(begin, text.find_last_not_of(' ') + 1 - begin);
+}
+
+// Taggers of ID3 up to version 3 write "/" between names, and it stands in names as well. The credit knows: "One/Two" of "One feat.
+// Two" are two, and the "AC/DC" that is credited is one. Nothing: the credit does not have them all.
+std::vector<std::string> partedByCredit(std::string_view text, std::string_view credit)
+{
+    std::vector<std::string> names;
+    if (text.find('/') == std::string_view::npos || std::max(text.size(), credit.size()) > 512 || credit.find(text) != std::string_view::npos)
+        return names;
+    for (size_t at = 0; at < text.size();) { // each time the longest piece that is credited
+        size_t end = text.size();
+        while (end > at && credit.find(trimmed(text.substr(at, end - at))) == std::string_view::npos) {
+            const size_t sign = text.rfind('/', end - 1);
+            end = sign == std::string_view::npos || sign <= at ? at : sign;
+        }
+        if (end == at)
+            return {};
+        names.emplace_back(trimmed(text.substr(at, end - at)));
+        at = end + 1;
+    }
+    return names;
+}
+
+// The single names in what a tag says. Between names taggers write ";". A comma and "/" stand in names.
+std::vector<std::string> namesOf(const std::vector<std::string> &texts, std::string_view credit = {})
+{
+    std::vector<std::string> names;
+    const auto add = [&names](std::string_view name) {
+        if (!name.empty() && names.size() < kMostTexts && std::find(names.begin(), names.end(), name) == names.end())
+            names.emplace_back(name);
+    };
+    for (const std::string &text : texts) {
+        for (size_t at = 0; at <= text.size() && names.size() < kMostTexts;) {
+            const size_t end = std::min(text.find(';', at), text.size());
+            const std::string_view one = trimmed(std::string_view(text).substr(at, end - at));
+            if (const std::vector<std::string> parts = partedByCredit(one, credit); parts.empty())
+                add(one);
+            else
+                std::for_each(parts.begin(), parts.end(), add);
+            at = end + 1;
+        }
+    }
+    return names;
+}
+
+std::string joined(const std::vector<std::string> &names)
+{
+    std::string all;
+    for (const std::string &name : names)
+        all += (all.empty() ? "" : ", ") + name;
+    return all;
 }
 
 } // namespace
@@ -260,7 +327,22 @@ SongTexts SongNotes::found(CodecId codec) const
     };
     SongTexts found;
     found.title = first(Title), found.album = first(Album), found.comment = first(Comment), found.date = first(Date);
-    found.artists = all(Artist), found.albumArtists = all(AlbumArtist), found.genres = all(Genre), found.composers = all(Composer);
+    found.originalDate = first(Original), found.titleSort = first(TitleSort), found.artistSort = first(ArtistSort), found.albumSort = first(AlbumSort);
+    found.albumArtistSort = first(AlbumArtistSort), found.composerSort = first(ComposerSort);
+    found.genres = namesOf(all(Genre)), found.composers = namesOf(all(Composer));
+    // How somebody is credited, and beside it the single names, if the same tag has them.
+    const auto people = [&](Field credited, Field single, std::string &credit, std::vector<std::string> &names) {
+        const Tag *const tag = tagWith(credited);
+        credit = tag ? joined(tag->said[credited].texts) : std::string();
+        const std::vector<std::string> list = tag ? tag->said[single].texts : all(single);
+        names = list.empty() ? namesOf(all(credited)) : namesOf(list, credit);
+        if (credit.empty())
+            credit = joined(names);
+    };
+    people(Artist, Artists, found.artist, found.artists);
+    people(AlbumArtist, AlbumArtists, found.albumArtist, found.albumArtists);
+    const std::string compiled = first(Compilation);
+    found.isCompilation = numberOf(compiled) > 0 || alike(compiled, "TRUE");
     place(Track, Tracks, found.track, found.tracks);
     place(Disc, Discs, found.disc, found.discs);
     const auto isDigit = [](char c) { return c >= '0' && c <= '9'; };

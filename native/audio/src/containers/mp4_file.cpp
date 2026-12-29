@@ -335,8 +335,14 @@ private:
                 continue;
             const auto *text = reinterpret_cast<const char *>(p) + 8;
             if (called != "iTunSMPB") {
-                const std::string_view says(text, size_t(data.size()) - 8);
-                who.note(called, be32(p) == kUtf8 ? mended(says) : says);
+                std::string all; // a list of names has a box for each
+                for (Box rest = note; find(rest, "data", data); rest.begin = data.end) {
+                    if (data.size() < 9 || data.size() > 520 || all.size() > 32768 || !(p = window_.at(data.begin, size_t(data.size()))))
+                        break;
+                    const std::string_view says(reinterpret_cast<const char *>(p) + 8, size_t(data.size()) - 8);
+                    all += (all.empty() ? std::string() : std::string(1, '\0')) + std::string(be32(p) == kUtf8 ? mended(says) : says);
+                }
+                who.note(called, all);
                 continue;
             }
             if (data.size() < 8 + 44)
@@ -375,6 +381,8 @@ private:
             } else if (isPlace || name == "gnre") {
                 if (const size_t least = isPlace ? 6 : 2; size >= least && be16(p + 8 + least - (isPlace ? 4 : 2)) > 0) // 0: nobody says
                     who.note(name, isPlace ? std::to_string(be16(p + 10)) + "/" + std::to_string(be16(p + 12)) : std::to_string(be16(p + 8) - 1));
+            } else if (name == "cpil") {
+                who.note(name, p[8] ? "1" : "0"); // a number, not a letter
             } else if (size_t n = size_t(size); be32(p) == kUtf16) {
                 bool big = true;
                 who.note(name, narrowed(p + 8, n, big));

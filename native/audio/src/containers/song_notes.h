@@ -16,8 +16,12 @@ namespace srpss_audio {
 // What a file says of itself in words, all of it as UTF-8. Nothing said: an empty text, an empty list, a number below 0.
 struct SongTexts {
     std::string title, album, comment;
+    std::string artist, albumArtist;                           // as they are credited, in one text: "One feat. Two"
     std::string date;                                          // as it is written: a year, a day or more
-    std::vector<std::string> artists, albumArtists, genres, composers; // as many as the file keeps apart
+    std::string originalDate;                                  // when the song came out first
+    std::string titleSort, artistSort, albumSort, albumArtistSort, composerSort; // as they stand in a list: "Beatles, The"
+    std::vector<std::string> artists, albumArtists, genres, composers; // the single names
+    bool isCompilation = false;
     int year = -1, track = -1, tracks = -1, disc = -1, discs = -1;
 };
 
@@ -43,7 +47,8 @@ public:
     SongTexts found(CodecId codec) const;
     std::optional<Cover> cover; // the best one: the front, else one that says nothing of what it shows, else any
 
-    enum Field : uint8_t { Title, Artist, AlbumArtist, Album, Track, Tracks, Disc, Discs, Date, DayAndMonth, Genre, Composer, Comment, kFields };
+    enum Field : uint8_t { Title, Artist, AlbumArtist, Album, Track, Tracks, Disc, Discs, Date, DayAndMonth, Genre, Composer, Comment,
+                           Artists, AlbumArtists, TitleSort, ArtistSort, AlbumSort, AlbumArtistSort, ComposerSort, Original, Compilation, kFields };
 
 private:
     struct Said {

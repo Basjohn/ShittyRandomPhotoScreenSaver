@@ -82,6 +82,7 @@ private:
     void finish(Reason reason);
     Reason why(Reason made) const;
     void remember(Gap gap);
+    bool silentToTheEnd(int64_t wanted, int64_t end);
 
     std::unique_ptr<Reader> reader_;
     std::unique_ptr<Container> container_;

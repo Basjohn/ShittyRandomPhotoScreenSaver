@@ -70,6 +70,15 @@ def test_a_song_says_what_it_is_called(core, tmp_path):
     assert found["cover"] is None
 
 
+def test_the_credit_the_single_names_and_what_a_song_is_sorted_by_are_told(core, tmp_path):
+    file = _wav(tmp_path / "credit.wav", _text("TPE1", "One feat. Two"), _frame("TXXX", b"\0ARTISTS\0One/Two"), _text("TPE2", "AC/DC; Others"),
+                _text("TSOP", "One, The"), _text("TORY", "1968"), _text("TCMP", "1"))
+    found = core.Probe(str(file)).run()
+    names = ("artist", "artists", "album_artist", "album_artists", "artist_sort", "title_sort", "original_date", "compilation")
+    assert {name: found[name] for name in names} == dict(artist="One feat. Two", artists=["One", "Two"], album_artist="AC/DC; Others",
+        album_artists=["AC/DC", "Others"], artist_sort="One, The", title_sort="", original_date="1968", compilation=True)
+
+
 def test_what_nobody_has_written_is_empty_and_what_the_sound_tells_is_there(core, tmp_path):
     file = _wav(tmp_path / "bare.wav", seconds=1.5)
     found = core.Probe(str(file)).run()

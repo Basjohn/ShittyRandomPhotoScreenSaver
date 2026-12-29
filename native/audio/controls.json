@@ -5546,7 +5546,7 @@
   {
     "name": "odd: of a note's two texts the first one counts",
     "file": "src/containers/tags.cpp",
-    "code": "    if (kind_ == TagKind::Id3) // of several texts the first one counts, with its own unit\n        text = text.substr(0, text.find('\\0'));\n",
+    "code": "    if (kind_ == TagKind::Id3 || kind_ == TagKind::Items) // of several texts the first one counts, with its own unit\n        text = text.substr(0, text.find('\\0'));\n",
     "without": "",
     "test": "an_id3_note_of_two_values_counts_by_its_first_one"
   },
@@ -5780,5 +5780,40 @@
     "code": "\n            || !addTo({ &believed }, head_.soundAt + head_.soundBytes, head_.tailBytes))",
     "without": ")",
     "test": "ape_the_sum_of_a_whole_file_says_whether_its_numbers_are_floats"
+  },
+  {
+    "name": "notes: names are parted at the sign between them",
+    "file": "src/containers/song_notes.cpp",
+    "code": "std::min(text.find(';', at), text.size())",
+    "without": "text.size()",
+    "test": "the_single_names_stand_beside_how_somebody_is_credited"
+  },
+  {
+    "name": "notes: the credit parts what is joined by a stroke",
+    "file": "src/containers/song_notes.cpp",
+    "code": "parts.empty())\n                add(one);",
+    "without": "true)\n                add(one);",
+    "test": "the_single_names_stand_beside_how_somebody_is_credited"
+  },
+  {
+    "name": "notes: a list counts beside its own credit only",
+    "file": "src/containers/song_notes.cpp",
+    "code": "tag ? tag->said[single].texts : all(single)",
+    "without": "all(single)",
+    "test": "the_single_names_stand_beside_how_somebody_is_credited"
+  },
+  {
+    "name": "mp4: a compilation is a number",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "name == \"cpil\"",
+    "without": "name == \"none\"",
+    "test": "what_a_song_is_sorted_by_and_when_it_came_out_first_is_told"
+  },
+  {
+    "name": "mp3 sum: behind it a song may end in silence",
+    "file": "src/track.cpp",
+    "code": "if (rightFrom_ < end ||",
+    "without": "if (true ||",
+    "test": "mp3_a_damaged_frame_just_before_the_end_is_silent_to_the_end"
   }
 ]

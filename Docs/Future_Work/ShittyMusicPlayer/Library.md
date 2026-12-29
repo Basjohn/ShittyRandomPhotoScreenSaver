@@ -84,8 +84,9 @@ about names, duplicates and artwork lookup (26 Dec 2026). Research only: the box
 
 Metadata and cover art are read by the core's media probe, `Probe` ([what it gives, and what it
 decides](06_Audio_Core_Design.md#what-a-file-says-of-itself), built `[~]`), on workers of the host, independent of
-playback. A file that stores its length nowhere is read through once. Artists come as
-the file keeps them apart: whether "feat." or a comma parts two of them is the library's to decide, never the core's.
+playback. A file that stores its length nowhere is read through once. The core
+gives the artist as credited and the single names beside it; whether "feat." or a comma in a credit without such a list
+parts two of them is the library's to decide, never the core's.
 There is no Python tag parser (Mutagen is dropped, 13 Dec) and no Qt Multimedia. If tag writing is admitted, TagLib is
 the writer, linked into the same core.
 

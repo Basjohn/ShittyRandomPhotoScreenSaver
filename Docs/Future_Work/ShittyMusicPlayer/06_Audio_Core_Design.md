@@ -678,14 +678,15 @@ thread that calls it, without Python's lock, an engine or a device, and `stop()`
   and after (29 Dec; `.artifacts/evidence/media/audio_probe/20261229_playing_is_the_same/`); the audit compared 1980
   more files with whole and damaged tags). What plays otherwise is odd: an AIFF that was never finished, which was
   silent; ID3 text whose coding no standard knows; FLAC with two blocks of comments.
-- **Nothing is taken apart and nothing is guessed.** A list has as many artists as the file keeps apart; "AC/DC" and
-  "One, Two" stay one name. What nobody has written is empty. ID3's numbers for genres become their words.
-- [ ] **By convention, not by one program's habit** (operator, 29 Dec; [the
-  rule](Library.md#52-artwork-and-metadata)). To build: the artist as credited beside the list of single names; the
-  list from `ARTISTS` where a tagger wrote it, else from the artist field, parted at ";" (which taggers write between
-  names; "/" and "," stay, for they stand in names); the same for album artists, genres and composers; sort names,
-  original date and compilation. A damaged frame right before an MP3's last one ends the song a few hundredths of a
-  second early as damaged: to be silent to the end instead, like any other.
+- **By convention, not by one program's habit** (operator, 29 Dec; [the rule](Library.md#52-artwork-and-metadata)).
+  `artist` is how somebody is credited, in one text ("One feat. Two"), and `artists` the single names; the same for the
+  album's artists. The names come from `ARTISTS` where a tagger wrote it, in the tag the credit stands in; else from the
+  artist field, parted at ";", which taggers write between names. Genres and composers are parted there too.
+- **Nothing is guessed.** "/" and "," stand in names: "AC/DC" and "One, Two" stay one name. Only in a list of names is
+  "/" taken for a joint, and only if the credit shows each part of it: "AC/DC/Two" beside "AC/DC feat. Two" are two.
+  What nobody has written is empty. ID3's numbers for genres become their words.
+- **Also told:** what title, artist, album, album artist and composer are sorted by, when the song came out first, and
+  whether the album is a compilation: under the names MusicBrainz Picard writes, in each kind of tag.
 - **Several tags fill each other up,** note by note: first the format's own, then ID3, then an APE tag, then the chunks
   of a WAV or AIFF, and last the old ID3 of 30 letters.
 - **Letters.** A tag that names its coding is believed; one that calls itself UTF-8 and is not gets a mark for every
@@ -701,7 +702,10 @@ thread that calls it, without Python's lock, an engine or a device, and `stop()`
   end. A FLAC without its length says none.
 - **It does not tell that a file is cut short.** Only playing or [measuring](#measuring-a-song) it finds that.
 
-Left: the notes have not been laid beside FFmpeg's reading of the same files; every test's tags are our own.
+On every build on GitHub a judge writes the same notes with FFmpeg, and on Linux with the formats' own programs, and
+lays the core's reading beside FFmpeg's (`native/audio/judge_notes.py`). What was asked for is the measure; FFmpeg is a
+second reader and joins names or leaves notes out. The sort names, the first date and the compilation have our own tests
+only.
 
 ### A beat map per song
 

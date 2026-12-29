@@ -613,6 +613,33 @@ TEST(mp3_a_wrong_checksum_says_nothing_of_the_first_and_the_last_frame_nor_among
     CHECK_SAME(kMeasuredBy > 2, true);
 }
 
+TEST(mp3_a_damaged_frame_just_before_the_end_is_silent_to_the_end)
+{
+    const struct {
+        uint32_t rate;
+        bool notes;
+    } rows[] = { { 44100, true }, { 44100, false }, { 22050, true }, { 22050, false } }; // 1152 and 576 samples a frame
+    for (const auto &row : rows) {
+        const Case at(std::to_string(row.rate) + (row.notes ? " with notes" : " without"));
+        const Bytes file = encode(makeLoud(row.rate, 2, 16, 59628), { .kbps = 128, .notes = row.notes, .checksums = true, .mode = STEREO }), all = whole(file);
+        const std::vector<Mark> marks = marksOf(file, row.notes);
+        const Mark &mark = marks[marks.size() - 3]; // the last mark is the file's end
+        Bytes broken = file;
+        broken[mark.at + 5] ^= 0x55;
+        Reason reason;
+        const auto track = openTrack(broken, reason);
+        CHECK(track != nullptr);
+        const Bytes got = readOn(*track);
+        CHECK(!track->ending().failed());
+        CHECK_SAME(got.size(), all.size());
+        const int64_t frames = int64_t(all.size() / track->format().frameBytes());
+        CHECK_SAME(track->gaps().size(), size_t(1));
+        CHECK(track->gaps()[0].frame == mark.frame && track->gaps()[0].frame + track->gaps()[0].frames <= frames);
+        checkBridged(*track, got, all);
+        proveGapsAgain(broken, got, all, track->gaps());
+    }
+}
+
 TEST(mp3_where_nobody_knows_how_much_is_missing_the_song_closes_up_and_says_so)
 {
     const Bytes file = encode(makeSound(44100, 2, 16, 59628), { .variable = true, .notes = false }), all = whole(file);

@@ -23,12 +23,10 @@ mended two faults of the core (E1). What is open has its own box.
 
 **What is left, as boxes** (lead, 24 Dec):
 
-- [ ] **The thread checker over C1's last part, C3, B1 and the correction for a song that is far too loud throughout.**
-  It has seen the first 30 tests only (AAC, ALAC, MP4 and the beginning of Monkey's Audio), and nothing was wrong there
-  but a flag inside the Monkey's Audio SDK, which only the tests link. Then one slow test met the tests' limit of 60 s.
-  With `--effort 200` the limit is 900 s, but the tests that take memory away skip themselves above 100, so they run
-  apart; a first try at that crashed at once and said nothing, cause not read. It is a build of one's own on Linux
-  (`CXXFLAGS=-fsanitize=thread`), some half an hour.
+- [ ] **The thread checker over MP3, Ogg, Opus, Vorbis, WavPack, Monkey's Audio and the pass that measures a song.**
+      Over the rest of the core, with the engine, the ring, the joins and the thread that asks the system for a file, it
+      finds no race (29 Dec). The faults it named lay in the tests' pretended device, and are mended. The local program
+      it runs on has no library for those six formats, and leaves out the measuring: 126 tests have not been under it.
 - [~] **A Monkey's Audio file of 32 bit numbers without the head of its WAV file** (built 29 Dec: `Measure` asks) is
   believed when one wrong bit calls them floats, and is noise at the level of loud music. Only the sum over the whole
   file, which its head holds, could tell. The pass that measures a song reads all of it anyway and could ask. Very rare

@@ -295,7 +295,7 @@ void LoudnessNotes::note(std::string_view name, std::string_view text)
 {
     if (kind_ == TagKind::Id3 && name == "RVA2")
         return readVolume(text, said);
-    if (kind_ == TagKind::Id3) // of several texts the first one counts, with its own unit
+    if (kind_ == TagKind::Id3 || kind_ == TagKind::Items) // of several texts the first one counts, with its own unit
         text = text.substr(0, text.find('\0'));
     double number = 0.0;
     std::string_view unit;

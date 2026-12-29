@@ -241,6 +241,8 @@ void Track::advance()
             }
             bound();
             const bool all = position_ + int64_t(ready_) >= contents_.frames;
+            if (!all && silentToTheEnd(wanted, contents_.delay + contents_.frames))
+                return;
             if (all && trouble_.failed())
                 contents_.missing = trouble_; // or the next time it would end as if nothing had been wrong
             return finish(trouble_.failed() ? trouble_ : !all ? cutShort() : contents_.missing.failed() ? contents_.missing : codec_->missing());
@@ -277,6 +279,8 @@ void Track::advance()
             continue;
         if (after > wanted) {
             const int64_t lost = std::max<int64_t>(first - wanted, 0);
+            if (silentToTheEnd(wanted, end))
+                return;
             if (lost > mostLost() || after <= first)
                 return finish(trouble_.failed() ? trouble_ : damaged("A piece of the sound is missing here."));
             blockAt_ = uint32_t(std::max(wanted, first) - packet_.frame);
@@ -367,6 +371,22 @@ void Track::finish(Reason reason)
         fadeOut();
     closed_ = over_ = true;
     ending_ = std::move(reason);
+}
+
+// A frame that says itself that it is damaged takes the beginning of the next ones with it. If the song ends before there is right
+// sound again, it is silent as far as that, and not broken off.
+bool Track::silentToTheEnd(int64_t wanted, int64_t end)
+{
+    if (rightFrom_ < end || end - wanted > mostLost())
+        return false;
+    remember({ wanted - contents_.delay, end - wanted, !guessed_ });
+    fadeOut();
+    silence_ = end - wanted;
+    blockAt_ = blockEnd_ = 0;
+    closed_ = true;
+    guessed_ = false;
+    trouble_ = {};
+    return true;
 }
 
 // A jump may find the same gap again, or only its rest.

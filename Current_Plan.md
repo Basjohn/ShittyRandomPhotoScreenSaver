@@ -71,8 +71,7 @@ rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Until
    the audio core's last parts and the slowest tests. **Next, once what runs has landed (operator, 29 Dec): what is left
    of the audio core, side defects, and lingering dead code, the last with care; the order is the lead's.** Landed on 29
    Dec: the audio core's probe and its own defects, panning, a theme change three times as short, the fullscreen
-   overlays, Page Curl's start. In small boxes, next: a damaged MP3 frame alone falls silent; the tags beside FFmpeg's
-   reading; the thread checker over the newer half of the audio core; the Visualizer's owner, "The place", with the Alt
+   overlays, Page Curl's start. In small boxes, next: the Visualizer's owner, "The place", with the Alt
    controls.
 3. What a user meets: side defects first, then the top of QoL, and every `[~]` judged.
 4. **The stable point:** the hidden runs of [Validation](Docs/Tasks/Validation.md) from source, the list of shaders,

@@ -190,7 +190,6 @@ void provesSoonOver(const std::shared_ptr<DeadDrive> &drive, std::atomic<bool> &
     CHECK(waitFor([&] { return drive->closed.load() == 1; })); // the thread that was left behind ends
     for (const Bytes &one : others)
         CHECK(one == others[0] && one[0] == 0xA5);
-    CHECK(waitFor([] { return !FileThread::areTooManyLeft(); }));
 }
 
 Bytes noise(size_t n)

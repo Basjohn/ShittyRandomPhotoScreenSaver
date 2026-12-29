@@ -62,7 +62,11 @@ PyObject *run(PyObject *self, PyObject *)
         Py_RETURN_NONE;
     const Probed &is = *found;
     const SongTexts &say = is.texts;
-    return Py_BuildValue("{s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:s,s:N,s:s,s:s,s:s}", "title", textOf(say.title),
+    return Py_BuildValue("{s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:s,s:N,s:s,s:s,s:s}", "title", textOf(say.title),
+                         "artist", textOf(say.artist), "album_artist", textOf(say.albumArtist), "original_date", textOf(say.originalDate),
+                         "title_sort", textOf(say.titleSort), "artist_sort", textOf(say.artistSort), "album_sort", textOf(say.albumSort),
+                         "album_artist_sort", textOf(say.albumArtistSort), "composer_sort", textOf(say.composerSort),
+                         "compilation", PyBool_FromLong(say.isCompilation),
                          "artists", listOf(say.artists, textOf), "album_artists", listOf(say.albumArtists, textOf), "album", textOf(say.album),
                          "track", numberOf(say.track, say.track >= 0), "tracks", numberOf(say.tracks, say.tracks >= 0),
                          "disc", numberOf(say.disc, say.disc >= 0), "discs", numberOf(say.discs, say.discs >= 0),
@@ -97,8 +101,12 @@ PyMethodDef methods[] = {
     { "run", run, METH_NOARGS,
       "run() -> dict or None: opens the file as the player would, on this thread and without Python's lock, and plays nothing\n"
       "of it. None: it was stopped. A text that nobody has written is '', a list [], a number None.\n"
-      "- title, album, comment; artists, album_artists, genres, composers: lists, as far as the file keeps them apart. A name\n"
-      "  with a stroke or a comma in it is never taken apart here;\n"
+      "- title, album, comment;\n"
+      "- artist, album_artist: as they are credited, in one text;\n"
+      "- artists, album_artists, genres, composers: lists of the single names: from ARTISTS where a tagger wrote it, else parted\n"
+      "  at ';'. A name with a stroke or a comma in it stays whole, unless the credit shows that it is several;\n"
+      "- title_sort, artist_sort, album_sort, album_artist_sort, composer_sort: as they stand in a list ('Beatles, The');\n"
+      "- original_date: when it came out first; compilation: True or False;\n"
       "- track, tracks, disc, discs: which one it is, of how many;\n"
       "- date: as it is written, a year, a day or more; year: the year in it;\n"
       "- cover: None, or a dict of the best picture there is: kind ('jpeg', 'png', 'gif', 'webp', 'bmp'), width and height (None:\n"

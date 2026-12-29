@@ -221,7 +221,8 @@ TEST(what_a_tag_says_several_times_stays_apart_and_its_numbers_become_words)
     SongTexts say = texts(4, { text("TPE1", "One" + zero + "Two" + zero + zero + "One"), text("TPE2", "AC/DC; Others"), text("TCON", "17" + zero + "Mine" + zero + "(4)"),
                                text("TRCK", "7"), text("TPOS", "2/0"), text("TDRC", "1999-03"), text("TDRL", "2020"), text("TYER", "1901") });
     CHECK_SAME(shown(say.artists), "[One][Two]");
-    CHECK_SAME(shown(say.albumArtists), "[AC/DC; Others]");
+    CHECK_SAME(shown(say.albumArtists), "[AC/DC][Others]");
+    CHECK_SAME(say.artist + "|" + say.albumArtist, "One, Two|AC/DC; Others");
     CHECK_SAME(shown(say.genres), "[Rock][Mine][Disco]");
     CHECK(say.track == 7 && say.tracks == -1 && say.disc == 2 && say.discs == -1 && say.year == 1999);
     CHECK_SAME(say.date, "1999-03");
@@ -267,6 +268,56 @@ TEST(a_note_called_name_is_a_title_in_an_aiff_only)
     const SongTexts say = probed(file).texts;
     CHECK_SAME(say.title + "," + say.comment, "abc,n0");
     checkBytes(unpacked(file), unpacked(plain), 1, "the sound");
+}
+
+TEST(the_single_names_stand_beside_how_somebody_is_credited)
+{
+    const auto texts = [](int version, const std::vector<Id3Frame> &frames) { return probed(wavWith(id3Tag(version, frames))).texts; };
+    const struct {
+        const char *credit, *list, *names;
+    } rows[] = {
+        { "One feat. Two", "One; Two", "[One][Two]" },
+        { "One feat. Two", "One/Two", "[One][Two]" },          // the credit shows that they are two
+        { "AC/DC feat. Two", "AC/DC/Two", "[AC/DC][Two]" },    // and that this one is one
+        { "AC/DC", "AC/DC", "[AC/DC]" },
+        { "One & Two", "One/Three", "[One/Three]" },           // it does not know them all: nobody guesses
+        { "Tyler, the Creator", "", "[Tyler, the Creator]" },
+        { "One;Two; One", "", "[One][Two]" },
+        { "", "One; Two", "[One][Two]" },
+    };
+    for (const auto &row : rows) {
+        const Case at(std::string(row.credit) + " | " + row.list);
+        std::vector<Id3Frame> frames;
+        if (*row.credit)
+            frames.push_back(text("TPE1", row.credit));
+        if (*row.list)
+            frames.push_back(textFrame(std::string("Artists=") + row.list));
+        const SongTexts say = texts(3, frames);
+        CHECK_SAME(shown(say.artists), row.names);
+        CHECK_SAME(say.artist, *row.credit ? row.credit : "One, Two");
+    }
+    const SongTexts mp4 = probed(kindOf("AAC").make(little(), { "\xA9" "ART=One feat. Two", "ARTISTS=One|Two" })).texts;
+    CHECK_SAME(mp4.artist + shown(mp4.artists), "One feat. Two[One][Two]");
+    // A list in one tag says nothing of who is credited in another.
+    const Bytes two = joined({ id3Tag(4, { text("TPE1", "Me") }), kindOf("MP3").make(little(), {}), apeTag({ "Artists=You" }) });
+    CHECK_SAME(shown(probed(two).texts.artists), "[Me]");
+}
+
+TEST(what_a_song_is_sorted_by_and_when_it_came_out_first_is_told)
+{
+    const auto told = [](const SongTexts &say) {
+        return say.titleSort + "|" + say.artistSort + "|" + say.albumSort + "|" + say.albumArtistSort + "|" + say.composerSort + "|" + say.originalDate + "|"
+            + (say.isCompilation ? "yes" : "no");
+    };
+    const auto texts = [](int version, const std::vector<Id3Frame> &frames) { return probed(wavWith(id3Tag(version, frames))).texts; };
+    CHECK_SAME(told(texts(4, { text("TSOT", "Song, A"), text("TSOP", "Beatles, The"), text("TSOA", "Album, An"), text("TSO2", "Others, The"), text("TSOC", "Bach, J. S."),
+                               text("TDOR", "1968-11-22"), text("TCMP", "1") })),
+               "Song, A|Beatles, The|Album, An|Others, The|Bach, J. S.|1968-11-22|yes");
+    CHECK_SAME(told(texts(3, { text("TORY", "1968"), textFrame("ORIGINALYEAR=1970"), text("TCMP", "0") })), "|||||1968|no");
+    CHECK_SAME(told(probed(kindOf("FLAC").make(little(), { "TITLESORT=a", "ARTISTSORT=b", "ALBUMSORT=c", "ALBUMARTISTSORT=d", "COMPOSERSORT=e", "ORIGINALDATE=1999-01",
+                                                           "ORIGINALYEAR=1999", "COMPILATION=1" })).texts), "a|b|c|d|e|1999-01|yes");
+    CHECK_SAME(told(probed(kindOf("AAC").make(little(), { "sonm=a", "soar=b", "soal=c", "soaa=d", "soco=e", "cpil=1" })).texts), "a|b|c|d|e||yes");
+    CHECK_SAME(told(probed(kindOf("AAC").make(little(), { "cpil=0" })).texts), "||||||no");
 }
 
 TEST(an_ape_tag_comes_first_where_the_format_has_no_other)

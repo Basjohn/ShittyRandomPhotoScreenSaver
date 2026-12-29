@@ -161,9 +161,9 @@ int tell(const std::string &from, const std::string &cover)
         return 2;
     const double seconds = is->frames >= 0 && is->format.rate ? double(is->frames) / is->format.rate : -1.0;
     std::printf("{\"title\": %s, \"artists\": %s, \"album\": %s, \"album_artists\": %s, \"genres\": %s, \"composers\": %s, \"comment\": %s, "
-                "\"date\": %s, \"track\": %d, \"tracks\": %d, \"disc\": %d, \"discs\": %d, \"cover\": %s, \"seconds\": %.6f, \"fault\": \"%s\", \"reason\": %s}\n",
+                "\"date\": %s, \"year\": %d, \"track\": %d, \"tracks\": %d, \"disc\": %d, \"discs\": %d, \"cover\": %s, \"seconds\": %.6f, \"fault\": \"%s\", \"reason\": %s}\n",
                 inQuotes(say.title).c_str(), list(say.artists).c_str(), inQuotes(say.album).c_str(), list(say.albumArtists).c_str(),
-                list(say.genres).c_str(), list(say.composers).c_str(), inQuotes(say.comment).c_str(), inQuotes(say.date).c_str(), say.track, say.tracks,
+                list(say.genres).c_str(), list(say.composers).c_str(), inQuotes(say.comment).c_str(), inQuotes(say.date).c_str(), say.year, say.track, say.tracks,
                 say.disc, say.discs, is->cover ? "true" : "false", seconds, faultName(is->trouble.fault), inQuotes(is->trouble.text).c_str());
     return 0;
 }
