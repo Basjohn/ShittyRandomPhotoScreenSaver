@@ -12,7 +12,7 @@ than the majority of ancient decrepit screensavers around today. Born from my sh
 screensaver from 2005 to do less than what this does. (Support for Linux is fully built for the Dashboard version and
 released simultaneously/)
 
-<img width="80%" alt="You're Hovering Aren't You?" src="https://github.com/user-attachments/assets/cb4709b9-585a-4d74-82da-022a343b99a6" />
+<img width="80%" alt="2026-12-20_16-40-56_511305_display1_screen_e97da20c_Queue_Crossfade_SRPSS_Bordered" src="https://github.com/user-attachments/assets/1ea4db17-870e-4683-8568-e90718c09966" />
 
 
 
@@ -86,8 +86,10 @@ Transition and Visualizer availability is COMPLETELY configurable so you can dis
   adjustments.
 
 
-<img width="40%" alt="visualizer_extruded_bubble_preset_9_deep_red_ocean_2_SRPSS_Bordered" src="https://github.com/user-attachments/assets/af1781f3-3be8-408a-bd17-6a21e250ea7f" />
-<img width="45%" alt="20261108_waveform_p1_nightsolong_bordered_90pct" src="https://github.com/user-attachments/assets/24619baa-7fb2-46ba-856b-11a59b81904c" />
+<img width="30%" alt="visualizer_waveform_ribbon_preset_1_night_drive_2" src="https://github.com/user-attachments/assets/11203ad8-a75b-4e64-a7a7-6c458ad40953" />
+<img width="30%" alt="visualizer_concrete_rain_preset_1_amber_night_2" src="https://github.com/user-attachments/assets/a51aa0ee-32ae-462b-8deb-fbf54cbdd48f" />
+<img width="30%" alt="visualizer_concrete_rain_preset_2_back_alley_2" src="https://github.com/user-attachments/assets/c5d707d6-c374-42ee-91d0-91730fb128c0" />
+<img width="30%" alt="visualizer_extruded_bubble_preset_2_kelp_cathedral_soft_focus" src="https://github.com/user-attachments/assets/8bfbe424-16ad-481a-8bbf-ea207e51da65" />
 
 
 
