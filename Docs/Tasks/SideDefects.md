@@ -41,6 +41,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Other Visualizers
 
+- [ ] **Concrete Rain, the alley: the wall right beside the lit window stays dark, and the light begins a hand further
+      out** (operator, 29 Dec, "small but important": Back Alley seen from the left, Turn -0.98, Window Brightness 193
+      %). Picture and the operator's own values:
+      `.artifacts/evidence/visualizers/concrete_rain/20261229_window_wall_light/`. Suspected: `windowGlow` and `recess`
+      (`rendering/gl_programs/concrete_window.py`) measure the way to the window where a look meets the glass, which
+      hangs 0.15 behind the wall's face, so from a slant the strip of wall before the glass counts as inside the window.
+      Cure to weigh: measure it where the look ends. The approved light of the straight view stays.
 - [~] **Back Alley's cables stood in steps while the view moved: mended 27 Dec, to be seen by the operator, who had
       called the stills jagged.** Each cable is now drawn where it hangs, by its own numbers ([a moving
       view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
