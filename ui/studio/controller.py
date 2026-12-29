@@ -2449,19 +2449,10 @@ class StudioController(EditorController):
     def pan_by(self, dx: float, dy: float) -> None:
         if self._pan_hold is None or self.session is None:
             return
-        from core.settings.framed_camera import admit_camera_parameters, spec_for_mode
         from widgets.spotify_visualizer.scene_pan import carried
         now = time.perf_counter()
         self._advance_navigation(now)
-        values = self.evaluation_values()
-        moved = carried(self._pan_hold, values, dx, dy)
-        spec = spec_for_mode(self.adapter.mode_id)
-        if spec.grounded_orbit is None:
-            key, stood = spec.key("camera_position"), {**values, **moved}
-            eye = admit_camera_parameters(spec, stood)
-            if tuple(eye) != tuple(values[key]):
-                moved[key] = list(eye)
-        for key, value in moved.items():
+        for key, value in carried(self._pan_hold, self.evaluation_values(), dx, dy).items():
             self.set_pose(key, value)
         if self._navigation_flight is not None:             # a key is held too: it flies on from there
             from ui.studio.camera_keyboard import make_flight

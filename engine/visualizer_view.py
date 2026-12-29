@@ -45,12 +45,13 @@ def _rules():
 
 
 class _Press(NamedTuple):
-    """What a gesture began on: the Visualizer, its mode, what the pointer has hold of and where it has carried it to.
-    ``hold`` is None for a scaling alone."""
+    """What a gesture began on: the Visualizer, its mode, what the pointer has hold of, how far it has carried it and
+    where it went down (of the desktop). ``hold`` is None for a scaling alone."""
     owner: Any
     mode_id: str
     hold: Hold | None = None
     at: QPoint = QPoint()
+    down: QPoint = QPoint()
 
 
 class VisualizerView:
@@ -287,16 +288,19 @@ class VisualizerView:
         framed = self._framed()
         if framed is None:
             return
+        owner, mode_id = framed[0], framed[1].mode_id
+        self._press = _Press(owner, mode_id, self._hold_at(owner, mode_id, pointer), down=QPoint(pointer))
+
+    @staticmethod
+    def _hold_at(owner: Any, mode_id: str, pointer: QPoint) -> Hold | None:
         from widgets.spotify_visualizer.scene_pan import take_hold
 
-        owner, mode_id = framed[0], framed[1].mode_id
         item = owner.host.visualizer_item
-        hold = None
-        if item.presentation is not None:
-            place = item.mapFromGlobal(QPointF(pointer))
-            hold = take_hold(mode_id, _rules().live_scene_values(owner.controller.presentation_state, mode_id, authored_now()),
-                             item.presentation, (place.x(), place.y()))
-        self._press = _Press(owner, mode_id, hold)
+        if item.presentation is None:
+            return None
+        place = item.mapFromGlobal(QPointF(pointer))
+        return take_hold(mode_id, _rules().live_scene_values(owner.controller.presentation_state, mode_id, authored_now()),
+                         item.presentation, (place.x(), place.y()))
 
     def pan(self, offset: QPoint) -> None:
         """The pointer stands ``offset`` from the press: what it has hold of goes with it (``scene_pan``)."""
@@ -341,6 +345,9 @@ class VisualizerView:
                 self._moved(owner, descriptor.mode_id, _rules().transform_visualizer_scene(
                     owner.controller.presentation_state, descriptor.mode_id,
                     {key: now * descriptor.scene_scale_step ** notches}))
+                press = self._press
+                if press.hold is not None:          # a drag goes on: what lies under the pointer now is what it holds
+                    self._press = press._replace(hold=self._hold_at(owner, press.mode_id, press.down + press.at))
         elif self._press is None:
             manager = self._manager_ref()
             if manager.layout_edit.begin_gesture():

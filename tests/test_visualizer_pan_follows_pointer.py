@@ -272,3 +272,95 @@ def test_water_too_far_away_to_be_seen_is_not_what_one_takes_hold_of():
         return sight({**values, "extruded_bubble_shelf_enabled": False}, axes, eye, 0.0, upward)
     steep, level = ahead(0.8), ahead(0.01)
     assert steep is not None and 0.0 < steep <= SEEN_THROUGH and level is None
+
+
+def test_after_the_ground_stopped_the_eye_the_way_back_ends_where_it_began():
+    values = view_of(LAKE)
+    host = host_of(LAKE, values)
+    spec = fc.spec_for_mode(LAKE)
+    hold = take_hold(LAKE, view_orbit.live_scene_values(host, LAKE, 0.0), presentation(LAKE, (900.0, 600.0), (300.0, 200.0), {}),
+                     (450.0, 400.0))
+
+    def eye():
+        return fc.resolve_camera_frame(spec, view_orbit.live_scene_values(host, LAKE, 0.0))[1]
+    before, gone = eye(), 0
+    while gone < 200:
+        stood = eye()
+        view_orbit.pan_visualizer_scene(host, hold, 0.0, -10.0)
+        if math.dist(eye(), stood) < 1e-9:
+            break
+        gone += 1
+    assert 0 < gone < 200, "the ground is reached"
+    for _ in range(20):
+        view_orbit.pan_visualizer_scene(host, hold, 0.0, -10.0)
+    for _ in range(gone):
+        view_orbit.pan_visualizer_scene(host, hold, 0.0, 10.0)
+    assert eye() == pytest.approx(before, abs=1e-5)
+    assert view_orbit.live_scene_values(host, LAKE, 0.0)["shockwave_grid_camera_position"] == pytest.approx(
+        values["shockwave_grid_camera_position"], abs=1e-6)
+
+
+def test_the_wheel_in_a_drag_takes_hold_anew(card):  # noqa: F811
+    level(card)
+    view = card.manager.visualizer_view
+    at = point(card)
+    view.start_move(card.window.mapToGlobal(at.toPoint()))
+    view.move(QPoint(12, 6), QPoint())
+    view.scale(360)
+    left, top, *_size = card.scene.visualizer_item.presentation.outer_rect
+    here = (at.x() - left + 12, at.y() - top + 6)
+    thing = met_land(live(card), lake(card), *here)
+    view.move(QPoint(32, 1), QPoint())
+    assert lake(card).place(thing) == pytest.approx((here[0] + 20, here[1] - 5), abs=1.6)
+    view.finish()
+
+
+def test_a_mode_that_came_under_a_held_button_is_not_panned(card):  # noqa: F811
+    level(card)
+    view = card.manager.visualizer_view
+    view.start_pan(card.window.mapToGlobal(point(card).toPoint()))
+    view._press = view._press._replace(mode_id=SEA)
+    before = live(card)
+    view.pan(QPoint(40, 10))
+    assert live(card) == before
+
+
+def test_the_far_road_counts_no_farther_than_twice_what_one_turns_about():
+    values = view_of(STREET)
+    spec = fc.spec_for_mode(STREET)
+    shown = presentation(STREET, (900.0, 600.0), (300.0, 200.0), {})
+    far = [take_hold(STREET, values, shown, (450.0, y)).distance for y in range(150, 590, 10)]
+    axes, eye, _offset = fc.resolve_camera_frame(spec, values)
+    middle = abs(sum((e - p) * b for e, p, b in zip(eye, spec.pivot, axes[6:9])))
+    assert max(far) == pytest.approx(2.0 * max(middle, spec.orbit_distance)) and min(far) < 0.9 * max(far)
+
+
+def test_a_pan_takes_the_view_that_turns_by_itself_as_it_stands(monkeypatch):
+    from core import authored_clock
+    clock = [50.0]
+    monkeypatch.setattr(authored_clock, "authored_clock_source", lambda: clock[0])
+    values = view_of(SEA, tilt=0.0, turn=0.0)
+    host = host_of(SEA, values)
+    descriptor = get_visualizer_mode_descriptor(SEA)
+    view_orbit._start_auto_rotate(host, descriptor, SEA, 10.0, clock[0])
+    clock[0] = 53.0
+    turned = view_orbit.live_scene_values(host, SEA, clock[0])["extruded_bubble_turn"]
+    assert turned != 0.0
+    hold = take_hold(SEA, view_orbit.live_scene_values(host, SEA, clock[0]), presentation(SEA, (900.0, 600.0), (300.0, 200.0), {}),
+                     (450.0, 300.0))
+    view_orbit.pan_visualizer_scene(host, hold, 20.0, 0.0)
+    clock[0] = 60.0
+    assert view_orbit.live_scene_values(host, SEA, clock[0])["extruded_bubble_turn"] == pytest.approx(turned)
+
+
+@pytest.mark.parametrize("mode", (SEA, LAKE))
+def test_in_the_studio_an_end_answers_at_once_too(mode):
+    values = view_of(mode)
+    spec = fc.spec_for_mode(mode)
+    begin, carry = studio(mode, values, (900.0, 600.0))
+    begin(450.0, 400.0)
+    for _ in range(60):
+        carry(0.0, -60.0)
+    end = fc.resolve_camera_frame(spec, values)[1]
+    carry(0.0, 6.0)
+    assert fc.resolve_camera_frame(spec, values)[1][1] > end[1] + 1e-3

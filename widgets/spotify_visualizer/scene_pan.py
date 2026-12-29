@@ -88,8 +88,7 @@ def _within(value: float, now: float, low: float, high: float) -> float:
 
 
 def carried(hold: Hold, values: Mapping[str, Any], dx: float, dy: float) -> dict[str, Any]:
-    """The settings a step of ``(dx, dy)`` pixels changes from the view ``values``. The eye's own bounds are the
-    camera's admission, as for every other way it moves."""
+    """The settings a step of ``(dx, dy)`` pixels changes from the view ``values``, the eye inside its own bounds."""
     from widgets.spotify_visualizer.config_applier import presentation_setting_range
     from widgets.spotify_visualizer.view_orbit import bounded_scene_pan
 
@@ -101,8 +100,8 @@ def carried(hold: Hold, values: Mapping[str, Any], dx: float, dy: float) -> dict
         right, up = scene_pan_delta(dx, dy, hold.per_pixel, hold.distance)
         if spec.open_world:
             axes, key = fc.camera_axes(spec, values[spec.key("turn")], values[spec.key("tilt")]), spec.key("camera_position")
-            return {key: [float(at) + (right * axes[i] + up * axes[3 + i]) / spec.offset_scale[i]
-                          for i, at in enumerate(values[key])]}
+            to = [float(at) + (right * axes[i] + up * axes[3 + i]) / spec.offset_scale[i] for i, at in enumerate(values[key])]
+            return {key: list(fc.admit_camera_parameters(spec, {**values, key: to}))}
         # Pan is counted in heights of the authored lens at the point one turns about (``framed_camera.camera_baseline``).
         whole = (2.0 * fc.tan_half_fov(values[spec.key("camera_fov")], spec.fov_range) * spec.orbit_distance
                  / max(float(values[spec.key("scene_scale")]), 1e-3))
@@ -113,6 +112,16 @@ def carried(hold: Hold, values: Mapping[str, Any], dx: float, dy: float) -> dict
     for i, key in enumerate(keys):
         (low, high), now = presentation_setting_range(key), float(values[key])
         out[key] = _within(now + step[i], now, max(low, ends[0][i]), min(high, ends[1][i]))
+    if spec.grounded_orbit is not None:
+        return out
+    key = spec.key("camera_position")
+    eye = fc.admit_camera_parameters(spec, {**values, **out})
+    if max(abs(a - b) for a, b in zip(eye, values[key])) > 1e-6:
+        # The ground or the eye's box stopped it: up and down count no further, or the view would come back higher.
+        out[keys[1]] = float(values[keys[1]])
+        eye = fc.admit_camera_parameters(spec, {**values, **out})
+        if max(abs(a - b) for a, b in zip(eye, values[key])) > 1e-6:        # sideways it goes on over the ground
+            out[key] = list(eye)
     return out
 
 
