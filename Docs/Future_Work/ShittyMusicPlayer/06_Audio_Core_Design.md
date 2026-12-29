@@ -338,14 +338,14 @@ Every format skips the damaged place, counts it and plays on (the lead's rule, 2
 loudness too, and not the sound itself. A frame whose checksum is wrong is damaged, however small the fault. It is
 silent, and so is what it reaches into behind it, by its window and by the filter after that: 1056 samples. Its packed
 bytes are kept all the same, for the frames behind it may lean on them. So one wrong bit costs 50 ms at 44.1 kHz, and
-every sample beside them is the undamaged song's. Only a wrong bit in what says how long the frame is makes a lost one
-of it (the table above). But some encoders wrote wrong ones throughout, and some programs change the loudness and leave
-the old ones in place. So a wrong checksum counts only among right ones: of the eight frames before it and the eight
-behind, at least four are right, on both sides of it, and three for each that is wrong. Else the frame plays as before.
-So do the first and the last frame, which a program that cut the song may have written itself; one that is really
-damaged there sounds as it would in a file without checksums. That is asked of the file alone, so a jump gives the same,
-and nothing more is read of a file whose checksums are right. An encoder that wrote a wrong one only now and then would
-lose those frames; none is known.
+beside that and its two fades every sample is the undamaged song's. Only a wrong bit in what says how long the frame is
+makes a lost one of it (the table above). But some encoders wrote wrong ones throughout, and some programs change the
+loudness and leave the old ones in place. So a wrong checksum counts only among right ones: of the eight frames before
+it and the eight behind, at least four are right, on both sides of it, and three for each that is wrong. Else the frame
+plays as before. So do the first and the last frame, which a program that cut the song may have written itself; one that
+is really damaged there sounds as it would in a file without checksums. That is asked of the file alone, so a jump gives
+the same, and nothing more is read of a file whose checksums are right. An encoder that wrote a wrong one only now and
+then would lose those frames; none is known.
 
 **What nobody can notice:** a bit that only makes a number wrong, in WAV, AIFF, MP3 without checksums, ALAC and AAC.
 They have no checksum for the sound itself. AAC notices what its bits betray: a packet whose sound does not end where
@@ -401,9 +401,6 @@ A read may hang inside the system itself, for half a minute and more on a networ
 thread that asks the system for it (`io/file_thread.h`): to open it, to read, to close it. Whoever has stopped gives it
 a tenth of a second. Windows is told meanwhile to end what hangs (`CancelSynchronousIo`). Linux ends such a read only
 together with the program, so there the thread is left behind; it keeps the file, and ends when the system comes back.
-A drive that stays away may keep it for good, so there is a limit for the whole program (`FileThread::kMostLeft`): once
-eight are left behind, every further file is told at once as one that cannot be read now, until one of them has ended.
-That holds for a file on a good drive too, for nobody can tell before it is asked.
 The reason is then "stopped", never "damaged", and nobody hears it. It costs a thread's beginning for each file, 0.14 ms
 here, and under a microsecond for each piece of 256 KB. A jump still waits for a read that hangs, and the state does not
 say `waiting` before the system has given up.
