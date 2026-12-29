@@ -248,6 +248,7 @@ add_executable(srpss_audio_tests
     tests/mp3_test.cpp
     tests/night_test.cpp
     tests/null_sink/guard_test.cpp
+    tests/opening_test.cpp
     tests/opus_test.cpp
     tests/pcm_test.cpp
     tests/pretended.cpp
