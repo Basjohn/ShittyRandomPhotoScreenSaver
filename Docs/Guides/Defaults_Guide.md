@@ -194,7 +194,7 @@ Modern defaults/exports do not emit retired schema as current authority:
 - old global preset/custom-preset-backup keys are migration input only where compatibility still reads;
 - legacy `transitions.type="Random"` is migration input only; `random_always` is live;
 - `shadowtuning.json` is retired;
-- deprecated Imgur product/default surface was removed in F0 and must not be recreated;
+- there is no Imgur product or default surface, and it is not recreated;
 - retired visualizer growth/card-height fields are not Quick presentation geometry and are removed/ignored
   at explicit settings-epoch/caller-cleanup boundary rather than copied forward.
 
@@ -276,11 +276,11 @@ Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer pr
 editor choose the mode's Default Preset; saving stores its name, so it stays that preset wherever it is moved. Choosing
 the first one takes the name away again.
 
-Visualizer default changes require registry/field-spec, curated preset and import/export review plus
-runtime-shaped validation when visible behavior changes. Curated preset JSON is a separate authored overlay
-authority and must not be regenerated as a side effect of changing product defaults. User Custom snapshots
-are persisted user state, not product defaults. Identical resolved config is no-op. Viewport aspect
-1.5; 420×280 is internal reference only.
+Visualizer default changes require registry/field-spec, curated preset and import/export review plus runtime-shaped
+validation when visible behavior changes. Curated preset JSON is a separate authored overlay authority and must not be
+regenerated as a side effect of changing product defaults. User Custom snapshots are persisted user state, not product
+defaults. Identical resolved config is no-op. The baseline viewport aspect is 1.5; 420×280 is an internal reference
+only.
 
 Authored widget defaults remain baseline under CUSTOM; committed CUSTOM geometry overlays them. Layout slots
 start empty in checked-in defaults. Family deactivation preserves saved layout/detail. Preview Cancel restores
