@@ -6,7 +6,8 @@ The operator's concept brief for Waveform Ribbon, word for word. The mode has sh
 (sections 1 to 3), the hard gates (section 7) and the risks (section 10). Its OpenGL build notes, settings list and
 build order were out of date and are removed. How the mode works now:
 [Waveform Ribbon](../Reference/Waveform_Ribbon.md); open work: [Tasks/Waveform](../Tasks/Waveform.md). The brief's
-images are in `references/waveform_ribbon_concept_package.zip` (local, not in the repository).
+images are in `references/waveform_ribbon_concept_package.zip` (local, not in the repository). Gate B names the drawing
+path of the brief's day; which backend binds today is the [Guardrails'](../Guardrails.md#non-negotiable-boundaries).
 
 ## Index
 

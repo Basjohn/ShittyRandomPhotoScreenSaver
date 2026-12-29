@@ -107,6 +107,7 @@ different source"; or (B) a Qt Quick settings window of the player's own, opened
 
 **Decided: one Settings window with two sides (2 below), and panels inside the player** for what one changes while
 listening. Where this and a box elsewhere differ, this holds.
+
 **1. Two faces, two jobs.**
 
 | Face | For | How |
@@ -249,5 +250,7 @@ brings its own rows. The panels come with steps 7 and 8, the standalone player's
   `ui/settings_tabs.py` before and after opening Settings. The builders import their own tabs (24 Dec); check
   that no excluded tab or saver family was constructed or imported, a remembered unavailable key included.
 
-The [SMP Arrange section](Hosts.md) stays reachable in the standalone Settings. Check descriptor names against
+The [SMP Arrange
+section](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal) stays reachable in the
+standalone Settings. Check descriptor names against
 `ui/settings_tabs.py` at re-entry; no tab change drops Arrange access or imports an inactive family.

@@ -36,14 +36,13 @@ Admitted 23 Dec 2026, waits for its
 
 ### Distant consumer boundaries transferred from the current plan (6 Dec)
 
-This is the sole home for future-player follow-up. Current Settings foundations serve today's Dashboard/saver and
-justify reuse here. Before each step:
+This is the sole home for future-player follow-up. Before each step:
 
 - Re-inventory the accepted settings/session/provider and application-service boundaries; consume existing foundations
   rather than reimplementing them. Each step adds the transactions of what it builds (output device, decoder, queue and
   library, media session).
 - Revalidate the decoded-PCM/native-core seams in document 03. The endpoint volume/mute owner establishes no PCM
-  selector. No current audio source, decoder, library, player service or speculative interface is required.
+  selector.
 - The player's panels are card families of the one theme, and skins are deferred ([document
   05](05_Theme_Skin_Studio.md)). Existing Media/Now Playing and source/provider ownership remain reusable for current
   product reasons, without new future-only machinery.
@@ -136,7 +135,7 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
   from the catalog's available set, so no Settings row, no capability activation, no CUSTOM slot, no import); the
   `available()` of the player's Settings tabs (§14); the `smp` Media provider; the start of the music's process, and
   with it the SMTC publisher; the SMP desktop host entry point. With the gate off, every one of these is unreachable and
-  `test_smp_cross_product_dormancy.py` proves zero cost.
+  `test_smp_cross_product_dormancy.py` (planned; `tests/test_smp_gate.py` holds the imports now) proves zero cost.
 - [ ] **What it never gates:** existing Standard/Dashboard behaviour, defaults, presets or layouts. A profile that saved
   `widgets.music_workspace.*` while gated-on keeps the values when gated-off (inert, not deleted).
 
@@ -197,8 +196,9 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 - [ ] Operator mutable presets are immutable only as **ownership boundaries**, not as data snapshots: never pin current
       preset values as test oracle. Tests use synthetic owned fixtures and the stored references and replay performance
       oracles.
-- [ ] No podcasts or radio before their own step, [second last](02_ShittyMusicPlayer_Implementation_Plan.md). Optional
-      lyrics start local embedded/.lrc only. MusicBrainz/Cover Art Archive and optional matching are opt-in and
+- [ ] No podcasts or radio before their own step, [the last
+      one](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates). Optional lyrics
+      start local embedded/.lrc only. MusicBrainz/Cover Art Archive and optional matching are opt-in and
       rights-conscious; audio format support is measured and disclosed, not promised as universal.
 - [ ] Follow [verification and authorised build rules](Verification.md). Use CLI arguments and sidecars.
 
@@ -291,8 +291,7 @@ job of Windows' own, which ends everything the saver started when the PC is unlo
 - [ ] No SMP tab, no Library & Playlists family, no queue, and no module of the player in its import list. A test
   refuses them.
 - [ ] Its Media card shows and controls SMP through [our own small
-      connection](#2c-three-of-our-programs-open-at-once-lead-26-dec-2026), with the basic set and nothing more. Changed
-      26 Dec: on 23 Dec the lead had put it behind Windows' media session, as Spotify is.
+      connection](#2c-three-of-our-programs-open-at-once-lead-26-dec-2026), with the basic set and nothing more.
 - [ ] Its Visualizer hears SMP with the same worker the Dashboard uses. The worker reads the music process's shared
   memory when SMP is what plays, and listens to Windows' output otherwise. The same if it cannot read that memory,
   because one of the two apps is older: a reader refuses a version it does not know, and today the Visualizer would then

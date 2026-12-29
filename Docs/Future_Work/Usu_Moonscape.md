@@ -11,12 +11,10 @@ for runtime work; the foundations are side-built by other work first.
 
 - [Scope and status](#scope-and-status)
 - [1. Concept](#1-concept)
-- [2. Character and art direction (supersedes the 2026-10-02 "no fur"
-  direction)](#2-character-and-art-direction-supersedes-the-2026-10-02-no-fur-direction)
+- [2. Character and art direction](#2-character-and-art-direction)
 - [3. Behaviour](#3-behaviour)
   - [3.1 States and clips](#31-states-and-clips)
-  - [3.2 Music mapping (binding reactivity rules carried from the old
-    snapshot)](#32-music-mapping-binding-reactivity-rules-carried-from-the-old-snapshot)
+  - [3.2 Music mapping (binding reactivity rules)](#32-music-mapping-binding-reactivity-rules)
   - [3.3 Camera](#33-camera)
 - [4. Scene](#4-scene)
 - [5. Architecture required — what does not exist yet](#5-architecture-required--what-does-not-exist-yet)
@@ -32,13 +30,11 @@ for runtime work; the foundations are side-built by other work first.
 **Status:** deferred vertical. Not admitted for runtime implementation; `Future_Work.md` routes it and `Current_Plan.md`
 owns any promoted slice. The shared 3D foundations it needs are being **side-built by transitions and Visualizer modes
 first** (the [primitive map](../Tasks/Design/README.md); the character/world foundations S19–S27 are listed in
-`Future_Work.md` §3). This document is the single plan for the vertical: the 2026-10-02 snapshot
-(`Usu_Moonscape_Visualizer_Future_Plan_f104a29eec.md`) is superseded and removed; its still-valid intent is carried
-here. The remaining **Blender** work (rig, clips, export preparation, how to preview Usu) is ordered in
-[`Usu_Blender_Work.md`](Usu_Blender_Work.md); asset-authoring history lives in the Windows-local `assets/usu/README.md`
-(never in Godzips).
+`Future_Work.md` §3). This document is the single plan for the vertical. The remaining **Blender** work (rig, clips,
+export preparation, how to preview Usu) is ordered in [`Usu_Blender_Work.md`](Usu_Blender_Work.md); asset-authoring
+history lives in the Windows-local `assets/usu/README.md` (never in Godzips).
 
-Authored 2026-10-10 against HEAD `21880417`+. Re-orient from the then-current `Current_Plan.md`, `Spec.md`,
+Re-orient from the then-current `Current_Plan.md`, `Spec.md`,
 `Docs/Reference/Visualizer_Reference.md`, `Docs/Guides/Visualizer_Reactivity_Authoring.md`,
 `Docs/Guardrails/Visualizer_Presentation.md`, `Docs/Reference/Scene3D_Resources.md` and the 3D foundation lessons in
 `Docs/Reference/Transitions.md` before implementing any slice. Goals below may be **simplified** if a part proves
@@ -65,15 +61,15 @@ no private engine.
 
 ---
 
-## 2. Character and art direction (supersedes the 2026-10-02 "no fur" direction)
+## 2. Character and art direction
 
 **Authority:** `assets/usu/Usu.blend` (approved static model, 2026-10-08) and `00_Original_Usu_Turnaround.png` in
 `assets/usu/Usu_Rigging_Reference_Pack_REVISED.zip`. Preserve: oversized smooth head, long floppy ears, very large
 simple eyes, compact body, short legs, dark mitten paws, stitched seams, clean far-away silhouette. **No mouth, no nose,
 no anatomical eyelids or muzzle, no invented tail.**
 
-**Surface:** stitched **plush felt** — warm ivory, matte, soft sheen, faint fibres, faint dirt patches (reworked
-2026-10-10; the earlier streaky "wood grain" albedo is retired). Running and chain stitches are part of the look and
+**Surface:** stitched **plush felt** — warm ivory, matte, soft sheen, faint fibres, faint dirt patches, and no streaky
+"wood grain" albedo. Running and chain stitches are part of the look and
 must follow the skinned surface.
 
 **Fur tips (new, optional):** a short soft fuzz at grazing angles, read as felt fibres catching light, never long fur,
@@ -116,7 +112,7 @@ Locomotion clips are **in place**; the engine owns travel (moon rotation). Non-l
 slide, fall, roll) declare a **root-motion contract**: either the engine reads the clip's root delta and converts it
 into travel, or the clip is authored in place with travel slowed by the engine — one owner, never both.
 
-### 3.2 Music mapping (binding reactivity rules carried from the old snapshot)
+### 3.2 Music mapping (binding reactivity rules)
 
 Re-read `Docs/Guides/Visualizer_Reactivity_Authoring.md`; it wins if it has evolved. Separate jobs:
 
@@ -196,7 +192,7 @@ materials must therefore stay bakeable: no Blender hair/particle fur (tried 2026
 bake); fuzz is authored as sheen and delivered at runtime as S24 shells/fins.
 
 Each slice obeys the shared rules: lazy, demand-created, released at park/retirement, count-invariant dormancy, measured
-one slice at a time (TIME_ELAPSED + per-frame flush, median/p90), warm-up lists every program/resource a first frame
+one slice at a time (the core's GPU timer, median/p90), warm-up lists every program/resource a first frame
 would create, CPU mirrors for shader maths, quality tiers decide optional cost.
 
 **A slice does not need a shipping consumer to be built.** Each is proved by its own focused tests, an offscreen render
