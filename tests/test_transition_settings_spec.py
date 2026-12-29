@@ -9,6 +9,7 @@ import uuid
 import pytest
 from PySide6.QtWidgets import QApplication
 
+from core.settings.controls import Choice, Colour, Slider, Toggle
 from core.settings.default_contract import require_canonical_default
 from core.settings.settings_manager import SettingsManager
 from rendering.quick.transitions.parameter_resolution import (
@@ -17,10 +18,6 @@ from rendering.quick.transitions.parameter_resolution import (
 )
 from rendering.transition_registry import get_transition_descriptor, iter_transition_descriptors
 from rendering.transition_settings import (
-    Choice,
-    Colour,
-    Number,
-    Toggle,
     iter_transition_settings,
     widget_attr,
 )
@@ -31,7 +28,7 @@ CANONICAL = require_canonical_default("transitions")
 
 def _different(control, value):
     """A valid value other than ``value`` for ``control``."""
-    if isinstance(control, Number):
+    if isinstance(control, Slider):
         return control.high if value != control.high else control.low
     if isinstance(control, Toggle):
         return not value
@@ -54,13 +51,13 @@ def test_a_spec_owns_exactly_its_defaults_section_and_admits_its_defaults(spec):
     assert len(spec.fields()) == len(set(spec.fields())), spec.fields()
     assert set(spec.fields()) == set(defaults), "declare every persisted field, and only those"
     for control in spec.all_controls:
-        value = defaults[control.field]
+        value = defaults[control.key]
         admitted = control.admit(value, value)
         if isinstance(control, Colour):
-            assert list(admitted) == list(value[:3])
+            assert admitted == list(value)
         else:
-            assert admitted == value, (control.field, value)
-        if isinstance(control, Number):
+            assert admitted == value, (control.key, value)
+        if isinstance(control, Slider):
             assert control.low < control.high
             assert isinstance(value, int) is control.integer or not control.integer
     if spec.directions is not None:
@@ -75,13 +72,13 @@ def test_a_spec_owns_exactly_its_defaults_section_and_admits_its_defaults(spec):
                          ids=lambda spec: spec.section)
 def test_request_admission_clamps_page_numbers_to_the_spec_ranges(spec):
     """A page number persisted out of range reaches the renderer clamped to the range the page offers."""
-    numbers = [c for c in spec.controls if isinstance(c, Number)]
+    numbers = [c for c in spec.controls if isinstance(c, Slider)]
     for over, expect in ((1e6, "high"), (-1e6, "low")):
-        settings = {spec.section: {c.field: over for c in numbers}}
+        settings = {spec.section: {c.key: over for c in numbers}}
         resolved = resolve_parameterized_phase_c_inputs(spec.section, settings,
                                                         random_source=random.Random(3)).parameter_dict()
         for control in numbers:
-            assert resolved[control.field] == getattr(control, expect), (control.field, over)
+            assert resolved[control.key] == getattr(control, expect), (control.key, over)
 
 
 @pytest.fixture
@@ -104,22 +101,22 @@ def test_the_tab_builds_saves_and_reloads_every_declared_control(qapp, qtbot, tm
     wanted = {}
     for control in spec.all_controls:
         widget = getattr(tab, widget_attr(spec.section, control))
-        if isinstance(control, Number):
+        if isinstance(control, Slider):
             assert (widget.minimum(), widget.maximum()) == (control.low, control.high)
-            wanted[control.field] = _different(control, widget.value())
-            widget.setValue(wanted[control.field])
+            wanted[control.key] = _different(control, widget.value())
+            widget.setValue(wanted[control.key])
         elif isinstance(control, Toggle):
-            wanted[control.field] = _different(control, widget.isChecked())
-            widget.setChecked(wanted[control.field])
+            wanted[control.key] = _different(control, widget.isChecked())
+            widget.setChecked(wanted[control.key])
         elif isinstance(control, Choice):
             assert [widget.itemText(i) for i in range(widget.count())] == list(control.choices)
-            wanted[control.field] = _different(control, widget.currentText())
-            widget.setCurrentText(wanted[control.field])
+            wanted[control.key] = _different(control, widget.currentText())
+            widget.setCurrentText(wanted[control.key])
         else:
             from PySide6.QtGui import QColor
             color = widget.color()
-            wanted[control.field] = _different(control, [color.red(), color.green(), color.blue()])
-            widget.set_color(QColor(*wanted[control.field][:3]))
+            wanted[control.key] = _different(control, [color.red(), color.green(), color.blue()])
+            widget.set_color(QColor(*wanted[control.key][:3]))
     if spec.directions is not None:
         assert [tab.direction_combo.itemText(i) for i in range(tab.direction_combo.count())] == list(
             spec.directions.choices)
@@ -139,9 +136,9 @@ def test_the_tab_builds_saves_and_reloads_every_declared_control(qapp, qtbot, tm
     reloaded._on_nav_selected(spec.name)
     for control in spec.all_controls:
         widget = getattr(reloaded, widget_attr(spec.section, control))
-        shown = {Number: lambda: widget.value(), Toggle: lambda: widget.isChecked(),
+        shown = {Slider: lambda: widget.value(), Toggle: lambda: widget.isChecked(),
                  Choice: lambda: widget.currentText(),
                  Colour: lambda: [*widget.color().getRgb()[:3], 255]}[type(control)]()
-        assert shown == pytest.approx(wanted[control.field]), control.field
+        assert shown == pytest.approx(wanted[control.key]), control.key
     if spec.directions is not None:
         assert reloaded.direction_combo.currentText() == wanted["direction"]

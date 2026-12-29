@@ -187,7 +187,7 @@ def test_no_declared_control_is_missing(dialog):
     for spec in iter_transition_settings():
         if is_transition_available(spec.name):
             for control in spec.all_controls:
-                assert f"{spec.section}/{control.field}" in names
+                assert f"{spec.section}/{control.key}" in names
     for spec in iter_mode_settings():
         if any(entry.target.view.get("mode_id") == spec.mode_id for _name, entry in index._declared):
             assert any(control.key in names for control in spec.controls), spec.mode_id

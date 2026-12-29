@@ -433,7 +433,7 @@ def test_3d_quality_choices_and_bloom_strength_round_trip_on_the_pages(qapp, set
         assert settings_manager.get("transitions", {})[section]["motion_trails"] == trails.currentText()
     # Motion Trails is offered only where it can help (operator direction, 2026-09-29).
     assert {spec.section for spec in iter_transition_settings()
-            if any(control.field == "motion_trails" for control in spec.all_controls)} == {
+            if any(control.key == "motion_trails" for control in spec.all_controls)} == {
         section for _name, section in pages}
     bloom = tab.exploding_tiles_bloom_combo
     bloom.setCurrentText(next(value for value in SCENE3D_EFFECT_CHOICES if value != bloom.currentText()))
@@ -464,10 +464,10 @@ def test_optional_3d_choices_live_in_a_closed_advanced_bucket(qapp, settings_man
         assert not toggle.isChecked() and body.isHidden()
         spec = transition_settings(section)
         for control in spec.advanced:
-            assert body.isAncestorOf(getattr(tab, widget_attr(section, control))), (section, control.field)
+            assert body.isAncestorOf(getattr(tab, widget_attr(section, control))), (section, control.key)
         # Controls that shape the effect itself stay on the page.
         for control in spec.controls:
-            assert not body.isAncestorOf(getattr(tab, widget_attr(section, control))), (section, control.field)
+            assert not body.isAncestorOf(getattr(tab, widget_attr(section, control))), (section, control.key)
         toggle.setChecked(True)
         assert not body.isHidden()
     assert tab.exploding_tiles_advanced_body.isAncestorOf(tab.exploding_tiles_bloom_strength_spin)
