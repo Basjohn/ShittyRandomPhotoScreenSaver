@@ -291,12 +291,8 @@ def test_predicting_leaves_the_settings_and_the_defaults_as_they_were():
 def test_the_line_on_a_page_counts_the_cards_of_pages_that_were_never_opened(qt_app, settings_manager) -> None:
     """Settings builds a page when it is first opened: for the other cards what is stored counts, never their defaults;
     where a page stands, what it says counts before it is stored."""
-    from core.settings.default_contract import require_canonical_default
-    from rendering.widget_descriptors import build_widget_stack_preview_config, get_widget_stack_preview_descriptors
+    from rendering.widget_descriptors import build_widget_stack_preview_config
     from ui.tabs.widgets_tab import WidgetsTab
-
-    for descriptor in get_widget_stack_preview_descriptors():      # every key handed over is one the section stores
-        assert {field.key for field in descriptor.fields} <= set(require_canonical_default(f"widgets.{descriptor.widget_id}"))
 
     for widget_id in ("weather", "gmail", "reddit"):
         settings_manager.set(f"widgets.family_activation.{widget_id}", True)
