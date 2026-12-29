@@ -616,7 +616,8 @@ TEST(a_device_that_does_not_offer_a_way_past_the_effects_plays_as_ever_and_the_s
         const Case at(offers == Answer::Unfit ? "not this device" : "not this system");
         DevicePlayer player(computer());
         const Unit &a = player.unit("a"), &b = player.unit("b");
-        player.unit("a").offers = player.unit("b").offers = offers;
+        for (const char *id : { "a", "b" })
+            player.world->offer(id, offers);
         player.run(5);
         const std::string why = stays(offers, false);
         CHECK_SAME(player.state().output.effects, why); // before anybody asks, so that nobody need
