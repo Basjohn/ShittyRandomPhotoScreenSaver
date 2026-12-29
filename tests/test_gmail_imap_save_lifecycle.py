@@ -3,11 +3,14 @@ import sys
 from types import SimpleNamespace
 
 import pytest
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 from shiboken6 import delete as delete_widget
 
 import core.gmail.gmail_backend as backend_module
 from ui.tabs import gmail_account
 from core.gmail import imap_credentials as storage
+
+_REFRESH = gmail_account.GmailAccount._refresh
 
 
 class _Manager:
@@ -52,14 +55,18 @@ def lifecycle(qapp, monkeypatch, tmp_path):
     for name in ("show_success", "show_warning"):
         monkeypatch.setattr(gmail_account.StyledPopup, name, staticmethod(lambda *a, _n=name, **k: popups.append(_n)))
 
+    tab = QWidget()
+    around = QVBoxLayout(tab)
+
     def make_account():
-        account = gmail_account.GmailAccount()
+        account = gmail_account.GmailAccount(tab)
+        around.addWidget(account)
         account.setEnabled(True)
         account.email.setText("new@example.test")
         account.password.setText("new password")
         return account
 
-    yield SimpleNamespace(backend=backend, manager=manager, popups=popups, make_account=make_account, path=backend._imap_creds_path)
+    yield SimpleNamespace(backend=backend, manager=manager, popups=popups, make_account=make_account, tab=tab, path=backend._imap_creds_path)
     backend.deleteLater()
 
 
@@ -97,7 +104,7 @@ def test_tab_destroyed_after_the_file_was_written_still_publishes(lifecycle):
     account.save.click()
     result = lifecycle.manager.run_worker()          # the worker committed the new file
     assert lifecycle.path.exists()
-    delete_widget(account)                               # the page dies before the GUI callback
+    delete_widget(lifecycle.tab)                     # the tab dies before the GUI callback
     lifecycle.manager.deliver(result)
     # Disk and memory agree: the new credential is the saved one.
     assert (lifecycle.backend._imap_email, lifecycle.backend._imap_password) == ("new@example.test", "new password")
@@ -107,11 +114,28 @@ def test_tab_destroyed_after_the_file_was_written_still_publishes(lifecycle):
 def test_tab_destroyed_before_the_commit_saves_nothing(lifecycle):
     account = lifecycle.make_account()
     account.save.click()
-    delete_widget(account)                               # destroyed -> request cancelled
+    delete_widget(lifecycle.tab)                     # destroyed -> request cancelled
     result = lifecycle.manager.run_worker()
     assert not result.success and not lifecycle.path.exists()
     lifecycle.manager.deliver(result)
     assert lifecycle.backend._imap_email == "prior@example.test"
+
+
+def test_the_page_going_alone_as_gmail_is_switched_off_on_setup_lets_the_save_finish(lifecycle):
+    account = lifecycle.make_account()
+    account.save.click()
+    delete_widget(account)
+    lifecycle.manager.deliver(lifecycle.manager.run_worker())
+    assert storage.load_imap_credentials(lifecycle.path) == ("new@example.test", "new password")
+    assert lifecycle.backend._imap_email == "new@example.test" and lifecycle.popups == []
+
+
+def test_a_page_that_dies_under_the_word_of_success_is_not_asked_again(lifecycle, monkeypatch):
+    monkeypatch.setattr(gmail_account.GmailAccount, "_refresh", _REFRESH)
+    monkeypatch.setattr(gmail_account.StyledPopup, "show_success", staticmethod(lambda page, *_words: delete_widget(page)))
+    lifecycle.make_account().save.click()
+    lifecycle.manager.deliver(lifecycle.manager.run_worker())
+    assert lifecycle.backend._imap_email == "new@example.test"
 
 
 def test_sign_out_during_a_save_before_the_commit_reenables_save_truthfully(lifecycle):

@@ -2,8 +2,9 @@
 own fields, and whether it is connected.
 
 None of it is a setting. The one ``GmailBackend`` of the process keeps the way and the credentials; this shows them and
-asks it. The network and the files are the workers'; what waits for the user is ended when the page goes
-(``destroyed``). An address, a password or a token stands in no log."""
+asks it. The network and the files are the workers'. A sign-in or a Save & Test under way outlives this page, which
+goes when Gmail is switched off on Setup, and ends with the Widgets tab. An address, a password or a token stands in no
+log."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -59,11 +60,14 @@ def _info(rows: QVBoxLayout, label: QLabel) -> None:
 
 
 class GmailAccount(QWidget):
-    """Greyed until the backend has read what is stored."""
+    """Greyed until the backend has read what is stored. ``tab``: what is under way ends with it.
 
-    def __init__(self) -> None:
+    A popup waits for its answer, and the page can die meanwhile: what comes after one asks first."""
+
+    def __init__(self, tab: QWidget) -> None:
         super().__init__()
-        self._refresh_queued = self._signals_wired = self._cancel_wired = False
+        self._tab = tab
+        self._refresh_queued = self._listens = self._cancel_wired = False
         self._bootstrap_id = self._save_generation = 0
         self.setEnabled(False)
         rows = fit_nested_rows(QVBoxLayout(self))
@@ -189,6 +193,8 @@ class GmailAccount(QWidget):
 
     def _refresh(self) -> None:
         """Show what the backend says of itself."""
+        if not Shiboken.isValid(self):
+            return
         backend = _get_gmail_backend()
         if backend is None:
             self._show_panel()
@@ -202,6 +208,7 @@ class GmailAccount(QWidget):
             return
         from core.gmail.gmail_backend import GmailBackendMode
         self._set_loading(False)
+        self._listen(backend)
         is_imap = backend.mode == GmailBackendMode.IMAP
         with QSignalBlocker(self.backends):
             self.backends.setCurrentText(_IMAP if is_imap else _OAUTH)
@@ -214,6 +221,15 @@ class GmailAccount(QWidget):
         self.authorize.setEnabled(True)
         _show_if_changed(self.sign_out, signed_in)
         self.sign_out.setEnabled(True)
+
+    def _listen(self, backend) -> None:
+        """Hear how a sign-in ends, also one that a page before this one began."""
+        if self._listens:
+            return
+        self._listens = True
+        backend.auth_state_changed.connect(self._refresh)
+        if backend.oauth_manager is not None:
+            backend.oauth_manager.auth_failed.connect(self._auth_failed)
 
     def _show_panel(self) -> None:
         """The fields of the way the box says; the box says the backend's as soon as there is one."""
@@ -236,28 +252,8 @@ class GmailAccount(QWidget):
             StyledPopup.show_warning(self, "Gmail", "OAuth subsystem unavailable.")
             return
 
-        self._cancel_with_the_page(mgr)
-
-        if not self._signals_wired:
-            owner_ref = weakref.ref(self)
-
-            def _refresh_owner() -> None:
-                owner = owner_ref()
-                if owner is not None and Shiboken.isValid(owner):
-                    owner._refresh()
-
-            def _fail_owner(message: str) -> None:
-                owner = owner_ref()
-                if owner is not None and Shiboken.isValid(owner):
-                    owner._auth_failed(message)
-
-            try:
-                backend.auth_state_changed.connect(_refresh_owner)
-                mgr.auth_failed.connect(_fail_owner)
-            except Exception as exc:
-                logger.warning("[GMAIL_TAB] Signal wiring failed: %s", exc)
-            self._signals_wired = True
-
+        self._listen(backend)
+        self._cancel_with_the_tab(mgr)
         self.authorize.setEnabled(False)
         self.status.setText("Checking OAuth credentials...")
         owner_ref = weakref.ref(self)
@@ -305,6 +301,8 @@ class GmailAccount(QWidget):
                 ],
             )
             popup.exec()
+            if not Shiboken.isValid(self):
+                return
             result = popup.result_value
             if result == "console":
                 open_url("https://console.cloud.google.com/apis/credentials", prefer_direct=True, source="gmail_settings")
@@ -329,12 +327,12 @@ class GmailAccount(QWidget):
         if not result.success:
             self._refresh()
 
-    def _cancel_with_the_page(self, manager) -> None:
-        """Cancel the local callback listener when its Settings owner is destroyed."""
+    def _cancel_with_the_tab(self, manager) -> None:
+        """Cancel the local callback listener when the Widgets tab is destroyed."""
         if self._cancel_wired:
             return
         try:
-            self.destroyed.connect(
+            self._tab.destroyed.connect(
                 lambda _obj=None, m=manager: m.cancel_auth_flow()
             )
             self._cancel_wired = True
@@ -349,7 +347,10 @@ class GmailAccount(QWidget):
         StyledPopup.show_warning(self, "Gmail Sign-In", message or "Authorization failed.")
 
     def _connection(self) -> GmailConnectionController:
-        return GmailConnectionController(lambda result: self.status.setText(result.message))
+        def _say(result: GmailOperationResult) -> None:
+            if Shiboken.isValid(self):
+                self.status.setText(result.message)
+        return GmailConnectionController(_say)
 
     def _sign_out(self) -> None:
         """Revoke and clear credentials for the active backend."""
@@ -359,7 +360,7 @@ class GmailAccount(QWidget):
         if not backend.is_initialized:
             self._begin_bootstrap()
             return
-        if not StyledPopup.question(self, "Sign Out of Gmail", SIGN_OUT_MESSAGE):
+        if not StyledPopup.question(self, "Sign Out of Gmail", SIGN_OUT_MESSAGE) or not Shiboken.isValid(self):
             return
         try:
             self._connection().sign_out(backend)
@@ -414,7 +415,8 @@ class GmailAccount(QWidget):
                     owner.finish_imap_save(pending)
                 else:
                     pending.cancel()
-        self.destroyed.connect(cancel_request)
+        tab = self._tab
+        tab.destroyed.connect(cancel_request)
 
         def _test_credentials():
             return GmailConnectionController().verify_and_prepare_imap(backend, request, email_addr, app_pw)
@@ -435,14 +437,13 @@ class GmailAccount(QWidget):
                         logger.warning("[GMAIL_TAB] IMAP publication failed (%s)", type(exc).__name__)
                 else:
                     backend.finish_imap_save(request)
-                tab_alive = Shiboken.isValid(self)
-                if tab_alive:
+                if Shiboken.isValid(tab):
                     try:
-                        self.destroyed.disconnect(cancel_request)
+                        tab.destroyed.disconnect(cancel_request)
                     except (RuntimeError, TypeError):
                         pass
                 # A newer Save press owns the button and status; an old one stays silent.
-                if not tab_alive or self._save_generation != generation:
+                if not Shiboken.isValid(self) or self._save_generation != generation:
                     return
                 # Every exit of this request re-enables Save and says what happened.
                 self.save.setEnabled(True)
@@ -485,7 +486,7 @@ class GmailAccount(QWidget):
         except Exception as exc:
             backend.finish_imap_save(request)
             try:
-                self.destroyed.disconnect(cancel_request)
+                tab.destroyed.disconnect(cancel_request)
             except (RuntimeError, TypeError):
                 pass
             logger.warning("[GMAIL_TAB] Failed to submit IMAP test task: %s", exc)
@@ -495,7 +496,7 @@ class GmailAccount(QWidget):
 
 
 def add_account(page: "SpecPage", rows: QVBoxLayout, _control: None) -> Callable[[], None]:
-    account = GmailAccount()
+    account = GmailAccount(page._tab)
     rows.addWidget(account)
     page._tab.gmail_authorize_btn = account.authorize       # where a click on a card without an account leads
     return account.refresh_soon

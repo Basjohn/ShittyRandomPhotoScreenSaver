@@ -373,7 +373,7 @@ def test_settings_first_bootstrap_disables_actions_until_ready(
     refreshes: list[QWidget] = []
     monkeypatch.setattr(gmail_account, "_get_gmail_backend", lambda: backend)
     monkeypatch.setattr(gmail_account.GmailAccount, "_refresh", lambda account: refreshes.append(account))
-    account = gmail_account.GmailAccount()
+    account = gmail_account.GmailAccount(QWidget())
     account._begin_bootstrap()
     assert account.isEnabled() is False
     assert account.status.text() == "Gmail status loading..."
@@ -422,7 +422,7 @@ def test_settings_shutdown_cannot_cancel_process_owned_bootstrap(
     monkeypatch.setattr(gmail_account, "_get_gmail_backend", lambda: backend)
     monkeypatch.setattr(gmail_account.GmailAccount, "_refresh", lambda account: refreshes.append(account))
 
-    tab = gmail_account.GmailAccount()
+    tab = gmail_account.GmailAccount(QWidget())
     tab._begin_bootstrap()
     assert len(process_manager.tasks) == 1
     assert tab_manager.shutdown_called is False
