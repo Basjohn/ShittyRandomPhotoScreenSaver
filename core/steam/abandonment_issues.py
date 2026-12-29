@@ -217,7 +217,7 @@ def resolve_abandonment_issues(
 ) -> AbandonmentResolved:
     """Resolve one truthful game without inventing missing play history."""
 
-    mode = _normalize_mode(selection.mode)
+    mode = selection.mode
     if mode == "pinned_game":
         return _resolve_pinned(
             owned_result=owned_result,
@@ -641,10 +641,6 @@ def _coerce_historical_timestamp(value: object) -> float | None:
     if timestamp < MINIMUM_REASONABLE_STEAM_TIMESTAMP:
         return None
     return timestamp
-
-
-def _normalize_mode(value: object) -> str:
-    return "pinned_game" if str(value or "").strip().lower() == "pinned_game" else "smart_rotation"
 
 
 def _source_label(result: SteamResult | None) -> str:

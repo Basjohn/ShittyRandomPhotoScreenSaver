@@ -22,6 +22,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor
 
 from core.settings.default_contract import require_canonical_default
+from core.settings.widget_settings import ACHIEVEMENT_PULSE, STEAM
 from core.steam.achievement_pulse import AchievementPulseSelection
 from widgets.steam_achievement_preparation import (
     AchievementPulsePreparedPresentation,
@@ -35,9 +36,6 @@ from .achievement_pulse_layout import (
     achievement_capsule_geometry,
     achievement_field_rail_count,
     achievement_pulse_authored_size,
-    normalize_achievement_artwork_shape,
-    normalize_achievement_capsule_font_size,
-    normalize_achievement_square_artwork_size,
 )
 
 from .work_suspension import ProviderWorkSuspension
@@ -46,31 +44,19 @@ from .host import (
     OverlayCardStyle,
     OverlayWidgetGeometry,
 )
-from .theme_projection import (
-    configured_rgba_override,
-    resolve_card_surface_colors,
-    resolve_header_colors,
-    resolve_primary_text_color,
-    resolve_rgba_role,
-)
-from .surface_material import normalize_pulse_child_surface_mode
+from .theme_projection import configured_rgba_override, resolve_rgba_role
 from .logos import STEAM_LOGO
 from .card_scaffold import CustomChildren, InteractiveCard, child_alignment, child_anchor, child_number
-from .card_values import as_bool, bounded_float, bounded_int, rgba
 from .steam_common import (
     SteamCardFieldListModel,
     SteamSemanticPalette,
     accepted_local_image_source,
-    optional_appid as _optional_appid,
+    card_frame,
     project_steam_card_style,
     project_steam_semantic_palette,
+    themed_card_frame,
 )
 
-
-_STEAM_DEFAULTS = require_canonical_default("widgets.steam")
-_ACHIEVEMENT_DEFAULTS = require_canonical_default("widgets.achievement_pulse")
-if not isinstance(_STEAM_DEFAULTS, Mapping) or not isinstance(_ACHIEVEMENT_DEFAULTS, Mapping):
-    raise TypeError("Canonical Steam/Achievement Pulse defaults must be mappings")
 
 _FIELD_IDS: tuple[str, ...] = (
     "total",
@@ -128,246 +114,76 @@ class AchievementPulsePresentationConfig:
     show_connection_info_icon: bool
 
     @classmethod
-    def from_widgets_mapping(
-        cls,
-        widgets: Mapping[str, object],
-    ) -> "AchievementPulsePresentationConfig":
-        """Project canonical shared-Steam and Achievement Pulse settings."""
-
-        default_shared = _STEAM_DEFAULTS
-        default_card = _ACHIEVEMENT_DEFAULTS
-        shared = widgets.get("steam", {}) if isinstance(widgets, Mapping) else {}
-        card = (
-            widgets.get("achievement_pulse", {})
-            if isinstance(widgets, Mapping)
-            else {}
-        )
-        merged_shared = dict(default_shared)
-        merged_card = dict(default_card)
-        if isinstance(shared, Mapping):
-            merged_shared.update(shared)
-        if isinstance(card, Mapping):
-            merged_card.update(card)
-
-        field_visibility = tuple(
-            (
-                field_id,
-                as_bool(
-                    merged_card.get(f"show_{field_id}"),
-                    bool(default_card[f"show_{field_id}"]),
-                ),
-            )
-            for field_id in _FIELD_IDS
-        )
-        config = cls(
-            font_family=str(
-                merged_card.get("font_family") or default_card["font_family"]
-            ),
-            font_size=bounded_int(
-                merged_card.get("font_size"),
-                int(default_card["font_size"]),
-                8,
-                96,
-            ),
-            text_color=rgba(
-                merged_card.get("color"),
-                tuple(default_card["color"]),
-            ),
-            show_background=as_bool(
-                merged_card.get("show_background"),
-                bool(default_card["show_background"]),
-            ),
-            background_color=rgba(
-                merged_card.get("bg_color"),
-                tuple(default_card["bg_color"]),
-            ),
-            background_opacity=bounded_float(
-                merged_card.get("bg_opacity"),
-                float(default_card["bg_opacity"]),
-                0.0,
-                1.0,
-            ),
-            border_color=rgba(
-                merged_card.get("border_color"),
-                tuple(default_card["border_color"]),
-            ),
-            border_opacity=bounded_float(
-                merged_card.get("border_opacity"),
-                float(default_card["border_opacity"]),
-                0.0,
-                1.0,
-            ),
-            header_fill_color=rgba(
-                merged_card.get("header_fill_color"),
-                tuple(default_card["header_fill_color"]),
-            ),
-            header_border_color=rgba(
-                merged_card.get("header_border_color"),
-                tuple(default_card["header_border_color"]),
-            ),
-            header_text_color=rgba(
-                merged_card.get("header_text_color"),
-                tuple(default_card["header_text_color"]),
-            ),
-            selection_mode=str(
-                merged_card.get("selection_mode") or default_card["selection_mode"]
-            ),
-            custom_appid=_optional_appid(merged_card.get("custom_appid")),
-            field_visibility=field_visibility,
-            latest_unlock_count=bounded_int(
-                merged_card.get("latest_unlock_count"),
-                int(default_card["latest_unlock_count"]),
-                1,
-                5,
-            ),
-            show_latest_artwork=as_bool(
-                merged_card.get("show_latest_achievement_artwork"),
-                bool(default_card["show_latest_achievement_artwork"]),
-            ),
-            show_artwork=as_bool(
-                merged_card.get("show_artwork"),
-                bool(default_card["show_artwork"]),
-            ),
-            artwork_shape=normalize_achievement_artwork_shape(
-                merged_card.get("artwork_shape", default_card["artwork_shape"])
-            ),
-            square_artwork_size=normalize_achievement_square_artwork_size(
-                merged_card.get(
-                    "square_artwork_size",
-                    default_card["square_artwork_size"],
-                )
-            ),
-            double_capsules=as_bool(
-                merged_card.get("double_capsules"),
-                bool(default_card["double_capsules"]),
-            ),
-            progress_pulse=as_bool(
-                merged_card.get("progress_pulse"),
-                bool(default_card["progress_pulse"]),
-            ),
-            progress_circle_material=as_bool(
-                merged_card.get("progress_circle_material"),
-                bool(default_card["progress_circle_material"]),
-            ),
-            progress_ring_surface_material=normalize_pulse_child_surface_mode(
-                merged_card.get("progress_ring_surface_material")
-            ),
-            progress_circle_surface_material=normalize_pulse_child_surface_mode(
-                merged_card.get("progress_circle_surface_material")
-            ),
-            shelf_style=as_bool(
-                merged_card.get("shelf_style"),
-                bool(default_card["shelf_style"]),
-            ),
-            capsule_font_size=normalize_achievement_capsule_font_size(
-                merged_card.get(
-                    "capsule_font_size",
-                    default_card["capsule_font_size"],
-                )
-            ),
-            capsule_fill_color=rgba(
-                merged_card.get("capsule_fill_color"),
-                tuple(default_card["capsule_fill_color"]),
-            ),
-            capsule_border_color=rgba(
-                merged_card.get("capsule_border_color"),
-                tuple(default_card["capsule_border_color"]),
-            ),
-            # This colour is resolved against the active theme below. It is
-            # used only when the optional material progress-disc is admitted.
-            progress_disc_material_color=tuple(default_card["capsule_border_color"]),
-            progress_ring_color=tuple(default_card["capsule_border_color"]),
-            refresh_minutes=bounded_int(
-                merged_shared.get("refresh_minutes"),
-                int(default_shared["refresh_minutes"]),
-                5,
-                1440,
-            ),
+    def from_values(cls, values: Mapping[str, Any], shared: Mapping[str, Any]) -> "AchievementPulsePresentationConfig":
+        """The card that its section and Steam's shared one give, both as their specs read them."""
+        return cls(
+            **card_frame(values),
             semantic_palette=SteamSemanticPalette(),
-            show_connection_info_icon=as_bool(
-                merged_shared.get("show_connection_info_icon"),
-                bool(default_shared["show_connection_info_icon"]),
-            ),
+            selection_mode=values["selection_mode"],
+            custom_appid=values["custom_appid"],
+            field_visibility=tuple((field_id, values[f"show_{field_id}"]) for field_id in _FIELD_IDS),
+            latest_unlock_count=values["latest_unlock_count"],
+            show_latest_artwork=values["show_latest_achievement_artwork"],
+            show_artwork=values["show_artwork"],
+            artwork_shape=values["artwork_shape"],
+            square_artwork_size=values["square_artwork_size"],
+            double_capsules=values["double_capsules"],
+            progress_pulse=values["progress_pulse"],
+            progress_circle_material=values["progress_circle_material"],
+            progress_ring_surface_material=values["progress_ring_surface_material"],
+            progress_circle_surface_material=values["progress_circle_surface_material"],
+            shelf_style=values["shelf_style"],
+            capsule_font_size=values["capsule_font_size"],
+            capsule_fill_color=tuple(values["capsule_fill_color"]),
+            capsule_border_color=tuple(values["capsule_border_color"]),
+            progress_disc_material_color=tuple(values["capsule_border_color"]),
+            progress_ring_color=tuple(values["capsule_border_color"]),
+            refresh_minutes=shared["refresh_minutes"],
+            show_connection_info_icon=shared["show_connection_info_icon"],
         )
-        header_fill, header_border, header_text = resolve_header_colors(
-            "achievement_pulse",
-            values=card if isinstance(card, Mapping) else {},
-            defaults=default_card if isinstance(default_card, Mapping) else {},
-            fill=config.header_fill_color,
-            border=config.header_border_color,
-            text=config.header_text_color,
-        )
-        semantic_palette = project_steam_semantic_palette(
-            fallback=SteamSemanticPalette(
-                # The portrait/wide artwork frame is a real opaque outline.
-                # The previous translucent white fallback made the edge change
-                # apparent weight with whatever image/background sat beneath it.
-                artwork_border=(199, 213, 224, 255),
-                artwork_gradient_start=(105, 115, 124, 255),
-                artwork_gradient_middle=(105, 115, 124, 255),
-                artwork_gradient_end=(23, 27, 32, 255),
-            )
-        )
-        card_background, card_border = resolve_card_surface_colors(
-            values=card if isinstance(card, Mapping) else {},
-            defaults=default_card if isinstance(default_card, Mapping) else {},
-            background_color=config.background_color,
-            background_opacity=config.background_opacity,
-            border_color=config.border_color,
-            border_opacity=config.border_opacity,
-        )
-        text_color = resolve_primary_text_color(
-            values=card if isinstance(card, Mapping) else {},
-            defaults=default_card if isinstance(default_card, Mapping) else {},
-            text_color=config.text_color,
-        )
-        capsule_fill_override = configured_rgba_override(
-            card if isinstance(card, Mapping) else {},
-            default_card if isinstance(default_card, Mapping) else {},
-            "capsule_fill_color",
-            config.capsule_fill_color,
-        )
-        capsule_border_override = configured_rgba_override(
-            card if isinstance(card, Mapping) else {},
-            default_card if isinstance(default_card, Mapping) else {},
-            "capsule_border_color",
-            config.capsule_border_color,
-        )
+
+    @classmethod
+    def from_widgets_mapping(cls, widgets: Mapping[str, object]) -> "AchievementPulsePresentationConfig":
+        """What the card draws: its settings, and the theme where the user chose nothing."""
+        values, defaults = ACHIEVEMENT_PULSE.read(widgets), require_canonical_default("widgets.achievement_pulse")
+        config = cls.from_values(values, STEAM.read(widgets))
         capsule_fill = resolve_rgba_role(
             "steam.metric.surface",
             local_roles={"local.surface.alt": config.capsule_fill_color},
             fallback=config.capsule_fill_color,
-            explicit=capsule_fill_override,
+            explicit=configured_rgba_override(values, defaults, "capsule_fill_color", config.capsule_fill_color),
         )
         capsule_border = resolve_rgba_role(
             "steam.metric.border",
             local_roles={"local.border": config.capsule_border_color},
             fallback=config.capsule_border_color,
-            explicit=capsule_border_override,
-        )
-        # Distinct material tint, deliberately NOT the 38-alpha flat capsule
-        # fill. Give the already-resolved progress-border colour to the local
-        # accent fallback; authored Widget Theme accents take precedence.
-        progress_disc_material = resolve_rgba_role(
-            "steam.progress.disc",
-            local_roles={"local.accent": capsule_border},
-            fallback=capsule_border,
+            explicit=configured_rgba_override(values, defaults, "capsule_border_color", config.capsule_border_color),
         )
         return replace(
             config,
-            text_color=text_color,
+            **themed_card_frame("achievement_pulse", values),
             capsule_fill_color=capsule_fill,
             capsule_border_color=capsule_border,
-            progress_disc_material_color=progress_disc_material,
+            # Distinct material tint, deliberately NOT the 38-alpha flat capsule
+            # fill. Give the already-resolved progress-border colour to the local
+            # accent fallback; authored Widget Theme accents take precedence.
+            progress_disc_material_color=resolve_rgba_role(
+                "steam.progress.disc",
+                local_roles={"local.accent": capsule_border},
+                fallback=capsule_border,
+            ),
             progress_ring_color=capsule_border,
-            background_color=card_background,
-            background_opacity=1.0,
-            border_color=card_border,
-            border_opacity=1.0,
-            header_fill_color=header_fill,
-            header_border_color=header_border,
-            header_text_color=header_text,
-            semantic_palette=semantic_palette,
+            semantic_palette=project_steam_semantic_palette(
+                fallback=SteamSemanticPalette(
+                    # The portrait/wide artwork frame is a real opaque outline.
+                    # The previous translucent white fallback made the edge change
+                    # apparent weight with whatever image/background sat beneath it.
+                    artwork_border=(199, 213, 224, 255),
+                    artwork_gradient_start=(105, 115, 124, 255),
+                    artwork_gradient_middle=(105, 115, 124, 255),
+                    artwork_gradient_end=(23, 27, 32, 255),
+                )
+            ),
         )
 
     @property

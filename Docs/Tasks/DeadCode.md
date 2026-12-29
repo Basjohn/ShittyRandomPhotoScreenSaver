@@ -198,8 +198,11 @@ whole repository (27 Dec) and its eight cuts are done; what is left stands below
        `ui/tabs/steam_account.py`, which Guided Setup shows too: what is under way outlives the page and ends with the
        Widgets tab. Its games by name and the refresh are `ui/tabs/steam_rows.py`. It brought `Game`,
        `or_enabled_when`, the columns of `Checks`, `markers` and a card in line whose size no key moves (`stacks=()`).
-     - [ ] Steam's cards, their runtimes and the close of Settings: each still reads by itself (`card_values.py`,
-       `steam_common.py`, `surface_material.py`, `_ADMISSION_READ_LEAVES` in `engine/settings_live_apply.py`).
+     - [~] Steam's cards, their runtimes and the close of Settings (29 Dec): they read the spec, and the normalizers,
+       ranges, defaults and lists that each kept beside it are gone. The cards draw what they drew; what only a hand
+       edit can store reads as on the page ([what changed](../Architecture/Persisted_Input_Compatibility.md)). Kept by
+       hand: that Friend Pulse and Games You Follow ask at least every four hours, and that the close renews Steam's
+       shared switch, which is no card's.
      `ui/tabs/page_values.py` and the loader and saver fields of `WidgetSettingsSectionDescriptor` stay: the General
      page and the Visualizers use them.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes

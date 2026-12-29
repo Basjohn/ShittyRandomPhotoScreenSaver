@@ -20,7 +20,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Any
 
-from core.settings.surface_materials import INHERIT, NORMAL, card_surface_material
+from core.settings.surface_materials import INHERIT, child_surface_material
 from core.settings.widget_family_catalog import get_widget_family_descriptor
 
 _BAR_SURFACE_THEN, _BAR_SURFACE = "controls_surface_material", "media_controls_surface_mode"
@@ -66,8 +66,7 @@ def _bar_surface_moved(widgets: Mapping[str, Any]) -> dict[str, Any]:
     shared = shared if isinstance(shared, Mapping) else {}
     if not isinstance(media, Mapping) or _BAR_SURFACE in shared:
         return {}
-    stored = str(media.get(_BAR_SURFACE_THEN) or INHERIT).strip().lower()
-    chosen = NORMAL if stored == "flat" else card_surface_material(stored)      # "flat": its name before Normal
+    chosen = child_surface_material(media.get(_BAR_SURFACE_THEN))
     return {} if chosen == INHERIT else {"global": {**shared, _BAR_SURFACE: chosen}}
 
 

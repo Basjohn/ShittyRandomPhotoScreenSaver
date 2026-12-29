@@ -77,9 +77,10 @@ Actions and identity:
 ## Source and runtime
 
 - Sources are `FRIEND_LIST` and `PLAYER_SUMMARIES`; no other source to decorate the card.
-- One owner per runtime generation, shared by every display, on the canonical `steam.refresh_minutes` cadence (no local
-  interval or second provider), through the family's request coordinator, backoff and source locks. Cache first;
-  summaries are batched, never one request per friend. No QML timer, card timer, polling thread or presentation HTTP.
+- One owner per runtime generation, shared by every display, on the canonical `steam.refresh_minutes` cadence, at least
+  every four hours (no local interval or second provider), through the family's request coordinator, backoff and source
+  locks. Cache first; summaries are batched, never one request per friend. No QML timer, card timer, polling thread or
+  presentation HTTP.
 - A coherent successful cache has no age expiry: freshness only decides refresh and the cached/stale mark.
 - Avatars are optional enrichment: Rich only, the current viewport only, bounded cache and request ownership through the
   existing image seam, fenced by generation. A failed avatar does not reject its row. No prefetch.

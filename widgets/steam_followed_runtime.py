@@ -29,7 +29,8 @@ class FollowedRuntimeConfig:
     refresh_minutes: int
 
     def normalized(self) -> "FollowedRuntimeConfig":
-        return FollowedRuntimeConfig(max(5, min(240, int(self.refresh_minutes))))
+        """The news are asked for at least every four hours, however long the other cards wait."""
+        return FollowedRuntimeConfig(min(240, self.refresh_minutes))
 
 
 def shared_followed_owner_count() -> int:
