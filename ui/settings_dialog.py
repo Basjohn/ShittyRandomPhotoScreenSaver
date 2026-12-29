@@ -46,6 +46,7 @@ from ui.tabs import shared_styles
 from ui.widgets.control_shadow import (
     apply_shadows_to_existing,
     apply_shadows_to_inputs,
+    watchers_rest,
 )
 from ui.widgets.keyboard_focus import show_keyboard_focus
 from ui.widgets.window_button import WindowButton
@@ -59,6 +60,7 @@ from ui.settings_theme_runtime import (
 from ui.settings_theme_spec import SettingsThemeSpec
 from ui.settings_launch_targets import resolve_settings_launch_target
 from ui.settings_opengl_note import say_if_on_opengl
+from ui.settings_unseen import bring_up_to_date, catch_up_soon, waits_unseen
 from ui.settings_window_placement import settle_settings_rect
 
 logger = get_logger(__name__)
@@ -990,6 +992,10 @@ class SettingsDialog(QDialog):
         from ui.settings_theme import load_theme
         load_theme(self)
 
+    def while_restyled(self):
+        """What ``ui.settings_theme`` puts this window's own sheet on in."""
+        return watchers_rest(self)
+
     def _apply_native_backdrop_theme(
         self,
         theme: SettingsThemeSpec,
@@ -1110,6 +1116,7 @@ class SettingsDialog(QDialog):
             self._apply_native_backdrop_theme(theme)
         else:
             self._backdrop_applied = False
+        catch_up_soon(self)
 
     def _setup_ui(self) -> None:
         """Setup dialog UI."""
@@ -1486,6 +1493,7 @@ class SettingsDialog(QDialog):
             del placeholder
         self._tab_widgets[key] = widget
         self.content_stack.insertWidget(index, widget)
+        waits_unseen(widget)
         self._register_tab_scroll_area(index, widget)
         setattr(self, f"{key}_tab", widget)
 
@@ -1704,6 +1712,7 @@ class SettingsDialog(QDialog):
         # Check selected button
         self.tab_buttons[index].setChecked(True)
         
+        bring_up_to_date(self.content_stack.widget(index))
         self.content_stack.setCurrentIndex(index)
         current_widget = self.content_stack.currentWidget()
         if index == self._tab_index_for_key("about"):
@@ -1720,6 +1729,7 @@ class SettingsDialog(QDialog):
         self._style_tab_widget(current_widget)
         if remember:
             self._page_to_remember = self._tab_key_for_index(index)
+        catch_up_soon(self)
         logger.debug(f"Switched to tab {index}")
 
     def _apply_application_font(self) -> None:

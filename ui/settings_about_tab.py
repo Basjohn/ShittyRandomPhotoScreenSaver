@@ -5,6 +5,7 @@ Contains the About tab layout, header image scaling, and external link buttons.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 import weakref
 from typing import TYPE_CHECKING
@@ -23,6 +24,7 @@ from ui.settings_theme_runtime import (
     subscribe_settings_theme,
 )
 from ui.settings_theme_spec import SettingsThemeSpec
+from ui.settings_unseen import is_left, restyle_when_shown
 from core.about_art_theme import themed_about_rgba
 from core.windows.secure_url_launcher import open_url
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
@@ -518,8 +520,14 @@ def _refresh_live_about_tabs(theme: SettingsThemeSpec) -> None:
 
     global _SETTINGS_THEME
     _SETTINGS_THEME = theme
+    _refresh_about_tabs(lambda card: not is_left(card))
+
+
+def _refresh_about_tabs(wanted: Callable[[QWidget], bool]) -> None:
     for dialog in tuple(_LIVE_ABOUT_DIALOGS):
         try:
+            if not wanted(dialog._about_content_card):
+                continue
             _apply_about_theme(dialog)
             _refresh_about_art_sources(dialog)
             update_about_header_images(dialog)
@@ -528,3 +536,4 @@ def _refresh_live_about_tabs(theme: SettingsThemeSpec) -> None:
 
 
 _THEME_UNSUBSCRIBE = subscribe_settings_theme(_refresh_live_about_tabs)
+restyle_when_shown(lambda part: _refresh_about_tabs(part.isAncestorOf))

@@ -59,6 +59,7 @@ from core.settings.capability_activation import (
     set_widget_family_activated,
 )
 from rendering.custom_layout_contract import CUSTOM_LAYOUT_RESTORE_SETTINGS_KEY
+from ui.settings_unseen import show_page
 from ui.tabs import shared_styles
 from ui.tabs.page_frame import build_page_frame, pill_row
 from ui.tabs.shared_styles import (
@@ -1087,7 +1088,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             if container is None:
                 continue
             try:
-                container.setVisible(subtab_id == idx)
+                show_page(container, subtab_id == idx)
             except Exception:
                 pass
 

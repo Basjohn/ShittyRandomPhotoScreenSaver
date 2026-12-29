@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
+from ui.settings_unseen import show_page
+
 
 class CurrentPageStack(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -22,7 +24,7 @@ class CurrentPageStack(QWidget):
         if self._current is None:
             self._current = page
         else:
-            page.hide()
+            show_page(page, False)
         self.layout().addWidget(page)
 
     def currentWidget(self) -> QWidget | None:
@@ -35,8 +37,8 @@ class CurrentPageStack(QWidget):
             raise ValueError("the page was never added to this stack")
         previous, self._current = self._current, page
         if previous is not None:
-            previous.hide()
-        page.show()
+            show_page(previous, False)
+        show_page(page, True)
 
 
 __all__ = ["CurrentPageStack"]

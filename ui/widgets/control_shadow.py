@@ -8,6 +8,8 @@ from __future__ import annotations
 import math
 import re
 import weakref
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Optional, Sequence, Tuple, Type
@@ -41,6 +43,7 @@ from ui.settings_theme_runtime import (
     subscribe_settings_theme,
 )
 from ui.settings_theme_spec import SettingsThemeSpec
+from ui.settings_unseen import restyle_when_shown, seen_widgets
 from ui.widgets.material_relief import lay_panel_relief
 from ui.widgets.weak_widget_slot import WeakWidgetSlot
 
@@ -1209,8 +1212,7 @@ def _style_widgets(
     # pass so it does not need a second QObject watcher or recurring work.
     from ui.theme_typography import apply_settings_typography
     apply_settings_typography(scope, get_active_settings_theme())
-    _style_one_widget(scope, target_types)
-    for widget in scope.findChildren(QWidget):
+    for widget in seen_widgets(scope):
         _style_one_widget(widget, target_types)
 
 
@@ -1296,6 +1298,28 @@ class _SettingsShadowWatcher(QObject):
                 if not _is_shadow_internal(watched):
                     self._defer_style(watched)
         return super().eventFilter(watched, event)
+
+
+@contextmanager
+def watchers_rest(part: QWidget) -> Iterator[None]:
+    """While sheets are put on the whole of ``part``: Qt sends every widget in it a dozen events then, no child comes and
+    nothing is shown, and asking the watchers about each was a third of the time (350 of 930 ms with every page built)."""
+
+    scopes = [(watcher, watcher.parent()) for watcher in part.findChildren(_SettingsShadowWatcher)]
+    above = part.parentWidget()
+    while above is not None:
+        if isinstance(watcher := getattr(above, "_settings_shadow_scope_watcher", None), _SettingsShadowWatcher):
+            scopes.append((watcher, part))
+        above = above.parentWidget()
+    watched = [(watcher, widget) for watcher, scope in scopes for widget in (scope, *scope.findChildren(QWidget))
+               if widget.property("settingsShadowWatcherInstalled")]
+    for watcher, widget in watched:
+        widget.removeEventFilter(watcher)
+    try:
+        yield
+    finally:
+        for watcher, widget in watched:
+            widget.installEventFilter(watcher)
 
 
 def _register_shadow_root(root: QWidget) -> None:
@@ -1422,17 +1446,28 @@ def _refresh_registered_shadows(theme: SettingsThemeSpec) -> None:
     _install_theme_shadow_configs(theme)
     for root in _iter_shadow_roots():
         try:
-            apply_shadows_to_existing(root)
+            _restyle_part(root)
         except RuntimeError:
             # A QWidget may have been deleted at C++ level just before its
             # Python weakref disappears. Dead roots are harmless on refresh.
             continue
 
 
+def _restyle_part(part: QWidget) -> None:
+    """The active theme's shadows and fonts for what is in sight of ``part``, and its columns, whose boxes are as wide as
+    their words. What its fields are called and the way Tab goes, no theme changes."""
+
+    from ui.settings_control_columns import equalise_columns
+
+    _style_widgets(part, _DEFAULT_TARGET_TYPES)
+    equalise_columns(part)
+
+
 # Stable module-level subscription. The runtime authority calls this
 # synchronously and will invoke it again with the previous ThemeSpec if another
 # renderer fails and the overall theme transaction rolls back.
 _THEME_UNSUBSCRIBE = subscribe_settings_theme(_refresh_registered_shadows)
+restyle_when_shown(_restyle_part)
 
 
 __all__ = [
@@ -1454,5 +1489,6 @@ __all__ = [
     "attach_cast_shadow",
     "apply_shadows_to_existing",
     "apply_shadows_to_inputs",
+    "watchers_rest",
     "render_window",
 ]
