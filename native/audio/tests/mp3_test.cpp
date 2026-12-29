@@ -540,7 +540,7 @@ TEST(mp3_one_wrong_bit_beside_a_checksum_silences_that_frame_and_no_other)
         { "one channel, small frames that lean on many", 44100, 1, { .kbps = 64, .checksums = true } },
         { "free format", 44100, 2, { .kbps = 400, .checksums = true, .free = true } },
         { "half the rate", 22050, 2, { .kbps = 64, .checksums = true, .mode = STEREO } },
-        { "half the rate, one channel", 16000, 1, { .kbps = 32, .checksums = true } },
+        { "half the rate, one channel", 16000, 1, { .kbps = 48, .checksums = true } },
     };
     int leaning = 0; // so often the frame behind the damaged one needs all of its packed sound and some of the one before
     for (const auto &row : rows) {
