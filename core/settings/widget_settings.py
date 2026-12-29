@@ -618,7 +618,7 @@ WEATHER = WidgetSettings(
 )
 
 _ZONE = Kept("timezone", "Timezone:", offered_by="widgets.timezone_utils:get_common_timezones")
-_FACE = Choice("display_mode", "", ("digital", "analog"),
+_FACE = Choice("display_mode", "Use Analogue Clock", ("digital", "analog"),
                "Render the main clock as an analogue clock face with hour/minute/second hands.")
 #: A double click on a clock changes its face on that display alone (``engine/clock_mode.py``).
 _FACES = ByDisplay("display_mode_overrides", _FACE.choices)

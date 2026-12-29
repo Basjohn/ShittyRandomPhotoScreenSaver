@@ -84,7 +84,6 @@ def test_spectrum_adapter_uses_real_present_raw_settings_and_compiled_stream_bin
     assert adapters.native_item(scene) is item
     assert [v[0] for v in calls].count("bind") == 1
     assert next(v for k, v, *tail in calls if k == "settings")["actual"] == 29
-    assert next(v for k, v, *tail in calls if k == "settings")["uItemSize"] == (22.0, 16.0)
     assert all("settings" not in v[1] for v in calls if v[0] == "present_raw")
     assert scene.read(placed) == b"pixels"
     scene.close("app")

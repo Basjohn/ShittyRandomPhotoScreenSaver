@@ -152,7 +152,8 @@ def test_the_gates_of_a_declared_control_are_those_of_its_page(dialog, manager, 
             manager.set(f"widgets.{GMAIL.widget_id}.{key}", value)
     index = _index(dialog, "widgets")
     tab = dialog.widgets_tab
-    tab.ensure_all_sections_built()
+    for page in tab.unbuilt_pages():
+        tab.build_page(page)
     now = index.standing()
     wrong = [name for name, entry in index._declared if entry.target.tab == "widgets"
              and (control := entry.target.control(tab)) is not None
@@ -180,6 +181,7 @@ def test_no_declared_control_is_missing(dialog):
     from core.settings.visualizer_mode_settings import iter_mode_settings
     index = _index(dialog)
     names = {name for name, _entry in index._declared}
+    assert [name for name, entry in index._declared if not entry.label.strip()] == []
     for section in get_widgets_tab_settings_section_descriptors():
         for spec in section.spec.sections if section.spec is not None else ():
             for control in spec.page_controls:
@@ -187,7 +189,7 @@ def test_no_declared_control_is_missing(dialog):
     for spec in iter_transition_settings():
         if is_transition_available(spec.name):
             for control in spec.all_controls:
-                assert f"{spec.section}/{control.field}" in names
+                assert f"{spec.section}/{control.key}" in names
     for spec in iter_mode_settings():
         if any(entry.target.view.get("mode_id") == spec.mode_id for _name, entry in index._declared):
             assert any(control.key in names for control in spec.controls), spec.mode_id

@@ -41,22 +41,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Other Visualizers
 
-- [ ] **Arrange's save while the Visualizer stands still may leave its picture cut** (29 Dec, read and not tried):
-      `refresh_stored_layout` (`quick_display_visualizer_owner.py`) gives the card its new size, but not the frame that
-      is drawn in it, until it runs again. Cure: `redraw_still` there, as for a display of another size. Owner: the next
-      builder of the Visualizer's owner.
 - [~] **Back Alley's cables stood in steps while the view moved: mended 27 Dec, to be seen by the operator, who had
       called the stills jagged.** Each cable is now drawn where it hangs, by its own numbers ([a moving
       view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
       to the bit. Left as it was: the lit window behind them is a blot until the view stands still. Evidence
       `.artifacts/evidence/visualizers/concrete_rain/turning_cables/20261227_assessment/`.
-- [ ] **The bars hear other frequencies on a device that does not run at 48 kHz.** The capture opens at the device's own
-      rate (`utils/audio_capture.py`), but `widgets/spotify_visualizer/bar_computation.py` spreads the bars over the
-      transform's bins by number, so for one block size a bar lies about 8 % lower at 44.1 kHz and twice as high at 96
-      kHz. Neon Lake (`shockwave_frame_runtime.py`) and the Sphere (`sphere_zones.py`) read bars as frequencies and
-      assume 48 kHz (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`). A cure changes reactivity, so nothing is touched without
-      the operator. Owner: the lead, with SMP step 4, which measures it ([what was
-      found](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)).
 - [ ] **Neon Lake under an orbit (operator, 24 Dec; low priority: "It can be addressed when another primitive needs to
       be proven on neon lake").**
       - [ ] Crescent Gap: "if you orbit the camera at all the light source detaches from the moon". In the operator's
@@ -88,9 +77,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Settings, themes and widgets
 
-- [ ] **An overlay whose corner is changed in Settings jumps over what stands there,** for up to 0.6 s (29 Dec, as
-      before): the anchor in `ExpandedOverlaySlot.qml` is not animated. Cure: it fades out and in there too, as where
-      its way meets another (`wayMeets`). Owner: the next UX builder.
 - [ ] <a id="material-audit"></a>**Raised parts of Settings without the material** (operator, 28 Dec: Settings looked at
       as a whole; raised sections and buttons carry a dense, readable hint of the material, as long as it costs no
       speed). The lead and the Visual Auditor looked at 35 pages in four themes, each for itself

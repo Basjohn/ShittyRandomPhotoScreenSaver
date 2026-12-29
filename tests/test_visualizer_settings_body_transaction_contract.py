@@ -1,10 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
 
 import pytest
-
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_lazy_visualizer_body_factory_cleans_failed_qt_body_before_reraise(monkeypatch) -> None:
@@ -38,10 +35,28 @@ def test_lazy_visualizer_body_factory_cleans_failed_qt_body_before_reraise(monke
     assert not tab._vis_body_host.is_constructed(mode_id)
 
 
-def test_mode_body_marks_bodies_and_builds_no_custom_only_regions() -> None:
-    """A mode body is marked for stale-body cleanup and builds no Custom-only region (nothing can flash, A-12)."""
-    source = (ROOT / "ui/tabs/media/builder_scaffold.py").read_text(encoding="utf-8")
-    assert 'body_object_name = f"visualizer_mode_body_{mode_key}"' in source
-    assert "candidate.objectName() == body_object_name" in source
-    assert "parent_layout.removeWidget(stale)" in source
-    assert "build_per_mode_technical_group" not in source
+def test_a_mode_body_takes_the_place_of_one_that_was_left_behind(qt_app, monkeypatch) -> None:
+    """A build that failed half way leaves its body in the page: the next one takes it out, and no other mode's."""
+    from types import SimpleNamespace
+
+    from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+
+    from ui.tabs.media import preset_slider
+    from ui.tabs.media.builder_scaffold import build_mode_body
+
+    class Slider(QLabel):
+        def __init__(self, _mode) -> None:
+            super().__init__()
+            self.preset_changed = SimpleNamespace(connect=lambda _slot: None)
+
+    monkeypatch.setattr(preset_slider, "VisualizerPresetSlider", Slider)
+    page = QWidget()
+    layout = QVBoxLayout(page)
+    tab = SimpleNamespace(_settings=None, _on_visualizer_preset_changed=None)
+
+    def build(mode):
+        return build_mode_body(tab, layout, mode_key=mode, settings_container_attr="body", preset_slider_attr="slider").container
+    left_behind, other = build("spectrum"), build("devcurve")
+    again = build("spectrum")
+    assert [layout.itemAt(i).widget() for i in range(layout.count())] == [other, again]
+    assert left_behind.isHidden() and not other.isHidden()

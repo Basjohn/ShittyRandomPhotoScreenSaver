@@ -32,7 +32,6 @@ WAITS = {
     "rendering/gl_programs/fog_volume.py:fog_march_source": "Docs/Tasks/Design/N4_Ports.md#fine-fog-and-veil-study",
     "rendering/gl_programs/fog_volume.py:fog_detail_noise": "Docs/Tasks/Design/N4_Ports.md#fine-fog-and-veil-study",
     "rendering/quick/widgets/host.py:create_widget": "Docs/Tasks/DeadCode.md#only-tests",
-    "ui/tabs/widgets_tab.py:ensure_all_sections_built": "Docs/Tasks/DeadCode.md#only-tests",
 }
 _WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 

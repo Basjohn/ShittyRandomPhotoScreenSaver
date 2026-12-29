@@ -124,14 +124,6 @@ class VisualizerSettingsContextMixin:
                     f"{canonical_text!r}"
                 ) from canonical_exc
 
-    def _combo_data_or_widget_default(self, section: str, key: str, combo: object) -> Any:
-        """Return combo data, repairing an impossible empty state canonically."""
-
-        data = getattr(combo, "currentData")()
-        if data is not None and (not isinstance(data, str) or data.strip()):
-            return data
-        return self._widget_default(section, key)
-
     def _default_int(self, section: str, key: str) -> int:
         """Return one canonical Widget default coerced to int."""
         try:

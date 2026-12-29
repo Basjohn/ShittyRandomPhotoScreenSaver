@@ -107,8 +107,8 @@ whole repository (27 Dec) and its eight cuts are done; what is left stands below
   - The numbers in `RibbonSparks` (`core/ribbon_style.py`): made every frame and carried to the drawing, which only asks
     whether they are there. A yes or no does it; with the frame codec's next new schema, whose list of types is never
     renumbered.
-  - `settings_prefixes` (`rendering/widget_descriptors.py`), read by nobody, and `ensure_all_sections_built`
-    (`ui/tabs/widgets_tab.py`), asked by two tests: with [the widgets' specs](#widget-specs).
+  - `settings_prefixes` and `ensure_all_sections_built` went with [the widgets' specs](#widget-specs) (29 Dec); the
+    three tests that asked for the second build the pages as the search box has them built.
   - `create_widget` of the cards' host (`rendering/quick/widgets/host.py`), a plain card that 18 test files make, with
     the factory's `create_overlay_widget` that 40 fixtures hand in: they make a card of a family instead.
 - [x] <a id="dead-names-guard"></a>**The fourth guard rail** (operator's yes, 28 Dec): `tests/test_product_names.py`. A
@@ -205,8 +205,13 @@ whole repository (27 Dec) and its eight cuts are done; what is left stands below
        shared switch, which is no card's.
      `ui/tabs/page_values.py` and the loader and saver fields of `WidgetSettingsSectionDescriptor` stay: the General
      page and the Visualizers use them.
-  4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
-     `controls.py`'s.
+  4. [~] The transitions' spec (`rendering/transition_settings.py`) takes `controls.py`'s kinds (29 Dec); its own set
+     and its own reading of stored values are gone. The page is the old one to the pixel, and of 7,155 stored values
+     tried, 7,047 are read as before, on the page and by the run. The others only a hand edit can store: a whole number
+     written as text with a fraction or an exponent ("24.7") counts as that number and no longer as the default; a
+     number too large for any float gives the default (it stopped the page and the run); a colour's fractions are
+     rounded, its numbers written as text count, as they did for the run, and one with a broken fourth channel shows
+     the default. The words "enabled" and "disabled" came with it: every switch reads them now.
 
   Stored names never change, nothing migrates, no page looks different, and the card's running look follows an edit as
   before. After the display manager. The player [waits for it in three

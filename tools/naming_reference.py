@@ -204,8 +204,8 @@ GLASS_SENSES: tuple[tuple[str, str, Claim], ...] = (
      Claim("`core/windows/dwm_blur.py`; `ui/appearance_theme.py`",
            (_p("core/windows/dwm_blur.py", r'mode == "glass"'), _p("ui/appearance_theme.py", r'"backdrop"')))),
     ("**Card surface material** (shader-drawn)", "`widgets.global.surface_material`, per-widget `surface_material`",
-     Claim("`rendering/quick/widgets/surface_material.py`; `rendering/quick/qml/MaterialSurface.qml`",
-           (_p("rendering/quick/widgets/surface_material.py", r'"glass"'),
+     Claim("`core/settings/surface_materials.py`; `rendering/quick/qml/MaterialSurface.qml`",
+           (_p("core/settings/surface_materials.py", r'"glass"'),
             _p("rendering/quick/qml/MaterialSurface.qml", r'"glass"')))),
     ("Glass Shatter **transition**", "its label and section",
      Claim("`rendering/transition_registry.py`", (_p("rendering/transition_registry.py", r'stable_id="glass_shatter"'),))),
@@ -228,7 +228,7 @@ ACRYLIC = Claim(
     (_p("ui/settings_surface_composition.py", r"^def native_backdrop_request\b"),
      _p("ui/settings_theme_spec.py", r"^    def window_surface\b"),
      _p("core/windows/dwm_blur.py", r"^def enable_acrylic_blur\b"),
-     _p("rendering/quick/widgets/surface_material.py", r'"acrylic"'),
+     _p("core/settings/surface_materials.py", r'"acrylic"'),
      _p("Docs/Architecture/Card_Surface_Materials.md", r"R-61")))
 
 

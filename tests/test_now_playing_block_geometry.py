@@ -12,7 +12,7 @@ from PySide6.QtQuick import QQuickItem
 from tests.test_visualizer_expansion_fullscreen_edit import (  # noqa: F401  (display is a fixture)
     BLOCK, _Fullscreen, _manager, _projection, _room, _seed, _shown_and_settled, display,
 )
-from tests.test_visualizer_expansion_overlays import _Media, _draw, _open, _rect, _root, _run, _slot
+from tests.test_visualizer_expansion_overlays import _Media, _draw, _open, _rect, _root, _run, _settle, _slot
 
 PARTS = {"artwork": "expandedOverlayArtwork", "metadata": "expandedOverlayNowPlayingMetadata",
          "artist": "expandedOverlayArtist", "seek": "expandedOverlaySeekBar",
@@ -31,6 +31,8 @@ def _open_block(display, tmp_path, **options):
     seeded = _seed(settings, now_playing={"always_show": True, "seek_bar": True, "media_controls": True, **options})
     _draw(display, media=_Media(title="A Track Title", artist="An Artist"), config=_projection(seeded))
     _open(display)
+    slot = _slot(display, "expandedOverlayNowPlaying")          # one that shows already changes its corner unseen
+    _settle(display, lambda: not slot.property("moving") and float(slot.property("placeYield")) >= 1.0)
     return settings
 
 

@@ -89,6 +89,9 @@ def test_the_service_note_follows_the_themes_success_role(weather):
     from tools.shipped_themes import load_window_theme
     from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
     note = _note(weather)
+    dialog = weather.window()                       # a page nobody sees takes a theme when it is shown
+    dialog._switch_tab(dialog._tab_index_for_key("widgets"))
+    weather._on_subtab_changed(next(i for i, d in enumerate(weather._widget_section_descriptors) if d.section_id == "weather"))
     seen = set()
     for path in THEMES:
         theme = load_window_theme(path)

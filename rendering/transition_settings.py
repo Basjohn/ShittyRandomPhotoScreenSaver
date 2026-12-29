@@ -8,7 +8,8 @@ resolves directions through the same codes; tests check every spec against the c
 and the transition registry. Values never live here: defaults stay in the canonical defaults.
 
 Adding a transition's Settings means adding its spec here (and its defaults section); its page,
-persistence and admission follow. A page with controls no spec type describes (sliders with value
+persistence and admission follow. Its controls are of the kinds every page uses
+(``core/settings/controls.py``). A page the tab cannot build from them (sliders with value
 labels, colours with alpha, controls that show or hide each other) sets ``custom`` and builds,
 hydrates and saves those itself, listing their fields in ``custom_fields``. Its numbers (and their ranges) are still
 declared here, in ``custom_controls``: the page builds, shows and saves them its own way, but takes every range from
@@ -20,10 +21,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-import math
 from types import MappingProxyType
 from typing import Protocol, Union
 
+from core.settings.controls import Choice, Colour, Slider, Toggle
 from rendering.gl_programs.blinds_options import BLINDS_SLATS_RANGE, BLINDS_STYLE_CHOICES
 from rendering.gl_programs.blockspin_options import BLOCK_SPIN_EDGE_GLASS_CHOICES
 from rendering.gl_programs.capillary_bloom_options import CAPILLARY_SOURCES_RANGE
@@ -52,116 +53,7 @@ class RandomSource(Protocol):
     def choice(self, seq): ...
 
 
-# ---- Admission: how a persisted value becomes a usable one ------------------------------------
-#
-# Shared by the Settings page (hydrating a control) and the request resolver (building a run), so
-# a malformed or out-of-range persisted value is repaired the same way in both.
-
-def as_number(value: object, default: float) -> float:
-    try:
-        result = float(value)
-    except (TypeError, ValueError):
-        result = float(default)
-    return result if math.isfinite(result) else float(default)
-
-
-def as_integer(value: object, default: int) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError, OverflowError):
-        return int(default)
-
-
-def as_bool(value: object, default: bool) -> bool:
-    """The Settings layer's bool coercion (strings such as "on" and "false" included)."""
-
-    if isinstance(value, bool):
-        return value
-    if value is None:
-        return bool(default)
-    if isinstance(value, (int, float)):
-        return bool(value)
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in {"true", "yes", "1", "on", "enabled"}:
-            return True
-        if normalized in {"false", "no", "0", "off", "disabled"}:
-            return False
-    return bool(default)
-
-
-# ---- Control types -----------------------------------------------------------------------------
-
-@dataclass(frozen=True)
-class Number:
-    """A spin box: whole numbers when ``integer``, else two decimals in ``step`` steps."""
-
-    field: str
-    label: str
-    low: float
-    high: float
-    tooltip: str = ""
-    integer: bool = False
-    suffix: str = ""
-    step: float = 0.05
-    decimals: int = 2
-
-    def admit(self, value: object, default: object) -> Union[int, float]:
-        if self.integer:
-            return max(int(self.low), min(int(self.high), as_integer(value, int(default))))
-        return max(float(self.low), min(float(self.high), as_number(value, float(default))))
-
-
-@dataclass(frozen=True)
-class Toggle:
-    """A checkbox; ``label`` is its text (its row has no label)."""
-
-    field: str
-    label: str
-    tooltip: str = ""
-
-    def admit(self, value: object, default: object) -> bool:
-        return as_bool(value, bool(default))
-
-
-@dataclass(frozen=True)
-class Choice:
-    """A drop-down of fixed labels. ``aliases`` maps retired spellings that older profiles may still
-    hold to the label that now does the same thing; anything else unknown becomes the default."""
-
-    field: str
-    label: str
-    choices: tuple[str, ...]
-    tooltip: str = ""
-    aliases: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
-
-    def admit(self, value: object, default: object) -> str:
-        if isinstance(value, str):
-            value = self.aliases.get(value, value)
-            if value in self.choices:
-                return value
-        return str(default)
-
-
-@dataclass(frozen=True)
-class Colour:
-    """An RGB swatch persisted as ``[r, g, b, 255]``. ``enabled_when`` names a Choice field and the
-    label under which the colour applies; otherwise the swatch is disabled."""
-
-    field: str
-    label: str
-    title: str
-    tooltip: str = ""
-    enabled_when: tuple[str, str] | None = None
-
-    def admit(self, value: object, default: object) -> tuple[int, int, int]:
-        if not (isinstance(value, (list, tuple)) and len(value) >= 3
-                and all(isinstance(c, (int, float)) and math.isfinite(c) for c in value[:3])):
-            value = default
-        return tuple(max(0, min(255, int(c))) for c in value[:3])
-
-
-Control = Union[Number, Toggle, Choice, Colour]
+Control = Union[Slider, Toggle, Choice, Colour]
 
 
 @dataclass(frozen=True)
@@ -214,7 +106,7 @@ class TransitionSettings:
     custom_fields: tuple[str, ...] = ()
     custom_controls: tuple[Control, ...] = ()
     title: str = ""
-    #: Neighbouring controls one sets together, by field: the page shows the second beside the first.
+    #: Neighbouring controls one sets together, by key: the page shows the second beside the first.
     pairs: tuple[tuple[str, str], ...] = ()
 
     @property
@@ -233,7 +125,7 @@ class TransitionSettings:
         """``controls`` as the rows of the page: one control, or the two of a pair."""
         rows: list[tuple[Control, ...]] = []
         for item in controls:
-            if rows and len(rows[-1]) == 1 and (rows[-1][0].field, item.field) in self.pairs:
+            if rows and len(rows[-1]) == 1 and (rows[-1][0].key, item.key) in self.pairs:
                 rows[-1] = (rows[-1][0], item)
             else:
                 rows.append((item,))
@@ -241,7 +133,7 @@ class TransitionSettings:
 
     def control(self, name: str) -> Control:
         for item in self.all_controls + self.custom_controls:
-            if item.field == name:
+            if item.key == name:
                 return item
         raise KeyError(f"{self.section} declares no control {name!r}")
 
@@ -249,14 +141,14 @@ class TransitionSettings:
         """Every persisted field this page owns: direction, controls, a custom page's declared controls and its other
         custom fields."""
         names = ("direction",) if self.directions is not None else ()
-        return (names + tuple(item.field for item in self.all_controls)
-                + tuple(item.field for item in self.custom_controls) + self.custom_fields)
+        return (names + tuple(item.key for item in self.all_controls)
+                + tuple(item.key for item in self.custom_controls) + self.custom_fields)
 
     def page_values(self, config: Mapping[str, object], defaults: Mapping[str, object]) -> dict[str, object]:
         """The admitted value of every number and toggle on the page (not the Advanced bucket):
         the run parameters most renderers take by the same names."""
-        return {item.field: item.admit(config.get(item.field, defaults[item.field]), defaults[item.field])
-                for item in self.controls if isinstance(item, (Number, Toggle))}
+        return {item.key: item.admit(config.get(item.key, defaults[item.key]), defaults[item.key])
+                for item in self.controls if isinstance(item, (Slider, Toggle))}
 
     def admit(self, name: str, config: Mapping[str, object], defaults: Mapping[str, object]):
         item = self.control(name)
@@ -266,8 +158,8 @@ class TransitionSettings:
 def widget_attr(section: str, control: Control) -> str:
     """The Settings tab attribute holding ``control``'s widget, e.g. ``liquid_lens_stops_spin``.
     A field already named after its section is not repeated (``ripple_count_spin``)."""
-    stem = control.field if control.field.startswith(f"{section}_") else f"{section}_{control.field}"
-    kind = {Number: "spin", Toggle: "check", Choice: "combo", Colour: "btn"}[type(control)]
+    stem = control.key if control.key.startswith(f"{section}_") else f"{section}_{control.key}"
+    kind = {Slider: "spin", Toggle: "check", Choice: "combo", Colour: "btn"}[type(control)]
     return f"{stem}_{kind}"
 
 
@@ -326,13 +218,28 @@ _MOTION = (_ANTIALIASING, _MOTION_BLUR, _MOTION_TRAILS)
 _MOTION_PAIR = ("motion_blur", "motion_trails")
 
 
-def _unit(name: str, label: str, tooltip: str) -> Number:
+def _whole(key: str, label: str, low: int, high: int, tooltip: str = "", suffix: str = "") -> Slider:
+    """A whole number in a box; of a stored fraction the whole part counts."""
+    return Slider(key, label, low, high, tooltip, scale=1, integer=True, truncate=True, suffix=suffix)
+
+
+def _amount(key: str, label: str, low: float, high: float, tooltip: str = "", step: int = 5) -> Slider:
+    """A number with two decimals in a box; one press of an arrow moves it by ``step`` hundredths."""
+    return Slider(key, label, low, high, tooltip, step=step)
+
+
+def _unit(name: str, label: str, tooltip: str) -> Slider:
     """A 0-1 look control (gloss, glow, thickness...)."""
-    return Number(name, label, 0.0, 1.0, tooltip)
+    return _amount(name, label, 0.0, 1.0, tooltip)
 
 
-def _gloss(tooltip: str, label: str = "Gloss:") -> Number:
+def _gloss(tooltip: str, label: str = "Gloss:") -> Slider:
     return _unit("gloss", label, tooltip)
+
+
+def crumble_weighting(stored: object) -> object:
+    """The former Bias labels, which older profiles may still hold, both ran Top Weighted."""
+    return "Top Weighted" if stored in ("Bias Old Image", "Bias New Image") else stored
 
 
 # ---- The specs, in registry order --------------------------------------------------------------
@@ -340,7 +247,7 @@ def _gloss(tooltip: str, label: str = "Gloss:") -> Number:
 _SPECS: tuple[TransitionSettings, ...] = (
     TransitionSettings(
         "Ripple", "ripple",
-        controls=(Number("ripple_count", "Ripple Count:", 1, 8, integer=True),),
+        controls=(_whole("ripple_count", "Ripple Count:", 1, 8),),
     ),
     TransitionSettings("Wipe", "wipe", directions=Directions(
         {"Left to Right": "left_to_right", "Right to Left": "right_to_left", "Top to Bottom": "top_to_bottom",
@@ -367,10 +274,10 @@ _SPECS: tuple[TransitionSettings, ...] = (
     TransitionSettings(
         "Glass Shatter", "glass_shatter", directions=_FRACTURE,
         controls=(
-            Number("shards", "Shard Count:", 24, 180, integer=True),
-            Number("depth", "Depth:", 0.2, 1.5),
-            Toggle("collisions", "Shards Collide", "Shards that meet in flight bounce off each other and spin away."),
-            Toggle("reshatter", "Shards Break Again",
+            _whole("shards", "Shard Count:", 24, 180),
+            _amount("depth", "Depth:", 0.2, 1.5),
+            Toggle("collisions", "", "Shards Collide", "Shards that meet in flight bounce off each other and spin away."),
+            Toggle("reshatter", "", "Shards Break Again",
                    "Shards crack into smaller pieces in flight: when they collide if Shards Collide is on, "
                    "otherwise about 30% of shards crack at random."),
             _unit("thickness", "Glass Thickness:",
@@ -390,10 +297,10 @@ _SPECS: tuple[TransitionSettings, ...] = (
     TransitionSettings(
         "Exploding Tiles", "exploding_tiles", directions=_FRACTURE,
         controls=(
-            Number("columns", "Tile Columns:", 6, 48, integer=True),
+            _whole("columns", "Tile Columns:", 6, 48),
             _unit("thickness", "Tile Thickness:", "Solid tile thickness relative to tile size, with beveled edges."),
-            Number("depth", "Depth:", 0.2, 1.5),
-            Number("force", "Explosion Force:", 0.5, 2.0,
+            _amount("depth", "Depth:", 0.2, 1.5),
+            _amount("force", "Explosion Force:", 0.5, 2.0,
                    "Strength of the outward launch and tumble. Tiles travel beyond the screen edge."),
         ),
         advanced=(
@@ -410,8 +317,8 @@ _SPECS: tuple[TransitionSettings, ...] = (
     TransitionSettings(
         "Directional Pixel Accretion", "pixel_accretion", directions=_EIGHT_WAY,
         controls=(
-            Number("tile_size", "Tile Size:", 4, 32, integer=True),
-            Number("travel", "Travel:", 0.1, 1.0),
+            _whole("tile_size", "Tile Size:", 4, 32),
+            _amount("travel", "Travel:", 0.1, 1.0),
         ),
         advanced=_MOTION,
         pairs=(("tile_size", "travel"), _MOTION_PAIR),
@@ -420,7 +327,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
         "Melt Drip", "melt_drip",
         directions=Directions(MELT_ORIGINS, aliases={code: code for code in MELT_ORIGINS.values()}),
         controls=(
-            Number("detail", "Detail:", 0.5, 2.0),
+            _amount("detail", "Detail:", 0.5, 2.0),
             _unit("depth", "Liquid Depth:", "Thickness and relief of the liquid sheet and falling drops."),
             _gloss("Reflections on the rounded liquid surfaces.", "Wet Gloss:"),
         ),
@@ -430,21 +337,20 @@ _SPECS: tuple[TransitionSettings, ...] = (
         "Beam", "beam", directions=_EIGHT_WAY,
         controls=(
             Colour("color", "Beam Colour:", "Choose Beam Colour",
-                   "The colour of the beam and its glow; its core always burns white."),
+                   "The colour of the beam and its glow; its core always burns white.", alpha=False),
             _unit("glow", "Glow:", "How far the beam's light reaches and how strongly it lights the picture."),
             _unit("scorch", "Scorch:", "How strongly the beam scorches the new picture before it cures clean."),
             _unit("cure", "Cure Time:", "How long the scorch takes to cure clean. A longer cure has the beam cross "
                                         "sooner, so the run still ends on the clean picture."),
-            Toggle("sparks", "Sparks", "Sparks spraying from where the beam cuts the picture."),
+            Toggle("sparks", "", "Sparks", "Sparks spraying from where the beam cuts the picture."),
         ),
         pairs=(("color", "glow"), ("scorch", "cure")),
     ),
     TransitionSettings(
         "Volumetric Dissolve", "volumetric_dissolve", directions=_choice_of(VOLUMETRIC_DIRECTIONS),
         controls=(
-            Number("particle_size", "Particle Size:", *VOLUMETRIC_PARTICLE_SIZE_RANGE,
-                   "Size of each particle in screen pixels. Very large screens use slightly bigger particles.",
-                   integer=True, suffix=" px"),
+            _whole("particle_size", "Particle Size:", *VOLUMETRIC_PARTICLE_SIZE_RANGE,
+                   "Size of each particle in screen pixels. Very large screens use slightly bigger particles.", suffix=" px"),
             _unit("mist", "Mist:", "How much luminous mist, coloured by the old picture, rises as it dissolves."),
             _unit("depth", "Depth:", "How far the particles fly toward you, growing and blurring as they near."),
         ),
@@ -470,7 +376,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
                    "vivid colour. Each Picture: each picture's lines glow in its own colour."),
             Colour("color", "Custom Colour:", "Choose Glow Colour",
                    "The colour of the glowing edges; the strongest lines burn toward white.",
-                   enabled_when=("color_source", "Custom")),
+                   alpha=False, enabled_when=("color_source", "Custom")),
             _unit("glow", "Glow:", "How brightly the edges and the growing fill glow."),
             _unit("detail", "Detail:", "How many edges light up: only the strongest outlines at 0, fine detail at 1."),
         ),
@@ -479,9 +385,9 @@ _SPECS: tuple[TransitionSettings, ...] = (
     TransitionSettings(
         "Liquid Lens", "liquid_lens",
         controls=(
-            Number("stops", "Stops:", *LIQUID_LENS_STOPS_RANGE,
+            _whole("stops", "Stops:", *LIQUID_LENS_STOPS_RANGE,
                    "Which stop the lens floods the picture from: it starts in the middle and grows at each stop "
-                   "before it. 1 floods from the middle.", integer=True),
+                   "before it. 1 floods from the middle."),
             _unit("refraction", "Refraction:", "How strongly the water bends the next picture: thin and clear at 0, "
                                                "a thick, magnifying lens at 1."),
             _unit("dispersion", "Colour Fringes:", "Rainbow fringes where the water's rim bends the light most. "
@@ -497,16 +403,15 @@ _SPECS: tuple[TransitionSettings, ...] = (
     TransitionSettings(
         "Surface Tension Merge", "surface_tension",
         controls=(
-            Number("pools", "Pools:", *TENSION_POOLS_RANGE,
-                   "How many pools of the next picture appear: a few large ones up to many small ones.", integer=True),
+            _whole("pools", "Pools:", *TENSION_POOLS_RANGE,
+                   "How many pools of the next picture appear: a few large ones up to many small ones."),
             _gloss("Light on the liquid where the two pictures meet: highlights and sheen along every edge."),
         ),
     ),
     TransitionSettings(
         "Chromatic Shear", "chromatic_shear", directions=_choice_of(SHEAR_DIRECTIONS),
         controls=(
-            Number("slices", "Slices:", *SHEAR_SLICES_RANGE, "How many broad slices the picture shears into.",
-                   integer=True),
+            _whole("slices", "Slices:", *SHEAR_SLICES_RANGE, "How many broad slices the picture shears into."),
             _unit("spread", "Spread:", "How far the slices shear apart and the colours fan out."),
         ),
         pairs=(("slices", "spread"),),
@@ -514,9 +419,9 @@ _SPECS: tuple[TransitionSettings, ...] = (
     TransitionSettings(
         "Depth Card Cascade", "depth_cascade", directions=_choice_of(CASCADE_SWEEPS),
         controls=(
-            Number("cards", "Cards:", *CASCADE_CARDS_RANGE, "How many cards the picture splits into.", integer=True),
+            _whole("cards", "Cards:", *CASCADE_CARDS_RANGE, "How many cards the picture splits into."),
             _gloss("Shine of the cards and reflections of the next picture on them as they tilt."),
-            Toggle("shadows", "Shadows", "Soft shadows the lifting cards cast on the next picture."),
+            Toggle("shadows", "", "Shadows", "Soft shadows the lifting cards cast on the next picture."),
         ),
         advanced=(_ANTIALIASING,),
         pairs=(("gloss", "shadows"),),
@@ -524,8 +429,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
     TransitionSettings(
         "Capillary Bloom", "capillary_bloom",
         controls=(
-            Number("sources", "Sources:", *CAPILLARY_SOURCES_RANGE, "How many drops of dye start the bloom.",
-                   integer=True),
+            _whole("sources", "Sources:", *CAPILLARY_SOURCES_RANGE, "How many drops of dye start the bloom."),
             _unit("fibres", "Fibres:", "How strongly the dye races along the paper's fibres: a smooth, round bloom "
                                        "at 0, branching tendrils at 1."),
         ),
@@ -535,9 +439,8 @@ _SPECS: tuple[TransitionSettings, ...] = (
         # The stored "direction" is the order the pieces flip in.
         "Jigsaw Piece Flip", "jigsaw", directions=_choice_of(JIGSAW_ORDERS),
         controls=(
-            Number("pieces", "Pieces:", *JIGSAW_PIECES_RANGE,
-                   "About how many pieces the picture is cut into. More pieces flip faster, more at once.",
-                   integer=True),
+            _whole("pieces", "Pieces:", *JIGSAW_PIECES_RANGE,
+                   "About how many pieces the picture is cut into. More pieces flip faster, more at once."),
         ),
         advanced=(_ANTIALIASING,),
     ),
@@ -550,10 +453,9 @@ _SPECS: tuple[TransitionSettings, ...] = (
     TransitionSettings(
         "Disintegrate", "disintegrate", directions=_EIGHT_WAY,
         controls=(
-            Number("grain_size", "Grain Size:", 2, 8,
-                   "Size of each grain in screen pixels. Very large screens use slightly bigger grains.",
-                   integer=True, suffix=" px"),
-            Number("wind", "Wind:", 0.5, 2.0,
+            _whole("grain_size", "Grain Size:", 2, 8,
+                   "Size of each grain in screen pixels. Very large screens use slightly bigger grains.", suffix=" px"),
+            _amount("wind", "Wind:", 0.5, 2.0,
                    "How hard the wind blows the grains away: their speed and how far they fly."),
         ),
         advanced=(_ANTIALIASING,),
@@ -573,7 +475,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
         # Flat and 3D Slats show different controls; the Edge Softness slider is the page's own.
         "Blinds", "blinds", custom=True,
         # The page's own Edge Softness slider (whole steps; the resolver turns it into the shader's feather).
-        custom_controls=(Number("feather", "Edge Softness:", 0, 25, integer=True),),
+        custom_controls=(_whole("feather", "Edge Softness:", 0, 25),),
         controls=(
             Choice("style", "Style:", BLINDS_STYLE_CHOICES,
                    "Flat: soft bands open over the picture. 3D Slats: solid slats turn over one after another, "
@@ -581,7 +483,7 @@ _SPECS: tuple[TransitionSettings, ...] = (
             Choice("direction", "Direction:", ("Horizontal", "Vertical", "Diagonal", "Random"),
                    "Horizontal: upright stripes. Vertical: lying stripes. 3D Slats turn only these two ways; "
                    "Diagonal or Random picks one of them per transition."),
-            Number("slats", "Slats:", *BLINDS_SLATS_RANGE, "How many slats cover the picture.", integer=True),
+            _whole("slats", "Slats:", *BLINDS_SLATS_RANGE, "How many slats cover the picture."),
             _gloss("Shine and reflections of the next image on the turning slats.", "Slat Gloss:"),
         ),
         advanced=(_ANTIALIASING,),
@@ -589,16 +491,15 @@ _SPECS: tuple[TransitionSettings, ...] = (
     TransitionSettings(
         "Crumble", "crumble",
         controls=(
-            Number("piece_count", "Piece Count:", 4, 128, integer=True),
-            Number("crack_complexity", "Crack Complexity:", 0.5, 2.0, step=0.1),
-            # The former Bias labels both ran Top Weighted.
+            _whole("piece_count", "Piece Count:", 4, 128),
+            _amount("crack_complexity", "Crack Complexity:", 0.5, 2.0, step=10),
             Choice("weighting", "Weighting:",
                    ("Random Choice", "Top Weighted", "Bottom Weighted", "Random Weighted", "Age Weighted"),
-                   aliases=MappingProxyType({"Bias Old Image": "Top Weighted", "Bias New Image": "Top Weighted"})),
-            Toggle("collisions", "Slabs Collide",
+                   normalizer="rendering.transition_settings:crumble_weighting"),
+            Toggle("collisions", "", "Slabs Collide",
                    "Falling slabs bounce off each other instead of passing through, and a standing slab struck by a "
                    "falling one is knocked loose."),
-            Number("depth", "Collapse Depth:", 0.2, 1.5, "Out-of-plane movement and tumble of falling wall chunks."),
+            _amount("depth", "Collapse Depth:", 0.2, 1.5, "Out-of-plane movement and tumble of falling wall chunks."),
             _unit("thickness", "Wall Thickness:", "Thickness of the solid wall and its broken edges."),
             _unit("debris", "Crumbling Debris:", "Small solid fragments released around falling chunks. Zero "
                                                  "disables debris geometry and drawing."),
@@ -610,28 +511,40 @@ _SPECS: tuple[TransitionSettings, ...] = (
         # Mode-dependent controls, a light-direction list stored by index, and trail values the page never shows.
         "Particle", "particle", custom=True,
         custom_controls=(
+            Choice("mode", "Mode:", ("Directional", "Swirl", "Converge", "Random")),
+            Choice("direction", "Direction:",
+                   ("Left to Right", "Right to Left", "Top to Bottom", "Bottom to Top", "Random")),
             # The smallest admitted particle is the one users have always seen (smaller sizes ran at 8).
-            Number("particle_radius", "Particle Radius:", 8, 80, step=1, decimals=0),
-            Number("gloss_size", "Gloss Size:", 16, 128, step=1, decimals=0),
-            Number("swirl_turns", "Swirl Turns:", 0.5, 6.0, step=0.1, decimals=1),
-            Number("light_direction", "Light Direction:", 0, 4, integer=True),
-            Number("swirl_order", "Swirl Build Order:", 0, 2, integer=True),
+            Slider("particle_radius", "Particle Radius:", 8, 80, scale=1, decimals=0),
+            Slider("gloss_size", "Gloss Size:", 16, 128, scale=1, decimals=0),
+            _amount("swirl_turns", "Swirl Turns:", 0.5, 6.0, step=10),
+            _whole("light_direction", "Light Direction:", 0, 4),
+            _whole("swirl_order", "Swirl Build Order:", 0, 2),
+            Toggle("use_3d_shading", "", "3D Ball Shading"),
+            Toggle("texture_mapping", "", "Map Image to Particles"),
+            Toggle("wobble", "", "Wobble on Arrival"),
         ),
-        custom_fields=("mode", "direction", "overlap", "trail_length", "trail_strength",
-                       "swirl_strength", "use_3d_shading", "texture_mapping", "wobble"),
+        custom_fields=("overlap", "trail_length", "trail_strength", "swirl_strength"),
     ),
     TransitionSettings(
         # Percentage sliders (whole percent of each declared range) and colours with alpha.
         "Burn", "burn", custom=True,
         custom_controls=(
-            Number("jaggedness", "Jaggedness:", 0.0, 1.0),
-            Number("glow_intensity", "Glow Intensity:", 0.0, 1.0),
-            Number("char_width", "Char Width:", 0.1, 1.0),
-            Number("smoke_density", "Spark Intensity:", 0.0, 1.0),
-            Number("ash_density", "Ash Density:", 0.0, 1.0),
+            Choice("direction", "Direction:",
+                   ("Left to Right", "Right to Left", "Top to Bottom", "Bottom to Top", "Diagonal TL-BR",
+                    "Diagonal TR-BL", "Random")),
+            _amount("jaggedness", "Jaggedness:", 0.0, 1.0),
+            _amount("glow_intensity", "Glow Intensity:", 0.0, 1.0),
+            _amount("char_width", "Char Width:", 0.1, 1.0),
+            _amount("smoke_density", "Spark Intensity:", 0.0, 1.0),
+            _amount("ash_density", "Ash Density:", 0.0, 1.0),
+            Colour("glow_color", "Glow Colour:", "Choose Burn Glow Colour"),
+            Colour("ember_color", "Ember Colour:", "Choose Burn Ember Colour"),
+            Toggle("smoke_enabled", "", "Sparks"),
+            Toggle("ash_enabled", "", "Ash Particles"),
+            Toggle("flames", "", "Flames"),
+            Toggle("ember_veins", "", "Ember Veins"),
         ),
-        custom_fields=("direction", "glow_color", "ember_color", "smoke_enabled", "ash_enabled", "flames",
-                       "ember_veins"),
     ),
 )
 
@@ -657,18 +570,12 @@ def require_transition_settings(name_or_section: str) -> TransitionSettings:
 
 __all__ = [
     "BLOCK_SPIN_DIRECTIONS",
-    "Choice",
-    "Colour",
     "Control",
     "Directions",
     "MELT_ORIGINS",
-    "Number",
     "TRANSITION_SETTINGS",
-    "Toggle",
     "TransitionSettings",
-    "as_bool",
-    "as_integer",
-    "as_number",
+    "crumble_weighting",
     "iter_transition_settings",
     "require_transition_settings",
     "transition_settings",

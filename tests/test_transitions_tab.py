@@ -433,7 +433,7 @@ def test_3d_quality_choices_and_bloom_strength_round_trip_on_the_pages(qapp, set
         assert settings_manager.get("transitions", {})[section]["motion_trails"] == trails.currentText()
     # Motion Trails is offered only where it can help (operator direction, 2026-09-29).
     assert {spec.section for spec in iter_transition_settings()
-            if any(control.field == "motion_trails" for control in spec.all_controls)} == {
+            if any(control.key == "motion_trails" for control in spec.all_controls)} == {
         section for _name, section in pages}
     bloom = tab.exploding_tiles_bloom_combo
     bloom.setCurrentText(next(value for value in SCENE3D_EFFECT_CHOICES if value != bloom.currentText()))
@@ -464,10 +464,10 @@ def test_optional_3d_choices_live_in_a_closed_advanced_bucket(qapp, settings_man
         assert not toggle.isChecked() and body.isHidden()
         spec = transition_settings(section)
         for control in spec.advanced:
-            assert body.isAncestorOf(getattr(tab, widget_attr(section, control))), (section, control.field)
+            assert body.isAncestorOf(getattr(tab, widget_attr(section, control))), (section, control.key)
         # Controls that shape the effect itself stay on the page.
         for control in spec.controls:
-            assert not body.isAncestorOf(getattr(tab, widget_attr(section, control))), (section, control.field)
+            assert not body.isAncestorOf(getattr(tab, widget_attr(section, control))), (section, control.key)
         toggle.setChecked(True)
         assert not body.isHidden()
     assert tab.exploding_tiles_advanced_body.isAncestorOf(tab.exploding_tiles_bloom_strength_spin)
@@ -692,3 +692,24 @@ def test_beam_settings_round_trip_through_the_tab(qapp, settings_manager, qtbot)
     assert reloaded.beam_sparks_check.isChecked() is sparks
     assert reloaded.beam_scorch_spin.value() == pytest.approx(0.15)
     assert reloaded.direction_combo.currentText() == 'Diagonal BR-TL'
+
+
+@pytest.mark.parametrize("section", ("particle", "burn", "blinds"))
+def test_an_odd_stored_value_never_stops_a_page_of_its_own_making(section, qapp, settings_manager, qtbot):
+    """These pages set their rows themselves. What is no value of a row shows its default, and a save goes through."""
+    spec = transition_settings(section)
+    tab = TransitionsTab(settings_manager)
+    qtbot.addWidget(tab)
+    tab._activation_checkboxes[spec.name].setChecked(True)
+    tab._on_nav_selected(spec.name)
+    default = thaw(settings_manager.get("transitions"))
+    assert set(spec.fields()) == set(default[section])
+    for key in default[section]:
+        for odd in (None, float("nan"), 10 ** 400, [], {}, ["red", 2, 3, 255], "no such thing"):
+            stored = deepcopy(default)
+            stored[section][key] = odd
+            settings_manager.set("transitions", stored)
+            tab.load_from_settings()
+            tab._save_settings()
+            if key not in ("overlap", "swirl_strength", "trail_length") and not (odd != odd or odd == 10 ** 400):
+                assert thaw(settings_manager.get("transitions"))[section][key] == default[section][key], (key, odd)

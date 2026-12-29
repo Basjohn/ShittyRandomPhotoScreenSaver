@@ -29,6 +29,7 @@ from utils.audio_capture import (
     create_audio_capture,
     mixed_to_mono,
 )
+from widgets.spotify_visualizer.raw_audio_scale import ANALYSIS_SAMPLE_RATE
 from core.authored_clock import authored_now
 
 
@@ -172,7 +173,7 @@ class _AudioFrame:
     # to consume it.
     capture_ts: float = 0.0
     # The newest WAVEFORM_HISTORY_SAMPLES (fewer just after it starts), only while demanded;
-    # analysis never reads it. ``history_rate`` is the rate the device actually delivers.
+    # analysis never reads it. ``history_rate`` is its rate, whatever the device runs at.
     history: object = None
     history_rate: int = 48000
     # Which source it was heard from: another number after each change of source (``sound_serial``).
@@ -930,7 +931,7 @@ class SpotifyVisualizerAudioWorker(QObject):
                     import numpy as np
                     self._np = np
                     config = AudioCaptureConfig(
-                        sample_rate=48000, channels=2, block_size=preferred
+                        sample_rate=ANALYSIS_SAMPLE_RATE, channels=2, block_size=preferred
                     )
                     backend = factory(config)
                     if backend is None:

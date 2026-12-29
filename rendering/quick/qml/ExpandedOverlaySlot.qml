@@ -35,8 +35,12 @@ Item {
     signal swapContent()
 
     readonly property var corners: ["top_left", "top_right", "bottom_left", "bottom_right"]
-    readonly property string corner: corners.indexOf(String(options.corner)) >= 0 ? String(options.corner)
-                                                                                 : defaultCorner
+    // Its corner and its offset, as it stands and is placed by. While it shows, new ones wait until it has faded out
+    // (``followPlacement``); in Fullscreen Edit and out of sight they count at once.
+    property var placement: ({})
+    readonly property string corner: String(placement.corner || defaultCorner)
+    readonly property real offsetX: Number(placement.offsetX || 0.0)
+    readonly property real offsetY: Number(placement.offsetY || 0.0)
     readonly property bool alwaysShow: options.alwaysShow === true
     readonly property bool editing: stage ? stage.editing === true : false
     // The pointer is on the overlay as it stands. The handler is passive; as the slot's own it leaves its controls
@@ -67,8 +71,6 @@ Item {
         const value = Number(options.scale)
         return isFinite(value) && value > 0 ? Math.max(0.5, Math.min(3.0, value)) : 1.0
     }
-    readonly property real offsetX: isFinite(Number(options.offsetX)) ? Number(options.offsetX) : 0.0
-    readonly property real offsetY: isFinite(Number(options.offsetY)) ? Number(options.offsetY) : 0.0
     readonly property bool rightSide: corner === "top_right" || corner === "bottom_right"
     readonly property bool bottomSide: corner === "bottom_left" || corner === "bottom_right"
     readonly property real fontSize: stage ? stage.fontSize * unit : 30.0
@@ -145,6 +147,11 @@ Item {
     property real placeYield: 1.0
     property bool hasRoom: true
     property bool leaving: false
+    // Its corner or its offset was changed while it shows: it fades out where it stands, then goes there unseen, and
+    // comes back once the others have made room.
+    property bool moving: false
+    // It is gone and has its new place: the others wait until whoever must leave their way has faded out too.
+    property bool waysHeld: false
     property int stackGlideMs: 650
     // How long it takes to its place. With the same ones around it only a size changed, and it glides as that card
     // eases.
@@ -157,9 +164,50 @@ Item {
     // A drag counts its offset from its place again.
     onOffsetXChanged: if (editing) offsetStands = true
     onOffsetYChanged: if (editing) offsetStands = true
+    onOptionsChanged: followPlacement()
+    // The placement the options ask for; null where it has that one.
+    function newPlacement() {
+        const number = value => isFinite(Number(value)) ? Number(value) : 0.0
+        const set = { corner: corners.indexOf(String(options.corner)) >= 0 ? String(options.corner) : defaultCorner,
+                      offsetX: number(options.offsetX), offsetY: number(options.offsetY) }
+        return set.corner === corner && set.offsetX === offsetX && set.offsetY === offsetY ? null : set
+    }
+    function followPlacement() {
+        if (presence <= 0.0 || editing) {
+            _adoptPlacement()
+        } else if (newPlacement()) {
+            moving = leaving = true
+            changeBack.stop()
+            changeColumn.restart()
+        }
+    }
+    function _adoptPlacement() {
+        const set = newPlacement()
+        if (set)
+            placement = set
+    }
+    function _makeWay() {
+        if (!moving)
+            return
+        waysHeld = true
+        forgetPlace()
+        _adoptPlacement()
+        stage.giveWay()
+    }
+    function _releaseWays() {
+        if (!waysHeld)
+            return
+        waysHeld = false
+        stage.takeStands()
+    }
     // ``leaversOnly``: who must fade out begins to; the others wait for that (the stage's giveWay).
     function takeStand(leaversOnly) {
         if (presence > 0.0 && !editing) {
+            if (moving) {
+                if (placeYield <= 0.0)
+                    _standThere()
+                return
+            }
             if (stage.held && leaversOnly !== true)
                 return
             const aside = Math.max(0.0, place.x), glideFor = wayMs()
@@ -194,8 +242,10 @@ Item {
         }
         changeColumn.stop()
         changeBack.stop()
-        leaving = false
+        leaving = moving = false
+        _adoptPlacement()
         _standThere()
+        _releaseWays()
         if (presence > 0.0)
             _comeBack()
         else
@@ -233,8 +283,11 @@ Item {
         id: changeColumn
         NumberAnimation { target: slot; property: "placeYield"; to: 0.0; duration: slot.fadeOutOfWayMs
             easing.type: Easing.InOutSine }
+        ScriptAction { script: slot._makeWay() }
+        PauseAnimation { duration: slot.moving ? slot.fadeOutOfWayMs : 0 }
+        ScriptAction { script: slot._releaseWays() }
         PauseAnimation { duration: slot.stackGlideMs - slot.fadeOutOfWayMs }
-        ScriptAction { script: { slot.leaving = false; slot._standThere(); slot._comeBack() } }
+        ScriptAction { script: { slot.leaving = slot.moving = false; slot._standThere(); slot._comeBack() } }
     }
     NumberAnimation {
         id: changeBack

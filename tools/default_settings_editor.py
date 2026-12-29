@@ -204,13 +204,14 @@ def _declared_choices(path: tuple[str, ...]) -> tuple[str, ...]:
             if key.endswith(f"_{feature.feature_id}"):
                 return feature.choices or FEATURE_CHOICES
     if len(path) == 3 and path[0] == "transitions":
-        from rendering.transition_settings import Choice, transition_settings
+        from core.settings.controls import Choice
+        from rendering.transition_settings import transition_settings
 
         spec = transition_settings(path[1])
         if spec is not None and path[2] == "direction" and spec.directions is not None:
             return spec.directions.choices
         for control in spec.all_controls if spec is not None else ():
-            if isinstance(control, Choice) and control.field == path[2]:
+            if isinstance(control, Choice) and control.key == path[2]:
                 return control.choices
     if len(path) == 3 and path[:2] == ("widgets", "spotify_visualizer"):
         from core.settings.visualizer_mode_settings import Choice as ModeChoice, spec_control
