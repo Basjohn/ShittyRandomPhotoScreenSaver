@@ -1,10 +1,12 @@
 #pragma once
 
-// What all of the module's Python types say in the same way.
+// What all of the module's Python types say and do in the same way.
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 
+#include <exception>
 #include <iterator>
+#include <memory>
 
 #include "track.h"
 
@@ -22,7 +24,63 @@ private:
     PyThreadState *state_;
 };
 
+// A Python object around one thing of ours that works on a file.
+template <typename Thing>
+struct Holder {
+    PyObject_HEAD
+    Thing *thing;
+};
+
+template <typename Thing>
+Thing &held(PyObject *self)
+{
+    return *reinterpret_cast<Holder<Thing> *>(self)->thing;
+}
+
+// A new one of this type. `path`: bytes, the file's name as the system has it. Null with a Python error set when that failed.
+template <typename Thing>
+PyObject *holderOf(PyTypeObject *type, PyObject *path)
+{
+    const auto allocate = reinterpret_cast<allocfunc>(PyType_GetSlot(type, Py_tp_alloc));
+    PyObject *self = allocate(type, 0);
+    if (self) {
+        try {
+            auto thing = std::make_unique<Thing>();
+            thing->path.assign(PyBytes_AsString(path), size_t(PyBytes_Size(path)));
+            reinterpret_cast<Holder<Thing> *>(self)->thing = thing.release();
+        } catch (const std::exception &error) {
+            PyErr_SetString(PyExc_RuntimeError, error.what());
+            Py_CLEAR(self);
+        }
+    }
+    return self;
+}
+
+// Py_tp_dealloc of such a type.
+template <typename Thing>
+void letGo(PyObject *self)
+{
+    PyTypeObject *type = Py_TYPE(self);
+    delete reinterpret_cast<Holder<Thing> *>(self)->thing;
+    const auto release = reinterpret_cast<freefunc>(PyType_GetSlot(type, Py_tp_free));
+    release(self);
+    Py_DECREF(type);
+}
+
+// Puts a type into the module. False with a Python error set when that failed.
+inline bool addType(PyObject *module, const char *name, PyType_Spec &spec)
+{
+    PyObject *type = PyType_FromSpec(&spec);
+    if (!type)
+        return false;
+    const int result = PyModule_AddObjectRef(module, name, type);
+    Py_DECREF(type);
+    return result == 0;
+}
+
 inline PyObject *flag(bool value) { return PyBool_FromLong(value); }
+
+inline PyObject *bytesOf(const void *data, size_t count) { return PyBytes_FromStringAndSize(static_cast<const char *>(data), Py_ssize_t(count)); }
 
 inline PyObject *formatOf(const Format &format)
 {

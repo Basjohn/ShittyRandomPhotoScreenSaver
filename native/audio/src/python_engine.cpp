@@ -564,12 +564,7 @@ PyType_Spec spec = { SRPSS_AUDIO_MODULE_NAME ".Engine", int(sizeof(EngineObject)
 bool addEngine(PyObject *module, const Roads &roads)
 {
     roadsOf = roads;
-    PyObject *type = PyType_FromSpec(&spec);
-    if (!type)
-        return false;
-    const int result = PyModule_AddObjectRef(module, "Engine", type);
-    Py_DECREF(type);
-    return result == 0;
+    return addType(module, "Engine", spec);
 }
 
 } // namespace srpss_audio

@@ -414,6 +414,37 @@ def measured(core, folder: Path) -> dict[str, bool]:
     }
 
 
+def named(core, folder: Path) -> bool:
+    """A file says what it is called and shows its cover, whose bytes come only when they are asked for. One that says nothing
+    says that, and one that is not there says why."""
+    rate, file = 48000, folder / "audio_check_named.wav"
+    cover = b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sII", 13, b"IHDR", 300, 200) + bytes(5000)
+    frames = b"".join(name + struct.pack(">I2x", len(body)) + body for name, body in (
+        (b"TIT2", b"\1" + "\ufeffGr\u00fc\u00dfe \u266b".encode("utf-16-le")), (b"TPE1", b"\3One\0Two"), (b"TRCK", b"\0" b"3/12"),
+        (b"APIC", b"\0image/png\0\3\0" + cover)))
+    note = b"ID3\3\0\0" + bytes(len(frames) >> shift & 127 for shift in (21, 14, 7, 0)) + frames
+    silence(file)
+    bare = core.module.Probe(str(file)).run()
+    sound = file.read_bytes()
+    file.write_bytes(sound + b"id3 " + struct.pack("<I", len(note)) + note)
+    try:
+        said, shown = core.module.Probe(str(file)).run(), core.module.Probe(str(file), cover=True).run()
+        stopped = core.module.Probe(str(file))
+        stopped.stop()
+        nothing = stopped.run()
+    finally:
+        file.unlink()
+    missing = core.module.Probe(str(file)).run()
+    picture = dict(kind="png", width=300, height=200, size=len(cover), front=True)
+    kept = {key: said[key] for key in ("frames", "codec", "bit_rate", "not_played", "fault", "reason")}
+    return ((said["title"], said["artists"], said["track"], said["tracks"], said["year"], said["album"])
+            == ("Gr\u00fc\u00dfe \u266b", ["One", "Two"], 3, 12, None, "")
+            and said["cover"] == {**picture, "data": None} and shown["cover"] == {**picture, "data": cover}
+            and kept == dict(frames=rate, codec="pcm", bit_rate=16 * rate, not_played="", fault="", reason="")
+            and (bare["title"], bare["artists"], bare["cover"], bare["track"], bare["frames"]) == ("", [], None, None, rate)
+            and nothing is None and (missing["fault"], missing["format"]["rate"], missing["frames"]) == ("cannot_read", 0, None))
+
+
 def told(core, folder: Path) -> bool:
     """A host that sleeps on the engine's event is woken by what changes, and by nothing while a song plays or stands."""
     from core.audio.news import wait
@@ -563,6 +594,7 @@ def check(module_dir: Path, folder: Path, name: str) -> dict:
     checks["the sound is on the speakers that are wished for"] = for_speakers(core, folder)
     checks.update(seen(core, folder))
     checks.update(measured(core, folder))
+    checks["a file says what it is called and shows its cover"] = named(core, folder)
     checks["a host is woken by what changes and by nothing else"] = told(core, folder)
     checks["in memory there is no device to choose"] = nowhere_else(core)
     checks["it has no other module's way to a device"] = all(refused(core, **asked) for owner, asked in ROADS.items() if owner != name)
