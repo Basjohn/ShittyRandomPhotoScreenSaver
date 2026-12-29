@@ -182,6 +182,8 @@ os._exit(0)
 def test_a_windows_registry_leaves_no_entry_behind():
     """The core's table of windows held the entry of every window that had gone until another one was made."""
     code, lines = _run("""
+import shiboken6
+from PySide6.QtCore import QCoreApplication, QEvent
 entries = lambda: core.composite_live()["window_registries"]
 seen = [entries()]
 host = core.hidden_host(64, 64)
@@ -192,8 +194,11 @@ window = QQuickWindow()
 shown = core.attach_host(window)
 seen.append(entries())
 shown.close()
+shiboken6.delete(window)
+QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 seen.append(entries())
 host.close()
+QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 seen.append(entries())
 print(json.dumps(seen), flush=True)
 os._exit(0)
