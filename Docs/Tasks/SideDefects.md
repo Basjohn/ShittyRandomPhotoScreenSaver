@@ -214,6 +214,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       branch of ours (28 Dec). It is a part of the stored builds' identity, so its four lines go in with the next change
       that builds the module anyway, and its name out of `owed` in `tests/test_github_remote_build.py`. Build Runner
       itself only ever sends a branch's commit. Owner: whoever makes that change.
+- [ ] **What a file says of itself: five small faults, found by its audit** (29 Dec, `agent-aa608d11ae11fb52b`'s
+  report). A note called `NAME` in FLAC or ID3 goes before the title (`song_notes.cpp`: AIFF's and RIFF's rows are for
+  chunks alone); an Ogg cover whose block names no kind of file is lost (`tags.cpp`, `look`); an AIFF with 16 `ANNO`
+  chunks before `NAME` loses its title (`pcm_file.cpp`); an ID3 reference loudness with two values takes the second
+  one's unit (`tags.cpp`: cut at the first zero); `stop()` is not heard while a tag of tens of MB lies in memory. No
+  test holds: an APE tag's rank, ID3 2.2's pictures, an APE back cover, UTF-16 in MP4, the limit on tags, "-->" in
+  FLAC's block. Owner: the audio core's next builder.
 
 ## Tests, tools and packaging
 
