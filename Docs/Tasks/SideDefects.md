@@ -135,8 +135,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] **Small looks in Settings, seen 28 Dec:** the keyboard marker is two lines close together on the smallest buttons
       in Default Dark; a folded heading's edge is faint there; on the Visualizers page a preset's name nearly touches
       the slider's handle. Owner: whoever does [the material's rest](#material-audit).
-- [ ] **A theme change still holds Settings for about 330 ms** (28 Dec, every page built). To measure: pages not on
-      the screen take the theme only when they are next opened.
 
 ## Start, transitions and shaders
 

@@ -50,14 +50,20 @@ class NavPill(QPushButton):
     def paintEvent(self, event) -> None:  # noqa: N802
         del event
         state = "selected_surface" if self.isChecked() else "hover_surface" if self.underMouse() else "surface"
-        painter = raised_button(self, f"navigation.subtab.{state}", settings_corner_radius(8.0, 15.0), 1.0)
+        words = selected_tab_font(self.font()) if self.isChecked() else self.font()
+        # A style sheet cannot make a light theme's font bolder (``font_at_weight``), so there the chosen pill writes its name.
+        own = self.isChecked() and bool(words.variableAxisTags())
+        painter = raised_button(self, f"navigation.subtab.{state}", settings_corner_radius(8.0, 15.0), 1.0, worded=not own)
+        if own:
+            painter.setFont(words)
+            painter.setPen(theme_color("navigation.subtab.text" if self.isEnabled() else "control.mode.disabled_text"))
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.text())
         if not self._marked:
             painter.end()
             return
         ink = theme_color("navigation.subtab.text" if self.isEnabled() else "control.mode.disabled_text")
         middle = QRectF(self.rect()).center()
-        drawn = QFontMetrics(selected_tab_font(self.font())) if self.isChecked() else self.fontMetrics()
-        paint_marker_dot(painter, middle.x() + drawn.horizontalAdvance(self.text()) / 2.0, middle.y(), ink)
+        paint_marker_dot(painter, middle.x() + QFontMetrics(words).horizontalAdvance(self.text()) / 2.0, middle.y(), ink)
         painter.end()
 
 

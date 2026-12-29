@@ -135,6 +135,28 @@ def test_nested_inherited_font_weights_do_not_accumulate_and_restore_dark(qt_app
         qt_app.processEvents()
 
 
+def test_a_sidebar_tab_takes_its_light_ink_anew_when_it_is_chosen_and_left(qt_app):
+    from ui.settings_dialog import TabButton
+    from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
+    before = get_active_settings_theme()
+    set_active_settings_theme(_palette(True))
+    tab = TabButton("Readable")
+    words = tab.findChild(QLabel, "tabButtonText")
+    try:
+        inks = []
+        for chosen in (True, False, True):
+            tab.setChecked(chosen)
+            fresh = QFont(words.font())
+            fresh.unsetVariableAxis(QFont.Tag("wght"))
+            assert _effective_weight(words.font()) == _effective_weight(light_palette_font(fresh))
+            inks.append(_ink(words.font())[0])
+        assert inks[0] == inks[2] > inks[1]
+    finally:
+        tab.deleteLater()
+        set_active_settings_theme(before)
+        qt_app.processEvents()
+
+
 def test_shared_quick_plain_text_keeps_the_complete_dark_font(qt_app):
     from pathlib import Path
     from PySide6.QtCore import QUrl
@@ -200,3 +222,32 @@ def test_shared_quick_text_uses_one_generation_semantic_font_copy(qt_app, compon
         assert effective.italic() == source.italic()
     finally:
         item.deleteLater()
+
+
+@pytest.mark.parametrize("light", [False, True])
+def test_what_is_chosen_stands_out_by_its_weight_in_light_themes_too(qt_app, monkeypatch, light):
+    """A light theme's ink is an axis that goes before a font's weight: a chosen segment and pill had none of theirs."""
+    from ui.settings_theme_runtime import set_active_settings_theme
+    from ui.widgets.nav_pill import NavPill
+    from ui.widgets.segmented_choice import SegmentedChoice
+
+    set_active_settings_theme(_palette(light))
+    root = QWidget()
+    root.setStyleSheet("* { font-family: 'Jost'; }")
+    pill, choice = NavPill("Album Artwork", root), SegmentedChoice((("a", "Album"), ("b", "Artwork")), root)
+    apply_settings_typography(root, _palette(light))
+    assert _ink(choice._bold())[0] > 1.1 * _ink(choice.font())[0]
+
+    root.resize(400, 80)
+    pill.setGeometry(0, 0, 260, 34)
+
+    def ink():
+        image = pill.grab().toImage().convertToFormat(QImage.Format.Format_Grayscale8)
+        middle = [image.pixelColor(x, y).lightness() for y in range(8, 26) for x in range(40, 220)]
+        ground = sorted(middle)[len(middle) // 2]
+        return sum(abs(value - ground) for value in middle)
+    pill.setChecked(True)
+    chosen = ink()
+    monkeypatch.setattr("ui.widgets.nav_pill.selected_tab_font", QFont)
+    pill.setStyleSheet(pill.styleSheet().replace("font-weight: 700", "font-weight: 600"))
+    assert chosen > 1.03 * ink()

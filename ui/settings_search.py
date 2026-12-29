@@ -28,6 +28,7 @@ from ui.settings_reading_order import fold_header
 from ui.settings_search_index import Entry, SettingsIndex, Target
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.tabs.shared_styles import field_radius_px
+from ui.theme_typography import font_at_weight
 from ui.widgets.bucket_tree import BucketTreeBody
 from ui.widgets.continuous_border import rounded_border_path, theme_color
 from ui.widgets.theme_filter import FilterField, ThemedCompleterPopup
@@ -92,9 +93,8 @@ class _Line(QStyledItemDelegate):
 
     @staticmethod
     def fonts(font: QFont) -> tuple[QFont, QFont]:
-        small = QFont(font)
+        small = font_at_weight(font, QFont.Weight.Medium)
         small.setPointSizeF(font.pointSizeF() * 0.84)
-        small.setWeight(QFont.Weight.Medium)
         return font, small
 
     def sizeHint(self, option, index) -> QSize:  # noqa: N802

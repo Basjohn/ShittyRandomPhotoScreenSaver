@@ -36,6 +36,7 @@ from ui.settings_theme_runtime import (
 )
 from ui.settings_theme_spec import SettingsThemeSpec
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
+from ui.settings_unseen import is_left, restyle_when_shown
 
 from ui.font_registration import ensure_custom_fonts
 
@@ -1951,26 +1952,15 @@ def _refresh_live_shared_widgets(theme: SettingsThemeSpec) -> None:
     """Refresh widget families whose styling is owned directly in this module."""
 
     _install_theme_styles(theme)
-    if _PAGES_APART:
-        _restyle_live_widgets(lambda widget: widget.window() not in _PAGES_APART)
-    else:
-        _restyle_live_widgets(lambda _widget: True)
+    _restyle_live_widgets(lambda widget: not is_left(widget))
 
 
-#: Pages that were taken out of their window, each now a window of its own that nobody sees.
-_PAGES_APART: "weakref.WeakSet[QWidget]" = weakref.WeakSet()
+def _restyle_part(part: QWidget) -> None:
+    """Give what is in sight of ``part`` the sheets of the active theme."""
 
-
-def set_page_apart(page: QWidget) -> None:
-    """``page`` was taken out of its window: a theme change costs nothing for it until ``bring_page_back``."""
-    _PAGES_APART.add(page)
-
-
-def bring_page_back(page: QWidget) -> None:
-    """Style a page that was set apart for the theme that is active now; call it before it is in a window again."""
-    if page in _PAGES_APART:
-        _PAGES_APART.discard(page)
-        _restyle_live_widgets(lambda widget: widget.window() is page)
+    from ui.widgets.control_shadow import watchers_rest
+    with watchers_rest(part):
+        _restyle_live_widgets(lambda widget: (widget is part or part.isAncestorOf(widget)) and not is_left(widget))
 
 
 def _restyle_live_widgets(wanted: Callable[[QWidget], bool]) -> None:
@@ -2002,6 +1992,7 @@ def _restyle_live_widgets(wanted: Callable[[QWidget], bool]) -> None:
 # instead of being patched through module-global or application-wide scans.
 _install_theme_styles(_SETTINGS_THEME)
 _THEME_UNSUBSCRIBE = subscribe_settings_theme(_refresh_live_shared_widgets)
+restyle_when_shown(_restyle_part)
 
 
 def bind_bucket_accordion(
