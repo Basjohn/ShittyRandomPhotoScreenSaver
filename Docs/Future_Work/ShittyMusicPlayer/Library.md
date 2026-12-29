@@ -66,6 +66,19 @@ about names, duplicates and artwork lookup (26 Dec 2026). Research only: the box
 - [ ] Browse **All / Artists / Genres / Favorites / Groups**, with dense list and cached artwork grid; selection and
       keyboard navigation stable across category switches. Display group mosaics, accurate counts, search, sorting and
       drill-down. No synchronous high-resolution art decode in GUI delegates.
+- [ ] <a id="clickable-names"></a>**Names in the library open their own view (operator, 29 Dec: "something that would
+      set us apart").**
+      - A click on the name of an artist, album, genre or group opens it in the same panel: only what belongs to it. An
+        artist's view has every song they are on, also those with several artists. A song's title opens nothing.
+      - It holds wherever such a name stands in a list, a song's row included. Of several artists each name is clickable
+        by itself (the single names of [5.2](#52-artwork-and-metadata), not the credit as one).
+      - A double click on the row's empty space plays what the row is, a whole artist too; so does a small glyph in the
+        row, in the player's own style.
+      - A click on a name never plays, also not as half of a double click, and never changes the queue.
+      - Ways back: Back, Escape and the mouse's back button lead to the list as it was left, with its place, selection
+        and filter. The view is the one filter owner below with one more condition, never a second list.
+      - A name shows that it can be clicked only under the pointer or the keyboard's focus, so that a long list stays
+        calm. The keyboard reaches both: one key opens, another plays.
 - [ ] Build 'Play group', 'Queue group', and 'Save as playlist' as explicit snapshot/queue operations. A group's
       playlist export must not silently sever future dynamic membership semantics; label snapshot vs dynamic clearly.
 - [ ] **One filter owner, two entry glyphs (full-player mock R7, R8):** the favourites filter above and the library
