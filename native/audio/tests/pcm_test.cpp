@@ -341,6 +341,34 @@ TEST(a_wav_file_whose_length_counts_a_byte_that_belongs_to_no_frame_is_whole)
     proveExact(file, sound.format(), sound.stored());
 }
 
+TEST(an_aiff_file_that_was_never_finished_plays_to_its_end)
+{
+    // Three lengths were to be filled in at the end: the file's, the count of frames and the sound's.
+    const Sound sound = makeSound(48000, 2, 16, 20000);
+    const Bytes whole = aiff(sound, { PcmKind::Signed, 2, true });
+    const size_t begins = whole.size() - sound.stored().size(), chunk = begins - 6 - 8, counted = begins - 6 - 16 - 16;
+    const auto with = [&](uint32_t file, uint32_t frames, uint32_t bytes) {
+        Bytes changed = whole;
+        for (const auto &[at, value] : { std::pair { size_t(4), file }, { counted, frames }, { chunk - 4, bytes } })
+            for (size_t i = 0; i < 4; ++i)
+                changed[at + i] = uint8_t(value >> (24 - 8 * i));
+        return changed;
+    };
+    const auto all = uint32_t(whole.size() - 8);
+    const auto frames = uint32_t(sound.frames());
+    for (const Bytes &file : { with(0, 0, 0), with(0, 0, 8), with(uint32_t(chunk), 0, 8), with(~0u, ~0u, ~0u), with(all, 0, all - uint32_t(chunk) + 8),
+                               with(0, frames, 0) })
+        proveExact(file, sound.format(), sound.stored());
+    // One that is finished and has no sound in it: what stands behind that is none either.
+    Bytes empty = with(uint32_t(chunk + 8 + 408 - 8), 0, 8);
+    empty.resize(chunk + 8);
+    empty = Writer().bytes(empty).text("ANNO").be(400, 4).bytes(Bytes(400, 0x55)).data;
+    Reason reason;
+    const auto track = openTrack(empty, reason);
+    CHECK(track != nullptr);
+    CHECK_SAME(track->frames(), int64_t(0));
+}
+
 TEST(a_wav_file_that_was_never_finished_plays_to_its_end)
 {
     // Its length was to be filled in at the end, and so was the whole file's: that one ends where the sound begins.
