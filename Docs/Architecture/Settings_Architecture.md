@@ -121,7 +121,9 @@ its tooltip. **It has no list of its own** (`ui/settings_search_index.py`):
   offered here, and is not found.
 
 A jump goes through the gates of any other way (an Arrange draft, leaving a widget's page), opens the folds and writes
-no setting. The mark comes and goes once and never blinks. Held by `tests/test_settings_search.py`.
+no setting. **It never opens a Studio** (operator, 29 Dec): a Visualizer's setting leads to the Open Studio button of
+its mode, and the user presses it. The mark comes and goes once and never blinks. Held by
+`tests/test_settings_search.py`.
 
 ## Refuse on sight
 
