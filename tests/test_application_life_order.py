@@ -66,7 +66,7 @@ _DISPLAY_SIGNALS = {
     "wake_settled": (), "displays_ready": (int,), "no_display_shown": (int,), "authoritative_first_frames_ready": (int,),
     "startup_reveal_completed": (int,), "transition_completed": (int,), "transition_batch_idle": (),
     "previous_requested": (), "next_requested": (), "save_image_requested": (int,), "ban_image_requested": (int,),
-    "clear_image_bans_requested": (), "cycle_transition_requested": (), "settings_requested": (),
+    "clear_image_bans_requested": (), "settings_requested": (),
     "minimize_requested": (), "settings_target_requested": (str,), "custom_layout_reload_requested": (str, int, object),
     "jedi_mode_requested": (str, str),
 }

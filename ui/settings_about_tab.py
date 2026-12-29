@@ -110,7 +110,7 @@ def _about_hotkeys_style() -> str:
 
 
 #: The groups of keys that stand under one another, from the left; what is left over is a column of its own.
-_KEY_COLUMNS = (("Pictures", "Leaving"), ("Music",), ("Visualizer",))
+_KEY_COLUMNS = (("Widgets", "Leaving"), ("Music",), ("Visualizer",))
 
 
 def _strong(words: str) -> str:

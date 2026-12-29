@@ -44,7 +44,7 @@ def _key_release(key: Qt.Key) -> QKeyEvent:
     )
 
 
-def test_edit_only_undo_and_lock_hotkeys_preserve_plain_z_and_ignore_repeats() -> None:
+def test_edit_only_undo_and_lock_hotkeys_leave_plain_z_alone_and_ignore_repeats() -> None:
     edit_active = [False]
     controller = QuickInputController(
         screen_index=0, runtime_generation=1,
@@ -53,7 +53,7 @@ def test_edit_only_undo_and_lock_hotkeys_preserve_plain_z_and_ignore_repeats() -
     routed: list[str] = []
     controller.custom_layout_undo_requested.connect(lambda: routed.append("undo"))
     controller.custom_layout_lock_requested.connect(lambda: routed.append("lock"))
-    controller.previous_image_requested.connect(lambda: routed.append("previous"))
+    controller.widgets_toggle_requested.connect(lambda: routed.append("widgets"))
 
     def press(key: Qt.Key, modifiers=Qt.KeyboardModifier.NoModifier,
               text: str = "", repeat: bool = False):
@@ -63,18 +63,20 @@ def test_edit_only_undo_and_lock_hotkeys_preserve_plain_z_and_ignore_repeats() -
 
     try:
         assert press(Qt.Key.Key_Z, text="z")
-        assert routed == ["previous"]
+        assert press(Qt.Key.Key_Z, text="z", repeat=True)
+        assert routed == ["widgets"]
         press(Qt.Key.Key_L, text="l")
-        assert routed == ["previous"]
+        assert routed == ["widgets"]
         edit_active[0] = True
+        assert press(Qt.Key.Key_Z, text="z")                        # Edit never hides what it edits
         assert press(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier, "z")
         assert press(Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier, "z", True)
         assert press(Qt.Key.Key_L, text="l")
         assert press(Qt.Key.Key_L, text="l", repeat=True)
-        assert routed == ["previous", "undo", "lock"]
+        assert routed == ["widgets", "undo", "lock"]
         # Ctrl+L must not steal an unrelated shortcut or toggle child chrome.
         press(Qt.Key.Key_L, Qt.KeyboardModifier.ControlModifier, "l")
-        assert routed == ["previous", "undo", "lock"]
+        assert routed == ["widgets", "undo", "lock"]
     finally:
         controller.deleteLater()
 
@@ -86,8 +88,8 @@ def test_v_requests_the_expanded_visualizer_toggle_once_and_leaves_other_hotkeys
         custom_layout_active_provider=lambda: edit_active[0],
     )
     routed: list[str] = []
-    for name in ("visualizer_expand_toggle_requested", "next_image_requested", "previous_image_requested",
-                 "cycle_transition_requested", "exit_requested", "custom_layout_cancel_requested"):
+    for name in ("visualizer_expand_toggle_requested", "next_image_requested", "widgets_toggle_requested",
+                 "exit_requested", "custom_layout_cancel_requested"):
         getattr(controller, name).connect(lambda name=name: routed.append(name))
 
     def press(key: Qt.Key, text: str = "", repeat: bool = False) -> bool:
@@ -102,12 +104,13 @@ def test_v_requests_the_expanded_visualizer_toggle_once_and_leaves_other_hotkeys
         assert press(Qt.Key.Key_V, "v", repeat=True) is True        # key repeat never re-toggles
         assert press(Qt.Key.Key_V, "v") is True                     # a second press is a second toggle
         assert routed == ["visualizer_expand_toggle_requested"] * 2
-        # The other hotkeys keep their own routes.
+        # Z keeps its own route; X and C are letters like any other (operator, 29 Dec).
         routed.clear()
-        press(Qt.Key.Key_X, "x")
         press(Qt.Key.Key_Z, "z")
+        assert routed == ["widgets_toggle_requested"]
+        press(Qt.Key.Key_X, "x")
         press(Qt.Key.Key_C, "c")
-        assert routed == ["next_image_requested", "previous_image_requested", "cycle_transition_requested"]
+        assert routed == ["widgets_toggle_requested", "exit_requested", "exit_requested"]
         # Negative control: an unbound letter still exits (V's consumption is its own binding, not a blanket one).
         routed.clear()
         press(Qt.Key.Key_B, "b")
@@ -245,9 +248,8 @@ def test_quick_input_uses_the_single_neutral_policy_owner():
     assert "self._input.custom_layout_edit_requested.connect(" in runtime_source
     for signal_name in (
         "exit_requested",
-        "previous_requested",
         "next_requested",
-        "cycle_transition_requested",
+        "widgets_toggle_requested",
         "play_pause_requested",
         "home_play_pause_requested",
         "previous_track_requested",
@@ -267,7 +269,6 @@ def test_quick_input_uses_the_single_neutral_policy_owner():
     ):
         assert f"{signal_name} = Signal(" in runtime_source
         input_signal_name = {
-            "previous_requested": "previous_image_requested",
             "next_requested": "next_image_requested",
         }.get(signal_name, signal_name)
         assert (
@@ -384,21 +385,21 @@ def test_quick_window_forwards_hotkeys_to_generation_zero_owner(qt_app):
     window.bind_input_controller(controller)
 
     routed: list[str] = []
-    controller.previous_image_requested.connect(lambda: routed.append("previous"))
-    controller.next_image_requested.connect(lambda: routed.append("next"))
-    controller.cycle_transition_requested.connect(lambda: routed.append("cycle"))
+    controller.widgets_toggle_requested.connect(lambda: routed.append("widgets"))
+    controller.visualizer_expand_toggle_requested.connect(lambda: routed.append("expand"))
+    controller.pause_toggle_requested.connect(lambda: routed.append("pause"))
     controller.exit_requested.connect(lambda: routed.append("exit"))
 
     for key, text in (
         (Qt.Key.Key_Z, "z"),
-        (Qt.Key.Key_X, "x"),
-        (Qt.Key.Key_C, "c"),
+        (Qt.Key.Key_V, "v"),
+        (Qt.Key.Key_P, "p"),
     ):
         event = _key_press(key, text)
         QCoreApplication.sendEvent(window, event)
         assert event.isAccepted() is True
 
-    assert routed == ["previous", "next", "cycle"]
+    assert routed == ["widgets", "expand", "pause"]
     assert controller.input_state.runtime_generation == 0
     assert window.describe_window_state()["input_controller_bound"] is True
 
@@ -406,7 +407,7 @@ def test_quick_window_forwards_hotkeys_to_generation_zero_owner(qt_app):
     QCoreApplication.sendEvent(window, control_press)
     assert controller.input_state.ctrl_held is True
     QCoreApplication.sendEvent(window, _key_press(Qt.Key.Key_A, "a"))
-    assert routed == ["previous", "next", "cycle"]
+    assert routed == ["widgets", "expand", "pause"]
 
     QCoreApplication.sendEvent(window, _key_release(Qt.Key.Key_Control))
     assert controller.input_state.ctrl_held is False
@@ -424,11 +425,11 @@ def test_closed_quick_input_consumes_stale_events_without_emitting():
         runtime_generation=0,
     )
     routed: list[str] = []
-    controller.next_image_requested.connect(lambda: routed.append("next"))
+    controller.widgets_toggle_requested.connect(lambda: routed.append("widgets"))
 
     assert controller.close_input() is True
     assert controller.input_state.admission_open is False
-    assert controller.handle_key_press(_key_press(Qt.Key.Key_X, "x")) is True
+    assert controller.handle_key_press(_key_press(Qt.Key.Key_Z, "z")) is True
     assert routed == []
     assert controller.close_input() is False
 

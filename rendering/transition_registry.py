@@ -21,7 +21,6 @@ class TransitionDescriptor:
     setting_name: str
     stable_id: str
     easing_curve: EasingCurve
-    include_in_cycle: bool = True
     requires_hw_accel: bool = False
     available: bool = True
     unavailable_reason: Optional[str] = None
@@ -285,10 +284,6 @@ def canonicalize_transition_name(value: object, fallback: str = "Crossfade") -> 
 
 def get_transition_setting_names() -> list[str]:
     return [item.setting_name for item in _TRANSITION_DESCRIPTORS]
-
-
-def get_cycle_transition_names() -> list[str]:
-    return [item.setting_name for item in _TRANSITION_DESCRIPTORS if item.include_in_cycle]
 
 
 def get_transition_descriptor_for_runtime_identity(value: object) -> Optional[TransitionDescriptor]:

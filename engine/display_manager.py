@@ -30,6 +30,7 @@ from engine.media_routes import MediaRoutes
 from engine.monitor_watch import MonitorWatch
 from engine.paused_overlay import PausedOverlay
 from engine.picture_notice import PictureNotice
+from engine.hidden_widgets import HiddenWidgets
 from engine.renewal_fades import RenewalFades
 from engine.startup_reveal import StartupReveal
 from engine.transition_warmup import TransitionWarmup
@@ -79,12 +80,11 @@ class DisplayManager(QObject):
     startup_reveal_completed = Signal(int)  # runtime generation
     transition_completed = Signal(int)  # screen index
     transition_batch_idle = Signal()  # whole dual-display batch really finalized
-    previous_requested = Signal()  # Z key - go to previous image
-    next_requested = Signal()  # X key - go to next image
+    previous_requested = Signal()  # context menu - go to previous image
+    next_requested = Signal()  # context menu, double click - go to next image
     save_image_requested = Signal(int)  # context menu - save the image on this display
     ban_image_requested = Signal(int)  # current image on invoking display
     clear_image_bans_requested = Signal()  # explicit maintenance action
-    cycle_transition_requested = Signal()  # C key - cycle transition mode
     settings_requested = Signal()  # context menu - open settings
     # The overlay Minimize glyph: the engine hides the displays to the tray. Parked, drawn by no product
     # (Docs/Future_Work/Minimize_Options.md).
@@ -164,6 +164,7 @@ class DisplayManager(QObject):
         self.look, self.renewal, self.media_routes = DisplaysLook(self), DisplaysRenewal(self), MediaRoutes(self)
         self.startup_reveal, self.paused_overlay = StartupReveal(self), PausedOverlay(self)
         self.renewal_fades, self.picture_notice = RenewalFades(self), PictureNotice(self)
+        self.hidden_widgets = HiddenWidgets(self)
         # Plan 1D.12 C: the Visualizer modes whose 3D control hint has played. The engine hands each generation its
         # session's one set (set_control_hint_memory); this default serves a manager used alone.
         self._control_hint_shown_modes: set[str] = set()
@@ -917,6 +918,7 @@ class DisplayManager(QObject):
     def cleanup(self) -> None:
         """Retire every display generation through its authoritative owner."""
         self.transition_warmup.cancel()
+        self.hidden_widgets.forget()
         self.startup_reveal.end()
         # What PAUSED has running (a session's fade and its input hold too), the exit's fade-out and its reveal end with
         # the generation they belong to.

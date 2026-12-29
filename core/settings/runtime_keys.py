@@ -41,9 +41,9 @@ class RuntimeKeyGroup:
 _DIGITS = tuple("1234567890")
 
 RUNTIME_KEY_GROUPS: tuple[RuntimeKeyGroup, ...] = (
-    RuntimeKeyGroup("Pictures", (
-        RuntimeKey("image", ("Z", "X"), "Previous / next", ("Z", "X")),
-        RuntimeKey("transition", ("C",), "Next transition", ("C",)),
+    RuntimeKeyGroup("Widgets", (
+        RuntimeKey("widgets", ("Z",), "Hide / show", ("Z",)),
+        RuntimeKey("interaction", ("Ctrl (hold)",), "Click them", ("Control",)),
     )),
     RuntimeKeyGroup("Leaving", (
         RuntimeKey("exit", ("Esc",), "Exit screensaver", ("Escape",)),
@@ -69,7 +69,6 @@ RUNTIME_KEY_GROUPS: tuple[RuntimeKeyGroup, ...] = (
     )),
     RuntimeKeyGroup("Displays", (
         RuntimeKey("pause", ("P",), "Pause / resume", ("P",)),
-        RuntimeKey("interaction", ("Ctrl (hold)",), "Click widgets", ("Control",)),
         RuntimeKey("menu", ("Ctrl + right-click",), "Context menu"),
         RuntimeKey("slot_load", ("0–9",), "Show, then load a layout", _DIGITS),
         RuntimeKey("slot_save", ("Shift + 0–9",), "Save the layout", tuple(f"Shift+{digit}" for digit in _DIGITS)),

@@ -37,15 +37,13 @@ def connect_display(manager: Any, unit: QuickDisplayUnit, startup_generation: in
     # The engine's -----------------------------------------------------------------------------------------------------
     for signal, asked in (
         (runtime.exit_requested, manager._on_exit_requested),
-        (runtime.previous_requested, manager.previous_requested.emit),
         (runtime.next_requested, manager.next_requested.emit),
-        (runtime.cycle_transition_requested, manager.cycle_transition_requested.emit),
         (runtime.pointer_moved, manager.pointer_moved.emit),
         (scene.jedi_mode_requested, manager.jedi_mode_requested.emit),
     ):
         signal.connect(asked)
 
-    # Menu, pause, sound and slots -------------------------------------------------------------------------------------
+    # Menu, pause, sound, Z and slots ----------------------------------------------------------------------------------
     menus, pause, media, slots = manager.context_menus, manager.pause, manager.media_routes, manager.layout_slots.previews
     on(runtime.context_menu_requested, menus.refresh)
     on(runtime.context_menu_model.visibilityChanged, lambda display, visible: visible and menus.keep_one_open(display))
@@ -61,6 +59,7 @@ def connect_display(manager: Any, unit: QuickDisplayUnit, startup_generation: in
     on(runtime.global_volume_up_requested, lambda display: display.request_system_volume_step(+0.05))
     on(runtime.global_volume_down_requested, lambda display: display.request_system_volume_step(-0.05))
     on(runtime.global_mute_toggle_requested, lambda display: display.request_system_mute_toggle())
+    on(runtime.widgets_toggle_requested, input_to(manager.hidden_widgets.press_key))
     slots.attach(unit)
     on(runtime.layout_slot_load_requested, slots.load_pressed)
     on(runtime.layout_slot_save_requested, slots.save_pressed)

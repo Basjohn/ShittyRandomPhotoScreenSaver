@@ -101,6 +101,7 @@ class LayoutEdit:
         """Open the session. One that does not come about leaves the cards and the expanded view as they were."""
         manager = self._manager_ref()
         started = False
+        manager.hidden_widgets.forget()                     # Edit captures what is seen
         try:
             started = bool(start())
         finally:

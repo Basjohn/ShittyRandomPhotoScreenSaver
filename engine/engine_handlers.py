@@ -1,7 +1,7 @@
 """Engine Event Handlers - Extracted from screensaver_engine.py.
 
 Contains hotkey/event handlers that coordinate between subsystems:
-cycle transition, settings dialog, source reconfiguration.
+settings dialog, source reconfiguration.
 All functions accept the engine instance as the first parameter.
 """
 
@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import partial
-from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 import time
 
@@ -20,18 +19,8 @@ from core.logging.logger import get_logger
 from core.build_profile import is_diagnostic_build
 from core.performance.resource_metrics import log_lifecycle_resource_snapshot
 from core.threading.manager import ThreadManager
-from rendering.transition_registry import get_transition_descriptor, is_transition_available_for_hw
-from core.settings.capability_activation import (
-    DEFAULT_RECOVERY_TRANSITION,
-    ensure_recovery_transition_activated,
-    get_default_activated_transition,
-    get_effective_random_pool,
-    is_transition_activated,
-    normalize_transition_capability_state,
-)
 from rendering.runtime_input import suppress_runtime_pointer_input
 from engine.runtime_destruction import request_application_quit
-from core.settings.stored_values import thaw
 
 if TYPE_CHECKING:
     from engine.screensaver_engine import ScreensaverEngine
@@ -84,114 +73,6 @@ def _qobject_wrapper_is_valid(value: object) -> bool:
         return bool(_is_valid_qobject(value))
     except (RuntimeError, TypeError):
         return False
-
-
-# ------------------------------------------------------------------
-# Cycle transition (C key)
-# ------------------------------------------------------------------
-
-def _resolve_cycle_fallback(engine: ScreensaverEngine, transitions_config: dict, hw: bool) -> str:
-    """Return a deterministic activated, hw-available transition for C-key cycling.
-
-    Never returns a deactivated Crossfade: prefer the canonical activated
-    default, then any activated hw-available transition, and only as a last
-    resort perform the explicit canonical recovery repair (persisting it) and
-    return the now-activated recovery transition.
-    """
-    candidate = get_default_activated_transition(transitions_config)
-    if is_transition_available_for_hw(candidate, hw) and is_transition_activated(transitions_config, candidate):
-        return candidate
-    for name in engine._transition_types:
-        if is_transition_available_for_hw(name, hw) and is_transition_activated(transitions_config, name):
-            return name
-    repaired = ensure_recovery_transition_activated(transitions_config)
-    if repaired is not None:
-        engine.settings_manager.set('transitions', repaired)
-        engine.settings_manager.save()
-    return DEFAULT_RECOVERY_TRANSITION
-
-
-def _sync_cycle_cursor(engine: ScreensaverEngine, transitions_config: dict) -> None:
-    """Start the cycle from the stored transition, as a fresh start's cursor does (``initialize`` syncs it from the
-    type): a Settings edit of the type keeps the running engine, whose cursor still names the type it started with."""
-    stored = transitions_config.get("type")
-    if stored in engine._transition_types:
-        engine._current_transition_index = engine._transition_types.index(stored)
-
-
-def on_cycle_transition(engine: ScreensaverEngine) -> None:
-    """Handle cycle transition request (C key)."""
-    logger.info("Cycle transition requested")
-
-    if not engine._transition_types:
-        logger.warning("No transitions configured; ignoring cycle request")
-        return
-
-    hw = engine.settings_manager.get_bool('display.hw_accel')
-    transitions_config = engine.settings_manager.get('transitions')
-    if not isinstance(transitions_config, Mapping):
-        transitions_config = {}
-    _sync_cycle_cursor(engine, transitions_config)
-    # Canonical activation normalization before manual cycling (the one authority).
-    repaired = normalize_transition_capability_state(transitions_config)
-    if repaired is not None:
-        transitions_config = repaired
-        engine.settings_manager.set('transitions', transitions_config)
-        engine.settings_manager.save()
-    effective_pool = frozenset(get_effective_random_pool(transitions_config))
-
-    def _in_pool(name: str) -> bool:
-        descriptor = get_transition_descriptor(name)
-        if descriptor is None:
-            return False
-        return descriptor.setting_name in effective_pool
-
-    # Cycle to next transition honoring HW capabilities and per-type pool
-    # membership. Types excluded from the pool will not be selected when
-    # cycling, but remain available for explicit selection via settings.
-    for _ in range(len(engine._transition_types)):
-        engine._current_transition_index = (engine._current_transition_index + 1) % len(engine._transition_types)
-        candidate = engine._transition_types[engine._current_transition_index]
-        if not is_transition_available_for_hw(candidate, hw) or not _in_pool(candidate):
-            continue
-        # A deactivated transition is excluded from explicit runtime cycling.
-        if not is_transition_activated(transitions_config, candidate):
-            continue
-        new_transition = candidate
-        break
-    else:
-        # No activated, pooled, hw-available candidate found while cycling. Fall
-        # back to a deterministic activated transition, never a deactivated
-        # Crossfade (see _resolve_cycle_fallback).
-        new_transition = _resolve_cycle_fallback(engine, transitions_config, hw)
-        transitions_config = engine.settings_manager.get('transitions')     # the fallback may have repaired it
-        if new_transition in engine._transition_types:
-            engine._current_transition_index = engine._transition_types.index(new_transition)
-
-    # Update settings with a permissible, activated transition.
-    if not is_transition_available_for_hw(new_transition, hw) or not is_transition_activated(transitions_config, new_transition):
-        new_transition = _resolve_cycle_fallback(engine, transitions_config, hw)
-        if new_transition in engine._transition_types:
-            engine._current_transition_index = engine._transition_types.index(new_transition)
-    transitions_config = thaw(engine.settings_manager.get('transitions'))
-    if not isinstance(transitions_config, dict):
-        transitions_config = {}
-    transitions_config['type'] = new_transition
-    transitions_config['random_always'] = False
-    # Clear cached random selections from the dict itself so the
-    # subsequent set() doesn't re-introduce stale values.
-    transitions_config.pop('random_choice', None)
-    transitions_config.pop('last_random_choice', None)
-    engine.settings_manager.set('transitions', transitions_config)
-    engine.settings_manager.save()
-
-    logger.info(f"Transition cycled to: {new_transition}")
-
-    # FIX: Don't force same image on all displays - preserve multi-monitor independence
-    # Each display should keep its current image and just use the new transition type
-    # No need to reload - the transition type is stored in settings and will be used
-    # on the next natural image change
-    logger.debug("Transition type updated in settings - will apply on next image change")
 
 
 # ------------------------------------------------------------------

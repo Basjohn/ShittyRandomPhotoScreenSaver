@@ -39,11 +39,11 @@ CONTEXT_MENU_SECTIONS: tuple[tuple[ContextMenuRow, ...], ...] = (
     (
         ContextMenuRow("images", "Images",
                        "Previous and next image, save the one on screen, or ban it.",
-                       f"{runtime_key('image').said} still change the image."),
+                       "A double click still brings the next one."),
     ),
     (
         ContextMenuRow("transition", "Change Transition",
-                       "Pick one transition or Random.", f"{runtime_key('transition').said} still goes through them."),
+                       "Pick one transition or Random."),
         ContextMenuRow("visualizer", "Change Visualizer",
                        "Switch the Visualizer's mode.", needs="a Visualizer"),
         ContextMenuRow("preset", "Select Preset",

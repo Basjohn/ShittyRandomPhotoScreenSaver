@@ -14,7 +14,6 @@ cycle from a stale cursor lands elsewhere than a fresh start's.
 """
 from __future__ import annotations
 
-from types import SimpleNamespace
 
 import pytest
 
@@ -27,13 +26,13 @@ from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (f
 
 
 def _runnable(store) -> list[str]:
-    """Activated, pooled transitions this backend runs (setting names), in cycle order."""
+    """Activated, pooled transitions this backend runs (setting names), in the registry's order."""
     from core.settings.capability_activation import get_effective_random_pool
-    from rendering.transition_registry import get_cycle_transition_names, is_transition_available_for_hw
+    from rendering.transition_registry import get_transition_setting_names, is_transition_available_for_hw
 
     hw = store.get_bool("display.hw_accel")
     pool = set(get_effective_random_pool(store.get("transitions")))
-    return [name for name in get_cycle_transition_names() if name in pool and is_transition_available_for_hw(name, hw)]
+    return [name for name in get_transition_setting_names() if name in pool and is_transition_available_for_hw(name, hw)]
 
 
 def _session_writing(m, values: dict, *, live_while_open: bool = True) -> None:
@@ -152,45 +151,3 @@ def test_every_transition_section_and_the_rotation_keys_are_classified():
         assert f"transitions.{key}" in live.FLAT_APPEARANCE_KEYS, key
 
 
-# --- the C key's cycle ---------------------------------------------------------------------------------------------------
-
-def _cycle(store, cursor: int | None) -> str:
-    """One C-key cycle on an engine whose cursor is ``cursor`` (None: a fresh start's, synced from the stored type)."""
-    from engine.engine_handlers import on_cycle_transition
-    from rendering.transition_registry import get_cycle_transition_names
-
-    names = get_cycle_transition_names()
-    stored = store.get("transitions.type")
-    engine = SimpleNamespace(settings_manager=store, _transition_types=names,
-                             _current_transition_index=names.index(stored) if cursor is None else cursor)
-    on_cycle_transition(engine)
-    return store.get("transitions.type")
-
-
-def test_the_cycle_starts_from_the_stored_type_as_a_fresh_start_does(settings_manager):
-    from rendering.transition_registry import get_cycle_transition_names
-
-    store = settings_manager
-    store.set("transitions.random_always", False)
-    runnable = _runnable(store)
-    names = get_cycle_transition_names()
-    store.set("transitions.type", runnable[-2])                  # a Settings edit the running engine never saw
-    saved = dict(store.get("transitions"))
-    fresh = _cycle(store, None)
-    store.set("transitions", dict(saved))
-    stale = names.index(runnable[0])                             # the cursor the engine started with
-    assert _cycle(store, stale) == fresh == runnable[-1]
-
-
-def test_control_without_the_sync_the_cycle_from_the_start_up_cursor_lands_elsewhere(settings_manager, monkeypatch):
-    """What the sync fixes: cycling from the start-up cursor alone picks the transition after that one."""
-    from engine import engine_handlers
-    from rendering.transition_registry import get_cycle_transition_names
-
-    store = settings_manager
-    store.set("transitions.random_always", False)
-    runnable = _runnable(store)
-    names = get_cycle_transition_names()
-    store.set("transitions.type", runnable[-2])
-    monkeypatch.setattr(engine_handlers, "_sync_cycle_cursor", lambda engine, transitions_config: None)
-    assert _cycle(store, names.index(runnable[0])) == runnable[1] != runnable[-1]

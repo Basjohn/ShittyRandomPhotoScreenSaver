@@ -73,7 +73,6 @@ def _fake_display_manager_class():
         save_image_requested = Signal(int)
         ban_image_requested = Signal(int)
         clear_image_bans_requested = Signal()
-        cycle_transition_requested = Signal()
         settings_requested = Signal()
         minimize_requested = Signal()
         settings_target_requested = Signal(str)

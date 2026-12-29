@@ -121,8 +121,7 @@ def test_the_about_page_and_the_menus_rows_read_the_table(qt_app):
         for row in group.rows:
             assert row.shown in shown and row.does in shown, row.key_id
     tips = {row.row_id: row.tip for section in CONTEXT_MENU_SECTIONS for row in section}
-    for row_id, key_id in (("images", "image"), ("transition", "transition"), ("layout_slot", "slot_load"),
-                           ("pause", "pause"), ("exit", "exit")):
+    for row_id, key_id in (("layout_slot", "slot_load"), ("pause", "pause"), ("exit", "exit")):
         assert runtime_key(key_id).said in tips[row_id], row_id
 
 

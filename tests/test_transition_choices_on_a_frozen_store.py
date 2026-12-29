@@ -1,9 +1,8 @@
 """The saver's transition choices work on the frozen stored transitions (settings proposal 3).
 
 A stored value is frozen, so a transition choice that edited the stored ``transitions`` in place raised: the context
-menu's choice did nothing and the C key's cycle raised mid-saver (Auditor, 19 Dec). These drive both real seams,
-``DisplayManager.context_menus.act("transition", ...)`` and ``engine_handlers.on_cycle_transition`` (with
-its fallback's repair and re-read), against a real store over a copy of the frozen saver profile
+menu's choice did nothing (Auditor, 19 Dec). These drive the real seam,
+``DisplayManager.context_menus.act("transition", ...)``, against a real store over a copy of the frozen saver profile
 (``tests/fixtures/saver_frozen_profile``, never the operator's), whose values are frozen as every reader gets them. No
 window is created.
 """
@@ -11,14 +10,13 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
 from core.settings.capability_activation import is_transition_activated
 from core.settings.settings_manager import SettingsManager
 from core.settings.stored_values import FrozenDict, thaw
-from rendering.transition_registry import get_transition_setting_names, is_transition_available_for_hw
+from rendering.transition_registry import get_transition_setting_names
 from tests._display_manager_doubles import bare_display_manager, display_unit_double
 
 FROZEN_PROFILE = Path(__file__).resolve().parent / "fixtures" / "saver_frozen_profile"
@@ -98,57 +96,3 @@ def test_a_deactivated_choice_is_refused_and_nothing_is_written(store, monkeypat
     assert manager.context_menus.act(display_unit_double(screen_index=0), "transition", target) is False
 
     assert store.get("transitions") is stored and refreshed == []
-
-
-# --- the C key -----------------------------------------------------------------------------------------------------
-
-def _engine(store, current: str | None = None):
-    names = list(get_transition_setting_names())
-    index = names.index(current) if current in names else 0
-    return SimpleNamespace(settings_manager=store, _transition_types=names, _current_transition_index=index)
-
-
-def test_the_c_key_cycles_to_the_next_activated_transition(store, transition_writes):
-    stored = store.get("transitions")
-    hw = store.get_bool("display.hw_accel")
-    names = list(get_transition_setting_names())
-    current = str(stored.get("type"))
-    start = names.index(current) if current in names else 0
-    expected = next(name for step in range(1, len(names) + 1)
-                    if (name := names[(start + step) % len(names)]) and is_transition_available_for_hw(name, hw)
-                    and is_transition_activated(stored, name) and name in stored.get("pool", {})
-                    and stored["pool"][name])
-
-    from engine.engine_handlers import on_cycle_transition
-    on_cycle_transition(_engine(store, current))
-
-    after = store.get("transitions")
-    assert after["type"] == expected and after["random_always"] is False
-    assert transition_writes[-1]["type"] == expected
-    assert stored["type"] == current                                 # the value it read is unchanged
-
-
-def test_the_c_key_fallback_repairs_once_and_selects_from_the_re_read(store, transition_writes):
-    """No activated transition the hardware can run: the fallback persists the canonical recovery repair (Crossfade
-    activated) and the cycle continues from the stored, repaired value it re-reads, so the repair is written once
-    and the selection after it."""
-    names = list(get_transition_setting_names())
-    hw_only = next((name for name in names if not is_transition_available_for_hw(name, False)), None)
-    if hw_only is None:
-        pytest.skip("every transition runs without hardware acceleration")
-    transitions = thaw(store.get("transitions"))
-    transitions.update(type=names[0], random_always=False, pool={name: True for name in names},
-                       activation={name: name == hw_only for name in names})
-    store.set("transitions", transitions)
-    store.set("display.hw_accel", False)
-    assert store.get_bool("display.hw_accel") is False
-    transition_writes.clear()
-
-    from engine.engine_handlers import on_cycle_transition
-    on_cycle_transition(_engine(store, names[0]))
-
-    after = store.get("transitions")
-    assert after["type"] == "Crossfade" and is_transition_activated(after, "Crossfade")
-    repairs = [value for value in transition_writes if value.get("type") != "Crossfade"]
-    assert len(repairs) == 1 and is_transition_activated(repairs[0], "Crossfade")
-    assert transition_writes[-1]["type"] == "Crossfade" and len(transition_writes) == 2

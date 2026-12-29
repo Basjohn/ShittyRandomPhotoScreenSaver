@@ -175,8 +175,6 @@ def test_engine_has_required_attributes(qt_app):
         '_initialized',
         '_display_initialized',
         '_loading_in_progress',
-        '_current_transition_index',
-        '_transition_types',
     ]
     
     for attr in required_attributes:
