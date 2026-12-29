@@ -139,7 +139,7 @@ def test_the_voices_line_says_how_high_it_is_and_voice_boost_raises_it(core, tmp
     file = str(_wav(tmp_path / "song.wav", np.stack([voice + bass, voice], 1)))
     found = core.Measure(file).run()
     line = np.frombuffer(found["voice"], np.uint8).reshape(-1, 2)
-    assert len(line) == 6 * 50 and found["measured_by"] == core.runtime_info()["measured_by"] >= 4
+    assert len(line) == 6 * 50 and found["measured_by"] == core.runtime_info()["measured_by"] >= 5
     said = 90 * 2 ** ((line[:, 0].astype(float) - 1) / 72)
     assert np.abs(np.log2(said[25:140] / 220)).max() < 0.03 and np.abs(np.log2(said[160:275] / 330)).max() < 0.03
     assert line[25:275, 1].min() > 90                                      # of 255: the surer note is the measure of the other
@@ -159,8 +159,10 @@ def test_the_voices_line_says_how_high_it_is_and_voice_boost_raises_it(core, tmp
     plain, unknown, raised = play({"voice": found["voice"]}), play({}, voice=True), play({"voice": found["voice"]}, voice=True)
     assert np.array_equal(plain, unknown)
     strong = lambda sound, tone: np.abs((sound * np.exp(-1j * math.tau * tone * np.arange(RATE) / RATE)[:, None]).mean(0))
-    assert 20 * math.log10(strong(raised, 55)[0] / strong(plain, 55)[0]) == pytest.approx(-3, abs=0.1)
-    wanted = 20 * math.log10(1 + line[50:100, 1].mean() / 255 * (10 ** (9 / 20) - 1)) - 3         # as sure as the line is
+    softer = 3.8                                                       # so that the whole song is about as loud as it was
+    assert 20 * math.log10(strong(raised, 55)[0] / strong(plain, 55)[0]) == pytest.approx(-softer, abs=0.1)
+    sure = line[50:100, 1].mean() / 255                                 # nine dB as far as the line is sure, else two
+    wanted = 20 * math.log10(sure * 10 ** (9 / 20) + (1 - sure) * 10 ** (2 / 20)) - softer
     assert wanted > 3 and np.allclose(20 * np.log10(strong(raised, 880) / strong(plain, 880)), wanted, atol=0.6)
     with pytest.raises(ValueError):
         play({"voice": b"odd"})

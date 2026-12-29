@@ -5828,7 +5828,7 @@
     "file": "src/sound/voice.cpp",
     "code": "- 0.5f * (level[one.under] + level[one.over])",
     "without": "- 0.0f * (level[one.under] + level[one.over])",
-    "test": "the_line_says_how_high_the_leading_voice_sings"
+    "test": "a_voice_is_told_from_a_chord_that_stands_in_the_middle_with_it"
   },
   {
     "name": "voice: a side alone counts, for a voice that is spread wide",
@@ -5923,9 +5923,9 @@
   },
   {
     "name": "lift: a little under it all the time",
-    "file": "src/sound/lift.h",
-    "code": "kSteady = 2.0;",
-    "without": "kSteady = 0.0;",
+    "file": "src/sound/lift.cpp",
+    "code": "(kShared * more * share + steady * (1.0 - share));",
+    "without": "(kShared * more * share + 0.0 * steady * (1.0 - share));",
     "test": "what_lies_on_the_voices_overtones_is_raised_and_what_lies_beside_them_a_little"
   }
 ]

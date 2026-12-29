@@ -286,7 +286,7 @@ def test_voice_boost_is_off_and_goes_by_what_measuring_the_song_has_found(player
     before = power()
     window.voice.setCurrentText("On")
     state = player.wait(3)
-    assert state["sound"]["voice"] and 2.0 < power() / before < 5.0             # 9 dB more, and the song 3 dB softer
+    assert state["sound"]["voice"] and 1.8 < power() / before < 4.5             # 9 dB more, and the song 3.8 dB softer
     window.voice.setCurrentText("Off")
     state = player.wait(3)
     assert not state["sound"]["voice"] and abs(power() / before - 1.0) < 1e-3

@@ -232,6 +232,26 @@ TEST(a_voice_in_loud_noise_keeps_its_way)
     CHECK(good > 0.7 * all);
 }
 
+TEST(a_voice_is_told_from_a_chord_that_stands_in_the_middle_with_it)
+{
+    Numbers sound = made(48000, 2, 12.0);
+    for (size_t i = 0; i < sound.size(); i += 2) {
+        const double t = double(i / 2) / 48000.0;
+        double chord = 0.0;
+        for (const double note_ : { 130.8, 164.8, 196.0 })
+            for (int h = 1; h <= 12; ++h)
+                chord += 0.02 * std::sin(kTurn * note_ * h * t + h) / std::sqrt(double(h));
+        sound[i] += chord, sound[i + 1] += chord;
+    }
+    const VoiceLine line(lineOf(48000, 2, sound));
+    int all = 0, good = 0;
+    for (double t = 0.1; t < 11.8; t += 0.02)
+        if (const double in = std::fmod(t, kNote); in > 0.06 && in < kNote - 0.16)
+            ++all, good += std::abs(12.0 * std::log2(std::max(line.at(t).height, 1.0) / sungAt(t))) < 0.5 ? 1 : 0;
+    note(shown(100.0 * good / all, 1) + " % of the places");
+    CHECK(good > 0.6 * all);
+}
+
 TEST(the_line_is_the_same_however_the_song_is_cut_and_moves_with_its_beginning)
 {
     const Numbers song = made(44100, 2, 45.0); // longer than what is open at once

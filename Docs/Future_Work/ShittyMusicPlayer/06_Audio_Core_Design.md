@@ -619,9 +619,9 @@ Python's lock, without an engine or a device, and `stop()` ends it at once, what
 - **What is kept of it says by which way it was measured** (audit of HE-AAC, 12): the core gives a number,
   `measured_by`, and a change of what a decoder makes of a file, or of what is measured in it, raises it (`kMeasuredBy`,
   `src/measure.h`). It became 2 when HE-AAC v2 played in stereo: the same hash had other peaks then, and a lift that
-  Night Mode planned on the old ones would be too high. It is 3 since MP3's checksums are read, and 4 since the voice's
-  line is measured. A song with a lower number than `runtime_info()` gives is measured again when it is next in the
-  queue.
+  Night Mode planned on the old ones would be too high. It is 3 since MP3's checksums are read, 4 since the voice's line
+  is measured, and 5 since that is right more often. A song with a lower number than `runtime_info()` gives is measured
+  again when it is next in the queue.
 - *Keeps open:* the range of loudness (LRA) needs pieces of 3 s, a second histogram beside this one.
 
 **What it takes,** a song of four minutes in stereo on one core of GitHub's machines, Linux and Windows. It reads the
@@ -1876,12 +1876,13 @@ the `sound` command, one strength. Nobody has judged by ear how it sounds; what 
   is heard (operator, 27 Dec: what follows the music as it plays always fails). In each fiftieth of a second every
   height from 90 to 785 Hz is asked how far its first twelve overtones stand out of what both sides share. The line is
   the way through the whole song on which they do so most, with a price for every leap. How sure it is stands beside it,
-  against the surest quarter of the song. It takes 1.4 ms for a second of sound, a third of a second for a song.
+  against the surest quarter of the song, and holds over half a second, so that nothing wavers with every syllable. It
+  takes 1.4 ms for a second of sound, a third of a second for a song.
 - **Along that line the overtones from 120 Hz to 9 kHz are raised by 9 dB,** seven parts of it on what
   [surround](#the-speakers-one-stage-behind-the-ring) calls shared, three on each side as it is, so that a voice that is
   spread wide does not fall behind. A channel of its own in the middle and a song in mono get all of it. It follows no
   loudness: twice as loud in is exactly twice as loud out.
-- **The song is played 3 dB softer with it,** or it would be louder as a whole. A song nobody has measured stays as it
+- **The song is played 3.8 dB softer with it,** or it would be louder as a whole. A song nobody has measured stays as it
   is, to the last bit; when its line comes in the middle of it, it goes over to it as to any new wish.
 - **It stands in front of the equalizer and is for the ear alone.** The Visualizers get the song without it, through a
   second memory of the equalizer (`Finish::curve`). `Lift` changes nothing itself: it says what is to be added to a
@@ -1893,17 +1894,20 @@ the `sound` command, one strength. Nobody has judged by ear how it sounds; what 
   03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones).
 - **Where it must miss:** where nobody sings the leading instrument is raised, about 2 dB. A gain that moves with the
   pitch leaves something in the music, 13 dB below it, where the voice is and some 15 dB softer than the voice.
-- [ ] **It wavers while somebody sings** (heard by the operator, 30 Dec, in one song and not in another). Measured at
-  the sung lines of 31 of their songs: the lift moves by more than 3 dB within a tenth of a second in 17 % of the time,
-  most in rap (28 %), least in ballads (7 %). Three causes, none of which a beat map takes away:
-  - *How sure the line is* goes up and down with every syllable, and the lift with it: about a third of it. Held over a
-    phrase (half a second) in `VoiceFinder::line` that part is gone, and the voice stands as far forward as before.
-  - *What has no pitch,* an "s" or a "t", gets nothing. To try: a small steady lift under the one that follows the
-    pitch, on what both sides share.
-  - *The line leaps by an octave,* 0.75 times a second. To try: a higher price for just that leap.
+- [~] **It wavered while somebody sings** (heard by the operator, 30 Dec, in one song and not in another; mended the
+  same day). The lift jumped in 31 % of the time in which a made voice sang, now in about 18 %, on songs nothing was
+  tuned on, and the voice stands as far forward as before. What did it:
+  - *The height was wrong* in 40 % of the places, now in 33. What stands in the middle counts by how alike the sides
+    are, twice; a side alone hardly does; a leap that is no step costs four times as much; what counts as the ground is
+    higher.
+  - *The certainty* held over a phrase, and *2 dB of steady lift* on what both sides share, for an "s" or a "t", which
+    have no height.
+  - Tried and dropped: a price of its own for an octave (nothing), blocks twice as long (better for a spoken voice,
+    worse for a sung one, twice the time), more or fewer overtones (nothing).
 
-  Judged by how much the lift moves inside a sung line, beside how far the voice stands forward. A change of the line
-  raises `measured_by`.
+  The height is still wrong in one place of three, and in nearly half where the voice is 7 dB under the music. [What
+  repeats](#a-beat-map-per-song) is the next thing that can help there. Figures: `steady.py`, `grid.py` and `final.py`
+  in the evidence folder.
 - [ ] **What repeats from bar to bar is no voice** (operator, 29 Dec), with the [beat map](#a-beat-map-per-song). The
   beats say which other places of the song lie alike; what all of them have in an overtone is accompaniment, and is
   raised less. On 32 songs: 0.4 to 0.8 dB more for the voice, and 0.6 less for an instrument where nobody sings. One
