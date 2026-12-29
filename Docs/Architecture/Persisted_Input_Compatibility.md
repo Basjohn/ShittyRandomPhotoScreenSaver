@@ -448,11 +448,12 @@ without the safe path below.
 - **Gmail's headings (29 Dec 2026).** `ui.gmail_bucket_states` remembered the one open heading of Gmail's page. It
   stands in `ui.widget_bucket_states` like every other page's now (`gmail:layout`); the old map is dropped the first
   time Settings opens (`RETIRED_DISCLOSURE_KEYS`), and the page opens closed that once.
-- **Steam's page (29 Dec 2026).** What a version wrote reads as before: `abandonment_issues.artwork_shape` "square" is
-  portrait, and a progress ring's or circle's surface "flat" is normal. Of what was typed by hand, a tick as "false" is
-  off, 19.6 is 20, a colour as a word is the default, a list for the one pinned game is no game. The page no longer
-  looks at `achievement_pulse.double_capsule_long_data`, which the card never read. `steam.switch_version` is the load's
-  own mark (`WidgetSettings.markers`).
+- **Steam's page and cards (29 Dec 2026).** What a version wrote reads as before, on both alike:
+  `abandonment_issues.artwork_shape` "square" is portrait, and a progress ring's or circle's surface "flat" is normal.
+  Of what was typed by hand, a tick as "false" is off, 19.6 is 20, a colour as a word is the default, a list for the one
+  pinned game is no game, and a name that no page offers is the default too (an unknown shape on Abandonment Issues was
+  wide on the card). The page no longer looks at `achievement_pulse.double_capsule_long_data`, which the card never
+  read. `steam.switch_version` is the load's own mark (`WidgetSettings.markers`).
 - **Retired Visualizer disclosure schemas (7 Nov, AC-23).** `ui.visualizer_adv_states`,
   `ui.visualizer_tech_states` and `ui.visualizer_tech_bucket_states` (and the `:rainbow` / `:bar_appearance` members
   of `ui.visualizer_bucket_states`) had no live builder. Canonical defaults no longer declare them; an old profile's

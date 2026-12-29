@@ -87,7 +87,7 @@ item's signals. The model inherits `CustomChildren` beside `QObject` for its edi
 belongs to a base class. The family's adapter in `family_binder.py` inherits `FamilyAdapter`: its capability, its cards,
 its component and its four classes; more only where the card does differ. Its service is one line in
 `rendering/widget_runtime_services.py`: how it is built and which method of the model takes it. What is stored for it is
-read through its [spec](#its-settings-declared-once). Bar: `tests/test_card_scaffold.py`, `tests/test_card_values.py`,
+read through its [spec](#its-settings-declared-once). Bar: `tests/test_card_scaffold.py`,
 `tests/test_family_adapters.py`; a new card gets its line there.
 
 No extra accelerated widget window. No `QQuickWidget`.
@@ -130,8 +130,8 @@ A colour or opacity that a page does not show stands in the spec without a row (
 card that stands in line with the others of its corner says `Place(stacks=("font_size", ...))`, the keys that change its
 size, and gets its size in `ui/widget_stack_predictor.py`, for the line that says what it runs into.
 
-Every widget has a spec. Steam's cards still read their settings by hand (`card_values.py`) and are listed by hand for
-the close, until they [come over](../Tasks/DeadCode.md#widget-specs) too.
+Every widget has a spec, and every card, service and the close of Settings read it. What Steam's cards share beside it,
+their words, frame and header, is `card_frame` and `themed_card_frame` in `rendering/quick/widgets/steam_common.py`.
 
 ## 3. Ownership patterns to copy
 
