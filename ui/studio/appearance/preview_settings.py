@@ -25,7 +25,7 @@ from ui.studio.appearance.preview_material import BLUR_SIGMA, behind_window
 from ui.studio.appearance.preview_protocol import ViewRequest
 from ui.studio.appearance.preview_scene import backdrop_image
 from ui.studio.appearance.preview_states import REST, ControlStates
-from ui.tabs.shared_styles import bring_page_back, set_bucket_toggle_checked, set_page_apart
+from ui.tabs.shared_styles import set_bucket_toggle_checked
 from ui.widgets.control_shadow import render_window
 
 #: Room kept around the window, as a share of the stage's smaller side.
@@ -177,12 +177,9 @@ class SettingsPreview:
         if index == shown:
             return
         if index in self._parked:
-            page = self._parked.pop(index)
-            bring_page_back(page)
-            self._swap(index, page).deleteLater()
+            self._swap(index, self._parked.pop(index)).deleteLater()
         dialog._switch_tab(index, remember=False)
         self._parked[shown] = self._swap(shown, QWidget())
-        set_page_apart(self._parked[shown])
 
     def _swap(self, index: int, page: QWidget) -> QWidget:
         """Put ``page`` in the window at ``index``; what was there is out of it. A theme change restyles every widget in

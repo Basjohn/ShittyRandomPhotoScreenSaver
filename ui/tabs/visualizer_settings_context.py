@@ -49,6 +49,7 @@ from rendering.widget_descriptors import (
     collect_widget_section_save_result,
     load_widget_section,
 )
+from ui.settings_unseen import show_page
 
 logger = get_logger(__name__)
 
@@ -633,7 +634,7 @@ class VisualizerSettingsContextMixin:
         }
         for m, container in containers.items():
             if container is not None:
-                container.setVisible(m == mode)
+                show_page(container, m == mode)
 
         # Restore scroll position for the new mode
         if prev_mode != mode:

@@ -10,6 +10,7 @@ from collections.abc import Callable, Sequence
 
 from PySide6.QtWidgets import QButtonGroup, QGroupBox, QScrollArea, QVBoxLayout, QWidget
 
+from ui.settings_unseen import show_page
 from ui.tabs.page_frame import page_around, pill_row
 from ui.widgets.nav_pill import NavPill
 
@@ -54,7 +55,7 @@ class SectionPills:
         if not 0 <= index < len(self._section_pages):
             return
         for page_index, page in enumerate(self._section_pages):
-            page.setVisible(page_index == index)
+            show_page(page, page_index == index)
         self._active_section_index = index
         if reset_scroll and self._section_scroll is not None:
             self._section_scroll.verticalScrollBar().setValue(0)

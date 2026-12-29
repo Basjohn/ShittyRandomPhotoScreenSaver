@@ -611,8 +611,17 @@ Widget Theme are one each in the process, and the Settings window applies its pr
 
 **A theme edit restyles only what it changes.** Qt restyles a widget and everything in it for every `setStyleSheet`,
 even of the same text, so the product sets a sheet only when it differs (`ui/tabs/shared_styles.py::set_style_sheet`),
-and the preview keeps the pages it does not show outside the window: they take the newest theme when they are shown
-again.
+and the preview keeps the pages it does not show outside the window, where the window's own sheet does not reach them.
+
+**A page nobody sees waits** (`ui/settings_unseen.py`). A theme change restyles what is on the screen; a hidden tab or a
+hidden page inside a tab is only marked, and takes the theme that is active then just before it is shown, so no frame of
+it is in an older one. Whoever shows one of several pages in one place does it with `show_page`, or calls
+`bring_up_to_date` before the show; whoever restyles at a change skips what `is_left` names and gives the way one page
+is restyled later to `restyle_when_shown`. Folds and rows of a page do not wait: laid out at their show, their first
+frame would have the older theme's sizes. The window's own sheet still reaches hidden widgets, because Qt restyles them
+with it, and is most of what a change costs. Nothing catches up in the background: a page's first opening after a change
+takes some 10 to 100 ms longer than usual; only after a search, which builds every page of Widgets, does that tab take
+270 longer.
 
 **A save is a new file and a new choice, never a file written over.** A user document's ID is the hash of its content,
 so everything that follows the choice (Undo, Revert Changes, the other product's renewal, `.sst`) works on a saved edit

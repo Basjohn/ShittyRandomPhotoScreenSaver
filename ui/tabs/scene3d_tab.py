@@ -22,6 +22,7 @@ from core.settings.defaults import get_default_setting
 from core.settings.scene3d_quality import SCENE3D_SECTION, scene3d_entry_key
 from core.settings.scene3d_quality_features import QUALITY_FEATURES, mode_quality_features, scene3d_feature_key
 from core.settings.settings_manager import SettingsManager
+from ui.settings_unseen import show_page
 from ui.tabs.page_frame import CAST_ROOM, build_page_frame, page_around, pill_row
 from ui.tabs.scene3d_quality_card import Scene3DQualityCard, family_card, general_card, mode_card
 from ui.widgets.nav_pill import NavPill
@@ -184,7 +185,7 @@ class Scene3DTab(QWidget):
         if key not in self._pages:
             raise KeyError(f"unknown 3D Quality page: {key!r}")
         for page_key, page in self._pages.items():
-            page.setVisible(page_key == key)
+            show_page(page, page_key == key)
         button = self._nav_buttons[key]
         if not button.isChecked():
             button.setChecked(True)
