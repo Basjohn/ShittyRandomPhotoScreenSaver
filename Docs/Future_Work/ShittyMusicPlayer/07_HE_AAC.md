@@ -226,40 +226,34 @@ behind it, which today only tells us to refuse. New are, for each channel:
 ## The order of commits
 
 Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 7 are built, audited and judged on both
-systems,** and step 8 is built and judged. Steps 1 to 4 (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and
-52191089258 for Linux, with the memory checker and all 672 controls), steps 5 and 6 (28 Dec, `1e7dab641`, after the
-audit: runs 52232180278 for Windows, 354 files, and 52232186226 for Linux, 475 files, with the memory checker and all
-702 controls). Five files of Linux' encoders had broken a limit of the judge's; it was [FFmpeg's
-rounding](#the-five-files-in-which-loud-music-stops), and no fault of ours. Step 7 is built and judged on both systems
-(28 Dec, `90c04f1c8`: runs 52251056871 for Windows, 356 files, and 52251063173 for Linux, 477 files, with the memory
-checker and all 708 controls). Step 8 is built and judged on both systems (28 Dec, `2198cc192`: runs 52310362141 for
-Windows, 374 files, and 52310369983 for Linux, 495 files, with the memory checker and all 739 controls); its audit is
-still to come.
+systems,** with the memory checker and all controls. Five files of Linux' encoders had broken a limit of the judge's; it
+was [FFmpeg's rounding](#the-five-files-in-which-loud-music-stops), and no fault of ours. Step 8 is built and judged on
+both systems; its audit is still to come.
 
-- [x] **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
+- **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
       FFmpeg may give two equal sides, and `he_aac_v2` (audit, 1 and 8). Beside Apple's and Fraunhofer's encoders comes
       libxaac's, pinned as its tables are, if its program builds on the runner: v1, v2, mono and six channels. Its
       decoder is no judge, because the rules were read in it. All these files are still refused at that point, and the
       judge must say so. *Found:* libxaac's encoder builds on the runner and makes all six kinds; 27 files of the three
       encoders are refused.
-- [x] **2. The filterbank alone.** Both halves behind each other must give the sound back, as well as the format's own
+- **2. The filterbank alone.** Both halves behind each other must give the sound back, as well as the format's own
       window allows; the figure is computed from the window first. Each half is held to the plain sums. No packet is
       read yet. *Found:* 1.7 × 10⁻¹³ of full scale from the sums; the sound comes back within the 0.0026 that the window
       alone allows.
-- [x] **3. The reading.** Packets are drawn at random with every tool in every mixture, as for AAC-LC, and read back; a
+- **3. The reading.** Packets are drawn at random with every tool in every mixture, as for AAC-LC, and read back; a
       wrong checksum, a border outside the band and a code that does not exist leave the upper half empty and nothing
       else. *Found:* all 81,129 headers that can be divide the bands as the formulas do. Of 13,160 damaged packets 9,327
       were refused whole; the others made sense by chance and stay within what a packet can say.
-- [x] **4. The upper half.** The same random packets against the formulas written down plainly in the test, slow and in
+- **4. The upper half.** The same random packets against the formulas written down plainly in the test, slow and in
       float64. And the test program writes them as ADTS files, which FFmpeg unpacks: the one judge that shares nothing
       with us (audit, 9). The limit is computed and written down before our decoder is measured. Still nothing reaches
       the player. *Found:* 1.4 × 10⁻¹² of the loudest from the formulas, and all 54 songs [agree with
       FFmpeg](#how-far-two-decoders-may-be-apart).
-- [x] **5 and 6: v1 plays** (audit, 1). The two counts of time in both readers, with the length, the join, the jump and
+- **5 and 6: v1 plays** (audit, 1). The two counts of time in both readers, with the length, the join, the jump and
       the first five packets, and the refusal goes. The judge compares samples, in stereo, mono and six channels. **v2
       stays refused** with a sentence of its own where the description announces it or at least two of the first five
       packets do. Later ones are played in mono, and the song's end says that it became HE-AAC v2 on its way.
-- [x] **7. v2 in mono.** The state and the measurement get the field `not_played`, `"stereo"` here and empty elsewhere
+- **7. v2 in mono.** The state and the measurement get the field `not_played`, `"stereo"` here and empty elsewhere
       (audit, 11). It is known from the opening on and is never a fault nor how a song ends; Settings' check of a mail
       sound can say it, too. The ABI rises. The mail sound and every speaker get such a song like any mono one. **The
       next release waits for this step,** not for 6, because a mail sound in v2 is heard today. With it goes a side

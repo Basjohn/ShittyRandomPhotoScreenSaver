@@ -6,10 +6,9 @@ Step 2b of the [order](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-lad
 operator's question on 23 December. Every product shipped FFmpeg for two small sounds of the app: a new mail, and the
 Jedi Mode of the widget glow. Both now play through our own audio core, and Qt Multimedia and FFmpeg are in no product.
 
-**In main since 27 December** `[~]`, its audit's findings mended. **Left:**
+**In main since 27 December** `[~]`, its audit's findings mended. A mail sound in HE-AAC goes on playing
+([07](07_HE_AAC.md)): v1 as before, v2 in stereo, only narrower. **Left:**
 
-- [x] **HE-AAC is in** ([07](07_HE_AAC.md)), so a mail sound in that format goes on playing: v1 as today, v2 in
-      stereo, only narrower.
 - [ ] **The first ordered product build shows the rest:** that each product compiles with the module, carries it and
       plays both sounds into memory. It refuses by itself if not. Then this page goes to `Docs/Historical_Work/`.
 - **From source the two sounds are silent** unless the app is started with `--app-sounds=on`; Test in Settings says so.
