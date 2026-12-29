@@ -79,8 +79,8 @@ first line. The module and its threads are built; their contract is in [06](06_A
       exactly-once retirement. Files and folders, later the library's and playlists' actions, play and queue through it
       alone; no Qt Multimedia player at any step.
 - [~] Nothing of Python, Qt, QRhi or a decoder runs while a hardware buffer is served: built and counted
-      ([threads](06_Audio_Core_Design.md#6-threads)). What only a real device can show, its late buffers and what
-      exclusive use refuses and recovers from, is [owed there](06_Audio_Core_Design.md#owed-on-a-real-device). No second
+      ([threads](06_Audio_Core_Design.md#6-threads)). What only a real device can show was [seen
+      there](06_Audio_Core_Design.md#on-a-real-device-seen-once) on 28 and 29 Dec, and is not done again. No second
       Visualizer DSP or SMP-specific rendering engine.
 - [ ] Player continues through pane close, retained Settings and display teardown/recreation, EB mode switching and
       source/monitor routing. External WASAPI unaffected.
@@ -153,21 +153,20 @@ sample passes the stages](06_Audio_Core_Design.md#the-path-of-a-sample). Still t
 ### Output-device hotplug
 
 - [~] The core's half is built and proven on pretended devices ([what happens in each
-  case](06_Audio_Core_Design.md#8-device-changes)). Left: the queue and what the user is shown, in the host, and the run
-  on [a real device](06_Audio_Core_Design.md#owed-on-a-real-device). There, remove the selected endpoint in shared and
-  exclusive playback, including while paused and with the Visualizer parked. Fence late callbacks and device handles,
-  preserve queue and intended position, and show the actual stopped or retry state. Check explicit reselect, same-device
-  return and default-device change. Verify one active delivery path, no duplicate seek, remeasured latency and no
-  unintended volume/mute write. A successful loopback capture reopen alone says nothing about recovery of an output
-  device.
+  case](06_Audio_Core_Design.md#8-device-changes)). Seen on [a real
+  device](06_Audio_Core_Design.md#on-a-real-device-seen-once), once and for all. Left: the queue and what the user is
+  shown, in the host, proven on pretended devices, while paused and with the Visualizer parked too. Fence late callbacks
+  and device handles, preserve queue and intended position, and show the actual stopped or retry state. Check explicit
+  reselect, same-device return and default-device change. Verify one active delivery path, no duplicate seek, remeasured
+  latency and no unintended volume/mute write. A successful loopback capture reopen alone says nothing about recovery of
+  an output device.
 
 ## 2. PCM analysis source seam
 
 [What the Visualizers hear](06_Audio_Core_Design.md#what-the-visualizers-hear) has the built seam `[~]`: the source, one
 at a time, the change as one step, the time against what is heard, and the proof that the reaction is today's. The sound
 is never taken from a loopback of our own output, and no second FFT, BeatEngine or clock exists for it. Open: who tells
-the Visualizers that the player plays (the music's own process, step 5) and the time against the ear on [a real
-device](06_Audio_Core_Design.md#owed-on-a-real-device).
+the Visualizers that the player plays (the music's own process, step 5).
 
 - [ ] **Visualizer and player are independent** (step 5). Turning the Visualizer off cannot end a playing track; opening
       Settings, moving the Visualizer or popping it out cannot rewind or restart it; no handle of the ring stays behind

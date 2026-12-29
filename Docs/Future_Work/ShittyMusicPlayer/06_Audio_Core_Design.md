@@ -22,7 +22,7 @@ Beside them only what the task needs:
 | Track changes, commands, devices, failures | [the next track](#from-one-track-to-the-next), [7](#7-commands-and-state) to [10](#10-versions) |
 | Windows, Linux, the test player, the app's own sounds | [11](#11-both-systems) |
 | A build or its checks | [building it on GitHub](#building-it-on-github) |
-| A run on a real device | [the operator's listening](#the-operators-listening), [owed](#owed-on-a-real-device) |
+| A run on a real device | [the operator's listening](#the-operators-listening), [what was seen](#on-a-real-device-seen-once) |
 
 ## Index
 
@@ -71,7 +71,7 @@ Beside them only what the task needs:
   - [Monkey's Audio: how it is built](#monkeys-audio-how-it-is-built)
   - [What stands behind the reel](#what-stands-behind-the-reel)
 - [Where a wall could still stand](#where-a-wall-could-still-stand)
-- [Owed on a real device](#owed-on-a-real-device)
+- [On a real device: seen once](#on-a-real-device-seen-once)
 
 ## Scope and status
 
@@ -102,7 +102,7 @@ formulas and decoders that are not ours; scripts and figures in `.artifacts/evid
 | Limiter | [the last stage](#the-limiter) | no sample above full scale. *Between* two samples far too loud tones go at most 0.43 dB beyond, where it was 3; noise and hard cuts 0.4 to 1.6, where it was 2.5 to 7.3; fifteen songs made 3 dB too loud 0.09, where it was 1.02 |
 | Play, pause, seek, volume | as named | a seek is right to the frame; pause and play without a click in 30 ms; the volume rises by 20 dB a second |
 | Visualizers | the [ring](#5-the-ring-for-the-visualizers), half a second ahead, and [what they hear](#what-the-visualizers-hear) | every song at one level, with the equalizer, without the speakers and the volume; one look costs 8 microseconds |
-| Devices | Windows shared and alone, Linux shared, another device, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects) | on the operator's PC, shared: past the effects Windows' mixer gets the numbers of the memory, times 1.000000; with them it is 20 dB more for soft sound; no gap in play, pause, seek, mute, the way past the effects and from one device to the other; 30 minutes and 20 songs in a row under load without a gap, the clock true to 0.004 ms. Alone (29 Dec): 44.1 to 192 kHz taken as they are in 24 bits, the told delay 20 ms where shared says 50, another rate in 0.1 s, given back three seconds after a pause. USB headphones plugged in are followed within 0.1 s; pulled out, the song pauses and goes on from there on the speakers. Linux on pretended devices only; [what is still owed](#owed-on-a-real-device) |
+| Devices | Windows shared and alone, Linux shared, another device, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects) | on the operator's PC, shared: past the effects Windows' mixer gets the numbers of the memory, times 1.000000; with them it is 20 dB more for soft sound; no gap in play, pause, seek, mute, the way past the effects and from one device to the other; 30 minutes and 20 songs in a row under load without a gap, the clock true to 0.004 ms. Alone (29 Dec): 44.1 to 192 kHz taken as they are in 24 bits, the told delay 20 ms where shared says 50, another rate in 0.1 s, given back three seconds after a pause. USB headphones plugged in are followed within 0.1 s; pulled out, the song pauses and goes on from there on the speakers. [Seen once, and not to be done again](#on-a-real-device-seen-once) without a reason |
 | Processor and memory | | 0.7 % of one core for a FLAC at 44.1 kHz, 1.2 % for AAC, 3 % for Monkey's Audio at its strongest; 1.7 % with conversion and ten sliders; 6.5 % with 31 sliders, surround on 7.1, bass and Night Mode at once, 8.9 % at 192 kHz. 45 MB with all of that. A song of four minutes is measured in half a second |
 | Host | the [event that wakes Python](#how-python-is-woken), a [small test player](#11-both-systems), `tools/smp_player.py` | |
 
@@ -114,8 +114,7 @@ it, the queue, the settings, the library, is not in it.
 
 | | Parts |
 | --- | --- |
-| Built and seen to work: 25 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; limiter; what lies between two samples in it; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; Windows alone; a device that is unplugged; the way past the PC's effects; what the host is told; a file's title, artists and picture (29 December) |
-| Built, and not yet seen on a real device: 1 | Linux |
+| Built and seen to work: 26 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; limiter; what lies between two samples in it; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; Windows alone; a device that is unplugged; the way past the PC's effects; what the host is told; a file's title, artists and picture (29 December); Linux, by [the best that can be done](#on-a-real-device-seen-once) |
 | Not built: 4 | Vocal Boost (a trial); the beat map; reading from the network; a place for effects of the user's own |
 
 **What is not built,** in more words: [Vocal
@@ -2139,21 +2138,39 @@ parts of one song may have unlike channels. A stage that must know what a song h
 | **A seek or equalizer change takes the lead back** | a Visualizer that looked ahead must let go of about 0.5 s | the revision number |
 | **Linux timing** depends on the sound server | PulseAudio itself allows no exact bits | PipeWire directly |
 
-## Owed on a real device
+## On a real device: seen once
 
-Each is one run of its own by the lead, soft and short, with a consent that names it ([the
-rules](Verification.md#0a5a-the-operators-sound-and-drives)); only the one that uses the device alone needs the
-operator's yes to that run. What the operator hears in the [test player](#11-both-systems) is their own use, not one of
-these runs. Done on 28 December, shared: the list of devices, the first minute, the devices' change by command and 30
-minutes under load; what they showed stands [above](#scope-and-status), how in
-`.artifacts/evidence/media/core_examination/20261228/real_device/`.
+These runs need the operator's hands and a quiet house, so **what is seen here stays seen** (operator, 29 Dec: "redoing
+them must be extremely rare given they require real life intervention"). Nobody asks for one again, for a release, a
+build or an audit. The one reason is a change of the code that talks to Windows: `native/audio/src/device/wasapi.cpp` or
+`device_output.cpp`, in what a row below shows. `git diff cc9eba692 -- native/audio/src/device` says whether there is
+one; most changes there are proven on pretended devices all the same. What the core decides about a device is one pure
+function with a table of all cases, so an unplugged device needs no second look for its sake.
 
-| Run | About | What it shows |
+| Seen on the operator's PC | When | What it showed |
 | --- | --- | --- |
-| Windows, what happens to a device | a minute, with the operator's hands | headphones pulled out of a jack of a device that stays; pulled out while they are used alone; another format in Windows' settings. Seen: another default, one that is not there (28 Dec), USB headphones plugged in and pulled out (29 Dec) |
-| Windows, shared: when the ear hears it | a cable or a microphone | the delay that is told (49 ms, 59 with the PC's effects, up to 110 when Windows is under load). A recording inside the PC cannot say it: its own time differs by 20 ms from run to run |
-| Windows, alone: the exact numbers | a digital cable into something that records | that every number arrives. Nothing inside the PC can record it, because the sound passes Windows' mixer. Seen on 29 Dec: which formats are taken, pause, jump, another rate, the device given back (`.artifacts/evidence/media/core_examination/20261229_alone/`) |
+| Shared: the list of devices, a minute, pause, jump, mute | 28 Dec | Windows gets the numbers of the memory, times 1.000000; no gap; given back within four seconds |
+| Shared, past the PC's effects and back | 28 Dec | without a gap |
+| Shared, 30 minutes and 20 songs in a row under load | 28 Dec | no gap, the clock true to 0.004 ms |
+| Another device by command; one that is not there | 28 Dec | goes on within 57 ms; a pause that says so |
+| Alone: 44.1, 48, 88.2, 96 and 192 kHz | 29 Dec | each taken as it is, 24 bits; told delay 20 ms, shared says 50; no gap |
+| Alone: pause, Play, a jump, a song of another rate | 29 Dec | all of them; the other rate in 0.1 s; given back three seconds after a pause, and shared play at once |
+| USB headphones plugged in, then pulled out | 29 Dec | followed within 0.1 s; pulled out, a pause in its place and not a sound from the speakers; Play goes on from there |
 
-Linux has no row, because [no such machine will ever be here](../../Guardrails.md#hardware-we-never-have). Everything
-the core decides there is proven on pretended devices and on the null sink; delay and drift on a real Linux device are
-the one thing nobody has measured, and a user's report is what would open it.
+The scripts, figures and what each one cannot say lie in `D:/SRPSS_Keep/Real Device Runs/`, a folder a day; they are not
+in Git, because [no file of ours may hold a consent](#11-both-systems). A run that is needed all the same takes them as
+they are: soft, short, with a consent that names it ([the
+rules](Verification.md#0a5a-the-operators-sound-and-drives)); one that uses the device alone needs the operator's yes to
+that run. Rehearse it in memory first, so that they are asked for once.
+
+**Not seen, and nothing waits for it.** If the operator happens to do one of these, it is written down: headphones
+pulled out of a jack of a device that stays; pulled out while they are used alone; another format in Windows' settings
+during a song. A cable or a microphone would be needed for two more: when a sound is at the ear (the told delay is 49
+ms, 59 with the PC's effects, up to 110 when Windows is under load), and that every number arrives when the device is
+used alone.
+
+**Linux is done as well as it can be** (operator, 29 Dec: "it shouldn't be a blocker or negative, best effort and this
+test proved our best effort can work"): the same deciding code that these runs showed to be right, pretended devices,
+and on GitHub a whole song number by number through a real sound server that leads nowhere. [No such machine will ever
+be here](../../Guardrails.md#hardware-we-never-have), so it is counted as built, and a user's report is what would open
+it.
