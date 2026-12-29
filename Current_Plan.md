@@ -58,7 +58,8 @@ lead clears dead code out of that player's way (14b). Accepted reactivity stays 
 to publish it** (29 Dec). On `main` since, in no build: what is captured on a sound device of another rate is brought to
 48 kHz (66 stored stretches of eight modes the same to the bit), and Transitions on the common controls. Also since: the
 light beside Concrete Rain's window, Back Alley as the operator set it, Settings' new Glass, Mica, Acrylic and Smoked,
-and song details by the taggers' conventions (nothing plays songs yet). **The operator ordered the next product build**
+song details by the taggers' conventions (nothing plays songs yet), and `Z`, which hides and shows every widget while
+the saver runs. **The operator ordered the next product build**
 (29 Dec). Not tried: a real device that does not run at 48 kHz, the installers, sound, a real lock, the Linux packages,
 and Settings opened and closed over the running saver on Display 1 (`visualizer_live_check.py --settings-session`).
 **The next product build after it, and every trial of a built product, waits for the stable point** (operator, 28 Dec: a
