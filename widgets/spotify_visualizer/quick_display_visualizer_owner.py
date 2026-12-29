@@ -850,6 +850,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
 
         Arrange already committed via custom_layout_commit. Unlike Edit it has no temporary viewport override
         to promote; use the existing profile resolver and route once, discarding an unread old-geometry snapshot.
+        Only a renewal asks, of its new owner before that draws: a frame that stands already would keep its old size.
         """
         if self._retired or not self._started or self._sync is None:
             raise RetainedRuntimeIncoherenceError("stored layout refresh requires a bound running visualizer")

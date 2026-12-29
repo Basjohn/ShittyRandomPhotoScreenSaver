@@ -292,9 +292,10 @@ OSD owns volume), no permanent timer or poller, no second transport controller.
   taken too, at the nearest free place of the display. The text keeps its size. Everything that fits stands in the one
   column, also a little nearer to its neighbour than the gap (down to half of it). The newest of each corner is placed
   first, then those behind them, so none waits for another. Only what has no free place on the whole display, the
-  oldest, fades away until there is one; Fullscreen Edit shows it. No overlay
-  travels across another: between the column and beside, and wherever the straight way would meet one (`wayMeets`), it
-  fades out, they glide, it fades in at its new place. Places follow the size a card is going to have, and neighbours
+  oldest, fades away until there is one; Fullscreen Edit shows it. No overlay travels across another: between the column
+  and beside, and wherever the straight way would meet one (`wayMeets`), it fades out, they glide, it fades in at its
+  new place. So does one whose corner or position is changed in Settings while it shows (`followPlacement`): it goes
+  there once it is gone, and the others make room then. Places follow the size a card is going to have, and neighbours
   glide as it eases; a card whose new content sends somebody away keeps its size until that one has faded out. The
   preset's name gives back the width of a long name with the next one, and keeps the height of the highest until the
   song changes, so that names drawn larger and smaller in turn leave it standing. A moved overlay's offset counts from

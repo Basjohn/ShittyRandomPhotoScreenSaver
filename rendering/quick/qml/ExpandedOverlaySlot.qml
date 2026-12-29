@@ -179,9 +179,6 @@ Item {
             moving = leaving = true
             changeBack.stop()
             changeColumn.restart()
-        } else if (moving && placeYield > 0.0) {        // changed back before it was gone
-            moving = false
-            takeStand()
         }
     }
     function _adoptPlacement() {

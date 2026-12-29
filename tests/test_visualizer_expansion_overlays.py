@@ -1364,7 +1364,8 @@ def test_a_corner_or_a_position_changed_in_settings_is_taken_unseen_and_over_nob
     for mover, config in ((track, _split_config(size, tl, br, br)), (track, _split_config(size, tl, tl, br)),
                           (track, _split_config(size, tl, bl, br)), (preset, _split_config(size, bl, bl, br)),
                           (rows, _split_config(size, bl, bl, tr)), (rows, _split_config(size, bl, bl, bl)),
-                          (rows, _split_config(size, bl, bl, tl)), (rows, moved)):
+                          (rows, _split_config(size, bl, bl, tl)), (rows, moved),
+                          (preset, _split_config(size, tl, bl, bl)), (rows, _split_config(size, br, bl, tl))):
         seen.clear()
         worst[:] = [0.0]
         sample()
