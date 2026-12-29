@@ -542,18 +542,22 @@ TEST(mp3_one_wrong_bit_beside_a_checksum_silences_that_frame_and_no_other)
         { "half the rate", 22050, 2, { .kbps = 64, .checksums = true, .mode = STEREO } },
         { "half the rate, one channel", 16000, 1, { .kbps = 32, .checksums = true } },
     };
-    int leaning = 0; // so often the frames behind the damaged one need its packed sound
+    int leaning = 0; // so often the frame behind the damaged one needs all of its packed sound and some of the one before
     for (const auto &row : rows) {
         const Case at(row.what);
         const bool isHalf = row.rate < 32000;
         const Bytes file = encode(makeLoud(row.rate, row.channels, 16, isHalf ? 15000 : 30000), row.options), all = whole(file);
         const std::vector<Mark> marks = marksOf(file, true, row.options.free ? uint32_t(row.options.kbps * 144000) / row.rate : 0);
         CHECK(marks.size() > 22);
-        size_t n = 11;
-        while (n + 10 < marks.size() && marks[n].lean == 0)
-            ++n;
-        leaning += marks[n].lean > 0; // in free format LAME lets none lean on another
         MpegFrame shape;
+        const auto isPassed = [&](size_t i) { // by the next frame, which begins its packed sound before all of this one's
+            CHECK(readMpegFrame(file.data() + marks[i + 1].at, shape));
+            return shape.reachesBack(file.data() + marks[i + 1].at) > marks[i + 1].at - marks[i].at - shape.mainAt;
+        };
+        size_t n = 11; // LAME saves room up bit by bit, and none in free format
+        while (n + 10 < marks.size() && !isPassed(n))
+            ++n;
+        leaning += isPassed(n);
         CHECK(readMpegFrame(file.data() + marks[n].at, shape));
         CHECK_SAME(shape.sideAt, 6u);
         const int64_t silent = shape.samples + 576 + 480; // and as far as it reaches into the sound behind it, by its window and the filter
