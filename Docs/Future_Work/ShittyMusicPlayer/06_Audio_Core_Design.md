@@ -102,7 +102,7 @@ formulas and decoders that are not ours; scripts and figures in `.artifacts/evid
 | Limiter | [the last stage](#the-limiter) | no sample above full scale. *Between* two samples far too loud tones go at most 0.43 dB beyond, where it was 3; noise and hard cuts 0.4 to 1.6, where it was 2.5 to 7.3; fifteen songs made 3 dB too loud 0.09, where it was 1.02 |
 | Play, pause, seek, volume | as named | a seek is right to the frame; pause and play without a click in 30 ms; the volume rises by 20 dB a second |
 | Visualizers | the [ring](#5-the-ring-for-the-visualizers), half a second ahead, and [what they hear](#what-the-visualizers-hear) | every song at one level, with the equalizer, without the speakers and the volume; one look costs 8 microseconds |
-| Devices | Windows shared and alone, Linux shared, another device, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects) | on the operator's PC, shared: past the effects Windows' mixer gets the numbers of the memory, times 1.000000; with them it is 20 dB more for soft sound; no gap in play, pause, seek, mute, the way past the effects and from one device to the other; 30 minutes and 20 songs in a row under load without a gap, the clock true to 0.004 ms. Alone, unplugged and Linux on pretended devices only: [still owed](#owed-on-a-real-device) |
+| Devices | Windows shared and alone, Linux shared, another device, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects) | on the operator's PC, shared: past the effects Windows' mixer gets the numbers of the memory, times 1.000000; with them it is 20 dB more for soft sound; no gap in play, pause, seek, mute, the way past the effects and from one device to the other; 30 minutes and 20 songs in a row under load without a gap, the clock true to 0.004 ms. Alone (29 Dec): 44.1 to 192 kHz taken as they are in 24 bits, the told delay 20 ms where shared says 50, another rate in 0.1 s, given back three seconds after a pause. USB headphones plugged in are followed within 0.1 s; pulled out, the song pauses and goes on from there on the speakers. Linux on pretended devices only; [what is still owed](#owed-on-a-real-device) |
 | Processor and memory | | 0.7 % of one core for a FLAC at 44.1 kHz, 1.2 % for AAC, 3 % for Monkey's Audio at its strongest; 1.7 % with conversion and ten sliders; 6.5 % with 31 sliders, surround on 7.1, bass and Night Mode at once, 8.9 % at 192 kHz. 45 MB with all of that. A song of four minutes is measured in half a second |
 | Host | the [event that wakes Python](#how-python-is-woken), a [small test player](#11-both-systems), `tools/smp_player.py` | |
 
@@ -114,8 +114,8 @@ it, the queue, the settings, the library, is not in it.
 
 | | Parts |
 | --- | --- |
-| Built and seen to work: 23 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; limiter; what lies between two samples in it; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; the way past the PC's effects; what the host is told; a file's title, artists and picture (29 December) |
-| Built, and not yet seen on a real device: 3 | Windows alone; a device that is unplugged; Linux |
+| Built and seen to work: 25 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; limiter; what lies between two samples in it; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; Windows alone; a device that is unplugged; the way past the PC's effects; what the host is told; a file's title, artists and picture (29 December) |
+| Built, and not yet seen on a real device: 1 | Linux |
 | Not built: 4 | Vocal Boost (a trial); the beat map; reading from the network; a place for effects of the user's own |
 
 **What is not built,** in more words: [Vocal
@@ -2150,9 +2150,9 @@ minutes under load; what they showed stands [above](#scope-and-status), how in
 
 | Run | About | What it shows |
 | --- | --- | --- |
-| Windows, what happens to a device | three minutes, with the operator's hands | another default, unplugged (from one device to another and to one that is not there: seen 28 Dec), pulled out, plugged in again, another format in Windows' settings |
+| Windows, what happens to a device | a minute, with the operator's hands | headphones pulled out of a jack of a device that stays; pulled out while they are used alone; another format in Windows' settings. Seen: another default, one that is not there (28 Dec), USB headphones plugged in and pulled out (29 Dec) |
 | Windows, shared: when the ear hears it | a cable or a microphone | the delay that is told (49 ms, 59 with the PC's effects, up to 110 when Windows is under load). A recording inside the PC cannot say it: its own time differs by 20 ms from run to run |
-| Windows, alone | a minute, everything else is silent | which formats are taken, the exact numbers, the device given back |
+| Windows, alone: the exact numbers | a digital cable into something that records | that every number arrives. Nothing inside the PC can record it, because the sound passes Windows' mixer. Seen on 29 Dec: which formats are taken, pause, jump, another rate, the device given back (`.artifacts/evidence/media/core_examination/20261229_alone/`) |
 
 Linux has no row, because [no such machine will ever be here](../../Guardrails.md#hardware-we-never-have). Everything
 the core decides there is proven on pretended devices and on the null sink; delay and drift on a real Linux device are
