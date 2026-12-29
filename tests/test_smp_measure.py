@@ -130,6 +130,41 @@ def test_the_line_says_where_the_song_is_loud_and_night_mode_goes_by_it(core, tm
     assert np.ptp(first) < 1e-3 and np.ptp(soft) < 1e-3 and soft.mean() - first.mean() == pytest.approx(10, abs=1.5)
 
 
+def test_the_voices_line_says_how_high_it_is_and_voice_boost_raises_it(core, tmp_path):
+    place = np.arange(6 * RATE) / RATE
+    height = np.where(place < 3, 220.0, 330.0)
+    turn = np.cumsum(height) / RATE
+    voice = sum(np.sin(math.tau * k * turn) / k for k in range(1, 9)) * 0.05
+    bass = 0.05 * np.sin(math.tau * 55 * place)                        # below every voice, on the left
+    file = str(_wav(tmp_path / "song.wav", np.stack([voice + bass, voice], 1)))
+    found = core.Measure(file).run()
+    line = np.frombuffer(found["voice"], np.uint8).reshape(-1, 2)
+    assert len(line) == 6 * 50 and found["measured_by"] == core.runtime_info()["measured_by"] >= 4
+    said = 90 * 2 ** ((line[:, 0].astype(float) - 1) / 72)
+    assert np.abs(np.log2(said[25:140] / 220)).max() < 0.03 and np.abs(np.log2(said[160:275] / 330)).max() < 0.03
+    assert line[25:275, 1].min() > 128
+
+    def play(measured, **wish) -> np.ndarray:
+        engine = core.Engine(rate=RATE)
+        try:
+            engine.command(1, "sound", **wish)
+            engine.command(2, "track", track=1, path=file, measured=measured)
+            engine.command(3, "play")
+            sound = np.frombuffer(engine.advance(RATE * 5), np.float32).reshape(-1, 2)
+            assert engine.state()["sound"]["voice"] == bool(wish)
+            return sound[RATE:RATE * 2]
+        finally:
+            engine.close()
+
+    plain, unknown, raised = play({"voice": found["voice"]}), play({}, voice=True), play({"voice": found["voice"]}, voice=True)
+    assert np.array_equal(plain, unknown)
+    strong = lambda sound, tone: np.abs((sound * np.exp(-1j * math.tau * tone * np.arange(RATE) / RATE)[:, None]).mean(0))
+    assert 20 * math.log10(strong(raised, 55)[0] / strong(plain, 55)[0]) == pytest.approx(-3, abs=0.1)
+    assert np.allclose(20 * np.log10(strong(raised, 880) / strong(plain, 880)), 9 - 3, atol=0.8)
+    with pytest.raises(ValueError):
+        play({"voice": b"odd"})
+
+
 def test_the_hash_knows_a_song_by_its_sound_alone(core, tmp_path):
     song = _music(2.0, 6)
     wanted = hashlib.blake2b(song.astype("<f4").tobytes(), digest_size=16).hexdigest()
@@ -146,7 +181,7 @@ def test_a_file_that_cannot_be_played_says_why(core, tmp_path):
     for file, fault in ((broken, "not_audio"), (tmp_path / "gone.wav", "cannot_read")):
         found = core.Measure(str(file), places=5).run()
         assert found["format"]["rate"] == 0 and found["reason"] and found["loudness"] is None and found["waveform"] == bytes(10)
-        assert found["line"] == b""
+        assert found["line"] == found["voice"] == b""
         assert found["fault"] == fault or found["fault"]
     stopped = core.Measure(str(tmp_path / "gone.wav"), places=5)
     stopped.stop()

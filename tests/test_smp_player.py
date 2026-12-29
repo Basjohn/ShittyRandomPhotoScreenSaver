@@ -265,6 +265,35 @@ def test_night_mode_lifts_what_is_soft_and_comes_and_goes_without_a_jump(player,
 
 
 @needs_module
+def test_voice_boost_is_off_and_goes_by_what_measuring_the_song_has_found(player, tmp_path):
+    window, sound, rate = player.window, player.engine.sound, smp_player.MEMORY_RATE
+    assert [window.voice.itemText(i) for i in range(window.voice.count())] == list(smp_player.VOICES)
+    assert window.voice.currentText() == "Off" and not player.wait(0.1)["sound"]["voice"]
+    file, turns = tmp_path / "voice.wav", rate // 160
+    turn = [round(1500 * sum(math.sin(math.tau * i * k / 160) / k for k in range(1, 9))) for i in range(160)]
+    with wave.open(str(file), "wb") as song:
+        song.setnchannels(1)
+        song.setsampwidth(2)
+        song.setframerate(rate)
+        song.writeframes(array.array("h", turn * (12 * turns)).tobytes())
+    window.open([file])
+    window.play_button.click()
+    until = time.monotonic() + 30
+    while not window.songs.measured and time.monotonic() < until:
+        window.songs.read()
+    player.wait(3)
+    power = lambda: sum(value * value for value in sound[-rate:])
+    before = power()
+    window.voice.setCurrentText("On")
+    state = player.wait(3)
+    assert state["sound"]["voice"] and 2.0 < power() / before < 5.0             # 9 dB more, and the song 3 dB softer
+    window.voice.setCurrentText("Off")
+    state = player.wait(3)
+    assert not state["sound"]["voice"] and abs(power() / before - 1.0) < 1e-3
+    assert not [result for result in state["results"] if result["kind"] == "refused"]
+
+
+@needs_module
 def test_the_pcs_effects_can_be_skipped_only_where_the_device_offers_it(player, tmp_path):
     window, engine, skip = player.window, player.engine, player.window.skip
     assert [skip.itemText(i) for i in range(skip.count())] == list(smp_player.SKIPS) and skip.currentText() == "Off"
