@@ -878,15 +878,16 @@ and its resources") apply to modes as well.
 **Framed physical camera (the standard for framed 3D modes).** Extruded Bubble's camera is the standard (operator
 2026-10-24): `core/settings/framed_camera.py` owns orbit, dolly (Scene Scale), eye-translating pan, Camera Position,
 Camera Field of View and bounded eye admission; `widgets/spotify_visualizer/view_orbit.py` owns held-key flight on the
-capture clock. A mode opts in with `framed_camera="module:SPEC"` on its descriptor and gets W/A/S/D flight, Q/E yaw,
-Shift+W/S pitch, held-left orbit, Alt+right pan, Alt+wheel dolly, R home and the control hint. Its renderer resolves the
-eye through the same functions (bounded by its floor hook over the exact card) and projects with that eye; Neon Lake's
-`BasinView` is the raster example, EB's ray-traced scene the volume example. Specs:
-`core/settings/extruded_bubble_camera.py`, `core/settings/neon_lake_camera.py`, `core/waveform_ribbon_scene.py`,
-`core/settings/concrete_rain_camera.py`. The camera is edited by flying it in the Studio; Settings keeps only its
-persistence (`ui/tabs/media/framed_camera_editor.py`). **Lens.** Camera Field of View is the vertical angle at the
-canonical card; edge resizing scales it by the card's aperture (`framed_aperture_scale`: viewport extent height over the
-canonical 280). `viewport_tangents` is the one lens every consumer projects with, and it caps the horizontal view at
+capture clock, and `widgets/spotify_visualizer/scene_pan.py` every pan: the picture follows the pointer. A mode opts in
+with `framed_camera="module:SPEC"` on its descriptor and gets W/A/S/D flight, Q/E yaw, Shift+W/S pitch, held-left orbit,
+Alt+right pan, Alt+wheel dolly, R home and the control hint. Its renderer resolves the eye through the same functions
+(bounded by its floor hook over the exact card) and projects with that eye; Neon Lake's `BasinView` is the raster
+example, EB's ray-traced scene the volume example. Specs: `core/settings/extruded_bubble_camera.py`,
+`core/settings/neon_lake_camera.py`, `core/waveform_ribbon_scene.py`, `core/settings/concrete_rain_camera.py`. The
+camera is edited by flying it in the Studio; Settings keeps only its persistence
+(`ui/tabs/media/framed_camera_editor.py`). **Lens.** Camera Field of View is the vertical angle at the canonical card;
+edge resizing scales it by the card's aperture (`framed_aperture_scale`: viewport extent height over the canonical 280).
+`viewport_tangents` is the one lens every consumer projects with, and it caps the horizontal view at
 `FRAMED_MAX_HORIZONTAL_FOV_DEG` (90°, operator 8 Nov 2026): a card whose aspect and aperture would show more has its
 vertical view reduced until the horizontal view is exactly 90°; below the cap nothing changes.
 `effective_aperture_scale` is the aperture that lens really has (EB's near-field blur reference height uses it). Scene

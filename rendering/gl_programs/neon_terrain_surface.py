@@ -3,8 +3,9 @@
 ``scene_surface`` is the CPU mirror of the basin shaders' ``basinBase`` / ``basinCurve`` / ``basinLandHeight``: the
 smooth cubic land with its soft banks (at Terrain Height 1, without the music's reaction or the fine detail), water
 where the scene has it, and past the grid the scene's generated landscape toward the horizon. ``world_points`` places
-grid uv in the scene's world (its width the nominal card's, its depth ``DEPTH``). The Studio's terrain brush
-draws its footprint on this surface (``ui/studio/shockwave_grid_adapter.py``); ``neon_terrain_pick`` meets it with a ray. Pure numpy: no Qt, no GL.
+grid uv in the scene's world (its width the nominal card's, its depth ``DEPTH``). The Studio's terrain brush draws
+its footprint on this surface (``ui/studio/shockwave_grid_adapter.py``) and ``neon_terrain_pick`` meets it with a ray.
+Pure numpy: no Qt, no GL.
 
 The generated landscape belongs to the **authored origin** (``heightfield.heightfield_origin``): the square of cells
 the grid had before the brush grew it, the whole grid otherwise. Its continuation, far hills, distant curvature and

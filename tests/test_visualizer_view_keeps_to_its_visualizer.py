@@ -26,13 +26,14 @@ def _shown(mode_id):
     """A live Visualizer in ``mode_id`` with a presentation state of its own, in a card of 400 by 300."""
     from widgets.spotify_visualizer.presentation_state import install_default_presentation_state
     from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
+    from ui.studio.framed import presentation
 
     state = VisualizerRuntimeController(runtime_generation=0, initial_mode=mode_id,
                                         engine_factory=lambda _bars: None).presentation_state
     install_default_presentation_state(state)
     owner = visualizer_owner_double(SimpleNamespace(mode_id=mode_id, presentation_state=state))
     owner.host = SimpleNamespace(visualizer_item=SimpleNamespace(
-        presentation=SimpleNamespace(content_rect=(0.0, 0.0, 400.0, 300.0))))
+        presentation=presentation(mode_id, (400.0, 300.0), None, {}), mapFromGlobal=lambda place: place))
     return owner
 
 
@@ -59,13 +60,16 @@ def at(qt_app, tmp_path, monkeypatch):
 
 
 def _pan(owner):
+    """All that a pan may move."""
     _scale, *keys = get_visualizer_mode_descriptor(owner.controller.mode_id).scene_transform_settings
-    return [float(getattr(owner.controller.presentation_state, f"_{key}")) for key in keys]
+    keys.append(spec_for_mode(owner.controller.mode_id).key("camera_position"))
+    values = [getattr(owner.controller.presentation_state, f"_{key}") for key in keys]
+    return [tuple(value) if isinstance(value, (list, tuple)) else float(value) for value in values]
 
 
 def test_a_reset_in_the_middle_of_a_pan_is_the_last_word(at):
     owner = at.show(FLOWN)
-    at.view.start_pan()
+    at.view.start_pan(QPoint(200, 150))
     at.view.pan(QPoint(60, 30))
     assert at.view._unsaved is not None                     # control: the pan is on and has moved the picture
     at.view.reset()
@@ -136,12 +140,12 @@ def test_auto_rotate_comes_back_after_a_gesture(at):
 
 def test_a_held_pan_moves_only_the_visualizer_it_was_pressed_on(at):
     at.show(FLOWN)
-    at.view.start_pan()
+    at.view.start_pan(QPoint(200, 150))
     other = at.show(FLOWN)
     before = _pan(other)
     at.view.pan(QPoint(90, 40))
     assert _pan(other) == before
-    at.view.start_pan()                                     # control: pressed anew, it moves
+    at.view.start_pan(QPoint(200, 150))                                     # control: pressed anew, it moves
     at.view.pan(QPoint(90, 40))
     assert _pan(other) != before
 

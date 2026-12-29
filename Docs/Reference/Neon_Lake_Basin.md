@@ -22,7 +22,7 @@ the rounded interior stencil. Every rendered pose remains clipped, including Edi
 | --- | --- |
 | WASD | Flight of the framed camera on the existing logical capture clock (Q/E and Shift+A/D yaw, Shift+W/S pitch; [below](#landscape-camera-clipping-and-terrain-skyline)) |
 | Alt+left-drag | Internal turn/tilt |
-| Alt+right-drag | Internal pan, expressed as fractions of the card interior |
+| Alt+right-drag, held right | Internal pan: the land or water under the pointer goes with it |
 | Alt+scroll, on either Qt wheel axis | Internal scale about the interior centre |
 
 These operations never move or resize the card or change its viewport. Plain CUSTOM geometry controls retain their
@@ -31,12 +31,12 @@ only while that capability and Edit are active. Descriptor admission and runtime
 
 The descriptor's `view_orbit_settings` and optional `scene_transform_settings` supply the complete five-key view pose.
 The existing view owner settles and persists it once through canonical Settings, independently from curated art presets,
-Custom art snapshots, layout Save/Cancel and SST geometry. A pan gesture uses a press-time baseline; scaling rebases
-that baseline. Scene settlement does not cancel held WASD. Dormant input does not poll Settings.
-Framed presets can additionally supply optional `starting_view` metadata to seed these same live keys on explicit
-preset selection. Save Preset As captures it by default, outside the artwork snapshot; ordinary reloads and restarts
-retain the adjusted live view. Validation/selection/repair behavior is owned by the Visualizer reference's
-**Framed preset starting views** contract. Existing art files are not rewritten automatically.
+Custom art snapshots, layout Save/Cancel and SST geometry. A pan goes on from where the view stands, scaled or not.
+Scene settlement does not cancel held WASD. Dormant input does not poll Settings. Framed presets can additionally supply
+optional `starting_view` metadata to seed these same live keys on explicit preset selection. Save Preset As captures it
+by default, outside the artwork snapshot; ordinary reloads and restarts retain the adjusted live view.
+Validation/selection/repair behavior is owned by the Visualizer reference's **Framed preset starting views** contract.
+Existing art files are not rewritten automatically.
 
 Edit selection remains the fixed card rectangle. The internal eight-point guide and pivot use the same `basin_view`
 (`item_point`) projection as rendering and clamp to the card interior. They remain paint, never geometry authorities.
