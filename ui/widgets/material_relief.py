@@ -238,9 +238,10 @@ def lay_panel_relief(painter: QPainter, frame: QRectF, radius: float, *, border:
                    line=1.0, dots=painter.deviceTransform().m11())
 
 
-def raised_button(button: QPushButton, fill: str, radius: float, inset: float) -> QStylePainter:
+def raised_button(button: QPushButton, fill: str, radius: float, inset: float, *, worded: bool = True) -> QStylePainter:
     """``button`` as its style sheet has it, with the material between its fill (``fill``: that colour's role) and its
-    words. The painter goes back for what else stands on it; the caller ends it."""
+    words, which the caller writes himself if it is not ``worded``. The painter goes back for what else stands on it; the
+    caller ends it."""
     option = QStyleOptionButton()
     button.initStyleOption(option)
     painter = QStylePainter(button)
@@ -248,7 +249,8 @@ def raised_button(button: QPushButton, fill: str, radius: float, inset: float) -
     painter.drawControl(QStyle.ControlElement.CE_PushButtonBevel, option)
     lay_raised(painter, button, QRectF(button.rect()).adjusted(inset, inset, -inset, -inset), max(0.0, radius - inset),
                QColor(*get_active_settings_theme().color(fill).as_tuple()))
-    painter.drawControl(QStyle.ControlElement.CE_PushButtonLabel, option)
+    if worded:
+        painter.drawControl(QStyle.ControlElement.CE_PushButtonLabel, option)
     return painter
 
 

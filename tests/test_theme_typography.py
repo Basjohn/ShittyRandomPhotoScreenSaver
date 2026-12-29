@@ -200,3 +200,32 @@ def test_shared_quick_text_uses_one_generation_semantic_font_copy(qt_app, compon
         assert effective.italic() == source.italic()
     finally:
         item.deleteLater()
+
+
+@pytest.mark.parametrize("light", [False, True])
+def test_what_is_chosen_stands_out_by_its_weight_in_light_themes_too(qt_app, monkeypatch, light):
+    """A light theme's ink is an axis that goes before a font's weight: a chosen segment and pill had none of theirs."""
+    from ui.settings_theme_runtime import set_active_settings_theme
+    from ui.widgets.nav_pill import NavPill
+    from ui.widgets.segmented_choice import SegmentedChoice
+
+    set_active_settings_theme(_palette(light))
+    root = QWidget()
+    root.setStyleSheet("* { font-family: 'Jost'; }")
+    pill, choice = NavPill("Album Artwork", root), SegmentedChoice((("a", "Album"), ("b", "Artwork")), root)
+    apply_settings_typography(root, _palette(light))
+    assert _ink(choice._bold())[0] > 1.1 * _ink(choice.font())[0]
+
+    root.resize(400, 80)
+    pill.setGeometry(0, 0, 260, 34)
+
+    def ink():
+        image = pill.grab().toImage().convertToFormat(QImage.Format.Format_Grayscale8)
+        middle = [image.pixelColor(x, y).lightness() for y in range(8, 26) for x in range(40, 220)]
+        ground = sorted(middle)[len(middle) // 2]
+        return sum(abs(value - ground) for value in middle)
+    pill.setChecked(True)
+    chosen = ink()
+    monkeypatch.setattr("ui.widgets.nav_pill.selected_tab_font", QFont)
+    pill.setStyleSheet(pill.styleSheet().replace("font-weight: 700", "font-weight: 600"))
+    assert chosen > 1.03 * ink()

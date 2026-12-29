@@ -27,17 +27,24 @@ SELECTED_TAB_WEIGHT = QFont.Weight.Bold
 SELECTED_TAB_SPACING = 0.5
 
 
+def font_at_weight(source: QFont, weight: QFont.Weight) -> QFont:
+    """``source`` at ``weight``. A light palette's font has its ink on an axis (``light_palette_font``), which goes before
+    the weight: there the axis moves along, or nothing would."""
+    result = QFont(source)
+    result.setWeight(weight)
+    if source.isVariableAxisSet(_WEIGHT_AXIS):
+        result.setVariableAxis(_WEIGHT_AXIS, min(900, int(weight) + _WEIGHT_INCREMENT))
+    return result
+
+
 def emphasized_font(source: QFont) -> QFont:
     """``source`` at the emphasis weight: the chosen segment of a painted segmented choice."""
-    result = QFont(source)
-    result.setWeight(EMPHASIS_WEIGHT)
-    return result
+    return font_at_weight(source, EMPHASIS_WEIGHT)
 
 
 def selected_tab_font(source: QFont) -> QFont:
     """``source`` as a selected sub-navigation pill draws it (bolder and slightly spaced)."""
-    result = QFont(source)
-    result.setWeight(SELECTED_TAB_WEIGHT)
+    result = font_at_weight(source, SELECTED_TAB_WEIGHT)
     result.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, SELECTED_TAB_SPACING)
     return result
 
