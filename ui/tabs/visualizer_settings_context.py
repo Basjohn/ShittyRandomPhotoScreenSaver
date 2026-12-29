@@ -45,11 +45,11 @@ from core.settings.visualizer_settings_snapshot import (
     normalize_visualizer_section_mapping,
 )
 from core.settings.visualizer_view_orbit import custom_home_record
-from ui.settings_unseen import show_page
 from rendering.widget_descriptors import (
     collect_widget_section_save_result,
     load_widget_section,
 )
+from ui.settings_unseen import show_page
 
 logger = get_logger(__name__)
 

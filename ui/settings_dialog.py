@@ -60,7 +60,7 @@ from ui.settings_theme_runtime import (
 from ui.settings_theme_spec import SettingsThemeSpec
 from ui.settings_launch_targets import resolve_settings_launch_target
 from ui.settings_opengl_note import say_if_on_opengl
-from ui.settings_unseen import bring_up_to_date, waits_unseen
+from ui.settings_unseen import bring_up_to_date, catch_up_soon, waits_unseen
 from ui.settings_window_placement import settle_settings_rect
 
 logger = get_logger(__name__)
@@ -1116,6 +1116,7 @@ class SettingsDialog(QDialog):
             self._apply_native_backdrop_theme(theme)
         else:
             self._backdrop_applied = False
+        catch_up_soon(self)
 
     def _setup_ui(self) -> None:
         """Setup dialog UI."""
@@ -1728,6 +1729,7 @@ class SettingsDialog(QDialog):
         self._style_tab_widget(current_widget)
         if remember:
             self._page_to_remember = self._tab_key_for_index(index)
+        catch_up_soon(self)
         logger.debug(f"Switched to tab {index}")
 
     def _apply_application_font(self) -> None:

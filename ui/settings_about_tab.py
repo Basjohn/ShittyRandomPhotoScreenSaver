@@ -23,8 +23,8 @@ from ui.settings_theme_runtime import (
     get_active_settings_theme,
     subscribe_settings_theme,
 )
-from ui.settings_unseen import is_left, restyle_when_shown
 from ui.settings_theme_spec import SettingsThemeSpec
+from ui.settings_unseen import is_left, restyle_when_shown
 from core.about_art_theme import themed_about_rgba
 from core.windows.secure_url_launcher import open_url
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
