@@ -58,6 +58,7 @@ from ui.settings_theme_runtime import (
 )
 from ui.settings_theme_spec import SettingsThemeSpec
 from ui.settings_launch_targets import resolve_settings_launch_target
+from ui.settings_opengl_note import say_if_on_opengl
 from ui.settings_window_placement import settle_settings_rect
 
 logger = get_logger(__name__)
@@ -196,9 +197,8 @@ class CustomTitleBar(QWidget):
         layout.addLayout(self._buttons)
 
     def add_status(self, widget: QWidget) -> None:
-        """Into the free room left of the window's buttons, which stay where they are."""
-        layout = self.layout()
-        layout.insertWidget(layout.indexOf(self._buttons), widget, 0, Qt.AlignmentFlag.AlignVCenter)
+        """Into the free room left of the window's buttons and of what was put there before, which stay where they are."""
+        self.layout().insertWidget(2, widget, 0, Qt.AlignmentFlag.AlignVCenter)      # behind the title and the free room
 
     def mousePressEvent(self, event):
         """Handle mouse press for window dragging."""
@@ -1270,6 +1270,7 @@ class SettingsDialog(QDialog):
         # sidebar, nav content, scrollbars and current-tab controls are shadowed
         # before the first visible frame. Lazy children still use their normal
         # watcher when they are actually created later.
+        say_if_on_opengl(self)
         apply_shadows_to_existing(self)
         show_keyboard_focus(self)
 
@@ -2886,7 +2887,10 @@ class SettingsDialog(QDialog):
         """Enter/Return/Escape close through closeEvent (never a bare hide or minimize)."""
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Escape):
             # Escape too: QDialog's default reject() would hide the dialog without
-            # closeEvent (no unsaved-changes prompts, no close flush).
+            # closeEvent (no unsaved-changes prompts, no close flush). A key held down closes nothing: its first press
+            # may have been a button's, which moved the focus on.
+            if event.isAutoRepeat():
+                return
             self.close_interactively()
             return
         super().keyPressEvent(event)

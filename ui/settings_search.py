@@ -314,10 +314,14 @@ class SettingsSearch(FilterField):
             self._tried.clear()
             self._list.hide()
             return
-        if self._index is None:
-            self._index = SettingsIndex(self._dialog._settings, self._tab)
+        self._know()
         self._show_found()
         self._read_on()
+
+    def _know(self) -> SettingsIndex:
+        if self._index is None:
+            self._index = SettingsIndex(self._dialog._settings, self._tab)
+        return self._index
 
     def _show_found(self) -> None:
         chosen = self._hits.entries[row] if 0 <= (row := self._list.currentIndex().row()) < len(self._hits.entries) else None
@@ -394,7 +398,7 @@ class SettingsSearch(FilterField):
     def go_to(self, entry: Entry) -> bool:
         """Open the page of ``entry`` with its folds and mark it; or what keeps it out of sight, where something does. False
         when a gate kept the user where they were."""
-        governor = self._index.governor(entry)
+        governor = self._know().governor(entry)
         target = governor.target if governor is not None else entry.target
         if not self._open(target):
             return False

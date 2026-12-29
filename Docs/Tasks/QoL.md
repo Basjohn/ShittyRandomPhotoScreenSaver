@@ -21,8 +21,7 @@ What a user would feel most, first. Each line leads to its box.
 
 1. [Find a setting](#find-a-setting).
 2. [Presets by picture, in one's own order](#presets-by-picture).
-3. [A run on OpenGL says so where one sees it](#opengl-says-so).
-4. [Steam: last seen, players now, release and discount](#steam-lines).
+3. [Steam: last seen, players now, release and discount](#steam-lines).
 
 ## Rules of this round
 
@@ -143,9 +142,6 @@ What a user would feel most, first. Each line leads to its box.
   names on the slider, dragged into order; Preset Repair's Reindex is then not needed for that. A shipped preset's order
   is the operator's to set, a user's own order is a setting. Area: `ui/tabs/media/preset_slider.py`, the menu's Select
   Preset.
-- [ ] <a id="opengl-says-so"></a>**A run on OpenGL says so where one sees it.** The operator wants OpenGL as the last
-  resort and never silently. Today the only words are "This Start Runs On OpenGL" under Settings, Display, Quality, and
-  the log. Settings names it once at the top when it opens, with a way to that row. Never on the photos.
 - [ ] <a id="steam-lines"></a>**Steam, public data on the cards.** Abandonment Issues says how many play the game now
   (operator: "a solid idea"), Games You Follow says "Out in 12 days", "35 % off until 3 January" and the review score,
   Achievement Pulse how rare each achievement is. Game numbers only, no key, no account:

@@ -100,7 +100,8 @@ compatibility](Docs/Guardrails/Linux_Compatibility.md#6-rendering)). The backend
 Quality → "Graphics Backend" row (Vulkan, OpenGL; Vulkan by default) on `display.render_backend_mode`
 (`core/settings/render_backend.py`), read once by the bootstrap at the product start; `--graphics-backend=<name>`
 overrides it for one start. A change applies at the next start, never in a running process, and the row says so; when
-this start fell back to OpenGL the row shows the reason. A profile from before the row existed (its `opengl` was a
+this start fell back to OpenGL the row shows the reason, and Settings says so in its title bar, never the photos: a
+click there leads to the row (`ui/settings_opengl_note.py`). A profile from before the row existed (its `opengl` was a
 repair, not a choice) reads as the default once and is stamped. The key is per machine and never travels in an SST
 transfer.
 
