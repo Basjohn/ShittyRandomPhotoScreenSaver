@@ -57,7 +57,6 @@ LARGE = {
     "ui/studio/qml/StudioShell.qml": 3500,
     "ui/tabs/shared_styles.py": 2500,
     "ui/tabs/transitions_tab.py": 2000,
-    "ui/tabs/widgets_tab_steam.py": 2500,
     "widgets/feed_runtime.py": 1700,
     "widgets/media_runtime.py": 1900,
     "widgets/spotify_visualizer/beat_engine.py": 2200,

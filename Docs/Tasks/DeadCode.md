@@ -194,10 +194,14 @@ whole repository (27 Dec) and its eight cuts are done; what is left stands below
        went: the line under the place is told anew for the size, the width and the number of mails, and "numerical"
        written by hand as the date's style no longer reads one way on the page and another on the card. The headings are
        remembered where every page's are.
-     - [ ] Steam. It deletes its page file and its lines in `engine/settings_live_apply.py`. Its account and its dialogs
-       can stand as Gmail's account does. The surface material's list and its tooltip stand twice, in the spec and in
-       the shared row, until every page has moved. With the last one go `ui/tabs/page_values.py` and the loader and
-       saver fields of `WidgetSettingsSectionDescriptor`.
+     - [~] Steam's page (29 Dec), the old one to the pixel but for the words behind its closed headings. Its account is
+       `ui/tabs/steam_account.py`, which Guided Setup shows too: what is under way outlives the page and ends with the
+       Widgets tab. Its games by name and the refresh are `ui/tabs/steam_rows.py`. It brought `Game`,
+       `or_enabled_when`, the columns of `Checks`, `markers` and a card in line whose size no key moves (`stacks=()`).
+     - [ ] Steam's cards, their runtimes and the close of Settings: each still reads by itself (`card_values.py`,
+       `steam_common.py`, `surface_material.py`, `_ADMISSION_READ_LEAVES` in `engine/settings_live_apply.py`).
+     `ui/tabs/page_values.py` and the loader and saver fields of `WidgetSettingsSectionDescriptor` stay: the General
+     page and the Visualizers use them.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
      `controls.py`'s.
 

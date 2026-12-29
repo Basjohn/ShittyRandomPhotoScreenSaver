@@ -283,12 +283,11 @@ def test_widget_bucket_finalization_has_one_shared_owner() -> None:
 
     widget_modules = (
         "widgets_tab_defaults.py",
-        "widgets_tab_steam.py",
+        "spec_page.py",
     )
     for name in widget_modules:
         source = (ROOT / "ui" / "tabs" / name).read_text(encoding="utf-8")
-        assert "def _finalize_bucket_body(" not in source
-        assert "finalize_bucket_body as _finalize_bucket_body" in source
+        assert "def finalize_bucket_body(" not in source and "def _finalize_bucket_body(" not in source
 
 
 def test_deferred_bucket_builders_have_explicit_finalization_paths() -> None:
@@ -296,12 +295,12 @@ def test_deferred_bucket_builders_have_explicit_finalization_paths() -> None:
     # Every builder using that mode must explicitly finalize visibility afterwards.
     widget_modules = (
         "widgets_tab_defaults.py",
-        "widgets_tab_steam.py",
+        "spec_page.py",
     )
     for name in widget_modules:
         source = (ROOT / "ui" / "tabs" / name).read_text(encoding="utf-8")
         assert "defer_initial_visibility=True" in source
-        assert "_finalize_bucket_body(" in source
+        assert "finalize_bucket_body(" in source
 
 
 def test_explicit_non_bucket_surfaces_stay_outside_collapsible_contract() -> None:

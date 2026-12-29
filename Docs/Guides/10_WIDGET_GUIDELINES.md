@@ -119,20 +119,19 @@ names those any one of which keeps it there, and an empty one keeps it always: w
 reach. Rows under no heading say it themselves (`Rows(while_on=...)`). Headings can stand under a heading, and a section
 among the rows of another one can have headings of its own, which go with its switch (each Feed card). `Own` is a place
 the widget's own code fills, for what no other widget has (Media's player, `ui/tabs/media_player_row.py`); it names the
-controls whose words that code says (`words`). What is no setting at all has no control there (Gmail's account,
-`ui/tabs/gmail_account.py`): the page places it, and asks it anew whenever it is loaded. `words` of a heading say what
-stands beside it closed, where the names of its rows would say it badly. A whole number with `tick` stands on a slider,
-one with `lowest` says that word at its lowest (Off), and a `Margin` can stand beside another control. A key that a
-running card takes as it is changed stays with its owner in `engine/settings_live_apply.py` and is not renewed at the
-close.
+controls whose words that code says (`words`). What is no setting at all has no control there (the accounts,
+`ui/tabs/gmail_account.py` and `ui/tabs/steam_account.py`): the page places it, and asks it anew whenever it is loaded.
+`words` of a heading say what stands beside it closed, where the names of its rows would say it badly. A whole number
+with `tick` stands on a slider, one with `lowest` says that word at its lowest (Off), and a `Margin` can stand beside
+another control. A key that a running card takes as it is changed stays with its owner in
+`engine/settings_live_apply.py` and is not renewed at the close.
 
 A colour or opacity that a page does not show stands in the spec without a row (`offpage`): the Theme Studio edits it. A
 card that stands in line with the others of its corner says `Place(stacks=("font_size", ...))`, the keys that change its
 size, and gets its size in `ui/widget_stack_predictor.py`, for the line that says what it runs into.
 
-Clock, Feeds, Gmail, Media, Reddit, System Audio OSD, System Stats and Weather have a spec. Steam's cards still say each
-setting by hand in their page, their reader and the list for the close, and read it with `card_values.py`; they come
-over [one by one](../Tasks/DeadCode.md#widget-specs), and one that needs a new setting comes over first.
+Every widget has a spec. Steam's cards still read their settings by hand (`card_values.py`) and are listed by hand for
+the close, until they [come over](../Tasks/DeadCode.md#widget-specs) too.
 
 ## 3. Ownership patterns to copy
 

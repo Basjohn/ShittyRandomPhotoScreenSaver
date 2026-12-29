@@ -18,8 +18,7 @@ class SetupPage(Page):
         from ui.onboarding.state import selected_setup_dependencies
         self._retired = threading.Event()
         self._manager = None
-        self._steam_session = None
-        self._identity = None
+        self._steam_account = None
         self._completer = None
         self._password_inputs = []
         self.body.addWidget(text_label("A few finishing touches", heading=True))
@@ -83,20 +82,8 @@ class SetupPage(Page):
         for field in self._password_inputs:
             if isValid(field):
                 field.clear()
-        if self._steam_session is not None:
-            self._steam_session.close()
-            self._steam_session = None
-        steam = getattr(self, "_steam_host", None)
-        if steam is not None:
-            # The shared Steam flow drops completions from older generations and
-            # skips labels it cannot find, so late results never touch this page.
-            steam._steam_connection_generation = int(getattr(steam, "_steam_connection_generation", 0)) + 1
-            session = getattr(steam, "_steam_openid_session", None)
-            if session is not None:
-                session.close()
-            for name in ("steam_identity_check", "steam_api_key_check", "steam_saved_connection_feedback",
-                         "steam_access_status", "steam_connection_status"):
-                setattr(steam, name, None)
+        if self._steam_account is not None:
+            self._steam_account.end()
         if self._completer is not None:
             self._completer.retire()
             self._completer.deleteLater()
@@ -292,34 +279,33 @@ class SetupPage(Page):
     def _build_steam(self, layout):
         """The same two connections, popups and saved-state checks as Settings → Steam."""
         from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
-        from ui.tabs import widgets_tab_steam as steam
+        from ui.tabs.steam_account import Connection, SteamAccount, show_connection, show_status_lines
         from ui.widgets.styled_combo_box import StyledComboBox
         layout.addWidget(text_label("SRPSS sends you to Steam's own sign-in and API-key pages. Your Steam password never enters SRPSS. Both connections are stored encrypted for your Windows account."))
+        # Reads only the encrypted-storage status: never decrypts or contacts Steam.
+        self._steam_account = account = SteamAccount(self, self.settings.get_storage_root())
         host = QWidget()
-        self._steam_host = host
-        # Steam helpers resolve their storage root from the owning settings.
-        host._settings = self.settings
         body = QVBoxLayout(host); body.setContentsMargins(0, 0, 0, 0); body.setSpacing(10)
 
-        def connection_row(title, button_text, handler, check_name):
+        def connection_row(title, button):
             row = QHBoxLayout()
             label = text_label(title); label.setMinimumWidth(140)
             row.addWidget(label)
-            row.addWidget(action(button_text, lambda: handler(host)))
-            check = text_label("Not connected")
-            setattr(host, check_name, check)
+            row.addWidget(button)
+            check = text_label("")
             row.addWidget(check); row.addStretch()
             body.addLayout(row)
+            return button, check
 
-        connection_row("Steam Identity", "Connect ID", steam._on_steam_connect_id, "steam_identity_check")
-        connection_row("Steam API Key", "Connect API Key", steam._on_steam_connect_api_key, "steam_api_key_check")
+        rows = (*connection_row("Steam Identity", action("Connect ID", account.connect_id)),
+                *connection_row("Steam API Key", action("Connect API Key", account.connect_key)))
         actions = QHBoxLayout()
-        actions.addWidget(action("Check Saved Connection", lambda: steam._on_steam_check_saved_connection(host)))
-        actions.addWidget(action("Disconnect", lambda: steam._on_steam_disconnect(host)))
-        host.steam_saved_connection_feedback = text_label("")
-        host.steam_saved_connection_feedback.hide()
-        actions.addWidget(host.steam_saved_connection_feedback); actions.addStretch()
+        disconnect, feedback = action("Disconnect", account.disconnect), text_label("")
+        for widget in (action("Check Saved Connection", account.check), disconnect, feedback):
+            actions.addWidget(widget)
+        actions.addStretch()
         body.addLayout(actions)
+        show_connection(account, Connection(*rows, disconnect, feedback))
         privacy = QHBoxLayout()
         label = text_label("Privacy Mode"); label.setMinimumWidth(140)
         privacy.addWidget(label)
@@ -328,12 +314,10 @@ class SetupPage(Page):
         mode.currentTextChanged.connect(lambda text: self.settings.set("widgets.steam.privacy_mode", text))
         privacy.addWidget(mode); privacy.addStretch()
         body.addLayout(privacy)
-        host.steam_access_status = text_label("")
-        host.steam_connection_status = text_label("")
-        body.addWidget(host.steam_access_status); body.addWidget(host.steam_connection_status)
+        access, status = text_label(""), text_label("")
+        body.addWidget(access); body.addWidget(status)
+        show_status_lines(account, access, status)
         layout.addWidget(host)
-        # Reads only the encrypted-storage status: never decrypts or contacts Steam.
-        steam._hydrate_saved_connection_status(host)
 
     def _build_gmail(self, layout):
         from PySide6.QtWidgets import QVBoxLayout, QWidget
