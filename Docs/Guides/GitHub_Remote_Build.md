@@ -115,10 +115,10 @@ preset, the core's source or `rendering/native`, so it is made last, when all of
 repository's Python; what draws or measures goes through `tools/run_turn.py`.
 
 1. `PY tools/regen_qrc.py --shaders --check`: the packs and `shader_index.json` are this source's. No graphics.
-2. `PY tools/shader_recipes.py --plan`: what would be played, in how many runs and minutes. The whole list is 311 things
-   in 11 runs, some 36 minutes by the tool's own guess; it has never been run whole. Afterwards only the parts that
-   changed are played, but the core's source, its shaders and the shared files of `rendering/native` are everybody's: a
-   change there makes all of it stale.
+2. `PY tools/shader_recipes.py --plan`: what would be played, in how many runs and minutes. The whole list is 317 things
+   in 12 runs; made whole for the first time on 29 Dec, in 19 minutes (429 pipelines, 0.5 MB). Afterwards only the parts
+   that changed are played, but the core's source, its shaders and the shared files of `rendering/native` are
+   everybody's: a change there makes all of it stale.
 3. `PY tools/run_turn.py --alone --what "shader recipes" -- PY tools/shader_recipes.py`, on an idle machine with its
    displays on, in the background. Nothing is shown and no sound device opened. Each part is written when it is done, so
    a run that breaks off costs the part it was at, and the same line goes on from there. Any monitor will do
