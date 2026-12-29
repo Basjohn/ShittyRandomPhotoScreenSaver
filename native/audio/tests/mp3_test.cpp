@@ -542,15 +542,17 @@ TEST(mp3_one_wrong_bit_beside_a_checksum_silences_that_frame_and_no_other)
         { "half the rate", 22050, 2, { .kbps = 64, .checksums = true, .mode = STEREO } },
         { "half the rate, one channel", 16000, 1, { .kbps = 32, .checksums = true } },
     };
+    int leaning = 0; // so often the frames behind the damaged one need its packed sound
     for (const auto &row : rows) {
         const Case at(row.what);
         const bool isHalf = row.rate < 32000;
         const Bytes file = encode(makeLoud(row.rate, row.channels, 16, isHalf ? 15000 : 30000), row.options), all = whole(file);
         const std::vector<Mark> marks = marksOf(file, true, row.options.free ? uint32_t(row.options.kbps * 144000) / row.rate : 0);
+        CHECK(marks.size() > 22);
         size_t n = 11;
-        while (n + 9 < marks.size() && marks[n].lean == 0)
+        while (n + 10 < marks.size() && marks[n].lean == 0)
             ++n;
-        CHECK(n + 9 < marks.size()); // the ones behind it lean on its packed sound
+        leaning += marks[n].lean > 0; // in free format LAME lets none lean on another
         MpegFrame shape;
         CHECK(readMpegFrame(file.data() + marks[n].at, shape));
         CHECK_SAME(shape.sideAt, 6u);
@@ -576,6 +578,7 @@ TEST(mp3_one_wrong_bit_beside_a_checksum_silences_that_frame_and_no_other)
         }
         CHECK(tried > 90);
     }
+    CHECK(leaning >= 2);
 }
 
 TEST(mp3_a_wrong_checksum_says_nothing_of_the_first_and_the_last_frame_nor_among_others)
