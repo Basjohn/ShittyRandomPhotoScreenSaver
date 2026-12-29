@@ -24,10 +24,6 @@ from core.settings.capability_activation import (
 )
 from core.logging.logger import get_logger
 from rendering.transition_settings import (
-    Choice,
-    Colour,
-    Number,
-    Toggle,
     TransitionSettings,
     iter_transition_settings,
     transition_settings,
@@ -40,7 +36,7 @@ from rendering.transition_registry import (
     transition_unavailability_reason,
     get_transition_setting_names,
 )
-from core.settings.controls import name_of, names_beside
+from core.settings.controls import Choice, Colour, Slider, Toggle, name_of, names_beside
 from ui.settings_reading_order import goes_by
 from ui.settings_unseen import show_page
 from ui.tabs import shared_styles
@@ -112,14 +108,9 @@ def _transition_default(path: str):
     return require_canonical_default(f"transitions.{path}")
 
 
-def _spin_range(control) -> tuple[int, int]:
-    """A whole-number spin box's range: the spec control's admitted range."""
-    return int(round(float(control.low))), int(round(float(control.high)))
-
-
-def _percent_range(control) -> tuple[int, int]:
-    """A whole-percent slider's range: the spec control's admitted range in hundredths."""
-    return int(round(float(control.low) * 100)), int(round(float(control.high) * 100))
+def _positions(control: Slider) -> tuple[int, int]:
+    """The ends of a control's admitted range, as the positions of its slider or box."""
+    return control.position(control.low), control.position(control.high)
 
 
 def _transition_defaults_root() -> dict:
@@ -696,23 +687,23 @@ class TransitionsTab(QWidget):
                          canonical: Mapping[str, object]) -> None:
         """Show one persisted value, repaired exactly as request admission repairs it."""
         widget = getattr(self, widget_attr(spec.section, control))
-        raw = section.get(control.field, canonical[control.field])
-        value = control.admit(raw, canonical[control.field])
-        if isinstance(control, Number):
+        raw = section.get(control.key, canonical[control.key])
+        value = control.admit(raw, canonical[control.key])
+        if isinstance(control, Slider):
             if raw != value:
-                logger.warning("[TRANSITIONS_TAB] Repaired transition field %s.%s", spec.section, control.field)
+                logger.warning("[TRANSITIONS_TAB] Repaired transition field %s.%s", spec.section, control.key)
             widget.setValue(value)
         elif isinstance(control, Toggle):
             widget.setChecked(value)
         elif isinstance(control, Choice):
             widget.setCurrentText(value)
         else:
-            widget.set_color(QColor(*value))
+            widget.set_color(QColor(*value[:3]))
 
     def _control_value(self, spec: TransitionSettings, control) -> object:
         """One built control's value, as it is persisted."""
         widget = getattr(self, widget_attr(spec.section, control))
-        if isinstance(control, Number):
+        if isinstance(control, Slider):
             return int(widget.value()) if control.integer else float(widget.value())
         if isinstance(control, Toggle):
             return widget.isChecked()
@@ -767,8 +758,8 @@ class TransitionsTab(QWidget):
 
     def _build_control(self, layout, spec: TransitionSettings, control) -> QWidget:
         """Build one declared control in its own row, showing the canonical default until hydrated."""
-        default = _transition_default(f"{spec.section}.{control.field}")
-        if isinstance(control, Number):
+        default = _transition_default(f"{spec.section}.{control.key}")
+        if isinstance(control, Slider):
             row = self._aligned_row(layout, control.label)
             widget = QSpinBox() if control.integer else QDoubleSpinBox()
             if control.integer:
@@ -776,14 +767,14 @@ class TransitionsTab(QWidget):
             else:
                 widget.setDecimals(control.decimals)
                 widget.setRange(float(control.low), float(control.high))
-                widget.setSingleStep(control.step)
+                widget.setSingleStep(control.step / control.scale)
             if control.suffix:
                 widget.setSuffix(control.suffix)
             widget.setValue(control.admit(default, default))
             widget.valueChanged.connect(self._save_settings)
         elif isinstance(control, Toggle):
             row = layout     # its words are its label: it begins where the labels begin, on every page
-            widget = QCheckBox(control.label)
+            widget = QCheckBox(control.text)
             widget.setProperty("circleIndicator", True)
             widget.setChecked(control.admit(default, default))
             widget.stateChanged.connect(self._save_settings)
@@ -792,14 +783,14 @@ class TransitionsTab(QWidget):
             widget = StyledComboBox()
             widget.addItems(list(control.choices))
             widget.setCurrentText(control.admit(default, default))
-            if any(isinstance(other, Colour) and other.enabled_when and other.enabled_when[0] == control.field
+            if any(isinstance(other, Colour) and other.enabled_when and other.enabled_when[0] == control.key
                    for other in spec.all_controls):
                 widget.currentTextChanged.connect(lambda _text, s=spec: self._sync_enabled_controls(s))
             widget.currentTextChanged.connect(self._save_settings)
         else:
             row = self._aligned_row(layout, control.label)
             widget = ColorSwatchButton(title=control.title, show_alpha=False, auto_picker=False)
-            widget.set_color(QColor(*control.admit(default, default)))
+            widget.set_color(QColor(*control.admit(default, default)[:3]))
             widget.clicked.connect(lambda _checked=False, s=spec, c=control: self._pick_control_colour(s, c))
         if control.tooltip:
             widget.setToolTip(control.tooltip)
@@ -812,7 +803,7 @@ class TransitionsTab(QWidget):
     def _sync_enabled_controls(self, spec: TransitionSettings) -> None:
         """A colour that applies under one choice only is disabled under the others."""
         for control in spec.all_controls:
-            if isinstance(control, Colour) and control.enabled_when is not None:
+            if isinstance(control, Colour) and control.enabled_when:
                 field, label = control.enabled_when
                 combo = getattr(self, widget_attr(spec.section, spec.control(field)), None)
                 button = getattr(self, widget_attr(spec.section, control), None)
@@ -1033,7 +1024,7 @@ class TransitionsTab(QWidget):
         particle_radius_row = _aligned_row(particle_layout, "Particle Radius:")
         self.particle_radius_spin = QSpinBox()
         _particle = transition_settings("particle")
-        self.particle_radius_spin.setRange(*_spin_range(_particle.control("particle_radius")))
+        self.particle_radius_spin.setRange(*_positions(_particle.control("particle_radius")))
         self.particle_radius_spin.setValue(int(round(float(_transition_default("particle.particle_radius")))))
         self.particle_radius_spin.valueChanged.connect(self._save_settings)
         particle_radius_row.addWidget(self.particle_radius_spin)
@@ -1067,7 +1058,7 @@ class TransitionsTab(QWidget):
         gloss_half, light_half = shared_styles.add_pair_row(particle_layout)     # both shape the one highlight on a ball
         particle_gloss_row = _aligned_row(gloss_half, "Gloss Size:")
         self.particle_gloss_spin = QSpinBox()
-        self.particle_gloss_spin.setRange(*_spin_range(_particle.control("gloss_size")))
+        self.particle_gloss_spin.setRange(*_positions(_particle.control("gloss_size")))
         self.particle_gloss_spin.setValue(int(round(float(_transition_default("particle.gloss_size")))))
         self.particle_gloss_spin.valueChanged.connect(self._save_settings)
         particle_gloss_row.addWidget(self.particle_gloss_spin)
@@ -1089,10 +1080,10 @@ class TransitionsTab(QWidget):
         turns_half, order_half = shared_styles.add_pair_row(particle_layout)      # how it winds in, and in what order
         particle_swirl_turns_row = _aligned_row(turns_half, "Swirl Turns:")
         self.particle_swirl_turns_spin = QDoubleSpinBox()
-        self.particle_swirl_turns_spin.setDecimals(2)
         _turns = _particle.control("swirl_turns")
+        self.particle_swirl_turns_spin.setDecimals(_turns.decimals)
         self.particle_swirl_turns_spin.setRange(float(_turns.low), float(_turns.high))
-        self.particle_swirl_turns_spin.setSingleStep(float(_turns.step))
+        self.particle_swirl_turns_spin.setSingleStep(_turns.step / _turns.scale)
         self.particle_swirl_turns_spin.setValue(float(_transition_default("particle.swirl_turns")))
         self.particle_swirl_turns_spin.valueChanged.connect(self._save_settings)
         particle_swirl_turns_row.addWidget(self.particle_swirl_turns_spin)
@@ -1138,7 +1129,7 @@ class TransitionsTab(QWidget):
 
         burn_jag_row = _aligned_row(burn_layout, "Jaggedness:")
         self.burn_jaggedness_slider = NoWheelSlider(Qt.Orientation.Horizontal)
-        self.burn_jaggedness_slider.setRange(*_percent_range(transition_settings("burn").control("jaggedness")))
+        self.burn_jaggedness_slider.setRange(*_positions(transition_settings("burn").control("jaggedness")))
         burn_jaggedness_default = int(round(float(_transition_default("burn.jaggedness")) * 100.0))
         self.burn_jaggedness_slider.setValue(burn_jaggedness_default)
         self.burn_jaggedness_slider.setToolTip("Edge noise amplitude (0 = smooth wipe, 100 = very jagged)")
@@ -1162,7 +1153,7 @@ class TransitionsTab(QWidget):
         self.burn_glow_color_btn.clicked.connect(self._pick_burn_glow_color)
         burn_glow_row.addWidget(self.burn_glow_color_btn)
         self.burn_glow_intensity_slider = NoWheelSlider(Qt.Orientation.Horizontal)
-        self.burn_glow_intensity_slider.setRange(*_percent_range(transition_settings("burn").control("glow_intensity")))
+        self.burn_glow_intensity_slider.setRange(*_positions(transition_settings("burn").control("glow_intensity")))
         burn_glow_default = int(round(float(_transition_default("burn.glow_intensity")) * 100.0))
         self.burn_glow_intensity_slider.setValue(burn_glow_default)
         self.burn_glow_intensity_slider.setToolTip("Warm glow brightness on the burning edge")
@@ -1177,7 +1168,7 @@ class TransitionsTab(QWidget):
 
         burn_char_row = _aligned_row(burn_layout, "Char Width:")
         self.burn_char_width_slider = NoWheelSlider(Qt.Orientation.Horizontal)
-        self.burn_char_width_slider.setRange(*_percent_range(transition_settings("burn").control("char_width")))
+        self.burn_char_width_slider.setRange(*_positions(transition_settings("burn").control("char_width")))
         burn_char_default = int(round(float(_transition_default("burn.char_width")) * 100.0))
         self.burn_char_width_slider.setValue(burn_char_default)
         self.burn_char_width_slider.setToolTip("Width of the charred/blackened zone behind the burn front")
@@ -1210,7 +1201,7 @@ class TransitionsTab(QWidget):
         self.burn_smoke_check.stateChanged.connect(self._save_settings)
         burn_smoke_row = shared_styles.add_switch_row(burn_layout, self.burn_smoke_check)
         self.burn_smoke_density_slider = NoWheelSlider(Qt.Orientation.Horizontal)
-        self.burn_smoke_density_slider.setRange(*_percent_range(transition_settings("burn").control("smoke_density")))
+        self.burn_smoke_density_slider.setRange(*_positions(transition_settings("burn").control("smoke_density")))
         burn_smoke_density_default = int(round(float(_transition_default("burn.smoke_density")) * 100.0))
         self.burn_smoke_density_slider.setValue(burn_smoke_density_default)
         self.burn_smoke_density_slider.valueCommitted.connect(self._save_settings)
@@ -1229,7 +1220,7 @@ class TransitionsTab(QWidget):
         self.burn_ash_check.stateChanged.connect(self._save_settings)
         burn_ash_row = shared_styles.add_switch_row(burn_layout, self.burn_ash_check)
         self.burn_ash_density_slider = NoWheelSlider(Qt.Orientation.Horizontal)
-        self.burn_ash_density_slider.setRange(*_percent_range(transition_settings("burn").control("ash_density")))
+        self.burn_ash_density_slider.setRange(*_positions(transition_settings("burn").control("ash_density")))
         burn_ash_density_default = int(round(float(_transition_default("burn.ash_density")) * 100.0))
         self.burn_ash_density_slider.setValue(burn_ash_density_default)
         self.burn_ash_density_slider.valueCommitted.connect(self._save_settings)
@@ -1811,7 +1802,7 @@ class TransitionsTab(QWidget):
         # selection is written either way.
         for page in iter_transition_settings():
             if page.has_page and hasattr(self, f"{page.section}_group"):
-                values = {control.field: self._control_value(page, control) for control in page.all_controls}
+                values = {control.key: self._control_value(page, control) for control in page.all_controls}
                 if page.custom:
                     getattr(self, f"_save_{page.section}_page")(values)
             else:

@@ -273,8 +273,8 @@ def _transitions() -> Iterator[tuple[str, Entry]]:
             gates = (offered,)
             if term := getattr(control, "enabled_when", None):
                 gates = (offered, Gate((((f"{spec.section}/{term[0]}",), (term[1],)),), greys=True))
-            yield f"{spec.section}/{control.field}", Entry(
-                control.label.rstrip(":"), place,
+            yield f"{spec.section}/{control.key}", Entry(
+                name_of(control).rstrip(":"), place,
                 Target("transitions", {"pill": spec.name}, widget_attr(spec.section, control)), control.tooltip, gates)
 
 

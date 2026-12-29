@@ -13,7 +13,9 @@ from dataclasses import dataclass
 import random
 from typing import Protocol
 
+from core.settings.controls import finite_number
 from core.settings.default_contract import require_canonical_default
+from core.settings.normalization import normalize_bool
 from rendering.gl_programs.blinds_options import BLINDS_STYLE_CODES
 from rendering.gl_programs.edge_bloom_options import EDGE_BLOOM_COLOUR_SOURCES
 from rendering.gl_programs.scene3d import (
@@ -27,9 +29,6 @@ from rendering.gl_programs.scene3d import (
 )
 from rendering.transition_settings import (
     TransitionSettings,
-    as_bool,
-    as_integer,
-    as_number,
     require_transition_settings,
 )
 from .state import TransitionParameters, TransitionValue, freeze_transition_parameters
@@ -72,10 +71,9 @@ def _value(
     return config.get(name, defaults[name])
 
 
-# The Settings layer's coercion, shared with the Settings page through the specs.
-_number = as_number
-_integer = as_integer
-_bool = as_bool
+def _number(value: object, default: float) -> float:
+    number = finite_number(value)
+    return float(default) if number is None else number
 
 
 def _finish(
@@ -264,15 +262,15 @@ def _resolve_particle(
                 ),
             ),
             "swirl_turns": float(spec.admit("swirl_turns", cfg, defaults)),
-            "use_3d_shading": _bool(
+            "use_3d_shading": normalize_bool(
                 _value(cfg, defaults, "use_3d_shading"),
                 default_3d,
             ),
-            "texture_mapping": _bool(
+            "texture_mapping": normalize_bool(
                 _value(cfg, defaults, "texture_mapping"),
                 default_texture,
             ),
-            "wobble": _bool(
+            "wobble": normalize_bool(
                 _value(cfg, defaults, "wobble"),
                 default_wobble,
             ),
@@ -350,18 +348,18 @@ def _resolve_burn(
                 field_name="ember_color",
             ),
             "char_width": float(burn.admit("char_width", cfg, defaults)),
-            "smoke_enabled": _bool(
+            "smoke_enabled": normalize_bool(
                 _value(cfg, defaults, "smoke_enabled"),
                 default_smoke_enabled,
             ),
             "smoke_density": float(burn.admit("smoke_density", cfg, defaults)),
-            "ash_enabled": _bool(
+            "ash_enabled": normalize_bool(
                 _value(cfg, defaults, "ash_enabled"),
                 default_ash_enabled,
             ),
             "ash_density": float(burn.admit("ash_density", cfg, defaults)),
-            "flames": _bool(_value(cfg, defaults, "flames"), bool(defaults["flames"])),
-            "ember_veins": _bool(_value(cfg, defaults, "ember_veins"), bool(defaults["ember_veins"])),
+            "flames": normalize_bool(_value(cfg, defaults, "flames"), bool(defaults["flames"])),
+            "ember_veins": normalize_bool(_value(cfg, defaults, "ember_veins"), bool(defaults["ember_veins"])),
             "seed": _unit_seed(rng),
         },
     )

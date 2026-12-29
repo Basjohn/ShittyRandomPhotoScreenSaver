@@ -852,7 +852,8 @@ def test_an_import_brings_presets_by_name_and_no_personal_choice(tmp_path) -> No
 
 def test_every_choice_the_app_declares_is_offered_and_holds_its_default() -> None:
     from core.media.provider_registry import iter_media_providers
-    from rendering.transition_settings import Choice, iter_transition_settings
+    from core.settings.controls import Choice
+    from rendering.transition_settings import iter_transition_settings
 
     settings = editable_base_settings(load_default_settings_source())
     offered = {path: text_options(path) for path, value in iter_leaf_settings(settings) if isinstance(value, str)}
@@ -863,7 +864,7 @@ def test_every_choice_the_app_declares_is_offered_and_holds_its_default() -> Non
     for spec in iter_transition_settings():
         for control in spec.all_controls:
             if isinstance(control, Choice):
-                assert offered["transitions", spec.section, control.field] == control.choices
+                assert offered["transitions", spec.section, control.key] == control.choices
 
 
 def _choose(editor: DefaultSettingsEditor, path: tuple[str, ...], shown: str) -> None:

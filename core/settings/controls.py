@@ -1,8 +1,8 @@
 """The kinds of value a setting can be, each with its admission: what a page shows, a model reads and the store keeps.
 
 A setting is declared once, with one of these, in the spec of what owns it: a Visualizer mode's
-(``core/settings/visualizer_mode_settings.py``, which adds the kinds only its Studio edits) or a widget's
-(``core/settings/widget_settings.py``). ``admit(value, default)`` turns anything a file can hold into a value of the kind.
+(``core/settings/visualizer_mode_settings.py``, which adds the kinds only its Studio edits), a widget's
+(``core/settings/widget_settings.py``) or a transition's (``rendering/transition_settings.py``). ``admit(value, default)`` turns anything a file can hold into a value of the kind.
 Free of Qt; defaults never live here (``core/settings/default_settings.py``).
 """
 from __future__ import annotations
@@ -159,9 +159,9 @@ class Toggle:
             return value
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             return bool(value)
-        if isinstance(value, str) and value.strip().lower() in {"true", "1", "on", "yes"}:
+        if isinstance(value, str) and value.strip().lower() in {"true", "1", "on", "yes", "enabled"}:
             return True
-        if isinstance(value, str) and value.strip().lower() in {"false", "0", "off", "no"}:
+        if isinstance(value, str) and value.strip().lower() in {"false", "0", "off", "no", "disabled"}:
             return False
         return bool(default)
 
@@ -266,6 +266,8 @@ class Colour:
     def admit(self, value: object, default: object) -> list[int]:
         channels = list(value) if isinstance(value, (list, tuple)) else []
         numbers = [finite_number(channel) for channel in channels[:4]]
+        if not self.alpha and None in numbers[3:]:      # nobody sees or draws that one: the colour is the first three
+            del numbers[3:]
         if len(numbers) < 3 or any(number is None for number in numbers):
             numbers = [float(channel) for channel in list(default)[:4]]
         while len(numbers) < 4:

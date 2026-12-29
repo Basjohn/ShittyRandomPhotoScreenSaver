@@ -77,7 +77,8 @@ def _widgets_page(store, *cards):
     for card in cards:
         made._build_lazy_subtab_content(made._widget_section_index(card))
     if not cards:
-        made.ensure_all_sections_built()
+        for page in made.unbuilt_pages():
+            made.build_page(page)
     yield made
     made.deleteLater()
 

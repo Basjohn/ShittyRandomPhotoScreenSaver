@@ -316,7 +316,7 @@ def _page_of(widget) -> str:
 
 def _build_every_page(dialog, app, on_mode_body=None) -> None:
     """Visit every tab, then build every lazy page inside them by the tabs' own routes: the Widgets tab's lazy
-    sections (``ensure_all_sections_built``), each transition's page (``_ensure_transition_page``, which builds
+    sections (as the search box has them built), each transition's page (``_ensure_transition_page``, which builds
     only an activated transition, so each is activated first, as the operator would) and each Visualizer mode's body
     (``_select_mode_page``, the pill's own route). A mode body can be retired when another is selected, so
     ``on_mode_body(dialog)`` is called while each one is built."""
@@ -325,7 +325,8 @@ def _build_every_page(dialog, app, on_mode_body=None) -> None:
         _pump(app, 6)
     widgets = dialog._get_tab_instance("widgets")
     if widgets is not None:
-        widgets.ensure_all_sections_built()
+        for page in widgets.unbuilt_pages():
+            widgets.build_page(page)
     transitions = dialog._get_tab_instance("transitions")
     if transitions is not None:
         for name, box in dict(getattr(transitions, "_activation_checkboxes", {})).items():
