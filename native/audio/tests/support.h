@@ -175,16 +175,21 @@ private:
     Bytes data_;
 };
 
-// Counts what is asked of a file, as the reader of the disk would be asked.
-struct CountedReader final : MemoryReader {
-    using MemoryReader::MemoryReader;
+// Counts the bytes that are read of a file, as they would be read of the disk.
+class CountedReader final : public srpss_audio::Reader {
+public:
+    CountedReader(Bytes data, size_t &count) : inner_(std::move(data)), count_(count) { }
+    uint64_t size() const override { return inner_.size(); }
     size_t read(uint64_t at, void *to, size_t n) override
     {
-        const size_t got = MemoryReader::read(at, to, n);
-        bytes += got;
+        const size_t got = inner_.read(at, to, n);
+        count_ += got;
         return got;
     }
-    size_t bytes = 0;
+
+private:
+    MemoryReader inner_;
+    size_t &count_;
 };
 
 // A disk that gives nothing beyond a point until it is told to.
