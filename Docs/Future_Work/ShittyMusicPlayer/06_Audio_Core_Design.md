@@ -335,10 +335,15 @@ Every format skips the damaged place, counts it and plays on (the lead's rule, 2
 | WAV, AIFF | nothing is ever missing inside. A packet of floats that are no sound (below) is silent for its own length |
 
 **MP3's own checksum is read where a file has one** (29 Dec 2026 `[~]`). It covers what a frame says of its sound, its
-loudness too, and not the sound itself. A frame whose checksum is wrong is damaged, however small the fault. But some
-encoders wrote wrong ones throughout, and some programs change the loudness and leave the old ones in place. So a wrong
-checksum counts only among right ones: of the eight frames before it and the eight behind, at least four are right, and
-three for each that is wrong. Else the frame plays as before. That is asked of the file alone, so a jump gives the same,
+loudness too, and not the sound itself. A frame whose checksum is wrong is damaged, however small the fault. It is
+silent, and so is what it reaches into behind it, by its window and by the filter after that: 1056 samples. Its packed
+bytes are kept all the same, for the frames behind it may lean on them. So one wrong bit costs 50 ms at 44.1 kHz, and
+every sample beside them is the undamaged song's. Only a wrong bit in what says how long the frame is makes a lost one
+of it (the table above). But some encoders wrote wrong ones throughout, and some programs change the loudness and leave
+the old ones in place. So a wrong checksum counts only among right ones: of the eight frames before it and the eight
+behind, at least four are right, on both sides of it, and three for each that is wrong. Else the frame plays as before.
+So do the first and the last frame, which a program that cut the song may have written itself; one that is really
+damaged there sounds as it would in a file without checksums. That is asked of the file alone, so a jump gives the same,
 and nothing more is read of a file whose checksums are right. An encoder that wrote a wrong one only now and then would
 lose those frames; none is known.
 
@@ -396,9 +401,16 @@ A read may hang inside the system itself, for half a minute and more on a networ
 thread that asks the system for it (`io/file_thread.h`): to open it, to read, to close it. Whoever has stopped gives it
 a tenth of a second. Windows is told meanwhile to end what hangs (`CancelSynchronousIo`). Linux ends such a read only
 together with the program, so there the thread is left behind; it keeps the file, and ends when the system comes back.
+A drive that stays away may keep it for good, so there is a limit for the whole program (`FileThread::kMostLeft`): once
+eight are left behind, every further file is told at once as one that cannot be read now, until one of them has ended.
+That holds for a file on a good drive too, for nobody can tell before it is asked.
 The reason is then "stopped", never "damaged", and nobody hears it. It costs a thread's beginning for each file, 0.14 ms
 here, and under a microsecond for each piece of 256 KB. A jump still waits for a read that hangs, and the state does not
 say `waiting` before the system has given up.
+
+A drive that stays away may keep such a thread for good, so there is a limit for the whole program
+(`FileThread::kMostLeft`): once eight are left behind, every further file is told at once as one that cannot be read
+now, until one of them has ended. That holds for a file on a good drive too, for nobody can tell before it is asked.
 
 **No search goes on for ever** (24 Dec 2026 `[~]`). A made file could be searched nearly without an end: 512 KB of false
 FLAC heads took more than 75 s, and the list waited for that song. `Stoppable` counts the bytes that one search is

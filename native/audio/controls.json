@@ -44,7 +44,7 @@
   {
     "name": "track: a jump drops what lies before its frame",
     "file": "src/track.cpp",
-    "code": "blockAt_ = uint32_t(std::max<int64_t>(wanted - first, 0));",
+    "code": "blockAt_ = uint32_t(std::max(wanted, first) - packet_.frame);",
     "without": "blockAt_ = 0;",
     "test": "flac_every_frame_size_and_level"
   },
@@ -5642,20 +5642,6 @@
     "test": "once_it_is_stopped_nothing_is_asked_of_a_file_and_that_is_the_reason"
   },
   {
-    "name": "mp3 sum: a frame whose own is wrong is silent",
-    "file": "src/track.cpp",
-    "code": "packet_.wrong ? damagedHere() : codec_->decode(packet_, block_)",
-    "without": "codec_->decode(packet_, block_)",
-    "test": "mp3_a_frame_with_a_wrong_checksum_is_silent_and_a_file_with_none_but_wrong_ones_plays"
-  },
-  {
-    "name": "mp3 sum: only among right ones",
-    "file": "src/containers/frame_file.cpp",
-    "code": "right >= 4 && right >= 3 * wrong",
-    "without": "right + wrong >= 4",
-    "test": "mp3_a_wrong_checksum_is_damage_among_right_ones_only"
-  },
-  {
     "name": "mp3 sum: the frames behind it are asked, too",
     "file": "src/containers/frame_file.cpp",
     "code": "        reaches(index + kWitnesses); // frames that are not there yet\n",
@@ -5668,6 +5654,104 @@
     "code": "i = i == 3 ? frame.sideAt : i + 1",
     "without": "i = i == 3 ? 4 : i + 1",
     "test": "mp3_a_wrong_checksum_is_damage_among_right_ones_only"
+  },
+  {
+    "name": "mp3 sum: a frame whose own is wrong is silent",
+    "file": "src/codecs/mp3/mp3_codec.cpp",
+    "code": "if (packet.spoiled) {",
+    "without": "if (packet.spoiled && packet.data.empty()) {",
+    "test": "mp3_one_wrong_bit_beside_a_checksum_silences_that_frame_and_no_other"
+  },
+  {
+    "name": "mp3 sum: its packed sound is there for the frames behind it",
+    "file": "src/codecs/mp3/mp3_codec.cpp",
+    "code": "decoder_.reserv = int(stays + more);",
+    "without": "decoder_.reserv = int(0 * (stays + more));",
+    "test": "mp3_one_wrong_bit_beside_a_checksum_silences_that_frame_and_no_other"
+  },
+  {
+    "name": "mp3 sum: and so is what lay before it",
+    "file": "src/codecs/mp3/mp3_codec.cpp",
+    "code": "stays = std::min(had, most - more);",
+    "without": "stays = std::min(0 * had, most - more);",
+    "test": "mp3_one_wrong_bit_beside_a_checksum_silences_that_frame_and_no_other"
+  },
+  {
+    "name": "mp3 sum: as far as it reaches into the next one that is silent too",
+    "file": "src/codecs/mp3/mp3_codec.cpp",
+    "code": "block.behind = kOverlap;",
+    "without": "block.behind = 0 * kOverlap;",
+    "test": "mp3_one_wrong_bit_beside_a_checksum_silences_that_frame_and_no_other"
+  },
+  {
+    "name": "mp3 sum: and no further",
+    "file": "src/codecs/mp3/mp3_codec.cpp",
+    "code": "constexpr uint32_t kOverlap = 576 + 480;",
+    "without": "constexpr uint32_t kOverlap = 1152;",
+    "test": "mp3_one_wrong_bit_beside_a_checksum_silences_that_frame_and_no_other"
+  },
+  {
+    "name": "mp3 sum: a damaged one may lie about its channels",
+    "file": "src/containers/frame_file.cpp",
+    "code": "return frame.sideAt + before.mainAt - before.sideAt;",
+    "without": "return frame.mainAt;",
+    "test": "mp3_one_wrong_bit_beside_a_checksum_silences_that_frame_and_no_other"
+  },
+  {
+    "name": "mp3 sum: only among right ones",
+    "file": "src/containers/frame_file.cpp",
+    "code": "before + behind >= 4 && before + behind >= 3 * wrong",
+    "without": "before + behind + wrong >= 4",
+    "test": "mp3_a_wrong_checksum_is_damage_among_right_ones_only"
+  },
+  {
+    "name": "mp3 sum: three right ones for each wrong one",
+    "file": "src/containers/frame_file.cpp",
+    "code": "before + behind >= 3 * wrong",
+    "without": "before + behind > wrong",
+    "test": "mp3_a_wrong_checksum_is_damage_among_right_ones_only"
+  },
+  {
+    "name": "mp3 sum: the first and the last frame are not judged",
+    "file": "src/containers/frame_file.cpp",
+    "code": "return before > 0 && behind > 0 && ",
+    "without": "return ",
+    "test": "mp3_a_wrong_checksum_says_nothing_of_the_first_and_the_last_frame_nor_among_others"
+  },
+  {
+    "name": "mp3 sum: a measurement made without them is not true any more",
+    "file": "src/measure.h",
+    "code": "constexpr int kMeasuredBy = 3;",
+    "without": "constexpr int kMeasuredBy = 2;",
+    "test": "mp3_a_wrong_checksum_says_nothing_of_the_first_and_the_last_frame_nor_among_others"
+  },
+  {
+    "name": "hang: what the drive gives too late is written where nobody else is",
+    "file": "src/io/file_reader.cpp",
+    "code": "[room, start, n](SystemFile &file) { return file.read(start, room->bytes.get(), n); }",
+    "without": "[to = room->bytes.get(), start, n](SystemFile &file) { return file.read(start, to, n); }",
+    "test": "whoever_stops_does_not_wait_for_a_drive_that_never_answers"
+  },
+  {
+    "name": "hang: a handful of threads is left behind and no more",
+    "file": "src/io/file_thread.cpp",
+    "code": "return left.load() >= kMostLeft;",
+    "without": "return left.load() < 0;",
+    "test": "a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_a_file_says_so_at_once"
+  },
+  {
+    "name": "hang: they count until their drive has answered",
+    "file": "src/io/file_thread.cpp",
+    "code": "    left -= desk->isLeft;\n",
+    "without": "",
+    "test": "a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_a_file_says_so_at_once"
+  },
+  {
+    "name": "hang: a question that finds no memory ends nothing",
+    "file": "src/io/file_thread.cpp",
+    "code": "} catch (const std::exception &) {",
+    "without": "} catch (const std::bad_exception &) {",
+    "test": "a_question_that_finds_no_memory_is_answered_and_so_is_the_next_one"
   },
   {
     "name": "ape sum: a measurement asks for it",

@@ -196,13 +196,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       branch of ours (28 Dec). It is a part of the stored builds' identity, so its four lines go in with the next change
       that builds the module anyway, and its name out of `owed` in `tests/test_github_remote_build.py`. Build Runner
       itself only ever sends a branch's commit. Owner: whoever makes that change.
-- [ ] **A damaged MP3 frame whose checksum says so silences the good ones behind it too,** 86 to 138 ms in all for one
-  wrong bit (29 Dec, the audit of the core's mended defects:
-  `.artifacts/handover/retired/agent-acbd9d914e881fd7c/REPORT.md`; before, 37 ms too loud). Cure: the codec gets the
-  packet, its sound is thrown away, its overlap forgotten, its packed bytes kept for the next frames (`track.cpp`,
-  `mp3_codec.cpp`). With it, from the same audit: a wrong sum in the first or last frame costs 52 ms or calls the song
-  damaged; threads left behind on Linux by a dead drive have no limit; no test holds a write that comes after the reader
-  has left, nor `kMeasuredBy`. Owner: the audio core's next builder.
 
 ## Tests, tools and packaging
 

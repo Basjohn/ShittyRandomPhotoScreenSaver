@@ -372,7 +372,7 @@ TEST(a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_a_file_says_so_
     for (const bool isReal : { false, true }) {
         const Case at(isReal ? "a file on a good drive" : "one more on this one");
         Reason reason;
-        CHECK((isReal ? openFile(utf8(real.path), kNoStop, reason) : open(Hangs::Opening, reason)) == nullptr);
+        CHECK((isReal ? openFile(utf8(real.path), kNoStop, reason) : open(Hangs::Reading, reason)) == nullptr);
         CHECK(reason.fault == Fault::CannotRead && !reason.text.empty());
     }
     CHECK_SAME(drive->asked.load(), FileThread::kMostLeft); // nobody has asked it for that
