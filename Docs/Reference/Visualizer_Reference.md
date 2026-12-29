@@ -2,13 +2,6 @@
 
 Current visualizer behavior and accepted presentation architecture.
 
-Cold Quick-owner source admission follows **bind ThreadManager/generation → acquire → commit playback → explicitly
-ensure capture when playing → start the logical producer**. Media may report playing before `start()`; that cold
-observation records playback truth without calling `wake()` against an unbound source. Repeating the same True
-playback state after acquisition is not an audio edge, so it cannot substitute for explicit startup admission.
-Post-start pause→play preserves the normal wake/freshness contract. Failed admission releases the acquired source
-and leaves no logical producer; a paused start acquires ownership without starting capture.
-
 ## 1. Modes
 
 Visualizer uses its own logical production and viewport/scale geometry; ordinary-widget retained-child Edit
@@ -144,7 +137,7 @@ and remains visible when the authored bar border is black or transparent. Spectr
 same spectral ghost rule; a ghost must never be recoloured a second time by Rainbow Borders. Extruded uses its existing
 Scene3D ghost-column pass and hue, not a second texture, draw loop, clock or BeatEngine. Both advance colours on their
 existing Spectrum logical animation time; dormant/disabled modes create no extra work. User-authored presets are
-editable and are not golden-value test fixtures. Real GL tests must verify visible peak-only pixels with dark borders
+editable and are not golden-value test fixtures. Real GPU tests must verify visible peak-only pixels with dark borders
 and bar-fill independence.
 
 ### Spectrum optional decoration
@@ -245,6 +238,13 @@ admitted. Canonical per-mode activation defaults decide initial admission; exper
 default unless product acceptance explicitly promotes them. Admission must remain behaviorally transparent to cadence,
 source freshness, presets, renderer transfer, scale/extent and the stored Bubble references.
 
+**Gated modes:** `_GATED_MODES` in `visualizer_mode_registry.py` holds registered modes that are not offered
+(currently none; Sine (`sine_wave`) and Blob are retired, not gated: `core/settings/visualizer_retired_modes.py`
+strips their settings on load, `Docs/Architecture/Persisted_Input_Compatibility.md`). A gated mode owns defaults, a
+spec, presets, a runtime and a renderer, but is never selectable, cycled, offered in Guided Setup or listed in the 3D
+Quality tab, and gets no runtime work. The gate opens in code, never through an environment flag; tests open it for
+themselves with `monkeypatch` when they exercise the body.
+
 ### 1B. Experimental mode policy after the shared Scene3D foundation
 
 Sphere is the legacy migration case, **not** the template for building another private renderer stack. A new
@@ -281,12 +281,16 @@ An Alt+wheel resize may keep that transaction open; a later Alt+right press must
 **current** rectangle before applying the new pointer delta, otherwise stale unscaled positions teleport the stage.
 Freeform 3D whole-stage wheel scaling preserves the stage **centre** (subject to display-edge clamp), while
 planar/ordinary widgets retain their own established anchor rule. These whole-stage paths may not create a timer or
-borrow geometry from a sibling layout profile. Framed 3D modes route admitted Alt pan/scale inputs to the shared
-internal camera instead, with no CUSTOM geometry transaction; see [Neon Lake](Neon_Lake_Basin.md) and [Extruded
-Bubble](Extruded_Bubble/Target.md).
+borrow geometry from a sibling layout profile. These gestures work outside Edit too: one completed gesture commits
+through the existing Save boundary, and during Edit they use the active `CustomLayoutSession`, never a second direct
+session. Orbit settles through its separate view-settings owner. Native product-input blocking stays binding, descriptor
+admission routes only the selected mode's supported gestures, and without Alt, outside the admitted Visualizer or
+outside interaction/Ctrl/Edit admission, pointer behaviour is unchanged. Framed 3D modes route admitted Alt pan/scale
+inputs to the shared internal camera instead, with no CUSTOM geometry transaction; see [Neon Lake](Neon_Lake_Basin.md)
+and [Extruded Bubble](Extruded_Bubble/Target.md).
 
-Every orbiting 3D mode (framed, and freeform Sphere and Extruded Spectrum since 7 Nov: operator, "both it and
-sphere are supposed to") also admits ordinary held-left orbit after Qt's drag threshold in interaction/Ctrl mode;
+Every orbiting 3D mode (framed, and freeform Sphere and Extruded Spectrum: operator, 7 Nov, "both it and sphere are
+supposed to") also admits ordinary held-left orbit after Qt's drag threshold in interaction/Ctrl mode;
 a freeform stage's rectangle owns the press as a framed card does (`tests/test_visualizer_freeform_held_left_orbit.py`).
 The actual retained card/stacking determines admission. Glyphs, visualizer descendants and higher controls
 retain first refusal; lower passive handlers cannot veto the visible card. Windows confinement uses the real
@@ -296,9 +300,9 @@ the existing fade timer/cache; held motion adds no polling, timer or cursor allo
 states explicitly decline because no alpha raster is available; existing menus already exclude orbit.
 An existing exclusive/mouse grab must retain its complete press/release sequence even below the card: any
 exclusive grab (including a lower retained MouseArea) declines orbit promotion, and only passive grabs use the
-lower-passive-handler stacking exception, which does not authorize stealing that sequence. Closed 23 Oct 2026
-(commit 35acf71e); the falsifier is `test_lower_retained_mouse_area_exclusive_grab_keeps_its_press_and_release`
-in `tests/test_visualizer_plain_orbit.py`. Physical orbit remains operator acceptance (synthetic Qt presses are not).
+lower-passive-handler stacking exception, which does not authorize stealing that sequence. Its falsifier is
+`test_lower_retained_mouse_area_exclusive_grab_keeps_its_press_and_release` in
+`tests/test_visualizer_plain_orbit.py`. Physical orbit remains operator acceptance (synthetic Qt presses are not).
 
 Framed 3D modes reuse `VisualizerPresentation.qml` for a noninteractive keyboard/mouse hint at the top right. A pointer
 entry gently reveals the supplied artwork with the hover chrome; fade-out begins after five seconds even if the pointer
@@ -358,10 +362,13 @@ admitted by the retained visualizer item.
 Old GUI `present_tick`/compositor presentation is retired production architecture. Any surviving reference belongs to
 historical evidence or caller-dead residue and must not be restored merely to satisfy an old harness.
 
+Cold Quick-owner source admission follows **bind ThreadManager/generation → acquire → commit playback → explicitly
+ensure capture when playing → start the logical producer**. Media may report playing before `start()`; that cold
+observation records playback truth without calling `wake()` against an unbound source. Repeating the same True
+playback state after acquisition is not an audio edge, so it cannot substitute for explicit startup admission.
+Post-start pause→play preserves the normal wake/freshness contract. Failed admission releases the acquired source
+and leaves no logical producer; a paused start acquires ownership without starting capture.
 ## 4. Presentation ownership
-
-Destination:
-
 - visualizer pixels live inside the display's sole `QQuickWindow`;
 - no separately presented visualizer surface;
 - no `QQuickWidget`;
@@ -396,11 +403,11 @@ pre-AGC loudness it happened at (the bus's own input is loudness-normalised, so 
 readily as a loud one) and its presence (that loudness against a 6 s running level). The last 16 are one tuple the audio
 lane replaces per onset; `BeatEngine.get_onset_events(after_serial)` returns the ones a consumer has not taken. Sampling
 the bus's per-frame onset flag instead depended on the analysis and logical cadences lining up. Bars:
-`tests/test_qtquick_shockwave_grid.py`. The shared primitive for Neon Lake (`shockwave_grid`), Reactive Particle Field
-and lightning. `BeatEngine.get_musical_level()` reads the latest frame's (loudness, presence), the same measurement an
-onset there carries, for modes whose events come from elsewhere (Voxel Sphere); near-silence does not drain the running
-level. What an onset *earns* follows one shared rule beside them (`musical_weight`, `musical_emphasis` on the fixed
-loudness scale; nothing learned from the track). Real scales (loudness 3-17 in music, presence about 1):
+`tests/test_qtquick_shockwave_grid.py`. The shared primitive of every event-driven mode.
+`BeatEngine.get_musical_level()` reads the latest frame's (loudness, presence), the same measurement an onset there
+carries, for modes whose events come from elsewhere (Voxel Sphere); near-silence does not drain the running level. What
+an onset *earns* follows one shared rule beside them (`musical_weight`, `musical_emphasis` on the fixed loudness scale;
+nothing learned from the track). Real scales (loudness 3-17 in music, presence about 1):
 `Docs/Guides/Visualizer_Reactivity_Authoring.md` 2A. Bars: `tests/test_transient_bus.py`.
 
 **Shared 3D view and lines.** Every 3D Visualizer orbits and projects through `SCENE3D_ORBIT_GLSL` /
@@ -471,7 +478,7 @@ zone means (and with them every lane downstream) by a few percent to a quarter.
 `tools/visualizer_replay/analysis_controls_audit.py` measures this: ordinary replay serves *recorded* post-DSP lanes, so
 a technical control could never move them. The audit recomputes every lane from the clip's native PCM through the
 production DSP and the production getters (`feature_replay.ProductionLaneEngine`, which the Studios' Spline Curve,
-Oscilloscope, Neon Lake, Bubble, Extruded Bubble and Sphere clip workers also replay on since 6 Nov), moves each owned
+Oscilloscope, Neon Lake, Bubble, Extruded Bubble and Sphere clip workers also replay on), moves each owned
 control from the mode's frozen baseline, and diffs the mode's published frame field by field (shipped Studio clips, two
 clips, deterministic; a repeat of the baseline differs by exactly 0). Scale caveat: it takes one analysis block per 11
 ms tick, where live analyses every capture callback, so absolute levels approximate the live engine's while structural
@@ -480,7 +487,7 @@ facts (a control that reaches nothing) are exact.
 | Mode | What its frame reads from the engine | Audio Analysis controls that move it | Inert (read by nothing the frame publishes) |
 | --- | --- | --- | --- |
 | Spectrum, Extruded Spectrum | shaped, smoothed bars (Bar Count of them) and their peaks | all offered; Kick Lane Gain / Mix and Transient Clamp only slightly | Transient Pulse (hidden) |
-| Neon Lake | the same bars, onset waves from the bus, the analysis spectrum for Terrain Reaction; Growth / Indents read only the passage intensity and the onsets' loudness on the fixed scale, Spire Glow those onsets alone, Vertex Trace those onsets and the intensity (which hits stand out), its pace and the sky's drift the analysis spectrum's voice band (300 to 3400 Hz) on a fixed scale (`Neon_Lake_Basin.md`, 1B.6) | all offered, Kick Lane Gain included (it moves the frame; offered since the 7 Nov spec fold, the old mode filter had hidden it) | Transient Pulse (hidden) |
+| Neon Lake | the same bars, onset waves from the bus, the analysis spectrum for Terrain Reaction; Growth / Indents read only the passage intensity and the onsets' loudness on the fixed scale, Spire Glow those onsets alone, Vertex Trace those onsets and the intensity (which hits stand out), its pace and the sky's drift the analysis spectrum's voice band (300 to 3400 Hz) on a fixed scale (`Neon_Lake_Basin.md`, 1B.6) | all offered, Kick Lane Gain included (it moves the frame) | Transient Pulse (hidden) |
 | Oscilloscope | raw capture history for the trace; onsets, musical level / intensity and the analysis spectrum for Flare, Drive, Tone | all offered (Bar Count, Block Size and Gain also move Tone) | none offered |
 | Bubble | the Bubble feed, transient lanes, the event scheduler | Bar Count, Block Size, Sensitivity, Floors, Gain, Transient Pulse / Clamp / Mixes (Vocal Mix only through Rotation Amount) | **AGC Strength, Output Lift, Kick Lane Gain** (hidden) |
 | Extruded Bubble | onsets from the bus; fixed-scale body bands | all offered; Sensitivity and the floors reach it only through onset detection (the body bands sit ahead of them) | none offered |
@@ -557,8 +564,8 @@ Do not represent freeform aspect changes by stretching final rendered pixels.
 
 ## 9. Clip
 
-For current carded modes, custom GL remains clipped to the rounded **inner card path** so it sits
-visually above the fill and below the frame/border.
+A carded mode's picture is clipped to the rounded **inner card path** so it sits visually above the fill and below the
+frame/border.
 
 Historical R-21 proves that shrinking the content geometry to hide bleed is not acceptable.
 
@@ -610,18 +617,9 @@ draw the widget cards' chrome: a frameless record carries it, authored and scale
 
 ## 11. Canonical aspect, scale and viewport extent
 
-Quick deliberately retires the pre-Quick per-mode preferred-height/growth customization:
-
-```text
-spectrum_growth
-osc_growth
-bubble_growth
-devcurve_growth
-```
-
-Those values altered card height independently of common width and were already ignored once CUSTOM
-geometry owned the old visualizer. They are not authored mode behavior and are not current
-settings.
+No mode has a preferred-height or growth setting of its own. The old `spectrum_growth`, `osc_growth`, `bubble_growth`
+and `devcurve_growth` are deliberately retired: they altered card height independently of the common width, and they are
+neither authored mode behaviour nor current settings.
 
 Modes using the shared card policy share one canonical baseline viewport aspect ratio. A mode switch or
 preset load does not change viewport/card shape.
@@ -681,8 +679,8 @@ Expected adaptation at constant scale:
 - Sphere uses aspect-correct projection and stays round.
 
 Every registered mode is viewport-resize-capable through its declared presentation policy; carded and frameless policies
-adapt their authored domain through their own geometry contract. The core Bubble capability/reflow path is landed. Do
-not reintroduce a Bubble false gate to conceal an implementation defect. Committed viewport truth remains separate from
+adapt their authored domain through their own geometry contract. Never gate Bubble's capability or reflow path off to
+conceal an implementation defect. Committed viewport truth remains separate from
 temporary CUSTOM working geometry; any newly reproduced spatial defect must preserve authored Bubble response and the
 stored Bubble references (what binds) rather than reviving phase-specific gates.
 
@@ -717,7 +715,7 @@ Pause/Play preserves:
 - no visualizer pause debounce;
 - prompt visible authored state change.
 
-Historical/current `BeatEngine` retains the same cold-Play ramp and warm-capture policy. Newly introduced visible delay
+`BeatEngine` keeps the same cold-Play ramp and warm-capture policy. Newly introduced visible delay
 must be localized across Media truth -> owner -> source freshness -> mode readiness -> publication -> retained draw
 rather than hidden by retuning the historical ramp.
 
@@ -920,6 +918,88 @@ their ordinary physical-flight policy. Perspective is the only projection; every
 - **Motion blur:** a mode writes its screen motion beside its colour, evaluating its points at the snapshot's logical t
   and t - shutter (never real time).
 
+### Orbiting and framed cameras
+
+- **Live view pose:** every orbiting mode (the table below) declares turn/tilt through `view_orbit_settings`. W/A/S/D
+  holds one immutable `ViewOrbitMotion`; the logical capture evaluates it at its own timestamp, independent of OS key
+  repeat. Held-left and Alt+left drags use the same orbit owner. The GUI owner settles the reached view once through
+  canonical Settings when the gesture finishes or the owner retires; ordinary frames write nothing. These are
+  mode-specific live view settings, excluded from curated artwork and Custom art snapshots. Ordinary art hydration
+  cannot reset the view or switch an orbit edit to Custom. The active CUSTOM `layout_profile` remains stage geometry,
+  with no camera authority; framed modes share `planar` rather than owning mode-specific layout positions.
+- **Framed camera policy is declared, never keyed on a mode id (FC, 2026-10-18):** descriptor fields
+  `view_orbit_turn_wraps` (False clamps turn: Neon Lake's landscape), `view_orbit_inertia` (a released drag coasts:
+  Sphere), `scene_pan_envelope` (anchor x/y, upper reference y, left/right margins bounding pan at each zoom: Neon Lake;
+  identical to its former bounds over a dense scale/pan grid) and `view_auto_rotate_settings` (Auto Rotate After
+  seconds, Speed degrees/s); the `O` key starts or stops it for the run and leaves the setting as it is. Orbit is
+  rotation of the view (turn/tilt); pan and zoom are the separate scene transform. **Auto Rotate** swivels turn only,
+  round a full circle (a mode may keep it to a width, `view_auto_rotate_width_setting`: Waveform's Orbit Width; a turn
+  that does not wrap sweeps its range), after that long without camera input; a completed startup or mode/preset swap
+  (the orbit-admission edge) starts it at once, so a preset's starting view is where it begins. The GUI thread publishes
+  one immutable `AutoRotate` record (armed at that edge and when orbiting stops, dropped by any camera input, which
+  first settles the swivelled turn so the view never snaps); the logical capture evaluates it at its frame time. No
+  timer, polling or per-frame write; the swivel is never persisted. Tests: `test_visualizer_view_orbit.py` (swivel,
+  wait, input takeover, off/clamped/undeclared).
+- **One camera control contract across every orbiting mode (checklist AC-11, operator 7 Nov: "don't ruin the
+  bordered 3D cameras so adjust the freeform Sphere").** Every mode that declares `view_orbit_settings` declares a
+  Reset Camera path (`visualizer_camera_reset_path`): `framed` (the shared physical camera of
+  `core/settings/framed_camera.py`: preset home, lens and position) or, for a freeform mode, `home` through the
+  descriptor's `view_camera_reset` (turn/tilt to the preset's home, which is the canonical view because freeform
+  presets author no starting view; no physical camera, flight or lens), or `none: <reason>`. R and the in-card Reset
+  Camera glyph share one route (`VisualizerView.reset`, `engine/visualizer_view.py`); the glyph consumes its own
+  double-click (`Docs/Guardrails/Visualizer_Presentation.md` §14A). The freeform modes keep their look, framing and
+  free orbit: the renderer is untouched and a reset is pixel-identical to the never-orbited home view. Inertia and
+  wrap are declared per mode; `tests/test_visualizer_camera_contract.py` holds the registry to this table:
+
+  | Mode | Reset Camera | Inertia | Turn wraps | Why |
+  | --- | --- | --- | --- | --- |
+  | `sphere` | home | yes | yes | A freeform ball: a drag spins it and it coasts; it has no back to hide. |
+  | `extruded_spectrum` | home | no | yes | Freeform bars: its orbit policy is kept as it was (a drag places the view). |
+  | `shockwave_grid` | framed | no | no | A landscape: no underside to swing round to. |
+  | `extruded_bubble` | framed | no | yes | A volume seen from any side; Auto Rotate swivels it round. |
+  | `waveform_ribbon` | framed | yes | yes | A ribbon over a floor, all the way round it; the eye never goes below the floor. |
+  | `concrete_rain` | framed | no | no | A crossing with a back nobody built: the view turns only as far as it holds. |
+
+  **The camera home has one owner, `framed_camera.home_view(mode, preset_index)` (operator, 22 Nov).** It is the record
+  a preset save writes: the pose from the preset's `starting_view` and, for a framed camera, the lens (`camera_fov`) and
+  eye offset (`camera_position`) from the same preset's settings, canonical where absent. A preset without a starting
+  view (saved with "Include current camera view" off) keeps its lens but has the canonical pose and offset, because the
+  offset is relative to the pose. Custom's home is the camera last saved for it in Settings or the Studio (17 Dec,
+  R-302: `custom_slot_home`, kept as `starting_view` in Custom's cache entry), with Custom's own lens, which Reset never
+  overwrites; canonical until one is saved. Making Custom from a preset takes the view on the card. Reset Camera and
+  preset selection (`apply_preset_starting_view`) both read the home; a gesture saves its pose and offset into the live
+  view only, never into a preset or Custom's home, so only a save (Studio Save To Preset / Save Camera, Save Preset As)
+  moves it. `tests/test_framed_camera_home_round_trip.py` saves a camera into a preset and resets, per orbiting mode.
+
+- **Reusable framed 3D camera contract:** Neon Lake, Extruded Bubble, Waveform Ribbon and Concrete Rain consume the
+  shared bounded internal-camera capability through the existing descriptor/view-orbit/scene-transform owners; future
+  bordered 3D modes reuse it rather than copying renderer bounds/pan logic or adding another camera store. A framed mode
+  supplies its declared pivot, fit, safe turn/tilt limits, bounded internal pan/zoom and valid near-plane/content
+  coverage. Persisted live view state is presentation-only and mode-specific, while the outer framed CUSTOM geometry
+  remains the shared `planar` profile. Explicit capability gating preserves unframed Sphere and Extruded Spectrum's
+  free-orbit policy. `Docs/Reference/Scene3D_Resources.md` owns shared depth/transparency/shadow primitives;
+  `Current_Plan.md` owns only currently admitted implementation work.
+- **Framed scene exception:** the framed modes additionally declare `scene_transform_settings` for scene scale and pan
+  X/Y. The complete five-key view pose persists independently of art and layout Save/Cancel. WASD flies and Alt+left
+  orbits inside the card; Alt+right pans inside it; Alt+wheel scales about the interior centre, using either Qt wheel
+  axis. They never move/resize the card or alter its viewport, in ordinary interaction or Edit. See [Neon
+  Lake](Neon_Lake_Basin.md) for admission, persistence and clipping.
+- **Framed preset starting views:** optional top-level `starting_view` JSON metadata contains exactly the mode's
+  descriptor-declared pose keys. `core/settings/visualizer_view_orbit.py` validates complete finite numeric values
+  against the same typed controls; malformed, foreign, missing or out-of-range leaves reject the record loudly.
+  The existing live-view owner applies a starting pose once on a changed Settings preset selection or runtime cycle.
+  Missing optional metadata means canonical mode defaults on that selection. A raw activation with no live pose
+  also seeds it; complete Settings hydration, restart, mode reentry and ordinary saves preserve the current pose.
+  Settings hydrates the target pose before admitting its Camera Position; persistence seeds missing pose controls
+  before normalization and preserves explicit camera edits made before the coalesced save. Runtime same-mode
+  selection rebases held orbit/flight, retires drag/inertia and arms or clears Auto Rotate in the hidden activation
+  transaction, before the first target capture. Visible completion only persists; it never restarts that motion.
+  Custom artwork retains the live view and never caches a separate camera. Save Preset As offers **Include current
+  camera view when saving**, checked initially for framed modes only, and exports the settled Settings pose outside
+  the artwork snapshot. Ordinary orbit gestures never rewrite a preset. Explicit override and repair/reindex tooling
+  preserve valid starting metadata. Existing preset files need no automatic rewrite, and old camera leaves embedded
+  in artwork remain inert. There is no preset-camera cache, timer, renderer lookup or additional layout authority.
+
 ## 16A. Extruded Spectrum
 
 The native core draws it (`rendering/native/extruded_spectrum_program.py`). The scene terms are in
@@ -944,10 +1024,10 @@ The native core draws it (`rendering/native/extruded_spectrum_program.py`). The 
   screen pixels (`fwidth` of the face coordinates): each line keeps its head-on width converted to screen
   pixels along that axis, but never narrower than 1.2 smoothed pixels, so faces seen at an angle keep a ramped line
   instead of one foreshortened below a pixel; head-on (Glass Floor) the lines
-  are unchanged. Off, lines are sized as if seen head-on. Smooth Edges also doubles the tier's multisampling
-  (High 8x instead of 4x).
-- **3D Detail** (3D Quality tab, its own row under 3D Visualizers; `extruded_quality`): High 4x multisampling,
-  Balanced 2x, Performance single-sampled; Mirror Faces on those, off at KAK (the tier's `reflections`).
+  are unchanged. Off, lines are sized as if seen head-on and the scene target is single-sampled.
+- **3D Detail** (3D Quality tab, its own row under 3D Visualizers; `extruded_quality`): with Smooth Edges on, High and
+  Balanced 2x multisampling (the Visualizers' most; operator, 8 Dec 2026), Performance single-sampled; Mirror Faces on
+  those, off at KAK (the tier's `reflections`).
 - **Translucent order** (body, ghost columns, floor reflection): exact for any view without OIT. The bar records reach
   the shader in a painter's order (`extruded_draw_order`: farthest from the orbit's eye along the row first, the eye
   from `scene3d_orbit_eye`; the boxes occupy disjoint x slabs, so that order is exact and two bars on opposite sides of
@@ -1024,99 +1104,6 @@ The native core draws it (`rendering/native/extruded_spectrum_program.py`). The 
   above every widget and below only the OSD, Edit chrome and the context menu (`DisplayScene.qml`).
 - **CUSTOM quarter-turn** turns the rendered field independently of camera orbit, through the shared Scene3D
   orientation.
-- **Live view pose:** every orbiting mode (the table below) declares turn/tilt through `view_orbit_settings`. W/A/S/D
-  holds one immutable `ViewOrbitMotion`; the logical capture evaluates it at its own timestamp, independent of OS key
-  repeat. Held-left and Alt+left drags use the same orbit owner. The GUI owner settles the reached view once through
-  canonical Settings when the gesture finishes or the owner retires; ordinary frames write nothing. These are
-  mode-specific live view settings, excluded from curated artwork and Custom art snapshots. Ordinary art hydration
-  cannot reset the view or switch an orbit edit to Custom. The active CUSTOM `layout_profile` remains stage geometry,
-  with no camera authority; framed modes share `planar` rather than owning mode-specific layout positions.
-- **Framed camera policy is declared, never keyed on a mode id (FC, 2026-10-18):** descriptor fields
-  `view_orbit_turn_wraps` (False clamps turn: Neon Lake's landscape), `view_orbit_inertia` (a released drag coasts:
-  Sphere), `scene_pan_envelope` (anchor x/y, upper reference y, left/right margins bounding pan at each zoom: Neon Lake;
-  identical to its former bounds over a dense scale/pan grid) and `view_auto_rotate_settings` (Auto Rotate After
-  seconds, Speed degrees/s); the `O` key starts or stops it for the run and leaves the setting as it is. Orbit is
-  rotation of the view (turn/tilt); pan and zoom are the separate scene transform. **Auto Rotate** swivels turn only,
-  round a full circle (a mode may keep it to a width, `view_auto_rotate_width_setting`: Waveform's Orbit Width; a turn
-  that does not wrap sweeps its range), after that long without camera input; a completed startup or mode/preset swap
-  (the orbit-admission edge) starts it at once, so a preset's starting view is where it begins. The GUI thread publishes
-  one immutable `AutoRotate` record (armed at that edge and when orbiting stops, dropped by any camera input, which
-  first settles the swivelled turn so the view never snaps); the logical capture evaluates it at its frame time. No
-  timer, polling or per-frame write; the swivel is never persisted. Tests: `test_visualizer_view_orbit.py` (swivel,
-  wait, input takeover, off/clamped/undeclared).
-- **One camera control contract across every orbiting mode (checklist AC-11, operator 7 Nov: "don't ruin the
-  bordered 3D cameras so adjust the freeform Sphere").** Every mode that declares `view_orbit_settings` declares a
-  Reset Camera path (`visualizer_camera_reset_path`): `framed` (the shared physical camera of
-  `core/settings/framed_camera.py`: preset home, lens and position) or, for a freeform mode, `home` through the
-  descriptor's `view_camera_reset` (turn/tilt to the preset's home, which is the canonical view because freeform
-  presets author no starting view; no physical camera, flight or lens), or `none: <reason>`. R and the in-card Reset
-  Camera glyph share one route (`VisualizerView.reset`, `engine/visualizer_view.py`); the glyph consumes its own
-  double-click (`Docs/Guardrails/Visualizer_Presentation.md` §14A). The freeform modes keep their look, framing and
-  free orbit: the renderer is untouched and a reset is pixel-identical to the never-orbited home view. Inertia and
-  wrap are declared per mode; `tests/test_visualizer_camera_contract.py` holds the registry to this table:
-
-  | Mode | Reset Camera | Inertia | Turn wraps | Why |
-  | --- | --- | --- | --- | --- |
-  | `sphere` | home | yes | yes | A freeform ball: a drag spins it and it coasts; it has no back to hide. |
-  | `extruded_spectrum` | home | no | yes | Freeform bars: its orbit policy is kept as it was (a drag places the view). |
-  | `shockwave_grid` | framed | no | no | A landscape: no underside to swing round to. |
-  | `extruded_bubble` | framed | no | yes | A volume seen from any side; Auto Rotate swivels it round. |
-  | `waveform_ribbon` | framed | yes | yes | A ribbon over a floor, all the way round it; the eye never goes below the floor. |
-  | `concrete_rain` | framed | no | no | A crossing with a back nobody built: the view turns only as far as it holds. |
-
-  **The camera home has one owner, `framed_camera.home_view(mode, preset_index)` (operator, 22 Nov).** It is the record
-  a preset save writes: the pose from the preset's `starting_view` and, for a framed camera, the lens (`camera_fov`) and
-  eye offset (`camera_position`) from the same preset's settings, canonical where absent. A preset without a starting
-  view (saved with "Include current camera view" off) keeps its lens but has the canonical pose and offset, because the
-  offset is relative to the pose. Custom's home is the camera last saved for it in Settings or the Studio (17 Dec,
-  R-302: `custom_slot_home`, kept as `starting_view` in Custom's cache entry), with Custom's own lens, which Reset never
-  overwrites; canonical until one is saved. Making Custom from a preset takes the view on the card. Reset Camera and
-  preset selection (`apply_preset_starting_view`) both read the home; a gesture saves its pose and offset into the live
-  view only, never into a preset or Custom's home, so only a save (Studio Save To Preset / Save Camera, Save Preset As)
-  moves it. `tests/test_framed_camera_home_round_trip.py` saves a camera into a preset and resets, per orbiting mode.
-
-- **Reusable framed 3D camera contract:** Neon Lake, Extruded Bubble, Waveform Ribbon and Concrete Rain consume the
-  shared bounded internal-camera capability through the existing descriptor/view-orbit/scene-transform owners; future
-  bordered 3D modes reuse it rather than copying renderer bounds/pan logic or adding another camera store. A framed mode
-  supplies its declared pivot, fit, safe turn/tilt limits, bounded internal pan/zoom and valid near-plane/content
-  coverage. Persisted live view state is presentation-only and mode-specific, while the outer framed CUSTOM geometry
-  remains the shared `planar` profile. Explicit capability gating preserves unframed Sphere and Extruded Spectrum's
-  free-orbit policy. `Docs/Reference/Scene3D_Resources.md` owns shared depth/transparency/shadow primitives;
-  `Current_Plan.md` owns only currently admitted implementation work.
-- **Framed scene exception:** the framed modes additionally declare `scene_transform_settings` for scene scale and pan
-  X/Y. The complete five-key view pose persists independently of art and layout Save/Cancel. WASD flies and Alt+left
-  orbits inside the card; Alt+right pans inside it; Alt+wheel scales about the interior centre, using either Qt wheel
-  axis. They never move/resize the card or alter its viewport, in ordinary interaction or Edit. See [Neon
-  Lake](Neon_Lake_Basin.md) for admission, persistence and clipping.
-- **Gated modes:** `_GATED_MODES` in `visualizer_mode_registry.py` holds registered modes that are not offered
-  (currently none; Sine (`sine_wave`) and Blob are retired, not gated: `core/settings/visualizer_retired_modes.py`
-  strips their settings on load, `Docs/Architecture/Persisted_Input_Compatibility.md`). A gated mode owns defaults, a
-  spec, presets, a runtime and a renderer, but is never selectable, cycled, offered in Guided Setup or listed in the 3D
-  Quality tab, and gets no runtime work. The gate opens in code, never through an environment flag; tests open it for
-  themselves with `monkeypatch` when they exercise the body.
-- **Framed preset starting views:** optional top-level `starting_view` JSON metadata contains exactly the mode's
-  descriptor-declared pose keys. `core/settings/visualizer_view_orbit.py` validates complete finite numeric values
-  against the same typed controls; malformed, foreign, missing or out-of-range leaves reject the record loudly.
-  The existing live-view owner applies a starting pose once on a changed Settings preset selection or runtime cycle.
-  Missing optional metadata means canonical mode defaults on that selection. A raw activation with no live pose
-  also seeds it; complete Settings hydration, restart, mode reentry and ordinary saves preserve the current pose.
-  Settings hydrates the target pose before admitting its Camera Position; persistence seeds missing pose controls
-  before normalization and preserves explicit camera edits made before the coalesced save. Runtime same-mode
-  selection rebases held orbit/flight, retires drag/inertia and arms or clears Auto Rotate in the hidden activation
-  transaction, before the first target capture. Visible completion only persists; it never restarts that motion.
-  Custom artwork retains the live view and never caches a separate camera. Save Preset As offers **Include current
-  camera view when saving**, checked initially for framed modes only, and exports the settled Settings pose outside
-  the artwork snapshot. Ordinary orbit gestures never rewrite a preset. Explicit override and repair/reindex tooling
-  preserve valid starting metadata. Existing preset files need no automatic rewrite, and old camera leaves embedded
-  in artwork remain inert. There is no preset-camera cache, timer, renderer lookup or additional layout authority.
-- **Whole-stage gestures:** for unframed 3D modes, Alt+right and Alt+wheel retain the existing direct CUSTOM
-  move/resize transaction outside Edit. Press-time move origins rebase to the current rectangle after scaling; wheel
-  scaling preserves the stage centre subject to display-edge clamping. One completed gesture commits through the
-  existing Save boundary. During Edit, those whole-stage operations use the active `CustomLayoutSession`, without
-  opening a second direct session. Orbit still settles through its separate view-settings owner. Native product-input
-  blocking remains binding; descriptor admission routes only the selected mode's supported gestures. Without Alt,
-  outside the admitted Visualizer, or outside interaction/Ctrl/Edit admission, pointer behavior is unchanged.
-
 - **Regression reference (accepted, not an open gate):** each preset with live music on both displays (Visualizer
   freshness alongside 3D transitions); edge lines at strong tilt/turn with Smooth Edges on and off; Mirror Faces'
   horizon and softboxes while orbiting; W/A/S/D feel (step size, held-key pace), the view surviving a restart
