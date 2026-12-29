@@ -180,6 +180,77 @@ def test_a_failed_sign_in_says_whether_a_saved_connection_remains(world, saved):
     assert page.status.text().startswith("Timed out.") and ("saved connection" in page.status.text()) is saved
 
 
+def test_a_page_that_is_filled_again_shows_what_guided_setup_did(world):
+    account = steam.SteamAccount(world.owner, world.root)
+    page = _Page(account)
+    account.look_again()                                                # as the page is first filled
+    _store(world.root)
+    account.look_again()
+    assert page.shown() == (True, True)
+    get_steam_credentials_file(world.root).unlink()
+    account.look_again()
+    assert page.shown() == (False, False)
+
+
+def test_a_page_that_is_filled_again_keeps_what_was_just_said(world):
+    account = steam.SteamAccount(world.owner, world.root)
+    page = _Page(account)
+    account.look_again()
+    account.connect_id()
+    waiting = page.status.text()
+    account.look_again()
+    assert page.status.text() == waiting
+    _end(world.tasks.pop())
+    linked = page.status.text()
+    account.look_again()
+    assert page.status.text() == linked and page.shown() == (True, False)
+    account.save_key(KEY)
+    testing = page.status.text()
+    account.look_again()
+    account.check()
+    assert page.status.text() == testing
+
+
+def test_a_new_sign_in_leaves_the_saved_connection_shown_as_it_is(world):
+    _store(world.root)
+    account = steam.SteamAccount(world.owner, world.root)
+    page = _Page(account)
+    ready = page.access.text()
+    account.connect_id()
+    _end(world.tasks.pop())
+    assert page.shown() == (True, True) and page.access.text() == ready
+
+
+@pytest.mark.parametrize("then", ["disconnect", "save_key"])
+def test_a_sign_in_answered_after_something_else_was_done_changes_nothing(world, then):
+    account = steam.SteamAccount(world.owner, world.root)
+    page = _Page(account)
+    account.connect_id()
+    _end(world.tasks.pop())
+    account.connect_id()                                                # another one, answered too late
+    late = world.tasks.pop()
+    if then == "disconnect":
+        world.answer = "yes"
+        account.disconnect()
+    else:
+        assert account.save_key(KEY)
+    _end(world.tasks.pop())
+    said, shown = page.status.text(), page.shown()
+    _end(late)
+    assert (page.status.text(), page.shown()) == (said, shown) == (said, (then == "save_key",) * 2)
+
+
+def test_a_check_says_what_is_missing(world):
+    account = steam.SteamAccount(world.owner, world.root)
+    page = _Page(account)
+    account.check()
+    assert not page.feedback.isHidden() and page.shown() == (False, False)
+    account.connect_id()
+    _end(world.tasks.pop())
+    account.check()
+    assert page.shown() == (True, False) and not page.feedback.isHidden()
+
+
 def test_what_is_under_way_ends_with_its_owner(world):
     """The sign-in stops waiting, and a key still being tested then is not stored."""
     account = steam.SteamAccount(world.owner, world.root)

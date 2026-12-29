@@ -123,7 +123,14 @@ class SteamAccount(Shown):
 
     def check(self) -> None:
         """Say what is stored; the click is answered beside the button."""
-        self._say(self._saved_status(explicit=True))
+        if not self.busy:
+            self._say(self._saved_status(explicit=True))
+
+    def look_again(self) -> None:
+        """The page was filled anew: Guided Setup may have connected or removed the account since."""
+        saved = self._saved_status()
+        if (saved.identity_ready, saved.key_ready) != (self.said.identity_ready, self.said.key_ready):
+            self._say(saved)
 
     # ---- the ID ----------------------------------------------------------------------------------------------------
 
@@ -168,7 +175,7 @@ class SteamAccount(Shown):
                     return
                 saved, self._linked = self._saved_status(), result.steam_id64
                 words = result.message + (" Until then your saved connection stays in use." if saved.key_ready else "")
-                self._say(SteamConnectionStatus(words, "pending", True, False))
+                self._say(SteamConnectionStatus(words, "pending", True, saved.key_ready))
 
             self._submit(session.wait_for_result, "steam_openid_link", finished)
         except Exception as exc:
@@ -422,7 +429,7 @@ def add_account(page: "SpecPage", rows: QVBoxLayout, _control: None) -> Callable
     line.addStretch()
     rows.addLayout(line)
     show_connection(account, Connection(connect_id, identity, connect_key, key, disconnect, feedback))
-    return lambda: None                     # the account tells the page itself
+    return account.look_again
 
 
 def add_status(page: "SpecPage", rows: QVBoxLayout, _control: None) -> Callable[[], None]:
@@ -431,7 +438,7 @@ def add_status(page: "SpecPage", rows: QVBoxLayout, _control: None) -> Callable[
         mark_label_annotation(label)
         rows.addWidget(label)
     show_status_lines(account_of(page._tab), access, status)
-    return lambda: None
+    return lambda: None                     # ``add_account``'s asks for both
 
 
 __all__ = ["Connection", "DISCONNECT_MESSAGE", "KeyDialog", "SAVE_TEST_TIP", "Shown", "SteamAccount", "account_of", "add_account",

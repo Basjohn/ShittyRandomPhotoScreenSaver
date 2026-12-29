@@ -62,6 +62,7 @@ class SteamGames(Shown):
         super().__init__()
         self._profile = account.profile
         self._reads = 0
+        self._answered = 0                                      # the last read that has ended: one is under way or not
         #: The titles last played, newest first, and every owned game with its title.
         self.recent: tuple[str, ...] = ()
         self.owned: tuple[tuple[int, str], ...] = ()
@@ -74,11 +75,17 @@ class SteamGames(Shown):
             self.said = ""                                      # it was said of the account before this one
         self.read()
 
+    def look_again(self) -> None:
+        """The page was filled anew: the account may be another one since."""
+        if self._answered == self._reads:
+            self.read()
+
     def read(self) -> None:
         self._reads = turn = self._reads + 1
 
         def finished(names: Any) -> None:
             if turn == self._reads:                             # else a later one says it
+                self._answered = turn
                 self.recent, self.owned = names or ((), ())
                 self.tell()
         if not _submit(lambda: _cached_names(self._profile), "steam_game_names", finished):
@@ -245,7 +252,7 @@ def add_library_refresh(page: "SpecPage", rows: QVBoxLayout, _control: None) -> 
         if games.said:
             show_status(status, games.look)
     games.show_on(status, show)
-    return lambda: None
+    return games.look_again
 
 
 __all__ = ["SteamGames", "add_library_refresh", "add_never_shown", "add_pinned_game", "add_recent_games", "games_of"]

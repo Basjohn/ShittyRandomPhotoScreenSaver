@@ -232,6 +232,8 @@ def test_a_refresh_outlives_the_page_and_leaves_nothing_of_an_account_that_went_
     assert cache.wiped == 0
     tab._build_lazy_subtab_content(tab._widget_section_index("steam"))
     assert tab.abandonment_issues_pinned_appid.findText("Gamma") > 0
+    end()                                                   # a page that is filled asks for the names again, once
+    assert waiting == []
 
     games.refresh(asked["selection"], 5)
     cache.saved = None
@@ -258,7 +260,7 @@ def test_the_key_is_pasted_in_plain_sight_after_steams_page_was_opened(tab, monk
     assert seen["frameless"] and seen["body"] is not None and seen["keyboard"] is not None      # a popup like every other
 
 
-def test_opening_the_page_reads_what_is_stored_once_and_decrypts_nothing(qt_app, settings_manager, monkeypatch, cache):
+def test_opening_the_page_reads_what_is_stored_and_decrypts_nothing(qt_app, settings_manager, monkeypatch, cache):
     import ui.tabs.steam_account as steam
 
     asked = []
@@ -269,7 +271,7 @@ def test_opening_the_page_reads_what_is_stored_once_and_decrypts_nothing(qt_app,
     tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
     try:
         tab.load_from_settings()
-        assert asked == [settings_manager.get_storage_root()] and tab._steam_account.said.key_ready
+        assert set(asked) == {settings_manager.get_storage_root()} and tab._steam_account.said.key_ready
     finally:
         tab.deleteLater()
 
@@ -300,3 +302,22 @@ def test_what_names_no_game_goes_when_the_pinned_games_box_is_left(tab, settings
     assert box.currentText() != chosen
     box.lineEdit().editingFinished.emit()
     assert box.currentText() == chosen == box.itemText(box.currentIndex())
+
+
+def test_an_account_that_guided_setup_connected_stands_there_as_the_page_is_filled_again(tab, monkeypatch):
+    import ui.tabs.steam_account as steam
+
+    before = tab._steam_account.said.key_ready
+    stored = credentials.SteamCredentialStorageStatus(True, not before, "Saved.")
+    monkeypatch.setattr(steam, "get_storage_status", lambda **_said: stored)
+    tab.load_from_settings()
+    assert tab._steam_account.said.key_ready is not before
+
+
+def test_the_games_of_an_account_that_guided_setup_removed_go_as_the_page_is_filled_again(tab, cache):
+    box = tab.abandonment_issues_pinned_appid
+    tab.load_from_settings()
+    assert box.count() > 1
+    cache.saved = None
+    tab.load_from_settings()
+    assert box.count() == 1 and tab._steam_games.recent == ()

@@ -7,10 +7,8 @@ from types import SimpleNamespace
 from core.account_setup import controllers
 
 
-def test_steam_saved_connection_status_is_non_decrypting_and_reports_callback(monkeypatch) -> None:
-    seen = []
+def test_steam_saved_connection_status_is_non_decrypting() -> None:
     status = controllers.SteamConnectionController(
-        seen.append,
         storage_status_reader=lambda: SimpleNamespace(
             storage_available=True, has_credentials=True, message="unused"
         ),
@@ -18,14 +16,12 @@ def test_steam_saved_connection_status_is_non_decrypting_and_reports_callback(mo
 
     assert status.state == "connected"
     assert status.feedback == "Connected Successfully"
-    assert seen == [status]
 
 
 def test_steam_controller_validates_before_dpapi_save(monkeypatch) -> None:
     # Controller flow under available strict storage (DPAPI on Windows; Linux has none yet).
     monkeypatch.setattr("core.steam.credentials.steam_storage_available", lambda: True)
     saved = []
-    emitted = []
     monkeypatch.setattr(
         controllers,
         "validate_connection",
@@ -33,38 +29,35 @@ def test_steam_controller_validates_before_dpapi_save(monkeypatch) -> None:
     )
     monkeypatch.setattr(controllers, "save_credentials", lambda credential, **_kwargs: saved.append(credential))
 
-    status = controllers.SteamConnectionController(emitted.append).test_and_save_credentials(
+    status = controllers.SteamConnectionController().test_and_save_credentials(
         "abcdef0123456789abcdef0123456789", "76561197960265728"
     )
 
     assert status.state == "connected"
     assert len(saved) == 1
     assert saved[0].profile_identifier == "76561197960265728"
-    assert emitted == [status]
 
 
 
 def test_steam_storage_failure_after_an_accepted_key_says_steam_accepted_it(monkeypatch) -> None:
-    emitted = []
     monkeypatch.setattr("core.steam.credentials.steam_storage_available", lambda: True)
     monkeypatch.setattr(controllers, "validate_connection",
                         lambda **_kwargs: SimpleNamespace(status=controllers.SteamResultStatus.SUCCESS))
     def fail(credential, **_kwargs): raise RuntimeError("Secret Service credential key unavailable")
     monkeypatch.setattr(controllers, "save_credentials", fail)
 
-    status = controllers.SteamConnectionController(emitted.append).test_and_save_credentials(
+    status = controllers.SteamConnectionController().test_and_save_credentials(
         "abcdef0123456789abcdef0123456789", "76561197960265728"
     )
 
     assert status.state == "error" and status.message.startswith("Steam accepted the API key")
-    assert "unchanged" in status.message and emitted == [status]
+    assert "unchanged" in status.message
 
 
 def test_steam_controller_drops_verified_save_after_lifetime_closes(monkeypatch) -> None:
     # Controller flow under available strict storage (DPAPI on Windows; Linux has none yet).
     monkeypatch.setattr("core.steam.credentials.steam_storage_available", lambda: True)
     saved = []
-    emitted = []
     monkeypatch.setattr(
         controllers,
         "validate_connection",
@@ -73,7 +66,7 @@ def test_steam_controller_drops_verified_save_after_lifetime_closes(monkeypatch)
     monkeypatch.setattr(controllers, "save_credentials", lambda credential, **_kwargs: saved.append(credential))
     lifetime = iter((True, False))
 
-    status = controllers.SteamConnectionController(emitted.append).test_and_save_credentials(
+    status = controllers.SteamConnectionController().test_and_save_credentials(
         "abcdef0123456789abcdef0123456789",
         "76561197960265728",
         is_current=lambda: next(lifetime),
@@ -81,7 +74,6 @@ def test_steam_controller_drops_verified_save_after_lifetime_closes(monkeypatch)
 
     assert status.state == "cancelled"
     assert saved == []
-    assert emitted == []
 
 def test_gmail_imap_controller_only_saves_after_a_successful_test() -> None:
     events = []

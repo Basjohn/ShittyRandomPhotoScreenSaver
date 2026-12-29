@@ -931,8 +931,11 @@ def test_widget_setup_shows_saved_steam_connection_through_the_settings_flow(qap
         assert said.count("connected") == 2 and any("access is ready" in words for words in said)
         assert not page.findChildren(QLineEdit)  # keys are pasted in Steam's own popup, never here
         assert settings.writes == []
+        ended = []
+        monkeypatch.setattr(page._steam_account, "end", lambda: ended.append(True))
     finally:
         page.retire(); page.deleteLater()
+    assert ended == [True]                      # what the user began here waits for nobody
 
 
 def test_widget_setup_gmail_bucket_offers_the_notification_sound(qapp, settings, monkeypatch):
