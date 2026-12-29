@@ -23,7 +23,7 @@ from PySide6.QtWidgets import QAbstractButton, QGroupBox, QWidget
 from shiboken6 import isValid
 
 from core.settings.capability_activation import is_transition_activated, is_widget_family_activated
-from core.settings.controls import Toggle, control_condition, name_of
+from core.settings.controls import Choice, Toggle, control_condition, name_of
 from core.settings.visualizer_mode_registry import (
     is_mode_active, iter_all_visualizer_mode_descriptors, mode_unmet_reason, resolve_effective_enabled_modes,
 )
@@ -100,7 +100,7 @@ class Gate:
 @dataclass(frozen=True)
 class Entry:
     """One setting. ``gates`` stand in the order of the page, the outermost first. ``edited_in``: where the control itself
-    is, when what the target names only leads there."""
+    is, when what the target names only leads there. ``answers``: what can be chosen there, searched as the tooltip is."""
 
     label: str
     place: tuple[str, ...]
@@ -108,9 +108,11 @@ class Entry:
     tooltip: str = ""
     gates: tuple[Gate, ...] = ()
     edited_in: str = ""
+    answers: tuple[str, ...] = ()
 
     def searched(self) -> tuple[str, str, str]:
-        return _searchable(self.label), _searchable(" ".join(self.place)), _searchable(self.tooltip)
+        return _searchable(self.label), _searchable(" ".join(self.place)), _searchable(
+            " ".join((self.tooltip, *self.answers)))
 
 
 @dataclass(frozen=True)
@@ -158,13 +160,14 @@ class _WidgetPage:
         self._section(spec, ("Widgets", label), gates, page=True)
 
     def _add(self, spec: WidgetSettings, key: str, label: str, tip: str, place: tuple[str, ...],
-             gates: tuple[Gate, ...]) -> None:
+             gates: tuple[Gate, ...], answers: tuple[str, ...] = ()) -> None:
         name = f"{spec.widget_id}.{key}"
         if key in spec.sizes:                       # Edit has the size while it has the place
             gates = (*gates, Gate((((f"{spec.widget_id}.position",), (CUSTOM_POSITION_OPTION_LABEL,)),), greys=True,
                                   unless=True))
         self.entries.append((name, Entry(label.strip().rstrip(":"), place,
-                                         Target("widgets", self._view, spec.control_attr(key)), tip, gates)))
+                                         Target("widgets", self._view, spec.control_attr(key)), tip, gates,
+                                         answers=answers)))
 
     def _control(self, spec: WidgetSettings, control: object, place: tuple[str, ...], gates: tuple[Gate, ...],
                  label: str = "") -> None:
@@ -176,7 +179,8 @@ class _WidgetPage:
                 self.entries.append((f"{spec.widget_id}.{control.key}.{one}", Entry(one, place, target, control.tooltip, gates)))
             return
         words = label or name_of(control)
-        self._add(spec, control.key, words, getattr(control, "tooltip", ""), place, gates)
+        answers = (control.labels or control.choices) if isinstance(control, Choice) else ()
+        self._add(spec, control.key, words, getattr(control, "tooltip", ""), place, gates, answers)
 
     def _section(self, spec: WidgetSettings, place: tuple[str, ...], gates: tuple[Gate, ...], page: bool = False) -> None:
         if spec.switch and spec.line is None:
@@ -264,16 +268,14 @@ def _transitions() -> Iterator[tuple[str, Entry]]:
         for label, attr in shared:
             yield f"{spec.section}/{attr}", Entry(label, (tab, spec.name), Target("transitions", {"pill": spec.name}, attr),
                                                   gates=(offered,))
-        for control in (*spec.controls, *spec.custom_controls, *spec.advanced):
-            # A page made by hand names its controls itself: what is declared of it stands in until the page does.
-            attr = "" if control in spec.custom_controls else widget_attr(spec.section, control)
+        for control in (*spec.controls, *spec.advanced):        # the others stand on a page made by hand, and are read there
             place = (tab, spec.name, *(("Advanced",) if control in spec.advanced else ()))
             gates = (offered,)
             if term := getattr(control, "enabled_when", None):
                 gates = (offered, Gate((((f"{spec.section}/{term[0]}",), (term[1],)),), greys=True))
             yield f"{spec.section}/{control.field}", Entry(
                 control.label.rstrip(":"), place,
-                Target("transitions", {"pill": spec.name}, attr), control.tooltip, gates)
+                Target("transitions", {"pill": spec.name}, widget_attr(spec.section, control)), control.tooltip, gates)
 
 
 # -------------------------------------------------------------------------------------------- the Visualizers, declared
@@ -435,10 +437,7 @@ class SettingsIndex:
 
     def _all(self) -> list[tuple[Entry, tuple[str, str, str]]]:
         if self._read_since:
-            read = {str(entry.target.view.get("pill")) for entry in self._read.get("transitions", ((), []))[1]}
-            standing_in = lambda entry: not entry.target.attr and entry.target.view.get("pill") in read
-            self._searched = [*(pair for pair in self._words if not standing_in(pair[0])),
-                              *((entry, entry.searched()) for _pages, entries in self._read.values() for entry in entries)]
+            self._searched = [*self._words, *((entry, entry.searched()) for _pages, entries in self._read.values() for entry in entries)]
             self._read_since = False
         return self._searched
 
@@ -483,7 +482,7 @@ class SettingsIndex:
             else:
                 begins = not label.startswith(wanted[0])
                 whole = not all(f"{word} " in label for word in wanted)
-                hits.append(((found, whole, begins, number), entry))
+                hits.append(((found, whole, begins, len(label), number), entry))
         hits.sort(key=lambda hit: hit[0])
         found, seen = [], 0
         for _rank, entry in hits:
@@ -536,7 +535,9 @@ class SettingsIndex:
             return Governor(f"Shown while {label} is on under Widgets, Setup",
                             Target("widgets", {"subtab_id": "setup"}, "_family_activation_checkboxes", one))
         if kind == "transition":
-            return Governor(f"Shown while {one} is available", Target("transitions", {}, "_activation_checkboxes", one))
+            from ui.tabs.transitions_tab import SETUP_NAV_KEY
+            return Governor(f"Shown while {one} is on under Transitions, Setup",
+                            Target("transitions", {"pill": SETUP_NAV_KEY}, "_activation_checkboxes", one))
         if kind == "mode":
             label = next(mode.display_name for mode in iter_all_visualizer_mode_descriptors() if mode.mode_id == one)
             return Governor(f"Shown while {label} is on under Visualizers, Setup",
@@ -568,7 +569,7 @@ class SettingsIndex:
 def _called(control: QWidget) -> str:
     """The words a control has: its own, or those of its line."""
     words = (control.text() if isinstance(control, QAbstractButton) else "") or control.accessibleName()
-    return re.sub("&(.)", r"\1", words).strip().rstrip(".:… ")
+    return " ".join(re.sub("&(.)", r"\1", words).split()).rstrip(".:… ")
 
 
 def _stopped(control: QWidget, tab: QWidget) -> list[QWidget]:

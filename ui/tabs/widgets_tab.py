@@ -1104,6 +1104,14 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         elapsed_ms = (time.perf_counter() - start_time) * 1000.0
         logger.info("[PERF][SETTINGS][WidgetsTab] %s in %.1f ms", label, elapsed_ms)
     
+    def unbuilt_pages(self) -> list[int]:
+        """The pages the search box still has to have built (``build_page``), to read what no spec declares."""
+        return [index for index in range(len(self._widget_section_descriptors))
+                if index not in self._subtab_content_built and self._admit_section_index(index) == index]
+
+    def build_page(self, index: int) -> None:
+        self._build_lazy_subtab_content(index)
+
     def settings_pages(self) -> dict[QWidget, tuple[str, Dict[str, Any]]]:
         """The pages that are built: each one's name and view state (``ui/settings_search_index.py``)."""
         return {self._subtab_containers[index]: (section.button_label, {"subtab_id": section.section_id})

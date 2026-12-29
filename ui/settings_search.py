@@ -3,8 +3,8 @@
 
 It never changes a setting, and it passes the gates every other way through Settings passes: an unapplied Arrange draft and
 the leaving of a widget's page can both keep the user where they are. Nothing runs before the first letter. After that the
-pages nobody has opened yet are built and read, one at a time, whenever the typing rests; the last of them ends it. What
-was typed is written nowhere.
+pages nobody has opened yet are built and read, one at a time, whenever the keys rest; the last of them ends it, and so does
+leaving the box. What was typed is written nowhere.
 """
 from __future__ import annotations
 
@@ -222,7 +222,9 @@ class SettingsSearch(FilterField):
         super().__init__()
         self._dialog = dialog
         self._index: SettingsIndex | None = None
-        self._letters = 0                       # what waits for the typing to rest waits for the last letter's rest
+        self._letters = 0                       # what waits for the keys to rest waits for the last key's rest
+        self._tried: set[tuple[str, object]] = set()    # the pages that were asked for: none is asked for twice
+        self._entering = False
         self._mark: _Mark | None = None
         self.setPlaceholderText(PLACEHOLDER)
         self.setAccessibleName(PLACEHOLDER)
@@ -256,28 +258,45 @@ class SettingsSearch(FilterField):
         """The arrows and Enter are the list's; Escape empties the box, and only an empty one lets it close Settings."""
         key = event.key()
         if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            if self._list.isVisible():
-                self._choose(self._list.currentIndex().row())
-            else:
-                self._typed(self.text())
+            self._entering = self._entering or not event.isAutoRepeat()
         elif key == Qt.Key.Key_Escape and self.text():
             self.clear()
         elif key in (Qt.Key.Key_Down, Qt.Key.Key_Up, Qt.Key.Key_PageDown, Qt.Key.Key_PageUp) and self._list.isVisible():
             step = {Qt.Key.Key_Down: 1, Qt.Key.Key_Up: -1, Qt.Key.Key_PageDown: _LINES}.get(key, -_LINES)
             self._stand_on(self._list.currentIndex().row() + step)
+            self._letters += 1
+            self._read_on()
         else:
             super().keyPressEvent(event)
             return
         event.accept()
 
+    def keyReleaseEvent(self, event) -> None:  # noqa: N802
+        """Enter chooses as it is let go: held down, it would press the button it leads to."""
+        if event.key() not in (Qt.Key.Key_Return, Qt.Key.Key_Enter) or event.isAutoRepeat() or not self._entering:
+            super().keyReleaseEvent(event)
+            return
+        self._entering = False
+        event.accept()
+        if self._list.isVisible():
+            self._choose(self._list.currentIndex().row())
+        else:
+            self._typed(self.text())
+
     def focusInEvent(self, event) -> None:  # noqa: N802
         super().focusInEvent(event)
-        if self.text() and event.reason() != Qt.FocusReason.ActiveWindowFocusReason:
+        if not self.text():
+            return
+        if event.reason() != Qt.FocusReason.ActiveWindowFocusReason:
             self._typed(self.text())
+        elif self._index is not None:
+            self._read_on()
 
     def focusOutEvent(self, event) -> None:  # noqa: N802
         super().focusOutEvent(event)
         self._list.hide()
+        self._entering = False
+        self._letters += 1                      # nothing is built under the hands of who works elsewhere
 
     def eventFilter(self, watched, event) -> bool:  # noqa: N802
         if event.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.Resize):
@@ -292,6 +311,7 @@ class SettingsSearch(FilterField):
     def _typed(self, text: str) -> None:
         self._letters += 1
         if not text.strip():
+            self._tried.clear()
             self._list.hide()
             return
         if self._index is None:
@@ -329,31 +349,38 @@ class SettingsSearch(FilterField):
 
     # ------------------------------------------------------------------------------------------------ the pages still to read
 
-    def _to_read(self) -> str | None:
-        """The next tab to read: one that stands first, then one to be built, the costliest of them last."""
+    def _to_read(self) -> tuple[str, object] | None:
+        """The next tab to read, and the page of it to build first, if one: what stands comes before what is to be built,
+        and the costliest tab last."""
         dialog = self._dialog
         offered = [key for index, key in enumerate(dialog._tab_keys) if dialog._admit_top_level_tab_index(index) == index]
         if unread := self._index.unread(offered):
-            return unread[0]
-        return next(iter(sorted((key for key in offered if self._tab(key) is None), key=lambda key: key == "themes")), None)
+            return unread[0], None
+        steps = [(key, None) for key in offered if self._tab(key) is None]
+        steps += [(key, page) for key in offered if hasattr(self._tab(key), "unbuilt_pages")
+                  for page in self._tab(key).unbuilt_pages()]
+        return next(iter(sorted((step for step in steps if step not in self._tried), key=lambda step: step[0] == "themes")), None)
 
     def _read_on(self) -> None:
-        if (key := self._to_read()) is None:
+        if (step := self._to_read()) is None:
             return
-        letters = self._letters
+        letters, (key, page) = self._letters, step
+        stands = self._tab(key) is not None and page is None
 
         def read() -> None:
             if letters != self._letters or not isValid(self) or self._dialog._closing:
                 return                          # the typing went on: its last letter asks again
+            if not stands:
+                self._tried.add(step)
             self._dialog._ensure_tab_built(self._dialog._tab_index_for_key(key))
-            if key == "transitions":
-                self._tab(key).build_pages_by_hand()
+            if page is not None:
+                self._tab(key).build_page(page)
             self._index.read(key)
             if self._list.isVisible():
                 self._show_found()
             self._read_on()
 
-        self._dialog._schedule_runtime_single_shot(_READ_AFTER_MS if self._tab(key) is not None else _BUILD_AFTER_MS, read)
+        self._dialog._schedule_runtime_single_shot(_READ_AFTER_MS if stands else _BUILD_AFTER_MS, read)
 
     # ------------------------------------------------------------------------------------------------------------ the way there
 
@@ -373,11 +400,7 @@ class SettingsSearch(FilterField):
             return False
         tab = self._tab(target.tab)
         control = target.control(tab)
-        if control is None:                     # its page stands only now, and calls it by its own words
-            self._index.read(target.tab)
-            control = next((found for one in self._index.entries if (one.label, one.place) == (entry.label, entry.place)
-                            and (found := one.target.control(tab)) is not None), None)
-        elif governor is None and (late := self._index.governor(entry)) is not None:
+        if governor is None and (late := self._index.governor(entry)) is not None:
             control = late.target.control(tab) or control       # what only the page itself could say
         if control is not None:
             self._bring(control, tab)
@@ -419,6 +442,8 @@ class SettingsSearch(FilterField):
         page = scroll.widget() if scroll is not None else tab
         self._to_middle(control, scroll, page)
         if self._mark is not None and isValid(self._mark):
+            if self._mark._control is control:  # it stands there still
+                return
             self._mark.deleteLater()
         self._mark = mark = _Mark(page, control)
         if read_window_motion(self._dialog._settings).fade:

@@ -10,7 +10,7 @@ from core.settings.capability_activation import is_transition_activated
 from core.settings.default_contract import require_canonical_default
 from core.settings.settings_manager import SettingsManager
 from rendering.transition_registry import get_transition_setting_names
-from ui.tabs.transitions_tab import TransitionsTab, _SETUP_BLOCK_MOST, _SETUP_NAV_KEY
+from ui.tabs.transitions_tab import TransitionsTab, _SETUP_BLOCK_MOST, SETUP_NAV_KEY
 
 
 @pytest.fixture
@@ -82,8 +82,8 @@ def test_setup_is_default_landing(qapp, settings_manager, qtbot):
     # EXACT-VALUE INVARIANT: SETUP is the authored initial Settings navigation
     # route, not a mutable persisted product default. Change this only with the
     # Transitions navigation contract itself.
-    assert _SETUP_NAV_KEY in tab._nav_buttons
-    assert tab._nav_buttons[_SETUP_NAV_KEY].isChecked() is True
+    assert SETUP_NAV_KEY in tab._nav_buttons
+    assert tab._nav_buttons[SETUP_NAV_KEY].isChecked() is True
     assert tab._setup_page.isVisible() is True or not tab._setup_page.isHidden()
     for group in tab._transition_setting_groups:
         assert group.isHidden() is True
@@ -215,7 +215,7 @@ def test_deactivating_current_transition_returns_to_setup(qapp, settings_manager
     assert tab._setup_page.isHidden() is True
     tab._activation_checkboxes["Wipe"].setChecked(False)
     # Editing a hidden transition is not allowed: nav falls back to SETUP.
-    assert tab._nav_buttons[_SETUP_NAV_KEY].isChecked() is True
+    assert tab._nav_buttons[SETUP_NAV_KEY].isChecked() is True
     assert not tab._setup_page.isHidden()
 
 
@@ -245,7 +245,7 @@ def test_programmatic_nav_to_deactivated_transition_redirects_to_setup(qapp, set
     # A stale/programmatic navigation to a deactivated transition must be
     # admitted to SETUP before any state mutation / page build / save.
     tab._on_nav_selected("Burn")
-    assert tab._nav_buttons[_SETUP_NAV_KEY].isChecked() is True
+    assert tab._nav_buttons[SETUP_NAV_KEY].isChecked() is True
     assert not tab._setup_page.isHidden()
     assert not hasattr(tab, "burn_group")
     assert tab._current_transition != "Burn"
@@ -268,7 +268,7 @@ def test_deactivate_selected_retires_page_then_reactivate_rebuilds(qapp, setting
 
     # Deactivate the selected transition -> nav returns to SETUP, page retired.
     tab._activation_checkboxes["Burn"].setChecked(False)
-    assert tab._nav_buttons[_SETUP_NAV_KEY].isChecked() is True
+    assert tab._nav_buttons[SETUP_NAV_KEY].isChecked() is True
     assert not hasattr(tab, "burn_group")
     assert "Burn" not in tab._built_transition_pages
 

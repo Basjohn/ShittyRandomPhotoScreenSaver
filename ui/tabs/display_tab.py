@@ -186,6 +186,7 @@ class DisplayTab(SectionPills, QWidget):
         )
         from ui.widgets.image_interval_spin import make_image_interval_spin
         self.interval_spin = make_image_interval_spin()
+        self.interval_spin.setToolTip("How long each image stays before the next one comes: the interval, or delay, between two.")
         self.interval_spin.setValue(int(self._canonical_default("timing.interval")))
         self.interval_spin.valueChanged.connect(self._save_settings)
         interval_row.addWidget(self.interval_spin)

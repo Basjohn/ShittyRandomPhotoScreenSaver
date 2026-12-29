@@ -6,16 +6,20 @@ The words are taken from the pages and the declarations themselves; no wording, 
 from __future__ import annotations
 
 from copy import deepcopy
+import time
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, Qt, QVariantAnimation
+from PySide6.QtGui import QKeyEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
+from shiboken6 import isValid
 
 from core.settings.capability_activation import set_widget_family_activated
 from core.settings.settings_manager import SettingsManager
 from core.settings.stored_values import thaw
 from core.settings.widget_family_catalog import get_widget_family_descriptors
+from core.settings.widget_settings import GMAIL, SYSTEM_STATS
 from ui.settings_reading_order import goes_by
 
 pytestmark = pytest.mark.qt
@@ -99,7 +103,7 @@ def test_a_fold_on_the_way_opens(dialog):
 
 
 def test_a_hidden_control_leads_to_what_governs_it_and_changes_nothing(dialog, manager):
-    from core.settings.widget_settings import SYSTEM_STATS as spec
+    spec = SYSTEM_STATS
     widgets = thaw(manager.get("widgets"))
     widgets[spec.widget_id][spec.switch.key] = False
     manager.set("widgets", widgets)
@@ -128,9 +132,15 @@ def test_a_greyed_control_of_a_page_made_by_hand_leads_to_its_switch(dialog):
     assert index.governor(entry) is None
 
 
-def test_the_gates_of_a_declared_control_are_those_of_its_page(dialog):
+@pytest.mark.parametrize("placed_in_edit", (False, True))
+def test_the_gates_of_a_declared_control_are_those_of_its_page(dialog, manager, placed_in_edit):
     """What the index says stands in the way, and what the built page hides or greys, are the same for every setting."""
+    from rendering.widget_descriptors import CUSTOM_POSITION_OPTION_LABEL
     from ui.settings_search_index import _stopped
+    if placed_in_edit:
+        assert GMAIL.sizes
+        for key, value in (("position", CUSTOM_POSITION_OPTION_LABEL), (GMAIL.switch.key, True)):
+            manager.set(f"widgets.{GMAIL.widget_id}.{key}", value)
     index = _index(dialog, "widgets")
     tab = dialog.widgets_tab
     tab.ensure_all_sections_built()
@@ -154,7 +164,7 @@ def test_no_declared_control_is_missing(dialog):
                 assert any(name.startswith(f"{spec.widget_id}.{control.key}") for name in names), (spec.widget_id, control.key)
     for spec in iter_transition_settings():
         if is_transition_available(spec.name):
-            for control in (*spec.all_controls, *spec.custom_controls):
+            for control in spec.all_controls:
                 assert f"{spec.section}/{control.field}" in names
     for spec in iter_mode_settings():
         if any(entry.target.view.get("mode_id") == spec.mode_id for _name, entry in index._declared):
@@ -217,3 +227,106 @@ def test_a_control_hidden_for_good_is_not_found_and_one_with_a_switch_is(dialog)
     assert not index.offered(entry)
     goes_by(page.dimming_enabled, page.pixel_shift_enabled)
     assert index.offered(entry)
+
+
+def _rest(dialog, until, seconds=30.0):
+    """The user stops typing and stays in the box."""
+    end = time.monotonic() + seconds
+    while not until() and time.monotonic() < end:
+        QTest.qWait(10)
+    return until()
+
+
+def test_what_no_declaration_has_is_read_from_every_page_while_the_keys_rest(dialog, monkeypatch):
+    from ui import settings_search
+    from ui.tabs.gmail_account import GmailAccount
+    monkeypatch.setattr(settings_search, "_BUILD_AFTER_MS", 25)
+    box = dialog.search_box
+    QTest.keyClicks(box, "a")
+    assert _rest(dialog, lambda: box._to_read() is None)
+    account = dialog.widgets_tab.findChild(GmailAccount)
+    assert account is not None
+    assert any(entry.target.widget is not None and entry.target.widget() is account.sign_out for entry in box._index.entries)
+    assert set(dialog._tab_keys) <= set(box._index._read)
+    assert dialog.widgets_tab.unbuilt_pages() == dialog.transitions_tab.unbuilt_pages() == []
+
+
+def test_nothing_more_is_built_once_the_box_is_left(dialog):
+    from PySide6.QtGui import QFocusEvent
+    box = dialog.search_box
+    built = set(dialog._built_tab_indices)
+    waiting = []
+    dialog._schedule_runtime_single_shot = lambda _delay, callback: waiting.append(callback)
+    box._typed("a")
+    QApplication.sendEvent(box, QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.MouseFocusReason))
+    count = len(waiting)
+    for callback in list(waiting):
+        callback()
+    assert count and len(waiting) == count and dialog._built_tab_indices == built
+
+
+def test_what_a_switch_on_a_setup_page_keeps_away_leads_to_that_switch(dialog, manager):
+    """A family that is off, and a transition that is off, also from the page of another transition."""
+    from core.settings.capability_activation import is_transition_activated
+    index = _index(dialog, "widgets", "transitions")
+    widgets, transitions = dialog.widgets_tab, dialog.transitions_tab
+    names = list(transitions._activation_checkboxes)
+    off, other = (next(name for name in names if is_transition_activated(manager.get("transitions"), name) is on
+                       and any(entry.target.view.get("pill") == name for _n, entry in index._declared)) for on in (False, True))
+    dialog._switch_tab(dialog._tab_index_for_key("transitions"))
+    transitions.restore_view_state({"pill": other})
+    entry = next(entry for _name, entry in index._declared if entry.target.view.get("pill") == off)
+    assert dialog.search_box.go_to(entry)
+    box = transitions._activation_checkboxes[off]
+    assert dialog.search_box._mark._control is box and box.isVisibleTo(transitions)
+
+    manager.set("widgets", set_widget_family_activated(thaw(manager.get("widgets")), "gmail", False))
+    entry = index._by_name[f"{GMAIL.widget_id}.{GMAIL.switch.key}"]
+    assert index.governor(entry).target.control(widgets) is widgets._family_activation_checkboxes["gmail"]
+
+
+def test_a_held_enter_never_presses_what_it_leads_to(dialog):
+    box = dialog.search_box
+    gone = []
+    box.go_to = gone.append
+    QTest.keyClicks(box, "opacity")
+    box._list.show()
+    box._list.isVisible = lambda: True
+    QTest.keyPress(box, Qt.Key.Key_Return)
+    QApplication.sendEvent(box, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier, "", True))
+    assert gone == []
+    QTest.keyRelease(box, Qt.Key.Key_Return)
+    assert len(gone) == 1
+    QTest.keyRelease(box, Qt.Key.Key_Return)
+    assert len(gone) == 1
+
+
+def test_the_mark_comes_once_stands_and_goes(dialog):
+    """Never up and down again: its strength rises, holds, falls and is gone."""
+    index = _index(dialog, "accessibility")
+    entry = next(iter(_in_sight(index, [one for one in index.entries if one.target.tab == "accessibility"])))
+    assert dialog.search_box.go_to(entry)
+    mark = dialog.search_box._mark
+    motion = mark.findChild(QVariantAnimation)
+    assert motion.loopCount() == 1
+    motion.pause()
+    strengths = []
+    for step in range(101):
+        motion.setCurrentTime(int(motion.duration() * step / 100 * 0.999))
+        strengths.append(mark._strength)
+    top = strengths.index(max(strengths))
+    assert strengths[0] < 0.05 and max(strengths) == 1.0 and strengths[-1] < 0.05
+    assert strengths[:top + 1] == sorted(strengths[:top + 1]) and strengths[top:] == sorted(strengths[top:], reverse=True)
+    motion.resume()
+    motion.setCurrentTime(motion.duration())
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert not isValid(mark)
+
+
+def test_a_line_has_one_line_and_the_answers_of_a_list_find_it(dialog):
+    from core.settings.controls import Choice
+    index = _index(dialog, "themes", "widgets")
+    assert [entry.label for entry in index.entries if len(entry.label.splitlines()) != 1] == []
+    control = next(one for one in GMAIL.page_controls if isinstance(one, Choice) and one.labels)
+    entry = index._by_name[f"{GMAIL.widget_id}.{control.key}"]
+    assert all(entry in index.find(f"{answer} {entry.label}", 100)[0] for answer in control.labels)

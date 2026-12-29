@@ -113,9 +113,10 @@ its tooltip. **It has no list of its own** (`ui/settings_search_index.py`):
 
 - What is declared (the widgets', the transitions' and the Visualizers' specs) is read from there, with the conditions
   that show or grey it. A new control of a spec is found without another line.
-- Everything else is read from its page's controls once the page stands. After the first letter, whenever the typing
-  rests, the tabs nobody has opened are built and read one at a time. A tab with pages of its own names them in
-  `settings_pages`, and opens one by `restore_view_state`.
+- Everything else is read from its page's controls once the page stands. After the first letter, whenever the keys rest,
+  the tabs and pages nobody has opened are built and read one at a time, until all are read or the user leaves the box.
+  A tab with pages of its own names them in `settings_pages`, those still to build in `unbuilt_pages`, and opens one by
+  `restore_view_state`.
 - A page made by hand that hides or greys a control by another one says so where it wires it: `goes_by`
   (`ui/settings_reading_order.py`). The search then leads to that switch. A control hidden without a word counts as not
   offered here, and is not found.
