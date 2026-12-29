@@ -172,6 +172,10 @@ class SteamOpenIdLinkSession:
         try:
             while not self._result_ready.is_set() and time.monotonic() < deadline:
                 server.handle_request()
+        except (OSError, ValueError):
+            if self._server is not None:            # not by close(): the user gave this attempt up
+                raise
+            return SteamOpenIdResult(None, "Steam identity connection was closed.")
         finally:
             self.close()
         if self._result is not None:
