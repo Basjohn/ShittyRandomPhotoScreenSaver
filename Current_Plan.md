@@ -73,10 +73,10 @@ Not seen in any built product yet: a resize
 with DLSS or FSR, the Visualizer without a Media card, the Steam switch, the Theme Studio's window, the installers, the
 Linux packages.
 
-**How the slots are filled** ([roster](Docs/Guides/Orchestrator_Handbook.md#1-roles-and-roster)): **few at once**
-(operator, 28 Dec): one builder, beside it one auditor or one builder for the cores, and the
-lead. In each line the box that stands higher starts first. Every
-second task comes from the interface line. If the week's usage runs ahead, the player pauses first.
+**How the slots are filled** ([roster](Docs/Guides/Orchestrator_Handbook.md#1-roles-and-roster)): **two builders and one
+auditor** (operator, 29 Dec), and the lead; extra effort for core-level tasks only. In each line the box that stands
+higher starts first. Every second task comes from the interface line. The week runs at full pace until 95 % of its
+usage.
 
 - **The lead's own:**
   1. [ ] **[Dead code](Docs/Tasks/DeadCode.md)** (operator, 27 Dec: worth far more than the plan had it): it

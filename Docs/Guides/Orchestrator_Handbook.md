@@ -18,11 +18,10 @@ a successor could take over, audits had slackened, and agents went in circles. S
   While they are away the lead goes on with the Visual Auditor. **Why:** Concrete Rain's first look, built so, was
   approved in 3.5 hours; ice went through 27 agents in four days. But the rain had been judged from stills, and its
   motion took another 30 hours.
-- **Few at once** (operator, 28 Dec): one builder on medium effort, for everything that is
-  not in the lines around this one, exact and mechanical visual work included; beside it one auditor or one builder for
-  the cores. What runs is never interrupted for this.
-- **One builder on extra effort, only for** the cores, C++ and what is extremely delicate, foundational or tricky:
-  mostly the player's core, and faults or improvements found in the drawing core. Without such work it is not filled.
+- **Two builders and one auditor at once** (operator, 29 Dec). A builder works on medium effort, exact and mechanical
+  visual work included. What runs is never interrupted to change this.
+- **Extra effort is for core-level tasks only** (operator, 29 Dec): the drawing core, the audio core and their C++. The
+  builder of such a task is one of the two. Every other task has the effort the table below names.
 
 **One task, one agent.** Every turn reads the whole context again, so a new task goes to a fresh successor with a short
 brief and the last one's handover page, also when it is related. Only corrections to its own unmerged task go back to a
@@ -236,9 +235,10 @@ An agent can stop at any moment, and **an agent of an earlier session cannot be 
 files and its journal are what survive.
 
 - **Read the plan limits before every dispatch** (`mcp__ccd_session_mgmt__get_usage`). From 75 % of the 5-hour window
-  one working agent. At 85 % of the 5-hour or weekly window: every running agent commits what is on disk and writes its
-  exact next step into its journal, and the lead runs `tools/agent_handover.py --commit`. At 90 %: no new dispatch. The
-  weekly cap the operator sets is a gentle handbrake, not a cliff.
+  one working agent. At 85 % of the 5-hour window: every running agent commits what is on disk and writes its exact next
+  step into its journal, and the lead runs `tools/agent_handover.py --commit`. At 90 % of it: no new dispatch. **The
+  week runs at full pace until 95 %** (operator, 29 Dec): the lead never slows down, cuts agents or holds a dispatch
+  back before that. The last 5 % are for a stable build and polish.
 - **After a cut-off in the same session** resume the same agent, unless it is past about 400k tokens. A helper that only
   read and stopped is resumed, never replaced: a successor would pay for the same reading again.
 - **In a new session** run `tools/agent_handover.py` first. For each interrupted agent a successor starts with "run `git
