@@ -64,6 +64,18 @@ Id3Frame picture(uint8_t shows, const std::string &file, const std::string &type
     return { "APIC", Writer().le(coding, 1).text(type).le(0, 1).le(shows, 1).text(about).le(0, 1).text(file).data };
 }
 
+// Ogg has what it says in its first two pages, with a checksum over each. 0: this is no Ogg.
+size_t headPages(const Bytes &file)
+{
+    size_t at = 0;
+    for (int page = 0; page < 2 && at + 27 <= file.size() && std::string(file.begin() + ptrdiff_t(at), file.begin() + ptrdiff_t(at + 4)) == "OggS"; ++page) {
+        const size_t pieces = file[at + 26], lengths = at + 27;
+        at = lengths + pieces;
+        for (size_t i = 0; i < pieces; ++i)
+            at += file[lengths + i];
+    }
+    return at;
+}
 
 } // namespace
 
@@ -106,8 +118,9 @@ TEST(every_format_says_what_it_is_called_and_shows_its_cover)
         CHECK(!bare.cover && bare.texts.artists.empty() && bare.texts.year == -1 && bare.texts.track == -1);
         CHECK_SAME(bare.texts.title, kind.name == "AIFF" ? "abc" : ""); // the tests' AIFF has a chunk for its name
         // All of the file is sound but for its heads, so its size tells about how many bits a second has.
-        const double whole = double(plain.size()) * 8.0 * 48000 / double(std::max<int64_t>(bare.frames, 1));
-        CHECK(bare.bitRate() <= whole && bare.bitRate() > 0.2 * whole);
+        // Vorbis' heads hold the tables that its sound is packed with, and are longer than so short a sound.
+        const double one = 8.0 * 48000 / double(std::max<int64_t>(bare.frames, 1));
+        CHECK(bare.bitRate() <= double(plain.size()) * one && bare.bitRate() > 0.2 * double(plain.size() - headPages(plain)) * one);
     }
 }
 
@@ -310,10 +323,15 @@ TEST(a_damaged_tag_tells_what_is_whole_and_harms_nobody)
     for (const FileKind &kind : fileKinds()) {
         const Case at(kind.name);
         const Bytes file = kind.make(makeSound(48000, 1, 16, 1200), notes);
+        // One wrong byte in a page of Ogg, and nobody knows what else in it is wrong: such a file tells all or nothing. So in half
+        // of them the damage stands behind the pages with the notes, and there nothing of these may be lost.
+        const size_t heads = headPages(file);
+        const Bytes front(file.begin(), file.begin() + ptrdiff_t(heads)), rest(file.begin() + ptrdiff_t(heads), file.end());
         int titles = 0, covers = 0;
         const int done = rounds(file.size(), effort(), [&](Random &random, int i) {
             watch::largest = 0;
-            const Probed is = probed(harmed(file, random), i % 2 == 0);
+            const bool isSpared = heads > 0 && i % 4 < 2;
+            const Probed is = probed(isSpared ? joined({ front, harmed(rest, random) }) : harmed(file, random), i % 2 == 0);
             const SongTexts &say = is.texts;
             CHECK(isGood(say.title) && isGood(say.album) && isGood(say.comment) && isGood(say.date));
             for (const auto *all : { &say.artists, &say.genres })
@@ -321,7 +339,10 @@ TEST(a_damaged_tag_tells_what_is_whole_and_harms_nobody)
             CHECK(!is.cover || is.cover->bytes.size() == (i % 2 == 0 ? is.cover->size : 0));
             CHECK((is.format.rate > 0) != (is.trouble.failed() && is.frames <= 0) || is.format.rate > 0);
             CHECK(watch::largest < 64u << 20);
-            titles += say.title == "\xC3\x9C" "ber", covers += is.cover.has_value();
+            const bool hasTitle = say.title == "\xC3\x9C" "ber", hasCover = is.cover.has_value();
+            if (heads > 0)
+                CHECK(hasTitle == hasCover && (hasTitle || (say.title.empty() && !isSpared)));
+            titles += hasTitle, covers += hasCover;
         });
         note(kind.name + ": of " + std::to_string(done) + " files " + std::to_string(titles) + " with their title, " + std::to_string(covers) + " with a cover");
         CHECK(titles > done / 4 && covers > done / 4);
