@@ -34,8 +34,9 @@ Admitted 23 Dec 2026, waits for its
       SMP, Windows key handler has exactly one recipient, no feedback loops/stale sessions.
 
 - [ ] The descriptor says whether the volume belongs to the program that plays (`core/media/provider_registry.py`): the
-  player's own is the first besides the browser. Today the name `spotify_browser` is compared in five files (`git grep
-  spotify_browser -- core widgets`); they read the field instead ([A9](../../Audits/Code_Audit_Python_2026-12-24.md)).
+  player's own is the first besides the browser. The code compares the name `spotify_browser` in several places (`git
+  grep spotify_browser -- core widgets`); they read the field instead
+  ([A9](../../Audits/Code_Audit_Python_2026-12-24.md)).
 - [ ] Trace the provider descriptor to `core/media/media_controller.py`, `widgets/media_runtime.py` and
   `rendering/quick/widgets/media.py`. Keep the [choice of what is
   analysed](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#2-pcm-analysis-source-seam) independent of the Media
@@ -105,8 +106,20 @@ dispatch boundary, leaving all existing external IDs/behaviour intact.
 - [ ] **Linux (operator-approved, 13 Dec):** the outbound publisher is MPRIS (`org.mpris.MediaPlayer2` on the session
       bus) at this milestone, with the same single command owner, generation fencing and self-exclusion as SMTC above.
 
+<a id="7-dashboard-expanded-media-complete-before-smp-profile-separation"></a>
+
+## 7. Expanded Media: the layout of the Full mode
+
+Operator: Expanded Media is an environment of its own, the layout of SMP's Full mode. It is built once, as step 8 of the
+[order](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates), first inside the
+compositor and then in the desktop window. It comes with SMP and its gate, not as a separate Dashboard view before them,
+and "Now Playing" is not a layout of it: Now Playing is always a [toast](Hosts.md#84-smp-only-toasts). On a display it
+takes over as the full-display Visualizer does (plan 01: display-local takeover, background admission, widget leases,
+OSD), shows media-first content and needs no Pop Out. The takeover, lifecycle and geometry rules below hold there.
+
 <a id="dashboard"></a>
 **Step 8 | Expanded Media**
+
 - [ ] ↗/↙ glyph, responsive full-display media layout, artwork/controls/source truth, optional canonical visualizer,
       takeover transitions/widgets/OSD/HUD policy reused from accepted EB expansion.
 - [ ] Mutual exclusion between visualizer expansion and media expansion, preserved saved mini layout, other-display
@@ -122,17 +135,6 @@ dispatch boundary, leaving all existing external IDs/behaviour intact.
   [review](Verification.md) before introducing any [desktop host](Hosts.md). Expanded Media works with external
   providers too.
 
-<a id="7-dashboard-expanded-media-complete-before-smp-profile-separation"></a>
-
-## 7. Expanded Media: the layout of the Full mode
-
-
-Operator: Expanded Media is an environment of its own, the layout of SMP's Full mode. It is built once, as step 8 of the
-[order](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates), first inside the
-compositor and then in the desktop window. It comes with SMP and its gate, not as a separate Dashboard view before them,
-and "Now Playing" is not a layout of it: Now Playing is always a [toast](Hosts.md#84-smp-only-toasts). On a display it
-takes over as the full-display Visualizer does (plan 01: display-local takeover, background admission, widget leases,
-OSD), shows media-first content and needs no Pop Out. The takeover, lifecycle and geometry rules below hold there.
 ### 7.1 UI modes and glyph semantics
 
 - [ ] **Two glyphs on the Media card switch to the player** (operator, 23 Dec: "a nice styled glyph on media when it
