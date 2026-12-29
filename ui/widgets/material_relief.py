@@ -70,7 +70,7 @@ def _speck(x: int, y: int, more: int = 0) -> int:
     return (((word ^ word >> 15) * 0x846CA68B) & 0xFFFFFFFF) >> 24
 
 
-def _cast(_by: int) -> QImage:
+def _cast() -> QImage:
     """The grain with its light specks fainter than its dark ones: else it lies on a dark fill as a grey veil."""
     tile, side = QImage(128, 128, QImage.Format.Format_ARGB32), _grain().width()
     for y in range(side):
@@ -81,27 +81,14 @@ def _cast(_by: int) -> QImage:
     return tile.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
 
 
-def _blank_tile(width: int, height: int, by: int) -> tuple[QImage, QPainter]:
-    """A tile whose shapes are drawn ``by`` times as large, and the painter on it."""
-    tile = QImage(width * by, height * by, QImage.Format.Format_ARGB32_Premultiplied)
-    tile.fill(0)
-    painter = QPainter(tile)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.scale(by, by)
-    return tile, painter
-
-
-def _hair(colour: QColor) -> QPen:
-    pen = QPen(colour, 1.0)
-    pen.setCosmetic(True)               # a device pixel, however large the shapes are
-    return pen
-
-
-def _plates(by: int) -> QImage:
+def _plates() -> QImage:
     """A still tile of thin flat plates that lie over one another, as mica splits: each a little lighter or darker than what
     is under it, with a hair of light on its edge."""
     width, height = 420, 300
-    tile, painter = _blank_tile(width, height, by)
+    tile = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
+    tile.fill(0)
+    painter = QPainter(tile)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     for number in range(30):
         by_chance = [_speck(number, which, 3) / 255 for which in range(16)]
         x, y, corners = by_chance[0] * width, by_chance[1] * height, 5 + number % 3
@@ -109,7 +96,7 @@ def _plates(by: int) -> QImage:
                                    y + sin(turn) * (26 + 44 * by_chance[3 + corner]))
                            for corner in range(corners) for turn in [(corner + .7 * by_chance[2]) * 2 * pi / corners]])
         painter.setBrush(_light(.10 + .22 * by_chance[12]) if number % 2 else _shade(.16 + .30 * by_chance[12]))
-        painter.setPen(_hair(_light(.18 + .34 * by_chance[13])))
+        painter.setPen(QPen(_light(.18 + .34 * by_chance[13]), 1.0))
         for right in (-width, 0, width):
             for low in (-height, 0, height):
                 painter.drawPolygon(plate.translated(right, low))
@@ -117,72 +104,19 @@ def _plates(by: int) -> QImage:
     return tile
 
 
-def _layers(by: int) -> QImage:
-    """A still tile of smoke caught in glass: broad flat layers that swell and run out over one another, each darkening what
-    is under it, with a faint hair of light on its upper edge. Flat tones and firm edges: soft ones glow."""
-    width, height = 480, 260
-    tile, painter = _blank_tile(width, height, by)
-    for number in range(9):
-        chance = [_speck(number, which, 11) / 255 for which in range(8)]
-        middle, sway = height * (number * 4 % 9 + .5 * chance[0]) / 9, 10 + 14 * chance[1]
-        upper, lower = [], []
-        for step in range(0, width + 1, 5):
-            along = 2 * pi * step / width                       # whole turns only, or the tile would show its seam
-            line = middle + sway * sin(along + 6.3 * chance[2]) + 5 * sin(2 * along + 6.3 * chance[3])
-            thick = (20 + 20 * chance[4]) * max(0.0, .35 + .65 * sin(along + 6.3 * chance[5]))
-            upper.append(QPointF(step, line - thick)), lower.append(QPointF(step, line + thick * .7))
-        body, edge = QPolygonF(upper + lower[::-1]), QPolygonF(upper)
-        for low in (-height, 0, height):
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(_shade(.34 + .30 * chance[6]))
-            painter.drawPolygon(body.translated(0, low))
-            painter.setPen(_hair(_light(.12 + .14 * chance[7])))
-            painter.drawPolyline(edge.translated(0, low))
-    painter.end()
-    return tile
-
-
-def _crystals(by: int) -> QImage:
-    """A still tile of frost on a pane: thin needles with shorter ones at sixty degrees, each a line of light with its shade
-    under it, as if it were etched."""
-    width, height = 420, 300
-    tile, painter = _blank_tile(width, height, by)
-
-    def needle(x: float, y: float, turn: float, long: float, lit: float) -> None:
-        end = QPointF(x + cos(turn) * long, y + sin(turn) * long)
-        for right in (-width, 0, width):
-            for low in (-height, 0, height):
-                painter.setPen(_hair(_shade(lit * .9)))
-                painter.drawLine(QPointF(x + right, y + low + 1), end + QPointF(right, low + 1))
-                painter.setPen(_hair(_light(lit)))
-                painter.drawLine(QPointF(x + right, y + low), end + QPointF(right, low))
-
-    for number in range(20):
-        chance = [_speck(number, which, 23) / 255 for which in range(6)]
-        x, y, turn = chance[0] * width, chance[1] * height, 2 * pi * chance[2]
-        long, lit = 46 + 60 * chance[3], .30 + .35 * chance[4]
-        needle(x, y, turn, long, lit)
-        for knot in range(1, 7):
-            at, side = long * knot / 7, long * .42 * (1 - knot / 8)
-            for way in (-pi / 3, pi / 3):
-                needle(x + cos(turn) * at, y + sin(turn) * at, turn + way, side, lit * .75)
-    painter.end()
-    return tile
-
-
 #: What lies in a material, as a tile of device pixels.
-_BODIES = {"grain": _cast, "plates": _plates, "layers": _layers, "crystals": _crystals}
+_BODIES = {"grain": _cast, "plates": _plates}
 
 
 @lru_cache(maxsize=None)
-def _body(name: str, by: int = 1) -> QImage:
-    return _BODIES[name](by)
+def _body(name: str) -> QImage:
+    return _BODIES[name]()
 
 
 @lru_cache(maxsize=16)
-def _body_in(name: str, fill: tuple[int, int, int, int], own: float, by: int) -> QImage:
+def _body_in(name: str, fill: tuple[int, int, int, int], own: float) -> QImage:
     """The body in ``fill``'s own colour, by the share ``own``: white light would take the colour from it."""
-    tile = _body(name, by).copy()
+    tile = _body(name).copy()
     painter = QPainter(tile)
     painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceAtop)
     painter.fillRect(tile.rect(), QColor(*fill[:3], round(255 * own)))
@@ -190,19 +124,19 @@ def _body_in(name: str, fill: tuple[int, int, int, int], own: float, by: int) ->
     return tile
 
 
-def body_of(raised: Raised, fill: QColor, by: int = 1) -> QImage:
+def body_of(raised: Raised, fill: QColor) -> QImage:
     """The tile that lies in ``fill``."""
     own = round(coloured(fill), 2)
-    return _body_in(raised.body, fill.getRgb(), own, by) if own else _body(raised.body, by)
+    return _body_in(raised.body, fill.getRgb(), own) if own else _body(raised.body)
 
 
 def _lay_body(painter: QPainter, path: QPainterPath, raised: Raised, fill: QColor, start: QPointF, dots: float,
-              share: float = 1.0, by: int = 1) -> None:
+              share: float = 1.0) -> None:
     """The material's body in ``path``, its tile beginning at ``start``, a pixel of it to a device pixel."""
     if not raised.body:
         return
     painter.fillPath(path, _shade(deeper_under(raised, fill) * share))
-    lies = QBrush(body_of(raised, fill, by))
+    lies = QBrush(body_of(raised, fill))
     lies.setTransform(QTransform.fromScale(1 / dots, 1 / dots) * QTransform.fromTranslate(start.x(), start.y()))
     painter.setOpacity(body_share(raised, fill) * share)
     painter.fillPath(path, lies)
@@ -299,18 +233,17 @@ RAISED = {
     "acrylic": Raised(light=.02, deep=.16, rim=.16, slant=(900.0, 500.0), body="grain", much=.13,
                       on_colour=.30, under=.10, on_pale=.7,
                       sheet=((0.0, .4), (.5, -.6), (1.0, .4))),
-    # Dense and grained, in broad uneven light, with ice crystals etched into it.
-    "frosted": Raised(light=.10, deep=.16, rim=.18, grain=.06, body="crystals", much=.30, on_colour=.55, under=.12, on_pale=.8, sheet=(
+    # Dense and grained, in broad uneven light (operator, 29 Dec: better than a pale cloudy milk).
+    "frosted": Raised(light=.10, deep=.16, rim=.18, grain=.06, sheet=(
         (0.0, -.2), (.09, .55), (.17, 1.0), (.24, .25), (.33, -.7), (.42, -.1), (.50, .45), (.58, -.45), (.70, -1.0),
         (.80, -.3), (.88, .3), (1.0, -.2))),
     # A dull mineral that splits into thin flat plates.
     "mica": Raised(light=.05, deep=.20, rim=.12, slant=(800.0, 300.0), body="plates", much=.18,
                       on_colour=.60, under=.16, on_pale=.45,
                    sheet=((0.0, -.35), (.5, -.75), (1.0, -.35))),
-    # Dark, with flat layers of smoke caught in it. Never soft ones: they glow (operator, 29 Dec: "a lump of light instead of
+    # A flat dark pane, even from edge to edge: nothing drifts or shines in it (operator, 29 Dec: "a lump of light instead of
     # our typical flat lifted/raised styling").
-    "smoked": Raised(light=0.0, deep=.04, rim=.20, sheet=((0.0, -1.0), (1.0, -1.0)), body="layers", much=.66, on_colour=.60,
-                     under=.14, on_pale=.30),
+    "smoked": Raised(light=0.0, deep=.30, rim=.20, sheet=((0.0, -1.0), (1.0, -1.0))),
 }
 
 
@@ -449,7 +382,7 @@ def lay_panel_relief(painter: QPainter, frame: QRectF, radius: float, *, border:
         fill, path = QColor(*theme.color("panel.group.surface").as_tuple()), QPainterPath()
         path.addRoundedRect(inner, inside, inside)
         _lay_body(painter, path, raised, fill, inner.topLeft(), dots,
-                  _BODY_OF_A_PANEL if over else panel_share(fill), by=2)
+                  _BODY_OF_A_PANEL if over else panel_share(fill))
 
 
 def raised_button(button: QPushButton, fill: str, radius: float, inset: float, *, worded: bool = True) -> QStylePainter:
