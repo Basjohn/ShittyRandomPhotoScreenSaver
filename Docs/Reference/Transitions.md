@@ -157,12 +157,12 @@ replacement returns transition-specific resources to the expected parked floor.
   refraction and the cast shadow; Gloss drives highlights and a wet sheen, never the silhouette; Detail drives drip
   count and boundary irregularity. Points not yet melted sample the source at original coordinates. It has no detached
   sphere/capsule bodies or independent clock.
-- Glass/Crumble per-run fracture geometry, and the grid of Page Curl's page, is pure CPU work in
-  `rendering/quick/transitions/run_geometry.py` (the one reference builder). `DisplayManager` starts it on COMPUTE when
-  the batch spec resolves, keyed on each display's render size (`transition_logical_size()`, the R-63 window — R-95);
-  the run takes the prepared bytes, waits up to 0.25 s for a preparation still in flight, or builds the identical bytes
-  itself. Only immutable CPU bytes are shared (bounded LRU keyed by every builder input); the core holds a display's own
-  copy on the card.
+- Glass/Crumble per-run fracture geometry, and the grid of Page Curl's page and Membrane Turnover's sheet, is pure CPU
+  work in `rendering/quick/transitions/run_geometry.py` (the one reference builder). `DisplayManager` starts it on
+  COMPUTE when the batch spec resolves, keyed on each display's render size (`transition_logical_size()`, the R-63
+  window — R-95); the run takes the prepared bytes, waits up to 0.25 s for a preparation still in flight, or builds the
+  identical bytes itself. Only immutable CPU bytes are shared (bounded LRU keyed by every builder input); the core holds
+  a display's own copy on the card.
 - **3D Block Spins Edge Glass** (`transitions.blockspin.edge_glass`: Off, pixel-identical to the plain look, Reflection,
   Refraction, Both). The slab's side faces become polished glass showing the next image: refraction samples it directly;
   reflection reads it as a photo environment by the reflected ray (see Photo reflections). The edge is rounded: across

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+from importlib import import_module
 from types import SimpleNamespace
 
 import numpy as np
@@ -351,16 +352,16 @@ def test_native_jigsaw_run_finds_the_compute_preparation(qt_app, monkeypatch) ->
 
 # --- Page Curl's grid ---------------------------------------------------------------------------------------------------
 
-_PAGE = {"gloss": 0.5, "size": 0.5, "detail": "High", "samples": 4}
+_PAGE = {"gloss": 0.5, "size": 0.5, "seed": 7, "detail": "High", "samples": 4}
 _WIDE, _UPRIGHT = (2560.0, 1441.0), (1440.0, 2561.0)
 
 
-def _page(size: tuple[float, float]) -> bytes:
-    """The page a start on a display of ``size`` hands to the core."""
-    from rendering.quick.transitions.implementations.page_curl import create_transition_renderer
+def _page(size: tuple[float, float], transition: str = "page_curl") -> bytes:
+    """The page (Page Curl) or sheet (Membrane Turnover) a start on a display of ``size`` hands to the core."""
+    scene = import_module(f"rendering.quick.transitions.implementations.{transition}")
 
     run = SimpleNamespace(request=SimpleNamespace(parameter_dict=lambda: dict(_PAGE)))
-    (grid,) = create_transition_renderer().native_scene(run, size).meshes
+    (grid,) = scene.create_transition_renderer().native_scene(run, size).meshes
     return grid.vertices
 
 
@@ -378,20 +379,20 @@ def test_the_page_made_ahead_is_the_shared_grid_to_the_bit(size, detail) -> None
     assert build_page_grid(page_grid_key({"detail": detail}, size[0] / size[1])) == _whole_page(size, detail)
 
 
-def test_a_page_curl_start_takes_the_page_made_ahead_and_makes_a_whole_one_without_it(monkeypatch) -> None:
-    from rendering.quick.transitions.implementations import page_curl
+@pytest.mark.parametrize("transition", ("page_curl", "membrane"))
+def test_a_start_takes_the_page_made_ahead_and_makes_a_whole_one_without_it(monkeypatch, transition) -> None:
     from rendering.quick.transitions.run_geometry import has_run_geometry
 
-    assert _page(_WIDE) == _whole_page(_WIDE) and _page(_UPRIGHT) == _whole_page(_UPRIGHT)    # nothing was made ahead
+    assert _page(_WIDE, transition) == _whole_page(_WIDE) and _page(_UPRIGHT, transition) == _whole_page(_UPRIGHT)    # nothing was made ahead
     PREPARED_GEOMETRY.clear()
-    assert has_run_geometry("page_curl")
-    prepare_display_run_geometry("page_curl", [(_PAGE, w / h) for w, h in (_WIDE, _UPRIGHT)], "left")
+    assert has_run_geometry(transition)
+    prepare_display_run_geometry(transition, [(_PAGE, w / h) for w, h in (_WIDE, _UPRIGHT)], "left")
 
     def must_not_build(_key):
         raise AssertionError("the start made the page on the GUI thread")
 
-    monkeypatch.setattr(page_curl, "build_page_grid", must_not_build)
-    assert _page(_WIDE) == _whole_page(_WIDE) and _page(_UPRIGHT) == _whole_page(_UPRIGHT)
+    monkeypatch.setattr(f"rendering.quick.transitions.implementations.{transition}.build_page_grid", must_not_build)
+    assert _page(_WIDE, transition) == _whole_page(_WIDE) and _page(_UPRIGHT, transition) == _whole_page(_UPRIGHT)
 
 
 def test_a_page_still_being_made_as_the_engine_closes_is_finished_and_leaves_nobody_waiting(qt_app, monkeypatch) -> None:

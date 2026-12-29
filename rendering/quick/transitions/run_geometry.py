@@ -2,8 +2,8 @@
 
 Glass Shatter and Crumble build seeded fracture geometry for every run, and Jigsaw Piece
 Flip its seeded jigsaw layout: tens to hundreds of milliseconds of pure Python. It used to run on the Qt render thread at the
-first transition frame, stalling that display's whole scene. Page Curl's grid has
-no seed: displays of one shape share it. The batch owner
+first transition frame, stalling that display's whole scene. The grid of Page
+Curl's page and Membrane Turnover's sheet has no seed: displays of one shape share it. The batch owner
 now prepares it on COMPUTE as soon as the batch transition resolves (image
 processing runs meanwhile), and the renderer uploads the prepared bytes. When
 preparation has not finished, the renderer builds the identical bytes itself:
@@ -308,14 +308,14 @@ def build_jigsaw_geometry(key: tuple) -> JigsawGeometry:
                           layout.cols, layout.rows)
 
 
-# --- Page Curl --------------------------------------------------------------
+# --- Page Curl and Membrane Turnover ----------------------------------------
 
 
 def page_grid_key(parameters: Mapping[str, object], aspect: float, _direction: object = None) -> tuple:
     # The page's cells are all its grid is made from: displays of one shape share it, and so does every later run.
     from rendering.gl_programs.scene3d import scene3d_detail, scene3d_grid_size
 
-    return ("page_curl", *scene3d_grid_size(scene3d_detail(parameters["detail"]), float(aspect)))
+    return ("page", *scene3d_grid_size(scene3d_detail(parameters["detail"]), float(aspect)))
 
 
 def build_page_grid(key: tuple) -> bytes:
@@ -420,6 +420,7 @@ _BUILDERS: dict[str, tuple[Callable[[Mapping[str, object], float, object], tuple
                 build_crumble_geometry),
     "jigsaw": (jigsaw_geometry_key, build_jigsaw_geometry),
     "page_curl": (page_grid_key, build_page_grid),
+    "membrane": (page_grid_key, build_page_grid),
 }
 
 
