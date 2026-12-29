@@ -4,9 +4,6 @@ From a widget's spec come its page (``ui/tabs/spec_page.py``: the rows, what the
 control stands for), what its card reads (``read``), and which keys the close of Settings renews the card for
 (``renewed_keys``, ``engine/settings_live_apply.py``). Adding a setting is its canonical default and one control here.
 Defaults never live here (``core/settings/default_settings.py``); free of Qt.
-
-A widget without a spec still has a page of its own (``ui/tabs/widgets_tab_<widget>.py``); they come over one by one
-(``Docs/Tasks/DeadCode.md``, 5b).
 """
 from __future__ import annotations
 
@@ -76,7 +73,25 @@ class Several:
         return [choice for choice in self.choices if choice in said]
 
 
-Control = Union[Slider, Toggle, Choice, Colour, Range, FontFamily, Text, Kept, ByDisplay, Several]
+@dataclass(frozen=True)
+class Game:
+    """A Steam game by its number, or none; ``several``: a list of them, in the order they were named."""
+
+    key: str
+    label: str
+    tooltip: str = ""
+    placeholder: str = ""
+    several: bool = False
+    enabled_when: EnabledWhen = ()
+
+    def admit(self, value: object, default: object) -> int | list[int] | None:
+        from core.steam.abandonment_issues import parse_appid_list
+
+        games = list(parse_appid_list(value))
+        return games if self.several else games[0] if len(games) == 1 else None
+
+
+Control = Union[Slider, Toggle, Choice, Colour, Range, FontFamily, Text, Kept, ByDisplay, Several, Game]
 
 
 @dataclass(frozen=True)
@@ -84,10 +99,11 @@ class Place:
     """Where the card stands: its position and its display, side by side. The placement owners admit and apply them
     (``rendering/widget_descriptors.py``, ``core/settings/monitor_routes.py``). ``stacks``: the card stands in line with
     the others of its corner, and the row says what it runs into (``ui/widget_stack_predictor.py``); these are the keys
-    that change the card's size there, so the row is asked anew for them, the switch and the place alone.
+    that change the card's size there, so the row is asked anew for them, the switch and the place alone. None: it stands
+    for itself.
     ``position_tip`` and ``display_tip``: the tooltips of the two boxes."""
 
-    stacks: tuple[str, ...] = ()
+    stacks: tuple[str, ...] | None = None
     position_tip: str = ""
     display_tip: str = ""
 
@@ -117,10 +133,11 @@ class Explained:
 
 @dataclass(frozen=True)
 class Checks:
-    """Switches of one kind in columns, under a line that says what they choose (none: without one)."""
+    """Switches of one kind in ``columns``, under a line that says what they choose (none: without one)."""
 
     says: str
     toggles: tuple[Toggle, ...]
+    columns: int = 2
 
 
 @dataclass(frozen=True)
@@ -269,10 +286,12 @@ class WidgetSettings:
     """One stored section, and the page it opens. ``switch`` turns the widget on (None: what cards share, nothing to turn
     on); ``rows`` are shown while it is, ``while_off`` always. ``offpage``: keys that are stored and read but have no row here (colours are the Theme
     Studio's). ``sizes``: the keys whose place Edit takes over while the card stands where Edit put it; the first one
-    carries the note that says so.
+    carries the note that says so. ``markers``: what the load writes for itself in the section, no setting and read by
+    nobody else.
 
     A section can stand among another one's rows: its switch and its rows are drawn there, and it stays a section of its
-    own. Rows without headings are shown whether it is on or not, headings go with its switch. ``read``, ``keys`` and all
+    own. Rows without headings are shown whether it is on or not, headings go with its switch unless they say otherwise
+    (``Folded.while_on``). ``read``, ``keys`` and all
     else here are this section's alone."""
 
     widget_id: str
@@ -283,6 +302,7 @@ class WidgetSettings:
     offpage: tuple[Control, ...] = ()
     sizes: tuple[str, ...] = ()
     foot: int = 8                               # the room under the last heading
+    markers: tuple[str, ...] = ()
 
     @cached_property
     def page_controls(self) -> tuple[Control, ...]:
@@ -313,14 +333,14 @@ class WidgetSettings:
     @cached_property
     def keys(self) -> tuple[str, ...]:
         """Every key the section stores; one without a place is no card's."""
-        return (*(control.key for control in (*self.page_controls, *self.offpage)),
+        return (*(control.key for control in (*self.page_controls, *self.offpage)), *self.markers,
                 *(PLACE_KEYS if self.place or self.line else ()))
 
     @property
     def renewed_keys(self) -> frozenset[str]:
         """What the card reads when it is made. The switches and the place have owners of their own."""
         switches = {self.switch.key} if self.switch else set()
-        return frozenset(self.keys) - {*switches, *(row.toggle.key for row in self.while_off), *PLACE_KEYS}
+        return frozenset(self.keys) - {*switches, *(row.toggle.key for row in self.while_off), *PLACE_KEYS, *self.markers}
 
     def read(self, widgets: Mapping[str, Any]) -> dict[str, Any]:
         """The widget's values out of the ``widgets`` section, each admitted; the canonical default where there is
@@ -352,8 +372,10 @@ class WidgetSettings:
         """The keys that can move the line under the place (``Place.stacks``); none where the card stands for itself."""
         if self.line:                           # its size is the first section's to say
             return frozenset((self.switch.key, *PLACE_KEYS[:2]))
-        stacks = self.place.stacks if self.place else ()
-        return frozenset((self.switch.key, *PLACE_KEYS[:2], *stacks)) if stacks else frozenset()
+        if self.place is None and self.switch:  # no card, but its switch is every card's among its rows
+            return frozenset((self.switch.key,) if any(card.stack_keys for card in self.sections[1:]) else ())
+        stacks = self.place.stacks if self.place else None
+        return frozenset((self.switch.key, *PLACE_KEYS[:2], *stacks)) if stacks is not None else frozenset()
 
     @property
     def stack_status_attr(self) -> str:
@@ -381,12 +403,26 @@ def small_letters(value: object) -> str:
     return str(value).strip().lower()
 
 
+def first_letter_large(value: object) -> str:
+    return str(value).strip().capitalize()
+
+
+def abandonment_artwork_shape(value: object) -> str:
+    """Portrait was called square once."""
+    shape = small_letters(value)
+    return "portrait" if shape == "square" else shape
+
+
+#: What a card's surface, or a part's own, can be, as the page calls them.
+_SURFACE_NAMES = ("Inherit", *(SURFACE_MATERIAL_LABELS[material] for material in SURFACE_MATERIALS))
+
+
 def _surface_material() -> Choice:
     """This card's own surface, or the one the cards share."""
     return Choice("surface_material", "Surface Material:", (INHERIT, *SURFACE_MATERIALS),
                   "This card's surface. Inherit follows the Cards surface under Themes > Style Overrides "
                   "(by default the theme's own material); any other choice wins for this card only.",
-                  labels=("Inherit", *(SURFACE_MATERIAL_LABELS[material] for material in SURFACE_MATERIALS)),
+                  labels=_SURFACE_NAMES,
                   normalizer="core.settings.surface_materials:card_surface_material")
 
 
@@ -904,10 +940,248 @@ GMAIL = WidgetSettings(
 )
 
 
+_SHOWS_ART = ("show_artwork", True)
+_PULSES = ("progress_pulse", True)
+_CAPSULES = ("shelf_style", False)
+_LATEST = ("show_latest", True)
+_SHAPES = {"wide": "Wide", "square": "Square", "portrait": "Portrait"}
+
+
+def _shape(*shapes: str, normalizer: str = "small_letters", enabled_when: EnabledWhen = ()) -> Choice:
+    return Choice("artwork_shape", "Artwork Shape:", shapes, labels=tuple(_SHAPES[shape] for shape in shapes),
+                  normalizer=f"core.settings.widget_settings:{normalizer}", enabled_when=enabled_when)
+
+
+def _pulse_surface(key: str, label: str, tooltip: str, *also: tuple[str, bool]) -> Choice:
+    """A surface of the progress ring's own: not the card's, which it follows until one is chosen."""
+    return Choice(key, label, (INHERIT, *SURFACE_MATERIALS), tooltip, labels=_SURFACE_NAMES, enabled_when=(_PULSES, *also),
+                  normalizer="core.settings.surface_materials:child_surface_material")
+
+
+def _steam_card(widget_id: str, title: str, *, place: Place, layout: tuple[Row, ...] = (), appearance: tuple[Row, ...],
+                content: tuple[Row, ...] = (), offpage: tuple[Control, ...], sizes: tuple[str, ...] = (),
+                reads: tuple[int, int] = (8, 96)) -> WidgetSettings:
+    """One Steam card. Its rows stay on the page while the card is off."""
+    def fold(name: str, rows: tuple[Row, ...]) -> Folded:
+        return Folded(f"{widget_id}_{name.lower()}", name, rows, while_on=())
+
+    return WidgetSettings(
+        widget_id,
+        title,
+        Toggle("enabled", "", f"Enable {title}", f"Show the {title} card."),
+        rows=(
+            fold("Layout", (place, *layout)),
+            fold("Appearance", (
+                _surface_material(),
+                (FontFamily("font_family", "Font"), _number("font_size", "Font Size", 8, 40, reads=reads)),
+                *appearance)),
+            *((fold("Content", content),) if content else ()),
+        ),
+        offpage=offpage,
+        sizes=sizes,
+    )
+
+
+STEAM_PROGRESS = _steam_card(
+    "steam_progress",
+    "Games You Follow",
+    place=Place(stacks=()),
+    layout=(
+        _number("story_cap", "Visible News Stories:", 1, 8, suffix="",
+                tooltip="Maximum displayed stories. Additional source stories remain available and X/Y reflow may show fewer "
+                        "without refetching."),
+    ),
+    appearance=(
+        Checks("", (Toggle("show_artwork", "", "Show Game Artwork"),
+                    Toggle("show_refresh_frame", "", "Frame Around Refresh Control"))),
+        _shape("wide", "square", "portrait"),
+        (Choice("headline_alignment", "Headline Alignment:", ("left", "center", "right"), labels=("Left", "Center", "Right")),
+         _number("headline_truncation_chars", "Headline Limit:", 48, 300, suffix=" chars")),
+    ),
+    offpage=(
+        *(control for control in _CARD_COLOURS if not control.key.startswith("header_")),
+        _number("preferred_width", "Width", 180, 1600),
+        _number("preferred_height", "Height", 130, 2000),
+    ),
+    reads=(8, 40),
+)
+
+ACHIEVEMENT_PULSE = _steam_card(
+    "achievement_pulse",
+    "Achievement Pulse",
+    place=Place(stacks=()),
+    appearance=(
+        Toggle("show_artwork", "", "Show Artwork"),
+        (_shape("wide", "square", "portrait", enabled_when=_SHOWS_ART),
+         _number("square_artwork_size", "Artwork Width:", 140, 190, accelerated=True,
+                 enabled_when=(_SHOWS_ART, ("artwork_shape", ("square", "portrait"))))),
+        Checks("", (
+            Toggle("progress_pulse", "", "Progress Pulse",
+                   "Replace the Total percentage capsule with a circular progress display. "
+                   "When the numeric percentage changes on an existing refresh/update, the "
+                   "circle and number gently pulse once; unchanged values stay completely idle."),
+            Toggle("progress_circle_material", "", "Material Progress Circle",
+                   "Adds the card's active theme material to the progress circle's inside, as an option. "
+                   "The ring itself always follows the card's material, tinted by its colour; "
+                   "the percentage and pulse remain unchanged. "
+                   "Normal cards keep the original fill and ring; no separate backdrop is captured.", enabled_when=_PULSES),
+        )),
+        (_pulse_surface("progress_ring_surface_material", "Progress Ring Material:",
+                        "The pulse ring's own surface. Inherit follows the card's material; any other choice "
+                        "applies to the ring only and never changes the card."),
+         _pulse_surface("progress_circle_surface_material", "Progress Circle Material:",
+                        "The material inside the ring when Material Progress Circle is on. Inherit follows "
+                        "the card's material; any other choice applies to the circle only.", ("progress_circle_material", True))),
+        Toggle("shelf_style", "", "Shelf Style",
+               "Render supporting Achievement Pulse fields using the compact Abandonment-style "
+               "ledger shelf instead of rounded capsules. Capsule-only choices are retained "
+               "and become active again when Shelf Style is disabled."),
+        # the shelf has no capsules, but the pulse's circle is filled with their colour too
+        (Colour("capsule_fill_color", "Capsule Fill:", "Choose Achievement Capsule Fill Colour", enabled_when=_CAPSULES,
+                or_enabled_when=_PULSES),
+         Colour("capsule_border_color", "Capsule Border:", "Choose Achievement Capsule Border Colour")),
+        (Toggle("double_capsules", "", "Enable Double Capsules",
+                "Give every displayed supporting field a centered label capsule and a separate value capsule.",
+                enabled_when=_CAPSULES),
+         _number("capsule_font_size", "Capsule Font Size:", 8, 32,
+                 tooltip="Capsule label/value text size. The authored card and capsule rails grow as needed.")),
+    ),
+    content=(
+        Own(Choice("selection_mode", "Game Selection:", ("most_recent", "recent_2", "recent_3", "recent_4", "recent_5", "custom"),
+                   labels=("Most Recent", "Recent #2", "Recent #3", "Recent #4", "Recent #5", "Custom App ID")),
+            "ui.tabs.steam_rows:add_recent_games"),
+        Game("custom_appid", "Custom App ID:"),
+        (Toggle("show_latest", "", "Show Latest Unlocks"),
+         _number("latest_unlock_count", "Unlocks Shown:", 1, 5, suffix="", enabled_when=_LATEST)),
+        Toggle("show_latest_achievement_artwork", "", "Show Latest Achievement Artwork",
+               "Show the newest unlocked achievement's 40px Steam icon when its schema provides one.", enabled_when=_LATEST),
+        Checks("Displayed Fields:", (
+            Toggle("show_total", "", "Show Completion"),
+            Toggle("show_playtime", "", "Show Playtime"),
+            Toggle("show_previous", "", "Show Previous Game"),
+            Toggle("show_source", "", "Show Source"),
+            Toggle("show_selected", "", "Show Selection"),
+        ), columns=3),
+    ),
+    offpage=_CARD_COLOURS,
+    sizes=("font_size", "artwork_shape", "square_artwork_size"),
+)
+
+ABANDONMENT_ISSUES = _steam_card(
+    "abandonment_issues",
+    "Abandonment Issues",
+    place=Place(stacks=()),
+    appearance=(
+        Toggle("show_artwork", "", "Show Game Artwork"),
+        (_shape("portrait", "wide", normalizer="abandonment_artwork_shape", enabled_when=_SHOWS_ART),
+         _number("artwork_size", "Artwork Size:", 110, 180, enabled_when=_SHOWS_ART,
+                 tooltip="Portrait covers grow the authored card height as needed so artwork never clips.")),
+        Colour("accent_color", "Backlog Accent:", "Choose Abandonment Backlog Accent"),
+        (Toggle("guilt_desaturater", "", "Guilt Desaturater (Older Artwork)",
+                "Apply a smooth capped artwork-only desaturation curve from verified inactivity.", enabled_when=_SHOWS_ART),
+         _number("guilt_desaturation_strength", "Maximum Desaturation:", 0, 100, suffix=" %",
+                 enabled_when=(_SHOWS_ART, ("guilt_desaturater", True)))),
+    ),
+    content=(
+        Choice("selection_mode", "Selection:", ("smart_rotation", "pinned_game"), labels=("Smart Rotation", "Pinned Game")),
+        Own(Game("pinned_appid", "Pinned Game:", enabled_when=("selection_mode", "pinned_game")),
+            "ui.tabs.steam_rows:add_pinned_game"),
+        _number("minimum_playtime_minutes", "Ignore Sessions Under:", 0, 120, suffix=" min", reads=(0, 1_000_000),
+                tooltip="Filter accidental launches while still allowing genuinely forgotten short starts."),
+        (_number("preferred_max_playtime_hours", "Prefer Playtime Under:", 1, 1_000, suffix=" h", reads=(1, 100_000),
+                 tooltip="Rank shorter starts first without forbidding games above this playtime."),
+         _number("preferred_max_unlocked_achievements", "Prefer Unlocks Up To:", 0, 100, suffix="", reads=(0, 100_000),
+                 tooltip="Use only existing local Achievement Pulse cache. Unknown counts stay neutral; this never requests "
+                         "achievements.")),
+        (_number("minimum_inactivity_weeks", "Minimum Inactivity:", 1, 1_000, suffix=" wk", reads=(0, 100_000),
+                 tooltip="Only source-verified last-played timestamps older than this threshold qualify."),
+         _number("preferred_minimum_inactivity_weeks", "Prefer Inactive For:", 1, 1_000, suffix=" wk", reads=(0, 100_000),
+                 tooltip="Rank games with verified last-played age beyond this point first. Steam purchase date is not "
+                         "available.")),
+        Own(Game("never_show_appids", "Never Show App IDs:", several=True, placeholder="Example: 440, 570, 730",
+                 tooltip="Valid text is a comma, semicolon, space, or line-separated list of positive Steam app IDs."),
+            "ui.tabs.steam_rows:add_never_shown"),
+        Own(None, "ui.tabs.steam_rows:add_library_refresh"),
+        Toggle("show_rediscovery_message", "", "Show Rediscovery Message",
+               "Show the stable per-game rediscovery line beneath the game title."),
+        Checks("Displayed Ledger Fields:", (
+            Toggle("show_playtime", "", "Show Total Playtime", "Total owned-library playtime for the selected game."),
+            Toggle("show_achievements", "", "Show Achievements",
+                   "Unlocked and total achievements from a cached successful snapshot."),
+            Toggle("show_last_unlock", "", "Show Last Unlock",
+                   "Time since the latest cached achievement unlock, or No Unlocks when proven."),
+            Toggle("show_last_played", "", "Show Last Played Date", "Exact UTC date from Steam's verified last-played timestamp."),
+            Toggle("show_archive_class", "", "Show Backlog Class",
+                   "A non-judgmental engagement-depth label derived from playtime and cached achievements."),
+            Toggle("show_queue", "", "Show Shelf Position", "Selection position within the current eligible backlog."),
+            Toggle("show_source", "", "Show Source", "Whether the displayed library snapshot came from cache or Steam."),
+            Toggle("show_pinned", "", "Show Selection Mode", "Whether this game is pinned or selected by Smart Rotation."),
+        ), columns=3),
+    ),
+    offpage=_CARD_COLOURS,
+    sizes=("font_size", "artwork_shape", "artwork_size"),
+)
+
+FRIEND_PULSE = _steam_card(
+    "friend_pulse",
+    "Friend Pulse",
+    place=Place(stacks=("view_mode", "visible_row_capacity")),
+    layout=(
+        (Choice("view_mode", "View:", ("grid", "rows"),
+                "Avatar Grid dynamically spaces the visible friends; Activity Rows uses a compact list. Privacy Mode still owns "
+                "names and avatars.", labels=("Avatar Grid", "Activity Rows"),
+                normalizer="core.settings.widget_settings:small_letters"),
+         _number("visible_row_capacity", "Visible Friends:", 1, 24, suffix="",
+                 tooltip="Number of friend slots visible without scrolling. Every online friend "
+                         "remains in the roster; offline friends fill unused leading slots.")),
+    ),
+    appearance=(
+        (Toggle("show_names", "", "Show Names under Avatars",
+                "Show privacy-permitted friend names centered below each avatar in "
+                "Avatar Grid view. Strict privacy remains anonymous."),
+         _number("name_font_size", "Name Font Size:", 8, 18, tooltip="Friend-name size in Avatar Grid view.")),
+        Toggle("show_online_count", "", "Show Friends Online Count",
+               "Show X FRIENDS ONLINE in the top-right Friend Pulse summary area."),
+    ),
+    offpage=(*_CARD_COLOURS, Colour("accent_color", "Accent", "Accent Colour"), _number("preferred_width", "Width", 420, 900)),
+    sizes=("font_size", "name_font_size", "visible_row_capacity"),
+)
+
+#: The account, what all four cards share, and the cards.
+STEAM = WidgetSettings(
+    "steam",
+    "Steam Widget",
+    Toggle("enabled", "", "Enable Steam Widget",
+           "Master switch for the Steam widget family. Turning it off disables every Steam card and hides all Steam settings."),
+    rows=(
+        Folded("connection", "Connection & Privacy", (
+            Note("Games You Follow uses your existing linked Steam identity to show public news "
+                 "from followed games. Opening Settings reads only encrypted-storage availability "
+                 "and bounded cached records; network refreshes run only while an enabled card is active.", wraps=True),
+            Own(None, "ui.tabs.steam_account:add_account"),
+            Choice("privacy_mode", "Privacy Mode:", ("Strict", "Balanced", "Rich"),
+                   normalizer="core.settings.widget_settings:first_letter_large"),
+            _number("refresh_minutes", "Steam Refresh Interval:", 5, 240, suffix=" min", reads=(5, 24 * 60),
+                    tooltip="The shared freshness window for ordinary Steam data and the exact "
+                            "Abandonment Issues automatic game-change cadence. Long-lived sources keep "
+                            "their documented TTL; game rotation itself is cache-only."),
+            Toggle("show_connection_info_icon", "", "Show Stale Connection Info Icon",
+                   "Show a small orange info icon when cached Steam data is at least one day stale and the connection needs "
+                   "attention."),
+            Own(None, "ui.tabs.steam_account:add_status"),
+        ), words="Your Steam account, its key and what the cards may read."),
+        *(Folded(card.widget_id, card.title, (card,)) for card in (
+            STEAM_PROGRESS, ACHIEVEMENT_PULSE, ABANDONMENT_ISSUES, FRIEND_PULSE)),
+    ),
+    markers=("switch_version",),
+    foot=12,
+)
+
+
 WIDGET_SETTINGS: Mapping[str, WidgetSettings] = MappingProxyType(
-    {section.widget_id: section for page in (CLOCK, FEEDS, GMAIL, MEDIA, REDDIT, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER)
+    {section.widget_id: section for page in (CLOCK, FEEDS, GMAIL, MEDIA, REDDIT, STEAM, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER)
      for section in page.sections})
 
-__all__ = ["ByDisplay", "CLOCK", "Checks", "Control", "Explained", "FEEDS", "Folded", "GMAIL", "Kept", "Line", "MEDIA", "Margin",
-           "NEWS_FEEDS", "Note", "OWN_FEEDS", "Own", "PLACE_KEYS", "Place", "REDDIT", "REDDIT2", "Row", "Rows", "Several", "Strength", "SYSTEM_AUDIO_OSD", "SYSTEM_STATS",
+__all__ = ["ByDisplay", "CLOCK", "Checks", "Control", "Explained", "FEEDS", "Folded", "GMAIL", "Game", "Kept", "Line", "MEDIA", "Margin",
+           "NEWS_FEEDS", "Note", "OWN_FEEDS", "Own", "PLACE_KEYS", "Place", "REDDIT", "REDDIT2", "Row", "Rows", "STEAM", "Several", "Strength", "SYSTEM_AUDIO_OSD", "SYSTEM_STATS",
            "WEATHER", "WIDGET_SETTINGS", "WhileOff", "WidgetSettings", "reddit_card"]

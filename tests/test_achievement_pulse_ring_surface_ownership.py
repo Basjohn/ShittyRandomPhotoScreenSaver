@@ -18,8 +18,6 @@ from rendering.quick.widgets.surface_material import (
     resolve_achievement_pulse_child_surface_modes, resolve_surface_material, with_surface_material,
 )
 from rendering.quick.widgets.theme_projection import with_borderless
-from rendering.widget_descriptors import collect_widget_section_save_result
-from ui.tabs.widgets_tab import WidgetsTab
 from tests.test_qtquick_achievement_pulse_presentation import (
     _config,
     _create_qml_item,
@@ -203,21 +201,6 @@ def test_borderless_pulse_ring_still_draws(qt_app) -> None:
         assert QQmlProperty(face, "border.width").read() > 0
     finally:
         _teardown(qt_app, model, item, component, engine, backdrop)
-
-
-def test_settings_page_round_trips_the_ring_and_circle_controls(qt_app, settings_manager) -> None:
-    ring, circle = _explicit_materials()
-    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "steam"})
-    try:
-        ring_combo = tab.achievement_pulse_progress_ring_surface
-        circle_combo = tab.achievement_pulse_progress_circle_surface
-        ring_combo.setCurrentIndex(ring_combo.findData(ring))
-        circle_combo.setCurrentIndex(circle_combo.findData(circle))
-        payload = collect_widget_section_save_result(tab, "steam")[2]
-        assert payload[_RING_KEY] == ring
-        assert payload[_CIRCLE_KEY] == circle
-    finally:
-        tab.deleteLater()
 
 
 def _layer_enabled(item) -> bool:

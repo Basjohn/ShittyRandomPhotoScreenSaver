@@ -74,7 +74,6 @@ from core.settings.ui_bucket_state import (
 )
 from ui.tabs.page_values import PageValues
 from ui.tabs.visualizer_settings_context import VisualizerSettingsContextMixin
-from ui.tabs.widget_surface_material_row import drop_surface_material_rows
 
 _WIDGET_MODULE_ROW_MIN_WIDTH = 220
 from ui.styled_popup import StyledPopup
@@ -978,7 +977,6 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             self._subtab_content_built.discard(idx)
             self._subtab_content_building.discard(idx)
         self._hydrated_widget_sections.discard(section_id)
-        drop_surface_material_rows(self, descriptor.persisted_widget_keys)
         # Delete control/guard attributes so the descriptor-driven load/save/
         # build guards (all hasattr-based) see the section as unbuilt again.
         stale_attrs = (

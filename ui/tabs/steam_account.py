@@ -74,7 +74,7 @@ class SteamAccount(Shown):
 
     def __init__(self, owner: QWidget, profile: "ProfileRef") -> None:
         super().__init__()
-        self._owner, self._profile = owner, profile
+        self._owner, self.profile = owner, profile
         self._over = threading.Event()
         self._session: SteamOpenIdLinkSession | None = None     # a sign-in the browser has not answered yet
         self._linked: str | None = None                         # an ID that was confirmed and has no key yet
@@ -91,8 +91,8 @@ class SteamAccount(Shown):
         self._stop_waiting()
 
     def _controller(self) -> SteamConnectionController:
-        return SteamConnectionController(profile=self._profile,
-                                         storage_status_reader=lambda: get_storage_status(profile=self._profile))
+        return SteamConnectionController(profile=self.profile,
+                                         storage_status_reader=lambda: get_storage_status(profile=self.profile))
 
     def _saved_status(self, explicit: bool = False) -> SteamConnectionStatus:
         """What is stored, by its files alone: nothing is decrypted and Steam is not asked."""
@@ -414,7 +414,7 @@ def add_account(page: "SpecPage", rows: QVBoxLayout, _control: None) -> Callable
     line.addStretch()
     rows.addLayout(line)
     show_connection(account, Connection(connect_id, identity, connect_key, key, disconnect, feedback))
-    return lambda: None                                         # the account tells the page itself
+    return lambda: None                     # the account tells the page itself
 
 
 def add_status(page: "SpecPage", rows: QVBoxLayout, _control: None) -> Callable[[], None]:

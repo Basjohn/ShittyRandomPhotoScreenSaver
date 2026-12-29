@@ -35,7 +35,6 @@ def test_custom_child_geometry_stays_on_one_session_owner_and_is_event_driven() 
     descriptors = _text("rendering/widget_descriptors.py")
     general_settings = _text("ui/tabs/widgets_tab_defaults.py")
     media_settings = _text("core/settings/widget_settings.py")
-    steam_settings = _text("ui/tabs/widgets_tab_steam.py")
 
     assert 'CUSTOM_CHILD_GEOMETRY_PAYLOAD_KEY = "child_geometry"' in child
     assert "class CustomChildRoleDescriptor" in child
@@ -71,7 +70,6 @@ def test_custom_child_geometry_stays_on_one_session_owner_and_is_event_driven() 
     assert 'QCheckBox("Enable Child Widget Collisions")' in general_settings
     assert 'tab._default_bool("global", "child_collision_enabled")' in general_settings
     assert "media_child_collision_enabled" not in media_settings
-    assert 'f"{key}_child_collision_enabled"' not in steam_settings
     assert "if (editFrame.childCollisionEnabled)" in qml
     # Disabling peer collision must not disable sibling alignment discovery or
     # fixed family obstacles.  The peer-collision gate belongs only to

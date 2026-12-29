@@ -210,16 +210,9 @@ def test_switching_one_card_moves_no_other(switch, cards, card, enabled):
     assert widgets == kept, "the stored value itself is never changed"
 
 
-@pytest.mark.qt
-def test_the_settings_page_leaves_the_mark_to_the_load(qt_app, tmp_path):
-    from types import SimpleNamespace
-    from unittest.mock import MagicMock, patch
-    from ui.tabs import widgets_tab_steam
+def test_the_mark_is_the_loads_own_and_no_setting(tmp_path):
+    from core.settings.widget_settings import WIDGET_SETTINGS
 
-    tab = MagicMock()
-    tab.steam_refresh_minutes = SimpleNamespace(value=lambda: 6)
-    with patch.object(widgets_tab_steam, "_save_card", return_value={}):
-        steam, *_cards = widgets_tab_steam.save_steam_settings(tab)
-    assert set(steam) == set(DEFAULT_SETTINGS["widgets"]["steam"]) - {STEAM_SWITCH_VERSION_KEY}
+    assert WIDGET_SETTINGS["steam"].markers == (STEAM_SWITCH_VERSION_KEY,)
     for older in ({}, {"steam": {"enabled": False}}, {"steam": {"enabled": False}, "friend_pulse": {"enabled": True}}):
         assert _load(tmp_path, _profile(tmp_path, older)).get(f"widgets.steam.{STEAM_SWITCH_VERSION_KEY}") == 1
