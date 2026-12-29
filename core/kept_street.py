@@ -5,6 +5,10 @@ frames, and then nothing is marched any more. The GPU keeps which band is next (
 the record has to say is *one more step* until there were enough of them, and which *view* the steps belong to: another
 number, and the images are filled anew, from what they held (``concrete_past``).
 
+A step is used up only by a record that was drawn: one the core takes while its programs are still being built, or while
+the item is hidden, marches nothing. Counted all the same, a first start that prepared for 17.6 s had none left and the
+street stayed black (29 Dec 2026).
+
 Pure and Qt-free: a step follows from the one before it, the view's key and how many steps the view wants.
 ``KeptStreet`` is the little state a drawn item keeps between its records.
 """
@@ -14,7 +18,8 @@ import zlib
 from dataclasses import dataclass
 from typing import Any, Hashable
 
-#: Steps asked for past what a view wants: records the core takes while its programs are still being built march nothing.
+#: Steps asked for past what a view wants: a draw seen late may have been of the record before. Past its end a view
+#: marches nothing.
 WARMING_STEPS = 900
 #: ``step`` counts through this many values and round again (a compute entry's trigger only has to change).
 STEPS = 1 << 30
@@ -49,10 +54,12 @@ def view_number(key: Hashable, before: int | None = None) -> int:
     return number if number != before else (number + 1) % VIEWS
 
 
-def next_step(before: StreetStep | None, key: Hashable, wanted: int, build: Any = None) -> StreetStep:
+def next_step(before: StreetStep | None, key: Hashable, wanted: int, build: Any = None,
+              drawn: bool = True) -> StreetStep:
     """The step after ``before`` for a view that wants ``wanted`` steps in all (``WARMING_STEPS`` go on top). Another
     ``key`` is another view and counts from its start; another ``build`` holds empty images, so the same view is counted
-    again. ``step`` itself never goes back, or a new view could ask under the number the core saw last."""
+    again. ``drawn``: whether the item drew since ``before``; if not, that one marched nothing and is still wanted.
+    ``step`` itself never goes back, or a new view could ask under the number the core saw last."""
     if int(wanted) < 1:
         raise ValueError(f"a view wants at least one step, not {wanted}")
     whole = int(wanted) + WARMING_STEPS
@@ -64,7 +71,7 @@ def next_step(before: StreetStep | None, key: Hashable, wanted: int, build: Any 
         return StreetStep(key, build, before.view, (before.step + 1) % STEPS, whole - 1)
     if before.rests:
         return before
-    return StreetStep(key, build, before.view, (before.step + 1) % STEPS, before.left - 1)
+    return StreetStep(key, build, before.view, (before.step + 1) % STEPS, before.left - int(drawn))
 
 
 class KeptStreet:
@@ -72,15 +79,18 @@ class KeptStreet:
     move (``native_route.GENERIC_MODE_HELD``): the new item's street is marched from its start."""
 
     moves_with_display = False
-    __slots__ = ("last", "_build")
+    __slots__ = ("last", "_build", "_draws", "_drawn")
 
     def __init__(self) -> None:
         self.last: StreetStep | None = None
         self._build: Any = None
+        self._draws: int | None = None
+        self._drawn = True                                  # nobody follows a core: every record counts
 
-    def follow_build(self, build: Any) -> None:
-        """The core's build that draws the item (the route's word before each record)."""
-        self._build = build
+    def follow_build(self, build: Any, draws: int) -> None:
+        """The core's build that draws the item, and how many records it has drawn so far (the route's word before each
+        record)."""
+        self._build, self._drawn, self._draws = build, draws != self._draws, draws
 
     @property
     def records_short(self) -> int:
@@ -88,7 +98,7 @@ class KeptStreet:
         return 0 if self.last is None else self.last.short
 
     def advance(self, key: Hashable, wanted: int) -> StreetStep:
-        self.last = next_step(self.last, key, wanted, self._build)
+        self.last = next_step(self.last, key, wanted, self._build, self._drawn)
         return self.last
 
 

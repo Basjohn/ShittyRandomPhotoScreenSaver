@@ -46,11 +46,11 @@ def test_two_views_of_one_number_still_differ():
 
 def test_a_new_build_of_the_same_view_is_counted_again():
     held = KeptStreet()
-    held.follow_build(3)
-    for _ in range(20 + WARMING_STEPS):
+    for draws in range(20 + WARMING_STEPS):
+        held.follow_build(3, draws)
         done = held.advance("view", 20)
     assert done.rests and held.records_short == 0 and held.advance("view", 20) == done
-    held.follow_build(4)
+    held.follow_build(4, draws + 1)
     again = held.advance("view", 20)
     assert (again.view, again.rests) == (done.view, False) and again.step != done.step
     assert held.records_short == 19
@@ -65,3 +65,32 @@ def test_the_trigger_changes_where_it_wraps():
 def test_a_view_that_wants_nothing_is_refused():
     with pytest.raises(ValueError):
         next_step(None, "view", 0)
+
+
+def test_records_the_item_does_not_draw_use_up_nothing():
+    """A first start prepared its programs for 17.6 s: every step was gone before the first frame was drawn, and the
+    street stayed black (29 Dec). The same where the item is hidden."""
+    held, wanted, draws = KeptStreet(), 20, 0
+    for _ in range(3 * WARMING_STEPS):                      # the core still builds: records come and none is drawn
+        held.follow_build(1, draws)
+        held.advance("view", wanted)
+    assert not held.last.rests and held.records_short == wanted - 1
+    steps = set()
+    for _ in range(wanted + WARMING_STEPS):                 # now each is drawn before the next one comes
+        draws += 1
+        held.follow_build(1, draws)
+        steps.add(held.advance("view", wanted).step)
+    assert held.last.rests and held.records_short == 0 and len(steps) >= wanted
+    held.follow_build(1, draws + 1)
+    assert held.advance("view", wanted) == held.last        # and nothing more is asked
+
+
+def test_a_view_that_changes_while_the_item_is_hidden_waits_for_its_draws():
+    held = KeptStreet()
+    for draws in range(20 + WARMING_STEPS):
+        held.follow_build(1, draws)
+        held.advance("home", 20)
+    for _ in range(2 * WARMING_STEPS):
+        held.follow_build(1, draws)
+        held.advance("turned", 20)
+    assert not held.last.rests and held.records_short == 19

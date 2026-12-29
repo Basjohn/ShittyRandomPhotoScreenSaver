@@ -1638,3 +1638,23 @@ def test_a_spectrum_whose_block_is_not_known_yet_is_read_as_the_reference_block(
     spectrum, block = tuple(1.0 / (1.0 + n) for n in range(32)), WAVEFORM_REFERENCE_FFT // 2
     assert analysis_band_centres(32, 0) == analysis_band_centres(32, block) != analysis_band_centres(32, 2 * block)
     assert flare_levels(spectrum, 0) == flare_levels(spectrum, block) and max(flare_levels(spectrum, 0)) > 0.0
+
+
+def test_the_route_tells_the_kept_street_what_the_core_has_drawn():
+    """Records the core cannot draw yet use up no step of the street, however many come (29 Dec: black for good)."""
+    from core.kept_street import WARMING_STEPS
+    from rendering.quick.visualizer import native_route
+
+    content = object.__new__(native_route._ModeContent)
+    content._held, content._held_factories = None, None
+    status = SimpleNamespace(warm_build=1, draws=0)
+    content.composite = SimpleNamespace(content_status=lambda: status)
+    snapshot = _snapshot()
+    for _ in range(WARMING_STEPS + 300):
+        content.encode(snapshot)
+    street = content._held[1]
+    wanted = street.records_short
+    assert wanted > 100
+    for status.draws in range(1, 11):
+        content.encode(snapshot)
+    assert street.records_short == wanted - 10

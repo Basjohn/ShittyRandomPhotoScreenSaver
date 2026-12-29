@@ -218,9 +218,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   their limits and what was rejected. Owner: the lead.
 - [ ] `test_studio_scene_theme_independence.py[concrete_rain]` failed three times on 28 Dec (the whole picture differs,
       each run 7 s shorter than a good one: one of its two pictures was not made) and passed ten times after, with an
-      empty shader store too. Since then it keeps both pictures and their times when it fails: look at them first. If it
-      is the picture, a paused Studio can show an unfinished street as finished: `core/kept_street.py` counts records
-      the core was given, not those it drew.
+      empty shader store too. Since then it keeps both pictures and their times when it fails: look at them first. A
+      cause of just this kind is mended since
+      ([R-321](../Historical_Bugs/R-321_A_Slow_First_Start_Left_Concrete_Rains_Street_Black.md)): close it if it does
+      not come back.
 - [ ] `tools/ordinary_widget_resize_capture.py` shows a real window on the main screen and writes "OpenGL" into its
       ledger whatever drew: it takes a hidden host and records the backend in use. Until then only the lead runs it.
 - [ ] **Three tests fail now and then on a busy machine and pass alone** (28 Dec): `test_studio_shape_instrument.py` (a

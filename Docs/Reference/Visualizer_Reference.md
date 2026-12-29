@@ -1218,8 +1218,10 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
   street and its water two pixels wide, at full size and in an upscaler's smaller picture alike; a street's
   packs are baked under its name, those whose text every street shares once (`concrete_rain_program.SHARED`). The record
   is the same for all.
-- **The kept street.** Each record asks for one more step until the view has all its samples (and 900 more, for records
-  taken while the core still builds its programs); then the step stands still and nothing is marched. The view, the
+- **The kept street.** Each record asks for one more step until the view has all its samples (and 900 more, as
+  slack); then the step stands still and nothing is marched. Only a record the core has drawn uses a step up
+  (`content_status().draws`): one taken while it still builds its programs, or while the card is hidden, marches nothing
+  ([R-321](../Historical_Bugs/R-321_A_Slow_First_Start_Left_Concrete_Rains_Street_Black.md)). The view, the
   drawn size, the street, Wetness and 3D Detail are what the images show: a change of any gives the view another number
   and the street is filled anew. Nothing else does. The images belong to the item that drew them, so a display move and
   a rebuilt program start over too.

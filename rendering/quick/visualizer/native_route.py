@@ -2676,9 +2676,10 @@ class _ModeContent:
             # A mode whose record follows its drawn item's history (GENERIC_MODE_HELD), stepped by this record.
             follow = getattr(held, "follow_build", None)
             if follow is not None:
-                # What the core's images hold is its build's: a new one (a lost device) begins them again.
+                # What the core's images hold is its build's: a new one (a lost device) begins them again. And only what
+                # it has drawn is in them.
                 status = self.composite.content_status()
-                follow(None if status is None else int(status.warm_build))
+                follow(*((None, 0) if status is None else (int(status.warm_build), int(status.draws))))
             return schema.encode_held(snapshot, held), schema.schema_id
         return schema.encode_drawn(snapshot), schema.schema_id
 
