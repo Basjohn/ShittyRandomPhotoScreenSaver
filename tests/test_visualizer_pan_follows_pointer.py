@@ -295,7 +295,7 @@ def test_after_the_ground_stopped_the_eye_the_way_back_ends_where_it_began():
         view_orbit.pan_visualizer_scene(host, hold, 0.0, -10.0)
     for _ in range(gone):
         view_orbit.pan_visualizer_scene(host, hold, 0.0, 10.0)
-    assert eye() == pytest.approx(before, abs=1e-5)
+    assert math.dist(eye(), before) < 10.0 * hold.per_pixel * hold.distance     # the last step down was a part of one
     assert view_orbit.live_scene_values(host, LAKE, 0.0)["shockwave_grid_camera_position"] == pytest.approx(
         values["shockwave_grid_camera_position"], abs=1e-6)
 

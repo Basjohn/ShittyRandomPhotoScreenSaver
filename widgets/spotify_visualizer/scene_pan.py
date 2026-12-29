@@ -25,6 +25,7 @@ from widgets.spotify_visualizer.presentation_orientation import logical_rect_fro
 #: the point one turns about counts at least (one may stand in it), and how many times farther than that point anything
 #: counts at most, so that far water never throws the camera.
 NEAREST, MIDDLE_LEAST, FARTHEST = 0.1, 0.25, 2.0
+_HALVINGS = 6                       # how near to the ground a step ends that it stops: a 64th of the step
 
 
 class Hold(NamedTuple):
@@ -114,13 +115,22 @@ def carried(hold: Hold, values: Mapping[str, Any], dx: float, dy: float) -> dict
         out[key] = _within(now + step[i], now, max(low, ends[0][i]), min(high, ends[1][i]))
     if spec.grounded_orbit is not None:
         return out
-    key = spec.key("camera_position")
-    eye = fc.admit_camera_parameters(spec, {**values, **out})
-    if max(abs(a - b) for a, b in zip(eye, values[key])) > 1e-6:
-        # The ground or the eye's box stopped it: up and down count no further, or the view would come back higher.
-        out[keys[1]] = float(values[keys[1]])
-        eye = fc.admit_camera_parameters(spec, {**values, **out})
-        if max(abs(a - b) for a, b in zip(eye, values[key])) > 1e-6:        # sideways it goes on over the ground
+    key, up_key, now, to = spec.key("camera_position"), keys[1], float(values[keys[1]]), out[keys[1]]
+
+    def eye_at(height: float) -> tuple[tuple[float, ...], bool]:
+        eye = fc.admit_camera_parameters(spec, {**values, **out, up_key: height})
+        return eye, max(abs(a - b) for a, b in zip(eye, values[key])) > 1e-6
+    eye, stopped = eye_at(to)
+    if stopped:
+        # The ground or the eye's box stops it: up and down go as far as they can and count no further, or the view would
+        # come back higher.
+        least, most = 0.0, 1.0
+        for _ in range(_HALVINGS):
+            share = 0.5 * (least + most)
+            least, most = (least, share) if eye_at(now + share * (to - now))[1] else (share, most)
+        out[up_key] = now + least * (to - now)
+        eye, stopped = eye_at(out[up_key])
+        if stopped:                         # sideways it goes on over the ground
             out[key] = list(eye)
     return out
 

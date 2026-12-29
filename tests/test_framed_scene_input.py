@@ -314,15 +314,16 @@ def _envelope_limit(scale, pan_x, pan_y):
 def test_internal_transform_uses_spec_limits_without_changing_frame(card):
     from widgets.spotify_visualizer.config_applier import presentation_setting_range
     presentation = card.scene.visualizer_item.presentation
+    before = pose(card)['shockwave_grid_scene_pan_y']
     p = point(card)
     mouse(card, QEvent.Type.MouseButtonPress, p, Qt.MouseButton.RightButton)
     mouse(card, QEvent.Type.MouseMove, p + QPointF(10000., -10000.), Qt.MouseButton.RightButton)
     mouse(card, QEvent.Type.MouseButtonRelease, p, Qt.MouseButton.RightButton)
     scale=pose(card)['shockwave_grid_scene_scale']
-    # The far drag saturates at the mode's declared envelope (and the pan setting range).
+    # The far drag saturates at the mode's declared envelope (and the pan setting range), or up where the ground stops the eye.
     expected = _envelope_limit(scale, 1e9, -1e9)
     assert pose(card)['shockwave_grid_scene_pan_x'] == pytest.approx(expected[0])
-    assert pose(card)['shockwave_grid_scene_pan_y'] == pytest.approx(expected[1])
+    assert expected[1] <= pose(card)['shockwave_grid_scene_pan_y'] < before
     wheel(card, p, 12000)
     release_alt(card)
     assert pose(card)['shockwave_grid_scene_scale'] == presentation_setting_range('shockwave_grid_scene_scale')[1]
