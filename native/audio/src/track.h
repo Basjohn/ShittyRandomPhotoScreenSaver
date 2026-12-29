@@ -59,6 +59,9 @@ public:
     // enough is there.
     bool readAhead();
 
+    // For whoever reads all of a track, before its first frame: whether all of the file together says that it is not what it seemed to
+    // be. A file that has nothing to say about it, or cannot be read, is played as it is.
+    Reason examine() { return container_->examine(); }
     // For whoever reads all of a track and wants to know its packets again: each goes into `digest` as it comes from the
     // file. Once the track has ended, skim() takes one more that gives no sound any more. False: there is none.
     void digest(Digest *digest) { digest_ = digest; }

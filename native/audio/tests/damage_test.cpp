@@ -1,12 +1,59 @@
 // The tests' own damage: that it reaches what it is meant to reach, that it ends, and that what a file may not do is told.
 #include <thread>
 
+#include "../src/base/md5.h"
 #include "../src/containers/container.h"
 #include "flac_frames.h"
 #include "search/stopped.h"
 
 using namespace srpss_audio;
 using namespace test;
+
+TEST(ape_the_sum_of_a_whole_file_says_whether_its_numbers_are_floats)
+{
+    const auto hex = [](const std::string &text) {
+        Md5 sum;
+        for (const char c : text) // one at a time gives what all together do
+            sum.add(reinterpret_cast<const uint8_t *>(&c), 1);
+        std::string all;
+        for (const uint8_t byte : sum.finish())
+            all += "0123456789abcdef"[byte >> 4], all += "0123456789abcdef"[byte & 15];
+        return all;
+    };
+    CHECK_SAME(hex(""), "d41d8cd98f00b204e9800998ecf8427e"); // RFC 1321, A.5
+    CHECK_SAME(hex("12345678901234567890123456789012345678901234567890123456789012345678901234567890"), "57edf4a22be3c955ac49da2e2107b67a");
+
+    const Bytes sound(300000, 0x5A), tail(77, 3), table = Writer().le(80, 4).data;
+    const auto file = [&](bool isFloat, bool isSaidToBe, bool hasSum) {
+        const auto described = [&](bool floats) { return Writer().le(2000, 2).le(32 | (floats ? 4096 : 0), 2).le(73728, 4).le(6000, 4).le(1, 4).le(32, 2).le(2, 2).le(48000, 4).data; };
+        Md5 sum;
+        for (const Bytes &part : { sound, tail, described(isFloat), table })
+            sum.add(part.data(), part.size());
+        const Md5::Value value = sum.finish();
+        Writer out;
+        out.text("MAC ").le(3990, 2).le(0, 2).le(52, 4).le(24, 4).le(4, 4).le(0, 4).le(sound.size(), 8).le(tail.size(), 4);
+        out.bytes(hasSum ? Bytes(value.begin(), value.end()) : Bytes(16, 0));
+        return out.bytes(described(isSaidToBe)).bytes(table).bytes(sound).bytes(tail).data;
+    };
+    const auto found = [](const Bytes &bytes) {
+        MemoryReader reader(bytes);
+        Contents contents;
+        const auto container = makeApeFile(reader, 0);
+        CHECK(!container->open(contents, nullptr).failed()); // whoever plays it has to believe it
+        return container->examine().fault;
+    };
+    for (const bool isFloat : { false, true }) {
+        const Case at(isFloat ? "floats" : "whole numbers");
+        CHECK_SAME(int(found(file(isFloat, isFloat, true))), int(Fault::None));
+        CHECK_SAME(int(found(file(isFloat, !isFloat, true))), int(Fault::Unsupported));
+        CHECK_SAME(int(found(file(isFloat, !isFloat, false))), int(Fault::None)); // no sum, no proof
+        Bytes damaged = file(isFloat, isFloat, true);
+        damaged[5000] ^= 1;
+        CHECK_SAME(int(found(damaged)), int(Fault::None)); // it says that something is wrong, but not this
+        damaged.resize(200000);
+        CHECK_SAME(int(found(damaged)), int(Fault::None));
+    }
+}
 
 TEST(mp3_a_wrong_checksum_is_damage_among_right_ones_only)
 {

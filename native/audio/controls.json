@@ -5668,5 +5668,33 @@
     "code": "i = i == 3 ? frame.sideAt : i + 1",
     "without": "i = i == 3 ? 4 : i + 1",
     "test": "mp3_a_wrong_checksum_is_damage_among_right_ones_only"
+  },
+  {
+    "name": "ape sum: a measurement asks for it",
+    "file": "src/measure.cpp",
+    "code": "            reason = track->examine();\n",
+    "without": "            reason = {};\n",
+    "test": "ape_whoever_measures_a_file_without_a_wav_head_asks_its_sum_what_its_numbers_are"
+  },
+  {
+    "name": "ape sum: it proves the other kind of numbers",
+    "file": "src/containers/ape_file.cpp",
+    "code": "return believed.finish() != head_.sum && other.finish() == head_.sum ? saysTwoThings() : Reason {};",
+    "without": "return {};",
+    "test": "ape_the_sum_of_a_whole_file_says_whether_its_numbers_are_floats"
+  },
+  {
+    "name": "ape sum: a damaged file is not taken for that",
+    "file": "src/containers/ape_file.cpp",
+    "code": "believed.finish() != head_.sum && other.finish() == head_.sum",
+    "without": "believed.finish() != head_.sum",
+    "test": "ape_the_sum_of_a_whole_file_says_whether_its_numbers_are_floats"
+  },
+  {
+    "name": "ape sum: what stands behind the sound is a part of it",
+    "file": "src/containers/ape_file.cpp",
+    "code": "\n            || !addTo({ &believed }, head_.soundAt + head_.soundBytes, head_.tailBytes))",
+    "without": ")",
+    "test": "ape_the_sum_of_a_whole_file_says_whether_its_numbers_are_floats"
   }
 ]

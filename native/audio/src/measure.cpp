@@ -108,9 +108,11 @@ bool walk(Song &song, const std::atomic<bool> &stop, Meter &meter, Waveform &wav
     do {
         Reason reason;
         const std::unique_ptr<Track> track = song.open(part, { stop }, reason);
+        if (track)
+            reason = track->examine();
         if (stop.load())
             return false; // whatever was found out since then may be wrong
-        if (!track) {
+        if (!track || reason.failed()) {
             song.lose(part, std::move(reason));
             break;
         }

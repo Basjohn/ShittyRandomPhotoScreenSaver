@@ -7,6 +7,7 @@
 #include <map>
 
 #include "../src/base/bytes.h"
+#include "../src/measure.h"
 #include "player.h"
 
 using namespace srpss_audio;
@@ -176,6 +177,31 @@ TEST(ape_whole_numbers_and_floats_are_not_taken_for_each_other)
             const size_t kind = size_t(found - file.begin()) + (speakers ? 44 : 20);
             proveExact(changed(file, kind, 2, 2), format, source.raw);
         }
+}
+
+TEST(ape_whoever_measures_a_file_without_a_wav_head_asks_its_sum_what_its_numbers_are)
+{
+    ApeSource source = sourceOf(makeSound(48000, 2, 32, 6000));
+    const std::atomic<bool> stop { false };
+    const auto measured = [&stop](const Bytes &file) {
+        MemoryReader reader(file);
+        return *measure(reader, 10, stop);
+    };
+    for (const bool isFloat : { false, true }) {
+        const Case at(isFloat ? "floats" : "whole numbers");
+        source.isFloat = isFloat;
+        const Bytes file = sdkPack(source, 2000);
+        const Measurement right = measured(file);
+        CHECK(!right.trouble.failed() && right.frames == source.frames());
+        CHECK_SAME(right.format.type == SampleType::F32, isFloat);
+
+        Bytes other = file;
+        other[le32(file.data() + 8) + 3] ^= 0x10; // the one bit
+        Reason reason;
+        CHECK(openTrack(other, reason) != nullptr); // whoever plays it cannot know
+        const Measurement wrong = measured(other);
+        CHECK(wrong.trouble.fault == Fault::Unsupported && wrong.format.rate == 0 && !wrong.loudness && wrong.gaps.empty());
+    }
 }
 
 TEST(ape_packets_without_numbers_and_with_two_equal_channels)

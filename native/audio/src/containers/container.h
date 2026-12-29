@@ -52,6 +52,9 @@ public:
         (void)contents;
         return false;
     }
+    // For whoever goes through all of the file anyway: whether the sum that the file keeps of all of itself speaks against what open() had
+    // to believe. It may read the whole file, and only where there is a doubt.
+    virtual Reason examine() { return {}; }
     // The next packet will be the last one from which `frame` of the coded sound still comes out right.
     virtual Reason seek(int64_t frame) = 0;
 };

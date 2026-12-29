@@ -6,9 +6,11 @@
 #include "container.h"
 
 #include <algorithm>
+#include <initializer_list>
 #include <limits>
 
 #include "../base/bytes.h"
+#include "../base/md5.h"
 #include "tags.h"
 
 namespace srpss_audio {
@@ -51,7 +53,9 @@ public:
         format.layout = wav.layout;
         // A packet's checksum knows its numbers and not what they mean. Taken for the other kind they are loud noise.
         if (head.bits == 32 && wav.kind == (head.isFloat ? kWhole : kFloating))
-            return unsupported("This file says two things about how its sound is stored.");
+            return saysTwoThings();
+        isUnsure_ = head.bits == 32 && wav.kind != (head.isFloat ? kFloating : kWhole);
+        head_ = head;
 
         perPacket_ = head.perPacket, count_ = head.count;
         frames_ = (count_ - 1) * perPacket_ + head.last;
@@ -85,6 +89,28 @@ public:
         return Step::Failed;
     }
 
+    // Without a WAV file's head only one bit says whether numbers of 32 bits are floats. If it is wrong, the file's sum is right with the
+    // other one, and with nothing else. It goes over what stands behind the table, and then over the description and the table.
+    Reason examine() override
+    {
+        if (!isUnsure_)
+            return {};
+        Md5 believed, other;
+        if (!addTo({ &believed }, head_.headerAt, head_.headerBytes) || !addTo({ &believed }, head_.soundAt, head_.soundBytes)
+            || !addTo({ &believed }, head_.soundAt + head_.soundBytes, head_.tailBytes))
+            return {};
+        other = believed;
+        const uint8_t *p = window_.at(head_.describedAt, 4);
+        if (!p)
+            return {};
+        const uint8_t begins[4] = { p[0], p[1], p[2], p[3] }, turned[4] = { p[0], p[1], p[2], uint8_t(p[3] ^ (kFloat >> 8)) };
+        believed.add(begins, 4);
+        other.add(turned, 4);
+        if (!addTo({ &believed, &other }, head_.describedAt + 4, head_.headerAt - head_.describedAt - 4))
+            return {};
+        return believed.finish() != head_.sum && other.finish() == head_.sum ? saysTwoThings() : Reason {};
+    }
+
     Reason seek(int64_t frame) override
     {
         number_ = frame / perPacket_;
@@ -99,7 +125,28 @@ private:
         uint64_t headerAt = 0, headerBytes = 0;      // of the WAV file
         uint64_t tableAt = 0, places = 0;
         uint64_t soundAt = 0, soundBytes = 0;        // 0: it does not say
+        uint64_t describedAt = 0, tailBytes = 0;     // where this description begins, and what the WAV file has behind its sound
+        Md5::Value sum {};                           // of the whole file
     };
+
+    static Reason saysTwoThings() { return unsupported("This file says two things about how its sound is stored."); }
+
+    // Adds so many bytes of the file. False: they are not there, or cannot be read.
+    bool addTo(std::initializer_list<Md5 *> sums, uint64_t at, uint64_t bytes)
+    {
+        if (at > reader_.size() || bytes > reader_.size() - at)
+            return false;
+        std::vector<uint8_t> piece(size_t(std::min<uint64_t>(bytes, 65536)));
+        for (uint64_t done = 0; done < bytes;) {
+            const size_t part = size_t(std::min<uint64_t>(bytes - done, piece.size()));
+            if (reader_.read(at + done, piece.data(), part) != part)
+                return false;
+            for (Md5 *const sum : sums)
+                sum->add(piece.data(), part);
+            done += part;
+        }
+        return true;
+    }
 
     // What the stored head of a WAV file says of the sound.
     struct WavHead {
@@ -116,6 +163,9 @@ private:
         const uint64_t listBytes = le32(p + 8), headBytes = le32(p + 12), tableBytes = le32(p + 16);
         head.headerBytes = le32(p + 20);
         head.soundBytes = le64(p + 24);
+        head.tailBytes = le32(p + 32);
+        std::copy_n(p + 36, head.sum.size(), head.sum.begin());
+        head.describedAt = start_ + listBytes;
         p = listBytes >= 52 && headBytes >= 24 ? window_.at(start_ + listBytes, 24) : nullptr;
         if (!p)
             return false;
@@ -294,6 +344,8 @@ private:
     uint32_t frameBytes_ = 0;    // of the unpacked sound
     bool isCut_ = false;         // the end of the sound is not in the file
     int64_t number_ = 0;         // of the next packet
+    Head head_;
+    bool isUnsure_ = false;      // nothing but one bit says of what kind its numbers are
 };
 
 } // namespace
