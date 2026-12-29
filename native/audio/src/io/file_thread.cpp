@@ -22,7 +22,11 @@ namespace {
 constexpr std::chrono::milliseconds kStep { 10 };   // so soon whoever waits hears that he is stopped
 constexpr std::chrono::milliseconds kGrace { 100 }; // in which the system may still end what it is at
 
+std::atomic<int> left { 0 }; // threads that nobody waits for any more and that have not ended yet
+
 } // namespace
+
+bool FileThread::areTooManyLeft() { return left.load() >= kMostLeft; }
 
 struct FileThread::Desk {
     Mutex mutex; // guards what follows
@@ -31,6 +35,7 @@ struct FileThread::Desk {
     bool isAnswered = false, answer = false;
     bool isOver = false; // no more questions
     bool isGone = false; // the file is closed
+    bool isLeft = false; // and nobody has waited for it
 };
 
 FileThread::FileThread(std::unique_ptr<SystemFile> file, const std::atomic<bool> &stop)
@@ -45,6 +50,8 @@ FileThread::~FileThread()
         desk_->isOver = true;
         desk_->changed.notify_all();
         isLeft_ = isLeft_ || !await(&Desk::isGone, lock, true);
+        desk_->isLeft = isLeft_;
+        left += isLeft_;
     }
     if (isLeft_)
         thread_.detach();
@@ -110,6 +117,7 @@ void FileThread::work(std::shared_ptr<Desk> desk, std::unique_ptr<SystemFile> fi
     lock.lock();
     desk->isGone = true;
     desk->changed.notify_all();
+    left -= desk->isLeft;
 }
 
 } // namespace srpss_audio

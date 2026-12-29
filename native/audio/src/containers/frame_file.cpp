@@ -102,7 +102,8 @@ public:
         packet.frames = shape_.samples;
         packet.guessed = isBehindHole(index_);
         packet.fresh = packet.guessed || index_ != wanted;
-        packet.wrong = hasSum(packet.data.data(), frame) && !isSumRight(packet.data.data(), frame) && areSumsRightAround(index_);
+        const bool isWrong = hasSum(packet.data.data(), frame) && !isSumRight(packet.data.data(), frame) && areSumsRightAround(index_);
+        packet.spoiled = isWrong ? packedAt(index_, frame) : 0;
         ++index_;
         return Step::Packet;
     }
@@ -131,7 +132,7 @@ public:
             const uint8_t *head = headAt(frames_[i], shape);
             for (int64_t missing = head ? shape.reachesBack(head) : 0; missing > 0 && from > 0;)
                 if (headAt(frames_[--from], shape))
-                    missing -= shape.bytes - shape.mainAt;
+                    missing -= shape.bytes - packedAt(from, shape);
             index_ = std::min(index_, from);
         }
         return reader_.failed() ? cannotRead() : Reason {};
@@ -194,19 +195,31 @@ private:
 
     // Some encoders wrote wrong checksums throughout, and some programs change what frames say of their loudness and leave the old
     // ones in place, perhaps in a part of the song only. Such frames are whole. So a wrong one is damage only where it stands
-    // among right ones: at least four of the frames nearby, and three for each that is wrong, too. That is asked of the
+    // among right ones: at least four of the frames nearby, before it and behind it, and three for each that is wrong, too.
+    // The first and the last frame may be the work of a program that cut the song, so they play. That is asked of the
     // file alone, so a jump gives the same as playing on. Files with right checksums never come here.
     bool areSumsRightAround(size_t index)
     {
         reaches(index + kWitnesses); // frames that are not there yet
-        size_t right = 0, wrong = 0;
+        size_t before = 0, behind = 0, wrong = 0;
         for (size_t i = index - std::min(index, kWitnesses); i <= index + kWitnesses && i < frames_.size(); ++i) {
             MpegFrame frame;
             const uint8_t *p = i == index || frames_[i] == kLost ? nullptr : headAt(frames_[i], frame);
             if (p && hasSum(p, frame) && (p = window_.at(frames_[i], frame.mainAt)))
-                ++(isSumRight(p, frame) ? right : wrong);
+                ++(!isSumRight(p, frame) ? wrong : i < index ? before : behind);
         }
-        return right >= 4 && right >= 3 * wrong;
+        return before > 0 && behind > 0 && before + behind >= 4 && before + behind >= 3 * wrong;
+    }
+
+    // Where the packed sound of a frame begins. One with a wrong checksum may lie about its channels, on which that depends, so
+    // the frame before it is asked.
+    uint32_t packedAt(size_t index, const MpegFrame &frame)
+    {
+        const uint8_t *p = window_.at(frames_[index], frame.mainAt);
+        MpegFrame before;
+        if (!p || !hasSum(p, frame) || isSumRight(p, frame) || index == 0 || !headAt(frames_[index - 1], before))
+            return frame.mainAt;
+        return frame.sideAt + before.mainAt - before.sideAt;
     }
 
     // Whether several frames in a row stand at `at`, or as many as there are up to the file's end.

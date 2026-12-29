@@ -97,23 +97,25 @@ TEST(mp3_a_wrong_checksum_is_damage_among_right_ones_only)
             Packet packet;
             Reason reason;
             CHECK(straight->next(packet, reason) == Step::Packet);
-            CHECK_SAME(packet.wrong, isDamaged(i));
+            CHECK_SAME(packet.spoiled > 0, isDamaged(i));
             const auto jumped = open(); // and the same behind a jump
             CHECK(!jumped->seek(int64_t(i) * 1152).failed());
             do
                 CHECK(jumped->next(packet, reason) == Step::Packet);
             while (packet.frame < int64_t(i) * 1152);
-            CHECK_SAME(packet.wrong, isDamaged(i));
+            CHECK_SAME(packet.spoiled > 0, isDamaged(i));
         }
     };
-    const Which never = [](size_t) { return false; }, alone = [](size_t i) { return i == 0 || i == 20 || i == 59; };
+    const Which never = [](size_t) { return false; }, alone = [](size_t i) { return i == 20; };
     const Which three = [](size_t i) { return i >= 30 && i < 33; }, part = [](size_t i) { return i >= 20 && i < 40; };
     check("every one is right", never, never);
-    check("three stand alone", alone, alone);
+    check("one stands alone", alone, alone);
+    check("so do the first and the last", [](size_t i) { return i == 0 || i == 20 || i == 59; }, alone); // a program that cut the song made them
     check("three in a row", three, three);
     check("a part whose loudness was changed", part, never);
     check("an encoder that wrote them all wrong", [](size_t) { return true; }, never);
     check("and hit a right one here and there", [](size_t i) { return i % 5 != 0; }, never);
+    check("and hit more than half of them", [](size_t i) { return i % 7 < 3; }, never);
 }
 
 TEST(damage_in_a_mended_flac_file_gets_through_to_the_decoder)

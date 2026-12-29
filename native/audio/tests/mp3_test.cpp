@@ -3,6 +3,7 @@
 #include <mpg123.h>
 
 #include "../src/containers/frame_header.h"
+#include "../src/measure.h"
 #include "tags.h"
 
 using namespace srpss_audio;
@@ -160,25 +161,25 @@ void prove(const Sound &sound, const Bytes &file, bool notes = true)
     proveJumps(file, got, 12);
 }
 
-// Where each frame of a file begins.
-std::vector<size_t> framesOf(const Bytes &file, size_t at = 0)
+// Where each frame of a file begins. `free`: a free format frame has so many bytes, and one more where it says so.
+std::vector<size_t> framesOf(const Bytes &file, size_t at = 0, uint32_t free = 0)
 {
     std::vector<size_t> frames;
     MpegFrame frame;
-    while (at + kMpegHeadBytes <= file.size() && readMpegFrame(file.data() + at, frame) && frame.bytes) {
+    while (at + kMpegHeadBytes <= file.size() && readMpegFrame(file.data() + at, frame) && frame.bytes + free) {
         frames.push_back(at);
-        at += frame.bytes;
+        at += frame.free ? free + frame.padding : frame.bytes;
     }
     CHECK_SAME(at, file.size());
     return frames;
 }
 
 // The frames with sound. In a file with notes the first frame has none, and LAME's delay and the decoder's come first.
-std::vector<Mark> marksOf(const Bytes &file, bool notes)
+std::vector<Mark> marksOf(const Bytes &file, bool notes, uint32_t free = 0)
 {
     std::vector<Mark> marks;
     int64_t place = notes ? -(576 + 529) : 0;
-    const std::vector<size_t> frames = framesOf(file);
+    const std::vector<size_t> frames = framesOf(file, 0, free);
     for (size_t i = notes ? 1 : 0; i < frames.size(); ++i) {
         MpegFrame frame;
         CHECK(readMpegFrame(file.data() + frames[i], frame));
@@ -528,32 +529,81 @@ TEST(mp3_a_wrong_bit_in_what_a_frame_says_of_its_loudness_frightens_nobody)
     CHECK(tried >= 4);
 }
 
-TEST(mp3_a_frame_with_a_wrong_checksum_is_silent_and_a_file_with_none_but_wrong_ones_plays)
+TEST(mp3_one_wrong_bit_beside_a_checksum_silences_that_frame_and_no_other)
+{
+    const struct {
+        const char *what;
+        uint32_t rate, channels;
+        Mp3Options options;
+    } rows[] = {
+        { "stereo", 44100, 2, { .kbps = 128, .checksums = true, .mode = STEREO } },
+        { "one channel, small frames that lean on many", 44100, 1, { .kbps = 64, .checksums = true } },
+        { "free format", 44100, 2, { .kbps = 400, .checksums = true, .free = true } },
+        { "half the rate", 22050, 2, { .kbps = 64, .checksums = true, .mode = STEREO } },
+        { "half the rate, one channel", 16000, 1, { .kbps = 32, .checksums = true } },
+    };
+    for (const auto &row : rows) {
+        const Case at(row.what);
+        const bool isHalf = row.rate < 32000;
+        const Bytes file = encode(makeLoud(row.rate, row.channels, 16, isHalf ? 15000 : 30000), row.options), all = whole(file);
+        const std::vector<Mark> marks = marksOf(file, true, row.options.free ? uint32_t(row.options.kbps * 144000) / row.rate : 0);
+        size_t n = 11;
+        while (n + 9 < marks.size() && marks[n].lean == 0)
+            ++n;
+        CHECK(n + 9 < marks.size()); // the ones behind it lean on its packed sound
+        MpegFrame shape;
+        CHECK(readMpegFrame(file.data() + marks[n].at, shape));
+        CHECK_SAME(shape.sideAt, 6u);
+        const int64_t silent = shape.samples + 576 + 480; // and as far as it reaches into the sound behind it, by its window and the filter
+        int tried = 0;
+        // The first bytes say which frames these are and how long; a wrong bit there is a lost frame.
+        for (uint32_t bit = 23; bit < shape.mainAt * 8; ++bit) {
+            const Case where("bit " + std::to_string(bit) + " of frame " + std::to_string(n));
+            Bytes broken = file;
+            broken[marks[n].at + bit / 8] ^= uint8_t(0x80 >> bit % 8);
+            Reason reason;
+            const auto track = openTrack(broken, reason);
+            CHECK(track != nullptr);
+            const Bytes got = readOn(*track);
+            CHECK(!track->ending().failed());
+            CHECK_SAME(got.size(), all.size());
+            CHECK_SAME(track->gaps().size(), size_t(1));
+            CHECK(track->gaps()[0] == (Gap { marks[n].frame, silent, true }));
+            checkBridged(*track, got, all); // and beside that every sample is the undamaged song's, or softer where it fades
+            if (bit % 9 == 0 || bit / 8 == 3)
+                proveGapsAgain(broken, got, all, track->gaps());
+            ++tried;
+        }
+        CHECK(tried > 90);
+    }
+}
+
+TEST(mp3_a_wrong_checksum_says_nothing_of_the_first_and_the_last_frame_nor_among_others)
 {
     const Bytes file = encode(makeLoud(44100, 2, 16, 59628), { .kbps = 128, .checksums = true, .mode = STEREO }), all = whole(file);
     const std::vector<Mark> marks = marksOf(file, true);
-    // The lowest bit of how loud the first part is: a fifth louder or softer, which no bound could tell from music.
-    Bytes broken = file;
-    const size_t bit = (marks[20].at + 6) * 8 + size_t(9 + 3 + 8 + 12 + 9 + 7);
-    broken[bit / 8] ^= uint8_t(0x80 >> bit % 8);
-    Reason reason;
-    const auto track = openTrack(broken, reason);
-    CHECK(track != nullptr);
-    const Bytes got = readOn(*track);
-    checkBridged(*track, got, all, { 2 * 1152 });
-    CHECK_SAME(got.size(), all.size());
-    CHECK_SAME(track->gaps().size(), size_t(1));
-    CHECK(track->gaps()[0].exact && track->gaps()[0].frame == marks[20].frame);
-    CHECK_SAME(track->gaps()[0].frames, 1152 + marks[20].lean);
-
-    // Nobody knows what such an encoder was thinking of, but its sound is whole. The same of a part that somebody made softer.
-    for (const bool everywhere : { true, false }) {
-        const Case at(everywhere ? "all of them are wrong" : "those of a part are");
+    const size_t count = marks.size() - 1; // the last mark is the file's end
+    // A program that cut the song may have made the first and the last frame. Nobody knows what an encoder that wrote them all wrong was
+    // thinking of, but its sound is whole. The same of a part that somebody made softer.
+    const struct {
+        const char *what;
+        size_t from, to;
+    } rows[] = { { "the first", 0, 1 }, { "the last", count - 1, count }, { "all of them", 0, count }, { "those of a part", 12, 32 } };
+    for (const auto &row : rows) {
+        const Case at(row.what);
         Bytes wrong = file;
-        for (size_t i = everywhere ? 0 : 12; i < (everywhere ? marks.size() - 1 : 32); ++i)
+        for (size_t i = row.from; i < row.to; ++i)
             wrong[marks[i].at + 5] ^= 0x55;
         checkBytes(whole(wrong), all, 8, "the sound");
     }
+
+    // A measurement that was kept before checksums were read (2 was its number) is not true of such a song any more.
+    Bytes broken = file;
+    broken[marks[20].at + 5] ^= 0x55;
+    MemoryReader reader(broken);
+    const auto measured = measure(reader, 10, kNoStop);
+    CHECK(measured && measured->gaps.size() == 1 && !measured->trouble.failed());
+    CHECK_SAME(kMeasuredBy > 2, true);
 }
 
 TEST(mp3_where_nobody_knows_how_much_is_missing_the_song_closes_up_and_says_so)

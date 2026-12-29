@@ -20,7 +20,9 @@ struct Packet {
     bool fresh = false;   // the packet before it is missing: the codec starts anew
     bool guessed = false; // nobody can say how much is missing before it, so `frame` is only the next place
     bool cut = false;     // the file ends inside it, by what the file itself says
-    bool wrong = false;   // its own checksum says that it is damaged: the codec never sees it
+    // Its own checksum says that something in its first so many bytes is damaged. It gives no sound then, but the packets behind
+    // it may lean on the rest. 0: nothing says so.
+    uint32_t spoiled = 0;
 };
 
 // What a packet became: frames of the track's format, channels in Windows' order.
@@ -28,6 +30,7 @@ struct Block {
     std::vector<uint8_t> bytes;
     uint32_t frames = 0;
     bool hollow = false; // the packet leans on earlier ones that were not there: it gave less than its frames
+    uint32_t behind = 0; // of a hollow one: so many frames behind it lean on what it did not give, and are not right either
 
     template <typename T>
     T *room(uint32_t count, uint32_t channels)

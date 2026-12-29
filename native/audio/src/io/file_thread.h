@@ -29,9 +29,13 @@ public:
 // Asks the system for one file on a thread of its own, so that nobody has to wait for an answer that he does not need any more.
 // Windows ends what hangs in it when it is told to. Linux does so only for a program that ends, so what gives no answer
 // shortly after `stop` is set is left behind, on both systems: the thread then keeps the file and all it was asked with, and
-// it ends when the system has come back.
+// it ends when the system has come back. A drive that stays away may keep it for good, so no more than kMostLeft of them are
+// left before openFile() refuses every further file. What is open at that moment may still come on top.
 class FileThread {
 public:
+    static constexpr int kMostLeft = 8;
+    static bool areTooManyLeft(); // now, in the whole program
+
     FileThread(std::unique_ptr<SystemFile> file, const std::atomic<bool> &stop);
     ~FileThread();
     FileThread(const FileThread &) = delete;

@@ -152,6 +152,7 @@ void Track::seek(int64_t frame)
     ending_ = trouble_ = {};
     spent_ = 0;
     wary_ = 0;
+    rightFrom_ = kNowhere;
     reader_->anew();
     const int64_t wanted = contents_.delay + position_;
     if (taken_ && step_ == Step::Packet && wanted >= packet_.frame && wanted < packet_.frame + packet_.frames)
@@ -246,7 +247,7 @@ void Track::advance()
         }
         if (step_ == Step::Packet) {
             guessed_ = guessed_ || packet_.guessed;
-            reason = packet_.wrong ? damagedHere() : codec_->decode(packet_, block_);
+            reason = codec_->decode(packet_, block_);
             if (!reason.failed() && !block_.hollow && packet_.frames && block_.frames != packet_.frames)
                 reason = damagedHere();
             if (!reason.failed() && !block_.hollow)
@@ -262,22 +263,24 @@ void Track::advance()
         if (missed_ || block_.hollow) {
             if (!trouble_.failed())
                 trouble_ = missed_ ? reason : damagedHere();
+            if (!missed_ && block_.behind > 0)
+                rightFrom_ = packet_.frame + packet_.frames + block_.behind;
             spent_ += packet_.data.size() + 64;
             if (reason.fault == Fault::CannotRead || spent_ >= reach || (missed_ && !container_->skip(reach - spent_)))
                 return finish(why(trouble_));
             continue;
         }
 
-        const int64_t first = packet_.frame, after = std::min(first + int64_t(block_.frames), end);
-        reached_ = std::max<int64_t>(first + int64_t(block_.frames) - contents_.delay, 0);
-        if (block_.frames == 0)
+        const int64_t last = packet_.frame + int64_t(block_.frames), first = std::max(packet_.frame, rightFrom_), after = std::min(last, end);
+        reached_ = std::max<int64_t>(last - contents_.delay, 0);
+        if (block_.frames == 0 || last <= rightFrom_)
             continue;
         if (after > wanted) {
             const int64_t lost = std::max<int64_t>(first - wanted, 0);
             if (lost > mostLost() || after <= first)
                 return finish(trouble_.failed() ? trouble_ : damaged("A piece of the sound is missing here."));
-            blockAt_ = uint32_t(std::max<int64_t>(wanted - first, 0));
-            blockEnd_ = uint32_t(after - first);
+            blockAt_ = uint32_t(std::max(wanted, first) - packet_.frame);
+            blockEnd_ = uint32_t(after - packet_.frame);
             if (lost > 0 || (guessed_ && first == wanted)) {
                 remember({ wanted - contents_.delay, lost, !guessed_ });
                 fadeOut();

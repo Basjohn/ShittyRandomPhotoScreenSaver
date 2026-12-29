@@ -13,6 +13,9 @@ namespace srpss_audio {
 
 namespace {
 
+// So far a frame reaches into the sound behind it: half of its last window, and what the filter after that remembers.
+constexpr uint32_t kOverlap = 576 + 480;
+
 class Mp3Codec final : public Codec {
 public:
     Reason open(Contents &contents) override
@@ -38,6 +41,14 @@ public:
     {
         if (packet.fresh || decoder_.header[0] == 0) // it has given up on the frame before
             reset();
+        block.behind = 0;
+        if (packet.spoiled) {
+            keep(packet);
+            block.room<float>(0, channels_);
+            block.hollow = true;
+            block.behind = kOverlap;
+            return {};
+        }
         mp3dec_frame_info_t info = {};
         const int got = mp3dec_decode_frame(&decoder_, packet.data.data(), int(packet.data.size()), sound_, &info);
         const auto frames = uint32_t(packet.frames);
@@ -58,6 +69,18 @@ public:
     }
 
 private:
+    // The packed sound of a frame that is not unpacked goes to what minimp3 keeps for the next ones. They count from its end, so
+    // it does no harm that some of it was this frame's own: how much, only the damaged part would say.
+    void keep(const Packet &packet)
+    {
+        uint8_t *const kept = decoder_.reserv_buf;
+        const size_t most = sizeof decoder_.reserv_buf, had = size_t(decoder_.reserv), size = packet.data.size();
+        const size_t more = std::min(size - std::min<size_t>(packet.spoiled, size), most), stays = std::min(had, most - more);
+        std::memmove(kept, kept + (had - stays), stays);
+        std::copy_n(packet.data.end() - ptrdiff_t(more), more, kept + stays);
+        decoder_.reserv = int(stays + more);
+    }
+
     mp3dec_t decoder_ = {};
     uint8_t head_[4] = {};
     int freeBytes_ = 0;

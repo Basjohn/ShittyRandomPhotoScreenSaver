@@ -1,5 +1,6 @@
 #pragma once
 
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -68,6 +69,8 @@ public:
     bool skim();
 
 private:
+    static constexpr int64_t kNowhere = std::numeric_limits<int64_t>::min();
+
     explicit Track(std::unique_ptr<Reader> reader) : reader_(std::move(reader)) { }
     int64_t mostLost() const;
     void bound();
@@ -107,6 +110,7 @@ private:
     Reason trouble_;
     bool missed_ = false, guessed_ = false;
     uint64_t spent_ = 0; // bytes that gave no sound
+    int64_t rightFrom_ = kNowhere; // in the coded sound: what comes before it leans on a packet that gave none, and is silent too
     int64_t wary_ = 0;   // so many frames have to hold the bound behind a packet that was far too loud before any is heard
     std::vector<Gap> gaps_;
     Digest *digest_ = nullptr;
