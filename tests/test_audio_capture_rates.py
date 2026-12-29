@@ -182,7 +182,7 @@ def _fresh(rig, rate: int, size: int, packets) -> list:
 
 @pytest.mark.parametrize("rate", (16000, 44100, 192000))
 @pytest.mark.parametrize("size", (0, 512))
-@pytest.mark.parametrize("what", ("a pause", "a short pause", "an overflow", "a bad packet", "a failure behind it"))
+@pytest.mark.parametrize("what", ("a pause", "a short pause", "a bad packet", "a failure behind it"))
 def test_no_old_sound_comes_into_new(rig, rate, size, what):
     """After each of them it is as if the device had just been opened, bit for bit."""
     before, after = _packets(rate, 0.075, seed=1), _packets(rate, 0.2, seed=2)
@@ -198,7 +198,7 @@ def test_no_old_sound_comes_into_new(rig, rate, size, what):
         while not here.backend._native_callback_failures:
             here.give(before[0])
         convert._hand_on = kept
-    how = {"a pause": {"late": 60.0}, "a short pause": {"late": 0.15}, "an overflow": {"overflow": True}}.get(what, {})
+    how = {"a pause": {"late": 60.0}, "a short pause": {"late": 0.15}}.get(what, {})
     had = len(here.blocks)
     for number, packet in enumerate(after):
         here.give(packet, **(how if number == 0 else {}))
@@ -209,6 +209,15 @@ def test_no_old_sound_comes_into_new(rig, rate, size, what):
 def _converter(here: _Rig) -> audio_rate.LiveToAnalysis:
     callback = here.opened[-1].get("stream_callback", here.opened[-1].get("callback"))
     return next(cell.cell_contents for cell in callback.__closure__ if isinstance(cell.cell_contents, audio_rate.LiveToAnalysis))
+
+
+@pytest.mark.parametrize("rate", (44100, 96000))
+def test_a_driver_that_reports_lost_frames_with_every_packet_keeps_its_blocks(rig, rate):
+    """As at 48 kHz, where nobody asks: begun anew each time, 10 ms packets would never fill a block of 512."""
+    packets, here = _packets(rate, 0.3), rig(rate, 512)
+    for packet in packets:
+        here.give(packet, overflow=True)
+    assert _same(here.blocks, _fresh(rig, rate, 512, packets))
 
 
 @pytest.mark.parametrize("rate", (44100, 96000))

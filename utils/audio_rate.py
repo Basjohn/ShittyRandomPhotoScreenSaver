@@ -76,11 +76,13 @@ class LiveToAnalysis:
         """What comes next follows silence, and no sound from before."""
         self._held: np.ndarray | None = None
 
-    def __call__(self, packet: np.ndarray, lost: Any = False) -> None:
-        """``lost``: the device says that sound is missing before this packet."""
+    def __call__(self, packet: np.ndarray) -> None:
+        """A device that says it lost some frames is no reason to begin anew: what came before is a few milliseconds
+        old, and at the analysis' own rate it goes on over the place too. One that says so of every packet would never
+        fill a block."""
         to, now = self._to, time.monotonic()
         gap, self._came = now - self._came - len(packet) / to.rate, now
-        if lost or gap > GAP_S:
+        if gap > GAP_S:
             self.begin_anew()
         if self._held is None:
             # So much silence that a packet gives as many frames as it lasts, from the first one on.

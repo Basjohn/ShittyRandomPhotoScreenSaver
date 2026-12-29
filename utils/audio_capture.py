@@ -376,7 +376,7 @@ class PyAudioWPatchBackend(AudioCaptureBackend):
                 if convert is None:
                     callback(samples)
                 else:
-                    convert(samples, lost=status and status & pyaudio.paInputOverflow)
+                    convert(samples)
                 self._note_capture_callback()
                 self._note_native_callback_recovered()
             except Exception:
@@ -609,7 +609,7 @@ class SounddeviceBackend(AudioCaptureBackend):
                 if convert is None:
                     callback(indata)
                 else:
-                    convert(indata, lost=status and status.input_overflow)
+                    convert(indata)
                 self._note_capture_callback()
                 self._note_native_callback_recovered()
             except Exception:

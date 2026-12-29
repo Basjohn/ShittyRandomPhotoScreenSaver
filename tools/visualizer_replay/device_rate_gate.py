@@ -41,7 +41,7 @@ RATES = (44100, 88200, 96000, 192000)
 class Device:
     """What PortAudio is to the Windows capture. ``deliver`` is its callback; its clock is the sound's own."""
 
-    paFloat32, paContinue, paInputOverflow = 1, 0, 2
+    paFloat32, paContinue = 1, 0
 
     def __init__(self, rate: int, channels: int = 2) -> None:
         self.rate, self.channels, self.now, self.opened = rate, channels, 1000.0, []

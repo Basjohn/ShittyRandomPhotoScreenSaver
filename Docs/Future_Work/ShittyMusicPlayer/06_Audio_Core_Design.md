@@ -883,7 +883,8 @@ spreads the bars over the transform's bins by number, and Neon Lake and the Sphe
   into the mode's blocks; on Auto a packet is a block. So blocks come after the same packets as at 48 kHz, 16 frames
   later (0.33 to 0.36 ms, 1 ms at 16 kHz).
 - A device at 48 kHz is not touched: the same call with the same array.
-- Nothing old comes into new. A new stream, an overflow, a rejected packet and a pause begin with a clean filter. A
+- Nothing old comes into new. A new stream, a rejected packet and a pause begin with a clean filter; a few frames the
+  driver reports as lost do not, as at 48 kHz. A
   pause is when nothing came for 0.1 s more than the packet lasts; in the ten recordings the longest wait is 0.03 s.
 - On Linux the sound server gives 48 kHz.
 
