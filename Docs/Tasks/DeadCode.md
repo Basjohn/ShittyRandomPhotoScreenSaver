@@ -104,7 +104,7 @@ fresh look at the whole repository (27 Dec) stands below.
   places](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates):
   the spec and the Media page before its step 5, the table for the player's own settings before step 6, every page
   before step 7.
-  1. [ ] The other pages, one at a time: each has its spec, and these wait to be accepted.
+  1. [~] The other pages, one at a time: each has its spec, and these wait to be accepted.
      - [~] Feeds (28 Dec), ten cards and the section they share, the old page to the pixel, but for two faults that
        went: the percent beside an opacity says the stored one (it said the default's until the slider was moved), and
        the line under the place is told anew for the size, the font, the address and the publishers and no longer for
