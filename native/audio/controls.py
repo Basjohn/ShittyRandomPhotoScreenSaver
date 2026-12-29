@@ -79,9 +79,16 @@ def part_of(text: str) -> tuple[int, int]:
     return int(which), int(of)
 
 
+#: The program ends itself after 60 s in one test (its watchdog). This is for one that is too broken even for that.
+NO_END_S = 180
+
+
 def run_test(program: Path, test: str, scratch: Path) -> tuple[int, str]:
-    done = subprocess.run([str(program), "--only", test, "--scratch", str(scratch)], capture_output=True, text=True,
-                          errors="replace")
+    try:
+        done = subprocess.run([str(program), "--only", test, "--scratch", str(scratch)], capture_output=True, text=True,
+                              errors="replace", timeout=NO_END_S)
+    except subprocess.TimeoutExpired:
+        return 124, f"no end after {NO_END_S} s, and its own watchdog did not end it"
     return done.returncode, "\n".join(done.stdout.splitlines()[:3])[:600]
 
 

@@ -14,6 +14,11 @@
 #include <thread>
 #include <vector>
 
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 #ifdef SRPSS_AUDIO_CHECKER
 #include <sanitizer/common_interface_defs.h>
 #endif
@@ -45,14 +50,26 @@ Now &now()
 }
 
 // The last line of a program that does not come to its end: which test it was in, and at what. Whoever makes damaged files
-// by chance needs that to make the same one again. Nothing here takes memory, for there may be none left.
-void lastLine(const char *what)
+// by chance needs that to make the same one again. Nothing here takes memory or a lock, printf's included: a program whose
+// memory is broken may have stopped in the middle of either, and then this would wait for ever.
+void lastLine(const char *what, bool withCases = true)
 {
-    std::printf("%s %s", what, now().test.c_str());
-    for (const std::string &open : now().cases)
-        std::printf(" [%s]", open.c_str());
-    std::printf("\n");
-    std::fflush(stdout);
+    char line[2000];
+    size_t n = 0;
+    const auto add = [&](const char *text) {
+        while (*text && n + 1 < sizeof line)
+            line[n++] = *text++;
+    };
+    add(what), add(" "), add(now().test.c_str());
+    if (withCases)
+        for (const std::string &open : now().cases)
+            add(" ["), add(open.c_str()), add("]");
+    line[n++] = '\n';
+#ifdef _WIN32
+    (void)_write(1, line, unsigned(n));
+#else
+    [[maybe_unused]] const ssize_t done = ::write(1, line, n);
+#endif
 }
 
 void sayWhereItBreaks()
@@ -110,9 +127,9 @@ private:
         while (!done_) {
             const int turn = turn_;
             if (!changed_.wait_for(lock, std::chrono::seconds(seconds), [&] { return done_ || turn_ != turn; })) {
-                std::printf("No end after %d s:\n", seconds);
-                std::lock_guard still(now().mutex);
-                lastLine("HANGS  ");
+                // Who hangs may hold this one, too: then its cases may be half written, and only the test is named.
+                std::unique_lock still(now().mutex, std::try_to_lock);
+                lastLine("HANGS  ", still.owns_lock());
                 std::_Exit(3);
             }
         }
