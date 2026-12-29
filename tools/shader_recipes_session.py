@@ -114,7 +114,7 @@ class ShaderSession:
     def _watch(self) -> None:
         now = time.monotonic()
         if now - self._cell_began > CELL_LIMIT_S:
-            raise TimeoutError(f"it still compiles after {CELL_LIMIT_S:g} s")
+            raise TimeoutError(f"after {CELL_LIMIT_S:g} s it still compiles, or was never drawn (the log says where the Visualizer is)")
         busy = self._still_to_come(self.cells[self.index])
         if busy:
             self._quiet_since = now
