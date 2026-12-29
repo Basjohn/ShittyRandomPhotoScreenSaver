@@ -30,10 +30,12 @@ releases**](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/releases) ·
 | Feature | Current source catalogue |
 | --- | ---: |
 | Image transitions | **28** registered effects |
-| Audio-reactive visualizers | **9** modes |
+| Audio-reactive visualizers | **10** modes |
+| Curated visualizer presets | **79** |
 | Feed cards | **10** (4 custom + 6 news) |
 | Widget families | **10** |
 | Custom layout slots | **10** (keys `0`–`9`) |
+| Themes | **117** |
 
 Transition and Visualizer availability is COMPLETELY configurable so you can disable or enable whatever you want.
 ---
@@ -57,9 +59,9 @@ Transition and Visualizer availability is COMPLETELY configurable so you can dis
 
 ### Audio, media and visualizers
 
-- **Now-playing media widget:** Spotify/MusicBee/AppleMusic/Browser integration with artwork, playback information and
-  optional media controls; MusicBee plugin information is available in Settings.
-- **Audio-reactive Beat Visualizer:** **registered modes** with mode-specific tuning, editable curated presets and a
+- **Now-playing media widget:** Spotify/MusicBee/AppleMusic/YouTube Music/Browser integration with artwork, playback
+  information and optional media controls; MusicBee plugin information is available in Settings.
+- **Audio-reactive Beat Visualizer:** **10 registered modes** with mode-specific tuning, editable curated presets and a
   separate user-owned **Custom** state. Overly robust and feature filled af. Available modes include:
   - **Spectrum**
   - **Oscilloscope**
@@ -70,6 +72,11 @@ Transition and Visualizer availability is COMPLETELY configurable so you can dis
   - **Neon Lake** (3D)
   - **Extruded Bubble** (3D)
   - **Waveform Ribbon** (3D)
+  - **Concrete Rain** (3D)
+- **Fullscreen visualizers:** `V` puts the visualizer over the whole display, with optional overlays for the preset name,
+  Now Playing (media controls and seek bar included) and System Stats.
+- **3D quality options:** NVIDIA DLSS, AMD FSR and Variable Rate Shading for the heavier 3D modes, where your graphics
+  card offers them.
 - **Properly adjustable 3D views like it's 2002:** Orbit the applicable 3D visualizers, move or resize their stage and
   preserve your poorly chosen viewpoint. Hold left click to orbit, right click to pan and WASD if you want to ruin the
   viewing angle carefully set up, or make your own.
@@ -99,7 +106,7 @@ Transition and Visualizer availability is COMPLETELY configurable so you can dis
 - **FEEDS:** **Ten** independent cards: **Custom 1–4** (RSS/Atom/JSON/h-feed sources) and **six News categories**
   (World, US, Politics, Gaming, Tech and Anime). List/Grid/Compact presentation, optionally cached article images and
   clickable stories.
-- **System Stats:** An optional system-information card for CPU, memory and other selectable system metrics.
+- **System Stats:** An optional system-information card for CPU, GPU, memory, uptime and network, each selectable.
 
 ### Customizability
 
@@ -109,11 +116,13 @@ Transition and Visualizer availability is COMPLETELY configurable so you can dis
   widget while editing.
 - **Ten saved layouts:** `Shift+0` through `Shift+9` save your current arrangement; `0` through `9` recall one while the
   saver is running.
+- **Hide everything:** `Z` fades every widget and the visualizer out and back in, for when you only want the wallpaper.
 - **Guided Setup & Quick Start:** Set up sources, displays, themes, accounts and widget arrangements without digging
   through every advanced option. Quick Start can be reopened later.
-- **Separate themes:** Customizable Settings themes and widget themes, including Windows (vista but shut the fuck up
+- **Themes:** One theme covers the Settings window and every widget, including Windows (vista but shut the fuck up
   about it) glass/acrylic-inspired presentation and configurable card styling.
-- **Accessibility/display options:** Background brightness dimming and pixel shifting, alongside display and interaction
+- **Accessibility/display options:** Background brightness dimming, pixel shifting, and pausing by hand or
+  automatically (when idle, after a set time or when a display disconnects), alongside display and interaction
   controls.
 - **Interaction Mode:** Keep the saver open while interacting with widgets. Normal cursor movement needn't exit it;
   `Ctrl` can temporarily expose the interaction halo when needed.
@@ -130,6 +139,9 @@ Transition and Visualizer availability is COMPLETELY configurable so you can dis
 - Studios expand the preset system to give user friendly and advanced ways to make and share your own presets.
 - Every single mode has a studio. Letting you paint terrain, curve waveforms or just make bubbles bigger. Your fetish
   achieved.
+- **Theme Studio:** Edit a whole theme live on the real Settings window and the real widgets (**Settings → Themes → OPEN
+  STUDIO**).
+
 ---
 
 
@@ -139,6 +151,9 @@ Some fancy ass transition effects are below, expand each group to see its fancy-
 browser memory eat dirt.
 
 **Transitions Showcase Shrunk Down To GitHub's 1999 Ass 10MB Limit:**
+
+Included but not shown below: Blinds, Capillary Bloom, Chromatic Shear, Crossfade, Cube Turn, Depth Card Cascade, Edge
+Bloom Reveal, Liquid Lens, Membrane Turnover, Particle, Surface Tension Merge, VHS Distortion and Warp Dissolve.
 
 <details>
 <summary><b><ins>Fracture, particles and destruction.</ins></b></summary>
@@ -195,7 +210,7 @@ browser memory eat dirt.
 </details>
 
 <details>
-<summary><b><ins>Classic, patterned and screen-space effects · 6 transitions</ins></b></summary>
+<summary><b><ins>Classic, patterned and screen-space effects · 4 transitions</ins></b></summary>
 
 
 #### Slide
@@ -242,10 +257,13 @@ The settings dialog lets you:
 - **Transitions:** Activate effects, select the Random pool, set duration/direction and tune individual transitions.
 - **Widgets:** Clocks, Weather, Media, Reddit, Gmail, Steam, FEEDS, System Stats and the optional volume/mute OSD.
   You'll need to configure these to your liking! Geolocation is kinda shit.
+- **Layout:** Arrange widgets on a preview of your displays.
 - **Visualizers:** Mode activation/selection, curated presets, Custom and per-mode appearance/reactivity settings.
+  Fullscreen overlays live here too.
+- **3D Quality:** Quality of 3D transitions and 3D visualizers, including DLSS, FSR and Variable Rate Shading.
 - **Accessibility:** Join my crippled ass with these features! Background brightness dimming and pixel shifting because
-  maybe you're feeling kinda weird or something.
-- **Themes:** Choose/customize separate Settings and Widget themes.
+  maybe you're feeling kinda weird or something. Pause and auto-pause options are here as well.
+- **Themes:** Choose one theme for Settings and widgets, add your own style overrides, or open the Theme Studio.
 - **About:** Version, credits, SST/JSON settings import/export, preset import/export and emergency defaults.
 - **Quick Start:** Reopen the guided setup/arrangement flow after first run.
 
@@ -273,7 +291,7 @@ media controls. I never clicked the clock or weather though, you probably should
   interaction halo so you can operate supported overlays without exiting.
 - **Interaction Mode:** Ordinary pointer movement and clicks stay inside SRPSS. External-link actions can hand off to
   the desktop and close the saver cleanly. `Esc` and the context menu remain explicit exit paths. `Q` is no longer an
-  exit binding; framed Extruded Bubble reserves it for camera yaw-left.
+  exit binding; the framed 3D visualizers reserve it for camera yaw-left.
 - **Dashboard:** Interaction Mode is enabled by design. You can select one or more displays and leave SRPSS running as a
   widget dashboard.
 
@@ -299,9 +317,11 @@ with widgets of your choice. Your image will change reducing any burn worries aa
 | `Ctrl` + right-click | Open the context menu |
 | Double right-click empty space | Enter Edit Mode |
 | Double left-click empty space (in Edit Mode) | Save and leave Edit Mode |
+| Double-click the visualizer | Next visualizer mode |
+| Middle-click the visualizer | Next preset |
 | `Alt` + left-drag on a 3D visualizer | Orbit the applicable 3D view, including Voxel Sphere |
-| `Alt` + right-drag on a 3D visualizer | Move its stage without entering Edit Mode (Interaction Mode) |
-| `Alt` + mouse wheel on a 3D visualizer | Resize its stage without entering Edit Mode (Interaction Mode) |
+| `Alt` + right-drag on a 3D visualizer | Move its stage without entering Edit Mode (Interaction Mode); in the framed ones it pans the view |
+| `Alt` + mouse wheel on a 3D visualizer | Resize its stage without entering Edit Mode (Interaction Mode); in the framed ones it zooms the view |
 
 Right Click while holding Ctrl and a glorious context menu is born.
 
@@ -314,8 +334,7 @@ Use it for EVERYTHING. EMBRACE IT. HOLD IT. DO NOT LET OTHERS KNOW YOU HAVE IT. 
 
 | Key | Action |
 | --- | --- |
-| `Z` / `X` | Previous / next image |
-| `C` | Cycle transition type |
+| `Z` | Hide all widgets and the visualizer / show them again |
 | `V` | Toggle the fullscreen (Expanded) Visualizer, where its mode offers it |
 | `0`–`9` | Show a layout slot; the same number again loads it. Wait 4 seconds (or press `Esc`) and it slides away, nothing touched |
 | `Shift+0`–`Shift+9` | Save the layout on screen to a slot. A used slot shows what you would lose first; the same press again replaces it |
@@ -324,11 +343,15 @@ Use it for EVERYTHING. EMBRACE IT. HOLD IT. DO NOT LET OTHERS KNOW YOU HAVE IT. 
 | `Q` / `E` | Framed 3D camera yaw left/right (alternative to Shift+A/D) | 
 | `R` | Reset framed 3D camera when admitted |
 | `O` | Start or stop a 3D visualizer's auto-rotate at the preset's Auto Rotate Speed (the Auto Rotate setting itself is unchanged) |
+| `←` / `→` | Previous / next track |
+| `↑` / `↓` | Media player volume up / down |
 | `PgUp` / `PgDown` | System volume up / down |
 | `P` | Pause the screensaver / resume it |
 | `Space` | Play/pause (while paused: resume) |
 | `Home` | Global media play/pause |
 | `End` | Global system mute toggle |
+| `Ctrl+Z` / `Ctrl+L` | In Edit Mode: undo / lock or unlock the parts inside widgets |
+| `Enter` / `Esc` | In Edit Mode: save / cancel |
 | `Esc` | Exit the screensaver (a slot on show goes first) |
 
 </details>
