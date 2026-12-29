@@ -20,12 +20,11 @@ from rendering.gl_programs.page_curl_options import PAGE_CURL_ORIGINS
 from rendering.gl_programs.scene3d import (
     scene3d_detail,
     scene3d_grid_size,
-    scene3d_grid_vertices,
     scene3d_request_samples,
 )
-from rendering.quick.scene3d.resources import pack_floats
 from ..native_scene import (NativeScene, NativeSceneMesh, NativeScenePass, NativeScenePasses, eased_show,
                             item_quad_pass, native_clip_depth)
+from ..run_geometry import PREPARED_GEOMETRY, build_page_grid, page_grid_key
 
 _ORIGINS = frozenset(PAGE_CURL_ORIGINS.values())
 # N5.2e (N4.l's bendable grid): the native scene's passes, the texts this renderer compiles (the page's vertex stage
@@ -68,9 +67,11 @@ class QuickPageCurlRenderer(NativeScenePasses):
 
     def native_scene(self, run, logical_size: tuple[float, float]) -> NativeScene:
         parameters = run.request.parameter_dict()
-        _gloss, _size, detail = page_curl_parameters(parameters)
-        columns, rows = scene3d_grid_size(scene3d_detail(detail), logical_size[0] / logical_size[1])
-        grid = NativeSceneMesh("grid", pack_floats(scene3d_grid_vertices(columns, rows)), _GRID_INPUTS)
+        page_curl_parameters(parameters)
+        # COMPUTE's (``prepare_run_geometry``); built here when it has not prepared it.
+        vertices = PREPARED_GEOMETRY.get_or_build(page_grid_key(parameters, logical_size[0] / logical_size[1]),
+                                                  build_page_grid)
+        grid = NativeSceneMesh("grid", vertices, _GRID_INPUTS)
         return NativeScene(_SCENE_PASSES, (grid,), scene3d_request_samples(parameters), True)
 
     def scene_show(self, run, sample) -> int:

@@ -152,11 +152,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   again by itself."; once the start has given up on a first picture the displays go dark and the widgets come. The line
   goes with the first picture, which a later refresh now shows at once (`engine/picture_notice.py`,
   `StartupReveal.go_without_a_wallpaper`). Waits for the operator's eye.
-- [ ] **Page Curl's start drawn ahead holds the GUI thread for 18 to 25 ms.** The others take 2 to 9. About
-  half of it are modules that its scene imports only there, the other half its page's grid, made in one go (9 ms the
-  first time, 4 later). It falls into the still time between two photos, and a playing Visualizer may lose a frame or
-  two to it. Fix: name those modules in its warm units (`next_quick_transition_warm_unit`) and make the grid on the
-  pool. Owner: whoever takes Page Curl next.
 - [ ] **The pictures of the last window stay on the card until another window draws.** A closed
   window's device rests for the next one (`keepWindowDevice`), and its last photos and fields with it (two to four
   pictures, 33 MB each at 4K); they go at the next window's first frame, so they never add up. Seen with hidden

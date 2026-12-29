@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+from importlib import import_module
 from types import SimpleNamespace
 
 import numpy as np
@@ -347,3 +348,83 @@ def test_native_jigsaw_run_finds_the_compute_preparation(qt_app, monkeypatch) ->
         manager.disconnect_monitor_detection()
         manager.deleteLater()
         qt_app.processEvents()
+
+
+# --- Page Curl's grid ---------------------------------------------------------------------------------------------------
+
+_PAGE = {"gloss": 0.5, "size": 0.5, "seed": 7, "detail": "High", "samples": 4}
+_WIDE, _UPRIGHT = (2560.0, 1441.0), (1440.0, 2561.0)
+
+
+def _page(size: tuple[float, float], transition: str = "page_curl") -> bytes:
+    """The page (Page Curl) or sheet (Membrane Turnover) a start on a display of ``size`` hands to the core."""
+    scene = import_module(f"rendering.quick.transitions.implementations.{transition}")
+
+    run = SimpleNamespace(request=SimpleNamespace(parameter_dict=lambda: dict(_PAGE)))
+    (grid,) = scene.create_transition_renderer().native_scene(run, size).meshes
+    return grid.vertices
+
+
+def _whole_page(size: tuple[float, float], detail: str = "High") -> bytes:
+    from rendering.gl_programs.scene3d import scene3d_detail, scene3d_grid_size, scene3d_grid_vertices
+
+    return pack_floats(scene3d_grid_vertices(*scene3d_grid_size(scene3d_detail(detail), size[0] / size[1])))
+
+
+@pytest.mark.parametrize("detail", ("High", "Balanced", "Performance", "KAK"))
+@pytest.mark.parametrize("size", (_WIDE, _UPRIGHT))
+def test_the_page_made_ahead_is_the_shared_grid_to_the_bit(size, detail) -> None:
+    from rendering.quick.transitions.run_geometry import build_page_grid, page_grid_key
+
+    assert build_page_grid(page_grid_key({"detail": detail}, size[0] / size[1])) == _whole_page(size, detail)
+
+
+@pytest.mark.parametrize("transition", ("page_curl", "membrane"))
+def test_a_start_takes_the_page_made_ahead_and_makes_a_whole_one_without_it(monkeypatch, transition) -> None:
+    from rendering.quick.transitions.run_geometry import has_run_geometry
+
+    assert _page(_WIDE, transition) == _whole_page(_WIDE) and _page(_UPRIGHT, transition) == _whole_page(_UPRIGHT)    # nothing was made ahead
+    PREPARED_GEOMETRY.clear()
+    assert has_run_geometry(transition)
+    prepare_display_run_geometry(transition, [(_PAGE, w / h) for w, h in (_WIDE, _UPRIGHT)], "left")
+
+    def must_not_build(_key):
+        raise AssertionError("the start made the page on the GUI thread")
+
+    monkeypatch.setattr(f"rendering.quick.transitions.implementations.{transition}.build_page_grid", must_not_build)
+    assert _page(_WIDE, transition) == _whole_page(_WIDE) and _page(_UPRIGHT, transition) == _whole_page(_UPRIGHT)
+
+
+def test_a_page_still_being_made_as_the_engine_closes_is_finished_and_leaves_nobody_waiting(qt_app, monkeypatch) -> None:
+    """Two displays start while the pool makes their page, and the pool is shut down under it: both get the whole page,
+    from that one build."""
+    import threading
+
+    from core.threading.manager import ThreadManager
+    from rendering.quick.transitions import run_geometry
+    from rendering.quick.transitions.implementations import page_curl
+
+    key_of, build = run_geometry._BUILDERS["page_curl"]
+    begun, go, built = threading.Event(), threading.Event(), []
+
+    def slow(key):
+        begun.set()
+        go.wait(10.0)
+        built.append(key)
+        return build(key)
+
+    monkeypatch.setitem(run_geometry._BUILDERS, "page_curl", (key_of, slow))
+    monkeypatch.setattr(page_curl, "build_page_grid", lambda key: built.append(key) or build(key))
+    threads = ThreadManager()
+    try:
+        threads.submit_compute_task(prepare_display_run_geometry, "page_curl", ((_PAGE, _WIDE[0] / _WIDE[1]),), "left")
+        assert begun.wait(10.0)
+        threads.shutdown(wait=False)
+        release = threading.Timer(0.05, go.set)
+        release.start()
+        assert [_page(_WIDE), _page(_WIDE)] == [_whole_page(_WIDE)] * 2
+        release.join()
+        assert len(built) == 1 and not PREPARED_GEOMETRY._in_flight
+    finally:
+        go.set()
+        threads.shutdown()

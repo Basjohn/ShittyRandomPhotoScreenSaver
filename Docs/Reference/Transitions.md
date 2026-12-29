@@ -157,11 +157,12 @@ replacement returns transition-specific resources to the expected parked floor.
   refraction and the cast shadow; Gloss drives highlights and a wet sheen, never the silhouette; Detail drives drip
   count and boundary irregularity. Points not yet melted sample the source at original coordinates. It has no detached
   sphere/capsule bodies or independent clock.
-- Glass/Crumble per-run fracture geometry is pure CPU work in `rendering/quick/transitions/run_geometry.py` (the one
-  reference builder). `DisplayManager` starts it on COMPUTE when the batch spec resolves, keyed on each display's render
-  size (`transition_logical_size()`, the R-63 window — R-95); the run takes the prepared bytes, waits up to 0.25 s for a
-  preparation still in flight, or builds the identical bytes itself. Only immutable CPU bytes are shared (bounded LRU
-  keyed by every builder input); the core holds a display's own copy on the card.
+- Glass/Crumble per-run fracture geometry, and the grid of Page Curl's page and Membrane Turnover's sheet, is pure CPU
+  work in `rendering/quick/transitions/run_geometry.py` (the one reference builder). `DisplayManager` starts it on
+  COMPUTE when the batch spec resolves, keyed on each display's render size (`transition_logical_size()`, the R-63
+  window — R-95); the run takes the prepared bytes, waits up to 0.25 s for a preparation still in flight, or builds the
+  identical bytes itself. Only immutable CPU bytes are shared (bounded LRU keyed by every builder input); the core holds
+  a display's own copy on the card.
 - **3D Block Spins Edge Glass** (`transitions.blockspin.edge_glass`: Off, pixel-identical to the plain look, Reflection,
   Refraction, Both). The slab's side faces become polished glass showing the next image: refraction samples it directly;
   reflection reads it as a photo environment by the reflected ray (see Photo reflections). The edge is rounded: across
@@ -660,8 +661,10 @@ measurement of them is in [Scene3D Resources](Scene3D_Resources.md#what-binds-a-
   (`rendering/quick/render/transition_rehearsal.py`): the run drawn once, small and out of sight, so its pipelines
   stand at its first frame. No startup work, bursts, timers, polling or forced frames.
 - The rehearsal is the run's own start, so a new program or pass needs no list of its own. What builds slowly in Python
-  goes into `WARM_PIECES`, a per-run mesh into `run_geometry.py`, a parameter that changes with every run and changes no
-  pass into `RUN_SEED_FIELDS`. No program is too small to prepare: one compile on a first frame cost 3-18 ms.
+  goes into `WARM_PIECES`, a mesh into `run_geometry.py`, made by numpy: listed in Python it holds the interpreter, and
+  the GUI thread with it, from the pool too (Page Curl's grid: 15 ms, now under one). A parameter that changes with
+  every run and changes no pass into `RUN_SEED_FIELDS`. No program is too small to prepare: one compile on a first frame
+  cost 3-18 ms.
 - A run begins with its first drawn frame, whatever was prepared. Only the next transition is prepared.
 - Seeds are per display: a batch shares type, Settings and direction, and each display's run draws its seeds
   (`RUN_SEED_FIELDS`) from the batch seed and its `screen_key` (`ResolvedQuickTransitionSpec.for_display`), never its
