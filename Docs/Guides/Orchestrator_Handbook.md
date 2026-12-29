@@ -238,7 +238,10 @@ files and its journal are what survive.
   one working agent. At 85 % of the 5-hour window: every running agent commits what is on disk and writes its exact next
   step into its journal, and the lead runs `tools/agent_handover.py --commit`. At 90 % of it: no new dispatch. **The
   week runs at full pace until 95 %** (operator, 29 Dec): the lead never slows down, cuts agents or holds a dispatch
-  back before that. The last 5 % are for a stable build and polish.
+  back before that. **95 % is a soft brake** (operator, 29 Dec): running work is saved and ends in good order, what is
+  left is planned, cut into small boxes and written down, and the lead judges whether `main` is generally clean, at the
+  least as good as the last public release. If it is, the lead starts the full product build on GitHub without asking.
+  Publishing it stays the operator's. Taking pictures or stored proofs anew costs no usage and goes on.
 - **After a cut-off in the same session** resume the same agent, unless it is past about 400k tokens. A helper that only
   read and stopped is resumed, never replaced: a successor would pay for the same reading again.
 - **In a new session** run `tools/agent_handover.py` first. For each interrupted agent a successor starts with "run `git
@@ -304,12 +307,13 @@ From the main checkout, on `main`:
   gives its figure and counts our own part ([Visualizer proofs](Visualizer_Proofs.md), 7).
 - **Builds only through GitHub** (`tools/build_runner.py --mode github --run`), never on this machine; agents never
   start one. Core and audio modules as often as the work needs. **A product only on the operator's word, for that one
-  build.** The Build Runner compiles the two installers here when its products have arrived; nothing else is compiled
-  here. The whole suite runs once before an ordered product build, when the operator allows it or is away.
+  build, or by the lead at the soft brake of the week's 95 %, when `main` is clean (section 5).** The Build Runner
+  compiles the two installers here when its products have arrived; nothing else is compiled here. The whole suite runs
+  once before an ordered product build, when the operator allows it or is away.
 - **Product builds and trials of built products wait for the stable point** (operator, 28 Dec): the version after which
   little is worked on but quality of life and the player ([the plan's way
   there](../../Current_Plan.md#1-order-of-work-strict)). A build in the middle of rebuilding proves nothing that still
-  holds the next day. Until then the app is tried from source.
+  holds the next day. Until then the app is tried from source. The one exception is the soft brake (operator, 29 Dec).
 - **No product build while a significant bug is open** (operator, 24 Dec), an ordered one included: a crash, a hang or a
   freeze a user notices, lost settings or data, sound that is too loud, and anything in ordinary use that does not work
   or visibly breaks or stutters. The lead reads `SideDefects.md`, the open audits and the last reports first, and writes

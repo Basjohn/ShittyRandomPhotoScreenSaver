@@ -199,6 +199,20 @@ What a user would feel most, first. Each line leads to its box.
       build: what lies under the pointer stays there, by one distance taken at the press; in scenes that go on a drag
       moves the stored `camera_position`, which only `bound_eye` ends; Neon Lake and Concrete Rain keep Pan X and Y with
       their ends; Waveform Ribbon stays as it is but for the direction. Old views and presets load to the bit.
+
+      **The limits of a pan, before and after** (Pan X and Y are parts of the card's width and height, 0 in the middle;
+      `bounded_scene_pan` widens or narrows them with the zoom):
+
+      | Scene | Until 29 Dec | To be built |
+      | --- | --- | --- |
+      | Extruded Bubble, every look (it goes on) | the point one turns about stays between 15 and 85 % of the card: Pan at most 0.35 to each side at zoom 1, its sliders 0.5 | only the room of the eye, `bound_eye`: the world's box less its clearance, 15 to each side, 5 up and down (`core/settings/extruded_bubble_camera.py`), above the ground; Pan X and Y keep what is stored |
+      | Neon Lake (a middle) | the anchor between -50 and 150 %: 1.0 to each side at zoom 1, the sliders 2.0; the eye's box ends a pan up | the same ends |
+      | Concrete Rain (a middle) | 0.1 to each side, `concrete_rain_camera.PAN_LIMIT` (40 to 60 %) | the same end |
+      | Waveform Ribbon | 15 to 85 %: 0.35 to each side | the same end |
+      | Sphere, Extruded Spectrum, the flat modes | no pan | no pan |
+
+      At every end the pan stops, and dragging back answers at once. The distance taken at the press is held within
+      bounds, so that a drag over far water does not throw the camera.
 - [ ] **Border Studio's Showcase page** (operator: audit and care; the failures it had are cured and held by
   `test_showcase_core.py`).
   - [ ] The number of slides means what it says: number and ticks never disagree, and the button says how many are made.

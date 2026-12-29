@@ -63,7 +63,8 @@ rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Until
 1. What is built lands: Settings' pages and material, the limiter, the Visualizer's full display, the cut of the tests.
 2. What still reshapes the app: Gmail, Steam and Transitions onto the settings' description; the rest of the
    Visualizer's owner, the Alt controls with it; one build of the drawing core with all that waits for one. Beside it
-   the audio core's last parts and the slowest tests.
+   the audio core's last parts and the slowest tests. **Next, once what runs has landed (operator, 29 Dec): what is
+   left of the audio core, side defects, and lingering dead code, the last with care; the order is the lead's.**
 3. What a user meets: side defects first, then the top of QoL, and every `[~]` judged.
 4. **The stable point:** the hidden runs of [Validation](Docs/Tasks/Validation.md) from source, the list of shaders,
    then the build and its trial.
@@ -76,7 +77,8 @@ Linux packages.
 **How the slots are filled** ([roster](Docs/Guides/Orchestrator_Handbook.md#1-roles-and-roster)): **two builders and one
 auditor** (operator, 29 Dec), and the lead; extra effort for core-level tasks only. In each line the box that stands
 higher starts first. Every second task comes from the interface line. The week runs at full pace until 95 % of its
-usage.
+usage, [a soft brake](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps): save, plan, and one full
+build if `main` is clean.
 
 - **The lead's own:**
   1. [ ] **[Dead code](Docs/Tasks/DeadCode.md)** (operator, 27 Dec: worth far more than the plan had it): it
