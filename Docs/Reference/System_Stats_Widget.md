@@ -80,8 +80,8 @@ place is kept for the row the next time. A machine without the driver never sees
 
 ## 8. Accepted snapshot
 
-`SystemStatsRuntimeSnapshot`: `revision`, `accepted_monotonic` and a `CpuRamSample` (name kept for compatibility) with a
-status and value each for CPU percent, RAM used/total, uptime seconds, network rx/tx and GPU load, clock and power.
+`SystemStatsRuntimeSnapshot`: `revision` and a `CpuRamSample` (name kept for compatibility) with a status and value
+each for CPU percent, RAM used/total, uptime seconds, network rx/tx and GPU load, clock and power.
 Formatting belongs to preparation and presentation. A new sample alone rebuilds no QML tree.
 
 ## 9. Product UI
