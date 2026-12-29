@@ -117,9 +117,11 @@ short:
 - **After a compaction** it rebuilds the plan's outline (`~/.claude/hooks/srpss_plan_toc.md`) and says what to reread.
 
 Wiring: merge the `"hooks"` of `.claude/hooks/hooks.settings.json` into this repository's `.claude/settings.local.json`.
-Its tests: `tests/test_lead_push_guard.py`, `tests/test_lead_brief_guard.py`, `tests/test_helper_waits_guard.py`. Tried
-and dropped: a check of briefs by a small model (50 to 70k tokens a brief, and stale rules named), a helper that kept
-three documents current after every push, and a kit that refuses text searches in favour of a language server.
+The folder, its tests and `tools/agent_cost.py` are kept out of Git (operator, 29 Dec 2026): they lie in the main
+checkout alone, with a copy in `D:/SRPSS_Keep/Local agent tools`, renewed after a change of them. Its tests:
+`tests/test_lead_push_guard.py`, `tests/test_lead_brief_guard.py`, `tests/test_helper_waits_guard.py`. Tried and
+dropped: a check of briefs by a small model (50 to 70k tokens a brief, and stale rules named), a helper that kept three
+documents current after every push, and a kit that refuses text searches in favour of a language server.
 
 **Looking up code:** `python tools/code_lookup.py NAME [NAME ...]` answers in one call what a search and the reads after
 it answer; a path gives that file's outline. Half of all turns once went into finding one's way, so put every question
