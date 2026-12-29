@@ -12,12 +12,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from collections.abc import Callable
-from math import isfinite
 
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Property, Qt, Signal, QUrl
 from PySide6.QtGui import QColor
 
 from core.settings.default_contract import require_canonical_default
+from core.settings.widget_settings import STEAM_PROGRESS
 from core.steam.games_followed_projection import FollowedNewsDisplay, project_followed_news
 from core.steam.games_followed_source import FollowedNewsSnapshot
 from core.steam.links import news_article_target, news_hub_target
@@ -31,7 +31,6 @@ from .theme_projection import (
 )
 from .logos import STEAM_LOGO
 from .card_scaffold import CustomChildren, RetainedCard, custom_child_geometry
-from .card_values import as_bool, bounded_float, rgba
 from .steam_common import (
     SteamSemanticPalette,
     SteamCardStyleProjection,
@@ -134,10 +133,6 @@ class FollowedStoryRows(QAbstractListModel):
 
 @dataclass(frozen=True)
 class FollowedPresentationConfig:
-    # Resolved presentation contract: no local defaults. Every field is supplied
-    # explicitly by the canonical-aware ``from_widgets_mapping`` projection so the
-    # steam_progress canonical authority stays the only product-default source
-    # (see core/settings/defaults_authority_audit.py).
     base_width: float
     base_height: float
     font_family: str
@@ -151,36 +146,18 @@ class FollowedPresentationConfig:
 
     @classmethod
     def from_widgets_mapping(cls, widgets: Mapping[str, object]) -> "FollowedPresentationConfig":
-        """Resolve authored values from the existing steam_progress default root."""
-        defaults = require_canonical_default("widgets.steam_progress")
-        values = widgets.get("steam_progress", {}) if isinstance(widgets, Mapping) else {}
-        if not isinstance(values, Mapping):
-            values = {}
-
-        def dimension(name: str, lower: float, upper: float) -> float:
-            try:
-                result = float(values.get(name, defaults[name]))
-            except (TypeError, ValueError):
-                result = float(defaults[name])
-            if not isfinite(result):
-                result = float(defaults[name])
-            return max(lower, min(upper, result))
-
+        values = STEAM_PROGRESS.read(widgets)
         return cls(
-            base_width=dimension("preferred_width", 180.0, 1600.0),
-            base_height=dimension("preferred_height", 130.0, 2000.0),
-            font_family=str(values.get("font_family") or defaults["font_family"]),
-            font_size=int(dimension("font_size", 8, 40)),
-            story_cap=int(dimension("story_cap", 1, 8)),
-            headline_chars=int(dimension("headline_truncation_chars", 48, 300)),
-            headline_alignment=(str(values.get("headline_alignment", defaults["headline_alignment"]))
-                                if values.get("headline_alignment", defaults["headline_alignment"])
-                                in {"left", "center", "right"} else "left"),
-            show_artwork=as_bool(values.get("show_artwork"), defaults["show_artwork"]),
-            show_refresh_frame=as_bool(values.get("show_refresh_frame"), defaults["show_refresh_frame"]),
-            artwork_shape=(str(values.get("artwork_shape", defaults["artwork_shape"]))
-                           if values.get("artwork_shape", defaults["artwork_shape"])
-                           in {"wide", "square", "portrait"} else "wide"),
+            base_width=float(values["preferred_width"]),
+            base_height=float(values["preferred_height"]),
+            font_family=values["font_family"],
+            font_size=values["font_size"],
+            story_cap=values["story_cap"],
+            headline_chars=values["headline_truncation_chars"],
+            headline_alignment=values["headline_alignment"],
+            show_artwork=values["show_artwork"],
+            show_refresh_frame=values["show_refresh_frame"],
+            artwork_shape=values["artwork_shape"],
         )
 
 
@@ -188,20 +165,15 @@ def followed_visual_style(
     widgets: Mapping[str, object], shadow_values: Mapping[str, object] | None = None,
 ) -> SteamCardStyleProjection:
     """Project the same outer shell/shadow/text contract as other Steam cards."""
-    defaults = require_canonical_default("widgets.steam_progress")
-    values = widgets.get("steam_progress", {}) if isinstance(widgets, Mapping) else {}
-    if not isinstance(values, Mapping):
-        values = {}
+    values = STEAM_PROGRESS.read(widgets)
     background, border = resolve_card_surface_colors(
-        values=values, defaults=defaults,
-        background_color=rgba(values.get("bg_color"), tuple(defaults["bg_color"])),
-        background_opacity=bounded_float(values.get("bg_opacity"), defaults["bg_opacity"], 0.0, 1.0),
-        border_color=rgba(values.get("border_color"), tuple(defaults["border_color"])),
-        border_opacity=bounded_float(values.get("border_opacity"), defaults["border_opacity"], 0.0, 1.0),
+        values=values, defaults=require_canonical_default("widgets.steam_progress"),
+        background_color=tuple(values["bg_color"]), background_opacity=values["bg_opacity"],
+        border_color=tuple(values["border_color"]), border_opacity=values["border_opacity"],
     )
     width = drawn_card_border_width_px(widgets, "steam_progress")
     return project_steam_card_style(
-        show_background=as_bool(values.get("show_background"), defaults["show_background"]),
+        show_background=values["show_background"],
         background_color=background, background_opacity=1.0,
         border_color=border, border_opacity=1.0,
         shadow_values=shadow_values if shadow_values is not None
@@ -230,18 +202,13 @@ class GamesYouFollowPresentationModel(CustomChildren, QObject):
         self.config = config or FollowedPresentationConfig.from_widgets_mapping(widgets or {})
         self._visual_style = visual_style or followed_visual_style(widgets or {})
         defaults = require_canonical_default("widgets.steam_progress")
-        card_values = (widgets or {}).get("steam_progress", {})
-        if not isinstance(card_values, Mapping):
-            card_values = {}
+        values = STEAM_PROGRESS.read(widgets or {})
         self._header_fill, self._header_border, self._header_text = resolve_header_colors(
-            "steam_progress", values=card_values, defaults=defaults,
-            fill=rgba(defaults["bg_color"], (35, 35, 35, 255)),
-            border=rgba(defaults["border_color"], (255, 255, 255, 255)),
-            text=rgba(defaults["color"], (255, 255, 255, 230)),
+            "steam_progress", values=values, defaults=defaults,
+            fill=tuple(defaults["bg_color"]), border=tuple(defaults["border_color"]), text=tuple(defaults["color"]),
         )
         self._body_text = resolve_primary_text_color(
-            values=card_values, defaults=defaults,
-            text_color=rgba(defaults["color"], (255, 255, 255, 230)),
+            values=values, defaults=defaults, text_color=tuple(defaults["color"]),
         )
         self._runtime_generation = runtime_generation
         self._runtime_service: object | None = None

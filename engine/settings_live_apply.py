@@ -449,58 +449,19 @@ for _instance in PRESENCE_INSTANCE_IDS:
     APPEARANCE_TABLE.setdefault(f"widgets.{_instance}", {})["enabled"] = FAMILY_PRESENCE
 del _instance
 
-#: Instance leaves only that instance's own owner reads, from the store at its admission, with nothing else presenting
-#: them: the exit's renewal re-admits the instance, so the close carries them and the per-edit drain holds them
-#: (``RENEWED_FAMILY_READ``). A widget with a spec says them itself (``WidgetSettings.renewed_keys``); the others are
-#: exact leaves here, each traced to its one reader.
-#:
-#: Typography (``font_size``, ``font_family``) of every instance with its own: read by the family's config at admission
-#: (``*Config.from_widgets_mapping``) and by the CUSTOM size payload's hydration in the same admission
-#: (``custom_layout_hydration``; a committed Clock payload owns its font size there, as at a fresh start); the card's
-#: preferred size and its layout follow from that config. Clocks 2 and 3 and ``reddit2`` have the first card's.
-TYPOGRAPHY_LEAVES = frozenset({"font_size", "font_family"})
-TYPOGRAPHY_INSTANCE_IDS = tuple(instance for instance in PRESENCE_INSTANCE_IDS
-                                if instance not in WIDGET_SETTINGS or TYPOGRAPHY_LEAVES <= set(WIDGET_SETTINGS[instance].keys))
-RENEWED_FAMILY_LEAVES: dict[str, frozenset[str]] = {instance: TYPOGRAPHY_LEAVES for instance in TYPOGRAPHY_INSTANCE_IDS}
-#: What a running card takes as it is changed (``FAMILY``) keeps its group: the close has nothing left to renew there.
-RENEWED_FAMILY_LEAVES.update({
+#: Leaves that an instance's own owner alone reads, from the store as it is admitted: its config, model, card and runtime
+#: service, and for the font the hydration of the CUSTOM size payload (``custom_layout_hydration``). The exit's renewal
+#: admits every instance anew, so the close carries them and the per-edit drain holds them (``RENEWED_FAMILY_READ``). Each
+#: widget's spec says them (``WidgetSettings.renewed_keys``); what a running card takes as it is changed (``FAMILY``) keeps
+#: its group: the close has nothing left to renew there. A family on two or more displays shares one runtime owner per
+#: generation (Gmail's sound and mail, System Stats' interval and metrics); the renewal retires on every display before it
+#: admits on any, so that owner is built from the snapshot too (``DisplaysRenewal``). Leaves with no runtime reader are
+#: ``INERT_LEAVES`` (``core.settings.session_changes``).
+RENEWED_FAMILY_LEAVES: dict[str, frozenset[str]] = {
     widget_id: spec.renewed_keys - frozenset(APPEARANCE_TABLE.get(f"widgets.{widget_id}", {}))
-    for widget_id, spec in WIDGET_SETTINGS.items()})
-#: L7-a: every other leaf of an instance's section that its config, model, card or runtime service reads at admission
-#: (audit 7 Dec): the renewal retires each instance with its services and admits it from the snapshot. A family on two
-#: or more displays shares one runtime owner per generation (Gmail's sound and mail, System Stats' interval and
-#: metrics); the renewal retires on every display before it admits on any, so that owner is built from the snapshot
-#: too (``DisplaysRenewal``). Leaves with no runtime reader are ``INERT_LEAVES``
-#: (``core.settings.session_changes``). Plain data, exact leaves.
-_CARD_SURFACE_LEAVES = frozenset({"bg_color", "bg_opacity", "border_color", "border_opacity", "color", "show_background",
-                                  "surface_material"})
-_HEADER_LEAVES = frozenset({"header_border_color", "header_fill_color", "header_text_color"})
-_ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
-    "steam_progress": _CARD_SURFACE_LEAVES | {
-        "artwork_shape", "headline_alignment", "headline_truncation_chars", "preferred_height", "preferred_width",
-        "show_artwork", "show_refresh_frame", "story_cap"},
-    "abandonment_issues": _CARD_SURFACE_LEAVES | _HEADER_LEAVES | {
-        "accent_color", "artwork_shape", "artwork_size", "guilt_desaturater", "guilt_desaturation_strength",
-        "minimum_inactivity_weeks", "minimum_playtime_minutes", "never_show_appids", "pinned_appid",
-        "preferred_max_playtime_hours", "preferred_max_unlocked_achievements", "preferred_minimum_inactivity_weeks",
-        "selection_mode", "show_achievements", "show_archive_class", "show_artwork", "show_last_played",
-        "show_last_unlock", "show_pinned", "show_playtime", "show_queue", "show_rediscovery_message", "show_source"},
-    "achievement_pulse": _CARD_SURFACE_LEAVES | _HEADER_LEAVES | {
-        "artwork_shape", "capsule_border_color", "capsule_fill_color", "capsule_font_size", "custom_appid",
-        "double_capsules", "latest_unlock_count", "progress_circle_material", "progress_circle_surface_material",
-        "progress_pulse", "progress_ring_surface_material", "selection_mode", "shelf_style", "show_artwork",
-        "show_latest", "show_latest_achievement_artwork", "show_playtime", "show_previous", "show_selected",
-        "show_source", "show_total", "square_artwork_size"},
-    "friend_pulse": _CARD_SURFACE_LEAVES | _HEADER_LEAVES | {
-        "accent_color", "name_font_size", "preferred_width", "show_names", "show_online_count", "view_mode",
-        "visible_row_capacity"},
-}
-for _instance, _leaves in _ADMISSION_READ_LEAVES.items():
-    RENEWED_FAMILY_LEAVES[_instance] = RENEWED_FAMILY_LEAVES.get(_instance, frozenset()) | _leaves
-#: L7-a: Steam's shared section, read at admission too (the Friend Pulse adapter's switch, the Steam cards'
-#: configs and the Friend Pulse and Games You Follow services read ``enabled``, ``privacy_mode``, ``refresh_minutes``
-#: and ``show_connection_info_icon``).
-RENEWED_FAMILY_LEAVES["steam"] = frozenset({"enabled", "privacy_mode", "refresh_minutes", "show_connection_info_icon"})
+    for widget_id, spec in WIDGET_SETTINGS.items()}
+#: The switch that all Steam cards share is no card's, so no presence step carries it: their adapters read it at admission.
+RENEWED_FAMILY_LEAVES["steam"] |= {"enabled"}
 #: L7-a: the saved layout slots, read from the store by the slot save and load actions (``DisplayManager``'s number
 #: keys and menu) when used: nothing for the close to present.
 APPEARANCE_TABLE["widgets.layout_slots"] = {"version": LAYOUT_SLOTS_READ, "slots": LAYOUT_SLOTS_READ}

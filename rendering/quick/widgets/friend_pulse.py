@@ -22,7 +22,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QColor
 
-from core.settings.default_contract import require_canonical_default
+from core.settings.widget_settings import FRIEND_PULSE, STEAM
 from core.steam.friend_pulse import (
     FriendPulseProjection,
     FriendPulseRow,
@@ -38,27 +38,14 @@ from .host import (
 )
 from .logos import STEAM_LOGO
 from .card_scaffold import CustomChildren, InteractiveCard, child_alignment, child_anchor, child_number
-from .card_values import as_bool, bounded_float, bounded_int, rgba
 from .steam_common import (
     SteamSemanticPalette,
+    card_frame,
     project_steam_card_style,
     project_steam_semantic_palette,
+    themed_card_frame,
 )
-from .theme_projection import (
-    resolve_card_surface_colors,
-    resolve_header_colors,
-    resolve_primary_text_color,
-    tile_wash,
-    resolve_rgba_role,
-)
-
-
-_STEAM_DEFAULTS = require_canonical_default("widgets.steam")
-_FRIEND_DEFAULTS = require_canonical_default("widgets.friend_pulse")
-if not isinstance(_STEAM_DEFAULTS, Mapping) or not isinstance(
-    _FRIEND_DEFAULTS, Mapping
-):
-    raise TypeError("Canonical Steam/Friend Pulse defaults must be mappings")
+from .theme_projection import resolve_rgba_role, tile_wash
 
 
 _GRID_TILE_HEIGHT = 132
@@ -86,7 +73,6 @@ def _grid_columns_for(
     retaining the baseline slot count as an accidental column ceiling.
     """
 
-    normalized_capacity = max(1, min(24, int(capacity)))
     normalized_width = max(420, min(4000, int(authored_width)))
     content_width = normalized_width - 36
     try:
@@ -139,7 +125,7 @@ def _grid_columns_for(
     fitted = max(
         1, int((content_width + _GRID_GAP) // (minimum_cell_width + _GRID_GAP))
     )
-    column_limit = 24 if custom_horizontal_extent else normalized_capacity
+    column_limit = 24 if custom_horizontal_extent else capacity
     return min(column_limit, fitted)
 
 
@@ -168,154 +154,41 @@ class FriendPulsePresentationConfig:
     authored_width: int
 
     @classmethod
-    def from_widgets_mapping(
-        cls, widgets: Mapping[str, object]
-    ) -> "FriendPulsePresentationConfig":
-        shared = widgets.get("steam", {}) if isinstance(widgets, Mapping) else {}
-        card = widgets.get("friend_pulse", {}) if isinstance(widgets, Mapping) else {}
-        merged_shared = dict(_STEAM_DEFAULTS)
-        merged_card = dict(_FRIEND_DEFAULTS)
-        if isinstance(shared, Mapping):
-            merged_shared.update(shared)
-        if isinstance(card, Mapping):
-            merged_card.update(card)
-
-        mode = str(merged_shared.get("privacy_mode", "Rich") or "Rich").title()
-        if mode not in {"Strict", "Balanced", "Rich"}:
-            mode = "Rich"
-        view_mode = str(merged_card.get("view_mode", "grid") or "grid").lower()
-        if view_mode not in {"rows", "grid"}:
-            view_mode = "grid"
-        config = cls(
-            font_family=str(
-                merged_card.get("font_family") or _FRIEND_DEFAULTS["font_family"]
-            ),
-            font_size=bounded_int(
-                merged_card.get("font_size"),
-                int(_FRIEND_DEFAULTS["font_size"]),
-                8,
-                96,
-            ),
-            text_color=rgba(merged_card.get("color"), tuple(_FRIEND_DEFAULTS["color"])),
-            show_background=as_bool(
-                merged_card.get("show_background"),
-                bool(_FRIEND_DEFAULTS["show_background"]),
-            ),
-            background_color=rgba(
-                merged_card.get("bg_color"), tuple(_FRIEND_DEFAULTS["bg_color"])
-            ),
-            background_opacity=bounded_float(
-                merged_card.get("bg_opacity"),
-                float(_FRIEND_DEFAULTS["bg_opacity"]),
-                0.0,
-                1.0,
-            ),
-            border_color=rgba(
-                merged_card.get("border_color"),
-                tuple(_FRIEND_DEFAULTS["border_color"]),
-            ),
-            border_opacity=bounded_float(
-                merged_card.get("border_opacity"),
-                float(_FRIEND_DEFAULTS["border_opacity"]),
-                0.0,
-                1.0,
-            ),
-            header_fill_color=rgba(
-                merged_card.get("header_fill_color"),
-                tuple(_FRIEND_DEFAULTS["header_fill_color"]),
-            ),
-            header_border_color=rgba(
-                merged_card.get("header_border_color"),
-                tuple(_FRIEND_DEFAULTS["header_border_color"]),
-            ),
-            header_text_color=rgba(
-                merged_card.get("header_text_color"),
-                tuple(_FRIEND_DEFAULTS["header_text_color"]),
-            ),
-            accent_color=rgba(
-                merged_card.get("accent_color"),
-                tuple(_FRIEND_DEFAULTS["accent_color"]),
-            ),
+    def from_values(cls, values: Mapping[str, Any], shared: Mapping[str, Any]) -> "FriendPulsePresentationConfig":
+        """The card that its section and Steam's shared one give, both as their specs read them."""
+        return cls(
+            **card_frame(values),
+            accent_color=tuple(values["accent_color"]),
             semantic_palette=SteamSemanticPalette(),
-            refresh_minutes=bounded_int(
-                merged_shared.get("refresh_minutes"),
-                int(_STEAM_DEFAULTS["refresh_minutes"]),
-                5,
-                240,
-            ),
-            privacy_mode=mode,
-            view_mode=view_mode,
-            capacity=bounded_int(
-                merged_card.get("visible_row_capacity"),
-                int(_FRIEND_DEFAULTS["visible_row_capacity"]),
-                1,
-                24,
-            ),
-            show_names=as_bool(
-                merged_card.get("show_names"),
-                bool(_FRIEND_DEFAULTS["show_names"]),
-            ),
-            show_online_count=as_bool(
-                merged_card.get("show_online_count"),
-                bool(_FRIEND_DEFAULTS["show_online_count"]),
-            ),
-            name_font_size=bounded_int(
-                merged_card.get("name_font_size"),
-                int(_FRIEND_DEFAULTS["name_font_size"]),
-                8,
-                18,
-            ),
-            authored_width=bounded_int(
-                merged_card.get("preferred_width"),
-                int(_FRIEND_DEFAULTS["preferred_width"]),
-                420,
-                900,
-            ),
+            refresh_minutes=shared["refresh_minutes"],
+            privacy_mode=shared["privacy_mode"],
+            view_mode=values["view_mode"],
+            capacity=values["visible_row_capacity"],
+            show_names=values["show_names"],
+            show_online_count=values["show_online_count"],
+            name_font_size=values["name_font_size"],
+            authored_width=values["preferred_width"],
         )
-        header_fill, header_border, header_text = resolve_header_colors(
-            "friend_pulse",
-            values=card if isinstance(card, Mapping) else {},
-            defaults=_FRIEND_DEFAULTS,
-            fill=config.header_fill_color,
-            border=config.header_border_color,
-            text=config.header_text_color,
-        )
-        card_background, card_border = resolve_card_surface_colors(
-            values=card if isinstance(card, Mapping) else {},
-            defaults=_FRIEND_DEFAULTS,
-            background_color=config.background_color,
-            background_opacity=config.background_opacity,
-            border_color=config.border_color,
-            border_opacity=config.border_opacity,
-        )
-        text_color = resolve_primary_text_color(
-            values=card if isinstance(card, Mapping) else {},
-            defaults=_FRIEND_DEFAULTS,
-            text_color=config.text_color,
-        )
-        accent = resolve_rgba_role(
-            "steam.friend_pulse.accent",
-            local_roles={"local.accent": config.accent_color},
-            fallback=config.accent_color,
-        )
-        palette = project_steam_semantic_palette(
-            fallback=SteamSemanticPalette(
-                metric_inner_border=(102, 192, 244, 92),
-                metric_separator=(146, 202, 232, 92),
-            )
-        )
+
+    @classmethod
+    def from_widgets_mapping(cls, widgets: Mapping[str, object]) -> "FriendPulsePresentationConfig":
+        """What the card draws: its settings, and the theme where the user chose nothing."""
+        values = FRIEND_PULSE.read(widgets)
+        config = cls.from_values(values, STEAM.read(widgets))
         return replace(
             config,
-            text_color=text_color,
-            background_color=card_background,
-            background_opacity=1.0,
-            border_color=card_border,
-            border_opacity=1.0,
-            header_fill_color=header_fill,
-            header_border_color=header_border,
-            header_text_color=header_text,
-            accent_color=accent,
-            semantic_palette=palette,
+            **themed_card_frame("friend_pulse", values),
+            accent_color=resolve_rgba_role(
+                "steam.friend_pulse.accent",
+                local_roles={"local.accent": config.accent_color},
+                fallback=config.accent_color,
+            ),
+            semantic_palette=project_steam_semantic_palette(
+                fallback=SteamSemanticPalette(
+                    metric_inner_border=(102, 192, 244, 92),
+                    metric_separator=(146, 202, 232, 92),
+                )
+            ),
         )
 
     @property

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-
 from PySide6.QtCore import QSizeF
 
 from core.settings.default_contract import require_canonical_default
@@ -14,10 +12,6 @@ if not isinstance(_ABANDONMENT_DEFAULTS, dict):
     raise TypeError("Canonical Abandonment defaults must be a mapping")
 
 ABANDONMENT_AUTHORED_SIZE = QSizeF(600.0, 300.0)
-ABANDONMENT_ARTWORK_SIZE_MIN = 110
-ABANDONMENT_ARTWORK_SIZE_DEFAULT = int(_ABANDONMENT_DEFAULTS["artwork_size"])
-ABANDONMENT_ARTWORK_SIZE_MAX = 180
-ABANDONMENT_ACCENT_RGBA = tuple(_ABANDONMENT_DEFAULTS["accent_color"])
 ABANDONMENT_FIELD_DEFAULTS: dict[str, bool] = {
     field_id: bool(_ABANDONMENT_DEFAULTS[f"show_{field_id}"])
     for field_id in (
@@ -34,24 +28,6 @@ ABANDONMENT_FIELD_DEFAULTS: dict[str, bool] = {
 ABANDONMENT_LEDGER_ROW_HEIGHT = 31.0
 
 
-def normalize_abandonment_artwork_size(value: object) -> int:
-    try:
-        resolved = int(value)
-    except (TypeError, ValueError):
-        resolved = ABANDONMENT_ARTWORK_SIZE_DEFAULT
-    return max(
-        ABANDONMENT_ARTWORK_SIZE_MIN,
-        min(ABANDONMENT_ARTWORK_SIZE_MAX, resolved),
-    )
-
-
-def normalize_abandonment_artwork_shape(value: object) -> str:
-    """Use a descriptive token while accepting the legacy portrait alias."""
-
-    shape = str(value or "").strip().lower()
-    return "portrait" if shape in {"portrait", "square"} else "wide"
-
-
 def abandonment_authored_size(
     *,
     show_artwork: bool,
@@ -61,16 +37,12 @@ def abandonment_authored_size(
 ) -> QSizeF:
     """Grow the canvas for portrait artwork and every enabled ledger row."""
 
-    resolved_size = normalize_abandonment_artwork_size(artwork_size)
     field_rows = max(0, (max(0, int(field_count)) + 1) // 2)
     ledger_height = ABANDONMENT_AUTHORED_SIZE.height() + (
         max(0, field_rows - 2) * ABANDONMENT_LEDGER_ROW_HEIGHT
     )
-    if (
-        show_artwork
-        and normalize_abandonment_artwork_shape(artwork_shape) == "portrait"
-    ):
-        required_height = 76.0 + resolved_size * 1.4 + 22.0
+    if show_artwork and artwork_shape == "portrait":
+        required_height = 76.0 + artwork_size * 1.4 + 22.0
         return QSizeF(
             ABANDONMENT_AUTHORED_SIZE.width(),
             max(ledger_height, required_height),
@@ -78,29 +50,9 @@ def abandonment_authored_size(
     return QSizeF(ABANDONMENT_AUTHORED_SIZE.width(), ledger_height)
 
 
-def abandonment_field_slot_count(
-    field_visibility: Mapping[str, bool] | None,
-) -> int:
-    """Return stable layout slots from settings, even before evidence is loaded."""
-
-    visibility = field_visibility or {}
-    return sum(
-        1
-        for field_id, default in ABANDONMENT_FIELD_DEFAULTS.items()
-        if bool(visibility.get(field_id, default))
-    )
-
-
 __all__ = [
-    "ABANDONMENT_ACCENT_RGBA",
-    "ABANDONMENT_ARTWORK_SIZE_DEFAULT",
-    "ABANDONMENT_ARTWORK_SIZE_MAX",
-    "ABANDONMENT_ARTWORK_SIZE_MIN",
     "ABANDONMENT_AUTHORED_SIZE",
     "ABANDONMENT_FIELD_DEFAULTS",
     "ABANDONMENT_LEDGER_ROW_HEIGHT",
     "abandonment_authored_size",
-    "abandonment_field_slot_count",
-    "normalize_abandonment_artwork_shape",
-    "normalize_abandonment_artwork_size",
 ]

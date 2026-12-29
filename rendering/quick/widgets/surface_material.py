@@ -14,7 +14,10 @@ from dataclasses import replace
 
 from PySide6.QtGui import QColor
 
-from core.settings.surface_materials import INHERIT, NORMAL, SURFACE_MATERIALS, THEME, normalize_surface_material
+from core.settings.surface_materials import (
+    INHERIT, NORMAL, THEME, card_surface_material, child_surface_material, normalize_surface_material,
+)
+from core.settings.widget_settings import ACHIEVEMENT_PULSE
 
 
 def theme_surface_material(theme=None) -> str:
@@ -67,61 +70,24 @@ def resolve_border_surface_mode(widgets_config: Mapping[str, object] | None) -> 
     """
     values = widgets_config.get("global", {}) if isinstance(widgets_config, Mapping) else {}
     if not isinstance(values, Mapping):
-        return "inherit"
-    value = str(values.get("border_surface_mode", "inherit") or "inherit").strip().lower()
-    if value == "flat":  # compatibility with the older naming
-        return "normal"
-    return value if value in {"inherit", *SURFACE_MATERIALS} else "inherit"
+        return INHERIT
+    return child_surface_material(values.get("border_surface_mode"))
 
 
 def resolve_header_surface_mode(widgets_config: Mapping[str, object] | None) -> str:
     """Material for branded headers, independently of the card's flat/material fill."""
     values = widgets_config.get("global", {}) if isinstance(widgets_config, Mapping) else {}
     if not isinstance(values, Mapping):
-        return "inherit"
-    choice = str(values.get("header_surface_mode", "inherit")).strip().lower()
-    if choice in {"normal", "glass", "acrylic", "frosted", "mica", "smoked"}:
-        return choice
-    return "inherit"
+        return INHERIT
+    return card_surface_material(values.get("header_surface_mode"))
 
 
 def resolve_media_controls_surface_mode(widgets_config: Mapping[str, object] | None) -> str:
     """The Media bar's own material, wherever the bar is a card's (the fullscreen one stays Normal)."""
     values = widgets_config.get("global", {}) if isinstance(widgets_config, Mapping) else {}
     if not isinstance(values, Mapping):
-        return "inherit"
-    choice = str(values.get("media_controls_surface_mode") or "inherit").strip().lower()
-    if choice == "flat":
-        return "normal"
-    if choice in {"normal", "glass", "acrylic", "frosted", "mica", "smoked"}:
-        return choice
-    return "inherit"
-
-
-def normalize_pulse_child_surface_mode(value: object) -> str:
-    """One Achievement Pulse child surface choice: a material id, or ``inherit`` (follow the card)."""
-
-    choice = str(value or INHERIT).strip().lower()
-    if choice == "flat":
-        return NORMAL
-    return choice if choice in SURFACE_MATERIALS else INHERIT
-
-
-def resolve_achievement_pulse_child_surface_modes(
-    widgets_config: Mapping[str, object] | None,
-) -> tuple[str, str]:
-    """(ring, inner circle) surface modes of Achievement Pulse's progress circle.
-
-    The ring and the circle's inside are their own surfaces, each with its own persisted choice
-    (``progress_ring_surface_material`` / ``progress_circle_surface_material``); neither is a card
-    setting. ``inherit`` follows the card's material, as before these keys existed.
-    """
-
-    values = widgets_config.get("achievement_pulse", {}) if isinstance(widgets_config, Mapping) else {}
-    if not isinstance(values, Mapping):
-        return INHERIT, INHERIT
-    return (normalize_pulse_child_surface_mode(values.get("progress_ring_surface_material")),
-            normalize_pulse_child_surface_mode(values.get("progress_circle_surface_material")))
+        return INHERIT
+    return child_surface_material(values.get("media_controls_surface_mode"))
 
 
 def achievement_pulse_child_backdrop_demand(
@@ -129,13 +95,12 @@ def achievement_pulse_child_backdrop_demand(
 ) -> tuple[str, ...]:
     """Explicit child materials that need the shared backdrop even when the card is Normal."""
 
-    values = widgets_config.get("achievement_pulse", {}) if isinstance(widgets_config, Mapping) else {}
-    if not isinstance(values, Mapping) or values.get("progress_pulse") is False:
+    values = ACHIEVEMENT_PULSE.read(widgets_config or {})
+    if not values["progress_pulse"]:
         return ()
-    ring, circle = resolve_achievement_pulse_child_surface_modes(widgets_config)
-    modes = [ring]
-    if values.get("progress_circle_material") is not False:
-        modes.append(circle)
+    modes = [values["progress_ring_surface_material"]]
+    if values["progress_circle_material"]:
+        modes.append(values["progress_circle_surface_material"])
     return tuple(mode for mode in modes if mode not in {INHERIT, NORMAL})
 
 
@@ -211,10 +176,7 @@ def with_surface_material(style, widgets_config: Mapping[str, object] | None, wi
 
 
 __all__ = [
-    "INHERIT", "NORMAL", "SURFACE_MATERIALS", "SURFACE_MATERIAL_LABELS", "THEME",
-    "normalize_surface_material",
-    "achievement_pulse_child_backdrop_demand", "normalize_pulse_child_surface_mode",
-    "resolve_achievement_pulse_child_surface_modes", "resolve_global_surface_material",
+    "achievement_pulse_child_backdrop_demand", "resolve_global_surface_material",
     "resolve_surface_material", "resolve_border_surface_mode", "resolve_header_surface_mode", "resolve_media_controls_surface_mode",
     "surface_text_color", "theme_surface_material",
     "with_surface_material",

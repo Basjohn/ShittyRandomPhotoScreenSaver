@@ -15,17 +15,13 @@ from PySide6.QtCore import QObject, Property, Signal, Slot
 from PySide6.QtGui import QColor
 
 from core.settings.default_contract import require_canonical_default
-from core.steam.abandonment_issues import AbandonmentSelection, parse_appid_list
+from core.settings.widget_settings import ABANDONMENT_ISSUES, STEAM
+from core.steam.abandonment_issues import AbandonmentSelection
 from widgets.steam_abandonment_preparation import (
     AbandonmentPreparedPresentation,
     AbandonmentRuntimeConfig,
 )
-from widgets.steam_abandonment_layout import (
-    abandonment_authored_size,
-    abandonment_field_slot_count,
-    normalize_abandonment_artwork_shape,
-    normalize_abandonment_artwork_size,
-)
+from widgets.steam_abandonment_layout import ABANDONMENT_FIELD_DEFAULTS, abandonment_authored_size
 from widgets.steam_card_models import (
     SteamCardViewModel,
     build_steam_connect_required_view_model,
@@ -37,41 +33,17 @@ from .host import (
     OverlayCardStyle,
     OverlayWidgetGeometry,
 )
-from .theme_projection import (
-    configured_rgba_override,
-    resolve_card_surface_colors,
-    resolve_header_colors,
-    resolve_primary_text_color,
-    resolve_rgba_role,
-    tile_wash,
-)
+from .theme_projection import configured_rgba_override, resolve_rgba_role, tile_wash
 from .logos import STEAM_LOGO
 from .card_scaffold import CustomChildren, InteractiveCard, child_alignment, child_anchor, child_number
-from .card_values import as_bool, bounded_float, bounded_int, rgba
 from .steam_common import (
     SteamCardFieldListModel,
     SteamSemanticPalette,
     accepted_local_image_source,
-    optional_appid,
+    card_frame,
     project_steam_card_style,
     project_steam_semantic_palette,
-)
-
-
-_STEAM_DEFAULTS = require_canonical_default("widgets.steam")
-_ABANDONMENT_DEFAULTS = require_canonical_default("widgets.abandonment_issues")
-if not isinstance(_STEAM_DEFAULTS, Mapping) or not isinstance(_ABANDONMENT_DEFAULTS, Mapping):
-    raise TypeError("Canonical Steam/Abandonment defaults must be mappings")
-
-_FIELD_IDS: tuple[str, ...] = (
-    "playtime",
-    "achievements",
-    "last_unlock",
-    "last_played",
-    "archive_class",
-    "queue",
-    "source",
-    "pinned",
+    themed_card_frame,
 )
 
 
@@ -109,225 +81,59 @@ class AbandonmentIssuesPresentationConfig:
     show_connection_info_icon: bool
 
     @classmethod
-    def from_widgets_mapping(
-        cls,
-        widgets: Mapping[str, object],
-    ) -> "AbandonmentIssuesPresentationConfig":
-        """Project canonical shared-Steam and Abandonment settings."""
-
-        default_shared = _STEAM_DEFAULTS
-        default_card = _ABANDONMENT_DEFAULTS
-        shared = widgets.get("steam", {}) if isinstance(widgets, Mapping) else {}
-        card = (
-            widgets.get("abandonment_issues", {})
-            if isinstance(widgets, Mapping)
-            else {}
-        )
-        merged_shared = dict(default_shared)
-        merged_card = dict(default_card)
-        if isinstance(shared, Mapping):
-            merged_shared.update(shared)
-        if isinstance(card, Mapping):
-            merged_card.update(card)
-
-        field_visibility = tuple(
-            (
-                field_id,
-                as_bool(
-                    merged_card.get(f"show_{field_id}"),
-                    bool(default_card[f"show_{field_id}"]),
-                ),
-            )
-            for field_id in _FIELD_IDS
-        )
-        config = cls(
-            font_family=str(
-                merged_card.get("font_family") or default_card["font_family"]
-            ),
-            font_size=bounded_int(
-                merged_card.get("font_size"),
-                int(default_card["font_size"]),
-                8,
-                96,
-            ),
-            text_color=rgba(
-                merged_card.get("color"),
-                tuple(default_card["color"]),
-            ),
-            show_background=as_bool(
-                merged_card.get("show_background"),
-                bool(default_card["show_background"]),
-            ),
-            background_color=rgba(
-                merged_card.get("bg_color"),
-                tuple(default_card["bg_color"]),
-            ),
-            background_opacity=bounded_float(
-                merged_card.get("bg_opacity"),
-                float(default_card["bg_opacity"]),
-                0.0,
-                1.0,
-            ),
-            border_color=rgba(
-                merged_card.get("border_color"),
-                tuple(default_card["border_color"]),
-            ),
-            border_opacity=bounded_float(
-                merged_card.get("border_opacity"),
-                float(default_card["border_opacity"]),
-                0.0,
-                1.0,
-            ),
-            header_fill_color=rgba(
-                merged_card.get("header_fill_color"),
-                tuple(default_card["header_fill_color"]),
-            ),
-            header_border_color=rgba(
-                merged_card.get("header_border_color"),
-                tuple(default_card["header_border_color"]),
-            ),
-            header_text_color=rgba(
-                merged_card.get("header_text_color"),
-                tuple(default_card["header_text_color"]),
-            ),
-            selection_mode=str(
-                merged_card.get("selection_mode") or default_card["selection_mode"]
-            ),
-            pinned_appid=optional_appid(merged_card.get("pinned_appid")),
-            minimum_playtime_minutes=bounded_int(
-                merged_card.get("minimum_playtime_minutes"),
-                int(default_card["minimum_playtime_minutes"]),
-                0,
-                1_000_000,
-            ),
-            preferred_max_playtime_minutes=bounded_int(
-                merged_card.get("preferred_max_playtime_hours"),
-                int(default_card["preferred_max_playtime_hours"]),
-                1,
-                100_000,
-            )
-            * 60,
-            preferred_max_unlocked_achievements=bounded_int(
-                merged_card.get("preferred_max_unlocked_achievements"),
-                int(default_card["preferred_max_unlocked_achievements"]),
-                0,
-                100_000,
-            ),
-            minimum_inactivity_days=bounded_int(
-                merged_card.get("minimum_inactivity_weeks"),
-                int(default_card["minimum_inactivity_weeks"]),
-                0,
-                100_000,
-            )
-            * 7,
-            preferred_minimum_inactivity_days=bounded_int(
-                merged_card.get("preferred_minimum_inactivity_weeks"),
-                int(default_card["preferred_minimum_inactivity_weeks"]),
-                0,
-                100_000,
-            )
-            * 7,
-            never_show_appids=parse_appid_list(
-                merged_card.get("never_show_appids", default_card["never_show_appids"])
-            ),
-            field_visibility=field_visibility,
-            show_rediscovery_message=as_bool(
-                merged_card.get("show_rediscovery_message"),
-                bool(default_card["show_rediscovery_message"]),
-            ),
-            show_artwork=as_bool(
-                merged_card.get("show_artwork"),
-                bool(default_card["show_artwork"]),
-            ),
-            artwork_shape=normalize_abandonment_artwork_shape(
-                merged_card.get("artwork_shape", default_card["artwork_shape"])
-            ),
-            artwork_size=normalize_abandonment_artwork_size(
-                merged_card.get("artwork_size", default_card["artwork_size"])
-            ),
-            accent_color=rgba(
-                merged_card.get("accent_color"),
-                tuple(default_card["accent_color"]),
-            ),
-            guilt_desaturater=as_bool(
-                merged_card.get("guilt_desaturater"),
-                bool(default_card["guilt_desaturater"]),
-            ),
-            guilt_desaturation_strength=bounded_int(
-                merged_card.get("guilt_desaturation_strength"),
-                int(default_card["guilt_desaturation_strength"]),
-                0,
-                100,
-            ),
-            refresh_minutes=bounded_int(
-                merged_shared.get("refresh_minutes"),
-                int(default_shared["refresh_minutes"]),
-                5,
-                1440,
-            ),
+    def from_values(cls, values: Mapping[str, Any], shared: Mapping[str, Any]) -> "AbandonmentIssuesPresentationConfig":
+        """The card that its section and Steam's shared one give, both as their specs read them."""
+        return cls(
+            **card_frame(values),
             semantic_palette=SteamSemanticPalette(),
-            show_connection_info_icon=as_bool(
-                merged_shared.get("show_connection_info_icon"),
-                bool(default_shared["show_connection_info_icon"]),
-            ),
+            selection_mode=values["selection_mode"],
+            pinned_appid=values["pinned_appid"],
+            minimum_playtime_minutes=values["minimum_playtime_minutes"],
+            preferred_max_playtime_minutes=values["preferred_max_playtime_hours"] * 60,
+            preferred_max_unlocked_achievements=values["preferred_max_unlocked_achievements"],
+            minimum_inactivity_days=values["minimum_inactivity_weeks"] * 7,
+            preferred_minimum_inactivity_days=values["preferred_minimum_inactivity_weeks"] * 7,
+            never_show_appids=tuple(values["never_show_appids"]),
+            field_visibility=tuple((field_id, values[f"show_{field_id}"]) for field_id in ABANDONMENT_FIELD_DEFAULTS),
+            show_rediscovery_message=values["show_rediscovery_message"],
+            show_artwork=values["show_artwork"],
+            artwork_shape=values["artwork_shape"],
+            artwork_size=values["artwork_size"],
+            accent_color=tuple(values["accent_color"]),
+            guilt_desaturater=values["guilt_desaturater"],
+            guilt_desaturation_strength=values["guilt_desaturation_strength"],
+            refresh_minutes=shared["refresh_minutes"],
+            show_connection_info_icon=shared["show_connection_info_icon"],
         )
-        header_fill, header_border, header_text = resolve_header_colors(
-            "abandonment_issues",
-            values=card if isinstance(card, Mapping) else {},
-            defaults=default_card if isinstance(default_card, Mapping) else {},
-            fill=config.header_fill_color,
-            border=config.header_border_color,
-            text=config.header_text_color,
-        )
-        accent_override = configured_rgba_override(
-            card if isinstance(card, Mapping) else {},
-            default_card if isinstance(default_card, Mapping) else {},
-            "accent_color",
-            config.accent_color,
-        )
+
+    @classmethod
+    def from_widgets_mapping(cls, widgets: Mapping[str, object]) -> "AbandonmentIssuesPresentationConfig":
+        """What the card draws: its settings, and the theme where the user chose nothing."""
+        values = ABANDONMENT_ISSUES.read(widgets)
+        config = cls.from_values(values, STEAM.read(widgets))
         accent_color = resolve_rgba_role(
             "abandonment_issues.accent",
             local_roles={"local.accent": config.accent_color},
             fallback=config.accent_color,
-            explicit=accent_override,
+            explicit=configured_rgba_override(
+                values, require_canonical_default("widgets.abandonment_issues"), "accent_color", config.accent_color),
         )
         accent_r, accent_g, accent_b, _ = accent_color
-        semantic_palette = project_steam_semantic_palette(
-            fallback=SteamSemanticPalette(
-                info_text=(30, 20, 10, 230),
-                artwork_border=(accent_r, accent_g, accent_b, 199),
-                artwork_gradient_start=(accent_r, accent_g, accent_b, 79),
-                artwork_gradient_middle=(72, 48, 32, 150),
-                artwork_gradient_end=(18, 20, 23, 205),
-                metric_inner_border=(accent_r, accent_g, accent_b, 99),
-                metric_separator=(accent_r, accent_g, accent_b, 110),
-            )
-        )
-        card_background, card_border = resolve_card_surface_colors(
-            values=card if isinstance(card, Mapping) else {},
-            defaults=default_card if isinstance(default_card, Mapping) else {},
-            background_color=config.background_color,
-            background_opacity=config.background_opacity,
-            border_color=config.border_color,
-            border_opacity=config.border_opacity,
-        )
-        text_color = resolve_primary_text_color(
-            values=card if isinstance(card, Mapping) else {},
-            defaults=default_card if isinstance(default_card, Mapping) else {},
-            text_color=config.text_color,
-        )
         return replace(
             config,
-            text_color=text_color,
+            **themed_card_frame("abandonment_issues", values),
             accent_color=accent_color,
-            background_color=card_background,
-            background_opacity=1.0,
-            border_color=card_border,
-            border_opacity=1.0,
-            header_fill_color=header_fill,
-            header_border_color=header_border,
-            header_text_color=header_text,
-            semantic_palette=semantic_palette,
+            semantic_palette=project_steam_semantic_palette(
+                fallback=SteamSemanticPalette(
+                    info_text=(30, 20, 10, 230),
+                    artwork_border=(accent_r, accent_g, accent_b, 199),
+                    artwork_gradient_start=(accent_r, accent_g, accent_b, 79),
+                    artwork_gradient_middle=(72, 48, 32, 150),
+                    artwork_gradient_end=(18, 20, 23, 205),
+                    metric_inner_border=(accent_r, accent_g, accent_b, 99),
+                    metric_separator=(accent_r, accent_g, accent_b, 110),
+                )
+            ),
         )
 
     @property
@@ -363,9 +169,7 @@ class AbandonmentIssuesPresentationConfig:
             show_artwork=self.show_artwork,
             artwork_shape=self.artwork_shape,
             artwork_size=self.artwork_size,
-            field_count=abandonment_field_slot_count(
-                dict(self.field_visibility)
-            ),
+            field_count=sum(shown for _field_id, shown in self.field_visibility),
         )
         return float(size.width()), float(size.height())
 
