@@ -3,12 +3,11 @@
   "mode": "sphere",
   "name": "Preset 1 (Mirror Ball)",
   "preset_index": 0,
+  "visualizer_preset_override": true,
+  "visualizer_preset_mode": "sphere",
   "snapshot": {
     "widgets": {
       "spotify_visualizer": {
-        "mode": "sphere",
-        "sphere_adaptive_sensitivity": true,
-        "sphere_allow_overflow": true,
         "sphere_analysis_notch_positions": [
           [
             0.0,
@@ -19,7 +18,7 @@
             "Mid"
           ],
           [
-            0.65,
+            0.752,
             "Treble"
           ],
           [
@@ -27,74 +26,79 @@
             "End"
           ]
         ],
-        "sphere_audio_block_size": 512,
-        "sphere_bar_count": 33,
-        "sphere_base_rotation_speed": 0.02,
-        "sphere_body_light": 0.0,
-        "sphere_cel_shading": false,
-        "sphere_depth_shading_enabled": true,
-        "sphere_depth_shading_strength": 0.25,
-        "sphere_dynamic_floor": true,
+        "sphere_finish": "Custom",
+        "sphere_fill_color": [
+          196,
+          202,
+          210,
+          255
+        ],
         "sphere_edge_color": [
           34,
           38,
           46,
           255
         ],
-        "sphere_edge_glints": 0.0,
-        "sphere_edge_weight": 0.45,
-        "sphere_fade_incoming_blocks": false,
-        "sphere_fill_color": [
-          172,
-          180,
-          194,
-          255
-        ],
-        "sphere_finish": "Custom",
-        "sphere_fragment_energy_floor": 0.122,
-        "sphere_fragment_interpolation_enabled": true,
-        "sphere_fragment_strength": 3.6,
+        "sphere_edge_weight": 0.55,
+        "sphere_voxel_size_variation": 0.59,
+        "sphere_taste_the_rainbow_enabled": false,
+        "sphere_taste_the_rainbow_surfaces": false,
+        "sphere_taste_the_rainbow_edges": false,
+        "sphere_taste_the_rainbow_speed": 0.05,
+        "sphere_taste_the_rainbow_extent": 0.22,
+        "sphere_light_direction": "NW",
+        "sphere_perspective_strength": 1.0,
         "sphere_gloss": 1.0,
+        "sphere_specular": 1.43,
+        "sphere_mirror": 1.0,
+        "sphere_inner_glow": 0.0,
+        "sphere_edge_glints": 0.0,
+        "sphere_body_light": 0.0,
+        "sphere_fade_incoming_blocks": true,
         "sphere_incoming_density_response_enabled": true,
         "sphere_incoming_transient_velocity_enabled": true,
-        "sphere_inner_glow": 0.0,
-        "sphere_input_gain": 1.0,
-        "sphere_light_direction": "NW",
-        "sphere_light_tracer_enabled": true,
-        "sphere_manual_floor": 0.12,
-        "sphere_mirror": 1.0,
-        "sphere_particle_amount": 1.0,
-        "sphere_particle_distance": 2.4,
-        "sphere_particle_energy_floor": 0.368,
         "sphere_particle_outtake_enabled": false,
-        "sphere_perspective_strength": 1.0,
-        "sphere_rotation_speed": 0.99,
-        "sphere_sensitivity": 0.4,
-        "sphere_shadow_distance": 1.2,
-        "sphere_shadow_enabled": true,
-        "sphere_shadow_opacity": 1.0,
-        "sphere_shadow_size": 1.0,
-        "sphere_shadow_softness": 0.18,
+        "sphere_particle_amount": 1.0,
+        "sphere_particle_energy_floor": 0.37,
+        "sphere_fragment_interpolation_enabled": true,
+        "sphere_fragment_energy_floor": 0.07,
+        "sphere_fragment_strength": 3.6,
+        "sphere_particle_distance": 2.4,
         "sphere_size_response": 2.54,
-        "sphere_specular": 1.3,
+        "sphere_vocal_response": 1.35,
         "sphere_spin_direction": "Default",
-        "sphere_taste_the_rainbow_edges": false,
-        "sphere_taste_the_rainbow_enabled": false,
-        "sphere_taste_the_rainbow_extent": 0.22,
-        "sphere_taste_the_rainbow_speed": 0.05,
-        "sphere_taste_the_rainbow_surfaces": false,
+        "sphere_base_rotation_speed": 0.013238289205702648,
+        "sphere_rotation_speed": 0.99,
+        "sphere_shadow_enabled": true,
+        "sphere_shadow_opacity": 0.540084388185654,
+        "sphere_shadow_softness": 0.25316455696202517,
+        "sphere_shadow_distance": 1.2,
+        "sphere_shadow_size": 1.0,
+        "sphere_depth_shading_enabled": true,
+        "sphere_depth_shading_strength": 0.25,
+        "sphere_cel_shading": false,
+        "sphere_light_tracer_enabled": true,
         "sphere_tracer_color": [
           255,
           255,
           255,
-          255
+          210
         ],
+        "sphere_allow_overflow": true,
+        "sphere_bar_count": 35,
+        "sphere_audio_block_size": 256,
+        "sphere_adaptive_sensitivity": false,
+        "sphere_sensitivity": 1.6,
+        "sphere_input_gain": 1.0,
         "sphere_transient_clamp": 1.5,
-        "sphere_vocal_response": 1.35,
-        "sphere_voxel_size_variation": 0.59
+        "sphere_dynamic_floor": false,
+        "sphere_manual_floor": 0.12,
+        "mode": "sphere"
       }
     }
   },
-  "visualizer_preset_mode": "sphere",
-  "visualizer_preset_override": true
+  "starting_view": {
+    "sphere_turn": 0.0,
+    "sphere_tilt": 0.0
+  }
 }
