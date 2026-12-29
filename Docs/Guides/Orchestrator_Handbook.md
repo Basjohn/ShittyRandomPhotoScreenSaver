@@ -309,7 +309,8 @@ From the main checkout, on `main`:
   start one. Core and audio modules as often as the work needs. **A product only on the operator's word, for that one
   build, or by the lead at the soft brake of the week's 95 %, when `main` is clean (section 5).** The Build Runner
   compiles the two installers here when its products have arrived; nothing else is compiled here. The whole suite runs
-  once before an ordered product build, when the operator allows it or is away.
+  once before an ordered product build, when the operator allows it or is away. From the build to a draft the operator
+  publishes: [Release draft](Release_Draft.md).
 - **Product builds and trials of built products wait for the stable point** (operator, 28 Dec): the version after which
   little is worked on but quality of life and the player ([the plan's way
   there](../../Current_Plan.md#1-order-of-work-strict)). A build in the middle of rebuilding proves nothing that still

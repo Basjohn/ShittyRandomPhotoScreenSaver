@@ -114,6 +114,7 @@ not.
 
 | Question | Page |
 | --- | --- |
+| **Preparing a release:** build, trial, notes, pictures, draft, upload | [Release draft](Docs/Guides/Release_Draft.md) |
 | Which tool does what | [Tooling](Docs/Reference/Tooling.md) |
 | Which command checks what; where output goes | [Harness Index](Docs/Reference/Harness_Index.md) |
 | Running tests; writing ones that last | [Test Suite Guide](Docs/TestSuite.md); [Test Durability](Docs/Guides/Test_Durability.md) |

@@ -14,7 +14,8 @@ and Windows continuity. Existing Windows jobs, defaults, paths and artifact vali
 Owners: `tools/github_remote_build.py` (the remote contract, both sides), `.github/workflows/windows-build.yml` (the
 runner job), `tools/build_runner.py` (the tab). Normal and Repo Venv are unchanged. The native core has its own workflow
 on the same contract ([below](#the-native-core-module-job-native_module)). Who may build what: native modules as often
-as useful; a frozen product or an installer only on the operator's word ([handbook](Orchestrator_Handbook.md) 7).
+as useful; a frozen product or an installer only on the operator's word ([handbook](Orchestrator_Handbook.md) 7). What a
+release needs before and after its build: [Release draft](Release_Draft.md).
 
 ## One-time setup
 

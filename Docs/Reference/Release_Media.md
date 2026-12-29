@@ -249,9 +249,5 @@ offscreen sample proves artifact generation on the current GPU; there is no rele
 
 ## Pictures in the release notes
 
-`gh` cannot attach a picture to a release's text; only the signed-in web page can. So the notes' pictures lie on the
-branch `release-media`, a folder a version, which shares no history with `main` and never merges into it. The notes link
-each by its commit: `https://raw.githubusercontent.com/<owner>/<repository>/<commit>/<version>/<file>.webp`, in an
-`<img width="70%" alt="…" src="…" />`. A new version adds its folder as one more commit on top. **Never delete or
-rewrite this branch:** published notes show their pictures from it. Every edit of a draft gives it a new address, so the
-last one is the one to hand over.
+Where they lie, how they get into the text and why their branch is never deleted: [Release
+draft](../Guides/Release_Draft.md#6-the-pictures).
