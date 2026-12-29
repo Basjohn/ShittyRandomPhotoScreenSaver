@@ -59,10 +59,11 @@ consumes it before its step. Every audio, probe and analysis primitive the libra
 first line. The module and its threads are built; their contract is in [06](06_Audio_Core_Design.md).
 
 **Steps 1 to 3 | Headless native media core**
-- [ ] **What the core still lacks:** the media probe (tags, duration, embedded art, technical format), which the scanner
-  in the media host reads through (step 6), so that no Python tag parser exists ([Library
-  §5.2](Library.md#52-artwork-and-metadata)); and artwork thumbnail decode off every GUI thread. Shared output,
-  decoders, [the one pass that measures a song](06_Audio_Core_Design.md#measuring-a-song) (hash, loudness, peaks,
+- [ ] **What the core still lacks:** artwork thumbnail decode off every GUI thread. The media probe (tags, duration,
+  embedded art, technical format) is built `[~]` ([what a file says of
+  itself](06_Audio_Core_Design.md#what-a-file-says-of-itself)); the scanner in the media host reads through it (step 6),
+  so that no Python tag parser exists ([Library §5.2](Library.md#52-artwork-and-metadata)). Shared output, decoders,
+  [the one pass that measures a song](06_Audio_Core_Design.md#measuring-a-song) (hash, loudness, peaks,
   seek-bar waveform) and the ring for the Visualizers are built `[~]`.
 - [ ] **Not admitted:** moving the saver's system loopback capture onto this core. Reactivity is closed; that would need
   byte-identical replay proof and the operator's yes.

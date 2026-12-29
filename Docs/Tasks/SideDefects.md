@@ -211,10 +211,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       below the bound, and a lower bound refuses a right file (tried on 28 Dec: the MPEG vector `l3-si_huff` goes beyond
       4). The limiter holds the burst at full scale. MP3's own checksum covers just these bits and nobody reads it:
       where a file has one it proves the damage without any bound.
-- [ ] **An AIFF file whose program never came to fill in its length.** A WAV of that kind
-      plays to its end since 26 December; an AIFF is called damaged, or plays nothing and counts as played
-      (`native/audio/src/containers/pcm_file.cpp`, `AiffFile::open`). Rare: such programs mostly write WAV. Owner:
-      whoever touches that reader next.
 - [ ] **One workflow still builds any commit that GitHub finds by its number**, also one of a stranger's copy of the
       repository, if its number is given by mistake: `native-module-linux.yml`. The others ask whether it lies on a
       branch of ours (28 Dec). It is a part of the stored builds' identity, so its four lines go in with the next change
