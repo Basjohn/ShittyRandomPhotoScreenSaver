@@ -148,8 +148,7 @@ nobody:
 | `al_sbr_sr_48_2_fsaac48.mp4` | 159 KB | `al_sbr_hq_sr_48_2_fsaac48.s16`, 4.5 MB | the upper part without a doubled rate |
 | `al_sbr_ps_04_new.mp4`, `al_sbr_ps_06_new.mp4` | 28 and 55 KB | `al_sbr_ps_04_ur.s16`, `al_sbr_ps_06_ur.s16`, 0.8 and 1.7 MB | v2: our mono, and later the loudness of each side |
 
-Fetched once by the lead on 27 Dec, for `native/audio/tests/outside.json` at steps 5 and 6. The copy lies in
-`D:/Temp/Scratch/SRPSS/scratch/he_aac_published/` and is deleted when step 7 is merged:
+Fetched once by the lead on 27 Dec, for `native/audio/tests/outside.json`; no copy is kept here:
 
 | File | Bytes | SHA-256 |
 | --- | --- | --- |
