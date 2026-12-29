@@ -65,9 +65,10 @@ Architecture](../Architecture/Settings_Theme_Architecture.md).
   one light and one dark theme, a bright and a dark wallpaper (3x edge zooms); the border never inherits the card's
   legibility guard and no flat outline overpaints an active material border.
 - [ ] **Measure the incremental overhead (operator, 19 Nov), not accepted card-material cost:** ring off against on, a
-  single and a crowded widget set, over static wallpaper and during a transition, Vulkan and OpenGL: per-pass GPU
-  median/p90, frame p90/p99, CPU, scene-graph nodes, GPU-memory delta. Reject or optimise only a measured regression;
-  never reopen the accepted card materials.
+  single and a crowded widget set, over static wallpaper and during a transition, on Vulkan (no OpenGL cost figure or
+  proof, [Guardrails](../Guardrails.md#non-negotiable-boundaries); that the ring still draws there is checked once):
+  per-pass GPU median/p90, frame p90/p99, CPU, scene-graph nodes, GPU-memory delta. Reject or optimise only a measured
+  regression; never reopen the accepted card materials.
 - [ ] **The framed and expanded Visualizer frame** draws its border through the border-only pass (built). Left, its
-  measurement: 4K/90 Hz cost, 1-2 px strokes, Native/Vulkan/OpenGL parity; no shader instantiated for Normal, zero width
-  or a missing backdrop; if unacceptable, optimise or defer only this path.
+  measurement on Vulkan: 4K/90 Hz cost and 1-2 px strokes; no shader instantiated for Normal, zero width or a missing
+  backdrop; if unacceptable, optimise or defer only this path.
