@@ -100,8 +100,9 @@ delegate reads `baseAuthoredWidth`/`baseAuthoredHeight` on the retained root ins
 repeated target represents the first painted item. The baseline comes from `FriendPulsePresentationModel` and its
 capacity, not the old scaffold size.
 
-Own Settings (Steam family page, `ui/tabs/widgets_tab_steam.py`): Enabled, Position and Monitor, ordinary font/layout,
-View, visible friend slots, Show Names under Avatars, Name Font Size. No refresh, privacy, fallback, cache, batching or
-diagnostic controls of its own; a new collapsible bucket id goes into the canonical UI-state defaults.
+Own Settings (Steam's page, `FRIEND_PULSE` in `core/settings/widget_settings.py`): Enabled, Position and Monitor,
+ordinary font/layout, View, visible friend slots, Show Names under Avatars, Name Font Size. No refresh, privacy,
+fallback, cache, batching or diagnostic controls of its own; a new collapsible bucket id goes into the canonical
+UI-state defaults.
 
 The family stays removable without touching Achievement Pulse or Abandonment Issues logic.

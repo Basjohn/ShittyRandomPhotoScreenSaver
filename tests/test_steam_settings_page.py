@@ -130,7 +130,7 @@ def test_the_games_never_to_show_are_stored_once_the_writing_ends_and_only_if_th
     ("steam_progress.artwork_shape", " SQUARE", "square"),
     ("achievement_pulse.custom_appid", "440", 440),
     ("achievement_pulse.custom_appid", [440, 570], None),
-    ("achievement_pulse.custom_appid", float("inf"), None),
+    ("achievement_pulse.custom_appid", [float("inf")], None),
     ("achievement_pulse.progress_ring_surface_material", "Flat", "normal"),
     ("achievement_pulse.capsule_fill_color", "red", None),
     ("abandonment_issues.artwork_shape", "square", "portrait"),
