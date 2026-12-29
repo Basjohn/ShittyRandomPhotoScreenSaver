@@ -57,12 +57,10 @@ class SteamConnectionController:
 
     def __init__(
         self,
-        on_status: Callable[[SteamConnectionStatus], None] | None = None,
         *,
         storage_status_reader: Callable[[], object] | None = None,
         profile: ProfileRef = None,
     ) -> None:
-        self._on_status = on_status or (lambda _status: None)
         self._profile = profile
         self._storage_status_reader = storage_status_reader or (
             lambda: get_storage_status(profile=profile)
@@ -92,7 +90,6 @@ class SteamConnectionController:
                 storage.message, "warning", False, False,
                 "Reconnection Needed" if explicit else None,
             )
-        self._on_status(status)
         return status
 
     def validate_input(self, api_key: str | None, profile_identifier: str | None):
@@ -106,9 +103,7 @@ class SteamConnectionController:
         """Test an entered key, then delegate accepted persistence to the DPAPI owner."""
         normalized, validation = self.validate_input(api_key, profile_identifier)
         if not validation.can_test:
-            status = SteamConnectionStatus(validation.message, "warning", bool(profile_identifier), False)
-            self._on_status(status)
-            return status
+            return SteamConnectionStatus(validation.message, "warning", bool(profile_identifier), False)
         if not is_current():
             return SteamConnectionStatus("Connection setup was closed.", "cancelled", False, False)
         result = validate_connection(api_key=normalized, steamid=profile_identifier)
@@ -117,7 +112,6 @@ class SteamConnectionController:
                 "Steam did not accept this API key and identity pair. Your saved connection was left unchanged.",
                 "error", True, False,
             )
-            self._on_status(status)
             return status
         if not is_current():
             return SteamConnectionStatus("Connection setup was closed.", "cancelled", False, False)
@@ -133,20 +127,16 @@ class SteamConnectionController:
                                          type(exc).__name__)
             status = SteamConnectionStatus(storage_unavailable_message("Steam accepted the API key"), "error", True,
                                            False)
-            self._on_status(status)
             return status
         status = SteamConnectionStatus(
             "Steam identity and API key were verified and stored securely.", "connected", True, True,
         )
-        self._on_status(status)
         return status
 
     def disconnect(self) -> SteamConnectionStatus:
         """Delegate encrypted credential and account-private cache removal to its owner."""
         disconnect_account(profile=self._profile)
-        status = SteamConnectionStatus("Steam is disconnected.", "warning", False, False)
-        self._on_status(status)
-        return status
+        return SteamConnectionStatus("Steam is disconnected.", "warning", False, False)
 
     def begin_identity_link(self):
         """Create the existing bounded OpenID session only on an explicit action."""

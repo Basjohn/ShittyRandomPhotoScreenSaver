@@ -246,7 +246,8 @@ class Choice:
 
 @dataclass(frozen=True)
 class Colour:
-    """An RGBA swatch persisted as four 0-255 integers (``alpha`` False hides the alpha channel)."""
+    """An RGBA swatch persisted as four 0-255 integers (``alpha`` False hides the alpha channel). ``or_enabled_when``: what
+    leaves it free where ``enabled_when`` would grey it."""
 
     key: str
     label: str
@@ -260,6 +261,7 @@ class Colour:
     availability: tuple[str, str] = ()
     runtime_strict: bool = False
     enabled_when: EnabledWhen = ()
+    or_enabled_when: EnabledWhen = ()
 
     def admit(self, value: object, default: object) -> list[int]:
         channels = list(value) if isinstance(value, (list, tuple)) else []

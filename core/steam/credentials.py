@@ -362,7 +362,7 @@ def validate_credential_input(api_key: str | None, profile_identifier: str | Non
     if not isinstance(profile_identifier, str) or not profile_identifier.strip():
         return SteamCredentialInputStatus(
             can_test=False,
-            message="Enter a Steam profile identifier before testing.",
+            message="Connect your Steam ID first, then the key.",
         )
     return SteamCredentialInputStatus(
         can_test=True,

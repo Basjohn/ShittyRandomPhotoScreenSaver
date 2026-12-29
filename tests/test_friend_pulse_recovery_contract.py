@@ -91,7 +91,6 @@ def test_restore_size_authored_geometry_is_not_the_committed_custom_rect() -> No
 def test_friend_pulse_wide_grid_and_online_count_contract() -> None:
     model = _text("rendering/quick/widgets/friend_pulse.py")
     qml = _text("rendering/quick/qml/FriendPulsePresentation.qml")
-    settings = _text("ui/tabs/widgets_tab_steam.py")
     defaults = build_defaults_snapshot()
 
     assert 'min(normalized_capacity, 6, fitted)' not in model
@@ -100,8 +99,6 @@ def test_friend_pulse_wide_grid_and_online_count_contract() -> None:
     assert 'custom_horizontal_extent=custom_extent' in model
     assert 'resolved_width = max(420, min(4000, resolved_width))' in model
     assert type(defaults["widgets"]["friend_pulse"]["show_online_count"]) is bool
-    assert 'Show Friends Online Count' in settings
-    assert 'payload["show_online_count"]' in settings
     assert "onlineFriendsText" in qml
     assert "showOnlineCount" in qml
 

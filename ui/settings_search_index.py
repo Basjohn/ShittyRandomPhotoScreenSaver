@@ -172,7 +172,7 @@ class _WidgetPage:
     def _control(self, spec: WidgetSettings, control: object, place: tuple[str, ...], gates: tuple[Gate, ...],
                  label: str = "") -> None:
         if terms := _terms(spec.widget_id, control, "enabled_when"):
-            gates = (*gates, Gate(terms, greys=True))
+            gates = (*gates, Gate(terms, _terms(spec.widget_id, control, "or_enabled_when"), greys=True))
         if isinstance(control, Several) and not control.label:     # each of them is a choice of its own
             for one in control.names:
                 target = Target("widgets", self._view, spec.control_attr(control.key), one)

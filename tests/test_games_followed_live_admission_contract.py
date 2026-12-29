@@ -32,13 +32,9 @@ def test_one_canonical_live_family_reuses_the_existing_retained_scene_and_lease(
 
 
 def test_existing_steam_progress_settings_identity_is_only_defaults_authority():
-    settings = _text("ui/tabs/widgets_tab_steam.py")
     defaults = _text("core/settings/default_settings.py")
     snapshot = build_defaults_snapshot()
     model = _text("rendering/quick/widgets/games_you_follow.py")
-    assert '("steam_progress", "Games You Follow", "Top Right")' in settings
-    assert 'is_steam_enabled()' not in settings
-    assert 'visible=key != "steam_progress"' not in settings
     assert 'require_canonical_default("widgets.steam_progress")' in model
     assert 'widgets.games_you_follow' not in defaults
     steam_progress = snapshot['widgets']['steam_progress']

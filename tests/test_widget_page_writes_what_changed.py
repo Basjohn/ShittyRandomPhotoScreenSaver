@@ -193,25 +193,18 @@ def test_a_page_whose_family_was_switched_off_does_not_stop_the_others_from_savi
         tab.deleteLater()
 
 
-def test_a_chosen_surface_material_is_stored(tab, written):
-    for section, combo in tab._surface_material_rows.items():
-        combo.setCurrentIndex((combo.currentIndex() + 1) % combo.count())
-        tab.flush_pending_changes()
-        assert written() == {f"widgets.{section}.surface_material": combo.currentData()}, section
-
-
 def test_a_game_no_longer_pinned_does_not_come_back_with_the_library(store, written):
-    from ui.tabs.widgets_tab_steam import _apply_abandonment_library_choices
-
     store.set("widgets.abandonment_issues.pinned_appid", 440)
     tab = WidgetsTab(store)
     try:
-        combo = tab.abandonment_issues_pinned_game
+        combo, games = tab.abandonment_issues_pinned_appid, tab._steam_games
         assert combo.currentData() == 440
-        _apply_abandonment_library_choices(tab, ((570, "Dota 2"),))
+        games.owned = ((570, "Dota 2"),)
+        games.tell()
         assert combo.currentData() == 440                        # a stored game the library does not have stays
         combo.setCurrentIndex(combo.findText("Not set"))
-        _apply_abandonment_library_choices(tab, ((440, "Team Fortress 2"), (570, "Dota 2")))
+        games.owned = ((440, "Team Fortress 2"), (570, "Dota 2"))
+        games.tell()
         assert combo.currentData() is None
         written()
         tab.flush_pending_changes()
