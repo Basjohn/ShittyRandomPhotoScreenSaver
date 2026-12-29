@@ -383,9 +383,14 @@ disc). Light in a texel of the read level above the floor and above the mean rou
 of the gather (a clipped copy of that level, so gather and sprites split the same texels and light is kept) and drawn as
 one instanced disc per such texel, of its circle, antialiased and slightly brighter at its edge.
 
-The full-resolution gather must cover at least the wide gather's actual mip-texel width. Otherwise
-an intermediate circle can be too small for that mip while receiving neither fine-gather nor
-resolved-highlight coverage. The split remains smooth, with fixed tap counts and the caller's budget.
+The native core's step parts the circles between three sets of taps (32 fine, 32 middle, 64 wide) by one rule for all
+its shaders, `native/core/shaders/defocus_rule.glsl`. Every band follows the wide taps' spacing, which grows evenly with
+the card's height, and none the mip level's texel, which doubles at once: bands cut by the texel drew a thin ring of
+light as a row of discs on every card a little below such a step. Each tap reads a little wider than the square it
+stands for, between two mip levels where that is its width, and never wider than its circle; the taps stand closer in
+the middle, where the small circles need them. The discs take a highlight by the same share of its circle as the wide
+taps, so no light is lost or drawn twice, and their edge is as soft as a tap reads, so a row of them is an even band.
+`tests/test_defocus_rule.py` holds the evenness over heights and blurs by the shaders' own text.
 
 `SceneTarget.scope(..., hdr=exposure)` (overlay with bloom only): colour, background capture and resolve are
 half-float, so light brighter than white survives for every pass that reads the scene (refraction, reflection,

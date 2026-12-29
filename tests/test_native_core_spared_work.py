@@ -4,12 +4,14 @@ core's sources, and the built core's own answers. The pictures (each saving agai
 from __future__ import annotations
 
 import json
+import math
 import re
 from pathlib import Path
 
 import pytest
 
 from tests.native_core_sources import core_source, mode_source
+from tests.test_defocus_rule import RULE, rule_of
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
@@ -92,10 +94,17 @@ def test_the_gathers_tiles_are_one_size_everywhere_and_reach_past_every_tap():
     # A tile is whole texels of the level it is judged at, and the layer whole tiles: that level is then exact means.
     assert tile % (1 << _constant(listed, "LEVEL")) == 0
     assert "layer.width() % kGatherTile || layer.height() % kGatherTile" in stages
-    # The farthest tap: the disc's radius, then the filter at the gather's own level (its formula, both texts).
-    gather = (SHADERS / "defocus_gather.frag").read_text(encoding="utf-8")
-    assert "max(floor(log2(max(sqrt(tapArea), 1.0))), 0.0)" in gather
-    assert "u_defocus_radius + 1.5 * exp2(max(floor(log2(max(tapSpacing, 1.0))), 0.0)) + 1.0" in listed
+    # The farthest a tap finds a circle, by the rule both shaders take: past every set's last tap and the filter there.
+    assert "ceil(farthestRead(u_defocus_radius, u_defocus_level) / float(TILE))" in listed
+    rule = rule_of(RULE)
+    for widest in (0.6, 2.0, 5.0, 7.2, 12.0, 24.2, 36.4, 80.0):
+        level = max(math.floor(math.log2(max(rule["tapSpacing"](widest), 1.0))), 0)
+        reach = rule["farthestRead"](widest, level)
+        middle = rule["middleRadius"](widest)
+        for i in range(rule["MIDDLE_TAPS"]):
+            tap = rule["tapAt"](i, rule["MIDDLE_TAPS"], middle, rule["MIDDLE_POWER"])
+            assert tap.z + 1.5 * 2 ** math.ceil(rule["footprintLevel"](tap.w, middle)) < reach, (widest, i)
+        assert widest + 1.5 * 2 ** level < reach and rule["fineRadius"](widest) + 1.5 < reach
     assert "bool lit = around > MARGIN;" in listed                          # past what is looked at: drawn
 
 
