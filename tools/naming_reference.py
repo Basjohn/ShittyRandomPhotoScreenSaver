@@ -228,7 +228,7 @@ ACRYLIC = Claim(
     (_p("ui/settings_surface_composition.py", r"^def native_backdrop_request\b"),
      _p("ui/settings_theme_spec.py", r"^    def window_surface\b"),
      _p("core/windows/dwm_blur.py", r"^def enable_acrylic_blur\b"),
-     _p("rendering/quick/widgets/surface_material.py", r'"acrylic"'),
+     _p("core/settings/surface_materials.py", r'"acrylic"'),
      _p("Docs/Architecture/Card_Surface_Materials.md", r"R-61")))
 
 
