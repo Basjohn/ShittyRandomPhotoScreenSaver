@@ -464,6 +464,8 @@ class SettingsIndex:
         """The settings with every typed word in them, the best first: a word in the label comes before one in the name of
         the place, and that before one in the tooltip. ``most`` of them, and how many more there are."""
         wanted = [f" {word}" for word in _WORD.findall(typed.lower().replace("-", ""))]
+        for one, other in _SPELLINGS:
+            wanted = [word.replace(other, one) for word in wanted]
         if not wanted:
             return [], 0
         hits = []

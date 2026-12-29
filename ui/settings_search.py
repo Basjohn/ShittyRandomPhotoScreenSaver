@@ -1,4 +1,4 @@
-"""Settings' search box: it finds a setting by its words, goes to it and marks it (``Docs/Architecture/Settings_Window.md``,
+"""Settings' search box: it finds a setting by its words, goes to it and marks it (``Docs/Architecture/Settings_Architecture.md``,
 "Find a setting"). What it knows is ``ui/settings_search_index.py``'s; this is the field, its list and the way there.
 
 It never changes a setting, and it passes the gates every other way through Settings passes: an unapplied Arrange draft and
@@ -15,8 +15,8 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QBoxLayout, QGridLayout, QLayout, QScrollArea, QSizePolicy, QStyle, QStyledItemDelegate, QStyleOptionViewItem,
-    QWidget,
+    QAbstractButton, QApplication, QBoxLayout, QGridLayout, QLayout, QScrollArea, QSizePolicy, QStyle, QStyledItemDelegate,
+    QStyleOptionViewItem, QWidget,
 )
 from shiboken6 import isValid
 
@@ -31,6 +31,7 @@ from ui.widgets.continuous_border import rounded_border_path, theme_color
 from ui.widgets.theme_filter import FilterField, ThemedCompleterPopup
 
 PLACEHOLDER = "Find a Setting"
+_HEIGHT = 34
 _LINES = 10                 # in sight at once
 _MOST = 100                 # in the list
 _READ_AFTER_MS, _BUILD_AFTER_MS = 30, 300       # a letter; over 20 ms, as every wait of Settings (``_idle_step_delay_ms``)
@@ -128,7 +129,7 @@ class _Line(QStyledItemDelegate):
 class _Mark(QWidget):
     """The accent around a setting's row. It comes softly, stands and goes softly, once; without motion it only stands."""
 
-    WIDTH, ROOM = 2.0, 8
+    WIDTH, ROOM = 2.5, 8
 
     def __init__(self, page: QWidget, control: QWidget) -> None:
         super().__init__()
@@ -170,7 +171,7 @@ class _Mark(QWidget):
 
     def paintEvent(self, _event) -> None:  # noqa: N802
         color = QColor(*get_active_settings_theme().color("control.list.selected_accent").as_tuple())
-        color.setAlphaF(color.alphaF() * self._strength)
+        color.setAlphaF(self._strength)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         pen = painter.pen()
@@ -190,7 +191,11 @@ def _widgets_in(member: Member | None, page: LayoutReading) -> Iterator[QWidget]
 
 
 def row_rect(control: QWidget, page: QWidget) -> QRect:
-    """What stands on one line with ``control``, its label included, as it lies on ``page``."""
+    """What stands on one line with ``control``, its label included, as it lies on ``page``. A button says itself what it is
+    for, and is no wider than its words."""
+    if isinstance(control, QAbstractButton) and control.text():
+        size = QSize(min(control.width(), control.sizeHint().width()), control.height())
+        return QRect(control.mapTo(page, QPoint(0, 0)), size)
     reading, held, row = LayoutReading(), control, [control]
     while (parent := held.parentWidget()) is not None and parent is not page.parentWidget():
         top = parent.layout()
@@ -223,6 +228,7 @@ class SettingsSearch(FilterField):
         self.setAccessibleName(PLACEHOLDER)
         self.setToolTip("Type a word of a setting's name, then choose it with the arrows and Enter.")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setFixedHeight(_HEIGHT)
         self._hits = _Hits(self)
         self._list = ThemedCompleterPopup(dialog)
         self._list.setObjectName("settingsFound")
@@ -311,10 +317,10 @@ class SettingsSearch(FilterField):
         view, rows = self._list, self._hits.rowCount()
         view.ensurePolished()
         lines = min(_LINES, rows)
-        margins, frame = view.contentsMargins(), 2 * view.frameWidth()
-        height = view.sizeHintForRow(0) * lines + frame + margins.top() + margins.bottom()
-        width = max(view.sizeHintForIndex(self._hits.index(row)).width() for row in range(lines)) + frame + 24
-        width += view.verticalScrollBar().sizeHint().width() if rows > lines else 0
+        frame = view.size() - view.viewport().size()
+        height = view.sizeHintForRow(0) * lines + frame.height()
+        width = max(view.sizeHintForIndex(self._hits.index(row)).width() for row in range(lines))
+        width += frame.width() + (0 if view.verticalScrollBar().isVisible() else view.verticalScrollBar().sizeHint().width())
         at = self.mapTo(self._dialog, QPoint(0, self.height() + 4))
         room = self._dialog.rect().adjusted(0, 0, -16, -16)
         view.setGeometry(at.x(), at.y(), min(max(width, 420), room.right() - at.x()), min(height, room.bottom() - at.y()))
