@@ -601,18 +601,6 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             self._loading = previous_loading
             self._subtab_content_building.discard(subtab_id)
 
-    def ensure_all_sections_built(self) -> None:
-        """Materialize every lazy section for programmatic callers/tests.
-
-        The visible settings dialog keeps lazy construction for UX/perf, but
-        callers that explicitly request the WidgetsTab instance historically
-        expected the standard section controls to exist immediately.
-        """
-        if not self._lazy_sections:
-            return
-        for idx in range(len(self._widget_section_descriptors)):
-            self._build_lazy_subtab_content(idx)
-
     def ensure_programmatic_widget_sections_built(self, *section_ids: str) -> None:
         """Materialize a narrow descriptor-owned set of sections for callers/tests."""
         if not self._lazy_sections:

@@ -57,7 +57,6 @@ def test_every_feed_card_runs_the_same_runtime_descriptor():
             descriptor,
             widget_id="feeds_custom_1",
             attr_name="feeds_custom_1_widget",
-            settings_prefixes=("widgets.feeds_custom_1",),
         ) == first
 
 

@@ -81,6 +81,34 @@ def test_request_admission_clamps_page_numbers_to_the_spec_ranges(spec):
             assert resolved[control.key] == getattr(control, expect), (control.key, over)
 
 
+def test_every_control_is_of_the_kinds_every_page_uses():
+    """One set of kinds, so one reading of a stored value: a transition brings none of its own."""
+    for spec in SPECS:
+        for control in (*spec.all_controls, *spec.custom_controls):
+            assert type(control) in (Slider, Toggle, Choice, Colour), (spec.section, control.key)
+
+
+def test_what_an_older_or_a_hand_edited_profile_holds_reads_as_it_always_did():
+    """The whole part of a fraction, a switch written as a word, a retired label; what is no value gives the default."""
+    kept = {"number": 0, "switch": 0}
+    for spec in SPECS:
+        for control in spec.controls:
+            default = CANONICAL[spec.section][control.key]
+            if isinstance(control, Slider) and control.integer:
+                assert control.admit(control.low + 0.9, default) == control.low
+                kept["number"] += 1
+            elif isinstance(control, Toggle):
+                assert control.admit("enabled", False) is True and control.admit(" Disabled", True) is False
+                kept["switch"] += 1
+            if not isinstance(control, Colour):
+                for nothing in (None, float("nan"), [], "no such thing"):
+                    if not (isinstance(control, Toggle) and nothing != nothing):      # a switch reads any number
+                        assert control.admit(nothing, default) == default, (spec.section, control.key, nothing)
+    assert all(kept.values())
+    weighting = next(spec for spec in SPECS if spec.section == "crumble").control("weighting")
+    assert {weighting.admit(old, "Random Choice") for old in ("Bias Old Image", "Bias New Image")} == {"Top Weighted"}
+
+
 @pytest.fixture
 def qapp():
     yield QApplication.instance() or QApplication([])

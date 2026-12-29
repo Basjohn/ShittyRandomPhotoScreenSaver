@@ -152,7 +152,8 @@ def test_the_gates_of_a_declared_control_are_those_of_its_page(dialog, manager, 
             manager.set(f"widgets.{GMAIL.widget_id}.{key}", value)
     index = _index(dialog, "widgets")
     tab = dialog.widgets_tab
-    tab.ensure_all_sections_built()
+    for page in tab.unbuilt_pages():
+        tab.build_page(page)
     now = index.standing()
     wrong = [name for name, entry in index._declared if entry.target.tab == "widgets"
              and (control := entry.target.control(tab)) is not None
