@@ -334,9 +334,17 @@ Every format skips the damaged place, counts it and plays on (the lead's rule, 2
 | MP3 | at a constant rate the size of the hole says it, otherwise the encoder's notes. Not exact when several places of a file with a variable rate are damaged and more frames than places are missing, or when it has no notes. Behind a hole the next frames may lean on the lost one and stay silent too, more of them the lower the bit rate |
 | WAV, AIFF | nothing is ever missing inside. A packet of floats that are no sound (below) is silent for its own length |
 
-**What nobody can notice:** a bit that only makes a number wrong, in WAV, AIFF, MP3, ALAC and AAC. They have no checksum
-for the sound itself. AAC notices what its bits betray: a packet whose sound does not end where the packet does, and
-sound far louder than any music.
+**MP3's own checksum is read where a file has one** (29 Dec 2026 `[~]`). It covers what a frame says of its sound, its
+loudness too, and not the sound itself. A frame whose checksum is wrong is damaged, however small the fault. But some
+encoders wrote wrong ones throughout, and some programs change the loudness and leave the old ones in place. So a wrong
+checksum counts only among right ones: of the eight frames before it and the eight behind, at least four are right, and
+three for each that is wrong. Else the frame plays as before. That is asked of the file alone, so a jump gives the same,
+and nothing more is read of a file whose checksums are right. An encoder that wrote a wrong one only now and then would
+lose those frames; none is known.
+
+**What nobody can notice:** a bit that only makes a number wrong, in WAV, AIFF, MP3 without checksums, ALAC and AAC.
+They have no checksum for the sound itself. AAC notices what its bits betray: a packet whose sound does not end where
+the packet does, and sound far louder than any music.
 
 **No damage is louder than music** (24 Dec 2026, from the audit of the audio core). In an MP3 one wrong bit makes a
 frame up to thousands of times louder, and until then the limiter only held that at full scale for its 26 ms. All lossy
@@ -377,12 +385,20 @@ at all, whatever could be made of the rest.
 - *A jump* that is asked for while a deck waits comes when that is over, 3.5 s later at most.
 - *Not built:* tries for a file that is not there when it is opened. It is told at once.
 
-**Whoever stops waits for one read at most** (24 Dec 2026 `[~]`). Everything that can take long reads, so the stop is
+**Whoever stops waits for nothing** (24 and 29 Dec 2026 `[~]`). Everything that can take long reads, so the stop is
 asked for in one place: each deck and each measurement reads through a `Stoppable` (`io/reader.h`), and once it is
 stopped nothing of the file can be read. That ends the longest search within the 32 KB it has in hand, and none of
 them has to ask by itself. The next song, a jump into another part, the end of the engine and `Measure.stop()` stop it.
 What was found out since then is thrown away, so no song gets shorter by it. The engine tells all its decks before it
-waits for one. Only a read that hangs inside the system, on a dead network drive, still takes its time.
+waits for one.
+
+A read may hang inside the system itself, for half a minute and more on a network drive that is gone. So each file has a
+thread that asks the system for it (`io/file_thread.h`): to open it, to read, to close it. Whoever has stopped gives it
+a tenth of a second. Windows is told meanwhile to end what hangs (`CancelSynchronousIo`). Linux ends such a read only
+together with the program, so there the thread is left behind; it keeps the file, and ends when the system comes back.
+The reason is then "stopped", never "damaged", and nobody hears it. It costs a thread's beginning for each file, 0.14 ms
+here, and under a microsecond for each piece of 256 KB. A jump still waits for a read that hangs, and the state does not
+say `waiting` before the system has given up.
 
 **No search goes on for ever** (24 Dec 2026 `[~]`). A made file could be searched nearly without an end: 512 KB of false
 FLAC heads took more than 75 s, and the list waited for that song. `Stoppable` counts the bytes that one search is
@@ -593,9 +609,9 @@ Python's lock, without an engine or a device, and `stop()` ends it at once, what
   song's own rate, within 0.06 dB from 16 kHz on. At 11 and 8 kHz they are up to 0.2 dB off near the end of the band.
 - **What is kept of it says by which way it was measured** (audit of HE-AAC, 12): the core gives a number,
   `measured_by`, and a change of what a decoder makes of a file, or of what is measured in it, raises it (`kMeasuredBy`,
-  `src/measure.h`). It is 2 since HE-AAC v2 plays in stereo: the same hash has other peaks now, and a lift that Night
-  Mode planned on the old ones would be too high. A song with a lower number than `runtime_info()` gives is measured
-  again when it is next in the queue.
+  `src/measure.h`). It became 2 when HE-AAC v2 played in stereo: the same hash had other peaks then, and a lift that
+  Night Mode planned on the old ones would be too high. It is 3 since MP3's checksums are read. A song with a lower
+  number than `runtime_info()` gives is measured again when it is next in the queue.
 - *Keeps open:* the range of loudness (LRA) needs pieces of 3 s, a second histogram beside this one.
 
 **What it takes,** a song of four minutes in stereo on one core of GitHub's machines, Linux and Windows. It reads the
@@ -1980,7 +1996,9 @@ mended only lately. Its arithmetic was read there; no line of it was taken.
   floats were loud noise from start to end, found by [damage made by chance](#damaged-files-made-by-chance) on 26
   December 2026. Most files also hold the head of the WAV file they were made from. If that one names the other kind of
   number, the file is refused in plain words `[~]`. A file without such a head is believed: the noise stays below the
-  limit of [no sound](#damage-inside-a-song), and only a sum over the whole file (it has one) could tell.
+  limit of [no sound](#damage-inside-a-song). Only the sum over the whole file can tell, and
+  [`Measure`](#measuring-a-song) asks it `[~]` (29 Dec): if the sum is wrong, and right with that one bit turned, the
+  file is refused there in the same words. So such a file is read twice. Playing alone does not notice it.
 - **The likeliest number still takes 1.74 bits,** so a packet that promises more frames than it has room for is refused
   before memory is taken for it.
 - **Behind 4 GB** the places in the table begin again from 0.

@@ -197,30 +197,14 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       mended `[~]` since 26 December, but for a second one that fills more than twice as many bytes as the first. Of two
       WavPack files put together only the first one plays; their jumps, which landed in the second, are mended `[~]`
       like FLAC's (26 Dec).
-- [ ] **The thread checker has not seen the newer half of the audio core, and one damaged Monkey's Audio file is
-      believed.** Both are described where they were found ([the audio core's
-      audit](../Audits/Code_Audit_Audio_Core_2026-12-24.md), "What is left, as boxes"). Owner: whoever touches
-      `native/audio` next.
-- [ ] **A read that hangs inside the system cannot be stopped** (a song on a network drive that is gone): the deck's
-      thread waits for the system, and closing waits for the deck. On Windows `CancelSynchronousIo` on that thread ends
-      it. Found by reading (the same audit, C1 point 6), not tried. It must be settled before the player has a window
-      that closes.
-- [ ] **A damaged MP3 frame can still be up to 16 times too loud** (the same audit, A3 point 1): one wrong bit lies
-      below the bound, and a lower bound refuses a right file (tried on 28 Dec: the MPEG vector `l3-si_huff` goes beyond
-      4). The limiter holds the burst at full scale. MP3's own checksum covers just these bits and nobody reads it:
-      where a file has one it proves the damage without any bound.
+- [ ] **The thread checker has not seen the newer half of the audio core** ([the audio core's
+      audit](../Audits/Code_Audit_Audio_Core_2026-12-24.md), "What is left, as boxes"), nor the thread that asks the
+      system for a file (`native/audio/src/io/file_thread.cpp`, 29 Dec). Owner: whoever touches `native/audio` next.
 - [ ] **One workflow still builds any commit that GitHub finds by its number**, also one of a stranger's copy of the
       repository, if its number is given by mistake: `native-module-linux.yml`. The others ask whether it lies on a
       branch of ours (28 Dec). It is a part of the stored builds' identity, so its four lines go in with the next change
       that builds the module anyway, and its name out of `owed` in `tests/test_github_remote_build.py`. Build Runner
       itself only ever sends a branch's commit. Owner: whoever makes that change.
-- [ ] **What a file says of itself: five small faults, found by its audit** (29 Dec, `agent-aa608d11ae11fb52b`'s
-  report). A note called `NAME` in FLAC or ID3 goes before the title (`song_notes.cpp`: AIFF's and RIFF's rows are for
-  chunks alone); an Ogg cover whose block names no kind of file is lost (`tags.cpp`, `look`); an AIFF with 16 `ANNO`
-  chunks before `NAME` loses its title (`pcm_file.cpp`); an ID3 reference loudness with two values takes the second
-  one's unit (`tags.cpp`: cut at the first zero); `stop()` is not heard while a tag of tens of MB lies in memory. No
-  test holds: an APE tag's rank, ID3 2.2's pictures, an APE back cover, UTF-16 in MP4, the limit on tags, "-->" in
-  FLAC's block. Owner: the audio core's next builder.
 
 ## Tests, tools and packaging
 

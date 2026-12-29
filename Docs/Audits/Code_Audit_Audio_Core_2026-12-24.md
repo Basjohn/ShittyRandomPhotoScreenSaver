@@ -29,9 +29,10 @@ mended two faults of the core (E1). What is open has its own box.
   With `--effort 200` the limit is 900 s, but the tests that take memory away skip themselves above 100, so they run
   apart; a first try at that crashed at once and said nothing, cause not read. It is a build of one's own on Linux
   (`CXXFLAGS=-fsanitize=thread`), some half an hour.
-- [ ] **A Monkey's Audio file of 32 bit numbers without the head of its WAV file** is believed when one wrong bit calls
-  them floats, and is noise at the level of loud music. Only the sum over the whole file, which its head holds, could
-  tell. The pass that measures a song reads all of it anyway and could ask. Very rare files, so last of these.
+- [~] **A Monkey's Audio file of 32 bit numbers without the head of its WAV file** (built 29 Dec: `Measure` asks) is
+  believed when one wrong bit calls them floats, and is noise at the level of loud music. Only the sum over the whole
+  file, which its head holds, could tell. The pass that measures a song reads all of it anyway and could ask. Very rare
+  files, so last of these.
 - [~] **E1, the searching job:** a fuzzer in a GitHub workflow of its own, started by hand. Right after (g) (lead, 25
       Dec): when FFmpeg leaves, this core reads files the user picks in every product. Built on 26 December
       ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-search-that-learns)), read by an auditor and
@@ -283,8 +284,8 @@ Instead it ends as soon as the sound is needed. Item 6 is not built.
 4. `Track::open` tells a spent budget apart from a drive that is gone: "damaged", not "cannot be read".
 5. `~Engine` retires all decks first and joins them afterwards, so that they end side by side. `destroy` lets go of
    Python's lock as `close` does.
-6. A read that hangs inside the system hears no flag. On Windows `CancelSynchronousIo` on the deck's thread ends it; on
-   Linux nothing does.
+6. A read that hangs inside the system heard no flag. Since 29 December nobody waits for it, on both systems
+   ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#damage-inside-a-song)).
 
 **How wide the budget should be.** Counted in bytes handed out, not in time, so that a slow drive or a busy machine
 never makes a good file bad. The searches above hand out about 200 MB/s (reckoned from the table). What honest work
