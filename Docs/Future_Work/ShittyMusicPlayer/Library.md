@@ -97,6 +97,16 @@ the writer, linked into the same core.
       the artist as credited in the format's plain field, the single names beside it in `ARTISTS`, real lists where the
       format has them, sort names, original date and compilation under their usual names, one way of saying each thing,
       and nothing unknown lost.
+- [ ] **One function decides whether two names are the same artist,** and the user has the last word: "Join These
+      Artists" and "These Are Two Artists" are remembered in the library, and no file changes for it. The rules, the
+      names that no rule can join and the test cases are in the [sorting
+      lessons](Library_Sorting/Library_Sorting_Lessons.md#artist-names): "&" is never parted, two artists of one
+      spelling are never joined across genres without a question, and letters that were read wrongly are shown right.
+- [ ] **A lookup is proven, or it is a question.** A song the user owns proves the artist (name, title, version and
+      length agree), never the name alone or the number of fans. A failed lookup stays "unknown" and is never stored as
+      a value or as "not found"; the user's own files are searched first; a chooser shows each picture's real detail
+      beside its nominal size ([why, and the sources tried](Library_Sorting/Library_Sorting_Lessons.md#artwork)). For
+      Japanese music the original script and the other order of names are asked as well.
 - [ ] Art precedence: the operator's order in §15 (set by the user, embedded, `folder.*`, `album.*`, `artist.*`, other
       images in the folder, lookup on request). Original assets untouched. Cache bounded variants (row, album tile,
       mosaic, detail) keyed by stable source identity/version. Verify dimension/file/decoder caps and error handling;
