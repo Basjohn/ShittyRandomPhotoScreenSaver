@@ -188,11 +188,16 @@ whole repository (27 Dec) and its eight cuts are done; what is left stands below
        the line under the place is told anew for the size, the font, the address and the publishers and no longer for
        the number of items. It brought headings under headings, a section without a switch, `Several`, `Text(wide,
        longest)` and `is_widget_shown`. The two rows with a Test button are the page's own (`ui/tabs/feed_rows.py`).
-     - [ ] Gmail, then Steam. Each deletes its page file and its lines in `engine/settings_live_apply.py`. What they
-       still need of the spec, each with the first page that has it: buttons without a value beside them (the accounts
-       and dialogs). The surface material's list and its tooltip stand twice, in the spec and in the shared row, until
-       every page has moved. With the last one go `ui/tabs/page_values.py` and the loader and saver fields of
-       `WidgetSettingsSectionDescriptor`.
+     - [~] Gmail (29 Dec), the old page to the pixel. Its account is a module of its own that no setting names (`Own`
+       without a control), its sound's row and the text balance the page's own (`ui/tabs/gmail_rows.py`). It brought
+       `lowest` (Off), a whole number on a slider, a margin beside another control and a heading's own words. Two faults
+       went: the line under the place is told anew for the size, the width and the number of mails, and "numerical"
+       written by hand as the date's style no longer reads one way on the page and another on the card. The headings are
+       remembered where every page's are.
+     - [ ] Steam. It deletes its page file and its lines in `engine/settings_live_apply.py`. Its account and its dialogs
+       can stand as Gmail's account does. The surface material's list and its tooltip stand twice, in the spec and in
+       the shared row, until every page has moved. With the last one go `ui/tabs/page_values.py` and the loader and
+       saver fields of `WidgetSettingsSectionDescriptor`.
   4. [ ] The transitions' spec has a second set of the same kinds (`rendering/transition_settings.py`): it takes
      `controls.py`'s.
 

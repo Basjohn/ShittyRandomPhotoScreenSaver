@@ -22,7 +22,7 @@ from core.settings.widget_family_catalog import (
     get_widget_family_descriptors,  # noqa: F401 - compatibility re-export
 )
 from core.settings.widget_settings import (
-    CLOCK, FEEDS, MEDIA, REDDIT, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, WidgetSettings,
+    CLOCK, FEEDS, GMAIL, MEDIA, REDDIT, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, WidgetSettings,
 )
 from rendering.games_followed_child_roles import FOLLOWED_CHILD_ROLES
 from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM, FEED_CUSTOM_CHILD_ROLES
@@ -125,54 +125,6 @@ class WidgetSettingsSectionDescriptor:
         return all(hasattr(owner, attr_name) for attr_name in self.saver_guard_attrs)
 
 
-GMAIL_SIGNAL_BLOCK_ATTRS: tuple[str, ...] = (
-    "gmail_enabled",
-    "gmail_backend_combo",
-    "gmail_imap_email",
-    "gmail_imap_password",
-    "gmail_monitor_combo",
-    "gmail_position",
-    "gmail_width",
-    "gmail_limit",
-    "gmail_refresh",
-    "gmail_filter_label",
-    "gmail_account_slot",
-    "gmail_font_combo",
-    "gmail_font_size",
-    "gmail_margin",
-    "gmail_show_sender",
-    "gmail_show_subject",
-    "gmail_show_envelope",
-    "gmail_show_three_dot",
-    "gmail_show_refresh_spiral",
-    "gmail_show_unread_count",
-    "gmail_show_header_border",
-    "gmail_show_timestamp",
-    "gmail_date_display_mode",
-    "gmail_group_threads",
-    "gmail_auto_title_case",
-    "gmail_clean_sender_names",
-    "gmail_max_sender_words",
-    "gmail_sender_subject_ratio",
-    "gmail_max_subject_words",
-    "gmail_desaturate",
-    "gmail_show_background",
-    "gmail_bg_opacity",
-    "gmail_color_btn",
-    "gmail_bg_color_btn",
-    "gmail_border_color_btn",
-    "gmail_border_opacity",
-    "gmail_show_separators",
-    "gmail_separator_color_btn",
-    "gmail_separator_thickness",
-    "gmail_boundary_separator_color_btn",
-    "gmail_boundary_separator_thickness",
-    "gmail_play_sound",
-    "gmail_sound_file",
-    "gmail_sound_volume",
-)
-
-
 @dataclass(frozen=True)
 class WidgetCustomResizeLockDescriptor:
     """Descriptor-owned WidgetsTab lock metadata for CUSTOM-derived size controls.
@@ -252,22 +204,7 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
     ),
     _spec_section(REDDIT, button_label="Reddit"),
     _spec_section(FEEDS, button_label="Feeds"),
-    WidgetSettingsSectionDescriptor(
-        section_id="gmail",
-        button_label="Gmail",
-        button_attr_name="_btn_gmail",
-        container_attr_name="_gmail_container",
-        builder_module="ui.tabs.widgets_tab_gmail",
-        builder_name="build_gmail_ui",
-        loader_module="ui.tabs.widgets_tab_gmail",
-        loader_name="load_gmail_settings",
-        loader_guard_attrs=("gmail_enabled",),
-        saver_module="ui.tabs.widgets_tab_gmail",
-        saver_name="save_gmail_settings",
-        saver_guard_attrs=("gmail_enabled",),
-        persisted_widget_keys=("gmail",),
-        signal_block_attrs=GMAIL_SIGNAL_BLOCK_ATTRS,
-    ),
+    _spec_section(GMAIL, button_label="Gmail"),
     WidgetSettingsSectionDescriptor(
         section_id="steam",
         button_label="Steam",
@@ -444,14 +381,7 @@ WIDGET_CUSTOM_RESIZE_LOCK_DESCRIPTORS: tuple[WidgetCustomResizeLockDescriptor, .
     *_spec_resize_locks(MEDIA),
     *_spec_resize_locks(REDDIT),
     *_spec_resize_locks(FEEDS),
-    WidgetCustomResizeLockDescriptor(
-        section_id="gmail",
-        settings_section_id="gmail",
-        widget_ids=("gmail",),
-        position_combo_attrs=("gmail_position",),
-        control_attrs=("gmail_font_size",),
-        anchor_attr="gmail_font_size",
-    ),
+    *_spec_resize_locks(GMAIL),
     # Steam cards deliberately own independent CUSTOM lock scopes. They share
     # one Settings section/provider family, but their authored geometry controls
     # are not one authority: CUSTOM Achievement must not disable Friend Pulse or
@@ -501,7 +431,7 @@ WIDGET_CUSTOM_RESIZE_LOCK_DESCRIPTORS: tuple[WidgetCustomResizeLockDescriptor, .
 WIDGET_CUSTOM_POSITION_OPTION_DESCRIPTORS: tuple[WidgetCustomPositionOptionDescriptor, ...] = (
     *(WidgetCustomPositionOptionDescriptor(section.widget_id, section.control_attr("position"))
       for section in WIDGET_SETTINGS.values() if section.place),
-    *(WidgetCustomPositionOptionDescriptor(widget_id, f"{widget_id}_position") for widget_id in ("gmail", *STEAM_WIDGET_IDS)),
+    *(WidgetCustomPositionOptionDescriptor(widget_id, f"{widget_id}_position") for widget_id in STEAM_WIDGET_IDS),
 )
 
 
@@ -2374,29 +2304,6 @@ class WidgetStackStatusTarget:
     monitor_value: str
 
 
-@dataclass(frozen=True)
-class WidgetDefaultInitDescriptor:
-    """Descriptor for one standard WidgetsTab default-backed attribute."""
-
-    attr_name: str
-    section: str
-    key: str
-    value_kind: str
-
-
-WIDGET_DEFAULT_INIT_DESCRIPTORS: tuple[WidgetDefaultInitDescriptor, ...] = (
-    # NOTE: the Visualizer's shared Bar Appearance colours are per-mode spec controls held in the Visualizers
-    # page's value cache (``visualizer_mode_binding.FAMILY_CACHE_ATTR``), never seeded here.
-    WidgetDefaultInitDescriptor("_gmail_color", "gmail", "color", "color"),
-    WidgetDefaultInitDescriptor("_gmail_bg_color", "gmail", "bg_color", "color"),
-    WidgetDefaultInitDescriptor("_gmail_border_color", "gmail", "border_color", "color"),
-    WidgetDefaultInitDescriptor("_gmail_header_fill_color", "gmail", "header_fill_color", "color"),
-    WidgetDefaultInitDescriptor("_gmail_header_border_color", "gmail", "header_border_color", "color"),
-    WidgetDefaultInitDescriptor("_gmail_separator_color", "gmail", "separator_color", "color"),
-    WidgetDefaultInitDescriptor("_gmail_boundary_separator_color", "gmail", "boundary_separator_color", "color"),
-)
-
-
 def _spec_stack_preview(spec: WidgetSettings) -> WidgetStackPreviewDescriptor:
     """What the prediction needs of a widget that has a spec and stands in line (``Place.stacks``)."""
     return WidgetStackPreviewDescriptor(
@@ -2414,19 +2321,7 @@ WIDGET_STACK_PREVIEW_DESCRIPTORS: tuple[WidgetStackPreviewDescriptor, ...] = (
     _spec_stack_preview(WEATHER),
     _spec_stack_preview(MEDIA),
     *(_spec_stack_preview(section) for section in REDDIT.sections),
-    WidgetStackPreviewDescriptor(
-        widget_id="gmail",
-        widget_type_key="gmail",
-        status_attr_name="gmail_stack_status",
-        position_attr_name="gmail_position",
-        monitor_attr_name="gmail_monitor_combo",
-        fields=(
-            WidgetPreviewFieldDescriptor("enabled", "gmail_enabled", "checked"),
-            WidgetPreviewFieldDescriptor("position", "gmail_position", "current_text"),
-            WidgetPreviewFieldDescriptor("monitor", "gmail_monitor_combo", "current_text"),
-            WidgetPreviewFieldDescriptor("limit", "gmail_limit", "value"),
-        ),
-    ),
+    _spec_stack_preview(GMAIL),
     WidgetStackPreviewDescriptor(
         widget_id="steam_progress",
         widget_type_key="steam_progress",
@@ -2497,12 +2392,6 @@ def get_widget_stack_preview_descriptors() -> tuple[WidgetStackPreviewDescriptor
     """Return canonical WidgetsTab stack-preview descriptors."""
 
     return WIDGET_STACK_PREVIEW_DESCRIPTORS
-
-
-def get_widget_default_init_descriptors() -> tuple[WidgetDefaultInitDescriptor, ...]:
-    """Return canonical WidgetsTab default-backed attribute descriptors."""
-
-    return WIDGET_DEFAULT_INIT_DESCRIPTORS
 
 
 def build_widget_stack_preview_config(owner: Any) -> Dict[str, Any]:

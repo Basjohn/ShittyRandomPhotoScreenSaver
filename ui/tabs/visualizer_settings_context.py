@@ -14,7 +14,6 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any, Dict, Mapping
 
-from PySide6.QtGui import QColor
 
 from core.logging.logger import get_logger
 from core.settings.defaults import get_default_settings
@@ -131,13 +130,6 @@ class VisualizerSettingsContextMixin:
         if data is not None and (not isinstance(data, str) or data.strip()):
             return data
         return self._widget_default(section, key)
-
-    def _color_from_default(self, section: str, key: str) -> QColor:
-        """Return a QColor built strictly from the canonical Widget default."""
-        value = self._widget_default(section, key)
-        if not isinstance(value, (list, tuple)) or len(value) < 3:
-            raise TypeError(f"Canonical widget color default is invalid: widgets.{section}.{key}")
-        return QColor(*value)
 
     def _default_int(self, section: str, key: str) -> int:
         """Return one canonical Widget default coerced to int."""

@@ -285,7 +285,7 @@ CASES = {
         lambda s: {"existing": {"a": {"b": 1}}, "defaults": {"a": {"b": 2, "c": 3}, "d": {"e": 1}}},
         lambda value: _fn("structured_roots.merge_missing_structured_defaults")(value["existing"], value["defaults"])),
     "structured_roots.project_structured_defaults_for_persistence": (
-        lambda s: {"gmail_bucket_states": {"a": False}, "geometry": {"w": 1}},
+        lambda s: {"widget_bucket_states": {"a": False}, "geometry": {"w": 1}},
         lambda value: _fn("structured_roots.project_structured_defaults_for_persistence")("ui", value)),
     "ui_bucket_state.normalize_active_visualizer_leaf_path": (
         lambda s: {"a": True, "b": True, "unknown": True},

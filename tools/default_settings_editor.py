@@ -758,8 +758,6 @@ def _valid_text_hint(path: tuple[str, ...]) -> str:
         return "Valid text: a subreddit name without the /r/ prefix, or All."
     if key == "filter_label":
         return "Valid text: an existing Gmail label such as INBOX."
-    if key == "account_slot":
-        return "Valid text: a non-negative account slot number, such as 0."
     if key == "max_workers":
         return "Valid text: auto, or a positive whole-number worker count."
     if any(token in key for token in ("path", "file", "folder", "directory")):

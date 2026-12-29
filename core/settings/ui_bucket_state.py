@@ -96,12 +96,6 @@ def sparse_open_bucket_states(states: Mapping[str, bool]) -> dict[str, bool]:
     return {str(key): True for key, expanded in states.items() if bool(expanded)}
 
 
-def flat_bucket_scope(_key: str) -> str:
-    """One local accordion scope for an un-namespaced bucket family."""
-
-    return "root"
-
-
 def visualizer_bucket_scope(key: str) -> str:
     """Visualizer buckets coordinate within their page (``fullscreen``; a mode page has none)."""
 
@@ -215,9 +209,10 @@ def _widget_bucket_depth(key: str, canonical: Iterable[str]) -> int:
 
 # Retired disclosure schemas (7 Nov, AC-23): the outer Visualizer Advanced / Technical disclosures and the Technical
 # AGC/Transient leaves have no live builder (every mode is edited in its Studio). Canonical defaults no longer declare
-# them; a stored profile's old members are accepted at input and dropped by the projection below, once.
-RETIRED_VISUALIZER_DISCLOSURE_KEYS = (
+# them; a stored profile's old members are accepted at input and dropped by the projection below, once. Gmail's headings are remembered with every other widget page's.
+RETIRED_DISCLOSURE_KEYS = (
     "ui.visualizer_adv_states", "ui.visualizer_tech_states", "ui.visualizer_tech_bucket_states",
+    "ui.gmail_bucket_states",
 )
 
 
@@ -258,13 +253,6 @@ def project_settings_bucket_context(settings, tab: str, pill: str | None = None)
     )
     requested = {
         "ui.widget_bucket_states": sparse_open_bucket_states(widget),
-        "ui.gmail_bucket_states": sparse_open_bucket_states(
-            normalize_single_open_bucket_states(
-                canonical["gmail_bucket_states"],
-                settings.get("ui.gmail_bucket_states") if tab == "widgets" and pill == "gmail" else {},
-                scope_for_key=flat_bucket_scope,
-            )
-        ),
         "ui.visualizer_bucket_states": sparse_open_bucket_states(custom),
     }
     raw_simple = settings.get("ui.basic_bucket_path")
@@ -290,7 +278,7 @@ def project_settings_bucket_context(settings, tab: str, pill: str | None = None)
         settings.set(name, value, emit_change=False)
     # A retired schema's stored members are accepted and dropped here, once (the second projection is a no-op).
     remove = getattr(settings, "remove", None)
-    for name in RETIRED_VISUALIZER_DISCLOSURE_KEYS:
+    for name in RETIRED_DISCLOSURE_KEYS:
         if callable(remove) and settings.get(name) is not None:
             remove(name)
 

@@ -70,14 +70,15 @@ def _field(control: Control) -> Field:
         check = QCheckBox(control.text)
         check.setProperty("circleIndicator", True)
         field = Field(check, check.toggled, check.setChecked, check.isChecked)
-    elif isinstance(control, Slider) and control.integer and control.scale == 1:
+    elif isinstance(control, Slider) and control.integer and control.scale == 1 and not control.tick:
         box = QSpinBox()
         box.setRange(int(control.low), int(control.high))
         box.setSingleStep(control.step)
         box.setSuffix(control.suffix)
         box.setAccelerated(control.accelerated)
+        box.setSpecialValueText(control.lowest)
         field = Field(box, box.valueChanged, box.setValue, box.value)
-    elif isinstance(control, Slider) and control.percent:
+    elif isinstance(control, Slider) and (control.percent or control.tick):
         slider, value = NoWheelSlider(Qt.Orientation.Horizontal), QLabel()
         slider.setRange(control.position(control.low), control.position(control.high))
         slider.setTickPosition(QSlider.TickPosition.TicksBelow)
@@ -88,7 +89,7 @@ def _field(control: Control) -> Field:
         def show(number: float) -> None:
             slider.setValue(control.position(number))
             value.setText(control.text(slider.value()))         # a page loads with its signals silent
-        field = Field(slider, slider.valueChanged, show, lambda: slider.value() / control.scale, value)
+        field = Field(slider, slider.valueChanged, show, lambda: control.coerce(slider.value() / control.scale), value)
     elif isinstance(control, Slider) and not control.integer:
         number = QDoubleSpinBox()
         number.setRange(control.low, control.high)
@@ -166,6 +167,7 @@ class SpecPage:
         self._fields: dict[str, Field] = {}
         self._ruled: list[_Ruled] = []
         self._sections: list[SpecPage] = []
+        self._shown: list[Callable[[], None]] = []          # what is no setting and is asked anew when the page is
         self._rows: QWidget | None = None
         self._kept: list[tuple[QWidget, QWidget | None, tuple[str, ...]]] = []  # a heading and its rows, or rows; who keeps it
         self._reasons: list[tuple[QWidget, QLabel]] = []
@@ -286,9 +288,11 @@ class SpecPage:
         finalize_bucket_body(toggle, body)
         self._kept.append((toggle, body, (self.spec.widget_id,) if folded.while_on is None else folded.while_on))
 
-    def _add_half(self, half: QVBoxLayout, control: Control) -> None:
+    def _add_half(self, half: QVBoxLayout, control: Control | Margin) -> None:
         """A switch has its words itself; anything else stands behind a label."""
-        if isinstance(control, Toggle):
+        if isinstance(control, Margin):
+            self.add_labelled(half, control.box.label, "margin", self.make(control.box))
+        elif isinstance(control, Toggle):
             half.addWidget(self._add(control.key, self.make(control)))
         else:
             self.add_labelled(half, control.label, control.key, self.make(control))
@@ -331,15 +335,17 @@ class SpecPage:
             line.addStretch()
         elif isinstance(row, Own):
             module, _, name = row.built_by.partition(":")
-            widget = self._add(row.control.key, getattr(import_module(module), name)(self, rows, row.control))
+            made = getattr(import_module(module), name)(self, rows, row.control)
+            if row.control is None:
+                self._shown.append(made)
+                return
+            widget = self._add(row.control.key, made)
             if not widget.accessibleName():
                 widget.setAccessibleName(row.control.label.rstrip(":"))
         elif isinstance(row, Strength):
             colour, opacity = self.make(row.colour), self.make(row.opacity)
             add_colour_strength_row(rows, row.label, self._add(row.colour.key, colour),
                                     self._add(row.opacity.key, opacity), opacity.value)
-        elif isinstance(row, Margin):
-            self.add_labelled(rows, row.box.label, "margin", self.make(row.box))
         elif isinstance(row, Place):
             position_half, display_half = add_pair_row(rows)
             position, display = self._position(), self._monitor()
@@ -405,6 +411,8 @@ class SpecPage:
         self._switched()
         self._follow_rules()
         self.changed.clear()
+        for ask in self._shown:
+            ask()
 
     @property
     def on(self) -> bool:

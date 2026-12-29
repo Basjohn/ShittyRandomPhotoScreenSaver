@@ -49,7 +49,7 @@ What follows was written on 27 December from the code before the change; its lin
 | `core/audio/notification_sound.py:22`, 58 to 62 | One player for the new-mail sound, made at the first one and kept. A new mail during the sound begins it anew. A file that fails once is silent until the program ends | `core/audio/app_sounds.py`, one owner for both sounds. This class goes |
 | `core/audio/jedi_mode_sound.py:15`, 53 to 82 | Two players at 70 %, both made at the first hover or click; a third sound at the same time is dropped | the same owner, two at most. This class goes, and with both of them what `core/audio/__init__.py:5` imports |
 | `widgets/gmail_runtime.py:963` to 970 | Asks for the sound when a mail has come | one call: the file, the volume |
-| `ui/tabs/widgets_tab_gmail.py:490` to 522, and through it `ui/onboarding/setup_page.py:482`, 483 | Browse and Test | the same call. Browse offers what the core plays, and says at once when a chosen file cannot be played |
+| `browse_sound` and `try_sound` of `ui/tabs/gmail_rows.py`, which `ui/onboarding/setup_page.py` calls too | Browse and Test | the same call. Browse offers what the core plays, and says at once when a chosen file cannot be played |
 | `engine/screensaver_engine.py:1463` | Asks for the Jedi sound | the same call |
 | `core/audio/sound_paths.py` | Finds the two files | stays as it is |
 | `smp/audio/loader.py`, `smp/audio/news.py` | Load the core and wait for its news, behind the player's gate; the loader looks under `release/` only (31 to 33) | what is no player moves to `core/audio/`: finding a module and refusing a wrong one (in a product beside the package, from source under `release/`), and the news. `smp/audio/loader.py` keeps the gate and the player's two modules |
@@ -133,7 +133,7 @@ Not in this step: D2, D3, D4 and D6 belong to the music's own process, which thi
 | Volume mixer | the program's name and icon | the same |
 | Damaged or malicious file | FFmpeg's hundreds of formats read it | nine kinds, each [searched](06_Audio_Core_Design.md#the-search-that-learns), with limits of time and memory |
 
-Browse shows `*.ogg *.wav *.mp3` today (`widgets_tab_gmail.py:502`), so a file of the lost kinds came through "All
+Browse shows `*.ogg *.wav *.mp3` today (`ui/tabs/gmail_rows.py`), so a file of the lost kinds came through "All
 Files" or was typed. It then lists what the core plays.
 
 ## Linux
