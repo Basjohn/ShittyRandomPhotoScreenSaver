@@ -1,4 +1,4 @@
-"""Minimise, maximise and close of a Settings or Studio window: strokes on the bare glass, a box of the theme's material only under
+"""Minimise, maximise and close of a Settings or Studio window, and Settings' magnifier beside them: strokes on the bare glass, a box of the theme's material only under
 the pointer.
 
 The strokes are drawn, not written: a font sets "−", "□" and "×" each at its own height, so none stood in the middle.
@@ -20,7 +20,7 @@ from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.widgets.material_relief import BUTTON_RELIEF, lay_relief
 
-_NAMES = {"minimize": "Minimise", "maximize": "Maximise", "close": "Close"}
+_NAMES = {"find": "Find a Setting", "minimize": "Minimise", "maximize": "Maximise", "close": "Close"}
 _GLYPH = 12.0                   # its side, and the strokes' width, in logical pixels: the weight of the title's letters
 _STROKE = 2.6
 _SHADOW = .6                    # the title's own cast, this much of its way: the strokes are that much smaller
@@ -61,6 +61,11 @@ def glyph_path(kind: str, box: QRectF, *, restores: bool = False, step: float = 
         path.lineTo(box.right(), box.bottom() - step)
     elif kind == "maximize":
         path.addRect(box)
+    elif kind == "find":
+        glass = QRectF(box.topLeft(), box.size() * .74)
+        path.addEllipse(glass)
+        path.moveTo(glass.center() + QPointF(glass.width(), glass.height()) * (.5 * math.sqrt(.5)))
+        path.lineTo(box.bottomRight() + QPointF(box.width(), box.height()) * .03)     # its flat end reaches as far as the glass
     else:
         path.moveTo(box.topLeft())
         path.lineTo(box.bottomRight())

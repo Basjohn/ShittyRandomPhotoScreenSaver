@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from typing import NamedTuple
 
 from PySide6.QtCore import QEasingCurve, QEvent, QPointF, QRectF, QSize, Qt, QVariantAnimation, Signal
-from PySide6.QtGui import QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from core.settings.surface_borders import settings_corner_radius
@@ -23,14 +23,43 @@ from ui.widgets.material_relief import lay_raised
 
 FADE_MS = 400
 _BAR_HEIGHT = 6
-_HEIGHT = 36
+PLATE_HEIGHT = 36
 _TOP = 9                        # in Settings' 52 pixels: level with the window's buttons, clear of its edge
-_ROOM = 8                       # round the plate, for its cast
+ROOM = 8                        # round the plate, for its cast
 _BORDER = 2.0
 _HOLLOW = 1.25
 _HOLLOW_ALPHA = 0.6
 _BUTTON_HEIGHT = 24
 _BUTTON_PADDING = 13
+#: How words on a plate of the title bar are set.
+WORDS_STYLE = ("font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif'; font-size: 13px; font-weight: 500;"
+               " background: transparent;")
+
+
+def plate_rect(widget: QWidget) -> QRectF:
+    """What is seen of ``widget``, a plate in the title bar, but for its cast."""
+    return QRectF(ROOM, _TOP, widget.width() - 2 * ROOM, PLATE_HEIGHT)
+
+
+def plate_radius() -> float:
+    """The corners of Settings' buttons (operator, 29 Dec: rounder ones stick out)."""
+    return settings_corner_radius(8.0, 15.0)
+
+
+def paint_plate(painter: QPainter, widget: QWidget, fill: QColor) -> None:
+    """The mode controls' surface and outline, and their cast as far as the bar has room."""
+    bounds = plate_rect(widget)
+    radius = plate_radius()
+    cast = control_shadow.PILL_BUTTON_SHADOW
+    offset = QPointF(min(ROOM, max(-ROOM, cast.offset.x())),
+                     min(2 * ROOM - _TOP, max(-_TOP / 2.0, cast.offset.y())))
+    painter.fillPath(control_shadow.cast_shadow_path(bounds, radius, offset), cast.color)
+    body = QPainterPath()
+    body.addRoundedRect(bounds, radius, radius)
+    painter.fillPath(body, fill)
+    lay_raised(painter, widget, bounds, radius, fill)
+    painter.setPen(QPen(theme_color("control.mode.border"), _BORDER))
+    painter.drawPath(rounded_border_path(bounds, _BORDER, radius))
 
 
 class StripState(NamedTuple):
@@ -87,7 +116,7 @@ def _button_style() -> str:
     colour = shared_styles._theme_qss_color
     ink = shared_styles.render_qss_color(shared_styles._SETTINGS_THEME.mode_state_ink("hover"))
     return (f"QPushButton {{ background-color: transparent; color: {colour('control.mode.text')};"
-            f" border: 1px solid {colour('control.mode.border')}; border-radius: {shared_styles._corner(12, 13)};"
+            f" border: 1px solid {colour('control.mode.border')}; border-radius: {shared_styles._corner(4, 10)};"
             f" padding: 0px; margin: 0px; min-height: {_BUTTON_HEIGHT - 2}px; max-height: {_BUTTON_HEIGHT - 2}px;"
             " font-size: 13px; font-weight: 600; }"
             f"QPushButton:hover {{ background-color: {colour('control.mode.hover_surface')}; color: {ink}; }}"
@@ -109,9 +138,7 @@ class ShaderStrip(QWidget):
         shared_styles.mark_label_annotation(self.text)
         shared_styles.bind_shared_styles(
             self.text, base_style="",
-            trailing_style=lambda: f"color: {shared_styles._theme_qss_color('control.mode.text')};"
-                                   "font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif';"
-                                   "font-size: 13px; font-weight: 500; background: transparent;")
+            trailing_style=lambda: f"color: {shared_styles._theme_qss_color('control.mode.text')}; {WORDS_STYLE}")
         self.bar = _Bar(self)
         self.button = QPushButton(self)
         self.button.setObjectName("shaderStripButton")          # casts no shadow (``control_shadow``): it lies in a plate
@@ -129,7 +156,7 @@ class ShaderStrip(QWidget):
         words.addWidget(self.bar)
         words.addStretch()
         row = QHBoxLayout(self)
-        row.setContentsMargins(_ROOM + 18, _TOP, _ROOM + 8, 2 * _ROOM - _TOP)
+        row.setContentsMargins(ROOM + 18, _TOP, ROOM + 8, 2 * ROOM - _TOP)
         row.setSpacing(14)
         row.addLayout(words, 1)
         row.addWidget(self.button, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -152,7 +179,7 @@ class ShaderStrip(QWidget):
         margins = self.layout().contentsMargins()
         self.button.setFixedSize(widest(self.button, self._buttons) + 2 * _BUTTON_PADDING, _BUTTON_HEIGHT)
         self.setFixedSize(margins.left() + widest(self.text, self._texts) + 2 + self.layout().spacing()
-                          + self.button.width() + margins.right(), _HEIGHT + 2 * _ROOM)
+                          + self.button.width() + margins.right(), PLATE_HEIGHT + 2 * ROOM)
 
     def changeEvent(self, event) -> None:  # noqa: N802
         super().changeEvent(event)
@@ -164,24 +191,12 @@ class ShaderStrip(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        bounds = self.plate
-        radius = settings_corner_radius(bounds.height() / 2.0, bounds.height() / 2.0)
-        cast = control_shadow.PILL_BUTTON_SHADOW
-        offset = QPointF(min(_ROOM, max(-_ROOM, cast.offset.x())),
-                         min(2 * _ROOM - _TOP, max(-_TOP / 2.0, cast.offset.y())))
-        painter.fillPath(control_shadow.cast_shadow_path(bounds, radius, offset), cast.color)
-        body = QPainterPath()
-        body.addRoundedRect(bounds, radius, radius)
-        fill = theme_color("control.mode.surface")
-        painter.fillPath(body, fill)
-        lay_raised(painter, self, bounds, radius, fill)
-        painter.setPen(QPen(theme_color("control.mode.border"), _BORDER))
-        painter.drawPath(rounded_border_path(bounds, _BORDER, radius))
+        paint_plate(painter, self, theme_color("control.mode.surface"))
 
     @property
     def plate(self) -> QRectF:
         """What is seen of it but for its cast."""
-        return QRectF(_ROOM, _TOP, self.width() - 2 * _ROOM, _HEIGHT)
+        return plate_rect(self)
 
     @property
     def state(self) -> StripState | None:

@@ -372,15 +372,16 @@ reject derivatives in a vertex shader. Native status: built with Extruded Bubble
 
 <a id="e19"></a>
 ### E19. Defocus layer
-Depth of field for objects near the lens: an RGBA16F colour plus
-alpha-weighted circle of confusion, a 64-tap golden-angle gather (light conserved) and an optional highlight split into
-instanced discs. Consumer: Extruded Bubble. Native: N3.4 ("the defocus layer": a mipped
-target and a defocus step, mips by QRhi's `generateMips`, every level equal to Python's on OpenGL, the read level capped
-where levels come from odd sizes; D17) and N5.6. No class stated. Notes: the EB abyss near defocus measured 3.3 ms of
-its GPU budget (largely the near shells drawn into the layer; `Scene3D_Resources.md`); masks are per draw-buffer
-index (a masked emission index once dropped every circle); the RG16F circle storage was widened by N1.7. Native status:
-built and audited (N3.4, D17); remaining investigation non-blocking, with consumer-specific proof required. Port rules
-and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e4).
+Depth of field for objects near the lens: an RGBA16F colour plus alpha-weighted circle of confusion, a golden-angle
+gather by three sets of taps, up to 128 (light conserved; the core's one rule for them is
+`native/core/shaders/defocus_rule.glsl`), and an optional highlight split into instanced discs. Consumer: Extruded
+Bubble. Native: N3.4 ("the defocus layer": a mipped target and a defocus step, mips by QRhi's `generateMips`, every
+level equal to Python's on OpenGL, the read level capped where levels come from odd sizes; D17) and N5.6. No class
+stated. Notes: the EB abyss near defocus measured 3.3 ms of its GPU budget (largely the near shells drawn into the
+layer; `Scene3D_Resources.md`); masks are per draw-buffer index (a masked emission index once dropped every circle); the
+RG16F circle storage was widened by N1.7. Native status: built and audited (N3.4, D17); remaining investigation
+non-blocking, with consumer-specific proof required. Port rules and proof:
+[playbook](../Guides/Native_Port_Playbook.md#pb-e4).
 
 <a id="e20"></a>
 ### E20. Light shafts

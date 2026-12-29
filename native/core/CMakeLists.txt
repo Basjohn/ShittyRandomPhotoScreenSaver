@@ -46,11 +46,13 @@ endif()
 # backend (SPIR-V, GLSL 430, HLSL 5.0, MSL 1.2; N1.7) into generated/<file>.qsb and embedded in the module, so a
 # frozen build needs no data files. The workflow's staging requires one .qsb per shader source. Before the bake the
 # conventions include (shaders/srpss_conventions.glsl, the production text; N0.3 rule 3) is spliced in at the line
-# "//@srpss_conventions" (cmake/compose_shader.cmake): qsb has no include path.
+# "//@srpss_conventions" and the defocus step's rule (shaders/defocus_rule.glsl) at "//@srpss_defocus"
+# (cmake/compose_shader.cmake): qsb has no include path.
 set(_gen "${CMAKE_CURRENT_BINARY_DIR}/generated")
 file(MAKE_DIRECTORY "${_gen}")
 file(MAKE_DIRECTORY "${_gen}/composed")
 set(_conventions "${CMAKE_CURRENT_SOURCE_DIR}/shaders/srpss_conventions.glsl")
+set(_defocus "${CMAKE_CURRENT_SOURCE_DIR}/shaders/defocus_rule.glsl")
 file(GLOB _shader_sources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.vert"
     "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.frag"
@@ -71,11 +73,11 @@ foreach(_src ${_shader_sources} ${_product_shader_sources})
     add_custom_command(
         OUTPUT "${_qsb}" "${_hdr}"
         COMMAND "${CMAKE_COMMAND}" -DINPUT=${_src} -DOUTPUT=${_composed} -DCONVENTIONS=${_conventions}
-                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/compose_shader.cmake"
+                -DDEFOCUS=${_defocus} -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/compose_shader.cmake"
         COMMAND "${CORE_QSB}" --glsl 430 --hlsl 50 --msl 12 -o "${_qsb}" "${_composed}"
         COMMAND "${CMAKE_COMMAND}" -DINPUT=${_qsb} -DOUTPUT=${_hdr} -DSYMBOL=${_symbol}
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_file.cmake"
-        DEPENDS "${_src}" "${_conventions}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/compose_shader.cmake"
+        DEPENDS "${_src}" "${_conventions}" "${_defocus}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/compose_shader.cmake"
                 "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_file.cmake"
         COMMENT "qsb ${_file}"
         VERBATIM)

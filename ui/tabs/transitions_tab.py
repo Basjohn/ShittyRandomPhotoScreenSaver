@@ -1156,6 +1156,7 @@ class TransitionsTab(QWidget):
         )
         self._burn_glow_color = QColor(*_transition_default("burn.glow_color"))
         self._apply_burn_glow_color_btn()
+        self.burn_glow_color_btn.setAccessibleName("Glow Colour")
         self.burn_glow_color_btn.setToolTip("Primary glow colour on the burning edge")
         self.burn_glow_color_btn.clicked.connect(self._pick_burn_glow_color)
         burn_glow_row.addWidget(self.burn_glow_color_btn)

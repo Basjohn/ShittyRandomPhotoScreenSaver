@@ -108,8 +108,10 @@ The number is the one code comments cite ("settings proposal 3"). 7 was withdraw
 
 ## Find a setting
 
-The box above the sidebar (`ui/settings_search.py`; Ctrl+F) finds every setting by the words of its label, its place and
-its tooltip. **It has no list of its own** (`ui/settings_search_index.py`):
+A magnifier beside the window's buttons is all one sees of it (operator, 29 Dec: a box above the sidebar stuck out). A
+click on it or Ctrl+F opens the box (`ui/settings_search.py`) in the page's free upper edge; Escape, a second click or
+work elsewhere closes it, and what was typed is there again the next time. It finds every setting by the words of its
+label, its place and its tooltip. **It has no list of its own** (`ui/settings_search_index.py`):
 
 - What is declared (the widgets', the transitions' and the Visualizers' specs) is read from there, with the conditions
   that show or grey it. A new control of a spec is found without another line.

@@ -12,7 +12,7 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, Qt, QVariantAnimation
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 from shiboken6 import isValid
 
 from core.settings.capability_activation import set_widget_family_activated
@@ -100,6 +100,15 @@ def test_a_fold_on_the_way_opens(dialog):
     entry = next(one for one in index.entries if one.target.tab == "accessibility" and one.target.control(page) is row)
     assert dialog.search_box.go_to(entry)
     assert row.isVisibleTo(page)
+
+
+def test_a_swatch_it_leads_to_has_the_focus(dialog):
+    index = _index(dialog, "display")
+    swatch = dialog.display_tab.widget_glow_color_btn
+    dialog.display_tab.widget_glow_on_hover_check.setChecked(True)      # its rows stand while one glows
+    entry = next(one for one in index.entries if one.target.tab == "display" and one.target.control(dialog.display_tab) is swatch)
+    assert dialog.search_box.go_to(entry)
+    assert dialog.focusWidget() is swatch
 
 
 def test_a_hidden_control_leads_to_what_governs_it_and_changes_nothing(dialog, manager):
@@ -200,17 +209,58 @@ def test_a_refused_gate_stays_where_it_was(dialog, monkeypatch):
         assert dialog.widgets_tab.get_view_state() == here
 
 
-def test_escape_empties_the_box_first_and_enter_never_closes_settings(dialog, monkeypatch):
+def test_escape_empties_the_box_then_closes_it_and_enter_never_closes_settings(dialog, monkeypatch):
     closed = []
     monkeypatch.setattr(dialog, "close_interactively", lambda: closed.append(True))
-    box = dialog.search_box
+    box = _opened(dialog)
     QTest.keyClick(box, Qt.Key.Key_Return)
     QTest.keyClicks(box, "zz")
     QTest.keyClick(box, Qt.Key.Key_Return)
     QTest.keyClick(box, Qt.Key.Key_Escape)
-    assert box.text() == "" and not box._list.isVisibleTo(dialog) and not closed
+    assert box.text() == "" and not box._list.isVisibleTo(dialog) and box.isVisible()
     QTest.keyClick(box, Qt.Key.Key_Escape)
+    assert not box.isVisible() and not closed
+    QTest.keyClick(dialog, Qt.Key.Key_Escape)
     assert closed == [True]
+
+
+def _opened(dialog):
+    """The box as a click on the magnifier opens it."""
+    dialog.show()
+    dialog.activateWindow()
+    QTest.qWait(30)
+    box = dialog.search_box
+    assert not box.isVisible() and box.button.isVisible()
+    QTest.mouseClick(box.button, Qt.MouseButton.LeftButton)
+    assert box.isVisible() and dialog.focusWidget() is box
+    return box
+
+
+def test_only_the_magnifier_is_seen_until_it_is_asked_and_again_when_the_box_is_left(dialog):
+    before = dialog.tab_buttons[0]
+    dialog.show()
+    dialog.activateWindow()
+    QTest.qWait(30)
+    before.setFocus()
+    box = _opened(dialog)
+    assert dialog.rect().contains(box.geometry())
+    QTest.mouseClick(box.button, Qt.MouseButton.LeftButton)
+    assert not box.isVisible() and dialog.focusWidget() is before
+    box._shortcut.activated.emit()
+    assert box.isVisible()
+    QTest.keyClicks(box, "opacity")
+    dialog.resize(dialog.width() + 60, dialog.height())
+    QCoreApplication.processEvents()
+    page = dialog.content_stack
+    assert box.isVisible() and box.geometry().right() < page.mapTo(dialog, page.rect().topRight()).x()
+    before.setFocus()                           # the user went elsewhere
+    assert not box.isVisible() and not box._list.isVisible() and dialog.focusWidget() is before
+    dialog._shell_stack.addWidget(other := QWidget())
+    dialog._shell_stack.setCurrentWidget(other)     # as Guided Setup does
+    box._shortcut.activated.emit()
+    assert not box.isVisible() and not box.button.isVisible()
+    dialog._shell_stack.setCurrentWidget(dialog._shell_content)
+    assert box.button.isVisible()
 
 
 def test_words_begin_words_and_either_spelling_finds_the_other(dialog):

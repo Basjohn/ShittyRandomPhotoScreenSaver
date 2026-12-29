@@ -52,10 +52,9 @@ def _said_by(label: QLabel) -> str:
     return "" if "<" in text else text
 
 
-def _read(layout: QLayout, words: str, stops: list[QWidget], page: LayoutReading, *,
-          pointer_only: bool = False) -> tuple[str, bool]:
-    """Add the Tab stops of ``layout`` to ``stops`` (``pointer_only``: and the buttons Tab passes by) and call its fields by
-    their words. The words that hold after it, and whether something has them already."""
+def _read(layout: QLayout, words: str, stops: list[QWidget], page: LayoutReading) -> tuple[str, bool]:
+    """Add the Tab stops of ``layout`` to ``stops`` and call its fields by their words. The words that hold after it, and
+    whether something has them already."""
     taken = False
     for number, line in enumerate(_lines(layout, page)):
         if number and (taken or not words.endswith(":")):       # a label on a line of its own speaks for the next one
@@ -68,8 +67,7 @@ def _read(layout: QLayout, words: str, stops: list[QWidget], page: LayoutReading
                 said = _said_by(widget)
                 if said.endswith(":") or not words:             # what follows a field without a colon is its value
                     words, taken = said, False
-            elif widget is not None and (widget.focusPolicy() & Qt.FocusPolicy.TabFocus or isinstance(widget, _FIELDS)
-                                         or pointer_only and isinstance(widget, QAbstractButton)):
+            elif widget is not None and (widget.focusPolicy() & Qt.FocusPolicy.TabFocus or isinstance(widget, _FIELDS)):
                 stops.append(widget)
                 if isinstance(widget, QAbstractButton) and (said := widget.text().strip()):
                     words = words or said
@@ -80,7 +78,7 @@ def _read(layout: QLayout, words: str, stops: list[QWidget], page: LayoutReading
             else:
                 inner = inner if widget is None else widget.layout()
                 if inner is not None:
-                    words, below = _read(inner, words, stops, page, pointer_only=pointer_only)
+                    words, below = _read(inner, words, stops, page)
                     taken = taken or below
     return words, taken
 
@@ -109,7 +107,7 @@ def stops_of(scope: QWidget) -> list[QWidget]:
     """Every control of ``scope`` in the order it is read, in sight or not, its fields called by their lines."""
     stops: list[QWidget] = []
     if (layout := scope.layout()) is not None:
-        _read(layout, "", stops, LayoutReading(), pointer_only=True)
+        _read(layout, "", stops, LayoutReading())
     return stops
 
 

@@ -168,7 +168,9 @@ class StyleOverrides(QGroupBox):
         for row, surface in enumerate(_SURFACES, start=1):
             grid.addWidget(create_inline_label(surface.label), row, 0)
             if surface.colour is not None:
-                grid.addWidget(self._swatch(*surface.colour), row, 1, Qt.AlignmentFlag.AlignVCenter)
+                swatch = self._swatch(*surface.colour)
+                swatch.setAccessibleName(f"{surface.label} Colour")
+                grid.addWidget(swatch, row, 1, Qt.AlignmentFlag.AlignVCenter)
             if surface.material is not None:
                 grid.addWidget(self._material(surface.label, *surface.material), row, 2, Qt.AlignmentFlag.AlignVCenter)
             grid.addWidget(self._opacity(surface), row, 3)

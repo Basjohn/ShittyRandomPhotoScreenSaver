@@ -20,6 +20,8 @@ layout(binding = 2) uniform sampler2D uCircle;
 layout(std430, binding = 3) writeonly buffer Commands { uvec4 commands[]; };
 layout(std430, binding = 4) writeonly buffer Tiles { uint tiles[]; };  // column | row << 16
 
+//@srpss_defocus
+
 const int TILE = 32;    // post_stages.cpp kGatherTile, defocus_tiles.vert
 const int LEVEL = 3;
 const int CELLS = TILE >> LEVEL;
@@ -57,10 +59,7 @@ void main() {
     barrier();
     ivec2 own = ivec2(local % SIDE, local / SIDE);
     if (all(lessThan(first + own, grid))) {
-        // The farthest a tap reads from its pixel: the disc, then the linear filter at the gather's own level.
-        float tapSpacing = sqrt(3.14159265 * u_defocus_radius * u_defocus_radius / 64.0);
-        float reach = u_defocus_radius + 1.5 * exp2(max(floor(log2(max(tapSpacing, 1.0))), 0.0)) + 1.0;
-        int around = int(ceil(reach / float(TILE)));
+        int around = int(ceil(farthestRead(u_defocus_radius, u_defocus_level) / float(TILE)));
         bool lit = around > MARGIN;             // past what is looked at: drawn
         for (int y = -min(around, MARGIN); !lit && y <= min(around, MARGIN); ++y) {
             for (int x = -min(around, MARGIN); !lit && x <= min(around, MARGIN); ++x)

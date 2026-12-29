@@ -339,7 +339,12 @@ FOCUS_GROUNDS = {
 
 def focus_edge(colors, native, kind, chosen):
     """(the edge of keyboard focus on a push button, the tight shadow around it) on the composed ``colors``: the look the
-    window's buttons have. Asked for when the keyboard first comes to such a button."""
+    window's buttons have. Asked for when the keyboard first comes to such a button. A ``swatch`` is filled with any colour
+    the user likes: it has the edge of the buttons beside it, and always a shadow of the other pole that carries it."""
+    if kind == "swatch":
+        edge, shade = focus_edge(colors, native, "button", False)
+        pole = 0 if _is_light_ink(edge) else 255
+        return edge, shade if shade.a else Rgba(pole, pole, pole)
     ink, stacks = FOCUS_GROUNDS[kind, chosen]
     fills = [(_surface(native, colors, stack, desktop), TITLEBAR_STROKE_FLOOR) for stack in stacks for desktop in (0, 255)]
     edge, clear = colors["control.mode.checked_border"], Rgba(0, 0, 0, 0)
