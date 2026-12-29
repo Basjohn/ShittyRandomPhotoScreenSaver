@@ -55,14 +55,14 @@ lead clears dead code out of that player's way (14b). Accepted reactivity stays 
 ## 1. Order of work (strict)
 
 **Where it stands.** 5.2.1 is public since 24 Dec, Concrete Rain included. **5.2.2 is built and waits for the operator
-to publish it** (29 Dec). A second build the same day, on the operator's word, adds what is captured on a sound device
-of another rate brought to 48 kHz, and Transitions on the common controls. Proven for it: 66 stored stretches of eight
-modes the same to the bit, 105 test files near what changed. Not tried: a real device that does not run at 48 kHz, the
-installers, sound, a real lock, the Linux packages, and Settings opened and closed over the running saver on Display 1
-(`visualizer_live_check.py --settings-session`). **The next product build after it, and every trial of a built product,
-waits for the stable point** (operator, 28 Dec: a version in which hardly anything but the player and QoL still moves,
-so that a build is not expected to break [the rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)).
-Until then the app is tried from source.
+to publish it** (29 Dec). On `main` since, in no build: what is captured on a sound device of another rate is brought to
+48 kHz (66 stored stretches of eight modes the same to the bit), and Transitions on the common controls. **No product
+build until the operator orders it** ("No full build yet", 29 Dec). Not tried: a real device that does not run at 48
+kHz, the installers, sound, a real lock, the Linux packages, and Settings opened and closed over the running saver on
+Display 1 (`visualizer_live_check.py --settings-session`). **The next product build after it, and every trial of a built
+product, waits for the stable point** (operator, 28 Dec: a version in which hardly anything but the player and QoL still
+moves, so that a build is not expected to break [the
+rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Until then the app is tried from source.
 
 **The way there** (the lead's order, 28 Dec; the boxes below say what each is):
 1. What is built lands: Settings' pages and material, the limiter, the Visualizer's full display, the cut of the tests.
@@ -163,6 +163,14 @@ The steps keep their numbers, because other pages name them.
 - [~] **14: appearance.** [Material density and borders](Docs/Tasks/Materials.md), then [what is left of materials, M4
   and the Theme Studio](Docs/Tasks/Appearance.md): the last proof across themes, and the roles nothing draws, for the
   format's next version.
+  - [ ] **Settings' Smoked and Frosted have no material that answers to their name: the lead failed at it** (operator,
+        29 Dec: "Complete failure"). Asked for: buttons and boxes in which Glass, Acrylic, Frosted, Mica and Smoked can
+        be told apart, thematic, in the flat raised style. Glass and Mica were liked. Smoked and Frosted took five
+        rounds of guesses, and none was good: pale milk and white wisps, soft drifts ("a lump of light"), etched ferns
+        and waves, then Glass made darker and Mica made larger ("you just copied the others I sighted for inspiration").
+        Frosted is again as it was, Smoked the plain dark pane; neither is what was asked for. Not taken up again unless
+        the operator asks; then it begins with what smoke and frost look like, not with another variant. Pictures and
+        notes: `.artifacts/evidence/settings/20261229_materials/AUDIT.md`.
 - [ ] **12: new mode.** [What is left of Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md). Melt Pool is deferred.
 - [~] **14b: the audit of the code before the player** (operator, 23 Dec). Read and largely built: the [Python
   side](Docs/Audits/Code_Audit_Python_2026-12-24.md), the [drawing
