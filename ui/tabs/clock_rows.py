@@ -38,7 +38,7 @@ def add_zone_row(page: "SpecPage", rows: QVBoxLayout, control: "Kept") -> "Field
 def add_face_tick(_page: "SpecPage", rows: QVBoxLayout, control: "Choice") -> "Field":
     from ui.tabs.spec_page import Field
 
-    tick = QCheckBox("Use Analogue Clock")
+    tick = QCheckBox(control.label)
     tick.setProperty("circleIndicator", True)
     tick.setToolTip(control.tooltip)
     rows.addWidget(tick)
