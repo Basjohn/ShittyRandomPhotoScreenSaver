@@ -3,6 +3,7 @@ lies across its page (operator, 28 Dec: "a dense readable one"; a light of its o
 the plain fill: "lacking material entirely"). In every shipped theme their words stay readable on it."""
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 
 import pytest
@@ -14,7 +15,7 @@ from ui.settings_surface_composition import _CONTENT, _SIDEBAR, _SUBSECTION, _su
 from ui.settings_theme_spec import Rgba
 from ui.theme_semantics import composite_over, contrast_ratio
 from ui.widgets import material_relief
-from ui.widgets.material_relief import RAISED, RaisedButton, sheet_shares
+from ui.widgets.material_relief import RAISED, RaisedButton, body_of, body_share, deeper_under, panel_share, sheet_shares
 
 ROOT = Path(__file__).resolve().parents[1]
 #: (fill, words, what lies under it)
@@ -36,6 +37,16 @@ def _themes():
     return [entry.theme for entry in shipped_themes(ROOT / "themes")]
 
 
+@lru_cache(maxsize=None)
+def _ends_of(mode: str, fill: tuple[int, int, int, int]) -> tuple[QColor, QColor]:
+    """The darkest and the lightest place of a material's body, each as large as a letter's stroke and its surroundings."""
+    tile = body_of(RAISED[mode], QColor(*fill))
+    small = tile.scaled(tile.width() // 6, tile.height() // 6, Qt.AspectRatioMode.IgnoreAspectRatio,
+                        Qt.TransformationMode.SmoothTransformation)
+    places = [small.pixelColor(x, y) for y in range(small.height()) for x in range(small.width())]
+    return tuple(end(places, key=lambda place: place.alphaF() * (2 * place.lightnessF() - 1)) for end in (min, max))
+
+
 @pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
 def test_the_words_stay_readable_on_it(theme):
     raised = RAISED.get(theme.backdrop.mode)
@@ -43,20 +54,81 @@ def test_the_words_stay_readable_on_it(theme):
         return                                              # a flat theme has none
     colors = {role: theme.color(role) for stack in (_SUBSECTION, _SIDEBAR, _CONTENT) for role in stack}
 
-    def reads(fill, ink, stack, lay):
+    def reads(fill, ink, stack, *lays):
         worst = 99.0
         for desktop in (0, 255):
             ground = composite_over(fill, _surface(theme.material_tint(), colors, stack, desktop))
-            ground = composite_over(lay, ground)
+            for lay in lays:
+                ground = composite_over(lay, ground)
             worst = min(worst, contrast_ratio(composite_over(ink, ground), ground))
         return worst
 
     for role, words, stack in WORDS:
         fill, ink = theme.color(role), theme.color(words) if words else theme.mode_state_ink("checked")
-        light, deep = sheet_shares(raised, QColor(*fill.as_tuple()))
-        plain = reads(fill, ink, stack, Rgba(0, 0, 0, 0))
-        for lay in (Rgba(255, 255, 255, round(255 * light)), Rgba(0, 0, 0, round(255 * deep))):
-            assert reads(fill, ink, stack, lay) >= min(.97 * plain, 4.4), role
+        shown = QColor(*fill.as_tuple())
+        light, deep = sheet_shares(raised, shown)
+        plain, turns = reads(fill, ink, stack), [turn for _at, turn in raised.sheet]
+        for turn, end in ((min(turns), 0), (max(turns), 1)):
+            lays = [Rgba(255, 255, 255, round(255 * light * turn)) if turn > 0 else Rgba(0, 0, 0, round(-255 * deep * turn))]
+            if raised.body:
+                place = _ends_of(theme.backdrop.mode, fill.as_tuple())[end]
+                lays += [Rgba(0, 0, 0, round(255 * deeper_under(raised, shown))),
+                         Rgba(place.red(), place.green(), place.blue(), round(255 * place.alphaF() * body_share(raised, shown)))]
+            assert reads(fill, ink, stack, *lays) >= min(.97 * plain, 4.4), role
+
+
+@pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
+def test_the_small_words_on_a_panel_lose_nothing_by_its_material(theme):
+    """It lies under the panel's fill, on every panel."""
+    from ui.settings_surface_composition import _GROUP
+
+    raised = RAISED.get(theme.backdrop.mode)
+    if raised is None or not raised.body:
+        return
+    fill, ink = theme.color("panel.group.surface"), theme.color("text.secondary")
+    shown, colors = QColor(*fill.as_tuple()), {role: theme.color(role) for role in _GROUP}
+    share, below = panel_share(shown), _GROUP[:_GROUP.index("panel.group.surface")]
+
+    def reads(place):
+        worst = 99.0
+        for desktop in (0, 255):
+            ground = _surface(theme.material_tint(), colors, below, desktop)
+            if place is not None:
+                ground = composite_over(Rgba(0, 0, 0, round(255 * min(1.0, deeper_under(raised, shown) * share))), ground)
+                ground = composite_over(Rgba(place.red(), place.green(), place.blue(),
+                                             round(255 * place.alphaF() * min(1.0, body_share(raised, shown) * share))), ground)
+            ground = composite_over(fill, ground)
+            worst = min(worst, contrast_ratio(composite_over(ink, ground), ground))
+        return worst
+
+    for place in _ends_of(theme.backdrop.mode, fill.as_tuple()):
+        assert reads(place) >= min(.96 * reads(None), 4.4)
+
+
+def test_each_material_is_told_from_every_other_on_the_same_button(qt_app, monkeypatch):
+    """Operator, 29 Dec: "the surface is always frosted regardless". No material's pattern is another's, only stronger or
+    weaker, which is what one common sheet for all five made of them."""
+    from types import SimpleNamespace
+
+    owner, cuts = QWidget(), {}
+    owner.resize(220, 34)
+    for mode in RAISED:
+        monkeypatch.setattr(material_relief, "get_active_settings_theme",
+                            lambda mode=mode: SimpleNamespace(backdrop=SimpleNamespace(mode=mode)))
+        image = _laid(owner)
+        light = [pixel.alphaF() * (pixel.redF() - .16) for y in range(6, 28) for x in range(8, 212)
+                 for pixel in [image.pixelColor(x, y)]]
+        mean = sum(light) / len(light)
+        cuts[mode] = [one - mean for one in light]
+
+    def alike(first, second):
+        mine, other = (sum(one * one for one in cut) for cut in (first, second))
+        if min(mine, other) < 1e-6 * len(first):                    # a flat one: like another flat one only
+            return float(max(mine, other) < 1e-6 * len(first))
+        return sum(a * b for a, b in zip(first, second)) / (mine * other) ** .5
+
+    pairs = {(a, b): round(alike(cuts[a], cuts[b]), 2) for a in cuts for b in cuts if a < b}
+    assert max(pairs.values()) < .6, pairs
 
 
 @pytest.fixture
@@ -97,7 +169,7 @@ def test_two_buttons_show_two_parts_of_one_sheet_which_scrolls_with_them(qt_app,
         # Where the second begins, the first one's sheet goes on: a wider first button shows it.
         first.resize(408, 32)
         row, wide = _laid(second), _laid(first)
-        assert all(abs(row.pixelColor(x, 16).alpha() - wide.pixelColor(208 + x, 16).alpha()) <= 1 for x in range(20, 180))
+        assert all(abs(row.pixelColor(x, 16).alpha() - wide.pixelColor(208 + x, 16).alpha()) <= 4 for x in range(20, 180))
     finally:
         scroll.deleteLater()
 

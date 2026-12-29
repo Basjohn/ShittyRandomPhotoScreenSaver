@@ -364,7 +364,7 @@ def test_what_a_panel_says_of_itself_counts_before_its_name(qt_app, in_theme, cl
     panel.deleteLater()
 
 
-def test_a_covering_panel_wears_its_material_and_no_other_does(qt_app, in_theme, clear):
+def test_a_covering_panel_wears_light_and_shade_and_every_other_only_what_lies_in_its_material(qt_app, in_theme, clear):
     from ui.widgets.material_relief import lay_panel_relief
 
     def panel(desktop):
@@ -384,10 +384,13 @@ def test_a_covering_panel_wears_its_material_and_no_other_does(qt_app, in_theme,
         bright, dark = panel(QColor(255, 255, 255)), panel(QColor(0, 0, 0))
         # Under the fill: shade over a bright desktop, light over a dark one, so that no word loses by it.
         assert bright.pixelColor(260, 170).lightness() < 245 and dark.pixelColor(20, 20).lightness() > 10
-    solid = next(theme for theme in _themes() if not _covers(theme))
-    in_theme(solid)
-    white = panel(QColor(255, 255, 255))
-    assert all(white.pixelColor(x, y) == QColor(255, 255, 255) for x in range(0, 300, 7) for y in range(0, 200, 7))
+    solid = {theme.backdrop.mode: theme for theme in _themes() if not _covers(theme)}
+    assert {"off", "mica", "smoked", "frosted"} <= set(solid)
+    for mode, theme in solid.items():
+        in_theme(theme)
+        grey = panel(QColor(128, 128, 128))
+        plain = all(grey.pixelColor(x, y) == QColor(128, 128, 128) for x in range(0, 300, 7) for y in range(0, 200, 7))
+        assert plain == (mode not in ("acrylic", "mica")), mode
 
 
 def test_on_a_fill_that_is_there_already_the_material_is_as_faint_as_it_would_show_through(qt_app, in_theme, clear):
