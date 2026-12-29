@@ -10,7 +10,7 @@ from dataclasses import replace
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QObject
-from PySide6.QtWidgets import QApplication, QLabel
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolTip, QWidget
 
 from core.settings.settings_manager import SettingsManager
 from ui import settings_unseen
@@ -42,7 +42,7 @@ def _change_to(ink: Rgba) -> tuple[int, int, int]:
 def dialog(tmp_path):
     QApplication.instance() or QApplication([])
     from ui.settings_dialog import SettingsDialog
-    before = get_active_settings_theme()
+    before, tips = get_active_settings_theme(), QToolTip.font()
     manager = SettingsManager(application="unseen_pages", storage_base_dir=tmp_path)
     manager.set("sources.folders", [str(tmp_path)])
     manager.set("ui.window_motion.fade", False)
@@ -62,6 +62,7 @@ def dialog(tmp_path):
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     assert manager.flush(timeout=5.0)
     set_active_settings_theme(before)
+    QToolTip.setFont(tips)
 
 
 def _title(page) -> QLabel:
@@ -126,3 +127,47 @@ def test_a_dialog_closed_with_pages_still_left_goes_and_a_later_change_is_quiet(
     gc.collect()
     assert gone and page() is None
     _change_to(GREEN)
+
+
+def _light():
+    """Default Dark turned round: dark words on light panels, whose words are bolder and whose fields are wider."""
+    colors = {role: Rgba(20, 25, 30, 255) if role.startswith("text.") else color
+              for role, color in DEFAULT_DARK_SETTINGS_THEME.colors.items()}
+    return replace(DEFAULT_DARK_SETTINGS_THEME, name="Light", colors={**colors, "panel.group.surface": Rgba(240, 245, 250, 255)})
+
+
+@pytest.mark.parametrize("key", ("display", "about"))
+def test_a_page_that_comes_back_is_drawn_as_one_that_was_open_all_the_while(dialog, key):
+    """Shadows, fonts, widths and pictures: whatever a theme gives an open page."""
+    window = dialog[0]
+    index = window._tab_index_for_key(key)
+    window._switch_tab(index)
+    QCoreApplication.processEvents()
+    page = window.content_stack.widget(index)
+    old = page.grab().toImage()
+    window._switch_tab(window._tab_index_for_key("accessibility"))
+    set_active_settings_theme(_light())
+    window._switch_tab(index)
+
+    def fonts():
+        return [widget.font().toString() for widget in page.findChildren(QWidget) if widget.isVisible()]
+    at_once = fonts()                       # a moment later the shadows' watcher would mend them, a frame too late
+
+    def drawn():
+        for _ in range(5):
+            QCoreApplication.processEvents()
+        return page.grab().toImage()
+    back = drawn()
+    assert at_once == fonts()
+    set_active_settings_theme(_light(), force_refresh=True)
+    assert back != old and back == drawn()
+
+
+def test_what_is_born_after_a_change_still_gets_its_shadow(dialog):
+    window = dialog[0]
+    _change_to(RED)
+    window._switch_tab(window._tab_index_for_key("display"))
+    button = QPushButton("New", window.display_tab)
+    button.show()
+    QCoreApplication.processEvents()
+    assert button.property("settingsShadowWatcherInstalled")
