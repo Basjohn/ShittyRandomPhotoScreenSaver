@@ -18,6 +18,7 @@ Architecture](../Architecture/Settings_Theme_Architecture.md).
   - [1.7 Material density (separate reversible slice)](#17-material-density-separate-reversible-slice)
   - [1.7b Material-aware widget border (near-term, independent material slice; 10
     Nov)](#17b-material-aware-widget-border-near-term-independent-material-slice-10-nov)
+  - [1.7c The Studio window's material on a real desktop](#17c-the-studio-windows-material-on-a-real-desktop)
 
 ## 1A. Fullscreen, Rotate, material and corner items (1.0 to 1.9)
 
@@ -72,3 +73,9 @@ Architecture](../Architecture/Settings_Theme_Architecture.md).
 - [ ] **The framed and expanded Visualizer frame** draws its border through the border-only pass (built). Left, its
   measurement on Vulkan: 4K/90 Hz cost and 1-2 px strokes; no shader instantiated for Normal, zero width or a missing
   backdrop; if unacceptable, optimise or defer only this path.
+
+### 1.7c The Studio window's material on a real desktop
+
+- [ ] One smoke of the real Studio window with Default Dark, Acrylic and Glass: its composition is not covered by the
+      physical validation of the Settings window ([Settings Theme
+      Architecture](../Architecture/Settings_Theme_Architecture.md#native-transition-ownership)).
