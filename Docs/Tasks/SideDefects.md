@@ -127,6 +127,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Start, transitions and shaders
 
+- [ ] **An odd stored value can still stop the Transitions page for Particle, Blinds and Burn.** Their ticks, lists and
+      colours are read by hand (`_hydrate_particle_page`, `_hydrate_blinds_page`, `_hydrate_burn_page` in
+      `ui/tabs/transitions_tab.py`), where the pages on the common controls take the default instead. Read in the code
+      on 29 Dec, not met in a profile. Cure: those rows onto `core/settings/controls.py`'s kinds, as the others. Owner:
+      the next change of the Transitions page.
 - [~] **The start's own transition holds one long frame where the Visualizer joins: 48 ms since 27 Dec, 65 to 78 in the
   same hour without the last step, 185 to 198 at first** (a 4 s start with Extruded Bubble, so that the join falls
   inside it). The interface's thread held it: at its first draw the Visualizer imported its modules, read its shader
