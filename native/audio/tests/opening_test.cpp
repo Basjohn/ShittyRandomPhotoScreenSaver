@@ -39,11 +39,13 @@ TEST(opening_a_song_reads_nothing_of_its_cover)
         std::vector<std::string> notes { "TITLE=x", "REPLAYGAIN_TRACK_GAIN=-3 dB", "COMMENT=" + std::string(20000, 'x') };
         const Played plain = played(kind.make(sound, {}), kind.name), told = played(kind.make(sound, notes), kind.name + " with notes");
         checkBytes(told.sound, plain.sound, 1, "with and without notes");
+        const Played longer = played(kind.make(sound, { "COMMENT=" + std::string(900000, 'x') }), kind.name + " with a long note");
         if (kind.name == "Opus" || kind.name == "Vorbis")
             continue; // Ogg has its notes and its cover in a packet that is read whole
+        CHECK(longer.opened <= plain.opened + 5 * 32768); // looks at what stands beside it
         notes.push_back(kCover + ("=" + std::string(900000, 'y')));
         const Played shown = played(kind.make(sound, notes), kind.name + " with a cover");
         checkBytes(shown.sound, plain.sound, 1, "with and without a cover");
-        CHECK(shown.opened <= told.opened + 5 * 32768); // looks at what stands beside it
+        CHECK(shown.opened <= told.opened + 5 * 32768);
     }
 }

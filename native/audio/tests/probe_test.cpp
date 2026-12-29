@@ -190,6 +190,9 @@ TEST(what_a_tag_says_several_times_stays_apart_and_its_numbers_become_words)
     CHECK_SAME(shown(say.genres), "[Rock][Mine][Disco]");
     CHECK(say.track == 7 && say.tracks == -1 && say.disc == 2 && say.discs == -1 && say.year == 1999);
     CHECK_SAME(say.date, "1999-03");
+    // Under two names a tag may say the same twice: the better one counts, wherever it stands.
+    CHECK_SAME(shown(texts(4, { text("TPE1", "One"), textFrame("ARTIST=Three") }).artists), "[One]");
+    CHECK_SAME(shown(texts(4, { textFrame("ARTIST=Three"), text("TPE1", "One") }).artists), "[One]");
     say = texts(3, { text("TCON", "(17)(4)Eurodisco"), text("TYER", "2003"), text("TDAT", "2508"), text("TRCK", "A1") });
     CHECK_SAME(shown(say.genres), "[Rock][Disco][Eurodisco]");
     CHECK_SAME(say.date, "2003-08-25");
