@@ -15,7 +15,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractButton, QApplication, QBoxLayout, QGridLayout, QLayout, QScrollArea, QSizePolicy, QStyle, QStyledItemDelegate,
+    QAbstractButton, QApplication, QBoxLayout, QCheckBox, QGridLayout, QLayout, QScrollArea, QSizePolicy, QStyle, QStyledItemDelegate,
     QStyleOptionViewItem, QWidget,
 )
 from shiboken6 import isValid
@@ -192,10 +192,10 @@ def _widgets_in(member: Member | None, page: LayoutReading) -> Iterator[QWidget]
 
 def row_rect(control: QWidget, page: QWidget) -> QRect:
     """What stands on one line with ``control``, its label included, as it lies on ``page``. A button says itself what it is
-    for, and is no wider than its words."""
+    for; a tick is no wider than its words."""
     if isinstance(control, QAbstractButton) and control.text():
-        size = QSize(min(control.width(), control.sizeHint().width()), control.height())
-        return QRect(control.mapTo(page, QPoint(0, 0)), size)
+        wide = min(control.width(), control.sizeHint().width()) if isinstance(control, QCheckBox) else control.width()
+        return QRect(control.mapTo(page, QPoint(0, 0)), QSize(wide, control.height()))
     reading, held, row = LayoutReading(), control, [control]
     while (parent := held.parentWidget()) is not None and parent is not page.parentWidget():
         top = parent.layout()
