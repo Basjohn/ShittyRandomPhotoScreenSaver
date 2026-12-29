@@ -25,7 +25,9 @@ rung must hold, the deferred player's among them, and the acceptance gates.
 over the live, paused displays; edits of retained appearance apply live; every kept exit is the gentle partial rebuild
 (operator, 6 December) and only the displays shown, an unnamed key or a failed renewal take the full rebuild. The full
 behaviour is in Contracts. Stopped and restarted instead: a display not yet initialized; CONFIG, which has no display
-generation. The player, audio-source and library work is deferred and not admitted by any of this.
+generation. The player, audio-source and library work is not admitted by any of this. Where the player differs from
+this page, the later design holds: its own settings are [a store of their own in the music's
+process](ShittyMusicPlayer/Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026).
 
 **Open acceptance:** `Docs/Tasks/Validation.md` (live Settings natively) and `Docs/Tasks/Watchlist.md` (L5-j, the
 GitHub-built frozen build). The history of the stages is in
@@ -179,6 +181,8 @@ No Qt Quick Settings rewrite, no player library, no change to theme scope or ski
 now-playing interruption, no synthetic GPU test claimed as Winlogon proof. No relaxing of full-stop destruction or
 device-loss guards where local retirement is unproven, no suppressed errors or zombie objects. **Running, parked and
 retired** are always explicit and never conflated (R-49). The player's own live-setting classes (playback, output
-device, library, SMTC) are its M8 work on the same controller, not a second one. Where an owner cannot update safely,
+device, library, SMTC) come with its own steps ([plan
+02](ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)) on the
+same controller, not a second one. Where an owner cannot update safely,
 classify it and use defer, restart or destruction with a logged reason: a temporary limitation beats a leaked or
 poisoned runtime. Windows-only desktop features stay explicitly inert on Linux; no environment-variable configuration.

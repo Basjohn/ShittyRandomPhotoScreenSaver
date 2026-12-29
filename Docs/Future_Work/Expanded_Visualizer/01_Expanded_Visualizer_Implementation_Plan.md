@@ -242,7 +242,7 @@ absolutely needed. They are a last resort"). It binds the glyphs, Edit's display
 - A drag across the seam retargets at full opacity with the working card following; the drift history restarts there,
   by decision (operator, 7 Dec: capture only if cheap and without risk).
 - A display added, removed or rearranged, or the owning display lost, rebuilds: the owner is generation-owned behind the
-  retirement barrier (guardrail §14B, §15).
+  destruction barrier ([Contracts](../../Contracts.md#physical-presentation)).
 - Refused under Edit and for an incapable mode. Evidence: `tests/test_visualizer_display_move_retarget.py`,
   `tests/test_display_neighbours.py`; R-194.
 
