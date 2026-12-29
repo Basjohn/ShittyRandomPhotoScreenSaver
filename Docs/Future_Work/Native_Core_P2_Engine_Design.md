@@ -91,8 +91,8 @@ once with actual/capacity bytes, with no worker recovery, in-process retry or re
   next slot until the reader acknowledges a sequence through a small reader-owned field (`u64 consumed_sequence`).
 - **Per-mode payload codecs** live next to each canonical mode frame in `render_state.py`: `encode(frame) -> bytes`
   and `decode(bytes) -> frame`, with `decode(encode(f)) == f` exactly (floats stored at the width the frame holds;
-  Waveform's `RibbonPacket` is already bytes). The main process decodes back to today's dataclasses, so presentation
-  and drawing do not change in P2; P3's native core reads the same bytes without Python.
+  Waveform's `RibbonPacket` is already bytes). The main process decodes back to the frame dataclasses, so presentation
+  and drawing are the same on both paths; the native core reads the same bytes without Python.
 - `abi_version` bumps on any layout change; reader and writer refuse a mismatch (fail closed, logged once).
 
 ### Extruded Bubble's drift descriptor boundary
