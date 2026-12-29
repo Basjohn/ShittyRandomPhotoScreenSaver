@@ -10,8 +10,8 @@ not values: nothing here counts keys or reads a value.
   its canonical default's type.
 - A Custom row (a record the Studio edits as one) names keys its mode's model declares as own rules: the row is UI
   membership and never declares a key itself.
-- ``widgets.<widget>`` of a widget with a spec: each key is one control of the spec, or its place. The widgets without
-  one are named here, and no new one joins them.
+- ``widgets.<widget>`` of a widget with a spec: each key is one control of the spec, or its place. No widget is
+  without one (Docs/Guides/10_WIDGET_GUIDELINES.md, "Its settings").
 - ``scene3d``: each key is one tier key (General, a family, a mode's own entry) or one admitted quality feature's
   ``<mode>_<feature>``, never both.
 
@@ -103,10 +103,6 @@ def test_every_key_of_a_widget_with_a_spec_is_declared_once_by_it():
         assert set(spec.sizes) <= {control.key for control in spec.page_controls}, widget_id
 
 
-#: The widgets whose settings are still written by hand in five places. The list only gets shorter: whoever gives one its
-#: spec takes it out, and a new widget begins with a spec (Docs/Guides/10_WIDGET_GUIDELINES.md, "Its settings").
-BY_HAND = {"abandonment_issues", "achievement_pulse", "friend_pulse", "steam",
-           "steam_progress"}
 #: What all widgets share, and the Visualizer, whose modes have their own specs.
 NO_WIDGET = {"custom_layout", "custom_layout_restore", "family_activation", "global", "layout_slots", "monitor_bindings",
              "shadows", "spotify_visualizer"}
@@ -116,4 +112,4 @@ def test_a_new_widget_declares_its_settings_once():
     """Asked of the names of the sections alone: ``clock2`` is one of the clocks, ``feeds_news_world`` one of the feeds."""
     sections = {name for name, value in require_canonical_default("widgets").items() if isinstance(value, Mapping)}
     families = {"feeds" if name.startswith("feeds_") else name.rstrip("0123456789") for name in sections}
-    assert families - NO_WIDGET - set(WIDGET_SETTINGS) == BY_HAND
+    assert not families - NO_WIDGET - set(WIDGET_SETTINGS)

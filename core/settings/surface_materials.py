@@ -36,5 +36,10 @@ def card_surface_material(value: object) -> str:
     return normalize_surface_material(value, allow_inherit=True) or INHERIT
 
 
+def child_surface_material(value: object) -> str:
+    """The same of a part that has a surface of its own; Normal was called flat there once."""
+    return NORMAL if str(value).strip().lower() == "flat" else card_surface_material(value)
+
+
 __all__ = ["INHERIT", "NORMAL", "SURFACE_MATERIALS", "SURFACE_MATERIAL_LABELS", "THEME", "card_surface_material",
-           "normalize_surface_material"]
+           "child_surface_material", "normalize_surface_material"]

@@ -59,6 +59,11 @@ class SectionPills:
         if reset_scroll and self._section_scroll is not None:
             self._section_scroll.verticalScrollBar().setValue(0)
 
+    def settings_pages(self) -> dict[QWidget, tuple[str, dict[str, str]]]:
+        """Its pages: each one's name and view state (``ui/settings_search_index.py``)."""
+        return {page: (button.text(), {"section": key}) for page, button, key in
+                zip(self._section_pages, self._section_buttons, self._section_keys)}
+
     def get_view_state(self) -> dict[str, str]:
         """The selected section, for the dialog's remembered view."""
         return {"section": self._section_keys[self._active_section_index]}

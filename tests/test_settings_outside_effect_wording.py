@@ -6,7 +6,7 @@ authored value is pinned. No promise of rollback and no restart wording is allow
 """
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton
 
 from core.settings.capability_activation import set_widget_family_activated
 from core.settings.settings_manager import SettingsManager
@@ -21,15 +21,12 @@ pytestmark = pytest.mark.qt
 _BUTTONS = (
     "clear_rss_cache_btn",
     "clear_selected_caches_btn",
-    "steam_connect_id_btn",
-    "steam_connect_api_key_btn",
-    "steam_disconnect_btn",
     "export_visualizers_btn",
     "import_visualizers_btn",
     "export_settings_btn",
 )
-# A read-only action is not an outside effect and must not claim one.
-_READ_ONLY = ("steam_check_connection_btn",)
+#: On Steam's page, by their words; the last one only reads, which is no outside effect and must not claim one.
+_STEAM = ("Connect ID", "Connect API KEY", "Disconnect", "Check Saved Connection")
 
 
 @pytest.fixture
@@ -78,17 +75,16 @@ def test_the_shared_sentence_is_one_plain_sentence_with_no_rollback_or_restart_p
 
 
 def test_each_outside_effect_control_says_so_at_the_control(dialog):
-    found = _find_everywhere(dialog, _BUTTONS + _READ_ONLY)
+    found = _find_everywhere(dialog, _BUTTONS)
     missing = [name for name in _BUTTONS if name not in found]
     assert not missing, f"controls not found on any Settings page: {missing}"
     from ui.tabs.gmail_account import GmailAccount
     account = dialog.widgets_tab.findChild(GmailAccount)
     found |= {f"gmail {name}": getattr(account, name) for name in ("save", "authorize", "sign_out")}
-    lacking = [name for name in found if name not in _READ_ONLY and OUTSIDE_EFFECT_NOTE not in found[name].toolTip()]
-    assert not lacking, f"tooltips without the shared sentence: {lacking}"
-    for name in _READ_ONLY:
-        if name in found:
-            assert OUTSIDE_EFFECT_NOTE not in found[name].toolTip()
+    steam = {button.text(): button for button in dialog.widgets_tab._steam_container.findChildren(QPushButton)}
+    found |= {name: steam[name] for name in _STEAM}
+    lacking = [name for name in found if OUTSIDE_EFFECT_NOTE not in found[name].toolTip()]
+    assert lacking == [_STEAM[-1]], f"tooltips without the shared sentence: {lacking}"
 
 
 def test_each_outside_effect_confirmation_carries_the_sentence():
@@ -97,17 +93,17 @@ def test_each_outside_effect_confirmation_carries_the_sentence():
     from ui.tabs.sources_tab import clear_wallpaper_cache_message
     from ui.tabs.widgets_tab_defaults import clear_selected_caches_message
     from ui.tabs.gmail_account import SIGN_OUT_MESSAGE
-    from ui.tabs.widgets_tab_steam import STEAM_DISCONNECT_MESSAGE, STEAM_SAVE_TEST_TIP
+    from ui.tabs.steam_account import DISCONNECT_MESSAGE, SAVE_TEST_TIP
 
     messages = {
         "Clear Wallpaper Cache": clear_wallpaper_cache_message(3),
         "Clear Selected Caches": clear_selected_caches_message(["First", "Second"]),
         "Sign Out of Gmail": SIGN_OUT_MESSAGE,
-        "Disconnect Steam": STEAM_DISCONNECT_MESSAGE,
+        "Disconnect Steam": DISCONNECT_MESSAGE,
         "Save To Preset": save_to_preset_message(2, "Name", "path"),
     }
     for title, message in messages.items():
         assert OUTSIDE_EFFECT_NOTE in message, title
     # The controls that open no Settings page of their own: the preset row's button and the Steam key dialog.
     assert OUTSIDE_EFFECT_NOTE in SAVE_PRESET_AS_TIP
-    assert OUTSIDE_EFFECT_NOTE in STEAM_SAVE_TEST_TIP
+    assert OUTSIDE_EFFECT_NOTE in SAVE_TEST_TIP

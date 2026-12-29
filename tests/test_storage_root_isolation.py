@@ -63,17 +63,20 @@ def test_isolated_manager_exposes_its_settings_directory_as_storage_root(
 
 
 def test_steam_settings_tab_reads_and_writes_only_the_isolated_root(
-    real_profile, isolated_settings
+    qt_app, real_profile, isolated_settings
 ) -> None:
     from core.steam.credentials import (
         SteamCredentialPayload,
         read_credential_metadata,
         write_credential_metadata,
     )
-    from ui.tabs import widgets_tab_steam
+    from PySide6.QtWidgets import QWidget
+    from ui.tabs.steam_account import account_of
 
-    tab = SimpleNamespace(_settings=isolated_settings)
-    profile = widgets_tab_steam._steam_storage_profile(tab)
+    tab = QWidget()
+    tab._settings = isolated_settings
+    account = account_of(tab)
+    profile = account.profile
     assert profile == isolated_settings.get_storage_root()
 
     credential = SteamCredentialPayload(api_key="k" * 32, profile_identifier="76561197960287930")
@@ -83,21 +86,9 @@ def test_steam_settings_tab_reads_and_writes_only_the_isolated_root(
     # The production resolution sees nothing: the isolated write did not leak.
     assert read_credential_metadata() is None
 
-    controller = widgets_tab_steam._steam_connection_controller(tab)
-    controller.disconnect()
+    account._controller().disconnect()
     assert not meta_path.exists()
     assert _files(real_profile) == []
-
-
-def test_production_settings_keep_canonical_steam_resolution() -> None:
-    from ui.tabs import widgets_tab_steam
-
-    class _ProductionSettings:
-        def get_storage_root(self):
-            return None
-
-    assert widgets_tab_steam._steam_storage_profile(SimpleNamespace(_settings=_ProductionSettings())) is None
-    assert widgets_tab_steam._steam_storage_profile(SimpleNamespace()) is None
 
 
 def test_guided_setup_account_hints_use_the_isolated_root(

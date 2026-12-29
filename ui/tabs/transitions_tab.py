@@ -41,6 +41,7 @@ from rendering.transition_registry import (
     get_transition_setting_names,
 )
 from core.settings.controls import name_of, names_beside
+from ui.settings_reading_order import goes_by
 from ui.tabs import shared_styles
 from ui.tabs.page_frame import build_page_frame, pill_row
 from ui.tabs.shared_styles import (
@@ -103,7 +104,7 @@ _TRANSITION_SETTING_NAMES = get_transition_setting_names()
 
 #: The widest a half of the setup page's list gets: in a very wide window a dot stays near its name.
 _SETUP_BLOCK_MOST = 560
-_SETUP_NAV_KEY = "__setup__"
+SETUP_NAV_KEY = "__setup__"
 def _transition_default(path: str):
     """Return one persisted Transition product default from canonical authority."""
 
@@ -372,7 +373,7 @@ class TransitionsTab(QWidget):
             button.clicked.connect(lambda _checked=False, k=key: self._on_nav_selected(k))
             nav_container.addWidget(button)
 
-        _add_nav_pill(_SETUP_NAV_KEY, "Setup")
+        _add_nav_pill(SETUP_NAV_KEY, "Setup")
         for name in _TRANSITION_SETTING_NAMES:
             _add_nav_pill(name, name)
         layout.addWidget(nav_container)
@@ -435,10 +436,10 @@ class TransitionsTab(QWidget):
         # Enforce GL-only availability on initial build
         self._refresh_hw_dependent_options()
         # Default landing is the SETUP page (E2.3).
-        setup_button = self._nav_buttons.get(_SETUP_NAV_KEY)
+        setup_button = self._nav_buttons.get(SETUP_NAV_KEY)
         if setup_button is not None:
             setup_button.setChecked(True)
-        self._on_nav_selected(_SETUP_NAV_KEY)
+        self._on_nav_selected(SETUP_NAV_KEY)
 
     # ---- E2 capability SETUP subtab ---------------------------------------
 
@@ -525,6 +526,7 @@ class TransitionsTab(QWidget):
                     lambda checked, n=name: self._on_pool_membership_toggled(n, checked)
                 )
                 self._pool_checkboxes[name] = pooled
+                goes_by(pooled, self._activation_checkboxes[name])
                 table.addWidget(pooled, line, 1)
             table.setRowStretch(len(names) + 1, 1)          # the shorter block's names stand beside the other's
             side_by_side.addWidget(half, 1)
@@ -551,6 +553,14 @@ class TransitionsTab(QWidget):
     def _page_group_attr(self, name: str) -> str | None:
         spec = self._page_spec(name)
         return f"{spec.section}_group" if spec is not None else None
+
+    def unbuilt_pages(self) -> list[str]:
+        """The pages the search box still has to have built (``build_page``): those no spec declares in full."""
+        return [spec.name for spec in iter_transition_settings()
+                if spec.custom and self._transition_activated(spec.name) and spec.name not in self._built_transition_pages]
+
+    def build_page(self, name: str) -> None:
+        self._ensure_transition_page(name)
 
     def _ensure_transition_page(self, name: str) -> None:
         """Lazily build one transition's specific settings group + hydrate it."""
@@ -983,6 +993,9 @@ class TransitionsTab(QWidget):
         self._build_control(slats_layout, spec, spec.control("slats"))
         self._build_control(slats_layout, spec, spec.control("gloss"))
         self._build_advanced(slats_layout, spec)
+        goes_by(self.blinds_flat_box, self.blinds_style_combo,
+                *(style for style in spec.control("style").choices if style != "3D Slats"))
+        goes_by(self.blinds_slats_box, self.blinds_style_combo, "3D Slats")
         self._sync_blinds_style()
 
         self._specific_group_host_layout.addWidget(self.blinds_group)
@@ -1095,6 +1108,8 @@ class TransitionsTab(QWidget):
         particle_swirl_order_row.addWidget(self.particle_swirl_order_combo)
         particle_swirl_order_row.addStretch()
 
+        goes_by(self.particle_direction_combo, self.particle_mode_combo, "Directional", "Converge")
+        goes_by((self.particle_swirl_turns_spin, self.particle_swirl_order_combo), self.particle_mode_combo, "Swirl")
         self._specific_group_host_layout.addWidget(self.particle_group)
         self._update_particle_mode_visibility()
 
@@ -1248,10 +1263,10 @@ class TransitionsTab(QWidget):
         selection of a deactivated transition never leaves SETUP, mutates
         _current_transition, mirrors the combo, builds a page, or saves.
         """
-        if key == _SETUP_NAV_KEY:
+        if key == SETUP_NAV_KEY:
             return key
         if not self._transition_activated(key):
-            return _SETUP_NAV_KEY
+            return SETUP_NAV_KEY
         return key
 
     def _reset_view_scroll(self) -> None:
@@ -1264,6 +1279,12 @@ class TransitionsTab(QWidget):
         # above the new maximum), so no deferred second reset is needed.
         scroll.verticalScrollBar().setValue(0)
 
+    def settings_pages(self) -> dict[QWidget, tuple[str, dict[str, str]]]:
+        """The pages that are built: each one's name and view state (``ui/settings_search_index.py``)."""
+        built = {getattr(self, self._page_group_attr(name)): (name, {"pill": name}) for name in self._built_transition_pages}
+        return {self._setup_page: (self._nav_buttons[SETUP_NAV_KEY].text(), {"pill": SETUP_NAV_KEY}),
+                self._specific_group_host: ("", {}), **built}
+
     def get_view_state(self) -> dict[str, str]:
         """Persist the selected Transition pill, never a pixel scroll offset."""
 
@@ -1272,7 +1293,7 @@ class TransitionsTab(QWidget):
     def restore_view_state(self, state: dict) -> None:
         """Restore an admitted Transition pill and start it at the section top."""
 
-        requested = _SETUP_NAV_KEY
+        requested = SETUP_NAV_KEY
         if isinstance(state, dict):
             value = state.get("pill")
             if isinstance(value, str) and value in getattr(self, "_nav_buttons", {}):
@@ -1314,7 +1335,7 @@ class TransitionsTab(QWidget):
                 and not getattr(self, "_loading", False)):
             self.retire_bucket_context()
         self._active_bucket_nav_key = key
-        show_setup = key == _SETUP_NAV_KEY
+        show_setup = key == SETUP_NAV_KEY
         self._setup_page.setVisible(show_setup)
         for group in getattr(self, "_transition_setting_groups", []):
             group.setVisible(not show_setup)
@@ -1351,7 +1372,7 @@ class TransitionsTab(QWidget):
         deactivated_current = False
         current = self._current_transition or self.transition_combo.currentText()
         for name, button in self._nav_buttons.items():
-            if name == _SETUP_NAV_KEY:
+            if name == SETUP_NAV_KEY:
                 continue
             available = is_transition_available(name)
             activated = self._transition_activated(name)
@@ -1379,10 +1400,10 @@ class TransitionsTab(QWidget):
             if not activated and name == current:
                 deactivated_current = True
         if not getattr(self, "_loading", False) and deactivated_current:
-            setup_button = self._nav_buttons.get(_SETUP_NAV_KEY)
+            setup_button = self._nav_buttons.get(SETUP_NAV_KEY)
             if setup_button is not None:
                 setup_button.setChecked(True)
-            self._on_nav_selected(_SETUP_NAV_KEY)
+            self._on_nav_selected(SETUP_NAV_KEY)
 
     def _transition_activated(self, name: str) -> bool:
         if not is_transition_available(name):
@@ -1456,7 +1477,7 @@ class TransitionsTab(QWidget):
         for key, button in getattr(self, "_nav_buttons", {}).items():
             if button.isChecked():
                 return key
-        return _SETUP_NAV_KEY
+        return SETUP_NAV_KEY
 
     def _load_settings_impl(self) -> None:
         transitions_config = self._settings.get('transitions') or {}

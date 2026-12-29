@@ -609,7 +609,7 @@ def _has_game_title(row: Mapping[str, Any]) -> bool:
 def _coerce_positive_int(value: object) -> int | None:
     try:
         number = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return number if number > 0 else None
 

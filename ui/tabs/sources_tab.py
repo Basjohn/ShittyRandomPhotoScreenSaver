@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QFileDialog, QCheckBox, QFrame, QSizePolicy,
 )
 from PySide6.QtGui import QColor, QPainter, QPen, QPalette
+from ui.settings_reading_order import goes_by
 from ui.widgets.continuous_border import OutlinedListWidget
 from ui.tabs import shared_styles
 from ui.tabs.page_frame import build_page_frame
@@ -310,6 +311,7 @@ class SourcesTab(QWidget):
         save_dir_row.addWidget(self.rss_save_dir_btn)
 
         # Hide save directory controls initially
+        goes_by((self.rss_save_dir_input, self.rss_save_dir_btn), self.rss_save_to_disk)
         self.rss_save_dir_label.setVisible(False)
         self.rss_save_dir_input.setVisible(False)
         self.rss_save_dir_btn.setVisible(False)

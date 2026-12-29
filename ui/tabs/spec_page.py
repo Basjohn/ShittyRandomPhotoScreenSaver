@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 
 from core.settings.controls import Choice, Colour, FontFamily, Slider, Text, Toggle, control_condition
 from core.settings.widget_settings import (
-    Checks, Control, Explained, Folded, Kept, Line, Margin, Note, Own, Place, Rows, Strength, WhileOff, WidgetSettings,
+    Checks, Control, Explained, Folded, Game, Kept, Line, Margin, Note, Own, Place, Rows, Strength, WhileOff, WidgetSettings,
     words_of,
 )
 from rendering.widget_descriptors import (
@@ -32,6 +32,7 @@ from ui.tabs.shared_styles import (
     BUCKET_HEADER_SPACING, FIELD_SHADOW_ROOM, STATUS_LABEL_STYLE, NoWheelSlider, add_aligned_row, add_check_columns, add_colour_strength_row, add_font_row, add_pair_row, add_row_note, apply_shared_label_style,
     bind_shared_styles, build_bucket_toggle, create_inline_label, end_with_column, finalize_bucket_body, fit_group_layout, fit_nested_rows, mark_label_annotation, style_group_box,
 )
+from ui.settings_reading_order import goes_by
 from ui.styled_popup import ColorSwatchButton
 from ui.tabs.page_frame import page_around
 from ui.widgets import StyledComboBox, StyledFontComboBox
@@ -118,6 +119,12 @@ def _field(control: Control) -> Field:
                 names.addItem(value, value)
             names.setCurrentIndex(names.findData(value))
         field = Field(names, names.currentIndexChanged, show_name, names.currentData)
+    elif isinstance(control, Game) and not control.several:
+        number = QSpinBox()
+        number.setRange(0, 2_147_483_647)
+        number.setSpecialValueText("Not set")
+        field = Field(number, number.valueChanged, lambda game: number.setValue(min(game or 0, number.maximum())),
+                      lambda: number.value() or None)
     elif isinstance(control, FontFamily):
         fonts = StyledFontComboBox()
         field = Field(fonts, fonts.currentFontChanged, lambda name: fonts.setCurrentFont(QFont(name)),
@@ -152,6 +159,7 @@ class _Ruled(NamedTuple):
     when: tuple = ()
     or_when: tuple = ()
     enabled_when: tuple = ()
+    or_enabled_when: tuple = ()
 
 
 class SpecPage:
@@ -177,7 +185,7 @@ class SpecPage:
         else:
             if spec.line is None:
                 among.addWidget(self._add(spec.switch.key, _field(spec.switch)))
-            if _has_headings(spec.rows):
+            if _has_headings(spec.rows) and not all(isinstance(row, Folded) and row.while_on == () for row in spec.rows):
                 self._add_rows(among)
             else:
                 for row in spec.rows:
@@ -213,13 +221,22 @@ class SpecPage:
         for row in self.spec.rows:
             self._add_row(rows, row)
         around.addWidget(self._rows)
+        self._go_by_switch(self._rows)
+
+    def _go_by_switch(self, *widgets: QWidget) -> None:
+        if self.spec.switch:
+            goes_by(widgets, self._fields[self.spec.switch.key].widget)
 
     def make(self, control: Control) -> Field:
         """The control's widget, greyed as its spec says."""
         field = _field(control)
-        if terms := control_condition(control, "enabled_when"):
-            self._ruled.append(_Ruled(field.widget, enabled_when=terms))
+        self.grey(field.widget, control)
         return field
+
+    def grey(self, widget: QWidget, control: Control) -> None:
+        """Grey ``widget`` as the control's spec says; for the widget's own code, whose box is not this page's making."""
+        if terms := control_condition(control, "enabled_when"):
+            self._ruled.append(_Ruled(widget, enabled_when=terms, or_enabled_when=control_condition(control, "or_enabled_when")))
 
     def field(self, key: str) -> Field:
         """The control of ``key``, for the widget's own code."""
@@ -231,11 +248,12 @@ class SpecPage:
             return all(any(self._fields[one].said() in accepted for one in ((key,) if isinstance(key, str) else key))
                        for key, accepted in terms)
 
-        for widget, when, or_when, enabled_when in self._ruled:
+        for widget, when, or_when, enabled_when, or_enabled_when in self._ruled:
             if when:
                 widget.setVisible(holds(when) or bool(or_when) and holds(or_when))
             if enabled_when:                                    # Edit greys a size too, and neither undoes the other
-                self._tab._set_custom_lock_aware_enabled(widget, holds(enabled_when))
+                self._tab._set_custom_lock_aware_enabled(
+                    widget, holds(enabled_when) or bool(or_enabled_when) and holds(or_enabled_when))
         for section in self._sections:
             if get_widget_runtime_descriptor(section.spec.widget_id).position_settings_key == self.spec.widget_id:
                 section._placed_by_edit(self._fields["position"].said() == CUSTOM_POSITION_OPTION_LABEL)
@@ -286,6 +304,7 @@ class SpecPage:
         for row in folded.rows:
             self._add_row(inner, row)
         finalize_bucket_body(toggle, body)
+        self._go_by_switch(toggle, body)
         self._kept.append((toggle, body, (self.spec.widget_id,) if folded.while_on is None else folded.while_on))
 
     def _add_half(self, half: QVBoxLayout, control: Control | Margin) -> None:
@@ -353,7 +372,7 @@ class SpecPage:
             display.widget.setToolTip(row.display_tip)
             self.add_labelled(position_half, "Position:", "position", position)
             self.add_labelled(display_half, "Display:", "monitor", display)
-            if row.stacks:
+            if row.stacks is not None:
                 status = QLabel("")
                 status.setStyleSheet(STATUS_LABEL_STYLE)
                 add_row_note(rows, status)
@@ -363,7 +382,7 @@ class SpecPage:
                 says = QLabel(row.says)
                 apply_shared_label_style(says, "INFO_LABEL_STYLE")
                 rows.addWidget(says)
-            columns = add_check_columns(rows)
+            columns = add_check_columns(rows, row.columns)
             for toggle in row.toggles:
                 columns.addWidget(self._add(toggle.key, self.make(toggle)))
         elif not isinstance(row, tuple):

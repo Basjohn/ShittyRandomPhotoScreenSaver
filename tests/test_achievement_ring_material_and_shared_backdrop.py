@@ -23,17 +23,6 @@ def default_widgets() -> dict:
     return ast.literal_eval(default)["widgets"]
 
 
-def test_circle_checkbox_is_a_standard_steam_setting_with_round_trip() -> None:
-    ui = read("ui/tabs/widgets_tab_steam.py")
-    assert 'QCheckBox("Material Progress Circle")' in ui
-    assert 'ring_material.setProperty("circleIndicator", True)' in ui
-    assert 'ring_material.stateChanged.connect(tab._save_settings)' in ui
-    assert 'tab.achievement_pulse_progress_circle_material = ring_material' in ui
-    assert 'ring_material.setEnabled(pulse_enabled)' in ui
-    assert 'config.get("progress_circle_material", tab._default_bool(key, "progress_circle_material"))' in ui
-    assert 'payload["progress_circle_material"] = bool(' in ui
-
-
 def test_material_disc_has_its_own_resolved_accent_role_not_the_faint_flat_capsule() -> None:
     model = read("rendering/quick/widgets/achievement_pulse.py")
     theme = read("ui/widget_visual_roles.py")

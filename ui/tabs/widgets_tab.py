@@ -74,7 +74,6 @@ from core.settings.ui_bucket_state import (
 )
 from ui.tabs.page_values import PageValues
 from ui.tabs.visualizer_settings_context import VisualizerSettingsContextMixin
-from ui.tabs.widget_surface_material_row import drop_surface_material_rows
 
 _WIDGET_MODULE_ROW_MIN_WIDTH = 220
 from ui.styled_popup import StyledPopup
@@ -978,7 +977,6 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             self._subtab_content_built.discard(idx)
             self._subtab_content_building.discard(idx)
         self._hydrated_widget_sections.discard(section_id)
-        drop_surface_material_rows(self, descriptor.persisted_widget_keys)
         # Delete control/guard attributes so the descriptor-driven load/save/
         # build guards (all hasattr-based) see the section as unbuilt again.
         stale_attrs = (
@@ -1104,6 +1102,19 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         elapsed_ms = (time.perf_counter() - start_time) * 1000.0
         logger.info("[PERF][SETTINGS][WidgetsTab] %s in %.1f ms", label, elapsed_ms)
     
+    def unbuilt_pages(self) -> list[int]:
+        """The pages the search box still has to have built (``build_page``), to read what no spec declares."""
+        return [index for index in range(len(self._widget_section_descriptors))
+                if index not in self._subtab_content_built and self._admit_section_index(index) == index]
+
+    def build_page(self, index: int) -> None:
+        self._build_lazy_subtab_content(index)
+
+    def settings_pages(self) -> dict[QWidget, tuple[str, Dict[str, Any]]]:
+        """The pages that are built: each one's name and view state (``ui/settings_search_index.py``)."""
+        return {self._subtab_containers[index]: (section.button_label, {"subtab_id": section.section_id})
+                for index, section in enumerate(self._widget_section_descriptors) if index in self._subtab_content_built}
+
     def get_view_state(self) -> Dict[str, Any]:
         current_subtab = int(getattr(self, "_current_subtab", 0))
         state: Dict[str, Any] = {"subtab": current_subtab}
