@@ -180,9 +180,9 @@ The steps keep their numbers, because other pages name them.
   own its steps. Nothing of it is in a Screensaver or Dashboard build until the operator calls it production ready.
   - [~] Sound (steps 2 and 3) and what the Visualizers hear (step 4) are in main, proven in memory and in the first
     shared runs on a real device. Owed: [the other runs on a real
-    device](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#owed-on-a-real-device), the lead's, softly; the
-    speakers, right by measure and heard by nobody; one level of every song for the Visualizers, whatever the ear is
-    given.
+    device](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#owed-on-a-real-device), the lead's, softly and
+    shared; the speakers, right by measure and heard by nobody; one level of every song for the Visualizers, whatever
+    the ear is given.
   - [ ] What is missing of the core, one at a time: [the
     count](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-count) names it (the core was examined part by
     part on 28 Dec, on the operator's word; the readers of the files' formats were run and not read again). A file's
