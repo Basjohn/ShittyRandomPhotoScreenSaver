@@ -170,3 +170,11 @@ def test_the_tab_builds_saves_and_reloads_every_declared_control(qapp, qtbot, tm
         assert shown == pytest.approx(wanted[control.key]), control.key
     if spec.directions is not None:
         assert reloaded.direction_combo.currentText() == wanted["direction"]
+
+
+def test_a_colour_without_an_alpha_of_its_own_keeps_its_ink_when_only_the_fourth_number_is_broken():
+    plain, seen = (Colour("ink", "Ink", "Ink", alpha=alpha) for alpha in (False, True))
+    for broken in (None, "x", float("nan")):
+        assert plain.admit([10, 20, 30, broken], [1, 2, 3, 4]) == [10, 20, 30, 255]
+        assert seen.admit([10, 20, 30, broken], [1, 2, 3, 4]) == [1, 2, 3, 4]
+    assert plain.admit([10, None, 30, 40], [1, 2, 3, 4]) == [1, 2, 3, 4]

@@ -266,6 +266,8 @@ class Colour:
     def admit(self, value: object, default: object) -> list[int]:
         channels = list(value) if isinstance(value, (list, tuple)) else []
         numbers = [finite_number(channel) for channel in channels[:4]]
+        if not self.alpha and None in numbers[3:]:      # nobody sees or draws that one: the colour is the first three
+            del numbers[3:]
         if len(numbers) < 3 or any(number is None for number in numbers):
             numbers = [float(channel) for channel in list(default)[:4]]
         while len(numbers) < 4:

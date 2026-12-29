@@ -181,6 +181,7 @@ def test_no_declared_control_is_missing(dialog):
     from core.settings.visualizer_mode_settings import iter_mode_settings
     index = _index(dialog)
     names = {name for name, _entry in index._declared}
+    assert [name for name, entry in index._declared if not entry.label.strip()] == []
     for section in get_widgets_tab_settings_section_descriptors():
         for spec in section.spec.sections if section.spec is not None else ():
             for control in spec.page_controls:
