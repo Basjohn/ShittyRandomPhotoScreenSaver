@@ -2,7 +2,8 @@
 
 Glass Shatter and Crumble build seeded fracture geometry for every run, and Jigsaw Piece
 Flip its seeded jigsaw layout: tens to hundreds of milliseconds of pure Python. It used to run on the Qt render thread at the
-first transition frame, stalling that display's whole scene. The batch owner
+first transition frame, stalling that display's whole scene. Page Curl's grid has
+no seed: displays of one shape share it. The batch owner
 now prepares it on COMPUTE as soon as the batch transition resolves (image
 processing runs meanwhile), and the renderer uploads the prepared bytes. When
 preparation has not finished, the renderer builds the identical bytes itself:
@@ -307,6 +308,29 @@ def build_jigsaw_geometry(key: tuple) -> JigsawGeometry:
                           layout.cols, layout.rows)
 
 
+# --- Page Curl --------------------------------------------------------------
+
+
+def page_grid_key(parameters: Mapping[str, object], aspect: float, _direction: object = None) -> tuple:
+    # The page's cells are all its grid is made from: displays of one shape share it, and so does every later run.
+    from rendering.gl_programs.scene3d import scene3d_detail, scene3d_grid_size
+
+    return ("page_curl", *scene3d_grid_size(scene3d_detail(parameters["detail"]), float(aspect)))
+
+
+def build_page_grid(key: tuple) -> bytes:
+    """``scene3d_grid_vertices`` packed, to the bit, in under a millisecond. Listed in Python it takes 15, and the GUI
+    thread waits for the interpreter meanwhile, whichever thread lists it."""
+    _name, columns, rows = key
+    u, v = np.arange(columns + 1) / columns, np.arange(rows + 1) / rows
+    corners = np.empty((rows, columns, 6, 2), dtype=np.float32)      # two triangles a cell: 00 01 11, 00 11 10
+    corners[:, :, (0, 1, 3), 0] = u[None, :-1, None]
+    corners[:, :, (2, 4, 5), 0] = u[None, 1:, None]
+    corners[:, :, (0, 3, 5), 1] = v[:-1, None, None]
+    corners[:, :, (1, 2, 4), 1] = v[1:, None, None]
+    return corners.tobytes()
+
+
 # --- Shared prepared-geometry store -----------------------------------------
 
 
@@ -395,6 +419,7 @@ _BUILDERS: dict[str, tuple[Callable[[Mapping[str, object], float, object], tuple
     "crumble": (lambda parameters, aspect, _direction: crumble_geometry_key(parameters, aspect),
                 build_crumble_geometry),
     "jigsaw": (jigsaw_geometry_key, build_jigsaw_geometry),
+    "page_curl": (page_grid_key, build_page_grid),
 }
 
 
@@ -468,6 +493,7 @@ __all__ = [
     "build_crumble_geometry",
     "build_glass_geometry",
     "build_jigsaw_geometry",
+    "build_page_grid",
     "crumble_geometry_key",
     "crumble_parameters",
     "crumble_vertices",
@@ -475,6 +501,7 @@ __all__ = [
     "glass_geometry_key",
     "has_run_geometry",
     "jigsaw_geometry_key",
+    "page_grid_key",
     "prepare_display_run_geometry",
     "prepare_run_geometry",
 ]
