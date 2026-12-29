@@ -29,7 +29,10 @@ def _program(*mode_ids: str) -> tuple[str, list[bytes]]:
     from rendering.native.mode import ModePass, program_json
     from rendering.native.program_values import mode_fragment_pack
 
-    return program_json([ModePass(mode_id, mode_fragment_pack(mode_id)) for mode_id in mode_ids])
+    # Any third shader will do that asks for no texture; the modes have two.
+    void = ROOT / "rendering/quick/qml/shaders/transitions/block_spins_void.frag.qsb"
+    return program_json([ModePass(name, void.read_bytes() if name == "block_spins_void" else mode_fragment_pack(name))
+                         for name in mode_ids])
 
 
 def _counts(core, *programs) -> list[tuple[int, int]]:
@@ -38,16 +41,16 @@ def _counts(core, *programs) -> list[tuple[int, int]]:
 
 def test_a_variant_sent_again_unpacks_nothing_it_already_holds(core):
     # Two variants sharing one pass (as Extruded Bubble's do): B unpacks only its own pass; A again unpacks nothing.
-    a, b = _program("spectrum", "devcurve"), _program("spectrum", "oscilloscope")
+    a, b = _program("spectrum", "devcurve"), _program("spectrum", "block_spins_void")
     assert [unpacked for _held, unpacked in _counts(core, a, b, a, b)] == [2, 3, 3, 3]
 
 
 def test_the_shaders_two_programs_back_are_let_go(core):
-    spectrum, devcurve, oscilloscope = _program("spectrum"), _program("devcurve"), _program("oscilloscope")
-    assert _counts(core, spectrum, devcurve, devcurve, oscilloscope, oscilloscope, oscilloscope) == [
+    spectrum, devcurve, block_spins_void = _program("spectrum"), _program("devcurve"), _program("block_spins_void")
+    assert _counts(core, spectrum, devcurve, devcurve, block_spins_void, block_spins_void, block_spins_void) == [
         (1, 1), (2, 2), (1, 2), (2, 3), (1, 3), (1, 3)]
     # The control: with nothing reused every program unpacks every pack (the counts climb by each pass).
-    assert [unpacked for _held, unpacked in _counts(core, spectrum, devcurve, oscilloscope, spectrum)] == [1, 2, 3, 4]
+    assert [unpacked for _held, unpacked in _counts(core, spectrum, devcurve, block_spins_void, spectrum)] == [1, 2, 3, 4]
 
 
 def _ahead(core, packs) -> tuple[int, int]:
@@ -56,7 +59,7 @@ def _ahead(core, packs) -> tuple[int, int]:
 
 def _no_set_left(core) -> None:
     """Another program's set, taken: whatever a test left asked for is gone."""
-    other = _program("oscilloscope")
+    other = _program("block_spins_void")
     _ahead(core, other[1])
     _counts(core, other)
 
@@ -79,7 +82,7 @@ def test_a_set_asked_for_by_two_displays_waits_for_both(core):
 
 def test_another_programs_set_replaces_it_and_what_is_missing_is_unpacked_by_the_item(core):
     _no_set_left(core)
-    a, b = _program("spectrum", "devcurve"), _program("spectrum", "oscilloscope")
+    a, b = _program("spectrum", "devcurve"), _program("spectrum", "block_spins_void")
     _ahead(core, a[1])
     assert _ahead(core, b[1]) == (2, 2)
     assert _counts(core, a) == [(2, 1)]
@@ -100,7 +103,7 @@ def test_a_program_given_while_its_shaders_are_unpacked_is_whole(core):
     from concurrent.futures import ThreadPoolExecutor
 
     _no_set_left(core)
-    a = _program("spectrum", "devcurve", "oscilloscope")
+    a = _program("spectrum", "devcurve", "block_spins_void")
     with ThreadPoolExecutor(1) as pool:
         for _ in range(60):
             asked = pool.submit(_ahead, core, a[1])
