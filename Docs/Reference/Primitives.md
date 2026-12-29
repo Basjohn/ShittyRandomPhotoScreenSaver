@@ -48,9 +48,9 @@ Rules (owned here; item 8b's standing rules link to them):
    cases. Actual presets are demonstration art with no frozen values, slot numbers or test fixtures.
    This applies equally to brand-new demonstration presets.
 5. **Dormancy at rest**: nothing allocates before a consumer warms it, nothing costs per frame at rest, everything is
-   released with the run or at retirement (`Scene3D_Resources.md`). Diagnostic instrumentation is opt-in (memory: no
-   recurring work at rest).
-6. **The ports are done:** the Python renderers and their OpenGL parity gates are gone; a change is proved as
+   released with the run or at retirement (`Scene3D_Resources.md`). Diagnostic instrumentation is opt-in (no recurring
+   work at rest).
+6. **No port is left to prove and no parity gate:** a change is proved as
    [Visualizer Proofs](../Guides/Visualizer_Proofs.md) says.
 7. **Everything new here is Vulkan only** ([Vulkan first](../Guardrails.md#non-negotiable-boundaries); operator, 17
    Dec). A new feature on an older mode is off on OpenGL, and that mode's original look stays intact there.
@@ -119,8 +119,8 @@ ice.
 10. **Reflections and transparency share the scene's.** Read the frame behind, the probe or the light grid that is
     already there. A second mirrored scene, or another transparent layer, is a run and a resolve more. A bent or
     mirrored
-   view leaves the frame: read the frame's own edge light there (Extruded Bubble's `frame_edge`, a 72 x 22 image made
-   once a frame), never the pixel straight behind, which draws a cut.
+    view leaves the frame: read the frame's own edge light there (Extruded Bubble's `frame_edge`, a 72 x 22 image made
+    once a frame), never the pixel straight behind, which draws a cut.
     Transparency covers the glow behind it too: added alone, its bloom shines through (Extruded Bubble's `_glow_files`).
 11. **Keep the frame record small.** Each field a pass reads is copied into its block every frame. That is cheap (16 us
     for Extruded Bubble's 164) because names are settled when the program is built: never look one up in a frame.
@@ -142,13 +142,12 @@ sheet.
 [deferred](../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026) after the ice; corrections of what stands
 go on. A primitive's capability is brought up in its own native harness before any artistic integration, and no mode is
 its foundation. The native core provides host, composite, targets, mesh and buffer, compute and post stages
-([its services](../../native/core/README.md)); each consumer proves its own parity, lifecycle and measured cost.
+([its services](../../native/core/README.md)); each consumer proves its own picture, lifecycle and measured cost.
 
 ## 3. Existing primitives
 
 The native core draws whatever is built of these; each entry's status says what is not. A module under `rendering/` or
-`core/` holds the shader texts, layouts and values the core's packs are baked from. The classes of the old Python
-drawing stage went on 28 Dec.
+`core/` holds the shader texts, layouts and values the core's packs are baked from.
 
 Every entry: module; what it does; consumers (modes and transitions by display name, never by preset); harness or test;
 native-ladder id and potential class; notes. All are lazy and released with their run or mode. Constructing one costs
@@ -156,19 +155,18 @@ nothing; the first use allocates.
 
 <a id="e1"></a>
 ### E1. Scene frame and item quad
-`rendering/quick/scene3d/frame.py` (pure, no GL). The frame protocol a render node supplies (viewport, logical size,
-Qt's item matrix, unit quad), `item_pixel_rect` and the quarter-turn orientation helpers
-(`orient_visualizer_scene_frame`, `scene_output_frame`). The item-quad vertex stage is
-`rendering/gl_programs/item_quad.py` (`item_quad_vertex_source(block)`, `item_quad_program`; each program declares the
-quad's values in its own pass block). Consumers: nearly every transition and Visualizer scene
+`rendering/quick/scene3d/frame.py` (pure, no GL). The frame protocol (viewport, logical size, Qt's item matrix, unit
+quad), `item_pixel_rect` and the quarter-turn orientation helper (`orient_visualizer_scene_frame`). The item-quad vertex
+stage is `rendering/gl_programs/item_quad.py` (`item_quad_vertex_source(block)`, `item_quad_program`; each program
+declares the quad's values in its own pass block). Consumers: nearly every transition and Visualizer scene
 (`transitions/fullscreen_pass.py`, `visualizer/framed_view.py`, Beam, Blinds, Cube Turn, Disintegrate, Edge Bloom,
 Capillary Bloom, Chromatic Shear, Liquid Lens, Oscilloscope, Neon Lake, Extruded Bubble, Extruded Spectrum, Sphere,
 Waveform Ribbon, Page Curl, Surface Tension, VHS, Volumetric Dissolve and others). Tests:
-`test_scene3d_item_pixel_rect.py`. Native: replaced by D5.2's texture-node
-composite and N3.7's orientation contract (N3.7's box). Notes: the item quad keeps "the bottom-up convention the
-transition fragments were authored in" (`gl_programs/item_quad.py`); the N0.3 rule 2 (core targets top-left, Y down)
-puts one flip at the substrate boundary (Decisions). Native status: built for the composite (D5.2, N2.4); the
-orientation contract N3.7 is open. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e1).
+`test_scene3d_item_pixel_rect.py`. Native: replaced by D5.2's texture-node composite and N3.7's orientation contract
+(N3.7's box). Notes: the item quad keeps "the bottom-up convention the transition fragments were authored in"
+(`gl_programs/item_quad.py`); the N0.3 rule 2 (core targets top-left, Y down) puts one flip at the substrate boundary
+(Decisions). Native status: built for the composite (D5.2, N2.4); the orientation contract N3.7 is open. Port rules and
+proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e1).
 
 <a id="e2"></a>
 ### E2. Program, mesh and image-binding resources
@@ -195,7 +193,7 @@ Waveform Ribbon, Concrete Rain (modes). Tests: `scene_target_check.py`, `post_st
 (D17). Notes: allocation rounds to 64 px; no `glBlitFramebuffer` resolves (about 0.5 ms at 1440p; Lessons); per-sample
 reads (`sampler2DMS`, `gl_SampleID`) are the N1.8 resolve-first set; QRhi's own depth resolve is wrong on both backends,
 so the core's nearest pass reads every sample, and `texelFetch` on a multisampled D32F works on both (D14 point 10); the
-velocity is one RGBA16F attachment (its .xy; two R16F ones cost 0.42 ms a 4K frame at four samples); Waveform's 4
+velocity is one RGBA16F attachment (its .xy; two R16F ones cost 0.42 ms a 4K frame at four samples); Waveform's 2
 samples and the Oscilloscope's 1 are declared fixed requests of `scene3d.scene_samples` (D14 point 7); a 1-sample
 multisampled renderbuffer does not rasterise like a direct draw (Lessons). Native status: targets are built (D14, N3.1);
 OIT, bloom and HDR are built and audited (N3.4, D17). The remaining defocus investigation is non-blocking;
@@ -208,7 +206,8 @@ and its source, sampled linear and clamped (R-224), held by `tests/test_native_p
 emitted light then tent upsamples, about a third of a full-screen pass; only emitted light glows (alpha in a scene with
 bloom, or an overlay's emission image). Consumers: every bloom-enabled consumer in E3. `rendering/quick/scene3d/post.py`
 holds the full-screen vertex stage the passes over a whole target share. Native: N3.4. Notes: photographs write 0
-investigation non-blocking, with consumer-specific proof required. Port rules and proof:
+emitted light, so endpoints stay exact. Native status: built and audited (N3.4, D17); the remaining defocus
+investigation is non-blocking, with consumer-specific proof required. Port rules and proof:
 [playbook](../Guides/Native_Port_Playbook.md#pb-e4).
 
 <a id="e5"></a>
@@ -278,7 +277,7 @@ own `drawIndirect` (Qt 6.12); [what its harness still misses](../Tasks/Design/N4
 the vertex shader" only for a backend without `QRhi::DrawIndirect`; the harness runs at one million sprites (Decisions
 D8 row 7). Notes: measured against per-vertex evaluation, compaction saved 29 to 49 percent GPU at a fixed cost of about
 0.1 ms CPU submit; compact only when the pool is large (`Scene3D_Resources.md`, "Compacted GPU populations"); a
-population's state is one `vec4` . Native status: built (N4.c, ABI 41: indirect draw on QRhi's `drawIndirect`,
+population's state is one `vec4`. Native status: built (N4.c, ABI 41: indirect draw on QRhi's `drawIndirect`,
 `compute_pass_check.py --rounds indirect`). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e11).
 
 <a id="e12"></a>
@@ -403,9 +402,10 @@ renderer, and Extruded Spectrum its own strips of shadow on the floor (`extruded
 built](../Tasks/Design/N4_h_Shadows.md#what-is-built)). The view is `rendering/native/light_fit.py` (`fit_light`,
 `light_block`): laid round what casts, face-on to the light or on the floor it shadows, and held still in whole texels.
 Waveform's key light (Shadow Theatre) uses the light map and Extruded Bubble's Canopy Cut the depth map (22 Dec, both
-candidates). It is not a revival of the rejected Extruded cast shadows, and no mode turns it on without its own review.
-Notes: the E8-era Extruded cast shadow receiver is rejected and stays disabled (R-119 to R-128:
-`Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`; `Scene3D_Resources.md`). Native status: partly
+candidates). It is not a revival of the rejected swept Extruded cast shadows, and no mode turns it on without its own
+review. Notes: the swept screen-space cast-shadow receiver of Extruded Spectrum is rejected and stays so (R-119 to
+R-128: `Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`; `Scene3D_Resources.md`); its floor strips
+share nothing with it. Native status: partly
 built: Exploding Tiles' planar shadows as program data (N5.2e); N4.h's light view and maps (ABI 83), proved in their
 harness and each used by a mode (above); the directional silhouette not built. Port rules and proof:
 [playbook](../Guides/Native_Port_Playbook.md#pb-e21).
@@ -440,7 +440,7 @@ Test: `test_scene3d_heightfield.py`. Native: **N4.e** (the authored heightfield 
 basin; the grid a dynamic surface field shares). No class stated. Notes: no shared simulation, clock or global texture
 cache; the volume is "not a shadow map or a fluid simulation" and may miss thin ridges between taps
 (`Scene3D_Resources.md`); Neon Lake's driver memory at its first draw (about +280 MB committed) is unattributed
-(plan item 8b, P2 remainders, a P2 remainder). Native status: partly built: the R32F/RGBA32F float item
+(plan item 8b, P2 remainders). Native status: partly built: the R32F/RGBA32F float item
 texture (ABI 48, N5.5); vertex-stage sampling and the basin mesh ship with Neon Lake; sharing the grid is N4.e. Port
 rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e24).
 
@@ -501,6 +501,7 @@ more full-screen target included (22 Dec; 4K owed). High potential. Notes: bodie
 pixels read as one, at a distance between them, so a body that must stand clear gets its own field; the field's distance
 is counted from `ref`, set it near the liquid, because half floats round; the body's lean is read seven pixels apart for
 the same reason (one pixel apart it glittered).
+
 <a id="e31"></a>
 ### E31. Dynamic surface field
 `core/surface_field.py` (numbers and CPU reference) with `rendering/gl_programs/surface_field.py` (the compute entries
@@ -547,8 +548,8 @@ one and which proofs a new use owes.
 | **Per-sample reads** (D5.3 row 4) | N1.8; D14 point 10 | **decided 15 Nov** (the lead, after N3.1's build round 2: QRhi's depth resolve gave wrong values on both backends): the scene target's nearest resolve, a QRhi pass reading every sample (`scene_nearest.frag`), built and proved in N3.1's round 3 on both backends (the multisampled D32F sampled directly; an R32F attachment declared "nearest" beside it) | Extruded Bubble's nearest-depth `background()` (N1.8's A/B settled: the nearest depth, as Python) |
 | **Formats service** (D5.3 row 5) | N1.7 widened first | not built, and not needed: the velocity is one RGBA16F attachment | RG16F, RG32F, R11G11B10F without doubling memory |
 | **Async GPU jobs** (D9, row 6) | N3.8 (N3.8's box) | **proved N0.7** (second QRhi on our VkDevice, queue index 1 of family 0; latched publication; in-frame form always exists); built in N3.8; ABI 43 (N5.2g, consumer class a): field recipes as jobs, a core-owned deadline falling back to the in-frame form, and the `on_textures_ready` edge (`field_check.py`) | no late frame at an image change or a transition's preparation while a Visualizer runs (4K edge-field build in frame: 40 late of 1200, as a job: 0 late) |
-| **Vulkan device ownership** (D6) | + | **proved N0.6** (our instance and device host Qt Quick pixel-identical; teardown, resize, second queue) | one device per window; Vulkan by default at NF |
-| **Backdrop pyramid** (D7) | +; N5.7b | built 14 Nov (N5.7b; D7 "as built"; `backdrop_pyramid_check.py`) | materials that follow a transition frame |
+| **Vulkan device ownership** (D6) | Decisions | **proved N0.6** (our instance and device host Qt Quick pixel-identical; teardown, resize, second queue) | one device per window; Vulkan by default at NF |
+| **Backdrop pyramid** (D7) | Decisions; N5.7b | built 14 Nov (N5.7b; D7 "as built"; `backdrop_pyramid_check.py`) | materials that follow a transition frame |
 | **Conventions include** `srpss_conventions.glsl` (N0.3) | `rendering/gl_programs/conventions.py`; Decisions | built; proved on Vulkan, OpenGL, D3D11 and D3D12 | the only place a shader learns a backend convention: `fragPixel/fragTexel/fragUv`, `ndcToUv/uvToNdc`, `viewDepthFromDepthTexture`; `SrpssConventions` block at binding 17, written once per context |
 | **Portable programs / pass blocks** (N1.6) | `rendering/gl_programs/portable.py` | built | loose uniforms become one std140 block at binding 18, samplers get `binding = unit`, varyings get locations; arithmetic untouched (`tools/conventions_identity.py`) |
 | **Shader readiness ratchet** | `tests/test_vulkan_shader_readiness.py`; `qsb` bakes | active; "discovers compute sources and bakes every target" (N1.6's box) | no non-bakeable shader can be added silently |
@@ -591,6 +592,7 @@ Render Method ([guide](../Guides/Upscalers_DLSS_FSR.md)), never per pass.
 
 New modes are built on the native core only: Usu Moonscape and Melt Pool are deferred ([Future
 Work](../../Future_Work.md)). No SMP consumer of a primitive is admitted.
+
 ### Approved demonstrations: admission contract and art direction
 
 Which demonstrations there are, and their state: [ProofPresets](../Tasks/Design/ProofPresets.md); what each must look
@@ -677,7 +679,7 @@ state ([Proofs](../Guides/Visualizer_Proofs.md), 7).
 
 ## 7. Important to note
 
-### Cross-cutting lessons (binding; Lessons section onward)
+### Cross-cutting lessons (binding)
 - **Measure the right thing**: a tool that draws OpenGL from Python and measures turns PyOpenGL's error checking off
   before `OpenGL.GL` is imported (`tools/gl_error_policy.py`); it is 45-60% of the thread's time.
   Its `GL_TIME_ELAPSED` queries must not nest, and it flushes after every frame, or a query counts the GPU waiting on
@@ -698,10 +700,10 @@ state ([Proofs](../Guides/Visualizer_Proofs.md), 7).
   follower (Lessons).
 - **Reality vs lab**: offline speed is not live speed; the logical tick's GIL-held Python stalled the render thread.
   Judge a mode under `tools/visualizer_live_check.py --load game60` (lead only, ten minutes at most, only after the
-  operator's yes). Viz hitches come from single GIL-holding C calls (memory "Viz hitch = GIL-held C calls").
+  operator's yes). Viz hitches come from single GIL-holding C calls.
 - **Directions**: a direction label names where motion starts and the way it travels;
   `test_transition_direction_labels.py` renders every labelled direction (Lessons).
-- **Shadows**: the rejected Extruded cast shadows stay rejected; do not reuse a translated top cap as a cast
+- **Shadows**: the swept Extruded cast shadows stay rejected; do not reuse a translated top cap as a cast
   (`Scene3D_Resources.md`; R-125 to R-128).
 
 ### Portability (what a primitive must satisfy to bake)
@@ -733,8 +735,8 @@ distance, pitch and yaw mapping, admitted eye box, optional floor or ceiling) an
 the orbit, pan and dolly baseline, bounds, flight, reset, and the GLSL projection. Specs live in
 `core/settings/neon_lake_camera.py`, `core/settings/extruded_bubble_camera.py`, `core/waveform_ribbon_scene.py` and
 `core/settings/concrete_rain_camera.py`, registered as `framed_camera` in `core/settings/visualizer_mode_registry.py`.
-Perspective is the only projection (Orthographic removed 5 Nov 2026). The horizontal view is capped at 90 degrees by
+Perspective is the only projection. The horizontal view is capped at 90 degrees by
 reducing the vertical view, never stretching edge content (`framed_camera.py`). No per-mode cameras and no copied
-controllers (memory "Framed camera standard"; `Scene3D_Resources.md`). The native core takes one camera owner: the
+controllers (`Scene3D_Resources.md`). The native core takes one camera owner: the
 worker publishes the finished camera and the renderer builds none (D5.5; test "no perspective or
 tangent construction in the native sources").
