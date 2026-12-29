@@ -151,6 +151,19 @@ def test_the_gates_of_a_declared_control_are_those_of_its_page(dialog, manager, 
     assert wrong == []
 
 
+def test_a_control_that_is_free_for_a_second_reason_is_not_said_to_wait(dialog):
+    from core.settings.widget_settings import WIDGET_SETTINGS
+    index = _index(dialog)
+    spec, control = next((spec, one) for spec in WIDGET_SETTINGS.values() for one in spec.page_controls
+                         if getattr(one, "or_enabled_when", ()))
+    gate = index._by_name[f"{spec.widget_id}.{control.key}"].gates[-1]
+    now = index.standing()
+    now.value = lambda name: next((accepted[0] for names, accepted in gate.or_terms if name in names), object())
+    assert now.failed(gate) is None
+    now.value = lambda name: object()
+    assert now.failed(gate) is not None
+
+
 def test_no_declared_control_is_missing(dialog):
     from rendering.transition_registry import is_transition_available
     from rendering.transition_settings import iter_transition_settings

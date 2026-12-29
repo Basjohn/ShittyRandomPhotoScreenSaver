@@ -42,4 +42,4 @@ def child_surface_material(value: object) -> str:
 
 
 __all__ = ["INHERIT", "NORMAL", "SURFACE_MATERIALS", "SURFACE_MATERIAL_LABELS", "THEME", "card_surface_material",
-           "child_surface_material",            "normalize_surface_material"]
+           "child_surface_material", "normalize_surface_material"]

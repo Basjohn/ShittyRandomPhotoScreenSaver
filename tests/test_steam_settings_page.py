@@ -273,3 +273,30 @@ def test_opening_the_page_reads_what_is_stored_once_and_decrypts_nothing(qt_app,
     finally:
         tab.deleteLater()
 
+
+def test_a_key_that_cannot_be_tested_stays_in_its_dialog_with_the_reason(tab):
+    from ui.tabs.steam_account import KeyDialog
+
+    account = tab._steam_account
+    dialog = KeyDialog(tab, account)
+    try:
+        dialog.key.setText("0123456789ABCDEF0123456789ABCDEF")                      # a sound key, and no Steam ID yet
+        assert account._linked is None
+        dialog._save_it()
+        assert not account.busy and dialog.key.text() and dialog.result() == 0
+        assert dialog.refusal.text() == account.said.message != "" and not dialog.refusal.isHidden()
+    finally:
+        dialog.deleteLater()
+
+
+def test_what_names_no_game_goes_when_the_pinned_games_box_is_left(tab, settings_manager):
+    box = tab.abandonment_issues_pinned_appid
+    tab.abandonment_issues_page.field("selection_mode").show("pinned_game")
+    keep_off_screen(tab)
+    tab.show()
+    chosen = box.currentText()
+    box.lineEdit().selectAll()
+    QTest.keyClicks(box.lineEdit(), "zzz")
+    assert box.currentText() != chosen
+    box.lineEdit().editingFinished.emit()
+    assert box.currentText() == chosen == box.itemText(box.currentIndex())

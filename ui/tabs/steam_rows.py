@@ -171,6 +171,8 @@ def add_pinned_game(page: "SpecPage", rows: QVBoxLayout, control: "Game") -> "Fi
                 box.addItem(title, game)
             show(chosen)
     games.show_on(box, list_them)
+    # What was typed and named no game goes when the box is left: the chosen one is still the chosen one.
+    box.lineEdit().editingFinished.connect(lambda: box.setEditText(box.itemText(box.currentIndex())))
     page.grey(box, control)
     field = Field(box, box.currentIndexChanged, show, box.currentData)
     page.add_labelled(rows, control.label, control.key, field)

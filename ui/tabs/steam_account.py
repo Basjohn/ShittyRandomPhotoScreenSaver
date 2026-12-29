@@ -196,7 +196,7 @@ class SteamAccount(Shown):
                 return
             if on_secure_desktop():
                 self._say_words(LINK_OPENS_AFTER_SAVER)
-        KeyDialog(self._owner, self.save_key).exec()
+        KeyDialog(self._owner, self).exec()
 
     def save_key(self, key: str) -> bool:
         """Test ``key`` with the linked ID and store both; whether that began."""
@@ -258,12 +258,12 @@ class SteamAccount(Shown):
 
 class KeyDialog(QDialog):
     """Where the key is pasted, in plain sight: it is pasted once and looked over. Never filled from what is saved.
-    ``save`` says whether it took the key."""
+    A key that cannot be tested stays there with the reason under it."""
 
-    def __init__(self, parent: QWidget, save: Callable[[str], bool]) -> None:
+    def __init__(self, parent: QWidget, account: SteamAccount) -> None:
         super().__init__(parent)
         self._drag_offset = None
-        self._save = save
+        self._account = account
         self.setObjectName("steamApiKeyDialog")
         self.setWindowTitle("Paste Steam API Key")
         self.setModal(True)
@@ -297,6 +297,10 @@ class KeyDialog(QDialog):
         self.key.setPlaceholderText("Steam Web API key")
         self.key.setMinimumWidth(340)
         rows.addWidget(self.key)
+        self.refusal = QLabel()
+        self.refusal.setWordWrap(True)
+        self.refusal.hide()
+        rows.addWidget(self.refusal)
         line = QHBoxLayout()
         for words, pressed in (("Paste Key", self._paste), ("Save && Test", self._save_it), ("Cancel", self.reject)):
             button = OutlinedButton(words, role="secondary")
@@ -314,8 +318,12 @@ class KeyDialog(QDialog):
 
     def _save_it(self) -> None:
         self.key.setText(normalize_api_key(self.key.text()))
-        if self._save(self.key.text()):
+        if self._account.save_key(self.key.text()):
             self.accept()
+            return
+        self.refusal.setText(self._account.said.message)
+        show_status(self.refusal, "warning")
+        self.refusal.show()
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         if event.button() == Qt.MouseButton.LeftButton:
