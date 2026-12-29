@@ -1,14 +1,14 @@
 # Card Surface Materials (Acrylic, Glass, Frosted, Mica, Smoked)
 
-Status: implemented 6 Nov 2026 (operator item "Widget card surfaces"); open proof is in `Docs/Tasks/Materials.md`.
-Captures, cadence and cost: `.artifacts/evidence/widgets/surfaces/20261106_surfaces/` (local evidence); code:
+Built; the open proof is in `Docs/Tasks/Materials.md`. Captures, cadence and cost:
+`.artifacts/evidence/widgets/surfaces/20261106_surfaces/` (local evidence); code:
 `rendering/quick/render/native_surface_backdrop.py`, `rendering/quick/surface_backdrop_owner.py`,
 `rendering/quick/widgets/surface_material.py`, `rendering/quick/qml/MaterialSurface.qml` and its shaders. This decision
 **supersedes** the 2 Sep 2026 rejection of runtime card materials (`Docs/Contracts.md` "Runtime card surfaces",
 `Spec.md` Widget Themes, `Docs/Guides/10_WIDGET_GUIDELINES.md`, `Docs/Guides/Custom_Style_Implementation.md`). The
 rejection record stays in git history
-(`a36fd32d:Docs/QtQuick_Migration/Rejected_Card_Material_Experiments_2026-09-02.md`) and is summarised in section 1
-because its lessons bind this design.
+(`a36fd32d:Docs/QtQuick_Migration/Rejected_Card_Material_Experiments_2026-09-02.md`); section 1 keeps its lessons, which
+bind this design.
 
 Operator priorities, in order: (1) never risk damaging the compositor, (2) be as performance-neutral as possible,
 (3) prove every result with captures, including during transitions.
@@ -164,27 +164,24 @@ the final floor. Widget adjustment reaches ordinary cards, material children, th
 Endpoints express maximum transparency/density subject to legibility, not whole-card fade. `SurfaceContrast.js` derives
 each panel's reference ratio from its steady ink RGB/effective alpha at style edges, with headroom for grain and
 chromatic compositing; it does no per-frame/per-fragment search. Every card conservatively admits faint themed ink; no
-family supplies its own legibility ink (Gmail's timestamp ink was retired on 20 Nov 2026 and Media's playback-state ink
-on 21 Nov 2026: each gave its card a denser panel on one theme polarity than Feeds, Reddit and Weather). Text-bearing
-child controls use their full icon/text ink; textless volume surfaces omit the panel entirely. The former fixed 7:1
-encoded-RGB calculation is historical evidence, not the current shader ratio. Settings resolves a combined
+family supplies its own legibility ink (a family's own gave its card a denser panel on one theme polarity than the
+others'). Text-bearing child controls use their full icon/text ink; textless volume surfaces omit the panel entirely.
+The `7` in `SurfaceContrast.js` is the dense panel's tone anchor, not a contrast floor. Settings resolves a combined
 surface-density target, then corrects actual semantic ink with small-text antialiasing headroom; its ink guard does not
 restore panel density. Pixel bars still enforce 4.5:1 for Gmail/Media faint runs.
 
-**One panel per card (acceptance pass, 7 Nov; supersedes the per-line rows and per-run plates of 6 Nov).** The
-operator, on a Glass desktop: Media's darker section "should go up and slightly above the header and slightly below
-the seek track", "that glass misplacement applies to every single widget", and the panels "shouldn't be sharp
-corners ... inherit the roundness of our widget ... rather be slightly larger than slightly smaller ... 2-3 px from
-the widget border". The 6 Nov rows (a rounded box behind each list line, Media's track text, Weather's boxes) read
-as boxes hugging the text at arbitrary heights; the per-run plates as chips.
+**One panel per card.** The operator, on a Glass desktop (7 Nov): Media's darker section "should go up and slightly
+above the header and slightly below the seek track", "that glass misplacement applies to every single widget", and the
+panels "shouldn't be sharp corners ... inherit the roundness of our widget ... rather be slightly larger than slightly
+smaller ... 2-3 px from the widget border". Not again: a rounded box behind each list line or track text reads as boxes
+hugging the text at arbitrary heights, a plate behind each run as chips.
 
 Inside the card the material draws the card's one legibility panel (`surfaceAt` in the shaders' shared `SURFACE`
 block):
 
-- **since 12 Nov (1B.8 M2) it is the card's whole face**, up to and under the real border, on every theme and material
-  (`plate = 1`). The 7 Nov geometry (a panel 2.5-3 px inside the border with concentric corners and a 2 px soft step)
-  left a contrasting rim of bare material inside the border that read as a second, inset rectangle; the operator
-  asked for it gone ("removing the inset while keeping the material on all themes"). Content padding is unchanged;
+- **it is the card's whole face**, up to and under the real border, on every theme and material (`plate = 1`), the
+operator's word: "removing the inset while keeping the material on all themes" (12 Nov, 1B.8 M2). A panel 2.5-3 px
+inside the border left a contrasting rim of bare material that read as a second, inset rectangle;
 - it composes a polarity-matched density anchor with material relief (Glass/Frosted 20%, Acrylic/Mica/Smoked 30%), then
   a separate linear-light contrast guard applies the minimum further correction required by its steady ink.
   `SurfaceContrast.js` derives that guard at ink/style edges, with 4.5:1 small-text acceptance checked in rendered
@@ -193,12 +190,11 @@ block):
   density are calibrated independently of textless children: Glass/Frosted volume keeps its accepted recipe,
   Acrylic/Mica/Smoked volume removes 20% density.
 
-**Dark ink: bounded surface and corrected ink (12 Nov 2026, `Docs/Tasks/Materials.md` 1B.8 M1; supersedes the white
-panel of light themes and closes 1.7a's density question).** Operator: light themes were "practically opaque even when
+**Dark ink: bounded surface and corrected ink (12 Nov 2026).** Operator: light themes were "practically opaque even when
 their settings gui variant shows the material correctly". Cause: the solver asked the panel to carry faint ink (the card
 text at 55 % unless a family passes its own) at 4.8:1, which dark ink cannot reach on any surface (black at 55 % reaches
 4.76:1 on white), so the limit saturated at 1.0 and every light card's interior was the same white over any wallpaper
-(surviving wallpaper swing 0). The rule now, light ink (dark themes) unchanged:
+(surviving wallpaper swing 0). The rule:
 
 - *The panel answers for the full-strength ink.* When the faint ink cannot read on white, `requiredReferenceContrast`
   solves for the reference ink (`card.text`) at full alpha instead: a reachable linear limit (about 0.25), never 1.0.
@@ -215,16 +211,14 @@ text at 55 % unless a family passes its own) at 4.8:1, which dark ink cannot rea
   (`OverlayCard.surfaceInkSolution`) for its ink, judged at its real alpha (colour alpha x the run's opacity) over the
   composed panel on a black and a white wallpaper (`MaterialSurface.inkPoles`, the shader's terms evaluated once at
   style edges; every wallpaper lies between the two). The Settings `_correct_ink` order: kept byte for byte when it
-  reads at its floor (4.5:1 small, 3:1 large; since 12 Nov, before it was the 4.8 / 3.2 headroom), else its alpha
-  rises, else it darkens toward black keeping its hue; a corrected run aims for the headroom (4.8:1 small, 3.2:1
-  large) for grain and 8-bit output.
+  reads at its floor (4.5:1 small, 3:1 large), else its alpha rises, else it darkens toward black keeping its hue; a
+  corrected run aims for the headroom (4.8:1 small, 3.2:1 large) for grain and 8-bit output.
 - *Text-local plate, only where ink cannot.* A run faded by its own item opacity (Media's PLAYING at 62 %) can stay
   short even as black; only then its `ShadowedText` loads one `TextLegibilityPlate` hugging the painted text (a pill),
-  which lifts only where the surface under it misses the floor (`ownOpacity` keeps the run's fade off the plate).
-  No whole-card lift, no plate on any run that reads or sits at opacity 0, none on Normal (since M2b light ink takes
-  the same rule). Since M2 the plate fades in over
-  5 px from its edge (`edgeSoftness`; rows keep their 1.5 px antialiasing) and extends that far past the painted run,
-  so it reads as a soft glow under the run rather than a sticker (lead review, 11 Nov).
+  which lifts only where the surface under it misses the floor (`ownOpacity` keeps the run's fade off the plate). No
+  whole-card lift, no plate on any run that reads or sits at opacity 0, none on Normal (light ink takes the same rule).
+  The plate fades in over 5 px from its edge (`edgeSoftness`; rows keep their 1.5 px antialiasing) and extends that far
+  past the painted run, so it reads as a soft glow under the run rather than a sticker (lead review, 11 Nov).
 - *A glyph on a child material* (22 Dec 2026). A child control may run without a text panel (`legibilityPanel: false`),
   so its wallpaper reads through: Media's transport bar does, and its pale glyphs vanished over a bright wallpaper.
   Each glyph there now has a `MaterialGlyphPlate`: the same plate, at the 3:1 a graphic needs, one disc for the whole
@@ -238,48 +232,41 @@ comes from the mirror's authored card alpha (232-242, the light mirrors' high ru
 calibration. Reading the linked Settings theme at runtime would make cards depend on Settings window state, so the
 card keeps its own authored alpha as the input; the difference is the mirrors' deliberately denser runtime card.
 
-*Since 22 Dec 2026* the calibration for a pale Frosted or Mica material is -10 % rather than -20 %
-(`LIGHT_DENSITY_BASELINE`), so the bound sits higher than the figures above: at -20 % a dark wallpaper turned pale cards
-and windows mid-grey. The wallpaper still shows, less than before. On such a card the media bar, volume, mute and header
-chips keep their own fill rather than sampling the wallpaper a second time (`ChildMaterialSurface.onPaleCard`), unless
-the user chose a material for them.
+The calibration for a pale Frosted or Mica material is -10 % (`LIGHT_DENSITY_BASELINE`), so the bound sits higher than
+the figures above: at -20 % a dark wallpaper turned pale cards and windows mid-grey. On such a card the media bar,
+volume, mute and header chips keep their own fill rather than sampling the wallpaper a second time
+(`ChildMaterialSurface.onPaleCard`), unless the user chose a material for them.
 
-Evidence (`.artifacts/evidence/materials/20261111_m1/`, PERSONALSET `Usu_Underwater_Lab_1440p.png` dark and
-`uwyTD.jpg` bright; Weather, Media, Reddit, System Stats, Clock and Gmail, Feed, Friend Pulse, System Stats): the
-surviving wallpaper swing inside the card (mean luminance change across the two wallpapers over the wallpaper's own)
-went from 0 to 0.12-0.25 on the main cards (Frosted/Mica 0.22-0.25, Acrylic 0.13-0.16, Glass 0.14, Smoked 0.12) and
-0.04-0.11 on the list cards, whose tiles keep their own fills; dark themes keep 0.08-0.13. Small runs below 4.5:1 on
-the three light themes went from 1-9 per frame to 0 on every material and both wallpapers; dark-theme frames match
-the earlier code within renderer jitter (at most 2 levels on about 1,000-1,500 pixels per frame, the same count and
-size as two runs of identical code). `tools/theme_legibility.py --card-materials` evaluates the production solver on
-each mirror's material: every light theme's card roles hold 4.5:1 (4.78 or better) over black and white wallpapers
-with corrected ink. Steady GPU over Normal, five cards on the bright wallpaper, Polished Chrome
-(`tools/surface_material_capture.py` cost method, control-relative): +0.016-0.028 ms after (two runs) against
-+0.046-0.072 ms before; the guard's pow path now runs only where the surface is under the reachable limit.
+Measured at the change (`.artifacts/evidence/materials/20261111_m1/`, a dark and a bright wallpaper): the surviving
+wallpaper swing inside the card (mean luminance change across the two over the wallpaper's own) is 0.12-0.25 on the main
+cards (Frosted/Mica 0.22-0.25, Acrylic 0.13-0.16, Glass 0.14, Smoked 0.12) and 0.04-0.11 on the list cards, whose tiles
+keep their own fills; dark themes keep 0.08-0.13. No small run is under 4.5:1 on the light themes, and
+`tools/theme_legibility.py --card-materials` holds every light theme's card roles at 4.5:1 (4.78 or better) over black
+and white wallpapers. Steady GPU over Normal, five cards on Polished Chrome (`tools/surface_material_capture.py` cost
+method): +0.016-0.028 ms.
 
 Nothing else darkens the card itself: no `LegibilityRow` sits on a card (Media, Reddit, Gmail, Feed list lines, Weather,
-the Abandonment and Achievement shelves lost theirs), and `ShadowedText` loads no plate of its own (the
-`surfacePlateEnabled` opt-out is gone with it) except the dark-ink plate above, for a run its ink cannot rescue. A
-`LegibilityRow` remains only where text sits on a control's own further fill (Feed grid tiles, Friend Pulse rows and
-tiles, Games You Follow story tiles, System Stats metric panels, Achievement capsules): it passes that fill as
-`underlayColor` (the floor is measured against what the text sits on), sits 2 px inside that panel's border and takes
-the panel's radius minus that inset (never under 2 px), so it follows the same rounded, concentric rule. It evaluates
-the identical surface, so where the card's panel already meets the floor for its colours it draws nothing: no double
-darkening. Bars: `tests/test_surface_material_style.py`, `tests/test_card_surface_panels.py`.
+the Abandonment and Achievement shelves), and `ShadowedText` loads no plate of its own except the dark-ink plate above,
+for a run its ink cannot rescue. A `LegibilityRow` remains only where text sits on a control's own further fill (Feed
+grid tiles, Friend Pulse rows and tiles, Games You Follow story tiles, System Stats metric panels, Achievement
+capsules): it passes that fill as `underlayColor` (the floor is measured against what the text sits on), sits 2 px
+inside that panel's border and takes the panel's radius minus that inset (never under 2 px), so it follows the same
+rounded, concentric rule. It evaluates the identical surface, so where the card's panel already meets the floor for its
+colours it draws nothing: no double darkening. Bars: `tests/test_surface_material_style.py`,
+`tests/test_card_surface_panels.py`.
 
 *A run on such a fill is judged where it sits (12 Nov, 1B.8 follow-up).* The fill names its row to the runs on it
 (`readonly property Item textLegibilityRow: <row>` on the fill or the item that holds fill and runs); `ShadowedText`
 finds it on its ancestor chain and its ink is solved over the card's poles seen through that fill and then through the
-row's lift (`SurfaceContrast.underlaidPoles`: the fill composited over each pole, then the row's overlay for its
-three colours at the floor plus 10 %, side chosen as `text_legibility.vert` chooses it). A run the row holds keeps its
-authored colour; before, every run was judged on the bare card panel, so Midnight Cobalt's System Stats labels
-(#668cff on their dark metric panel, 4.95:1 where they sit) were lightened to #7e9eff, and runs on a light tile fill
-could pass on the panel while the tile itself was the harder surface. The run's ink plate takes the same fill.
+row's lift (`SurfaceContrast.underlaidPoles`: the fill composited over each pole, then the row's overlay for its three
+colours at the floor plus 10 %, side chosen as `text_legibility.vert` chooses it). A run the row holds keeps its
+authored colour. Judged on the bare card panel instead, a run that reads on its fill is changed for nothing (System
+Stats labels on their dark metric panel), and one on a light tile fill passes while the tile itself is the harder
+surface. The run's ink plate takes the same fill.
 
-Full-colour small runs are 5.6:1 or better at the 7:1 floor, and the faint runs that have no plate of their own
-(Gmail's dates, Media's PLAYING, Feed sources and ages, System Stats' notes, drawn at 55 to 76 %) are held at 4.5 or
-better by `test_card_panel_holds_faint_small_runs_at_4_5` (Gmail and Media over a seeded busy backdrop; Gmail fails at
-5:1).
+The faint runs that have no plate of their own (Gmail's dates, Media's PLAYING, Feed sources and ages, System Stats'
+notes, drawn at 55 to 76 %) are held at 4.5 or better by `test_card_panel_holds_faint_small_runs_at_4_5` (Gmail and
+Media over a seeded busy backdrop; Gmail fails at 5:1).
 
 **Child controls.** Media's transport bar, mute button (`mute_button`) and volume track (`spotify_volume`, the external
 rail) are material too (`ChildMaterialSurface.qml`, operator 7 Nov: "the volume child widgets inside layer should be
@@ -306,63 +293,36 @@ mute button its gradient) meanwhile. On Normal it is an inactive `Loader` and th
   surfaces"): its own `ChildMaterialSurface` tinted by the fill colour at full strength, no darker panel, so it reads
   above the track's 40 % tint; it drops its flat colour while the material is active and keeps it on Normal
   (`tests/test_card_surface_panels.py`).
-- The transport glyphs are vectors (`MediaTransportGlyph.qml`): previous, next, play and pause share one stroke
-  weight (at least 2 px) and one ink height and sit centred in their segments at every DPR. They were font characters
-  ("←", "||", "▶", "→") in the card's font since the Quick port (ace52dcb, Phase F4; the QWidget painter had set
-  pause in Segoe UI Bold), whose fallback arrows are hairline and sit on the text baseline; adee7b90 routed them
-  through `ThemedText`. This changes Media's Normal pixels on purpose.
+- The transport glyphs are vectors (`MediaTransportGlyph.qml`): previous, next, play and pause share one stroke weight
+  (at least 2 px) and one ink height and sit centred in their segments at every DPR. As font characters their fallback
+  arrows were hairline and sat on the text baseline.
 
 On a material the light-theme soft text halo (a blurred `MultiEffect` silhouette) is not drawn: over a colourful blur it
 reads as haze around the glyphs, and the plate now carries the contrast. Hard (dark-theme) shadows are unchanged.
 
-**Edges (superseded 12 Nov, M2).** The light-theme dark hairline and soft highlight drawn just inside the border
-(and inside light-tinted children such as the mute button) were a second line inside the border; they are gone with
-the inset. The border's own clarity against the face is the ring's job (1B.8 M3, 3.2.1). The outer card shadow (the
-shared shadow lane, R-74) is unchanged.
+**Edges.** Glass's edge highlight (and Frosted's and Smoked's faint one) is added after the legibility layer, so the
+panel does not flatten it at the real border; the diagonal sheen and the refraction stay in the face. A child control
+(negative border width) keeps its highlight under its face. No second dark hairline or soft highlight is drawn inside
+the border: it reads as a second line. The border's clarity against the face is the ring's job (3.2.1); the outer card
+shadow is the shared shadow lane's (R-74). Evidence `.artifacts/evidence/materials/20261111_m2/`.
 
-**No inset on any theme (12 Nov 2026, `Docs/Tasks/Materials.md` 1B.8 M2).** The shader's legibility layer is the whole
-face (no `plateInset`, no 2 px soft step, one rounded box fewer per fragment). Glass's edge highlight (and Frosted's and
-Smoked's faint one) is added after the legibility layer, so the panel no longer flattens it at the real border; the
-diagonal sheen and the refraction stay in the face, unchanged. A child control (negative border width) keeps its
-highlight under its face exactly as before. Evidence `.artifacts/evidence/materials/20261111_m2/` (same wallpapers and
-cards as M1): `OPEN_FIRST_overview_{main,lists}.png`, `card_edge_zooms_3x.png` (every material, dark and light themes,
-both wallpapers), `ink_plate_*`, `media_children_before_after_3x.png`. Legibility on the composed pixels is unchanged on
-every theme, material and wallpaper (the per-run tables before and after are identical, small runs below 4.5:1 on the
-light themes still 0). Change by zone (`identity_zones_{main,lists}.json`): Normal frames are unchanged (renderer jitter
-only); on every material the changed pixels lie in the band from the card's outer edge to border + 5 px (the former rim)
-and its antialiased edge, plus, on the main cards only, the Media child controls (the former hairline inside the
-light-tinted mute button and volume level) and the ink plate's softer edge. The list cards' interiors are unchanged (at
-most 1 level). Steady GPU over Normal (two themes, control-relative, bimodal with the GPU clock state): within each
-clock state after is no higher than before (`gpu_cost.json`).
+**One ink rule on every theme (1B.8 M2b).** The corrected-ink rule above runs on dark (light-ink) themes too: a run that
+misses its ratio over the composed panel's black and white poles corrects its own ink (authored where it reads, else
+more alpha, else toward white keeping its hue); the dark panel gets no denser, and a run that reads keeps its authored
+colour byte for byte (`OverlayCard.surfaceInkSolution` returns null). Text runs only (`ShadowedText`); bars, dividers,
+fills and icons keep the authored accent. The light-ink white pole takes the face's sheen before the legibility guard
+and the grain after it, as the shader does. A run solves its ink at its steady opacity (`ShadowedText.inkOpacity`, the
+resting value for RefreshStateGlyph's crossfade twins) and loads no plate at opacity 0.
+`tools/theme_legibility.py --card-materials` holds every card role of every material mirror at 4.5:1 or better. A run at
+or above 4.5:1 is left exactly as authored; the 4.8 headroom is only the target of a run the solver corrects. The
+accents of Royal Orchard and Smoke Quartz lose most of their hue toward the card text (Royal Orchard keeps 48 % of its
+chroma). Evidence `.artifacts/evidence/materials/20261111_m2b/ink_rule/`. Default Dark [Single] on Normal keeps its 8-10
+faint small runs at 3.89-4.27 on the bright wallpaper: Normal is outside the material rule.
 
-**One ink rule on every theme (1B.8 M2b, 11-12 Nov).** The corrected-ink rule above now runs on dark (light-ink) themes
-too: a run that misses its ratio over the composed panel's black and white poles corrects its own ink (authored where it
-reads, else more alpha, else toward white keeping its hue); the dark panel gets no denser, and a run that reads keeps
-its authored colour byte for byte (`OverlayCard.surfaceInkSolution` returns null). Text runs only (`ShadowedText`);
-bars, dividers, fills and icons keep the authored accent. The light-ink white pole takes the face's sheen before the
-legibility guard and the grain after it, as the shader does. A run solves its ink at its steady opacity
-(`ShadowedText.inkOpacity`, the resting value for RefreshStateGlyph's crossfade twins) and loads no plate at opacity 0.
-Before, `tools/theme_legibility.py --card-materials` found `widget.accent` under 4.5:1 over a white wallpaper pole on 46
-of the 98 material mirrors, all dark (worst Royal Orchard 1.44); after, no card role of any material mirror is under
-4.5:1 (58 dark mirrors' accent changes; light mirrors unchanged). In rendered pixels (six worst dark mirrors plus
-Default Dark and Midnight Cobalt, main and list cards, both wallpapers) small runs under 4.5:1 on the material go from
-3-10 per frame to 0, and no pixel changes outside the changed runs. Runs between 4.5 and the solver's 4.8 headroom got a
-few percent more alpha (27 groups; since 12 Nov a run at or above 4.5 is left exactly as authored and the headroom is
-only the target of a run the solver corrects); System Stats labels on their own metric fill were judged against the card
-panel, not the fill (Midnight Cobalt's moved lighter although they read at 4.95 on the fill; since the 12 Nov follow-up
-above a run on a fill is judged on that fill and its row). The accents of Royal Orchard and Smoke Quartz lose most of
-their hue toward the card text (Royal Orchard keeps 48 % of its chroma). Evidence
-`.artifacts/evidence/materials/20261111_m2b/ink_rule/` (`OPEN_FIRST_*`, `accent_collapse_candidates_3x.png`, `tables/`).
-Default Dark [Single] on Normal keeps its 8-10 faint small runs at 3.89-4.27 on the bright wallpaper: Normal is outside
-the material rule.
-
-*Context Menu submenu arrows (12 Nov follow-up).* The Context Menu's labels are drawn in the menu's text ink, which its
-material panel carries; the submenu arrow ("▸") had its own tone, the theme's `context.menu.arrow` role (by default the
-menu border), and read 1.7-3.6:1 on Polished Chrome and Pearl Blush (2.3-3.0 on Normal too). The arrow is part of its
-row's label and now takes the label's ink on every theme and material (10.4-13.2:1 there; dark themes unchanged where
-the two were equal). The `context.menu.arrow` role is retired from the theme schema (same day): a theme file that still
-carries it loads and drops it (Persisted_Input_Compatibility.md, "Retired Widget Theme colour roles"). Evidence
-`.artifacts/evidence/materials/20261112_followups/box3_menu_arrow/`.
+*Context Menu submenu arrows.* The submenu arrow ("▸") is part of its row's label and takes the label's ink on every
+theme and material (10.4-13.2:1 on the light themes; in a tone of its own it read 1.7-3.6:1). There is no
+`context.menu.arrow` role: a theme file that carries it loads and drops it (Persisted_Input_Compatibility.md, "Retired
+Widget Theme colour roles"). Evidence `.artifacts/evidence/materials/20261112_followups/box3_menu_arrow/`.
 
 *Context Menu icons (22 and 23 Dec, `[~]`).* A row names its icon (`QuickContextMenuEntry.glyph`) and never types a
 character into its label. The icons are one set of drawings, path data in `rendering/quick/menu_icons.py`: one line

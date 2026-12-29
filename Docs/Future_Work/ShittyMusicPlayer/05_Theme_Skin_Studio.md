@@ -12,14 +12,14 @@ looking as good as possible). Their design is kept here and nothing is built, te
 - [Scope and status](#scope-and-status)
 - [1. Two layers and deliberately small skin scope](#1-two-layers-and-deliberately-small-skin-scope)
 - [2. Timing and ownership](#2-timing-and-ownership)
+- [8.2A Theme, shape and motion skeleton: built with M1, edited richly later (operator,
+  16…](#82a-theme-shape-and-motion-skeleton-built-with-m1-edited-richly-later-operator-16-nov)
 - [3. One Themes tab and scoped opt-in](#3-one-themes-tab-and-scoped-opt-in)
 - [4. `.srskin` is a safe, self-contained ZIP](#4-srskin-is-a-safe-self-contained-zip)
 - [5. Visual Theme & Skin Studio](#5-visual-theme--skin-studio)
 - [6. Acceptance](#6-acceptance)
-  - [8.2A Theme, shape and motion skeleton: built with M1, edited richly later (operator,
-    16…](#82a-theme-shape-and-motion-skeleton-built-with-m1-edited-richly-later-operator-16-nov)
-  - [8.2B Skinning boundaries, packages and future visual Studio (operator, 16
-    Nov)](#82b-skinning-boundaries-packages-and-future-visual-studio-operator-16-nov)
+- [8.2B Skinning boundaries, packages and future visual Studio (operator, 16
+  Nov)](#82b-skinning-boundaries-packages-and-future-visual-studio-operator-16-nov)
 
 ## Scope and status
 
@@ -64,6 +64,47 @@ target later requires a genuine consumer and a measured bounded implementation, 
 - **Steps 8 and 9:** the same looks in the compositor and in the player's own window: accessibility, mixed DPI,
   lifecycle, no restart of playback or Visualizer on a theme change.
 - **Skins:** deferred; sections 3 to 5 and 8.2B wait for the operator's word.
+
+## 8.2A Theme, shape and motion skeleton: built with M1, edited richly later (operator, 16 Nov)
+
+**Binding decision:** SMP's movable, resizable mock is a **presentation**, not a hard-coded appearance. The first
+Library and Playlist QML therefore reads roles, never colours or radii of its own, and so do the compact Media view and
+the later section tree. The theme schema is the existing one (section 1); this section says what the player's roles must
+cover. A skin (§8.2B) is a later overlay, never a competing engine.
+
+- [ ] **Roles and inheritance:** title bar, primary and secondary panes, nested panels, section junctions, queue and
+      library rows, album tiles, artwork frames, navigation, transport, buttons and inputs, seek and scroll bars,
+      status, text and icons, with hover, selected, playing, focused, disabled and error. Each names the existing role
+      it inherits; a role that would only repeat its parent is not made. Overrides stay apart from the saved layout
+      tree.
+- [ ] **Full shape spectrum:** expose square `0` through fully round/pill with logical-DP and bounded proportional
+      options. Separate outer window, outer pane/section, inner nested panel, track row/tile, button/control and popup
+      radii. Support four-corner overrides, *concave* interior/split junctions and the relationship between outer and
+      inner corner arcs. Calculate inset/concentric radii and border masks consistently at actual size/DPR. Clip visuals
+      and pointer/focus regions together without square pixels protruding through curved translucent corners or rounded
+      settings changing layout gaps.
+- [ ] **Surfaces and geometry:** independently semantic surface/material recipes
+      (Normal/Glass/Acrylic/Frosted/Mica/Smoked), surface/alternate surface, tint/opacity/contrast, border fill/material
+      inheritance, border thickness/colour, separators, shadows/elevation, focus/selection ring, optional glow/vibrancy
+      and gradients. Named spacing/density/padding/gutter/splitter, typography families/weights/size/line heights,
+      icons, control/seek/scrollbar thickness, minimum hit sizes and accessibility roles. Theme the visual **gutter and
+      shared edge** without introducing holes into the §16A rectangular tiling tree. Do not require an unsupported
+      blur/shader feature to render a fallback correctly; share one bounded backdrop capture per host, not one per row.
+- [ ] **The Studios' motion, shared and not copied:** colour and opacity over about 120 ms, `Easing.OutQuad` for hover
+      and moves, `Easing.OutBack` over 200 ms for an entrance (`ui/studio/qml/`; no shared helper exists yet). Make one
+      small declarative helper with roles for appear, hover, press, selection, pane reveal, dock and swap, resize and
+      status, and let the Studios use it too. Only presentation values move, at event edges: never sound, the layout
+      tree or a Visualizer's clock.
+- [ ] **Reduced motion and performance:** respect OS/application reduced-motion and a full motion-disable option,
+      deterministic initial/restore state, interruptible/reversible transitions and sensible shortened/fade-only
+      equivalents. Avoid independent effects/timers per virtualised row, per-frame Python animation work, shader
+      recompiles, backdrop duplication or hidden-window animation. Keep a single authority for animation when a reusable
+      Qt Quick component already owns it.
+- [ ] **Early proof:** with the first panels, demonstrate 0/pill and mixed per-corner outer/inner radii, material and
+      opaque fallbacks, light/dark contrast, mouse focus/click geometry, Studio-style entry/bounce and its
+      reduced-motion equivalent, live token changes and 100/125/150/200% DPR on both initial panes. Ensure changing the
+      theme never changes saved geometry, split ratios, row IDs, queue or playback. Full mode extends it to adjoining
+      panes, rearrangement and several hosts.
 
 ## 3. One Themes tab and scoped opt-in
 
@@ -119,56 +160,13 @@ player and a completely different Compact shell, but only inside those component
 
 ## 6. Acceptance
 
-
-
 Release/Studio proof: changing global theme affects all standard surfaces coherently; enabling a skin changes only
 opted-in declared targets; disabling returns them to the theme; ordinary Media and all unrelated widgets remain
 unchanged by SMP-only skin selection. No duplicate renderer/audio/Visualizer, no extra material capture, no per-frame
 skin parsing, no surprise geometry or linked-theme writes. An author can package and re-import a distinct Full/Compact
 skin without touching code. **Do not widen target coverage merely because the manifest makes adding names easy.**
 
-### 8.2A Theme, shape and motion skeleton: built with M1, edited richly later (operator, 16 Nov)
-
-**Binding decision:** SMP's movable, resizable mock is a **presentation**, not a hard-coded appearance. The first
-Library and Playlist QML therefore reads roles, never colours or radii of its own, and so do the compact Media view and
-the later section tree. The theme schema is the existing one (section 1); this section says what the player's roles must
-cover. A skin (§8.2B) is a later overlay, never a competing engine.
-
-- [ ] **Roles and inheritance:** title bar, primary and secondary panes, nested panels, section junctions, queue and
-      library rows, album tiles, artwork frames, navigation, transport, buttons and inputs, seek and scroll bars,
-      status, text and icons, with hover, selected, playing, focused, disabled and error. Each names the existing role
-      it inherits; a role that would only repeat its parent is not made. Overrides stay apart from the saved layout
-      tree.
-- [ ] **Full shape spectrum:** expose square `0` through fully round/pill with logical-DP and bounded proportional
-      options. Separate outer window, outer pane/section, inner nested panel, track row/tile, button/control and popup
-      radii. Support four-corner overrides, *concave* interior/split junctions and the relationship between outer and
-      inner corner arcs. Calculate inset/concentric radii and border masks consistently at actual size/DPR. Clip visuals
-      and pointer/focus regions together without square pixels protruding through curved translucent corners or rounded
-      settings changing layout gaps.
-- [ ] **Surfaces and geometry:** independently semantic surface/material recipes
-      (Normal/Glass/Acrylic/Frosted/Mica/Smoked), surface/alternate surface, tint/opacity/contrast, border fill/material
-      inheritance, border thickness/colour, separators, shadows/elevation, focus/selection ring, optional glow/vibrancy
-      and gradients. Named spacing/density/padding/gutter/splitter, typography families/weights/size/line heights,
-      icons, control/seek/scrollbar thickness, minimum hit sizes and accessibility roles. Theme the visual **gutter and
-      shared edge** without introducing holes into the §16A rectangular tiling tree. Do not require an unsupported
-      blur/shader feature to render a fallback correctly; share one bounded backdrop capture per host, not one per row.
-- [ ] **The Studios' motion, shared and not copied:** colour and opacity over about 120 ms, `Easing.OutQuad` for hover
-      and moves, `Easing.OutBack` over 200 ms for an entrance (`ui/studio/qml/`; no shared helper exists yet). Make one
-      small declarative helper with roles for appear, hover, press, selection, pane reveal, dock and swap, resize and
-      status, and let the Studios use it too. Only presentation values move, at event edges: never sound, the layout
-      tree or a Visualizer's clock.
-- [ ] **Reduced motion and performance:** respect OS/application reduced-motion and a full motion-disable option,
-      deterministic initial/restore state, interruptible/reversible transitions and sensible shortened/fade-only
-      equivalents. Avoid independent effects/timers per virtualised row, per-frame Python animation work, shader
-      recompiles, backdrop duplication or hidden-window animation. Keep a single authority for animation when a reusable
-      Qt Quick component already owns it.
-- [ ] **Early proof:** with the first panels, demonstrate 0/pill and mixed per-corner outer/inner radii, material and
-      opaque fallbacks, light/dark contrast, mouse focus/click geometry, Studio-style entry/bounce and its
-      reduced-motion equivalent, live token changes and 100/125/150/200% DPR on both initial panes. Ensure changing the
-      theme never changes saved geometry, split ratios, row IDs, queue or playback. Full mode extends it to adjoining
-      panes, rearrangement and several hosts.
-
-### 8.2B Skinning boundaries, packages and future visual Studio (operator, 16 Nov)
+## 8.2B Skinning boundaries, packages and future visual Studio (operator, 16 Nov)
 
 All of this is deferred with the skins.
 

@@ -6,20 +6,20 @@ Step 2b of the [order](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-lad
 operator's question on 23 December. Every product shipped FFmpeg for two small sounds of the app: a new mail, and the
 Jedi Mode of the widget glow. Both now play through our own audio core, and Qt Multimedia and FFmpeg are in no product.
 
-**In main since 27 December** `[~]`, its audit's findings mended. **Left:**
+**In main since 27 December** `[~]`, its audit's findings mended. A mail sound in HE-AAC goes on playing
+([07](07_HE_AAC.md)): v1 as before, v2 in stereo, only narrower. **Left:**
 
-- [x] **HE-AAC is in** ([07](07_HE_AAC.md)), so a mail sound in that format goes on playing: v1 as today, v2 in
-      stereo, only narrower.
 - [ ] **The first ordered product build shows the rest:** that each product compiles with the module, carries it and
       plays both sounds into memory. It refuses by itself if not. Then this page goes to `Docs/Historical_Work/`.
 - **From source the two sounds are silent** unless the app is started with `--app-sounds=on`; Test in Settings says so.
 
-What follows was written on 27 December from the code before the change; its line numbers mean that code.
+What follows was written on 27 December, before the change was made. It is built, unaccepted where marked `[~]`, and
+the line numbers, "today" and "before" below mean the code of that day.
 
 ## Index
 
 - [What goes and what comes](#what-goes-and-what-comes)
-- [Who uses it today, and what each becomes](#who-uses-it-today-and-what-each-becomes)
+- [Who used it, and what each became](#who-used-it-and-what-each-became)
 - [How a sound of the app plays](#how-a-sound-of-the-app-plays)
 - [Who may open a device](#who-may-open-a-device)
 - [What a user of the app without the player notices](#what-a-user-of-the-app-without-the-player-notices)
@@ -37,14 +37,14 @@ What follows was written on 27 December from the code before the change; its lin
 | **Goes** | **22.8 MB** of 482 | **24.1 MB** |
 | The audio core comes | 1.3 MB | 1.8 MB |
 
-| Measured here, no device asked | Qt with FFmpeg, today | The audio core |
+| Measured here, no device asked | Qt with FFmpeg, before | The audio core |
 | --- | --- | --- |
 | Loaded for the first sound | 26 to 34 ms, on the window's thread | 6 to 7 ms |
 | Memory that stays with the program behind the first sound | 11 MB | below 0.5 MB, once its engine is closed |
 
-## Who uses it today, and what each becomes
+## Who used it, and what each became
 
-| Today | What it does | Becomes |
+| Before | What it did | Became |
 | --- | --- | --- |
 | `core/audio/notification_sound.py:22`, 58 to 62 | One player for the new-mail sound, made at the first one and kept. A new mail during the sound begins it anew. A file that fails once is silent until the program ends | `core/audio/app_sounds.py`, one owner for both sounds. This class goes |
 | `core/audio/jedi_mode_sound.py:15`, 53 to 82 | Two players at 70 %, both made at the first hover or click; a third sound at the same time is dropped | the same owner, two at most. This class goes, and with both of them what `core/audio/__init__.py:5` imports |
@@ -120,7 +120,7 @@ Not in this step: D2, D3, D4 and D6 belong to the music's own process, which thi
 
 ## What a user of the app without the player notices
 
-| | Today | After |
+| | Before | Now |
 | --- | --- | --- |
 | Picked mail sound: Ogg Vorbis, Opus, MP3, WAV, FLAC, AAC, ALAC, AIFF, WavPack, Monkey's Audio | plays | plays |
 | WMA | plays | refused by its name; the default sound plays (decided 23 December) |
@@ -133,19 +133,18 @@ Not in this step: D2, D3, D4 and D6 belong to the music's own process, which thi
 | Volume mixer | the program's name and icon | the same |
 | Damaged or malicious file | FFmpeg's hundreds of formats read it | nine kinds, each [searched](06_Audio_Core_Design.md#the-search-that-learns), with limits of time and memory |
 
-Browse shows `*.ogg *.wav *.mp3` today (`ui/tabs/gmail_rows.py`), so a file of the lost kinds came through "All
-Files" or was typed. It then lists what the core plays.
+Browse showed `*.ogg *.wav *.mp3` (`ui/tabs/gmail_rows.py`), so a file of the lost kinds came through "All Files" or
+was typed. It lists what the core plays.
 
 ## Linux
 
 - The sound goes to PulseAudio, or to PipeWire through its PulseAudio side, by `libpulse.so.0`, which the core opens
-  when it needs it. Packaging tools do not see that. Today the package gets `libpulse0` through Qt's library, so the DEB
-  has to name it itself: `REQUIRED_RUNTIME_PACKAGES` in `tools/linux_deb_package.py:24`. Without it there is no sound
-  and nothing else is missing.
-- **What Qt Multimedia alone needed goes:** `libva-drm2` in `scripts/linux/setup.sh:49`, `libva-drm2` and `libva2` in
-  `.github/workflows/linux-build.yml:268`, and the exception that keeps `libQt6Concurrent` (`tools/linux_build.py:174`
-  to 177, 207, 208). The package's own check of what every file links tells whether something else needs one of them.
-  The second name `libbz2.so.1` goes, too (`tools/linux_build.py:714`): only Qt's FFmpeg asked for it.
+  when it needs it. Packaging tools do not see that, and the package got `libpulse0` through Qt's library only, so the
+  DEB names it itself: `REQUIRED_RUNTIME_PACKAGES` in `tools/linux_deb_package.py`. Without it there is no sound and
+  nothing else is missing.
+- **What Qt Multimedia alone needed is gone:** `libva-drm2` and `libva2`, the exception that kept `libQt6Concurrent`,
+  and the second name `libbz2.so.1`, which only Qt's FFmpeg asked for. The package's own check of what every file links
+  tells whether something else needs one of them.
 - The core is built for glibc 2.35, as old as the products' own floor. No real Linux device is ever tried; the proof is
   the sound server that leads nowhere, on GitHub's machine.
 
@@ -196,12 +195,6 @@ Files" or was typed. It then lists what the core plays.
 - **Nothing to do:** the installers empty the Dashboard's folder and the Screensaver's store before they write, so no
   old library stays behind. `PySide6_Addons` stays in `requirements.txt`: `Qt6ShaderTools` lies in it, too. The two
   sound files and where they lie stay.
-- **Tests that change with it:** `test_build_closeout_contract`, `test_build_layout`,
-  `test_build_layout_qt_version_fence`, `test_build_linux_declarations`, `test_gmail_assets`, `test_gmail_runtime`,
-  `test_jedi_mode_event_contract`, `test_onboarding_flow`, `test_qtquick_build_packaging`, `test_smp_gate`,
-  `test_smp_no_sound_here`, `test_third_party_notices`, `test_widget_import_dormancy`. Pages that would say something
-  wrong: `Spec.md:191`, [Re-entry](Reentry.md) 0A.2, `GitHub_Remote_Build.md:399` and the head of `audio-module.yml`,
-  Third-Party Notices, the Linux guide, [Hosts](Hosts.md), the audio core's sections 10 and 11.
 
 ## Order and proof
 
@@ -214,7 +207,7 @@ Files" or was typed. It then lists what the core plays.
        during a sound; no thread and no stream after the end; nothing loaded before the first sound; no worker, no test
        and no run of ours is admitted, the real screensaver on Windows' own desktop is. Settings, onboarding and the
        mail's own path ask the same owner.
-3. [x] **Old and new compared** (the lead, 27 Dec, in memory; nothing waited for the operator's ear): both files end to
+3. **Old and new compared** (the lead, 27 Dec, in memory; nothing waited for the operator's ear): both files end to
        end the same within 0.00 dB of loudness and of peak, no shift, start and end equal. What differs lies above 12
        kHz, 55 dB and more under the sound: the new way leaves out a mirror that Qt's resampler made there. Then once on
        the real speakers, at 6 %, through the products' own module: open 59 ms after the call, over by itself, nothing
@@ -228,6 +221,6 @@ here has seen, where only the operator's own is proven. The sound is short, opti
 no device's answer can stop the app's own threads. If it proves wrong after a release, the mail sound is silent and the
 rest of the app is untouched.
 
-**Decided at the audit (lead, 27 Dec):** HE-AAC comes behind this step, and both before the next release, so no user
-sees a gap: a mail sound in HE-AAC plays in the release before this step ([its
-steps](07_HE_AAC.md#the-order-of-commits)).
+**Decided at the audit (lead, 27 Dec):** HE-AAC ([its steps](07_HE_AAC.md#the-order-of-commits)) comes behind this
+step, and both before the next release, so no user sees a gap: a mail sound in HE-AAC plays in the release before this
+step.

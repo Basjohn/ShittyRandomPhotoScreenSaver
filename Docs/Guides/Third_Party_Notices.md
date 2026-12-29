@@ -64,8 +64,6 @@ The build fails, naming the cause, when the notices cannot describe it honestly:
 
 ## Proof so far
 
-- Locally against the 8 Dec Dashboard and Screensaver reports: 31 owners, 475 KB. FFmpeg was still among them; it has
-  left since.
 - Linux: Build Runner run 48204590916 (a72944bd5). The tarball and DEB each carry 125 entries: Python 3.14.10, Nuitka,
   the shipped wheels (PySide6_Essentials, PySide6_Addons and shiboken6 only), and six Ubuntu packages through `dpkg`
   (libbz2-1.0, libffi8, liblzma5, libssl3, libuuid1, libzstd1). The DEB's copyright names the payload folder; the

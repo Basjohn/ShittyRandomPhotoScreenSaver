@@ -2,8 +2,10 @@
 
 ## Summary
 
-Written 27 Dec 2026, before any of it was built. Audited the same day: twelve findings, all taken, none refuted; what
-each changed stands where it belongs, with its number (`.artifacts/evidence/audits/plans/20261227_he_aac/REPORT.md`).
+HE-AAC in our own audio core: what stands in the way, what was built, what it was judged by. The plan was written on 27
+Dec 2026, before the code, and audited the same day: twelve findings, all taken, none refuted; what each changed stands
+where it belongs, with its number (`.artifacts/evidence/audits/plans/20261227_he_aac/REPORT.md`). All steps are built
+and on `main`; left is that the lead hears v2 beside the mono.
 The words of the operator it follows: "FFmpeg out, HE-AAC, then the player"; "could we still potentially only list radio
 and podcasts that are supported eventually?"; and of v2's stereo: "But if we simply use our own methodology instead? We
 already have upmixing which is the same concept no?"
@@ -146,8 +148,7 @@ nobody:
 | `al_sbr_sr_48_2_fsaac48.mp4` | 159 KB | `al_sbr_hq_sr_48_2_fsaac48.s16`, 4.5 MB | the upper part without a doubled rate |
 | `al_sbr_ps_04_new.mp4`, `al_sbr_ps_06_new.mp4` | 28 and 55 KB | `al_sbr_ps_04_ur.s16`, `al_sbr_ps_06_ur.s16`, 0.8 and 1.7 MB | v2: our mono, and later the loudness of each side |
 
-Fetched once by the lead on 27 Dec, for `native/audio/tests/outside.json` at steps 5 and 6. The copy lies in
-`D:/Temp/Scratch/SRPSS/scratch/he_aac_published/` and is deleted when step 7 is merged:
+Fetched once by the lead on 27 Dec, for `native/audio/tests/outside.json`; no copy is kept here:
 
 | File | Bytes | SHA-256 |
 | --- | --- | --- |
@@ -225,41 +226,34 @@ behind it, which today only tells us to refuse. New are, for each channel:
 
 ## The order of commits
 
-Each touches the AAC decoder, its readers and its tests only. **Steps 1 to 7 are built, audited and judged on both
-systems,** and step 8 is built and judged. Steps 1 to 4 (28 Dec, `ba4d8de3b`: runs 52191085027 for Windows and
-52191089258 for Linux, with the memory checker and all 672 controls), steps 5 and 6 (28 Dec, `1e7dab641`, after the
-audit: runs 52232180278 for Windows, 354 files, and 52232186226 for Linux, 475 files, with the memory checker and all
-702 controls). Five files of Linux' encoders had broken a limit of the judge's; it was [FFmpeg's
-rounding](#the-five-files-in-which-loud-music-stops), and no fault of ours. Step 7 is built and judged on both systems
-(28 Dec, `90c04f1c8`: runs 52251056871 for Windows, 356 files, and 52251063173 for Linux, 477 files, with the memory
-checker and all 708 controls). Step 8 is built and judged on both systems (28 Dec, `2198cc192`: runs 52310362141 for
-Windows, 374 files, and 52310369983 for Linux, 495 files, with the memory checker and all 739 controls); its audit is
-still to come.
+Each touches the AAC decoder, its readers and its tests only. **All are built, audited and judged on both systems;**
+steps 1 to 7 with the memory checker and all controls. Five files of Linux' encoders had broken a limit of the judge's;
+it was [FFmpeg's rounding](#the-five-files-in-which-loud-music-stops), and no fault of ours.
 
-- [x] **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
+- **1. The judge first.** Three kinds instead of one: `he_aac` in stereo and more channels, `he_aac_mono`, for which
       FFmpeg may give two equal sides, and `he_aac_v2` (audit, 1 and 8). Beside Apple's and Fraunhofer's encoders comes
       libxaac's, pinned as its tables are, if its program builds on the runner: v1, v2, mono and six channels. Its
       decoder is no judge, because the rules were read in it. All these files are still refused at that point, and the
       judge must say so. *Found:* libxaac's encoder builds on the runner and makes all six kinds; 27 files of the three
       encoders are refused.
-- [x] **2. The filterbank alone.** Both halves behind each other must give the sound back, as well as the format's own
+- **2. The filterbank alone.** Both halves behind each other must give the sound back, as well as the format's own
       window allows; the figure is computed from the window first. Each half is held to the plain sums. No packet is
       read yet. *Found:* 1.7 × 10⁻¹³ of full scale from the sums; the sound comes back within the 0.0026 that the window
       alone allows.
-- [x] **3. The reading.** Packets are drawn at random with every tool in every mixture, as for AAC-LC, and read back; a
+- **3. The reading.** Packets are drawn at random with every tool in every mixture, as for AAC-LC, and read back; a
       wrong checksum, a border outside the band and a code that does not exist leave the upper half empty and nothing
       else. *Found:* all 81,129 headers that can be divide the bands as the formulas do. Of 13,160 damaged packets 9,327
       were refused whole; the others made sense by chance and stay within what a packet can say.
-- [x] **4. The upper half.** The same random packets against the formulas written down plainly in the test, slow and in
+- **4. The upper half.** The same random packets against the formulas written down plainly in the test, slow and in
       float64. And the test program writes them as ADTS files, which FFmpeg unpacks: the one judge that shares nothing
       with us (audit, 9). The limit is computed and written down before our decoder is measured. Still nothing reaches
       the player. *Found:* 1.4 × 10⁻¹² of the loudest from the formulas, and all 54 songs [agree with
       FFmpeg](#how-far-two-decoders-may-be-apart).
-- [x] **5 and 6: v1 plays** (audit, 1). The two counts of time in both readers, with the length, the join, the jump and
+- **5 and 6: v1 plays** (audit, 1). The two counts of time in both readers, with the length, the join, the jump and
       the first five packets, and the refusal goes. The judge compares samples, in stereo, mono and six channels. **v2
       stays refused** with a sentence of its own where the description announces it or at least two of the first five
       packets do. Later ones are played in mono, and the song's end says that it became HE-AAC v2 on its way.
-- [x] **7. v2 in mono.** The state and the measurement get the field `not_played`, `"stereo"` here and empty elsewhere
+- **7. v2 in mono.** The state and the measurement get the field `not_played`, `"stereo"` here and empty elsewhere
       (audit, 11). It is known from the opening on and is never a fault nor how a song ends; Settings' check of a mail
       sound can say it, too. The ABI rises. The mail sound and every speaker get such a song like any mono one. **The
       next release waits for this step,** not for 6, because a mail sound in v2 is heard today. With it goes a side
@@ -268,7 +262,7 @@ still to come.
       [What was found](#what-step-7-found).
 - [~] **8. The places, by a way of our own** (operator, 28 Dec), after 7. The field says `"width"` instead of
       `"stereo"`, the ABI rises, and the core gives the number of its way of measuring (audit, 12). [What was
-      found](#what-step-8-found). Left are its audit, and that it is heard beside the mono before it lands.
+      found](#what-step-8-found). Audited and on `main`; left is that the lead hears it beside the mono.
 
 ### What steps 1 to 4 found
 
@@ -299,7 +293,7 @@ still to come.
   does not have only wait. A jump **onto** such a packet must still count it as new, or the noise begins in the wrong
   place.
 - **A fill element whose first four bits are 0xB** is read on by FFmpeg as more payloads behind it. The drawn songs have
-  none. Step 5 decides how our reader takes several payloads in one element.
+  none; what ours does with two upper halves stands [below](#what-steps-5-and-6-found).
 - **AAC-LC is what it was,** though its transform now lies in a file of its own, for both filterbanks. 202 files of
   every rate, tool and arrangement give the same samples to the bit as main's core, noise and jumps included, and in the
   judge the 121 files of the encoders have the same errors as before. What one costs is the same within the
@@ -412,7 +406,7 @@ still to come.
 
   So a false alarm is still possible where the copy is as loud as the sound. The judge tries a hole of one packet in
   every file. The short hole is left to the comparison sample by sample, which has no room for one.
-- **No AAC packet above 6,144 bytes is loaded any more,** whatever the table claims: not for the look, nor for the
+- **No AAC packet above 6,144 bytes is loaded,** whatever the table claims: not for the look, nor for the
   lengths, nor while the song plays. It counts as a damaged packet.
 - **AAC-LC is what it was:** 202 files and 1,536 damaged ones give main's samples to the bit, and the same words.
 
@@ -555,9 +549,9 @@ it, in the mean by 3.4 × 10⁻⁸. The upper half goes through about sixty addi
 the lower half's transform, the bands, the filter, the gain, the bands back. Their roundings add up like chance, so √60
 of them, 2.7 × 10⁻⁷ of the loudest thing in the packet, 131 dB below it.
 
-**Two figures that stood here were wrong.** That was seen on 27 Dec by arithmetic alone, and what follows was written
-down before the judge compared a song. A first comparison by hand was known by then (2.4 × 10⁻⁷ in the mean, 6.3 × 10⁻⁶
-at the furthest); nothing here is taken from it.
+**Two figures that were tried first are wrong,** by arithmetic alone (27 Dec, written down before the judge compared a
+song; a first comparison by hand was known by then, 2.4 × 10⁻⁷ in the mean and 6.3 × 10⁻⁶ at the furthest, and nothing
+here is taken from it):
 
 - **2⁻²³ in the mean for all of it,** as for AAC-LC and Vorbis. That is 1.2 × 10⁻⁷, less than half of what is computed
   in the lines above it.
@@ -653,9 +647,6 @@ lowest, -72 dB.
   well, but it is 25 to 78 dB too large there, and up to 7 % of the places would prove nothing. Three files in six
   channels, made here a second longer than the runner's, broke the fixed limits in 31 places and pass in the same way.
 - **Only who breaks a limit is asked:** it takes a second for four seconds of sound.
-
-**Its cost** was counted before it was measured: half a percent of one core in stereo, and less than two seconds to
-measure a song of four minutes. [It is half of that](#what-steps-5-and-6-found).
 
 **Linux at par:** nothing of it knows the system. Both systems build and test the same files with the same judge, as
 now.

@@ -3,9 +3,8 @@
 ## Summary
 
 The authoring companion for the Usu Moonscape vertical, listing the Blender work still needed (model, materials, rig,
-clips, export preparation) and how to preview Usu without Blender experience. The rough stage of ground, ear clearance
-and new clips is recorded as done, with polish, export preparation and the export script still ahead. It owns no runtime
-decisions.
+clips, export preparation) and how to preview Usu without Blender experience. The rough stage of the clips is done; what
+is left is polish, export preparation and the export script. It owns no runtime decisions.
 
 ## Index
 
@@ -13,7 +12,7 @@ decisions.
 - [1. Previewing Usu yourself (no Blender experience needed)](#1-previewing-usu-yourself-no-blender-experience-needed)
 - [2. Where the asset stands (2026-10-10)](#2-where-the-asset-stands-2026-10-10)
 - [3. Remaining work, in order](#3-remaining-work-in-order)
-  - [B1–B4 — done for the rough stage (2026-10-10)](#b1b4--done-for-the-rough-stage-2026-10-10)
+  - [What the rough stage settled](#what-the-rough-stage-settled)
   - [B4b — Polish (when the clips are refined by hand)](#b4b--polish-when-the-clips-are-refined-by-hand)
   - [B5 — Export preparation (needs the S19 contract)](#b5--export-preparation-needs-the-s19-contract)
   - [B6 — Export script and proof (S19 gate C2)](#b6--export-script-and-proof-s19-gate-c2)
@@ -74,22 +73,11 @@ EEVEE from the 3/4 camera, are in `assets/usu/review/clips_webp/` (open them in 
 Each item ends with its check. Visual checks are judged from rendered previews (clip WebPs, pose sheets), not by asking
 the operator; the operator accepts milestones.
 
-### B1–B4 — done for the rough stage (2026-10-10)
+### What the rough stage settled
 
-- **Ground and in place** (`USU_GROUND.py`): only the root is re-keyed per frame from the evaluated meshes; contact
-  frames sit exactly on the floor (worst sink had been 1.87 units), flight phases only lift, root-rotating clips keep
-  the pelvis horizontally at rest; additive overlays are never grounded.
-- **Ear clearance:** ears flare outward with their swing and bend along the ear (`ears(..., clear=True)`), and
-  `USU_EARS.py` searches mirrored ear.01 corrections on any frame where an ear still touches an arm, the body or a foot
-  (per-ear only where no mirrored turn clears), smoothed, with clip ends pinned so hand-offs and loop seams stay exact.
-  Lying now rests the arms along the sides (chin-on-mittens cannot clear Usu's big head); a full roll ends back on the
-  belly and PushUpFacingCamera rises from there.
-- **Ear root:** weights blend head→ear.01 over ~0.65 units and the ear.01 pivots sit on the root's back-top edge, so a
-  backward swing seats the root instead of lifting a knuckle above the crown (rise at NarutoRun's widest swing +0.07 →
-  −0.03 units).
-- **New clips:** `Jump` (markers `takeoff`/`apex`/`land`; planted outside them), `IdleLieFootTap` (IdleLie variant),
-  `StrideAccent` and `DustStep` (additive; `dust` marker). `yawed()` turns body-relative swings with a yaw (fixed
-  TurnToTravel's ears and LieDown's crossing legs).
+How the clips are rebuilt (ground, ear clearance, ear root weights) is in `assets/usu/README.md`.
+
+- **Lying** rests the arms along the sides, because chin-on-mittens cannot clear Usu's big head.
 - **Gate:** the BVH scan (arms vs ears/head/feet, ears vs body) reports nothing above the rest pose except upper arms
   brushing the underside of the head (26-130 face pairs, 136 already at rest by construction, hidden under the head):
   accepted, no shoulder repaint.

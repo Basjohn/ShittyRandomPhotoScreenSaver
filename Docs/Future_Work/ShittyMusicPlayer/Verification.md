@@ -31,7 +31,8 @@ The SMP-specific names in §11 are proposals. Never infer a pass from a planned 
 
 ### 0A.5 Dormancy: nothing costs anything when SMP is off
 
-Prove at every step (`test_smp_cross_product_dormancy.py`) and record in the handoff:
+Prove at every step (`test_smp_cross_product_dormancy.py`, planned; `tests/test_smp_gate.py` holds the imports now) and
+record in the handoff:
 
 - gate off (Standard, Dashboard without `--smp`): zero new modules on the common Quick import and on Settings open
   (import scan), and `_srpss_audio_core` never loaded; zero new QObjects, threads, COM objects, SQLite handles, audio
@@ -76,7 +77,8 @@ and features must be very gentle on SSDs but still get the job done."
 **Drives, while we work** (C:, F: and X: are SSDs; D: is a hard disk)
 
 - [ ] Test music, reference decodes, render output, databases and logs of the player's work go to
-  `D:/Temp/Scratch/SRPSS/audio_core/` and are removed when done. Core builds run on GitHub.
+  `D:/Temp/Scratch/SRPSS/audio_core/` and are removed when done. The library's database tests have a root of their own
+  ([3.3](Workspace.md#33-persistence-layout-and-initial-db)). Core builds run on GitHub.
 - [ ] Reference files are generated or decoded into memory where they fit; nothing is written twice to be compared.
 
 **Drives, in the product**
@@ -120,7 +122,7 @@ and features must be very gentle on SSDs but still get the job done."
   fade-in rather than a pop, no stale frame, the beat engine re-admitted. Exactly one Visualizer and one beat engine may
   exist at every instant, including across the open/close edges; never a second instance for a Settings preview. The
   parking, the dimmed look and the return are [Idle or
-  Pause's](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) (decision 22, in main since 26 Dec), and the
+  Pause's](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) (decision 22, built), and the
   close is the saver's: [every kept close renews the Visualizer](../../Contracts.md) from the store behind the closed
   gates, so a setting changed meanwhile is simply there. It never resumes warm. Acceptance:
   - repeated open/close cycles with music playing (Visualizer on, every mode family 2D and 3D) keep the media state;
@@ -201,7 +203,7 @@ installer, audible playback or product changes.
 
 | Proposed test/harness | Required assertions | Step |
 | --- | --- | --- |
-| `tools/smp_audio_core_check.py` + `test_smp_audio_core.py` | Headless: shared output counts underruns and a stalled GUI causes none; decode and probe (tags, duration, art, format) match references; packet hash stable across rename and retag; R128 matches the EBU test signals; peaks; a stalled ring reader never blocks the render thread; MMCSS registered; state wakes Python by OS event with no polling timer; lazy load | Steps 1 to 3 |
+| Built as `native/audio/check.py`, the judge and `tests/test_audio_module_build.py` ([06, proof](06_Audio_Core_Design.md#12-proof-and-licences)) | Headless: shared output counts underruns and a stalled GUI causes none; decode and probe (tags, duration, art, format) match references; packet hash stable across rename and retag; R128 matches the EBU test signals; peaks; a stalled ring reader never blocks the render thread; MMCSS registered; state wakes Python by OS event with no polling timer; lazy load | Steps 1 to 3 |
 | `test_music_workspace_family.py` | Exactly one family/one Settings entry/two pane descriptors, independent visible/size/route, disabled import dormant | 7 |
 | `test_music_workspace_qml_native.py` | Two independent Quick rectangles and hit/Edit mapping, mixed DPR, drag/resize/slot/undo, hidden restoration, no binding warnings | 7 |
 | `test_music_workspace_storage.py` | DB outside JSON settings, isolated root, migration/restore, one writer beside its readers, a second host refused, a host killed in the middle of a write, no GUI I/O | 6 |
@@ -210,7 +212,7 @@ installer, audible playback or product changes.
 | `test_music_playback_service.py` | The media host's ownership, exactly one service, play/pause/seek/device/shutdown, files and folders over the pipe, lifecycle and event revisions | 5 |
 | `test_smp_single_player.py` | Two programs with a window, one media host: it holds service, queue and DB writer, both are clients over the versioned pipe with shared-memory PCM; the screensaver build never starts it; its end fades, saves queue and position, and the next start restores them without auto-play; never two outputs | 5, 9 |
 | `test_pause_never_pauses_playback.py` | Every pause reason in every build leaves playback, queue and position untouched; SMP profile: only the Visualizer parks, its quiet state replaces the PAUSED overlay, Settings is non-modal | 5, 7 |
-| `test_smp_visualizer_sound.py`, `test_visualizer_sound_source.py` (built 24 Dec), `tools/visualizer_replay/player_sound_gate.py` | Single source/PCM timestamp/epoch, source switch, no double loopback, latest-state and inherited reactivity numerical parity | 4 |
+| `test_smp_visualizer_sound.py`, `test_visualizer_sound_source.py`, `tools/visualizer_replay/player_sound_gate.py` (all built) | Single source/PCM timestamp/epoch, source switch, no double loopback, latest-state and inherited reactivity numerical parity | 4 |
 | `tools/music_backend_native_smoke.py` | Supported Windows codec matrix, seeks/duration/output device, visual latency, audible continuity across UI destruction | 3, 5 |
 | `test_music_groups_and_favorites.py` | Track identity, three-group maximum incl simultaneous fourth, rename, bulk edit, favorite preservation | 7 |
 | `test_music_artwork_cache.py` | Precedence, decode/cancel/caps/invalid art, thumbnails/mosaics, a tiny `folder.*`, source rev replacement and bounded disk use | 7 |
@@ -287,7 +289,8 @@ exploratory manual tests.
 No test on an AMD or Intel graphics card, nor on a native Linux machine ([the
 rule](../../Guardrails.md#hardware-we-never-have)). What can be shown on this PC's card and in Debian stands for them.
 
-No podcasts or radio before their own step (second last), no auto-lyrics scraping, no mandatory online artwork, no
-built-in account sync, no Spotify/music streaming decoder, no global audio player autostart in Standard SRPSS, no
-duplicate visualizer implementation, no forced media-provider takeover when SMP plays, no general-purpose compositor
-rewrite, no provider-specific UI fork, no speculative universal codec support.
+No podcasts or radio before their own step (the last one, [plan
+02](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)), no auto-lyrics scraping,
+no mandatory online artwork, no built-in account sync, no Spotify/music streaming decoder, no global audio player
+autostart in Standard SRPSS, no duplicate visualizer implementation, no forced media-provider takeover when SMP plays,
+no general-purpose compositor rewrite, no provider-specific UI fork, no speculative universal codec support.

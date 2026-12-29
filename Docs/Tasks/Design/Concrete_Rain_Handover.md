@@ -24,8 +24,8 @@ owners in [Visualizer Reference](../../Reference/Visualizer_Reference.md), secti
 - **Approved, and not to be touched by cost work:** the finished still picture of both streets
   (`references/Concrete Rain Approved`, `READ ME.txt` first), the splashes as a whole, the lamps' steady light, the
   drizzle at rest, the crossing's wear, both windows.
-- The operator's live test of 23 Dec ("Waves and splashes are very good") brought six corrections; all are built and he
-  has not seen them.
+- The operator's live test of 23 Dec ("Waves and splashes are very good") brought six corrections; all are built and the
+  operator has not seen them.
 - Every change of `STREET_GLSL` (`concrete_street.py`) or the alley's text makes each driver compile most of the mode's
   packs again (5 to 11 s to the first picture): put changes to them into one merge.
 

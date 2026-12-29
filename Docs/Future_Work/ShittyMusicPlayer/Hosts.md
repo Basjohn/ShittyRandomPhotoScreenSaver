@@ -92,8 +92,7 @@ player's panel alive. The answers, and the rule for every later step:
   needs no compositor (the Studio shows it in a window without one). Its owner asks the place it is shown in for one
   written interface, `VisualizerHost`; a display's runtime is the only one there is, and the panel becomes the second.
   [Who owns what, the order of beginning, frame, move and end, and what is left for the
-  panel](../../Audits/Code_Audit_Python_2026-12-24.md#the-visualizer-host-as-written-before-building-24-dec). No visible
-  change of its own.
+  panel](../../Audits/Code_Audit_Python_2026-12-24.md#the-visualizer-host-as-written-before-building-24-dec).
 
 **Three words, three things.** A *profile* says whose settings, defaults and files; it is fixed at start and never
 changes with a mode. A *capability* says what is built in and may run: displays, player, desktop window, pictures. A
@@ -101,17 +100,18 @@ changes with a mode. A *capability* says what is built in and may run: displays,
 
 - **Code asks for the thing it means, not for the product** (built). `core/product.py` describes each product once
   ([Contracts](../../Contracts.md), "Products"), and a test refuses a product's name in a comparison anywhere else. The
-  player is one entry there, `main_player.py`, and its entry in the generated profile defaults. The entry comes at the
-  start of step 5, because the player's settings lie in its folder; the window that main file opens comes with step 9.
-  Until the entry stands, that main file is refused; it does not run as the Screensaver. Its Settings tabs answer
-  `available(product)` by something the player can do, so the entry gets a field for that.
+  player will be one entry there, started by `main_player.py` (planned), with its own entry in the generated profile
+  defaults. The entry comes at the start of step 5, because the player's settings lie in its folder; the window that
+  main file opens comes with step 9. Until the entry stands, that main file is refused; it does not run as the
+  Screensaver. Its Settings tabs answer `available(product)` by something the player can do, so the entry gets a field
+  for that.
 - **What outlives the displays has an owner that is not the screensaver engine** (built): the application kernel,
       `engine/application_kernel.py`. It starts, runs and ends without an engine and without a display
       ([Application_Kernel.md](../../Architecture/Application_Kernel.md)); SMP Mode and the player give it what they
       show.
-- [ ] **Who knows that music plays goes along into SMP Mode** (audit A3, second step). Since 24 Dec the Visualizer hears
-      it itself, without a Media card: its owner gets a lease from its host (`VisualizerHostServices.playback_lease`)
-      and tells everything else `set_playing`. That seam stays. What it leases, `_SharedMediaRuntimeOwner` in
+- [ ] **Who knows that music plays goes along into SMP Mode** (audit A3, second step). The Visualizer hears it itself,
+      without a Media card (built): its owner gets a lease from its host (`VisualizerHostServices.playback_lease`) and
+      tells everything else `set_playing`. That seam stays. What it leases, `_SharedMediaRuntimeOwner` in
       `widgets/media_runtime.py`, still belongs to one generation of displays and goes with them. SMP Mode needs:
       1. *One owner for the app.* It becomes an application service (`APPLICATION_SERVICE_CATALOG`), made by the first
          lease and ended by the kernel; a generation of displays, and the player's window, only lease it. Today the last
@@ -282,14 +282,14 @@ How the switch goes:
 - [ ] Theme and preset controls reuse canonical sources, and Settings is reorganized by the later presentation
       descriptor without hiding important visualizer detail. No second renderer or separate mode preset implementation.
 - [ ] **SMP Edit mode (full-player mock R3; operator's clarification of 11 Nov 2026, evening; contract route in
-  `04_Full_Player_Mock_2026-11-11.md` sections 7 and 8, which settle the two statements that stood side by side here):**
-  the mock's grid glyph enters SMP Edit, in which every section of Full mode except the title bar can be moved, resized
-  (X, Y and XY) and swapped. SMP Edit is its own owner over its own record (the section tree of §16A), beside the
-  existing Edit modes and never inside them: it is not the global SRPSS CUSTOM Edit (so the bullet above stands), and it
-  is built from the same handles, guides, snapping, lock glyph and commit / cancel transaction (so the mock's "existing
-  Edit handlers" stands too). Existing Edit modes must not break: in the Dashboard build, which carries the compositor
-  and the full player, the two live side by side, one edit session per window, neither record touched by the other's
-  session.
+  [04](04_Full_Player_Mock_2026-11-11.md#8-smp-edit-the-contract-route-the-leads-design-the-operator-left-the-route-to-the-lead),
+  sections 7 and 8):** the mock's grid glyph enters SMP Edit, in which every section of Full mode except the title bar
+  can be moved, resized (X, Y and XY) and swapped. SMP Edit is its own owner over its own record (the section tree of
+  §16A), beside the existing Edit modes and never inside them: it is not the global SRPSS CUSTOM Edit (so the bullet
+  above stands), and it is built from the same handles, guides, snapping, lock glyph and commit / cancel transaction (so
+  the mock's "existing Edit handlers" stands too). Existing Edit modes must not break: in the Dashboard build, which
+  carries the compositor and the full player, the two live side by side, one edit session per window, neither record
+  touched by the other's session.
 - [ ] **Small mode and Full mode (operator, 11 Nov 2026):** Small mode is the Media widget as it is now; on the SMP
   profile build it sits on the live desktop, with proper snapping, its outer geometry adjustable at all times and its
   children adjustable behind the lock glyph (the "Compact player" above). Its Up arrow switches to Full mode, the mock's
@@ -310,7 +310,8 @@ How the switch goes:
   section 8.6); Arrange's existing sections are unchanged.
 - [ ] **Three builds from profiles (operator, 11 Nov 2026):** the screensaver build, the Dashboard build and the SMP
   build come from profiles as the first two do today. The Dashboard build has full SMP functionality together with the
-  compositor; the screensaver build is a remote control only (operator, 23 Dec; `Reentry.md` 2B); only the SMP profile
+  compositor; the screensaver build is a remote control only (operator, 23 Dec;
+  [2B](Reentry.md#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)); only the SMP profile
   build has no compositor (no transitions, no image presenter, no widgets that are not the Visualizer or media related),
   as §8.1 already requires of its runtime imports.
 - [ ] **Left pane edges (full-player mock R4):** the left pane's edges are adjustable in X, Y and XY (a corner moves
@@ -451,20 +452,20 @@ clarification below governs. No floating panels, tabbed stacks or extra detached
   transport and run from media keys; a layout switch never resets audio, queue, SMTC or the visualizer clock
   (§8.2); Edit-style keyboard nudging for floating panels; theme-aware chrome on every panel.
 
-- [ ] **SMP Edit mode and the mock (full-player mock R3, R4, R11; settled 11 Nov 2026):** the operator left the
-  contract route to the lead (`04_Full_Player_Mock_2026-11-11.md` section 8). Full mode's layout is §16A's section
-  tree at every window size; SMP Edit is its own owner over that tree, built from the existing Edit modes' parts;
-  §16A's four operations gain "move to an edge" (re-split at the top, bottom, left or right, which is how the
-  controls go on top or at the side and the Visualizer becomes a thin wide strip along the bottom) and XY resize
-  at a corner where two splits meet; each content declares its minimums, the orientations it supports and its fold
-  priority in one registry, and presents itself from the rectangle it is given. The dock model in the "In the SMP
-  host" box above (tabbed stacks, floating panels) is wider than the operator's description needs and stays
-  unadmitted unless asked for; nothing floats in Full mode except the Visualizer's Pop Out (§8.3). The lead's
-  remaining proposals for the mock are in document 04 section 4 and are not part of this plan until accepted.
+- [ ] **SMP Edit over the tree (full-player mock R3, R4, R11; settled 11 Nov 2026):** the operator left the contract
+  route to the lead (`04_Full_Player_Mock_2026-11-11.md` section 8). Full mode's layout is §16A's section tree at every
+  window size, edited by [8.2's SMP Edit](#82-real-desktop-ui-and-pane-geometry); §16A's four operations gain "move to
+  an edge" (re-split at the top, bottom, left or right, which is how the controls go on top or at the side and the
+  Visualizer becomes a thin wide strip along the bottom) and XY resize at a corner where two splits meet; each content
+  declares its minimums, the orientations it supports and its fold priority in one registry, and presents itself from
+  the rectangle it is given. The dock model of the earlier desktop idea above (tabbed stacks, floating panels) is wider
+  than the operator's description needs and stays unadmitted unless asked for; nothing floats in Full mode except the
+  Visualizer's Pop Out (§8.3). The lead's remaining proposals for the mock are in document 04 section 4 and are not
+  part of this plan until accepted.
 - [ ] **Persistence boundary.** Share content identities. Dashboard's ordinary placements remain with
   CUSTOM. Full section layouts belong to the profile-scoped SMP tree, edited by SMP Edit and its Arrange
   section. Neither record writes the other.
-- [ ] **Regression bar.** Exercise every admitted slot and monitor in `test_smp_desktop_hosts.py`.
+- [ ] **Regression bar.** Exercise every admitted slot and monitor in `test_smp_desktop_hosts.py` (planned).
   Restore semantic intent without losing any identity or restarting playback. If floating is separately
   admitted, add detach and re-dock tests then. Preserve the two-pane Dashboard parity check.
 

@@ -81,10 +81,9 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
    - **Provider fetches:** suspended while paused; one refresh at resume.
    - **One rule for hidden work (16 Dec, C4):** paused for any reason and displays off stop the same work
      (`PauseState.work_held`): the two lines above, the RSS wallpaper refresh (`engine_rss`, every 10 min) and Media's
-     30 s reconcile (a watchdog over native events, which keep arriving). Each catches up once, when the last of the
-     two ends and only if something fell due. Before, dark kept the providers and neither timer asked. Media's
-     provider itself stays up (it feeds the Visualizer and Expanded Now Playing), and a cover alone never holds
-     Media: the Visualizer over it needs Media right.
+     30 s reconcile (a watchdog over native events, which keep arriving). Each catches up once, when the last of the two
+     ends and only if something fell due. Media's provider itself stays up (it feeds the Visualizer and Expanded Now
+     Playing), and a cover alone never holds Media: the Visualizer over it needs Media right.
    - **PAUSED overlay:** shown for every pause reason.
    - **Display power:** keeps its existing effects (rotation stopped, transitions snapped), plus the hidden work above.
      It parks the Visualizer and ends its session with no frame held (operator, 14 Dec: nothing is drawn while the
@@ -195,7 +194,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       import (`core/settings/legacy_setting_aliases.fold_paused_opacity`), so no profile's look jumps.
     - Paused Dim: how dark the picture goes behind PAUSED, 0-90 % (default 45 %, the dim before it was a setting;
       operator, 12 Dec). The ceiling keeps the Settings session's live edits judgeable through it.
-        - Pause Glow and its strength (decision 13).
+    - Pause Glow and its strength (decision 13).
     - Move Every 10 Minutes (burn-in; decision 16): off by default (operator, 14 Dec: opt-in),
       hidden while Float is on, which moves PAUSED already. Switched off away from the centre, PAUSED makes one move
       home.
@@ -220,7 +219,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       before its rebuild (`_restart_after_settings_dialog_destroyed`). Before, the reason outlived the session: PAUSED
       stayed up and the renewed Visualizer was admitted parked.
     - Space (operator, 12 Dec: "Space is media play pause but that is while unpaused"): unpaused, it is media
-      Play/Pause (`rendering/runtime_input.py:450`); while a user or auto reason holds, it resumes and is consumed.
+      Play/Pause (`rendering/runtime_input.py`); while a user or auto reason holds, it resumes and is consumed.
       It never starts a pause and never clears the Settings pause.
     - P (operator, 21 Dec: "add P to manual pause ... for easier pausing"): the Pause glyph's own toggle
       (`DisplaysPause.toggle`), on every product whether or not it draws the glyph. One physical press,
@@ -240,23 +239,23 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       happen after the darkening fade finishes on pause path and before it does on the resume path"; "I mean the
       darkening layer fade in both cases"). Pausing, the dim and PAUSED fade in, then the pulse plays. Resuming, the
       pulse plays at full, then the dim and PAUSED fade out. Every route: the Settings open, and its exit's lift;
-      Space; an auto reason; the display's return; later, the context menu and the glyph.
+      Space; an auto reason; the display's return; the context menu; the glyph.
     - What: the PAUSED text, and its border when the border is on, swell to a soft glow in their own colour and settle
       (`PAUSED_GLOW_PULSE_MS`): plainly visible at 100 %, gentle at the default 50 %.
     - Settings: optional, ON by default (Accessibility, Pause, Indicator: Pause Glow, and Glow Strength shown only
       while the toggle is on; the stored keys keep their first names, `resume_glow_enabled` and
       `resume_glow_strength`). Off, there is no pulse and no hold: a resume fades at once.
     - One place: `engine/paused_overlay.py` sequences the pulse with the fades (`PausedOverlay.fade_to` and the Settings
-      exit's lift): the same coordinator as the fades, projected to every display's `pausedGlowFactor`.
-      A resume holds its fade for the pulse. A pulse always runs to its own end, which is 0, so it never vanishes: a
-      pause arriving during the hold cancels only the fade (PAUSED stays and the pulse settles), and a resume during the
-      arrival's pulse holds its fade for the rest of that pulse instead of starting another. Nothing runs while held
-      paused or unpaused. Known edge: a reason that clears during the exit's lift (the lift started while it held)
-      resumes without a pulse. **PAUSED lifts on the Visualizer's first new frame (16 Dec, C6).** The resume starts the
-      Visualizer's renewal, then the pulse; the dim and PAUSED fade out once the pulse has settled and the renewed
-      session has reached the screen (`QuickDisplayVisualizerOwner.call_when_renewed`), or 3 s after the resume
-      (`RESUME_LIFT_DEADLINE_MS`). Its helper takes about 1 s, so this rarely adds anything; a slow or failed one no
-      longer leaves PAUSED gone over a frozen picture. With no Visualizer, or one that renews nothing, the fade runs
+      exit's lift): the same coordinator as the fades, projected to every display's `pausedGlowFactor`. A resume holds
+      its fade for the pulse. A pulse always runs to its own end, which is 0, so it never vanishes: a pause arriving
+      during the hold cancels only the fade (PAUSED stays and the pulse settles), and a resume during the arrival's
+      pulse holds its fade for the rest of that pulse instead of starting another. Nothing runs while held paused or
+      unpaused. Known edge: a reason that clears during the exit's lift (the lift started while it held) resumes without
+      a pulse. **PAUSED lifts on the Visualizer's first new frame (16 Dec, C6).** The resume starts the Visualizer's
+      renewal, then the pulse; the dim and PAUSED fade out once the pulse has settled and the renewed session has
+      reached the screen (`QuickDisplayVisualizerOwner.call_when_renewed`), or 3 s after the resume
+      (`RESUME_LIFT_DEADLINE_MS`). Its helper takes about 1 s, so this rarely adds anything, and a slow or failed one
+      does not leave PAUSED gone over a frozen picture. With no Visualizer, or one that renews nothing, the fade runs
       after the pulse as before. Sized in device pixels, scaled with the display's height like the border.
 
 14. **Playback and the SMP profile (operator-approved, 13 Dec).**
@@ -308,7 +307,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       move on and Float off (settings read by `resolve_paused_look`), disarmed on the pause edge, settings change,
       displays off (a running move ends whole where it is) and retirement; power on arms a fresh one. No thread, polling
       or cadence change. Proof: `tests/test_paused_move.py`, sheets in `.artifacts/evidence/pause_move/`.
-17. **Clicking PAUSED resumes (landed 14 Dec, closed 16 Dec).**
+17. **Clicking PAUSED resumes.**
     - What: while a user or `auto_*` reason holds and the Settings session's does not, a left click on the PAUSED box is
       the one manual resume (decision 11), the same as Space, and the cursor over it is a pointing hand. During the
       Settings pause it does nothing. A resume by that click holds the 700 ms pointer guard, as the Pause glyph's does:
@@ -344,11 +343,11 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       spell is taken, so a display state that is wrong never blocks input. Nobody sees a button in the dark, so a wake
       by moving the mouse takes no later click. What exits still exits: Escape, and outside interaction mode any key
       that is no shortcut, a click and a move. `rendering/runtime_input.py` (`note_display_power`, from the engine's
-      edge; `waking_input`). Until 17 Dec a control in the scene still heard the click (R-299); the scene's
-      `takenInputShield` now takes it, and every press inside the 700 ms pointer guard (the second one of a double click
-      on PAUSED or on a corner glyph).
+      edge; `waking_input`). A control in the scene does not hear it either: the scene's `takenInputShield` takes it
+      (R-299), and every press inside the 700 ms pointer guard (the second one of a double click on PAUSED or on a
+      corner glyph).
 
-18. **Idle counts activity anywhere on the PC (landed 14 Dec, closed 16 Dec).**
+18. **Idle counts activity anywhere on the PC.**
     - Why: the idle clock saw only movement over the saver's own windows, so a person working on another display, or
       playing with a controller, was idle to SRPSS.
     - What: at the idle deadline (decision 9), and only then, the platform says how long the user has been idle
@@ -365,7 +364,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
     - Proof: `tests/test_auto_pause.py` (injected probe) and the static guard.
 
 19. **Display loss: selected displays only, a grace for a power-on, and the same display's return (the return is the
-    operator's, 13 Dec; landed 14 Dec, closed 16 Dec).**
+    operator's, 13 Dec).**
     - Why: the soak's display losses were the TV's power-on handshake (a removal and return 3-6 s apart) and an
       unselected monitor's power-off (the MSI at 05:12, which paused the TV for 8 h 50 min).
     - Which displays: only one SRPSS is shown on, matched by the stable screen key the CUSTOM layout binds to
@@ -375,7 +374,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       survivor shifted by another's loss read as lost, and a display back at another position never cleared the pause).
       The display manager emits `display_lost(key)` on `screenRemoved` for a live display's screen and on the
       reconcile's count loss for each live display whose screen is gone. An unselected display's change emits nothing,
-      and since 16 Dec rebuilds nothing either (`Docs/Contracts.md`, "Runtime replacement and monitor topology").
+      and rebuilds nothing either (`Docs/Contracts.md`, "Runtime replacement and monitor topology").
     - Grace: a loss arms one single-shot grace (`DISPLAY_LOSS_GRACE_S`, 15 s, on AUTO-PAUSE's scheduler). At its end
       AUTO-PAUSE looks once at the screen list: a lost display that is back gives no pause; one still gone sets
       `auto_display`. In the dark nothing is judged (16 Dec, C10): a sleeping monitor may leave the screen list, so a
@@ -384,7 +383,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
     - Return: at every settled topology change (`monitors_changed`) and each generation's ready edge (a display back
       during a rebuild is in the new generation's first screen list), AUTO-PAUSE looks again. When every display it
       fired for is back, `auto_display` clears, with the resume glow (decision 13), and a pending grace ends. A
-      different display does nothing; other reasons stay. Since 17 Dec the clear waits for decision 20's settle. A
+      different display does nothing; other reasons stay. The clear waits for decision 20's settle. A
       manual resume, Settings taking the pause over, or the trigger switched off, forgets the lost displays; a grace
       that ends while Settings holds gives no pause.
     - Cost: nothing between edges; one screen-list read per edge, and only while a loss is pending or held.

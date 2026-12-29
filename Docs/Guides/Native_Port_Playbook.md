@@ -65,7 +65,7 @@ absent, with the negative control that fails without the fix.
 14. **Anything that appears or disappears fades**; a refused frame keeps the last drawn one (D12 point 5).
 15. **A native route beside QRhi needs the lead's line first**; agents stop and report the measurement (handbook section
     8; D15 point 7; D16 point 5).
-16. Retired (converting a Python shader before a port). The core draws shader files and texts from their one owner.
+16. **Shaders have one owner**: the core draws shader files and texts from it.
 17. **Formats and conventions**: no RG16F, RG32F or R11G11B10F in QRhi (widen, or two R16F, Research section 14); no
     64-bit shader types (D4); no restart index, wide lines or point sprites (Research section 18; D15 point 5); one
     clear value for every attachment (Research section 8); no clamp-to-border (Research section 13); core targets
@@ -89,13 +89,13 @@ The method is [Proving a Visualizer Change](Visualizer_Proofs.md). On the primit
   with a skipped-release control (D15, D16 "proof").
 - Cost once, without the validation layer (it distorts GPU times), with the GPU state recorded (checklist 11).
 
-### 2.1 How much a port proves
+### 2.1 Which windows of a take to draw
 
-Retired with the ports. What a change owes now is [the proof guide](Visualizer_Proofs.md), sections 1 to 8.
-`tools/visualizer_replay/coverage_windows.py` still picks which windows of a take to draw: chosen by the record's
-extremes, one from the last 15 s of each take, each starting early enough to fill what the card remembers.
+What a change owes is [the proof guide](Visualizer_Proofs.md), sections 1 to 8. The windows of a take come from
+`tools/visualizer_replay/coverage_windows.py`: chosen by the record's extremes, one from the last 15 s of each take,
+each starting early enough to fill what the card remembers.
 
-### 2.2 A transition port
+### 2.2 A transition
 
 Fidelity and performance, no takes and no response tools. `native/core/python/transition_route_check.py` draws the whole
 duration and judges Vulkan against the core's OpenGL picture; what a transition looks like is held by its keys
@@ -262,18 +262,19 @@ motion.
   `LIGHT_THROUGH_GLSL`. Details: [the sheet](../Tasks/Design/N4_h_Shadows.md#what-is-built).
 - Traps: lay a map that is read through its levels by whole blocks (`light_block`), or its soft edges creep; compare
   each tap at the receiver's own depth there (`lightSlope`) and no pipeline bias is needed, which is baked per pipeline
-  and counts the depth format's own steps; no clamp-to-border, so the shader fades the map out at its edge; the rejected
-  Extruded cast shadows stay rejected (`Primitives.md` E21; R-125 to R-128); what stands outside the frame may throw
-  into it, so a mode widens what it draws to cover the casters (Waveform: `waveform_plan.shadow_reach`).
+  and counts the depth format's own steps; no clamp-to-border, so the shader fades the map out at its edge; the swept
+  screen-space Extruded cast stays rejected (`Primitives.md` E21; R-125 to R-128; Extruded Spectrum's optional flat
+  floor strip is another thing: `Spec.md`, "Voxel Sphere orbit, authored alpha and Extruded shadow"); what stands
+  outside the frame may throw into it, so a mode widens what it draws to cover the casters (Waveform:
+  `waveform_plan.shadow_reach`).
 - Proof: `shadow_map_check.py` for the pieces; no mode turns it on without its own review.
-
-<a id="pb-e13"></a>
-
 - A change to silhouettes, the bendable grid or Exploding Tiles owes: `n53_core_check.py` for soft, opaque and disabled
   shadow variants and foreground occlusion; for Membrane and Page Curl, wide and tall, finest and coarsest, edge-on,
   both orientations, progress 0 and 1, no seams and no per-frame mesh rebuild; for Exploding Tiles, overlapping shadows,
   zero particles and a budget-limited blast through `transition_route_check.py`. A new caster needs its own admission;
   no shared shadow pass without a second real use.
+
+<a id="pb-e13"></a>
 
 ### E13 and E14 Planar reflection and the scene probe (N4.d; catalogue: [E13](../Reference/Primitives.md#e13), [E14](../Reference/Primitives.md#e14))
 - Built: the scene probe, and the planar reflection as program data for Waveform's floor (an exact, mipped RGBA16F
@@ -333,13 +334,12 @@ motion.
   on Vulkan and arbitrary on OpenGL; a tile loop in one fragment pass starves the GPU (Lessons); a missing barrier
   hidden by the vendor (Lessons).
 - Proof: standard; the D5.6 row 13 control: unused widened channels filled with non-zero values in a test.
-
-<a id="pb-e11"></a>
-
 - A change to velocity, trail draws or tile particles owes, in `transition_route_check.py`: stationary and moving
   neighbours going opposite ways and a fast object near an edge (a flipped vertical velocity must be caught); stationary
   pixels, ghost order and endpoints; motion on and off at card size and 4K; unused widened channels poisoned; old trails
   never survive the run.
+
+<a id="pb-e11"></a>
 
 ### E11 Compacted populations (N4.c; catalogue: [E11](../Reference/Primitives.md#e11))
 - Built (`compute_pass_check.py --rounds indirect`); high potential.
@@ -394,13 +394,12 @@ motion.
   in-frame, the deadline's fallback at 1 ms, the ready edge once and nothing recorded at rest, retirement to zero,
   synchronisation validation with shader accesses clean), then `transition_route_check.py`'s field variants, and
   `--cost`, which also times a run's start frames and its fields' ready time.
-
-<a id="pb-e28"></a>
-
 - A change for a demonstrated consumer defect owes: `edge_field_recipe` / `propagation_recipe` traced through
   `field_recipe.cpp` and `job_service.cpp`; blank, asymmetric and thin diagonal images with border seeds; a source
   changed mid-build must not publish the earlier job; resize and cancellation; `tests/test_native_field_recipe.py`,
   `field_check.py`, one build per valid input and the worst frame at 4K.
+
+<a id="pb-e28"></a>
 
 ### E28 and E29 Backdrop pyramid and the background layer (D7, D13, N5.7; catalogue: [E28](../Reference/Primitives.md#e28), [E29](../Reference/Primitives.md#e29))
 - Contract: the pyramid is built from the core's background layer texture only when changed and only while demand is

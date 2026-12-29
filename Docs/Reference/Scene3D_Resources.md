@@ -17,14 +17,15 @@ camera viewport swaps axes for odd turns at unchanged pixel scale; integer texel
 without another target or pass, or changing the camera and world payload. Overflow stays in the oriented scene frame and
 clips to the same physical window. Transition frames are not turned.
 
-## Rejected Extruded cast-shadow receiver and Scene3D camera (R-120/R-121 consolidation)
+## Rejected Extruded cast-shadow receiver and Scene3D camera
 
-Early receiver attempts produced triangular near-footprint casts or a corner-only sliver even at long distance. A
-translated top cap is **not** the requested cast: any future operator-approved design sweeps from the bar's base
-footprint toward the shifted upper silhouette, stays visible without gigantic side smear, and respects screen-edge
-clipping and overflow without shrinking the authored Spectrum geometry. These experiments stay rejected and disabled;
-the full history is `Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`. Sphere's turn, tilt, box and
-Edit cage share the live Scene3D pose authority, not preset-managed camera copies.
+The swept screen-space casts stay rejected and disabled: early receivers produced triangular near-footprint casts or a
+corner-only sliver even at long distance, and a translated top cap is **not** a cast. Extruded Spectrum's cast shadow is
+a flat strip on the floor instead (operator, 22 Dec; [Visualizer
+Reference](Visualizer_Reference.md#16a-extruded-spectrum)). Any cast respects screen-edge clipping and overflow without
+shrinking the authored Spectrum geometry. The full history is
+`Docs/Historical_Bugs/R-125_to_R-128_Extruded_Cast_Shadow_Failure.md`. Sphere's turn, tilt, box and Edit cage share the
+live Scene3D pose authority, not preset-managed camera copies.
 
 ## Shared framed-camera and transparent-scene admission contract
 
@@ -38,10 +39,9 @@ globalize landscape angles, wrap bounded modes, give future modes copied camera 
 behavior. Live gesture pose persistence stays with the existing view-pose/presentation owner; a mode's authored initial
 pose retains its declared Settings/preset keys.
 
-Perspective is the only camera projection for every 3D mode. The 28 October "Orthographic default" decision is
-superseded: Orthographic was removed from the whole project on 5 Nov 2026 (operator), including `orthographic_matrix`,
-the parallel-ray branch of `rendering/gl_programs/framed_camera.py` and every per-mode Projection control. That GLSL
-supplies the explicit Perspective per-pixel ray origins/directions and footprints.
+Perspective is the only camera projection for every 3D mode (operator, 5 Nov 2026: Orthographic is removed from the
+whole project, superseding the 28 October "Orthographic default"). `rendering/gl_programs/framed_camera.py` supplies the
+explicit Perspective per-pixel ray origins/directions and footprints.
 
 A consumer with overlapping translucent geometry uses the shared primitives, never a mode-local copy: lazy attachments
 and depth, order-independent transparency (no transplanted special-case glass logic), the fitted shadow maps and the
@@ -49,7 +49,7 @@ optics. Inactive consumers allocate and pay nothing for them. Validate opposite-
 crossings, card resize and mixed DPR, alpha/depth/bloom agreement, context loss and retirement, both displays and the
 CPU/GPU budget. A primitive may be proved by a small test scene without shipping a consumer. Particle ribbons and
 volumes are demand-driven. `Docs/Reference/Visualizer_Reference.md` owns visible and view-pose semantics. The rejected
-Extruded Spectrum shadow is not re-enabled by the shadow owner existing.
+swept Extruded Spectrum cast is not re-enabled by the shadow owner existing.
 
 ### Rules of the framed camera
 
@@ -427,8 +427,6 @@ the core is empty.
 
 - **Normal, material and history attachments** of a scene target: not demanded.
 - **Rough transmission and dispersion**: evaluated, not needed by Extruded Bubble's target.
-- **A shadow map** is built (N4.h, Vulkan only: `rendering/native/light_fit.py`; [as
-  built](../Tasks/Design/N4_h_Shadows.md#what-is-built)); Waveform's key light and Extruded Bubble's Canopy Cut use it.
 - **An early-out of the defocus gather** where the coverage mip shows nothing: rejected; it saved at most 0.2 ms and was
   not exact (half-float mips flush tiny coverage to zero).
 - **Extruded Bubble's shells cost mostly beads** (2-6 px each with the full eight-path trace): a cheaper small-bead
@@ -442,6 +440,9 @@ disjoint x slabs and lets the photographed backdrop remain visible. This is not 
 
 Extruded Spectrum's cast shadow is one more pass into the same scene target, drawn before the bars with no depth and
 summed blending. Off, the program declares no such pass: no target, texture or background cadence comes with it.
+
+A shadow map is built (N4.h, Vulkan only: `rendering/native/light_fit.py`; [as
+built](../Tasks/Design/N4_h_Shadows.md#what-is-built)); Waveform's key light and Extruded Bubble's Canopy Cut use it.
 
 ## Change boundaries and regression routes
 

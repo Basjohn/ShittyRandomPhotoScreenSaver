@@ -74,7 +74,7 @@ shipped theme and compares the scene pixels). The chrome reuses Settings' owners
   directly under it, as Settings keeps its title bar free of controls. A title-bar drag is the system move
   (`QWindow.startSystemMove`: Windows snap and Aero snap), double-click maximises to the work area (manual, as
   Settings), a drag from maximised restores under the pointer, the window sides and corners resize through
-  `startSystemResize`, and Esc / Alt+F4 / the title bar's × close through the same close path as before.
+  `startSystemResize`, and Esc / Alt+F4 / the title bar's × close through one close path.
 - **Rounded edge.** `StudioWindowEdge` paints `ui/settings_window_edge.py:paint_forged_window_edge`, the function
   Settings' edge overlay calls: the same radius and outer border (`chrome.outer_border`), see-through outside the
   border, square when maximised. There is one edge, not one per window. The shell's full-window fills (window
@@ -143,36 +143,6 @@ shipped theme and compares the scene pixels). The chrome reuses Settings' owners
 
 An adapter supplies `schema()`, `scene_objects(values)`, and `create_evaluator()`; everything else
 is optional and defaults to "not offered":
-
-The viewport's Rotate control advances content clockwise by one quarter-turn in every mode whose production
-presentation policy admits it (all current modes except Sphere). This is per-open Studio preview state, initially
-zero; it does not change camera/art values, preset saves or desktop CUSTOM orientation. The viewport carries the
-selected turn explicitly through the production presentation resolver and `QuickVisualizerRenderFrame`.
-Production shader/Scene3D orientation owns rendering, including the swapped logical extent at odd turns; the physical
-viewport remains unchanged. Handle and terrain-brush layers use the same logical basis with a matching quarter-turn
-item transform, so pointer input maps back into the authored scene. Copy Frame captures the selected orientation;
-inspector tiles retain their authored orientation. Missing render-frame members are contract errors, never implicit
-runtime substitutions. No Studio view-state persistence owner exists; reopening starts a fresh preview view.
-Changing orientation re-enters bounded preparation on the existing live/snapshot renderer before its first turned
-draw. Handle labels stay upright while gizmo axes and hit mapping turn; view controls move below input controls
-when both toolbar groups cannot fit side by side.
-
-**Handles on the scene.** `scene_handles()` supplies them in one workspace (`handle_workspace`, the first when empty).
-Besides the axis and crosshair gizmos, a handle may be an object dragged itself (`axis` "free", Neon Lake's Sun / Moon):
-it is grabbed anywhere on the object, shows its ring only while pointed at or held, and `place_handle()` says which
-values put the object under the pointer, always from the values the drag began with, so a drag out and back ends where
-it started. One whose object is out of view waits at the frame's edge, clear of the toolbars, and fetches the object to
-the pointer. The frame projects every handle again at each step, so the handles are made by name and only their numbers
-change, and the list of names holds still during a drag: one dragged out of sight stays in hand (17 Dec: they were
-remade per frame, and every mode's handle let go after the first step; `tests/test_waveform_studio_editors.py`,
-`tests/test_studio_body_drag.py`). Esc, Ctrl+Z and a pointer taken away (another window, the brush) take the drag back,
-and the held pointer moves nothing more until it presses again. The sliders do the same on Esc
-(`tests/test_studio_drag_coalescing.py`).
-
-**A preview is a stream of its own (R-301).** What the native core solves from a stream's geometry arena (Extruded
-Bubble's free microbubble, marine snow and particle drift) needs one in every preview too. The viewport and each capture
-(`native_capture._Frames`) own a `PreviewDriftStream`: their frames carry its namespace, so a tile or a copied frame
-never takes the live preview's arena or history, and a replay starts the stream over.
 
 - **Spec controls: one translator (12 Dec).** Every adapter's `build_schema` turns the mode's Settings body controls
   (`ModeSettings.body_controls`) into rows through `ui/studio/schema.spec_properties`; no adapter loops over them. The
@@ -516,7 +486,7 @@ never takes the live preview's arena or history, and a replay starts the stream 
     points (the function the engine and the terrain baker sample); the shell draws that polyline and interpolates
     nothing. Under the curve, per bar or sample: the silhouette (faint) and that height at its lane's strength.
     Spectrum family: `bar_computation.shape_bar_profile`, `lane_sample_positions` and `lane_strength_profile`, the
-    helpers `fft_to_bars` itself shapes the bars with (extracted for this, same arithmetic; the bar count and the
+    helpers `fft_to_bars` itself shapes the bars with (the bar count and the
     profile floor are the Studio's current values). The shaper: `bake_terrain_shaper`'s tables. A lane's strength
     shares the plot's one 0..1 axis with the curve (a bar is the one times the other): the strength line with a
     diamond per lane, discs for the curve's nodes. A mirrored layout shows the editable half (centre at its right)
@@ -587,12 +557,38 @@ never takes the live preview's arena or history, and a replay starts the stream 
   `EVALUATION_BUDGET_S`): the adapter returns `PREVIEW_PENDING`, the controller serves the same job first on the next
   frame, and the tile keeps its swatch meanwhile. The frame it lands is the one-shot replay's, byte for byte.
   Waveform's private tile evaluator is the one such preview: it replays 3 s of the Mid reference.
-- **Handles.** `scene_handles(...)` projects direct-manipulation handles through the mode's real camera (or item
-  mapping for 2D); an `"xy"` handle is one undoable two-axis move.
+- **Handles on the scene.** `scene_handles()` supplies them in one workspace (`handle_workspace`, the first when empty),
+  projected through the mode's real camera (or item mapping for 2D). An `"xy"` handle is one undoable two-axis move.
+  Besides the axis and crosshair gizmos, a handle may be an object dragged itself (`axis` "free", Neon Lake's Sun /
+  Moon): it is grabbed anywhere on the object, shows its ring only while pointed at or held, and `place_handle()` says
+  which values put the object under the pointer, always from the values the drag began with, so a drag out and back ends
+  where it started. One whose object is out of view waits at the frame's edge, clear of the toolbars, and fetches the
+  object to the pointer. The frame projects every handle again at each step, so the handles are made by name and only
+  their numbers change, and the list of names holds still during a drag: one dragged out of sight stays in hand (17 Dec:
+  they were remade per frame, and every mode's handle let go after the first step;
+  `tests/test_waveform_studio_editors.py`, `tests/test_studio_body_drag.py`). Esc, Ctrl+Z and a pointer taken away
+  (another window, the brush) take the drag back, and the held pointer moves nothing more until it presses again. The
+  sliders do the same on Esc (`tests/test_studio_drag_coalescing.py`).
+- **Rotate.** The viewport's Rotate control advances content clockwise by one quarter-turn in every mode whose
+  production presentation policy admits it (all current modes except Sphere). This is per-open Studio preview state,
+  initially zero; it does not change camera/art values, preset saves or desktop CUSTOM orientation. The viewport carries
+  the selected turn explicitly through the production presentation resolver and `QuickVisualizerRenderFrame`. Production
+  shader/Scene3D orientation owns rendering, including the swapped logical extent at odd turns; the physical viewport
+  remains unchanged. Handle and terrain-brush layers use the same logical basis with a matching quarter-turn item
+  transform, so pointer input maps back into the authored scene. Copy Frame captures the selected orientation; inspector
+  tiles retain their authored orientation. Missing render-frame members are contract errors, never implicit runtime
+  substitutions. No Studio view-state persistence owner exists; reopening starts a fresh preview view. Changing
+  orientation re-enters bounded preparation on the existing live/snapshot renderer before its first turned draw. Handle
+  labels stay upright while gizmo axes and hit mapping turn; view controls move below input controls when both toolbar
+  groups cannot fit side by side.
+- **A preview is a stream of its own (R-301).** What the native core solves from a stream's geometry arena (Extruded
+  Bubble's free microbubble, marine snow and particle drift) needs one in every preview too. The viewport and each
+  capture (`native_capture._Frames`) own a `PreviewDriftStream`: their frames carry its namespace, so a tile or a copied
+  frame never takes the live preview's arena or history, and a replay starts the stream over.
 
 Every adapter carries a registry-derived full-coverage test (every canonical control reachable), a production-parity
 preview test and a Settings round-trip test, and is covered by the shared parity+ test
-(`tests/test_visualizer_studio_parity.py`); see `Docs/TestSuite.md` → Visualizer Studio. A property whose path the
+(`tests/test_visualizer_studio_parity.py`); see `Docs/TestSuite.md` section 11. A property whose path the
 current values do not hold (an unused optional element, such as a curve-node slot) is hidden.
 
 ### Drags are batched
@@ -778,7 +774,7 @@ out of being dragged in mid motion"; it reproduced on every mode at the first wo
   frame. Showing the shell late is the last fallback; a cloaked application-modal window is never left on screen. A
   refused uncloak (`DwmSetWindowAttribute` fails) logs a warning and takes the Studio's failure path (`failed`), so
   the window is retired and Settings revealed. A window that cannot be cloaked (another platform, a refused DWM call
-  at the show) reveals at its first frame, which is the former behaviour. The
+  at the show) reveals at its first frame. The
   hidden host (`HiddenStudioSurface`) is never on screen: it reveals at its first frame unless a test asks it to await
   content (`await_content=True`). A close or failure before the reveal finds Settings never concealed: its reveal is a
   no-op, and Settings still comes forward once the Studio window is gone. The cloaked window's taskbar button may
@@ -801,13 +797,13 @@ out of being dragged in mid motion"; it reproduced on every mode at the first wo
   cloaked fades in from its first frame. Exit (the user's own closes: Close, Esc, the window's X; a failure, the
   application's quit, a lost window or Settings going away cut): Settings is revealed beneath as before, the surface
   swallows input and fades out, then retires itself (the queued hide and destruction), and Settings comes forward after
-  the window is destroyed, as before. A native close (Alt+F4, the taskbar's or the system menu's Close) that starts a
+  the window is destroyed. A native close (Alt+F4, the taskbar's or the system menu's Close) that starts a
   fade-out is ignored by the window (Qt 6 destroys the platform window on an accepted Close), so the fade's retirement
   destroys it; without a fade it is accepted as always. An application quit retires every window still fading out at
   once (`surface.cut_fading_out` on `aboutToQuit`), and a window lost mid-fade stops its fade and is released. While
   Fade or Slide is on, the window sets `DWMWA_TRANSITIONS_FORCEDISABLED` before its first show (Windows only,
-  `core.platform_paths` branch), so Windows' own show animation never stacks on ours. With Fade off the Studio cuts as
-  before and with both off nothing is set. Linux: the in-scene fades run wherever the window has alpha; nothing of DWM
+  `core.platform_paths` branch), so Windows' own show animation never stacks on ours. With Fade off the Studio cuts,
+  and with both off nothing is set. Linux: the in-scene fades run wherever the window has alpha; nothing of DWM
   is imported.
 - **Mode switch keeps the old Studio.** The switch settles the draft, cuts off the old bridge and stops its playback,
   but **holds the old window** (its last frame on screen, its input swallowed by a window event filter, its
@@ -825,13 +821,13 @@ out of being dragged in mid motion"; it reproduced on every mode at the first wo
   "Studio Unavailable" popup over Settings.
 - **One transition out (8 Nov).** While the Studio window is still on screen (`surface.covering_window()`), the reveal
   shows Settings *beneath* it: natively without activation (`SW_SHOWNOACTIVATE`), z-ordered directly under the Studio
-  window, re-exposed and repainted while covered. Settings comes forward (`WindowPresence.bring_forward`: native
-  front, Qt raise and activate, one more repaint) only when the Studio window is destroyed, after its queued hide; at
-  once when the window's retirement fails or there is no window. The former reveal raised and activated Settings over
-  the still-shown application-modal window: Qt handed the blocked Settings' activation back to the modal Studio
-  (`QWindowsContext::handleFocusEvent`), so the windows swapped twice (the operator's "double flicker"; the 8 Nov
-  field log shows the Studio still foreground and active right after a reveal that ran `SetForegroundWindow` on
-  Settings). `tests/test_studio_exit_single_transition.py` records the sequence on the real SettingsDialog.
+  window, re-exposed and repainted while covered. Settings comes forward (`WindowPresence.bring_forward`: native front,
+  Qt raise and activate, one more repaint) only when the Studio window is destroyed, after its queued hide; at once when
+  the window's retirement fails or there is no window. Never raise or activate Settings over the still-shown
+  application-modal window: Qt hands the blocked Settings' activation back to the modal Studio
+  (`QWindowsContext::handleFocusEvent`), so the windows swap twice (the operator's "double flicker"; the 8 Nov field log
+  showed the Studio still foreground and active right after a `SetForegroundWindow` on Settings).
+  `tests/test_studio_exit_single_transition.py` records the sequence on the real SettingsDialog.
 - **Reveal re-exposes (layered window).** Settings is frameless and translucent, so Qt presents it as a layered window,
   which never receives `WM_PAINT`; Qt exposes it only from a show it initiated, and `WindowPresence` shows it natively.
   Without help the revealed window stays *not exposed* to Qt: it accepts input but never repaints (the 6 Nov "frozen and

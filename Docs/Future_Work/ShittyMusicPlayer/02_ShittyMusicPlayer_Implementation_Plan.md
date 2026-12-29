@@ -86,8 +86,8 @@ what](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-t
 
 ## 0A. Prerequisites, the `--smp` gate, phase ladder, owners and budgets (7 Nov review)
 
-The November prerequisites are evidence questions at re-entry. Keep the current-product Appearance Theme
-and Theme Studio independent of SMP.
+The prerequisites are evidence questions at re-entry. Keep the current-product Appearance Theme and Theme Studio
+independent of SMP.
 
 ### 0A.3 Phase ladder with entry and exit gates
 
@@ -99,9 +99,9 @@ The third column has the older names, for older notes.
 | --- | --- | --- |
 | 0. Settle `[~]` | One [design page](06_Audio_Core_Design.md) for the audio core without an open point: process, decoders, formats, clocks, tap, threads, messages, devices, failures. No code | M0, [re-entry](Reentry.md) |
 | 1. The road `[~]` | `_srpss_audio_core`, empty but real, [built on GitHub](../../Guides/GitHub_Remote_Build.md#the-audio-core) for Windows and Linux; proof that no Screensaver or Dashboard build contains it | MC, [audio core](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core) |
-| 2. Sound `[~]` | Decoders, buffers, clocks, shared output, device changes, failures, proven into memory: [built](06_Audio_Core_Design.md#scope-and-status). Left: the runs on [a real device](06_Audio_Core_Design.md#owed-on-a-real-device) | MC |
+| 2. Sound `[~]` | Decoders, buffers, clocks, shared output, device changes, failures, proven into memory: [built](06_Audio_Core_Design.md#scope-and-status). Left: [the other runs on a real device](06_Audio_Core_Design.md#owed-on-a-real-device) | MC |
 | 2b. FFmpeg leaves SRPSS `[~]` | The app's own sounds play through the audio core, and Qt Multimedia and FFmpeg have left all products. [Left](08_FFmpeg_Leaves.md): the first product built with it | new, 23 Dec |
-| 3. The whole engine `[~]` | [Built](06_Audio_Core_Design.md#scope-and-status), but for Vocal Boost, whose strength is still to be measured: gapless, ReplayGain, equalizer, fades, crossfade, [speakers, upmixing and headphones](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), and loudness for songs without tags | M3, [playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
+| 3. The whole engine `[~]` | Gapless, ReplayGain, equalizer, fades, crossfade, [speakers, upmixing and headphones](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), and loudness for songs without tags: [built](06_Audio_Core_Design.md#scope-and-status), but for Vocal Boost, whose strength is still to be measured | M3, [playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
 | 4. Visualizers hear it | The ring with its lead over the sound, and the switch between it and the system's sound: [built](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`. Who tells the Visualizers that the player plays comes with the music's process, step 5 | M3 |
 | 5. The player without a new face | First [the product's entry](Hosts.md#81-profile--settingsstorage--packaging) with its settings folder. Then the music's process, queue, saved state, media keys, today's Media card as its face. It [plays files and folders](Hosts.md#files-before-a-library) before there is a library | M3, M5, [media](Media.md) |
 | 6. Library | Database, scanner, tags, identity, playlists, search | M2, [workspace](Workspace.md) and [library](Library.md) |
@@ -155,9 +155,8 @@ state](Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-
   row under "Later", never a half-built switch.
 - [ ] **New ideas go to "Later",** unless they change something that would be dear to change afterwards: a stored
   format, an identity, a process, a clock.
-- [ ] **Nothing of the player goes into the largest owners** (the Visualizer's owner, 3,400 lines; the display
-  manager had 7,832 on 23 December and has 1,100 now). They only learn to offer a host. The audit (plan 14b) cuts them
-  first.
+- [ ] **Nothing of the player goes into the largest owners** (the Visualizer's owner, the display manager). They only
+  learn to offer a host. The audit (plan 14b) cuts them first.
 - [ ] **The wall in the other direction:** a short list names what `smp/` may import of the app; a test refuses the
   rest. It comes with step 5's first code.
 - [ ] **The listener's files are read only** until tag writing has its own step with undo and backups. Before that no

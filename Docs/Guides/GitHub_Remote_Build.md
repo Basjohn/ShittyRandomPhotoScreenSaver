@@ -134,8 +134,8 @@ repository's Python; what draws or measures goes through `tools/run_turn.py`.
    (`--include-data-dir=rendering/quick/qml`, `tools/build_layout.ps1`), so there is nothing to add. The user's list
    never goes in.
 7. With the first list: the build asks `--check` itself, beside the resource packs' own check
-   (`ensure_selected_qrc_current` in `tools/build_runner.py`), and refuses a stale one. Not built: before there is a
-   list it would refuse every build.
+   (`ensure_selected_qrc_current` in `tools/build_runner.py`), and refuses a stale one. Not built yet ([open in the
+   sheet](../Tasks/Design/Shader_Preparation.md#for-the-next-public-release)).
 8. Once with the first frozen build: both files lie in the package, and after one start of each product `prepared` has
    `ready-SRPSS_Screensaver.exe.json` and `ready-SRPSS_Dashboard.exe.json`. Another name there means that Settings
    prepares for a program nobody runs.
@@ -280,12 +280,11 @@ retrieval publishes `release\native_module` locally, a product retrieval does no
 F:\Programming\Apps\ShittyRandomPhotoScreenSaver\.venv\Scripts\python.exe <checkout>\tools\build_runner.py --mode github --run --select native_module
 ```
 
-`<checkout>` is the checkout whose
-`release\` should receive the module: the main checkout, or an agent's worktree (see below). The same runs are
-`python tools/github_remote_build.py run --target native_module` without the Build Runner pre-flight, or the tab's
-checkbox in the window. The first native build, the P1 spike, is history
-(`Docs/Historical_Work/Native_Core_P1_Spike.md`); its lasting proof is in
-`native/core/python/host_check.py` and `composite_check.py` (Harness Index).
+`<checkout>` is the checkout whose `release\` should receive the module: the main checkout, or an agent's worktree (see
+below). The same runs are `python tools/github_remote_build.py run --target native_module` without the Build Runner
+pre-flight, or the tab's checkbox in the window. The proof of the first native build
+(`Docs/Historical_Work/Native_Core_P1_Spike.md`) lives on in `native/core/python/host_check.py` and `composite_check.py`
+(Harness Index).
 
 **What the runner does** (`windows-2025`, about the products' toolchain): checks out the exact pushed SHA and verifies
 it; resolves the source's target (`tools/github_remote_build.py native-target --source <folder>`, refused for a folder
@@ -524,7 +523,7 @@ Its own workflow (`audio-search.yml`), started by hand:
   dispatch (one cut before 8 Nov has no Windows workflow either).
 - Physical acceptance (installing and running the products) is still the operator's.
 
-### Admission, layout and uncertain requests
+## Admission, layout and uncertain requests
 
 Build Foundry groups Windows GitHub builds, local workers, local installers and optional Linux jobs, retaining their
 existing defaults. Its short-work-area sizing includes the native frame so footer actions remain reachable.

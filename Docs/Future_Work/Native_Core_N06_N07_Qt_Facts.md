@@ -14,10 +14,10 @@ section I, what a host's create-and-destroy cycle keeps in section J.
 - [C. A second QRhi on the same VkDevice, on another queue](#c-a-second-qrhi-on-the-same-vkdevice-on-another-queue)
 - [D. Translucent Vulkan windows on Windows](#d-translucent-vulkan-windows-on-windows)
 - [E. Validation layers with an imported device](#e-validation-layers-with-an-imported-device)
-- [I. Measured under validation: whose each finding is (N0.7, 12 Nov 2026; added by the
-  N0.7…](#i-measured-under-validation-whose-each-finding-is-n07-12-nov-2026-added-by-the-n07-agent)
+- [I. Measured under validation: whose each finding is (N0.7, 12 Nov
+  2026)](#i-measured-under-validation-whose-each-finding-is-n07-12-nov-2026)
 - [J. What a host's create-and-destroy cycle keeps, by owner (N2.2 lifecycle, 13 Nov
-  2026…](#j-what-a-hosts-create-and-destroy-cycle-keeps-by-owner-n22-lifecycle-13-nov-2026-added-by-the-n22-agent)
+  2026)](#j-what-a-hosts-create-and-destroy-cycle-keeps-by-owner-n22-lifecycle-13-nov-2026)
 
 ## Scope and status
 
@@ -104,7 +104,7 @@ info. A missing layer fails the run. Qt's debug callback hides two known false p
 layout ..." and `VUID-VkDescriptorSetAllocateInfo-descriptorPool-00307`); the counter must hide no more. The layer is
 in the Vulkan SDK, not the driver.
 
-## I. Measured under validation: whose each finding is (N0.7, 12 Nov 2026; added by the N0.7 agent)
+## I. Measured under validation: whose each finding is (N0.7, 12 Nov 2026)
 
 Measured with the Khronos validation layer and synchronisation validation (the lead's install, found through
 `--layer-path`), Qt 6.12.0 (PySide6's), NVIDIA 617.42. Every message is kept with its phase, the instance that
@@ -166,8 +166,8 @@ semaphore is never waited on before the image is written. Route: the product nev
 the hidden harness do); the core reads pixels back from its own targets, never from the swapchain. Excused only in grab
 phases.
 
-**E. `QRhiTexture::sRGB` is ignored by QRhi's OpenGL backend for uncompressed formats: Qt 6.12.0's (N0.3 run 1, added 12
-Nov by the N0.3 agent).** Not a validation message (OpenGL has none here) but a Qt behaviour the convention scenes
+**E. `QRhiTexture::sRGB` is ignored by QRhi's OpenGL backend for uncompressed formats: Qt 6.12.0's (N0.3 run 1, 12
+Nov).** Not a validation message (OpenGL has none here) but a Qt behaviour the convention scenes
 measured: an RGBA8 texture created with the `sRGB` flag samples on OpenGL as the raw byte over 255 (max difference 3e-8
 across all 256 values, identical to the unflagged copy), while Vulkan, D3D11 and D3D12 decode it (bit-identical to each
 other, 8 significant bits; evidence `.artifacts/evidence/native_core/n0_3/20261112_n03_scenes_reanalysed/`). A hidden
@@ -179,13 +179,12 @@ variants); `QGles2Texture::create` allocates uncompressed storage at once with t
 decoded in its shader by the include's `srgbToLinear` on every backend, so nothing relies on the flag. Worth a Qt bug
 report (`GL_SRGB8_ALPHA8` for RGBA8 with the flag, as the other backends do).
 
-**F. Qt's thread pool started from the job thread (owners round): ours, through QPainter.** (Lettered E until 12 Nov,
-when Qt's sRGB behaviour took E beside Qt's A to D.) The extra +4 handles and +1 thread of the retire round were
-`Qt6Core.dll` threads named "Thread (pooled)" (+1 Thread, +1 IoCompletion, Events), appearing in the step where the job
-thread generated a photo (service start: the edge field's photograph; the upload job). Reproduced in a plain process:
-QPainter's antialiased fills of more than 2^17 pixels into a non-premultiplied image (RGBA8888) start four pooled
-threads; aliased fills, small fills or premultiplied targets do not. [SRC] `v6.12` `qdrawhelper.cpp`
-`QT_THREAD_PARALLEL_FILLS` (`blend_color_generic` and the other generic blends split spans across
+**F. Qt's thread pool started from the job thread (owners round): ours, through QPainter.** The extra +4 handles and +1
+thread of the retire round were `Qt6Core.dll` threads named "Thread (pooled)" (+1 Thread, +1 IoCompletion, Events),
+appearing in the step where the job thread generated a photo (service start: the edge field's photograph; the upload
+job). Reproduced in a plain process: QPainter's antialiased fills of more than 2^17 pixels into a non-premultiplied
+image (RGBA8888) start four pooled threads; aliased fills, small fills or premultiplied targets do not. [SRC] `v6.12`
+`qdrawhelper.cpp` `QT_THREAD_PARALLEL_FILLS` (`blend_color_generic` and the other generic blends split spans across
 `QGuiApplicationPrivate::qtGuiThreadPool()` from `MinParallelSolidPixels = 1 << 17`). The threads persist while reused
 (QThreadPool's default expiry is 30 s idle), so the count plateaus at the pool's peak; not a leak, but a job thread must
 use no other thread. Fix: the harness's photo generator writes pixels itself. Rule for the native core: no QPainter and
@@ -206,7 +205,7 @@ no message but A (10, 60 and 10, all QRhi texture creations).
 
 ---
 
-## J. What a host's create-and-destroy cycle keeps, by owner (N2.2 lifecycle, 13 Nov 2026; added by the N2.2 agent)
+## J. What a host's create-and-destroy cycle keeps, by owner (N2.2 lifecycle, 13 Nov 2026)
 
 Measured on the product module (`native/core`, build of `14b04b15`) through `rendering.native`, Qt 6.12.0, RTX 4090,
 NVIDIA 617.42, one process per graphics API, counters after every cycle (`process_counters`: handles, USER objects,
@@ -262,7 +261,7 @@ build: PASS on OpenGL, Vulkan (validation clean, A excused 10 times), D3D11 and 
 (`.artifacts/evidence/native_core/n2_2/20261113_n22_hosts_controls/`).
 
 **J5. D3D11 and D3D12 windows stop presenting while the display shows nothing; OpenGL and Vulkan windows do not (N2.6
-build round 1, 13 Nov 2026; added by the N2.6 agent).** Every D3D window round of host_check, composite_check and
+build round 1, 13 Nov 2026).** Every D3D window round of host_check, composite_check and
 timer_check got 2 frame edges and no more. In a plain process with the native module never loaded, an off-screen Qt
 Quick window (the harnesses' invisible pattern, content animating) presented 2 frames in 2 s on D3D11 and on D3D12 and
 139 on OpenGL, on the same machine within the same minute (one monitor attached, desktop unlocked, no screen saver

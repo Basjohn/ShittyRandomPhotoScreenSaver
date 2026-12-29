@@ -325,7 +325,7 @@ default WSL, Hyper-V, emulator or Windows graphics configuration. Microsoft refe
 Provisioned by `scripts/linux/wsl_provision.sh` (as root:
 `wsl.exe -d Debian -u root -- bash /mnt/f/<checkout>/scripts/linux/wsl_provision.sh`; idempotent): the apt packages
 (setup.sh's lists, the GPU check tools, gnome-keyring, pipx), dozen from Debian's own mesa source and the profile switch
-below. Re-run after a restore (20 Dec 2026: a Windows reinstall left a fresh Debian) or a Debian mesa upgrade; then, as
+below. Re-run after a restore (a Windows reinstall leaves a fresh Debian) or a Debian mesa upgrade; then, as
 the Debian user, `pipx install uv` and `scripts/linux/setup.sh` in the checkout.
 
 WSLg exposes the GPU as `/dev/dxg` (the Windows driver's user-mode libraries in `/usr/lib/wsl/lib`), never as a
@@ -462,6 +462,8 @@ Ownership, cleanup and what never to touch: [the guardrail's section
 wsl --terminate Debian
 wsl -l -v
 ```
+
+## 11. Packaged probes and packaging by hand
 
 ### Packaged native diagnostic
 

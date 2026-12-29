@@ -265,8 +265,8 @@ In the core (ABI 92 and 93; what Python calls is in `rendering/native/pipelines.
   each with the fingerprint of its packs, programs and presets and of what all share (the core's source, the rest of
   `rendering/native`). A stale part is played again as a whole and replaces what it had asked for; the others stay.
   `--check` refuses a stale list without graphics. How it is made for a release: the [build
-  guide](../Guides/GitHub_Remote_Build.md#the-shader-list-before-a-release). Until the first one is made only the user's
-  own list prepares anything.
+  guide](../Guides/GitHub_Remote_Build.md#the-shader-list-before-a-release). Without it only the user's own list
+  prepares anything.
 
 ### Two of one name
 

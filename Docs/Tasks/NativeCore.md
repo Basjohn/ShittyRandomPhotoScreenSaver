@@ -171,8 +171,9 @@ it is deleted as old.
 - [ ] N3.1b What two samples cost on Vulkan at 4K. The Visualizers draw with two at most since 8 Dec
   (`SCENE_SAMPLES_MAX`, `rendering/gl_programs/scene3d.py`); only the 3D Transitions still offer four. Known is the cost
   of four: 0.58 ms more than one sample, about 0.5 of it in the capture step (`cost_parts`, which cannot split it
-  further). First measure two against one, in a quiet moment, with `nvidia-smi` beside the figures; if it is small, the
-  box closes. The load-op fast clear is rejected (D14 point 12): do not retry it.
+  further). First measure two against one under the operator's load
+  ([measuring](../Guides/Visualizer_Proofs.md#7-smoothness-and-cost)), with `nvidia-smi` beside the figures; if it is
+  small, the box closes. The load-op fast clear is rejected (D14 point 12): do not retry it.
   - [ ] Only if it is not small: the GPU timer's scopes around each run of passes on a scene target, each core resolve
     and each capture, opt-in with the timer (no queries and no work when it is off), with a test of the scope list and a
     harness check that the scopes sum to the surface's time within 5%. Then find the step that costs, each candidate

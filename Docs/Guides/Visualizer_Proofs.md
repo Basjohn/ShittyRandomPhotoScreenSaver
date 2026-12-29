@@ -1,8 +1,7 @@
 # Proving a Visualizer Change
 
 The one guide to our proofs: which one answers which question, the commands, how to read the answer, and the rules
-behind them. Until 27 Dec 2026 this was three documents (`Fast_Reactivity_Baselines.md`,
-`Native_Parity_And_Timing_Proof.md` and a page of steps); a rule stands once, here.
+behind them. A rule stands once, here.
 
 **What we protect:** the reaction to the music, the picture, the smoothness, the cost. Each has its own proof, and none
 speaks for another. Everything is judged on Vulkan with the native core.
