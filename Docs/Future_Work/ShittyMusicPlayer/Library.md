@@ -82,10 +82,12 @@ about names, duplicates and artwork lookup (26 Dec 2026). Research only: the box
 
 ### 5.2 Artwork and metadata
 
-Metadata and cover art are read by the core's media probe
-([03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core)) on its own workers, independent of
-playback. There is no Python tag parser (Mutagen is dropped, 13 Dec) and no Qt Multimedia. If tag writing is admitted,
-TagLib is the writer, linked into the same core.
+Metadata and cover art are read by the core's media probe, `Probe` ([what it gives, and what it
+decides](06_Audio_Core_Design.md#what-a-file-says-of-itself), built `[~]`), on workers of the host, independent of
+playback. A file that stores its length nowhere is read through once. Artists come as
+the file keeps them apart: whether "feat." or a comma parts two of them is the library's to decide, never the core's.
+There is no Python tag parser (Mutagen is dropped, 13 Dec) and no Qt Multimedia. If tag writing is admitted, TagLib is
+the writer, linked into the same core.
 
 - [ ] Art precedence: the operator's order in §15 (set by the user, embedded, `folder.*`, `album.*`, `artist.*`, other
       images in the folder, lookup on request). Original assets untouched. Cache bounded variants (row, album tile,

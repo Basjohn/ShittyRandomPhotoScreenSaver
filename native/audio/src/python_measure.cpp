@@ -22,13 +22,6 @@ struct Pass {
     std::atomic<bool> stop { false };
 };
 
-struct MeasureObject {
-    PyObject_HEAD
-    Pass *pass;
-};
-
-Pass &passOf(PyObject *self) { return *reinterpret_cast<MeasureObject *>(self)->pass; }
-
 PyObject *numberOrNone(const std::optional<double> &value)
 {
     if (value)
@@ -44,11 +37,9 @@ PyObject *hexOf(const Digest::Value &value)
     return PyUnicode_FromString(text.c_str());
 }
 
-PyObject *bytesOf(const void *data, size_t count) { return PyBytes_FromStringAndSize(static_cast<const char *>(data), Py_ssize_t(count)); }
-
 PyObject *run(PyObject *self, PyObject *)
 {
-    Pass &pass = passOf(self);
+    Pass &pass = held<Pass>(self);
     std::optional<Measurement> found;
     try {
         const Unlocked unlocked;
@@ -78,7 +69,7 @@ PyObject *run(PyObject *self, PyObject *)
 
 PyObject *stop(PyObject *self, PyObject *)
 {
-    passOf(self).stop.store(true);
+    held<Pass>(self).stop.store(true);
     Py_RETURN_NONE;
 }
 
@@ -92,32 +83,11 @@ PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
     PyObject *self = nullptr;
     if (places == 0 || places > kMostPlaces) {
         PyErr_SetString(PyExc_ValueError, "a waveform has 1 to 100000 places");
-    } else {
-        const auto allocate = reinterpret_cast<allocfunc>(PyType_GetSlot(type, Py_tp_alloc));
-        self = allocate(type, 0);
-    }
-    if (self) {
-        try {
-            auto pass = std::make_unique<Pass>();
-            pass->path.assign(PyBytes_AsString(path), size_t(PyBytes_Size(path)));
-            pass->places = places;
-            reinterpret_cast<MeasureObject *>(self)->pass = pass.release();
-        } catch (const std::exception &error) {
-            PyErr_SetString(PyExc_RuntimeError, error.what());
-            Py_CLEAR(self);
-        }
+    } else if ((self = holderOf<Pass>(type, path))) {
+        held<Pass>(self).places = places;
     }
     Py_XDECREF(path);
     return self;
-}
-
-void destroy(PyObject *self)
-{
-    PyTypeObject *type = Py_TYPE(self);
-    delete reinterpret_cast<MeasureObject *>(self)->pass;
-    const auto release = reinterpret_cast<freefunc>(PyType_GetSlot(type, Py_tp_free));
-    release(self);
-    Py_DECREF(type);
 }
 
 PyMethodDef methods[] = {
@@ -145,12 +115,12 @@ PyType_Slot slots[] = {
         "unpacked once, as it is played, with all its parts and with silence where the file is damaged. No engine and no\n"
         "device is needed. places: how many the waveform has.") },
     { Py_tp_new, reinterpret_cast<void *>(create) },
-    { Py_tp_dealloc, reinterpret_cast<void *>(destroy) },
+    { Py_tp_dealloc, reinterpret_cast<void *>(letGo<Pass>) },
     { Py_tp_methods, methods },
     { 0, nullptr }
 };
 
-PyType_Spec spec = { SRPSS_AUDIO_MODULE_NAME ".Measure", int(sizeof(MeasureObject)), 0, Py_TPFLAGS_DEFAULT, slots };
+PyType_Spec spec = { SRPSS_AUDIO_MODULE_NAME ".Measure", int(sizeof(Holder<Pass>)), 0, Py_TPFLAGS_DEFAULT, slots };
 
 } // namespace
 
@@ -182,14 +152,6 @@ PyObject *albumLoudness(PyObject *, PyObject *blocks)
     return songs < 0 ? nullptr : numberOrNone(loudnessOf(all));
 }
 
-bool addMeasure(PyObject *module)
-{
-    PyObject *type = PyType_FromSpec(&spec);
-    if (!type)
-        return false;
-    const int result = PyModule_AddObjectRef(module, "Measure", type);
-    Py_DECREF(type);
-    return result == 0;
-}
+bool addMeasure(PyObject *module) { return addType(module, "Measure", spec); }
 
 } // namespace srpss_audio

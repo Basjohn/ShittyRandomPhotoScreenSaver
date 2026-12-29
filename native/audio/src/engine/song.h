@@ -25,7 +25,7 @@ public:
 
     uint64_t id() const { return id_; }
     // Opens one of its parts. When reading.stop is set, what came of it is to be thrown away.
-    std::unique_ptr<Track> open(uint64_t part, const Reading &reading, Reason &reason) const;
+    std::unique_ptr<Track> open(uint64_t part, const Reading &reading, Reason &reason, TagListener *also = nullptr) const;
 
     // What somebody has measured of it: for the picture as soon as it is known, for the ear only as long as nothing of the
     // song has been heard. From then on its gain stays what it is. These are the engine's control thread's alone.

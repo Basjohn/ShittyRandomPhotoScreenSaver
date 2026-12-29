@@ -19,7 +19,7 @@ class WavPackFile final : public Container {
 public:
     WavPackFile(Reader &reader, uint64_t start) : reader_(reader), window_(reader), first_(start), at_(start) { }
 
-    Reason open(Contents &contents) override
+    Reason open(Contents &contents, TagListener *) override
     {
         end_ = reader_.size();
         Head head;
@@ -29,6 +29,7 @@ public:
         if (good && (head.flags & kDsd))
             return unsupported("This file holds one bit sound (DSD), which is not supported yet.");
         contents.codec = CodecId::WavPack;
+        contents.packed = end_ - std::min(first_, end_);
         Reason reason = damaged("The beginning of the file is damaged.");
         at_ = tried_ = first_;
         if (good) {

@@ -2795,8 +2795,8 @@
   {
     "name": "id3: guards of one frame",
     "file": "src/containers/tags.cpp",
-    "code": "if (version == 4 && ((copy[9] & 2) || (flags & 0x80)))",
-    "without": "if (version == 4 && (copy[9] & 2) && (flags & 0x80))",
+    "code": "version == 4 && ((copy[9] & 2) || (flags & 0x80))",
+    "without": "version == 4 && (copy[9] & 2) && (flags & 0x80)",
     "test": "id3_tags_of_every_kind_are_understood"
   },
   {
@@ -4894,7 +4894,7 @@
   },
   {
     "name": "drive: for a measurement, too",
-    "file": "src/measure.cpp",
+    "file": "src/io/reader.h",
     "code": "    bool canTry() const override { return reader_.canTry(); }\n",
     "without": "",
     "test": "a_drive_that_is_back_at_once_costs_no_sound_in_any_format"
@@ -5339,5 +5339,180 @@
     "code": "std::max(int64_t(kAheadSeconds * rate), 2 * late_)",
     "without": "std::max(int64_t(kAheadSeconds * rate), late_)",
     "test": "a_loud_song_of_a_very_low_rate_is_turned_down_in_time_and_no_frame_of_it_is_missing"
+  },
+  {
+    "name": "notes: what calls itself UTF-8 is read as that",
+    "file": "src/containers/tags.cpp",
+    "code": "return isUtf8_ ? mended(text) : text;",
+    "without": "return isUtf8_ && text.empty() ? mended(text) : text;",
+    "test": "id3_tags_tell_a_song_s_name_in_every_coding"
+  },
+  {
+    "name": "notes: a fault in a text has one mark",
+    "file": "src/containers/tags.cpp",
+    "code": "while (++at < text.size() && (uint8_t(text[at]) & 0xC0) == 0x80)",
+    "without": "while (++at < text.size() && text.empty())",
+    "test": "id3_tags_tell_a_song_s_name_in_every_coding"
+  },
+  {
+    "name": "notes: a text that says nothing of its coding is Windows'",
+    "file": "src/containers/song_notes.cpp",
+    "code": "byte < 0xA0 ? kUpper[byte - 0x80] : byte",
+    "without": "byte < 0x81 ? kUpper[byte - 0x80] : byte",
+    "test": "id3_tags_tell_a_song_s_name_in_every_coding"
+  },
+  {
+    "name": "notes: nobody shows half a letter",
+    "file": "src/containers/song_notes.cpp",
+    "code": "isUtf8 = isCut && any;",
+    "without": "isUtf8 = isCut && any && text.empty();",
+    "test": "what_a_tag_says_several_times_stays_apart_and_its_numbers_become_words"
+  },
+  {
+    "name": "notes: the format's own tag counts first",
+    "file": "src/containers/song_notes.cpp",
+    "code": "return rankOf(one) < rankOf(other);",
+    "without": "return rankOf(one) > rankOf(other);",
+    "test": "what_a_tag_says_several_times_stays_apart_and_its_numbers_become_words"
+  },
+  {
+    "name": "notes: of two names for one thing the better one counts",
+    "file": "src/containers/song_notes.cpp",
+    "code": "    if (said.order && said.order < is->order)\n        return;\n",
+    "without": "",
+    "test": "what_a_tag_says_several_times_stays_apart_and_its_numbers_become_words"
+  },
+  {
+    "name": "notes: and takes the place of the other",
+    "file": "src/containers/song_notes.cpp",
+    "code": "    if (said.order > is->order)\n        said.texts.clear();\n",
+    "without": "",
+    "test": "what_a_tag_says_several_times_stays_apart_and_its_numbers_become_words"
+  },
+  {
+    "name": "notes: only ID3 and one item of MP4 have numbers for genres",
+    "file": "src/containers/song_notes.cpp",
+    "code": "is->field == Genre && isNumbered && !one.empty()",
+    "without": "is->field == Genre && (isNumbered || !one.empty()) && !one.empty()",
+    "test": "every_format_says_what_it_is_called_and_shows_its_cover"
+  },
+  {
+    "name": "notes: so much text and no more",
+    "file": "src/containers/song_notes.cpp",
+    "code": "one.size() <= room_ && ",
+    "without": "",
+    "test": "what_a_file_says_has_its_limits"
+  },
+  {
+    "name": "notes: ID3's day stands before its month",
+    "file": "src/containers/song_notes.cpp",
+    "code": "\"-\" + day.substr(2) + \"-\" + day.substr(0, 2)",
+    "without": "\"-\" + day.substr(0, 2) + \"-\" + day.substr(2)",
+    "test": "what_a_tag_says_several_times_stays_apart_and_its_numbers_become_words"
+  },
+  {
+    "name": "notes: version 1 of ID3 may number the song",
+    "file": "src/containers/tags.cpp",
+    "code": "p[125] == 0 && p[126] != 0",
+    "without": "p[125] == 0 && p[126] == 0",
+    "test": "what_a_tag_says_several_times_stays_apart_and_its_numbers_become_words"
+  },
+  {
+    "name": "notes: a RIFF file's stand at even places",
+    "file": "src/containers/tags.cpp",
+    "code": "at += uint64_t(length) + (length & 1);",
+    "without": "at += uint64_t(length);",
+    "test": "mp4_items_and_the_chunks_of_wav_tell_a_song_s_name"
+  },
+  {
+    "name": "notes: MP4 counts its genres from one",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "std::to_string(be16(p + 8) - 1)",
+    "without": "std::to_string(be16(p + 8))",
+    "test": "mp4_items_and_the_chunks_of_wav_tell_a_song_s_name"
+  },
+  {
+    "name": "notes: whoever plays a song reads no long one",
+    "file": "src/containers/tags.cpp",
+    "code": "    if (letters > kMostText)\n        return false;\n    switch (kind_) {",
+    "without": "    if (letters > kMostText && kind_ == TagKind::Chunks)\n        return false;\n    switch (kind_) {",
+    "test": "opening_a_song_reads_nothing_of_its_cover"
+  },
+  {
+    "name": "cover: the front comes before every other picture",
+    "file": "src/containers/song_notes.cpp",
+    "code": "picture.shows == 3 ? 3 :",
+    "without": "picture.shows == 3 ? 1 :",
+    "test": "the_front_cover_comes_before_every_other_picture"
+  },
+  {
+    "name": "cover: its bytes are for whoever asks for them",
+    "file": "src/containers/song_notes.cpp",
+    "code": "if (wantsBytes_) {",
+    "without": "if (wantsBytes_ || rank >= 0) {",
+    "test": "asking_for_a_cover_s_size_reads_nothing_of_the_cover"
+  },
+  {
+    "name": "cover: four letters stand for three bytes",
+    "file": "src/containers/tags.cpp",
+    "code": "return bytes.data() + where % 3;",
+    "without": "return bytes.data();",
+    "test": "every_format_says_what_it_is_called_and_shows_its_cover"
+  },
+  {
+    "name": "cover: FLAC has a block for it",
+    "file": "src/containers/flac_file.cpp",
+    "code": "kind == 6 && !lost",
+    "without": "kind == 7 && !lost",
+    "test": "every_format_says_what_it_is_called_and_shows_its_cover"
+  },
+  {
+    "name": "cover: a JPEG's size stands behind other pieces",
+    "file": "src/containers/picture.cpp",
+    "code": "uint64_t(be16(p + 2))",
+    "without": "uint64_t(0)",
+    "test": "the_front_cover_comes_before_every_other_picture"
+  },
+  {
+    "name": "cover: one of more than 32 MB is none",
+    "file": "src/containers/tags.h",
+    "code": "picture.size > 0 && picture.size <= kMostPicture",
+    "without": "picture.size > 0",
+    "test": "what_a_file_says_has_its_limits"
+  },
+  {
+    "name": "probe: all parts of a song are opened",
+    "file": "src/probe.cpp",
+    "code": "part = song.after(part);",
+    "without": "part = 0;",
+    "test": "a_song_of_several_parts_is_as_long_as_all_of_them"
+  },
+  {
+    "name": "probe: whoever stops it gets nothing",
+    "file": "src/probe.cpp",
+    "code": "if (stop.load())",
+    "without": "if (stop.load() && part)",
+    "test": "a_probe_can_be_stopped_and_says_why_a_file_cannot_be_played"
+  },
+  {
+    "name": "probe: a tag behind the sound is no part of it",
+    "file": "src/containers/open.cpp",
+    "code": "std::min(contents.packed, size)",
+    "without": "std::min(contents.packed, 0 * size)",
+    "test": "every_format_says_what_it_is_called_and_shows_its_cover"
+  },
+  {
+    "name": "aiff: a count of frames that was never filled in is none",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "frames ? frames * layout.bytes * format.channels : dataBytes;",
+    "without": "frames * layout.bytes * format.channels;",
+    "test": "an_aiff_file_that_was_never_finished_plays_to_its_end"
+  },
+  {
+    "name": "aiff: one that is finished may have no sound",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "(file && be32(file + 4) <= body)",
+    "without": "file",
+    "test": "an_aiff_file_that_was_never_finished_plays_to_its_end"
   }
 ]

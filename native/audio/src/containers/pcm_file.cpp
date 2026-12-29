@@ -55,7 +55,8 @@ protected:
         // whole frame is no sound, and nobody misses it.
         const uint64_t there = reader_.size() - std::min(dataAt, reader_.size());
         frames_ = int64_t(std::min(std::min(dataBytes, there) / frameBytes_, kMostFrames));
-        contents = { CodecId::Pcm, layout.setup(), format, 0, frames_, dataBytes / frameBytes_ > there / frameBytes_ ? cutShort() : Reason {} };
+        contents = { CodecId::Pcm, layout.setup(), format, 0, frames_, uint64_t(frames_) * frameBytes_,
+                     dataBytes / frameBytes_ > there / frameBytes_ ? cutShort() : Reason {} };
         contents.loudness = notes_.found();
         return {};
     }
@@ -74,8 +75,9 @@ class WavFile final : public PcmFile {
 public:
     using PcmFile::PcmFile;
 
-    Reason open(Contents &contents) override
+    Reason open(Contents &contents, TagListener *also) override
     {
+        const TagListeners who { &notes_, also };
         PcmLayout layout;
         Format format;
         Reason reason;
@@ -104,7 +106,9 @@ public:
                     size = longData ? longData : reader_.size() - body;
                 found = true, dataAt = body, dataBytes = size;
             } else if (isTag(head, "id3 ") || isTag(head, "ID3 ")) {
-                readId3Tag(window_, body, notes_);
+                readId3Tag(window_, body, who);
+            } else if (isTag(head, "LIST")) {
+                readInfo(window_, body, body + std::min(size, reader_.size() - body), who);
             } else if (isTag(head, "bext")) {
                 readBroadcast(body, size);
             }
@@ -221,8 +225,9 @@ class AiffFile final : public PcmFile {
 public:
     using PcmFile::PcmFile;
 
-    Reason open(Contents &contents) override
+    Reason open(Contents &contents, TagListener *also) override
     {
+        const TagListeners who { &notes_, also };
         const uint8_t *form = window_.at(0, 12);
         const bool packed = form && isTag(form + 8, "AIFC");
         PcmLayout layout;
@@ -236,7 +241,9 @@ public:
                 break;
             const bool common = isTag(head, "COMM") && !described, sound = isTag(head, "SSND") && !found;
             const bool tag = isTag(head, "ID3 ") || isTag(head, "id3 ");
-            const uint64_t body = at + 8, size = be32(head + 4);
+            const std::string name(reinterpret_cast<const char *>(head), 4);
+            const uint64_t body = at + 8;
+            uint64_t size = be32(head + 4);
             if (common) {
                 const uint32_t needed = packed ? 22 : 18;
                 const uint8_t *p = size >= needed ? window_.at(body, needed) : nullptr;
@@ -252,6 +259,11 @@ public:
                     return unsupported("This AIFF file holds a packed kind of sound that is not supported.");
                 described = true;
             } else if (sound) {
+                // As in a WAV file: a program that could not go back to fill in the lengths leaves all ones or none, and the
+                // sound goes to the end. It has none only if the file's own length says that it goes on behind that.
+                const uint8_t *file = size <= 8 ? window_.at(0, 8) : nullptr;
+                if (size == 0xFFFFFFFFu || (file && be32(file + 4) <= body))
+                    size = reader_.size() - body;
                 const uint8_t *p = size >= 8 ? window_.at(body, 8) : nullptr;
                 if (!p)
                     return damaged("The file has no sound in it.");
@@ -260,7 +272,11 @@ public:
                     return damaged("The description of the sound is damaged.");
                 found = true, dataAt = body + skipped, dataBytes = size - skipped;
             } else if (tag) {
-                readId3Tag(window_, body, notes_);
+                readId3Tag(window_, body, who);
+            } else if (name != "COMM") {
+                who.begin(TagKind::Chunks);
+                if (const uint8_t *p = who.wants(name, size) ? window_.at(body, size_t(size)) : nullptr)
+                    who.note(name, { reinterpret_cast<const char *>(p), size_t(size) });
             }
             if (size > reader_.size() - body)
                 break;
@@ -268,8 +284,9 @@ public:
         }
         if (!described || (!found && frames > 0))
             return damaged("The file has no sound in it, or its description is missing.");
-        // The frame count and the chunk's size each say how much there is; the smaller one is there.
-        const uint64_t most = frames * layout.bytes * format.channels;
+        // The frame count and the chunk's size each say how much there is; the smaller one is there. A count of none beside
+        // sound was never filled in.
+        const uint64_t most = frames ? frames * layout.bytes * format.channels : dataBytes;
         return describe(contents, layout, format, dataAt, std::min(dataBytes, most));
     }
 

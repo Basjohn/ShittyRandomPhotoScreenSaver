@@ -16,6 +16,7 @@ Beside them only what the task needs:
 | Task | Read |
 | --- | --- |
 | A decoder or a container | [2](#2-the-decoder-interface), [damaged files](#damaged-files-made-by-chance), [the search](#the-search-that-learns); for its format [Monkey's Audio](#monkeys-audio-how-it-is-built) or [HE-AAC](07_HE_AAC.md) |
+| A song's title, artists and cover | [what a file says of itself](#what-a-file-says-of-itself) |
 | Loudness, equalizer, speakers, Night Mode | [3](#3-sample-formats), [13](#13-the-resampler-and-the-filters-memory) |
 | What the Visualizers hear | [4](#4-three-clocks), [5](#5-the-ring-for-the-visualizers) |
 | Track changes, commands, devices, failures | [the next track](#from-one-track-to-the-next), [7](#7-commands-and-state) to [10](#10-versions) |
@@ -38,6 +39,7 @@ Beside them only what the task needs:
 - [3. Sample formats](#3-sample-formats)
   - [Loudness](#loudness)
   - [Measuring a song](#measuring-a-song)
+  - [What a file says of itself](#what-a-file-says-of-itself)
   - [A beat map per song](#a-beat-map-per-song)
   - [The limiter](#the-limiter)
 - [4. Three clocks](#4-three-clocks)
@@ -83,7 +85,7 @@ that are worked in; `[~]` until it is built.
 
 **What is built, and what it was seen to do** (28 December, played into memory but for the devices; the judges are
 formulas and decoders that are not ours; scripts and figures in `.artifacts/evidence/media/core_examination/20261228/`).
-`[~]` until the operator accepts it. **[25 of its 30 parts](#the-count) are built.**
+`[~]` until the operator accepts it. **[26 of its 30 parts](#the-count) are built.**
 
 | What | Built | Seen |
 | --- | --- | --- |
@@ -93,6 +95,7 @@ formulas and decoders that are not ours; scripts and figures in `.artifacts/evid
 | Resampler | our own, only where the device wants another rate | level true to 0.0001 dB, what it adds 150 dB below, what must vanish 155 dB below |
 | From song to song | [gapless, fade and crossfade](#from-one-track-to-the-next) up to 12 s | a sound cut in two comes out as if it had never been cut, to the bit, also with equalizer, mono, surround or Night Mode on; the crossfade keeps the power even |
 | Loudness | [ReplayGain](#loudness) per track or album from every kind of tag, and the [one pass that measures a song](#measuring-a-song) without | the loudness agrees with a second computation to 0.01; songs come out at -18.00 |
+| Title, artists, cover | [what a file says of itself](#what-a-file-says-of-itself), 29 December | every kind of file tells the same notes and shows the same picture; the sound is the same numbers with and without them |
 | Equalizer | [10, 15 or 31 sliders](#the-equalizer) or up to 64 free bands, its own room before it | within 0.004 dB of the analog curve up to 20 kHz from 44.1 to 192 kHz; off, the numbers are the file's; no click when it is turned while it plays |
 | Speakers and headphones | [2 to 7.1](#the-speakers-one-stage-behind-the-ring): level, distance, bass to the bass speaker, upmixing in two ways, balance, mono, swapped sides, crossfeed | each does what it says; a distance is right to the frame |
 | Night Mode | [planned from the whole song](#night-mode) | on six songs the range went from 4.5 to 12.1 LU down to 3.5 to 8.3, and the song stayed as loud as it was |
@@ -111,14 +114,14 @@ it, the queue, the settings, the library, is not in it.
 
 | | Parts |
 | --- | --- |
-| Built and seen to work: 22 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; limiter; what lies between two samples in it; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; the way past the PC's effects; what the host is told |
+| Built and seen to work: 23 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; limiter; what lies between two samples in it; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; the way past the PC's effects; what the host is told; a file's title, artists and picture (29 December) |
 | Built, and not yet seen on a real device: 3 | Windows alone; a device that is unplugged; Linux |
-| Not built: 5 | Vocal Boost (a trial); the beat map; a file's title, artist and picture; reading from the network; a place for effects of the user's own |
+| Not built: 4 | Vocal Boost (a trial); the beat map; reading from the network; a place for effects of the user's own |
 
 **What is not built,** in more words: [Vocal
 Boost](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), of which there is a trial
 only (the test player's curve "Voices" is a setting of the equalizer and lifts everything in the voice's range); the
-[beat map](#a-beat-map-per-song); a file's title, artist and picture (it reads the tags for the loudness only); reading
+[beat map](#a-beat-map-per-song); reading
 from the network, which radio needs last of all; DSD, ASIO and PipeWire without its Pulse side, which nothing here
 promises. The player that uses all this, with its queue, settings and saved state, is not begun (`smp/` holds the ring's
 reader). Whoever builds something more begins at [For the next builder](#14-for-the-next-builder).
@@ -636,6 +639,39 @@ largest, so the processor decides.
   second on one core, and no late frame, no wait and no breach on the render thread while another one plays by the
   clock.
 
+### What a file says of itself
+
+Built `[~]` (`native/audio/src/probe.cpp`, `src/containers/song_notes.cpp`, `picture.cpp`, `tags.cpp`). `Probe(path,
+cover=False).run()` opens a file as the player would, all its [parts](#a-song-of-several-parts), and plays nothing of
+it. It gives title, artists, album, album's artists, track and disc and of how many, date and year, genres, composers,
+comment and the cover; and of the sound its length, format, codec, bit rate and why it cannot be played. It runs on the
+thread that calls it, without Python's lock, an engine or a device, and `stop()` ends it at once.
+
+- **The one reader of tags.** The listener for these notes stands beside the one for the loudness, in the same reader of
+  each kind of tag. When a song is played nobody listens for them, and the file is read as before: the same bytes for
+  each of the ten kinds of files, plain, with notes and with a cover, and every sample the same out of the builds before
+  and after (29 Dec; `.artifacts/evidence/media/audio_probe/20261229_playing_is_the_same/`); the audit compared 1980
+  more files with whole and damaged tags). What plays otherwise is odd: an AIFF that was never finished, which was
+  silent; ID3 text whose coding no standard knows; FLAC with two blocks of comments.
+- **Nothing is taken apart and nothing is guessed.** A list has as many artists as the file keeps apart; "AC/DC" and
+  "One, Two" stay one name. What nobody has written is empty. ID3's numbers for genres become their words.
+- **Several tags fill each other up,** note by note: first the format's own, then ID3, then an APE tag, then the chunks
+  of a WAV or AIFF, and last the old ID3 of 30 letters.
+- **Letters.** A tag that names its coding is believed; one that calls itself UTF-8 and is not gets a mark for every
+  fault. Where the tag names none, or Latin-1, good UTF-8 is taken as such and all else as Windows' Western letters.
+- **The cover** is the front one, else the best there is: JPEG, PNG, GIF, WebP or BMP by its own first bytes, up to 32
+  MB. Its size in pixels comes from its head, and its bytes are read only if they are asked for. In Ogg it lies among
+  the notes, in a packet that is always read whole.
+- **It has limits:** 64 KB for a text, 100 texts of a kind, a megabyte in all.
+- **Damage:** what is whole in a damaged tag is told. A page of Ogg has a checksum: one wrong byte in it, and all its
+  notes are gone.
+- **A file that stores its length nowhere is read through once,** as when it is played: a bare AAC stream, an MP3
+  without its encoder's notes. That takes as long as the disk takes for the file; all others need its beginning and its
+  end. A FLAC without its length says none.
+- **It does not tell that a file is cut short.** Only playing or [measuring](#measuring-a-song) it finds that.
+
+Left: the notes have not been laid beside FFmpeg's reading of the same files; every test's tags are our own.
+
 ### A beat map per song
 
 - [ ] Accepted by the operator, 24 Dec; after the player's own process stands. The one pass that measures a song also
@@ -941,7 +977,7 @@ zero, with a control that breaks the rule on purpose.
   from -60 dB on. A fall is at once. So a slip of the hand, a media key or a program's mistake is no blow to the ear,
   and no host has to see to it. The time also passes while nothing is heard, so a volume that is set before Play is
   there by then, and what is muted comes back at once as loud as it would be. Where every start begins (the test
-  player: -20 dB) nothing has to rise first.
+  player: -10 dB) nothing has to rise first.
 - **The end fades, too** (24 Dec 2026 `[~]`). An engine that is closed while it plays lets the sound fade as at a pause
   and be heard to its end, but waits for a device no longer than 250 ms.
 - **A pause is heard to its end.** The stream is stopped or let go only when the clock says that the fade has reached
@@ -1161,8 +1197,9 @@ The user has one of two wishes: "follow the system" or "this device".
     read. The press is a mark on the play command, and one place in the repository sends it: the slot of that window's
     Play button. After it the next song, a pause and another device need no new one.
   - *Shared use only.* The door never lets a stream through that wants a device alone, pressed or not.
-  - *Soft at every start.* The engine begins at -20 dB, not only the slider (-40 until 27 Dec: far too soft to judge
-    anything by; [another look](#past-the-pcs-sound-effects) is due). From there the volume rises slowly, as in every
+  - *Softer than the file at every start.* The engine begins at -10 dB, not only the slider (-20 until 29 Dec; the
+    operator asked for it, [and why it is enough](#the-operators-listening)). The player itself will begin there the
+    first time, and later where it was left. From there the volume rises slowly, as in every
     engine ([threads](#6-threads)), and the limiter stands behind it.
   - *In memory for us.* `--memory` gives it the memory output, and without that argument it does not even load its
     module on a desktop that is not the user's, where every test runs. `tests/test_smp_no_sound_here.py` holds the three
@@ -1813,8 +1850,8 @@ minute. The hand that is gone is there to compare. Evidence: `.artifacts/evidenc
     it for a fault.
 - [ ] **Night Mode heard by itself,** with the effects skipped: the [planned one](#night-mode-planned-ahead). The one
       that the operator had on three times in this run is gone.
-- [ ] **The level the test player begins at,** -10 dB in place of -20 (lead, 27 Dec: the operator asked for it for their
-  own run). It goes in with the next change of the test player. The run of 27 Dec began there, and 11 seconds after the
+- [~] **The level the test player begins at,** -10 dB in place of -20 (lead, 27 Dec: the operator asked for it for their
+  own run; built 29 Dec). The run of 27 Dec began there, and 11 seconds after the
   skip was switched on the operator went to 0. A song is then at -28 LUFS, 14 dB below what streaming services play, and
   a loud master that nobody has measured yet at about -18, still below them. So whatever the PC adds, no start is louder
   than what the same PC plays otherwise. With the effects skipped the player at 0 dB plays at -18 LUFS, only as loud as
