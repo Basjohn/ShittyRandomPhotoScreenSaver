@@ -102,7 +102,7 @@ it says to connect from the desktop. The URL hand-off (`Docs/Contracts.md`) is t
 optional and missing setup never blocks Finish.
 
 `core/account_setup/controllers.py` is shared by Guided Setup and the full account pages. Guided Setup's Steam section
-reuses the Settings Steam connection flow and popups (`ui/tabs/widgets_tab_steam.py`) on a small host object, so a
+has the same account as Settings, with its popups (`ui/tabs/steam_account.py`), so a
 saved connection shows as Connected; closed Steam/Gmail buckets read "· CONNECTED" from non-secret storage status.
 Steam validates before encrypted replacement; Gmail tests IMAP before the GUI thread commits through the existing
 backend/storage owner. The Gmail bucket also offers the new-mail sound (play, file, Test, volume).

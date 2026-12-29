@@ -203,7 +203,7 @@ def test_config_mode_settings_owns_the_one_helper_thread_manager(manager, monkey
     helper sites look it up instead of building their own, and it is gone after the dialog is destroyed."""
     from core.gmail.gmail_backend import GmailBackend
     from core.gmail.gmail_oauth import GmailOAuthManager
-    from ui.tabs import widgets_tab_defaults, widgets_tab_steam
+    from ui.tabs import widgets_tab_defaults
     from ui.widgets.geocode_completer import GeocodeCompleter
 
     monkeypatch.setattr(ThreadManager, "_app_shared_manager", None)
@@ -218,8 +218,7 @@ def test_config_mode_settings_owns_the_one_helper_thread_manager(manager, monkey
     oauth = GmailOAuthManager()
     managers = [
         widgets_tab_defaults._get_cache_thread_manager(tab),
-        ThreadManager.require_app_shared(),              # Gmail's account asks here
-        widgets_tab_steam._get_steam_thread_manager(tab),
+        ThreadManager.require_app_shared(),              # the accounts of Gmail and Steam ask here
         oauth._get_thread_manager(),
         GmailBackend(oauth_manager=oauth).get_bootstrap_thread_manager(),
     ]

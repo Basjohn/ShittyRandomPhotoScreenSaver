@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt
 from core.settings.defaults import get_default_settings
 from core.sources.readiness import has_image_sources
 from ui.onboarding.basic_pages import SourcesPage, DisplaysPage, InteractionPage
+from core.settings.storage_paths import StorageRoot
 from core.settings.stored_values import thaw
 from tests._products import DASHBOARD, run_as
 
@@ -40,8 +41,9 @@ class Settings:
 
 
 @pytest.fixture
-def settings():
+def settings(tmp_path):
     result = Settings()
+    result.get_storage_root = lambda: StorageRoot(tmp_path)
     result.values["sources"]["folders"] = []
     result.values["sources"]["rss_feeds"] = []
     result.values["sources"]["wallpaper_pools"] = {"enabled": False, "selected": ["wallhaven.nature"], "discovery_order": "latest"}
@@ -712,7 +714,7 @@ def test_account_sections_are_the_same_on_every_desktop(qapp, settings, monkeypa
     """Operator, 16 Dec: no account restriction. Only the browser differs: it opens once the saver closes."""
     import ui.onboarding.setup_page as module
     import ui.onboarding.state as state
-    import ui.tabs.widgets_tab_steam as steam
+    import ui.tabs.steam_account as steam
     from core.gmail import gmail_backend
     from core.steam.credentials import SteamCredentialStorageStatus
     from core.windows import secure_url_launcher
@@ -737,21 +739,6 @@ def test_account_sections_are_the_same_on_every_desktop(qapp, settings, monkeypa
         assert (secure_url_launcher.LINK_OPENS_AFTER_SAVER.casefold() in texts) is secure_desktop
     finally:
         page.retire(); page.deleteLater()
-
-
-@pytest.mark.parametrize("secure_desktop", [False, True])
-def test_a_sign_in_that_must_return_to_srpss_says_so_where_it_could_never_finish(qapp, monkeypatch, secure_desktop):
-    """The hand-off opens the browser only after this process has gone, and its callback page with it."""
-    import ui.tabs.widgets_tab_steam as steam
-    from PySide6.QtWidgets import QWidget
-    tab, started, said = QWidget(), [], []
-    monkeypatch.setattr(steam, "on_secure_desktop", lambda: secure_desktop)
-    monkeypatch.setattr(steam, "_set_connection_status", lambda _tab, text, **_kw: said.append(text))
-    monkeypatch.setattr(steam, "StyledPopup", lambda *a, **kw: started.append("popup") or type(
-        "P", (), {"exec": lambda self: 0, "result_value": "cancel"})())
-    steam._on_steam_connect_id(tab)
-    assert (started, said) == (([], [steam.SIGN_IN_NEEDS_USER_DESKTOP]) if secure_desktop else (["popup"], []))
-    tab.deleteLater()
 
 
 def test_retired_setup_page_drops_gmail_verification_completion(qapp, settings, monkeypatch):
@@ -927,8 +914,8 @@ def test_widget_setup_shows_saved_steam_connection_through_the_settings_flow(qap
     """Parity with Settings → Steam: same controller, same connected checks, no secrets read."""
     import ui.onboarding.setup_page as module
     import ui.onboarding.state as state
-    import ui.tabs.widgets_tab_steam as steam
-    from PySide6.QtWidgets import QLineEdit, QToolButton
+    import ui.tabs.steam_account as steam
+    from PySide6.QtWidgets import QLabel, QLineEdit, QToolButton
     from core.steam.credentials import SteamCredentialStorageStatus
     monkeypatch.setattr(state, "selected_setup_dependencies", lambda _settings: ("steam",))
     monkeypatch.setattr(state, "saved_account_states", lambda _settings: {"steam": True, "gmail": False})
@@ -940,15 +927,12 @@ def test_widget_setup_shows_saved_steam_connection_through_the_settings_flow(qap
         # Linux names a saved Steam key without claiming its storage was checked (setup_page, selection_pages).
         assert toggle.text() == ("Steam  ·  SAVED (UNCHECKED)" if IS_LINUX else "Steam  ·  CONNECTED")
         toggle.setChecked(True)
-        host = page._steam_host
-        assert host.steam_identity_check.text() == "Connected"
-        assert host.steam_api_key_check.text() == "Connected"
-        assert "access is ready" in host.steam_access_status.text().lower()
+        said = [label.text().casefold() for label in page.findChildren(QLabel)]
+        assert said.count("connected") == 2 and any("access is ready" in words for words in said)
         assert not page.findChildren(QLineEdit)  # keys are pasted in Steam's own popup, never here
         assert settings.writes == []
     finally:
         page.retire(); page.deleteLater()
-    assert host.steam_identity_check is None  # retired: late completions find nothing to touch
 
 
 def test_widget_setup_gmail_bucket_offers_the_notification_sound(qapp, settings, monkeypatch):

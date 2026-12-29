@@ -22,7 +22,7 @@ from core.settings.widget_family_catalog import (
     get_widget_family_descriptors,  # noqa: F401 - compatibility re-export
 )
 from core.settings.widget_settings import (
-    CLOCK, FEEDS, GMAIL, MEDIA, REDDIT, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, WidgetSettings,
+    CLOCK, FEEDS, GMAIL, MEDIA, REDDIT, STEAM, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, WidgetSettings,
 )
 from rendering.games_followed_child_roles import FOLLOWED_CHILD_ROLES
 from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM, FEED_CUSTOM_CHILD_ROLES
@@ -51,12 +51,6 @@ STANDARD_POSITION_OPTION_LABELS: tuple[str, ...] = (
     "Bottom Right",
 )
 CUSTOM_POSITION_OPTION_LABEL = "Custom"
-STEAM_WIDGET_IDS: tuple[str, ...] = (
-    "steam_progress",
-    "achievement_pulse",
-    "abandonment_issues",
-    "friend_pulse",
-)
 
 
 @dataclass(frozen=True)
@@ -205,94 +199,7 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
     _spec_section(REDDIT, button_label="Reddit"),
     _spec_section(FEEDS, button_label="Feeds"),
     _spec_section(GMAIL, button_label="Gmail"),
-    WidgetSettingsSectionDescriptor(
-        section_id="steam",
-        button_label="Steam",
-        button_attr_name="_btn_steam",
-        container_attr_name="_steam_container",
-        builder_module="ui.tabs.widgets_tab_steam",
-        builder_name="build_steam_ui",
-        loader_module="ui.tabs.widgets_tab_steam",
-        loader_name="load_steam_settings",
-        loader_guard_attrs=("steam_privacy_mode",),
-        saver_module="ui.tabs.widgets_tab_steam",
-        saver_name="save_steam_settings",
-        saver_guard_attrs=("steam_privacy_mode",),
-        persisted_widget_keys=("steam",) + STEAM_WIDGET_IDS,
-        signal_block_attrs=(
-            "steam_enabled",
-            "steam_privacy_mode",
-            "steam_refresh_minutes",
-            "steam_show_connection_info_icon",
-            "steam_progress_enabled",
-            "steam_progress_position",
-            "steam_progress_monitor_combo",
-            "steam_progress_font_family",
-            "steam_progress_font_size",
-            "achievement_pulse_enabled",
-            "achievement_pulse_position",
-            "achievement_pulse_monitor_combo",
-            "achievement_pulse_font_family",
-            "achievement_pulse_font_size",
-            "achievement_pulse_selection_mode",
-            "achievement_pulse_custom_appid",
-            "achievement_pulse_show_artwork",
-            "achievement_pulse_artwork_shape",
-            "achievement_pulse_square_artwork_size",
-            "achievement_pulse_capsule_fill_color_btn",
-            "achievement_pulse_capsule_border_color_btn",
-            "achievement_pulse_double_capsules",
-            "achievement_pulse_progress_ring_surface",
-            "achievement_pulse_progress_circle_surface",
-            "achievement_pulse_capsule_font_size",
-            "achievement_pulse_latest_unlock_count",
-            "achievement_pulse_show_latest_artwork",
-            "achievement_pulse_show_total",
-            "achievement_pulse_show_latest",
-            "achievement_pulse_show_playtime",
-            "achievement_pulse_show_previous",
-            "achievement_pulse_show_source",
-            "achievement_pulse_show_selected",
-            "abandonment_issues_enabled",
-            "abandonment_issues_position",
-            "abandonment_issues_monitor_combo",
-            "abandonment_issues_font_family",
-            "abandonment_issues_font_size",
-            "abandonment_issues_selection_mode",
-            "abandonment_issues_pinned_game",
-            "abandonment_issues_minimum_playtime_minutes",
-            "abandonment_issues_preferred_max_playtime_hours",
-            "abandonment_issues_preferred_max_unlocked_achievements",
-            "abandonment_issues_minimum_inactivity_weeks",
-            "abandonment_issues_preferred_minimum_inactivity_weeks",
-            "abandonment_issues_never_show_appids",
-            "abandonment_issues_show_artwork",
-            "abandonment_issues_artwork_shape",
-            "abandonment_issues_artwork_size",
-            "abandonment_issues_accent_color_btn",
-            "abandonment_issues_guilt_desaturater",
-            "abandonment_issues_guilt_desaturation_strength",
-            "abandonment_issues_show_rediscovery_message",
-            "abandonment_issues_show_playtime",
-            "abandonment_issues_show_achievements",
-            "abandonment_issues_show_last_unlock",
-            "abandonment_issues_show_last_played",
-            "abandonment_issues_show_archive_class",
-            "abandonment_issues_show_queue",
-            "abandonment_issues_show_source",
-            "abandonment_issues_show_pinned",
-            "friend_pulse_enabled",
-            "friend_pulse_position",
-            "friend_pulse_monitor_combo",
-            "friend_pulse_font_family",
-            "friend_pulse_font_size",
-            "friend_pulse_view_mode",
-            "friend_pulse_visible_row_capacity",
-            "friend_pulse_show_names",
-            "friend_pulse_show_online_count",
-            "friend_pulse_name_font_size",
-        ),
-    ),
+    _spec_section(STEAM, button_label="Steam"),
     _spec_section(SYSTEM_STATS, button_label="System Stats"),
     _spec_section(SYSTEM_AUDIO_OSD, button_label="Volume OSD"),
     WidgetSettingsSectionDescriptor(
@@ -382,47 +289,7 @@ WIDGET_CUSTOM_RESIZE_LOCK_DESCRIPTORS: tuple[WidgetCustomResizeLockDescriptor, .
     *_spec_resize_locks(REDDIT),
     *_spec_resize_locks(FEEDS),
     *_spec_resize_locks(GMAIL),
-    # Steam cards deliberately own independent CUSTOM lock scopes. They share
-    # one Settings section/provider family, but their authored geometry controls
-    # are not one authority: CUSTOM Achievement must not disable Friend Pulse or
-    # Abandonment controls (and vice versa). Future Steam cards add one descriptor
-    # here rather than expanding a section-wide lock.
-    WidgetCustomResizeLockDescriptor(
-        section_id="steam_achievement_pulse",
-        settings_section_id="steam",
-        widget_ids=("achievement_pulse",),
-        position_combo_attrs=("achievement_pulse_position",),
-        control_attrs=(
-            "achievement_pulse_font_size",
-            "achievement_pulse_artwork_shape",
-            "achievement_pulse_square_artwork_size",
-        ),
-        anchor_attr="achievement_pulse_font_size",
-    ),
-    WidgetCustomResizeLockDescriptor(
-        section_id="steam_abandonment_issues",
-        settings_section_id="steam",
-        widget_ids=("abandonment_issues",),
-        position_combo_attrs=("abandonment_issues_position",),
-        control_attrs=(
-            "abandonment_issues_font_size",
-            "abandonment_issues_artwork_shape",
-            "abandonment_issues_artwork_size",
-        ),
-        anchor_attr="abandonment_issues_font_size",
-    ),
-    WidgetCustomResizeLockDescriptor(
-        section_id="steam_friend_pulse",
-        settings_section_id="steam",
-        widget_ids=("friend_pulse",),
-        position_combo_attrs=("friend_pulse_position",),
-        control_attrs=(
-            "friend_pulse_font_size",
-            "friend_pulse_name_font_size",
-            "friend_pulse_visible_row_capacity",
-        ),
-        anchor_attr="friend_pulse_font_size",
-    ),
+    *_spec_resize_locks(STEAM),             # each card by itself: Edit placing one leaves the others' sizes free
     *_spec_resize_locks(SYSTEM_AUDIO_OSD),
     *_spec_resize_locks(SYSTEM_STATS),
 )
@@ -431,7 +298,6 @@ WIDGET_CUSTOM_RESIZE_LOCK_DESCRIPTORS: tuple[WidgetCustomResizeLockDescriptor, .
 WIDGET_CUSTOM_POSITION_OPTION_DESCRIPTORS: tuple[WidgetCustomPositionOptionDescriptor, ...] = (
     *(WidgetCustomPositionOptionDescriptor(section.widget_id, section.control_attr("position"))
       for section in WIDGET_SETTINGS.values() if section.place),
-    *(WidgetCustomPositionOptionDescriptor(widget_id, f"{widget_id}_position") for widget_id in STEAM_WIDGET_IDS),
 )
 
 
@@ -770,7 +636,6 @@ def load_widget_sections(
         if loader is None:
             continue
         loader(owner, widgets_config)
-        _sync_surface_material_rows(owner, widgets_config)
         marker = getattr(owner, "_mark_widget_section_hydrated", None)
         section_id = getattr(descriptor, "section_id", None)
         if callable(marker) and section_id:
@@ -792,20 +657,10 @@ def load_widget_section(
     if loader is None:
         return False
     loader(owner, widgets_config)
-    _sync_surface_material_rows(owner, widgets_config)
     marker = getattr(owner, "_mark_widget_section_hydrated", None)
     if callable(marker):
         marker(descriptor.section_id)
     return True
-
-
-def _sync_surface_material_rows(owner: Any, widgets_config: Mapping[str, Any]) -> None:
-    """A loaded section's Surface Material row shows its stored value (shared row, one place)."""
-
-    if getattr(owner, "_surface_material_rows", None):
-        from ui.tabs.widget_surface_material_row import sync_surface_material_rows
-
-        sync_surface_material_rows(owner, widgets_config)
 
 
 def collect_widget_page_values(owner: Any, descriptors: tuple[WidgetSettingsSectionDescriptor, ...]) -> Dict[str, Any]:
@@ -823,10 +678,6 @@ def collect_widget_page_values(owner: Any, descriptors: tuple[WidgetSettingsSect
         if not isinstance(said, tuple) or len(said) != len(keys):
             raise ValueError(f"Saver for section {descriptor.section_id} returned unexpected payload shape")
         results.update(zip(keys, said))
-    if getattr(owner, "_surface_material_rows", None):
-        from ui.tabs.widget_surface_material_row import apply_surface_material_rows
-
-        apply_surface_material_rows(owner, results)
     return results
 
 
@@ -2243,35 +2094,6 @@ def get_layout_edit_runtime_descriptors() -> tuple[WidgetRuntimeDescriptor, ...]
 
 
 @dataclass(frozen=True)
-class WidgetPreviewFieldDescriptor:
-    """What a control of a Widgets page says before it is stored: the key it stands for, and how to read it."""
-
-    key: str
-    attr_name: str
-    reader: str = "raw"
-
-
-_NOTHING_SAID = object()
-
-
-def _read_preview_attr(owner: Any, field: WidgetPreviewFieldDescriptor) -> Any:
-    """What the control says, or ``_NOTHING_SAID``: its page is not built, or is gone."""
-    widget = getattr(owner, field.attr_name, None)
-    if widget is None:
-        return _NOTHING_SAID
-    try:
-        if field.reader == "checked":
-            return bool(widget.isChecked())
-        if field.reader == "value":
-            return widget.value()
-        if field.reader == "current_text":
-            return widget.currentText()
-        return widget
-    except RuntimeError:                                    # a deleted page's control
-        return _NOTHING_SAID
-
-
-@dataclass(frozen=True)
 class WidgetStackPreviewDescriptor:
     """Descriptor for stack-preview ownership in WidgetsTab."""
 
@@ -2280,18 +2102,12 @@ class WidgetStackPreviewDescriptor:
     status_attr_name: str
     position_attr_name: str
     monitor_attr_name: str
-    fields: tuple[WidgetPreviewFieldDescriptor, ...] = ()
-    family_enabled_attr_name: str | None = None
-    #: The page of a widget that has a spec says all of its keys itself.
-    page_attr_name: str = ""
+    page_attr_name: str
 
     def said_by(self, owner: Any) -> Dict[str, Any]:
         """What this widget's page says, where it stands."""
-        if self.page_attr_name:
-            page = getattr(owner, self.page_attr_name, None)
-            return page.said() if page is not None else {}
-        said = {field.key: _read_preview_attr(owner, field) for field in self.fields}
-        return {key: value for key, value in said.items() if value is not _NOTHING_SAID}
+        page = getattr(owner, self.page_attr_name, None)
+        return page.said() if page is not None else {}
 
 
 @dataclass(frozen=True)
@@ -2322,67 +2138,7 @@ WIDGET_STACK_PREVIEW_DESCRIPTORS: tuple[WidgetStackPreviewDescriptor, ...] = (
     _spec_stack_preview(MEDIA),
     *(_spec_stack_preview(section) for section in REDDIT.sections),
     _spec_stack_preview(GMAIL),
-    WidgetStackPreviewDescriptor(
-        widget_id="steam_progress",
-        widget_type_key="steam_progress",
-        status_attr_name="steam_progress_stack_status",
-        position_attr_name="steam_progress_position",
-        monitor_attr_name="steam_progress_monitor_combo",
-        fields=(
-            WidgetPreviewFieldDescriptor("enabled", "steam_progress_enabled", "checked"),
-            WidgetPreviewFieldDescriptor("position", "steam_progress_position", "current_text"),
-            WidgetPreviewFieldDescriptor("monitor", "steam_progress_monitor_combo", "current_text"),
-            WidgetPreviewFieldDescriptor("font_size", "steam_progress_font_size", "value"),
-        ),
-        family_enabled_attr_name="steam_enabled",
-    ),
-    WidgetStackPreviewDescriptor(
-        widget_id="achievement_pulse",
-        widget_type_key="achievement_pulse",
-        status_attr_name="achievement_pulse_stack_status",
-        position_attr_name="achievement_pulse_position",
-        monitor_attr_name="achievement_pulse_monitor_combo",
-        fields=(
-            WidgetPreviewFieldDescriptor("enabled", "achievement_pulse_enabled", "checked"),
-            WidgetPreviewFieldDescriptor("position", "achievement_pulse_position", "current_text"),
-            WidgetPreviewFieldDescriptor("monitor", "achievement_pulse_monitor_combo", "current_text"),
-            WidgetPreviewFieldDescriptor("font_size", "achievement_pulse_font_size", "value"),
-        ),
-        family_enabled_attr_name="steam_enabled",
-    ),
-    WidgetStackPreviewDescriptor(
-        widget_id="abandonment_issues",
-        widget_type_key="abandonment_issues",
-        status_attr_name="abandonment_issues_stack_status",
-        position_attr_name="abandonment_issues_position",
-        monitor_attr_name="abandonment_issues_monitor_combo",
-        fields=(
-            WidgetPreviewFieldDescriptor("enabled", "abandonment_issues_enabled", "checked"),
-            WidgetPreviewFieldDescriptor("position", "abandonment_issues_position", "current_text"),
-            WidgetPreviewFieldDescriptor("monitor", "abandonment_issues_monitor_combo", "current_text"),
-            WidgetPreviewFieldDescriptor("font_size", "abandonment_issues_font_size", "value"),
-        ),
-        family_enabled_attr_name="steam_enabled",
-    ),
-    WidgetStackPreviewDescriptor(
-        widget_id="friend_pulse",
-        widget_type_key="friend_pulse",
-        status_attr_name="friend_pulse_stack_status",
-        position_attr_name="friend_pulse_position",
-        monitor_attr_name="friend_pulse_monitor_combo",
-        fields=(
-            WidgetPreviewFieldDescriptor("enabled", "friend_pulse_enabled", "checked"),
-            WidgetPreviewFieldDescriptor("position", "friend_pulse_position", "current_text"),
-            WidgetPreviewFieldDescriptor("monitor", "friend_pulse_monitor_combo", "current_text"),
-            WidgetPreviewFieldDescriptor("font_size", "friend_pulse_font_size", "value"),
-            WidgetPreviewFieldDescriptor(
-                "visible_row_capacity",
-                "friend_pulse_visible_row_capacity",
-                "value",
-            ),
-        ),
-        family_enabled_attr_name="steam_enabled",
-    ),
+    *(_spec_stack_preview(card) for card in STEAM.sections if card.place),
     _spec_stack_preview(SYSTEM_STATS),
     *(_spec_stack_preview(card) for card in FEEDS.sections if card.place),
 )
@@ -2401,9 +2157,8 @@ def build_widget_stack_preview_config(owner: Any) -> Dict[str, Any]:
     stored = owner._settings.get("widgets")
     config = dict(stored) if isinstance(stored, Mapping) else {}
     said = {descriptor.widget_id: descriptor.said_by(owner) for descriptor in get_widget_stack_preview_descriptors()}
-    said["steam"] = {"enabled": _read_preview_attr(owner, WidgetPreviewFieldDescriptor("enabled", "steam_enabled", "checked"))}
-    if said["steam"]["enabled"] is _NOTHING_SAID:
-        del said["steam"]
+    if (page := getattr(owner, STEAM.page_attr, None)) is not None:     # no card, but its switch is every card's
+        said[STEAM.widget_id] = page.said()
     for widget_id, values in said.items():
         section = config.get(widget_id)
         config[widget_id] = {**(section if isinstance(section, Mapping) else {}), **values}
@@ -2415,13 +2170,6 @@ def collect_widget_stack_status_targets(owner: Any) -> tuple[WidgetStackStatusTa
 
     targets: list[WidgetStackStatusTarget] = []
     for descriptor in get_widget_stack_preview_descriptors():
-        if descriptor.family_enabled_attr_name:
-            family_control = getattr(owner, descriptor.family_enabled_attr_name, None)
-            try:
-                if family_control is not None and not bool(family_control.isChecked()):
-                    continue
-            except Exception:
-                pass
         status_label = getattr(owner, descriptor.status_attr_name, None)
         pos_combo = getattr(owner, descriptor.position_attr_name, None)
         mon_combo = getattr(owner, descriptor.monitor_attr_name, None)

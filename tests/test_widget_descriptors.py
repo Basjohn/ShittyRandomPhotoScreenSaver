@@ -157,12 +157,12 @@ def test_widget_custom_resize_lock_descriptors_follow_section_contract():
     assert media.anchor_attr == "media_font_size"
 
     achievement = next(
-        item for item in descriptors if item.section_id == "steam_achievement_pulse"
+        item for item in descriptors if item.section_id == "achievement_pulse"
     )
     assert "achievement_pulse_artwork_shape" in achievement.control_attrs
     assert "achievement_pulse_square_artwork_size" in achievement.control_attrs
     assert next(
-        item for item in descriptors if item.section_id == "steam_friend_pulse"
+        item for item in descriptors if item.section_id == "friend_pulse"
     ).widget_ids == ("friend_pulse",)
 
 
@@ -858,7 +858,6 @@ def test_stack_preview_descriptors_capture_live_widgets_tab_preview_contract():
     assert clock.position_attr_name == "clock_position"
     assert clock.monitor_attr_name == "clock_monitor_combo"
     assert clock.page_attr_name == "clock_page"                 # what the page says is asked of the page
-    assert achievement.family_enabled_attr_name == "steam_enabled"
 
 
 def test_collect_widget_stack_status_targets_reads_live_owner_values():

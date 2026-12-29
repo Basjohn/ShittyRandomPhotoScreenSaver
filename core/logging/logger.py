@@ -2221,7 +2221,7 @@ class SteamLogFilter(_TaggedFamilyFilter):
     _NAME_PREFIXES = (
         "core.steam",
         "widgets.steam",
-        "ui.tabs.widgets_tab_steam",
+        "ui.tabs.steam_",
     )
     _MESSAGE_TOKENS = (
         "[STEAM]",
