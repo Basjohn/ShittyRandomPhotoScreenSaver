@@ -10,16 +10,15 @@ what Rainfall Echo's picture gains next.
 
 ## Index
 
-- [1C. Operator's diagnostic run (11 Nov, evening; ahead of everything in 1B that is
-  not…](#1c-operators-diagnostic-run-11-nov-evening-ahead-of-everything-in-1b-that-is-not-already-in-flight)
+- [1C. Operator's diagnostic run (11 Nov, evening)](#1c-operators-diagnostic-run-11-nov-evening)
   - [1C.2 Display moves retarget the live Visualizer (R-194)](#1c2-display-moves-retarget-the-live-visualizer-r-194)
-  - [1C.10 Neon Lake round 3 (operator, 11 Nov evening; in this
-    order)](#1c10-neon-lake-round-3-operator-11-nov-evening-in-this-order)
+  - [1C.10 Neon Lake: rules for its controls (operator, 11 Nov
+    evening)](#1c10-neon-lake-rules-for-its-controls-operator-11-nov-evening)
   - [Growth hardly stands on some loud songs (side defect, 16 Dec; the operator's
     call)](#growth-hardly-stands-on-some-loud-songs-side-defect-16-dec-the-operators-call)
   - [Rainfall Echo's next gains](#rainfall-echos-next-gains)
 
-## 1C. Operator's diagnostic run (11 Nov, evening; ahead of everything in 1B that is not already in flight)
+## 1C. Operator's diagnostic run (11 Nov, evening)
 
 **Context**
 
@@ -38,7 +37,7 @@ what Rainfall Echo's picture gains next.
 
 - [ ] The 1.5 s preparation bound on a cold shader cache (34 units land at 1.22-1.28 s warm, close to the bound).
 
-### 1C.10 Neon Lake round 3 (operator, 11 Nov evening; in this order)
+### 1C.10 Neon Lake: rules for its controls (operator, 11 Nov evening)
 
 **Context**
 

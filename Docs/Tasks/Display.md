@@ -11,23 +11,21 @@ app-mixer volume child request.
 
 ## Index
 
-- [1B. Operator defects and requests (11 Nov; backlog under section 1's Order, in
-  this…](#1b-operator-defects-and-requests-11-nov-backlog-under-section-1s-order-in-this-internal-order)
+- [1B. Operator defects and requests (11 Nov)](#1b-operator-defects-and-requests-11-nov)
   - [1B.1 Edit edits the display it was entered on (contract: plan 01
     M3c)](#1b1-edit-edits-the-display-it-was-entered-on-contract-plan-01-m3c)
   - [1B.5 Neon Lake: all visible land is brush-editable](#1b5-neon-lake-all-visible-land-is-brush-editable)
   - [1B.7 Fullscreen Now Playing: one geometry contract with the Media widget (plan 01
     M3c)](#1b7-fullscreen-now-playing-one-geometry-contract-with-the-media-widget-plan-01-m3c)
 
-## 1B. Operator defects and requests (11 Nov; backlog under section 1's Order, in this internal order)
+## 1B. Operator defects and requests (11 Nov)
 
-- Order: the Edit/exit defects, the Studio work, the fullscreen overlay contract, window material and corners, presets
-  last.
 - Every fix reproduces its failure first; the lead judges visual items on rendered pixels and audits each branch
   against the pre-fix code before merging.
 - **Nothing in this section waits on the operator** (operator, 11 Nov: checks are the lead's work; a remaining
   question without a simple test is a Watchlist item, never an open phase).
-- What needs the real product on real hardware is proven by the lead's harnesses in 1B.14.
+- What needs the real product on real hardware is proven by the lead's harnesses in
+  [1B.14](Validation.md#1b14-lead-verification-runs-operator-11-nov-why-can-you-not-make-tests-that-exercise-these).
 
 ### 1B.1 Edit edits the display it was entered on (contract: plan 01 M3c)
 

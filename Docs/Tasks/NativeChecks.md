@@ -15,11 +15,12 @@ folders and for how turned cards are judged.
 
 ## Checks
 
-Windows' GPU counters under-read OpenGL: compare the two APIs as section 5 of
-`Docs/Guardrails/Performance_Optimization_Contract.md` says.
-- Follow the native proof guide section 3. Turned cards
-  (operator, 28 Nov): rotation is a minor side feature; turned cards get a visual look for gross defects (placement,
-  rotation, missing content, broken geometry), not parity scrutiny.
+- Windows' GPU counters under-read OpenGL: compare the two APIs as section 5 of
+  `Docs/Guardrails/Performance_Optimization_Contract.md` says.
+- Follow the native proof guide section 3. Turned cards (operator, 28 Nov): rotation is a minor side feature; turned
+  cards get a visual look for gross defects (placement, rotation, missing content, broken geometry), not parity
+  scrutiny.
+
 - [ ] Waveform follow-ups:
   - [ ] One GL_INVALID_ENUM on the route's first 4x frame on OpenGL (none single-sampled; a debug context caught
     no message); not the Group Wave squares (numeric overflow, fixed). Attribute with the next OpenGL route work.
@@ -27,8 +28,6 @@ Windows' GPU counters under-read OpenGL: compare the two APIs as section 5 of
     before and after, margins against 0.05 ms, the median margins and the D5.3 tail watch reviewed) with Waveform now
     drawing natively. Awaiting Validation before a Waveform consumer: the available-GPU proof validates the harness, not
     quiet-GPU performance admission.
-
-- Background track: the D1 hitch rows ([NativeModes](NativeModes.md), N5.2h) and the non-indirect fallback form.
 
 - [ ] Transition warm-up side defects (N5.2h fix 7):
   - [ ] Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`; kept out of the
@@ -43,7 +42,6 @@ Windows' GPU counters under-read OpenGL: compare the two APIs as section 5 of
   `tools/baselines/preflip/` or with native OpenGL. Not one transition's own: it is the Vulkan path. Root cause (the
   present path, the frame driver, the trace and sampler on that path) at its owner, through the scripts (step 8);
   evidence `tools/baselines/preflip/beam_*` and `crossfade_native_vulkan*`.
-- The Oscilloscope: its two side defects and its backlog line (N5.1 Oscilloscope box).
 - [ ] Intermittent red (8 Dec evening suite, `logs/pytest_chunked/20261208_183227_dc8b8a42` batch 02; passed alone right
   after, then 0 of 20 under a parallel store capture):
   `test_studio_shape_instrument.py::test_a_strength_diamond_exactly_under_a_node_and_the_node_both_take_a_press`

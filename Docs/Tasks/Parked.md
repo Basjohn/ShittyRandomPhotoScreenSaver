@@ -67,8 +67,7 @@ anything.
     `surface_format` stays a harness-only switch.
 - [ ] N2.8 leftovers (Spectrum rehearsal, rule (f)):
   - [ ] Where the core did not host the window (the degraded display, `native_route.py`) no Visualizer is drawn. See
-    that no empty card stands there either: a card with nothing to draw fades out. (In November it stood as a thin empty
-    purple frame, while modes still lacked a native renderer; every mode has one now.)
+    that no empty card stands there either: a card with nothing to draw fades out.
 - [ ] N3.8 leftovers (the async job service, D9; OpenGL stays in-frame by design):
   - [ ] D8 row 3's gate (the contention measurement under a heavy Visualizer frame, the one limit of N0.7's proof,
     D9 point 2): p99 frame time and late frames across image changes with a Visualizer running, async against

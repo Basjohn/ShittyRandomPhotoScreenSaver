@@ -4,23 +4,23 @@
 
 ## Summary
 
-The temporary checklist of what remained after the Linux credential port landed: the open credential leftovers (a wrong
-popup after a cancelled IMAP save, Sign Out racing an in-flight save, stray temp siblings). Linux is best effort.
+The temporary checklist of the open credential leftovers (a wrong popup after a cancelled IMAP save, Sign Out racing an
+in-flight save, stray temp siblings). Linux is best effort.
 
 ## Index
 
 - [1D. Operator requests (12 Nov, evening)](#1d-operator-requests-12-nov-evening)
-  - [1D.9 Linux credential encryption (ported and merged; leftovers; Linux is best
-    effort)](#1d9-linux-credential-encryption-ported-and-merged-leftovers-linux-is-best-effort)
+  - [1D.9 Linux credential encryption: leftovers (Linux is best
+    effort)](#1d9-linux-credential-encryption-leftovers-linux-is-best-effort)
 
 ## 1D. Operator requests (12 Nov, evening)
 
-### 1D.9 Linux credential encryption (ported and merged; leftovers; Linux is best effort)
+### 1D.9 Linux credential encryption: leftovers (Linux is best effort)
 
 **Context**
 
-- The port is merged: Linux credentials are protected by a per-user Secret Service key with purpose-bound authenticated
-  data and no plaintext fallback; Windows DPAPI bytes, prefixes and legacy reads are unchanged.
+- Linux credentials are protected by a per-user Secret Service key with purpose-bound authenticated data and no
+  plaintext fallback; Windows DPAPI bytes, prefixes and legacy reads are unchanged.
 - The IMAP save commits at one point (temp sibling, then `os.replace`); a `plain::` OAuth token file is refused
   before any unpickle on every platform and left untouched.
 - Contracts: `core/gmail/imap_credentials.py`, `core/windows/dpapi.py` and

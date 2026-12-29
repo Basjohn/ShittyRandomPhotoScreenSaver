@@ -5,9 +5,9 @@
 ## Summary
 
 The temporary checklist for Bubble's open reviews and side defects. Bubble's drift, motion, ambient, direction and
-occlusion rules are accepted and not reopened; its performance work lives in the native Bubble GPU optimisation box
-elsewhere. Open here are a slow in-process fallback side defect under CPU load, the R-170 lead review on rendered WebPs,
-a compounding collision-cap side defect that needs an operator decision, and the particle glow review.
+occlusion rules are accepted and not reopened; its performance work is the optimisation gate in [Parked](Parked.md).
+Open here are the R-170 lead review on rendered WebPs, a compounding collision-cap side defect that needs an operator
+decision, and the particle glow review.
 
 ## Index
 
@@ -23,12 +23,8 @@ a compounding collision-cap side defect that needs an operator decision, and the
 - The operator accepted Bubble's drift, motion, ambient, direction and occlusion rules
   (`Docs/Guardrails/Bubble_Temporal_Fidelity.md` at efac1a046, section 23; retired 11 Dec 2026); do not reopen them.
 - Bubble's performance work is the conditional optimisation gate in [Parked](Parked.md).
-
-- [ ] Side defect (21 Nov, under the operator's game plus agents' runs, 77-96 % CPU): the
-  live check's engine worker timed out on its first configure and the saver fell back to in-process. In the same
-  conditions an OpenGL control drew 12 fps. Reproduce under a measured CPU load, then find the worker's configure
-  deadline and why the in-process fallback runs so slowly. A slow but loaded machine must degrade gracefully, never
-  fall to 12 fps.
+- The engine worker's first-configure timeout under load, seen on Bubble, is
+  [Performance's](Performance.md#shared-runtime-and-mode-switching).
 
 #### R-170 lead review
 

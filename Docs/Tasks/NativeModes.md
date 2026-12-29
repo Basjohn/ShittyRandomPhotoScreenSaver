@@ -11,15 +11,14 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
 
 ## Index
 
-- [N5, modes track (one High slot; each box is one port under the port
-  rule)](#n5-modes-track-one-high-slot-each-box-is-one-port-under-the-port-rule)
-- [N5, background track (one High slot; transitions grouped by what they share; needs are
-  in…](#n5-background-track-one-high-slot-transitions-grouped-by-what-they-share-needs-are-in-the-matrix-section-2)
+- [N5, modes track (each box is one port under the port rule)](#n5-modes-track-each-box-is-one-port-under-the-port-rule)
+- [N5, background track (transitions grouped by what they share; needs are in the
+  matrix…](#n5-background-track-transitions-grouped-by-what-they-share-needs-are-in-the-matrix-section-2)
 - [NF residuals (the flip is done, operator 29 Nov; these are needed fixes, section 1's
   step…](#nf-residuals-the-flip-is-done-operator-29-nov-these-are-needed-fixes-section-1s-step-6-slot)
 - [Said once, not enough to start](#said-once-not-enough-to-start)
 
-#### N5, modes track (one High slot; each box is one port under the port rule)
+#### N5, modes track (each box is one port under the port rule)
 
 **Context**
 
@@ -59,9 +58,7 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
   - [ ] Ambience-off reads higher than ambience-on at 4K: variant b differs from variant a in many settings, so measure
     one frame with only the ambience switched (`bubble_cost_matrix.py`; `bubble_check.py`'s `_VARIANT` has
     `empty_twice`).
-  - [ ] Conditional optimisation gate (operator, 16 Nov; after accepted parity and the per-pass cost check, before NF):
-    name the measured Bubble-owned cost and its baseline first; a no-change result closes it. Full text (baseline, music
-    matrix, exact-fidelity and speed proofs):
+  - Conditional optimisation gate (its box):
     [Parked](Parked.md#bubble-conditional-optimisation-gate-the-n51-bubble-box-keeps-a-pointer).
 <a id="n5-6-extruded-bubble"></a>
 
@@ -106,7 +103,7 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
     4. Done when the compare is identical, a deliberately wrong control fails, `sphere` leaves the deferred list in
        `reactivity_store.py`, and the proof guide's section 8 and `Performance.md` say it is protected.
 
-#### N5, background track (one High slot; transitions grouped by what they share; needs are in the matrix, section 2)
+#### N5, background track (transitions grouped by what they share; needs are in the matrix, section 2)
 
 **Context**
 

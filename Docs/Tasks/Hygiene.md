@@ -14,8 +14,7 @@ status.
 - [Item 6. Hygiene](#item-6-hygiene)
   - [Settings persistence: remaining defects and validation](#settings-persistence-remaining-defects-and-validation)
   - [Other hygiene](#other-hygiene)
-- [Item 7. Load session of 11 Nov (run; figures
-  in…](#item-7-load-session-of-11-nov-run-figures-in-docshistorical_workbenchmarks_sessions_2026-11md-load-session-11-nov)
+- [Item 7. Load session of 11 Nov](#item-7-load-session-of-11-nov)
 - [Item 8. §8 Accepted-mode follow-ups](#item-8-8-accepted-mode-follow-ups)
 
 ### Item 6. Hygiene
@@ -71,15 +70,14 @@ status.
 - [ ] Make live-check monitor rejection actionable. In the 23 Nov Spectrum smoke
   `20261123_native_draw_swap_smoke_custom`, `[VIS_ROUTING]` prints `requested_screen=0` with participating screen 0 but
   rejects the physical binding as unavailable; the report then stops at missing worker publications. The line names the
-  display the route is bound to since 28 Dec. Left: that and its rejection reason in the receipt, so a routing failure
-  can be distinguished from an admitted Visualizer that stopped drawing.
+  display the route is bound to. Left: that and its rejection reason in the receipt, so a routing failure can be
+  distinguished from an admitted Visualizer that stopped drawing.
 - [ ] Re-baseline after Qt 6.12.1 (admitted: doc sweep decision 9, 12 Nov): `tools/overhead_baseline.py`'s stored
-  baselines and the figures in `Docs/Historical_Work/Benchmarks_Sessions_2026-11.md` predate the bump (its `surfaces`
-  and `node_path` cases went with the Python draw at N5.2h, and so did its Visualizer modes, GPU queries and call
-  counts: it measures native transitions only, and names the stored files' cases as not comparable; what the core
-  records a frame is counted by the core itself since 26 Dec, `Host.work_counts()`). Run it once on main (lead or
-  Workhorse; no load), record new baselines with system usage before the next shared-path comparison. A Visualizer's
-  cost comes from `tools/visualizer_replay/native_stream_cost.py`, not from this tool.
+  baselines and the figures in `Docs/Historical_Work/Benchmarks_Sessions_2026-11.md` predate the bump. It measures
+  native transitions only and names the stored files' cases that are not comparable; what the core records a frame is
+  counted by the core itself (`Host.work_counts()`). Run it once on main (the lead or a builder; no load), record new
+  baselines with system usage before the next shared-path comparison. A Visualizer's cost comes from
+  `tools/visualizer_replay/native_stream_cost.py`, not from this tool.
 - [ ] **Replace legacy preset-dependent tests with synthetic fixtures (operator, 23 Nov; cross-suite cleanup,
   independent of the artistic work):** audit existing `tests/`, harnesses and CI for any test that reads
   `presets/visualizer_modes/`, invokes `--preset N`, imports an operator preset for schema/roundtrip/preservation or
@@ -111,10 +109,11 @@ status.
   unowned file; its build proof joins the next build worth making (the [frozen release
   gate](Watchlist.md#frozen-release-gate-operator-scheduled)).
 
-### Item 7. Load session of 11 Nov (run; figures in `Docs/Historical_Work/Benchmarks_Sessions_2026-11.md`, "Load session, 11 Nov")
+### Item 7. Load session of 11 Nov
 
 **Context**
 
+- Figures: `Docs/Historical_Work/Benchmarks_Sessions_2026-11.md`, "Load session, 11 Nov".
 - Receipts: `.artifacts/evidence/performance/load_session/20261111_load_session/driver_receipts.json`.
 
 **Open work**
@@ -127,4 +126,6 @@ status.
 
 ### Item 8. §8 Accepted-mode follow-ups
 
-- [ ] Complete the Bubble performance-parity check ([Bubble](Bubble.md)).
+- [ ] Complete the Bubble performance-parity check ([Layer
+  T](NativeModes.md#n5-modes-track-each-box-is-one-port-under-the-port-rule), and the [optimisation
+  gate](Parked.md#bubble-conditional-optimisation-gate-the-n51-bubble-box-keeps-a-pointer)).
