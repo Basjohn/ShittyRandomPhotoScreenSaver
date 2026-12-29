@@ -459,6 +459,9 @@ class VisualizerFullDisplay:
         if record is None:
             return
         record = replace(record, scene_fade=shown.scene_fade, content_fade=shown.content_fade)
+        if record == shown:
+            return
+        owner.publish_shown_frame(record)
         if self.drawn:
             self._commit_wide(record)
         else:

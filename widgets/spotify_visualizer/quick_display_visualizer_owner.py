@@ -489,6 +489,18 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if self._stands_still():
             self._full_display.redraw_still()
 
+    def publish_shown_frame(self, record: Any) -> None:
+        """The frame that is drawn now, published once more for ``record``: what is drawn has its frame's own size, not
+        the card's. Nothing where none was drawn yet."""
+        controller = self._controller
+        shown = self._host.visualizer_item.retained_snapshot(controller.render_identity)
+        if shown is None:
+            return
+        revision = controller.render_bridge.last_revision + 1
+        controller.publish_render_snapshot(shown.logical, record, logical_revision=revision)
+        if self._worker_recovery is not None:             # its held frame fades out on the revisions after this one
+            self._worker_recovery["revision"] = max(self._worker_recovery["revision"], revision)
+
     def _stands_still(self) -> bool:
         return (self._started and self._view_bound and not self._retired
                 and (not self._unparked or self.renewal_waits()))
