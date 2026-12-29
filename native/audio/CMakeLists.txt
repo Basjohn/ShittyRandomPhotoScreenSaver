@@ -115,6 +115,8 @@ add_library(srpss_audio OBJECT
     src/probe.cpp
     src/sound/curve.cpp
     src/sound/equalizer.cpp
+    src/sound/fourier.cpp
+    src/sound/lift.cpp
     src/sound/limiter.cpp
     src/sound/lows.cpp
     src/sound/meter.cpp
@@ -124,6 +126,7 @@ add_library(srpss_audio OBJECT
     src/sound/staging.cpp
     src/sound/surround.cpp
     src/sound/true_peak.cpp
+    src/sound/voice.cpp
     src/sound/weighing.cpp
     src/track.cpp)
 target_compile_options(srpss_audio PRIVATE ${_options})

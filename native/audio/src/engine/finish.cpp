@@ -1,6 +1,7 @@
 #include "finish.h"
 
 #include <algorithm>
+#include <functional>
 
 namespace srpss_audio {
 
@@ -11,14 +12,14 @@ static_assert(kStep == Stage::kMostFed);
 
 // The limiter, too, has to know for a while how loud a new treatment makes the sound.
 int64_t leastWarmth(uint32_t rate) { return rate / 2; }
-int64_t mostKept(uint32_t rate) { return int64_t((Equalizer::kMostWarmSeconds + 1.5 * Staging::kMostSeconds) * rate); }
+int64_t mostKept(uint32_t rate) { return int64_t((Equalizer::kMostWarmSeconds + 1.5 * Staging::kMostSeconds + 2.0 * Lift::kMostSeconds) * rate); }
 } // namespace
 
 Finish::Finish(const Format &stream, int64_t ahead)
     : stream_(stream), room_(mostKept(stream.rate) + kNoted + ahead + stream.rate / 2 + 2 * kStep),
       limiter_(stream.rate, stream.channels),
       kept_(size_t(room_) * stream.channels), seen_(kept_.size()), shares_(size_t(room_), 1.0), depths_(size_t(room_)),
-      own_(size_t(room_)), levels_(size_t(room_)), work_(size_t(kStep) * stream.channels),
+      own_(size_t(room_)), raised_(kept_.size()), lifts_(size_t(room_)), levels_(size_t(room_)), work_(size_t(kStep) * stream.channels),
       shown_(work_.size()), changed_(size_t(kStep)), exact_(size_t(kStep))
 {
 }
@@ -26,7 +27,8 @@ Finish::Finish(const Format &stream, int64_t ahead)
 // So many frames must have been heard before a place, by everything but the limiter.
 int64_t Finish::warmth() const
 {
-    return (treatment_.equalizer ? treatment_.equalizer->warmth() : 0) + (treatment_.staging ? treatment_.staging->memory() : 0);
+    return (treatment_.equalizer ? treatment_.equalizer->warmth() : 0) + (treatment_.staging ? treatment_.staging->memory() : 0)
+        + (treatment_.lift ? treatment_.lift->memory() : 0);
 }
 
 void Finish::begin(std::vector<Cue> row, int64_t frame, Treatment treatment)
@@ -44,7 +46,9 @@ void Finish::begin(std::vector<Cue> row, int64_t frame, Treatment treatment)
 // Everything behind the reel begins at this multiple of kNoted, with nothing before it.
 void Finish::start(int64_t place)
 {
-    fed_ = place;
+    fed_ = raisedTo_ = place;
+    lifting_ = {};
+    std::fill(lifts_.begin(), lifts_.end(), uint8_t(0));
     ofEqualizer_ = treatment_.equalizer ? treatment_.equalizer->remembers(stream_.channels) : 0;
     memory_.assign(ofCurves() + (treatment_.staging ? Staging::kRemembered : 0), 0.0);
     notes_.assign(memory_.size() * size_t(room_ / kNoted + 2), 0.0);
@@ -74,7 +78,7 @@ void Finish::warm(int64_t place)
 {
     if (!cold_)
         return;
-    const int64_t until = std::min(place, held_);
+    const int64_t until = std::min(place, known());
     const int64_t needed = std::max(warmth() + limiter_.remembers(), leastWarmth(stream_.rate));
     start(std::max<int64_t>(until - needed, 0) / kNoted * kNoted);
     while (fed_ < until)
@@ -86,6 +90,8 @@ void Finish::back(int64_t place)
     warm(place);
     if (anew_) {
         held_ = std::min(held_, place);
+        raisedTo_ = std::min(raisedTo_, held_);
+        lifting_ = {};
         reel_->back(held_);
         anew_ = false;
     }
@@ -141,10 +147,35 @@ void Finish::copy(double *to, int64_t place, int64_t count) const
     }
 }
 
-// The frames in work_ go through the equalizer, and shown_ gets them for the Visualizers. For them every frame is multiplied
+// What the voice's lift adds to the frames up to `until`.
+void Finish::raise(int64_t until)
+{
+    if (!treatment_.lift)
+        return;
+    const int64_t hop = treatment_.lift->hop();
+    hop_.resize(size_t(hop) * stream_.channels);
+    while (raisedTo_ < until) {
+        const int64_t part = raisedTo_ / hop;
+        const bool lifts = treatment_.lift->raise(
+            lifting_, hop_.data(), part,
+            [this](double *to, int64_t place, int64_t count) {
+                const int64_t before = std::clamp<int64_t>(-place, 0, count); // in front of the first frame there is silence
+                std::fill_n(to, size_t(before) * stream_.channels, 0.0);
+                copy(to + size_t(before) * stream_.channels, place + before, count - before);
+            },
+            [this](int64_t place) { return reel_->voice(place); });
+        for (const int64_t end = (part + 1) * hop; raisedTo_ < end; ++raisedTo_) {
+            const size_t at = size_t(raisedTo_ % room_);
+            std::copy_n(hop_.data() + size_t(raisedTo_ - part * hop) * stream_.channels, stream_.channels, raised_.data() + at * stream_.channels);
+            lifts_[at] = lifts;
+        }
+    }
+}
+
+// The frames in work_ get the voice's lift and go through the equalizer, and shown_ gets them for the Visualizers. For them every frame is multiplied
 // by its share, and behind the filters that is the same as in front of them, as long as the share stays. Where it changes,
 // what they still remember of the last song would get the next one's. So from there on the frames of the Visualizers go
-// through them by themselves, until that is forgotten.
+// through them by themselves, until that is forgotten, and so they do where the voice is raised, which is for the ear.
 void Finish::curve(int64_t at, int64_t count)
 {
     const double *const shares = shares_.data() + at, before = fed_ > 0 ? shares_[size_t((fed_ - 1) % room_)] : *shares;
@@ -153,12 +184,19 @@ void Finish::curve(int64_t at, int64_t count)
             for (size_t c = size_t(i) * stream_.channels, end = c + stream_.channels; c < end; ++c)
                 shown_[c] = work_[c] * shares[i];
     };
+    const bool lifts = std::any_of(lifts_.data() + at, lifts_.data() + at + count, [](uint8_t is) { return is != 0; });
+    const auto raised = [&] {
+        if (lifts)
+            std::transform(work_.data(), work_.data() + size_t(count) * stream_.channels, raised_.data() + size_t(at) * stream_.channels,
+                           work_.data(), std::plus<>());
+    };
     if (ofEqualizer_ == 0) {
         shared();
+        raised();
         return;
     }
     double *const ear = memory_.data(), *const eye = ear + ofEqualizer_, &left = eye[ofEqualizer_];
-    const bool changes = std::any_of(shares, shares + count, [before](double share) { return share != before; });
+    const bool changes = lifts || std::any_of(shares, shares + count, [before](double share) { return share != before; });
     if (changes && left == 0.0)
         std::transform(ear, eye, eye, [before](double value) { return value * before; });
     const bool apart = changes || left > 0.0;
@@ -167,6 +205,7 @@ void Finish::curve(int64_t at, int64_t count)
         treatment_.equalizer->pass(eye, shown_.data(), count, stream_.channels);
         left = changes ? double(treatment_.equalizer->warmth()) : std::max(left - double(count), 0.0);
     }
+    raised();
     treatment_.equalizer->pass(ear, work_.data(), count, stream_.channels);
     if (!apart)
         shared();
@@ -186,6 +225,7 @@ int64_t Finish::feed(int64_t most, bool first)
     }
     if (!memory_.empty())
         count = std::min(count, kNoted - fed_ % kNoted);
+    raise(fed_ + count);
     copy(work_.data(), fed_, count);
     curve(at, count);
     // A frame that comes by here a second time brings the same numbers again.
@@ -242,8 +282,8 @@ Finish::Piece Finish::mix(double *to, uint8_t *depths, float *seen, int64_t want
 bool Finish::enough(int64_t wanted)
 {
     // What nobody else hears comes as it can: it may be more than a deck unpacks ahead.
-    pull(place_);
-    for (const int64_t until = std::min(place_, held_); fed_ < until;)
+    pull(place_ + lifted());
+    for (const int64_t until = std::min(place_, known()); fed_ < until;)
         feed(until - fed_, true);
     if (held_ < place_)
         return reel_->over();

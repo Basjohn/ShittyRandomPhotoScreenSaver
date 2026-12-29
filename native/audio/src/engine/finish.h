@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "../sound/equalizer.h"
+#include "../sound/lift.h"
 #include "../sound/limiter.h"
 #include "../sound/night.h"
 #include "../sound/staging.h"
@@ -18,12 +19,13 @@ struct Treatment {
     // The device is ours alone and the volume is full. So where nothing else has changed a song's numbers, they come out as they
     // are in its file, also if the sound passes full scale between two of them: that is what such a device was asked for.
     bool exact = false;
+    std::shared_ptr<const Lift> lift {}; // of every song whose cue has a voice
 
     bool operator==(const Treatment &) const = default;
 };
 
-// What the joined tracks go through as one signal before they are finished: a reel, behind it the equalizer, then what is
-// done for the speakers, then Night Mode, if there is anything of these, and behind that the limiter. They remember what was
+// What the joined tracks go through as one signal before they are finished: a reel, behind it the lift of the voice, for the
+// ear alone, then the equalizer, then what is done for the speakers, then Night Mode, if there is anything of these, and behind that the limiter. They remember what was
 // before, and the speakers and the limiter look at what comes. So the reel's sound is kept, and what they remembered on the
 // way: after a step back the same frames come out as the same numbers. Another treatment first hears, and nobody else does,
 // the last second before the place where it takes over: from there on it is as if it had always been so. Only Night Mode
@@ -70,19 +72,26 @@ public:
 
 private:
     int64_t staged() const { return treatment_.staging ? treatment_.staging->ahead() : 0; }
-    int64_t looks() const { return limiter_.ahead() + staged(); }
+    int64_t lifted() const { return treatment_.lift ? treatment_.lift->ahead() : 0; }
+    int64_t looks() const { return limiter_.ahead() + staged() + lifted(); }
+    int64_t known() const { return reel_->over() ? held_ : held_ - lifted(); } // so far all is there that a frame hangs on
     int64_t warmth() const;
     void start(int64_t place);
     double *noted(int64_t place);
     void pull(int64_t until);
     void copy(double *to, int64_t place, int64_t count) const;
+    void raise(int64_t until);
     int64_t feed(int64_t most, bool first); // first: not once more
     void curve(int64_t at, int64_t count);
     // Whether the equalizer or the speakers change anything.
     bool rings() const { return treatment_.equalizer || (treatment_.staging && !treatment_.staging->copies()); }
     // Whether anything before the limiter has changed this frame's numbers. The one place that says so: for the limiter, and
     // through the take's depths for the render thread, which tells whoever shows it (pure).
-    bool altered(int64_t place) const { return rings() || night_.changes(place) || depths_[size_t((place + room_) % room_)] == kAltered; }
+    bool altered(int64_t place) const
+    {
+        return rings() || night_.changes(place) || lifts_[size_t((place + room_) % room_)]
+            || depths_[size_t((place + room_) % room_)] == kAltered;
+    }
     size_t ofCurves() const { return ofEqualizer_ > 0 ? 2 * ofEqualizer_ + 1 : 0; }
 
     const Format stream_;
@@ -95,6 +104,10 @@ private:
     std::vector<float> seen_;  // and so does what comes out of the equalizer for it
     std::vector<double> shares_; // what that is multiplied by: a song's own, so the curve must not carry it into the next one
     std::vector<uint8_t> depths_, own_;
+    std::vector<double> raised_; // what the voice's lift adds to every frame,
+    std::vector<uint8_t> lifts_; // and whether it adds anything
+    int64_t raisedTo_ = 0;       // up to here that is known
+    Lift::Trail lifting_;
     std::vector<Limiter::Levels> levels_; // of what lay behind the limiter when that frame went in
     NightLevels night_;
     bool isNight_ = false;
@@ -110,6 +123,7 @@ private:
     bool turns_ = false;           // Night Mode was switched, and has not gone back yet
     std::vector<double> work_;     // frames under way
     std::vector<double> shown_;    // and for the Visualizers
+    std::vector<double> hop_;      // of the lift
     std::vector<uint8_t> changed_, exact_;
 };
 

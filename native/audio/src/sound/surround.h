@@ -5,8 +5,17 @@
 #include <vector>
 
 #include "filters.h"
+#include "fourier.h"
 
 namespace srpss_audio {
+
+// How much of left and right together belongs in the middle between them, in one frequency: `shared` says how alike they are,
+// from 0 to 1, `both` how much they have in common, and the first two how strong each of them is.
+inline double centreOf(double shared, double left, double right, double both)
+{
+    const double least = std::sqrt(std::min(left, right)), most = std::sqrt(std::max(left, right));
+    return shared * least * (least + most) / (left + right + 2.0 * both);
+}
 
 // What of a stereo sound belongs to other speakers. It looks at both channels in blocks of about 43 ms, frequency by
 // frequency: what they share is for the centre, and what neither shares nor lies on one side only is the room. Only shares
@@ -39,12 +48,11 @@ public:
 private:
     void look(Trail &trail) const;
     void make(Trail &trail, bool centre, double room) const;
-    void transform(std::vector<double> &values, std::vector<double> &room) const;
 
     const int64_t hop_;  // frames from block to block: half of one
     const size_t size_;  // frames of a block
     const size_t lines_; // frequencies that are looked at, from the lowest on. Above 20 kHz all stays in front
-    std::vector<double> window_, turns_;
+    const Fourier fourier_;
 };
 
 } // namespace srpss_audio

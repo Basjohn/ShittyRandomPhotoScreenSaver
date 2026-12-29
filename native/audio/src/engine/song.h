@@ -8,6 +8,7 @@
 
 #include "../base/watch.h"
 #include "../sound/night.h"
+#include "../sound/voice.h"
 #include "../track.h"
 
 namespace srpss_audio {
@@ -32,6 +33,7 @@ public:
     // song has been heard. From then on its gain stays what it is. These are the engine's control thread's alone.
     Loudness measured {}, heeded {};
     NightSong night {}; // goes over to what is known now, too
+    std::shared_ptr<const VoiceLine> voice {}; // so does this. Null: nobody has measured it
     bool begun = false; // something of it has been heard
 
     // What the track that plays a part knows by now. True: that is news.

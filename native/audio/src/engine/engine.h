@@ -27,6 +27,7 @@ struct Wishes {
     Equalizing equalizer {};
     Room room {};
     bool night = false;                // loud places are turned down and quiet ones up
+    bool voice = false;                // the leading voice stands further forward
 
     bool operator==(const Wishes &) const = default;
 };
@@ -51,6 +52,7 @@ struct Command {
     // until it is played anew, and only the Visualizers go over to the number.
     Loudness measured {};
     std::vector<uint8_t> line {}; // beside it, the song's loudness line (Meter::line). Empty: nobody has it
+    std::vector<uint8_t> voice {}; // and where its leading voice lies (VoiceLine), the same
 };
 
 // What must not be lost: every command's answer and every track's end. `serial` rises by one from result to result.
@@ -194,6 +196,7 @@ private:
     Treatment through_;
     std::shared_ptr<const Equalizer> equalizer_; // the newest curve's, for the stream it was last asked for
     std::shared_ptr<const Staging> staging_;     // and so for the room
+    std::shared_ptr<const Lift> lift_;           // and for the voice. Null: nobody wishes for that
     Curve curve_;
     std::vector<std::shared_ptr<const RateFilter>> filters_; // the last ones that were needed
     std::shared_ptr<Ring> ring_; // null: nobody wants to see the sound

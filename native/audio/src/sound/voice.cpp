@@ -1,0 +1,314 @@
+#include "voice.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "speakers.h"
+#include "surround.h"
+
+namespace srpss_audio {
+
+namespace {
+
+constexpr double kHighest = 10000.0; // Hz: what is looked at
+constexpr int64_t kSide = 3;         // blocks to either side that a block's shares are taken from as well
+constexpr size_t kLooked = size_t(2 * kSide + 1);
+constexpr int kOvertones = 12;       // with the voice's own height, each with
+constexpr double kFainter = 0.86;    // so much of the weight of the one below it
+constexpr double kBeside = 0.35;     // what a side alone counts against what both share: a voice may be spread wide
+constexpr double kLeap = 0.12;       // what a quarter tone from place to place costs,
+constexpr double kMostLeap = 1.5;    // and at most: between two phrases a voice begins anywhere
+constexpr int kNear = 12;            // quarter tones up to which kLeap counts
+constexpr size_t kLater = 1024;      // places after which nothing changes any more how the way went
+constexpr int kSteps = 3;            // of the line's numbers in a quarter tone
+constexpr double kFloor = 0.3;       // the part of the frequencies that is quieter than what counts as the ground
+constexpr double kSure = 0.75;       // as sure as in this part of the song's places it is all there
+constexpr int kMostHeight = 1 + 75 * kSteps + kSteps / 2;
+
+} // namespace
+
+double VoiceLine::heightOf(double number) { return kLowest * std::exp2((number - 1.0) / (24.0 * kSteps)); }
+
+VoiceLine::Tone VoiceLine::at(double second) const
+{
+    const auto all = int64_t(line_.size() / 2);
+    const double at = std::clamp(second * kPerSecond, -2.0, double(all) + 1.0), before = std::floor(at), part = at - before;
+    const auto number = [&](int64_t i, int which) { return i >= 0 && i < all ? double(line_[size_t(2 * i + which)]) : 0.0; };
+    const auto i = int64_t(before);
+    const double one = number(i, 0), two = number(i + 1, 0);
+    const double sure = ((1.0 - part) * number(i, 1) + part * number(i + 1, 1)) / 255.0;
+    if (one > 0.0 && two > 0.0 && std::abs(one - two) <= 2 * kSteps)
+        return { heightOf(one + part * (two - one)), sure };
+    const double height = part < 0.5 ? one : two;
+    return height > 0.0 ? Tone { heightOf(height), sure } : Tone {};
+}
+
+// What it takes to look at one rate.
+class VoiceFinder::Ear {
+public:
+    explicit Ear(uint32_t rate_)
+        : rate(rate_), size(size_t(2 * Fourier::hopOf(rate_))), fourier(size),
+          lines(std::min(size_t(kHighest / rate_ * double(size)), size / 2 - 1)), powers(kLooked * kRow * (lines + 1)),
+          work(2 * size), room(2 * size), level(lines + 1), sorted(lines + 1)
+    {
+        const double step = double(rate) / double(size);
+        for (size_t i = 0; i < kHeights; ++i) {
+            const double height = VoiceLine::heightOf(1.0 + kSteps * double(i));
+            double weight = 1.0;
+            for (int h = 1; h <= kOvertones; ++h, weight *= kFainter) {
+                const double at = height * h / step, half = height / step / 2.0;
+                if (at + half >= double(lines))
+                    break;
+                const auto low = size_t(at);
+                teeth.push_back({ uint32_t(i), uint32_t(low), uint32_t(at - half), uint32_t(at + half), float(weight), float(at - double(low)) });
+            }
+        }
+    }
+
+    // The sound of one block, left, right and centre in turn, as the newest place's powers. None: silence.
+    void look(int64_t of, const double *sound)
+    {
+        double *const power = powers.data() + slot(of) * kRow * (lines + 1);
+        std::fill_n(power, kRow * (lines + 1), 0.0);
+        if (!sound)
+            return;
+        for (size_t i = 0; i < size; ++i) {
+            work[2 * i] = sound[3 * i] * fourier.window[i];
+            work[2 * i + 1] = sound[3 * i + 1] * fourier.window[i];
+        }
+        fourier.transform(work, room);
+        for (size_t k = 1; k <= lines; ++k) {
+            const double *const up = work.data() + 2 * k, *const down = work.data() + 2 * (size - k);
+            const double lr = (up[0] + down[0]) / 2.0, li = (up[1] - down[1]) / 2.0;
+            const double rr = (up[1] + down[1]) / 2.0, ri = (down[0] - up[0]) / 2.0;
+            double *const to = power + kRow * k;
+            to[0] = lr * lr + li * li, to[1] = rr * rr + ri * ri, to[2] = lr * rr + li * ri;
+        }
+    }
+    void addCentre(int64_t of, const double *sound)
+    {
+        for (size_t i = 0; i < size; ++i)
+            work[2 * i] = sound[3 * i + 2] * fourier.window[i], work[2 * i + 1] = 0.0;
+        fourier.transform(work, room);
+        double *const power = powers.data() + slot(of) * kRow * (lines + 1);
+        for (size_t k = 1; k <= lines; ++k)
+            power[kRow * k + 3] = work[2 * k] * work[2 * k] + work[2 * k + 1] * work[2 * k + 1];
+    }
+
+    // How far the overtones of every height stand out in the place that has kSide newer ones behind it.
+    void score(int64_t of, Scores &scores)
+    {
+        scores.fill(0.0f);
+        double weights[kLooked];
+        for (size_t i = 0; i < kLooked; ++i)
+            weights[i] = std::pow(std::sin(kPi * double(i + 1) / double(kLooked + 1)), 2.0);
+        const double *const here = powers.data() + slot(of) * kRow * (lines + 1);
+        for (size_t k = 1; k <= lines; ++k) {
+            double left = 0.0, right = 0.0, both = 0.0;
+            for (size_t i = 0; i < kLooked; ++i) {
+                const double *const power = powers.data() + slot(of - kSide + int64_t(i)) * kRow * (lines + 1) + kRow * k;
+                left += weights[i] * power[0], right += weights[i] * power[1], both += weights[i] * power[2];
+            }
+            both = std::max(both, 0.0);
+            const double least = std::sqrt(std::min(left, right)), most = std::sqrt(std::max(left, right));
+            const double middle = least > 0.0 ? centreOf(std::min(both / (least * most), 1.0), left, right, both) : 0.0;
+            const double *const is = here + kRow * k;
+            level[k] = float(middle * std::sqrt(std::max(is[0] + is[1] + 2.0 * is[2], 0.0)) + kBeside * (std::sqrt(is[0]) + std::sqrt(is[1]))
+                             + std::sqrt(is[3]));
+        }
+        std::copy(level.begin() + 1, level.end(), sorted.begin());
+        const auto ground = sorted.begin() + ptrdiff_t(double(lines) * kFloor);
+        std::nth_element(sorted.begin(), ground, sorted.begin() + ptrdiff_t(lines));
+        const float under = *ground + 1e-6f;
+        if (*std::max_element(level.begin() + 1, level.end()) < 1e-5f * float(size)) // nobody hears that
+            return;
+        for (size_t k = 1; k <= lines; ++k)
+            level[k] = std::log1p(level[k] / under);
+        for (const Tooth &one : teeth)
+            scores[one.height] += one.weight
+                * ((1.0f - one.part) * level[one.low] + one.part * level[one.low + 1] - 0.5f * (level[one.under] + level[one.over]));
+    }
+
+    const uint32_t rate;
+    const size_t size;
+    const Fourier fourier;
+    const size_t lines;
+
+private:
+    static constexpr size_t kRow = 4; // left, right, what they share, and the centre
+
+    // Where an overtone lies, and the two places between it and its neighbours.
+    struct Tooth {
+        uint32_t height, low, under, over;
+        float weight, part;
+    };
+    static size_t slot(int64_t of) { return size_t((of + int64_t(kLooked)) % int64_t(kLooked)); }
+
+    std::vector<double> powers, work, room;
+    std::vector<float> level, sorted;
+    std::vector<Tooth> teeth;
+};
+
+VoiceFinder::VoiceFinder() = default;
+VoiceFinder::~VoiceFinder() = default;
+
+void VoiceFinder::begin(const Format &format, double second)
+{
+    end();
+    if (!ear_ || ear_->rate != format.rate)
+        ear_ = std::make_unique<Ear>(format.rate);
+    format_ = format;
+    const uint32_t all = arrangement(format);
+    left_ = right_ = centre_ = -1;
+    int channel = 0;
+    for (uint32_t bit = 1; bit && channel < int(format.channels); bit <<= 1)
+        if (all & bit) {
+            left_ = bit == FrontLeft ? channel : left_;
+            right_ = bit == FrontRight ? channel : right_;
+            centre_ = bit == FrontCenter ? channel : centre_;
+            ++channel;
+        }
+    if (format.channels == 1)
+        left_ = right_ = 0, centre_ = -1;
+    begins_ = second;
+    fed_ = 0;
+    from_ = -int64_t(ear_->size);
+    sound_.assign(3 * ear_->size, 0.0);
+    place(int64_t(std::ceil(second * VoiceLine::kPerSecond - 1e-9)));
+}
+
+// From here on the places are looked at anew. Those that nothing was fed for have no voice.
+void VoiceFinder::place(int64_t next)
+{
+    while (scored_ < next)
+        step({}), ++scored_;
+    next_ = scored_;
+    for (int64_t i = 1; i <= kSide; ++i)
+        ear_->look(next_ - i, nullptr);
+}
+
+void VoiceFinder::feed(const double *frames, int64_t count)
+{
+    const size_t had = sound_.size();
+    sound_.resize(had + 3 * size_t(count), 0.0);
+    double *to = sound_.data() + had;
+    for (int64_t i = 0; i < count; ++i, to += 3, frames += format_.channels) {
+        to[0] = left_ >= 0 ? frames[left_] : 0.0;
+        to[1] = right_ >= 0 ? frames[right_] : 0.0;
+        to[2] = centre_ >= 0 ? frames[centre_] : 0.0;
+    }
+    fed_ += count;
+    look();
+}
+
+// Every block that is there.
+void VoiceFinder::look()
+{
+    const auto size = int64_t(ear_->size);
+    for (;;) {
+        const int64_t starts = std::llround((double(next_) / VoiceLine::kPerSecond - begins_) * ear_->rate) - size / 2;
+        if (starts + size > from_ + int64_t(sound_.size() / 3)) {
+            // What no block wants any more goes, now and then.
+            if (const int64_t gone = starts - from_; gone > 8 * size) {
+                sound_.erase(sound_.begin(), sound_.begin() + ptrdiff_t(3 * gone));
+                from_ = starts;
+            }
+            return;
+        }
+        const double *const sound = sound_.data() + 3 * size_t(starts - from_);
+        ear_->look(next_, sound);
+        if (centre_ >= 0)
+            ear_->addCentre(next_, sound);
+        hear(next_++ - kSide);
+    }
+}
+
+void VoiceFinder::hear(int64_t of)
+{
+    if (of < scored_)
+        return;
+    Scores scores;
+    ear_->score(of, scores);
+    step(scores);
+    ++scored_;
+}
+
+// Nothing more comes in this format. Behind its last frame there is silence.
+void VoiceFinder::end()
+{
+    if (fed_ == 0)
+        return;
+    const auto last = int64_t(std::ceil((begins_ + double(fed_) / ear_->rate) * VoiceLine::kPerSecond - 1e-9));
+    sound_.resize(sound_.size() + 3 * ear_->size, 0.0);
+    look();
+    while (scored_ < last) {
+        ear_->look(next_, nullptr);
+        hear(next_++ - kSide);
+    }
+    fed_ = 0;
+}
+
+// The best way to every height at the next place: from one nearby, or from anywhere at the price of a leap.
+void VoiceFinder::step(const Scores &scores)
+{
+    const size_t top = size_t(std::max_element(best_.begin(), best_.end()) - best_.begin());
+    const double most = best_[top];
+    std::array<double, kHeights> now;
+    std::array<uint8_t, kHeights> from;
+    for (int i = 0; i < int(kHeights); ++i) {
+        double is = most - kMostLeap;
+        from[size_t(i)] = uint8_t(top);
+        for (int k = std::max(i - kNear, 0); k <= std::min(i + kNear, int(kHeights) - 1); ++k)
+            if (const double way = best_[size_t(k)] - kLeap * std::abs(i - k); way > is)
+                is = way, from[size_t(i)] = uint8_t(k);
+        now[size_t(i)] = is - most + scores[size_t(i)];
+    }
+    best_ = now;
+    before_.push_back(from);
+    scores_.push_back(scores);
+    if (before_.size() >= 2 * kLater)
+        settle(kLater);
+}
+
+// The first `count` places that are open get what the best way through all of them says.
+void VoiceFinder::settle(size_t count)
+{
+    size_t at = size_t(std::max_element(best_.begin(), best_.end()) - best_.begin());
+    const size_t had = heights_.size();
+    heights_.resize(had + count);
+    sure_.resize(had + count);
+    for (size_t i = before_.size(); i-- > 0; at = before_[i][at]) {
+        if (i >= count)
+            continue;
+        const Scores &scores = scores_[i];
+        const float is = scores[at], under = scores[at > 0 ? at - 1 : at], over = scores[std::min(at + 1, kHeights - 1)];
+        const float bend = under - 2.0f * is + over, beside = bend < 0.0f ? std::clamp(0.5f * (under - over) / bend, -0.5f, 0.5f) : 0.0f;
+        heights_[had + i] = uint8_t(std::clamp(1 + int(std::lround(double(kSteps) * (double(at) + beside))), 1, kMostHeight));
+        sure_[had + i] = is;
+    }
+    before_.erase(before_.begin(), before_.begin() + ptrdiff_t(count));
+    scores_.erase(scores_.begin(), scores_.begin() + ptrdiff_t(count));
+}
+
+void VoiceFinder::finish()
+{
+    end();
+    settle(before_.size());
+}
+
+std::vector<uint8_t> VoiceFinder::line() const
+{
+    std::vector<float> some;
+    std::copy_if(sure_.begin(), sure_.end(), std::back_inserter(some), [](float is) { return is > 0.0f; });
+    std::vector<uint8_t> line(2 * sure_.size());
+    if (some.empty())
+        return line;
+    const auto all = some.begin() + ptrdiff_t(double(some.size() - 1) * kSure);
+    std::nth_element(some.begin(), all, some.end());
+    for (size_t i = 0; i < sure_.size(); ++i)
+        if (const long is = std::lround(255.0 * std::clamp(double(sure_[i] / *all), 0.0, 1.0)); is > 0)
+            line[2 * i] = heights_[i], line[2 * i + 1] = uint8_t(is);
+    return line;
+}
+
+} // namespace srpss_audio

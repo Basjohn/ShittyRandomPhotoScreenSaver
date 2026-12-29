@@ -8,26 +8,12 @@ constexpr double kHighest = 20000.0; // Hz
 constexpr int64_t kSide = 3;         // blocks to either side that a block's shares are taken from as well
 constexpr int64_t kLooked = 2 * kSide + 1, kHeld = kSide + 1;
 
-int64_t hopOf(uint32_t rate) { return int64_t(1) << std::clamp(int(std::lround(std::log2(rate / 46050.0))) + 10, 5, 20); }
-
-// Two complex numbers multiplied, each as its real and its imaginary part.
-__m128d times(__m128d a, __m128d b)
-{
-    const __m128d real = _mm_unpacklo_pd(b, b), imaginary = _mm_xor_pd(_mm_unpackhi_pd(b, b), _mm_set_pd(0.0, -0.0));
-    return _mm_add_pd(_mm_mul_pd(a, real), _mm_mul_pd(_mm_shuffle_pd(a, a, 1), imaginary));
-}
-
 } // namespace
 
 Surround::Surround(uint32_t rate)
-    : hop_(hopOf(rate)), size_(size_t(2 * hop_)), lines_(std::min(size_t(kHighest / rate * double(size_)), size_ / 2 - 1)),
-      window_(size_), turns_(size_ * 2)
+    : hop_(Fourier::hopOf(rate)), size_(size_t(2 * hop_)), lines_(std::min(size_t(kHighest / rate * double(size_)), size_ / 2 - 1)),
+      fourier_(size_)
 {
-    for (size_t i = 0; i < size_; ++i) {
-        window_[i] = std::sin(kPi * (double(i) + 0.5) / double(size_)); // both halves of its square add up to one
-        turns_[2 * i] = std::cos(2.0 * kPi * double(i) / double(size_));
-        turns_[2 * i + 1] = -std::sin(2.0 * kPi * double(i) / double(size_));
-    }
 }
 
 void Surround::begin(Trail &trail) const
@@ -44,51 +30,12 @@ void Surround::begin(Trail &trail) const
     trail.silent = memory();
 }
 
-// From time to frequency, unscaled, four parts at once. `room` is as long as the values.
-void Surround::transform(std::vector<double> &values, std::vector<double> &room) const
-{
-    const double *from = values.data();
-    double *to = room.data();
-    size_t length = size_, step = 1;
-    for (; length > 2; length /= 4, step *= 4) {
-        const size_t part = length / 4;
-        for (size_t p = 0; p < part; ++p) {
-            const __m128d once = _mm_loadu_pd(turns_.data() + 2 * p * step), twice = _mm_loadu_pd(turns_.data() + 4 * p * step),
-                          thrice = _mm_loadu_pd(turns_.data() + 6 * p * step);
-            for (size_t q = 0; q < step; ++q) {
-                const double *const at = from + 2 * (q + step * p);
-                const __m128d a = _mm_loadu_pd(at), b = _mm_loadu_pd(at + 2 * step * part), c = _mm_loadu_pd(at + 4 * step * part),
-                              d = _mm_loadu_pd(at + 6 * step * part);
-                const __m128d sum = _mm_add_pd(a, c), less = _mm_sub_pd(a, c), other = _mm_add_pd(b, d), apart = _mm_sub_pd(b, d);
-                const __m128d turned = _mm_xor_pd(_mm_shuffle_pd(apart, apart, 1), _mm_set_pd(0.0, -0.0)); // by i
-                double *const out = to + 2 * (q + 4 * step * p);
-                _mm_storeu_pd(out, _mm_add_pd(sum, other));
-                _mm_storeu_pd(out + 2 * step, times(_mm_sub_pd(less, turned), once));
-                _mm_storeu_pd(out + 4 * step, times(_mm_sub_pd(sum, other), twice));
-                _mm_storeu_pd(out + 6 * step, times(_mm_add_pd(less, turned), thrice));
-            }
-        }
-        from = to;
-        to = to == room.data() ? values.data() : room.data();
-    }
-    if (length == 2) {
-        for (size_t q = 0; q < step; ++q) {
-            const __m128d a = _mm_loadu_pd(from + 2 * q), b = _mm_loadu_pd(from + 2 * (q + step));
-            _mm_storeu_pd(to + 2 * q, _mm_add_pd(a, b));
-            _mm_storeu_pd(to + 2 * (q + step), _mm_sub_pd(a, b));
-        }
-        from = to;
-    }
-    if (from != values.data())
-        values.swap(room);
-}
-
 // The newest block's frequencies, and how strong both channels are in each and how much they share.
 void Surround::look(Trail &trail) const
 {
     for (size_t i = 0; i < size_; ++i)
-        _mm_storeu_pd(trail.work.data() + 2 * i, _mm_mul_pd(_mm_loadu_pd(trail.sound.data() + 2 * i), _mm_set1_pd(window_[i])));
-    transform(trail.work, trail.other);
+        _mm_storeu_pd(trail.work.data() + 2 * i, _mm_mul_pd(_mm_loadu_pd(trail.sound.data() + 2 * i), _mm_set1_pd(fourier_.window[i])));
+    fourier_.transform(trail.work, trail.other);
     double *spectrum = trail.spectra.data() + size_t(trail.block % kHeld) * 4 * (lines_ + 1);
     double *power = trail.powers.data() + size_t(trail.block % kLooked) * 3 * (lines_ + 1);
     for (size_t k = 1; k <= lines_; ++k) {
@@ -121,7 +68,7 @@ void Surround::make(Trail &trail, bool centre, double room) const
         if (!(least > 0.0))
             continue; // it lies on one side only, or there is nothing
         const double shared = std::min(both / (least * most), 1.0);
-        shares[2 * k] = centre ? shared * least * (least + most) / (left + right + 2.0 * both) : 0.0;
+        shares[2 * k] = centre ? centreOf(shared, left, right, both) : 0.0;
         shares[2 * k + 1] = room * (1.0 - shared) * least / most;
     }
 
@@ -130,15 +77,15 @@ void Surround::make(Trail &trail, bool centre, double room) const
     std::vector<double> &work = trail.work;
     const double scale = 1.0 / double(size_);
     const auto back = [&](std::vector<double> *real, std::vector<double> *imaginary) {
-        transform(work, trail.other);
+        fourier_.transform(work, trail.other);
         for (std::vector<double> *row : { real, imaginary }) {
             if (!row)
                 continue;
             const double *const from = work.data() + (row == real ? 1 : 0);
             double *const to = row->data();
             for (size_t i = 0; i < size_t(hop_); ++i) {
-                to[i] = to[i + size_t(hop_)] + from[2 * i] * window_[i] * scale;
-                to[i + size_t(hop_)] = from[2 * i + size_] * window_[i + size_t(hop_)] * scale;
+                to[i] = to[i + size_t(hop_)] + from[2 * i] * fourier_.window[i] * scale;
+                to[i + size_t(hop_)] = from[2 * i + size_] * fourier_.window[i + size_t(hop_)] * scale;
             }
         }
     };

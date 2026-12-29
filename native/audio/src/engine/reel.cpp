@@ -605,6 +605,18 @@ Reel::Name Reel::nameOf(int64_t place) const
     return name;
 }
 
+VoiceLine::Tone Reel::voice(int64_t place) const
+{
+    VoiceLine::Tone tone;
+    for (const Strand &strand : strands_)
+        for (const Part &part : strand.parts)
+            if (part.named <= place)
+                tone = part.cue.voice ? part.cue.voice->at(part.cue.since + (strand.frame(place) - double(part.first - part.from))
+                                                           / part.cue.deck->format().rate)
+                                      : VoiceLine::Tone {};
+    return tone;
+}
+
 bool Reel::enough(int64_t wanted)
 {
     for (;;) {
@@ -678,7 +690,8 @@ bool Reel::change(std::vector<Cue> row)
         for (const Part &part : strand.parts)
             if (const size_t i = rowOf(part); i < row_.size()) {
                 // How the first one of a row has come in is over.
-                if (i == 0 ? row_[i].level != part.cue.level || row_[i].map != part.cue.map : !row_[i].soundsAs(part.cue))
+                if (i == 0 ? row_[i].level != part.cue.level || row_[i].map != part.cue.map || row_[i].voice != part.cue.voice
+                           : !row_[i].soundsAs(part.cue))
                     return true;
             }
     for (Strand &strand : strands_)
@@ -720,6 +733,7 @@ void Reel::back(int64_t place)
             if (const size_t i = rowOf(part); i < row_.size()) {
                 part.cue.map = row_[i].map;
                 part.cue.level = row_[i].level;
+                part.cue.voice = row_[i].voice;
                 part.cue.join = row_[i].join;
                 turn(part, row_[i]);
             }

@@ -8,6 +8,7 @@
 #include "../sound/night.h"
 #include "../sound/resampler.h"
 #include "../sound/speakers.h"
+#include "../sound/voice.h"
 #include "deck.h"
 #include "take.h"
 
@@ -46,13 +47,14 @@ struct Cue {
     bool goesOn = false;                      // the music of the track before it goes on in it
     double since = 0.0;                       // so many seconds of its song lie before it
     std::shared_ptr<const NightPlan> night {}; // of its song. Null: there is no Night Mode
+    std::shared_ptr<const VoiceLine> voice {}; // of its song, too. Null: the voice is not raised, or nobody has measured it
 
     double gain() const { return level / map.quieter(); } // what is done to the song itself
 
     // For one stream: the filter follows from the deck, and so does whether the music goes on.
     bool soundsAs(const Cue &other) const
     {
-        return deck == other.deck && map == other.map && level == other.level && join == other.join;
+        return deck == other.deck && map == other.map && level == other.level && join == other.join && voice == other.voice;
     }
     bool operator==(const Cue &other) const
     {
@@ -95,6 +97,8 @@ public:
     Name nameOf(int64_t place) const;
     // What Night Mode does there, up to as far back.
     NightAim night(int64_t place) const;
+    // How the leading voice of the song that is heard there sings, for whoever raises it.
+    VoiceLine::Tone voice(int64_t place) const;
     bool enough(int64_t wanted); // that many frames are there, or all that will come of the track that is read
     bool over() const;           // everything has come out
     int64_t left();              // frames until the last track of the row ends, -1: nobody knows

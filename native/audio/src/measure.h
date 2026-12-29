@@ -12,8 +12,9 @@ namespace srpss_audio {
 
 // The way in which songs are measured. It rises with every change of what a decoder makes of a file, or of what is
 // measured in it: numbers that were kept with an older one are no longer true, and their song is measured again.
-// 1: HE-AAC v2 played as one channel. 2: it has two sides. 3: MP3's checksums are read.
-constexpr int kMeasuredBy = 3;
+// 1: HE-AAC v2 played as one channel. 2: it has two sides. 3: MP3's checksums are read. 4: the leading
+// voice's line.
+constexpr int kMeasuredBy = 4;
 
 // What one pass over a song has found out about its sound: all that the library and the player want to know of it, so that
 // no file is unpacked twice.
@@ -25,6 +26,7 @@ struct Measurement {
     // The lowest and the highest value of every place, in 127ths of `peak`.
     std::vector<int8_t> waveform;
     std::vector<uint8_t> line;      // how loud it is and how high it goes in every half second (Meter::line)
+    std::vector<uint8_t> voice;     // where its leading voice lies (VoiceLine)
     Digest::Value packets {};       // of all packets in the file. A tag or another name changes nothing of it
     int64_t frames = 0;             // as the player counts them: at the rate the song begins with
     CodecId codec = CodecId::Pcm;

@@ -28,11 +28,18 @@ auto shown(const State &state)
                     state.staged, state.quieter, state.next, state.ring, state.pure, state.gaps);
 }
 
+// The lines somebody has measured of the song, for what is planned from them.
+void learn(Song &song, Command &command)
+{
+    song.night.learn(std::move(command.line));
+    song.voice = command.voice.empty() ? nullptr : std::make_shared<const VoiceLine>(std::move(command.voice));
+}
+
 std::shared_ptr<Song> songOf(Command &command)
 {
     auto song = std::make_shared<Song>(command.track, std::move(command.opener));
     song->measured = song->heeded = command.measured;
-    song->night.learn(std::move(command.line));
+    learn(*song, command);
     return song;
 }
 
@@ -378,7 +385,7 @@ Reason Engine::carryOut(Command &command)
         if (!song)
             return unsupported("There is no such track.");
         song->measured = command.measured;
-        song->night.learn(std::move(command.line));
+        learn(*song, command);
         if (!song->begun)
             song->heeded = command.measured;
     } else if (command.kind == Kind::Stop) {
@@ -630,6 +637,10 @@ Cue Engine::cue(const std::shared_ptr<Deck> &deck, bool together)
     cue.goesOn = together;
     const uint32_t ofSong = deck->song()->format().rate;
     cue.since = ofSong > 0 ? double(deck->song()->toSong(deck->part(), 0)) / ofSong : 0.0;
+    if (wishes_.voice && deck->song()->voice) {
+        cue.voice = deck->song()->voice;
+        cue.level *= std::pow(10.0, -Lift::kQuieter / 20.0);
+    }
     if (wishes_.night)
         cue.night = nightFor(*deck, cue, said);
     return cue;
@@ -654,7 +665,7 @@ std::shared_ptr<const NightPlan> Engine::nightFor(const Deck &deck, const Cue &c
     return deck.song()->night.plan(wish);
 }
 
-// The curve's and the room's filters for the stream. None: the sound does not go through anything there.
+// The curve's and the room's filters for the stream, and the voice's lift. None: the sound does not go through anything there.
 Treatment Engine::treatment()
 {
     if (curve_.flat())
@@ -663,7 +674,11 @@ Treatment Engine::treatment()
         equalizer_ = std::make_shared<const Equalizer>(curve_, format_.rate);
     if (!staging_ || staging_->room != wishes_.room || !fits(staging_->stream))
         staging_ = std::make_shared<const Staging>(wishes_.room, format_);
-    return { equalizer_, staging_->nothing() ? nullptr : staging_, exact() };
+    if (!wishes_.voice)
+        lift_.reset();
+    else if (!lift_ || !fits(lift_->stream))
+        lift_ = std::make_shared<const Lift>(format_);
+    return { equalizer_, staging_->nothing() ? nullptr : staging_, exact(), lift_ };
 }
 
 // The track that is heard and those behind it that are there and can use the same stream. The next one is opened when it
