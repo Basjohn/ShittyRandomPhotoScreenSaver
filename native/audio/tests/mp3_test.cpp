@@ -215,23 +215,6 @@ Bytes betweenTags(const Bytes &plain)
     return file.data;
 }
 
-// A file that counts what is read of it.
-class CountedReader final : public Reader {
-public:
-    CountedReader(Bytes data, size_t &count) : inner_(std::move(data)), count_(count) { }
-    uint64_t size() const override { return inner_.size(); }
-    size_t read(uint64_t at, void *to, size_t n) override
-    {
-        const size_t got = inner_.read(at, to, n);
-        count_ += got;
-        return got;
-    }
-
-private:
-    MemoryReader inner_;
-    size_t &count_;
-};
-
 } // namespace
 
 TEST(mp3_every_rate_matches_mpg123_with_the_length_that_was_packed)

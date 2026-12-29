@@ -14,14 +14,13 @@ struct Played {
 
 Played played(const Bytes &file, const std::string &name)
 {
-    auto reader = std::make_unique<CountedReader>(file);
-    const CountedReader &count = *reader;
+    size_t count = 0;
     Reason reason;
-    const auto track = Track::open(std::move(reader), reason);
+    const auto track = Track::open(std::make_unique<CountedReader>(file, count), reason);
     CHECK(track != nullptr);
-    Played is { count.bytes, 0, {} };
+    Played is { count, 0, {} };
     is.sound = readOn(*track);
-    is.all = count.bytes;
+    is.all = count;
     // Files and sounds by a number, so that two builds can be laid side by side.
     const auto numberOf = [](const Bytes &bytes) { return std::to_string(seedOf({ bytes.begin(), bytes.end() })); };
     note(name + ": " + std::to_string(file.size()) + " bytes (" + numberOf(file) + "), " + std::to_string(is.opened) + " read to open it, "
