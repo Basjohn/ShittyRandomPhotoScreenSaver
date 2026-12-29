@@ -4,25 +4,16 @@
 
 ## Summary
 
-The temporary checklist of what remained after the 13 Nov audit merged and the Linux credential port landed. It holds a
-C++ item for the next native build round and the open credential leftovers (a wrong popup after a cancelled IMAP save,
-Sign Out racing an in-flight save, stray temp siblings). Linux is best effort.
+The temporary checklist of what remained after the Linux credential port landed: the open credential leftovers (a wrong
+popup after a cancelled IMAP save, Sign Out racing an in-flight save, stray temp siblings). Linux is best effort.
 
 ## Index
 
 - [1D. Operator requests (12 Nov, evening)](#1d-operator-requests-12-nov-evening)
-  - [1D.10 Audit of 13 Nov: what is left after its merge (14
-    Nov)](#1d10-audit-of-13-nov-what-is-left-after-its-merge-14-nov)
   - [1D.9 Linux credential encryption (ported and merged; leftovers; Linux is best
     effort)](#1d9-linux-credential-encryption-ported-and-merged-leftovers-linux-is-best-effort)
 
 ## 1D. Operator requests (12 Nov, evening)
-
-### 1D.10 Audit of 13 Nov: what is left after its merge (14 Nov)
-
-- [ ] C++, with the next native build round: excuse `vulkan_context.cpp`'s two Qt messages (its validation callback)
-  only when Qt6Gui is the caller; prune `surfaces.cpp`'s window registry (`RegistryEntry`). Then the lead runs
-  host_check, which also proves the new `front_face_fixed_cw` control and the Qt-only cycle verdict on the GPU.
 
 ### 1D.9 Linux credential encryption (ported and merged; leftovers; Linux is best effort)
 

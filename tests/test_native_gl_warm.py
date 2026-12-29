@@ -287,10 +287,7 @@ def _child(scenario: str) -> dict:
     done = subprocess.run([sys.executable, str(ROOT / "tests" / "native_gl_warm_child.py"), str(_MODULE_DIR), scenario],
                           cwd=ROOT, capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stderr[-2000:]
-    result = json.loads(done.stdout.strip().splitlines()[-1])
-    if "skip" in result:
-        pytest.skip(result["skip"])
-    return result
+    return json.loads(done.stdout.strip().splitlines()[-1])
 
 
 @pytest.fixture(scope="module")
