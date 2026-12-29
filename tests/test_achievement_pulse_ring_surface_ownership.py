@@ -15,7 +15,7 @@ from rendering.quick.widgets.achievement_pulse import (
 )
 from core.settings.surface_materials import INHERIT, SURFACE_MATERIALS
 from rendering.quick.widgets.surface_material import (
-    resolve_achievement_pulse_child_surface_modes, resolve_surface_material, with_surface_material,
+    achievement_pulse_child_backdrop_demand, resolve_surface_material, with_surface_material,
 )
 from rendering.quick.widgets.theme_projection import with_borderless
 from tests.test_qtquick_achievement_pulse_presentation import (
@@ -47,7 +47,6 @@ def test_ring_and_circle_choices_are_their_own_keys_and_never_the_cards() -> Non
     widgets = _widgets(**{_RING_KEY: ring, _CIRCLE_KEY: circle})
     config = AchievementPulsePresentationConfig.from_widgets_mapping(widgets)
     assert (config.progress_ring_surface_material, config.progress_circle_surface_material) == (ring, circle)
-    assert resolve_achievement_pulse_child_surface_modes(widgets) == (ring, circle)
     # The card's own material resolves exactly as it does without the ring/circle keys.
     assert resolve_surface_material(widgets, "achievement_pulse") == resolve_surface_material(
         _widgets(), "achievement_pulse"
@@ -81,6 +80,13 @@ def test_explicit_child_material_demands_the_backdrop_without_changing_the_card_
         style, _widgets(**{_RING_KEY: ring, "progress_pulse": False}), "achievement_pulse"
     )
     assert dormant.card_style.child_surface_modes == ()
+
+
+@pytest.mark.parametrize("ticked, asked", ((True, 2), (False, 1), ("off", 1)))
+def test_the_circle_asks_for_the_backdrop_only_while_it_has_a_material(ticked, asked) -> None:
+    both = _explicit_materials()
+    widgets = _widgets(progress_pulse=True, progress_circle_material=ticked, **{_RING_KEY: both[0], _CIRCLE_KEY: both[1]})
+    assert achievement_pulse_child_backdrop_demand(widgets) == both[:asked]
 
 
 def test_pulse_circle_is_not_a_border_and_survives_borderless() -> None:

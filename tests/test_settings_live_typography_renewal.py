@@ -23,14 +23,14 @@ from tests.test_settings_live_family_presence_l3a import (  # noqa: F401  (fixtu
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
 
 
-def test_typography_is_tabled_for_exactly_the_instances_that_have_it():
+def test_typography_is_renewed_for_every_instance_that_has_it():
     from core.settings.default_contract import require_canonical_default
 
     widgets = require_canonical_default("widgets")
     having = {name for name, section in widgets.items()
-              if isinstance(section, dict) and live.TYPOGRAPHY_LEAVES <= set(section)}
-    assert set(live.TYPOGRAPHY_INSTANCE_IDS) == having
-    for instance in live.TYPOGRAPHY_INSTANCE_IDS:
+              if isinstance(section, dict) and {"font_size", "font_family"} <= set(section)}
+    assert having
+    for instance in having:
         plan, why = live.classify_changes({f"widgets.{instance}": ({"font_size": 12, "font_family": "A"},
                                                                    {"font_size": 14, "font_family": "B"})})
         assert plan is not None and plan.groups == {live.RENEWED_FAMILY_READ}, (instance, why)

@@ -78,9 +78,9 @@ The number is the one code comments cite ("settings proposal 3"). 7 was withdraw
 - **A control on an existing mode:** its canonical default, plus one control in the mode's spec. Nothing else is
   hand-wired; if something else seems to need it, the generator is what to extend. Then every curated preset takes the
   key (`tools/visualizer_preset_repair.py --repair-all`).
-- **A setting of a widget with a spec** (`core/settings/widget_settings.py`): its canonical default, plus one control in
-  the spec. The page, what the card reads and what the close of Settings renews come from it. A widget without one gets
-  its spec first ([the order](../Tasks/DeadCode.md#widget-specs)).
+- **A setting of a widget** (`core/settings/widget_settings.py`): its canonical default, plus one control in
+  the spec. The page, what the card reads and what the close of Settings renews come from it. Every widget has one
+  ([its parts](../Guides/10_WIDGET_GUIDELINES.md#its-settings-declared-once)).
 - **A page of several stored sections** (Clock, Reddit): one spec for each section, and the further ones stand as rows
   of the first (`WidgetSettings.sections`). Each shows, reads and stores its own keys alone; what one takes from another
   is the card's to know, never a second stored copy. Each card is on by its own tick alone; what they share stays on the

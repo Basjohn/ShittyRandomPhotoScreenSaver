@@ -15,8 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Optional
 
-from core.settings.default_contract import require_canonical_default
-from core.settings.widget_settings import FEEDS, REDDIT
+from core.settings.widget_settings import FEEDS, FRIEND_PULSE, REDDIT, STEAM
 
 
 @dataclass(frozen=True)
@@ -86,21 +85,16 @@ def _build_achievement_service(widget_id: str, widgets_config: Mapping[str, Any]
 
 
 def _build_friend_pulse_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
-    from core.settings.default_contract import require_canonical_default
     from widgets.friend_pulse_runtime import (
         FriendPulseRuntimeConfig,
         FriendPulseRuntimeService,
     )
 
-    shared, card = _section(widgets_config, "steam"), _section(widgets_config, widget_id)
-    defaults = require_canonical_default("widgets.friend_pulse")
-    if not isinstance(defaults, Mapping):
-        raise TypeError("Canonical Friend Pulse defaults must be a mapping")
     return FriendPulseRuntimeService(
         config=FriendPulseRuntimeConfig(
-            refresh_minutes=shared.get("refresh_minutes", 6),
-            privacy_mode=shared.get("privacy_mode", "Rich"),
-            capacity=card.get("visible_row_capacity", defaults["visible_row_capacity"]),
+            refresh_minutes=STEAM.value(widgets_config, "refresh_minutes"),
+            privacy_mode=STEAM.value(widgets_config, "privacy_mode"),
+            capacity=FRIEND_PULSE.value(widgets_config, "visible_row_capacity"),
         )
     )
 
@@ -167,15 +161,9 @@ def _build_system_mute_service(widget_id: str, widgets_config: Mapping[str, Any]
 
 
 def _build_followed_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
-    from core.settings.default_contract import require_canonical_default
     from widgets.steam_followed_runtime import FollowedRuntimeConfig, FollowedRuntimeLease
 
-    default = require_canonical_default("widgets.steam.refresh_minutes")
-    try:
-        interval = int(_section(widgets_config, "steam").get("refresh_minutes", default))
-    except (TypeError, ValueError):
-        interval = int(default)
-    return FollowedRuntimeLease(config=FollowedRuntimeConfig(interval))
+    return FollowedRuntimeLease(config=FollowedRuntimeConfig(STEAM.value(widgets_config, "refresh_minutes")))
 
 
 _REDDIT_SERVICE_SPEC = RuntimeServiceSpec(_build_reddit_service)

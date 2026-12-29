@@ -5,9 +5,7 @@ backend validation, pixel comparisons or GPU measurements in 1.7b (``Docs/Tasks/
 """
 
 from pathlib import Path
-import ast
 import re
-from collections.abc import Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,13 +39,7 @@ def test_global_border_choice_and_density_ride_existing_persistence_and_style() 
 
 
 def test_border_mode_resolution_is_stable_for_old_settings_and_unknown_values() -> None:
-    path = ROOT / "rendering/quick/widgets/surface_material.py"
-    module = ast.parse(path.read_text(encoding="utf-8"))
-    resolver = next(node for node in module.body if isinstance(node, ast.FunctionDef)
-                    and node.name == "resolve_border_surface_mode")
-    scope = {"Mapping": Mapping, "SURFACE_MATERIALS": frozenset(("normal", "glass", "acrylic", "frosted", "mica", "smoked"))}
-    exec(compile(ast.Module(body=[resolver], type_ignores=[]), str(path), "exec"), scope)
-    resolve = scope["resolve_border_surface_mode"]
+    from rendering.quick.widgets.surface_material import resolve_border_surface_mode as resolve
     assert resolve({}) == "inherit"
     assert resolve({"global": {"border_surface_mode": "flat"}}) == "normal"
     assert resolve({"global": {"border_surface_mode": "Normal"}}) == "normal"

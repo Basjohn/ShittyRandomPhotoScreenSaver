@@ -1,8 +1,4 @@
-"""Import-free contracts for Achievement Pulse's opt-in circular material.
-
-These guard ownership and preservation; Windows Qt rendering remains a separate
-visual acceptance check.  No production code needs a test-only import path.
-"""
+"""Contracts for Achievement Pulse's opt-in circular material. How it looks is a separate visual acceptance check."""
 from __future__ import annotations
 
 import ast
@@ -24,14 +20,15 @@ def default_widgets() -> dict:
 
 
 def test_material_disc_has_its_own_resolved_accent_role_not_the_faint_flat_capsule() -> None:
-    model = read("rendering/quick/widgets/achievement_pulse.py")
+    from rendering.quick.widgets.achievement_pulse import AchievementPulsePresentationConfig
+
+    config = AchievementPulsePresentationConfig.from_widgets_mapping(
+        {"achievement_pulse": {"capsule_border_color": [10, 20, 30, 200], "capsule_fill_color": [1, 2, 3, 38]}})
+    assert config.capsule_fill_color == (1, 2, 3, 38)
+    assert config.progress_disc_material_color == config.progress_ring_color == (10, 20, 30, 200)
     theme = read("ui/widget_visual_roles.py")
     qml = read("rendering/quick/qml/AchievementPulsePresentation.qml")
     assert '"steam.progress.disc": "widget.accent"' in theme
-    assert '"steam.progress.disc",' in model
-    assert 'local_roles={"local.accent": capsule_border}' in model
-    assert 'progress_disc_material_color=progress_disc_material' in model
-    assert 'def progressDiscMaterialColor(self) -> QColor:' in model
     assert 'fillColor: achievementRoot.achievementModel.progressDiscMaterialColor' in qml
     # Normal/unchecked still paints its original flat capsule, and the ring's
     # material still follows the ONE display-scoped backdrop.

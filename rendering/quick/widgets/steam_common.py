@@ -6,18 +6,23 @@ from collections.abc import Iterable
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Qt
 from PySide6.QtGui import QColor, QImage
 
 from widgets.steam_card_models import SteamCardField
+from core.settings.default_contract import require_canonical_default
 from core.settings.shadow_direction import (
     resolve_directional_extensions,
     resolve_signed_offset,
 )
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 from .card_values import with_alpha
-from .theme_projection import drawn_card_corners, resolve_rgba_role, resolve_soft_text_shadow
+from .theme_projection import (
+    drawn_card_corners, resolve_card_surface_colors, resolve_header_colors, resolve_primary_text_color, resolve_rgba_role,
+    resolve_soft_text_shadow,
+)
 from .host import (
     ORDINARY_CARD_SHADOW_BASE,
     ORDINARY_TEXT_SHADOW_BASE,
@@ -25,12 +30,44 @@ from .host import (
 )
 
 
-def optional_appid(value: object) -> int | None:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        return None
-    return parsed if parsed > 0 else None
+def card_frame(values: Mapping[str, Any]) -> dict[str, Any]:
+    """What the config of every card with a header has: its words, its card and its header, out of the card's section as
+    its spec read it."""
+    return {
+        "font_family": values["font_family"],
+        "font_size": values["font_size"],
+        "text_color": tuple(values["color"]),
+        "show_background": values["show_background"],
+        "background_color": tuple(values["bg_color"]),
+        "background_opacity": values["bg_opacity"],
+        "border_color": tuple(values["border_color"]),
+        "border_opacity": values["border_opacity"],
+        **{key: tuple(values[key]) for key in ("header_fill_color", "header_border_color", "header_text_color")},
+    }
+
+
+def themed_card_frame(card_id: str, values: Mapping[str, Any]) -> dict[str, Any]:
+    """The colours of that as they are drawn: the theme's where the user chose nothing. The opacities are in them."""
+    frame, defaults = card_frame(values), require_canonical_default(f"widgets.{card_id}")
+    background, border = resolve_card_surface_colors(
+        values=values, defaults=defaults,
+        background_color=frame["background_color"], background_opacity=frame["background_opacity"],
+        border_color=frame["border_color"], border_opacity=frame["border_opacity"],
+    )
+    header_fill, header_border, header_text = resolve_header_colors(
+        card_id, values=values, defaults=defaults,
+        fill=frame["header_fill_color"], border=frame["header_border_color"], text=frame["header_text_color"],
+    )
+    return {
+        "text_color": resolve_primary_text_color(values=values, defaults=defaults, text_color=frame["text_color"]),
+        "background_color": background,
+        "background_opacity": 1.0,
+        "border_color": border,
+        "border_opacity": 1.0,
+        "header_fill_color": header_fill,
+        "header_border_color": header_border,
+        "header_text_color": header_text,
+    }
 
 
 @dataclass(frozen=True)
@@ -249,12 +286,8 @@ __all__ = [
     "SteamCardStyleProjection",
     "SteamSemanticPalette",
     "accepted_local_image_source",
-    "as_bool",
-    "bounded_float",
-    "bounded_int",
-    "optional_appid",
+    "card_frame",
     "project_steam_card_style",
     "project_steam_semantic_palette",
-    "rgba",
-    "with_alpha",
+    "themed_card_frame",
 ]

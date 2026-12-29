@@ -11,7 +11,8 @@ from core.media.provider_registry import iter_media_providers
 from core.settings.controls import Choice, Colour, FontFamily, Range, Slider, Text, Toggle
 from core.settings.default_contract import require_canonical_default
 from core.settings.widget_settings import (
-    CLOCK, FEEDS, MEDIA, NEWS_FEEDS, OWN_FEEDS, PLACE_KEYS, REDDIT, REDDIT2, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, Folded, Game, Several,
+    ABANDONMENT_ISSUES, ACHIEVEMENT_PULSE, CLOCK, FEEDS, FRIEND_PULSE, MEDIA, NEWS_FEEDS, OWN_FEEDS, PLACE_KEYS, REDDIT, STEAM,
+    STEAM_PROGRESS, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, Folded, Game, Several,
 )
 from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL, get_widget_family_descriptors, get_widget_position_option_labels,
@@ -613,24 +614,57 @@ def test_medias_card_draws_what_its_page_says(media_tab, store, key, attr, store
     assert store.get(f"widgets.media.{key}") == stored
 
 
+def _steam_configs() -> dict:
+    """Those that read the section they share beside their own."""
+    from rendering.quick.widgets.abandonment_issues import AbandonmentIssuesPresentationConfig
+    from rendering.quick.widgets.achievement_pulse import AchievementPulsePresentationConfig
+    from rendering.quick.widgets.friend_pulse import FriendPulsePresentationConfig
+
+    return {ABANDONMENT_ISSUES: AbandonmentIssuesPresentationConfig, ACHIEVEMENT_PULSE: AchievementPulsePresentationConfig,
+            FRIEND_PULSE: FriendPulsePresentationConfig}
+
+
 def _card_config(spec):
     from rendering.quick.widgets.clock import ClockPresentationConfig
+    from rendering.quick.widgets.games_you_follow import FollowedPresentationConfig
     from rendering.quick.widgets.media import MediaPresentationConfig
     from rendering.quick.widgets.reddit import RedditPresentationConfig
     from rendering.quick.widgets.weather import WeatherPresentationConfig
 
     if spec is CLOCK:
         return lambda values: ClockPresentationConfig.from_mapping("clock", values)
+    if spec is STEAM_PROGRESS:
+        return lambda values: FollowedPresentationConfig.from_widgets_mapping({"steam_progress": values})
+    if steam := _steam_configs().get(spec):
+        return lambda values: steam.from_values(spec.read({spec.widget_id: values}), STEAM.read({}))
     return {MEDIA: MediaPresentationConfig, REDDIT: RedditPresentationConfig, WEATHER: WeatherPresentationConfig}[spec].from_mapping
 
 
-@pytest.mark.parametrize("spec, shared", [(MEDIA, {"controls_surface_material"}), (WEATHER, set()), (CLOCK, set()), (REDDIT, set())],
-                         ids=("media", "weather", "clock", "reddit"))         # the bar's surface is all cards'
+def _drawn(config) -> dict:
+    """The card's values by name; the fields it lists together, each by its own switch."""
+    fields = dict(vars(config))
+    return fields | {f"show_{name}": shown for name, shown in fields.pop("field_visibility", ())}
+
+
+#: What Steam's cards have from the section they share, and from the theme alone.
+_OF_STEAM = {"refresh_minutes", "show_connection_info_icon", "semantic_palette"}
+
+
+@pytest.mark.parametrize("spec, shared", [
+    (MEDIA, {"controls_surface_material"}), (WEATHER, set()), (CLOCK, set()), (REDDIT, set()),              # the bar's surface is all cards'
+    (STEAM_PROGRESS, set()), (ACHIEVEMENT_PULSE, _OF_STEAM), (ABANDONMENT_ISSUES, _OF_STEAM), (FRIEND_PULSE, {"refresh_minutes", "privacy_mode", "semantic_palette"}),
+], ids=lambda one: getattr(one, "widget_id", ""))
 def test_each_setting_reaches_its_own_place_on_the_card_and_no_other(spec, shared):
     own = {"color": "text_color", "bg_color": "background_color", "bg_opacity": "background_opacity",
-           "mute_button_enabled": "system_mute_enabled", "format": "time_format", "timezone": "timezone_name"}
+           "mute_button_enabled": "system_mute_enabled", "format": "time_format", "timezone": "timezone_name",
+           "show_latest_achievement_artwork": "show_latest_artwork", "headline_truncation_chars": "headline_chars",
+           "visible_row_capacity": "capacity", "preferred_height": "base_height",
+           "preferred_width": "base_width" if spec is STEAM_PROGRESS else "authored_width"}
+    counted = {"preferred_max_playtime_hours": ("preferred_max_playtime_minutes", 60),
+               "minimum_inactivity_weeks": ("minimum_inactivity_days", 7),
+               "preferred_minimum_inactivity_weeks": ("preferred_minimum_inactivity_days", 7)}
     config = _card_config(spec)
-    first, plain = spec.read({}), vars(config({}))
+    first, plain = spec.read({}), _drawn(config({}))
     moved_by: dict[str, str] = {}
     for control in (*spec.page_controls, *spec.offpage):
         # The family's switch, the frame every card has, and the faces by display (their own test below).
@@ -638,13 +672,48 @@ def test_each_setting_reaches_its_own_place_on_the_card_and_no_other(spec, share
             continue
         if spec is REDDIT and control.key in ("provider", "exit_on_click"):     # its service's and its links'
             continue
+        if spec is STEAM_PROGRESS and control.key in _ITS_FRAME:                 # its own test below
+            continue
         value = _another(control, first[control.key])
-        now = vars(config({control.key: value}))
-        place = own.get(control.key, control.key.replace("spotify_volume", "app_volume"))
-        assert now[place] == (tuple(value) if isinstance(control, Colour) else value), control.key
+        now = _drawn(config({control.key: value}))
+        place, times = counted.get(control.key, (own.get(control.key, control.key.replace("spotify_volume", "app_volume")), 1))
+        assert now[place] == (tuple(value) if isinstance(value, list) else value * times if times > 1 else value), control.key
         for field in (field for field in now if now[field] != plain[field]):
             assert moved_by.setdefault(field, control.key) == control.key, field
-    assert set(plain) - set(moved_by) == {"widget_id", *shared}
+    assert set(plain) - set(moved_by) == ({"widget_id"} & set(plain)) | shared
+
+
+_ITS_FRAME = {"show_background", "bg_color", "bg_opacity", "border_color", "border_opacity", "color"}
+
+
+def test_the_frame_of_games_you_follow_takes_its_colours_and_opacities():
+    from rendering.quick.widgets.games_you_follow import GamesYouFollowPresentationModel
+
+    def look(**stored):
+        style, *_header, text, _palette = GamesYouFollowPresentationModel(widgets={"steam_progress": stored}).theme_projection
+        return style.card_style.shell_enabled, style.card_style.background_color.getRgb(), style.card_style.border_color.getRgb(), text
+
+    shown, _ground, _border, _text = look()
+    assert look(show_background=not shown)[0] is not shown
+    drawn = look(bg_color=[10, 20, 30, 200], bg_opacity=0.5, border_color=[40, 50, 60, 100], border_opacity=0.5, color=[7, 8, 9, 10])
+    assert drawn == (shown, (10, 20, 30, 100), (40, 50, 60, 50), (7, 8, 9, 10))
+
+
+def test_what_the_steam_cards_share_reaches_each_of_them_and_their_services():
+    from rendering.widget_runtime_services import get_runtime_service_spec
+
+    def services(**steam):
+        widgets = {"steam": steam, "friend_pulse": {"visible_row_capacity": "11"}}
+        return [get_runtime_service_spec(card).build(card, widgets)._config for card in ("friend_pulse", "steam_progress")]
+
+    def cards(**steam):
+        return [config.from_widgets_mapping({"steam": steam}) for config in _steam_configs().values()]
+
+    typed = {"refresh_minutes": "19.6", "privacy_mode": " strict ", "show_connection_info_icon": "off"}
+    assert [(card.refresh_minutes, getattr(card, "show_connection_info_icon", False)) for card in cards(**typed)] == [(20, False)] * 3
+    friends, news = services(**typed)
+    assert (friends.refresh_minutes, friends.privacy_mode, friends.capacity, news.refresh_minutes) == (20, "Strict", 11, 20)
+    assert [one.refresh_minutes for one in services(refresh_minutes=1440)] == [240, 240], "these two never wait longer"
 
 
 def test_every_reader_of_medias_player_takes_the_one_reading():

@@ -53,25 +53,8 @@ class FriendPulseRuntimeConfig:
     capacity: int = _DEFAULT_VISIBLE_CAPACITY
 
     def normalized(self) -> "FriendPulseRuntimeConfig":
-        try:
-            refresh = int(self.refresh_minutes)
-        except (TypeError, ValueError):
-            refresh = _DEFAULT_REFRESH_MINUTES
-        try:
-            capacity = int(self.capacity)
-        except (TypeError, ValueError):
-            capacity = _DEFAULT_VISIBLE_CAPACITY
-        mode = str(self.privacy_mode or _DEFAULT_PRIVACY_MODE).strip().title()
-        return replace(
-            self,
-            refresh_minutes=max(5, min(240, refresh)),
-            capacity=max(1, min(24, capacity)),
-            privacy_mode=(
-                mode
-                if mode in {"Strict", "Balanced", "Rich"}
-                else _DEFAULT_PRIVACY_MODE
-            ),
-        )
+        """The friends are asked for at least every four hours, however long the other cards wait."""
+        return replace(self, refresh_minutes=min(240, self.refresh_minutes))
 
 
 @dataclass(frozen=True)
