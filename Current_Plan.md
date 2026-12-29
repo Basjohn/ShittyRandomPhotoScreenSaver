@@ -129,8 +129,8 @@ usage.
   4. [ ] What is left of a resize: a slow drag that costs 1.1 to 1.6 ms a frame more, and the one long frame that makes
      the settled feature (35 to 45 ms with DLSS) ([Performance](Docs/Tasks/Performance.md)).
   5. [ ] What a transition at the app's start still waits for ([side defect](Docs/Tasks/SideDefects.md)).
-  6. [ ] The [stepped inner ring](Docs/Tasks/SideDefects.md) of a big bubble near the eye: the core's blur, so with
-         the next build that is due anyway, and only the ring's own pixels change.
+  6. [~] The [stepped inner ring](Docs/Tasks/SideDefects.md#ring-heights) of a big bubble near the eye: smooth at 2160
+         and 1440 since ABI 102 (29 Dec, audited). Left: cards of about 1500 to 2140 pixels in height.
   7. [ ] The player's core: a trial of a small [Vocal
      Boost](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones)
      without any AI model, by one amount for the whole song.
