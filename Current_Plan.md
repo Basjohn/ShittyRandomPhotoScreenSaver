@@ -54,8 +54,12 @@ lead clears dead code out of that player's way (14b). Accepted reactivity stays 
 
 ## 1. Order of work (strict)
 
-**Where it stands.** 5.2.1 is public since 24 Dec, Concrete Rain included; 5.2.2 is built and not published. **The next
-product build, and every trial of a built product, waits for the stable point** (operator, 28 Dec: a version in which
+**Where it stands.** 5.2.1 is public since 24 Dec, Concrete Rain included; 5.2.2 is not published. **At the week's 95 %
+(29 Dec) the whole suite ran on `main`** (what was red were tests that had not followed a change, and one known fluke)
+**and 5.2.2 goes to GitHub anew from it.** Left for a public release: the [shader
+list](Docs/Guides/GitHub_Remote_Build.md#the-shader-list-before-a-release), Settings opened and closed over the running
+saver on Display 1 (`visualizer_live_check.py --settings-session`), one trial of each built product. **The next product
+build after it, and every trial of a built product, waits for the stable point** (operator, 28 Dec: a version in which
 hardly anything but the player and QoL still moves, so that a build is not expected to break [the
 rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Until then the app is tried from source.
 
@@ -63,8 +67,12 @@ rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Until
 1. What is built lands: Settings' pages and material, the limiter, the Visualizer's full display, the cut of the tests.
 2. What still reshapes the app: Gmail, Steam and Transitions onto the settings' description; the rest of the
    Visualizer's owner, the Alt controls with it; one build of the drawing core with all that waits for one. Beside it
-   the audio core's last parts and the slowest tests. **Next, once what runs has landed (operator, 29 Dec): what is
-   left of the audio core, side defects, and lingering dead code, the last with care; the order is the lead's.**
+   the audio core's last parts and the slowest tests. **Next, once what runs has landed (operator, 29 Dec): what is left
+   of the audio core, side defects, and lingering dead code, the last with care; the order is the lead's.** Landed on 29
+   Dec: the audio core's probe and its own defects, panning, a theme change three times as short, the fullscreen
+   overlays, Page Curl's start. In small boxes, next: a damaged MP3 frame alone falls silent; Transitions on the common
+   controls (audited, merged after the build); the tags beside FFmpeg's reading; the thread checker over the newer half
+   of the audio core; the Visualizer's owner, "The place", with the Alt controls.
 3. What a user meets: side defects first, then the top of QoL, and every `[~]` judged.
 4. **The stable point:** the hidden runs of [Validation](Docs/Tasks/Validation.md) from source, the list of shaders,
    then the build and its trial.
