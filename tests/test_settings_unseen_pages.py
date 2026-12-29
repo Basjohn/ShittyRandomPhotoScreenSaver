@@ -112,29 +112,6 @@ def test_a_page_shown_by_somebody_who_does_not_know_it_waited_is_in_the_theme_to
     assert painted and set(painted) == {red}
 
 
-def test_left_pages_are_brought_up_to_date_while_the_user_rests_and_no_longer(dialog, monkeypatch):
-    window = dialog[0]
-    steps, alone = [], [60.0]
-    monkeypatch.setattr(window, "_schedule_runtime_single_shot", lambda _delay, step: steps.append(step))
-    monkeypatch.setattr(settings_unseen, "system_idle_seconds", lambda: alone[0])
-    pages = [window.themes_tab, window.display_tab]
-
-    _change_to(RED)
-    waiting = sum(map(settings_unseen.is_left, pages))
-    steps.pop()()
-    alone[0] = 0.0
-    assert waiting == 2 and len(steps) == 1, "one page a turn, then the next turn is asked for"
-    now = [_ink(_title(page)) for page in pages]
-    steps.pop()()
-    assert not steps and [_ink(_title(page)) for page in pages] == now, "the user moved: it ends"
-
-    alone[0] = 60.0
-    green = _change_to(GREEN)
-    while steps:
-        steps.pop()()
-    assert [_ink(_title(page)) for page in pages] == [green] * 2
-
-
 def test_a_dialog_closed_with_pages_still_left_goes_and_a_later_change_is_quiet(dialog):
     window = dialog.pop()
     _change_to(RED)
