@@ -20,7 +20,6 @@ from PySide6.QtWidgets import QApplication, QScrollArea, QWidget
 from core import platform_paths
 from core.windows.dwm_corners import SYSTEM_CORNER_RADIUS, system_rounds_corners
 from ui.settings_dialog import SettingsDialog
-from ui.settings_unseen import leave
 from ui.studio.appearance.preview_guests import GUESTS, Guest, dismiss
 from ui.studio.appearance.preview_material import BLUR_SIGMA, behind_window
 from ui.studio.appearance.preview_protocol import ViewRequest
@@ -181,7 +180,6 @@ class SettingsPreview:
             self._swap(index, self._parked.pop(index)).deleteLater()
         dialog._switch_tab(index, remember=False)
         self._parked[shown] = self._swap(shown, QWidget())
-        leave(self._parked[shown])
 
     def _swap(self, index: int, page: QWidget) -> QWidget:
         """Put ``page`` in the window at ``index``; what was there is out of it. A theme change restyles every widget in

@@ -60,7 +60,7 @@ from ui.settings_theme_runtime import (
 from ui.settings_theme_spec import SettingsThemeSpec
 from ui.settings_launch_targets import resolve_settings_launch_target
 from ui.settings_opengl_note import say_if_on_opengl
-from ui.settings_unseen import follow_window
+from ui.settings_unseen import bring_up_to_date, waits_unseen
 from ui.settings_window_placement import settle_settings_rect
 
 logger = get_logger(__name__)
@@ -991,7 +991,6 @@ class SettingsDialog(QDialog):
         """Delegates to ui.settings_theme."""
         from ui.settings_theme import load_theme
         load_theme(self)
-        follow_window(self)                     # what is hidden takes a later theme when it is shown
 
     def while_restyled(self):
         """What ``ui.settings_theme`` puts this window's own sheet on in."""
@@ -1493,6 +1492,7 @@ class SettingsDialog(QDialog):
             del placeholder
         self._tab_widgets[key] = widget
         self.content_stack.insertWidget(index, widget)
+        waits_unseen(widget)
         self._register_tab_scroll_area(index, widget)
         setattr(self, f"{key}_tab", widget)
 
@@ -1711,6 +1711,7 @@ class SettingsDialog(QDialog):
         # Check selected button
         self.tab_buttons[index].setChecked(True)
         
+        bring_up_to_date(self.content_stack.widget(index))
         self.content_stack.setCurrentIndex(index)
         current_widget = self.content_stack.currentWidget()
         if index == self._tab_index_for_key("about"):

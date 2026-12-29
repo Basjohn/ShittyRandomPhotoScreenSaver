@@ -42,6 +42,7 @@ from rendering.transition_registry import (
 )
 from core.settings.controls import name_of, names_beside
 from ui.settings_reading_order import goes_by
+from ui.settings_unseen import show_page
 from ui.tabs import shared_styles
 from ui.tabs.page_frame import build_page_frame, pill_row
 from ui.tabs.shared_styles import (
@@ -1337,9 +1338,9 @@ class TransitionsTab(QWidget):
             self.retire_bucket_context()
         self._active_bucket_nav_key = key
         show_setup = key == SETUP_NAV_KEY
-        self._setup_page.setVisible(show_setup)
+        show_page(self._setup_page, show_setup)
         for group in getattr(self, "_transition_setting_groups", []):
-            group.setVisible(not show_setup)
+            show_page(group, not show_setup)
         if show_setup:
             self._reset_view_scroll()
             return
@@ -1677,7 +1678,7 @@ class TransitionsTab(QWidget):
         for page in iter_transition_settings():
             group = getattr(self, f"{page.section}_group", None)
             if group is not None:
-                group.setVisible(transition == page.name)
+                show_page(group, transition == page.name)
         if transition == "Particle" and hasattr(self, "particle_group"):
             self._update_particle_mode_visibility()
 

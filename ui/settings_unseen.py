@@ -1,14 +1,13 @@
-"""What of Settings is not on the screen takes a theme when it is next shown (``Docs/Architecture/Settings_Theme_Architecture.md``,
-"What nobody sees waits").
+"""A page of Settings that is not on the screen takes a theme just before it is next shown
+(``Docs/Architecture/Settings_Theme_Architecture.md``, "A page nobody sees waits").
 
 A theme change restyles every widget it reaches, and nine tenths of a Settings window whose pages were opened are hidden:
-the other tabs, the other pages of a tab, closed folds. So whatever is hidden in a followed window is left at a change and
-marked, topmost widget by topmost widget. Its show restyles it for the theme that is active then, in the show itself, before
-it can be painted: nobody sees the old theme, and a second change meanwhile costs nothing. A window of its own (a drop-down's
-list) is never left alone, since its size is worked out before it shows; it waits with what holds it.
+the other tabs, and the other pages of a tab. A page says that it is one (:func:`waits_unseen`, :func:`show_page`); from
+then on a change leaves it while it is hidden and marks it. Whoever shows it brings it up to date first, so it is laid out
+and painted in the theme that is active then, and a second change meanwhile costs nothing.
 
 Whoever restyles at a theme change takes its widgets from :func:`seen_widgets` or asks :func:`is_left`, and says with
-:func:`restyle_when_shown` how one part is restyled later. This module subscribes to the theme first, because they import it
+:func:`restyle_when_shown` how one page is restyled later. This module subscribes to the theme first, because they import it
 before they subscribe themselves.
 """
 from __future__ import annotations
@@ -22,40 +21,44 @@ from shiboken6 import isValid
 
 from ui.settings_theme_runtime import subscribe_settings_theme
 
-_WINDOWS: "weakref.WeakSet[QWidget]" = weakref.WeakSet()
-_LEFT: "weakref.WeakKeyDictionary[QWidget, _Waiting]" = weakref.WeakKeyDictionary()
+_PAGES: "weakref.WeakSet[QWidget]" = weakref.WeakSet()
+_LEFT: "weakref.WeakSet[QWidget]" = weakref.WeakSet()
 _RESTYLERS: list[Callable[[QWidget], None]] = []
 
 
-class _Waiting(QObject):
-    """Sits on a left widget until it is shown."""
+class _ShownAnyhow(QObject):
+    """A page that is shown past :func:`bring_up_to_date` (by whoever does not know that it is one) is in the active theme
+    all the same; only its first layout may have been the older theme's."""
 
-    def eventFilter(self, watched, event) -> bool:  # noqa: N802
-        if event.type() == QEvent.Type.Show and watched in _LEFT:
-            _take_the_theme(watched)
+    def eventFilter(self, page, event) -> bool:  # noqa: N802
+        if event.type() == QEvent.Type.Show:
+            bring_up_to_date(page)
         return False
 
 
-def follow_window(window: QWidget) -> None:
-    """From now on a theme change leaves what is hidden in ``window``."""
-    _WINDOWS.add(window)
+def waits_unseen(page: QWidget) -> None:
+    """``page`` is shown and hidden as a whole: hidden, it takes a theme later."""
+    if page not in _PAGES:
+        _PAGES.add(page)
+        page.installEventFilter(_ShownAnyhow(page))
+
+
+def show_page(page: QWidget, shown: bool) -> None:
+    """Show or hide one of the pages that stand in one place."""
+    waits_unseen(page)
+    if shown:
+        bring_up_to_date(page)
+    page.setVisible(shown)
 
 
 def restyle_when_shown(restyle: Callable[[QWidget], None]) -> None:
-    """``restyle(part)`` gives a part that was left the active theme: ``part`` and what :func:`seen_widgets` has under it.
+    """``restyle(page)`` gives a page that was left the active theme: ``page`` and what :func:`seen_widgets` has under it.
     They are called in the order in which they were given."""
     _RESTYLERS.append(restyle)
 
 
-def leave(part: QWidget) -> None:
-    """``part`` is hidden, or was taken out of its window: a theme change costs nothing for it until it is shown."""
-    if part not in _LEFT:
-        waiting = _LEFT[part] = _Waiting(part)
-        part.installEventFilter(waiting)
-
-
-def is_left(widget: QWidget) -> bool:
-    """Whether ``widget`` lies in a part that takes the theme later."""
+def is_left(widget: QWidget | None) -> bool:
+    """Whether ``widget`` lies in a page that takes the theme later."""
     if not _LEFT:
         return False
     while widget is not None:
@@ -66,52 +69,38 @@ def is_left(widget: QWidget) -> bool:
 
 
 def seen_widgets(scope: QWidget) -> list[QWidget]:
-    """``scope`` and every widget under it, without the parts that were left."""
-    if any(isValid(part) and scope.isAncestorOf(part) for part in tuple(_LEFT)):
+    """``scope`` and every widget under it, without the pages that were left."""
+    if any(isValid(page) and scope.isAncestorOf(page) for page in tuple(_LEFT)):
         return list(_walk(scope))
     return [scope, *scope.findChildren(QWidget)]
 
 
-def _children(widget: QWidget) -> list[QWidget]:
-    return widget.findChildren(QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly)
-
-
 def _walk(widget: QWidget) -> Iterator[QWidget]:
     yield widget
-    for child in _children(widget):
+    for child in widget.findChildren(QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly):
         if child not in _LEFT:
             yield from _walk(child)
 
 
-def _leave_what_is_hidden(widget: QWidget) -> None:
-    for child in _children(widget):
-        if child.property("settingsShadowInternal"):
-            continue
-        # Only what somebody hid: in a window that was never shown everything is hidden, and nothing is left there.
-        if child.isHidden() and child.testAttribute(Qt.WidgetAttribute.WA_WState_ExplicitShowHide) and not child.isWindow():
-            leave(child)
-        else:
-            _leave_what_is_hidden(child)
-
-
-def _take_the_theme(part: QWidget) -> None:
-    for left in tuple(_LEFT):
-        if left is part or isValid(left) and part.isAncestorOf(left):
-            waiting = _LEFT.pop(left)
-            left.removeEventFilter(waiting)
-            waiting.deleteLater()
-    _leave_what_is_hidden(part)
+def bring_up_to_date(page: QWidget) -> None:
+    """``page`` is about to be shown: give it the active theme if a change left it. The hidden pages in it go on waiting."""
+    if page not in _LEFT:
+        return
+    _LEFT.discard(page)
+    if is_left(page):                       # it lies in one that is left itself, and comes with that
+        return
     for restyle in _RESTYLERS:
-        restyle(part)
+        restyle(page)
 
 
 def _theme_changes(_theme) -> None:
-    for window in tuple(_WINDOWS):
-        if isValid(window):
-            _leave_what_is_hidden(window)
+    for page in tuple(_PAGES):
+        # One that was taken out of its window is hidden too (the Theme Studio's preview does that).
+        if isValid(page) and page.isHidden():
+            _LEFT.add(page)
 
 
 _THEME_UNSUBSCRIBE = subscribe_settings_theme(_theme_changes)
 
 
-__all__ = ["follow_window", "is_left", "leave", "restyle_when_shown", "seen_widgets"]
+__all__ = ["bring_up_to_date", "is_left", "restyle_when_shown", "seen_widgets", "show_page", "waits_unseen"]

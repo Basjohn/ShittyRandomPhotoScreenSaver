@@ -45,6 +45,7 @@ from core.settings.visualizer_settings_snapshot import (
     normalize_visualizer_section_mapping,
 )
 from core.settings.visualizer_view_orbit import custom_home_record
+from ui.settings_unseen import show_page
 from rendering.widget_descriptors import (
     collect_widget_section_save_result,
     load_widget_section,
@@ -633,7 +634,7 @@ class VisualizerSettingsContextMixin:
         }
         for m, container in containers.items():
             if container is not None:
-                container.setVisible(m == mode)
+                show_page(container, m == mode)
 
         # Restore scroll position for the new mode
         if prev_mode != mode:
