@@ -14,8 +14,8 @@ struct Played {
 
 Played played(const Bytes &file, const std::string &name)
 {
-    auto reader = std::make_unique<Counted>(file);
-    const Counted &count = *reader;
+    auto reader = std::make_unique<CountedReader>(file);
+    const CountedReader &count = *reader;
     Reason reason;
     const auto track = Track::open(std::move(reader), reason);
     CHECK(track != nullptr);
