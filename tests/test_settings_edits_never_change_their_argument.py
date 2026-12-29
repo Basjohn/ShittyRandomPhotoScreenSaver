@@ -186,9 +186,6 @@ CASES = {
     "capability_activation.apply_transition_menu_selection": (
         lambda s: {**thaw(s.get("transitions")), "random_choice": "Wipe", "last_random_choice": "Wipe"},
         lambda value: ca.apply_transition_menu_selection(value, "Random")),
-    "capability_activation.ensure_recovery_transition_activated": (
-        lambda s: {**thaw(s.get("transitions")), "activation": {"Crossfade": False}},
-        ca.ensure_recovery_transition_activated),
     "capability_activation.normalize_transition_capability_state": (
         _transitions_needing_repair, ca.normalize_transition_capability_state),
     "capability_activation.normalize_widget_capability_state": (

@@ -20,13 +20,12 @@ resilience."
 
 ## For the next public release
 
-In this order, as the [build guide](../../Guides/GitHub_Remote_Build.md#the-shader-list-before-a-release) says:
+As the [build guide](../../Guides/GitHub_Remote_Build.md#the-shader-list-before-a-release) says, the whole list is made
+again by the lead when the core, a shader pack or a preset has changed since the last one. The first one is committed;
+the frozen programs of 29 Dec carried it, and each wrote the `ready` file of its own name at its start.
 
-- [ ] The whole list, made on an idle machine when the core and the presets are merged, and proved. The lead's.
-- [ ] The release build asks `tools/shader_recipes.py --check` and refuses a stale list. Not before the list is there:
-  it would refuse every build.
-- [ ] With the first frozen build: both files lie in the package, and one start of each product writes the `ready` file
-  of its own name.
+- [ ] The release build asks `tools/shader_recipes.py --check` and refuses a stale list. Until then the lead asks it
+  before ordering a build.
 
 ## Still to prove
 

@@ -344,23 +344,6 @@ def get_effective_random_pool(
     )
 
 
-def ensure_recovery_transition_activated(transitions_config: Mapping[str, Any]) -> Dict[str, Any] | None:
-    """Guarantee the deterministic recovery transition (Crossfade) is activated.
-
-    This is the explicit canonical state-repair a runtime admission seam performs
-    when hardware filtering has left no activated candidate at all: rather than
-    silently executing a deactivated Crossfade, the seam reactivates it in
-    canonical settings state (persisting what this returns) and then admits
-    it normally. Returns the repaired config, or None when no repair was needed; its argument is never changed.
-    """
-
-    if not isinstance(transitions_config, Mapping):
-        return None
-    if is_transition_activated(transitions_config, DEFAULT_RECOVERY_TRANSITION):
-        return None
-    return set_transition_activated(transitions_config, DEFAULT_RECOVERY_TRANSITION, True)
-
-
 def normalize_transition_capability_state(transitions_config: Mapping[str, Any]) -> Dict[str, Any] | None:
     """The transitions config with the capability invariants enforced, or None when it already holds them.
 

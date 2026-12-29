@@ -210,7 +210,7 @@ Use remaining capacity after the work above, in the order inside each checklist.
 - [ ] [Worker and native substrate gaps](Docs/Tasks/NativeCore.md) and [mode, background and NF
       defects](Docs/Tasks/NativeModes.md).
 - [ ] [Side defects](Docs/Tasks/SideDefects.md).
-- [ ] [Startup, widget legibility and ocean preset](Docs/Tasks/Runtime.md).
+- [ ] [Startup and widget legibility](Docs/Tasks/Runtime.md).
 - [ ] [Waveform camera, floor and atmosphere](Docs/Tasks/Waveform.md).
 - [ ] [Bubble rendering and side defect](Docs/Tasks/Bubble.md).
 

@@ -81,9 +81,9 @@ budgets](Verification.md)
 
 This page owns the core's shape. Chapter 03 owns what it must be able to do, `Verification.md` the budgets and the rules
 for sound and drives. Nothing here is a setting or a screen. Accepted by the lead on 23 December 2026, with seven points
-that are worked in; `[~]` until it is built.
+that are worked in.
 
-**What is built, and what it was seen to do** (28 December, played into memory but for the devices; the judges are
+**What is built, and what it was seen to do** (29 December, played into memory but for the devices; the judges are
 formulas and decoders that are not ours; scripts and figures in `.artifacts/evidence/media/core_examination/20261228/`).
 `[~]` until the operator accepts it. **[26 of its 30 parts](#the-count) are built.**
 

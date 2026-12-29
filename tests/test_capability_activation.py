@@ -201,21 +201,6 @@ def test_default_activated_transition_when_crossfade_deactivated():
     assert resolved in ca.get_activated_transition_names(transitions)
 
 
-# --- ensure_recovery_transition_activated ----------------------------------
-
-
-def test_ensure_recovery_reactivates_crossfade_when_deactivated():
-    transitions = {"activation": {t: False for t in get_transition_setting_names()}}
-    repaired = ca.ensure_recovery_transition_activated(transitions)
-    assert repaired is not None and ca.is_transition_activated(repaired, "Crossfade") is True
-    assert ca.is_transition_activated(transitions, "Crossfade") is False    # the argument is never changed
-
-
-def test_ensure_recovery_is_noop_when_crossfade_explicitly_activated():
-    transitions = {"activation": {"Crossfade": True}}
-    assert ca.ensure_recovery_transition_activated(transitions) is None
-
-
 # --- normalize_transition_capability_state (the one authority) -------------
 
 

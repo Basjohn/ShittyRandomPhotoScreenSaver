@@ -82,11 +82,8 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       speed). The lead and the Visual Auditor looked at 35 pages in four themes, each for itself
       (`.artifacts/handover/audits_20261228/settings_pages/`). An accepted look: the operator sees before and after,
       then it is merged.
-  - [x] Built and seen by the operator (before and after in `.artifacts/evidence/settings/20261228_material_audit/`):
-    material on every button, tab, folding heading and segment, cut from one sheet across the page (accepted by them on
-    28 Dec, merged the same night); pills in columns; one frame, one pill and one pair of edges on every page; headings
-    of the pills' height that say beside them what is in them; 3D Quality's cards as ordinary boxes; nothing cut at the
-    right; sliders that can be seen in all themes. OPEN STUDIO keeps its capitals (operator, 6 Nov).
+  - Accepted (28 Dec; `.artifacts/evidence/settings/20261228_material_audit/`): material on every button, tab, folding
+    heading and segment, cut from one sheet across the page. OPEN STUDIO keeps its capitals (operator, 6 Nov).
   - [ ] **What is off, and what is chosen:** a switched-off row is hardly dimmer in two themes and nearly gone in
     Default Dark; a popup's main button has the other's fill and only a paler edge. About's banner casts on the first
     line under it, and its three dots look switched off. One switch for on and off (a circle here, a slide in 3D
@@ -212,9 +209,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.
   `test_native_gl_warm.py` is mended; its nine live tests pass in Debian at the first try. Owner: the next builder with
   a Linux run.
-- [ ] <a id="documents"></a>**The documents have outgrown their readers.** The operator chose a read-only audit of
-  every document but the historical records, then one area after the other: each rule kept in one place,
-  finished history out. The audit is being carried out (27 Dec). Owner: the lead.
+- [ ] <a id="documents"></a>**The documents: what no sweep has read whole yet** (operator, 29 Dec: "Having aligned docs
+  is incredibly important"). Every other page but the historical ones was read against the code on 29 Dec. Left, only
+  searched for dead names and history: in `Docs/Reference/` the feeds, Neon Lake, Waveform (two), Sphere, release media,
+  ribbon path, wallpaper pool, Steam (three), benchmarks, and Extruded Bubble's `Target` and `Kelp_Habitat`; the end of
+  `Guided_Setup.md`; `Native_Core_P3_Decisions.md` from line 485; and the audio core's design page, sections 2 to 7 and
+  9 to 14. In `Scene3D_Resources.md` the "reference stage" sections describe Python stages that are gone: keep only
+  their limits and what was rejected. Owner: the lead.
 - [ ] `test_studio_scene_theme_independence.py[concrete_rain]` failed three times on 28 Dec (the whole picture differs,
       each run 7 s shorter than a good one: one of its two pictures was not made) and passed ten times after, with an
       empty shader store too. Since then it keeps both pictures and their times when it fails: look at them first. If it
