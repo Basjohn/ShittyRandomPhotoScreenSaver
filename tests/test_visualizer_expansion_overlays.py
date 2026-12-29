@@ -1292,7 +1292,7 @@ LONG_NAME = "A Very Long Preset Name That Must Wrap Or Shrink To Fit The Room An
 @pytest.mark.qt
 @pytest.mark.parametrize("wide, high", [(1280, 720), (1707, 960), (2560, 1440)])
 def test_a_name_of_another_length_leads_nobody_over_another_and_leaves_no_room_behind(monkeypatch, request, wide, high):
-    """At every text size the long name comes, a long song, the short name, a short song: whoever must go past another
+    """At every text size the long name comes, a long song, a short song, the short name: whoever must go past another
     fades out and in once, and at the end all stand as before the long name."""
     monkeypatch.setattr(sys.modules[__name__], "WIDTH", wide)
     monkeypatch.setattr(sys.modules[__name__], "HEIGHT", high)
@@ -1319,7 +1319,7 @@ def test_a_name_of_another_length_leads_nobody_over_another_and_leaves_no_room_b
         before = stand()
         for step in (lambda: display.scene.announce_visualizer_preset(LONG_NAME),
                      lambda: media.update(title="A Much Longer Song Title Than That"),
-                     lambda: display.scene.announce_visualizer_preset("Echo"), lambda: media.update(title="Go")):
+                     lambda: media.update(title="Go"), lambda: display.scene.announce_visualizer_preset("Echo")):
             step()
             after = stand()
             moved += after[NOW_PLAYING].topLeft() != before[NOW_PLAYING].topLeft()

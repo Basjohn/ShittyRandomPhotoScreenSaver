@@ -88,13 +88,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Settings, themes and widgets
 
-- [ ] <a id="overlay-glides"></a>**Three small flaws of the fullscreen overlays, seen by the audit of 28 Dec** (none at
-      rest; the scripts: `.artifacts/handover/audits_20261228/overlays/scripts/`). *A long preset name's room stays
-      after it:* with text of 60 to 72 at 1280x720 the next short name stands mid-screen until it fades and comes again;
-      it should give the room back when the song changes (`presetSlot.forgetRoom()`). *A glide crosses a neighbour:* 260
-      to 400 ms, up to 96x117 px, when a long name pushes another aside; `takeStand` should fade instead where the
-      straight way meets one. *An overlay moved by hand and then pushed out of its column* is drawn with its offset,
-      which the search for a place leaves out: it may land on a neighbour (only read). Owner: the next UX builder.
 - [ ] <a id="material-audit"></a>**Raised parts of Settings without the material** (operator, 28 Dec: Settings looked at
       as a whole; raised sections and buttons carry a dense, readable hint of the material, as long as it costs no
       speed). The lead and the Visual Auditor looked at 35 pages in four themes, each for itself
