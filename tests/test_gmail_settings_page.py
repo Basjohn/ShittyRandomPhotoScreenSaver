@@ -162,11 +162,14 @@ def test_a_sign_in_never_reaches_a_page_that_is_gone_and_the_page_after_it_hears
     assert said == [after]
 
 
-def test_a_page_that_dies_under_a_question_does_nothing_more(account, monkeypatch) -> None:
+def test_a_page_that_dies_under_a_question_is_not_touched_again(account, monkeypatch, caplog) -> None:
     page, backend = account(GmailBackendMode.OAUTH, True)
     monkeypatch.setattr(gmail_account.StyledPopup, "question", staticmethod(lambda owner, *_said: delete(owner) or True))
     page._sign_out()
-    assert backend.did == []
+    assert backend.did == ["signed out"] and "Sign-out failed" not in caplog.text    # yes was the answer
+    page, backend = account(GmailBackendMode.OAUTH, True)
+    backend.sign_out = lambda: 1 / 0                            # it fails, and nobody is there to be told
+    page._sign_out()
     page, backend = account(GmailBackendMode.OAUTH, False)
     backend.oauth_manager.client_id = ""
     monkeypatch.setattr(gmail_account.StyledPopup, "exec", lambda popup: (setattr(popup, "_result_value", "retry"), delete(page)))

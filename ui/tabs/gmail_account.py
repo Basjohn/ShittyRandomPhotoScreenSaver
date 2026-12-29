@@ -360,13 +360,14 @@ class GmailAccount(QWidget):
         if not backend.is_initialized:
             self._begin_bootstrap()
             return
-        if not StyledPopup.question(self, "Sign Out of Gmail", SIGN_OUT_MESSAGE) or not Shiboken.isValid(self):
+        if not StyledPopup.question(self, "Sign Out of Gmail", SIGN_OUT_MESSAGE):
             return
         try:
             self._connection().sign_out(backend)
         except Exception as exc:
             logger.warning("[GMAIL_TAB] Sign-out failed: %s", exc)
-            StyledPopup.show_warning(self, "Gmail", "Saved credentials could not be removed. Please retry Sign Out.")
+            if Shiboken.isValid(self):
+                StyledPopup.show_warning(self, "Gmail", "Saved credentials could not be removed. Please retry Sign Out.")
         self._refresh()
 
     def _choose_backend(self, mode_text: str) -> None:

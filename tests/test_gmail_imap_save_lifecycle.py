@@ -121,21 +121,23 @@ def test_tab_destroyed_before_the_commit_saves_nothing(lifecycle):
     assert lifecycle.backend._imap_email == "prior@example.test"
 
 
-def test_the_page_going_alone_as_gmail_is_switched_off_on_setup_lets_the_save_finish(lifecycle):
+def test_the_page_going_alone_as_gmail_is_switched_off_on_setup_lets_the_save_finish(lifecycle, caplog):
     account = lifecycle.make_account()
     account.save.click()
     delete_widget(account)
     lifecycle.manager.deliver(lifecycle.manager.run_worker())
     assert storage.load_imap_credentials(lifecycle.path) == ("new@example.test", "new password")
     assert lifecycle.backend._imap_email == "new@example.test" and lifecycle.popups == []
+    assert not [record for record in caplog.records if record.exc_info]   # a dead widget touched would stand here
 
 
-def test_a_page_that_dies_under_the_word_of_success_is_not_asked_again(lifecycle, monkeypatch):
+def test_a_page_that_dies_under_the_word_of_success_is_not_asked_again(lifecycle, monkeypatch, caplog):
     monkeypatch.setattr(gmail_account.GmailAccount, "_refresh", _REFRESH)
     monkeypatch.setattr(gmail_account.StyledPopup, "show_success", staticmethod(lambda page, *_words: delete_widget(page)))
     lifecycle.make_account().save.click()
     lifecycle.manager.deliver(lifecycle.manager.run_worker())
     assert lifecycle.backend._imap_email == "new@example.test"
+    assert not [record for record in caplog.records if record.exc_info]
 
 
 def test_sign_out_during_a_save_before_the_commit_reenables_save_truthfully(lifecycle):
