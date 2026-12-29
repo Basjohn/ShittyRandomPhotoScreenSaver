@@ -6,6 +6,7 @@
 #include <charconv>
 #include <cmath>
 #include <string>
+#include <utility>
 
 #include "../base/bytes.h"
 #include "tags.h"
@@ -20,13 +21,14 @@ constexpr uint64_t kMostSetup = 1u << 16;
 // Bytes that a number of ALAC fills at most: its longest code of 9 and 32 bits, the lowest bits, and a run of zeros behind it,
 // which may be none. Beside them a packet has some hundred bytes for each channel, and room for others' data.
 constexpr uint64_t kMostAlacNumber = 9, kAlacBeside = 65536;
+constexpr uint32_t kUtf8 = 1, kUtf16 = 2; // how the text of a tag is written, as it says itself
 constexpr uint32_t kMostAacPacket = 8 * 6144 / 8; // bytes: the format gives each channel 6144 bits, and eight are the most we play
 
 class Mp4File final : public Container {
 public:
     Mp4File(Reader &reader, uint64_t start) : reader_(reader), window_(reader), start_(start) { }
 
-    Reason open(Contents &contents) override
+    Reason open(Contents &contents, TagListener *also) override
     {
         const Box file { start_, reader_.size(), {} };
         Box movie;
@@ -40,7 +42,7 @@ public:
                 continue;
             if (!now.failed() && !packets_.empty()) {
                 LoudnessNotes notes;
-                readNotes(movie, notes);
+                readNotes(movie, { &notes, also });
                 for (const Box &around : { track, movie })
                     readLoudness(around, notes.said);
                 contents.loudness = notes.found();
@@ -76,6 +78,8 @@ public:
             contents.missing = cutShort();
         packets_.resize(there);
         packets_.shrink_to_fit();
+        for (const Entry &entry : packets_)
+            contents.packed += entry.size;
         if (there == 0)
             return cutShort();
         int64_t usual = -1; // the first one may be damaged
@@ -305,10 +309,10 @@ private:
         return {};
     }
 
-    // iTunes and what learned from it write notes with names among the tags. One tells the encoder's delay and the sound's
-    // length in frames: hexadecimal numbers, of which the second is the delay and the fourth the length. Others say how loud
-    // it is.
-    void readNotes(const Box &movie, LoudnessNotes &notes)
+    // The tags: a list of items, each with one value or several. iTunes and what learned from it write some with names of their
+    // own among them ("----"). One of those tells the encoder's delay and the sound's length in frames: hexadecimal numbers, of
+    // which the second is the delay and the fourth the length. Others say how loud it is.
+    void readNotes(const Box &movie, const TagListeners &who)
     {
         Box user, tags, list, note, name, data;
         if (!find(movie, "udta", user) || !find(user, "meta", tags))
@@ -318,7 +322,12 @@ private:
             tags.begin += 4; // a version stands in front
         if (!find(tags, "ilst", list))
             return;
-        for (; find(list, "----", note); list.begin = note.end) {
+        who.begin(TagKind::Items);
+        for (; readBox(list.begin, list, note); list.begin = note.end) {
+            if (!isTag(note.kind, "----")) {
+                readItem(note, who);
+                continue;
+            }
             if (!find(note, "name", name) || name.size() < 5 || name.size() > 68 || !(p = window_.at(name.begin, size_t(name.size()))))
                 continue;
             const std::string called(reinterpret_cast<const char *>(p) + 4, size_t(name.size()) - 4);
@@ -326,7 +335,8 @@ private:
                 continue;
             const auto *text = reinterpret_cast<const char *>(p) + 8;
             if (called != "iTunSMPB") {
-                notes.note(called, { text, size_t(data.size()) - 8 });
+                const std::string_view says(text, size_t(data.size()) - 8);
+                who.note(called, be32(p) == kUtf8 ? mended(says) : says);
                 continue;
             }
             if (data.size() < 8 + 44)
@@ -341,6 +351,37 @@ private:
             // No packet has 65536 frames. Whoever tells more than the file's packets can hold is not believed about the delay either.
             noted_ = numbers[3] > 0 && numbers[3] < uint64_t(packets_.size()) * 65536 && numbers[1] < 65536;
             delay_ = noted_ ? int64_t(numbers[1]) : 0, frames_ = noted_ ? int64_t(numbers[3]) : 0;
+        }
+    }
+
+    // Before every value stand its kind and its language. Pictures are values of "covr", the first of them the front cover. Which
+    // song of how many it is stands there in numbers of 16 bits behind an empty one, and so does its genre, one too high.
+    void readItem(const Box &item, const TagListeners &who)
+    {
+        const std::string name(reinterpret_cast<const char *>(item.kind), 4);
+        const bool isPicture = name == "covr", isPlace = name == "trkn" || name == "disk";
+        if (isPicture ? !who.wantsPictures() : !who.wants(name, item.size()))
+            return;
+        const Look look = [this](uint64_t where, size_t n) { return window_.at(where, n); };
+        uint32_t shows = 3;
+        const uint8_t *p = nullptr;
+        for (Box data, rest = item; find(rest, "data", data); rest.begin = data.end) {
+            const uint64_t from = data.begin + 8, size = data.end - std::min(from, data.end);
+            if (isPicture) {
+                if (size > 0)
+                    who.picture({ look, from, size, std::exchange(shows, 8u) });
+            } else if (size == 0 || !who.wants(name, size) || !(p = window_.at(data.begin, size_t(size) + 8))) {
+                continue;
+            } else if (isPlace || name == "gnre") {
+                if (const size_t least = isPlace ? 6 : 2; size >= least && be16(p + 8 + least - (isPlace ? 4 : 2)) > 0) // 0: nobody says
+                    who.note(name, isPlace ? std::to_string(be16(p + 10)) + "/" + std::to_string(be16(p + 12)) : std::to_string(be16(p + 8) - 1));
+            } else if (size_t n = size_t(size); be32(p) == kUtf16) {
+                bool big = true;
+                who.note(name, narrowed(p + 8, n, big));
+            } else {
+                const std::string_view says(reinterpret_cast<const char *>(p) + 8, n);
+                who.note(name, be32(p) == kUtf8 ? mended(says) : says);
+            }
         }
     }
 

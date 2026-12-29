@@ -85,10 +85,10 @@ void scale(const Format &format, uint8_t *bytes, size_t frames, double first, do
 
 } // namespace
 
-std::unique_ptr<Track> Track::open(std::unique_ptr<Reader> reader, Reason &reason, uint64_t part)
+std::unique_ptr<Track> Track::open(std::unique_ptr<Reader> reader, Reason &reason, uint64_t part, TagListener *also)
 {
     auto track = std::unique_ptr<Track>(new Track(std::move(reader)));
-    track->container_ = openContainer(*track->reader_, part, track->contents_, reason);
+    track->container_ = openContainer(*track->reader_, part, track->contents_, reason, also);
     if (!track->container_) {
         reason = track->why(std::move(reason));
         return nullptr;

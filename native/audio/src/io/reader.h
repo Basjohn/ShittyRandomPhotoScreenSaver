@@ -73,6 +73,22 @@ private:
     uint64_t given_ = 0;  // for this one
 };
 
+// Every part of a song is a track with a reader of its own. Whoever goes through all of them one after the other lets these
+// all read through the one that is there, which still has what lies around the place where one part ends and the next begins.
+class Shared final : public Reader {
+public:
+    explicit Shared(Reader &reader) : reader_(reader) { }
+    uint64_t size() const override { return reader_.size(); }
+    size_t read(uint64_t at, void *to, size_t n) override { return reader_.read(at, to, n); }
+    bool failed() const override { return reader_.failed(); }
+    Reason trouble() const override { return reader_.trouble(); }
+    bool canTry() const override { return reader_.canTry(); }
+    bool again() override { return reader_.again(); }
+
+private:
+    Reader &reader_;
+};
+
 // A small view of a reader for looking at headers without caring where pieces end.
 class Window {
 public:

@@ -14,6 +14,7 @@
 #include "compiler.h"
 #include "measure.h"
 #include "python_measure.h"
+#include "python_probe.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -122,7 +123,7 @@ PyModuleDef moduleDef = {
 PyMODINIT_FUNC SRPSS_ENTRY(SRPSS_AUDIO_MODULE)(void)
 {
     PyObject *module = PyModule_Create(&moduleDef);
-    if (module && !(srpss_audio::addEngine(module, kRoads) && srpss_audio::addMeasure(module)))
+    if (module && !(srpss_audio::addEngine(module, kRoads) && srpss_audio::addMeasure(module) && srpss_audio::addProbe(module)))
         Py_CLEAR(module);
     return module;
 }

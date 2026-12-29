@@ -190,7 +190,7 @@ bool SbrReader::readTimes(Bits &in, SbrSide &side)
     for (uint32_t i = 0; i < side.parts; ++i)
         if (edges[i] < 0 || edges[i] >= edges[i + 1])
             return false;
-    std::copy_n(edges, side.parts + 1, side.edges);
+    std::transform(edges, edges + side.parts + 1, side.edges, [](int edge) { return uint8_t(edge); });
     // Of the noise there are two parts at most. They meet at the sudden sound, if there is one.
     side.noiseParts = side.parts > 1 ? 2 : 1;
     side.noiseEdges[0] = side.edges[0], side.noiseEdges[side.noiseParts] = side.edges[side.parts];

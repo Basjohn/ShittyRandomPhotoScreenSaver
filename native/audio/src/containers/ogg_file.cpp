@@ -21,7 +21,7 @@ class OggFile final : public Container {
 public:
     OggFile(Reader &reader, uint64_t start) : reader_(reader), window_(reader), at_(start) { }
 
-    Reason open(Contents &contents) override
+    Reason open(Contents &contents, TagListener *also) override
     {
         end_ = reader_.size();
         // Every stream begins with a page of its own, all of them before anything else.
@@ -48,7 +48,7 @@ public:
         if (!found)
             return any ? unsupported("This Ogg file holds no sound of a kind that is supported.")
                        : damaged("The beginning of the file is damaged.");
-        return readHeaders(contents);
+        return readHeaders(contents, also);
     }
 
     Reason measure(const Codec &codec, Contents &contents) override
@@ -76,6 +76,7 @@ public:
         // A page may only add to the front of what the codec's own delay takes away.
         contents.delay += std::max<int64_t>(-origin_, 0);
         contents.frames = std::max<int64_t>(page.granule - origin_ - contents.delay, 0);
+        contents.packed = end_ - firstPage_;
         start(firstPage_, 0);
         way_.begin();
         return {};
@@ -333,7 +334,7 @@ private:
         }
     }
 
-    Reason readHeaders(Contents &contents)
+    Reason readHeaders(Contents &contents, TagListener *also)
     {
         start(at_, 0);
         std::vector<uint8_t> packet;
@@ -357,14 +358,16 @@ private:
                 if (!more())
                     return broken;
                 if ((packet[0] & 0x7F) == 4)
-                    readLoudness(packet, 4, contents);
+                    readTags(packet, 4, contents, also);
+                else if ((packet[0] & 0x7F) == 6)
+                    readPictureBlock(lookInto(packet), 4, packet.size(), { also });
             }
         } else {
             // Opus: the comments. Vorbis: the comments, then the tables everything is packed with. The comments may be long,
             // with pictures in them, and nobody needs them here: damage in them is passed over.
             const bool whole = assemble(packet, reason) == Step::Packet;
             if (whole)
-                readLoudness(packet, contents.codec == CodecId::Opus ? 8 : 7, contents); // behind the packet's name
+                readTags(packet, contents.codec == CodecId::Opus ? 8 : 7, contents, also); // behind the packet's name
             else if (!passDamage())
                 return broken;
             if (contents.codec == CodecId::Vorbis) {
@@ -383,13 +386,10 @@ private:
         return {};
     }
 
-    static void readLoudness(const std::vector<uint8_t> &packet, size_t from, Contents &contents)
+    static void readTags(const std::vector<uint8_t> &packet, size_t from, Contents &contents, TagListener *also)
     {
         LoudnessNotes notes;
-        const Look look = [&packet](uint64_t at, size_t n) {
-            return at <= packet.size() && n <= packet.size() - size_t(at) ? packet.data() + size_t(at) : nullptr;
-        };
-        readComments(look, from, packet.size(), notes);
+        readComments(lookInto(packet), from, packet.size(), { &notes, also });
         contents.loudness = notes.found();
     }
 

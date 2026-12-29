@@ -7,6 +7,8 @@
 
 namespace srpss_audio {
 
+class TagListener; // tags.h
+
 // On the way to a place a file is halved until so few bytes are left, and read from there on. The files of the search that
 // learns are small, and it is to find its way through the halving, too.
 #ifdef SRPSS_AUDIO_SEARCH
@@ -26,7 +28,8 @@ constexpr int64_t kMostLost = 5;
 class Container {
 public:
     virtual ~Container() = default;
-    virtual Reason open(Contents &contents) = 0;
+    // `also` hears, while this runs, what the file's tags say beside its loudness. Null: nobody wants to know.
+    virtual Reason open(Contents &contents, TagListener *also) = 0;
     // For containers whose lengths only the codec can count. Called once, after the codec is open.
     virtual Reason measure(const Codec &codec, Contents &contents)
     {
@@ -55,7 +58,7 @@ public:
 
 // The container of a file, found by its contents, never by its name. `part`: the place where a further part of the song
 // begins, as Contents::next has said it. 0: the file from its beginning.
-std::unique_ptr<Container> openContainer(Reader &reader, uint64_t part, Contents &contents, Reason &reason);
+std::unique_ptr<Container> openContainer(Reader &reader, uint64_t part, Contents &contents, Reason &reason, TagListener *also = nullptr);
 
 // One per kind of file. `start` is where it begins, behind any ID3 tag.
 std::unique_ptr<Container> makeWavFile(Reader &reader);

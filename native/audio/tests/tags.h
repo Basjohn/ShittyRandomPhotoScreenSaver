@@ -22,14 +22,29 @@ inline Bytes pictureBlock(const std::string &picture)
     return Writer().be(3, 4).be(10, 4).text("image/jpeg").be(0, 4).be(8, 4).be(8, 4).be(24, 4).be(0, 4).be(picture.size(), 4).text(picture).data;
 }
 
-// Vorbis' comments, as FLAC, Opus and Vorbis have them. A picture is written in letters here; which ones does not matter.
+inline std::string inLetters(const Bytes &bytes) // base64
+{
+    static constexpr char kLetters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    for (size_t i = 0; i < bytes.size(); i += 3) {
+        const size_t n = std::min<size_t>(bytes.size() - i, 3);
+        uint32_t three = 0;
+        for (size_t k = 0; k < 3; ++k)
+            three = (three << 8) | (k < n ? bytes[i + k] : 0u);
+        for (size_t k = 0; k < 4; ++k)
+            out += k <= n ? kLetters[(three >> (18 - 6 * k)) & 63] : '=';
+    }
+    return out;
+}
+
+// Vorbis' comments, as FLAC, Opus and Vorbis have them. A picture is written in letters here.
 inline Bytes vorbisComments(const Notes &notes)
 {
     Writer out;
     out.le(4, 4).text("test").le(notes.size(), 4);
     for (const std::string &note : notes) {
         const auto [name, text] = halves(note);
-        const std::string whole = name == kCover ? "METADATA_BLOCK_PICTURE=" + text : note;
+        const std::string whole = name == kCover ? "METADATA_BLOCK_PICTURE=" + inLetters(pictureBlock(text)) : note;
         out.le(whole.size(), 4).text(whole);
     }
     return out.data;
