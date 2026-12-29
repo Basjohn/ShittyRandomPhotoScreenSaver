@@ -88,6 +88,9 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Settings, themes and widgets
 
+- [ ] **An overlay whose corner is changed in Settings jumps over what stands there,** for up to 0.6 s (29 Dec, as
+      before): the anchor in `ExpandedOverlaySlot.qml` is not animated. Cure: it fades out and in there too, as where
+      its way meets another (`wayMeets`). Owner: the next UX builder.
 - [ ] <a id="material-audit"></a>**Raised parts of Settings without the material** (operator, 28 Dec: Settings looked at
       as a whole; raised sections and buttons carry a dense, readable hint of the material, as long as it costs no
       speed). The lead and the Visual Auditor looked at 35 pages in four themes, each for itself
