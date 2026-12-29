@@ -78,6 +78,8 @@ SPEAKERS: dict[str, dict[str, Any] | None] = {
 }
 # For listening at low volume: loud places are turned down and quiet ones up.
 NIGHTS: dict[str, dict[str, Any]] = {"Off": {}, "On": {"night": True}}
+# The leading voice further forward, along the line that measuring the song has found.
+VOICES: dict[str, dict[str, Any]] = {"Off": {}, "On": {"voice": True}}
 # Whether the sound goes past what the PC does to it: an equalizer, a leveling of the loudness and the like.
 SKIPS: dict[str, bool] = {"Off": False, "On": True}
 # How a song follows the one before it.
@@ -110,12 +112,12 @@ class Songs:
         self._answered = True
         self._over: set[int] = set()
         self._number = self._track = self._seen = 0
-        self.sound(*(next(iter(names)) for names in (CURVES, SPEAKERS, NIGHTS, JOINS)))
+        self.sound(*(next(iter(names)) for names in (CURVES, SPEAKERS, NIGHTS, VOICES, JOINS)))
         self.send("volume", level=level_of(FIRST_DB))
         self.state = engine.state()
 
-    def sound(self, curve: str, speakers: str, night: str, join: str) -> None:
-        self.send("sound", gain="track", equalizer=CURVES[curve], speakers=SPEAKERS[speakers], **NIGHTS[night], **JOINS[join])
+    def sound(self, curve: str, speakers: str, night: str, voice: str, join: str) -> None:
+        self.send("sound", gain="track", equalizer=CURVES[curve], speakers=SPEAKERS[speakers], **NIGHTS[night], **VOICES[voice], **JOINS[join])
 
     def skip(self, effects: str) -> None:
         self.send("output", raw=SKIPS[effects])
@@ -174,7 +176,7 @@ class Songs:
         """The engine gets the numbers as soon as they are there. What counts now and what later is its own rule."""
         if found["format"]["rate"]:
             self.measured[track] = found
-            self.send("measured", track=track, measured={key: found[key] for key in ("loudness", "peak", "mixture", "line")})
+            self.send("measured", track=track, measured={key: found[key] for key in ("loudness", "peak", "mixture", "line", "voice")})
 
     def title(self, track: int) -> str:
         """Its title and its artists. Without a title there is nothing to show."""
@@ -299,10 +301,11 @@ class PlayerWindow(QWidget):
         self.volume_text.setObjectName("secondary")
         self.volume_text.setMinimumWidth(52)
         self.volume_text.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self.curve, self.speakers, self.night, self.skip, self.join = (StyledComboBox(size_variant="compact") for _ in range(5))
+        self.curve, self.speakers, self.night, self.voice, self.skip, self.join = (StyledComboBox(size_variant="compact") for _ in range(6))
         for box, names, said, heard in (
                 (self.curve, CURVES, "Curve of the equalizer", self._sound), (self.speakers, SPEAKERS, "Speakers", self._sound),
-                (self.night, NIGHTS, "Night Mode", self._sound), (self.skip, SKIPS, "Skip PC effects", self.songs.skip),
+                (self.night, NIGHTS, "Night Mode", self._sound),
+                (self.voice, VOICES, "Voice Boost", self._sound), (self.skip, SKIPS, "Skip PC effects", self.songs.skip),
                 (self.join, JOINS, "How songs follow each other", self._sound)):
             bind_shared_styles(box, "COMBOBOX_STYLE")
             box.addItems(list(names))
@@ -312,7 +315,7 @@ class PlayerWindow(QWidget):
             row.addWidget(widget)
         row.addWidget(self.volume, 1)
         row.addWidget(self.volume_text)
-        for name, box in (("Curve", self.curve), ("Speakers", self.speakers), ("Night Mode", self.night),
+        for name, box in (("Curve", self.curve), ("Speakers", self.speakers), ("Night Mode", self.night), ("Voice Boost", self.voice),
                           ("Skip PC effects", self.skip), ("Songs", self.join)):
             lists.addWidget(QLabel(name))
             lists.addWidget(box)
@@ -328,7 +331,8 @@ class PlayerWindow(QWidget):
         self._show()
 
     def _sound(self) -> None:
-        self.songs.sound(self.curve.currentText(), self.speakers.currentText(), self.night.currentText(), self.join.currentText())
+        self.songs.sound(self.curve.currentText(), self.speakers.currentText(), self.night.currentText(), self.voice.currentText(),
+                         self.join.currentText())
 
     def _louder(self, decibels: int) -> None:
         self.songs.send("volume", level=level_of(decibels))

@@ -3530,8 +3530,8 @@
   {
     "name": "speakers: behind a jump the stage has heard what lies before",
     "file": "src/engine/finish.cpp",
-    "code": "(treatment_.staging ? treatment_.staging->memory() : 0);",
-    "without": "0;",
+    "code": "(treatment_.staging ? treatment_.staging->memory() : 0)\n",
+    "without": "0\n",
     "test": "a_room_does_not_begin_anew_at_a_join_or_behind_a_jump"
   },
   {
@@ -4062,7 +4062,7 @@
   {
     "name": "night: a line that comes in the middle of a song counts",
     "file": "src/engine/engine.cpp",
-    "code": "        song->night.learn(std::move(command.line));\n        if (!song->begun)",
+    "code": "        learn(*song, command);\n        if (!song->begun)",
     "without": "        if (!song->begun)",
     "test": "a_line_that_comes_in_the_middle_of_a_song_is_gone_over_to_slowly"
   },
@@ -4258,8 +4258,8 @@
   {
     "name": "measure: every part has its place in the waveform",
     "file": "src/measure.cpp",
-    "code": "song.toSong(part, 0)",
-    "without": "0",
+    "code": "waveform.begin(song.toSong(part, 0)",
+    "without": "waveform.begin(0",
     "test": "the_waveform_has_the_lowest_and_the_highest_value_of_every_place"
   },
   {
@@ -5721,7 +5721,7 @@
   {
     "name": "mp3 sum: a measurement made without them is not true any more",
     "file": "src/measure.h",
-    "code": "constexpr int kMeasuredBy = 3;",
+    "code": "constexpr int kMeasuredBy = 4;",
     "without": "constexpr int kMeasuredBy = 2;",
     "test": "mp3_a_wrong_checksum_says_nothing_of_the_first_and_the_last_frame_nor_among_others"
   },
@@ -5815,5 +5815,103 @@
     "code": "if (rightFrom_ < end ||",
     "without": "if (true ||",
     "test": "mp3_a_damaged_frame_just_before_the_end_is_silent_to_the_end"
+  },
+  {
+    "name": "voice: a leap from place to place has a price",
+    "file": "src/sound/voice.cpp",
+    "code": "double is = most - kMostLeap;",
+    "without": "double is = most - 0.0 * kMostLeap;",
+    "test": "a_voice_in_loud_noise_keeps_its_way"
+  },
+  {
+    "name": "voice: what stands beside an overtone counts against it",
+    "file": "src/sound/voice.cpp",
+    "code": "- 0.5f * (level[one.under] + level[one.over])",
+    "without": "- 0.0f * (level[one.under] + level[one.over])",
+    "test": "the_line_says_how_high_the_leading_voice_sings"
+  },
+  {
+    "name": "voice: a side alone counts, for a voice that is spread wide",
+    "file": "src/sound/voice.cpp",
+    "code": "constexpr double kBeside = 0.35;",
+    "without": "constexpr double kBeside = 0.0;",
+    "test": "a_voice_that_is_spread_wide_has_a_line_too"
+  },
+  {
+    "name": "voice: the line begins where its part of the song does",
+    "file": "src/sound/voice.cpp",
+    "code": "while (scored_ < next)\n        step({}), ++scored_;",
+    "without": "scored_ = next;",
+    "test": "the_line_is_the_same_however_the_song_is_cut_and_moves_with_its_beginning"
+  },
+  {
+    "name": "lift: a part of it goes to each side as it is",
+    "file": "src/sound/lift.cpp",
+    "code": "own = 1.0 - kShared;",
+    "without": "own = 0.0;",
+    "test": "what_lies_on_the_voices_overtones_is_raised_and_nothing_else"
+  },
+  {
+    "name": "lift: only what lies on an overtone is raised",
+    "file": "src/sound/lift.cpp",
+    "code": "std::exp(-0.5 * off * off)",
+    "without": "std::exp(-0.0 * off * off)",
+    "test": "what_lies_on_the_voices_overtones_is_raised_and_nothing_else"
+  },
+  {
+    "name": "lift: as sure as the line is",
+    "file": "src/sound/lift.cpp",
+    "code": "more = tone.sure * (",
+    "without": "more = (tone.sure > 0.0 ? 1.0 : 0.0) * (",
+    "test": "what_lies_on_the_voices_overtones_is_raised_and_nothing_else"
+  },
+  {
+    "name": "lift: a voice in a channel of its own",
+    "file": "src/sound/lift.cpp",
+    "code": "    if (at_[2] >= 0) {\n        work.assign",
+    "without": "    if (false) {\n        work.assign",
+    "test": "a_voice_in_a_channel_of_its_own_and_a_song_in_mono_are_raised_whole"
+  },
+  {
+    "name": "lift: the Visualizers' equalizer goes by itself while the voice is raised",
+    "file": "src/engine/finish.cpp",
+    "code": "const bool changes = lifts || ",
+    "without": "const bool changes = ",
+    "test": "the_visualizers_hear_the_song_as_it_is_with_and_without_an_equalizer"
+  },
+  {
+    "name": "lift: the Visualizers get the song before it is raised",
+    "file": "src/engine/finish.cpp",
+    "code": "    if (ofEqualizer_ == 0) {\n        shared();\n        raised();",
+    "without": "    if (ofEqualizer_ == 0) {\n        raised();\n        shared();",
+    "test": "the_visualizers_hear_the_song_as_it_is_with_and_without_an_equalizer"
+  },
+  {
+    "name": "lift: another row makes what it adds anew",
+    "file": "src/engine/finish.cpp",
+    "code": "        raisedTo_ = std::min(raisedTo_, held_);\n",
+    "without": "",
+    "test": "another_line_holds_from_the_place_where_it_becomes_known"
+  },
+  {
+    "name": "lift: the finish waits for the sound that it hangs on",
+    "file": "src/engine/finish.h",
+    "code": "limiter_.ahead() + staged() + lifted();",
+    "without": "limiter_.ahead() + staged();",
+    "test": "a_lifted_place_sounds_the_same_from_wherever_one_comes_to_it"
+  },
+  {
+    "name": "lift: the song is softer by what makes room for it",
+    "file": "src/engine/engine.cpp",
+    "code": "cue.level *= std::pow(10.0, -Lift::kQuieter / 20.0);",
+    "without": "cue.level *= std::pow(10.0, -0.0 * Lift::kQuieter / 20.0);",
+    "test": "the_engine_raises_the_voice_of_a_song_that_was_measured"
+  },
+  {
+    "name": "lift: a song goes by its own seconds",
+    "file": "src/engine/reel.cpp",
+    "code": "part.cue.voice->at(part.cue.since + ",
+    "without": "part.cue.voice->at(0.0 * part.cue.since + ",
+    "test": "a_part_of_a_song_goes_by_the_songs_own_seconds"
   }
 ]

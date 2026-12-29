@@ -5,6 +5,7 @@ It plays into memory only. No sound device is opened and nothing can be heard. E
 measured loudness, as in the audio core's test player, and played at full volume.
 
     python tools/smp_sound_picture.py night song.mp3 other.flac       Night Mode, off and on
+    python tools/smp_sound_picture.py voice song.mp3                  Voice Boost, the same
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ RATE = 48000
 HOP = RATE // 10                               # everything is looked at in tenths of a second
 SHORT = 30                                     # how loud it is, is said of the last three seconds
 # What can be compared: its name in the picture, and what the core's ``sound`` command is told.
-WISHES: dict[str, tuple[str, dict[str, Any]]] = {"night": ("Night Mode", {"night": True})}
+WISHES: dict[str, tuple[str, dict[str, Any]]] = {"night": ("Night Mode", {"night": True}), "voice": ("Voice Boost", {"voice": True})}
 
 
 def _weight(size: int) -> np.ndarray:
@@ -59,7 +60,7 @@ def _play(module: Any, song: Path, found: dict[str, Any], wish: dict[str, Any]) 
     try:
         engine.command(1, "sound", gain="track", **wish)
         engine.command(2, "volume", level=1.0)
-        engine.command(3, "track", track=1, path=str(song), measured={key: found[key] for key in ("loudness", "peak", "mixture", "line")})
+        engine.command(3, "track", track=1, path=str(song), measured={key: found[key] for key in ("loudness", "peak", "mixture", "line", "voice")})
         engine.command(4, "play")
         limit = time.monotonic() + 20
         while engine.state()["phase"] != "playing":

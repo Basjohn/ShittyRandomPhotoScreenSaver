@@ -174,7 +174,7 @@ def followed(core, folder: Path) -> dict[str, bool]:
         and [r["of"] for r in after["results"] if r["kind"] == "track_ended"] == [1, 2],
         "a song at the wished loudness": quieter[:30000] == whole[:30000]
         and all(abs(is_ - was * 10 ** (-14 / 20)) < 2 for is_, was in zip(second, samples[20001:]))
-        and gained["sound"] == dict(gain="track", preamp=6.0, join="gapless", seconds=0.0, night=False)
+        and gained["sound"] == dict(gain="track", preamp=6.0, join="gapless", seconds=0.0, night=False, voice=False)
         and (gained["gain"]["source"], gained["gain"]["limit"]) == ("replaygain", "")
         and abs(gained["gain"]["given"] + 14) < 1e-9,
     }
@@ -264,6 +264,40 @@ def at_night(core, folder: Path) -> bool:
     return (on["sound"]["night"] and not on["pure"] and len(found["line"]) == 2 * 48
             and max(lifted[:12 * rate]) == 8000 and 2 * 800 < max(lifted[17 * rate:]) < 4 * 800
             and off["pure"] and not off["sound"]["night"] and own == tone[begins:begins + rate])
+
+
+def with_the_voice_forward(core, folder: Path) -> bool:
+    """The line of a made voice says how high it is, and with Voice Boost it is louder. Without its line nothing is changed."""
+    rate, file, height = 48000, folder / "audio_check_voice.wav", 300
+    turn = [sum(math.sin(math.tau * i * k * height / rate) / k for k in range(1, 9)) for i in range(rate // height)]
+    tone = array.array("h", (round(1500 * value) for value in turn)) * (6 * height)
+    with wave.open(str(file), "wb") as song:
+        song.setnchannels(1)
+        song.setsampwidth(2)
+        song.setframerate(rate)
+        song.writeframes(tone.tobytes())
+
+    def played(measured: dict[str, bytes]) -> tuple[array.array, dict]:
+        engine = core.module.Engine()
+        try:
+            engine.command(1, "sound", voice=True)
+            engine.command(2, "track", track=4, path=str(file), measured=measured)
+            engine.command(3, "play")
+            engine.advance(2 * rate)
+            return array.array("h", engine.advance(rate)), engine.state()
+        finally:
+            engine.close()
+
+    try:
+        line = core.module.Measure(str(file)).run()["voice"]
+        (own, plain), (raised, on) = played({}), played({"voice": line})
+    finally:
+        file.unlink()
+    said = [90 * 2 ** ((number - 1) / 72) for number in line[200:400:2]]
+    power = [sum(value * value for value in sound) for sound in (own, raised)]
+    return (len(line) == 2 * 6 * 50 and all(abs(math.log2(one / height)) < 0.03 for one in said)
+            and plain["pure"] and own == tone[2 * rate:3 * rate] and on["sound"]["voice"] and not on["pure"]
+            and 3.0 < 10 * math.log10(power[1] / power[0]) < 7.0)
 
 
 def for_speakers(core, folder: Path) -> bool:
@@ -388,7 +422,7 @@ def measured(core, folder: Path) -> dict[str, bool]:
         stopped.stop()
         engine.command(1, "ring", on=True)
         engine.command(2, "sound", gain="track")
-        engine.command(3, "track", track=6, path=str(file), measured={key: found[key] for key in ("loudness", "peak", "mixture", "line")})
+        engine.command(3, "track", track=6, path=str(file), measured={key: found[key] for key in ("loudness", "peak", "mixture", "line", "voice")})
         engine.command(4, "play")
         engine.advance(rate // 2)
         state = engine.state()
@@ -591,6 +625,7 @@ def check(module_dir: Path, folder: Path, name: str) -> dict:
     checks["nothing passes full scale"] = too_loud(core, folder)
     checks["the sound follows the equalizer's curve"] = equalized(core, folder)
     checks["Night Mode lifts what is soft and leaves nothing behind"] = at_night(core, folder)
+    checks["Voice Boost follows a measured voice and raises it"] = with_the_voice_forward(core, folder)
     checks["the sound is on the speakers that are wished for"] = for_speakers(core, folder)
     checks.update(seen(core, folder))
     checks.update(measured(core, folder))

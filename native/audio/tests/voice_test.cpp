@@ -215,6 +215,23 @@ TEST(a_voice_that_is_spread_wide_has_a_line_too)
     CHECK(right(VoiceLine(lineOf(48000, 2, made(48000, 2, 12.0, { .wide = 1.0 }))), 12.0) > 90.0);
 }
 
+TEST(a_voice_in_loud_noise_keeps_its_way)
+{
+    Random random(12);
+    Numbers sound = made(48000, 2, 12.0);
+    for (size_t i = 0; i < sound.size(); i += 2) {
+        const double noise = 0.9 * (random.unit() - 0.5);
+        sound[i] += noise, sound[i + 1] += noise;
+    }
+    const VoiceLine line(lineOf(48000, 2, sound));
+    int all = 0, good = 0;
+    for (double t = 0.1; t < 11.8; t += 0.02)
+        if (const double in = std::fmod(t, kNote); in > 0.06 && in < kNote - 0.16)
+            ++all, good += std::abs(12.0 * std::log2(std::max(line.at(t).height, 1.0) / sungAt(t))) < 0.5 ? 1 : 0;
+    note(shown(100.0 * good / all, 1) + " % of the places");
+    CHECK(good > 0.7 * all);
+}
+
 TEST(the_line_is_the_same_however_the_song_is_cut_and_moves_with_its_beginning)
 {
     const Numbers song = made(44100, 2, 45.0); // longer than what is open at once
@@ -240,6 +257,7 @@ TEST(measuring_a_song_finds_its_line)
     CHECK(found.has_value());
     CHECK_SAME(found->voice.size(), size_t(2 * 12 * 50));
     CHECK(right(VoiceLine(found->voice), 12.0) > 95.0);
+    CHECK_SAME(kMeasuredBy > 3, true); // what was kept before that has no line
 }
 
 TEST(what_lies_on_the_voices_overtones_is_raised_and_nothing_else)
@@ -394,6 +412,40 @@ TEST(a_lifted_place_sounds_the_same_from_wherever_one_comes_to_it)
     }
 }
 
+TEST(another_line_holds_from_the_place_where_it_becomes_known)
+{
+    const Format format = of(48000, 2);
+    const Row row({ wav(48000, 2, made(48000, 2, 4.0)) });
+    const Voice one = steady(220.0, 4.0), two = std::make_shared<const VoiceLine>(lineOf(48000, 2, made(48000, 2, 4.0)));
+    const Treatment treatment = lifting(format);
+    const Numbers wanted = whole(row.with(two), treatment).sound;
+    Finish finish(format, 24000);
+    finish.begin(row.with(one), 0, treatment);
+    mixOn(finish, format, 96000);
+    CHECK(finish.change(row.with(two), treatment));
+    finish.back(90000);
+    const Numbers got = mixOn(finish, format, 48000).sound;
+    for (size_t i = 0; i < got.size(); ++i)
+        CHECK(std::abs(got[i] - wanted[90000 * 2 + i]) < 1e-9);
+}
+
+TEST(a_part_of_a_song_goes_by_the_songs_own_seconds)
+{
+    const Format format = of(48000, 2);
+    const Row row({ wav(48000, 2, made(48000, 2, 3.0)) });
+    std::vector<uint8_t> late(2 * 100, 0); // two seconds in which nobody sings, then one note
+    late.insert(late.end(), { 100, 255 });
+    for (int i = 0; i < 199; ++i)
+        late.insert(late.end(), { 100, 255 });
+    const auto voice = std::make_shared<const VoiceLine>(late);
+    std::vector<Cue> cues = row.with(voice);
+    const Numbers plain = whole(row.cues).sound, first = whole(cues, lifting(format), 48000).sound;
+    checkSame(first, Numbers(plain.begin(), plain.begin() + 96000));
+    cues[0].since = 2.0; // it is the song's second part
+    const Numbers second = whole(cues, lifting(format), 48000).sound;
+    CHECK(!std::equal(second.begin(), second.end(), plain.begin()));
+}
+
 TEST(the_engine_raises_the_voice_of_a_song_that_was_measured)
 {
     const Numbers sound = made(48000, 2, 4.0);
@@ -410,6 +462,17 @@ TEST(the_engine_raises_the_voice_of_a_song_that_was_measured)
     const std::vector<uint8_t> line = lineOf(48000, 2, sound);
     const Bytes off = play(false, line), unknown = play(true, {}), on = play(true, line);
     CHECK(off == unknown && on != off);
+    {
+        // Known only while it plays, it holds from then on.
+        Player player;
+        player.track(song, 1);
+        player.sound({ .voice = true });
+        player.send(Kind::Play);
+        player.run(48000);
+        player.engine.command({ ++player.number, Kind::Measured, 1, 0, nullptr, 1.0, false, {}, 0, {}, {}, {}, line });
+        player.run(48000);
+        CHECK(player.run(48000) == on);
+    }
     const auto numbers = [](const Bytes &bytes) {
         Numbers all(bytes.size() / 4);
         for (size_t i = 0; i < all.size(); ++i) {
