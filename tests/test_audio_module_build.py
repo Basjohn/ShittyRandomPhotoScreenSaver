@@ -241,6 +241,9 @@ def test_the_judge_of_a_songs_words_misses_none(judges):
             assert notes.differences(wishes, *({key: value for key, value in one.items() if one is not who or key != name}
                                                for one in (mine, other))), name
     assert notes.differences(wishes, mine, {**other, "seconds": 2.2})
+    deaf = {name: value for name, value in other.items() if name != "comment"}
+    assert notes.differences({**wishes, "unheard": ("comment",)}, mine, deaf) == []         # FFmpeg may miss it, the core may not
+    assert notes.differences({**wishes, "unheard": ("comment",)}, {**mine, "comment": "another"}, deaf)
     assert notes.differences(wishes, {**mine, "artists": ["Søren Ægir; Zoë & Čapek"]}, other)
     assert notes.differences({key: value for key, value in wishes.items() if key != "disc"}, mine, other)      # and one that nobody asked for
 

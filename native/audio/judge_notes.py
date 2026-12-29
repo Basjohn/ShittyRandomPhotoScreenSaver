@@ -26,6 +26,8 @@ NOTES = {"title": "Über allem – 夜の歌", "artists": ["Søren Ægir", "Zoë
 #: FFmpeg's word for each, and how it writes two numbers in one.
 WORDS = {"title": "title", "artists": "artist", "album": "album", "album_artists": "album_artist", "date": "date", "genres": "genre",
          "composers": "composer", "comment": "comment"}
+#: And what it leaves as an APE tag has it.
+ALSO = {"album_artists": "album artist", "date": "year"}
 NUMBERS = {"track": ("track", "tracks", ("tracktotal", "totaltracks")), "disc": ("disc", "discs", ("disctotal", "totaldiscs"))}
 LENGTH = 0.08       # seconds that the two may tell a length apart: FFmpeg counts an MP3's own padding in some files
 
@@ -119,7 +121,7 @@ def make(maker: judge_files.Maker, on_linux: bool) -> None:
             "--tg", note["genres"][0], "--tc", note["comment"], "--tv", f"TPE2={note['album_artists'][0]}", "--tv", "TPOS=1/2",
             "--tv", f"TCOM={note['composers'][0]}", "--ti", str(cover)]
     maker.program("notes_lame.mp3", "notes", sound, "lame", "--quiet", "--id3v2-only", "--id3v2-utf16", *lame, "IN", "OUT",
-                  wishes=wished() | {"artists": [" / ".join(note["artists"])], "date": note["date"][:4]})
+                  wishes=wished() | {"artists": [" / ".join(note["artists"])], "date": note["date"][:4], "unheard": ("comment",)})
     ape = {"Title": note["title"], "Artist": note["artists"][0], "Album": note["album"], "Album Artist": note["album_artists"][0],
            "Track": "3/12", "Disc": "1/2", "Year": note["date"], "Genre": note["genres"][0], "Composer": note["composers"][0],
            "Comment": note["comment"]}
@@ -152,7 +154,7 @@ def theirs(file: Path) -> dict:
     with av.open(str(file)) as opened:
         stream = opened.streams.audio[0]
         said = {word.lower(): text for one in (opened, stream) for word, text in one.metadata.items()}
-        found: dict = {name: said[word] for name, word in WORDS.items() if said.get(word)}
+        found: dict = {name: text for name, word in WORDS.items() if (text := said.get(word) or said.get(ALSO.get(name, "")))}
         for name, (word, most, totals) in NUMBERS.items():
             first, _, last = said.get(word, "").partition("/")
             last = last or next((said[total] for total in totals if total in said), "")
@@ -175,7 +177,8 @@ def _alike(name: str, one, other) -> bool:
 
 
 def differences(wishes: dict, mine: dict, other: dict) -> list[str]:
-    """Where the core, FFmpeg and what was asked for are not all of one mind."""
+    """Where the core, FFmpeg and what was asked for are not all of one mind. FFmpeg may say nothing of ``wishes["unheard"]``."""
+    unheard = wishes.get("unheard", ())
     def shown(value) -> str:
         return f"{len(value)} bytes" if isinstance(value, bytes) else repr(value)
 
@@ -183,7 +186,8 @@ def differences(wishes: dict, mine: dict, other: dict) -> list[str]:
     for name in (*NOTES, "cover", "seconds"):
         want = mine.get(name) if name == "seconds" else wishes.get(name)
         found = [f"{who} finds {shown(notes[name]) if name in notes else 'nothing'}" for who, notes in (("the core", mine), ("FFmpeg", other))
-                 if (name in notes) != (want is not None) or (want is not None and not _alike(name, notes[name], want))]
+                 if not (notes is other and name in unheard and name not in notes)
+                 and ((name in notes) != (want is not None) or (want is not None and not _alike(name, notes[name], want)))]
         if found:
             wrong.append(f"{name}: {shown(want) if want is not None else 'nothing'} is meant, " + " and ".join(found))
     return wrong
