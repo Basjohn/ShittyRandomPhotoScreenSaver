@@ -680,6 +680,12 @@ thread that calls it, without Python's lock, an engine or a device, and `stop()`
   silent; ID3 text whose coding no standard knows; FLAC with two blocks of comments.
 - **Nothing is taken apart and nothing is guessed.** A list has as many artists as the file keeps apart; "AC/DC" and
   "One, Two" stay one name. What nobody has written is empty. ID3's numbers for genres become their words.
+- [ ] **By convention, not by one program's habit** (operator, 29 Dec; [the
+  rule](Library.md#52-artwork-and-metadata)). To build: the artist as credited beside the list of single names; the
+  list from `ARTISTS` where a tagger wrote it, else from the artist field, parted at ";" (which taggers write between
+  names; "/" and "," stay, for they stand in names); the same for album artists, genres and composers; sort names,
+  original date and compilation. A damaged frame right before an MP3's last one ends the song a few hundredths of a
+  second early as damaged: to be silent to the end instead, like any other.
 - **Several tags fill each other up,** note by note: first the format's own, then ID3, then an APE tag, then the chunks
   of a WAV or AIFF, and last the old ID3 of 30 letters.
 - **Letters.** A tag that names its coding is believed; one that calls itself UTF-8 and is not gets a mark for every

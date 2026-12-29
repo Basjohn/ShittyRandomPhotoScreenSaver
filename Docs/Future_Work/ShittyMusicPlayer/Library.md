@@ -89,6 +89,13 @@ the file keeps them apart: whether "feat." or a comma parts two of them is the l
 There is no Python tag parser (Mutagen is dropped, 13 Dec) and no Qt Multimedia. If tag writing is admitted, TagLib is
 the writer, linked into the same core.
 
+- [ ] **Convention is the bar, and better than it** (operator, 29 Dec: "Parity PLUS"): tags follow what taggers and
+      players agree on (the formats' own rules, MusicBrainz Picard's names, what Mp3tag and foobar2000 write), never the
+      habits of one program. FFmpeg only shows that a file can be read; where it reads less or joins names, it is not
+      followed. **Reading** takes every common way of saying a thing. **Writing** is neat and stays readable everywhere:
+      the artist as credited in the format's plain field, the single names beside it in `ARTISTS`, real lists where the
+      format has them, sort names, original date and compilation under their usual names, one way of saying each thing,
+      and nothing unknown lost.
 - [ ] Art precedence: the operator's order in §15 (set by the user, embedded, `folder.*`, `album.*`, `artist.*`, other
       images in the folder, lookup on request). Original assets untouched. Cache bounded variants (row, album tile,
       mosaic, detail) keyed by stable source identity/version. Verify dimension/file/decoder caps and error handling;
