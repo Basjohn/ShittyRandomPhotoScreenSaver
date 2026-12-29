@@ -5,10 +5,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields
 from functools import lru_cache
-from math import ceil
+from math import ceil, cos, pi, sin
 
-from PySide6.QtCore import QEvent, QObject, QPointF, QRectF
-from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPainterPath, QTransform
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
+from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF, QTransform
 from PySide6.QtWidgets import (
     QAbstractScrollArea, QPushButton, QStyle, QStyleOptionButton, QStylePainter, QWidget,
 )
@@ -61,6 +61,134 @@ def _grain() -> QImage:
             tile.setPixelColor(x, y, QColor(255, 255, 255, 2 * speck - 255) if speck > 127
                                else QColor(0, 0, 0, 255 - 2 * speck))
     return tile.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+
+
+def _speck(x: int, y: int, more: int = 0) -> int:
+    """0 to 255, by chance but always the same."""
+    word = (x * 0x9E3779B9 ^ (y * 0x85EBCA6B + 0x27D4EB2F + more * 0x165667B1)) & 0xFFFFFFFF
+    word = ((word ^ word >> 16) * 0x7FEB352D) & 0xFFFFFFFF
+    return (((word ^ word >> 15) * 0x846CA68B) & 0xFFFFFFFF) >> 24
+
+
+def _clouds(size: tuple[int, int], layers: tuple[tuple[int, int, float], ...], tone: int) -> QImage:
+    """A still tile of soft drifts of one ``tone``, without a seam at its edges. ``layers``: places across, places down, and
+    how much of it each layer is, the coarse one first."""
+    width, height = size
+    tile = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
+    tile.fill(0)
+    painter = QPainter(tile)
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
+    for number, (across, down, share) in enumerate(layers):
+        few = QImage(across, down, QImage.Format.Format_ARGB32)
+        for y in range(down):
+            for x in range(across):
+                few.setPixelColor(x, y, QColor(tone, tone, tone, round(_speck(x, y, number) * share)))
+        whole = QImage(across * 3, down * 3, QImage.Format.Format_ARGB32_Premultiplied)
+        whole.fill(0)
+        nine = QPainter(whole)
+        nine.fillRect(whole.rect(), QBrush(few))
+        nine.end()
+        for grown in (3, 1):                                    # in two steps, or the places show as squares
+            whole = whole.scaled(width * 3 // grown, height * 3 // grown, Qt.AspectRatioMode.IgnoreAspectRatio,
+                                 Qt.TransformationMode.SmoothTransformation)
+        painter.drawImage(QPointF(0, 0), whole.copy(width, height, width, height))
+    painter.end()
+    return tile
+
+
+def _cast() -> QImage:
+    """The grain with its light specks fainter than its dark ones: else it lies on a dark fill as a grey veil."""
+    tile, side = QImage(128, 128, QImage.Format.Format_ARGB32), _grain().width()
+    for y in range(side):
+        for x in range(side):
+            speck = _grain().pixelColor(x, y)
+            tile.setPixelColor(x, y, QColor(speck.red(), speck.red(), speck.red(),
+                                            round(speck.alpha() * (.5 if speck.red() > 127 else 1.0))))
+    return tile.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+
+
+def _smoke() -> QImage:
+    """Long dark drifts. The wisps between them are not white, which would be fog, but the fill's own (``_body_in``)."""
+    return _clouds((512, 288), ((3, 6, .52), (7, 17, .30), (15, 40, .12)), 0)
+
+
+def _wisps() -> QImage:
+    return _clouds((512, 288), ((4, 11, .34), (5, 29, .30)), 255)
+
+
+def _plates() -> QImage:
+    """A still tile of thin flat plates that lie over one another, as mica splits: each a little lighter or darker than what
+    is under it, with a hair of light on its edge."""
+    width, height = 420, 300
+    tile = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
+    tile.fill(0)
+    painter = QPainter(tile)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    for number in range(30):
+        by_chance = [_speck(number, which, 3) / 255 for which in range(16)]
+        x, y, corners = by_chance[0] * width, by_chance[1] * height, 5 + number % 3
+        plate = QPolygonF([QPointF(x + cos(turn) * (60 + 84 * by_chance[3 + corner]),
+                                   y + sin(turn) * (26 + 44 * by_chance[3 + corner]))
+                           for corner in range(corners) for turn in [(corner + .7 * by_chance[2]) * 2 * pi / corners]])
+        painter.setBrush(_light(.10 + .22 * by_chance[12]) if number % 2 else _shade(.16 + .30 * by_chance[12]))
+        painter.setPen(QPen(_light(.18 + .34 * by_chance[13]), 1.0))
+        for right in (-width, 0, width):
+            for low in (-height, 0, height):
+                painter.drawPolygon(plate.translated(right, low))
+    painter.end()
+    return tile
+
+
+#: What lies in a material, as a tile of device pixels.
+_BODIES = {"grain": _cast,
+           "milk": lambda: _clouds((256, 224), ((4, 5, .45), (11, 13, .22), (110, 96, .30)), 255),
+           "plates": _plates,
+           "smoke": _smoke}
+
+
+@lru_cache(maxsize=None)
+def _body(name: str) -> QImage:
+    return _BODIES[name]()
+
+
+@lru_cache(maxsize=16)
+def _body_in(name: str, fill: tuple[int, int, int, int], own: float) -> QImage:
+    """The body in ``fill``'s own colour, by the share ``own``: white light would take the colour from it. Smoke keeps its
+    dark, and its wisps are that colour, lit."""
+    tile, smoke = _body(name).copy(), name == "smoke"
+    painter = QPainter(tile)
+    if smoke:
+        lit, wisps = QColor(*fill[:3]).toHsv(), _wisps()
+        lit.setHsv(lit.hsvHue(), lit.hsvSaturation(), min(255, 46 + round(lit.value() * 1.35)))
+        colour = QPainter(wisps)
+        colour.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+        colour.fillRect(wisps.rect(), lit)
+        colour.end()
+        painter.drawImage(0, 0, wisps)
+    else:
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceAtop)
+        painter.fillRect(tile.rect(), QColor(*fill[:3], round(255 * own)))
+    painter.end()
+    return tile
+
+
+def body_of(raised: Raised, fill: QColor) -> QImage:
+    """The tile that lies in ``fill``."""
+    own = round(coloured(fill), 2)
+    return _body_in(raised.body, fill.getRgb(), own) if own or raised.body == "smoke" else _body(raised.body)
+
+
+def _lay_body(painter: QPainter, path: QPainterPath, raised: Raised, fill: QColor, start: QPointF, dots: float,
+              share: float = 1.0) -> None:
+    """The material's body in ``path``, its tile beginning at ``start``, a pixel of it to a device pixel."""
+    if not raised.body:
+        return
+    painter.fillPath(path, _shade(deeper_under(raised, fill) * share))
+    lies = QBrush(body_of(raised, fill))
+    lies.setTransform(QTransform.fromScale(1 / dots, 1 / dots) * QTransform.fromTranslate(start.x(), start.y()))
+    painter.setOpacity(body_share(raised, fill) * share)
+    painter.fillPath(path, lies)
+    painter.setOpacity(1.0)
 
 
 def _light(share: float) -> QColor:
@@ -125,26 +253,46 @@ def lay_relief(painter: QPainter, rect: QRectF, radius: float, relief: Relief, *
 
 @dataclass(frozen=True, slots=True)
 class Raised:
-    """A raised control's material: how light and how deep the page's glass gets, its rim, and what lies in it."""
+    """A raised control's material: how light and how deep its page's sheet gets, its rim, and what makes it that material
+    and no other: the ``sheet``'s lights and depths along its ``slant``, from full light (1) to full depth (-1), and the
+    ``body`` in it (``_BODIES``), as strong as ``much``."""
     light: float
     deep: float
     rim: float
-    grain: float = 0.0
+    sheet: tuple[tuple[float, float], ...]
+    slant: tuple[float, float] = (470.0, 215.0)
+    body: str = ""
+    much: float = 0.0
+    on_colour: float = 0.0                  # how much of it a coloured fill gets, in its own colour (``coloured``)
+    under: float = 0.0                      # and how much deeper that fill is under it
+    on_pale: float = 1.0                    # how much of the body a pale fill gets, or its dark words would lose by it
 
 
 #: Buttons, tabs, folding headings and segments are cut from one sheet that lies across their page: each shows the part it
 #: stands on, so no two are alike. A light of its own on every one of them is gloss and looks cheap (operator, 28 Dec).
+#: And each material is told by its own body, not by how strong one common sheet is (operator, 29 Dec: "always frosted").
 RAISED = {
-    "glass": Raised(light=.15, deep=.34, rim=.26),
-    "acrylic": Raised(light=.09, deep=.24, rim=.16, grain=.055),
-    "frosted": Raised(light=.10, deep=.16, rim=.18, grain=.06),
-    "mica": Raised(light=.06, deep=.20, rim=.12),
-    "smoked": Raised(light=.06, deep=.30, rim=.14, grain=.04),
+    # Clear: nothing in it, only broad reflections with a firm edge that lie across the page.
+    "glass": Raised(light=.17, deep=.34, rim=.30, slant=(360.0, 250.0), sheet=(
+        (0.0, -.85), (.12, -1.0), (.135, .75), (.24, 1.0), (.255, -.15), (.29, -.25), (.305, .5), (.34, .55), (.355, -.55),
+        (.60, -1.0), (.615, .35), (.70, .6), (.715, -.35), (1.0, -.85))),
+    # A cast plate: even, with a fine dense grain.
+    "acrylic": Raised(light=.02, deep=.16, rim=.16, slant=(900.0, 500.0), body="grain", much=.13,
+                      on_colour=.30, under=.10, on_pale=.7,
+                      sheet=((0.0, .4), (.5, -.6), (1.0, .4))),
+    # Milk: pale, soft, clouded, and no depth.
+    "frosted": Raised(light=.09, deep=.08, rim=.20, slant=(700.0, 420.0), body="milk", much=.18,
+                      on_colour=.80, under=.22, on_pale=4.4,
+                      sheet=((0.0, .9), (.5, .55), (1.0, .9))),
+    # A dull mineral that splits into thin flat plates.
+    "mica": Raised(light=.05, deep=.20, rim=.12, slant=(800.0, 300.0), body="plates", much=.18,
+                      on_colour=.60, under=.16, on_pale=.45,
+                   sheet=((0.0, -.35), (.5, -.75), (1.0, -.35))),
+    # Dark, with long drifts of smoke.
+    "smoked": Raised(light=.02, deep=.42, rim=.14, slant=(620.0, 760.0), body="smoke", much=.62, on_colour=.62,
+                     on_pale=.26,
+                     sheet=((0.0, -.15), (.35, -1.0), (.7, -.45), (1.0, -.15))),
 }
-#: The sheet's lights and depths along its slant, from full light (1) to full depth (-1): broad, uneven, without an edge.
-_SHEET = ((0.0, -.2), (.09, .55), (.17, 1.0), (.24, .25), (.33, -.7), (.42, -.1), (.50, .45), (.58, -.45), (.70, -1.0),
-          (.80, -.3), (.88, .3), (1.0, -.2))
-_SLANT = (470.0, 215.0)
 
 
 def _page_place(owner: QWidget) -> QPointF:
@@ -158,10 +306,42 @@ def _page_place(owner: QWidget) -> QPointF:
     return place
 
 
+def _luma(fill: QColor) -> float:
+    return (.2126 * fill.red() + .7152 * fill.green() + .0722 * fill.blue()) / 255
+
+
+def _pale(fill: QColor) -> float:
+    return max(0.0, min(1.0, (_luma(fill) - .5) / .2))
+
+
+def coloured(fill: QColor) -> float:
+    """How far ``fill`` is one that pale words stand on without contrast to spare and that has to be told by its colour, such
+    as the chosen tab's: 0 to 1. The body's lightest place on it is no lighter than the plain fill."""
+    def ramp(value: float, start: float, end: float) -> float:
+        return max(0.0, min(1.0, (value - start) / (end - start)))
+
+    luma, parts = _luma(fill), (fill.redF(), fill.greenF(), fill.blueF())
+    return (ramp(luma, .10, .20) * ramp(luma, .62, .54)
+            * max(ramp(max(parts) - min(parts), .10, .20), ramp(luma, .26, .34)))
+
+
+def deeper_under(raised: Raised, fill: QColor) -> float:
+    """How much deeper ``fill`` gets under the body, so that the body's light shows on it: a coloured fill, and a little a
+    pale one, on which white light would not be seen."""
+    return raised.under * (coloured(fill) + .25 * _pale(fill))
+
+
+def body_share(raised: Raised, fill: QColor) -> float:
+    """How strongly the material's body lies in ``fill``: a little less in a thin one, which has less of its own under it."""
+    own, pale = coloured(fill), _pale(fill)
+    plain = min(1.0, .5 + .8 * fill.alphaF()) * raised.much * (1 - pale * (1 - raised.on_pale))
+    return plain * (1 - own) + raised.on_colour * own
+
+
 def sheet_shares(raised: Raised, fill: QColor) -> tuple[float, float]:
     """How light and how deep the sheet gets on ``fill``. One that is not dark gets no light, a thin one less, and a pale one
     hardly any depth: the words on it must lose nothing by it."""
-    luma = (.2126 * fill.red() + .7152 * fill.green() + .0722 * fill.blue()) / 255
+    luma = _luma(fill)
     return raised.light * max(0.0, 1 - luma / .3) * fill.alphaF() ** 2, raised.deep * max(0.0, 1 - luma / .5) + .02
 
 
@@ -177,14 +357,15 @@ def _cut_of_the_sheet(mode: str, fill: tuple[int, int, int, int], place: tuple[i
     light, deep = sheet_shares(raised, QColor(*fill))
     body, start = QPainterPath(), -QPointF(*place)
     body.addRoundedRect(where, radius, radius)
-    sheet = QLinearGradient(start, start + QPointF(*_SLANT))
+    sheet = QLinearGradient(start, start + QPointF(*raised.slant))
     sheet.setSpread(QLinearGradient.Spread.RepeatSpread)
-    for at, turn in _SHEET:
+    for at, turn in raised.sheet:
         sheet.setColorAt(at, _light(light * turn) if turn > 0 else _shade(-deep * turn))
     painter = QPainter(image)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.fillPath(body, sheet)
-    lay_relief(painter, where, radius, Relief(edge=raised.rim, grain=raised.grain), line=1.0, dots=dots)
+    _lay_body(painter, body, raised, QColor(*fill), start, dots)
+    lay_relief(painter, where, radius, Relief(edge=raised.rim), line=1.0, dots=dots)
     painter.end()
     return image
 
@@ -221,21 +402,33 @@ def raise_buttons_of(owner: QWidget) -> None:
         button.installEventFilter(paint)
 
 
+_BODY_OF_A_PANEL = .55          # a panel is large and full of small words: it shows about half of what a button does
 _THROUGH_A_FILL = .42           # what a covering panel's fill lets through
 
 
+def panel_share(fill: QColor) -> float:
+    """How strongly the body lies under a panel's ``fill``, so that what comes through is ``_BODY_OF_A_PANEL``."""
+    return min(1.6, _BODY_OF_A_PANEL / max(.05, 1 - fill.alphaF()))
+
+
 def lay_panel_relief(painter: QPainter, frame: QRectF, radius: float, *, border: float = 1.0, over: bool = False) -> None:
-    """The active theme's material on a panel, under its fill and inside its border. Only panels that cover for their
-    words wear it (``@panel.relief``, ``ui/settings_surface_composition.py``), as much of it as the theme takes of the
-    cover; every other one stays as its theme has it.
-    ``over``: the style sheet has laid the fill already, so the relief comes on it, as faint as it would show through."""
+    """The active theme's material on a panel, under its fill and inside its border: its body on every panel, as strongly as
+    the fill needs it to show through, and light and shade only on those that cover for their words (``@panel.relief``,
+    ``ui/settings_surface_composition.py``), as much of them as the theme takes of the cover.
+    ``over``: the style sheet has laid the fill already, so all of it comes on it, as faint as it would show through."""
     theme = get_active_settings_theme()
     share = theme.derived_color("panel.relief").a / 255 * (_THROUGH_A_FILL if over else 1.0)
+    raised, dots = RAISED.get(theme.backdrop.mode), painter.deviceTransform().m11()
+    inner, inside = frame.adjusted(border, border, -border, -border), max(0.0, radius - border)
     if share:
         relief = PANEL_RELIEF.get(theme.backdrop.mode, PANEL_RELIEF["off"])
-        relief = Relief(*(getattr(relief, part.name) * share for part in fields(relief)))
-        lay_relief(painter, frame.adjusted(border, border, -border, -border), max(0.0, radius - border), relief,
-                   line=1.0, dots=painter.deviceTransform().m11())
+        lay_relief(painter, inner, inside, Relief(*(getattr(relief, part.name) * share for part in fields(relief))),
+                   line=1.0, dots=dots)
+    if raised is not None and raised.body:
+        fill, path = QColor(*theme.color("panel.group.surface").as_tuple()), QPainterPath()
+        path.addRoundedRect(inner, inside, inside)
+        _lay_body(painter, path, raised, fill, inner.topLeft(), dots,
+                  _BODY_OF_A_PANEL if over else panel_share(fill))
 
 
 def raised_button(button: QPushButton, fill: str, radius: float, inset: float, *, worded: bool = True) -> QStylePainter:
@@ -268,4 +461,5 @@ class RaisedButton(QPushButton):
         raised_button(self, fill, settings_corner_radius(*self._corners), 1.0).end()
 
 
-__all__ = ["BUTTON_RELIEF", "PANEL_RELIEF", "Relief", "RAISED", "Raised", "RaisedButton", "lay_panel_relief", "lay_raised", "lay_relief", "raise_buttons_of", "raised_button"]
+__all__ = ["BUTTON_RELIEF", "PANEL_RELIEF", "Relief", "RAISED", "Raised", "RaisedButton", "body_of", "body_share", "deeper_under",
+           "lay_panel_relief", "lay_raised", "lay_relief", "panel_share", "raise_buttons_of", "raised_button", "sheet_shares"]
