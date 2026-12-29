@@ -71,6 +71,19 @@ inline bool readMpegFrame(const uint8_t *p, MpegFrame &frame)
     return frame.free || frame.bytes > frame.mainAt;
 }
 
+// Whether the checksum of a layer III frame, of which `mainAt` bytes are here, is the one of what it stands for: the second half of the
+// header and the side information, which say how the packed sound is to be read and how loud it is. The sound itself has none.
+inline bool isSumRight(const uint8_t *p, const MpegFrame &frame)
+{
+    uint32_t sum = 0xFFFF;
+    for (uint32_t i = 2; i < frame.mainAt; i = i == 3 ? frame.sideAt : i + 1) {
+        sum ^= uint32_t(p[i]) << 8;
+        for (int bit = 0; bit < 8; ++bit)
+            sum = sum & 0x8000 ? (sum << 1) ^ 0x18005 : sum << 1;
+    }
+    return sum == be16(p + 4);
+}
+
 // Whether two headers belong to the same stream. AAC's also tell the profile, the channels and the packets in a frame.
 inline bool sameMpegStream(const uint8_t *a, const uint8_t *b)
 {

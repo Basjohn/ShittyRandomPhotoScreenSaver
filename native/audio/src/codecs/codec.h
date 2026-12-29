@@ -20,6 +20,7 @@ struct Packet {
     bool fresh = false;   // the packet before it is missing: the codec starts anew
     bool guessed = false; // nobody can say how much is missing before it, so `frame` is only the next place
     bool cut = false;     // the file ends inside it, by what the file itself says
+    bool wrong = false;   // its own checksum says that it is damaged: the codec never sees it
 };
 
 // What a packet became: frames of the track's format, channels in Windows' order.

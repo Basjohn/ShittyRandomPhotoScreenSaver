@@ -5640,5 +5640,33 @@
     "code": "        if (reading_.stop.load())\n            return stopped();\n",
     "without": "",
     "test": "once_it_is_stopped_nothing_is_asked_of_a_file_and_that_is_the_reason"
+  },
+  {
+    "name": "mp3 sum: a frame whose own is wrong is silent",
+    "file": "src/track.cpp",
+    "code": "packet_.wrong ? damagedHere() : codec_->decode(packet_, block_)",
+    "without": "codec_->decode(packet_, block_)",
+    "test": "mp3_a_frame_with_a_wrong_checksum_is_silent_and_a_file_with_none_but_wrong_ones_plays"
+  },
+  {
+    "name": "mp3 sum: only among right ones",
+    "file": "src/containers/frame_file.cpp",
+    "code": "right >= 4 && right >= 3 * wrong",
+    "without": "right + wrong >= 4",
+    "test": "mp3_a_wrong_checksum_is_damage_among_right_ones_only"
+  },
+  {
+    "name": "mp3 sum: the frames behind it are asked, too",
+    "file": "src/containers/frame_file.cpp",
+    "code": "        reaches(index + kWitnesses); // frames that are not there yet\n",
+    "without": "",
+    "test": "mp3_a_wrong_checksum_is_damage_among_right_ones_only"
+  },
+  {
+    "name": "mp3 sum: it leaves itself out",
+    "file": "src/containers/frame_header.h",
+    "code": "i = i == 3 ? frame.sideAt : i + 1",
+    "without": "i = i == 3 ? 4 : i + 1",
+    "test": "mp3_a_wrong_checksum_is_damage_among_right_ones_only"
   }
 ]

@@ -528,6 +528,34 @@ TEST(mp3_a_wrong_bit_in_what_a_frame_says_of_its_loudness_frightens_nobody)
     CHECK(tried >= 4);
 }
 
+TEST(mp3_a_frame_with_a_wrong_checksum_is_silent_and_a_file_with_none_but_wrong_ones_plays)
+{
+    const Bytes file = encode(makeLoud(44100, 2, 16, 59628), { .kbps = 128, .checksums = true, .mode = STEREO }), all = whole(file);
+    const std::vector<Mark> marks = marksOf(file, true);
+    // The lowest bit of how loud the first part is: a fifth louder or softer, which no bound could tell from music.
+    Bytes broken = file;
+    const size_t bit = (marks[20].at + 6) * 8 + size_t(9 + 3 + 8 + 12 + 9 + 7);
+    broken[bit / 8] ^= uint8_t(0x80 >> bit % 8);
+    Reason reason;
+    const auto track = openTrack(broken, reason);
+    CHECK(track != nullptr);
+    const Bytes got = readOn(*track);
+    checkBridged(*track, got, all, { 2 * 1152 });
+    CHECK_SAME(got.size(), all.size());
+    CHECK_SAME(track->gaps().size(), size_t(1));
+    CHECK(track->gaps()[0].exact && track->gaps()[0].frame == marks[20].frame);
+    CHECK_SAME(track->gaps()[0].frames, 1152 + marks[20].lean);
+
+    // Nobody knows what such an encoder was thinking of, but its sound is whole. The same of a part that somebody made softer.
+    for (const bool everywhere : { true, false }) {
+        const Case at(everywhere ? "all of them are wrong" : "those of a part are");
+        Bytes wrong = file;
+        for (size_t i = everywhere ? 0 : 12; i < (everywhere ? marks.size() - 1 : 32); ++i)
+            wrong[marks[i].at + 5] ^= 0x55;
+        checkBytes(whole(wrong), all, 8, "the sound");
+    }
+}
+
 TEST(mp3_where_nobody_knows_how_much_is_missing_the_song_closes_up_and_says_so)
 {
     const Bytes file = encode(makeSound(44100, 2, 16, 59628), { .variable = true, .notes = false }), all = whole(file);

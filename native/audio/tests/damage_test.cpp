@@ -8,6 +8,67 @@
 using namespace srpss_audio;
 using namespace test;
 
+TEST(mp3_a_wrong_checksum_is_damage_among_right_ones_only)
+{
+    // Frames of 128 kbit/s at 44.1 kHz as an encoder with checksums writes them, behind its notes; nobody unpacks them here.
+    constexpr size_t kFrames = 60, kFrame = 417;
+    using Which = std::function<bool(size_t)>;
+    const auto made = [](const Which &isWrong) {
+        Random random(4);
+        Bytes file(kFrames * kFrame, 0);
+        for (size_t i = 0; i < kFrames; ++i) {
+            uint8_t *const p = file.data() + i * kFrame;
+            p[0] = 0xFF, p[1] = 0xFA, p[2] = 0x90;
+            for (size_t k = 8; k < 38; ++k)
+                p[k] = uint8_t(random.next());
+            uint32_t sum = 0xFFFF; // x^16 + x^15 + x^2 + 1, over the rest of the header and the side information
+            for (const size_t k : { 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37 })
+                for (int bit = 7; bit >= 0; --bit) {
+                    const bool one = ((sum >> 15) ^ (uint32_t(p[k]) >> bit)) & 1;
+                    sum = ((sum << 1) & 0xFFFF) ^ (one ? 0x8005u : 0u);
+                }
+            sum ^= isWrong(i) ? 0x0100 : 0;
+            p[4] = uint8_t(sum >> 8), p[5] = uint8_t(sum);
+        }
+        Bytes notes = Writer().be(0xFFFB9000u, 4).be(0, 32).text("Info").be(3, 4).be(kFrames, 4).be((kFrames + 1) * kFrame, 4).data;
+        notes.resize(kFrame); // so the frames are not counted, and found one by one
+        notes.insert(notes.end(), file.begin(), file.end());
+        return notes;
+    };
+    const auto check = [&](const char *what, const Which &isWrong, const Which &isDamaged) {
+        const Case at(what);
+        MemoryReader reader(made(isWrong));
+        const auto open = [&reader] {
+            Contents contents;
+            auto container = makeFrameFile(reader, 0);
+            CHECK(!container->open(contents, nullptr).failed());
+            return container;
+        };
+        const auto straight = open();
+        for (size_t i = 0; i < kFrames; ++i) {
+            const Case frame("frame " + std::to_string(i));
+            Packet packet;
+            Reason reason;
+            CHECK(straight->next(packet, reason) == Step::Packet);
+            CHECK_SAME(packet.wrong, isDamaged(i));
+            const auto jumped = open(); // and the same behind a jump
+            CHECK(!jumped->seek(int64_t(i) * 1152).failed());
+            do
+                CHECK(jumped->next(packet, reason) == Step::Packet);
+            while (packet.frame < int64_t(i) * 1152);
+            CHECK_SAME(packet.wrong, isDamaged(i));
+        }
+    };
+    const Which never = [](size_t) { return false; }, alone = [](size_t i) { return i == 0 || i == 20 || i == 59; };
+    const Which three = [](size_t i) { return i >= 30 && i < 33; }, part = [](size_t i) { return i >= 20 && i < 40; };
+    check("every one is right", never, never);
+    check("three stand alone", alone, alone);
+    check("three in a row", three, three);
+    check("a part whose loudness was changed", part, never);
+    check("an encoder that wrote them all wrong", [](size_t) { return true; }, never);
+    check("and hit a right one here and there", [](size_t i) { return i % 5 != 0; }, never);
+}
+
 TEST(damage_in_a_mended_flac_file_gets_through_to_the_decoder)
 {
     constexpr uint32_t kPackets = 200;

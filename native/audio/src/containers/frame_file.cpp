@@ -18,6 +18,7 @@ constexpr uint64_t kSearch = 64 * 1024;  // bytes that may stand before the firs
 constexpr int kChain = 4;                // frames in a row that make a file one of these
 constexpr int kShortChain = 2;           // and where one is expected: right behind a tag or behind damage
 constexpr int64_t kDecoderDelay = 529;   // samples every layer III decoder is late
+constexpr size_t kWitnesses = 8;         // frames on either side that are asked whether a wrong checksum is damage
 
 class FrameFile final : public Container {
 public:
@@ -101,6 +102,7 @@ public:
         packet.frames = shape_.samples;
         packet.guessed = isBehindHole(index_);
         packet.fresh = packet.guessed || index_ != wanted;
+        packet.wrong = hasSum(packet.data.data(), frame) && !isSumRight(packet.data.data(), frame) && areSumsRightAround(index_);
         ++index_;
         return Step::Packet;
     }
@@ -186,6 +188,25 @@ private:
     {
         packet.data.resize(bytes);
         return reader_.read(at, packet.data.data(), bytes) == bytes;
+    }
+
+    static bool hasSum(const uint8_t *head, const MpegFrame &frame) { return !frame.aac && !(head[1] & 1) && frame.bytes >= frame.mainAt; }
+
+    // Some encoders wrote wrong checksums throughout, and some programs change what frames say of their loudness and leave the old
+    // ones in place, perhaps in a part of the song only. Such frames are whole. So a wrong one is damage only where it stands
+    // among right ones: at least four of the frames nearby, and three for each that is wrong, too. That is asked of the
+    // file alone, so a jump gives the same as playing on. Files with right checksums never come here.
+    bool areSumsRightAround(size_t index)
+    {
+        reaches(index + kWitnesses); // frames that are not there yet
+        size_t right = 0, wrong = 0;
+        for (size_t i = index - std::min(index, kWitnesses); i <= index + kWitnesses && i < frames_.size(); ++i) {
+            MpegFrame frame;
+            const uint8_t *p = i == index || frames_[i] == kLost ? nullptr : headAt(frames_[i], frame);
+            if (p && hasSum(p, frame) && (p = window_.at(frames_[i], frame.mainAt)))
+                ++(isSumRight(p, frame) ? right : wrong);
+        }
+        return right >= 4 && right >= 3 * wrong;
     }
 
     // Whether several frames in a row stand at `at`, or as many as there are up to the file's end.

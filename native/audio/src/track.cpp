@@ -246,7 +246,7 @@ void Track::advance()
         }
         if (step_ == Step::Packet) {
             guessed_ = guessed_ || packet_.guessed;
-            reason = codec_->decode(packet_, block_);
+            reason = packet_.wrong ? damagedHere() : codec_->decode(packet_, block_);
             if (!reason.failed() && !block_.hollow && packet_.frames && block_.frames != packet_.frames)
                 reason = damagedHere();
             if (!reason.failed() && !block_.hollow)
