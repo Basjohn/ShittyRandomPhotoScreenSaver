@@ -55,8 +55,9 @@ lead clears dead code out of that player's way (14b). Accepted reactivity stays 
 ## 1. Order of work (strict)
 
 **Where it stands.** 5.2.1 is public since 24 Dec, Concrete Rain included. **5.2.2 is built and waits for the operator
-to publish it** (29 Dec, at the week's 95 %, `95dbb50d4`: the whole suite's state with the shader list inside; every job
-green, the three Windows programs tried on a private desktop without an error, `release/gitpack`). Not tried: the
+to publish it** (29 Dec). A second build the same day, on the operator's word, adds what is captured on a sound device
+of another rate brought to 48 kHz, and Transitions on the common controls. Proven for it: 66 stored stretches of eight
+modes the same to the bit, 105 test files near what changed. Not tried: a real device that does not run at 48 kHz, the
 installers, sound, a real lock, the Linux packages, and Settings opened and closed over the running saver on Display 1
 (`visualizer_live_check.py --settings-session`). **The next product build after it, and every trial of a built product,
 waits for the stable point** (operator, 28 Dec: a version in which hardly anything but the player and QoL still moves,
