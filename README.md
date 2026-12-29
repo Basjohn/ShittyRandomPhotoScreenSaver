@@ -19,7 +19,7 @@ released simultaneously/)
 **It's a random wallpaper screensaver, a multi-monitor display, a widget dashboard, a media controller, gmail notifier,
 reddit aggrigator, news reader with images, custom rss feed dashboard and a disturbingly configurable audio
 visualizer.** You can use as much or as little of that as you want.
-AlsoisbasicallyafuckingcustomopenglengineatthispointtoobecauseIhaveboundaryissuesorsomething.
+AlsoisbasicallyafuckingcustomvulkanengineatthispointtoobecauseIhaveboundaryissuesorsomething.
 
 [**Download the latest release**](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/releases/latest) · [**All
 releases**](https://github.com/Basjohn/ShittyRandomPhotoScreenSaver/releases) · [**Transitions**](#transition-gallery) ·
