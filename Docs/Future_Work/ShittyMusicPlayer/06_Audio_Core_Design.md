@@ -710,13 +710,36 @@ only.
 
 ### A beat map per song
 
-- [ ] Accepted by the operator, 24 Dec; after the player's own process stands. The one pass that measures a song also
-  notes its beats, bars and parts, once, as one fixed map kept with the song's other figures. The Visualizers of our own
-  player then meet every beat, even where it can hardly be heard (Same Sea), and each hit may be drawn when it is heard,
-  because the ring runs half a second ahead. Nothing in it follows or adapts to the music while it plays ([Visualizer
-  reactivity](../../Guides/Visualizer_Reactivity_Authoring.md), section 2B). A song from Spotify or a browser has no map
-  and stays as it is. To prove first: the map against the ten recorded songs' own beats, by ear-marked truth, and what
-  it costs beside the 0.3 to 5 s the pass takes now.
+- [ ] **Next in the whole plan** (operator, 30 Dec: "Beatmaps are important. High scrutiny"; accepted 24 Dec). It does
+  not wait for the player's own process: the map goes the way of the [voice's line](#voice-boost). The one pass that
+  measures a song also notes its beats, bars and parts, once, as one fixed map. `Measure` gives it, `measured` takes it,
+  `measured_by` rises, the library will keep it.
+  - *What it is for.* The Visualizers of our own player then meet every beat, even where it can hardly be heard (Same
+    Sea), and each hit may be drawn when it is heard, because the ring runs half a second ahead. Nothing in it follows
+    or adapts to the music while it plays ([Visualizer
+    reactivity](../../Guides/Visualizer_Reactivity_Authoring.md), section 2B). A song from Spotify or a browser has no
+    map and stays as it is. **No Visualizer reads it before it is proven, and how one reacts changes only on the
+    operator's own word.** Behind it: [what repeats from bar to bar](#voice-boost), for Voice Boost.
+  - [ ] **1. The truth first,** before any finder is written. The ten recordings serve (looked at 30 Dec): each `.jsonl`
+    carries its sound, 60 s in mono at 48 kHz, and `pcm_from_capture_histories` rebuilds it without a hole. They are the
+    operator's music and never leave this machine. Beats and bars are marked for each by hand and eye, against the drawn
+    waveform and spectrum, and checked by a click laid over the sound in a file. The marks are kept as numbers. What
+    they cannot say: the beginning and end of a song, a change of tempo over minutes, stereo. For that whole songs from
+    the operator's library beside them (at least five of the ten are there), of every kind: no drums, a live tempo, 3/4,
+    a tempo that changes, half and double time.
+  - [ ] **2. Songs whose truth is exact by making:** made beats from 50 to 220 a minute, with swing, a pause, a change
+    of tempo, a beat that only the bass has, noise over it, and one with no beat at all.
+  - [ ] **3. The finder,** beside `VoiceFinder`: how the sound jumps in several ranges of frequency, the tempo over
+    time, the way through the whole song that fits best, then where a bar begins, then the parts. No AI model. Beside
+    each beat stands how sure it is: a song without one says so and gets no made-up grid.
+  - [ ] **4. What it must reach,** settled now so that no result moves the mark: a beat counts when it lies within 70 ms
+    of the true one, the measure the field uses. On the made songs 99 of 100, within 10 ms. On the ten recordings
+    and the whole songs 95 of 100 in the middle song and none below 80, or that song says it is unsure. Half and double
+    tempo are counted and told apart from right. Then how early or late it lies on average: 10 ms at most, or a picture
+    drawn by it is seen to be late.
+  - [ ] **5. What it costs** beside the 0.3 to 5 s the pass takes now: half a second for four minutes at most, and a few
+    kB a song.
+  - [ ] **6. An audit** by somebody who has not built it, with songs the builder has not seen.
 
 ### The limiter
 

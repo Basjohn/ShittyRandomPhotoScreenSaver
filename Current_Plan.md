@@ -54,17 +54,17 @@ lead clears dead code out of that player's way (14b). Accepted reactivity stays 
 
 ## 1. Order of work (strict)
 
-**Where it stands.** 5.2.1 is public since 24 Dec, Concrete Rain included. **5.2.2 is built and waits for the operator
-to publish it** (29 Dec). On `main` since, in no build: what is captured on a sound device of another rate is brought to
-48 kHz (66 stored stretches of eight modes the same to the bit), and Transitions on the common controls. Also since: the
-light beside Concrete Rain's window, Back Alley as the operator set it, Settings' new Glass, Mica, Acrylic and Smoked,
-song details by the taggers' conventions (nothing plays songs yet), and `Z`, which hides and shows every widget while
-the saver runs. **The operator ordered the next product build**
-(29 Dec). Not tried: a real device that does not run at 48 kHz, the installers, sound, a real lock, the Linux packages,
-and Settings opened and closed over the running saver on Display 1 (`visualizer_live_check.py --settings-session`).
-**The next product build after it, and every trial of a built product, waits for the stable point** (operator, 28 Dec: a
-version in which hardly anything but the player and QoL still moves, so that a build is not expected to break [the
+**Where it stands.** 5.2.2 is public since 29 Dec. On `main` since, in no build: what was seen of the audio core on a
+real device, and Voice Boost in it (no product holds the player yet). Not tried: a real device that does not run at 48
+kHz, the installers, sound, a real lock, the Linux packages, and Settings opened and closed over the running saver on
+Display 1 (`visualizer_live_check.py --settings-session`). **The next product build after it, and every trial of a built
+product, waits for the stable point** (operator, 28 Dec: a version in which hardly anything but the player and QoL still
+moves, so that a build is not expected to break [the
 rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Until then the app is tried from source.
+
+**First of all** (operator, 30 Dec): the [beat map per
+song](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-beat-map-per-song), in its six boxes, under high
+scrutiny. Everything else keeps its order behind it.
 
 **The way there** (the lead's order, 28 Dec; the boxes below say what each is):
 1. What still reshapes the app: the rest of the [Visualizer's owner](Docs/Tasks/DeadCode.md#visualizer-owner), the Alt
@@ -188,7 +188,7 @@ The steps keep their numbers, because other pages name them.
     part on 28 Dec, on the operator's word; the readers of the files' formats were run and not read again). A file's
     title, artists and picture are
     [built](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#what-a-file-says-of-itself) `[~]`, and so is
-    Voice Boost; the beat map waits for the player, the network for radio.
+    Voice Boost; the beat map comes next, the network with radio.
   - [ ] The player starts at -10 dB the first time, later where it was left (lead, 27 Dec, from the operator's own run).
   - [ ] Steps 5 to 11.
 
