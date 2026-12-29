@@ -1328,6 +1328,90 @@ def test_a_name_of_another_length_leads_nobody_over_another_and_leaves_no_room_b
     assert moved or wide > 1707                                          # the case is there
 
 
+def _fades_once(values) -> bool:
+    low = values.index(min(values))
+    return (values[low] < 0.05 and values[:low + 1] == sorted(values[:low + 1], reverse=True)
+            and values[low:] == sorted(values[low:]) and values[-1] >= 1.0)
+
+
+def _slowed(display) -> None:
+    for name in ALL:
+        for key, value in {**FAST, "resizeMs": 130, "stackGlideMs": 220}.items():
+            _slot(display, name).setProperty(key, value)
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("wide, high, size", [(1280, 720, 60), (1707, 960, 24)])
+def test_a_corner_or_a_position_changed_in_settings_is_taken_unseen_and_over_nobody(monkeypatch, request, wide, high,
+                                                                                    size):
+    monkeypatch.setattr(sys.modules[__name__], "WIDTH", wide)
+    monkeypatch.setattr(sys.modules[__name__], "HEIGHT", high)
+    display, card = request.getfixturevalue("display"), request.getfixturevalue("stats_card")
+    tl, tr, bl, br = "top_left", "top_right", "bottom_left", "bottom_right"
+    _draw_three(display, card, _split_config(size, tl, tr, br))
+    _slowed(display)
+    _run(display, 900)
+    root, slots, worst, seen = _root(display), {name: _slot(display, name) for name in ALL}, [0.0], []
+    over = _lies_over(display, worst)
+
+    def sample():
+        over()
+        seen.append({name: (_rect(slot, root).center(), float(slot.opacity())) for name, slot in slots.items()})
+
+    moved = _split_config(size, bl, bl, tl)
+    moved["systemStats"]["offsetX"] = 0.3
+    preset, track, rows = ALL
+    for mover, config in ((track, _split_config(size, tl, br, br)), (track, _split_config(size, tl, tl, br)),
+                          (track, _split_config(size, tl, bl, br)), (preset, _split_config(size, bl, bl, br)),
+                          (rows, _split_config(size, bl, bl, tr)), (rows, _split_config(size, bl, bl, bl)),
+                          (rows, _split_config(size, bl, bl, tl)), (rows, moved)):
+        seen.clear()
+        worst[:] = [0.0]
+        sample()
+        display.scene.set_visualizer_expanded_overlay_config(config)
+        _run(display, 1100, sample)
+        case = (mover, config[{preset: "preset", track: "nowPlaying", rows: "systemStats"}[mover]]["corner"])
+        assert max(worst) <= 1.0, case
+        assert seen[0][mover][0] != seen[-1][mover][0], case                    # the case is there
+        assert _fades_once([frame[mover][1] for frame in seen]), case
+        for last, now in zip(seen, seen[1:]):                                   # it goes there unseen
+            assert last[mover][0] == now[mover][0] or max(last[mover][1], now[mover][1]) < 0.1, case
+
+
+@pytest.mark.qt
+def test_two_changes_of_the_corner_in_a_row_are_one_fade_and_one_taken_back_leaves_it_there(display, stats_card):
+    tl, tr, bl, br = "top_left", "top_right", "bottom_left", "bottom_right"
+    _draw_three(display, stats_card, _split_config(24, tl, tl, br))
+    _slowed(display)
+    _run(display, 900)
+    track, publish = _slot(display, NOW_PLAYING), display.scene.set_visualizer_expanded_overlay_config
+    for corner, last, first_wait in ((tr, bl, 40), (br, tr, 140), (tl, tr, 40)):
+        before, seen = track.x(), []
+        publish(_split_config(24, tl, corner, br))
+        _run(display, first_wait, lambda: seen.append(float(track.opacity())))
+        publish(_split_config(24, tl, last, br))
+        _run(display, 1100, lambda: seen.append(float(track.opacity())))
+        assert _prop(track, "corner") == last and float(track.opacity()) >= 1.0
+        turns = [b - a for a, b in zip(seen, seen[1:]) if b != a]
+        assert turns and sum((a < 0.0) != (b < 0.0) for a, b in zip(turns, turns[1:])) == 1    # down, then up
+        assert (corner, last) != (tl, tr) or track.x() == before
+
+
+@pytest.mark.qt
+def test_in_edit_a_corner_and_an_offset_count_at_once(display, stats_card):
+    _draw_three(display, stats_card, _split_config(24, "top_left", "top_right", "bottom_right"))
+    _stand(display)
+    _root(display).setProperty("expandedOverlayEditing", True)
+    _run(display, 200)
+    track, config = _slot(display, NOW_PLAYING), _split_config(24, "top_left", "bottom_left", "bottom_right")
+    config["nowPlaying"]["offsetX"] = 0.1
+    display.scene.set_visualizer_expanded_overlay_config(config)
+    assert _prop(track, "corner") == "bottom_left" and float(_prop(track, "offsetX")) == pytest.approx(0.1)
+    lowest = [1.0]
+    _run(display, 300, lambda: lowest.append(float(track.opacity())))
+    assert min(lowest) >= 1.0
+
+
 @pytest.mark.qt
 def test_one_moved_by_hand_and_out_of_its_column_lies_on_nobody_and_returns_when_it_is_free(display, stats_card):
     """The three in one corner are too many for its column: the name stands beside it, and its offset leads from there
