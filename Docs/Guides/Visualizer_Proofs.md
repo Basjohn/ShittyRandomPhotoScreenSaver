@@ -289,6 +289,7 @@ the run. That explains, it does not judge.
 | Extruded Spectrum | 25 Dec | Its cast shadow, drawn since 22 Dec |
 | Extruded Bubble | 22 Dec, 27 Dec twice | A retired setting; [the five forms of section 5](#5-a-worked-example); a bubble is let go for good at the lens, by intent |
 | Bubble, Spectrum, Oscilloscope, Spline Curve | 19 Dec | Named values, on Vulkan |
+| All eight | 29 Dec | The form only: members that no shader reads were taken out on 28 Dec (`590a556c8`); put back in the replay, all 66 stretches were the same |
 
 How each mode's stretches were chosen on 1 Dec, and the build of these tools, is in this guide's older text
 (`git show 7f17b350a:Docs/Guides/Fast_Reactivity_Baselines.md`, sections 6, 17 and 18). `recordings.json` still names
