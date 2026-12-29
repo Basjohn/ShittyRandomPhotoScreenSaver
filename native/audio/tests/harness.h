@@ -62,6 +62,8 @@ int program(int argc, char **argv); // everything main() does
 
 // For the second judge (unpack.cpp).
 int unpack(const std::string &from, const std::string &to, const std::string &again, int jumps, uint64_t part);
+int tell(const std::string &from, const std::string &cover);
+std::string inQuotes(const std::string &text); // as JSON has it
 // These four main.cpp asks for: sbr_test.cpp, rounded.cpp twice, and crossed.cpp.
 int draw(const std::string &folder, int count);
 int rounded(const std::string &from, const std::string &to);

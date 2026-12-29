@@ -56,6 +56,7 @@ class File:
     packet: int = 0   # drawn, lowest, he_reference: frames in a packet
     not_played: str = ""  # drawn, lowest: what the core must say of it from the beginning on
     original: np.ndarray | None = None  # HE-AAC: frames by channels, full scale being 1
+    wishes: dict = field(default_factory=dict)  # notes: what the file was asked to say of itself (judge_notes.py)
 
 
 @dataclass
@@ -223,7 +224,7 @@ class Maker:
         self.absent: list[str] = []         # files of others whose server did not answer
         self.versions = {"FFmpeg package": f"av {av.__version__}, FFmpeg {getattr(av, 'ffmpeg_version_info', 'of a version it does not tell')}"}
 
-    def add(self, name: str, encoder: str, judge: str, sound: Music, make) -> None:
+    def add(self, name: str, encoder: str, judge: str, sound: Music, make, wishes: dict | None = None) -> None:
         """``make(path)`` writes the file; its name's ending is the format's."""
         if self.only not in name:
             return
@@ -238,12 +239,12 @@ class Maker:
         told = (path.suffix == ".m4a" and judge == "aac" and name.startswith(("ffmpeg", "fdk"))
                 and len(sound.data) * 1000 % sound.rate == 0)  # an edit list counts in milliseconds
         self.files.append(File(name, path, encoder, judge, original, len(sound.data) if told else -1,
-                               original=sound.whole() if judge.startswith("he_aac") else None))
+                               original=sound.whole() if judge.startswith("he_aac") else None, wishes=wishes or {}))
 
     def ffmpeg(self, name: str, codec: str, judge: str, sound: Music, **settings) -> None:
         self.add(name, f"FFmpeg, {codec}", judge, sound, lambda path: with_ffmpeg(path, codec, sound, **settings))
 
-    def program(self, name: str, judge: str, sound: Music, *command: str) -> None:
+    def program(self, name: str, judge: str, sound: Music, *command: str, wishes: dict | None = None) -> None:
         """``command`` with IN and OUT in it, each alone or at the end of an option."""
         def make(path: Path) -> None:
             source = write_wav(self.folder / "source.wav", sound)
@@ -252,7 +253,7 @@ class Maker:
             subprocess.run(line, check=True, capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL)
             if not path.is_file():
                 raise OSError("it wrote nothing")
-        self.add(name, " ".join(part for part in command if not re.search(r"(^|:)(IN|OUT)$", part)), judge, sound, make)
+        self.add(name, " ".join(part for part in command if not re.search(r"(^|:)(IN|OUT)$", part))[:200], judge, sound, make, wishes)
 
     def version(self, program: str, *command: str) -> None:
         if not shutil.which(program):

@@ -5,6 +5,7 @@
 // of the whole song. "not_played": what is there and is not played, as Python gets it. "needs": before how many packets the hungriest one of an HE-AAC song must be unpacked, to sound as it does without a jump.
 // "turned": what the limiter does to it on a shared device, as if only its samples counted and as it is: percent of its frames,
 // decibels at the deepest, milliseconds at the longest. On a device of our own it must come out as it is.
+// srpss_audio_tests --tell FILE --to FILE: what the song says of itself, as one line of JSON, and its cover (judge_notes.py).
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -14,6 +15,7 @@
 
 #include "../src/containers/container.h"
 #include "../src/measure.h"
+#include "../src/probe.h"
 #include "alone.h"
 
 using namespace srpss_audio;
@@ -138,6 +140,31 @@ int unpack(const std::string &from, const std::string &to, const std::string &ag
                 static_cast<long long>(sound.size() / format.frameBytes()), gaps.c_str(),
                 static_cast<unsigned long long>(track->next()), notPlayed(track->narrow()), faultName(track->ending().fault), track->ending().text.c_str(), need, turned.c_str(),
                 part ? "null" : measured(file).c_str());
+    return 0;
+}
+
+int tell(const std::string &from, const std::string &cover)
+{
+    std::ifstream in(from, std::ios::binary);
+    MemoryReader reader(Bytes { std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() });
+    const std::atomic<bool> stop { false };
+    const std::optional<Probed> is = probe(reader, true, stop);
+    CHECK(is.has_value());
+    const auto list = [](const std::vector<std::string> &names) {
+        std::string all;
+        for (const std::string &name : names)
+            all += (all.empty() ? "" : ", ") + inQuotes(name);
+        return "[" + all + "]";
+    };
+    const SongTexts &say = is->texts;
+    if (is->cover && !write(cover, is->cover->bytes))
+        return 2;
+    const double seconds = is->frames >= 0 && is->format.rate ? double(is->frames) / is->format.rate : -1.0;
+    std::printf("{\"title\": %s, \"artists\": %s, \"album\": %s, \"album_artists\": %s, \"genres\": %s, \"composers\": %s, \"comment\": %s, "
+                "\"date\": %s, \"track\": %d, \"tracks\": %d, \"disc\": %d, \"discs\": %d, \"cover\": %s, \"seconds\": %.6f, \"fault\": \"%s\", \"reason\": %s}\n",
+                inQuotes(say.title).c_str(), list(say.artists).c_str(), inQuotes(say.album).c_str(), list(say.albumArtists).c_str(),
+                list(say.genres).c_str(), list(say.composers).c_str(), inQuotes(say.comment).c_str(), inQuotes(say.date).c_str(), say.track, say.tracks,
+                say.disc, say.discs, is->cover ? "true" : "false", seconds, faultName(is->trouble.fault), inQuotes(is->trouble.text).c_str());
     return 0;
 }
 

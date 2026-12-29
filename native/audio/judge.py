@@ -31,6 +31,8 @@ loudness. The format cuts the lowest bands finer than ours all the same, so in t
 judged to rounding, in every band (``in_two``). The file itself, as FFmpeg plays it, has to have in each band the mean power that the core's
 sound has, and on neither side more than a late copy of the sound can add.
 
+What the songs say of themselves (title, artists, cover, ...) is read by both as well: ``judge_notes.py``.
+
     python native/audio/judge.py --program FILE --opus-compare FILE --work DIR --json FILE [--only WORD]
 """
 from __future__ import annotations
@@ -41,6 +43,7 @@ import json
 import math
 import shutil
 import subprocess
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import cache, partial
@@ -53,6 +56,7 @@ import apple_files
 import judge_drawn
 import judge_files
 import judge_loudness
+import judge_notes
 import judge_outside
 
 TYPES = {"s16": np.int16, "s32": np.int32, "f32": np.float32, "f64": np.float64}
@@ -740,6 +744,7 @@ def main() -> int:
     av.logging.set_libav_level(av.logging.ERROR)  # what FFmpeg has to say about a failure belongs into the log
     av.logging.restore_default_callback()
     maker = judge_files.make(args.work, args.only, program)
+    judge_notes.make(maker, sys.platform == "linux")
     if (KEPT / "apple.json").is_file():
         kept = json.loads((KEPT / "apple.json").read_text(encoding="utf-8"))
         maker.versions["Apple"] = kept["system"]
@@ -760,6 +765,12 @@ def main() -> int:
                 results[file.name] = {"encoder": file.encoder, "says": told["reason"],
                                       "wrong": [] if refused else [f"must be refused in plain words {file.says!r}, but: {told}"]}
                 print(f"{'refused' if refused else 'WRONG  '} {file.name}  [{file.encoder}]  {told['reason']}", flush=True)
+                continue
+            if file.judge == "notes":
+                results[file.name] = figures = judge_notes.judged(program, file, scratch)
+                print(f"{'WRONG ' if figures['wrong'] else 'agrees'}  {file.name}  [{file.encoder}]  {figures['notes']} notes", flush=True)
+                for problem in figures["wrong"]:
+                    print(f"        {problem}", flush=True)
                 continue
             if file.judge == "long":
                 told = asked(program, file.path, scratch)
@@ -860,7 +871,7 @@ def main() -> int:
     for figures in results.values():
         figures["agrees"] = not figures["wrong"]
     good = sum(figures["agrees"] for figures in results.values())
-    unproven = set() if args.only else ({kind_of(file) for file in maker.files} | {"aac with noise"}) - REFUSED - {"long", "he_reference_v2"} - set(spoiled)
+    unproven = set() if args.only else ({kind_of(file) for file in maker.files} | {"aac with noise"}) - REFUSED - {"long", "notes", "he_reference_v2"} - set(spoiled)
     if not args.only:
         unproven |= {f"HE-AAC v2: {name}" for name, was in (noticed or {"any": False}).items() if not was}
     measured = [figures["measured"] for figures in results.values() if "measured" in figures]

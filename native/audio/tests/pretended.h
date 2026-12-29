@@ -103,11 +103,13 @@ struct DevicePlayer : PlayerOf<srpss_audio::DeviceOutput> {
     explicit DevicePlayer(std::shared_ptr<World> all, std::optional<srpss_audio::Consent> consent = {})
         : PlayerOf(pretended(all), std::move(consent)), world(std::move(all))
     {
+        settle(); // the engine asks its first questions by itself: the test changes the devices after them, not beneath them
     }
     // One that somebody listens to: it is they who press Play.
     DevicePlayer(std::shared_ptr<World> all, srpss_audio::Road road)
         : PlayerOf(std::move(road.devices), std::nullopt, road.volume), world(std::move(all)), press(std::move(road.press))
     {
+        settle();
     }
 
     std::shared_ptr<World> world;

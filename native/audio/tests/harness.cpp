@@ -45,7 +45,7 @@ struct Now {
 };
 Now &now()
 {
-    static Now all;
+    static Now &all = *new Now; // never taken down: the last line may be written after everything else is
     return all;
 }
 
@@ -89,6 +89,8 @@ void sayWhereItBreaks()
 std::string scratchFolder = ".", starts, notes, runsWord = "always";
 int howMany = 20, oneRound = -1;
 
+} // namespace
+
 std::string inQuotes(const std::string &text)
 {
     std::string out = "\"";
@@ -99,6 +101,8 @@ std::string inQuotes(const std::string &text)
     }
     return out + "\"";
 }
+
+namespace {
 
 // Ends the program when one test takes far too long: a hang is a result too, and the runner's hours are not for it.
 class Watchdog {
@@ -123,6 +127,9 @@ public:
 private:
     void watch(int seconds)
     {
+#ifdef __SANITIZE_THREAD__
+        seconds *= 15; // under the thread checker everything takes ten times as long
+#endif
         std::unique_lock lock(mutex_);
         while (!done_) {
             const int turn = turn_;
@@ -182,7 +189,7 @@ void fail(const char *file, int line, const std::string &text)
 
 int program(int argc, char **argv)
 {
-    std::string json, from, to, again;
+    std::string json, from, to, again, asked;
     std::vector<std::string> only;
     int jumps = 0;
     uint64_t part = 0;
@@ -204,6 +211,8 @@ int program(int argc, char **argv)
             only.push_back(value);
         else if (option == "--unpack")
             from = value;
+        else if (option == "--tell")
+            asked = value;
         else if (option == "--to")
             to = value;
         else if (option == "--again")
@@ -213,9 +222,9 @@ int program(int argc, char **argv)
         else if (option == "--part")
             part = std::strtoull(value.c_str(), nullptr, 10);
     }
-    if (!from.empty()) {
+    if (!from.empty() || !asked.empty()) {
         try {
-            return unpack(from, to, again, jumps, part);
+            return asked.empty() ? unpack(from, to, again, jumps, part) : tell(asked, to);
         } catch (const Failure &caught) {
             std::printf("%s\n", caught.text.c_str());
             return 1;

@@ -220,13 +220,29 @@ def judges(monkeypatch):
     """``judge.py`` and the ones it asks, without FFmpeg, which only GitHub's machines have."""
     monkeypatch.syspath_prepend(str(ROOT / "native" / "audio"))
     monkeypatch.setitem(sys.modules, "av", types.ModuleType("av"))
-    for name in ("judge", "judge_files", "judge_loudness", "judge_outside"):
+    for name in ("judge", "judge_files", "judge_loudness", "judge_notes", "judge_outside"):
         monkeypatch.delitem(sys.modules, name, raising=False)
     import judge
 
     yield judge
-    for name in ("judge", "judge_files", "judge_loudness", "judge_outside"):
+    for name in ("judge", "judge_files", "judge_loudness", "judge_notes", "judge_outside"):
         sys.modules.pop(name, None)
+
+
+def test_the_judge_of_a_songs_words_misses_none(judges):
+    """What was asked for, what the core finds and what FFmpeg finds: all three, each note. FFmpeg has several names in one text."""
+    notes = judges.judge_notes
+    wishes = notes.wished()
+    mine = {**wishes, "seconds": 2.0}
+    other = {name: ";".join(value) if isinstance(value, list) else value for name, value in mine.items()} | {"seconds": 2.05}
+    assert notes.differences(wishes, mine, other) == []
+    for name in wishes:
+        for who in (mine, other):
+            assert notes.differences(wishes, *({key: value for key, value in one.items() if one is not who or key != name}
+                                               for one in (mine, other))), name
+    assert notes.differences(wishes, mine, {**other, "seconds": 2.2})
+    assert notes.differences(wishes, {**mine, "artists": ["Søren Ægir; Zoë & Čapek"]}, other)
+    assert notes.differences({key: value for key, value in wishes.items() if key != "disc"}, mine, other)      # and one that nobody asked for
 
 
 @pytest.mark.parametrize("kind", ["mp3", "vorbis", "opus", "aac", "aac with noise", "vectors"])
