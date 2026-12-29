@@ -1893,6 +1893,17 @@ the `sound` command, one strength. Nobody has judged by ear how it sounds; what 
   03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones).
 - **Where it must miss:** where nobody sings the leading instrument is raised, about 2 dB. A gain that moves with the
   pitch leaves something in the music, 13 dB below it, where the voice is and some 15 dB softer than the voice.
+- [ ] **It wavers while somebody sings** (heard by the operator, 30 Dec, in one song and not in another). Measured at
+  the sung lines of 31 of their songs: the lift moves by more than 3 dB within a tenth of a second in 17 % of the time,
+  most in rap (28 %), least in ballads (7 %). Three causes, none of which a beat map takes away:
+  - *How sure the line is* goes up and down with every syllable, and the lift with it: about a third of it. Held over a
+    phrase (half a second) in `VoiceFinder::line` that part is gone, and the voice stands as far forward as before.
+  - *What has no pitch,* an "s" or a "t", gets nothing. To try: a small steady lift under the one that follows the
+    pitch, on what both sides share.
+  - *The line leaps by an octave,* 0.75 times a second. To try: a higher price for just that leap.
+
+  Judged by how much the lift moves inside a sung line, beside how far the voice stands forward. A change of the line
+  raises `measured_by`.
 - [ ] **What repeats from bar to bar is no voice** (operator, 29 Dec), with the [beat map](#a-beat-map-per-song). The
   beats say which other places of the song lie alike; what all of them have in an overtone is accompaniment, and is
   raised less. On 32 songs: 0.4 to 0.8 dB more for the voice, and 0.6 less for an instrument where nobody sings. One
