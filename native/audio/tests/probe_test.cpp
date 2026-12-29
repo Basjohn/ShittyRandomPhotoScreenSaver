@@ -120,7 +120,7 @@ TEST(asking_for_a_cover_s_size_reads_nothing_of_the_cover)
         const Case at(kind.name);
         Notes notes { "TITLE=x", "COMMENT=" + std::string(20000, 'x') };
         const auto asked = [&](bool wants) {
-            Counted reader(kind.make(little(), notes));
+            CountedReader reader(kind.make(little(), notes));
             CHECK(probe(reader, wants, kNoStop)->texts.title == "x");
             return reader.bytes;
         };

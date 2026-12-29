@@ -176,7 +176,7 @@ private:
 };
 
 // Counts what is asked of a file, as the reader of the disk would be asked.
-struct Counted final : MemoryReader {
+struct CountedReader final : MemoryReader {
     using MemoryReader::MemoryReader;
     size_t read(uint64_t at, void *to, size_t n) override
     {
