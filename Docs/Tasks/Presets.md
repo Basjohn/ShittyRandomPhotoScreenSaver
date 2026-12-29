@@ -4,20 +4,20 @@
 
 ## Summary
 
-The temporary checklist for the Settings and Studio window corners that bleed, the preset look work and the Extruded
-Bubble speed swing. Corner work continues the Settings corner item with the Studio window and a border-material ring.
-Preset work is low priority: two Neon Lake defects and one of Spectrum are listed, and two jobs wait for the operator's
-word. A measurement of Extruded Bubble's weak speed swing is not begun.
+The temporary checklist for the window borders, the preset look work and the Extruded Bubble speed swing. The corners of
+the Settings and Studio windows are done; left are the border-material ring and one tool question. Preset work is low
+priority: two Neon Lake defects and one of Spectrum are listed, and two jobs wait for the operator's word. A measurement
+of Extruded Bubble's weak speed swing is not begun.
 
 ## Index
 
-- [1B.9 Window borders (corners done 22 Dec)](#1b9-window-borders-corners-done-22-dec)
+- [1B.9 Window borders](#1b9-window-borders)
 - [1B.10 Presets (low priority, when nothing more significant waits; the lead judges
   the…](#1b10-presets-low-priority-when-nothing-more-significant-waits-the-lead-judges-the-pixels)
 - [1B.10a Extruded Bubble stream and particle response (after the native
   port)](#1b10a-extruded-bubble-stream-and-particle-response-after-the-native-port)
 
-### 1B.9 Window borders (corners done 22 Dec)
+### 1B.9 Window borders
 
 - The corners are done for both windows ([how](../Architecture/Settings_Theme_Architecture.md)).
 - [ ] The lead decides whether `tools/settings_native_corners.py --qt-scale-factor` (it sets Qt's `QT_SCALE_FACTOR`
@@ -51,6 +51,7 @@ word. A measurement of Extruded Bubble's weak speed swing is not begun.
   `--set shockwave_grid_NAME=JSON` (the river is its `terrain_paint`), beside `still_river_peak_dark.png` there.
 - [ ] Side defect: Rim Glow measures distance to the square edge (`spectrum.frag`, `spectrum_rim_alpha_at`), so it
   facets at rounded tops.
+
 **The operator says whether these still stand** (presets are theirs; nobody starts one before)
 
 - A round over the presets' looks, Spectrum first, then Extruded Bubble, then Neon Lake, with a report after each mode.

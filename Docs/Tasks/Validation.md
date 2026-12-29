@@ -5,9 +5,8 @@
 ## Summary
 
 The temporary checklist of the lead's own verification runs and tooling clean-up. It lists a long Display 1 session
-(cursor after exit, expanded Visualizer, Now Playing, windows, widgets, materials, Studio), frozen-build and
-audio-endpoint checks, a tooling consolidation and retirement list, and one housekeeping note about missing Extruded
-Bubble evidence media.
+(cursor after exit, expanded Visualizer, Now Playing, windows, widgets, materials, Studio), an audio-endpoint check, a
+pointer to what a product build owes, and a tooling consolidation list.
 
 ## Index
 

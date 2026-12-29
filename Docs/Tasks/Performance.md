@@ -59,26 +59,6 @@ VRS on: -.08 ms for the Bubble without kelp to -1.69 for Canopy Cut). Evidence:
   kelp 2.03 ms); telling the motion pass where the bodies end made it slower. The DLSS transformer's own .95 to 1.07 ms
   is NVIDIA's: where Native is cheap it cannot win.
 
-### A big bubble's glass near the eye
-
-In Night Water at 4K the step `shells` went from 1.2 to 23 ms within 70 pictures of a loud passage, as the bass bubble
-grew to four fifths of the picture's height, so Extruded Bubble was dearest exactly when the music hits. The traced look
-(Atmosphere 0) walks eight rays a pixel; of about 7.5 ms for such a bubble the reads of the frame behind cost 4.
-
-- [~] Built, the same picture to the bit: each path weighed as it is found and the light's aim found once a pixel (the
-  glass step a tenth to a sixth less). Built after it, one level apart at most: the eight rays' reads taken in turns,
-  only for a bubble over 60 px radius (a great bubble's glass x.76 of the first cut). Night Water from 71 % of the card
-  to 53 in its loudest moment. Run in the app on Display 1 (`.artifacts/evidence/display/d1_run/20261227_night_water/`).
-  The operator's condition (27 Dec): every bubble in night water and in kelp is looked at, above all where it stands
-  before the water's surface, and none may look worse. Evidence:
-  `.artifacts/evidence/visualizers/extruded_bubble/glass/`.
-- **Tried and not built, not exact:** a quarter of the reads per ray (up to 35 of 255 levels in 1.5 % of pixels); one
-  ray to three quarters of the disc for bubbles over 100 px (21 levels, .9 %); both. Kelp Cathedral, Abyssal Lanterns
-  and Ice Passage draw the clear look (one ray): nothing exact was found.
-- What is left to cut in Extruded Bubble, its shafts and what hides behind rock, stands in [8.V](#8v-vulkan-path). A
-  primitive that touches the mode is measured on one take with kelp before and after, and presets that do not use it
-  must not move.
-
 - [~] Concrete Rain takes 22 % of the card for 26 in Amber Night and 17 for 22 in Back Alley, every bit of what its
   water gives the same: the water costs 1.79 ms for 2.24 in the corner and 1.28 for 1.78 in the alley at 4K, 17 and 27 %
   less under DLSS and FSR. The alley's low cloud is worked out only where it stands, the lamps are asked only where a
@@ -102,6 +82,26 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
 - [ ] Waveform and Neon Lake have no upscaler. Their heaviest looks have grown, and Rain Slick and Neon Lake's heaviest
   would gain now ([the figures](../Guides/Upscalers_DLSS_FSR.md#break-even-with-the-light-model)). After Waveform's
   exact cuts.
+
+### A big bubble's glass near the eye
+
+In Night Water at 4K the step `shells` went from 1.2 to 23 ms within 70 pictures of a loud passage, as the bass bubble
+grew to four fifths of the picture's height, so Extruded Bubble was dearest exactly when the music hits. The traced look
+(Atmosphere 0) walks eight rays a pixel; of about 7.5 ms for such a bubble the reads of the frame behind cost 4.
+
+- [~] Built, the same picture to the bit: each path weighed as it is found and the light's aim found once a pixel (the
+  glass step a tenth to a sixth less). Built after it, one level apart at most: the eight rays' reads taken in turns,
+  only for a bubble over 60 px radius (a great bubble's glass x.76 of the first cut). Night Water from 71 % of the card
+  to 53 in its loudest moment. Run in the app on Display 1 (`.artifacts/evidence/display/d1_run/20261227_night_water/`).
+  The operator's condition (27 Dec): every bubble in night water and in kelp is looked at, above all where it stands
+  before the water's surface, and none may look worse. Evidence:
+  `.artifacts/evidence/visualizers/extruded_bubble/glass/`.
+- **Tried and not built, not exact:** a quarter of the reads per ray (up to 35 of 255 levels in 1.5 % of pixels); one
+  ray to three quarters of the disc for bubbles over 100 px (21 levels, .9 %); both. Kelp Cathedral, Abyssal Lanterns
+  and Ice Passage draw the clear look (one ray): nothing exact was found.
+- What is left to cut in Extruded Bubble, its shafts and what hides behind rock, stands in [8.V](#8v-vulkan-path). A
+  primitive that touches the mode is measured on one take with kelp before and after, and presets that do not use it
+  must not move.
 
 ## 8.W Waveform reference
 
@@ -145,6 +145,16 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
       (`_prepare_waveform`, `rendering/quick/visualizer/native_route.py`), and prove the switch's longest GUI stall
       before and after on D1 (`live_check_mode_switch.py`). Cadence, swap interval and the Quick pacer remain untouched.
 
+- [ ] **Under load the engine worker misses its first configure and the saver runs in process** (21 Nov and 12 Dec). On
+  a loaded or CPU-starved machine the worker did not answer in 6000 ms, so the Visualizer ran in process for the whole
+  run (`[SPOTIFY_VIS][ENGINE_WORKER] ... disabling the worker for this run`), adding its logical tick, compute lanes and
+  loopback to the main process exactly when the machine is busiest. The fallback is the designed, warned one; the defect
+  is that it never re-attempts the worker once it answers. On 21 Nov (the operator's game plus agents' runs, 77-96 %
+  CPU) an OpenGL control drew 12 fps in the same conditions. Reproduce under a measured CPU load, then find why the
+  in-process fallback runs so slowly: a slow but loaded machine must degrade gracefully, never fall to 12 fps. The
+  worker no longer builds presets before its first answer (merged 12 Dec); whether that alone keeps it inside 6000 ms
+  under load is the lead's hidden take.
+
 ## 8.V Vulkan path
 
 - [ ] 8.V General Vulkan cost: the saver's CPU on native Vulkan is 28-36 % of a core inside a transition run, more
@@ -170,13 +180,7 @@ grew to four fifths of the picture's height, so Extruded Bubble was dearest exac
 - [ ] The one frame that makes the settled feature stays on the render thread: about 35 to 45 ms after a resize with
   DLSS and 11 to 14 with FSR. `upscaler_benchmark` already makes features on the job service's queue; doing that for the
   card, lifted meanwhile, would take the frame away.
-- [ ] Side defect (lead, 12 Dec): under a CPU-starved machine
-  the engine worker did not answer its first configure in 6000 ms, so the Visualizer ran in process for the whole run
-  (`[SPOTIFY_VIS][ENGINE_WORKER] ... disabling the worker for this run`), adding its logical tick, compute lanes and
-  loopback to the main process exactly when the machine is busiest. The fallback is the designed, warned one; the
-  defect is that it never re-attempts the worker once it answers. The worker no longer builds presets before its first
-  answer (merged 12 Dec); whether that alone keeps it inside 6000 ms under load is the lead's hidden take.
-- [ ] Startup (the lazy-preset audit, 12 Dec): the main process still builds all nine modes' presets on its main thread
+- [ ] Startup (the lazy-preset audit, 12 Dec): the main process still builds every mode's presets on its main thread
   inside `SettingsManager()` (`main.py`, through `normalize_visualizer_section_mapping` and `repair_preset_references`,
   `core/settings/visualizer_preset_indices.py`), about 1 s of startup; normalising needs each mode's Custom index, not
   its presets. Find whether a per-mode Custom index can be read without a build.
@@ -284,7 +288,7 @@ operator sanctions; the background is `Docs/Future_Work/Native_Core_Vulkan_Perfo
   surface is 3.78 ms a frame at 4K expanded and boost clocks (6.60 in the 29 Nov survey). Split
   it, then drop what no pixel needs (unused outputs, samples where no edge needs them, resolve cost). Its draw rate is
   89.6 a second at idle (63 on 29 Nov); use game60 if a load run is needed.
-    - Since 17 Dec the mirrored sky is drawn once into a map (Neon Lake's reference, "The sky the lake mirrors").
+  - The mirrored sky is drawn once into a map (Neon Lake's reference, "The sky the lake mirrors").
 
 ## 8.4 Extruded Bubble
 
@@ -301,7 +305,7 @@ operator sanctions; the background is `Docs/Future_Work/Native_Core_Vulkan_Perfo
 ## Proof and conditional quality work
 
 - [ ] 8.7 Tools the boxes need: reuse the completed resource/player mappings and selected native readiness; remaining
-  mode-specific admission is still required before claiming all-nine-mode accepted stream cost
+  mode-specific admission is still required before claiming every mode's accepted stream cost
   (`tools/visualizer_replay/native_stream_cost.py`: offscreen per-pass cost on both APIs). The usage log records the GPU
   clock; a per-pass split inside one Vulkan target's run; the card backdrop's GPU time reaches the timer readout.
 - [ ] 8.8 Once a mode's boxes pass: its full reactivity check (the store compare against stored hashes), once (guide

@@ -19,9 +19,8 @@ box leaves this page. New ideas are collected in [QoL Suggestions](../QoLSuggest
 
 What a user would feel most, first. Each line leads to its box.
 
-1. [Find a setting](#find-a-setting).
-2. [Presets by picture, in one's own order](#presets-by-picture).
-3. [Steam: last seen, players now, release and discount](#steam-lines).
+1. [Presets by picture, in one's own order](#presets-by-picture).
+2. [Steam: last seen, players now, release and discount](#steam-lines).
 
 ## Rules of this round
 
@@ -111,9 +110,6 @@ What a user would feel most, first. Each line leads to its box.
 - [~] Guided Setup: the Ready summary lists the Borderless choice, and the step label names both choices of its page.
 - [~] No reader of the theme catalogue runs after the Settings dialog is destroyed
   (`tests/test_settings_session_l2d_revert.py`).
-
-## To build
-
 - [~] <a id="numbers-without-shaders"></a>**The engine moves Extruded Bubble without reading its shaders.** Asked for
   that mode, the engine's process loads 18 ms (it was 140), so the fading picture's longest stand is 19 ms, not 68,
   beside 13 in ordinary running. The numbers its steps need live in modules without shader text
@@ -139,6 +135,9 @@ What a user would feel most, first. Each line leads to its box.
   ([what older files become](../Architecture/Persisted_Input_Compatibility.md)). With it off the page's lines stay in
   place. Guided Setup's list still scrolls after six modes ([side defects](SideDefects.md)). Audited; not tried in a
   live saver.
+
+## To build
+
 - [ ] <a id="presets-by-picture"></a>**Presets by picture, in the order one likes.** Small pictures in place of the
   names on the slider, dragged into order; Preset Repair's Reindex is then not needed for that. A shipped preset's order
   is the operator's to set, a user's own order is a setting. Area: `ui/tabs/media/preset_slider.py`, the menu's Select

@@ -4,10 +4,11 @@
 
 ## Summary
 
-The temporary checklist for finishing the material work (fullscreen Now Playing's fills), then the M4 Unified Appearance
-Theme, then Theme Studio. M4 folds the separate Settings and Widget themes into one typed, versioned theme with separate
-Settings and Widget projections, and carries bordered/borderless theme semantics and the Style Overrides move. Theme
-Studio is delivered only after M4 meets its requirements. The boxes below own the status.
+The temporary checklist for finishing the material work (fullscreen Now Playing's fills) and for accepting the M4
+Unified Appearance Theme and Theme Studio. M4 folds the separate Settings and Widget themes into one typed, versioned
+theme with separate Settings and Widget projections, and carries bordered/borderless theme semantics and the Style
+Overrides move. Both are built and in main; the Theme Studio closes once the lead has judged it and M4's last proof has
+passed. The boxes below own the status.
 
 ## Index
 
@@ -23,7 +24,7 @@ Studio is delivered only after M4 meets its requirements. The boxes below own th
 **Context**
 
 - Material track (operator, 11 Nov: proper transparency on light themes, no inset while keeping the material on all
-  themes, border materials). One agent, one shader, in this order, each its own reviewed checkpoint.
+  themes, border materials). One agent, one shader, each step its own reviewed checkpoint.
 - A light theme's cards let the wallpaper through less than a dark one's, on purpose: thinner, they came out grey and
   their small text was hard to read ([Legibility](../Architecture/Card_Surface_Materials.md#33-legibility)). Who wants
   them thinner has Opacity under Themes, Style Overrides.
@@ -53,24 +54,21 @@ Studio is delivered only after M4 meets its requirements. The boxes below own th
   built and wait for acceptance (`[~]` boxes in [the sheet](Design/M4_Appearance.md)). The three-state border choices
   and Guided Setup's third choice are built with Theme Studio's first stage. Style Overrides stand on the Themes page,
   and the colours that did not read are corrected.
-- [ ] **M4 Unified Appearance Theme (operator, 16 and 23 Nov):** independent current-product QoL, after 1B.8 M3 / 1.7b
-  material-border rendering and its proof. Consolidate the separately selected
-  Settings and Widget themes into ONE typed, versioned Appearance Theme, one chosen ID and one global selector. Keep
-  separate actual native Settings-HWND and Qt Quick rendering projections. Current linked pairs and mirror generation
-  are transitional, not the desired permanent architecture.
+- [ ] **M4 Unified Appearance Theme (operator, 16 and 23 Nov):** independent current-product QoL. The Settings and
+  Widget themes are ONE typed, versioned Appearance Theme, one chosen ID and one global selector, with separate actual
+  native Settings-HWND and Qt Quick rendering projections. Built; the boxes below are what is left.
   - [~] (built 22 Dec, `ui/appearance_roles.py`) Shared semantic roles with independently authored Settings / Widget
     scopes: surface colour/material, **surface transparency bias** (neutral 0), border-surface colour/material, **border
     transparency bias** (neutral 0), **border thickness** and **four-corner curvature** (correct concentric inner edge;
     not the Settings and Studio windows' own corners, whose radius is Windows'), plus typography/contrast. The skinning
     system does not own these global renderers. Neutral user Style Overrides inherit the authored theme value; nonzero
     user biases are relative adjustments applied once.
-  - [~] Retire roles left unused by the 22 Nov tile unification (System Stats' `metric_surface_color` and its theme
-        role; tiles now take `tile_wash`) when the themes are regenerated here. That one is gone (22 Dec); the roles
-        nothing draws are listed in [the side defects](SideDefects.md) for the format's next version.
-  - [~] Borderless on the one unified theme page (operator, 28 Nov): today it sits on only one of the two theme pages;
-    it belongs on both, so it lands here when the unification leaves a single page.
-    Named by the operator on 4 Dec: the unified page carries two buttons, "Borderless Settings" and "Borderless
-    Widgets", each a two-line label in one button (the treatment built with the Borderless Settings box in section 1).
+  - [~] Roles the themes no longer draw are retired. System Stats' `metric_surface_color` and its theme role are gone
+        (22 Dec; tiles take `tile_wash`); the other roles nothing draws are listed in [the side
+        defects](SideDefects.md) for the format's next version.
+  - [~] Borderless on the one unified theme page (operator, 28 Nov: it belongs to both former theme pages). Named by
+    the operator on 4 Dec: the unified page carries two buttons, "Borderless Settings" and "Borderless Widgets", each a
+    two-line label in one button.
   - [~] **Bordered and borderless as theme semantics (operator, 11 Dec).** Built 22 Dec: [how it
         works](../Architecture/Settings_Theme_Architecture.md#bordered-borderless-and-shared-controls).
     - A theme declares its preferred presentation, bordered or borderless, for Settings and for widgets.
@@ -84,8 +82,7 @@ Studio is delivered only after M4 meets its requirements. The boxes below own th
         (operator, 11 Dec; built 22 Dec, `ui/tabs/style_overrides.py`).
   - [~] **Guided Setup's Borderless step gets a third choice, "Let My Theme Decide", with no preview** (operator, 11
     Dec; built 22 Dec, the Ready summary names it). The two existing choices keep their stills
-    (`ui/onboarding/basic_pages.py:439-514`, `Docs/Reference/Guided_Setup.md`). The Ready summary and step
-    label boxes in the QoL list name three choices once this lands.
+    (`ui/onboarding/basic_pages.py`, `Docs/Reference/Guided_Setup.md`).
   - [~] The overlay roles seeded in the QoL round (`overlay.control.*`, `overlay.paused`) move into the unified theme
     with the other roles; their defaults stay today's look.
   - [~] **Semantic completeness alongside unification (operator, 18 Nov; built 22 Dec, [the

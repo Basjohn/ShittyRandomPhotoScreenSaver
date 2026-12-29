@@ -14,6 +14,7 @@ it, and only the frozen release gate has boxes.
 - [5. Watchlist (observe during normal use; reopen only on
   evidence)](#5-watchlist-observe-during-normal-use-reopen-only-on-evidence)
   - [Native first-draw variance under load](#native-first-draw-variance-under-load)
+  - [Debian diagnostic teardown crash (3 Dec)](#debian-diagnostic-teardown-crash-3-dec)
   - [Test reds seen once, never reproduced](#test-reds-seen-once-never-reproduced)
   - [UI frozen after closing a Studio, recovered by itself (operator 6 Nov 21:56,
     Extruded…](#ui-frozen-after-closing-a-studio-recovered-by-itself-operator-6-nov-2156-extruded-bubble-wine-ice-acrylic)
@@ -64,6 +65,9 @@ it, and only the frozen release gate has boxes.
 
 ## 5. Watchlist (observe during normal use; reopen only on evidence)
 
+- Every entry is an observation or a fix owed on evidence; delete an item when its evidence closes it. The frozen
+  release gate is the only box here.
+
 #### Native first-draw variance under load
 
 - Reopen if paired owner pixels diverge again or ordinary warm-up presents a wrong input. Compare activation,
@@ -72,16 +76,13 @@ it, and only the frozen release gate has boxes.
   Later traces showed different pending counts even with priming complete, but did not reproduce that mismatch.
   Diagnostic paired replay alone cannot establish ordinary scheduling correctness.
 
-**Context**
+#### Debian diagnostic teardown crash (3 Dec)
 
-- **Debian diagnostic teardown SIGSEGV (3 Dec):** one source Vulkan take with a rejected per-frame queued
-  background observer crashed in PySide queued signal delivery at shutdown. The retained synchronous observer
-  passes the repeated take; the exact crash owner is unproved. Do not restore the rejected observer or generalize
-  a Qt lifetime fix. Reopen only with a repeat and receiver/lifetime evidence. Receipts and boundaries are in
-  `Docs/Historical_Work/Linux_Native_Core_Investigation.md`, product-route proof admission correction.
-
-- Every entry is an observation or a fix owed on evidence; delete an item when its evidence closes it. The frozen
-  release gate is the only box here.
+- **SIGSEGV:** one source Vulkan take with a rejected per-frame queued background observer crashed in PySide queued
+  signal delivery at shutdown. The retained synchronous observer passes the repeated take; the exact crash owner is
+  unproved. Do not restore the rejected observer or generalize a Qt lifetime fix. Reopen only with a repeat and
+  receiver/lifetime evidence. Receipts and boundaries are in `Docs/Historical_Work/Linux_Native_Core_Investigation.md`,
+  product-route proof admission correction.
 
 #### Test reds seen once, never reproduced
 

@@ -18,8 +18,7 @@ live plan's.
     open)](#p2-remainders-the-worker-is-the-default-none-of-these-holds-n0-to-n2-open)
   - [N0. Decisions, contracts and proofs (design and harness only; can start
     now)](#n0-decisions-contracts-and-proofs-design-and-harness-only-can-start-now)
-  - [N1. Every shader portable: done; what is left of the old
-    stage](#n1-every-shader-portable-done-what-is-left-of-the-old-stage)
+  - [N1. Every shader portable](#n1-every-shader-portable)
   - [N2. The substrate's 2D half and Spectrum (C++)](#n2-the-substrates-2d-half-and-spectrum-c)
   - [N2b. The background layer, natively, and the first full
     rehearsal](#n2b-the-background-layer-natively-and-the-first-full-rehearsal)
@@ -128,8 +127,8 @@ live plan's.
   defects B and D, each excused only by its id, text and Qt caller, and only where the harness cannot avoid it
   (`native/core/python/vk_validation.py`; owners in `Native_Core_N06_N07_Qt_Facts.md` section I); defect C is avoided by
   priming targets and never excused. Owed:
-  - [ ] A Qt 6.12.1 native-mode check on Display 1 (1B.14's D1 session) with the explicit validation layer. Runtime
-    pins, venv and module are upgraded; no bump or build is pending. Host/composite receipts:
+  - [ ] A Qt 6.12.1 native-mode check on Display 1 (1B.14's D1 session) with the explicit validation layer (pins,
+    venv and module are on 6.12.1). Host/composite receipts:
     `.artifacts/evidence/native_core/n2_2/20261201_qt6121_host/`, `n2_4/20261201_qt6121_composite/`. Settings runs
     without the layer do not close it; compare reactivity through `Visualizer_Proofs.md` section 4, never
     restamp or recapture.
@@ -139,10 +138,9 @@ live plan's.
   D3D12/DirectComposition and the Windows platform plugin are unread there. Read them (Qt keeps its notes in the
   repository `qtreleasenotes`) and write into that page what concerns us.
 
-#### N1. Every shader portable: done; what is left of the old stage
+#### N1. Every shader portable
 
-Every shader the product draws is the native core's. The Python OpenGL stage is gone (28 Dec, box 3 of [Dead
-code](DeadCode.md#order-of-work)).
+Every shader the product draws is the native core's; the Python OpenGL stage is gone (28 Dec).
 **`rendering/quick/scene3d/` is not that stage:** it holds values and shader texts the product imports, and nothing in
 it is deleted as old.
 
@@ -151,14 +149,14 @@ it is deleted as old.
 **Context**
 
 - Order inside N2 (the numbers stay stable for the documents that cite them): N2.1 to N2.4, N2.6, N2.7, N2.5, then N2.8.
-- Leftovers (N2.2, N2.4, N2.5, N2.9, N2.8):
+- Leftovers (N2.4, N2.5, N2.8):
   [Parked](Parked.md#native-core-leftovers-n24-to-n57c-item-8b-keeps-one-verdict-line-each).
 
 #### N2b. The background layer, natively, and the first full rehearsal
 
 **Context**
 
-- Leftovers (N3.8, N5.7b, N5.2a, N5.7c):
+- Leftovers (N3.8, N5.7b, N5.2a):
   [Parked](Parked.md#native-core-leftovers-n24-to-n57c-item-8b-keeps-one-verdict-line-each).
 
 #### N3. The 3D substrate core (C++; harness scenes, no mode yet)
