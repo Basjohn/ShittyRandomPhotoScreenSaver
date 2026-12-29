@@ -80,8 +80,8 @@ MOVED_FOLDERS = ("USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "ALLUS
 SAVER_SCENES = ("saver", "slots", "mode")
 #: Both hold the sandbox's own layout: the first has a picture from before the start, the second none yet.
 PICTURED_SLOT, BARE_SLOT = "1", "2"
-#: The keys a scene may post: next image, change transition, leave (or close a slot's preview), the two layout slots.
-KEYS = {"next_image": 0x58, "transition": 0x43, "exit": 0x1B, "slot_1": 0x31, "slot_2": 0x32}
+#: The keys a scene may post: hide or show the widgets, leave (or close a slot's preview), the two layout slots.
+KEYS = {"widgets": 0x5A, "exit": 0x1B, "slot_1": 0x31, "slot_2": 0x32}
 PW_RENDERFULLCONTENT = 2
 WM_CLOSE, WM_KEYDOWN, WM_KEYUP, WM_MOUSEMOVE = 0x0010, 0x0100, 0x0101, 0x0200
 WM_LBUTTONDOWN, WM_LBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP = 0x0201, 0x0202, 0x0204, 0x0205
@@ -560,7 +560,16 @@ def _play_saver(hand: Hand, scene: str) -> None:
         return
     time.sleep(6)
     hand.picture(display, "saver", display=True)
-    hand.key(display, "next_image")
+    for word in ("Hiding", "Showing"):                # Z twice: every widget fades out and in again
+        hand.key(display, "widgets")
+        done = hand.wait(lambda: f"[WIDGETS] {word}" in hand.log_text(), 5)
+        hand.say(f"Z: {word}" if done else f"Z did NOT answer ({word})")
+        time.sleep(1.5)
+        if word == "Hiding":
+            hand.picture(display, "saver_without_widgets", display=True)
+    hand.click(display, 300, 200)                    # a double click: the next picture, so a transition
+    hand.click(display, 300, 200)
+    hand.say("double click for the next picture")
     time.sleep(5)
     # The Context Menu, proved by its Settings row: the menu itself is drawn by the saver's own window.
     scale = _user32().GetDpiForWindow(wintypes.HWND(display)) / 96.0
@@ -886,7 +895,7 @@ def main(argv: list[str] | None = None) -> int:
             raise Refusal("name a release folder")
         if args.display == 0:
             raise Refusal("display 0 is the operator's")
-        exe, kind = find_product(args.folder)
+        exe, kind = find_product(args.folder.resolve())          # it starts from the sandbox, not from here
         args.out = artifact_paths.output_dir(args.out, "build", OWNER, artifact_paths.run_label(kind, args.scene), create=False)
         if args.scene == "all":
             return run_all(args)
