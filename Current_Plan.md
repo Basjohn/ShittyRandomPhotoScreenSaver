@@ -65,19 +65,16 @@ moves, so that a build is not expected to break [the
 rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Until then the app is tried from source.
 
 **The way there** (the lead's order, 28 Dec; the boxes below say what each is):
-1. What is built lands: Settings' pages and material, the limiter, the Visualizer's full display, the cut of the tests.
-2. What still reshapes the app: Gmail, Steam and Transitions onto the settings' description; the rest of the
-   Visualizer's owner, the Alt controls with it; one build of the drawing core with all that waits for one. Beside it
-   the audio core's last parts and the slowest tests. **Next, once what runs has landed (operator, 29 Dec): what is left
-   of the audio core, side defects, and lingering dead code, the last with care; the order is the lead's.** Landed on 29
-   Dec: the audio core's probe and its own defects, panning, a theme change three times as short, the fullscreen
-   overlays, Page Curl's start. In small boxes, next: a damaged MP3 frame alone falls silent; the tags beside FFmpeg's
-   reading; the thread checker over the newer half of the audio core; the Visualizer's owner, "The place", with the Alt
-   controls.
-3. What a user meets: side defects first, then the top of QoL, and every `[~]` judged.
-4. **The stable point:** the hidden runs of [Validation](Docs/Tasks/Validation.md) from source, the list of shaders,
+1. What still reshapes the app: the rest of the [Visualizer's owner](Docs/Tasks/DeadCode.md#visualizer-owner), the Alt
+   controls with it; one build of the drawing core with all that waits for one. Beside it the audio core's last parts
+   and the slowest tests. **Next, once what runs has landed (operator, 29 Dec): what is left of the audio core, side
+   defects, and lingering dead code, the last with care; the order is the lead's.** In small boxes: a damaged MP3 frame
+   alone falls silent; the tags beside FFmpeg's reading; the thread checker over the newer half of the audio core; the
+   Visualizer's owner, "The place", with the Alt controls.
+2. What a user meets: side defects first, then the top of QoL, and every `[~]` judged.
+3. **The stable point:** the hidden runs of [Validation](Docs/Tasks/Validation.md) from source, the list of shaders,
    then the build and its trial.
-5. The player from step 5 on, with quality of life beside it.
+4. The player from its step 5 on, with quality of life beside it.
 
 Not seen in any built product yet: a resize
 with DLSS or FSR, the Visualizer without a Media card, the Steam switch, the Theme Studio's window, the installers, the
@@ -123,8 +120,8 @@ build if `main` is clean.
      there.
   3. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
 - **Interface, side defects and quality of life:**
-  1. [~] [System Stats comes back on hover](Docs/Tasks/SideDefects.md#stats-hover) over the fullscreen Visualizer
-         (operator, 27 Dec). Built, waiting for the operator's eye.
+  1. [~] [System Stats comes back on hover](Docs/Reference/System_Stats_Widget.md#91-over-the-fullscreen-visualizer)
+         over the fullscreen Visualizer (operator, 27 Dec). Built, waiting for the operator's eye.
   2. [ ] The improvements a user would feel most, in the order at the top of [QoL](Docs/Tasks/QoL.md).
   3. [ ] [The GPU's row on the System Stats card](Docs/Tasks/QoL.md) for AMD and Intel.
   4. [ ] [The slowest tests](Docs/Tasks/Hygiene.md).
@@ -181,15 +178,15 @@ The steps keep their numbers, because other pages name them.
 - [ ] **15: the music player (SMP),** after the steps above; its audio core now. [Decisions and
   order](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#decided-by-the-operator-23-december-2026)
   own its steps. Nothing of it is in a Screensaver or Dashboard build until the operator calls it production ready.
-  - [~] Sound (steps 2 and 3) and what the Visualizers hear (step 4) are in main, proven in memory. Owed: [the first
-    runs on a real device](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#owed-on-a-real-device), the
-    lead's, softly and shared; the speakers, right by measure and heard by nobody; one level of every song for the
-    Visualizers, whatever the ear is given.
-  - [x] **The core is examined properly** (operator, 28 Dec): run part by part, in memory and on the operator's device,
-    and held against what chapter 03 and the design promise. [26 of its 30 parts are
-    built](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-count); what is missing is named there. The
-    readers of the files' formats were run and not read again.
-  - [ ] What is missing of the core, one at a time. A file's title, artists and picture are
+  - [~] Sound (steps 2 and 3) and what the Visualizers hear (step 4) are in main, proven in memory and in the first
+    shared runs on a real device. Owed: [the other runs on a real
+    device](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#owed-on-a-real-device), the lead's, softly; the
+    speakers, right by measure and heard by nobody; one level of every song for the Visualizers, whatever the ear is
+    given.
+  - [ ] What is missing of the core, one at a time: [the
+    count](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-count) names it (the core was examined part by
+    part on 28 Dec, on the operator's word; the readers of the files' formats were run and not read again). A file's
+    title, artists and picture are
     [built](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#what-a-file-says-of-itself) `[~]`. Vocal Boost's
     strength is settled by measuring (operator, 28 Dec), the beat map waits for the player, the network for radio.
   - [ ] The player starts at -10 dB the first time, later where it was left (lead, 27 Dec, from the operator's own run).

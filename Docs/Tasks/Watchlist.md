@@ -169,7 +169,7 @@ it, and only the frozen release gate has boxes.
 #### Engine worker and platform (reopen only on evidence; no simple test exists)
 
 - Linux engine-worker verification from the admitted port is recorded in [`Linux_Plan.md`
-  §2](../../Linux_Plan.md#2-completed-820-milestone-and-residual-follow-up): Debian WSL2 transport/worker, packaged
+  §2](../../Linux_Plan.md#2-open-work): Debian WSL2 transport/worker, packaged
   identity and software-Vulkan product execution passed. Residual provider/distribution checks remain there; reopen the
   engine worker here only on new product evidence. `--viz-in-process` remains the diagnostic escape. No duplicate
   Watchlist dispatch.

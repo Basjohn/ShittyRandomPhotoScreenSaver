@@ -10,7 +10,11 @@ itself is done and holds up nothing on Windows, which stays the reference produc
 
 - [Scope and status](#scope-and-status)
 - [1. Status by area](#1-status-by-area)
-- [2. Completed 8.20 milestone and residual follow-up](#2-completed-820-milestone-and-residual-follow-up)
+- [2. Open work](#2-open-work)
+  - [B. The native module](#b-the-native-module)
+  - [D. Distribution: one frozen Linux payload, several
+    wrappers](#d-distribution-one-frozen-linux-payload-several-wrappers)
+  - [E. Checkpoint and handoff](#e-checkpoint-and-handoff)
   - [Phase 2: runtime correctness](#phase-2-runtime-correctness)
   - [Phase 3: test suite on Linux](#phase-3-test-suite-on-linux)
   - [Phase 4: Linux backends](#phase-4-linux-backends)
@@ -61,23 +65,23 @@ The operator's words:
 | Background texture adoption (PR-04), Qt image-pool retention (R-97) | bound on Linux (Itanium exports) |
 | Distribution | tarball retained; DEBs pass Debian install, coexist and remove; AppImages assemble and pass hidden extracted-launch checks; FUSE, release integration and Flatpak remain; nothing published |
 
-## 2. Completed 8.20 milestone and residual follow-up
+## 2. Open work
 
-Source findings and environment limits: [the investigation](Docs/Historical_Work/Linux_Native_Core_Investigation.md).
-The native core was ported and both former products built, installed and exercised in Debian WSL2 through the packaged
-native route on software Vulkan (4 Dec); its receipts stand in the investigation and under
-`.artifacts/evidence/build/linux_products/20261203_final/`. Do not repeat them without a changed boundary. Vulkan stays
-the default and explicitly selected OpenGL 4.6 Core remains supported; a missing GPU or feature refuses loudly, never an
-implicit API switch or a photo-only route passing as native success.
+The port and its first builds are done. Source findings and environment limits: [the
+investigation](Docs/Historical_Work/Linux_Native_Core_Investigation.md). The native core was ported and both former
+products built, installed and exercised in Debian WSL2 through the packaged native route on software Vulkan (4 Dec); its
+receipts stand in the investigation and under `.artifacts/evidence/build/linux_products/20261203_final/`. Do not repeat
+them without a changed boundary. Vulkan stays the default and explicitly selected OpenGL 4.6 Core remains supported; a
+missing GPU or feature refuses loudly, never an implicit API switch or a photo-only route passing as native success.
 
-#### B. The native module
+### B. The native module
 
 - [~] Prove the Vulkan library, device and presentation candidate through the existing owner: Linux loader discovery,
   the admitted exact-Qt WindowRecord surface and recovery design in the investigation, Qt/QRhi platform surface and
   queue capabilities (X11/XWayland and Wayland), resource lifetime and device-loss teardown. Preserve the Win32 path,
   API selection and capability checks. Separate a WSLg or driver limit from a product defect.
 
-#### D. Distribution: one frozen Linux payload, several wrappers
+### D. Distribution: one frozen Linux payload, several wrappers
 
 - [ ] **Freeze validated runtime and tool versions after both platforms clear** (operator, 3 Dec): inventory Python,
   Qt/PySide/Shiboken and the wheel and build-tool version authorities and workflow selectors; pin the validated versions
@@ -133,7 +137,7 @@ implicit API switch or a photo-only route passing as native success.
   the guide and remote-build pages with implemented commands and limits. No unrequested frozen run, installer dispatch
   or release.
 
-#### E. Checkpoint and handoff
+### E. Checkpoint and handoff
 
 - [ ] Lead: audit each slice against the guardrail, sections 4 and 5 and the affected tests; prove the Windows `.venv`,
   Runner, Foundry, script and both build paths stay usable without Linux installed or running. A shared dependency or
@@ -169,7 +173,7 @@ implicit API switch or a photo-only route passing as native success.
   At an admitted milestone run only the files that failed (`tools/linux_pytest.py --chunked ... <files>`); `--isolated`
   is opt-in diagnosis.
 
-Last health check at head (`ab4c720de`, 20 Dec, Linux Guide §10): the Linux-only tests 123 pass, the saver ran 25 s on
+Last health check (`ab4c720de`, 20 Dec; Linux Guide §10): the Linux-only tests 123 pass, the saver ran 25 s on
 Xvfb and Settings 15 s with no log finding.
 
 ### Phase 4: Linux backends
