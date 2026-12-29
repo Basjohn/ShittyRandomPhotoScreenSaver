@@ -135,6 +135,28 @@ def test_nested_inherited_font_weights_do_not_accumulate_and_restore_dark(qt_app
         qt_app.processEvents()
 
 
+def test_a_sidebar_tab_takes_its_light_ink_anew_when_it_is_chosen_and_left(qt_app):
+    from ui.settings_dialog import TabButton
+    from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
+    before = get_active_settings_theme()
+    set_active_settings_theme(_palette(True))
+    tab = TabButton("Readable")
+    words = tab.findChild(QLabel, "tabButtonText")
+    try:
+        inks = []
+        for chosen in (True, False, True):
+            tab.setChecked(chosen)
+            fresh = QFont(words.font())
+            fresh.unsetVariableAxis(QFont.Tag("wght"))
+            assert _effective_weight(words.font()) == _effective_weight(light_palette_font(fresh))
+            inks.append(_ink(words.font())[0])
+        assert inks[0] == inks[2] > inks[1]
+    finally:
+        tab.deleteLater()
+        set_active_settings_theme(before)
+        qt_app.processEvents()
+
+
 def test_shared_quick_plain_text_keeps_the_complete_dark_font(qt_app):
     from pathlib import Path
     from PySide6.QtCore import QUrl

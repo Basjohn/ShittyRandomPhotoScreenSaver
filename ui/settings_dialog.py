@@ -62,6 +62,7 @@ from ui.settings_launch_targets import resolve_settings_launch_target
 from ui.settings_opengl_note import say_if_on_opengl
 from ui.settings_unseen import bring_up_to_date, waits_unseen
 from ui.settings_window_placement import settle_settings_rect
+from ui.theme_typography import apply_settings_typography
 
 logger = get_logger(__name__)
 # One [PLATFORM] announcement per process for the non-Windows material underlay.
@@ -562,6 +563,8 @@ class TabButton(QPushButton):
         font = self._tab_text_label.font()
         font.setWeight(weight)
         self._tab_text_label.setFont(font)
+        # The light theme's ink is an axis of its own, measured from the weight: a new weight wants a new one.
+        apply_settings_typography(self._tab_text_label, get_active_settings_theme())
 
     def changeEvent(self, event) -> None:  # type: ignore[override]
         super().changeEvent(event)
