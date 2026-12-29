@@ -96,11 +96,11 @@ def desk(qt_app, rigs, tmp_path):  # noqa: F811
 def test_a_drag_that_rests_keeps_it_awake_until_it_is_let_go_and_is_saved(desk):
     at = desk()
     _fall_silent(at.rig, at.owner)
-    at.touch("start_move")                             # wakes it; the drag takes hold once it runs
+    at.touch("start_move", QPoint(100, 100))                             # wakes it; the drag takes hold once it runs
     assert at.owner.is_unparked and not at.edit.is_direct
     _shown(at.rig, at.owner)
     before = at.layout()[0]
-    at.touch("start_move")
+    at.touch("start_move", QPoint(100, 100))
     at.touch("move", QPoint(30, 20), QPoint(130, 120))
     assert at.edit.is_direct
     at.rest()
