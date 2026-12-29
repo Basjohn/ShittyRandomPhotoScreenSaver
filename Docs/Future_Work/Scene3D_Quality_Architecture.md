@@ -120,9 +120,18 @@ pair that visibly harms a picture is reported with pictures, and the operator de
 ### 6.4 Frame Generation: open, as an option only
 
 Not built. The operator's word of 7 Nov stands: no door is closed on what DLSS 4 and FSR 3 can give, and where ([the
-note](../Historical_Work/Graphics_Backend_Decision_2026-11-05.md)). At most a choice of the user's for slow, ambient scenes on a full
-display at high refresh, with its added delay measured; never on by default, because interpolated frames blur what the
-hits do. The ban that stood here from 4 Dec named no request and no measurement and is withdrawn (26 Dec).
+note](../Historical_Work/Graphics_Backend_Decision_2026-11-05.md)). At most a choice of the user's for slow, ambient
+scenes on a full display at high refresh, with its added delay measured; never on by default, because interpolated
+frames blur what the hits do. The ban that stood here from 4 Dec named no request and no measurement and is withdrawn
+(26 Dec).
+
+**With the player as the source** (operator's idea, 29 Dec; not promoted, nothing measured): its
+[ring](ShittyMusicPlayer/06_Audio_Core_Design.md) holds the sound about half a second before it is heard. So a scene
+could be drawn for a moment a little ahead of the ear, by just the time that generated frames hold a picture back, and a
+hit known beforehand could get a drawn frame of its own in place of a guessed one. The analysis stays the same and is
+only read earlier. It does not help the view under the user's hand, whose delay stays, nor a seek. The database's
+waveform is too coarse for it; what a whole song would need stored is its hits and bands. First to settle: that a
+vendor's frame generation can live beside our presentation at all without touching the cadence.
 
 Transitions have no upscaler: they are short and cheap, and reconstruction smears the lines and particles they are made
 of (the lead's judgement; a measurement reopens it).
