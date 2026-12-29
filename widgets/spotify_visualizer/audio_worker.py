@@ -29,6 +29,7 @@ from utils.audio_capture import (
     create_audio_capture,
     mixed_to_mono,
 )
+from widgets.spotify_visualizer.raw_audio_scale import ANALYSIS_SAMPLE_RATE
 from core.authored_clock import authored_now
 
 
@@ -930,7 +931,7 @@ class SpotifyVisualizerAudioWorker(QObject):
                     import numpy as np
                     self._np = np
                     config = AudioCaptureConfig(
-                        sample_rate=48000, channels=2, block_size=preferred
+                        sample_rate=ANALYSIS_SAMPLE_RATE, channels=2, block_size=preferred
                     )
                     backend = factory(config)
                     if backend is None:

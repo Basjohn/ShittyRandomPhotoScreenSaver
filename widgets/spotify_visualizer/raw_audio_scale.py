@@ -9,7 +9,8 @@ WAVEFORM_BLOCK_EXPONENTS=(1.,.9,.6)
 WAVEFORM_USUAL_RAW_LEVEL=3.4
 
 
-#: The rate the capture asks for (``AudioCaptureConfig``); the analysis bands' frequencies are read at it.
+#: The rate of everything the analysis gets, whatever a sound device runs at (``AudioCaptureBackend`` sees to it); the
+#: bands' frequencies are read at it.
 ANALYSIS_SAMPLE_RATE=48000
 
 

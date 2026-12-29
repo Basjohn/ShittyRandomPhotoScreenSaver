@@ -103,7 +103,7 @@ class AudioCaptureBackend(ABC):
     @property
     @abstractmethod
     def sample_rate(self) -> int:
-        """Get the actual sample rate being used."""
+        """The rate of what the callback gets, whatever the device behind it runs at."""
         pass
     
     @property
@@ -122,6 +122,17 @@ class AudioCaptureBackend(ABC):
     _last_callback_ts: float = 0.0
     _native_release_failed: bool = False
     _native_callback_failures: int = 0
+
+    def _to_analysis_rate(self, rate: int, callback: Callable[[Any], None]) -> Any:
+        """The one place where a device's sound is brought to the configured rate, the analysis' own, in the mode's
+        blocks: made anew with every stream, so nothing of an older one is in it. None for a device that runs at that
+        rate: its packets go to ``callback`` as they are."""
+        if rate == self._sample_rate:
+            return None
+        from utils.audio_rate import LiveToAnalysis
+
+        logger.info("[AUDIO] The device runs at %d Hz; its sound is brought to %d Hz", rate, self._sample_rate)
+        return LiveToAnalysis(rate, self._sample_rate, max(0, int(self._config.block_size or 0)), callback)
 
     def _report_native_callback_failure(self) -> None:
         self._native_callback_failures += 1
@@ -330,8 +341,8 @@ class PyAudioWPatchBackend(AudioCaptureBackend):
         # Get device parameters
         try:
             self._channels = int(device["maxInputChannels"])
-            self._sample_rate = int(device["defaultSampleRate"])
-            if self._channels <= 0 or self._sample_rate <= 0:
+            rate = int(device["defaultSampleRate"])
+            if self._channels <= 0 or rate <= 0:
                 raise ValueError("native capture channels and sample rate must be positive")
         except Exception:
             logger.exception("[AUDIO] Invalid selected PyAudioWPatch device metadata; capture start rejected")
@@ -344,11 +355,12 @@ class PyAudioWPatchBackend(AudioCaptureBackend):
                 device.get("name", "<unknown>"),
                 device.get("index"),
                 self._channels,
-                self._sample_rate,
+                rate,
             )
         
         # Create stream callback
         self._callback = callback  # Store for restart
+        convert = self._to_analysis_rate(rate, callback)
         
         def stream_callback(in_data, frame_count, time_info, status):
             try:
@@ -361,10 +373,15 @@ class PyAudioWPatchBackend(AudioCaptureBackend):
                 if channels <= 0 or samples.size <= 0 or samples.size % channels:
                     raise ValueError("native float32 PCM packet is not divisible by resolved channels")
                 samples = samples.reshape(samples.size // channels, channels)
-                callback(samples)
+                if convert is None:
+                    callback(samples)
+                else:
+                    convert(samples, lost=status and status & pyaudio.paInputOverflow)
                 self._note_capture_callback()
                 self._note_native_callback_recovered()
             except Exception:
+                if convert is not None:
+                    convert.begin_anew()  # a packet is missing
                 self._report_native_callback_failure()
             return (None, pyaudio.paContinue)
         
@@ -377,10 +394,12 @@ class PyAudioWPatchBackend(AudioCaptureBackend):
             self._stream = self._pa.open(
                 format=pyaudio.paFloat32,
                 channels=self._channels,
-                rate=self._sample_rate,
+                rate=rate,
                 input=True,
                 input_device_index=device["index"],
-                frames_per_buffer=block_size,
+                # A converted sound is cut into the mode's blocks behind the filter: PortAudio, which would cut them
+                # here, hands over the driver's packets as they come. So each block is cut once and never waits twice.
+                frames_per_buffer=block_size if convert is None else 0,
                 stream_callback=stream_callback,
             )
             self._stream.start_stream()
@@ -568,8 +587,8 @@ class SounddeviceBackend(AudioCaptureBackend):
         # Get device parameters
         try:
             self._channels = int(device["max_input_channels"])
-            self._sample_rate = int(device["default_samplerate"])
-            if self._channels <= 0 or self._sample_rate <= 0:
+            rate = int(device["default_samplerate"])
+            if self._channels <= 0 or rate <= 0:
                 raise ValueError("native capture channels and sample rate must be positive")
         except Exception:
             logger.exception("[AUDIO] Invalid selected sounddevice metadata; capture start rejected")
@@ -577,6 +596,7 @@ class SounddeviceBackend(AudioCaptureBackend):
         
         # Create callback wrapper
         self._callback = callback  # Store for restart
+        convert = self._to_analysis_rate(rate, callback)
 
         def stream_callback(indata, frames, time_info, status):
             try:
@@ -586,10 +606,15 @@ class SounddeviceBackend(AudioCaptureBackend):
                 ):
                     raise ValueError("native float32 PCM packet does not match resolved frame/channel shape")
                 # Channel selection/mixing belongs to the shared audio worker.
-                callback(indata)
+                if convert is None:
+                    callback(indata)
+                else:
+                    convert(indata, lost=status and status.input_overflow)
                 self._note_capture_callback()
                 self._note_native_callback_recovered()
             except Exception:
+                if convert is not None:
+                    convert.begin_anew()  # a packet is missing
                 self._report_native_callback_failure()
         
         # Open stream
@@ -599,8 +624,8 @@ class SounddeviceBackend(AudioCaptureBackend):
             self._stream = self._sd.InputStream(
                 device=device_idx,
                 channels=self._channels,
-                samplerate=self._sample_rate,
-                blocksize=self._config.block_size,
+                samplerate=rate,
+                blocksize=self._config.block_size if convert is None else 0,
                 dtype="float32",
                 callback=stream_callback,
             )
@@ -614,7 +639,7 @@ class SounddeviceBackend(AudioCaptureBackend):
                 device.get("name", "<unknown>") if isinstance(device, dict) else "<default>",
                 self._negotiated_block_size,
                 self._config.block_size,
-                self._sample_rate,
+                rate,
                 self._channels,
             )
             return True
