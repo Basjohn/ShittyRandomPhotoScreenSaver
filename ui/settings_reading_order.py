@@ -10,10 +10,13 @@ field without a name of its own is called by the words that begin its line: its 
 *Tab.* Qt goes through a page in the order in which its widgets were built, and a page builds the headers of all its folds
 before it fills the first. Here Tab follows the layouts, line by line and each line from the left: from a fold's header
 into its own body.
+
+*What goes by what.* A page that hides or greys a control by another one says so where it wires it (``goes_by``), for the
+search box (``ui/settings_search_index.py``): it leads to the switch instead, and names it.
 """
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -49,9 +52,10 @@ def _said_by(label: QLabel) -> str:
     return "" if "<" in text else text
 
 
-def _read(layout: QLayout, words: str, stops: list[QWidget], page: LayoutReading) -> tuple[str, bool]:
-    """Add the Tab stops of ``layout`` to ``stops`` and call its fields by their words. The words that hold after it, and
-    whether something has them already."""
+def _read(layout: QLayout, words: str, stops: list[QWidget], page: LayoutReading, *,
+          pointer_only: bool = False) -> tuple[str, bool]:
+    """Add the Tab stops of ``layout`` to ``stops`` (``pointer_only``: and the buttons Tab passes by) and call its fields by
+    their words. The words that hold after it, and whether something has them already."""
     taken = False
     for number, line in enumerate(_lines(layout, page)):
         if number and (taken or not words.endswith(":")):       # a label on a line of its own speaks for the next one
@@ -64,10 +68,11 @@ def _read(layout: QLayout, words: str, stops: list[QWidget], page: LayoutReading
                 said = _said_by(widget)
                 if said.endswith(":") or not words:             # what follows a field without a colon is its value
                     words, taken = said, False
-            elif widget is not None and (widget.focusPolicy() & Qt.FocusPolicy.TabFocus or isinstance(widget, _FIELDS)):
+            elif widget is not None and (widget.focusPolicy() & Qt.FocusPolicy.TabFocus or isinstance(widget, _FIELDS)
+                                         or pointer_only and isinstance(widget, QAbstractButton)):
                 stops.append(widget)
-                if isinstance(widget, QAbstractButton):
-                    words = words or widget.text().strip()
+                if isinstance(widget, QAbstractButton) and (said := widget.text().strip()):
+                    words = words or said
                 elif words and (not widget.accessibleName() or widget.property(_CALLED)):
                     widget.setAccessibleName(words.rstrip(":"))
                     widget.setProperty(_CALLED, True)
@@ -75,7 +80,7 @@ def _read(layout: QLayout, words: str, stops: list[QWidget], page: LayoutReading
             else:
                 inner = inner if widget is None else widget.layout()
                 if inner is not None:
-                    words, below = _read(inner, words, stops, page)
+                    words, below = _read(inner, words, stops, page, pointer_only=pointer_only)
                     taken = taken or below
     return words, taken
 
@@ -91,8 +96,33 @@ def _start_of(scope: QWidget) -> tuple[QWidget | None, QWidget]:
     if fold is None:
         parent = scope.parentWidget()
         return None, parent if scope.layout() is None and parent is not None else scope
-    beside = fold.parentWidget().findChildren(BucketToggle, options=Qt.FindChildOption.FindDirectChildrenOnly)
-    return next((header for header in beside if getattr(header, "_srpss_bucket_body", None) is fold), None), fold
+    return fold_header(fold), fold
+
+
+def fold_header(body: BucketTreeBody) -> BucketToggle | None:
+    """The header that opens and closes ``body``."""
+    beside = body.parentWidget().findChildren(BucketToggle, options=Qt.FindChildOption.FindDirectChildrenOnly)
+    return next((header for header in beside if getattr(header, "_srpss_bucket_body", None) is body), None)
+
+
+def stops_of(scope: QWidget) -> list[QWidget]:
+    """Every control of ``scope`` in the order it is read, in sight or not, its fields called by their lines."""
+    stops: list[QWidget] = []
+    if (layout := scope.layout()) is not None:
+        _read(layout, "", stops, LayoutReading(), pointer_only=True)
+    return stops
+
+
+def goes_by(controls: QWidget | Iterable[QWidget], switch: QWidget, *accepted: object) -> None:
+    """Say that each of ``controls`` (or what holds it) is hidden or greyed unless ``switch`` is on, or says one of
+    ``accepted``. It only tells; the page does the hiding."""
+    for control in (controls,) if isinstance(controls, QWidget) else controls:
+        control._settings_goes_by = (switch, accepted or (True,))
+
+
+def governor_of(control: QWidget) -> tuple[QWidget, tuple[object, ...]] | None:
+    """What ``control`` goes by, and what that has to say (``goes_by``)."""
+    return getattr(control, "_settings_goes_by", None)
 
 
 def follow_the_page(scopes: list[QWidget]) -> None:

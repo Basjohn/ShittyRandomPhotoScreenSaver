@@ -16,6 +16,7 @@ from core.settings.settings_manager import SettingsManager
 from core.settings.default_contract import require_canonical_default
 from core.logging.logger import get_logger
 from core.settings.controls import names_beside
+from ui.settings_reading_order import goes_by
 from ui.tabs import shared_styles
 from ui.tabs.page_frame import build_page_frame
 from ui.tabs.section_pills import SectionPills
@@ -220,6 +221,13 @@ class AccessibilityTab(SectionPills, QWidget):
         ("float_trail", "spin", "Motion Trail:", {"range": (0, 10), "special": "Off"}, "float"),
     )
     _PAUSE_ROWS = AUTO_PAUSE_ROWS + AUTO_RESUME_ROWS + _INDICATOR_ROWS
+    # The switch behind each condition of a row, and how it has to stand (``_update_pause_row_visibility``).
+    _SWITCHED_BY = {
+        "auto_enabled": ("auto_enabled", True), "auto_time": ("auto_time_enabled", True),
+        "auto_idle": ("auto_idle_enabled", True), "auto_resume": ("auto_resume_enabled", True),
+        "border_enabled": ("border_enabled", True), "border_fixed": ("border_scale_with_resolution", False),
+        "glow": ("resume_glow_enabled", True), "float": ("float_enabled", True), "no_float": ("float_enabled", False),
+    }
 
     def _pause_key(self, leaf: str) -> str:
         return f"accessibility.pause.{leaf}"
@@ -291,6 +299,11 @@ class AccessibilityTab(SectionPills, QWidget):
         self._add_pause_rows(resume_layout, self.AUTO_RESUME_ROWS)
         self._add_pause_rows(look_layout, self._INDICATOR_ROWS)
         self._pause_buckets = {"auto": auto_toggle, "resume": resume_toggle, "indicator": look_toggle}
+        goes_by((resume_toggle, _resume_body), self._pause_controls["auto_enabled"])
+        for leaf, _kind, _label, _options, shown_when in self._PAUSE_ROWS:
+            if shown_when is not None:
+                switch, state = self._SWITCHED_BY[shown_when]
+                goes_by(self._pause_rows[leaf], self._pause_controls[switch], state)
         return group
 
     # What stands beside the row before it, and how: a colour's strength, a switch's amount, two check boxes, two boxes.
@@ -522,11 +535,13 @@ class AccessibilityTab(SectionPills, QWidget):
 
     def _update_dimming_controls_state(self) -> None:
         """Update enabled state of dimming controls based on checkbox."""
+        goes_by(self.dimming_opacity_slider, self.dimming_enabled)
         enabled = self.dimming_enabled.isChecked()
         self.dimming_opacity_slider.setEnabled(enabled)
     
     def _update_pixel_shift_controls_state(self) -> None:
         """Update enabled state of pixel shift controls based on checkbox."""
+        goes_by(self.pixel_shift_rate_slider, self.pixel_shift_enabled)
         enabled = self.pixel_shift_enabled.isChecked()
         self.pixel_shift_rate_slider.setEnabled(enabled)
 

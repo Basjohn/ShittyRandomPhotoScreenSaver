@@ -32,6 +32,7 @@ from ui.tabs.shared_styles import (
     BUCKET_HEADER_SPACING, FIELD_SHADOW_ROOM, STATUS_LABEL_STYLE, NoWheelSlider, add_aligned_row, add_check_columns, add_colour_strength_row, add_font_row, add_pair_row, add_row_note, apply_shared_label_style,
     bind_shared_styles, build_bucket_toggle, create_inline_label, end_with_column, finalize_bucket_body, fit_group_layout, fit_nested_rows, mark_label_annotation, style_group_box,
 )
+from ui.settings_reading_order import goes_by
 from ui.styled_popup import ColorSwatchButton
 from ui.tabs.page_frame import page_around
 from ui.widgets import StyledComboBox, StyledFontComboBox
@@ -213,6 +214,11 @@ class SpecPage:
         for row in self.spec.rows:
             self._add_row(rows, row)
         around.addWidget(self._rows)
+        self._go_by_switch(self._rows)
+
+    def _go_by_switch(self, *widgets: QWidget) -> None:
+        if self.spec.switch:
+            goes_by(widgets, self._fields[self.spec.switch.key].widget)
 
     def make(self, control: Control) -> Field:
         """The control's widget, greyed as its spec says."""
@@ -286,6 +292,7 @@ class SpecPage:
         for row in folded.rows:
             self._add_row(inner, row)
         finalize_bucket_body(toggle, body)
+        self._go_by_switch(toggle, body)
         self._kept.append((toggle, body, (self.spec.widget_id,) if folded.while_on is None else folded.while_on))
 
     def _add_half(self, half: QVBoxLayout, control: Control | Margin) -> None:

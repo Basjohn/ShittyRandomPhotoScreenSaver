@@ -21,6 +21,7 @@ from core.settings.default_contract import require_canonical_default
 from core.settings.settings_manager import SettingsManager
 from core.settings.models import InputSettings
 from core.logging.logger import get_logger
+from ui.settings_reading_order import goes_by
 from ui.tabs import shared_styles
 from ui.tabs.page_frame import build_page_frame
 from ui.tabs.section_pills import SectionPills
@@ -472,6 +473,7 @@ class DisplayTab(SectionPills, QWidget):
             widget_glow_color_widget,
             self.widget_glow_jedi_mode_check,
         )
+        goes_by(self._widget_glow_detail_rows, self.widget_glow_on_hover_check)
         self._update_widget_glow_detail_visibility()
 
         # The Interaction pill's page: the Interaction group, then Window Motion below it.
@@ -531,6 +533,7 @@ class DisplayTab(SectionPills, QWidget):
 
     def _update_window_motion_edge_enabled(self, _state=None) -> None:
         """The edge choice applies only while the slide is on."""
+        goes_by(self.window_motion_edge_combo, self.window_motion_slide_check)
         self.window_motion_edge_combo.setEnabled(self.window_motion_slide_check.isChecked())
 
     def _update_widget_glow_detail_visibility(self, _state=None) -> None:

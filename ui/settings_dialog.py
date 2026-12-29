@@ -1158,6 +1158,13 @@ class SettingsDialog(QDialog):
         sidebar_layout.setContentsMargins(10, 10, 10, 10)
         sidebar_layout.setSpacing(5)
         
+        from ui.settings_search import SettingsSearch
+        self.search_box = SettingsSearch(self)
+        found_row = QVBoxLayout()
+        found_row.setContentsMargins(3, 0, 5, 0)     # the #tabButton margin (3px left, 5px right)
+        found_row.addWidget(self.search_box)
+        sidebar_layout.addLayout(found_row)
+
         # Tab buttons, one per available registry descriptor (``<key>_tab_btn``).
         self._tab_button_by_key = {}
         for descriptor in self._tab_descriptors:

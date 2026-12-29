@@ -41,6 +41,7 @@ from rendering.transition_registry import (
     get_transition_setting_names,
 )
 from core.settings.controls import name_of, names_beside
+from ui.settings_reading_order import goes_by
 from ui.tabs import shared_styles
 from ui.tabs.page_frame import build_page_frame, pill_row
 from ui.tabs.shared_styles import (
@@ -525,6 +526,7 @@ class TransitionsTab(QWidget):
                     lambda checked, n=name: self._on_pool_membership_toggled(n, checked)
                 )
                 self._pool_checkboxes[name] = pooled
+                goes_by(pooled, self._activation_checkboxes[name])
                 table.addWidget(pooled, line, 1)
             table.setRowStretch(len(names) + 1, 1)          # the shorter block's names stand beside the other's
             side_by_side.addWidget(half, 1)
@@ -551,6 +553,12 @@ class TransitionsTab(QWidget):
     def _page_group_attr(self, name: str) -> str | None:
         spec = self._page_spec(name)
         return f"{spec.section}_group" if spec is not None else None
+
+    def build_pages_by_hand(self) -> None:
+        """Build the pages whose controls no spec declares in full, for who has to read them (the search box)."""
+        for spec in iter_transition_settings():
+            if spec.custom:
+                self._ensure_transition_page(spec.name)
 
     def _ensure_transition_page(self, name: str) -> None:
         """Lazily build one transition's specific settings group + hydrate it."""
@@ -983,6 +991,9 @@ class TransitionsTab(QWidget):
         self._build_control(slats_layout, spec, spec.control("slats"))
         self._build_control(slats_layout, spec, spec.control("gloss"))
         self._build_advanced(slats_layout, spec)
+        goes_by(self.blinds_flat_box, self.blinds_style_combo,
+                *(style for style in spec.control("style").choices if style != "3D Slats"))
+        goes_by(self.blinds_slats_box, self.blinds_style_combo, "3D Slats")
         self._sync_blinds_style()
 
         self._specific_group_host_layout.addWidget(self.blinds_group)
@@ -1095,6 +1106,8 @@ class TransitionsTab(QWidget):
         particle_swirl_order_row.addWidget(self.particle_swirl_order_combo)
         particle_swirl_order_row.addStretch()
 
+        goes_by(self.particle_direction_combo, self.particle_mode_combo, "Directional", "Converge")
+        goes_by((self.particle_swirl_turns_spin, self.particle_swirl_order_combo), self.particle_mode_combo, "Swirl")
         self._specific_group_host_layout.addWidget(self.particle_group)
         self._update_particle_mode_visibility()
 
@@ -1263,6 +1276,12 @@ class TransitionsTab(QWidget):
         # 0 survives the later layout pass (a range change only clamps values
         # above the new maximum), so no deferred second reset is needed.
         scroll.verticalScrollBar().setValue(0)
+
+    def settings_pages(self) -> dict[QWidget, tuple[str, dict[str, str]]]:
+        """The pages that are built: each one's name and view state (``ui/settings_search_index.py``)."""
+        built = {getattr(self, self._page_group_attr(name)): (name, {"pill": name}) for name in self._built_transition_pages}
+        return {self._setup_page: (self._nav_buttons[_SETUP_NAV_KEY].text(), {"pill": _SETUP_NAV_KEY}),
+                self._specific_group_host: ("", {}), **built}
 
     def get_view_state(self) -> dict[str, str]:
         """Persist the selected Transition pill, never a pixel scroll offset."""
