@@ -103,9 +103,9 @@ shows another pass structure reopens it.
 | --- | --- | --- |
 | **Waveform Ribbon: ribbons, strands, sparks, thin emissive edges** | **DO NOT TRY** | The authored picture is thin, moving high-frequency geometry and highlights. Coarse shading risks broken widths, sparkle loss and temporal shimmer. Keep 1x1. |
 | **Waveform Ribbon: mist / broad atmosphere** | **PRIME CANDIDATE** | Soft low-frequency field. Test 2x2 only if the pass is still full-resolution and materially expensive after N4.f2/reduced-resolution work; do not stack two lossy reductions without separate evidence. |
-| **Waveform floor / broad wet material** | **CONDITIONAL** | Broad shading may benefit, but reflection edges and ribbon contact must remain clean. Prefer a separable broad-material pass or later image map; not a blanket 2x2 over sharp reflected ribbons. |
+| **Waveform floor / broad wet material** | **BUILT**: the floor | Reflection edges and ribbon contact must remain clean: never a blanket 2x2 over sharp reflected ribbons. |
 | **Extruded Bubble: bubble silhouettes, rims, thin-film/refraction highlights** | **DO NOT blanket per-draw 2x2** | Silhouette and rapidly changing optical highlights define the bubbles. A later map may keep 1x1 around edges/high-frequency regions and coarse-rate only broad interiors, but only after simpler candidates prove VRS. |
-| **Extruded Bubble: broad water/background/atmospheric shading** | **GOOD CANDIDATE** | Large smooth regions can be fragment-heavy at 4K. Test a separable smooth pass first. |
+| **Extruded Bubble: broad water/background/atmospheric shading** | **BUILT** for Kelp: shafts, backdrop and rock | Large smooth regions can be fragment-heavy at 4K. |
 | **Extruded Bubble: near-defocus / transparent blended layers** | **PROFILE FIRST** | Shader may be expensive and visually soft, but blending remains full-rate with VRS; if the pass is ROP/blend bound the gain may be negligible. Never infer value from softness alone. |
 | **Neon Lake: wire terrain, contour/emissive lines** | **DO NOT TRY** | Line fidelity is the content. Keep 1x1. |
 | **Neon Lake: broad water/reflection material** | **GOOD CANDIDATE if separable** | Smooth water/reflection regions are plausible 2x2 targets, but shorelines, crest edges and bright lines stay 1x1. Re-evaluate after 8.3's exact sky/reflection work because that may remove the cost first. |
