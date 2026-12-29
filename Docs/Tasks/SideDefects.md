@@ -41,12 +41,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Other Visualizers
 
-- [~] **Concrete Rain, the alley: the wall right beside the lit window stayed dark, and the light began a hand further
-      out: mended 29 Dec, to be seen by the operator** ("small but important": Back Alley, Window Brightness 193 %).
-      Cause: `windowGlow` (`rendering/gl_programs/concrete_window.py`) keeps the bars and the pane dark by where a look
-      crosses the window's hole just before the glass; from a slant the wall's face before that hole was taken for bars.
-      It now also asks where the look ends. Pictures:
-      `.artifacts/evidence/visualizers/concrete_rain/20261229_window_wall_light/`.
 - [~] **Back Alley's cables stood in steps while the view moved: mended 27 Dec, to be seen by the operator, who had
       called the stills jagged.** Each cable is now drawn where it hangs, by its own numbers ([a moving
       view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
