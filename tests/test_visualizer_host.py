@@ -364,7 +364,8 @@ def test_a_display_that_has_gone_begins_nothing_answers_no_and_lets_every_end_pa
         monkeypatch.setattr(display, "_scene", None)
     sinks = dict.fromkeys(("framed_view_sink", "motion_span_sink"), lambda _value: None)
     with pytest.raises(RuntimeError):
-        display.bind_visualizer_view(lambda _extent, _turn: None, environment_listener=lambda: None, **sinks)
+        display.bind_visualizer_view(lambda _extent, _turn: None, environment_listener=lambda: None,
+                                     place_listener=lambda: None, **sinks)
     with pytest.raises(RuntimeError):
         display.bind_visualizer_render_source(SimpleNamespace(), engine_generation=1, activation_id=1)
 
@@ -383,9 +384,10 @@ def test_a_display_that_has_gone_begins_nothing_answers_no_and_lets_every_end_pa
     display.discard_unowned_visualizer_admission()
 
 
-@pytest.mark.parametrize("missing", ["override_sink", "framed_view_sink", "motion_span_sink", "environment_listener"])
+@pytest.mark.parametrize("missing", ["override_sink", "framed_view_sink", "motion_span_sink", "environment_listener",
+                                     "place_listener"])
 def test_a_view_begins_with_everybody_who_listens(display, missing):
-    sinks = dict.fromkeys(("override_sink", "framed_view_sink", "motion_span_sink", "environment_listener"),
+    sinks = dict.fromkeys(("override_sink", "framed_view_sink", "motion_span_sink", "environment_listener", "place_listener"),
                           lambda *_values: None)
     display.bind_visualizer_view(**sinks)
     with pytest.raises(TypeError):

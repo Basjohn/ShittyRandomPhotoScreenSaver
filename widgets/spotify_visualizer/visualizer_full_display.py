@@ -449,6 +449,21 @@ class VisualizerFullDisplay:
         if request_present:
             self._owner_ref().host.request_visualizer_present()
 
+    def redraw_still(self) -> None:
+        """The picture that stands still, at its host's size of now: the side and the fades it is drawn at stay. The
+        clock runs on while it is parked, so ``reapply`` would end a fade that is frozen with it."""
+        owner = self._owner_ref()
+        shown = owner.host.visualizer_item.presentation
+        record = None if shown is None else (
+            self._resolve_wide() if self.drawn else owner.resolve_ordinary_presentation())
+        if record is None:
+            return
+        record = replace(record, scene_fade=shown.scene_fade, content_fade=shown.content_fade)
+        if self.drawn:
+            self._commit_wide(record)
+        else:
+            owner.apply_presentation(record)
+
     def resolve_motion(self, mode_id: str) -> Any:
         """The record ``mode_id`` would be drawn in now; nothing is shown and nothing recorded."""
         ordinary = self._owner_ref().resolve_ordinary_presentation(mode_id=mode_id)

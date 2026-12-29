@@ -82,9 +82,11 @@ class VisualizerHost(Protocol):
         framed_view_sink: Callable[[object], None],
         motion_span_sink: Callable[[float | None], None],
         environment_listener: Callable[[], None],
+        place_listener: Callable[[], None],
     ) -> None:
         """Begin: tell each its present state now, then every change. Edit's temporary extent and turn; the drawn
-        card's framed view; its motion span; "the picture behind changed" (from the next change on)."""
+        card's framed view; its motion span; "the picture behind changed" and "the place has another size or pixel
+        ratio" (both from the next change on; the place may be told more than once for one change)."""
 
     def release_visualizer_view(self) -> None:
         """End: hold none of them any more."""

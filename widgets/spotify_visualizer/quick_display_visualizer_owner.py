@@ -159,6 +159,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._edit_layout_profile_activator = edit_layout_profile_activator
         self._card_shadow_kwargs = dict(card_shadow_kwargs)
         self._transition_clock = transition_clock or time.perf_counter
+        self._place_followed = False                  # ``_redraw_at_place`` is on its way
         self._transition_half_duration_s = max(
             0.0, float(transition_half_duration_s)
         )
@@ -457,7 +458,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._view_bound = True
         self._host.bind_visualizer_view(
             controller.set_custom_viewport_override, framed_view_sink=controller.set_framed_view,
-            motion_span_sink=controller.set_display_motion_span_px, environment_listener=self._refresh_backdrop)
+            motion_span_sink=controller.set_display_motion_span_px, environment_listener=self._refresh_backdrop,
+            place_listener=self._follow_place)
         # Resolve the exact prospective drawn record before producer start.
         # Waiting for the first logical publication would race worker ticks.
         if controller.mode_id == 'spectrum':
@@ -471,6 +473,25 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if self._view_bound:
             self._host.release_visualizer_view()
             self._view_bound = False
+
+    def _follow_place(self) -> None:
+        """The host's place changed (a display's resolution, turn or scaling). What runs reads it with its next record; a
+        picture that stands still is drawn once more, after all that one change says."""
+        if self._place_followed or not self._stands_still():
+            return
+        from core.threading.manager import ThreadManager
+
+        self._place_followed = True
+        ThreadManager.single_shot(0, self._redraw_at_place)
+
+    def _redraw_at_place(self) -> None:
+        self._place_followed = False
+        if self._stands_still():
+            self._full_display.redraw_still()
+
+    def _stands_still(self) -> bool:
+        return (self._started and self._view_bound and not self._retired
+                and (not self._unparked or self.renewal_waits()))
 
     def _admit_latest_at_sync(self) -> bool:
         """Render thread, at Quick synchronization: the steady-state freshest-revision admission.
