@@ -126,7 +126,7 @@ def both_ways(pcm: np.ndarray, rate: int, wanted: tuple[str, ...]) -> dict:
 
 
 def cost(rate: int, size: int, channels: int = 2, packets: int = 6000) -> dict:
-    """Microseconds of one 10 ms packet through the whole callback, handed on to nobody, and of this thread's own time."""
+    """What one 10 ms packet takes through the whole callback, handed on to nobody, and of this thread's own time."""
     device = Device(rate, channels)
     packet = np.random.default_rng(1).normal(0, 0.1, (rate // 100, channels)).astype(np.float32).tobytes()
     took = []
@@ -140,7 +140,7 @@ def cost(rate: int, size: int, channels: int = 2, packets: int = 6000) -> dict:
         own = (time.thread_time() - own) / packets * 1e6
     took.sort()
     return {"median us": round(statistics.median(took), 1), "p99 us": round(took[int(packets * 0.99)], 1),
-            "own time us": round(own, 1), "of one core %": round(own / 1e4, 3),
+            "own time us": round(own, 1), "of one core %": round(own / 100, 2),
             "late ms": 0.0 if rate == RATE else round(delay(rate) / RATE * 1e3, 3)}
 
 

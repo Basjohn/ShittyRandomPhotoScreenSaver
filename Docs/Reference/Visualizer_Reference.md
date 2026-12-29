@@ -433,7 +433,9 @@ buffer identity at final callback publication. Failed close retains native owner
 lane's `resource_held` observation; a joined worker alone does not close the lifecycle barrier. The Windows selector is
 the canonical PyAudioWPatch WASAPI path; it is not an environment-variable switch to another backend.
 Capture opens the authored block once: positive values are exact and Auto uses the native driver's unspecified value
-`0`. Rejected opens are loud failures, not admission to a sequence of alternative block sizes. The shared BeatEngine
+`0`. A device that does not run at 48 kHz is opened with `0`; its sound is brought to 48 kHz and cut into the authored
+blocks before anything else hears it ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md)).
+ Rejected opens are loud failures, not admission to a sequence of alternative block sizes. The shared BeatEngine
 registry retains the actual owner graph while capture is opening, draining or holding failed-release resources.
 
 Exactly one source of sound is heard at a time (`SoundSource` in `utils/audio_capture.py`; `set_sound_source` of the

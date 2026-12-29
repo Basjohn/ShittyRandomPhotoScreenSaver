@@ -89,9 +89,12 @@ class LiveToAnalysis:
         self._held = np.concatenate((self._held, packet))
         ready = to.frames(self._origin + len(self._held) - to.reach)
         count = self._size or ready - self._next
-        while count and self._next + count <= ready:
-            block = to.block(self._held, self._origin, self._next, count)
-            self._next += count
-            self._hand_on(block)
+        # All that are due are made at once, unless each has to choose its two loudest channels for itself.
+        made = count if packet.shape[1] > 2 or not count else (ready - self._next) // count * count
+        while made and self._next + made <= ready:
+            sound = to.block(self._held, self._origin, self._next, made)
+            self._next += made
+            for first in range(0, made, count):
+                self._hand_on(sound[first:first + count])
         over = to.begin(self._next) - self._origin
         self._held, self._origin = self._held[over:], self._origin + over
