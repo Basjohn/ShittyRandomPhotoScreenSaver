@@ -102,6 +102,15 @@ def test_a_fold_on_the_way_opens(dialog):
     assert row.isVisibleTo(page)
 
 
+def test_a_swatch_it_leads_to_has_the_focus(dialog):
+    index = _index(dialog, "display")
+    swatch = dialog.display_tab.widget_glow_color_btn
+    dialog.display_tab.widget_glow_on_hover_check.setChecked(True)      # its rows stand while one glows
+    entry = next(one for one in index.entries if one.target.tab == "display" and one.target.control(dialog.display_tab) is swatch)
+    assert dialog.search_box.go_to(entry)
+    assert dialog.focusWidget() is swatch
+
+
 def test_a_hidden_control_leads_to_what_governs_it_and_changes_nothing(dialog, manager):
     spec = SYSTEM_STATS
     widgets = thaw(manager.get("widgets"))

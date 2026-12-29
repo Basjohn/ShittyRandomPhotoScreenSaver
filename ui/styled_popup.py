@@ -560,12 +560,15 @@ class _ColorPickerDialog(QDialog):
 
 
 class ColorSwatchButton(QPushButton):
-    """Burn-style colour chip using the central semantic button cast."""
+    """Burn-style colour chip using the central semantic button cast. Tab reaches it, and Space or Enter opens it."""
 
     color_changed = Signal(QColor)
+    #: What the edge of the keyboard (``ui/widgets/keyboard_focus.py``) stands on here: any colour at all.
+    focus_kind = "swatch"
 
     _MIN_WIDTH = 78
     _MIN_HEIGHT = 34
+    _RADIUS = 7
 
     def __init__(
         self,
@@ -582,7 +585,6 @@ class ColorSwatchButton(QPushButton):
         self._auto_picker = auto_picker
 
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover)
         self.setMinimumSize(self._MIN_WIDTH, self._MIN_HEIGHT)
         self.setMaximumHeight(self._MIN_HEIGHT + 4)
@@ -607,6 +609,11 @@ class ColorSwatchButton(QPushButton):
         self.update()
 
     # ----- painting -------------------------------------------------------
+    def focus_body(self) -> tuple[QRectF, float]:
+        """The body that is drawn, and the radius of its corners."""
+        # From the button's own left edge (half a pixel in for the border's pen), where the boxes above it start.
+        return QRectF(self.rect()).adjusted(0.5, 2, -2, -2), self._RADIUS
+
     def _current_fill(self) -> QColor:
         base = QColor(self._color)
         if not self.isEnabled():
@@ -636,10 +643,7 @@ class ColorSwatchButton(QPushButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        # From the button's own left edge (half a pixel in for the border's pen), where the boxes above it start.
-        outer = QRectF(self.rect()).adjusted(0.5, 2, -2, -2)
-        radius = 7
-
+        outer, radius = self.focus_body()
         fill = self._current_fill()
         painter.setBrush(QBrush(fill))
         painter.setPen(Qt.PenStyle.NoPen)

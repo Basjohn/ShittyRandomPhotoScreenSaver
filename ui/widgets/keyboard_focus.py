@@ -49,14 +49,17 @@ class _Edge(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         button = self.parentWidget()
         page = button.objectName() == "tabButton"
-        kind = "page" if page else "button"
-        if isinstance(button, BucketToggle):
-            kind, body = "fold", QRectF(button.rect())
+        kind = "page" if page else getattr(button, "focus_kind", "button")
+        if (drawn := getattr(button, "focus_body", None)) is not None:      # one that draws itself knows its shape
+            body, radius = drawn()
         else:
-            option = QStyleOptionButton()
-            option.initFrom(button)
-            body = QRectF(button.style().subElementRect(QStyle.SubElement.SE_PushButtonBevel, option, button))
-        radius = settings_corner_radius(6.0) if page else _body_radius(button, body.height())
+            if isinstance(button, BucketToggle):
+                kind, body = "fold", QRectF(button.rect())
+            else:
+                option = QStyleOptionButton()
+                option.initFrom(button)
+                body = QRectF(button.style().subElementRect(QStyle.SubElement.SE_PushButtonBevel, option, button))
+            radius = settings_corner_radius(6.0) if page else _body_radius(button, body.height())
         color, halo = (QColor(*part.as_tuple()) for part in get_active_settings_theme().focus_edge(kind, button.isChecked()))
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)

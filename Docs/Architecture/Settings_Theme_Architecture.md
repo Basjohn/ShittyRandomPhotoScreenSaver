@@ -120,9 +120,11 @@ Qt passes on because a button was switched off or hidden (which Qt also calls a 
 did last on that window and never Qt's reason. The buttons keep their focus policy, because a click on one ends the
 typing beside it. Its colour is the theme's `control.mode.checked_border`, held at 3:1 on every fill such a button has,
 at rest and chosen (`FOCUS_GROUNDS`, `SettingsThemeSpec.focus_edge`); where none can hold it, a tight shadow carries the
-edge as it does the window's buttons. It is the only line that says so: Settings' style sheet switches Qt's own box off
-(`outline: none`), so a new kind of window of Settings needs `show_keyboard_focus`. A slider's handle gets the look of
-the one moved last. Switches, segmented choices and the window's buttons draw their own.
+edge as it does the window's buttons. A colour swatch has the edge of the buttons beside it, along its own corners
+(`focus_body`) and always with that shadow, since its fill is any colour the user likes. It is the only line that says
+so: Settings' style sheet switches Qt's own box off (`outline: none`), so a new kind of window of Settings needs
+`show_keyboard_focus`. A slider's handle gets the look of the one moved last. Switches, segmented choices and the
+window's buttons draw their own.
 
 Shared combo/spin controls own row alignment. User-data combos use `StyledComboBox.use_bounded_width` and `widen_popup`
 for a bounded resting control and a screen-capped list that can show longer entries; models filled later must follow
