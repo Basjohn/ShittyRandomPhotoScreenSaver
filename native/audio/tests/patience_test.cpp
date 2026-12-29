@@ -258,7 +258,7 @@ TEST(a_drive_that_is_back_after_a_moment_is_waited_for_and_it_is_said)
     const auto drive = std::make_shared<Drive>();
     drive->lost = file.size() / 2, drive->misses = 2; // at once, and after a second
     Player player;
-    const auto open = [&](Reason &) { return std::make_unique<TiredReader>(file, drive); };
+    const auto open = [&](const std::atomic<bool> &, Reason &) { return std::make_unique<TiredReader>(file, drive); };
     player.engine.command({ ++player.number, Kind::Track, 1, 0, open, 1.0, false, {} });
     player.send(Kind::Play);
     soon("the waiting", [&] { return player.state().waiting && player.engine.settled(false); });
@@ -328,7 +328,7 @@ TEST(the_song_that_is_heard_comes_before_a_look_at_its_next_part)
     // A song and a deck that plays it. So many looks at its next part come to no end, the others do.
     struct Playing {
         Playing(const Bytes &data, int endless)
-            : song(std::make_shared<Song>(uint64_t(1), [this, data, endless](Reason &) -> std::unique_ptr<Reader> {
+            : song(std::make_shared<Song>(uint64_t(1), [this, data, endless](const std::atomic<bool> &, Reason &) -> std::unique_ptr<Reader> {
                   if (const int before = opened++; before > 0 && before <= endless)
                       return std::make_unique<EndlessReader>(data, reads);
                   return std::make_unique<MemoryReader>(data);
@@ -383,7 +383,7 @@ TEST(a_look_at_the_next_part_without_memory_says_nothing_against_it)
 {
     const Bytes file = joined({ silentMp3(400, false), silentMp3(200, true) });
     int opened = 0;
-    Song song(1, [&](Reason &) -> std::unique_ptr<Reader> {
+    Song song(1, [&](const std::atomic<bool> &, Reason &) -> std::unique_ptr<Reader> {
         if (++opened == 2)
             throw std::bad_alloc();
         return std::make_unique<MemoryReader>(file);

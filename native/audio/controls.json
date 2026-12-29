@@ -5598,5 +5598,47 @@
     "code": "tags_.size() == kMostTags",
     "without": "tags_.size() == 4 * kMostTags",
     "test": "what_a_file_says_has_its_limits"
+  },
+  {
+    "name": "hang: whoever is stopped waits no longer for the system",
+    "file": "src/io/file_thread.cpp",
+    "code": "if (!leaves && !stop_.load())",
+    "without": "if (!leaves)",
+    "test": "whoever_stops_does_not_wait_for_a_drive_that_never_answers"
+  },
+  {
+    "name": "hang: nor does a deck or a measurement",
+    "file": "src/io/file_thread.cpp",
+    "code": "until = now + kGrace;",
+    "without": "until = now + 100 * kGrace;",
+    "test": "a_deck_and_a_measurement_end_while_their_drive_never_answers"
+  },
+  {
+    "name": "hang: nor whoever closes the file",
+    "file": "src/io/file_thread.cpp",
+    "code": "!await(&Desk::isGone, lock, true)",
+    "without": "!await(&Desk::isGone, lock, false)",
+    "test": "whoever_stops_does_not_wait_for_a_drive_that_never_answers"
+  },
+  {
+    "name": "hang: once stopped, nothing is asked any more",
+    "file": "src/io/file_thread.cpp",
+    "code": "if (isLeft_ || stop_.load())",
+    "without": "if (isLeft_)",
+    "test": "once_it_is_stopped_nothing_is_asked_of_a_file_and_that_is_the_reason"
+  },
+  {
+    "name": "hang: a file that was not opened for that says so",
+    "file": "src/io/file_reader.cpp",
+    "code": "stop.load() ? stopped() : Reason {",
+    "without": "stop.load() ? cannotRead() : Reason {",
+    "test": "whoever_stops_does_not_wait_for_a_drive_that_never_answers"
+  },
+  {
+    "name": "hang: a song that was stopped is not damaged",
+    "file": "src/io/reader.h",
+    "code": "        if (reading_.stop.load())\n            return stopped();\n",
+    "without": "",
+    "test": "once_it_is_stopped_nothing_is_asked_of_a_file_and_that_is_the_reason"
   }
 ]

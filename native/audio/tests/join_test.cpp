@@ -160,7 +160,7 @@ TEST(a_tone_cut_in_pieces_is_the_uncut_tone_at_another_rate)
 TEST(a_recorded_sound_cut_in_two_is_the_uncut_one_at_another_rate)
 {
     Reason reason;
-    auto reader = openFile(SRPSS_AUDIO_RECORDED, reason);
+    auto reader = openFile(SRPSS_AUDIO_RECORDED, kNoStop, reason);
     const auto track = reader ? Track::open(std::move(reader), reason) : nullptr;
     if (!track)
         fail("open", 0, reason.text);
@@ -637,7 +637,7 @@ TEST(a_track_that_was_played_is_let_go_while_the_next_one_plays)
     const Bytes file = makeWav(loud(1));
     Player player;
     player.engine.command({ ++player.number, Kind::Track, 1, 0,
-                            [file, token](Reason &) { return std::make_unique<MemoryReader>(file); }, 1.0, false, {} });
+                            [file, token](const std::atomic<bool> &, Reason &) { return std::make_unique<MemoryReader>(file); }, 1.0, false, {} });
     token.reset();
     player.next(makeWav(loud(40, 9)), 2, 1); // so long that nothing else happens
     player.send(Kind::Play);
@@ -654,7 +654,7 @@ TEST(the_next_file_is_opened_when_it_is_due_soon_and_not_before)
     const Bytes file = makeWav(loud(0.1));
     Player player;
     player.track(makeWav(loud(33)), 1);
-    player.next([file, opened](Reason &) {
+    player.next([file, opened](const std::atomic<bool> &, Reason &) {
         opened->store(true);
         return std::make_unique<MemoryReader>(file);
     }, 2, 1);
@@ -927,7 +927,7 @@ TEST(a_song_ends_with_a_reason_before_a_part_that_cannot_be_played)
     for (const int times : { 1, 2 }) { // the file is gone when it is to be opened once more
         const Case at("a file that can be opened " + std::to_string(times) + " times");
         auto opened = std::make_shared<std::atomic<int>>(0);
-        const Opener some = [file, opened, times](Reason &reason) -> std::unique_ptr<Reader> {
+        const Opener some = [file, opened, times](const std::atomic<bool> &, Reason &reason) -> std::unique_ptr<Reader> {
             if ((*opened)++ < times)
                 return std::make_unique<MemoryReader>(file);
             reason = cannotRead();

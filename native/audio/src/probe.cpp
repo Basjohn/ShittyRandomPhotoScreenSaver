@@ -9,7 +9,7 @@ namespace srpss_audio {
 
 std::optional<Probed> probe(Reader &reader, bool wantsCover, const std::atomic<bool> &stop)
 {
-    Song song(0, [&reader](Reason &) { return std::make_unique<Shared>(reader); });
+    Song song(0, [&reader](const std::atomic<bool> &, Reason &) { return std::make_unique<Shared>(reader); });
     SongNotes notes(wantsCover);
     Probed found;
     try {

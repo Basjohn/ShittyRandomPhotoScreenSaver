@@ -44,8 +44,8 @@ public:
     int64_t waiting(bool &all);
     int64_t mix(double *to, int64_t n);
 
-    // Lets the thread end, whatever it is reading or looking for; gone() once it has. Nothing is told any more. Only a
-    // system that is just being asked for a piece of the file, such as one with a dead network drive, takes its time.
+    // Lets the thread end, whatever it is reading or looking for, and whether the system answers or not; gone() once it has.
+    // Nothing is told any more.
     void retire();
     bool gone() const { return gone_.load(); }
 

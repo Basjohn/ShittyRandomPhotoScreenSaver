@@ -495,7 +495,7 @@ TEST(a_song_plays_although_there_is_no_memory_to_read_ahead)
     const Bytes file = makeWav(sound);
     const auto tries = std::make_shared<std::atomic<int>>(0);
     Player player;
-    const auto open = [file, tries](Reason &) { return std::make_unique<CrowdedReader>(file, tries); };
+    const auto open = [file, tries](const std::atomic<bool> &, Reason &) { return std::make_unique<CrowdedReader>(file, tries); };
     player.engine.command({ ++player.number, Kind::Track, 1, 0, open, 1.0, false, {} });
     player.send(Kind::Play);
     checkBytes(player.run(6 * kSecond), sound.stored(), kFrame, "the song");

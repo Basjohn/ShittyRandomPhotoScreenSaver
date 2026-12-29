@@ -152,7 +152,7 @@ TEST(nothing_passes_full_scale_and_only_what_is_near_it_is_changed)
 TEST(a_sound_that_ends_at_full_scale_between_its_samples_too_goes_through_bit_for_bit)
 {
     Reason reason;
-    auto reader = openFile(SRPSS_AUDIO_RECORDED, reason);
+    auto reader = openFile(SRPSS_AUDIO_RECORDED, kNoStop, reason);
     const auto track = reader ? Track::open(std::move(reader), reason) : nullptr;
     if (!track)
         fail("open", 0, reason.text);
@@ -647,7 +647,7 @@ TEST(a_step_back_gives_the_same_numbers_again)
     const Bytes song = floatWav(48000, 2, samples);
     Bell mixer, control;
     const auto deckOf = [&](uint64_t id) {
-        const auto open = [song](Reason &) { return std::make_unique<MemoryReader>(song); };
+        const auto open = [song](const std::atomic<bool> &, Reason &) { return std::make_unique<MemoryReader>(song); };
         auto deck = std::make_shared<Deck>(std::make_shared<Song>(id, open), 0, mixer, control);
         while (!deck->ready())
             std::this_thread::yield();

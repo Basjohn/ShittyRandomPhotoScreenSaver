@@ -182,7 +182,7 @@ TEST(the_frames_of_a_file_are_not_looked_for_where_it_cannot_be_read)
 TEST(a_song_nobody_wants_any_more_ends_in_the_middle_of_a_search)
 {
     const auto talk = std::make_shared<Talk>();
-    const auto open = [talk](Reason &) { return std::make_unique<EndlessReader>(talk); };
+    const auto open = [talk](const std::atomic<bool> &, Reason &) { return std::make_unique<EndlessReader>(talk); };
     Bell mixer, control;
     Deck deck(std::make_shared<Song>(uint64_t(1), open), 0, mixer, control);
     waitFor(talk->there);
@@ -216,7 +216,7 @@ TEST(a_track_that_ends_while_it_looks_at_a_further_part_does_not_take_it_from_th
     const Bytes file = makeChangingFlac({ first, second });
     const auto talk = std::make_shared<Talk>();
     const auto opened = std::make_shared<std::atomic<int>>(0);
-    const Opener open = [file, talk, opened](Reason &) -> std::unique_ptr<Reader> {
+    const Opener open = [file, talk, opened](const std::atomic<bool> &, Reason &) -> std::unique_ptr<Reader> {
         if (++*opened == 2) { // to look at the second part
             talk->there.store(true);
             waitFor(talk->go);

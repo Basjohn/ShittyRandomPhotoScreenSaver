@@ -44,9 +44,9 @@ PyObject *run(PyObject *self, PyObject *)
     try {
         const Unlocked unlocked;
         Reason reason;
-        if (const std::unique_ptr<Reader> reader = openFile(pass.path, reason)) {
+        if (const std::unique_ptr<Reader> reader = openFile(pass.path, pass.stop, reason)) {
             found = measure(*reader, pass.places, pass.stop);
-        } else {
+        } else if (!pass.stop.load()) {
             found.emplace().waveform.resize(pass.places * 2);
             found->trouble = std::move(reason);
         }

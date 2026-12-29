@@ -57,7 +57,7 @@ struct PlayerOf {
     }
     static srpss_audio::Opener reading(const Bytes &file)
     {
-        return [file](srpss_audio::Reason &) { return std::make_unique<MemoryReader>(file); };
+        return [file](const std::atomic<bool> &, srpss_audio::Reason &) { return std::make_unique<MemoryReader>(file); };
     }
     // Another track behind the one with the number `after`. No opener: nothing follows it.
     void next(srpss_audio::Opener opener, uint64_t id, uint64_t after, bool together = false, const srpss_audio::Loudness &measured = {})
@@ -76,7 +76,7 @@ struct PlayerOf {
     {
         gate = std::make_shared<Gate>();
         gate->open = open;
-        return [file, held = gate](srpss_audio::Reason &) { return std::make_unique<GatedReader>(file, held); };
+        return [file, held = gate](const std::atomic<bool> &, srpss_audio::Reason &) { return std::make_unique<GatedReader>(file, held); };
     }
     void gatedTrack(const Bytes &file, uint64_t id, uint64_t open)
     {

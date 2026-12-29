@@ -303,7 +303,7 @@ PyObject *command(PyObject *self, PyObject *args, PyObject *names)
             return nullptr;
         std::string name(PyBytes_AsString(bytes), size_t(PyBytes_Size(bytes)));
         Py_DECREF(bytes);
-        order.opener = [file = std::move(name)](Reason &reason) { return openFile(file, reason); };
+        order.opener = [file = std::move(name)](const std::atomic<bool> &stop, Reason &reason) { return openFile(file, stop, reason); };
     }
     return with(self, [&order, press](Player &player) -> PyObject * {
         if (press && player.press)

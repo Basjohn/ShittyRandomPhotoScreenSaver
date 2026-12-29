@@ -1,3 +1,4 @@
+#include "file_thread.h"
 #include "reader.h"
 
 #include <cstring>
@@ -28,13 +29,13 @@ constexpr size_t kPiece = 256 * 1024;
 constexpr uint64_t kAhead = (32 * 1024 * 1024) / kPiece; // pieces
 constexpr size_t kKept = (64 * 1024 * 1024) / kPiece;
 
-// The system's file: opened for reading only, and in nobody's way.
-class SystemFile {
+// A file on a disk: opened for reading only, and in nobody's way.
+class DiskFile final : public SystemFile {
 public:
-    ~SystemFile() { close(); }
+    ~DiskFile() override { close(); }
 
 #ifdef _WIN32
-    bool open(const std::string &path)
+    bool open(const std::string &path) override
     {
         std::wstring wide(size_t(MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path.data(), int(path.size()), nullptr, 0)),
                           L'\0');
@@ -60,13 +61,7 @@ public:
         changed_ = int64_t((uint64_t(changed.dwHighDateTime) << 32) | changed.dwLowDateTime);
         return true;
     }
-    void close()
-    {
-        if (handle_ != INVALID_HANDLE_VALUE)
-            CloseHandle(handle_);
-        handle_ = INVALID_HANDLE_VALUE;
-    }
-    bool read(uint64_t at, uint8_t *to, size_t n)
+    bool read(uint64_t at, uint8_t *to, size_t n) override
     {
         while (n) {
             OVERLAPPED where = {};
@@ -81,9 +76,16 @@ public:
     }
 
 private:
+    void close()
+    {
+        if (handle_ != INVALID_HANDLE_VALUE)
+            CloseHandle(handle_);
+        handle_ = INVALID_HANDLE_VALUE;
+    }
+
     HANDLE handle_ = INVALID_HANDLE_VALUE;
 #else
-    bool open(const std::string &path)
+    bool open(const std::string &path) override
     {
         // Not blocking, so that a pipe with a song's name cannot hold the thread before it is refused below.
         file_ = ::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK);
@@ -94,13 +96,7 @@ private:
         changed_ = int64_t(info.st_mtim.tv_sec) * 1'000'000'000 + info.st_mtim.tv_nsec;
         return true;
     }
-    void close()
-    {
-        if (file_ >= 0)
-            ::close(file_);
-        file_ = -1;
-    }
-    bool read(uint64_t at, uint8_t *to, size_t n)
+    bool read(uint64_t at, uint8_t *to, size_t n) override
     {
         while (n) {
             const ssize_t got = pread(file_, to, n, off_t(at));
@@ -114,17 +110,22 @@ private:
     }
 
 private:
+    void close()
+    {
+        if (file_ >= 0)
+            ::close(file_);
+        file_ = -1;
+    }
+
     int file_ = -1;
 #endif
 
 public:
-    uint64_t size() const { return size_; }
+    uint64_t size() const override { return size_; }
 
-    // Opens it once more: when a drive was away, the old way to its files leads nowhere, though it is there again. False:
-    // another file has its place now. If none can be opened there, the old way stays.
-    bool renew(const std::string &path)
+    bool renew(const std::string &path) override
     {
-        SystemFile now;
+        DiskFile now;
         if (!now.open(path))
             return true;
         if (now.size_ != size_ || now.changed_ != changed_)
@@ -144,11 +145,20 @@ private:
 
 class FileReader final : public Reader {
 public:
-    explicit FileReader(const std::string &path) : path_(path) { }
+    FileReader(std::unique_ptr<SystemFile> file, const std::string &path, const std::atomic<bool> &stop)
+        : path_(path), file_(std::move(file), stop)
+    {
+    }
 
-    SystemFile file;
+    bool open()
+    {
+        const auto size = std::make_shared<uint64_t>(0); // nothing here may be used by a thread that is left behind
+        const bool isOpen = file_.ask([path = path_, size](SystemFile &file) { return file.open(path) && (*size = file.size(), true); });
+        size_ = isOpen ? *size : 0;
+        return isOpen;
+    }
 
-    uint64_t size() const override { return file.size(); }
+    uint64_t size() const override { return size_; }
     bool failed() const override { return failed_; }
     bool canTry() const override { return tries_ < kTries; }
 
@@ -157,7 +167,7 @@ public:
         if (!canTry())
             return false;
         ++tries_;
-        if (!file.renew(path_)) {
+        if (!file_.ask([path = path_](SystemFile &file) { return file.renew(path); })) {
             tries_ = kTries;
             return false;
         }
@@ -203,6 +213,7 @@ public:
 
 private:
     struct Piece {
+        explicit Piece(std::unique_ptr<uint8_t[]> room) : bytes(std::move(room)) { }
         std::unique_ptr<uint8_t[]> bytes;
         uint64_t used = 0;
     };
@@ -216,21 +227,23 @@ private:
                 return nullptr; // a disk that is gone may take its time to say so, every time
             const uint64_t start = index * kPiece;
             const size_t n = size_t(std::min<uint64_t>(kPiece, size() - start));
-            Piece piece { std::make_unique_for_overwrite<uint8_t[]>(kPiece), 0 };
-            if (!file.read(start, piece.bytes.get(), n))
+            const auto room = std::make_shared<Piece>(std::make_unique_for_overwrite<uint8_t[]>(kPiece));
+            if (!file_.ask([room, start, n](SystemFile &file) { return file.read(start, room->bytes.get(), n); }))
                 return nullptr;
             tries_ = 0;
             if (pieces_.size() >= kKept)
                 pieces_.erase(std::min_element(pieces_.begin(), pieces_.end(), [](const auto &a, const auto &b) {
                     return a.second.used < b.second.used;
                 }));
-            found = pieces_.emplace(index, std::move(piece)).first;
+            found = pieces_.emplace(index, std::move(*room)).first;
         }
         found->second.used = ++uses_;
         return found->second.bytes.get();
     }
 
     const std::string path_;
+    FileThread file_;
+    uint64_t size_ = 0;
     std::unordered_map<uint64_t, Piece> pieces_;
     uint64_t uses_ = 0, place_ = 0;
     uint64_t missed_ = ~uint64_t(0); // the piece that could not be read ahead
@@ -240,14 +253,20 @@ private:
 
 } // namespace
 
-std::unique_ptr<Reader> openFile(const std::string &path, Reason &reason)
+std::unique_ptr<Reader> openFile(std::unique_ptr<SystemFile> file, const std::string &path, const std::atomic<bool> &stop, Reason &reason)
 {
-    auto reader = std::make_unique<FileReader>(path);
-    if (path.empty() || path.find('\0') != std::string::npos || !reader->file.open(path)) {
-        reason = { Fault::CannotRead, "The file cannot be opened." };
-        return nullptr;
+    if (!path.empty() && path.find('\0') == std::string::npos) {
+        auto reader = std::make_unique<FileReader>(std::move(file), path, stop);
+        if (reader->open())
+            return reader;
     }
-    return reader;
+    reason = stop.load() ? stopped() : Reason { Fault::CannotRead, "The file cannot be opened." };
+    return nullptr;
+}
+
+std::unique_ptr<Reader> openFile(const std::string &path, const std::atomic<bool> &stop, Reason &reason)
+{
+    return openFile(std::make_unique<DiskFile>(), path, stop, reason);
 }
 
 } // namespace srpss_audio

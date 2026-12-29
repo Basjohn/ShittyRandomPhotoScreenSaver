@@ -146,7 +146,7 @@ bool walk(Song &song, const std::atomic<bool> &stop, Meter &meter, Waveform &wav
 
 std::optional<Measurement> measure(Reader &reader, size_t places, const std::atomic<bool> &stop)
 {
-    Song song(0, [&reader](Reason &) { return std::make_unique<Shared>(reader); });
+    Song song(0, [&reader](const std::atomic<bool> &, Reason &) { return std::make_unique<Shared>(reader); });
     Meter meter;
     Waveform waveform(places);
     Digest packets;

@@ -1,9 +1,22 @@
-// The reader of real files, and the count of what the render thread must not do.
+// The reader of real files, a drive that never answers, and the count of what the render thread must not do.
+#include <chrono>
 #include <cstdio>
+#include <exception>
 #include <filesystem>
 #include <fstream>
+#include <thread>
+
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 
 #include "../src/base/watch.h"
+#include "../src/engine/deck.h"
+#include "../src/io/file_thread.h"
+#include "../src/measure.h"
 #include "support.h"
 
 using namespace srpss_audio;
@@ -35,6 +48,129 @@ struct RealFile {
     }
 };
 
+// A drive that is gone. In its place stands a pipe into which nobody writes, so whoever asks it hangs in the system itself.
+class DeadDrive {
+public:
+    DeadDrive()
+    {
+#ifdef _WIN32
+        CHECK(_pipe(ends_, 256, _O_BINARY) == 0);
+#else
+        CHECK(pipe(ends_) == 0);
+#endif
+    }
+    ~DeadDrive()
+    {
+        comeBack();
+        close(ends_[0]);
+    }
+    void ask()
+    {
+        ++asked;
+        char byte = 0;
+#ifdef _WIN32
+        (void)_read(ends_[0], &byte, 1);
+#else
+        [[maybe_unused]] const ssize_t got = read(ends_[0], &byte, 1);
+#endif
+        ++answered;
+    }
+    void comeBack() // and every question ends without an answer
+    {
+        if (!isBack_.exchange(true))
+            close(ends_[1]);
+    }
+
+    std::atomic<int> asked { 0 }, answered { 0 };
+
+private:
+    static void close(int end)
+    {
+#ifdef _WIN32
+        _close(end);
+#else
+        ::close(end);
+#endif
+    }
+
+    int ends_[2] = {};
+    std::atomic<bool> isBack_ { false };
+};
+
+enum class Hangs { Opening, Reading, Closing };
+
+// A file on such a drive. Before its drive goes it still gives one piece.
+class DeadFile final : public SystemFile {
+public:
+    DeadFile(std::shared_ptr<DeadDrive> drive, Bytes data, Hangs at) : drive_(std::move(drive)), data_(std::move(data)), at_(at) { }
+    ~DeadFile() override { hang(Hangs::Closing); }
+    bool open(const std::string &) override { return !hang(Hangs::Opening); }
+    uint64_t size() const override { return data_.size(); }
+    bool renew(const std::string &) override { return true; }
+    bool read(uint64_t at, uint8_t *to, size_t n) override
+    {
+        if (at > 0 && hang(Hangs::Reading))
+            return false;
+        std::copy_n(data_.begin() + ptrdiff_t(at), n, to);
+        return true;
+    }
+
+private:
+    bool hang(Hangs at) const
+    {
+        if (at == at_)
+            drive_->ask();
+        return at == at_;
+    }
+
+    const std::shared_ptr<DeadDrive> drive_;
+    const Bytes data_;
+    const Hangs at_;
+};
+
+// Runs `what`, which will hang in the drive. As soon as it does, `stop` is set, and it has to be over well within a second. The
+// drive comes back after five, so that this fails and does not hang itself.
+template <typename What>
+void provesSoonOver(const std::shared_ptr<DeadDrive> &drive, std::atomic<bool> &stop, const What &what)
+{
+    using Clock = std::chrono::steady_clock;
+    const auto waitFor = [](const auto &moment) {
+        const auto until = Clock::now() + std::chrono::seconds(5);
+        while (!moment() && Clock::now() < until)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        return moment();
+    };
+    std::atomic<bool> isOver { false };
+    Clock::time_point begins;
+    std::thread somebody([&] {
+        waitFor([&] { return drive->asked.load() > 0; });
+        begins = Clock::now();
+        stop.store(true);
+        waitFor([&] { return isOver.load(); });
+        if (!isOver.load())
+            drive->comeBack();
+    });
+    std::exception_ptr wrong;
+    try {
+        what();
+    } catch (...) { // the thread has to be over first
+        wrong = std::current_exception();
+    }
+    const auto ends = Clock::now();
+    isOver.store(true);
+    somebody.join();
+    if (wrong)
+        std::rethrow_exception(wrong);
+    const Case at("over after " + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(ends - begins).count()) + " ms");
+    CHECK_SAME(drive->asked.load(), 1);
+    CHECK(ends - begins < std::chrono::milliseconds(900));
+#ifdef _WIN32
+    CHECK(waitFor([&] { return drive->answered.load() == 1; })); // the system was told to end it
+#endif
+    drive->comeBack();
+    CHECK(waitFor([&] { return drive->answered.load() == 1; })); // and the thread that was left behind ends
+}
+
 Bytes noise(size_t n)
 {
     Random random(n);
@@ -51,7 +187,7 @@ TEST(a_real_file_is_read_exactly_from_anywhere)
     const Bytes data = noise(3 * 1024 * 1024 + 77);
     const RealFile file(std::filesystem::path(u8"Bj\u00F6rk \u2013 \u97F3\u697D.bin"), data);
     Reason reason;
-    const auto reader = openFile(utf8(file.path), reason);
+    const auto reader = openFile(utf8(file.path), kNoStop, reason);
     CHECK(reader != nullptr);
     CHECK_SAME(reader->size(), uint64_t(data.size()));
     Random random(1);
@@ -71,7 +207,7 @@ TEST(a_file_once_read_ahead_needs_no_disk_and_may_be_deleted)
     const Bytes data = noise(5 * 1024 * 1024 + 1);
     const RealFile file("ahead.bin", data);
     Reason reason;
-    const auto reader = openFile(utf8(file.path), reason);
+    const auto reader = openFile(utf8(file.path), kNoStop, reason);
     CHECK(reader != nullptr);
     int pieces = 0;
     while (reader->readAhead())
@@ -92,7 +228,7 @@ TEST(what_cannot_be_read_ahead_is_tried_when_it_is_wanted_and_then_not_before_so
         const Case at(back ? "the disk is there again in time" : "the disk is gone");
         const RealFile file("breaks off.bin", data);
         Reason reason;
-        const auto reader = openFile(utf8(file.path), reason);
+        const auto reader = openFile(utf8(file.path), kNoStop, reason);
         CHECK(reader != nullptr);
         CHECK(reader->readAhead());
         CHECK(reader->readAhead());
@@ -132,7 +268,7 @@ TEST(a_file_that_is_there_again_is_read_on_and_another_one_in_its_place_is_not)
             std::filesystem::resize_file(old.path, 0);
         };
         Reason reason;
-        const auto reader = openFile(utf8(file.path), reason);
+        const auto reader = openFile(utf8(file.path), kNoStop, reason);
         CHECK(reader != nullptr);
         Bytes got(data.size());
         const auto piece = [&](size_t i) { return reader->read(i * kPiece, got.data() + i * kPiece, kPiece); };
@@ -169,13 +305,80 @@ TEST(a_file_that_is_there_again_is_read_on_and_another_one_in_its_place_is_not)
     }
 }
 
+TEST(whoever_stops_does_not_wait_for_a_drive_that_never_answers)
+{
+    const Bytes data = makeWav(makeSound(44100, 2, 16, 200000)); // four pieces
+    for (const Hangs hangs : { Hangs::Opening, Hangs::Reading, Hangs::Closing }) {
+        const Case at(hangs == Hangs::Opening ? "it opens the file" : hangs == Hangs::Reading ? "it reads" : "it closes the file");
+        const auto drive = std::make_shared<DeadDrive>();
+        std::atomic<bool> stop { false }, unheard { false };
+        provesSoonOver(drive, hangs == Hangs::Closing ? unheard : stop, [&] { // a file that is closed was played to its end
+            Reason reason;
+            auto reader = openFile(std::make_unique<DeadFile>(drive, data, hangs), "a song.wav", stop, reason);
+            CHECK_SAME(reader == nullptr, hangs == Hangs::Opening);
+            if (!reader) {
+                CHECK_SAME(int(reason.fault), int(Fault::Stopped));
+                return;
+            }
+            const auto track = Track::open(std::make_unique<Stoppable>(std::move(reader), Reading { stop }), reason);
+            CHECK(track != nullptr);
+            const Bytes got = readOn(*track);
+            if (hangs == Hangs::Reading) {
+                CHECK(!got.empty() && got.size() < data.size() / 2);
+                CHECK_SAME(int(track->ending().fault), int(Fault::Stopped)); // the file is not damaged
+            }
+        });
+    }
+}
+
+TEST(a_deck_and_a_measurement_end_while_their_drive_never_answers)
+{
+    const Bytes data = makeWav(makeSound(44100, 2, 16, 200000));
+    for (const Hangs hangs : { Hangs::Opening, Hangs::Reading }) {
+        const Case at(hangs == Hangs::Opening ? "it opens the file" : "it reads");
+        const auto drive = std::make_shared<DeadDrive>(), other = std::make_shared<DeadDrive>();
+        const Opener open = [&](const std::atomic<bool> &stop, Reason &reason) {
+            return openFile(std::make_unique<DeadFile>(drive, data, hangs), "a song.wav", stop, reason);
+        };
+        Bell mixer, control;
+        auto deck = std::make_unique<Deck>(std::make_shared<Song>(uint64_t(1), open), 0, mixer, control);
+        std::atomic<bool> stop { false };
+        provesSoonOver(drive, stop, [&] {
+            while (!stop.load())
+                std::this_thread::yield();
+            deck.reset();
+        });
+
+        stop.store(false);
+        provesSoonOver(other, stop, [&] {
+            Reason reason;
+            if (const auto reader = openFile(std::make_unique<DeadFile>(other, data, hangs), "a song.wav", stop, reason))
+                CHECK(!measure(*reader, 100, stop));
+        });
+    }
+}
+
+TEST(once_it_is_stopped_nothing_is_asked_of_a_file_and_that_is_the_reason)
+{
+    const auto drive = std::make_shared<DeadDrive>();
+    drive->comeBack();
+    const std::atomic<bool> stop { true };
+    Reason reason;
+    CHECK(openFile(std::make_unique<DeadFile>(drive, Bytes(1000, 1), Hangs::Opening), "a song.wav", stop, reason) == nullptr);
+    CHECK_SAME(int(reason.fault), int(Fault::Stopped));
+    CHECK_SAME(drive->asked.load(), 0);
+    const Stoppable stopped(std::make_unique<MemoryReader>(Bytes(1000, 1)), Reading { stop });
+    CHECK(stopped.failed());
+    CHECK_SAME(int(stopped.trouble().fault), int(Fault::Stopped));
+}
+
 TEST(what_is_no_file_is_refused_with_a_reason)
 {
     const std::filesystem::path folder = std::filesystem::path(scratch()) / "a folder.flac";
     std::filesystem::create_directories(folder);
     for (const std::string &path : { utf8(folder), utf8(folder / "nothing here.flac"), std::string(), std::string("a\0b", 3) }) {
         Reason reason;
-        CHECK(openFile(path, reason) == nullptr);
+        CHECK(openFile(path, kNoStop, reason) == nullptr);
         CHECK(reason.fault == Fault::CannotRead && !reason.text.empty());
     }
     std::filesystem::remove(folder);
@@ -208,7 +411,7 @@ TEST(a_song_behind_a_very_long_path_plays)
         .write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
     {
         Reason reason;
-        auto reader = openFile(utf8(folder / "song.wav"), reason);
+        auto reader = openFile(utf8(folder / "song.wav"), kNoStop, reason);
         CHECK(reader != nullptr);
         const auto track = Track::open(std::move(reader), reason);
         CHECK(track != nullptr);
@@ -223,7 +426,7 @@ TEST(the_render_thread_cannot_break_its_rule_unseen)
     const Bytes data = noise(1000);
     const RealFile file("watched.bin", data);
     Reason reason;
-    const auto reader = openFile(utf8(file.path), reason);
+    const auto reader = openFile(utf8(file.path), kNoStop, reason);
     CHECK(reader != nullptr);
     Mutex mutex;
     uint8_t byte = 0;

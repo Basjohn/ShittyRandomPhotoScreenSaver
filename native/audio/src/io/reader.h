@@ -14,6 +14,8 @@
 
 namespace srpss_audio {
 
+class SystemFile;
+
 // Where a track's bytes come from. Used by one thread at a time.
 class Reader {
 public:
@@ -36,8 +38,11 @@ public:
 // A file on a disk, read in pieces of 256 KB and kept in memory up to 64 MB, half of it ahead of the place in use. The
 // path is UTF-8. Other programs may write, rename and delete the file meanwhile. What cannot be read ahead is left until it
 // is wanted. If it cannot be read then, the disk is asked for nothing more before again(), and what is in memory is all
-// there is.
-std::unique_ptr<Reader> openFile(const std::string &path, Reason &reason);
+// there is. Once `stop` is set, which has to be there as long as the reader, nobody waits for the system any more, not even
+// for a dead network drive (FileThread).
+std::unique_ptr<Reader> openFile(const std::string &path, const std::atomic<bool> &stop, Reason &reason);
+// The same, where somebody else than the disk answers.
+std::unique_ptr<Reader> openFile(std::unique_ptr<SystemFile> file, const std::string &path, const std::atomic<bool> &stop, Reason &reason);
 
 constexpr int kTries = 3; // of what cannot be read, after the first time
 
@@ -60,7 +65,12 @@ public:
     uint64_t size() const override { return inner_->size(); }
     size_t read(uint64_t at, void *to, size_t n) override;
     bool failed() const override { return reading_.stop.load() || isSpent() || inner_->failed(); }
-    Reason trouble() const override { return isSpent() ? damaged("Too much of the file is damaged.") : inner_->trouble(); }
+    Reason trouble() const override
+    {
+        if (reading_.stop.load())
+            return stopped();
+        return isSpent() ? damaged("Too much of the file is damaged.") : inner_->trouble();
+    }
     void anew() override { given_ = 0; }
     bool readAhead() override { return !reading_.stop.load() && inner_->readAhead(); }
 

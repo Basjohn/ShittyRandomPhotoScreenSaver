@@ -12,8 +12,9 @@
 
 namespace srpss_audio {
 
-// Opens the bytes of a track. Called on a deck's own thread, so a sleeping disk keeps nobody else waiting.
-using Opener = std::function<std::unique_ptr<Reader>(Reason &)>;
+// Opens the bytes of a track. Called on a deck's own thread, so a sleeping disk keeps nobody else waiting. The first one:
+// once it is set, nobody waits for them any more.
+using Opener = std::function<std::unique_ptr<Reader>(const std::atomic<bool> &, Reason &)>;
 
 // A file as its listener knows it: one song, with its frames counted from 0 at the rate it begins with. Nearly every file
 // is one piece of sound. Where one goes on at another rate, with other channels or with another recording, each such part

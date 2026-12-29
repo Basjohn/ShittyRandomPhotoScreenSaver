@@ -50,7 +50,7 @@ PyObject *run(PyObject *self, PyObject *)
     try {
         const Unlocked unlocked;
         Reason reason;
-        if (const std::unique_ptr<Reader> reader = openFile(question.path, reason))
+        if (const std::unique_ptr<Reader> reader = openFile(question.path, question.stop, reason))
             found = probe(*reader, question.wantsCover, question.stop);
         else if (!question.stop.load())
             found.emplace().trouble = std::move(reason);

@@ -148,6 +148,9 @@ def test_a_file_that_cannot_be_played_says_why(core, tmp_path):
         assert found["format"]["rate"] == 0 and found["reason"] and found["loudness"] is None and found["waveform"] == bytes(10)
         assert found["line"] == b""
         assert found["fault"] == fault or found["fault"]
+    stopped = core.Measure(str(tmp_path / "gone.wav"), places=5)
+    stopped.stop()
+    assert stopped.run() is None                                        # nobody wants to know why it cannot be read
     file = _wav(tmp_path / "cut.wav", _music(3.0, 7))
     file.write_bytes(file.read_bytes()[:RATE * 8])                      # a second is all that is left of it
     found = core.Measure(str(file), places=30).run()
