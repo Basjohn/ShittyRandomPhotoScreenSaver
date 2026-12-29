@@ -16,7 +16,7 @@ their independent visible projections.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import datetime, timedelta
 from pathlib import Path
 import threading
@@ -77,9 +77,7 @@ class GmailRuntimeConfig:
 
     @classmethod
     def from_mapping(cls, values: Mapping[str, Any]) -> "GmailRuntimeConfig":
-        return cls(**{key: GMAIL.value({"gmail": values}, key) for key in (
-            "refresh_minutes", "filter_label", "play_sound_on_new_mail", "sound_file_path", "sound_volume_percent",
-            "account_slot")})
+        return cls(**{one.name: GMAIL.value({"gmail": values}, one.name) for one in fields(cls) if one.name in GMAIL.keys})
 
 
 @dataclass(frozen=True)
