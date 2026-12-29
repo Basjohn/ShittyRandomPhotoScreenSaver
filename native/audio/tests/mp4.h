@@ -99,6 +99,19 @@ inline Bytes makeMovie(const Packed &packed, const Sound &sound, const Shape &sh
     const auto tag = [](const std::string &name, const std::string &value) {
         if (name == kCover)
             return box("covr", box("data", Writer().be(13, 4).be(0, 4).text(value).data)); // 13: a JPEG
+        if (name == "trkn" || name == "disk") // "3/12", in numbers
+            return box(name, box("data", Writer().be(0, 10).be(std::stoul(value), 2).be(std::stoul(value.substr(value.find('/') + 1)), 2).be(0, 2).data));
+        if (name == "gnre")
+            return box(name, box("data", Writer().be(0, 8).be(std::stoul(value), 2).data));
+        if (name[0] == '\xA9' || name == "aART") { // several values, each in a box of its own
+            Writer values;
+            for (size_t at = 0; at <= value.size();) {
+                const size_t end = std::min(value.find('|', at), value.size());
+                values.bytes(box("data", Writer().be(1, 4).be(0, 4).text(value.substr(at, end - at)).data));
+                at = end + 1;
+            }
+            return box(name, values.data);
+        }
         return box("----", joined({ box("mean", Writer().be(0, 4).text("com.apple.iTunes").data), box("name", Writer().be(0, 4).text(name).data),
                                     box("data", Writer().be(1, 4).be(0, 4).text(value).data) }));
     };

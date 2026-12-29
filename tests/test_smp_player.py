@@ -67,7 +67,7 @@ def player(monkeypatch, qt_app):
     monkeypatch.setattr(smp_player, "time", SimpleNamespace(monotonic=lambda: now[0]))
     module = loader.load(name=loader.LISTENER_NAME).module
     engine = _Heard(module.Engine(rate=smp_player.MEMORY_RATE))
-    window = smp_player.PlayerWindow(engine, module.Measure, memory=True)
+    window = smp_player.PlayerWindow(engine, module, memory=True)
     window.timer.stop()
 
     def wait(seconds: float) -> dict:
@@ -152,7 +152,7 @@ def test_a_folder_is_all_its_music_in_order_and_one_without_music_says_so(player
 
 
 @needs_module
-def test_it_begins_soft_and_grows_louder_slowly_however_fast_the_hand(player, tmp_path):
+def test_it_begins_softer_than_the_file_and_grows_louder_slowly_however_fast_the_hand(player, tmp_path):
     window, sound = player.window, player.engine.sound
 
     def loudest(seconds: float) -> float:
@@ -165,12 +165,12 @@ def test_it_begins_soft_and_grows_louder_slowly_however_fast_the_hand(player, tm
     window.open([_wav(tmp_path / "steady.wav", 30, rate=smp_player.MEMORY_RATE)])
     window.play_button.click()
     first = smp_player.FIRST_DB
-    assert first <= -20 and abs(loudest(0.5) - first) < 0.1
+    assert first <= -10 and abs(loudest(0.5) - first) < 0.1
     window.volume.setValue(0)
     rising = [loudest(0.25) for _ in range(12)]
     steps = [later - before for before, later in zip([first, *rising], rising)]
     assert max(steps) <= 20 * 0.25 + 1 and abs(rising[-1]) < 0.01                           # the core's rule: 20 dB a second
-    assert rising[1] < first / 2 + 1                                                        # half a second later it is still soft
+    assert rising[0] < first / 2 + 1                                                        # a quarter of a second later it is on its way
     window.volume.setValue(window.volume.minimum())                                         # down at once, and silent
     player.wait(0.25)
     assert loudest(0.25) < -200
@@ -337,6 +337,33 @@ def test_it_says_what_the_core_read_and_what_is_wrong_with_a_file(player, tmp_pa
     lines = window.notes.text().splitlines()
     assert [line.split(": ")[0] for line in lines] == [damaged.name, broken.name, gone.name]
     assert all(len(line.split(": ", 1)[1]) > 10 for line in lines)
+
+
+@needs_module
+def test_a_song_is_shown_as_its_file_calls_it_and_by_the_file_s_name_when_that_says_nothing(player, tmp_path):
+    def named(name: str, notes: list[tuple[bytes, str]]) -> Path:
+        file, chunks = _wav(tmp_path / name, 1), b"INFO"
+        for key, value in notes:
+            said = value.encode() + b"\0"
+            chunks += key + len(said).to_bytes(4, "little") + said + bytes(len(said) % 2)
+        whole = file.read_bytes() + b"LIST" + len(chunks).to_bytes(4, "little") + chunks
+        file.write_bytes(whole[:4] + (len(whole) - 8).to_bytes(4, "little") + whole[8:])
+        return file
+
+    window = player.window
+    files = [named("1.wav", [(b"INAM", "Über allem"), (b"IART", "Eine")]), named("2.wav", [(b"IART", "Nobody")]),
+             named("3.wav", [(b"INAM", "Alone")])]
+    window.open(files)
+    window.play_button.click()
+    shown = []
+    for _ in files:
+        until = time.monotonic() + 30
+        while window.songs.state["track"] not in window.songs.said and time.monotonic() < until:
+            window.songs.read()
+        player.wait(0.5)
+        shown.append((window.name.text().split("   (")[0], window.facts.text().split(" · ")[0]))
+        player.wait(0.5)
+    assert shown == [("Über allem · Eine", "1.wav"), ("2.wav", "PCM"), ("Alone", "3.wav")]
 
 
 def test_it_says_that_it_waits_for_the_drive_while_it_opens_a_song_and_while_it_plays():

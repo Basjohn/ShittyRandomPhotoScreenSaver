@@ -41,10 +41,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Other Visualizers
 
-- [ ] **A Visualizer that stands still over the whole display may not follow a change of the resolution** (read in [the
-      Python audit](../Audits/Code_Audit_Python_2026-12-24.md), not tried). A playing one follows by itself, an ordinary
-      card is placed anew. To see it: full display, music paused, change the display's resolution; the picture must be
-      drawn anew at the new size.
+- [ ] **Arrange's save while the Visualizer stands still may leave its picture cut** (29 Dec, read and not tried):
+      `refresh_stored_layout` (`quick_display_visualizer_owner.py`) gives the card its new size, but not the frame that
+      is drawn in it, until it runs again. Cure: `redraw_still` there, as for a display of another size. Owner: the next
+      builder of the Visualizer's owner.
 - [~] **Back Alley's cables stood in steps while the view moved: mended 27 Dec, to be seen by the operator, who had
       called the stills jagged.** Each cable is now drawn where it hangs, by its own numbers ([a moving
       view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
@@ -145,11 +145,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   again by itself."; once the start has given up on a first picture the displays go dark and the widgets come. The line
   goes with the first picture, which a later refresh now shows at once (`engine/picture_notice.py`,
   `StartupReveal.go_without_a_wallpaper`). Waits for the operator's eye.
-- [ ] **Page Curl's start drawn ahead holds the GUI thread for 18 to 25 ms.** The others take 2 to 9. About
-  half of it are modules that its scene imports only there, the other half its page's grid, made in one go (9 ms the
-  first time, 4 later). It falls into the still time between two photos, and a playing Visualizer may lose a frame or
-  two to it. Fix: name those modules in its warm units (`next_quick_transition_warm_unit`) and make the grid on the
-  pool. Owner: whoever takes Page Curl next.
 - [ ] **The pictures of the last window stay on the card until another window draws.** A closed
   window's device rests for the next one (`keepWindowDevice`), and its last photos and fields with it (two to four
   pictures, 33 MB each at 4K); they go at the next window's first frame, so they never add up. Seen with hidden
@@ -202,15 +197,18 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       below the bound, and a lower bound refuses a right file (tried on 28 Dec: the MPEG vector `l3-si_huff` goes beyond
       4). The limiter holds the burst at full scale. MP3's own checksum covers just these bits and nobody reads it:
       where a file has one it proves the damage without any bound.
-- [ ] **An AIFF file whose program never came to fill in its length.** A WAV of that kind
-      plays to its end since 26 December; an AIFF is called damaged, or plays nothing and counts as played
-      (`native/audio/src/containers/pcm_file.cpp`, `AiffFile::open`). Rare: such programs mostly write WAV. Owner:
-      whoever touches that reader next.
 - [ ] **One workflow still builds any commit that GitHub finds by its number**, also one of a stranger's copy of the
       repository, if its number is given by mistake: `native-module-linux.yml`. The others ask whether it lies on a
       branch of ours (28 Dec). It is a part of the stored builds' identity, so its four lines go in with the next change
       that builds the module anyway, and its name out of `owed` in `tests/test_github_remote_build.py`. Build Runner
       itself only ever sends a branch's commit. Owner: whoever makes that change.
+- [ ] **What a file says of itself: five small faults, found by its audit** (29 Dec, `agent-aa608d11ae11fb52b`'s
+  report). A note called `NAME` in FLAC or ID3 goes before the title (`song_notes.cpp`: AIFF's and RIFF's rows are for
+  chunks alone); an Ogg cover whose block names no kind of file is lost (`tags.cpp`, `look`); an AIFF with 16 `ANNO`
+  chunks before `NAME` loses its title (`pcm_file.cpp`); an ID3 reference loudness with two values takes the second
+  one's unit (`tags.cpp`: cut at the first zero); `stop()` is not heard while a tag of tens of MB lies in memory. No
+  test holds: an APE tag's rank, ID3 2.2's pictures, an APE back cover, UTF-16 in MP4, the limit on tags, "-->" in
+  FLAC's block. Owner: the audio core's next builder.
 
 ## Tests, tools and packaging
 

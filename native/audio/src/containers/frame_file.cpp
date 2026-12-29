@@ -23,7 +23,7 @@ class FrameFile final : public Container {
 public:
     FrameFile(Reader &reader, uint64_t start) : reader_(reader), window_(reader), next_(start) { }
 
-    Reason open(Contents &contents) override
+    Reason open(Contents &contents, TagListener *) override
     {
         const uint64_t begin = next_;
         end_ = reader_.size();
@@ -67,6 +67,7 @@ public:
         else if (cut_)
             contents.missing = cutShort();
         contents.next = others_;
+        contents.packed = end_ - std::min(first_, end_);
         return {};
     }
 

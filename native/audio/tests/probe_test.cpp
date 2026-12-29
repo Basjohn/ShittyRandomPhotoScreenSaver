@@ -1,0 +1,370 @@
+// What a file says of itself: its title and the like, its cover, how long it is. Read beside the song and never in its way.
+#include "../src/probe.h"
+#include "mp4.h"
+#include "numbers.h"
+
+using namespace srpss_audio;
+using namespace test;
+
+namespace {
+
+const FileKind &kindOf(std::string_view name)
+{
+    for (const FileKind &kind : fileKinds())
+        if (kind.name == name)
+            return kind;
+    fail("kinds of files", 0, "there is none called " + std::string(name));
+}
+
+Probed probed(const Bytes &file, bool cover = false)
+{
+    MemoryReader reader(file);
+    return *probe(reader, cover, kNoStop);
+}
+
+// A PNG by its first bytes, and as long as is wished.
+std::string png(uint32_t width, uint32_t height, size_t size = 3000, char fill = 'y')
+{
+    const Bytes head = Writer().text("\x89PNG\r\n\x1A\n").be(13, 4).text("IHDR").be(width, 4).be(height, 4).data;
+    std::string all(head.begin(), head.end());
+    all.resize(std::max(size, all.size()), fill);
+    return all;
+}
+
+std::string shown(const std::vector<std::string> &texts)
+{
+    std::string all;
+    for (const std::string &one : texts)
+        all += "[" + one + "]";
+    return all;
+}
+
+Sound little() { return makeLoud(48000, 2, 16, 4800); }
+
+Bytes wavWith(const Bytes &tag) { return Writer().bytes(makeWav(little())).text("id3 ").le(tag.size(), 4).bytes(tag).data; }
+
+Id3Frame text(const std::string &name, const std::string &value, uint8_t coding = 3)
+{
+    return { name, Writer().le(coding, 1).text(value).data };
+}
+
+Id3Frame wide(const std::string &name, const std::u16string &value, bool marked, bool big)
+{
+    Writer out;
+    out.le(marked ? 1 : 2, 1);
+    if (marked)
+        out.be(big ? 0xFEFF : 0xFFFE, 2);
+    for (const char16_t c : value)
+        big ? out.be(c, 2) : out.le(c, 2);
+    return { name, out.data };
+}
+
+Id3Frame picture(uint8_t shows, const std::string &file, const std::string &type = "image/png", const std::string &about = "", uint8_t coding = 0)
+{
+    return { "APIC", Writer().le(coding, 1).text(type).le(0, 1).le(shows, 1).text(about).le(0, 1).text(file).data };
+}
+
+// Ogg has what it says in its first two pages, with a checksum over each. 0: this is no Ogg.
+size_t headPages(const Bytes &file)
+{
+    size_t at = 0;
+    for (int page = 0; page < 2 && at + 27 <= file.size() && std::string(file.begin() + ptrdiff_t(at), file.begin() + ptrdiff_t(at + 4)) == "OggS"; ++page) {
+        const size_t pieces = file[at + 26], lengths = at + 27;
+        at = lengths + pieces;
+        for (size_t i = 0; i < pieces; ++i)
+            at += file[lengths + i];
+    }
+    return at;
+}
+
+} // namespace
+
+TEST(every_format_says_what_it_is_called_and_shows_its_cover)
+{
+    const Sound sound = little();
+    const std::string front = png(640, 480);
+    for (const FileKind &kind : fileKinds()) {
+        const Case at(kind.name);
+        const Bytes plain = kind.make(sound, {});
+        const Bytes told = kind.make(sound, { "TITLE=\xC3\x9C" "ber allem", "artist=Eine und/oder Andere", "ALBUM=Das Ganze", "ALBUMARTIST=Alle", "TRACKNUMBER=03/12",
+                                              "DISCNUMBER=1", "DISCTOTAL=2", "DATE=2024-05-06", "GENRE=80", "COMPOSER=Jemand", "COMMENT=Gut.",
+                                              kCover + ("=" + front), "REPLAYGAIN_TRACK_GAIN=-7.25 dB" });
+        for (const bool wants : { false, true }) {
+            const Probed is = probed(told, wants);
+            const SongTexts &say = is.texts;
+            CHECK(!is.trouble.failed());
+            CHECK_SAME(say.title, "\xC3\x9C" "ber allem");
+            CHECK_SAME(shown(say.artists), "[Eine und/oder Andere]"); // nobody takes a name apart
+            CHECK_SAME(say.album, "Das Ganze");
+            CHECK_SAME(shown(say.albumArtists), "[Alle]");
+            CHECK_SAME(shown(say.composers), "[Jemand]");
+            CHECK_SAME(shown(say.genres), kind.name == "WAV" || kind.name == "AIFF" ? "[Folk]" : "[80]"); // ID3's have numbers
+            CHECK_SAME(say.comment, "Gut.");
+            CHECK_SAME(say.date, "2024-05-06");
+            CHECK(say.year == 2024 && say.track == 3 && say.tracks == 12 && say.disc == 1 && say.discs == 2);
+            CHECK(is.cover && is.cover->isFront && is.cover->head.kind == PictureKind::Png);
+            CHECK(is.cover->head.width == 640 && is.cover->head.height == 480 && is.cover->size == front.size());
+            CHECK(wants ? is.cover->bytes == Bytes(front.begin(), front.end()) : is.cover->bytes.empty());
+            // The song itself is what it is without all that.
+            Reason reason;
+            const auto track = openTrack(told, reason);
+            CHECK_SAME(is.frames, track->frames());
+            CHECK_SAME(int(is.codec), int(track->codec()));
+            CHECK_SAME(is.format.rate, track->format().rate);
+            CHECK_SAME(is.packed, probed(plain).packed);
+        }
+        checkBytes(unpacked(told), unpacked(plain), 1, "with and without the notes");
+        const Probed bare = probed(plain);
+        CHECK(!bare.cover && bare.texts.artists.empty() && bare.texts.year == -1 && bare.texts.track == -1);
+        CHECK_SAME(bare.texts.title, kind.name == "AIFF" ? "abc" : ""); // the tests' AIFF has a chunk for its name
+        // All of the file is sound but for its heads, so its size tells about how many bits a second has.
+        // Vorbis' heads hold the tables that its sound is packed with, and are longer than so short a sound.
+        const double one = 8.0 * 48000 / double(std::max<int64_t>(bare.frames, 1));
+        CHECK(bare.bitRate() <= double(plain.size()) * one && bare.bitRate() > 0.2 * double(plain.size() - headPages(plain)) * one);
+    }
+}
+
+TEST(asking_for_a_cover_s_size_reads_nothing_of_the_cover)
+{
+    // Ogg has its notes in a packet that is read whole, as it always was.
+    for (const FileKind &kind : fileKinds()) {
+        if (kind.name == "Opus" || kind.name == "Vorbis")
+            continue;
+        const Case at(kind.name);
+        Notes notes { "TITLE=x", "COMMENT=" + std::string(20000, 'x') };
+        const auto asked = [&](bool wants) {
+            size_t count = 0;
+            CountedReader reader(kind.make(little(), notes), count);
+            CHECK(probe(reader, wants, kNoStop)->texts.title == "x");
+            return count;
+        };
+        const size_t without = asked(false);
+        notes.push_back(kCover + ("=" + png(500, 500, 900000)));
+        const size_t with = asked(false);
+        note(kind.name + ": " + std::to_string(without) + " bytes, with a cover " + std::to_string(with));
+        CHECK(with <= without + 6 * 32768); // looks at what stands beside it, and at its first bytes
+        CHECK(asked(true) >= 900000);
+    }
+}
+
+TEST(id3_tags_tell_a_song_s_name_in_every_coding)
+{
+    const std::string name = "Gr\xC3\xB6\xC3\x9F" "e \xE2\x82\xAC \xF0\x9D\x84\x9E";
+    const std::u16string letters = u"Gr\u00F6\u00DFe \u20AC \U0001D11E";
+    const auto title = [](const Bytes &tag) { return probed(wavWith(tag)).texts.title; };
+    CHECK_SAME(title(id3Tag(4, { text("TIT2", name) })), name);
+    CHECK_SAME(title(id3Tag(3, { wide("TIT2", letters, true, false) })), name);
+    CHECK_SAME(title(id3Tag(3, { wide("TIT2", letters, true, true) })), name);
+    CHECK_SAME(title(id3Tag(4, { wide("TIT2", letters, false, true) })), name);
+    CHECK_SAME(title(id3Tag(2, { wide("TT2", letters, true, false) })), name);
+    // Where a tag names Latin-1, or nothing that there is, programs wrote what their Windows had, or UTF-8.
+    for (const uint8_t coding : { uint8_t(0), uint8_t(7) }) {
+        CHECK_SAME(title(id3Tag(3, { text("TIT2", "Caf\xE9 \x80 \x93x\x94", coding) })), "Caf\xC3\xA9 \xE2\x82\xAC \xE2\x80\x9Cx\xE2\x80\x9D");
+        CHECK_SAME(title(id3Tag(3, { text("TIT2", name, coding) })), name);
+    }
+    // One that names UTF-8 means it: there every fault gets a mark.
+    CHECK_SAME(title(id3Tag(4, { text("TIT2", "\xC3\x9C" "ber Caf\xE9 \xE2\x82x\xC3") })), "\xC3\x9C" "ber Caf\xEF\xBF\xBD \xEF\xBF\xBDx\xEF\xBF\xBD");
+    CHECK_SAME(probed(kindOf("AAC").make(little(), { "\xA9nam=Caf\xE9 x" })).texts.title, "Caf\xEF\xBF\xBD x");
+    CHECK_SAME(probed(kindOf("FLAC").make(little(), { "TITLE=Caf\xE9 x" })).texts.title, "Caf\xC3\xA9 x"); // these say nothing of it
+    CHECK_SAME(title(id3Tag(4, { text("TIT2", " \x01" "ab\x07" "c \n") })), "abc");
+    // Half of a letter that has two halves is no letter.
+    CHECK_SAME(title(id3Tag(3, { wide("TIT2", { u'a', char16_t(0xD834), u'b' }, true, false) })), "a\xEF\xBF\xBD" "b");
+
+    // Guards against taking the tag for sound, in all of it and in its frames.
+    const Bytes plain = id3Tag(3, { wide("TIT2", letters, true, false), picture(3, png(7, 9) + std::string("\xFF\xE0\xFF\x00", 4)) });
+    const auto guarded = [](const Bytes &bytes) {
+        Bytes out;
+        for (const uint8_t byte : bytes) {
+            out.push_back(byte);
+            if (byte == 0xFF)
+                out.push_back(0);
+        }
+        return out;
+    };
+    const Bytes inside = guarded(Bytes(plain.begin() + 10, plain.end()));
+    Id3Frame one = wide("TIT2", letters, true, false), two = picture(3, png(7, 9) + std::string("\xFF\xE0\xFF\x00", 4));
+    one.body = guarded(one.body), one.flags = 2;
+    two.body = joined({ safe32(two.body.size()), guarded(two.body) }), two.flags = 3;
+    for (const Bytes &tag : { Writer().text("ID3").le(3, 1).le(0, 1).le(0x80, 1).bytes(safe32(inside.size())).bytes(inside).data, id3Tag(4, { one, two }) }) {
+        const Probed is = probed(wavWith(tag), true);
+        CHECK_SAME(is.texts.title, name);
+        CHECK(is.cover && is.cover->head.width == 7 && is.cover->head.height == 9);
+        CHECK(is.cover->bytes.size() == 3004 && is.cover->bytes[3001] == 0xE0 && is.cover->bytes[3003] == 0);
+    }
+}
+
+TEST(what_a_tag_says_several_times_stays_apart_and_its_numbers_become_words)
+{
+    const auto texts = [](int version, const std::vector<Id3Frame> &frames) { return probed(wavWith(id3Tag(version, frames))).texts; };
+    const std::string zero(1, '\0');
+    SongTexts say = texts(4, { text("TPE1", "One" + zero + "Two" + zero + zero + "One"), text("TPE2", "AC/DC; Others"), text("TCON", "17" + zero + "Mine" + zero + "(4)"),
+                               text("TRCK", "7"), text("TPOS", "2/0"), text("TDRC", "1999-03"), text("TDRL", "2020"), text("TYER", "1901") });
+    CHECK_SAME(shown(say.artists), "[One][Two]");
+    CHECK_SAME(shown(say.albumArtists), "[AC/DC; Others]");
+    CHECK_SAME(shown(say.genres), "[Rock][Mine][Disco]");
+    CHECK(say.track == 7 && say.tracks == -1 && say.disc == 2 && say.discs == -1 && say.year == 1999);
+    CHECK_SAME(say.date, "1999-03");
+    // Under two names a tag may say the same twice: the better one counts, wherever it stands.
+    CHECK_SAME(shown(texts(4, { text("TPE1", "One"), textFrame("ARTIST=Three") }).artists), "[One]");
+    CHECK_SAME(shown(texts(4, { textFrame("ARTIST=Three"), text("TPE1", "One") }).artists), "[One]");
+    say = texts(3, { text("TCON", "(17)(4)Eurodisco"), text("TYER", "2003"), text("TDAT", "2508"), text("TRCK", "A1") });
+    CHECK_SAME(shown(say.genres), "[Rock][Disco][Eurodisco]");
+    CHECK_SAME(say.date, "2003-08-25");
+    CHECK_SAME(say.track, -1);
+    CHECK_SAME(shown(texts(3, { text("TCON", "((Live) at home") }).genres), "[(Live) at home]");
+    // A comment has a name when a program wrote it for itself.
+    const auto comment = [](const std::string &name, const std::string &value) { return Id3Frame { "COMM", Writer().le(3, 1).text("eng").text(name).le(0, 1).text(value).data }; };
+    CHECK_SAME(texts(4, { comment("iTunPGAP", "0"), comment("", "Heard twice.") }).comment, "Heard twice.");
+    CHECK_SAME(texts(4, { comment("iTunPGAP", "0") }).comment, "");
+
+    // A second tag fills what the first one leaves open, note by note, and the oldest kind comes last.
+    const Bytes flac = kindOf("FLAC").make(little(), { "TITLE=Own" }), in = id3Tag(4, { text("TIT2", "Another"), text("TPE1", "Singer") });
+    const auto padded = [](const std::string &value, size_t n) { return value + std::string(n - value.size(), '\0'); };
+    const Bytes last = Writer().text("TAG" + padded("Short", 30) + padded("Nobody", 30) + std::string("Of 30 letters which end he\xC3\xA4 \xC3\xA4").substr(0, 30) + "1987"
+                                     + padded("Old", 28)).le(0, 1).le(9, 1).le(17, 1).data;
+    say = probed(joined({ in, flac, apeTag({ "Year=1990" }), last })).texts;
+    CHECK_SAME(say.title, "Own");
+    CHECK_SAME(shown(say.artists), "[Singer]");
+    CHECK_SAME(say.date, "1990");
+    CHECK_SAME(say.album, "Of 30 letters which end he\xC3\xA4"); // nobody shows half a letter
+    CHECK_SAME(say.comment, "Old");
+    CHECK_SAME(shown(say.genres), "[Rock]");
+    CHECK_SAME(say.track, 9);
+}
+
+TEST(mp4_items_and_the_chunks_of_wav_tell_a_song_s_name)
+{
+    SongTexts say = probed(kindOf("AAC").make(little(), { "\xA9nam=Lied", "\xA9" "ART=One|Two", "aART=All", "\xA9" "alb=Whole", "trkn=3/12", "disk=1/0", "\xA9" "day=2011-02-03T08:00:00Z",
+                                                          "gnre=18", "\xA9wrt=She", "\xA9" "cmt=So" })).texts;
+    CHECK_SAME(say.title + "," + shown(say.artists) + shown(say.albumArtists) + say.album + shown(say.genres) + shown(say.composers) + say.comment,
+               "Lied,[One][Two][All]Whole[Rock][She]So");
+    CHECK(say.track == 3 && say.tracks == 12 && say.disc == 1 && say.discs == -1 && say.year == 2011);
+
+    Writer list;
+    list.text("INFO");
+    for (const std::string &one : Notes { "INAM=Song", "IART=Me", "IPRD=Album", "ITRK=4", "ICRD=2001", "IGNR=Folk", "ICMT=Yes", "ISFT=nobody asks" }) {
+        const auto [name, value] = halves(one);
+        list.text(name).le(value.size() + 1, 4).text(value).le(0, 1 + int(value.size() + 1) % 2);
+    }
+    const Bytes wav = Writer().bytes(makeWav(little())).text("LIST").le(list.data.size(), 4).bytes(list.data).data;
+    say = probed(wav).texts;
+    CHECK_SAME(say.title + "," + shown(say.artists) + say.album + "," + say.date + shown(say.genres) + say.comment, "Song,[Me]Album,2001[Folk]Yes");
+    CHECK_SAME(say.track, 4);
+    checkBytes(unpacked(wav), little().stored(), 4, "the sound");
+}
+
+TEST(the_front_cover_comes_before_every_other_picture)
+{
+    const auto cover = [](const std::vector<Id3Frame> &frames) { return probed(wavWith(id3Tag(3, frames)), true).cover; };
+    const auto width = [&](const std::vector<Id3Frame> &frames) {
+        const auto found = cover(frames);
+        return found ? int(found->head.width) : 0;
+    };
+    CHECK_SAME(width({ picture(1, png(32, 32)), picture(4, png(4, 4)), picture(0, png(5, 5)), picture(3, png(3, 3)), picture(3, png(9, 9)) }), 3);
+    CHECK_SAME(width({ picture(1, png(32, 32)), picture(4, png(4, 4)), picture(0, png(5, 5)) }), 5);
+    CHECK_SAME(width({ picture(3, "http://a.b/c.png", "-->"), picture(4, png(4, 4)) }), 4); // that one is elsewhere
+    CHECK_SAME(width({ picture(3, std::string(500, 'x')), picture(8, png(8, 8), "image/png", "a word") }), 8);
+    CHECK(!cover({ picture(3, std::string(500, 'x')) }) && !cover({ { "APIC", { 0 } } }) && !cover({ { "APIC", Bytes(900, 'i') } }));
+
+    // How large each kind of picture is, by its own head.
+    const auto sized = [&](const Bytes &head, PictureKind kind, uint32_t across, uint32_t down) {
+        std::string file(head.begin(), head.end());
+        file.resize(file.size() + 200, 'z');
+        const auto found = cover({ picture(3, file) });
+        CHECK(found && found->head.kind == kind && found->bytes.size() == file.size());
+        CHECK_SAME(found->head.width, across);
+        CHECK_SAME(found->head.height, down);
+    };
+    const Bytes piece = Writer().be(0xFFE1, 2).be(40002, 2).bytes(Bytes(40000, 'e')).data; // of a camera, or a profile of colours
+    sized(Writer().be(0xFFD8, 2).bytes(piece).bytes(piece).be(0xFFFF, 2).be(0xC2, 1).be(17, 2).be(8, 1).be(600, 2).be(800, 2).data, PictureKind::Jpeg, 800, 600);
+    sized(Writer().be(0xFFD8, 2).be(0xFFDA, 2).data, PictureKind::Jpeg, 0, 0);
+    sized(Writer().text("GIF89a").le(40, 2).le(30, 2).data, PictureKind::Gif, 40, 30);
+    sized(Writer().text("BM").le(0, 12).le(40, 4).le(64, 4).le(uint32_t(-48), 4).data, PictureKind::Bmp, 64, 48);
+    sized(Writer().text("RIFF").le(0, 4).text("WEBPVP8 ").le(0, 7).be(0x9D012A, 3).le(320, 2).le(200, 2).data, PictureKind::WebP, 320, 200);
+    sized(Writer().text("RIFF").le(0, 4).text("WEBPVP8L").le(0, 4).be(0x2F, 1).le(299 | (149 << 14), 4).data, PictureKind::WebP, 300, 150);
+    sized(Writer().text("RIFF").le(0, 4).text("WEBPVP8X").le(0, 8).le(1919, 3).le(1079, 3).data, PictureKind::WebP, 1920, 1080);
+}
+
+TEST(what_a_file_says_has_its_limits)
+{
+    // Too long a text is no title, and behind it goes on what is wanted. The memory asked for stays small, too.
+    const FileKind &flac = kindOf("FLAC");
+    const std::string longest(65530, 'x');
+    CHECK_SAME(probed(flac.make(little(), { "TITLE=" + longest })).texts.title.size(), longest.size());
+    SongTexts say = probed(flac.make(little(), { "TITLE=" + longest + "123456789", "ALBUM=there" })).texts;
+    CHECK_SAME(say.title + say.album, "there");
+    Notes many;
+    for (int i = 0; i < 300; ++i)
+        many.push_back("ARTIST=" + std::to_string(i));
+    CHECK_SAME(probed(flac.make(little(), many)).texts.artists.size(), size_t(100));
+    many.assign(40, {});
+    for (size_t i = 0; i < many.size(); ++i)
+        many[i] = "ARTIST=" + std::string(60000, char('a' + i % 26)) + std::to_string(i);
+    CHECK_SAME(probed(flac.make(little(), many)).texts.artists.size(), size_t(17)); // a megabyte in all
+
+    const Bytes file = flac.make(little(), {});
+    const size_t most = 32u << 20;
+    const Probed is = probed(joined({ file, apeTag({ kCover + ("=" + png(6, 6, most)) }) }), true);
+    CHECK(is.cover && is.cover->bytes.size() == most);
+    CHECK(!probed(joined({ file, apeTag({ kCover + ("=" + png(6, 6, most + 1)) }) }), true).cover);
+    // A tag that speaks of more than the file has says nothing.
+    Bytes tag = id3Tag(4, { picture(3, png(6, 6)), text("TIT2", "behind") });
+    tag[10 + 4] = 0x7F; // the picture's length
+    watch::largest = 0;
+    say = probed(wavWith(tag), true).texts;
+    CHECK_SAME(say.title, "");
+    CHECK(watch::largest < 4u << 20);
+}
+
+TEST(a_damaged_tag_tells_what_is_whole_and_harms_nobody)
+{
+    const Notes notes { "TITLE=\xC3\x9C" "ber", "ARTIST=Wer", "TRACKNUMBER=3/12", kCover + ("=" + png(64, 48, 700)), "GENRE=(17)", "COMMENT=" + std::string(300, 'c') };
+    const auto isGood = [](const std::string &one) { return one.size() <= 65536 && readable(one) == one; };
+    for (const FileKind &kind : fileKinds()) {
+        const Case at(kind.name);
+        const Bytes file = kind.make(makeSound(48000, 1, 16, 1200), notes);
+        // One wrong byte in a page of Ogg, and nobody knows what else in it is wrong: such a file tells all or nothing. So in half
+        // of them the damage stands behind the pages with the notes, and there nothing of these may be lost.
+        const size_t heads = headPages(file);
+        const Bytes front(file.begin(), file.begin() + ptrdiff_t(heads)), rest(file.begin() + ptrdiff_t(heads), file.end());
+        int titles = 0, covers = 0;
+        const int done = rounds(file.size(), std::max(effort(), 200), [&](Random &random, int i) { // one takes half a millisecond
+            watch::largest = 0;
+            const bool isSpared = heads > 0 && i % 4 < 2;
+            const Probed is = probed(isSpared ? joined({ front, harmed(rest, random) }) : harmed(file, random), i % 2 == 0);
+            const SongTexts &say = is.texts;
+            CHECK(isGood(say.title) && isGood(say.album) && isGood(say.comment) && isGood(say.date));
+            for (const auto *all : { &say.artists, &say.genres })
+                CHECK(std::all_of(all->begin(), all->end(), isGood));
+            CHECK(!is.cover || is.cover->bytes.size() == (i % 2 == 0 ? is.cover->size : 0));
+            CHECK((is.format.rate > 0) != (is.trouble.failed() && is.frames <= 0) || is.format.rate > 0);
+            CHECK(watch::largest < 64u << 20);
+            const bool hasTitle = say.title == "\xC3\x9C" "ber", hasCover = is.cover.has_value();
+            if (heads > 0)
+                CHECK(hasTitle == hasCover && (hasTitle || (say.title.empty() && !isSpared)));
+            titles += hasTitle, covers += hasCover;
+        });
+        note(kind.name + ": of " + std::to_string(done) + " files " + std::to_string(titles) + " with their title, " + std::to_string(covers) + " with a cover");
+        CHECK(titles > done / 4 && covers > done / 4);
+    }
+}
+
+TEST(a_probe_can_be_stopped_and_says_why_a_file_cannot_be_played)
+{
+    MemoryReader reader(kindOf("WAV").make(little(), { "TITLE=x" }));
+    const std::atomic<bool> stop { true };
+    CHECK(!probe(reader, true, stop));
+    // What is no song may still have a tag in front of it.
+    const Probed is = probed(joined({ id3Tag(4, { text("TIT2", "Name") }), Bytes(5000, 'x') }));
+    CHECK(is.format.rate == 0 && is.trouble.fault == Fault::NotThisFormat && is.texts.title == "Name" && is.bitRate() == 0.0);
+    CHECK_SAME(probed(Bytes()).texts.title, "");
+}
+
+TEST(a_song_of_several_parts_is_as_long_as_all_of_them)
+{
+    const Sound one = makeLoud(44100, 2, 16, 40960), two = makeLoud(48000, 2, 16, 48000);
+    const Probed is = probed(makeChangingFlac({ one, two }));
+    CHECK_SAME(is.frames, one.frames() + 44100);
+    CHECK_SAME(is.format.rate, 44100u);
+    CHECK(is.bitRate() > 0.0);
+}

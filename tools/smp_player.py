@@ -1,13 +1,13 @@
 """A small window that plays files through the player's audio core, for finding files it does wrong. No player yet: no list,
 no seek bar, nothing saved. Run: python tools/smp_player.py
 
-It says what the core read in a file, which gain it uses, where a file is damaged and why one is refused. Several files
-are played one after the other; files opened later take their place. A song without a loudness of its own is measured
-beside the playing: the one that follows is played at the loudness that was found, the one that is heard already keeps
-its own until it is played again.
+It says what a file calls its song, what the core read in it, which gain it uses, where a file is damaged and why one is
+refused. A song without a title is shown by its file's name. Several files are played one after the other; files opened
+later take their place. A song without a loudness of its own is measured beside the playing: the one that follows is
+played at the loudness that was found, the one that is heard already keeps its own until it is played again.
 
 It opens the sound device on Play and on nothing else, shares it with every other program and lets go of it three seconds
-after a Pause. The volume begins at -20 dB every time, and the core lets it rise slowly, however fast the hand. A curve
+after a Pause. The volume begins at -10 dB every time, and the core lets it rise slowly, however fast the hand. A curve
 of the equalizer never makes a song's loudest place louder: it makes everything else quieter. Night Mode turns loud
 places down and quiet ones up, by a plan of the whole song: it is there as soon as the song has been measured, and until
 then nothing is done. Skip PC effects goes past the equalizer, the leveling and whatever else the PC does to its
@@ -25,7 +25,7 @@ import time
 from collections import deque
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -42,7 +42,7 @@ from ui.settings_theme_runtime import get_active_settings_theme
 from ui.tabs.shared_styles import bind_shared_styles
 from ui.widgets.styled_combo_box import StyledComboBox
 
-FIRST_DB, LEAST_DB = -20, -60          # every start is soft, but heard; below the least there is silence
+FIRST_DB, LEAST_DB = -10, -60          # no start is as loud as the file; below the least there is silence
 TICK_MS = 50
 MEMORY_RATE = 48000
 FILTER = "Music (*.wav *.aif *.aiff *.aifc *.flac *.oga *.ogg *.opus *.mp3 *.m4a *.m4b *.mp4 *.aac *.wv *.ape);;All files (*)"
@@ -91,15 +91,17 @@ JOINS: dict[str, dict[str, Any]] = {
 class Songs:
     """The files in their order. The engine has one more than it plays; the rest waits here."""
 
-    def __init__(self, engine: Any, measure: Any) -> None:
-        self.engine, self._measure = engine, measure
+    def __init__(self, engine: Any, core: Any) -> None:
+        self.engine, self._core = engine, core
         self.files: list[Path] = []
-        self.names: dict[int, str] = {}            # by the number of its track, and so are the next four
+        self.names: dict[int, str] = {}            # by the number of its track, and so are the next five
+        self.said: dict[int, dict[str, Any]] = {}  # what a file says of itself
         self.damage: dict[int, str] = {}
         self.ends: dict[int, str] = {}             # why a file was refused, or broke off
         self.measured: dict[int, dict[str, Any]] = {}
-        self._measuring: dict[int, tuple[Any, Future]] = {}
-        self._helper = ThreadPoolExecutor(1, "measuring")
+        self._asked: set[int] = set()              # the tracks whose files are read beside the playing, or were
+        self._jobs: list[tuple[int, Any, Future, Callable[[int, dict[str, Any]], None]]] = []
+        self._helper = ThreadPoolExecutor(1, "asking")
         self.trouble = ""                          # what is wrong with the device
         self.playing = False                       # what the listener wants
         self.finished = False
@@ -129,8 +131,8 @@ class Songs:
         if not self.playing:
             self.send("pause")                     # they wait for the next press on Play
         self.files = list(files)
-        self.stop_measuring()
-        for of_the_old in (self._waiting, self.names, self.damage, self.ends, self.measured):
+        self.stop_asking()
+        for of_the_old in (self._waiting, self.names, self.said, self.damage, self.ends, self.measured, self._asked):
             of_the_old.clear()
         self.trouble = ""
         self.finished = False
@@ -147,32 +149,41 @@ class Songs:
         else:
             number = self.send("next", track=track, path=str(file), after=self.state["track"])
         self._given, self._answered = (number, track, file), False
-        if track not in self._measuring and track not in self.measured:
-            job = self._measure(str(file))
-            self._measuring[track] = job, self._helper.submit(job.run)
+        if track not in self._asked:
+            self._asked.add(track)
+            for question, answer in ((self._core.Probe, self.said.__setitem__), (self._core.Measure, self._tell_measured)):
+                job = question(str(file))
+                self._jobs.append((track, job, self._helper.submit(job.run), answer))
 
-    def stop_measuring(self) -> None:
-        for job, _ in self._measuring.values():
+    def stop_asking(self) -> None:
+        for _, job, _, _ in self._jobs:
             job.stop()
-        self._measuring.clear()
+        self._jobs.clear()
 
     def close(self) -> None:
-        self.stop_measuring()
+        self.stop_asking()
         self._helper.shutdown()
 
-    def _tell_measured(self) -> None:
+    def _take_answers(self) -> None:
+        for one in [one for one in self._jobs if one[2].done()]:
+            self._jobs.remove(one)
+            track, _, done, answer = one
+            answer(track, done.result())
+
+    def _tell_measured(self, track: int, found: dict[str, Any]) -> None:
         """The engine gets the numbers as soon as they are there. What counts now and what later is its own rule."""
-        for track, (_, done) in list(self._measuring.items()):
-            if done.done():
-                del self._measuring[track]
-                found = done.result()
-                if found["format"]["rate"]:
-                    self.measured[track] = found
-                    self.send("measured", track=track, measured={key: found[key] for key in ("loudness", "peak", "mixture", "line")})
+        if found["format"]["rate"]:
+            self.measured[track] = found
+            self.send("measured", track=track, measured={key: found[key] for key in ("loudness", "peak", "mixture", "line")})
+
+    def title(self, track: int) -> str:
+        """Its title and its artists. Without a title there is nothing to show."""
+        said = self.said.get(track)
+        return " · ".join(filter(None, (said["title"], ", ".join(said["artists"])))) if said and said["title"] else ""
 
     def read(self) -> None:
         """What has become of everything, and the next file for the engine when it has none behind the one it plays."""
-        self._tell_measured()
+        self._take_answers()
         self.state = state = self.engine.state()
         for result in state["results"]:
             if result["serial"] > self._seen:
@@ -249,11 +260,11 @@ def facts(state: dict[str, Any], measured: dict[str, Any] | None) -> str:
 
 
 class PlayerWindow(QWidget):
-    def __init__(self, engine: Any, measure: Any, *, memory: bool) -> None:
-        """``engine``: one of the audio core's. ``measure``: its class ``Measure``."""
+    def __init__(self, engine: Any, core: Any, *, memory: bool) -> None:
+        """``engine``: one of the audio core's. ``core``: its module, which reads files beside it."""
         super().__init__()
         self.engine, self.memory = engine, memory
-        self.songs = Songs(engine, measure)
+        self.songs = Songs(engine, core)
         self._time = time.monotonic()
         self.setWindowTitle("SRPSS · Audio core test player" + (" · no sound" if memory else ""))
         self.setMinimumWidth(1200)
@@ -400,9 +411,11 @@ class PlayerWindow(QWidget):
         self.volume_text.setText("silent" if value <= LEAST_DB else f"{value} dB")
         name = songs.names.get(state["track"], "")
         behind = sum(track > state["track"] for track in songs.names) if name else 0
-        self.name.setText((name + (f"   (and {behind} more)" if behind else "")) if name else
+        title = songs.title(state["track"])
+        self.name.setText(((title or name) + (f"   (and {behind} more)" if behind else "")) if name else
                           "Open files, or drop files or a folder here" if not songs.files else "Nothing more to play" if songs.finished else "Opening…")
-        self.facts.setText(facts(state, songs.measured.get(state["track"])) if name else "")
+        read = facts(state, songs.measured.get(state["track"])) if name else ""
+        self.facts.setText(" · ".join(filter(None, (name, read))) if title else read)
         device = state["device"]
         offered = any(raw for one, _name, raw in device["all"] if one == device["id"])
         self.skip.setEnabled(offered)
@@ -412,7 +425,7 @@ class PlayerWindow(QWidget):
 
     def closeEvent(self, event) -> None:
         self.timer.stop()
-        self.songs.stop_measuring()
+        self.songs.stop_asking()
         self.engine.close()                        # what is heard fades first
         self.songs.close()
         event.accept()
@@ -447,7 +460,7 @@ def main() -> int:
     font = app.font()
     font.setPointSizeF(10)
     app.setFont(font)
-    window = PlayerWindow(engine, core.module.Measure, memory=args.memory)
+    window = PlayerWindow(engine, core.module, memory=args.memory)
     window.open(args.files)
     window.show()
     let_files_in(window)

@@ -25,7 +25,7 @@ struct VorbisOptions {
     float quality = 0.4f;
     int64_t moved = 0; // added to every page's count: below 0, the beginning is to be dropped
     std::vector<std::string> notes = {};
-    size_t title = 70000; // letters: longer than a page
+    size_t title = 70000; // letters of a title of its own: longer than a page. 0: it has none
 };
 
 Bytes encode(const Sound &sound, const VorbisOptions &options = {})
@@ -37,9 +37,10 @@ Bytes encode(const Sound &sound, const VorbisOptions &options = {})
     vorbis_info_init(&info);
     CHECK_SAME(vorbis_encode_init_vbr(&info, long(sound.channels), long(sound.rate), options.quality), 0);
     vorbis_comment_init(&comment);
-    vorbis_comment_add_tag(&comment, "TITLE", std::string(options.title, 't').c_str());
+    if (options.title > 0)
+        vorbis_comment_add_tag(&comment, "TITLE", std::string(options.title, 't').c_str());
     for (const std::string &note : options.notes)
-        vorbis_comment_add(&comment, note.c_str());
+        vorbis_comment_add(&comment, vorbisComment(note).c_str());
     CHECK_SAME(vorbis_analysis_init(&dsp, &info), 0);
     vorbis_block_init(&dsp, &block);
 
@@ -86,7 +87,7 @@ Bytes encode(const Sound &sound, const VorbisOptions &options = {})
 }
 
 const AddFileKind vorbisFiles({ "Vorbis", [](const Sound &sound, const std::vector<std::string> &notes) {
-    return encode(sound, { .notes = notes, .title = 10 });
+    return encode(sound, { .notes = notes, .title = 0 });
 }, false });
 
 struct Source {

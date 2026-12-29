@@ -27,7 +27,7 @@ class ApeFile final : public Container {
 public:
     ApeFile(Reader &reader, uint64_t start) : reader_(reader), window_(reader), table_(reader), start_(start) { }
 
-    Reason open(Contents &contents) override
+    Reason open(Contents &contents, TagListener *) override
     {
         const uint8_t *p = window_.at(start_, 6);
         const uint32_t version = p ? le16(p + 4) : 0;
@@ -61,6 +61,7 @@ public:
         contents.setup = { uint8_t(version), uint8_t(version >> 8), uint8_t(head.level), uint8_t(head.level >> 8) };
         contents.frames = frames_;
         contents.longest = std::min(perPacket_, frames_);
+        contents.packed = end_ - std::min(first_, end_);
         return {};
     }
 
@@ -176,11 +177,10 @@ private:
     // does not mind: it needs no length to find its end.
     void findSound(const Head &head)
     {
-        LoudnessNotes notes;
         end_ = reader_.size();
         if (const uint8_t *tag = end_ >= 128 ? window_.at(end_ - 128, 3) : nullptr; tag && std::memcmp(tag, "TAG", 3) == 0)
             end_ -= 128;
-        end_ -= std::min(readApeTag(window_, end_, notes), end_);
+        end_ -= std::min(readApeTag(window_, end_, {}), end_);
         tableAt_ = head.tableAt, places_ = head.places;
         first_ = head.soundAt;
         if (!isPacket(first_)) { // by the list of lengths. The table says it too

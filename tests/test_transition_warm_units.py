@@ -49,10 +49,10 @@ def _split_transitions() -> tuple[str, ...]:
     return tuple(found)
 
 
-#: The scenes whose texts are split into pieces (N5.2f's two and Fix 7's), Jigsaw (its own warm modules) and a
-#: fragment transition: both routes of the layer.
+#: The scenes whose texts are split into pieces (N5.2f's two and Fix 7's), Jigsaw (its own warm modules), Page Curl (a
+#: grid) and a fragment transition: both routes of the layer.
 SPLIT = _split_transitions()
-TRANSITIONS = (*SPLIT, "jigsaw", "burn")
+TRANSITIONS = (*SPLIT, "jigsaw", "page_curl", "burn")
 
 
 def test_the_split_set_is_read_from_the_modules_and_a_module_without_pieces_is_not_in_it():
