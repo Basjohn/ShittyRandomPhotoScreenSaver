@@ -36,6 +36,7 @@ from core.settings.fullscreen_overlays import (
     restore_custom_position,
 )
 from rendering.widget_descriptors import CUSTOM_POSITION_OPTION_LABEL
+from ui.settings_reading_order import goes_by
 from ui.tabs import shared_styles
 from ui.tabs.media.builder_scaffold import build_collapsible_bucket
 from ui.tabs.shared_styles import (
@@ -137,6 +138,7 @@ class FullscreenModePage(QWidget):
         self.now_playing_controls_style.setToolTip("Use the Media card's bar or its transport glyphs without a surface.")
         self.now_playing_controls_style.setEnabled(self.now_playing_media_controls.isChecked())
         self.now_playing_media_controls.toggled.connect(self.now_playing_controls_style.setEnabled)
+        goes_by(self.now_playing_controls_style, self.now_playing_media_controls)
         self.now_playing_controls_style.currentIndexChanged.connect(
             lambda _index: self._set_value(("now_playing", "media_controls_style"),
                                           str(self.now_playing_controls_style.currentData())))

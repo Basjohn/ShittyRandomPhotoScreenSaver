@@ -98,23 +98,17 @@ class _WordCompleter(QCompleter):
         return head + str(index.data(Qt.ItemDataRole.DisplayRole) or "")
 
 
-class ThemeFilterField(QLineEdit):
-    """A type-in filter bound to one ``ThemeListWidget``; its height follows ``height_buddy`` (the button beside it)."""
+class FilterField(QLineEdit):
+    """A field that finds something while it is typed in: the theme filter, and the search box of Settings."""
 
     BORDER_WIDTH = 2.0
     RADIUS = 14.0
 
-    def __init__(self, theme_list, *, height_buddy: QWidget | None = None, parent=None) -> None:
+    def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self._theme_list = theme_list
-        self._height_buddy = height_buddy
-        self._vocabulary_revision = -1
         self._clear_icon_key = None
         self._clear_action = QAction(self)
         self.setObjectName("themeFilterInput")
-        self.setPlaceholderText(FILTER_PLACEHOLDER)
-        self.setToolTip(FILTER_TOOLTIP)
-        self.setAccessibleName("Theme Filter")
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         shared_styles.bind_shared_styles(self, "THEME_FILTER_INPUT_STYLE", base_style="")
@@ -124,7 +118,36 @@ class ThemeFilterField(QLineEdit):
         self._refresh_clear_icon()
         self.addAction(self._clear_action, QLineEdit.ActionPosition.TrailingPosition)
         self._clear_action.setVisible(False)
+        self.textChanged.connect(lambda text: self._clear_action.setVisible(bool(text)))
 
+    def _refresh_clear_icon(self) -> None:
+        key = get_active_settings_theme().color("control.input.text").as_tuple()
+        if key != self._clear_icon_key:
+            self._clear_icon_key = key
+            self._clear_action.setIcon(_clear_icon())
+
+    def changeEvent(self, event) -> None:  # noqa: N802
+        super().changeEvent(event)
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.StyleChange):
+            self._refresh_clear_icon()
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        super().paintEvent(event)
+        token = "control.input.disabled_border" if not self.isEnabled() else "control.input.border"
+        stroke_rounded_border(self, theme_color(token), self.BORDER_WIDTH, self.RADIUS)
+
+
+class ThemeFilterField(FilterField):
+    """A type-in filter bound to one ``ThemeListWidget``; its height follows ``height_buddy`` (the button beside it)."""
+
+    def __init__(self, theme_list, *, height_buddy: QWidget | None = None, parent=None) -> None:
+        super().__init__(parent)
+        self._theme_list = theme_list
+        self._height_buddy = height_buddy
+        self._vocabulary_revision = -1
+        self.setPlaceholderText(FILTER_PLACEHOLDER)
+        self.setToolTip(FILTER_TOOLTIP)
+        self.setAccessibleName("Theme Filter")
         self._model = QStringListModel(self)
         completer = _WordCompleter(self._model, self)
         completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
@@ -157,7 +180,6 @@ class ThemeFilterField(QLineEdit):
 
     def _on_text_changed(self, text: str) -> None:
         self.completion_model()
-        self._clear_action.setVisible(bool(text))
         self._theme_list.set_filter_text(text)
 
     # -- look ----------------------------------------------------------------------------------------
@@ -173,19 +195,3 @@ class ThemeFilterField(QLineEdit):
         if self._height_buddy is not None:
             hint.setHeight(self._height_buddy.sizeHint().height())
         return hint
-
-    def _refresh_clear_icon(self) -> None:
-        key = get_active_settings_theme().color("control.input.text").as_tuple()
-        if key != self._clear_icon_key:
-            self._clear_icon_key = key
-            self._clear_action.setIcon(_clear_icon())
-
-    def changeEvent(self, event) -> None:  # noqa: N802
-        super().changeEvent(event)
-        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.StyleChange):
-            self._refresh_clear_icon()
-
-    def paintEvent(self, event) -> None:  # noqa: N802
-        super().paintEvent(event)
-        token = "control.input.disabled_border" if not self.isEnabled() else "control.input.border"
-        stroke_rounded_border(self, theme_color(token), self.BORDER_WIDTH, self.RADIUS)

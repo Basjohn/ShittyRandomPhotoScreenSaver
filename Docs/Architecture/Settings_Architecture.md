@@ -106,6 +106,26 @@ The number is the one code comments cite ("settings proposal 3"). 7 was withdraw
   controls, in the same commit. A path made cheaper lowers its line. A line is never raised to turn a test green.
 - **A section elsewhere that grows by members or becomes hot:** its own `SlicedRoot` declaration, not a special case.
 
+## Find a setting
+
+The box above the sidebar (`ui/settings_search.py`; Ctrl+F) finds every setting by the words of its label, its place and
+its tooltip. **It has no list of its own** (`ui/settings_search_index.py`):
+
+- What is declared (the widgets', the transitions' and the Visualizers' specs) is read from there, with the conditions
+  that show or grey it. A new control of a spec is found without another line.
+- Everything else is read from its page's controls once the page stands. After the first letter, whenever the keys rest,
+  the tabs and pages nobody has opened are built and read one at a time, until all are read or the user leaves the box.
+  A tab with pages of its own names them in `settings_pages`, those still to build in `unbuilt_pages`, and opens one by
+  `restore_view_state`.
+- A page made by hand that hides or greys a control by another one says so where it wires it: `goes_by`
+  (`ui/settings_reading_order.py`). The search then leads to that switch. A control hidden without a word counts as not
+  offered here, and is not found.
+
+A jump goes through the gates of any other way (an Arrange draft, leaving a widget's page), opens the folds and writes
+no setting. **It never opens a Studio** (operator, 29 Dec): a Visualizer's setting leads to the Open Studio button of
+its mode, and the user presses it. The mark comes and goes once and never blinks. Held by
+`tests/test_settings_search.py`.
+
 ## Refuse on sight
 
 - Normalising, rebuilding or copying a whole section or the widgets root on a click, edit or save, or comparing one

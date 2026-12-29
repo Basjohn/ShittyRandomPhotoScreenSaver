@@ -40,6 +40,7 @@ from rendering.widget_descriptors import (
     get_widget_settings_section_descriptor,
 )
 from ui.layout_reading import LayoutReading
+from ui.settings_reading_order import goes_by
 from ui.tabs import shared_styles
 from ui.tabs.page_frame import PAGE_SPACING, build_page_frame, pill_row
 from ui.tabs.media.visualizer_mode_binding import load_visualizer_family_values
@@ -195,6 +196,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         root.addWidget(self._visualizers_controls_container, 1)
         root.addStretch()       # with the controls hidden it takes the free room: the tick stays where it was clicked
 
+        goes_by((self._nothing_plays_row, self._visualizers_controls_container), self.vis_enabled_checkbox)
+
         self._nav_flow = pill_row()
         self._nav_group = QButtonGroup(self)
         self._nav_group.setExclusive(True)
@@ -324,6 +327,12 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
 
         # 0 survives the later layout pass: no deferred second reset needed.
         scroll.verticalScrollBar().setValue(0)
+
+    def settings_pages(self) -> dict[QWidget, tuple[str, Dict[str, Any]]]:
+        """Its pages: each one's name and view state (``ui/settings_search_index.py``). A mode's own is its Studio's."""
+        return {self._setup_page: (self._setup_pill.text(), {"page": "setup"}),
+                self._fullscreen_page: (self._fullscreen_pill.text(), {"page": FULLSCREEN_BUCKET_SCOPE}),
+                self._mode_page: ("", {})}
 
     def get_view_state(self) -> Dict[str, Any]:
         """Persist the selected Visualizer builder, never a pixel scroll offset."""

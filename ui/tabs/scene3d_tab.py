@@ -189,6 +189,15 @@ class Scene3DTab(QWidget):
         if not button.isChecked():
             button.setChecked(True)
 
+    def settings_pages(self) -> dict[QWidget, tuple[str, dict[str, str]]]:
+        """Its pages: each one's name and view state (``ui/settings_search_index.py``)."""
+        return {page: (self._nav_buttons[key].text(), {"page": key}) for key, page in self._pages.items()}
+
+    def restore_view_state(self, state: dict) -> None:
+        """Show the page a search leads to. It is not remembered: there is no ``get_view_state``."""
+        if state.get("page") in self._pages:
+            self.show_page(state["page"])
+
     def load_from_settings(self) -> None:
         for card in self._cards:
             card.load_from_settings()
