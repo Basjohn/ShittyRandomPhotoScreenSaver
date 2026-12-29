@@ -87,7 +87,7 @@ that has no compositor. A change to presentation code must not close that off:
 4. Custom drawing (the native core included) renders into whatever surface its host provides, with no dependency
    on the image compositor being present.
 
-## Retarget before rebuild (operator, 11 Nov 2026; Current_Plan 1C.2, R-194)
+## Retarget before rebuild (operator, 11 Nov 2026; R-194)
 
 "We do not want teardowns and rebuilds unless absolutely needed. They are a last resort." A change that moves or
 re-admits something live (the Visualizer between displays, a widget between hosts, a later SMP surface) answers, before
