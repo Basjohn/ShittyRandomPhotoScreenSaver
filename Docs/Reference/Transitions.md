@@ -14,9 +14,13 @@ transition count. Registry-derived Settings/tests/tools discover the current set
 What is activated, what is in the Random pool and every option's start value stand in
 `core/settings/default_settings.py` alone and change with the operator's word. Tendril Reveal was rejected and is fully
 retired: it has no registry descriptor, Settings surface, renderer or shader, and stored Tendril state is removed by
-canonical transition normalization. Melt is accepted as it is: the photograph itself melts from a chosen origin under
-gravity, without the rejected detached droplet bodies or ray-marched pseudo-volume. All landed transitions are
-operator-accepted (2026-10-12); the reference appearance checks apply only to new work or a concrete regression.
+canonical transition normalization. Diffuse, Block Puzzle Flip (succeeded by Jigsaw Piece Flip), Ink Bloom, Relief Rise
+and Accordion Fold are retired too (operator, 2026-10-10): startup strips them from stored profiles
+(`core/settings/transition_retired.py`; a retired current type becomes Crossfade), and what stays of their sheets is the
+two-sided print and flat-face normals (`rendering/gl_programs/sheet_fold.py`). Melt is accepted as it is: the photograph
+itself melts from a chosen origin under gravity, without the rejected detached droplet bodies or ray-marched
+pseudo-volume. All landed transitions are operator-accepted (2026-10-12); the reference appearance checks apply only to
+new work or a concrete regression.
 
 | Effect | Appearance | Controls |
 | --- | --- | --- |
@@ -102,6 +106,7 @@ Registry-scaled tests must prove that adding transitions does not increase recur
 transition, that non-selected implementations are not constructed/advanced/warmed, and that repeated run/reservation
 replacement returns transition-specific resources to the expected parked floor.
 
+### Runs, shared machinery and each effect
 - Direction and seed resolve before request admission. Renderers consume explicit immutable parameters; no per-frame
   Settings access or random choices. Random reserves its next session-memory choice on the preceding idle edge, with the
   selected implementation and CPU run geometry prepared ahead of the next batch. Warm-up is one unit at a time over all
@@ -304,10 +309,6 @@ replacement returns transition-specific resources to the expected parked floor.
   helpers (`rendering/gl_programs/photo_colour.py`: `photo_accent_colour`, the most used vivid colour weighted by chroma
   times brightness, made luminous by `photo_glow_colour`; `photo_dominant_colour` is Exploding Tiles' body colour, in
   the same module). The core builds both fields once a run (`native_fields.py`, a job beside the frame on Vulkan).
-- **Retired 2026-10-10 (operator):** Diffuse, Block Puzzle Flip (succeeded by Jigsaw Piece Flip), Ink Bloom, Relief Rise
-  and Accordion Fold. Startup strips them from stored profiles (`core/settings/transition_retired.py`; a retired current
-  type becomes Crossfade). What stays of their sheets is the two-sided print and flat-face normals
-  (`rendering/gl_programs/sheet_fold.py`).
 - **Liquid Lens** (`rendering/gl_programs/liquid_lens_program.py`) is one full-picture pass (no scene target, nothing
   allocated per run). Its motion is planned on the CPU once per run (`lens_plan`: the middle, then seeded pitstops
   scored for a hop of about 0.45 picture heights away from earlier stops, each keeping the lens inside the picture at
@@ -436,11 +437,10 @@ replacement returns transition-specific resources to the expected parked floor.
   endpoint draws are supplemented by near-endpoint continuity tests so endpoint branches cannot hide pops.
 - New Settings pages follow the same lazy build, hydrate, save and retirement owner. Canonical defaults and generated
   snapshots remain under the existing Settings authority.
-- Crumble's weighting menu names the actual release order: Top, Bottom, Random Weighted, Random Choice and Age Weighted.
-  Former Bias Old Image/Bias New Image values both resolved to Top; reopening and saving replaces those misleading
-  labels.
+- Crumble's weighting menu names the actual release order: Top Weighted, Bottom Weighted, Random Weighted, Random Choice
+  and Age Weighted. A stored `Bias Old Image` or `Bias New Image` reads as Top Weighted (`crumble_weighting`).
 
-## Verification and remaining acceptance
+## Verification
 
 `tests/test_qtquick_future_transition_gl.py` renders through the real driver and production host to check exact/near
 endpoints, repeatability, parameter and direction sensitivity, and resource retirement. Dormancy/count-invariance
