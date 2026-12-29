@@ -101,8 +101,8 @@ build if `main` is clean.
      System Stats over the fullscreen Visualizer, [Idle or
      Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec), the strip that tells shaders
      are being prepared, the new sources page, the two opaque Neon Lake looks.
-  4. [ ] Night Mode is judged from the loudness of its three pairs; Vocal Boost has its way and strength
-         (29 Dec) and is built with the core's other missing parts.
+  4. [ ] Night Mode is judged from the loudness of its three pairs; Voice Boost is built and measured, and [what
+         repeats](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#voice-boost) comes with the beat map.
   5. [ ] All shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`): the switch
          stands ready.
   6. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.
@@ -187,8 +187,8 @@ The steps keep their numbers, because other pages name them.
     count](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-count) names it (the core was examined part by
     part on 28 Dec, on the operator's word; the readers of the files' formats were run and not read again). A file's
     title, artists and picture are
-    [built](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#what-a-file-says-of-itself) `[~]`. Vocal Boost's
-    strength is settled by measuring (operator, 28 Dec), the beat map waits for the player, the network for radio.
+    [built](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#what-a-file-says-of-itself) `[~]`, and so is
+    Voice Boost; the beat map waits for the player, the network for radio.
   - [ ] The player starts at -10 dB the first time, later where it was left (lead, 27 Dec, from the operator's own run).
   - [ ] Steps 5 to 11.
 

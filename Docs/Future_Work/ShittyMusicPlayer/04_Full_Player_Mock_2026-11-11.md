@@ -102,7 +102,7 @@ Each line is the annotation's meaning; the quoted words are the operator's.
   experience everywhere."
 
 - Later: two quick clicks on Shuffle open ["Shuffle By"](Library.md#54-shuffle-by) (operator, 24 December).
-- **NM and VB, two small lamps** (operator, 26 December): Night Mode and Vocal Boost are each two letters with a small
+- **NM and VB, two small lamps** (operator, 26 December): Night Mode and Voice Boost are each two letters with a small
   LED behind them, by the controls, likely near Shuffle. A click switches the effect and the LED lights up in the
   theme's own colour for "on". Whichever is disabled in the options is not drawn at all: "we like to keep the UI
   clean".

@@ -62,6 +62,7 @@ Beside them only what the task needs:
   - [The equalizer](#the-equalizer)
   - [The speakers: one stage, behind the ring](#the-speakers-one-stage-behind-the-ring)
   - [Night Mode](#night-mode)
+  - [Voice Boost](#voice-boost)
   - [Past the PC's sound effects](#past-the-pcs-sound-effects)
 - [14. For the next builder](#14-for-the-next-builder)
   - [A decoder, from the file to its tests](#a-decoder-from-the-file-to-its-tests)
@@ -103,6 +104,7 @@ formulas and decoders that are not ours; scripts and figures in `.artifacts/evid
 | Play, pause, seek, volume | as named | a seek is right to the frame; pause and play without a click in 30 ms; the volume rises by 20 dB a second |
 | Visualizers | the [ring](#5-the-ring-for-the-visualizers), half a second ahead, and [what they hear](#what-the-visualizers-hear) | every song at one level, with the equalizer, without the speakers and the volume; one look costs 8 microseconds |
 | Devices | Windows shared and alone, Linux shared, another device, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects) | on the operator's PC, shared: past the effects Windows' mixer gets the numbers of the memory, times 1.000000; with them it is 20 dB more for soft sound; no gap in play, pause, seek, mute, the way past the effects and from one device to the other; 30 minutes and 20 songs in a row under load without a gap, the clock true to 0.004 ms. Alone (29 Dec): 44.1 to 192 kHz taken as they are in 24 bits, the told delay 20 ms where shared says 50, another rate in 0.1 s, given back three seconds after a pause. USB headphones plugged in are followed within 0.1 s; pulled out, the song pauses and goes on from there on the speakers. [Seen once, and not to be done again](#on-a-real-device-seen-once) without a reason |
+| Voice Boost | [the leading voice, along its pitch](#voice-boost) | in the middle it stands about 4 dB further forward against the music, 3 with much room around it, 0.3 when it is spread wide |
 | Processor and memory | | 0.7 % of one core for a FLAC at 44.1 kHz, 1.2 % for AAC, 3 % for Monkey's Audio at its strongest; 1.7 % with conversion and ten sliders; 6.5 % with 31 sliders, surround on 7.1, bass and Night Mode at once, 8.9 % at 192 kHz. 45 MB with all of that. A song of four minutes is measured in half a second |
 | Host | the [event that wakes Python](#how-python-is-woken), a [small test player](#11-both-systems), `tools/smp_player.py` | |
 
@@ -114,16 +116,13 @@ it, the queue, the settings, the library, is not in it.
 
 | | Parts |
 | --- | --- |
-| Built and seen to work: 26 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; limiter; what lies between two samples in it; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; Windows alone; a device that is unplugged; the way past the PC's effects; what the host is told; a file's title, artists and picture (29 December); Linux, by [the best that can be done](#on-a-real-device-seen-once) |
-| Not built: 4 | Vocal Boost (its way and strength are settled); the beat map; reading from the network; a place for effects of the user's own |
+| Built and seen to work: 27 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; Voice Boost (30 December); limiter; what lies between two samples in it; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; Windows alone; a device that is unplugged; the way past the PC's effects; what the host is told; a file's title, artists and picture (29 December); Linux, by [the best that can be done](#on-a-real-device-seen-once) |
+| Not built: 3 | the beat map; reading from the network; a place for effects of the user's own |
 
-**What is not built,** in more words: [Vocal
-Boost](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), whose way and strength are
-settled (the test player's curve "Voices" is a setting of the equalizer and lifts everything in the voice's range); the
-[beat map](#a-beat-map-per-song); reading from the network, which radio needs last of all; DSD, ASIO and PipeWire
-without its Pulse side, which nothing here promises. The player that uses all this, with its queue, settings and saved
-state, is not begun (`smp/` holds the ring's reader). Whoever builds something more begins at [For the next
-builder](#14-for-the-next-builder).
+**What is not built,** in more words: the [beat map](#a-beat-map-per-song); reading from the network, which radio needs
+last of all; DSD, ASIO and PipeWire without its Pulse side, which nothing here promises. The player that uses all this,
+with its queue, settings and saved state, is not begun (`smp/` holds the ring's reader). Whoever builds something more
+begins at [For the next builder](#14-for-the-next-builder).
 
 ## The path of a sample
 
@@ -131,7 +130,8 @@ builder](#14-for-the-next-builder).
 file -> reader -> container -> codec -> deck -------> mixer ---------> take -> render thread -> output
         256 KB    packets,     the       4 s in the   resample,        0.5 s   play/pause fade,  WASAPI, Pulse
         pieces    delay,       file's    file's own   ReplayGain,      ahead   volume, dither    or memory
-                  seek points  samples   format       join, equalizer,
+                  seek points  samples   format       join, voice,
+                                                      equalizer,
                                                       (ring), speakers,
                                                       Night Mode, limiter
                                                          |
@@ -600,6 +600,7 @@ Python's lock, without an engine or a device, and `stop()` ends it at once, what
 | `waveform` | the lowest and highest value at so many places, 1000 if nothing is said, in 127ths of the peak |
 | `hash` | BLAKE2b, 128 bits, of all packets as they lie in the file. Another name or other tags change nothing of it |
 | `line` | two bytes for every half second: how loud it is to the ear and its highest value, -70 LUFS or dB of full scale and 0.3 for each step. [Night Mode](#night-mode) is planned from it |
+| `voice` | two bytes for every fiftieth of a second: how high the leading voice sings and how surely somebody does, 24 kB for four minutes. [Voice Boost](#voice-boost) goes by it |
 | `blocks` | how many pieces of 0.4 s were how loud, in 1000 steps of 0.1 LU: 4000 bytes, most of them 0 |
 | `frames`, `format`, `codec`, `not_played`, `gaps`, `fault`, `reason` | as the engine's state has them |
 | `measured_by` | the number of the way it was measured. `runtime_info()` has the one of today |
@@ -618,8 +619,9 @@ Python's lock, without an engine or a device, and `stop()` ends it at once, what
 - **What is kept of it says by which way it was measured** (audit of HE-AAC, 12): the core gives a number,
   `measured_by`, and a change of what a decoder makes of a file, or of what is measured in it, raises it (`kMeasuredBy`,
   `src/measure.h`). It became 2 when HE-AAC v2 played in stereo: the same hash had other peaks then, and a lift that
-  Night Mode planned on the old ones would be too high. It is 3 since MP3's checksums are read. A song with a lower
-  number than `runtime_info()` gives is measured again when it is next in the queue.
+  Night Mode planned on the old ones would be too high. It is 3 since MP3's checksums are read, and 4 since the voice's
+  line is measured. A song with a lower number than `runtime_info()` gives is measured again when it is next in the
+  queue.
 - *Keeps open:* the range of loudness (LRA) needs pieces of 3 s, a second histogram beside this one.
 
 **What it takes,** a song of four minutes in stereo on one core of GitHub's machines, Linux and Windows. It reads the
@@ -1644,10 +1646,11 @@ limit is refused in a plain sentence, and what was set before stays.
 ### The speakers: one stage, behind the ring
 
 Built `[~]` (`native/audio/src/sound/staging.cpp`, `lows.cpp` for the bass and `surround.cpp`). The order is: joined
-songs, equalizer, **ring**, speakers, Night Mode, limiter, take. The host sends the whole wish as one record in the
-`sound` command, `speakers`. It keeps one for each device, and the core only gets that of the device that is open. What
-is no number or beyond a limit is refused in a plain sentence, and what was set before stays. The state names the
-speakers that are used and says whether anything is done for them and how many dB of the level that takes.
+songs, [the voice's lift](#voice-boost), equalizer, **ring**, speakers, Night Mode, limiter, take. The host sends the
+whole wish as one record in the `sound` command, `speakers`. It keeps one for each device, and the core only gets that
+of the device that is open. What is no number or beyond a limit is refused in a plain sentence, and what was set before
+stays. The state names the speakers that are used and says whether anything is done for them and how many dB of the
+level that takes.
 
 - **Why behind the ring.** The same song has to give the same picture. Were the ring behind this stage, four speakers
   that repeat the front pair, a balance to the left or a quieter centre would each change every Visualizer.
@@ -1840,6 +1843,40 @@ minute. The hand that is gone is there to compare. Evidence: `.artifacts/evidenc
   with Night Mode, equally loud, each round the greatest change of level in its song: up into a quiet ending (1), down
   before a loud part (2), and up by 7.7 dB within 2.6 s into a quiet ending (3).
 - *Keeps open:* another strength, if somebody has a use for it; a way that follows the volume and not a switch.
+
+### Voice Boost
+
+Built `[~]` (`native/audio/src/sound/voice.cpp` finds the voice, `lift.cpp` raises it). Off by default: `voice=True` in
+the `sound` command, one strength. Nobody has judged by ear how it sounds; what it does is measured.
+
+- **The leading voice's pitch is found when the song is [measured](#measuring-a-song),** in one pass and never while it
+  is heard (operator, 27 Dec: what follows the music as it plays always fails). In each fiftieth of a second every
+  height from 90 to 785 Hz is asked how far its first twelve overtones stand out of what both sides share. The line is
+  the way through the whole song on which they do so most, with a price for every leap. How sure it is stands beside it,
+  against the surest quarter of the song. It takes 1.4 ms for a second of sound, a third of a second for a song.
+- **Along that line the overtones from 120 Hz to 9 kHz are raised by 9 dB,** seven parts of it on what
+  [surround](#the-speakers-one-stage-behind-the-ring) calls shared, three on each side as it is, so that a voice that is
+  spread wide does not fall behind. A channel of its own in the middle and a song in mono get all of it. It follows no
+  loudness: twice as loud in is exactly twice as loud out.
+- **The song is played 3 dB softer with it,** or it would be louder as a whole. A song nobody has measured stays as it
+  is, to the last bit; when its line comes in the middle of it, it goes over to it as to any new wish.
+- **It stands in front of the equalizer and is for the ear alone.** The Visualizers get the song without it, through a
+  second memory of the equalizer (`Finish::curve`). `Lift` changes nothing itself: it says what is to be added to a
+  frame, out of the reel's kept sound and the line. So a step back, another row and a cut anywhere give the same
+  numbers. Behind a jump its blocks lie elsewhere; what it adds is off by -30 dB of that.
+- **What it brings,** on 20 songs with a made voice laid into passages nobody sings in: 3.9 dB in the middle, one song
+  in ten 1.7 or less; at 6 dB it would be 2.7. In 21 of 24 songs it does more where the song's own singer sings than
+  where nobody does. Tried and dropped: [page
+  03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones).
+- **Where it must miss:** where nobody sings the leading instrument is raised, about 2 dB. A gain that moves with the
+  pitch leaves something in the music, 13 dB below it, where the voice is and some 15 dB softer than the voice.
+- [ ] **What repeats from bar to bar is no voice** (operator, 29 Dec), with the [beat map](#a-beat-map-per-song). The
+  beats say which other places of the song lie alike; what all of them have in an overtone is accompaniment, and is
+  raised less. On 32 songs: 0.4 to 0.8 dB more for the voice, and 0.6 less for an instrument where nobody sings. One
+  number for each overtone does it as well as one for every frequency (144 kB a song, before packing), one for a whole
+  moment does not. The places come from the beats alone and never from comparing all spectra with each other, which is
+  what a patent on this has (US 9,093,056, until 2033). To prove first: refrains, which repeat with their voice.
+- *Figures and scripts:* `.artifacts/evidence/media/vocal_boost/20261229_truth/`.
 
 ### Past the PC's sound effects
 
@@ -2086,9 +2123,9 @@ which stand in the judge's table already (`"old_ape"`).
 ### What stands behind the reel
 
 For whoever puts another stage there. `Finish` (`src/engine/finish.cpp`) is the joined songs' way to the take: reel,
-equalizer, [speakers](#the-speakers-one-stage-behind-the-ring), [Night Mode](#night-mode), limiter. `Finish::feed` is
-the one place where frames go through them, and one record, `Treatment`, says what is done there. It travels from the
-engine through the mixer's `Plan` to `Finish::change`.
+[the voice's lift](#voice-boost), equalizer, [speakers](#the-speakers-one-stage-behind-the-ring), [Night
+Mode](#night-mode), limiter. `Finish::feed` is the one place where frames go through them, and one record, `Treatment`,
+says what is done there. It travels from the engine through the mixer's `Plan` to `Finish::change`.
 
 **The ring** keeps what `Finish::feed` has behind the equalizer (`seen_`), beside the reel's frames, and `mix` hands
 both out for the same place. What works on the sound behind that point is therefore not seen, and nothing has to be done

@@ -8,6 +8,7 @@
 #include <memory>
 #include <new>
 #include <string>
+#include <tuple>
 
 #include "device/device_output.h"
 #include "engine/engine.h"

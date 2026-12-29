@@ -372,23 +372,13 @@ host's and still open.
   ([how](06_Audio_Core_Design.md#night-mode)). The operator heard the one before it (27 Dec), not yet this one.
 - [~] Each is neutral to the last bit when it is off, warms up as the page on [the filters'
   memory](06_Audio_Core_Design.md#13-the-resampler-and-the-filters-memory) says, and has one row in Settings.
-- [ ] **Vocal Boost, small, off by default** (operator, 26 Dec: "A small boost will be interesting if it is reliable";
-  no AI model). The way and the strength are settled (29 Dec, by measuring); it is not built.
-  - *How:* **the leading voice's pitch is followed through the whole song before it is heard,** once, with the pass that
-    measures a song, and kept in the library (a number for every 21 ms, about 12 kB a song). While the song plays, the
-    voice's overtones from 120 Hz to 9 kHz are raised along that line, by one amount for the whole song: 9 dB, seven
-    parts of it on what `surround` finds both sides to share, three on each side as it is, so that a voice spread wide
-    does not fall behind. Nothing follows the loudness (operator, 27 Dec: "Dynamics ALWAYS fail in music"). It stands
-    behind the Visualizers' tap and changes nothing when it is off. A song nobody has measured plays without it.
-  - *What it gives,* measured on made voices in the operator's songs: the voice stands about 4 dB further forward
-    against the music, 3 with much room around it, 0.3 when it is spread wide, 2.5 when it is very soft; one song in ten
-    gets 1.5 or less. Listeners [liked 3 to 6 dB](https://journals.sagepub.com/doi/full/10.1177/20592043221142712)
-    (2022, not everyone alike). In 21 of 24 songs it does more where the song's own singer sings than where nobody does.
+- [~] **Voice Boost, small, off by default** (operator, 26 Dec: "A small boost will be interesting if it is reliable";
+  no AI model). Built on 30 Dec: [how it works and what it brings](06_Audio_Core_Design.md#voice-boost). It has one row
+  in Settings, and a song's line lies in the library beside its loudness line. Left: how it sounds, which nobody has
+  judged yet, and what repeats from bar to bar.
+  - *Why so strong:* listeners [liked the voice 3 to 6 dB
+    louder](https://journals.sagepub.com/doi/full/10.1177/20592043221142712) than pop songs have it (2022, not everyone
+    alike); 9 dB on the overtones bring it 3 to 4 dB forward.
   - *What was dropped,* on songs of the same kind: raising all that is shared (2 dB forward, a wide voice falls 1
     behind), lowering the rest as well (a wide voice falls 2 behind), leaving out steady and sudden sounds (little or
-    nothing gained), and curves of the equalizer (nothing, because the music rises with the voice). Finding what repeats
-    in a song was not tried: that way is patented.
-  - *Where it must miss:* where nobody sings, the leading instrument is raised instead, about 2 dB. Drums and breath
-    have no pitch and stay as they are. How it sounds nobody has judged yet. The first thing after building it is what a
-    moving gain leaves in the music, in memory, at 6 and at 9 dB.
-  - *Figures and scripts:* `.artifacts/evidence/media/vocal_boost/20261229_truth/`.
+    nothing gained), and curves of the equalizer (nothing, because the music rises with the voice).

@@ -1,5 +1,7 @@
 // Voice Boost: the leading voice's line is found when a song is measured, and along it the voice's overtones are raised while
 // the song plays, for the ear and not for the Visualizers. The same place always gets the same numbers.
+#include <algorithm>
+#include <cstring>
 #include <functional>
 
 #include "../src/engine/finish.h"

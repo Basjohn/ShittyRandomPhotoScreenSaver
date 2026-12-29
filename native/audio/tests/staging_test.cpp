@@ -879,7 +879,7 @@ TEST(a_room_looks_no_further_ahead_than_the_reel_can_go_back)
     for (const uint32_t rate : { 8000u, 11025u, 22050u, 32000u, 44100u, 48000u, 88200u, 96000u, 176400u, 192000u, 384000u, 768000u }) {
         const Staging staging(widest, of(rate, 8, kSeven));
         const Limiter limiter(rate, 8);
-        furthest_ = std::max(furthest_, 0.5 + double(staging.ahead() + limiter.ahead()) / rate); // half a second is mixed
+        furthest_ = std::max(furthest_, 0.5 + double(staging.ahead() + limiter.ahead() + Lift(of(rate, 8, kSeven)).ahead()) / rate); // half a second is mixed
     }
     note("the mixer goes back by " + shown(1000.0 * furthest_, 0) + " ms at most");
     CHECK(furthest_ < 1.0);
