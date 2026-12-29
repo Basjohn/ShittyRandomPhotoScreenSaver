@@ -112,8 +112,9 @@ without the safe path below.
   each Feed card: they refresh together, by `feeds.refresh_minutes`, and no version of the cards' own number counted
   since that one is there. Since Gmail's it drops `gmail.min_width` and `gmail.sender_column_width`, the names before
   `width` and `sender_subject_ratio`: its page alone still looked at them, and never got to, because the defaults had
-  filled the present ones in. `gmail.account_slot` is stored as a number since then; the text it was reads the same.
-  Tests: `tests/test_retired_widget_leaves.py`.
+  filled the present ones in. `gmail.account_slot` is written as a number since then. A stored text stays as it is until
+  the user changes the box, and names the same account, from 0 to 99; the box itself offers 0 to 9. Tests:
+  `tests/test_retired_widget_leaves.py`.
 - **The Media bar's surface has one key (28 Dec 2026).** `widgets.media.controls_surface_material` counted wherever
   `widgets.global.media_controls_surface_mode` was absent, so it was migrated at every read. The present key has its
   default now, and the same step says the older choice in it first (`_bar_surface_moved`), only where the present key is

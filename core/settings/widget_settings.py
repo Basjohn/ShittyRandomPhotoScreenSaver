@@ -376,6 +376,11 @@ def _number(key: str, label: str, low: int, high: int, *, step: int = 1, suffix:
                   admission_low=reads and reads[0], admission_high=reads and reads[1])
 
 
+def small_letters(value: object) -> str:
+    """A name typed by hand, as the names of a ``Choice`` are written (its ``normalizer``)."""
+    return str(value).strip().lower()
+
+
 def _surface_material() -> Choice:
     """This card's own surface, or the one the cards share."""
     return Choice("surface_material", "Surface Material:", (INHERIT, *SURFACE_MATERIALS),
@@ -842,7 +847,7 @@ GMAIL = WidgetSettings(
                      reads=(1, LIST_WIDGET_MAX_CAPACITY), accelerated=True),
              _number("refresh_minutes", "Refresh:", 1, 60, suffix=" min", reads=(1, 24 * 60), accelerated=True)),
             (Text("filter_label", "Label Filter:", "e.g. INBOX, CATEGORY_PRIMARY"),
-             _number("account_slot", "Account Slot:", 0, 9, suffix="", accelerated=True,
+             _number("account_slot", "Account Slot:", 0, 9, suffix="", reads=(0, 99), accelerated=True,
                      tooltip="Which account your browser opens mails and the inbox in, if several are signed in to Gmail "
                              "there: 0 is the first one signed in, 1 the second.")),
         )),
@@ -860,7 +865,8 @@ GMAIL = WidgetSettings(
             )),
             (Toggle("show_timestamp", "", "Show Time Received"),
              Choice("date_display_mode", "Date Style:", ("relative", "numeric", "words"),
-                    labels=("Relative", "Numerical", "Words"), enabled_when=_TIMED)),
+                    labels=("Relative", "Numerical", "Words"), enabled_when=_TIMED,
+                    normalizer="core.settings.widget_settings:small_letters")),
             Toggle("group_threads", "", "Group Similar Email Threads"),
             Checks("", (
                 Toggle("auto_title_case", "", "Auto Title-Case Subjects"),
