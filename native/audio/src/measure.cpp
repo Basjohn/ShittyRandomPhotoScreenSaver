@@ -14,22 +14,6 @@ namespace srpss_audio {
 
 namespace {
 
-// Every part of a song is a track with a reader of its own. These all read through the one that is there, which still has
-// what lies around the place where one part ends and the next begins.
-class Shared final : public Reader {
-public:
-    explicit Shared(Reader &reader) : reader_(reader) { }
-    uint64_t size() const override { return reader_.size(); }
-    size_t read(uint64_t at, void *to, size_t n) override { return reader_.read(at, to, n); }
-    bool failed() const override { return reader_.failed(); }
-    Reason trouble() const override { return reader_.trouble(); }
-    bool canTry() const override { return reader_.canTry(); }
-    bool again() override { return reader_.again(); }
-
-private:
-    Reader &reader_;
-};
-
 // The lowest and the highest value at each of so many places of a sound whose length nobody knows before its end. It is
 // kept in more places than are wanted. Where they do not suffice, every two of them become one.
 class Waveform {

@@ -91,6 +91,8 @@ add_library(srpss_audio OBJECT
     src/containers/ogg_file.cpp
     src/containers/open.cpp
     src/containers/pcm_file.cpp
+    src/containers/picture.cpp
+    src/containers/song_notes.cpp
     src/containers/tags.cpp
     src/containers/wavpack_file.cpp
     src/device/choose.cpp
@@ -109,6 +111,7 @@ add_library(srpss_audio OBJECT
     src/io/shared_memory.cpp
     src/io/system_event.cpp
     src/measure.cpp
+    src/probe.cpp
     src/sound/curve.cpp
     src/sound/equalizer.cpp
     src/sound/limiter.cpp
@@ -142,7 +145,7 @@ if(NOT SRPSS_AUDIO_MEMORY_CHECKED)
         set(_devices src/device/wasapi.cpp)
     endif()
     function(srpss_module name)
-        Python_add_library(${name} MODULE USE_SABI 3.10 WITH_SOABI src/module.cpp src/python_engine.cpp src/python_measure.cpp
+        Python_add_library(${name} MODULE USE_SABI 3.10 WITH_SOABI src/module.cpp src/python_engine.cpp src/python_measure.cpp src/python_probe.cpp
                            ${_devices} ${ARGN})
         target_compile_definitions(${name} PRIVATE
             SRPSS_AUDIO_MODULE=${name} SRPSS_AUDIO_MODULE_NAME="${name}" SRPSS_AUDIO_CORE_VERSION="${PROJECT_VERSION}")
@@ -251,6 +254,7 @@ add_executable(srpss_audio_tests
     tests/opus_test.cpp
     tests/pcm_test.cpp
     tests/pretended.cpp
+    tests/probe_test.cpp
     tests/ring_test.cpp
     tests/crossed.cpp
     tests/rounded.cpp
