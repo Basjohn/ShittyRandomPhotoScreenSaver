@@ -41,10 +41,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Other Visualizers
 
-- [ ] **Arrange's save while the Visualizer stands still may leave its picture cut** (29 Dec, read and not tried):
-      `refresh_stored_layout` (`quick_display_visualizer_owner.py`) gives the card its new size, but not the frame that
-      is drawn in it, until it runs again. Cure: `redraw_still` there, as for a display of another size. Owner: the next
-      builder of the Visualizer's owner.
 - [~] **Back Alley's cables stood in steps while the view moved: mended 27 Dec, to be seen by the operator, who had
       called the stills jagged.** Each cable is now drawn where it hangs, by its own numbers ([a moving
       view](Design/Concrete_Rain_Handover.md#a-moving-view)), by Native, DLSS and FSR; the finished picture is the same
@@ -88,9 +84,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Settings, themes and widgets
 
-- [ ] **An overlay whose corner is changed in Settings jumps over what stands there,** for up to 0.6 s (29 Dec, as
-      before): the anchor in `ExpandedOverlaySlot.qml` is not animated. Cure: it fades out and in there too, as where
-      its way meets another (`wayMeets`). Owner: the next UX builder.
 - [ ] <a id="material-audit"></a>**Raised parts of Settings without the material** (operator, 28 Dec: Settings looked at
       as a whole; raised sections and buttons carry a dense, readable hint of the material, as long as it costs no
       speed). The lead and the Visual Auditor looked at 35 pages in four themes, each for itself

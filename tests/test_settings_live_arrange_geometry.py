@@ -218,11 +218,14 @@ def test_geometry_owner_failure_logs_stage_and_uses_existing_recovery(frig, capl
     assert "retained geometry" in caplog.text and "injected retained binding failure" in caplog.text
 
 
-def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_replacing_the_display(frig):
+@pytest.mark.parametrize("paused", (False, True))
+def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_replacing_the_display(frig, paused):
     from PySide6.QtGui import QGuiApplication
     from tests._visualizer_presentation import make_visualizer_owner
     from tests.test_qtquick_custom_layout_owner import _configure_visualizer, _LiveCommitEngine
     from ui.onboarding.arrange import ArrangePage
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+    from widgets.spotify_visualizer.visualizer_park import PARK_REASON_PAUSED
 
     m = frig
     physical = list(QGuiApplication.screens())[:1]
@@ -244,6 +247,16 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
     owner.start(interval_s=1000.)
     unit.attach_visualizer_owner(owner)
     admit_double(m.manager, owner, unit)
+    placed, refresh = [], QuickDisplayVisualizerOwner.refresh_stored_layout
+
+    def refreshing(asked):
+        shown = asked.host.visualizer_item.retained_snapshot(asked.controller.render_identity)
+        placed.append((asked, shown, asked.is_unparked))
+        refresh(asked)
+
+    m.monkeypatch.setattr(QuickDisplayVisualizerOwner, "refresh_stored_layout", refreshing)
+    if paused:
+        owner.set_park_reason(PARK_REASON_PAUSED, True)
     live_displays = ArrangePage._live_displays
     m.monkeypatch.setattr(ArrangePage, "_live_displays", lambda page: live_displays(page)[:1])
     page = ArrangePage(settings)
@@ -262,6 +275,8 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
         assert m.rig.stops == [] and owner.is_retired and renewed is not None and renewed is not owner
         assert not renewed.is_retired and "settings_session" not in renewed.park_reasons
         assert (unit.runtime, unit.runtime.window) == identities
+        # No picture that stands still is ever told its new layout: the new owner is, once, before it has drawn or may.
+        assert placed == [(renewed, None, False)]
         actual = unit.runtime.scene_controller.visualizer_item.presentation
         # A fresh owner's normal startup hydration is the oracle (planar viewports fit uniformly, so their
         # projected height can differ from the integer persisted rect by more than half a pixel).

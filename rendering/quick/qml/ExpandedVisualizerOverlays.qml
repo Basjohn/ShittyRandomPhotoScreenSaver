@@ -250,9 +250,9 @@ Item {
         return going.filter(one => one !== mine && one.slot.inSight && !one.slot.leaving && !meets(one, 0))
             .some(one => { for (let step = 1; step <= steps; ++step) if (meets(one, step)) return true; return false })
     }
-    // An overlay has new content and holds its size: nobody glides until it lets go. Those that cannot glide to their
-    // new places begin to fade out; whether there are any.
-    readonly property bool held: slots.some(slot => slot.frameHeld)
+    // An overlay has new content and holds its size, or has gone to another corner: nobody glides until it lets go.
+    // Those that cannot glide to their new places begin to fade out; whether there are any.
+    readonly property bool held: slots.some(slot => slot.frameHeld || slot.waysHeld)
     function giveWay() {
         for (const slot of slots)
             slot.takeStand(true)
