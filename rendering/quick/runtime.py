@@ -78,9 +78,9 @@ class QuickDisplayRuntime(QObject):
     view_orbit_finished = Signal()
     view_camera_reset_requested = Signal()
     view_auto_rotate_toggle_requested = Signal()
-    visualizer_move_started = Signal()
-    # Held-right pan over a pan-capable card (plan 1B.13): start, the global offset since the press, end.
-    scene_pan_started = Signal()
+    visualizer_move_started = Signal(QPoint)
+    # Held-right pan over a pan-capable card (plan 1B.13): the global press, the offset since the press, end.
+    scene_pan_started = Signal(QPoint)
     scene_pan_requested = Signal(QPoint)
     scene_pan_finished = Signal()
     visualizer_move_requested = Signal(QPoint, QPoint)

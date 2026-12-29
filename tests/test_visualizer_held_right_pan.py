@@ -300,7 +300,7 @@ def _pan_keys():
 
 
 @pytest.mark.qt
-def test_the_live_pan_moves_in_the_studios_direction_and_saves_once_on_release(live_card):
+def test_the_live_pan_goes_with_the_pointer_and_saves_once_on_release(live_card):
     card = live_card
     pan_x, pan_y = _pan_keys()
     state = card.visualizer.controller.presentation_state
@@ -309,8 +309,8 @@ def test_the_live_pan_moves_in_the_studios_direction_and_saves_once_on_release(l
     _right(card, QEvent.Type.MouseButtonPress, start, RIGHT)
     _right(card, QEvent.Type.MouseMove, start + QPointF(30, 20), RIGHT)
     after = (float(getattr(state, "_" + pan_x)), float(getattr(state, "_" + pan_y)))
-    # The Studio's pan_by: pan_x -= dx / width, pan_y += dy / height (a drag right lowers pan X, down raises Y).
-    assert after[0] < before[0] and after[1] > before[1]
+    # Right and down with the pointer: both raise the picture's place.
+    assert after[0] > before[0] and after[1] > before[1]
     assert card.writes == []                                     # nothing saved while it pans
     _right(card, QEvent.Type.MouseButtonRelease, start + QPointF(30, 20), NONE)
     assert len(card.writes) == 1                                 # the live view pose's own save, once

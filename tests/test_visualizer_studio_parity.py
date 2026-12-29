@@ -614,7 +614,8 @@ def test_the_brush_lands_on_the_ground_the_production_camera_draws(studio_on):
     assert pick_terrain(frame, values, (geometry[0][0] / 2, 2.0), geometry) is None
     # Negative control: the same point met with the flat water plane lands elsewhere on raised land.
     import numpy as np
-    from ui.studio.shockwave_grid_adapter import _grid_uv, terrain_view
+    from rendering.gl_programs.neon_terrain_pick import grid_uv
+    from ui.studio.shockwave_grid_adapter import terrain_view
     from rendering.gl_programs.heightfield import heightfield_basin
     view = terrain_view(frame, geometry)
     point = _ground_point(controller, land[-1])
@@ -622,7 +623,7 @@ def test_the_brush_lands_on_the_ground_the_production_camera_draws(studio_on):
     direction = np.asarray(view.ray((point[0] - fx) / fw, (point[1] - fy) / fh))
     eye = np.asarray(view.eye)
     hit = eye + (-eye[1] / direction[1]) * direction
-    flat = _grid_uv(size, heightfield_basin(record), hit[0], hit[2])
+    flat = grid_uv(size, heightfield_basin(record), hit[0], hit[2])
     assert flat != pytest.approx(land[-1], abs=0.02)
 
 

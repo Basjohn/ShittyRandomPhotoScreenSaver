@@ -115,6 +115,7 @@ def _ground_hit(frame, values, point, geometry):
     """Grid uv where the ray through ``point`` meets the drawn land (on the stored grid or past it), or None (sky):
     the camera's ray marched against the scene's CPU surface, independently of the brush's own pick."""
     from core.constants.neon_lake_world import FAR_PLANE
+    from rendering.gl_programs import neon_terrain_pick as pick
     from ui.studio import shockwave_grid_adapter as neon
     view = neon.terrain_view(frame, geometry)
     fx, fy, fw, fh = view.field
@@ -126,21 +127,21 @@ def _ground_hit(frame, values, point, geometry):
 
     def above(t):
         p = eye + np.multiply.outer(t, direction)
-        gu, gv = neon._grid_uv(terrain.size, terrain.basin, p[..., 0], p[..., 2])
-        return p[..., 1] - neon._ground(terrain, gu, gv)
+        gu, gv = pick.grid_uv(terrain.size, terrain.basin, p[..., 0], p[..., 2])
+        return p[..., 1] - pick.ground(terrain, gu, gv)
     # The pick's own sampling: a finer march finds thin ridges at grazing angles the pick steps over, which is the
     # march's resolution, not the brush's reach.
-    t = np.geomspace(0.01, FAR_PLANE, neon._PICK_SAMPLES)
+    t = np.geomspace(0.01, FAR_PLANE, pick.PICK_SAMPLES)
     below = np.flatnonzero(above(t) <= 0.0)
     if below.size == 0:
         return None
     index = int(below[0])
     near, far = (0.0, float(t[0])) if index == 0 else (float(t[index - 1]), float(t[index]))
-    for _ in range(neon._PICK_REFINE):
+    for _ in range(pick.PICK_REFINE):
         middle = 0.5 * (near + far)
         near, far = (middle, far) if float(above(np.array([middle]))[0]) > 0.0 else (near, middle)
     hit = eye + far * direction
-    gu, gv = neon._grid_uv(terrain.size, terrain.basin, float(hit[0]), float(hit[2]))
+    gu, gv = pick.grid_uv(terrain.size, terrain.basin, float(hit[0]), float(hit[2]))
     return float(gu), float(gv)
 
 
@@ -168,8 +169,9 @@ def _cells(record) -> np.ndarray:
 
 def _drawn_height(record, values, uv) -> float:
     """The drawn ground's height at grid uv of ``record`` (the scene's own CPU surface)."""
+    from rendering.gl_programs import neon_terrain_pick as pick
     from ui.studio import shockwave_grid_adapter as neon
-    return float(neon._ground(neon._terrain_surface({**values, TERRAIN: record}), np.array(uv[0]), np.array(uv[1])))
+    return float(pick.ground(neon._terrain_surface({**values, TERRAIN: record}), np.array(uv[0]), np.array(uv[1])))
 
 
 def _dolly_back(controller, surface, steps=-6.0):

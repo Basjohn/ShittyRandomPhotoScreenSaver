@@ -34,7 +34,7 @@ SPEC = fc.FramedCameraSpec(
     pitch_base_degrees=0.0, pitch_span_degrees=-90.0, yaw_span=-math.pi, tilt_range=TILT_RANGE,
     eye_center=(0.0, 3.0, PIVOT[2]), eye_half=(14.0, 3.0, 14.0), clearance=0.05, offset_scale=(7.0, 2.0, 7.0),
     travel_speed=1.2, fov_range=(20.0, 62.0),
-    floor_hook='core.settings.neon_lake_camera:floor',
+    floor_hook='core.settings.neon_lake_camera:floor', sight_hook='rendering.gl_programs.neon_terrain_pick:sight',
     context_suffixes=('terrain', 'terrain_height', 'terrain_reaction_enabled', 'terrain_reaction_strength',
                       'terrain_peaks', 'terrain_pulses', 'terrain_swell'))
 

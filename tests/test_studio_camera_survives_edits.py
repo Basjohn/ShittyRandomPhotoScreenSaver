@@ -132,7 +132,8 @@ class Session:
         if "dolly" in self.axes:
             controller.zoom_by(1.0, dolly=True)
         if "pan_x" in self.axes:
-            controller.pan_by(30.0, 20.0, 600.0, 400.0)
+            controller.start_pan(300.0, 200.0)
+            controller.pan_by(30.0, 20.0)
         controller.end_orbit()
         moved = self.view()
         assert moved[self.axes["orbit_h"].key] != before[self.axes["orbit_h"].key], "the orbit did not move"

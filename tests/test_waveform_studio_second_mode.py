@@ -212,7 +212,8 @@ def test_a_flat_2d_mode_gets_no_camera_navigation_or_handles(toy_studio):
     before = dict(store.values)
     bridge.orbitBy(40.0, 20.0)
     bridge.zoomBy(2.0, False)
-    bridge.panBy(10.0, 10.0, 300.0, 300.0)
+    bridge.startPan(100.0, 100.0)
+    bridge.panBy(10.0, 10.0)
     bridge.endOrbit()
     surface.pump(2)
     assert store.values == before and store.commits == [] and not bridge.viewModified

@@ -508,7 +508,8 @@ def test_navigation_zoom_dolly_pan_reset_and_save_camera(qt_app, dialog_tab, set
     assert controller.evaluation_values()[nav.zoom.key] == pytest.approx(nav.zoom.bounds[1])
     controller.bridge.zoomBy(2.0, True)                         # Shift+wheel: dolly in
     assert controller.evaluation_values()[nav.dolly.key] > dolly0
-    controller.bridge.panBy(100.0, -50.0, 800.0, 600.0)
+    controller.bridge.startPan(400.0, 300.0)
+    controller.bridge.panBy(100.0, -50.0)
     assert controller.evaluation_values()[nav.pan_x.key] != saved[nav.pan_x.key]
     readout = {r["label"]: r for r in controller.bridge.viewReadout}
     assert readout[nav.zoom.label]["changed"] and controller.bridge.viewModified

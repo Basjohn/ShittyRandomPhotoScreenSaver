@@ -1229,10 +1229,15 @@ class StudioBridge(EditorBridge):
     def zoomBy(self, steps: float, dolly: bool) -> None:
         self._c.zoom_by(steps, dolly=dolly)
 
-    @Slot(float, float, float, float)
+    @Slot(float, float)
     @attached
-    def panBy(self, dx: float, dy: float, width: float, height: float) -> None:
-        self._c.pan_by(dx, dy, width, height)
+    def startPan(self, x: float, y: float) -> None:
+        self._c.start_pan(x, y)
+
+    @Slot(float, float)
+    @attached
+    def panBy(self, dx: float, dy: float) -> None:
+        self._c.pan_by(dx, dy)
 
     def _view_readout(self) -> list:
         return self._c.view_readout()
@@ -1420,6 +1425,7 @@ class StudioController(EditorController):
         self._motion_geometry_dirty = True
         self._pose: dict[str, Any] = {}
         self._initial_pose = dict(initial_pose or {})
+        self._pan_hold = None                       # what a drag of the preview has hold of (``scene_pan.Hold``)
         self._navigation_keys: set[str] = set()
         self._navigation_shift = False
         self._navigation_wall: float | None = None
@@ -2426,14 +2432,41 @@ class StudioController(EditorController):
         self._nudge(nav.orbit_h, float(dx) * span_h / 900.0)
         self._nudge(nav.orbit_v, float(dy) * span_v / 600.0)
 
-    def pan_by(self, dx: float, dy: float, width: float, height: float) -> None:
-        from widgets.spotify_visualizer.view_orbit import scene_pan_delta
+    def start_pan(self, x: float, y: float) -> None:
+        """The button went down at ``(x, y)`` of the presented frame: the picture there goes with the pointer, by the
+        saver's own rule (``scene_pan``)."""
+        self._pan_hold = None
         nav = self.navigation()
-        if nav is None:
+        if nav is None or nav.pan_x is None or self.viewport is None:
             return
-        delta_x, delta_y = scene_pan_delta(dx, dy, width, height)
-        self._nudge(nav.pan_x, delta_x)
-        self._nudge(nav.pan_y, delta_y)
+        from ui.studio.framed import presentation
+        from widgets.spotify_visualizer.scene_pan import take_hold
+        framing = next((f for f in self.framings if f.id == self.bridge.framingId), None)
+        card = presentation(self.adapter.mode_id, (self.viewport.width(), self.viewport.height()), self.presented_extent(),
+                            framing.style if framing else (), content_rotation_quarters=self.content_rotation_quarters)
+        self._pan_hold = take_hold(self.adapter.mode_id, self.evaluation_values(), card, (float(x), float(y)))
+
+    def pan_by(self, dx: float, dy: float) -> None:
+        if self._pan_hold is None or self.session is None:
+            return
+        from core.settings.framed_camera import admit_camera_parameters, spec_for_mode
+        from widgets.spotify_visualizer.scene_pan import carried
+        now = time.perf_counter()
+        self._advance_navigation(now)
+        values = self.evaluation_values()
+        moved = carried(self._pan_hold, values, dx, dy)
+        spec = spec_for_mode(self.adapter.mode_id)
+        if spec.grounded_orbit is None:
+            key, stood = spec.key("camera_position"), {**values, **moved}
+            eye = admit_camera_parameters(spec, stood)
+            if tuple(eye) != tuple(values[key]):
+                moved[key] = list(eye)
+        for key, value in moved.items():
+            self.set_pose(key, value)
+        if self._navigation_flight is not None:             # a key is held too: it flies on from there
+            from ui.studio.camera_keyboard import make_flight
+            self._navigation_flight = make_flight(self.adapter.mode_id, self.evaluation_values(),
+                                                  frozenset(self._navigation_keys), self._navigation_shift, now)
 
     def zoom_by(self, steps: float, *, dolly: bool = False) -> None:
         """Wheel: ``steps`` > 0 zooms in. Multiplicative, bounded by the mode's camera range."""
@@ -2467,11 +2500,11 @@ class StudioController(EditorController):
         return ("Save Camera keeps it" if callable(getattr(self.store, "save_camera", None))
                 else "it cannot be saved here")
 
-    def set_pose(self, key: str, value: float) -> None:
+    def set_pose(self, key: str, value: Any) -> None:
         """A live view-pose value (navigation): rendered at once, never an ordinary committed edit."""
         if key in self.session.schema.keys:
             value = self.session.schema.admit(key, value, self.session.values[key])
-        self._pose[key] = float(value)
+        self._pose[key] = value if isinstance(value, list) else float(value)
         if self.bridge is not None:
             self.bridge.note_pose()                  # the inspector follows at the next frame start
         self._invalidate()

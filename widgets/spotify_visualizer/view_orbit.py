@@ -26,7 +26,7 @@ logical capture evaluates it at its frame time, so the swivel costs no timer, po
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 import math
 from typing import Any, Dict, Mapping
 
@@ -466,15 +466,6 @@ def _turn_degrees(mode_id: str) -> float:
     return 180.0 if spec is None else math.degrees(abs(spec.yaw_span))
 
 
-def scene_pan_delta(dx: float, dy: float, width: float, height: float) -> tuple[float, float]:
-    """The one pan convention (operator, 11 Nov 2026: the Studio's): the pan change for a pointer offset of
-    ``(dx, dy)`` px over a ``width`` x ``height`` frame. Dragging right lowers pan X; dragging down raises pan Y.
-
-    Every pan gesture calls this: the Studio viewport (``StudioController.pan_by``), the live card's held-right pan
-    and its Alt+right drag (``engine/display_manager.py``). Bounds stay with each caller's canonical clamp."""
-    return -float(dx) / max(1.0, float(width)), float(dy) / max(1.0, float(height))
-
-
 def bounded_scene_pan(envelope: tuple[float, ...], scale: float, pan_x: float, pan_y: float) -> tuple[float, float]:
     """A framed scene's pan kept inside its declared envelope at this zoom.
 
@@ -550,6 +541,30 @@ def transform_visualizer_scene(host: Any, mode_id: str, values: Mapping[str, flo
     apply_presentation_vis_mode_kwargs(host, {key: _clamped(key, float(value)) for key, value in values.items()})
     if _spec(mode_id) is not None:
         rebase_framed_flight_on_drag(host, now)
+    return view_pose_values(host, mode_id)
+
+
+def live_scene_values(host: Any, mode_id: str, now: float) -> Dict[str, object]:
+    """A framed mode's whole settings as the view stands at ``now``, whatever moves it."""
+    from widgets.spotify_visualizer.config_applier import spec_mode_parameters
+    values = {**spec_mode_parameters(host, mode_id), **_camera_values(host, _spec(mode_id))}
+    return apply_view_orbit_motion(host, mode_id, {**values, **view_orbit_values(host, mode_id, now)}, now)
+
+
+def pan_visualizer_scene(host: Any, hold: Any, dx: float, dy: float) -> Dict[str, float]:
+    """One step of a pan (``scene_pan.carried``) from where the view stands now, also under a held flight."""
+    from core.authored_clock import authored_now
+    from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
+    from widgets.spotify_visualizer.scene_pan import carried
+    now, mode_id = authored_now(), hold.mode_id
+    rebase_framed_flight_on_drag(host, now)
+    _take_auto_rotation(host, mode_id, now)
+    moved = carried(hold, _camera_values(host, _spec(mode_id)), dx, dy)
+    apply_presentation_vis_mode_kwargs(host, moved)
+    flight, key = getattr(host, _FLIGHT, None), _position_key(mode_id)
+    if key in moved and isinstance(flight, FramedFlightMotion):
+        setattr(host, _FLIGHT, replace(flight, offset=tuple(getattr(host, '_' + key))))     # it flies on from there
+    rebase_framed_flight_on_drag(host, now)
     return view_pose_values(host, mode_id)
 
 

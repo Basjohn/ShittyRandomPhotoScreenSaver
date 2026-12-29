@@ -2333,7 +2333,7 @@ EditorShell {
                                      || viewportSlot.frameHeight < viewportSlot.height - 2
                         }
 
-                        // Navigation: drag = orbit, middle/right drag = pan, wheel = zoom (lens),
+                        // Navigation: drag = orbit, middle/right drag = pan (the picture goes with the pointer), wheel = zoom (lens),
                         // Shift+wheel = dolly, double-click = back to the saved camera.
                         MouseArea {
                             id: orbitArea
@@ -2350,10 +2350,11 @@ EditorShell {
                             onPressed: function(m) {
                                 lastX = m.x; lastY = m.y; shell.forceActiveFocus()
                                 panning = m.button !== Qt.LeftButton
+                                if (panning) studio.startPan(m.x - viewportSlot.frameX, m.y - viewportSlot.frameY)
                             }
                             onPositionChanged: function(m) {
                                 if (!pressed) return
-                                if (panning) studio.panBy(m.x - lastX, m.y - lastY, viewportSlot.frameWidth, viewportSlot.frameHeight)
+                                if (panning) studio.panBy(m.x - lastX, m.y - lastY)
                                 else studio.orbitBy(m.x - lastX, m.y - lastY)
                                 lastX = m.x; lastY = m.y
                             }
@@ -3326,7 +3327,7 @@ EditorShell {
             if (shell.caps.camera === true) {
                 out.push(["view", "Drag the preview", "Orbit the camera to look around; " + studio.viewSaveHint])
                 out.push(["lens", "Mouse wheel", "Zoom the lens; Shift+wheel moves the camera closer or further"])
-                out.push(["flow", "Middle or right drag", "Pan the view"])
+                out.push(["flow", "Middle or right drag", "Pan the view: the picture goes with the pointer"])
                 out.push(["reset", "Double-click the preview", "Back to the saved camera"])
             }
             if ((shell.caps.handleHelp || []).length === 2)

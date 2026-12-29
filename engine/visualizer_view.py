@@ -13,9 +13,9 @@ from __future__ import annotations
 
 import weakref
 from collections.abc import Mapping
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
-from PySide6.QtCore import QPoint
+from PySide6.QtCore import QPoint, QPointF
 
 from core.authored_clock import authored_now
 from core.logging.logger import get_logger
@@ -27,6 +27,9 @@ from core.settings.visualizer_mode_registry import (
 )
 from core.settings.visualizer_presets import get_active_preset_index, get_custom_preset_index
 from rendering.runtime_input import RuntimeInputOwner
+
+if TYPE_CHECKING:
+    from widgets.spotify_visualizer.scene_pan import Hold
 
 logger = get_logger(__name__)
 
@@ -42,10 +45,12 @@ def _rules():
 
 
 class _Press(NamedTuple):
-    """Where the picture stood in its card when the button went down."""
+    """What a gesture began on: the Visualizer, its mode, what the pointer has hold of and where it has carried it to.
+    ``hold`` is None for a scaling alone."""
     owner: Any
     mode_id: str
-    pan: tuple[float, float]
+    hold: Hold | None = None
+    at: QPoint = QPoint()
 
 
 class VisualizerView:
@@ -272,44 +277,43 @@ class VisualizerView:
         descriptor = None if owner is None else get_visualizer_mode_descriptor(owner.controller.mode_id)
         return (owner, descriptor) if descriptor is not None and descriptor.scene_transform_settings else None
 
-    def _hold(self, owner: Any, descriptor: Any) -> None:
-        _scale, *pan = descriptor.scene_transform_settings
-        state = owner.controller.presentation_state
-        self._press = _Press(owner, descriptor.mode_id, tuple(float(getattr(state, f"_{key}")) for key in pan))
-
     def _holds(self, owner: Any, descriptor: Any) -> bool:
         """Whether the press was made on this Visualizer in this mode: a change under it moves nothing."""
         return self._press is not None and self._press.owner is owner and self._press.mode_id == descriptor.mode_id
 
-    def _transform(self, owner: Any, mode_id: str, values: dict[str, float]) -> None:
-        self._moved(owner, mode_id,
-                    _rules().transform_visualizer_scene(owner.controller.presentation_state, mode_id, values))
-
-    def start_pan(self) -> None:
-        """The right button went down."""
+    def start_pan(self, pointer: QPoint) -> None:
+        """The right button went down at ``pointer`` (of the desktop), on something in the picture."""
         self._press = None
         framed = self._framed()
-        if framed is not None:
-            self._hold(*framed)
+        if framed is None:
+            return
+        from widgets.spotify_visualizer.scene_pan import take_hold
+
+        owner, mode_id = framed[0], framed[1].mode_id
+        item = owner.host.visualizer_item
+        hold = None
+        if item.presentation is not None:
+            place = item.mapFromGlobal(QPointF(pointer))
+            hold = take_hold(mode_id, _rules().live_scene_values(owner.controller.presentation_state, mode_id, authored_now()),
+                             item.presentation, (place.x(), place.y()))
+        self._press = _Press(owner, mode_id, hold)
 
     def pan(self, offset: QPoint) -> None:
-        """The pointer stands ``offset`` from the press. Over the card's own rectangle, as in the Studios."""
+        """The pointer stands ``offset`` from the press: what it has hold of goes with it (``scene_pan``)."""
         framed = self._framed()
         if framed is None or not self._holds(*framed):
             return
-        owner, descriptor = framed
-        presentation = owner.host.visualizer_item.presentation
-        width, height = (0, 0) if presentation is None else presentation.content_rect[2:]
-        if width <= 0 or height <= 0:
+        press = self._press
+        way = offset - press.at
+        if press.hold is None or way.isNull():
             return
-        _scale, *keys = descriptor.scene_transform_settings
-        steps = _rules().scene_pan_delta(offset.x(), offset.y(), width, height)
-        self._transform(owner, descriptor.mode_id,
-                        {key: start + step for key, start, step in zip(keys, self._press.pan, steps)})
+        self._press = press._replace(at=QPoint(offset))
+        self._moved(press.owner, press.mode_id, _rules().pan_visualizer_scene(
+            press.owner.controller.presentation_state, press.hold, way.x(), way.y()))
 
-    def start_move(self) -> None:
+    def start_move(self, pointer: QPoint) -> None:
         """Alt and the right button went down: the picture in its card, or the card."""
-        self.start_pan()
+        self.start_pan(pointer)
         if self._framed() is None:
             manager = self._manager_ref()
             if manager.layout_edit.begin_gesture():
@@ -329,12 +333,14 @@ class VisualizerView:
         if framed is not None:
             owner, descriptor = framed
             if self._press is None:
-                self._hold(owner, descriptor)
+                self._press = _Press(owner, descriptor.mode_id)
             if self._holds(owner, descriptor):
                 key = descriptor.scene_transform_settings[0]
                 now = float(getattr(owner.controller.presentation_state, f"_{key}"))
                 notches = max(-100.0, min(100.0, float(angle_delta_y) / 120.0))
-                self._transform(owner, descriptor.mode_id, {key: now * descriptor.scene_scale_step ** notches})
+                self._moved(owner, descriptor.mode_id, _rules().transform_visualizer_scene(
+                    owner.controller.presentation_state, descriptor.mode_id,
+                    {key: now * descriptor.scene_scale_step ** notches}))
         elif self._press is None:
             manager = self._manager_ref()
             if manager.layout_edit.begin_gesture():

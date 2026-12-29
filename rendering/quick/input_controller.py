@@ -28,9 +28,9 @@ class QuickInputController(RuntimeInputOwner):
     diagnostic_capture_requested = Signal()
     screen_capture_requested = Signal()        # Ctrl+\: the whole display, uncropped
     plain_orbit_cancel_requested = Signal(str)
-    # Held-right pan over a pan-capable card (plan 1B.13): its start (rebase the press-scoped baseline), each move
+    # Held-right pan over a pan-capable card (plan 1B.13): its start (the global press point), each move
     # (the pointer's global offset since the press) and its end (the live view pose's own save).
-    scene_pan_started = Signal()
+    scene_pan_started = Signal(QPoint)
     scene_pan_requested = Signal(QPoint)
     scene_pan_finished = Signal()
 
@@ -126,7 +126,7 @@ class QuickInputController(RuntimeInputOwner):
         if not self.plain_pan_admitted:
             return False
         self._scene_pan_origin = QPoint(global_origin)
-        self.scene_pan_started.emit()
+        self.scene_pan_started.emit(self._scene_pan_origin)
         return True
 
     def finish_plain_pan(self) -> None:

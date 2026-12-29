@@ -22,7 +22,7 @@ Truthfulness: the Studio changes no Neon Lake simulation, timing, engine or rend
   (``ui.studio.brush``: Raise, Lower, Flatten, Smooth, Water; radius, strength, falloff, flatten height), its strokes painted
   by the one brush owner (``rendering.gl_programs.heightfield_brush``). A pointer lands on the drawn ground through
   the frame's production framed camera (``basin_view``: the ray from the eye through the point, met with the scene's
-  land, ``rendering.gl_programs.neon_terrain_surface``). The session carries the record (Undo, saving, Save To
+  land, ``rendering.gl_programs.neon_terrain_pick``). The session carries the record (Undo, saving, Save To
   <Preset>) and the whole-record edits (Reset Terrain, Extend Toward Horizon) are structural actions.
 * **Sun / Moon.** In Sky & Light the body is dragged itself (``body_handles``, ``place_body``): the camera's ray through
   the pointer names its direction, and Position X / Y / Z follow, in one edit.
@@ -32,7 +32,6 @@ Truthfulness: the Studio changes no Neon Lake simulation, timing, engine or rend
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
 from functools import cache
 from typing import Any, Callable, Mapping
 
@@ -398,8 +397,6 @@ def build_schema() -> StudioSchema:
 
 
 # ------------------------------------------------------------------------------- terrain brush
-_PICK_SAMPLES = 512          # samples along a pick ray, spaced geometrically from the eye to the far plane
-_PICK_REFINE = 24            # bisection steps on the first crossing
 _RING_POINTS = 72
 
 
@@ -416,58 +413,22 @@ def terrain_view(frame, geometry):
                       aperture_scale=framed_aperture_scale(resolved, content=True))
 
 
-@dataclass(frozen=True)
-class _Terrain:
-    """The values' authored terrain as the brush reads it: the stored grid, where the basin and the authored origin
-    sit in it, a grown grid's overlay on the generated land and the scene's Terrain Height."""
-    size: int
-    grid: Any
-    basin: tuple[int, int, int]
-    origin: tuple[int, int, int]
-    delta: Any
-    height: float
+_SURFACE: list = [None, None]      # the newest record (by identity) and its admission: a stroke picks on one record
 
 
-_SURFACE: list = [None, None]      # the newest record (by identity) and its arrays: a stroke picks on one record
-
-
-def _terrain_surface(values: Mapping[str, Any]) -> _Terrain:
-    import numpy as np
-    from rendering.gl_programs.heightfield import heightfield_basin, heightfield_origin
-    from rendering.gl_programs.neon_terrain_surface import terrain_delta
+def _terrain_surface(values: Mapping[str, Any]):
+    from rendering.gl_programs.neon_terrain_pick import terrain_of
     source = values[TERRAIN]
     if _SURFACE[0] is not source:
-        record = admit_terrain(source, source)
-        size = int(record["size"])
-        grid = np.asarray(record["heights"], dtype=np.float64).reshape(size, size)
-        basin, origin = heightfield_basin(record), heightfield_origin(record)
-        _SURFACE[:] = [source, (size, grid, basin, origin, terrain_delta(grid, basin, origin))]
-    return _Terrain(*_SURFACE[1], float(values[PREFIX + "terrain_height"]))
-
-
-def _ground(terrain: _Terrain, gu, gv):
-    """The drawn ground's world height at grid uv, on the stored grid or past it (land scaled by Terrain Height,
-    water at the scene's level)."""
-    import numpy as np
-    from rendering.gl_programs.neon_terrain_surface import scene_surface
-    land, water = scene_surface(terrain.grid, terrain.basin, gu, gv, terrain.origin, terrain.delta)
-    return np.where(water, land, land * terrain.height)
-
-
-def _grid_uv(size: int, basin, x, z):
-    """World x / z -> grid uv (the inverse of ``neon_terrain_surface.world_points``)."""
-    from core.constants.neon_lake_world import DEPTH, NOMINAL_HALF_WIDTH
-    x0, y0, cells = basin
-    n1 = size - 1
-    return (((x / (2.0 * NOMINAL_HALF_WIDTH) + 0.5) * cells + x0) / n1, ((-z / DEPTH) * cells + y0) / n1)
+        _SURFACE[:] = [source, admit_terrain(source, source)]
+    return terrain_of(_SURFACE[1], float(values[PREFIX + "terrain_height"]))
 
 
 def pick_terrain(frame, values: Mapping[str, Any], point, geometry):
     """The grid uv under ``point`` (presented-frame pixels): the first place the camera's ray through it meets the
     drawn ground, on the stored grid (0..1) or on the generated land past it (outside 0..1: the brush grows the grid
     to paint there); None on the sky or outside the card's field."""
-    import numpy as np
-    from core.constants.neon_lake_world import FAR_PLANE
+    from rendering.gl_programs.neon_terrain_pick import grid_uv, ray_to_ground
     if frame is None or getattr(frame, "mode_state", None) is None:
         return None
     view = terrain_view(frame, geometry)
@@ -475,29 +436,11 @@ def pick_terrain(frame, values: Mapping[str, Any], point, geometry):
     u, v = (float(point[0]) - fx) / fw, (float(point[1]) - fy) / fh
     if not (0.0 <= u <= 1.0 and 0.0 <= v <= 1.0):
         return None
-    terrain = _terrain_surface(values)
-    size, basin = terrain.size, terrain.basin
-    eye, direction = np.asarray(view.eye, dtype=np.float64), np.asarray(view.ray(u, v), dtype=np.float64)
-
-    def above(t):
-        p = eye + np.multiply.outer(t, direction)
-        gu, gv = _grid_uv(size, basin, p[..., 0], p[..., 2])
-        return p[..., 1] - _ground(terrain, gu, gv)
-
-    t = np.geomspace(0.01, FAR_PLANE, _PICK_SAMPLES)
-    crossing = np.flatnonzero(above(t) <= 0.0)
-    if crossing.size == 0:
+    terrain, direction = _terrain_surface(values), view.ray(u, v)
+    far = ray_to_ground(terrain, view.eye, direction)
+    if far is None:
         return None
-    index = int(crossing[0])
-    near, far = (0.0, float(t[0])) if index == 0 else (float(t[index - 1]), float(t[index]))
-    for _ in range(_PICK_REFINE):
-        middle = 0.5 * (near + far)
-        if float(above(np.array([middle]))[0]) > 0.0:
-            near = middle
-        else:
-            far = middle
-    hit = eye + far * direction
-    gu, gv = _grid_uv(size, basin, float(hit[0]), float(hit[2]))
+    gu, gv = grid_uv(terrain.size, terrain.basin, view.eye[0] + far * direction[0], view.eye[2] + far * direction[2])
     return float(gu), float(gv)
 
 
@@ -505,6 +448,7 @@ def terrain_footprint(frame, values: Mapping[str, Any], uv, rings, geometry) -> 
     """Each ring (a brush radius, as a share of the basin's side, round grid uv ``uv``) on the drawn ground, on the
     stored grid or past it, in presented-frame pixels; parts behind the eye are left out."""
     import numpy as np
+    from rendering.gl_programs.neon_terrain_pick import ground
     from rendering.gl_programs.neon_terrain_surface import world_points
     if frame is None or getattr(frame, "mode_state", None) is None:
         return []
@@ -516,7 +460,7 @@ def terrain_footprint(frame, values: Mapping[str, Any], uv, rings, geometry) -> 
     for radius in rings:
         radius = radius * basin[2] / (size - 1)             # the basin's share -> this grid's uv
         gu, gv = uv[0] + radius * np.cos(angle), uv[1] + radius * np.sin(angle)
-        world = world_points(size, basin, gu, gv, _ground(terrain, gu, gv))
+        world = world_points(size, basin, gu, gv, ground(terrain, gu, gv))
         line = []
         for point in world:
             if view.depth(tuple(point)) > 1e-3:

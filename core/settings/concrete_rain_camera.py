@@ -41,7 +41,7 @@ SPEC = fc.FramedCameraSpec(
     yaw_span=math.radians(UNIT_DEG), tilt_range=TILT_RANGE,
     # Where the eye itself may stand: over the road, off the ground, before the grate and the wall at the left.
     eye_center=(1.25, 1.15, 0.1), eye_half=(1.55, 0.85, 1.3), clearance=0.2, offset_scale=(1.0, 1.0, 1.0),
-    travel_speed=0.6, fov_range=FOV_RANGE)
+    travel_speed=0.6, fov_range=FOV_RANGE, lens_over_content=False, sight_hook="core.settings.concrete_rain_camera:sight")
 
 
 def street_view(values: Mapping[str, object], aspect: float, aperture: float = 1.0) -> tuple[tuple[float, ...],
@@ -60,5 +60,13 @@ def street_view(values: Mapping[str, object], aspect: float, aperture: float = 1
             (street.yaw + yaw, street.pitch + pitch - HOME_PITCH))
 
 
+def sight(values: Mapping[str, object], _axes, _eye, _across: float, upward: float) -> float | None:
+    """How far ahead the road lies there; None over the horizon. The lens is shifted, not tipped (``concrete_view``), so
+    that is counted along the level."""
+    eye, (_yaw, down) = street_view(values, 1.0)
+    falls = math.tan(down) - upward
+    return eye[1] / falls if falls > 1e-6 else None
+
+
 __all__ = ["DOLLY_RANGE", "FOV_RANGE", "HOME_EYE", "HOME_FOCAL", "HOME_PITCH", "ORBIT_DISTANCE", "PAN_LIMIT",
-           "PITCH_LIMIT_DEG", "SPEC", "TILT_RANGE", "TURN_RANGE", "YAW_LIMIT_DEG", "street_view"]
+           "PITCH_LIMIT_DEG", "SPEC", "TILT_RANGE", "TURN_RANGE", "YAW_LIMIT_DEG", "sight", "street_view"]

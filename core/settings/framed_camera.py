@@ -68,6 +68,12 @@ class FramedCameraSpec:
     floor_hook: str = ''
     context_suffixes: tuple[str, ...] = ()
     grounded_orbit: GroundedOrbitSpec | None = None
+    # How a drag moves the view (``widgets.spotify_visualizer.scene_pan``). A scene that goes on carries the eye itself
+    # (Camera Position), one with a middle its Scene Pan. ``lens_over_content``: the lens covers the card inside its frame
+    # (``framed_aperture_scale(content=True)``), not the whole card. ``sight_hook``: ``sight``'s, asked once a drag.
+    open_world: bool = False
+    lens_over_content: bool = True
+    sight_hook: str = ''
 
     def key(self, suffix: str) -> str:
         return self.prefix + suffix
@@ -81,6 +87,11 @@ class FramedCameraSpec:
 
     def floor(self, values: Mapping[str, object]) -> Floor | None:
         return _hook(self.floor_hook)(values) if self.floor_hook else None
+
+    def sight(self, values: Mapping[str, object], axes, eye, across: float, upward: float) -> float | None:
+        """How far ahead of ``eye`` the scene stands at a place of the picture (its offsets from the middle, a unit
+        away), of the mode's whole settings; None where the scene cannot say or nothing stands."""
+        return _hook(self.sight_hook)(values, axes, eye, across, upward) if self.sight_hook else None
 
 
 def _hook(path: str):

@@ -323,7 +323,7 @@ def _camera_and_transport(controller, surface):
     if controller.navigation() is not None:
         plans += [
             ("camera.orbit", lambda: None, [lambda: bridge.orbitBy(18.0, -9.0)] * 4, bridge.endOrbit),
-            ("camera.pan", lambda: None, [lambda: bridge.panBy(12.0, 7.0, 1280.0, 760.0)] * 4, bridge.endOrbit),
+            ("camera.pan", lambda: bridge.startPan(300.0, 200.0), [lambda: bridge.panBy(12.0, 7.0)] * 4, bridge.endOrbit),
             ("camera.zoom", lambda: None, [lambda: bridge.zoomBy(0.5, False)] * 4, lambda: None),
             ("camera.dolly", lambda: None, [lambda: bridge.zoomBy(0.5, True)] * 4, lambda: None),
         ]
