@@ -360,7 +360,7 @@ private:
                 if ((packet[0] & 0x7F) == 4)
                     readTags(packet, 4, contents, also);
                 else if ((packet[0] & 0x7F) == 6)
-                    readPictureBlock(lookInto(packet), 4, packet.size(), { also });
+                    readPictureBlock(lookInto(packet, reader_), 4, packet.size(), { also });
             }
         } else {
             // Opus: the comments. Vorbis: the comments, then the tables everything is packed with. The comments may be long,
@@ -386,10 +386,10 @@ private:
         return {};
     }
 
-    static void readTags(const std::vector<uint8_t> &packet, size_t from, Contents &contents, TagListener *also)
+    void readTags(const std::vector<uint8_t> &packet, size_t from, Contents &contents, TagListener *also)
     {
         LoudnessNotes notes;
-        readComments(lookInto(packet), from, packet.size(), { &notes, also });
+        readComments(lookInto(packet, reader_), from, packet.size(), { &notes, also });
         contents.loudness = notes.found();
     }
 

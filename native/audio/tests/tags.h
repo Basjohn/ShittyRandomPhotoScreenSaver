@@ -17,9 +17,9 @@ inline std::pair<std::string, std::string> halves(const std::string &note)
 }
 
 // A picture as FLAC has it: what it shows (3: the front), its kind, a word about it, its size, colours, itself.
-inline Bytes pictureBlock(const std::string &picture)
+inline Bytes pictureBlock(const std::string &picture, const std::string &kind = "image/jpeg")
 {
-    return Writer().be(3, 4).be(10, 4).text("image/jpeg").be(0, 4).be(8, 4).be(8, 4).be(24, 4).be(0, 4).be(picture.size(), 4).text(picture).data;
+    return Writer().be(3, 4).be(kind.size(), 4).text(kind).be(0, 4).be(8, 4).be(8, 4).be(24, 4).be(0, 4).be(picture.size(), 4).text(picture).data;
 }
 
 inline std::string inLetters(const Bytes &bytes) // base64

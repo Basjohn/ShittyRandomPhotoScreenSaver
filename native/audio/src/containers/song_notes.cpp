@@ -12,12 +12,14 @@ constexpr size_t kMostText = 65536; // bytes of one
 constexpr size_t kMostTexts = 100;  // of one kind in one tag
 constexpr size_t kMostTags = 16;
 
-// Every name under which a tag says something we want, in any case. The names of all kinds of tags stand together: none of them
-// means two things. A lower order is the better one, where a tag says the same twice.
+// Every name under which a tag says something we want, in any case. The names of all kinds of tags stand together, but those of
+// chunks count in chunks only: elsewhere everybody may call a note NAME. A lower order is the better one, where a tag says the
+// same twice.
 constexpr struct Known {
     std::string_view name;
     SongNotes::Field field;
     int order;
+    bool isChunk = false;
 } kKnown[] = {
     // ID3's frames, first as version 2 calls them
     { "TT2", SongNotes::Title, 1 }, { "TIT2", SongNotes::Title, 1 }, { "TP1", SongNotes::Artist, 1 }, { "TPE1", SongNotes::Artist, 1 },
@@ -38,14 +40,16 @@ constexpr struct Known {
     { "DATE", SongNotes::Date, 4 }, { "YEAR", SongNotes::Date, 5 }, { "GENRE", SongNotes::Genre, 2 }, { "COMPOSER", SongNotes::Composer, 2 },
     { "COMMENT", SongNotes::Comment, 2 }, { "DESCRIPTION", SongNotes::Comment, 3 },
     // RIFF's chunks and AIFF's
-    { "INAM", SongNotes::Title, 1 }, { "IART", SongNotes::Artist, 1 }, { "IPRD", SongNotes::Album, 1 }, { "IPRT", SongNotes::Track, 1 },
-    { "ITRK", SongNotes::Track, 2 }, { "ICRD", SongNotes::Date, 1 }, { "IGNR", SongNotes::Genre, 1 }, { "ICMT", SongNotes::Comment, 1 },
-    { "NAME", SongNotes::Title, 1 }, { "AUTH", SongNotes::Artist, 1 }, { "ANNO", SongNotes::Comment, 1 },
+    { "INAM", SongNotes::Title, 1, true }, { "IART", SongNotes::Artist, 1, true }, { "IPRD", SongNotes::Album, 1, true },
+    { "IPRT", SongNotes::Track, 1, true }, { "ITRK", SongNotes::Track, 2, true }, { "ICRD", SongNotes::Date, 1, true },
+    { "IGNR", SongNotes::Genre, 1, true }, { "ICMT", SongNotes::Comment, 1, true }, { "NAME", SongNotes::Title, 1, true },
+    { "AUTH", SongNotes::Artist, 1, true }, { "ANNO", SongNotes::Comment, 1, true },
 };
 
-const Known *known(std::string_view name)
+const Known *known(std::string_view name, TagKind in)
 {
-    const Known *const found = std::find_if(std::begin(kKnown), std::end(kKnown), [&](const Known &one) { return alike(one.name, name); });
+    const auto isIt = [&](const Known &one) { return (!one.isChunk || in == TagKind::Chunks) && alike(one.name, name); };
+    const Known *const found = std::find_if(std::begin(kKnown), std::end(kKnown), isIt);
     return found == std::end(kKnown) ? nullptr : found;
 }
 
@@ -154,12 +158,12 @@ bool SongNotes::wants(std::string_view name, uint64_t letters) const
 {
     if (letters > kMostText)
         return false;
-    return kind_ == TagKind::Comments ? name.empty() : (kind_ == TagKind::Id3 && (name == "TXXX" || name == "TXX")) || known(name);
+    return kind_ == TagKind::Comments ? name.empty() : (kind_ == TagKind::Id3 && (name == "TXXX" || name == "TXX")) || known(name, kind_);
 }
 
 void SongNotes::note(std::string_view name, std::string_view text)
 {
-    const Known *const is = known(name);
+    const Known *const is = known(name, kind_);
     if (!is || text.size() > 2 * kMostText)
         return;
     std::vector<std::string> texts;

@@ -109,6 +109,13 @@ inline Look lookInto(const std::vector<uint8_t> &bytes)
     return [&bytes](uint64_t at, size_t n) { return at <= bytes.size() && n <= bytes.size() - size_t(at) ? bytes.data() + size_t(at) : nullptr; };
 }
 
+// The same of a part of a file. They are gone once nothing more of the file can be read: a tag of many MB may hold millions of
+// notes, and whoever stops does not wait for them.
+inline Look lookInto(const std::vector<uint8_t> &bytes, const Reader &file)
+{
+    return [inside = lookInto(bytes), &file](uint64_t at, size_t n) { return file.failed() ? nullptr : inside(at, n); };
+}
+
 // Vorbis' comments, as FLAC, Opus and Vorbis have them, in [at, end).
 void readComments(const Look &look, uint64_t at, uint64_t end, const TagListeners &who);
 // A picture as FLAC keeps it, in a block of its own.

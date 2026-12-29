@@ -5514,5 +5514,89 @@
     "code": "(file && be32(file + 4) <= body)",
     "without": "file",
     "test": "an_aiff_file_that_was_never_finished_plays_to_its_end"
+  },
+  {
+    "name": "odd: a note called NAME is no title but in an AIFF",
+    "file": "src/containers/song_notes.cpp",
+    "code": "(!one.isChunk || in == TagKind::Chunks)",
+    "without": "(!one.isChunk || in != TagKind::Items)",
+    "test": "a_note_called_name_is_a_title_in_an_aiff_only"
+  },
+  {
+    "name": "odd: all chunks of an AIFF are one tag",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "if (!std::exchange(isTold, true))",
+    "without": "if (!std::exchange(isTold, false))",
+    "test": "a_note_called_name_is_a_title_in_an_aiff_only"
+  },
+  {
+    "name": "odd: a cover whose block names no kind of file",
+    "file": "src/containers/tags.cpp",
+    "code": "(letters == 3 && (!(p = look(at, 3)) || std::memcmp(p, \"-->\", 3) == 0))",
+    "without": "!(p = look(at, std::min<size_t>(letters, 3))) || (letters == 3 && std::memcmp(p, \"-->\", 3) == 0)",
+    "test": "the_front_cover_comes_before_every_other_picture"
+  },
+  {
+    "name": "odd: a block that only says where the cover is",
+    "file": "src/containers/tags.cpp",
+    "code": "letters > end - at || (letters == 3 && (!(p = look(at, 3)) || std::memcmp(p, \"-->\", 3) == 0))",
+    "without": "letters > end - at",
+    "test": "the_front_cover_comes_before_every_other_picture"
+  },
+  {
+    "name": "odd: of a note's two texts the first one counts",
+    "file": "src/containers/tags.cpp",
+    "code": "    if (kind_ == TagKind::Id3) // of several texts the first one counts, with its own unit\n        text = text.substr(0, text.find('\\0'));\n",
+    "without": "",
+    "test": "an_id3_note_of_two_values_counts_by_its_first_one"
+  },
+  {
+    "name": "odd: whoever stops is heard in a guarded tag",
+    "file": "src/containers/tags.cpp",
+    "code": "lookInto(whole, file.reader())",
+    "without": "lookInto(whole)",
+    "test": "whoever_stops_does_not_wait_for_notes_that_are_in_memory_already"
+  },
+  {
+    "name": "odd: whoever stops is heard in Ogg's notes",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "readComments(lookInto(packet, reader_), from,",
+    "without": "readComments(lookInto(packet), from,",
+    "test": "whoever_stops_does_not_wait_for_the_notes_of_an_ogg_file"
+  },
+  {
+    "name": "odd: an APE tag comes first in Monkey's Audio and WavPack",
+    "file": "src/containers/song_notes.cpp",
+    "code": "return isApe ? 0 : 2;",
+    "without": "return isApe ? 2 : 2;",
+    "test": "an_ape_tag_comes_first_where_the_format_has_no_other"
+  },
+  {
+    "name": "odd: a picture of ID3's version 2",
+    "file": "src/containers/tags.cpp",
+    "code": "const size_t behind = isShort ? 4 : kind.at();",
+    "without": "const size_t behind = kind.at();",
+    "test": "the_front_cover_comes_before_every_other_picture"
+  },
+  {
+    "name": "odd: another picture of an APE tag is not its front",
+    "file": "src/containers/tags.cpp",
+    "code": "alike(name, \"Cover Art (Icon)\") ? 1 : 8",
+    "without": "alike(name, \"Cover Art (Icon)\") ? 1 : 3",
+    "test": "the_front_cover_comes_before_every_other_picture"
+  },
+  {
+    "name": "odd: MP4's letters of 16 bits",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "be32(p) == kUtf16",
+    "without": "be32(p) == kUtf16 + 1000",
+    "test": "mp4_items_and_the_chunks_of_wav_tell_a_song_s_name"
+  },
+  {
+    "name": "odd: sixteen tags of a file and no more",
+    "file": "src/containers/song_notes.cpp",
+    "code": "tags_.size() == kMostTags",
+    "without": "tags_.size() == 4 * kMostTags",
+    "test": "what_a_file_says_has_its_limits"
   }
 ]

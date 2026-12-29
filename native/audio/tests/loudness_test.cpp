@@ -108,6 +108,16 @@ TEST(a_loudness_that_counts_from_elsewhere_is_brought_to_the_same_scale)
     CHECK(loudnessOf(joined(makeWav(sound), header)).track.source == Source::None);
 }
 
+TEST(an_id3_note_of_two_values_counts_by_its_first_one)
+{
+    // The unit of the second one is not the first one's.
+    const auto counted = [](const std::string &from) {
+        return loudnessOf(wavWith(id3Tag(4, { textFrame("REPLAYGAIN_REFERENCE_LOUDNESS=" + from), textFrame("REPLAYGAIN_TRACK_GAIN=-9 dB") }))).track;
+    };
+    checkLevel(counted("83.0 dB" + std::string(1, '\0') + "x"), Source::ReplayGain, -3.0);
+    checkLevel(counted("83.0" + std::string(1, '\0') + "x dB"), Source::ReplayGain, -9.0);
+}
+
 TEST(the_mp3_header_of_lame_counts_when_nothing_better_is_there)
 {
     Bytes file = kindOf("MP3").make(loud(0.5), {});

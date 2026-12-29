@@ -295,6 +295,8 @@ void LoudnessNotes::note(std::string_view name, std::string_view text)
 {
     if (kind_ == TagKind::Id3 && name == "RVA2")
         return readVolume(text, said);
+    if (kind_ == TagKind::Id3) // of several texts the first one counts, with its own unit
+        text = text.substr(0, text.find('\0'));
     double number = 0.0;
     std::string_view unit;
     if (alike(name, "ITUNNORM")) {
@@ -385,7 +387,7 @@ void readPictureBlock(const Look &look, uint64_t at, uint64_t end, const TagList
         return;
     const uint32_t shows = be32(p), letters = be32(p + 4);
     at += 8;
-    if (letters > end - at || !(p = look(at, std::min<size_t>(letters, 3))) || (letters == 3 && std::memcmp(p, "-->", 3) == 0))
+    if (letters > end - at || (letters == 3 && (!(p = look(at, 3)) || std::memcmp(p, "-->", 3) == 0)))
         return; // only where it could be found
     at += letters;
     if (at + 4 > end || !(p = look(at, 4)))
@@ -520,7 +522,7 @@ void readId3Tag(Window &file, uint64_t at, const TagListeners &who)
         if (size > kMostTag + (who.wantsPictures() ? kMostPicture : 0) || !(p = file.at(at, size_t(size))))
             return;
         whole = withoutGuards(p, size_t(size));
-        look = lookInto(whole);
+        look = lookInto(whole, file.reader());
         at = 0;
         end = whole.size();
     }

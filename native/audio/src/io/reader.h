@@ -94,6 +94,7 @@ class Window {
 public:
     explicit Window(Reader &reader) : reader_(reader) { }
 
+    const Reader &reader() const { return reader_; }
     // n bytes at `where`, valid until the next call. Null: the file does not have them, or cannot be read.
     const uint8_t *at(uint64_t where, size_t n)
     {

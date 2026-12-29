@@ -233,6 +233,7 @@ public:
         PcmLayout layout;
         Format format;
         bool described = false, found = false;
+        bool isTold = false; // the chunk before this one belongs to the same tag, which is all of them
         uint64_t dataAt = 0, dataBytes = 0, frames = 0;
         int behind = 0;
         for (uint64_t at = 12; !(described && found) || ++behind <= kMostBehind;) {
@@ -273,8 +274,10 @@ public:
                 found = true, dataAt = body + skipped, dataBytes = size - skipped;
             } else if (tag) {
                 readId3Tag(window_, body, who);
+                isTold = false;
             } else if (name != "COMM") {
-                who.begin(TagKind::Chunks);
+                if (!std::exchange(isTold, true))
+                    who.begin(TagKind::Chunks);
                 if (const uint8_t *p = who.wants(name, size) ? window_.at(body, size_t(size)) : nullptr)
                     who.note(name, { reinterpret_cast<const char *>(p), size_t(size) });
             }
