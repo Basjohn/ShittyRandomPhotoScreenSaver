@@ -50,9 +50,14 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       rate (`utils/audio_capture.py`), but `widgets/spotify_visualizer/bar_computation.py` spreads the bars over the
       transform's bins by number, so for one block size a bar lies about 8 % lower at 44.1 kHz and twice as high at 96
       kHz. Neon Lake (`shockwave_frame_runtime.py`) and the Sphere (`sphere_zones.py`) read bars as frequencies and
-      assume 48 kHz (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`). A cure changes reactivity, so nothing is touched without
-      the operator. Owner: the lead, with SMP step 4, which measures it ([what was
-      found](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)).
+      assume 48 kHz (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`). Cure (the operator's thought, 29 Dec; waits for their
+      yes): the capture's sound is brought to 48 kHz, in blocks of the mode's own length, before the analysis, and at 48
+      kHz nothing is touched. The player's reader does so already (`smp/audio/visualizer_sound.py`): every value the
+      same at 48 kHz, bars at most 0.15 % apart at 44.1 and 96
+      ([measured](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#what-the-visualizers-hear)). New for a live
+      device: a filter that goes on from block to block, blocks that do not come out even (512 at 48 kHz are 470.4 at
+      44.1), and a fraction of a millisecond it has to wait. Proof: the reactivity stores unchanged at 48; the
+      recordings brought to 44.1, 88.2, 96 and 192 kHz against themselves at 48. Owner: a core builder.
 - [ ] **Neon Lake under an orbit (operator, 24 Dec; low priority: "It can be addressed when another primitive needs to
       be proven on neon lake").**
       - [ ] Crescent Gap: "if you orbit the camera at all the light source detaches from the moon". In the operator's
