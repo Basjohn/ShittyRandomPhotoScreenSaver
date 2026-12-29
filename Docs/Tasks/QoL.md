@@ -72,7 +72,8 @@ What a user would feel most, first. Each line leads to its box.
   ("fine"); a calm System Stats example; no card over a face or a clock over a figure; no film that jumps when it begins
   again; no two slides alike; a proposed show that opens with its strongest slide; the latest cards' fixes
   (`.artifacts/evidence/media/showcase/20261223_round_five/before_after.png`).
-  - Nothing is uploaded without the operator's yes. Whether `gh` can attach a picture to release notes needs one test.
+  - Nothing is uploaded without the operator's yes. Pictures for the notes go on the
+    `release-media` branch ([Release Media](../Reference/Release_Media.md)).
 - [~] **A layout load keeps the windows** (operator): the widgets and the Visualizer fade out, are renewed and fade in;
   windows, wallpaper and data stay (`engine/layout_load.py`, [Spec](../../Spec.md), [Contracts](../Contracts.md)). The
   renewal holds the GUI thread once for 340 to 500 ms behind the faded layer (measured on the operator's nine slots).
