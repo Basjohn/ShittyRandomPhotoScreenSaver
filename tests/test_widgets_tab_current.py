@@ -17,7 +17,6 @@ except ModuleNotFoundError:  # pragma: no cover
     sip = None  # WidgetsTab tests do not use sip directly
 import uuid
 
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QLabel, QPushButton, QSpinBox, QToolButton
 
 from core.settings.capability_activation import is_widget_switched_on
@@ -1310,7 +1309,7 @@ class TestWidgetsTab:
         try:
             assert tab.clock_page.field("color").said() == list(require_canonical_default("widgets.clock.color"))
             assert tab.media_page.field("color").said() == list(require_canonical_default("widgets.media.color"))
-            assert isinstance(tab._gmail_color, QColor)
+            assert tab.gmail_page.field("color").said() == list(require_canonical_default("widgets.gmail.color"))
         finally:
             tab.deleteLater()
 

@@ -27,6 +27,7 @@ from core.settings.shadow_direction import (
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 from rendering.quick.column_rails import normalize_column_rails
 from core.settings.widget_capacity_policy import LIST_WIDGET_MAX_CAPACITY
+from core.settings.widget_settings import GMAIL
 from rendering.quick.widgets.theme_projection import (
     ReadsThemeColours,
     drawn_card_corners,
@@ -49,7 +50,7 @@ if TYPE_CHECKING:
     from widgets.gmail_runtime import GmailRuntimeSnapshot
 
 from .card_scaffold import CustomChildren, InteractiveCard, custom_child_geometry
-from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
+from .card_values import with_alpha
 from .logos import GMAIL_LOGO
 from .work_suspension import ProviderWorkSuspension
 from .host import (
@@ -114,86 +115,72 @@ class GmailPresentationConfig:
 
     @classmethod
     def from_mapping(cls, values: Mapping[str, object]) -> "GmailPresentationConfig":
-        """Normalize Gmail state with canonical defaults as the repair baseline."""
+        """The card that one section with all its values gives."""
+        return cls._from_read(GMAIL.read({"gmail": values}))
 
-        defaults = require_canonical_default("widgets.gmail")
-        if not isinstance(defaults, Mapping):
-            raise TypeError("Canonical widgets.gmail default must be a mapping")
-        merged = dict(defaults)
-        if isinstance(values, Mapping):
-            merged.update(values)
+    @classmethod
+    def _from_read(cls, values: Mapping[str, Any]) -> "GmailPresentationConfig":
         return cls(
-            limit=bounded_int(merged["limit"], int(defaults["limit"]), 1, LIST_WIDGET_MAX_CAPACITY),
-            font_family=str(merged["font_family"] or defaults["font_family"]),
-            font_size=bounded_int(merged["font_size"], int(defaults["font_size"]), 8, 96),
-            text_color=rgba(merged["color"], tuple(defaults["color"])),
-            show_background=as_bool(merged["show_background"], bool(defaults["show_background"])),
-            background_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            background_opacity=bounded_float(merged["bg_opacity"], float(defaults["bg_opacity"]), 0.0, 1.0),
-            border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
-            border_opacity=bounded_float(merged["border_opacity"], float(defaults["border_opacity"]), 0.0, 1.0),
-            header_fill_color=rgba(merged["header_fill_color"], tuple(defaults["header_fill_color"])),
-            header_border_color=rgba(merged["header_border_color"], tuple(defaults["header_border_color"])),
-            header_text_color=rgba(merged["header_text_color"], tuple(defaults["header_text_color"])),
-            group_threads=as_bool(merged["group_threads"], bool(defaults["group_threads"])),
-            show_sender=as_bool(merged["show_sender"], bool(defaults["show_sender"])),
-            show_subject=as_bool(merged["show_subject"], bool(defaults["show_subject"])),
-            show_envelope_icon=as_bool(merged["show_envelope_icon"], bool(defaults["show_envelope_icon"])),
-            show_three_dot_menu=as_bool(merged["show_three_dot_menu"], bool(defaults["show_three_dot_menu"])),
-            show_refresh_spiral=as_bool(merged["show_refresh_spiral"], bool(defaults["show_refresh_spiral"])),
-            show_timestamp=as_bool(merged["show_timestamp"], bool(defaults["show_timestamp"])),
-            show_unread_count_in_header=as_bool(merged["show_unread_count_in_header"], bool(defaults["show_unread_count_in_header"])),
-            show_separators=as_bool(merged["show_separators"], bool(defaults["show_separators"])),
-            show_header_border=as_bool(merged["show_header_border"], bool(defaults["show_header_border"])),
-            desaturate_when_no_unread=as_bool(merged["desaturate_when_no_unread"], bool(defaults["desaturate_when_no_unread"])),
-            separator_color=rgba(merged["separator_color"], tuple(defaults["separator_color"])),
-            separator_thickness=bounded_int(merged["separator_thickness"], int(defaults["separator_thickness"]), 0, 12),
-            boundary_separator_color=rgba(
-                merged["boundary_separator_color"], tuple(defaults["boundary_separator_color"])
-            ),
-            boundary_separator_thickness=bounded_int(
-                merged["boundary_separator_thickness"], int(defaults["boundary_separator_thickness"]), 0, 12
-            ),
-            auto_title_case=as_bool(merged["auto_title_case"], bool(defaults["auto_title_case"])),
-            clean_sender_names=as_bool(merged["clean_sender_names"], bool(defaults["clean_sender_names"])),
-            max_sender_words=bounded_int(merged["max_sender_words"], int(defaults["max_sender_words"]), 0, 20),
-            max_subject_words=bounded_int(merged["max_subject_words"], int(defaults["max_subject_words"]), 0, 30),
-            sender_subject_ratio=bounded_int(merged["sender_subject_ratio"], int(defaults["sender_subject_ratio"]), 10, 90),
-            date_display_mode=str(merged["date_display_mode"] or defaults["date_display_mode"]),
-            width=bounded_int(merged["width"], int(defaults["width"]), 200, 1200),
+            limit=values["limit"],
+            font_family=values["font_family"],
+            font_size=values["font_size"],
+            text_color=tuple(values["color"]),
+            show_background=values["show_background"],
+            background_color=tuple(values["bg_color"]),
+            background_opacity=values["bg_opacity"],
+            border_color=tuple(values["border_color"]),
+            border_opacity=values["border_opacity"],
+            header_fill_color=tuple(values["header_fill_color"]),
+            header_border_color=tuple(values["header_border_color"]),
+            header_text_color=tuple(values["header_text_color"]),
+            group_threads=values["group_threads"],
+            show_sender=values["show_sender"],
+            show_subject=values["show_subject"],
+            show_envelope_icon=values["show_envelope_icon"],
+            show_three_dot_menu=values["show_three_dot_menu"],
+            show_refresh_spiral=values["show_refresh_spiral"],
+            show_timestamp=values["show_timestamp"],
+            show_unread_count_in_header=values["show_unread_count_in_header"],
+            show_separators=values["show_separators"],
+            show_header_border=values["show_header_border"],
+            desaturate_when_no_unread=values["desaturate_when_no_unread"],
+            separator_color=tuple(values["separator_color"]),
+            separator_thickness=values["separator_thickness"],
+            boundary_separator_color=tuple(values["boundary_separator_color"]),
+            boundary_separator_thickness=values["boundary_separator_thickness"],
             # Semantic-only action palette seeds inherit widget-local roles.
             # ``from_widgets_mapping`` resolves them through the active Widget Theme.
-            action_popup_surface_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            action_popup_border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
-            action_popup_text_color=rgba(merged["color"], tuple(defaults["color"])),
+            action_popup_surface_color=tuple(values["bg_color"]),
+            action_popup_border_color=tuple(values["border_color"]),
+            action_popup_text_color=tuple(values["color"]),
+            auto_title_case=values["auto_title_case"],
+            clean_sender_names=values["clean_sender_names"],
+            max_sender_words=values["max_sender_words"],
+            max_subject_words=values["max_subject_words"],
+            sender_subject_ratio=values["sender_subject_ratio"],
+            date_display_mode=values["date_display_mode"],
+            width=values["width"],
         )
 
     @classmethod
     def from_widgets_mapping(cls, widgets: Mapping[str, object]) -> "GmailPresentationConfig":
-        defaults = require_canonical_default("widgets.gmail")
-        if not isinstance(defaults, Mapping):
-            raise TypeError("Canonical widgets.gmail default must be a mapping")
-        current = widgets.get("gmail", {}) if isinstance(widgets, Mapping) else {}
-        merged = dict(defaults)
-        if not isinstance(current, Mapping):
-            current = {}
-        else:
-            merged.update(current)
-        config = cls.from_mapping(merged)
+        """What the card draws: its settings, and the theme where the user chose nothing."""
+        values, defaults = GMAIL.read(widgets), require_canonical_default("widgets.gmail")
+        config = cls._from_read(values)
         header_fill, header_border, header_text = resolve_header_colors(
             "gmail",
-            values=current,
+            values=values,
             defaults=defaults,
             fill=config.header_fill_color,
             border=config.header_border_color,
             text=config.header_text_color,
         )
         separator_override = configured_rgba_override(
-            current, defaults,
+            values, defaults,
             "separator_color", config.separator_color,
         )
         boundary_override = configured_rgba_override(
-            current, defaults,
+            values, defaults,
             "boundary_separator_color", config.boundary_separator_color,
         )
         separator_local = {
@@ -202,7 +189,7 @@ class GmailPresentationConfig:
             "local.text": config.text_color,
         }
         card_background, card_border = resolve_card_surface_colors(
-            values=current,
+            values=values,
             defaults=defaults,
             background_color=config.background_color,
             background_opacity=config.background_opacity,
@@ -210,7 +197,7 @@ class GmailPresentationConfig:
             border_opacity=config.border_opacity,
         )
         text_color = resolve_primary_text_color(
-            values=current,
+            values=values,
             defaults=defaults,
             text_color=config.text_color,
         )

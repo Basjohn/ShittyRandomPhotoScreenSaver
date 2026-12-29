@@ -78,7 +78,6 @@ _LAYOUT_SECTION_KEYS = frozenset(
         "image_border_width",
         "cell_base_width",
         "sender_subject_ratio",
-        "sender_column_width",  # Legacy slot import; current Gmail saves the ratio.
         "max_sender_words",
         "max_subject_words",
         "date_display_mode",

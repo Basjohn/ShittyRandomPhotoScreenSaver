@@ -963,6 +963,7 @@ def test_widget_setup_gmail_bucket_offers_the_notification_sound(qapp, settings,
     import core.audio.app_sounds as sound
     monkeypatch.setattr(sound, "app_sounds", lambda: type("Sounds", (), {
         "mail": lambda self, path, percent, failed: played.append((path, percent, failed))})())
+    settings.set("widgets.gmail.sound_volume_percent", "loud")            # typed by hand: the page opens all the same
     warned = []
     from ui.styled_popup import StyledPopup
     monkeypatch.setattr(StyledPopup, "show_warning", staticmethod(lambda _parent, _title, message: warned.append(message)))

@@ -16,7 +16,6 @@ from rendering.widget_descriptors import (
     get_default_widget_section_index,
     get_widget_custom_resize_lock_descriptors,
     get_layout_edit_runtime_descriptors,
-    get_widget_default_init_descriptors,
     get_widget_lazy_dependency_indices,
     get_widget_lazy_bootstrap_indices,
     get_widget_programmatic_dependency_indices,
@@ -71,14 +70,11 @@ def test_widget_settings_section_descriptors_default_order():
 def test_widget_settings_section_descriptors_capture_loader_routing():
     descriptors = get_widget_settings_section_descriptors()
     media = next(item for item in descriptors if item.section_id == "media")
-    gmail = next(item for item in descriptors if item.section_id == "gmail")
     defaults = next(item for item in descriptors if item.section_id == "defaults")
 
     assert media.spec is MEDIA and media.loader_module is None          # its page and its loader come from the spec
     assert media.loader_guard_attrs == (MEDIA.page_attr,)
     assert {"media_provider", "media_position", "media_monitor_combo", "media_margin"} <= set(media.signal_block_attrs)
-    assert gmail.loader_module == "ui.tabs.widgets_tab_gmail"
-    assert gmail.loader_name == "load_gmail_settings"
     assert defaults.loader_module == "ui.tabs.widgets_tab_defaults"
     assert defaults.loader_name == "load_defaults_settings"
     assert defaults.button_label == "General"
@@ -109,7 +105,7 @@ def test_widget_settings_section_descriptors_capture_saver_routing():
     assert defaults.persisted_widget_keys == ("shadows", "global")
     assert defaults.bootstrap_in_lazy_mode is True
     assert "gmail_enabled" in gmail.signal_block_attrs
-    assert "gmail_sound_volume" in gmail.signal_block_attrs
+    assert "gmail_sound_volume_percent" in gmail.signal_block_attrs
 
 
 def test_widget_settings_section_descriptors_expose_default_selected_section():
@@ -496,13 +492,6 @@ def test_collect_widget_section_save_result_runs_requested_saver():
         {"mode": "bubble"},
     )
     assert collect_widget_section_save_result(owner, "missing", descriptors) is None
-
-
-def test_widget_default_init_descriptors_cover_standard_widgets_tab_attrs():
-    descriptors = get_widget_default_init_descriptors()
-    attr_names = {item.attr_name for item in descriptors}
-
-    assert "_gmail_color" in attr_names
 
 
 def test_widget_runtime_descriptors_capture_capability():

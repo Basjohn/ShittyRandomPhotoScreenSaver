@@ -5,13 +5,10 @@ from __future__ import annotations
 from core.settings.default_contract import require_canonical_default
 from core.settings.models._visualizer_helpers import PER_MODE_TECHNICAL_MODES
 from core.settings.visualizer_mode_registry import get_owned_mode_setting_keys
-from rendering.widget_descriptors import get_widget_default_init_descriptors
 
 
 def _resolvable_keys():
     """(section, key, who asks for it). Only what a mode owns: an output it never consumes needs no stored key."""
-    for descriptor in get_widget_default_init_descriptors():
-        yield descriptor.section, descriptor.key, descriptor.attr_name
     for mode in PER_MODE_TECHNICAL_MODES:
         for kind in ("technical", "shared_bar"):
             for key in get_owned_mode_setting_keys(mode, kind):

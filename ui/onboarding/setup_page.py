@@ -468,27 +468,28 @@ class SetupPage(Page):
     def _build_gmail_sound(self, layout):
         """New-mail sound: most users would never find it in full Settings."""
         from PySide6.QtWidgets import QSlider
-        from ui.tabs import widgets_tab_gmail as gmail
+        from core.settings.widget_settings import GMAIL
+        from ui.tabs.gmail_rows import browse_sound, try_sound
         from ui.tabs.shared_styles import NoWheelSlider
+        stored = GMAIL.read({"gmail": self.settings.get("widgets.gmail")})
         play = checkbox("Play Sound on New Mail")
-        play.setChecked(bool(self.settings.get("widgets.gmail.play_sound_on_new_mail")))
+        play.setChecked(stored["play_sound_on_new_mail"])
         play.toggled.connect(lambda checked: self.settings.set("widgets.gmail.play_sound_on_new_mail", checked))
         layout.addWidget(play)
-        # The Settings helpers read these two attribute names from their owner.
-        self.gmail_sound_file = QLineEdit(str(self.settings.get("widgets.gmail.sound_file_path") or ""))
+        self.gmail_sound_file = QLineEdit(stored["sound_file_path"])
         self.gmail_sound_file.setPlaceholderText("Path to a sound file")
         self.gmail_sound_file.textChanged.connect(lambda text: self.settings.set("widgets.gmail.sound_file_path", text))
         row = self._labelled_row("Sound File")
         row.addWidget(self.gmail_sound_file, 1)
-        row.addWidget(action("Browse…", lambda: gmail._on_gmail_browse_sound(self)))
-        row.addWidget(action("Test", lambda: gmail._on_gmail_test_sound(self)))
+        row.addWidget(action("Browse…", lambda: browse_sound(self, self.gmail_sound_file)))
+        row.addWidget(action("Test", lambda: try_sound(self, self.gmail_sound_file.text(), self.gmail_sound_volume.value())))
         layout.addLayout(row)
         volume_row = self._labelled_row("Sound Volume")
         self.gmail_sound_volume = NoWheelSlider(Qt.Orientation.Horizontal)
         self.gmail_sound_volume.setRange(0, 100)
         self.gmail_sound_volume.setTickPosition(QSlider.TickPosition.TicksBelow)
         self.gmail_sound_volume.setTickInterval(10)
-        self.gmail_sound_volume.setValue(int(self.settings.get("widgets.gmail.sound_volume_percent") or 0))
+        self.gmail_sound_volume.setValue(stored["sound_volume_percent"])
         value = text_label(f"{self.gmail_sound_volume.value()}%")
         value.setMinimumWidth(50)
         self.gmail_sound_volume.valueChanged.connect(lambda v: (value.setText(f"{v}%"), self.settings.set("widgets.gmail.sound_volume_percent", int(v))))

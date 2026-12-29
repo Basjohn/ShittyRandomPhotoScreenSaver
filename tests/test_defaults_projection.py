@@ -27,7 +27,6 @@ def _flatten_leaves(value: Mapping[str, Any], prefix: str = "") -> dict[str, Any
 
 
 _SPARSE_RUNTIME_BUCKET_KEYS = (
-    "gmail_bucket_states",
     "widget_bucket_states",
     "visualizer_bucket_states",
 )

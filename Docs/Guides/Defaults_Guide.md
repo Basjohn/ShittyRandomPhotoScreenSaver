@@ -54,7 +54,7 @@ Retain a literal only when its exact value is independently contractual. Annotat
 or cadence; if it could be mistaken for a product default, label it `TEST INPUT, NOT A DEFAULT GOLDEN` and calculate
 later expectations from the fixture value.
 
-Settings bucket identity is canonical under `ui.gmail_bucket_states`, `ui.widget_bucket_states` and
+Settings bucket identity is canonical under `ui.widget_bucket_states` and
 `ui.visualizer_bucket_states` (Fullscreen Mode's alone: a mode page has none), and every bucket starts closed. The maps
 are **sparse persisted state**: the canonical defaults enumerate valid identities, storage holds only what is open (one
 editing path, the current one: [Settings bucket persistence](../Architecture/Settings_Bucket_Persistence_Contract.md)),

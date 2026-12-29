@@ -143,9 +143,10 @@ class Strength:
 class Own:
     """A place on the page that the widget's own code fills, for what no other widget has. ``built_by``:
     ``module:function`` of ``(page, rows, control)``, which returns the control's ``Field``. ``words``: the controls
-    elsewhere on the page whose tooltips and greying are that code's to say."""
+    elsewhere on the page whose tooltips and greying are that code's to say. What is no setting (an account) has no
+    ``control``; its code returns what is called each time the page shows what is stored."""
 
-    control: Control
+    control: Control | None
     built_by: str
     words: tuple[str, ...] = ()
 
@@ -161,7 +162,7 @@ class Line:
 
 #: One row of a page: words, a control, or two that belong together side by side; or another section, whose rows stand
 #: there (``WidgetSettings.sections``).
-Row = Union[Place, Margin, Note, Explained, Control, tuple[Control, Control], Checks, Strength, Own, Line, "WidgetSettings"]
+Row = Union[Place, Margin, Note, Explained, Control, tuple[Control | Margin, Control | Margin], Checks, Strength, Own, Line, "WidgetSettings"]
 
 
 @dataclass(frozen=True)
@@ -184,12 +185,14 @@ class Folded:
     """Rows under a heading that opens and closes. ``key``: under it the page remembers that it was open.
 
     ``while_on``: the page's sections any one of which keeps the heading on the page while it is on. Without it that is
-    the section it belongs to; empty: the heading always stays."""
+    the section it belongs to; empty: the heading always stays. ``words``: what stands beside it while it is closed, where
+    the names of its rows would say it badly."""
 
     key: str
     title: str
     rows: tuple[Row | Rows | Folded, ...]
     while_on: tuple[str, ...] | None = None
+    words: str = ""
 
 
 @dataclass(frozen=True)
@@ -203,6 +206,8 @@ class WhileOff:
 
 def words_of(folded: Folded) -> str:
     """What stands beside a closed heading: the names of what is in it, in the order of its page."""
+    if folded.words:
+        return folded.words
     own = [row for row in folded.rows if isinstance(row, WidgetSettings) and row.title == folded.title]
     return names_beside(_names_in(own[0].rows if own else folded.rows))
 
@@ -217,6 +222,8 @@ def _names_in(rows: tuple[Row | Rows | Folded, ...]) -> Iterator[str]:
             yield from ("Position", "Display")
         elif isinstance(row, Margin):
             yield "Margin"
+        elif isinstance(row, tuple):
+            yield from _names_in(row)
         elif isinstance(row, Own) and isinstance(row.control, Several):
             yield from row.control.names
         else:
@@ -230,11 +237,11 @@ def _controls_of(rows: tuple[Row | Rows | Folded, ...]) -> Iterator[Control]:
         elif isinstance(row, Strength):
             yield from (row.colour, row.opacity)
         elif isinstance(row, (Own, Line, Explained)):
-            yield row.control
+            yield from (row.control,) if row.control else ()
         elif isinstance(row, Checks):
             yield from row.toggles
         elif isinstance(row, tuple):
-            yield from row
+            yield from _controls_of(row)
         elif not isinstance(row, (Place, Margin, Note, WidgetSettings)):
             yield row
 
@@ -250,7 +257,8 @@ def _sections_in(rows: tuple[Row | Rows | Folded, ...]) -> Iterator[WidgetSettin
 def _first(kind: type, rows: tuple[Row | Rows | Folded, ...]) -> Any:
     """The page's one row of that kind, or none."""
     for row in rows:
-        found = row if isinstance(row, kind) else _first(kind, row.rows) if isinstance(row, (Folded, Rows)) else None
+        found = row if isinstance(row, kind) else _first(kind, row.rows) if isinstance(row, (Folded, Rows)) \
+            else _first(kind, row) if isinstance(row, tuple) else None
         if found is not None:
             return found
     return None
@@ -360,12 +368,17 @@ class WidgetSettings:
 
 def _number(key: str, label: str, low: int, high: int, *, step: int = 1, suffix: str = " px", tooltip: str = "",
             reads: tuple[int, int] | None = None, enabled_when: EnabledWhen = (),
-            accelerated: bool = False) -> Slider:
+            accelerated: bool = False, lowest: str = "") -> Slider:
     """A whole number, shown as a number box. ``reads``: the wider limits the card takes from a profile, where the box
     offers less."""
     return Slider(key, label, low, high, tooltip, scale=1, decimals=0, suffix=suffix, integer=True, step=step,
-                  enabled_when=enabled_when, accelerated=accelerated,
+                  enabled_when=enabled_when, accelerated=accelerated, lowest=lowest,
                   admission_low=reads and reads[0], admission_high=reads and reads[1])
+
+
+def small_letters(value: object) -> str:
+    """A name typed by hand, as the names of a ``Choice`` are written (its ``normalizer``)."""
+    return str(value).strip().lower()
 
 
 def _surface_material() -> Choice:
@@ -815,10 +828,86 @@ FEEDS = WidgetSettings(
 )
 
 
+_TIMED = ("show_timestamp", True)
+_WORD_LIMIT_TIP = ("A column you have resized on the card itself, in Edit,\n"
+                   "shows every word it has room for instead.")
+
+GMAIL = WidgetSettings(
+    "gmail",
+    "Gmail Widget",
+    Toggle("enabled", "", "Enable Gmail Widget"),
+    rows=(
+        Folded("backend", "Backend", (Own(None, "ui.tabs.gmail_account:add_account"),),
+               words="How the widget signs in, and to which account."),
+        Folded("layout", "Layout", (
+            Place(stacks=("font_size", "limit", "width")),
+            (_number("width", "Width:", 200, 1200, step=10, accelerated=True),
+             Margin(_number("margin", "Margin:", 0, 100, accelerated=True))),
+            (_number("limit", "Max Emails:", LIST_WIDGET_MIN_CAPACITY, LIST_WIDGET_MAX_CAPACITY, suffix="",
+                     reads=(1, LIST_WIDGET_MAX_CAPACITY), accelerated=True),
+             _number("refresh_minutes", "Refresh:", 1, 60, suffix=" min", reads=(1, 24 * 60), accelerated=True)),
+            (Text("filter_label", "Label Filter:", "e.g. INBOX, CATEGORY_PRIMARY"),
+             _number("account_slot", "Account Slot:", 0, 9, suffix="", reads=(0, 99), accelerated=True,
+                     tooltip="Which account your browser opens mails and the inbox in, if several are signed in to Gmail "
+                             "there: 0 is the first one signed in, 1 the second.")),
+        )),
+        Folded("appearance", "Appearance", (
+            (FontFamily("font_family", "Font"), _number("font_size", "Font Size", 8, 48, reads=(8, 96), accelerated=True)),
+            Checks("", (
+                Toggle("show_sender", "", "Show Sender Name"),
+                Toggle("show_subject", "", "Show Subject Line"),
+                Toggle("show_envelope_icon", "", "Show Envelope Icon"),
+                Toggle("show_three_dot_menu", "", "Show Action Menu (Three-Dot)"),
+                Toggle("show_refresh_spiral", "", "Show Refresh Spiral"),
+                Toggle("show_unread_count_in_header", "", "Show Unread Count in Header"),
+                Toggle("show_header_border", "", "Show Header Border"),
+                Toggle("desaturate_when_no_unread", "", "Desaturate Logo When No Unread"),
+            )),
+            (Toggle("show_timestamp", "", "Show Time Received"),
+             Choice("date_display_mode", "Date Style:", ("relative", "numeric", "words"),
+                    labels=("Relative", "Numerical", "Words"), enabled_when=_TIMED,
+                    normalizer="core.settings.widget_settings:small_letters")),
+            Toggle("group_threads", "", "Group Similar Email Threads"),
+            Checks("", (
+                Toggle("auto_title_case", "", "Auto Title-Case Subjects"),
+                Toggle("clean_sender_names", "", "Clean Up Sender Names"),
+            )),
+            (_number("max_sender_words", "Max Sender Words:", 0, 20, suffix="", lowest="Off", accelerated=True,
+                     tooltip=_WORD_LIMIT_TIP),
+             _number("max_subject_words", "Max Subject Words:", 0, 30, suffix="", lowest="Off", accelerated=True,
+                     tooltip=_WORD_LIMIT_TIP)),
+            Own(_number("sender_subject_ratio", "Text Balance:", 10, 80, suffix="%", reads=(10, 90),
+                        tooltip="Move left for more sender space or right for more subject space. The split is applied only "
+                                "after timestamp, icon, menu, and spacing reserves."),
+                "ui.tabs.gmail_rows:add_text_balance"),
+            Colour("color", "Text Colour:", "Choose Gmail Text Colour"),
+            (Toggle("show_background", "", "Show Background Frame"), _surface_material()),
+            _strength("Background", "Gmail", "bg_color", "bg_opacity"),
+            _strength("Border", "Gmail", "border_color", "border_opacity"),
+        ), words="What each line shows, Date Style, Text Balance, Text Colour and more"),
+        Folded("separators", "Separators", (
+            Toggle("show_separators", "", "Show Separator Lines"),
+            (Colour("separator_color", "Separator Colour:", "Choose Separator Colour"),
+             _number("separator_thickness", "Separator Thickness:", 1, 4, reads=(0, 12), accelerated=True)),
+            (Colour("boundary_separator_color", "Boundary Colour:", "Choose Boundary Separator Colour"),
+             _number("boundary_separator_thickness", "Boundary Thickness:", 1, 6, reads=(0, 12), accelerated=True)),
+        ), words="Separator Lines, their colours and thicknesses"),
+        Folded("sound", "Notification Sound", (
+            Toggle("play_sound_on_new_mail", "", "Play Sound on New Mail"),
+            Own(Text("sound_file_path", "Sound File:", "Path to a sound file"), "ui.tabs.gmail_rows:add_sound_file"),
+            Slider("sound_volume_percent", "Sound Volume:", 0, 100, scale=1, decimals=0, suffix="%", integer=True, tick=10),
+        )),
+    ),
+    offpage=tuple(control for control in _CARD_COLOURS if control.key.startswith("header_")),
+    sizes=("font_size",),
+    foot=12,
+)
+
+
 WIDGET_SETTINGS: Mapping[str, WidgetSettings] = MappingProxyType(
-    {section.widget_id: section for page in (CLOCK, FEEDS, MEDIA, REDDIT, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER)
+    {section.widget_id: section for page in (CLOCK, FEEDS, GMAIL, MEDIA, REDDIT, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER)
      for section in page.sections})
 
-__all__ = ["ByDisplay", "CLOCK", "Checks", "Control", "Explained", "FEEDS", "Folded", "Kept", "Line", "MEDIA", "Margin",
+__all__ = ["ByDisplay", "CLOCK", "Checks", "Control", "Explained", "FEEDS", "Folded", "GMAIL", "Kept", "Line", "MEDIA", "Margin",
            "NEWS_FEEDS", "Note", "OWN_FEEDS", "Own", "PLACE_KEYS", "Place", "REDDIT", "REDDIT2", "Row", "Rows", "Several", "Strength", "SYSTEM_AUDIO_OSD", "SYSTEM_STATS",
            "WEATHER", "WIDGET_SETTINGS", "WhileOff", "WidgetSettings", "reddit_card"]

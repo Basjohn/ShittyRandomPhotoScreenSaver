@@ -35,7 +35,6 @@ from rendering.widget_descriptors import (
     get_widget_custom_position_option_descriptors,
     get_default_widget_section_index,
     get_widget_custom_resize_lock_descriptors,
-    get_widget_default_init_descriptors,
     get_widget_lazy_dependency_indices,
     get_widget_lazy_bootstrap_indices,
     get_widget_programmatic_dependency_indices,
@@ -69,11 +68,8 @@ from ui.tabs.shared_styles import (
 from ui.flow_layout import FlowContainer
 from ui.widget_display_routes import DisplayRouteLeaveGuard
 from core.settings.ui_bucket_state import (
-    flat_bucket_scope,
-    normalize_single_open_bucket_states,
     normalize_widget_bucket_states,
     set_active_widget_bucket_path,
-    set_single_open_bucket_state,
     sparse_open_bucket_states,
 )
 from ui.tabs.page_values import PageValues
@@ -141,9 +137,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
         self._subtab_host_layouts: list[QVBoxLayout | None] = []
         self._custom_resize_lock_notice_labels: Dict[str, QLabel] = {}
         self._family_activation_checkboxes: Dict[str, QCheckBox] = {}
-        self._initialize_descriptor_default_attrs()
         self._initialize_visualizer_settings_context_state()
-        self._gmail_bucket_state: Dict[str, bool] = self._load_gmail_bucket_states()
         self._widget_bucket_state: Dict[str, bool] = self._load_widget_bucket_states()
         self._loading = True
         self._save_coalesce_pending = False
@@ -205,14 +199,11 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
     def load_from_settings(self) -> None:
         """Reload controls and retire stale accordion caches after reset/import."""
         latest_widgets = self._load_widget_bucket_states()
-        latest_gmail = self._load_gmail_bucket_states()
-        if (latest_widgets != self._widget_bucket_state
-                or latest_gmail != self._gmail_bucket_state):
+        if latest_widgets != self._widget_bucket_state:
             # A profile replacement has changed the state authority. Do not
             # resurrect stale checked descendants in already-constructed pills.
             shared_styles.collapse_settings_bucket_tree(self)
             self._widget_bucket_state = latest_widgets
-            self._gmail_bucket_state = latest_gmail
         self._loading = True
         try:
             self._load_settings()
@@ -230,36 +221,7 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             raise TypeError("Canonical defaults are missing the widgets mapping")
         return widgets_defaults
 
-    def _initialize_descriptor_default_attrs(self) -> None:
-        """Seed standard widget default-backed attrs from canonical descriptor metadata."""
-        for descriptor in get_widget_default_init_descriptors():
-            if descriptor.value_kind == "color":
-                value = self._color_from_default(
-                    descriptor.section,
-                    descriptor.key)
-            elif descriptor.value_kind == "int":
-                value = self._default_int(
-                    descriptor.section,
-                    descriptor.key)
-            else:
-                value = self._widget_default(
-                    descriptor.section,
-                    descriptor.key)
-            setattr(self, descriptor.attr_name, value)
-
-    _GMAIL_BUCKET_STATE_KEY = "ui.gmail_bucket_states"
     _WIDGET_BUCKET_STATE_KEY = "ui.widget_bucket_states"
-
-    def _load_gmail_bucket_states(self) -> Dict[str, bool]:
-        """Load Gmail's single remembered open bucket over an all-closed baseline."""
-        canonical = self._visualizer_ui_defaults.get("gmail_bucket_states")
-        if not isinstance(canonical, Mapping):
-            raise KeyError("Canonical UI defaults are missing ui.gmail_bucket_states")
-        return normalize_single_open_bucket_states(
-            canonical.keys(),
-            self._settings.get(self._GMAIL_BUCKET_STATE_KEY),
-            scope_for_key=flat_bucket_scope,
-        )
 
     def _load_widget_bucket_states(self) -> Dict[str, bool]:
         """Load one remembered open bucket per Widget page/local nested scope."""
@@ -272,37 +234,12 @@ class WidgetsTab(VisualizerSettingsContextMixin, QWidget):
             self._settings.get(self._WIDGET_BUCKET_STATE_KEY),
         )
 
-    def get_gmail_bucket_state(self, bucket: str) -> bool:
-        """Return whether this is Gmail's remembered open bucket."""
-        return bool(self._gmail_bucket_state[bucket])
-
-    def set_gmail_bucket_state(self, bucket: str, expanded: bool) -> None:
-        """Persist only Gmail's last open bucket; closed buckets are omitted."""
-        states = getattr(self, "_gmail_bucket_state", None)
-        if not isinstance(states, dict):
-            raise RuntimeError("Gmail bucket state was not initialized")
-        states = self._gmail_bucket_state = set_single_open_bucket_state(
-            states,
-            bucket,
-            bool(expanded),
-            scope_for_key=flat_bucket_scope,
-        )
-        self._settings.set(
-            self._GMAIL_BUCKET_STATE_KEY,
-            sparse_open_bucket_states(states),
-        )
-
     def retire_bucket_context(self) -> None:
         """Retire the previous pill's cached and saved disclosures together."""
         shared_styles.collapse_settings_bucket_tree(self)
-        for states, path in (
-            (self._widget_bucket_state, self._WIDGET_BUCKET_STATE_KEY),
-            (self._gmail_bucket_state, self._GMAIL_BUCKET_STATE_KEY),
-        ):
-            if any(states.values()):
-                for key in states:
-                    states[key] = False
-                self._settings.set(path, {}, emit_change=False)
+        if any(self._widget_bucket_state.values()):
+            self._widget_bucket_state = dict.fromkeys(self._widget_bucket_state, False)
+            self._settings.set(self._WIDGET_BUCKET_STATE_KEY, {}, emit_change=False)
 
     def get_widget_bucket_state(
         self,

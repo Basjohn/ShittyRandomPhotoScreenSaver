@@ -5,7 +5,7 @@ from __future__ import annotations
 from itertools import combinations
 
 import pytest
-from PySide6.QtWidgets import QComboBox, QToolButton
+from PySide6.QtWidgets import QComboBox, QSlider, QToolButton
 
 from core.media.provider_registry import iter_media_providers
 from core.settings.controls import Choice, Colour, FontFamily, Range, Slider, Text, Toggle
@@ -286,7 +286,7 @@ def test_a_control_says_what_the_spec_says(tab, spec, control):
     widget = _page(tab, spec)._fields[control.key].widget
     if spec.own is None or control.key not in spec.own.words:
         assert widget.toolTip() == control.tooltip
-    if isinstance(control, Slider) and control.percent:
+    if isinstance(control, Slider) and isinstance(widget, QSlider):
         assert (widget.minimum(), widget.maximum()) == (control.position(control.low), control.position(control.high))
     elif isinstance(control, Slider):
         assert (widget.minimum(), widget.maximum(), widget.singleStep(), widget.suffix()) == (

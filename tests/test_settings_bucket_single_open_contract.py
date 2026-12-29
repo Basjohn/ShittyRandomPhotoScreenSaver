@@ -14,7 +14,6 @@ from core.settings.structured_roots import (
     merge_missing_structured_defaults,
 )
 from core.settings.ui_bucket_state import (
-    flat_bucket_scope,
     normalize_single_open_bucket_states,
     normalize_widget_bucket_states,
     normalize_active_widget_bucket_path,
@@ -63,7 +62,6 @@ def test_the_stored_visualizer_buckets_are_exactly_those_a_page_builds() -> None
 def test_fresh_settings_collapsible_state_is_all_closed() -> None:
     ui = DEFAULT_SETTINGS["ui"]
     for state_map_name in (
-        "gmail_bucket_states",
         "widget_bucket_states",
         "visualizer_bucket_states",
     ):
@@ -79,7 +77,6 @@ def test_runtime_store_default_projection_omits_sparse_bucket_maps() -> None:
     # acceptance just after Reset or replace-import.
     canonical_ui = DEFAULT_SETTINGS["ui"]
     sparse_maps = (
-        "gmail_bucket_states",
         "widget_bucket_states",
         "visualizer_bucket_states",
     )
@@ -98,14 +95,6 @@ def test_full_map_bucket_profile_projects_to_current_sparse_state_idempotently()
         )
     )
     ui = fixture["ui"]
-
-    gmail_keys = tuple(DEFAULT_SETTINGS["ui"]["gmail_bucket_states"])
-    gmail = normalize_single_open_bucket_states(
-        gmail_keys,
-        ui["gmail_bucket_states"],
-        scope_for_key=flat_bucket_scope,
-    )
-    assert sparse_open_bucket_states(gmail) == {"layout": True}
 
     widget_keys = tuple(DEFAULT_SETTINGS["ui"]["widget_bucket_states"])
     widgets = normalize_active_widget_bucket_path(widget_keys, ui["widget_bucket_states"], "steam")
@@ -187,12 +176,7 @@ def test_widget_state_persists_only_one_active_editing_path() -> None:
     assert sparse_open_bucket_states(states) == {}
 
 
-def test_flat_and_visualizer_scopes_replace_previous_open_bucket() -> None:
-    gmail = {"backend": False, "layout": False, "appearance": False}
-    gmail = set_single_open_bucket_state(gmail, "backend", True, scope_for_key=flat_bucket_scope)
-    gmail = set_single_open_bucket_state(gmail, "layout", True, scope_for_key=flat_bucket_scope)
-    assert sparse_open_bucket_states(gmail) == {"layout": True}
-
+def test_a_visualizer_scope_replaces_previous_open_bucket() -> None:
     visualizer = {
         "spectrum:appearance": False,
         "spectrum:shape": False,
@@ -235,7 +219,6 @@ def test_structured_default_merge_does_not_materialize_sparse_bucket_maps() -> N
     defaults = {
         "last_tab_key": "themes",
         "widget_bucket_states": {"media:appearance": False, "media:controls": False},
-        "gmail_bucket_states": {"layout": False, "appearance": False},
         "visualizer_bucket_states": {"spectrum:shape": False},
         "other_nested": {"enabled": True},
     }
@@ -255,12 +238,10 @@ def test_structured_default_merge_does_not_materialize_sparse_bucket_maps() -> N
     assert changed is True
     assert merged["widget_bucket_states"] == {"media:controls": True}
     assert merged["other_nested"] == {"enabled": True}
-    assert "gmail_bucket_states" not in merged
     assert "visualizer_bucket_states" not in merged
 
     assert SPARSE_STRUCTURED_MAPPING_PATHS == frozenset(
         {
-            ("ui", "gmail_bucket_states"),
             ("ui", "visualizer_bucket_states"),
             ("ui", "widget_bucket_states"),
         }
@@ -302,7 +283,6 @@ def test_widget_bucket_finalization_has_one_shared_owner() -> None:
 
     widget_modules = (
         "widgets_tab_defaults.py",
-        "widgets_tab_gmail.py",
         "widgets_tab_steam.py",
     )
     for name in widget_modules:
@@ -316,7 +296,6 @@ def test_deferred_bucket_builders_have_explicit_finalization_paths() -> None:
     # Every builder using that mode must explicitly finalize visibility afterwards.
     widget_modules = (
         "widgets_tab_defaults.py",
-        "widgets_tab_gmail.py",
         "widgets_tab_steam.py",
     )
     for name in widget_modules:

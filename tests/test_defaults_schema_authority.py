@@ -114,7 +114,6 @@ def test_fresh_profile_collapsible_bucket_states_are_boolean_maps() -> None:
     ui = defaults["ui"]
 
     for state_map_name in (
-        "gmail_bucket_states",
         "widget_bucket_states",
         "visualizer_bucket_states",
     ):
@@ -542,7 +541,7 @@ def test_resolved_runtime_consumers_do_not_rebuild_product_defaults() -> None:
         assert 'shadow_values.get("text_opacity"), 0.33' not in consumer
 
     gmail_runtime = _text("widgets/gmail_runtime.py")
-    assert '_gmail_default("sound_volume_percent")' in gmail_runtime
+    assert 'sound_volume_percent: int = _by_default("sound_volume_percent")' in gmail_runtime
     assert 'sound_volume_percent: int = 50' not in gmail_runtime
 
 
@@ -650,7 +649,6 @@ def test_fresh_reset_and_sst_replace_share_canonical_projection_and_custom_owner
     for structured_root in ("appearance", "transitions", "ui", "widgets"):
         assert isinstance(fresh[structured_root], dict)
     sparse_bucket_maps = (
-        "gmail_bucket_states",
         "widget_bucket_states",
         "visualizer_bucket_states",
     )

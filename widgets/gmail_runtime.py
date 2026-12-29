@@ -16,7 +16,7 @@ their independent visible projections.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields
 from datetime import datetime, timedelta
 from pathlib import Path
 import threading
@@ -39,8 +39,8 @@ from core.network.interruptible_socket import SocketInterrupt
 from core.performance import record_widget_timer_result
 from core.runtime_flags import automatic_service_updates_enabled
 from core.settings.storage_paths import resolve_app_data_dir
-from core.settings.default_contract import require_canonical_default
 from core.settings.widget_capacity_policy import LIST_WIDGET_MAX_CAPACITY
+from core.settings.widget_settings import GMAIL
 from core.threading.manager import ThreadManager
 from widgets.overlay_timers import OverlayTimerHandle, create_overlay_timer
 from widgets.runtime_lease import RuntimeLease, SharedOwners, SharedRuntimeOwner
@@ -57,114 +57,27 @@ CACHE_DIR = resolve_app_data_dir() / "cache"
 CACHE_PATH = CACHE_DIR / "gmail_cache.json"
 
 
-def _gmail_default(key: str) -> Any:
-    return require_canonical_default(f"widgets.gmail.{key}")
-
-
-def _to_bool(value: Any, default: bool) -> bool:
-    if isinstance(value, bool):
-        return value
-    if value is None:
-        return default
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in {"true", "1", "yes", "on"}:
-            return True
-        if normalized in {"false", "0", "no", "off", ""}:
-            return False
-    return bool(value)
-
-
-def _bounded_int(value: Any, default: int, minimum: int, maximum: int) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = default
-    return max(minimum, min(maximum, parsed))
+def _by_default(key: str) -> Any:
+    return field(default_factory=lambda: GMAIL.value({}, key))
 
 
 @dataclass(frozen=True)
 class GmailRuntimeConfig:
-    """Presentation-neutral Gmail cadence/cache/notification configuration.
+    """What the one runtime all Gmail cards share is told: how often, which mail, the sound, the browser's account."""
 
-    Persisted product values are seeded and repaired only from canonical
-    ``widgets.gmail`` defaults. Provider/cache capacities remain runtime
-    constraints and therefore stay local to this service contract.
-    """
-
-    refresh_minutes: int = field(default_factory=lambda: int(_gmail_default("refresh_minutes")))
+    refresh_minutes: int = _by_default("refresh_minutes")
+    #: One window for every card: how many a card shows never changes what is fetched.
     fetch_window_capacity: int = LIST_WIDGET_MAX_CAPACITY
-    filter_label: str = field(default_factory=lambda: str(_gmail_default("filter_label")))
-    play_sound_on_new_mail: bool = field(
-        default_factory=lambda: bool(_gmail_default("play_sound_on_new_mail"))
-    )
-    sound_file_path: str = field(default_factory=lambda: str(_gmail_default("sound_file_path")))
-    sound_volume_percent: int = field(
-        default_factory=lambda: int(_gmail_default("sound_volume_percent"))
-    )
-    account_slot: str = field(default_factory=lambda: str(_gmail_default("account_slot")))
+    filter_label: str = _by_default("filter_label")
+    play_sound_on_new_mail: bool = _by_default("play_sound_on_new_mail")
+    sound_file_path: str = _by_default("sound_file_path")
+    sound_volume_percent: int = _by_default("sound_volume_percent")
+    account_slot: int = _by_default("account_slot")
     cache_path: Path = CACHE_PATH
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any] | None) -> "GmailRuntimeConfig":
-        config = value if isinstance(value, Mapping) else {}
-        refresh_default = int(_gmail_default("refresh_minutes"))
-        filter_default = str(_gmail_default("filter_label"))
-        sound_enabled_default = bool(_gmail_default("play_sound_on_new_mail"))
-        sound_path_default = str(_gmail_default("sound_file_path"))
-        sound_volume_default = int(_gmail_default("sound_volume_percent"))
-        return cls(
-            refresh_minutes=_bounded_int(
-                config.get("refresh_minutes", refresh_default),
-                refresh_default,
-                1,
-                24 * 60,
-            ),
-            # Fetching a stable shared window keeps presenter limit changes from
-            # changing provider I/O cardinality.
-            fetch_window_capacity=LIST_WIDGET_MAX_CAPACITY,
-            filter_label=str(config.get("filter_label", filter_default) or filter_default),
-            play_sound_on_new_mail=_to_bool(
-                config.get("play_sound_on_new_mail", sound_enabled_default),
-                sound_enabled_default,
-            ),
-            sound_file_path=str(
-                config.get("sound_file_path", sound_path_default) or sound_path_default
-            ),
-            sound_volume_percent=_bounded_int(
-                config.get("sound_volume_percent", sound_volume_default),
-                sound_volume_default,
-                0,
-                100,
-            ),
-            account_slot=str(config.get("account_slot", _gmail_default("account_slot"))),
-            cache_path=CACHE_PATH,
-        )
-
-    def normalized(self) -> "GmailRuntimeConfig":
-        refresh_default = int(_gmail_default("refresh_minutes"))
-        filter_default = str(_gmail_default("filter_label"))
-        sound_path_default = str(_gmail_default("sound_file_path"))
-        sound_volume_default = int(_gmail_default("sound_volume_percent"))
-        return replace(
-            self,
-            refresh_minutes=_bounded_int(
-                self.refresh_minutes, refresh_default, 1, 24 * 60
-            ),
-            fetch_window_capacity=_bounded_int(
-                self.fetch_window_capacity,
-                LIST_WIDGET_MAX_CAPACITY,
-                1,
-                LIST_WIDGET_MAX_CAPACITY,
-            ),
-            filter_label=str(self.filter_label or filter_default),
-            play_sound_on_new_mail=bool(self.play_sound_on_new_mail),
-            sound_file_path=str(self.sound_file_path or sound_path_default),
-            sound_volume_percent=_bounded_int(
-                self.sound_volume_percent, sound_volume_default, 0, 100
-            ),
-            cache_path=Path(self.cache_path),
-        )
+    def from_mapping(cls, values: Mapping[str, Any]) -> "GmailRuntimeConfig":
+        return cls(**{one.name: GMAIL.value({"gmail": values}, one.name) for one in fields(cls) if one.name in GMAIL.keys})
 
 
 @dataclass(frozen=True)
@@ -194,7 +107,7 @@ class _SharedGmailRuntimeOwner(SharedRuntimeOwner):
         backend: GmailBackend | Any | None = None,
     ) -> None:
         super().__init__(thread_manager=thread_manager, runtime_generation=runtime_generation)
-        self._config = config.normalized()
+        self._config = config
         self._backend = backend if backend is not None else GmailBackend.instance()
 
         self._owner_generation = 0
@@ -1118,10 +1031,9 @@ class _SharedGmailRuntimeOwner(SharedRuntimeOwner):
     def configure(self, config: GmailRuntimeConfig) -> None:
         if self._retired:
             return
-        normalized = config.normalized()
         old = self._config
-        self._config = normalized
-        if self._running and old.refresh_minutes != normalized.refresh_minutes:
+        self._config = config
+        if self._running and old.refresh_minutes != config.refresh_minutes:
             if automatic_service_updates_enabled():
                 self._start_poll_timer()
             else:
@@ -1183,7 +1095,7 @@ class GmailRuntimeService(RuntimeLease[_SharedGmailRuntimeOwner]):
         runtime_generation: Any = None,
     ) -> None:
         super().__init__(runtime_generation=runtime_generation)
-        self._config = (config or GmailRuntimeConfig()).normalized()
+        self._config = config or GmailRuntimeConfig()
 
     def _make_owner(self) -> _SharedGmailRuntimeOwner:
         return _SharedGmailRuntimeOwner(
@@ -1225,7 +1137,7 @@ class GmailRuntimeService(RuntimeLease[_SharedGmailRuntimeOwner]):
         return bool(owner is not None and owner.open_message_in_browser(message_id))
 
     def configure(self, config: GmailRuntimeConfig) -> None:
-        self._config = config.normalized()
+        self._config = config
         if self._owner is not None:
             self._owner.configure(self._config)
 

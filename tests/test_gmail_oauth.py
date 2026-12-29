@@ -310,23 +310,11 @@ def test_oauth_shutdown_releases_pending_callback_task(tmp_path: Path, qt_app) -
         thread_manager.shutdown(wait=True, timeout=2)
 
 
-def test_settings_owner_destruction_cancels_oauth_flow() -> None:
-    from ui.tabs.widgets_tab_gmail import _wire_gmail_auth_lifecycle
+def test_the_widgets_tab_ends_a_sign_in_and_the_page_going_alone_does_not(qt_app, monkeypatch) -> None:
+    from PySide6.QtWidgets import QWidget
+    from shiboken6 import delete
 
-    class _FakeSignal:
-        def __init__(self) -> None:
-            self.callbacks: list[object] = []
-
-        def connect(self, callback) -> None:
-            self.callbacks.append(callback)
-
-        def emit(self) -> None:
-            for callback in self.callbacks:
-                callback(None)
-
-    class _FakeTab:
-        def __init__(self) -> None:
-            self.destroyed = _FakeSignal()
+    from ui.tabs import gmail_account
 
     class _FakeOAuthManager:
         def __init__(self) -> None:
@@ -335,12 +323,15 @@ def test_settings_owner_destruction_cancels_oauth_flow() -> None:
         def cancel_auth_flow(self) -> None:
             self.cancel_calls += 1
 
-    tab = _FakeTab()
+    monkeypatch.setattr(gmail_account.GmailAccount, "refresh_soon", lambda account: None)
+    tab = QWidget()
+    account = gmail_account.GmailAccount(tab)
     manager = _FakeOAuthManager()
-    _wire_gmail_auth_lifecycle(tab, manager)
-    _wire_gmail_auth_lifecycle(tab, manager)
-    assert len(tab.destroyed.callbacks) == 1
-    tab.destroyed.emit()
+    account._cancel_with_the_tab(manager)
+    account._cancel_with_the_tab(manager)
+    delete(account)
+    assert manager.cancel_calls == 0
+    delete(tab)
     assert manager.cancel_calls == 1
 
 

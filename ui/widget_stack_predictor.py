@@ -567,11 +567,7 @@ def build_widget_estimates(
 
     gmail = _resolved_widget_section(settings, defaults, "gmail")
     if on("gmail") and str(gmail["position"]).strip().lower() != "custom":
-        item_count = clamp_list_capacity(
-            gmail["limit"], default=int(defaults["gmail"]["limit"])
-        )
-        width = max(200, min(1200, int(gmail["width"])))
-        width, h = estimate_gmail_size(int(gmail["font_size"]), item_count, width)
+        width, h = estimate_gmail_size(gmail["font_size"], gmail["limit"], gmail["width"])
         estimates.append(WidgetEstimate(
             widget_type=WidgetType.GMAIL,
             position=str(gmail["position"]),
