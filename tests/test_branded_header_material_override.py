@@ -10,17 +10,7 @@ QML=ROOT / "rendering" / "quick" / "qml"
 
 
 def test_global_header_mode_is_normalized_and_never_needs_its_own_backdrop():
-    # Execute only the pure resolver, without importing PySide6 in this CI runner.
-    import ast
-    src=(ROOT / "rendering/quick/widgets/surface_material.py").read_text("utf-8")
-    tree=ast.parse(src)
-    fn=next(node for node in tree.body if isinstance(node, ast.FunctionDef)
-            and node.name == "resolve_header_surface_mode")
-    from collections.abc import Mapping
-    import typing
-    scope={"Mapping":Mapping, "object":object}
-    exec(compile(ast.Module(body=[fn],type_ignores=[]),str(ROOT/"rendering/quick/widgets/surface_material.py"),"exec"),scope)
-    resolve_header_surface_mode=scope["resolve_header_surface_mode"]
+    from rendering.quick.widgets.surface_material import resolve_header_surface_mode
 
     assert resolve_header_surface_mode({}) == "inherit"
     assert resolve_header_surface_mode({"global": {"header_surface_mode": "normal"}}) == "normal"

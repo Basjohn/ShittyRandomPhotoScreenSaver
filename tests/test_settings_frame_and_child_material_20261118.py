@@ -5,8 +5,6 @@ They intentionally leave Studio's shared edge defaults and the Media card intact
 """
 from __future__ import annotations
 
-import ast
-from collections.abc import Mapping
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,18 +14,9 @@ def text(rel: str) -> str:
     return (ROOT / rel).read_text(encoding="utf-8")
 
 
-def _resolver(name: str):
-    path = ROOT / "rendering/quick/widgets/surface_material.py"
-    module = ast.parse(path.read_text(encoding="utf-8"))
-    fn = next(node for node in module.body if isinstance(node, ast.FunctionDef) and node.name == name)
-    scope = {"Mapping": Mapping}
-    exec(compile(ast.Module(body=[fn], type_ignores=[]), str(path), "exec"), scope)
-    return scope[name]
-
-
 def test_header_and_transport_accept_all_explicit_materials_and_legacy_values() -> None:
-    header = _resolver("resolve_header_surface_mode")
-    bar = _resolver("resolve_media_controls_surface_mode")
+    from rendering.quick.widgets.surface_material import (
+        resolve_header_surface_mode as header, resolve_media_controls_surface_mode as bar)
     for value in ("normal", "acrylic", "glass", "frosted", "mica", "smoked"):
         assert header({"global": {"header_surface_mode": value}}) == value
         assert bar({"global": {"media_controls_surface_mode": value}}) == value

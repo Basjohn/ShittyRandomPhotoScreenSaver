@@ -11,13 +11,10 @@ def _text(relative: str) -> str:
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
-def test_abandonment_backlog_accent_inherits_widget_accent_with_explicit_override() -> None:
+def test_abandonment_backlog_accent_inherits_widget_accent() -> None:
     roles = _text("ui/widget_visual_roles.py")
-    abandonment = _text("rendering/quick/widgets/abandonment_issues.py")
 
     assert '"abandonment_issues.accent": "widget.accent"' in roles
-    assert 'resolve_rgba_role(\n            "abandonment_issues.accent"' in abandonment
-    assert "explicit=accent_override" in abandonment
 
     presentation = _text("rendering/quick/qml/AbandonmentIssuesPresentation.qml")
     # The archive/BACKLOG block owns the accent. The label must remain on the

@@ -6,7 +6,6 @@ interaction still require acceptance against the Windows frozen build.
 from __future__ import annotations
 
 import ast
-from collections.abc import Mapping
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,18 +15,8 @@ def read(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def _pure_resolver():
-    path = ROOT / "rendering/quick/widgets/surface_material.py"
-    source = ast.parse(path.read_text(encoding="utf-8"))
-    func = next(node for node in source.body if isinstance(node, ast.FunctionDef)
-                and node.name == "resolve_media_controls_surface_mode")
-    namespace = {"Mapping": Mapping}
-    exec(compile(ast.Module(body=[func], type_ignores=[]), str(path), "exec"), namespace)
-    return namespace["resolve_media_controls_surface_mode"]
-
-
 def test_the_bars_surface_is_one_key_and_medias_own_section_has_no_say():
-    resolver = _pure_resolver()
+    from rendering.quick.widgets.surface_material import resolve_media_controls_surface_mode as resolver
     assert resolver({}) == "inherit"
     assert resolver({"media": {"controls_surface_material": "normal"}}) == "inherit"       # moved where it is loaded
     assert resolver({"media": {"controls_surface_material": "normal"},
