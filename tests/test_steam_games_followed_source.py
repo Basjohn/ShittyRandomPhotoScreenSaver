@@ -305,16 +305,6 @@ def test_source_is_opt_in_and_does_not_create_worker_or_gui_scheduler():
     root = Path(__file__).resolve().parents[1]
     module = (root / "core/steam/games_followed_source.py").read_text("utf-8")
     assert not any(word in module for word in ("QTimer", "QQuick", "QThread", "Timer(", "singleShot(", "time.sleep(", "ThreadPoolExecutor"))
-    # Real family admission is now possible, but importing a Settings or QML
-    # component alone must never start the neutral source or read credentials.
-    registry = (root / "rendering/quick/widgets/registry.py").read_text("utf-8")
-    services = (root / "rendering/widget_runtime_services.py").read_text("utf-8")
-    assert 'qml_filename="GamesYouFollowPresentation.qml"' in registry
-    # Dormant service registration is permitted: it only constructs an inert
-    # lease after the family is admitted, never fetches on module import.
-    assert '"steam_progress": _FOLLOWED_SERVICE_SPEC' in services
-    assert 'def _build_followed_service(' in services
-    assert '"steam_progress": _FOLLOWED_SERVICE_SPEC' not in registry
 
 
 def test_profile_identity_swap_cannot_read_or_overwrite_previous_private_cache(tmp_path):

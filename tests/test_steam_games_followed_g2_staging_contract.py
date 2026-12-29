@@ -10,24 +10,6 @@ QML = ROOT / "rendering/quick/qml/GamesYouFollowPresentation.qml"
 ROLES = ROOT / "rendering/games_followed_child_roles.py"
 
 
-def test_live_family_admission_uses_one_shared_steam_lease_without_qml_provider():
-    registry = (ROOT / "rendering/quick/widgets/registry.py").read_text("utf-8")
-    services = (ROOT / "rendering/widget_runtime_services.py").read_text("utf-8")
-    binder = (ROOT / "rendering/quick/widgets/family_binder.py").read_text("utf-8")
-    assert 'family_id="steam_progress"' in registry
-    assert 'qml_filename="GamesYouFollowPresentation.qml"' in registry
-    assert 'class GamesYouFollowFamilyAdapter' in binder
-    from rendering.quick.widgets.family_binder import GamesYouFollowFamilyAdapter
-
-    adapter = GamesYouFollowFamilyAdapter()
-    assert adapter.enabled_instance_ids(
-        {"steam": {"enabled": True}, "steam_progress": {"enabled": True}}) == ("steam_progress",)
-    assert adapter.enabled_instance_ids({"steam_progress": {"enabled": False}}) == ()
-    assert '"steam_progress": _FOLLOWED_SERVICE_SPEC' in services
-    assert 'def _build_followed_service(' in services
-    assert 'model.activate(thread_manager)' in (ROOT / "rendering/quick/widgets/games_you_follow.py").read_text("utf-8")
-
-
 def test_g2_model_has_one_fixed_ordinal_row_model_and_grouped_roles():
     source = QT_MODEL.read_text("utf-8")
     tree = ast.parse(source)

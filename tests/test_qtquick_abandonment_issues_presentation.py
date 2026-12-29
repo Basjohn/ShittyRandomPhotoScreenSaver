@@ -212,7 +212,7 @@ def test_config_projects_current_selection_shelves_artwork_and_shared_cadence() 
                 "font_family": "Aptos",
                 "font_size": 19,
                 "color": [1, 2, 3, 204],
-                "selection_mode": "pinned",
+                "selection_mode": "pinned_game",
                 "pinned_appid": 753640,
                 "minimum_playtime_minutes": 45,
                 "preferred_max_playtime_hours": 6,
@@ -244,7 +244,7 @@ def test_config_projects_current_selection_shelves_artwork_and_shared_cadence() 
     assert config.never_show_appids == (10, 20)
     assert config.authored_size[0] == 600.0
     runtime = config.runtime_config
-    assert runtime.selection.mode == "pinned"
+    assert runtime.selection.mode == "pinned_game"
     assert runtime.selection.pinned_appid == 753640
     assert runtime.selection.preferred_max_playtime_minutes == 360
     assert runtime.selection.minimum_inactivity_days == 140

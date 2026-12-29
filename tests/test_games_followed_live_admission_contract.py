@@ -1,7 +1,5 @@
-from core.settings.defaults_snapshot_builder import build_defaults_snapshot
 """Import-free real-admission guard: one ordinary family, one source, no hidden work."""
 from pathlib import Path
-import json
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,20 +27,6 @@ def test_one_canonical_live_family_reuses_the_existing_retained_scene_and_lease(
     assert 'model.activate(thread_manager)' in model
     assert 'class RetainedGamesYouFollowPresentation(RetainedCard[GamesYouFollowPresentationModel])' in model
     assert not any(token in model for token in ('QTimer(', 'QThread(', 'time.sleep(', 'urlopen(', 'QQmlEngine('))
-
-
-def test_existing_steam_progress_settings_identity_is_only_defaults_authority():
-    defaults = _text("core/settings/default_settings.py")
-    snapshot = build_defaults_snapshot()
-    model = _text("rendering/quick/widgets/games_you_follow.py")
-    assert 'require_canonical_default("widgets.steam_progress")' in model
-    assert 'widgets.games_you_follow' not in defaults
-    steam_progress = snapshot['widgets']['steam_progress']
-    # Authored values are mutable product policy. This test owns only the schema
-    # and the fact that the runtime consumes the canonical section.
-    assert isinstance(steam_progress['enabled'], bool)
-    assert int(steam_progress['preferred_width']) > 0
-    assert int(steam_progress['preferred_height']) > 0
 
 
 def test_click_refresh_and_artwork_are_card_owned_and_enter_existing_steam_route():

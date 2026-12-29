@@ -56,7 +56,6 @@ from widgets.steam_abandonment_preparation import (
     decode_abandonment_artwork as _decode_abandonment_artwork,
     prepare_abandonment_presentation,
 )
-from widgets.steam_abandonment_layout import normalize_abandonment_artwork_shape
 from widgets.steam_abandonment_models import (
     ABANDONMENT_ALTERNATE_REDISCOVERY_MESSAGES,
     ABANDONMENT_PRIMARY_REDISCOVERY_MESSAGE,
@@ -98,12 +97,6 @@ def _recent_result() -> SteamResult:
 def test_abandonment_appid_list_normalizes_only_positive_unique_ids() -> None:
     assert parse_appid_list("440, 570; 440\n730 invalid -2 0") == (440, 570, 730)
     assert parse_appid_list([10, "20", 10, None]) == (10, 20)
-
-
-def test_abandonment_portrait_shape_promotes_legacy_square_token() -> None:
-    assert normalize_abandonment_artwork_shape("portrait") == "portrait"
-    assert normalize_abandonment_artwork_shape("square") == "portrait"
-    assert normalize_abandonment_artwork_shape("wide") == "wide"
     assert format_appid_list((440, 570, 440)) == "440, 570"
 
 

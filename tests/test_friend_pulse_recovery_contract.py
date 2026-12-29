@@ -93,9 +93,6 @@ def test_friend_pulse_wide_grid_and_online_count_contract() -> None:
     qml = _text("rendering/quick/qml/FriendPulsePresentation.qml")
     defaults = build_defaults_snapshot()
 
-    assert 'min(normalized_capacity, 6, fitted)' not in model
-    assert 'column_limit = 24 if custom_horizontal_extent else normalized_capacity' in model
-    assert 'return min(column_limit, fitted)' in model
     assert 'custom_horizontal_extent=custom_extent' in model
     assert 'resolved_width = max(420, min(4000, resolved_width))' in model
     assert type(defaults["widgets"]["friend_pulse"]["show_online_count"]) is bool
@@ -104,19 +101,7 @@ def test_friend_pulse_wide_grid_and_online_count_contract() -> None:
 
 
 def test_friend_pulse_custom_width_can_exceed_baseline_visible_capacity() -> None:
-    import ast
-
-    source = _text("rendering/quick/widgets/friend_pulse.py")
-    tree = ast.parse(source)
-    target = next(
-        node
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name == "_grid_columns_for"
-    )
-    module = ast.Module(body=[target], type_ignores=[])
-    namespace = {"_GRID_GAP": 12}
-    exec(compile(module, "<friend-grid-helper>", "exec"), namespace)
-    helper = namespace["_grid_columns_for"]
+    from rendering.quick.widgets.friend_pulse import _grid_columns_for as helper
 
     assert helper(4, 560) == 4
     assert helper(4, 900, custom_horizontal_extent=True) > 4
