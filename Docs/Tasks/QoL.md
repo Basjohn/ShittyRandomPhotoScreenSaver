@@ -190,12 +190,15 @@ What a user would feel most, first. Each line leads to its box.
   cannot be done, the preset stays and the record says so. Authored through the spec's controls and
   `tools/visualizer_preset_author.py`; no test on preset values.
 - [ ] <a id="free-pan"></a>**Panning feels unnatural, and is held back where it need not be, as in Ice Passage**
-      (operator, 28 Dec; no priority). Read, not yet tried: Extruded Bubble keeps the point it turns about between 15
-      and 85 % of the picture (`scene_pan_envelope`, `core/settings/visualizer_mode_registry.py`), half a picture at
-      most to each side, also after one has flown far from it; that suits a scene with one middle, not a passage. And a
-      pan moves as far as things at that point's distance do, so what is near slides away faster than the pointer. Cure
-      to try: where the world goes on all round, only the room the eye has (`bound_eye`) ends a pan, and what lies under
-      the pointer stays under it.
+      (operator, 28 Dec). **Decided by the operator, 29 Dec: the picture follows the pointer.** Drag right and it goes
+      right, the same for the held right button, Alt and the Studio; this ends the direction of 11 Nov in
+      [Contracts](../Contracts.md). Measured 29 Dec (`.artifacts/handover/agent-a9b2ad1a00682d5a9/REPORT.md`, with its
+      script): sideways everything runs against the pointer and only some 170 of 300 pixels far, up and down with it;
+      from home Ice Passage answers neither right nor up, Night Water not up; after flying 10 units the same drag moves
+      things three to four times as far; and past an end nothing answers until the way back is made up. To build: what
+      lies under the pointer stays there, by one distance taken at the press; in scenes that go on a drag moves the
+      stored `camera_position`, which only `bound_eye` ends; Neon Lake and Concrete Rain keep Pan X and Y with their
+      ends; Waveform Ribbon stays as it is but for the direction. Old views and presets load to the bit.
 - [ ] **Border Studio's Showcase page** (operator: audit and care; the failures it had are cured and held by
   `test_showcase_core.py`).
   - [ ] The number of slides means what it says: number and ticks never disagree, and the button says how many are made.
