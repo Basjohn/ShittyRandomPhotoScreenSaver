@@ -1,7 +1,6 @@
 # Ordinary widget resize capture harness
 
-`tools/ordinary_widget_resize_capture.py` is maintained tooling, retained beyond
-the resize normalization project. Production code must not import it.
+`tools/ordinary_widget_resize_capture.py` is maintained tooling. Production code must not import it.
 
 Run from the repository root with the project's Python/PySide6, Pillow and NumPy dependencies. **The tool shows a real
 Qt Quick window on the primary screen**, where the operator works, and it has no hidden way and no choice of display. So
@@ -58,10 +57,9 @@ geometry and Qt messages. It refuses existing directories and activates no provi
 This is visual evidence for the shared pure planner; the retained-presenter/Edit
 integration is covered separately by `test_qtquick_resize_normalization.py`.
 
-The packing companion also captures `dense_before` / `dense_after` at 900x550,
-which exercises reduction below the former 80% cutoff, followed by full-size
-restoration in the same scene. These are fixed-snapshot visual checks, not live
-provider/topology or performance acceptance.
+The packing companion also captures `dense_before` / `dense_after` at 900x550, which exercises reduction below 80%,
+followed by full-size restoration in the same scene. These are fixed-snapshot visual checks, not live provider/topology
+or performance acceptance.
 
 ## Side-axis content-extent companion
 

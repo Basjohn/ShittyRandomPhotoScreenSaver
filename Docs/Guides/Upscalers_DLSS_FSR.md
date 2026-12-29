@@ -70,8 +70,9 @@ card and Neon Lake's heaviest from 26 to about 20; Waveform's others gain next t
 Spectrum lose (they save .21 ms or less). Extruded Bubble's per-layer upscale was rejected: only the whole scene before
 its post passes saves several ms.
 
-- [ ] DLSS and FSR for Neon Lake and Rain Slick: after Waveform's exact cuts, which may take that gain away. Each needs
-  true motion of all it draws (ribbons, stones, rain, reflections), as the ice did, and is judged in motion first.
+DLSS and FSR for Neon Lake and Rain Slick is open in [Performance](../Tasks/Performance.md): after Waveform's exact
+cuts, which may take that gain away. Each needs true motion of all it draws (ribbons, stones, rain, reflections), as the
+ice did, and is judged in motion first.
 
 Timing them against each other: draw the forms in turn in short rounds of one process, take each round's own difference
 from Native and the middle of those. Another load on the machine then falls on all of them alike. Drop a single round
@@ -101,8 +102,9 @@ Extruded Bubble's P1-P2.3 found:
    (`extruded_bubble_values`' `card_*`); a pass of a scaled program that draws on the card is given its own by
    `member@pass`.
 6. **Proof and placement.** A fresh take with the feature on (a take's settings are computed at capture), PSNR and 3x/6x
-   crops against native, the cost on an idle GPU; the feature stays per mode (`scene3d_<mode>_upscale`) and is offered
-   only where it nets a gain at native-like quality.
+   crops against native, the cost under the operator's load ([measuring](Visualizer_Proofs.md#7-smoothness-and-cost));
+   the feature stays per mode (`scene3d_<mode>_upscale`) and is offered only where it nets a gain at native-like
+   quality.
 7. **Quality.** DLSS Quality unless the mode measures Balanced worth it (the step's `quality`, ABI 75; the scaled target
    at 4/7, scales being n/d with d at most 8, and the lift's pack compiled at that scale: its `content_rule` bakes the
    scale in). Balanced pays only where the scaled scene's own work is heavy: DLSS's evaluate and everything after the
