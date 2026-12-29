@@ -574,7 +574,8 @@ def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], f
                    duration_ms: int, clip=None, start_seconds: float = 0,
                    wallpaper: Path | None = None, orbit: float | None = None,
                    world: tuple[float, float] | None = None, quarter_turns: int = 0,
-                   loop_ms: int = 0, close_in: float | None = None) -> list[Path]:
+                   loop_ms: int = 0, close_in: float | None = None,
+                   background: tuple[int, int, int] = VISUALIZER_BACKGROUND) -> list[Path]:
     """Capture with the selected mode's workerless arena and raw-PCM replay contexts.
 
     ``world`` and ``quarter_turns`` (``showcase_presentation``): draw one saved card, edge to edge and uncropped.
@@ -583,14 +584,16 @@ def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], f
     with replay_ground(case):
         return _capture_frames(case, directory, size=size, fps=fps, duration_ms=duration_ms,
                                clip=clip, start_seconds=start_seconds, wallpaper=wallpaper, orbit=orbit,
-                               world=world, quarter_turns=quarter_turns, loop_ms=loop_ms, close_in=close_in)
+                               world=world, quarter_turns=quarter_turns, loop_ms=loop_ms, close_in=close_in,
+                               background=background)
 
 
 def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,
                     duration_ms: int, clip=None, start_seconds: float = 0,
                     wallpaper: Path | None = None, orbit: float | None = None,
                     world: tuple[float, float] | None = None, quarter_turns: int = 0,
-                    loop_ms: int = 0, close_in: float | None = None) -> list[Path]:
+                    loop_ms: int = 0, close_in: float | None = None,
+                    background: tuple[int, int, int] = VISUALIZER_BACKGROUND) -> list[Path]:
     from tools.native_transition_capture import NativeTransitionCapture, _close_host_at_exit, ensure_application
     from tools.transition_contact_sheet import fixture_images
     from PIL import Image
@@ -607,12 +610,12 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
         ensure_application()
         _close_host_at_exit()                   # the tool runs no event loop: its kept host would hold the exit
         reserve_hidden_host(width, height)      # reserve the tool's output extent independently of screen bounds
-        stage, picture = VISUALIZER_BACKGROUND, None
+        stage, picture = background, None
         if wallpaper is not None:
             stage = fit_wallpaper(wallpaper, size)
             picture = directory / "wallpaper.png"
             stage.save(picture)
-        capture = NativeFrameCapture(background=VISUALIZER_BACKGROUND, picture=picture and str(picture))
+        capture = NativeFrameCapture(background=background, picture=picture and str(picture))
     frames = []
     try:
         if case.kind == "transition":

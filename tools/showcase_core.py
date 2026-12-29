@@ -88,6 +88,10 @@ CROWDED, BREATHES, MOST_LEFT_OUT = 0.62, 0.85, 4
 #: The Visualizer has to be seen: a layout that gives it less of the display than this is only used when it is chosen by hand,
 #: and what it draws spans at least this share of its card, across and down.
 SMALLEST_PLACE, SMALLEST_FIGURE = 0.06, 0.30
+#: Two cards lie on each other from this much of the display, across and down: less is a rounded edge.
+TOUCH = (0.006, 0.010)
+#: A show has an upright Visualizer among its first few arrangements when a saved layout has one.
+UPRIGHT_BY = 3
 #: Bars and lines stand in a card to fill it: across they reach over this share of it at least.
 SHORTEST_LINE = 0.60
 #: What a place costs a figure of quite another shape, and the bars of a mode that were just seen to stand small in it.
@@ -177,6 +181,8 @@ class Arrangement:
     #: Per card how much smaller than laid out it was made by hand, and which card of the layout it stands in for.
     scales: dict[str, float] = field(default_factory=dict)
     stands_for: dict[str, str] = field(default_factory=dict)
+    #: Cards that lay on the Visualizer or on another card where the layout has them, and stay away.
+    in_the_way: tuple[str, ...] = ()
 
     def authored(self, card: str) -> tuple[float, float, float, float]:
         """The place of ``card`` at the size it is laid out in: a card made smaller by hand has its rows made smaller."""
@@ -363,7 +369,31 @@ def arrange(library: Library, slot: str, mode: str, *, mirror: bool, have: set[s
         place = place or next(iter(variants.values()))
         rects.append((card, _rect(place)))
         scales[card] = float((place.get("size_payload") or {}).get("_custom_resize_scale") or 1.0)
-    return Arrangement(payload, rects, notes, scales, stands_for)
+    in_the_way = _in_the_way(rects)
+    for card in in_the_way:
+        cards[card]["enabled"] = False
+        notes.append(f"{card} lies on another card in layout {slot}: left out")
+    rects = [row for row in rects if row[0] not in in_the_way]
+    return Arrangement(payload, rects, notes, scales, stands_for, in_the_way)
+
+
+def _in_the_way(rects: Sequence[tuple[str, tuple[float, float, float, float]]]) -> tuple[str, ...]:
+    """The cards that must stay away so that none lies on another: whatever is on the Visualizer (the first of ``rects``),
+    then the card that lies on most others, of two alike the one that is hidden more. The player stays as long as it can."""
+    def shared(one: Sequence[float], other: Sequence[float]) -> float:
+        across, down = (min(one[n] + one[n + 2], other[n] + other[n + 2]) - max(one[n], other[n]) for n in (0, 1))
+        return across * down if across > TOUCH[0] and down > TOUCH[1] else 0.0
+
+    left, gone = dict(rects), []
+    hero = rects[0][0]
+    while True:
+        on = {card: {other: part for other, there in left.items() if other != card and (part := shared(rect, there))}
+              for card, rect in left.items() if card != hero}
+        if not any(on.values()):
+            return tuple(gone)
+        gone.append(max((card for card in on if on[card]), key=lambda card: (
+            hero in on[card], card != "media", len(on[card]), sum(on[card].values()) / math.prod(left[card][2:]), card)))
+        del left[gone[-1]]
 
 
 def hero_place(library: Library, slot: str) -> tuple[float, float, float, float]:
@@ -588,7 +618,7 @@ class Looks:
         for row in LOOK_AT:
             paths = {second: showcase_previews.picture_path(preset.case, slide.recording, second, world)
                      for second in row if second <= length - 1.0}
-            lacking = [second for second, path in paths.items() if not path.is_file()]
+            lacking = [second for second, path in paths.items() if not showcase_previews.is_drawn(preset.case, path)]
             if lacking:
                 self._library.notify(f"looking at {preset.mode}/{preset.label} in {slide.layout} ...")
                 self._draw(preset, slide.recording, lacking, world)
@@ -672,13 +702,15 @@ def in_order(library: Library, slides: Sequence[Slide], worth: Sequence[float]) 
 
 def propose(library: Library, layouts: Sequence[str], *, have: set[str], seed: int = 0,
             history: Sequence[Mapping] | None = None, taken: Sequence[Slide] = (), judge: Judge | None = None,
-            look: Callable[[Slide], Look | None] | None = None, show: int | None = None) -> list[Slide]:
+            look: Callable[[Slide], Look | None] | None = None, show: int | None = None,
+            stopped: Callable[[], bool] = lambda: False) -> list[Slide]:
     """One slide per entry of ``layouts``; no wallpaper, theme or preset twice, none the last shows had if there is another,
     and the modes spread. ``taken`` are slides already chosen for this show.
 
     ``look`` (``Looks``) shows what a preset really does in the slide's card; its colours decide then, and it may take
     another second than the usual one. The first ``show`` slides (all when None) come in the order of a show
-    (``in_order``), the others as spare ones behind them, the strongest first."""
+    (``in_order``), the others as spare ones behind them, the strongest first. Once ``stopped`` says so, no more are
+    looked for: those found so far are the answer."""
     import numpy as np
 
     judge = judge or Judge(library, have)
@@ -711,7 +743,7 @@ def propose(library: Library, layouts: Sequence[str], *, have: set[str], seed: i
                               for number, wall in enumerate(walls)])
         cost = (noise + spread)[:, None, :] + theme_cost[None, :, None] + wall_cost[:, None, None]
         looked: dict[int, Look | None] = {}
-        while True:
+        while not stopped():
             best = None
             for mirror in (False,) if layout == WIDE else (False, True):
                 worth = judge.worth(layout, mirror, looked)
@@ -727,6 +759,8 @@ def propose(library: Library, layouts: Sequence[str], *, have: set[str], seed: i
             if look is None or preset in looked:
                 break
             looked[int(preset)] = look(slide)
+        if stopped():
+            break
         seen = looked.get(int(preset))
         if seen is not None:
             slide = dataclasses.replace(slide, seconds=seen.seconds, moved=seen.why)
@@ -741,7 +775,8 @@ PARTS = ("wallpaper", "theme", "preset", "layout", "cards")
 
 
 def alternatives(judge: Judge, slide: Slide, part: str, *, taken: Sequence[Slide] = (), count: int = 12) -> list[Slide]:
-    """``slide`` with another ``part`` (of ``PARTS``) and the rest as it is, the best first; none that ``taken`` uses."""
+    """``slide`` with another ``part`` (of ``PARTS``) and the rest as it is, the best first; none that ``taken`` uses.
+    ``preset``: the other Visualizers, each with the preset of its that suits the slide best."""
     import numpy as np
 
     if part not in PARTS:
@@ -777,6 +812,8 @@ def alternatives(judge: Judge, slide: Slide, part: str, *, taken: Sequence[Slide
         change = made(int(at))
         if any(all(getattr(other, name) == value for name, value in change.items()) for other in (slide, *others)):
             continue
+        if part == "preset" and change["mode"] in (slide.mode, *(other.mode for other in result)):
+            continue
         found = slide.showing(**change) if part == "preset" else dataclasses.replace(slide, **change)
         if follows:
             found = dataclasses.replace(found, without=leave_out(judge, found))
@@ -810,6 +847,7 @@ def thumbnail(library: Library, slide: Slide, have: set[str], size: tuple[int, i
 
     width, height = size[0] * 2, size[1] * 2                 # drawn twice as large: smooth corners
     shown = moment_picture(library, slide)
+    cut = showcase_previews.cut_path(shown) if shown else None
     theme = library.themes[slide.theme]
 
     def filled(path, box, rim=0.0):
@@ -821,14 +859,26 @@ def thumbnail(library: Library, slide: Slide, have: set[str], size: tuple[int, i
         x, y, across, down = rect
         return round(x * width), round(y * height), round((x + across) * width), round((y + down) * height)
 
+    def laid_on(ground, box):
+        with Image.open(cut) as image:
+            free = image.convert("RGBA").resize((max(1, box[2] - box[0]), max(1, box[3] - box[1])), Image.Resampling.LANCZOS)
+        ground.paste(free, box[:2], free)
+
+    free = cut is not None and cut.is_file()                  # it stands on the wallpaper, not in a card
     if slide.wide:
-        picture = filled(shown, (width, height), 0.025) if shown else Image.new("RGB", (width, height))
+        if free:
+            picture = filled(slide.wallpaper, (width, height)).point(lambda value: round(value * 0.75))
+            laid_on(picture, (0, 0, width, height))
+        else:
+            picture = filled(shown, (width, height), 0.025) if shown else Image.new("RGB", (width, height))
         rects = [("now playing", (0.033, 0.79, 0.236, 0.17))]
     else:
         picture = filled(slide.wallpaper, (width, height)).point(lambda value: round(value * 0.75))
         rects = arrange(library, slide.layout, slide.mode, mirror=slide.mirror, have=have, without=slide.without).rects
         left, top, right, bottom = pixels(rects[0][1])
-        if shown:
+        if free:
+            laid_on(picture, (left, top, right, bottom))
+        elif shown:
             hero = filled(shown, (max(1, right - left), max(1, bottom - top)), 0.025)
             picture.paste(hero, (left, top))
         rects = rects[1:]
@@ -1335,7 +1385,7 @@ def alike(library: Library, first: str, second: str) -> bool:
 def default_layouts(library: Library, count: int, rng: random.Random) -> list[str]:
     """``count`` places in a show: every fourth is display-wide, the rest go round the saved layouts whose Visualizer is
     large enough to be seen. Those that still read when the picture is a page's width come first, and of two that are
-    alike one; none opens with the fullest."""
+    alike one; none opens with the fullest. One whose Visualizer stands upright is among the first ``UPRIGHT_BY``."""
     slots = sorted(library.slots)
     rng.shuffle(slots)
     seen = [slot for slot in slots if math.prod(hero_place(library, slot)[2:]) >= SMALLEST_PLACE]
@@ -1347,6 +1397,14 @@ def default_layouts(library: Library, count: int, rng: random.Random) -> list[st
     first = next((slot for slot in slots if cards[slot] < max(cards.values())), None)
     if first is not None:
         slots.insert(0, slots.pop(slots.index(first)))
+
+    def upright(slot: str) -> bool:
+        _x, _y, across, down = hero_place(library, slot)
+        return across * 16 / 9 < down
+
+    stands = next((slot for slot in slots if upright(slot)), None)
+    if stands is not None and slots.index(stands) >= UPRIGHT_BY:
+        slots.insert(UPRIGHT_BY - 1, slots.pop(slots.index(stands)))
     return [WIDE if number % 4 == 3 else slots[(number - number // 4) % len(slots)] for number in range(count)]
 
 

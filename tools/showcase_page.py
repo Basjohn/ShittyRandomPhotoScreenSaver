@@ -4,7 +4,9 @@ The page proposes more slides than a show needs (``tools/showcase_core.py``), ea
 click on a slide's tick keeps it or leaves it out and dragging orders them. The panel beside them changes the chosen one:
 its Visualizer and preset (picked from their pictures), its recording and how many seconds in the picture is taken, with
 "Try another moment" for the seconds round it; other wallpapers, themes, presets or arrangements, a card more or less; and
-boxes round the wallpaper's subject (``tools/showcase_subject_editor.py``), which no card may cover. A slide's second line
+boxes round the wallpaper's subject (``tools/showcase_subject_editor.py``), which no card may cover. A row of pictures
+need not be waited for: a click on one takes it, "Stop" or anything else that is pressed ends the drawing of the rest, and
+a proposal that is stopped keeps the slides it has found. A slide's second line
 says what the tool did on its own: another second than the usual one and why, cards that were left out. ``Make the show``
 starts one process
 (``showcase_core.py make --webp``): the real saver on a private desktop, nothing on any display, no sound, no network,
@@ -24,6 +26,7 @@ import os
 import random
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any, Callable, Iterable, NamedTuple, Sequence
@@ -53,7 +56,7 @@ APART, BESIDE = 20, 6
 FIELD = 31
 #: Proposed for every slide a show needs.
 SPARE = 1.6
-PART_BUTTONS = (("preset", "Other preset"), ("wallpaper", "Other wallpaper"), ("theme", "Other theme"),
+PART_BUTTONS = (("preset", "Other Visualizers"), ("wallpaper", "Other wallpaper"), ("theme", "Other theme"),
                 ("layout", "Other arrangement"), ("cards", "Other cards"))
 
 
@@ -65,11 +68,52 @@ def _start(command: list[str]) -> subprocess.Popen:
         creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
 
 
-def _run(command: list[str], notify: Callable[[str], None]) -> int:
-    with _start(command) as process:
-        for line in process.stdout:
-            notify(line.rstrip())
-    return process.returncode
+def _end(process: subprocess.Popen | None) -> None:
+    """End a process and all it started."""
+    import psutil
+
+    if process is None or process.poll() is not None:
+        return
+    try:
+        own = psutil.Process(process.pid)
+        family = [*own.children(recursive=True), own]
+    except psutil.NoSuchProcess:
+        return
+    for member in family:
+        try:
+            member.terminate()
+        except psutil.NoSuchProcess:
+            pass
+
+
+class Halt:
+    """Ends what the page is drawing at once: the page asks, whoever draws looks."""
+
+    def __init__(self) -> None:
+        self._lock, self._process, self._asked = threading.Lock(), None, False
+
+    def begin(self) -> None:
+        self._asked = False
+
+    def ask(self) -> None:
+        with self._lock:
+            self._asked = True
+            process = self._process
+        _end(process)
+
+    def asked(self) -> bool:
+        return self._asked
+
+    def run(self, command: list[str], notify: Callable[[str], None]) -> int | None:
+        """The command's exit code; None when it was not begun, for a stop was already asked for."""
+        with self._lock:
+            if self._asked:
+                return None
+            process = self._process = _start(command)
+        with process:
+            for line in process.stdout:
+                notify(line.rstrip())
+        return process.returncode
 
 
 class Drawn(NamedTuple):
@@ -109,8 +153,8 @@ def _qimage(image) -> QImage:
 class Showcase:
     """What the page asks of the core, off the GUI thread; one library and one judge for as long as the page lives."""
 
-    def __init__(self, notify: Callable[[str], None]) -> None:
-        self._notify = notify
+    def __init__(self, notify: Callable[[str], None], halt: Halt | None = None) -> None:
+        self._notify, self._halt = notify, halt or Halt()
         self.library = showcase_core.Library(notify=notify)
         undrawn = [preset.label for preset in self.library.presets.values() if preset.picture is None]
         if undrawn:
@@ -121,7 +165,7 @@ class Showcase:
         self.use(())
 
     def _draw(self, *arguments: str) -> None:
-        _run([sys.executable, str(ROOT / "tools" / "showcase_previews.py"), *arguments], self._notify)
+        self._halt.run([sys.executable, str(ROOT / "tools" / "showcase_previews.py"), *arguments], self._notify)
 
     # -- the text on the cards -----------------------------------------------------------------------------------------
 
@@ -140,7 +184,7 @@ class Showcase:
         return dict(self.stock.left_out)
 
     def fetch(self) -> None:
-        _run([sys.executable, str(ROOT / "tools" / "showcase_headlines.py"), "--also", *sorted(self.also)], self._notify)
+        self._halt.run([sys.executable, str(ROOT / "tools" / "showcase_headlines.py"), "--also", *sorted(self.also)], self._notify)
         self.use(self.also)
         self._notify(f"{sum(len(pool.rows) for pool in self.stock.pools)} headlines are fit for a public picture.")
 
@@ -153,7 +197,12 @@ class Showcase:
         history = [*showcase_core.past_shows()[:3], {"slides": [{"slide": {
             "wallpaper": path, "theme": "", "mode": "", "preset": "", "layout": ""}} for path in refused]}]
         return showcase_core.propose(self.library, layouts, have=self.have, seed=seed, history=history, taken=taken,
-                                     judge=self.judge, look=showcase_core.Looks(self.library), show=show)
+                                     judge=self.judge, look=showcase_core.Looks(self.library, self._look), show=show,
+                                     stopped=self._halt.asked)
+
+    def _look(self, preset, recording: str, seconds: Sequence[float], world) -> None:
+        self._draw("--moments", f"{preset.mode}/{preset.variant}", "--recording", recording, "--world", str(world), "--at",
+                   *(f"{second:g}" for second in seconds))
 
     def alternatives(self, slide, part: str, taken: Sequence[showcase_core.Slide]) -> list:
         return showcase_core.alternatives(self.judge, slide, part, taken=taken)
@@ -200,7 +249,8 @@ class Showcase:
         world = showcase_core.hero_world(self.library, slide)
         row = showcase_previews.moments(self.library.presets[slide.mode, slide.preset].case, slide.recording, slide.seconds,
                                         world)
-        if not all(path.is_file() for _second, path in row):
+        case = self.library.presets[slide.mode, slide.preset].case
+        if not all(showcase_previews.is_drawn(case, path) for _second, path in row):
             self._notify(f"drawing the seconds round {slide.seconds:g} of {slide.recording or 'the usual recording'} ...")
             self._draw("--moments", f"{slide.mode}/{slide.preset}", "--recording", slide.recording, "--seconds",
                        f"{slide.seconds:g}", "--world", str(world))
@@ -217,8 +267,14 @@ class Showcase:
                         f"{'the liveliest of them' if second == fullest else ''}")
 
     def picture(self, slide) -> QImage:
-        if self._own_moment(slide):
-            self._moments(slide)
+        """The slide from its parts; its Visualizer is drawn for it where the usual picture would not do: at a second of
+        its own, or where it stands on the wallpaper without a card."""
+        preset = self.library.presets[slide.mode, slide.preset]
+        if self._own_moment(slide) or showcase_previews.stands_free(slide.mode):
+            world = showcase_core.hero_world(self.library, slide)
+            if not showcase_previews.is_drawn(preset.case, showcase_previews.picture_path(
+                    preset.case, slide.recording, slide.seconds, world)):
+                self._look(preset, slide.recording, [slide.seconds], world)
         return _qimage(showcase_core.thumbnail(self.library, slide, self.have))
 
     def caption(self, slide) -> str:
@@ -234,6 +290,9 @@ class Showcase:
             said.append(f"{slide.seconds:g} s in")
         if slide.without:
             said.append(f"without {', '.join(map(get_widget_member_label, slide.without))}")
+        crossing = () if slide.wide else self.judge.arrangement(slide).in_the_way
+        if crossing:
+            said.append(f"{', '.join(map(get_widget_member_label, crossing))} left out: on another card in this layout")
         if self.judge.refused(slide):
             said.append("a card is on the subject")
         boxes = self.judge.subjects.of(slide.wallpaper)
@@ -318,20 +377,7 @@ class _Making(QThread):
         self.ended.emit(self._process.wait())
 
     def cancel(self) -> None:
-        import psutil
-
-        if self._process is None or self._process.poll() is not None:
-            return
-        try:
-            own = psutil.Process(self._process.pid)
-            family = [*own.children(recursive=True), own]
-        except psutil.NoSuchProcess:
-            return
-        for process in family:
-            try:
-                process.terminate()
-            except psutil.NoSuchProcess:
-                pass
+        _end(self._process)
 
 
 class _Maker(QGroupBox):
@@ -593,9 +639,12 @@ class ShowcasePage(QWidget):
 
     said = Signal(str)
 
-    def __init__(self, *, make: Callable[[Callable[[str], None]], Any] = Showcase, memory: Path | None = None) -> None:
+    def __init__(self, *, make: Callable[[Callable[[str], None], Halt], Any] = Showcase, memory: Path | None = None) -> None:
         super().__init__()
         self._make = make
+        self._halt = Halt()
+        self._row = False                                 # the work fills the row under the panel: anything may end it
+        self._next: Callable[[], None] | None = None      # what was pressed meanwhile, done as soon as it has ended
         self._memory = memory or artifact_paths.EVIDENCE_ROOT / "media" / "showcase" / "page.json"
         self._showcase: Any = None
         self._work: _Work | None = None
@@ -653,7 +702,8 @@ class ShowcasePage(QWidget):
         self.more_btn.clicked.connect(lambda: self.propose(more=4))
         self.state = QLabel("")
         self.state.setObjectName("muted")
-        for widget in (self.propose_btn, self.more_btn):
+        self.stop_btn = self._stop_button("Ends the drawing; the slides found so far stay")
+        for widget in (self.propose_btn, self.more_btn, self.stop_btn):
             head.addWidget(widget)
         head.addWidget(self.state, 1)
         rows.addLayout(head)
@@ -736,11 +786,25 @@ class ShowcasePage(QWidget):
         rows.addLayout(line)
         self.offer = QLabel("")
         self.offer.setObjectName("muted")
-        rows.addWidget(self.offer)
+        self.enough_btn = self._stop_button("Ends the drawing of the rest; a click on a picture takes it at once")
+        line = QHBoxLayout()
+        line.addWidget(self.offer, 1)
+        line.addWidget(self.enough_btn)
+        rows.addLayout(line)
         self.others = _Tiles(SMALL_TILE, ticks=False)
         self.others.itemClicked.connect(lambda item: self._allow(item) if self._allowing else self._take(item))
         rows.addWidget(self.others, 1)
         return box
+
+    def _stop_button(self, says: str) -> QPushButton:
+        """A Stop that is there only while there is something to stop, and keeps its place."""
+        button = QPushButton("Stop")
+        button.setToolTip(says)
+        policy = button.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        button.setSizePolicy(policy)
+        button.clicked.connect(self.stop)
+        return button
 
     def _text_row(self) -> QHBoxLayout:
         """What the cards may say: the sources left out of a public picture, each with a tick, and the one fetch."""
@@ -761,8 +825,28 @@ class ShowcasePage(QWidget):
         if self._showcase is None and not self._busy():       # reading every wallpaper waits for the page to be opened
             self._bring_back()
 
+    def _asking(self) -> bool:
+        return self._work is not None and self._work.isRunning()
+
     def _busy(self) -> bool:
-        return self.maker.running() or self._work is not None and self._work.isRunning()
+        return self.maker.running() or self._asking()
+
+    def _later(self, action: Callable[[], None]) -> bool:
+        """Whether ``action`` cannot be done now. While only a row of pictures is being drawn, that ends and ``action``
+        follows at once; other work is not disturbed."""
+        if self._asking() and self._row and not self.maker.running():
+            self._next = action
+            self.stop()
+            return True
+        return self._busy()
+
+    def stop(self) -> None:
+        """End the drawing. A row keeps the pictures it has; a proposal shows the slides it has found."""
+        if self._asking():
+            if self._row:
+                self._work.requestInterruption()
+                self._target = None
+            self._halt.ask()
 
     def _slide(self):
         item = self.slides.currentItem()
@@ -770,8 +854,10 @@ class ShowcasePage(QWidget):
 
     def _settle(self) -> None:
         """What can be pressed now, and how many slides the show has."""
-        asking = self._work is not None and self._work.isRunning()
-        free, slide = not self._busy() and self.stage.currentIndex() == 0, self._slide()
+        asking = self._asking()
+        free, slide = (not self._busy() or asking and self._row) and self.stage.currentIndex() == 0, self._slide()
+        self.stop_btn.setVisible(asking and not self._row)
+        self.enough_btn.setVisible(asking and self._row)
         kept = len(self.slides.slides(kept_only=True))
         for button in (self.propose_btn, self.more_btn):
             button.setEnabled(free)
@@ -790,12 +876,15 @@ class ShowcasePage(QWidget):
     # -- questions to the core -----------------------------------------------------------------------------------------
 
     def _ask(self, question: Callable[[Any], Iterable | None], receive: Callable[[Any, QImage, str], None] | None = None,
-             afterwards: Callable[[], None] | None = None) -> None:
+             afterwards: Callable[[], None] | None = None, *, row: bool = False) -> None:
+        """``row``: the answers only fill the row under the panel, so whatever is pressed next may end it."""
         if self._busy():
             return
+        self._halt.begin()
+        self._row = row
         self._number += 1
         self._target, self._afterwards = receive, afterwards
-        self._work = _Work(self._number, self._showcase, lambda _said: self._make(self.said.emit), question)
+        self._work = _Work(self._number, self._showcase, lambda _said: self._make(self.said.emit, self._halt), question)
         self._work.opened.connect(self._opened)
         self._work.drawn.connect(self._drawn)
         self._work.failed.connect(self.maker.say)
@@ -821,6 +910,9 @@ class ShowcasePage(QWidget):
         done, self._afterwards = self._afterwards, None
         if done is not None:
             done()
+        follows, self._next = self._next, None
+        if follows is not None:
+            follows()
 
     def _bring_back(self) -> None:
         """The slides of last time, as they were left; the first time a fresh proposal."""
@@ -841,7 +933,7 @@ class ShowcasePage(QWidget):
         self._ask(ask, receive)
 
     def propose(self, *, more: int = 0) -> None:
-        if self._busy():
+        if self._later(lambda: self.propose(more=more)):
             return
         taken = self.slides.slides() if more else []
         count = more or round(self.count.value() * SPARE)
@@ -869,30 +961,30 @@ class ShowcasePage(QWidget):
 
     def show_alternatives(self, part: str) -> None:
         slide = self._slide()
-        if slide is None or self._busy():
+        if slide is None or self._later(lambda: self.show_alternatives(part)):
             return
         taken = self.slides.slides()
         self._offer("One card more or one less · click one to take it" if part == "cards" else
-                    f"{dict(PART_BUTTONS)[part]}: the best matches first · click one to take it")
-        self._ask(lambda showcase: showcase.alternatives(slide, part, taken), self.others.add)
+                    f"{dict(PART_BUTTONS)[part]}: the best matches first · click one")
+        self._ask(lambda showcase: showcase.alternatives(slide, part, taken), self.others.add, row=True)
 
     def show_presets(self) -> None:
         slide, mode = self._slide(), self.mode.currentData()
-        if slide is None or mode is None or self._busy():
+        if slide is None or mode is None or self._later(self.show_presets):
             return
         self._offer(f"{self.mode.currentText()}'s presets · click one to take it", whole=False)
-        self._ask(lambda showcase: showcase.presets(slide, mode), self.others.add)
+        self._ask(lambda showcase: showcase.presets(slide, mode), self.others.add, row=True)
 
     def show_moments(self) -> None:
         slide = self._slide()
-        if slide is None or self._busy():
+        if slide is None or self._later(self.show_moments):
             return
         self._offer("The seconds round this one · click one to take it", whole=False)
-        self._ask(lambda showcase: showcase.moments(slide), self.others.add)
+        self._ask(lambda showcase: showcase.moments(slide), self.others.add, row=True)
 
     def _moment_changed(self) -> None:
         item, slide = self.slides.currentItem(), self._slide()
-        if item is None or self._busy():
+        if item is None or self._later(self._moment_changed):
             return
         usual = self.recording.itemText(0)
         name = self.recording.currentText()
@@ -901,7 +993,7 @@ class ShowcasePage(QWidget):
 
     def mirror(self) -> None:
         item = self.slides.currentItem()
-        if item is not None and not self._busy():
+        if item is not None and not self._later(self.mirror):
             slide = item.data(SLIDE)
             self._redraw(item, dataclasses.replace(slide, mirror=not slide.mirror))
 
@@ -915,7 +1007,7 @@ class ShowcasePage(QWidget):
     def _take(self, other: QListWidgetItem) -> None:
         """The alternative takes the chosen slide's place; the old one stands in the row, so it can be taken back."""
         item = self.slides.currentItem()
-        if item is None or self._busy():
+        if item is None or self._later(lambda: self._take(other)):
             return
         if not self._whole:
             self._redraw(item, other.data(SLIDE))
@@ -931,7 +1023,7 @@ class ShowcasePage(QWidget):
 
     def never_again(self) -> None:
         item = self.slides.currentItem()
-        if item is None or self._busy():
+        if item is None or self._later(self.never_again):
             return
         wallpaper = item.data(SLIDE).wallpaper
         if wallpaper not in self.refused:
@@ -941,11 +1033,11 @@ class ShowcasePage(QWidget):
         self._remember()
 
     def show_refused(self) -> None:
-        if self._busy() or not self.refused:
+        if not self.refused or self._later(self.show_refused):
             return
         refused = list(reversed(self.refused))
         self._offer("Wallpapers you never want · click one to allow it again", allowing=True)
-        self._ask(lambda showcase: showcase.wallpapers(refused), self.others.add)
+        self._ask(lambda showcase: showcase.wallpapers(refused), self.others.add, row=True)
 
     def _allow(self, item: QListWidgetItem) -> None:
         self.refused = [path for path in self.refused if path != item.data(SLIDE)]
@@ -953,7 +1045,10 @@ class ShowcasePage(QWidget):
         self._remember()
 
     def _chosen(self) -> None:
-        if not self._busy():
+        if self._asking() and self._row:                      # that row was for the slide chosen before
+            self._next = None
+            self.stop()
+        if not self._busy() or self._row:
             self._offer("")
         self._show_choice()
         self._settle()
@@ -972,7 +1067,7 @@ class ShowcasePage(QWidget):
 
     def mark_subject(self) -> None:
         slide = self._slide()
-        if slide is None or self._busy():
+        if slide is None or self._later(self.mark_subject):
             return
         self._ask(lambda showcase: [Drawn(showcase.subject(slide), QImage(), "")],
                   lambda found, _picture, _caption: self._open_editor(*found))
@@ -1020,11 +1115,13 @@ class ShowcasePage(QWidget):
 
     def _use_extras(self) -> None:
         self._remember()
+        if self._later(self._use_extras):
+            return
         also = self.also()
         self._ask(lambda showcase: showcase.use(also))
 
     def fetch(self) -> None:
-        if self._busy() or self._showcase is None:
+        if self._showcase is None or self._later(self.fetch):
             return
         self._ask(lambda showcase: showcase.fetch(), afterwards=self._show_extras)
 
@@ -1037,7 +1134,7 @@ class ShowcasePage(QWidget):
 
     def make_show(self) -> None:
         slides = self.slides.slides(kept_only=True)
-        if self._busy() or len(slides) < 2:
+        if len(slides) < 2 or self._later(self.make_show):
             return
         self._remember()
         shots = self._memory.with_name("shots.json")
@@ -1049,8 +1146,10 @@ class ShowcasePage(QWidget):
     def close_down(self) -> bool:
         """Before the window closes: ends what runs. False while something could not be ended."""
         self._remember()
+        self._next = None
         if self._work is not None:
             self._work.requestInterruption()
+            self._halt.ask()
         return self.maker.close_down() and (self._work is None or self._work.wait(8000))
 
     # -- memory --------------------------------------------------------------------------------------------------------

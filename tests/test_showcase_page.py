@@ -18,7 +18,7 @@ from tools.showcase_subjects import Box
 
 
 class Core:
-    def __init__(self, _notify=None):
+    def __init__(self, _notify=None, _halt=None):
         self.proposed: list[tuple] = []
         self.used: list[list[str]] = []
         self.fetched = 0
@@ -80,8 +80,8 @@ class Core:
 def opened(qtbot, tmp_path):
     cores = []
 
-    def make(notify):
-        cores.append(Core(notify))
+    def make(notify, halt):
+        cores.append(Core(notify, halt))
         return cores[-1]
 
     def open_page():
@@ -122,9 +122,9 @@ def test_a_slides_caption_says_what_the_tool_did_on_its_own(tmp_path):
     subjects = Subjects(tmp_path / "subjects.json")
     (tmp_path / "signed.png").write_bytes(b"picture")
     subjects.put(tmp_path / "signed.png", [Box("writing", 0.0, 0.9, 0.2, 1.0)])
-    preset = SimpleNamespace(label="Loud", wanders=False)
+    preset, arranged = SimpleNamespace(label="Loud", wanders=False), SimpleNamespace(in_the_way=())
     core = SimpleNamespace(library=SimpleNamespace(themes={"t": Theme("t", "Calm", None, (), (), ())}, presets={("bubble", "p"): preset}),
-                           judge=SimpleNamespace(refused=lambda _slide: False, subjects=subjects),
+                           judge=SimpleNamespace(refused=lambda _slide: False, subjects=subjects, arrangement=lambda _slide: arranged),
                            _own_moment=showcase_page.Showcase._own_moment)
     (tmp_path / "clean.png").write_bytes(b"clean")
     subjects.put(tmp_path / "clean.png", [])
@@ -141,6 +141,9 @@ def test_a_slides_caption_says_what_the_tool_did_on_its_own(tmp_path):
     assert "moved to 23 s: blown out at 20 s" in said(replace(slide, seconds=23.0, moved="blown out"))
     assert "without Gmail, Games You Follow" in said(replace(slide, without=("gmail", "steam_progress")))
     assert "writing on the wallpaper" in said(replace(slide, wallpaper=str(tmp_path / "signed.png")))
+    arranged.in_the_way = ("weather",)
+    assert "Weather left out" in said(slide)
+    arranged.in_the_way = ()
     preset.wanders = True
     assert "its colours wander" in said(slide)
 
@@ -180,7 +183,7 @@ def test_a_page_that_was_never_opened_forgets_nothing(opened, qtbot, tmp_path):
     memory = tmp_path / "shows" / "page.json"
     opened()
     before = memory.read_bytes()
-    page = showcase_page.ShowcasePage(make=lambda _notify: pytest.fail("not opened"), memory=memory)
+    page = showcase_page.ShowcasePage(make=lambda _notify, _halt: pytest.fail("not opened"), memory=memory)
     qtbot.addWidget(page)
     assert page.close_down()
     assert memory.read_bytes() == before
@@ -403,3 +406,91 @@ def test_every_new_preset_is_made_but_those_that_are_unticked(qtbot, monkeypatch
     assert command[command.index("--only") + 1:] == ["bubble/one", "sphere/three"]
     assert command[command.index("--recording") + 1] == page.recording.currentText()
     assert command[command.index("--seconds") + 1] == "33"
+
+
+@pytest.fixture
+def slowly(monkeypatch):
+    """A core whose row of themes shows one picture and then takes its time over the second."""
+    gate = threading.Event()
+
+    def alternatives(self, slide, part, taken):
+        yield replace(slide, theme="first")
+        gate.wait(10)
+        yield replace(slide, theme="second")
+
+    monkeypatch.setattr(Core, "alternatives", alternatives)
+    monkeypatch.setattr(showcase_page.Halt, "ask", lambda self: (setattr(self, "_asked", True), gate.set())[0])
+    return gate
+
+
+def _first_of_a_row(page, qtbot) -> None:
+    page.slides.setCurrentRow(2)
+    page.show_alternatives("theme")
+    qtbot.waitUntil(lambda: page.others.count() == 1, timeout=10_000)
+    assert page._busy() and page.enough_btn.isVisible() and not page.stop_btn.isVisible()
+
+
+def test_a_picture_is_taken_while_the_rest_of_its_row_is_still_drawn(opened, qtbot, slowly):
+    page = opened()
+    before = page.slides.slides()
+    _first_of_a_row(page, qtbot)
+    page.others.itemClicked.emit(page.others.item(0))
+    qtbot.waitUntil(lambda: page.slides.slides()[2].theme == "first" and not page._busy(), timeout=5_000)
+    assert page.others.count() == 1 and page.slides.slides()[3:] == before[3:]
+    assert not page.enough_btn.isVisible()
+
+
+def test_a_row_is_stopped_or_makes_way_for_what_is_pressed_next(opened, qtbot, slowly):
+    page = opened()
+    _first_of_a_row(page, qtbot)
+    page.enough_btn.click()
+    qtbot.waitUntil(lambda: not page._busy(), timeout=5_000)
+    assert page.others.count() == 1                           # what was drawn stays to be taken
+
+    slowly.clear()
+    _first_of_a_row(page, qtbot)
+    assert page.presets_btn.isEnabled()
+    page.presets_btn.click()                                  # the presets follow by themselves
+    qtbot.waitUntil(lambda: page.others.count() == 2 and not page._busy(), timeout=5_000)
+    assert [page.others.item(row).data(showcase_page.SLIDE).preset for row in range(2)] == ["one", "two"]
+
+    slowly.clear()
+    _first_of_a_row(page, qtbot)
+    page.slides.setCurrentRow(1)                              # another slide: the row was not for this one
+    qtbot.waitUntil(lambda: not page._busy(), timeout=5_000)
+    assert page.others.count() == 0
+
+
+def test_a_stopped_proposal_keeps_the_slides_it_has_found(opened, qtbot, monkeypatch):
+    page = opened()
+    asked = threading.Event()
+
+    def propose(self, count, taken, refused, show):
+        asked.wait(10)
+        return [Slide("found.png", "t", "bubble", "p", "2")]
+
+    monkeypatch.setattr(Core, "propose", propose)
+    monkeypatch.setattr(showcase_page.Halt, "ask", lambda _self: asked.set())
+    page.propose()
+    assert page.stop_btn.isVisible() and not page.propose_btn.isEnabled()
+    page.stop_btn.click()
+    opened.settled(page)
+    assert _names(page.slides.slides()) == ["found.png"] and not page.stop_btn.isVisible()
+
+
+def test_a_stop_ends_the_process_that_draws_and_none_is_begun_after_it():
+    import sys
+    import time
+
+    halt, said = showcase_page.Halt(), []
+    command = [sys.executable, "-c", "import time; print('begun'); time.sleep(60)"]
+
+    def note(line):
+        said.append(line)
+        halt.ask()
+
+    began = time.monotonic()
+    assert halt.run(command, note) not in (0, None) and said == ["begun"] and time.monotonic() - began < 20
+    assert halt.run(command, note) is None and said == ["begun"]
+    halt.begin()
+    assert halt.run([sys.executable, "-c", "print('again')"], said.append) == 0 and said[-1] == "again"

@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 import time
@@ -31,6 +32,8 @@ from tools import artifact_paths  # noqa: E402
 
 SHADERS = ROOT / "widgets" / "spotify_visualizer" / "shaders"
 SIZE = (640, 360)
+#: What stands behind a picture (``release_media.VISUALIZER_BACKGROUND``).
+GROUND = (28, 28, 30)
 #: The moment every slide starts with: late enough that a scene has filled and a history is primed.
 SECONDS = 20.0
 DEFAULT_RECORDING = "anything_mixed2"
@@ -180,6 +183,43 @@ def picture_path(case, recording: str = "", seconds: float = SECONDS, world: Wor
                              f"__{seconds:.1f}{'' if world is None else f'__{world}'}.png")
 
 
+def stands_free(mode: str) -> bool:
+    """Whether a mode stands on the wallpaper itself, without a card behind it (Sphere, Extruded Spectrum)."""
+    from core.settings.visualizer_mode_registry import VisualizerShellPolicy, get_visualizer_presentation_policy
+
+    return get_visualizer_presentation_policy(mode).shell_policy is VisualizerShellPolicy.FRAMELESS
+
+
+def cut_path(picture: Path) -> Path:
+    """Beside the picture of a mode that stands free: the same without anything behind it, to be laid on a wallpaper."""
+    return Path(picture).with_suffix(".cut.png")
+
+
+def is_drawn(case, picture: Path) -> bool:
+    """Whether a slide's picture is there, and for a mode that stands free the one without a ground as well."""
+    return picture.is_file() and (not stands_free(case.identity) or cut_path(picture).is_file())
+
+
+def _save(image, path: Path) -> None:
+    """Whole or not at all: whoever draws may be stopped at any time."""
+    part = path.with_suffix(f".{os.getpid()}.part")
+    image.save(part, format="PNG")
+    os.replace(part, path)
+
+
+def cut_out(black, white, size: tuple[int, int]):
+    """What is drawn alike over black and over white, by itself: its colours and how much it hides, made ``size``."""
+    import numpy as np
+    from PIL import Image
+
+    dark, light = (np.asarray(image.convert("RGB"), dtype=np.float32) for image in (black, white))
+    hides = np.clip(np.maximum(255.0 - (light - dark).mean(axis=2), dark.max(axis=2)), 0.0, 255.0)
+    layers = [np.asarray(Image.fromarray(layer).resize(size, Image.Resampling.BOX))
+              for layer in (*(dark[..., number] for number in range(3)), hides)]
+    colours = np.stack(layers[:3], axis=2) * 255.0 / np.maximum(layers[3], 1.0)[..., None]
+    return Image.fromarray(np.dstack((colours, layers[3])).clip(0, 255).round().astype(np.uint8), "RGBA")
+
+
 def missing(cases) -> list:
     return [case for case in cases if not picture_path(case).is_file()]
 
@@ -236,16 +276,27 @@ def _captured(case, folder: Path, clip_path: Path, seconds: Sequence[float], wor
         first = clip.frames[0].timestamp_us + begin * 1e6
         clip = replace(clip, frames=tuple(frame for frame in clip.frames if frame.timestamp_us >= first))
         size = SIZE if world is None else world.size()
-        frames = release_media.capture_frames(
-            case, folder / f"{run[0]:.1f}", size=size, fps=1, duration_ms=count * 1000, clip=clip,
+        free = world is not None and stands_free(case.identity)
+        grounds = [release_media.capture_frames(
+            case, folder / f"{run[0]:.1f}_{number}", size=size, fps=1, duration_ms=count * 1000, clip=clip,
             start_seconds=run[0] - begin,
             world=None if world is None else (world.height * size[0] / size[1], world.height),
-            quarter_turns=0 if world is None else world.turns)
+            quarter_turns=0 if world is None else world.turns, background=ground)
+            for number, ground in enumerate(((0, 0, 0), (255, 255, 255)) if free else (GROUND,))]
         for second in run:
-            with Image.open(frames[round(second - run[0])]) as image:
-                small = image.convert("RGB") if world is None else image.convert("RGB").resize(
-                    picture_size(size), Image.Resampling.LANCZOS)
-                small.save(picture_path(case, clip_path.stem, second, world))
+            path = picture_path(case, clip_path.stem, second, world)
+            shown = [Image.open(frames[round(second - run[0])]) for frames in grounds]
+            if free:
+                cut = cut_out(*shown, picture_size(size))
+                _save(cut, cut_path(path))
+                small = Image.alpha_composite(Image.new("RGBA", cut.size, (*GROUND, 255)), cut).convert("RGB")
+            else:
+                small = shown[0].convert("RGB")
+                if world is not None:
+                    small = small.resize(picture_size(size), Image.Resampling.LANCZOS)
+            for image in shown:
+                image.close()
+            _save(small, path)
 
 
 def draw(cases, *, recording: str = "", seconds: Sequence[float] = (SECONDS,), world: World | None = None,
@@ -274,8 +325,8 @@ def moments(case, recording: str, seconds: float, world: World | None = None) ->
             for second in moments_round(seconds, recording_seconds(path))]
 
 
-#: What stands behind a picture (``release_media.VISUALIZER_BACKGROUND``), and how far from it something counts as drawn.
-GROUND, DRAWN = (28, 28, 30), 20
+#: How far from ``GROUND`` something counts as drawn.
+DRAWN = 20
 
 
 @lru_cache(maxsize=4096)
@@ -393,7 +444,7 @@ def main(argv=None) -> int:
                 raise ValueError(f"no preset {args.moments}")
             row = ([(second, picture_path(case, recording_path(args.recording).stem, second, args.world)) for second in args.at]
                    if args.at else moments(case, args.recording, args.seconds, args.world))
-            todo = [second for second, path in row if not path.is_file()]
+            todo = [second for second, path in row if not (path.is_file() if args.world is None else is_drawn(case, path))]
             failed = draw([case], recording=args.recording, seconds=todo, world=args.world) if todo else []
         else:
             cases = [case for case in visualizer_cases() if args.only is None or case.identity in args.only]

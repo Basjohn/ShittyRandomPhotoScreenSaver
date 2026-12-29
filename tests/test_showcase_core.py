@@ -162,8 +162,8 @@ def test_the_clock_stands_where_the_layouts_display_shows_it(library, monkeypatc
     layout = library.slots["1"]
     layout["custom_layout"]["displays"]["screen"]["clock"] = {
         "analog": {"rect": {"x": 0.8, "y": 0.0, "width": 0.1, "height": 0.2}},
-        "digital": {"rect": {"x": 0.1, "y": 0.5, "width": 0.1, "height": 0.1}}}
-    for overrides, left in (({}, 0.8), ({"screen": "digital"}, 0.1), ({"another": "digital"}, 0.8)):
+        "digital": {"rect": {"x": 0.6, "y": 0.5, "width": 0.1, "height": 0.1}}}
+    for overrides, left in (({}, 0.8), ({"screen": "digital"}, 0.6), ({"another": "digital"}, 0.8)):
         layout["widgets"]["clock"] = {"enabled": True, "display_mode": "analog", "display_mode_overrides": overrides}
         rects = dict(core.arrange(library, "1", "bubble", mirror=False, have=set()).rects)
         assert rects["clock"][0] == left
@@ -1001,3 +1001,82 @@ def test_every_slide_plays_a_real_song_of_its_own_whose_cover_suits_it(library, 
     assert {row["artist"] for row in dealt} == {"A", "B", "C"}               # everyone once before anyone twice
     assert len({row["title"] for row in core.deal_songs(library, [slide] * 4, songs)}) == 4
     assert core.deal_songs(library, [slide] * 5, songs) is None              # too few: the made-up ones, and it is told
+
+
+def test_no_card_lies_on_the_visualizer_or_on_another_card(library, monkeypatch):
+    from core.settings import capability_activation
+
+    monkeypatch.setattr(capability_activation, "is_widget_family_effective", lambda _widgets, _family: True)
+    layout = library.slots["1"]                               # its Visualizer stands from 0.02 to 0.47
+    places = layout["custom_layout"]["displays"]["screen"]
+    for card, x, y in (("weather", 0.40, 0.1), ("media", 0.5, 0.1), ("gmail", 0.5, 0.35), ("system_stats", 0.5, 0.45),
+                       ("friend_pulse", 0.471, 0.7)):
+        layout["widgets"][card] = {"enabled": True}
+        places[card] = {"default": {"rect": {"x": x, "y": y, "width": 0.2, "height": 0.2}}}
+    for mirror in (False, True):
+        laid = core.arrange(library, "1", "bubble", mirror=mirror, have=set())
+        assert laid.in_the_way == ("weather", "system_stats")            # one on the Visualizer; one of two on each other
+        assert {card for card, _rect in laid.rects} == {"spotify_visualizer", "media", "gmail", "friend_pulse"}
+        assert [laid.payload["widgets"][card]["enabled"] for card in ("weather", "system_stats", "gmail")] == [False, False, True]
+    del layout["widgets"]["media"]["enabled"]                 # nothing on it any more but the Visualizer's own neighbour
+    layout["widgets"]["media"]["enabled"] = True
+    places["media"]["default"]["rect"]["y"] = 0.4             # the player stays, whatever lies on it goes
+    assert "media" in dict(core.arrange(library, "1", "bubble", mirror=False, have=set()).rects)
+
+
+def test_a_show_has_an_upright_visualizer_among_its_first_arrangements(library):
+    import random
+
+    def shaped(number: int, width: float, height: float) -> dict:
+        layout = _layout(0.02 + 0.03 * number)
+        layout["custom_layout"]["displays"]["screen"]["spotify_visualizer"]["card"]["rect"].update(width=width, height=height)
+        return layout
+
+    library.slots = {str(number): shaped(number, 0.6, 0.3) for number in range(6)} | {"upright": shaped(7, 0.2, 0.7)}
+    for seed in range(12):
+        slots = [slot for slot in core.default_layouts(library, 10, random.Random(seed)) if slot != core.WIDE]
+        assert "upright" in slots[:core.UPRIGHT_BY] and set(slots) == set(library.slots)
+
+
+def test_the_other_visualizers_are_offered_once_each(library):
+    for name in ("q", "r"):
+        library.presets["sphere", name] = replace(library.presets["sphere", "p"], variant=name)
+        library.presets["bubble", name] = replace(library.presets["bubble", "p"], variant=name)
+    slide = core.Slide("orange.png", "t-orange", "bubble", "p", "1")
+    assert sorted(other.mode for other in core.alternatives(core.Judge(library, set()), slide, "preset")) == ["spectrum", "sphere"]
+
+
+def test_a_stopped_proposal_is_what_was_found_so_far(library):
+    seen = []
+
+    def look(slide):
+        seen.append(slide)
+        return _look(library.presets[slide.mode, slide.preset].colours)
+
+    whole = core.propose(library, ["1", "2", "1"], have=set(), history=[], look=look, show=0)
+    for enough in (0, 1, 2):
+        seen.clear()
+        found = core.propose(library, ["1", "2", "1"], have=set(), history=[], look=look, show=0, stopped=lambda: len(seen) > enough)
+        assert len(found) <= enough and len(seen) == enough + 1 and set(found) <= set(whole)
+
+
+def test_a_visualizer_without_a_card_is_shown_on_the_slides_own_wallpaper(library, tmp_path):
+    black, white = Image.new("RGB", (64, 36), (0, 0, 0)), Image.new("RGB", (64, 36), (255, 255, 255))
+    for ground in (black, white):
+        ground.paste((200, 100, 50), (24, 10, 40, 26))        # a figure that hides what is behind it
+    cut = showcase_previews.cut_out(black, white, (64, 36))
+    assert cut.getpixel((32, 18)) == (200, 100, 50, 255) and cut.getpixel((2, 2))[3] == 0
+    dim = showcase_previews.cut_out(Image.new("RGB", (8, 8), (50, 50, 50)), Image.new("RGB", (8, 8), (178, 178, 178)), (4, 4))
+    assert dim.getpixel((1, 1)) == pytest.approx((100, 100, 100, 127), abs=2)            # half seen through
+
+    usual = tmp_path / "sphere.png"
+    Image.new("RGB", (64, 36), showcase_previews.GROUND).save(usual)
+    library.presets["sphere", "p"] = replace(library.presets["sphere", "p"], picture=usual)
+    Image.new("RGB", (160, 90), (0, 0, 240)).save(tmp_path / "blue.png")
+    wide = core.Slide(str(tmp_path / "blue.png"), "t-blue", "sphere", "p", core.WIDE)
+    assert max(core.thumbnail(library, wide, set()).getpixel((40, 40))) < 40             # nothing to lay on it yet
+    cut.save(showcase_previews.cut_path(usual))
+    shown = core.thumbnail(library, wide, set())
+    assert shown.getpixel((40, 40))[2] > 150 and shown.getpixel((320, 180))[0] > 150     # the wallpaper, and the figure on it
+    placed = core.thumbnail(library, replace(wide, layout="1"), set())
+    assert placed.getpixel((20, 40))[2] > 150                                            # in the corner of its place as well
