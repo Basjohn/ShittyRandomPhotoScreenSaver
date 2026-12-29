@@ -93,12 +93,12 @@ def light_palette_font(source: QFont) -> QFont:
 
 def apply_settings_typography(root: QWidget, theme) -> None:
     """Run within existing Settings style/lazy-construction passes; no watcher."""
-    from PySide6.QtWidgets import QWidget
+    from ui.settings_unseen import seen_widgets
 
     light = settings_theme_is_light(theme)
     if not light and not _SETTINGS_FONTS:
         return
-    for widget in (root, *root.findChildren(QWidget)):
+    for widget in seen_widgets(root):
         if widget.property("settingsShadowInternal"):
             continue
         current = widget.font()

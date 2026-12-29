@@ -46,6 +46,7 @@ from ui.tabs import shared_styles
 from ui.widgets.control_shadow import (
     apply_shadows_to_existing,
     apply_shadows_to_inputs,
+    watchers_rest,
 )
 from ui.widgets.keyboard_focus import show_keyboard_focus
 from ui.widgets.window_button import WindowButton
@@ -59,6 +60,7 @@ from ui.settings_theme_runtime import (
 from ui.settings_theme_spec import SettingsThemeSpec
 from ui.settings_launch_targets import resolve_settings_launch_target
 from ui.settings_opengl_note import say_if_on_opengl
+from ui.settings_unseen import follow_window
 from ui.settings_window_placement import settle_settings_rect
 
 logger = get_logger(__name__)
@@ -989,6 +991,11 @@ class SettingsDialog(QDialog):
         """Delegates to ui.settings_theme."""
         from ui.settings_theme import load_theme
         load_theme(self)
+        follow_window(self)                     # what is hidden takes a later theme when it is shown
+
+    def while_restyled(self):
+        """What ``ui.settings_theme`` puts this window's own sheet on in."""
+        return watchers_rest(self)
 
     def _apply_native_backdrop_theme(
         self,

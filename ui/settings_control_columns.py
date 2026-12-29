@@ -21,6 +21,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QAbstractSpinBox, QBoxLayout, QComboBox, QFontComboBox, QLayout, QLineEdit, QWidget
 
 from ui.layout_reading import LayoutReading, Member
+from ui.settings_unseen import is_left
 from ui.tabs.shared_styles import PAIR_FIELD_WIDTH, NotedRow
 
 _QWIDGETSIZE_MAX = 16777215
@@ -132,7 +133,7 @@ def equalise_columns(*scopes: QWidget) -> None:
     for scope in outermost(scopes):
         boxes.extend([scope] if _is_box(scope) else [])
         boxes.extend(box for kind in (QAbstractSpinBox, QComboBox, QLineEdit) for box in scope.findChildren(kind)
-                     if _is_box(box))
+                     if _is_box(box) and not is_left(box))
     done: set[int] = set()
     page = LayoutReading()
     for box in boxes:
