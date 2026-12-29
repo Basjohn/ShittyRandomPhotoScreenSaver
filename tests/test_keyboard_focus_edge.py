@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDialog, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
@@ -121,6 +121,43 @@ def test_a_folding_head_has_the_edge_and_a_slider_the_look_of_the_one_moved_last
     assert window.focusWidget() is head and _marked(window) == [head]
     _tab(window)
     assert window.focusWidget() is slider and not _marked(window) and slider.property("lastMoved")
+
+
+def test_a_swatch_is_reached_and_opened_by_key_and_marked_in_its_own_shape(window, monkeypatch):
+    from ui.styled_popup import ColorSwatchButton, StyledColorPicker
+    asked, told, new = [], [], QColor(1, 2, 3)
+    monkeypatch.setattr(StyledColorPicker, "get_color", lambda *said: asked.append(said) or new)
+    swatch = ColorSwatchButton(QColor(200, 30, 30))
+    swatch.color_changed.connect(told.append)
+    window.layout().addWidget(swatch)
+    QCoreApplication.processEvents()
+    QWidget.setTabOrder(window.buttons[-1], swatch)
+    _click(window, swatch)
+    assert len(asked) == 1 and not _marked(window)                              # the pointer leaves no mark
+    window.buttons[-1].setFocus()
+    _tab(window)
+    assert window.focusWidget() is swatch and _marked(window) == [swatch]
+    QTest.keyClick(window.windowHandle(), Qt.Key.Key_Space)
+    QTest.keyClick(window.windowHandle(), Qt.Key.Key_Return)
+    assert len(asked) == 3 and told[-1] == new == swatch.color()
+
+
+@pytest.mark.parametrize("fill", ("edge", "black", "white"))
+def test_the_mark_on_a_swatch_is_seen_on_any_colour(window, fill):
+    """Also on its own: there the shadow around it says where it is."""
+    from ui.settings_theme_runtime import get_active_settings_theme
+    from ui.styled_popup import ColorSwatchButton
+    edge = QColor(*get_active_settings_theme().focus_edge("swatch", False)[0].as_tuple()[:3])
+    swatch = ColorSwatchButton(edge if fill == "edge" else QColor(fill))
+    window.layout().addWidget(swatch)
+    QCoreApplication.processEvents()
+    QWidget.setTabOrder(window.buttons[-1], swatch)
+    window.buttons[-1].setFocus()
+    rest = _drawn(swatch)
+    _tab(window)
+    changed = np.abs(_drawn(swatch) - rest).reshape(rest.shape[0], -1, 3).max(axis=2)
+    middle = changed[:, changed.shape[1] // 2]
+    assert middle[:middle.size // 2].max() > 60 and middle[middle.size // 2:].max() > 60
 
 
 def _drawn(button) -> np.ndarray:

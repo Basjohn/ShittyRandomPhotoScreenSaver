@@ -32,13 +32,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       twentieth of its strength; ice on it turns into a dark veil. Rarer since 27 Dec, when such a bubble is let go for
       good. Cure to weigh: the highlight fades with the square of the glass's share. Owner: Extruded Bubble's builder,
       together with the [dissolve](VisualImprovements.md) (box 13): the same glass, one film for the operator.
-- [ ] <a id="ring-heights"></a>**The inner ring of a big bubble near the eye is still stepped on cards of about 1500 to
-      2140 pixels in height** (the audit of core ABI 102, 29 Dec; smooth since then at 2160 and 1440). The bands of the
-      blur's taps follow the texel they read, which jumps from 4 to 8 pixels at a height of 2144, while the wide taps'
-      spacing grows evenly. Tried in a patched module: `wideTexel = max(tapSpacing, 1.0)` in `fineRadius` of the four
-      defocus shaders makes 2130 as smooth as 2160, but gives one picture at 1440 a faint hatching. With it: the
-      control of the read chain in `post_stage_check.py` leaves the chain out first and so uses up the layer's ten
-      messages; it has to keep it first. Owner: a builder of the cores.
 - [ ] **A Studio slider that sets a pace throws the pattern once after a long run.**
       Where a pace comes from a setting (Extruded Bubble's surface way, light width, path length), a new value applies
       to the whole way gone so far, so the pattern jumps while the slider moves. Cure: keep the way gone at a change and
@@ -142,9 +135,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] **Small looks in Settings, seen 28 Dec:** the keyboard marker is two lines close together on the smallest buttons
       in Default Dark; a folded heading's edge is faint there; on the Visualizers page a preset's name nearly touches
       the slider's handle. Owner: whoever does [the material's rest](#material-audit).
-- [ ] **A colour swatch in Settings cannot be reached with the keyboard** (seen while the search box was built, 29 Dec):
-      `ui/styled_popup.py` gives it no focus. Cure: Tab reaches it, Space or Enter opens it, with the keyboard marker of
-      the other buttons.
 - [ ] **A theme change still holds Settings for about 330 ms** (28 Dec, every page built). To measure: pages not on
       the screen take the theme only when they are next opened.
 

@@ -63,7 +63,8 @@ rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Until
 1. What is built lands: Settings' pages and material, the limiter, the Visualizer's full display, the cut of the tests.
 2. What still reshapes the app: Gmail, Steam and Transitions onto the settings' description; the rest of the
    Visualizer's owner, the Alt controls with it; one build of the drawing core with all that waits for one. Beside it
-   the audio core's last parts and the slowest tests.
+   the audio core's last parts and the slowest tests. **Next, once what runs has landed (operator, 29 Dec): what is
+   left of the audio core, side defects, and lingering dead code, the last with care; the order is the lead's.**
 3. What a user meets: side defects first, then the top of QoL, and every `[~]` judged.
 4. **The stable point:** the hidden runs of [Validation](Docs/Tasks/Validation.md) from source, the list of shaders,
    then the build and its trial.
@@ -76,7 +77,8 @@ Linux packages.
 **How the slots are filled** ([roster](Docs/Guides/Orchestrator_Handbook.md#1-roles-and-roster)): **two builders and one
 auditor** (operator, 29 Dec), and the lead; extra effort for core-level tasks only. In each line the box that stands
 higher starts first. Every second task comes from the interface line. The week runs at full pace until 95 % of its
-usage.
+usage, [a soft brake](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps): save, plan, and one full
+build if `main` is clean.
 
 - **The lead's own:**
   1. [ ] **[Dead code](Docs/Tasks/DeadCode.md)** (operator, 27 Dec: worth far more than the plan had it): it
@@ -129,9 +131,7 @@ usage.
   4. [ ] What is left of a resize: a slow drag that costs 1.1 to 1.6 ms a frame more, and the one long frame that makes
      the settled feature (35 to 45 ms with DLSS) ([Performance](Docs/Tasks/Performance.md)).
   5. [ ] What a transition at the app's start still waits for ([side defect](Docs/Tasks/SideDefects.md)).
-  6. [~] The [stepped inner ring](Docs/Tasks/SideDefects.md#ring-heights) of a big bubble near the eye: smooth at 2160
-         and 1440 since ABI 102 (29 Dec, audited). Left: cards of about 1500 to 2140 pixels in height.
-  7. [ ] The player's core: a trial of a small [Vocal
+  6. [ ] The player's core: a trial of a small [Vocal
      Boost](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones)
      without any AI model, by one amount for the whole song.
 

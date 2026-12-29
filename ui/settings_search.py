@@ -1,5 +1,6 @@
 """Settings' search box: it finds a setting by its words, goes to it and marks it (``Docs/Architecture/Settings_Architecture.md``,
 "Find a setting"). What it knows is ``ui/settings_search_index.py``'s; this is the field, its list and the way there.
+Of all that a magnifier in the title bar is seen (operator, 29 Dec); the field opens under it, and goes when it is left.
 
 It never changes a setting, and it passes the gates every other way through Settings passes: an unapplied Arrange draft and
 the leaving of a widget's page can both keep the user where they are. Nothing runs before the first letter. After that the
@@ -15,7 +16,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractButton, QApplication, QBoxLayout, QCheckBox, QGridLayout, QLayout, QScrollArea, QSizePolicy, QStyle, QStyledItemDelegate,
+    QAbstractButton, QApplication, QBoxLayout, QCheckBox, QGridLayout, QLayout, QScrollArea, QStyle, QStyledItemDelegate,
     QStyleOptionViewItem, QWidget,
 )
 from shiboken6 import isValid
@@ -26,12 +27,14 @@ from ui.layout_reading import LayoutReading, Member
 from ui.settings_reading_order import fold_header
 from ui.settings_search_index import Entry, SettingsIndex, Target
 from ui.settings_theme_runtime import get_active_settings_theme
+from ui.tabs.shared_styles import field_radius_px
 from ui.widgets.bucket_tree import BucketTreeBody
 from ui.widgets.continuous_border import rounded_border_path, theme_color
 from ui.widgets.theme_filter import FilterField, ThemedCompleterPopup
+from ui.widgets.window_button import WindowButton
 
 PLACEHOLDER = "Find a Setting"
-_HEIGHT = 34
+_HEIGHT, _WIDTH = 34, 420
 _LINES = 10                 # in sight at once
 _MOST = 100                 # in the list
 _READ_AFTER_MS, _BUILD_AFTER_MS = 30, 300       # a letter; over 20 ms, as every wait of Settings (``_idle_step_delay_ms``)
@@ -216,24 +219,33 @@ def row_rect(control: QWidget, page: QWidget) -> QRect:
 
 
 class SettingsSearch(FilterField):
-    """The box above the sidebar's first entry."""
+    """The box that the magnifier in the title bar opens, and Ctrl+F."""
+
+    field_kind = "search"                       # the corners of the buttons, not of the round fields
 
     def __init__(self, dialog) -> None:
-        super().__init__()
+        super().__init__(dialog)
+        self.hide()
         self._dialog = dialog
         self._index: SettingsIndex | None = None
         self._letters = 0                       # what waits for the keys to rest waits for the last key's rest
         self._tried: set[tuple[str, object]] = set()    # the pages that were asked for: none is asked for twice
         self._entering = False
         self._mark: _Mark | None = None
+        self._from: QWidget | None = None       # what had the keyboard before the box
         self.setPlaceholderText(PLACEHOLDER)
         self.setAccessibleName(PLACEHOLDER)
         self.setToolTip("Type a word of a setting's name, then choose it with the arrows and Enter.")
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.setFixedHeight(_HEIGHT)
+        self.setFixedSize(_WIDTH, _HEIGHT)
+        self.button = WindowButton("find")
+        self.button.setToolTip("Find a Setting (Ctrl+F)")
+        self.button.clicked.connect(lambda: self._come_here() if self.isHidden() else self._go())
+        self.button.hide()                      # until the pages stand: Guided Setup may come first
+        dialog.title_bar.add_button(self.button)
         self._hits = _Hits(self)
         self._list = ThemedCompleterPopup(dialog)
         self._list.setObjectName("settingsFound")
+        self._list.BASE_RADIUS = field_radius_px(self)          # the box's own corners
         self._list.setAccessibleName("Settings Found")
         self._list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._list.setMouseTracking(True)
@@ -244,23 +256,46 @@ class SettingsSearch(FilterField):
         self._list.hide()
         self.textChanged.connect(self._typed)
         dialog.installEventFilter(self)
+        dialog._shell_content.installEventFilter(self)
         self._shortcut = QShortcut(QKeySequence(QKeySequence.StandardKey.Find), dialog)
         self._shortcut.activated.connect(self._come_here)
 
     # ------------------------------------------------------------------------------------------------------------ the box
 
     def _come_here(self) -> None:
-        if self.isVisible():                    # Guided Setup stands in place of the sidebar
-            self.setFocus(Qt.FocusReason.ShortcutFocusReason)
-            self.selectAll()
+        if not self._dialog._shell_content.isVisible():         # Guided Setup stands in place of the pages
+            return
+        if self.isHidden():
+            self._from = self._dialog.focusWidget()
+            self._stand()
+            self.show()
+            self.raise_()
+        self.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self.selectAll()
+
+    def _stand(self) -> None:
+        """In the page's free upper edge, its right side under the window's buttons."""
+        page = self._dialog.content_stack
+        corner = page.mapTo(self._dialog, QPoint(page.width() - 12, 10))
+        self.move(corner.x() - self.width(), corner.y())
+
+    def _go(self) -> None:
+        """Back to the magnifier alone. What was typed is there again the next time."""
+        back, self._from = self._from if self.hasFocus() else None, None
+        self.hide()                             # which leaves the box: this is asked again, and has nothing to do then
+        if back is not None and isValid(back) and back.isVisible():
+            back.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def keyPressEvent(self, event) -> None:  # noqa: N802
-        """The arrows and Enter are the list's; Escape empties the box, and only an empty one lets it close Settings."""
+        """The arrows and Enter are the list's; Escape empties the box, then closes it, and only then closes Settings."""
         key = event.key()
         if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self._entering = self._entering or not event.isAutoRepeat()
-        elif key == Qt.Key.Key_Escape and self.text():
-            self.clear()
+        elif key == Qt.Key.Key_Escape:
+            if self.text():
+                self.clear()
+            elif not event.isAutoRepeat():
+                self._go()
         elif key in (Qt.Key.Key_Down, Qt.Key.Key_Up, Qt.Key.Key_PageDown, Qt.Key.Key_PageUp) and self._list.isVisible():
             step = {Qt.Key.Key_Down: 1, Qt.Key.Key_Up: -1, Qt.Key.Key_PageDown: _LINES}.get(key, -_LINES)
             self._stand_on(self._list.currentIndex().row() + step)
@@ -297,10 +332,22 @@ class SettingsSearch(FilterField):
         self._list.hide()
         self._entering = False
         self._letters += 1                      # nothing is built under the hands of who works elsewhere
+        if event.reason() not in (Qt.FocusReason.ActiveWindowFocusReason, Qt.FocusReason.PopupFocusReason):
+            self._go()
 
     def eventFilter(self, watched, event) -> bool:  # noqa: N802
-        if event.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.Resize):
+        kind = event.type()
+        if watched is self._dialog._shell_content:
+            if kind in (QEvent.Type.Show, QEvent.Type.Hide):
+                self.button.setVisible(kind == QEvent.Type.Show)
+                if kind == QEvent.Type.Hide:
+                    self._go()
+        elif kind in (QEvent.Type.MouseButtonPress, QEvent.Type.Resize):
             self._list.hide()                   # a click on nothing in particular; and the list knows its place anew
+            if kind == QEvent.Type.MouseButtonPress:
+                self._go()
+            elif not self.isHidden():
+                self._stand()
         return super().eventFilter(watched, event)
 
     # ----------------------------------------------------------------------------------------------------------- the list
@@ -314,10 +361,14 @@ class SettingsSearch(FilterField):
             self._tried.clear()
             self._list.hide()
             return
-        if self._index is None:
-            self._index = SettingsIndex(self._dialog._settings, self._tab)
+        self._know()
         self._show_found()
         self._read_on()
+
+    def _know(self) -> SettingsIndex:
+        if self._index is None:
+            self._index = SettingsIndex(self._dialog._settings, self._tab)
+        return self._index
 
     def _show_found(self) -> None:
         chosen = self._hits.entries[row] if 0 <= (row := self._list.currentIndex().row()) < len(self._hits.entries) else None
@@ -341,9 +392,10 @@ class SettingsSearch(FilterField):
         height = view.sizeHintForRow(0) * lines + frame.height()
         width = max(view.sizeHintForIndex(self._hits.index(row)).width() for row in range(lines))
         width += frame.width() + (0 if view.verticalScrollBar().isVisible() else view.verticalScrollBar().sizeHint().width())
-        at = self.mapTo(self._dialog, QPoint(0, self.height() + 4))
-        room = self._dialog.rect().adjusted(0, 0, -16, -16)
-        view.setGeometry(at.x(), at.y(), min(max(width, 420), room.right() - at.x()), min(height, room.bottom() - at.y()))
+        box = self.geometry()
+        top, room = box.bottom() + 5, self._dialog.rect().adjusted(16, 0, 0, -16)
+        width = min(max(width, box.width()), box.right() + 1 - room.left())
+        view.setGeometry(box.right() + 1 - width, top, width, min(height, room.bottom() - top))
         view.show()
         view.raise_()
 
@@ -389,12 +441,13 @@ class SettingsSearch(FilterField):
             entry = self._hits.entries[row]
             self._letters += 1                  # nothing more is read behind the page that opens
             self._list.hide()
-            self.go_to(entry)
+            if self.go_to(entry):
+                self._go()
 
     def go_to(self, entry: Entry) -> bool:
         """Open the page of ``entry`` with its folds and mark it; or what keeps it out of sight, where something does. False
         when a gate kept the user where they were."""
-        governor = self._index.governor(entry)
+        governor = self._know().governor(entry)
         target = governor.target if governor is not None else entry.target
         if not self._open(target):
             return False

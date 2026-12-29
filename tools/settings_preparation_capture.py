@@ -1,13 +1,14 @@
 """Lab tool (not imported by product code): pictures of what Settings says while Visualizers are prepared ahead.
 
-    PY tools/settings_preparation_capture.py --label NAME [--themes FRAGMENT ...] [--sizes smallest wide]
+    PY tools/settings_preparation_capture.py --label NAME [--themes FRAGMENT ...] [--sizes smallest wide] [--fell-back]
 
 The real ``SettingsDialog`` rendered offscreen (never on a screen), with its strip (``ui/widgets/shader_strip.py``) fed by
 a stand-in for whoever compiles: preparing, paused, on battery, waiting for a playing Visualizer, and faded half-way in.
 In a dark, a light and a clear-glass theme, at the smallest Settings window and a wide one, on the Visualizers' Setup page
 (with the one setting) and in Guided Setup. Offscreen there is no desktop behind the window, so each picture lies over one
 of the operator's wallpapers with the theme's own tint, one opaque picture. ``bars_<theme>.png`` has every state's title bar
-under each other at 3x, nearest sampling. Nothing is compiled, and nothing of the user's is read or written.
+under each other at 3x, nearest sampling. ``--fell-back``: in a run that fell back to OpenGL, which
+says so beside the strip (``ui/settings_opengl_note.py``); no OpenGL is started. Nothing is compiled, and nothing of the user's is read or written.
 """
 from __future__ import annotations
 
@@ -31,6 +32,7 @@ def main(argv=None) -> int:
     parser.add_argument("--themes", nargs="+", default=list(DEFAULT_THEMES))
     parser.add_argument("--wallpapers", type=Path, nargs="+", default=list(DEFAULT_WALLPAPERS))
     parser.add_argument("--sizes", nargs="+", choices=tuple(SIZES), default=list(SIZES))
+    parser.add_argument("--fell-back", action="store_true")
     args = parser.parse_args(argv)
     sys.path.insert(0, str(ROOT))
     from tools import artifact_paths, evidence_media
@@ -55,7 +57,7 @@ def capture(parser: argparse.ArgumentParser, args: argparse.Namespace, out: Path
         raise RuntimeError("refusing to run: the Qt platform is not offscreen")
     from core.settings.settings_manager import SettingsManager
     from core.shader_preparation.preparer import Progress
-    from rendering.quick import shaders_ahead
+    from rendering.quick import bootstrap, shaders_ahead
     from rendering.quick.shaders_ahead import A_VISUALIZER_RUNS, ON_BATTERY, PAUSE
     from tools import artifact_paths
     from tools.shipped_themes import shipped_themes
@@ -81,6 +83,8 @@ def capture(parser: argparse.ArgumentParser, args: argparse.Namespace, out: Path
         def close(self) -> None: ...
 
     settings_preparation._power_source = lambda parent: Mains(parent)
+    if args.fell_back:
+        bootstrap._owner.backend = bootstrap.QuickBackend("opengl", "vulkan", "a picture for the lab", "setting")
     work = artifact_paths.run_scratch("settings_preparation_capture", args.label)
     states = {"preparing": (0.35, frozenset()), "paused": (0.35, frozenset({PAUSE})),
               "battery": (0.35, frozenset({ON_BATTERY})), "playing": (0.8, frozenset({A_VISUALIZER_RUNS}))}
@@ -181,7 +185,7 @@ def capture(parser: argparse.ArgumentParser, args: argparse.Namespace, out: Path
                 painter.drawImage(0, number * BAR_HEIGHT, bar)
             painter.end()
             # The part right of the title, at 3x.
-            sheet = sheet.copy(QRect(560, 0, 720, sheet.height()))
+            sheet = sheet.copy(QRect(400, 0, 880, sheet.height()))
             sheet.scaled(sheet.width() * 3, sheet.height() * 3, Qt.AspectRatioMode.IgnoreAspectRatio,
                          Qt.TransformationMode.FastTransformation).save(str(out / f"bars_{stem}.png"))
         finally:

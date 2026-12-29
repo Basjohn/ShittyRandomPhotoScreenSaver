@@ -21,8 +21,7 @@ What a user would feel most, first. Each line leads to its box.
 
 1. [Find a setting](#find-a-setting).
 2. [Presets by picture, in one's own order](#presets-by-picture).
-3. [A run on OpenGL says so where one sees it](#opengl-says-so).
-4. [Steam: last seen, players now, release and discount](#steam-lines).
+3. [Steam: last seen, players now, release and discount](#steam-lines).
 
 ## Rules of this round
 
@@ -130,9 +129,10 @@ What a user would feel most, first. Each line leads to its box.
     shader text: Extruded Bubble 117 (348), 78 of it the text; Neon Lake 48 (271), 23; Sphere 12 (238), 3; Extruded
     Spectrum 10 (98), 3. **They stay so (28 Dec):** a click pays it only where the modes were not loaded ahead yet, and
     a generated table of fields would be one more file to keep in step.
-- [~] <a id="find-a-setting"></a>**Find a setting.** One box above the sidebar finds a setting by its words, goes to the
-  control and marks it ([how](../Architecture/Settings_Architecture.md#find-a-setting)). A Visualizer's setting leads to
-  the button of its Studio, not into it. Built, audited and mended (29 Dec); to be accepted.
+- [~] <a id="find-a-setting"></a>**Find a setting.** A magnifier in the title bar, or Ctrl+F, finds a setting by its
+  words, goes to the control and marks it ([how](../Architecture/Settings_Architecture.md#find-a-setting)). A
+  Visualizer's setting leads to the button of its Studio, not into it. Built, audited and mended (29 Dec); to be
+  accepted.
 - [~] <a id="one-switch"></a>**One switch for the Visualizer, not two.** `enabled` stays, "Enable Visualizers"
   (`visualizers_enabled`) is gone: one tick at the head of the Visualizers page, the same in Guided Setup, a loaded
   layout and an imported file; the family's own on the Widgets page stays. On only where both were
@@ -143,9 +143,6 @@ What a user would feel most, first. Each line leads to its box.
   names on the slider, dragged into order; Preset Repair's Reindex is then not needed for that. A shipped preset's order
   is the operator's to set, a user's own order is a setting. Area: `ui/tabs/media/preset_slider.py`, the menu's Select
   Preset.
-- [ ] <a id="opengl-says-so"></a>**A run on OpenGL says so where one sees it.** The operator wants OpenGL as the last
-  resort and never silently. Today the only words are "This Start Runs On OpenGL" under Settings, Display, Quality, and
-  the log. Settings names it once at the top when it opens, with a way to that row. Never on the photos.
 - [ ] <a id="steam-lines"></a>**Steam, public data on the cards.** Abandonment Issues says how many play the game now
   (operator: "a solid idea"), Games You Follow says "Out in 12 days", "35 % off until 3 January" and the review score,
   Achievement Pulse how rare each achievement is. Game numbers only, no key, no account:
@@ -199,6 +196,20 @@ What a user would feel most, first. Each line leads to its box.
       build: what lies under the pointer stays there, by one distance taken at the press; in scenes that go on a drag
       moves the stored `camera_position`, which only `bound_eye` ends; Neon Lake and Concrete Rain keep Pan X and Y with
       their ends; Waveform Ribbon stays as it is but for the direction. Old views and presets load to the bit.
+
+      **The limits of a pan, before and after** (Pan X and Y are parts of the card's width and height, 0 in the middle;
+      `bounded_scene_pan` widens or narrows them with the zoom):
+
+      | Scene | Until 29 Dec | To be built |
+      | --- | --- | --- |
+      | Extruded Bubble, every look (it goes on) | the point one turns about stays between 15 and 85 % of the card: Pan at most 0.35 to each side at zoom 1, its sliders 0.5 | only the room of the eye, `bound_eye`: the world's box less its clearance, 15 to each side, 5 up and down (`core/settings/extruded_bubble_camera.py`), above the ground; Pan X and Y keep what is stored |
+      | Neon Lake (a middle) | the anchor between -50 and 150 %: 1.0 to each side at zoom 1, the sliders 2.0; the eye's box ends a pan up | the same ends |
+      | Concrete Rain (a middle) | 0.1 to each side, `concrete_rain_camera.PAN_LIMIT` (40 to 60 %) | the same end |
+      | Waveform Ribbon | 15 to 85 %: 0.35 to each side | the same end |
+      | Sphere, Extruded Spectrum, the flat modes | no pan | no pan |
+
+      At every end the pan stops, and dragging back answers at once. The distance taken at the press is held within
+      bounds, so that a drag over far water does not throw the camera.
 - [ ] **Border Studio's Showcase page** (operator: audit and care; the failures it had are cured and held by
   `test_showcase_core.py`).
   - [ ] The number of slides means what it says: number and ticks never disagree, and the button says how many are made.
