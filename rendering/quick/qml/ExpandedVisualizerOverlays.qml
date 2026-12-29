@@ -153,12 +153,13 @@ Item {
     readonly property color textShadowColor: "#d9000000"
     readonly property real textShadowOffset: 5.0
 
+    readonly property var slots: [presetSlot, nowPlayingSlot, systemStatsSlot]
     // An event makes ``slot`` appear: its corner stacks afresh, without the places kept for Show On Hover.
     property int revealCounter: 0
     function nextRevealOrder(slot) {
-        slot.keptPlace = Qt.point(0.0, 0.0)
+        slot.forgetPlace()
         for (const peer of peersOf(slot, true))
-            peer.keptPlace = Qt.point(0.0, 0.0)
+            peer.forgetPlace()
         revealCounter += 1
         return revealCounter
     }
@@ -168,8 +169,10 @@ Item {
         const nearer = (a, b) => a.keptPlace.x - b.keptPlace.x || a.keptPlace.y - b.keptPlace.y
         const peers = allPlaces().filter(one => one.slot !== slot)
         const standing = peers.filter(one => one.place.x >= 0.0)
-        for (const one of standing)
+        for (const one of standing) {
             one.slot.keptPlace = one.place
+            one.slot.keptOffset = one.offset
+        }
         const found = freePlace(slot, slot.keptPlace, standing, true)
         if (found)
             slot.keptPlace = found
@@ -182,9 +185,9 @@ Item {
     }
     // ``all``: also the one the pointer rests on, which otherwise stays where the pointer has it.
     function forgetPlaces(all) {
-        for (const slot of [presetSlot, nowPlayingSlot, systemStatsSlot]) {
+        for (const slot of slots) {
             if (all || !slot.hoverHeld)
-                slot.keptPlace = Qt.point(0.0, 0.0)
+                slot.forgetPlace()
             slot.forgetRoom()
         }
     }
@@ -204,8 +207,7 @@ Item {
     }
     // The other overlays that show, in the corner of ``slot`` or in the others.
     function peersOf(slot, sameCorner) {
-        return [presetSlot, nowPlayingSlot, systemStatsSlot].filter(
-            peer => peer !== slot && peer.shown && (peer.corner === slot.corner) === sameCorner)
+        return slots.filter(peer => peer !== slot && peer.shown && (peer.corner === slot.corner) === sameCorner)
     }
 
     // Whether a showing OSD overlaps ``slot`` (reads the OSD roots' geometry and fade, so it updates on their edges).
@@ -233,21 +235,54 @@ Item {
     function stackPlace(slot) {
         return slot.shown ? allPlaces().find(one => one.slot === slot).place : slot.keptPlace
     }
-    // Every overlay that shows with its place ({slot, place}). First the newest of each corner, then those behind
-    // them, newest first: each keeps clear of those before it, so none waits for another.
+    // Whether it stands moved by its offset there.
+    function offsetFits(slot) {
+        return slot.shown ? allPlaces().find(one => one.slot === slot).offset : slot.keptOffset
+    }
+    // ``slot`` on its way to its place would come to lie on another overlay that stands in sight or moves as well.
+    function wayMeets(slot) {
+        const going = allPlaces(), mine = going.find(one => one.slot === slot)
+        if (!mine || !slot.inSight)
+            return false
+        const long = Math.max(slot.wayMs(), slot.resizeMs), steps = 32
+        const meets = (one, step) => meet(slot.rectOnWay(mine.place, long * step / steps),
+                                          one.slot.rectOnWay(one.place, long * step / steps), 0.0)
+        return going.filter(one => one !== mine && one.slot.inSight && !one.slot.leaving && !meets(one, 0))
+            .some(one => { for (let step = 1; step <= steps; ++step) if (meets(one, step)) return true; return false })
+    }
+    // An overlay has new content and holds its size: nobody glides until it lets go. Those that cannot glide to their
+    // new places begin to fade out; whether there are any.
+    readonly property bool held: slots.some(slot => slot.frameHeld)
+    function giveWay() {
+        for (const slot of slots)
+            slot.takeStand(true)
+        return slots.some(slot => slot.leaving && slot.opacity > 0.0)
+    }
+    function takeStands() {
+        for (const slot of slots)
+            slot.takeStand()
+    }
+    function anyGlides() { return slots.some(slot => slot.gliding) }
+    // Every overlay that shows with its place ({slot, place, offset}; ``offset``: it stands moved by its offset). First
+    // the newest of each corner, then those behind them, newest first: each keeps clear of those before it, so none
+    // waits for another.
     function allPlaces() {
-        const all = [presetSlot, nowPlayingSlot, systemStatsSlot].filter(slot => slot.shown)
+        const all = slots.filter(slot => slot.shown)
         const behind = slot => all.some(peer => peer.corner === slot.corner && peer.order > slot.order) ? 1 : 0
         const placed = []
         for (const slot of all.sort((a, b) => behind(a) - behind(b) || b.order - a.order))
-            placed.push({ slot: slot, place: placeAfter(slot, placed) })
+            placed.push(placeAfter(slot, placed))
         return placed
     }
     // Who stands where: the same text as long as no overlay comes, goes or changes its corner or its turn.
     function neighbourhood() {
-        return [presetSlot, nowPlayingSlot, systemStatsSlot].filter(slot => slot.shown)
-            .map(slot => slot.objectName + slot.corner + slot.order).join()
+        return slots.filter(slot => slot.shown).map(slot => slot.objectName + slot.corner + slot.order).join()
     }
+    // The one of the last event: an event moves everybody at one pace.
+    property string neighbours: ""
+    readonly property string neighboursNow: neighbourhood()
+    onNeighboursNowChanged: Qt.callLater(noteNeighbours)
+    function noteNeighbours() { neighbours = neighboursNow }
     function placeAfter(slot, before) {
         const others = before.filter(one => one.place.x >= 0.0)
         // In its corner's column, beyond the newer ones as if it had no end. An overlay moved in Fullscreen Edit stays
@@ -258,11 +293,16 @@ Item {
         if (slot.keptPlace.x === 0.0 && (before.length === 0 || !slot.overflowsAt(column))) {
             const moved = slot.offsetX !== 0.0 || slot.offsetY !== 0.0, here = slot.rectAt(column, false)
             // One moved away from its own place, or onto this one, does not push it off.
-            if (moved || !others.some(one => !inColumn(one) && meet(here, one.slot.rectAt(one.place, true), 0.0)
+            if (moved || !others.some(one => !inColumn(one) && meet(here, one.slot.rectAt(one.place, one.offset), 0.0)
                                              && meet(here, one.slot.rectAt(one.place, false), 0.0)))
-                return column
+                return { slot: slot, place: column, offset: true }
         }
-        return freePlace(slot, slot.keptPlace, others, false) || Qt.point(-1.0, column.y)
+        const place = freePlace(slot, slot.keptPlace, others, false) || Qt.point(-1.0, column.y)
+        // That place is free without its offset. The offset leads on from there as long as it ends on nobody; an
+        // overlay in the hand (Fullscreen Edit) stays with it.
+        const offset = slot.editing ? slot.offsetStands : slot.keptOffset && !others.some(one =>
+            meet(slot.rectAt(place, true), one.slot.rectAt(one.place, one.offset), 0.0))
+        return { slot: slot, place: place, offset: offset }
     }
     // Its distance from the edge in a column without an end.
     function columnPlace(slot) {
@@ -275,16 +315,16 @@ Item {
         return a.x < b.x + b.width + least && b.x < a.x + a.width + least
             && a.y < b.y + b.height + least && b.y < a.y + a.height + least
     }
-    // The first place from ``start`` that is free of ``others`` ({slot, place}): beyond them in that column, else beside
-    // what is in the way there, from the corner's edge again, and so on; null only where the display has none.
+    // The first place from ``start`` that is free of ``others`` (as in allPlaces): beyond them in that column, else
+    // beside what is in the way there, from the corner's edge again, and so on; null only where the display has none.
     // ``between``: also in a gap its own corner's overlays leave.
     function freePlace(slot, start, others, between) {
         const mates = others.filter(one => one.slot.corner === slot.corner).sort((a, b) => a.place.y - b.place.y)
-        const rects = others.map(one => one.slot.rectAt(one.place, true))
+        const rects = others.map(one => one.slot.rectAt(one.place, one.offset))
         // Beyond its own corner's overlays in the column at ``aside``.
         function beyond(aside, along, gap) {
             for (const one of mates) {
-                const end = gap + (one.place.x > 0.0 ? slot.shiftOf(one.slot.rectAt(one.place, true))
+                const end = gap + (one.place.x > 0.0 ? slot.shiftOf(one.slot.rectAt(one.place, one.offset))
                                                      : one.place.y + one.slot.fullHeight)
                 if (one.place.x < aside + slot.roomWidth && aside < one.place.x + one.slot.roomWidth && along < end
                         && !(between && one.place.y >= along + slot.roomHeight + gap))
@@ -707,6 +747,8 @@ Item {
         property string contentAlbum: ""
         onSwapContent: {
             const model = overlays.mediaModel
+            if (contentKey !== overlays.liveTrackKey)
+                presetSlot.forgetRoom()          // the one it has now is enough
             contentKey = overlays.liveTrackKey
             const placeholder = contentKey.length === 0 && overlays.editing
             contentTitle = placeholder ? overlays.editTitlePlaceholder : (model ? String(model.title) : "")
