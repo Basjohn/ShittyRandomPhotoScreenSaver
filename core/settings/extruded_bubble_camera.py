@@ -16,6 +16,7 @@ from core.settings import framed_camera as fc
 ORBIT_DISTANCE = 15.0
 ORBIT_PIVOT = WORLD_CENTER
 CAMERA_CLEARANCE = 3.0
+SEEN_THROUGH = 2.0 * ORBIT_DISTANCE     # what stands farther away is lost in the water
 
 SPEC = fc.FramedCameraSpec(
     prefix='extruded_bubble_', pivot=ORBIT_PIVOT, orbit_distance=ORBIT_DISTANCE,
@@ -33,8 +34,8 @@ def surface_bound(values: Mapping[str, object]) -> bool:
 
 
 def sight(values: Mapping[str, object], axes, eye, across: float, upward: float) -> float | None:
-    """How far ahead the water's surface (where the light or the ice shows it) or the shelf stands; None elsewhere: what
-    drifts is not asked."""
+    """How far ahead the water's surface (where the light or the ice shows it) or the shelf stands; None elsewhere, and
+    where the water hides it: what one takes hold of there drifts nearer, and is not asked."""
     way = tuple(across * axes[i] + upward * axes[3 + i] - axes[6 + i] for i in range(3))
     met = []
     if surface_bound(values) and way[1] > 0.0:
@@ -45,7 +46,7 @@ def sight(values: Mapping[str, object], axes, eye, across: float, upward: float)
         falls = along_x * way[0] + along_z * way[2] - way[1]
         if over > 0.0 and falls > 0.0:
             met.append(over / falls)
-    return min(met, default=None)
+    return min((far for far in met if far <= SEEN_THROUGH), default=None)
 
 
 def camera_axes(turn: float, tilt: float) -> tuple[float, ...]:

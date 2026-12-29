@@ -260,3 +260,15 @@ def test_the_ribbons_go_with_the_pointer():
     assert sum(g * a for g, a in zip(gone, right[0][:3])) < 0.0, "the eye goes left, so what is near goes right"
     assert (after[pan_x] - stood[pan_x], after[pan_y] - stood[pan_y]) == pytest.approx((0.05, 0.1))
     assert height() == pytest.approx(before - 0.2, abs=0.01)
+
+
+def test_water_too_far_away_to_be_seen_is_not_what_one_takes_hold_of():
+    """Just above the level the surface lies far behind what the water shows: what drifts there is nearer."""
+    from core.settings.extruded_bubble_camera import SEEN_THROUGH, SPEC, sight
+    values = view_of(SEA, light_type="Sunlit Surface", tilt=0.0, turn=0.0)
+    axes, eye, _offset = fc.resolve_camera_frame(SPEC, values)
+    def ahead(rises):                               # a way so steep, straight ahead
+        upward = (rises + axes[7]) / axes[4]
+        return sight({**values, "extruded_bubble_shelf_enabled": False}, axes, eye, 0.0, upward)
+    steep, level = ahead(0.8), ahead(0.01)
+    assert steep is not None and 0.0 < steep <= SEEN_THROUGH and level is None
