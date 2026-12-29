@@ -36,7 +36,7 @@ from rendering.transition_registry import (
     transition_unavailability_reason,
     get_transition_setting_names,
 )
-from core.settings.controls import Choice, Colour, Slider, Toggle, name_of, names_beside
+from core.settings.controls import Choice, Colour, Slider, Toggle, finite_number, name_of, names_beside
 from ui.settings_reading_order import goes_by
 from ui.settings_unseen import show_page
 from ui.tabs import shared_styles
@@ -837,25 +837,26 @@ class TransitionsTab(QWidget):
         values['feather'] = self.blinds_feather_slider.value()
 
     def _hydrate_particle_page(self, particle: Mapping[str, object], canonical_particle: Mapping[str, object]) -> None:
-        mode = particle.get('mode', canonical_particle['mode'])
-        idx = self.particle_mode_combo.findText(mode)
-        if idx >= 0:
-            self.particle_mode_combo.setCurrentIndex(idx)
-        direction = particle.get('direction', canonical_particle['direction'])
-        idx = self.particle_direction_combo.findText(direction)
-        if idx >= 0:
-            self.particle_direction_combo.setCurrentIndex(idx)
         spec = transition_settings("particle")
+        self.particle_mode_combo.setCurrentText(spec.admit('mode', particle, canonical_particle))
+        self.particle_direction_combo.setCurrentText(spec.admit('direction', particle, canonical_particle))
         self.particle_radius_spin.setValue(int(round(spec.admit('particle_radius', particle, canonical_particle))))
-        self.particle_trail_check.setChecked(particle.get('trail_strength', canonical_particle['trail_strength']) > 0.01)
-        self.particle_3d_check.setChecked(particle.get('use_3d_shading', canonical_particle['use_3d_shading']))
-        self.particle_texture_check.setChecked(particle.get('texture_mapping', canonical_particle['texture_mapping']))
-        self.particle_wobble_check.setChecked(particle.get('wobble', canonical_particle['wobble']))
+        self.particle_trail_check.setChecked(self._particle_trail(particle, canonical_particle) > 0.01)
+        self.particle_3d_check.setChecked(spec.admit('use_3d_shading', particle, canonical_particle))
+        self.particle_texture_check.setChecked(spec.admit('texture_mapping', particle, canonical_particle))
+        self.particle_wobble_check.setChecked(spec.admit('wobble', particle, canonical_particle))
         self.particle_gloss_spin.setValue(int(round(spec.admit('gloss_size', particle, canonical_particle))))
         self.particle_light_combo.setCurrentIndex(spec.admit('light_direction', particle, canonical_particle))
         self.particle_swirl_turns_spin.setValue(float(spec.admit('swirl_turns', particle, canonical_particle)))
         self.particle_swirl_order_combo.setCurrentIndex(spec.admit('swirl_order', particle, canonical_particle))
         self._update_particle_mode_visibility()
+
+    @staticmethod
+    def _particle_trail(particle: Mapping[str, object], canonical: Mapping[str, object]) -> float:
+        """The stored strength of the trail; what is no number is the default."""
+        strength = finite_number(particle.get('trail_strength', canonical['trail_strength']))
+        return float(canonical['trail_strength']) if strength is None else strength
+
     def _save_particle_page(self, values: dict) -> None:
         # Fields the page never shows keep their stored value (the canonical default when none is stored); the Motion
         # Trail checkbox turns the stored trail off (zero) or back on (the stored trail when it was on, else canonical).
@@ -866,7 +867,7 @@ class TransitionsTab(QWidget):
         kept = {key: stored.get(key, canonical[key]) for key in ('overlap', 'swirl_strength')}
         if not self.particle_trail_check.isChecked():
             trail = {'trail_length': 0.0, 'trail_strength': 0.0}
-        elif float(stored.get('trail_strength', 0.0) or 0.0) > 0.01:
+        elif (finite_number(stored.get('trail_strength')) or 0.0) > 0.01:
             trail = {key: stored[key] if key in stored else canonical[key] for key in ('trail_length', 'trail_strength')}
         else:
             trail = {key: canonical[key] for key in ('trail_length', 'trail_strength')}
@@ -891,43 +892,27 @@ class TransitionsTab(QWidget):
             "wobble_check", "gloss_spin", "light_combo", "swirl_turns_spin", "swirl_order_combo")]
 
     def _hydrate_burn_page(self, burn: Mapping[str, object], canonical_burn: Mapping[str, object]) -> None:
-        canonical_burn_dir = str(canonical_burn['direction']).strip()
-        if not canonical_burn_dir:
-            raise ValueError("Canonical transitions.burn.direction is empty")
-        burn_dir = str(burn.get('direction', canonical_burn_dir) or '').strip()
-        idx = self.burn_direction_combo.findText(burn_dir)
-        if idx < 0:
-            idx = self.burn_direction_combo.findText(canonical_burn_dir)
-        if idx < 0:
-            raise ValueError(
-                f"Canonical burn direction is not represented by the UI: {canonical_burn_dir!r}"
-            )
-        self.burn_direction_combo.setCurrentIndex(idx)
         spec = transition_settings("burn")
+        self.burn_direction_combo.setCurrentText(spec.admit('direction', burn, canonical_burn))
         self.burn_jaggedness_slider.setValue(round(spec.admit('jaggedness', burn, canonical_burn) * 100))
         self.burn_jaggedness_label.setText(f"{self.burn_jaggedness_slider.value()}%")
         self.burn_glow_intensity_slider.setValue(round(spec.admit('glow_intensity', burn, canonical_burn) * 100))
         self.burn_glow_intensity_label.setText(f"{self.burn_glow_intensity_slider.value()}%")
         self.burn_char_width_slider.setValue(round(spec.admit('char_width', burn, canonical_burn) * 100))
         self.burn_char_width_label.setText(f"{self.burn_char_width_slider.value()}%")
-        glow_col = burn.get('glow_color', canonical_burn['glow_color'])
-        if isinstance(glow_col, (list, tuple)) and len(glow_col) >= 3:
-            self._burn_glow_color = QColor(int(glow_col[0]), int(glow_col[1]), int(glow_col[2]),
-                                           int(glow_col[3]) if len(glow_col) > 3 else 255)
-            self._apply_burn_glow_color_btn()
-        ember_col = burn.get('ember_color', canonical_burn['ember_color'])
-        if isinstance(ember_col, (list, tuple)) and len(ember_col) >= 3:
-            self._burn_ember_color = QColor(int(ember_col[0]), int(ember_col[1]), int(ember_col[2]),
-                                            int(ember_col[3]) if len(ember_col) > 3 else 255)
-            self._apply_burn_ember_color_btn()
-        self.burn_smoke_check.setChecked(bool(burn.get('smoke_enabled', canonical_burn['smoke_enabled'])))
+        self._burn_glow_color = QColor(*spec.admit('glow_color', burn, canonical_burn))
+        self._apply_burn_glow_color_btn()
+        self._burn_ember_color = QColor(*spec.admit('ember_color', burn, canonical_burn))
+        self._apply_burn_ember_color_btn()
+        self.burn_smoke_check.setChecked(spec.admit('smoke_enabled', burn, canonical_burn))
         self.burn_smoke_density_slider.setValue(round(spec.admit('smoke_density', burn, canonical_burn) * 100))
         self.burn_smoke_density_label.setText(f"{self.burn_smoke_density_slider.value()}%")
-        self.burn_ash_check.setChecked(bool(burn.get('ash_enabled', canonical_burn['ash_enabled'])))
+        self.burn_ash_check.setChecked(spec.admit('ash_enabled', burn, canonical_burn))
         self.burn_ash_density_slider.setValue(round(spec.admit('ash_density', burn, canonical_burn) * 100))
         self.burn_ash_density_label.setText(f"{self.burn_ash_density_slider.value()}%")
-        self.burn_flames_check.setChecked(bool(burn.get('flames', canonical_burn['flames'])))
-        self.burn_veins_check.setChecked(bool(burn.get('ember_veins', canonical_burn['ember_veins'])))
+        self.burn_flames_check.setChecked(spec.admit('flames', burn, canonical_burn))
+        self.burn_veins_check.setChecked(spec.admit('ember_veins', burn, canonical_burn))
+
     def _save_burn_page(self, values: dict) -> None:
         glow, ember = self._burn_glow_color, self._burn_ember_color
         values.update({
@@ -1002,7 +987,7 @@ class TransitionsTab(QWidget):
         mode_half, direction_half = shared_styles.add_pair_row(particle_layout)
         particle_mode_row = _aligned_row(mode_half, "Mode:")
         self.particle_mode_combo = StyledComboBox()
-        self.particle_mode_combo.addItems(["Directional", "Swirl", "Converge", "Random"])
+        self.particle_mode_combo.addItems(transition_settings("particle").control("mode").choices)
         self.particle_mode_combo.currentIndexChanged.connect(self._on_particle_mode_changed)
         self.particle_mode_combo.currentIndexChanged.connect(self._save_settings)
         particle_mode_row.addWidget(self.particle_mode_combo)
@@ -1010,13 +995,7 @@ class TransitionsTab(QWidget):
 
         particle_direction_row = _aligned_row(direction_half, "Direction:")
         self.particle_direction_combo = StyledComboBox()
-        self.particle_direction_combo.addItems([
-            "Left to Right",
-            "Right to Left",
-            "Top to Bottom",
-            "Bottom to Top",
-            "Random",
-        ])
+        self.particle_direction_combo.addItems(transition_settings("particle").control("direction").choices)
         self.particle_direction_combo.currentTextChanged.connect(self._save_settings)
         particle_direction_row.addWidget(self.particle_direction_combo)
         particle_direction_row.addStretch()
@@ -1114,15 +1093,7 @@ class TransitionsTab(QWidget):
 
         burn_dir_row = _aligned_row(burn_layout, "Direction:")
         self.burn_direction_combo = StyledComboBox()
-        self.burn_direction_combo.addItems([
-            "Left to Right",
-            "Right to Left",
-            "Top to Bottom",
-            "Bottom to Top",
-            "Diagonal TL-BR",
-            "Diagonal TR-BL",
-            "Random",
-        ])
+        self.burn_direction_combo.addItems(transition_settings("burn").control("direction").choices)
         self.burn_direction_combo.currentIndexChanged.connect(self._save_settings)
         burn_dir_row.addWidget(self.burn_direction_combo)
         burn_dir_row.addStretch()

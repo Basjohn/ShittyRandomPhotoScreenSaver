@@ -511,28 +511,40 @@ _SPECS: tuple[TransitionSettings, ...] = (
         # Mode-dependent controls, a light-direction list stored by index, and trail values the page never shows.
         "Particle", "particle", custom=True,
         custom_controls=(
+            Choice("mode", "Mode:", ("Directional", "Swirl", "Converge", "Random")),
+            Choice("direction", "Direction:",
+                   ("Left to Right", "Right to Left", "Top to Bottom", "Bottom to Top", "Random")),
             # The smallest admitted particle is the one users have always seen (smaller sizes ran at 8).
             Slider("particle_radius", "Particle Radius:", 8, 80, scale=1, decimals=0),
             Slider("gloss_size", "Gloss Size:", 16, 128, scale=1, decimals=0),
             _amount("swirl_turns", "Swirl Turns:", 0.5, 6.0, step=10),
             _whole("light_direction", "Light Direction:", 0, 4),
             _whole("swirl_order", "Swirl Build Order:", 0, 2),
+            Toggle("use_3d_shading", "", "3D Ball Shading"),
+            Toggle("texture_mapping", "", "Map Image to Particles"),
+            Toggle("wobble", "", "Wobble on Arrival"),
         ),
-        custom_fields=("mode", "direction", "overlap", "trail_length", "trail_strength",
-                       "swirl_strength", "use_3d_shading", "texture_mapping", "wobble"),
+        custom_fields=("overlap", "trail_length", "trail_strength", "swirl_strength"),
     ),
     TransitionSettings(
         # Percentage sliders (whole percent of each declared range) and colours with alpha.
         "Burn", "burn", custom=True,
         custom_controls=(
+            Choice("direction", "Direction:",
+                   ("Left to Right", "Right to Left", "Top to Bottom", "Bottom to Top", "Diagonal TL-BR",
+                    "Diagonal TR-BL", "Random")),
             _amount("jaggedness", "Jaggedness:", 0.0, 1.0),
             _amount("glow_intensity", "Glow Intensity:", 0.0, 1.0),
             _amount("char_width", "Char Width:", 0.1, 1.0),
             _amount("smoke_density", "Spark Intensity:", 0.0, 1.0),
             _amount("ash_density", "Ash Density:", 0.0, 1.0),
+            Colour("glow_color", "Glow Colour:", "Choose Burn Glow Colour"),
+            Colour("ember_color", "Ember Colour:", "Choose Burn Ember Colour"),
+            Toggle("smoke_enabled", "", "Sparks"),
+            Toggle("ash_enabled", "", "Ash Particles"),
+            Toggle("flames", "", "Flames"),
+            Toggle("ember_veins", "", "Ember Veins"),
         ),
-        custom_fields=("direction", "glow_color", "ember_color", "smoke_enabled", "ash_enabled", "flames",
-                       "ember_veins"),
     ),
 )
 

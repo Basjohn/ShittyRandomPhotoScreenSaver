@@ -692,3 +692,24 @@ def test_beam_settings_round_trip_through_the_tab(qapp, settings_manager, qtbot)
     assert reloaded.beam_sparks_check.isChecked() is sparks
     assert reloaded.beam_scorch_spin.value() == pytest.approx(0.15)
     assert reloaded.direction_combo.currentText() == 'Diagonal BR-TL'
+
+
+@pytest.mark.parametrize("section", ("particle", "burn", "blinds"))
+def test_an_odd_stored_value_never_stops_a_page_of_its_own_making(section, qapp, settings_manager, qtbot):
+    """These pages set their rows themselves. What is no value of a row shows its default, and a save goes through."""
+    spec = transition_settings(section)
+    tab = TransitionsTab(settings_manager)
+    qtbot.addWidget(tab)
+    tab._activation_checkboxes[spec.name].setChecked(True)
+    tab._on_nav_selected(spec.name)
+    default = thaw(settings_manager.get("transitions"))
+    assert set(spec.fields()) == set(default[section])
+    for key in default[section]:
+        for odd in (None, float("nan"), 10 ** 400, [], {}, ["red", 2, 3, 255], "no such thing"):
+            stored = deepcopy(default)
+            stored[section][key] = odd
+            settings_manager.set("transitions", stored)
+            tab.load_from_settings()
+            tab._save_settings()
+            if key not in ("overlap", "swirl_strength", "trail_length") and not (odd != odd or odd == 10 ** 400):
+                assert thaw(settings_manager.get("transitions"))[section][key] == default[section][key], (key, odd)
