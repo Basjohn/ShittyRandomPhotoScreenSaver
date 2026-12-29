@@ -37,14 +37,20 @@ inline std::string inLetters(const Bytes &bytes) // base64
     return out;
 }
 
-// Vorbis' comments, as FLAC, Opus and Vorbis have them. A picture is written in letters here.
+// One of Vorbis' comments. A picture is written in letters here.
+inline std::string vorbisComment(const std::string &note)
+{
+    const auto [name, text] = halves(note);
+    return name == kCover ? "METADATA_BLOCK_PICTURE=" + inLetters(pictureBlock(text)) : note;
+}
+
+// All of them, as FLAC and Opus have them.
 inline Bytes vorbisComments(const Notes &notes)
 {
     Writer out;
     out.le(4, 4).text("test").le(notes.size(), 4);
     for (const std::string &note : notes) {
-        const auto [name, text] = halves(note);
-        const std::string whole = name == kCover ? "METADATA_BLOCK_PICTURE=" + inLetters(pictureBlock(text)) : note;
+        const std::string whole = vorbisComment(note);
         out.le(whole.size(), 4).text(whole);
     }
     return out.data;

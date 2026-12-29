@@ -328,7 +328,7 @@ TEST(a_damaged_tag_tells_what_is_whole_and_harms_nobody)
         const size_t heads = headPages(file);
         const Bytes front(file.begin(), file.begin() + ptrdiff_t(heads)), rest(file.begin() + ptrdiff_t(heads), file.end());
         int titles = 0, covers = 0;
-        const int done = rounds(file.size(), effort(), [&](Random &random, int i) {
+        const int done = rounds(file.size(), std::max(effort(), 200), [&](Random &random, int i) { // one takes half a millisecond
             watch::largest = 0;
             const bool isSpared = heads > 0 && i % 4 < 2;
             const Probed is = probed(isSpared ? joined({ front, harmed(rest, random) }) : harmed(file, random), i % 2 == 0);

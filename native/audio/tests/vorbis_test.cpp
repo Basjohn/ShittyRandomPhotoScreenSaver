@@ -40,7 +40,7 @@ Bytes encode(const Sound &sound, const VorbisOptions &options = {})
     if (options.title > 0)
         vorbis_comment_add_tag(&comment, "TITLE", std::string(options.title, 't').c_str());
     for (const std::string &note : options.notes)
-        vorbis_comment_add(&comment, note.c_str());
+        vorbis_comment_add(&comment, vorbisComment(note).c_str());
     CHECK_SAME(vorbis_analysis_init(&dsp, &info), 0);
     vorbis_block_init(&dsp, &block);
 
