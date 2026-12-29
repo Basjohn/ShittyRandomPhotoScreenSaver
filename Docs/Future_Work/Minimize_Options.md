@@ -28,8 +28,8 @@ leaves it out of every product's set, so no click reaches it. Its code stays (th
 `Current_Plan.md`. It returns when SMP needs it (operator, 14 Dec: "mark any minimize work as deferred until needed
 later (SMP)"), and the operator chooses the option. This file gives the facts. It decides nothing.
 
-Labels: [CODE] read in this repo on 14 Dec (file:line; recheck before building), [QT] Qt behaviour from Qt's source or
-docs as this repo's notes record it, [AUDIT] the 14 Dec read-only audit of the built Minimize, [UNKNOWN] not
+Labels: [CODE] read in this repo on 14 Dec (by file and name; recheck before building), [QT] Qt behaviour from Qt's
+source or docs as this repo's notes record it, [AUDIT] the 14 Dec read-only audit of the built Minimize, [UNKNOWN] not
 established.
 
 ## 1. What was asked
@@ -45,28 +45,27 @@ established.
 The built version (`e3bf67a3a`) hides every display window to the tray through `DisplayManager.hide_all`. The audit
 found that hiding fights the display windows' own lifecycle:
 
-1. **The scene graph is dropped on hide.** [CODE] `rendering/quick/window.py:115-116` sets
-   `setPersistentGraphics(False)` and `setPersistentSceneGraph(False)`. [QT] With both off, a hide releases the
-   window's scene graph, and with it the QRhi and the swapchain
-   (`Docs/Future_Work/Native_Core_N06_N07_Qt_Facts.md` A7: "a hide alone keeps the QRhi" only when both are on).
-   [CODE] The readiness handler reads the invalidation as a failed start: `engine/display_manager.py:3792-3803` logs
-   `[DISPLAY] Quick readiness failed` at ERROR and adds the screen to `_startup_failed_screens` for the rest of the
-   generation.
+1. **The scene graph is dropped on hide.** [CODE] `rendering/quick/window.py` sets `setPersistentGraphics(False)` and
+   `setPersistentSceneGraph(False)`. [QT] With both off, a hide releases the window's scene graph, and with it the QRhi
+   and the swapchain (`Docs/Future_Work/Native_Core_N06_N07_Qt_Facts.md` A7: "a hide alone keeps the QRhi" only when
+   both are on). [CODE] The readiness handler reads the invalidation as a failed start: `engine/display_manager.py`
+   (`_on_quick_readiness_changed`) logs `[DISPLAY] Quick readiness failed` at ERROR and tells the startup reveal that
+   the screen failed.
 2. **No containment per unit.** [AUDIT] `hide_all` and `show_all` (no product callers before this work) have no
    per-unit try. A retiring or unbound unit raises in `show_on_screen`, leaving every later unit hidden. Restore then
    clears `minimized` anyway. The existing per-unit show, `_show_display_widget`, retires a failing unit instead.
-3. **The reason clears before the windows show.** [AUDIT] `show_on_screen` only queues the show (`window.py:553-579`),
+3. **The reason clears before the windows show.** [AUDIT] `show_on_screen` only queues the show (`window.py`),
    but `minimized` clears at once after it. The Visualizer's renewal, PAUSED's lift and the glow pulse therefore start
    on hidden windows.
 4. **Restore over Settings.** [AUDIT] Minimize, then Settings from the tray, then Restore: the windows were hidden when
-   the session opened, so they were never lowered out of the topmost band (`window.py:177-194`). They come back on top
+   the session opened, so they were never lowered out of the topmost band (`window.py`). They come back on top
    of the Settings dialog.
 5. **A rebuild while minimized.** [AUDIT] A generation built while `minimized` holds (a topology change, a Settings
    close that rebuilds, the Diagnostic route) shows its windows still paused. Its Minimize glyph does nothing, because
    `_on_minimize_requested` returns early when the reason holds. Only the tray clears it.
 6. **Plausible, unmeasured.** [AUDIT]
-   - The rotation timer keeps running while minimized; displays-off stops it (`screensaver_engine.py:1055-1090`).
-   - AUTO-PAUSE's `_may_run` ignores `minimized` (`engine/auto_pause.py:94-97`).
+   - The rotation timer keeps running while minimized; displays-off stops it (`screensaver_engine.py`).
+   - AUTO-PAUSE's `_may_run` ignores `minimized` (`engine/auto_pause.py`).
    - Minimize is drawn by product role, not by whether the tray exists.
    - Whether the native core's held frame and its textures survive a hide and show was never tested on real windows.
 
@@ -90,14 +89,14 @@ Two variants were set aside:
 
 The facts all four share:
 
-- [CODE] Window roles (`rendering/quick/state.py:68-81`): the Screensaver and the Dashboard splash are
+- [CODE] Window roles (`rendering/quick/state.py`): the Screensaver and the Dashboard splash are
   `FramelessWindowHint | SplashScreen`, and the Dashboard tool is `FramelessWindowHint | Tool`. Both add
   `WindowStaysOnTopHint` when `always_on_top` is set (the Dashboard's default). None has a taskbar entry.
-- [CODE] Displays off is the existing "stop presenting but stay put" state (`rendering/quick/runtime.py:423-431`). The
+- [CODE] Displays off is the existing "stop presenting but stay put" state (`rendering/quick/runtime.py`). The
   window stays visible and bound, native frame demand is suspended, and an in-flight transition snaps to its
   destination.
-- [CODE] The Settings session already moves the windows out of the topmost band (R-279, `window.py:177-194`,
-  `core/windows/window_band.py:44-50`). It is native only: nothing is re-created, moved or activated.
+- [CODE] The Settings session already moves the windows out of the topmost band (R-279, `window.py`,
+  `core/windows/window_band.py`). It is native only: nothing is re-created, moved or activated.
   `set_topmost(False)` puts a window at the top of the normal band, not the bottom.
 - SMP's own host is a normal window, focusable, with a taskbar entry, and minimizable ([Hosts
   §8.2](ShittyMusicPlayer/Hosts.md#82-real-desktop-ui-and-pane-geometry)). SMP's Minimize may therefore belong to that
@@ -139,7 +138,7 @@ cleared after the show), and the audit's items 2-5 are fixed.
 - **Against:**
   - The hidden windows hold their graphics memory for as long as they are minimized.
   - Turning the flags on and off around a hide is a new state that only Minimize uses. [CODE] No doc records why the
-    display windows chose non-persistent graphics; `ui/studio/surface.py:367-372` records the Studio's reason
+    display windows chose non-persistent graphics; `ui/studio/surface.py` records the Studio's reason
     (release inside the hide, not in a later deletion). [CODE] R-63 tried persistent graphics, for an unrelated flash,
     with no change.
   - Every owner that reads visibility (the runtime phase, the pointer handover, the input controller, the Visualizer
