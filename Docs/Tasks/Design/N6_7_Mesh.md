@@ -116,7 +116,7 @@ it.
   chip); shore light is as thin as the water that climbs a stone; below its widest ring a stone is grit; large faces
   shine softly.
 - **Judged** by the plate beside it, whole shape first. **Cost** at 4K against the same preset without stones: 0.6 ms
-  hoped for, 1 ms the most, measured on a quiet GPU.
+  hoped for, 1 ms the most ([measuring](../../Guides/Visualizer_Proofs.md#7-smoothness-and-cost)).
 - **What made them dear, twice.** The clip to the item may throw a pixel away, so the driver tested depth after shading
   and every hidden stone was shaded in full: the fragment tests depth first (`early_fragment_tests`) and the nearest
   tiles are drawn first (23 Dec, 15.9 ms to 8.5 for the whole preset). Drawing their depths in a run of their own costs
