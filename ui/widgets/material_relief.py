@@ -70,50 +70,15 @@ def _speck(x: int, y: int, more: int = 0) -> int:
     return (((word ^ word >> 15) * 0x846CA68B) & 0xFFFFFFFF) >> 24
 
 
-def _clouds(size: tuple[int, int], layers: tuple[tuple[int, int, float], ...], tone: int) -> QImage:
-    """A still tile of soft drifts of one ``tone``, without a seam at its edges. ``layers``: places across, places down, and
-    how much of it each layer is, the coarse one first."""
-    width, height = size
-    tile = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
-    tile.fill(0)
-    painter = QPainter(tile)
-    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
-    for number, (across, down, share) in enumerate(layers):
-        few = QImage(across, down, QImage.Format.Format_ARGB32)
-        for y in range(down):
-            for x in range(across):
-                few.setPixelColor(x, y, QColor(tone, tone, tone, round(_speck(x, y, number) * share)))
-        whole = QImage(across * 3, down * 3, QImage.Format.Format_ARGB32_Premultiplied)
-        whole.fill(0)
-        nine = QPainter(whole)
-        nine.fillRect(whole.rect(), QBrush(few))
-        nine.end()
-        for grown in (3, 1):                                    # in two steps, or the places show as squares
-            whole = whole.scaled(width * 3 // grown, height * 3 // grown, Qt.AspectRatioMode.IgnoreAspectRatio,
-                                 Qt.TransformationMode.SmoothTransformation)
-        painter.drawImage(QPointF(0, 0), whole.copy(width, height, width, height))
-    painter.end()
-    return tile
-
-
 def _cast() -> QImage:
     """The grain with its light specks fainter than its dark ones: else it lies on a dark fill as a grey veil."""
     tile, side = QImage(128, 128, QImage.Format.Format_ARGB32), _grain().width()
     for y in range(side):
         for x in range(side):
-            speck = _grain().pixelColor(x, y)
+            speck = _grain().pixelColor(y, side - 1 - x)            # not Frosted's own specks once more
             tile.setPixelColor(x, y, QColor(speck.red(), speck.red(), speck.red(),
                                             round(speck.alpha() * (.5 if speck.red() > 127 else 1.0))))
     return tile.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
-
-
-def _smoke() -> QImage:
-    """Long dark drifts. The wisps between them are not white, which would be fog, but the fill's own (``_body_in``)."""
-    return _clouds((512, 288), ((3, 6, .52), (7, 17, .30), (15, 40, .12)), 0)
-
-
-def _wisps() -> QImage:
-    return _clouds((512, 288), ((4, 11, .34), (5, 29, .30)), 255)
 
 
 def _plates() -> QImage:
@@ -140,10 +105,7 @@ def _plates() -> QImage:
 
 
 #: What lies in a material, as a tile of device pixels.
-_BODIES = {"grain": _cast,
-           "milk": lambda: _clouds((256, 224), ((4, 5, .45), (11, 13, .22), (110, 96, .30)), 255),
-           "plates": _plates,
-           "smoke": _smoke}
+_BODIES = {"grain": _cast, "plates": _plates}
 
 
 @lru_cache(maxsize=None)
@@ -153,21 +115,11 @@ def _body(name: str) -> QImage:
 
 @lru_cache(maxsize=16)
 def _body_in(name: str, fill: tuple[int, int, int, int], own: float) -> QImage:
-    """The body in ``fill``'s own colour, by the share ``own``: white light would take the colour from it. Smoke keeps its
-    dark, and its wisps are that colour, lit."""
-    tile, smoke = _body(name).copy(), name == "smoke"
+    """The body in ``fill``'s own colour, by the share ``own``: white light would take the colour from it."""
+    tile = _body(name).copy()
     painter = QPainter(tile)
-    if smoke:
-        lit, wisps = QColor(*fill[:3]).toHsv(), _wisps()
-        lit.setHsv(lit.hsvHue(), lit.hsvSaturation(), min(255, 46 + round(lit.value() * 1.35)))
-        colour = QPainter(wisps)
-        colour.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
-        colour.fillRect(wisps.rect(), lit)
-        colour.end()
-        painter.drawImage(0, 0, wisps)
-    else:
-        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceAtop)
-        painter.fillRect(tile.rect(), QColor(*fill[:3], round(255 * own)))
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceAtop)
+    painter.fillRect(tile.rect(), QColor(*fill[:3], round(255 * own)))
     painter.end()
     return tile
 
@@ -175,7 +127,7 @@ def _body_in(name: str, fill: tuple[int, int, int, int], own: float) -> QImage:
 def body_of(raised: Raised, fill: QColor) -> QImage:
     """The tile that lies in ``fill``."""
     own = round(coloured(fill), 2)
-    return _body_in(raised.body, fill.getRgb(), own) if own or raised.body == "smoke" else _body(raised.body)
+    return _body_in(raised.body, fill.getRgb(), own) if own else _body(raised.body)
 
 
 def _lay_body(painter: QPainter, path: QPainterPath, raised: Raised, fill: QColor, start: QPointF, dots: float,
@@ -261,6 +213,7 @@ class Raised:
     rim: float
     sheet: tuple[tuple[float, float], ...]
     slant: tuple[float, float] = (470.0, 215.0)
+    grain: float = 0.0
     body: str = ""
     much: float = 0.0
     on_colour: float = 0.0                  # how much of it a coloured fill gets, in its own colour (``coloured``)
@@ -280,18 +233,17 @@ RAISED = {
     "acrylic": Raised(light=.02, deep=.16, rim=.16, slant=(900.0, 500.0), body="grain", much=.13,
                       on_colour=.30, under=.10, on_pale=.7,
                       sheet=((0.0, .4), (.5, -.6), (1.0, .4))),
-    # Milk: pale, soft, clouded, and no depth.
-    "frosted": Raised(light=.09, deep=.08, rim=.20, slant=(700.0, 420.0), body="milk", much=.18,
-                      on_colour=.80, under=.22, on_pale=4.4,
-                      sheet=((0.0, .9), (.5, .55), (1.0, .9))),
+    # Dense and grained, in broad uneven light (operator, 29 Dec: better than a pale cloudy milk).
+    "frosted": Raised(light=.10, deep=.16, rim=.18, grain=.06, sheet=(
+        (0.0, -.2), (.09, .55), (.17, 1.0), (.24, .25), (.33, -.7), (.42, -.1), (.50, .45), (.58, -.45), (.70, -1.0),
+        (.80, -.3), (.88, .3), (1.0, -.2))),
     # A dull mineral that splits into thin flat plates.
     "mica": Raised(light=.05, deep=.20, rim=.12, slant=(800.0, 300.0), body="plates", much=.18,
                       on_colour=.60, under=.16, on_pale=.45,
                    sheet=((0.0, -.35), (.5, -.75), (1.0, -.35))),
-    # Dark, with long drifts of smoke.
-    "smoked": Raised(light=.02, deep=.42, rim=.14, slant=(620.0, 760.0), body="smoke", much=.62, on_colour=.62,
-                     on_pale=.26,
-                     sheet=((0.0, -.15), (.35, -1.0), (.7, -.45), (1.0, -.15))),
+    # A flat dark pane, even from edge to edge: nothing drifts or shines in it (operator, 29 Dec: "a lump of light instead of
+    # our typical flat lifted/raised styling").
+    "smoked": Raised(light=0.0, deep=.30, rim=.20, sheet=((0.0, -1.0), (1.0, -1.0))),
 }
 
 
@@ -342,7 +294,9 @@ def sheet_shares(raised: Raised, fill: QColor) -> tuple[float, float]:
     """How light and how deep the sheet gets on ``fill``. One that is not dark gets no light, a thin one less, and a pale one
     hardly any depth: the words on it must lose nothing by it."""
     luma = _luma(fill)
-    return raised.light * max(0.0, 1 - luma / .3) * fill.alphaF() ** 2, raised.deep * max(0.0, 1 - luma / .5) + .02
+    flat = len({turn for _at, turn in raised.sheet}) == 1          # nothing in it: a chosen fill would only get duller
+    deep = raised.deep * max(0.0, 1 - luma / .5) * (1 - .75 * coloured(fill) if flat else 1.0)
+    return raised.light * max(0.0, 1 - luma / .3) * fill.alphaF() ** 2, deep + .02
 
 
 @lru_cache(maxsize=256)
@@ -365,7 +319,7 @@ def _cut_of_the_sheet(mode: str, fill: tuple[int, int, int, int], place: tuple[i
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.fillPath(body, sheet)
     _lay_body(painter, body, raised, QColor(*fill), start, dots)
-    lay_relief(painter, where, radius, Relief(edge=raised.rim), line=1.0, dots=dots)
+    lay_relief(painter, where, radius, Relief(edge=raised.rim, grain=raised.grain), line=1.0, dots=dots)
     painter.end()
     return image
 

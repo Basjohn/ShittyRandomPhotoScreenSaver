@@ -97,14 +97,16 @@ heading and segment shows the part it stands on, between its fill and its words 
 (operator, 28 Dec). The sheet scrolls with its page. Each control's cut is kept, a paint only copies it. A new button of
 an ordinary style sheet is a `RaisedButton`; the test of every page's buttons finds one that is not.
 
-**Each material is told by its own body** (operator, 29 Dec: "the surface is always frosted regardless"; until then all
-five were one sheet, only stronger or weaker): Glass has broad reflections with a firm edge and nothing in it, Acrylic a
-fine even grain, Frosted a pale cloudy milk, Mica thin flat plates over one another, Smoked long dark drifts whose wisps
-have the fill's own hue (white ones are fog: operator). `_BODIES` makes each as one still tile. A coloured fill of
-middling lightness, such as the chosen tab's, gets the body in its own colour over a slightly deeper ground (`coloured`,
-`deeper_under`): white light would take away the colour it is told by. Panels have the same body under their fill at
-about half the strength (`lay_panel_relief`). The words stay at 4.4 to 1 at the body's lightest and darkest place, or
-keep 97 % (on panels 96 %) of what they had where that was less, in every shipped theme.
+**Each material is told by what lies in it** (operator, 29 Dec: "the surface is always frosted regardless"; until then
+all five were one sheet, only stronger or weaker): Glass has broad reflections with a firm edge, Acrylic an even plate
+with a fine grain, Frosted a grain in broad uneven light, Mica thin flat plates over one another, Smoked nothing at all:
+a flat dark pane with a lit rim. **Nothing glows or drifts in a button** (operator, the same day: milk in Frosted was
+worse than the dark grain, smoke in Smoked "looks like a lump of light instead of our typical flat lifted/raised
+styling"). A coloured fill of middling lightness, such as the chosen tab's, gets Acrylic's and Mica's body in its own
+colour over a slightly deeper ground (`coloured`, `deeper_under`): white light would take away the colour it is told by.
+Panels have that body under their fill at about half the strength (`lay_panel_relief`). The words stay at 4.4 to 1 at
+the lightest and darkest place, or keep 97 % (on panels 96 %) of what they had where that was less, in every shipped
+theme.
 
 **Sliders can be seen in every theme:** the filled part stands at 2.4 from its panel, the handle's edge at 3.0, and in
 Borderless Settings, where nothing has an edge, the handle's own fill; one that is switched off stands at 1.8.

@@ -122,7 +122,10 @@ def test_each_material_is_told_from_every_other_on_the_same_button(qt_app, monke
         cuts[mode] = [one - mean for one in light]
 
     def alike(first, second):
-        return sum(a * b for a, b in zip(first, second)) / (sum(a * a for a in first) * sum(b * b for b in second)) ** .5
+        mine, other = (sum(one * one for one in cut) for cut in (first, second))
+        if min(mine, other) < 1e-6 * len(first):                    # a flat one: like another flat one only
+            return float(max(mine, other) < 1e-6 * len(first))
+        return sum(a * b for a, b in zip(first, second)) / (mine * other) ** .5
 
     pairs = {(a, b): round(alike(cuts[a], cuts[b]), 2) for a in cuts for b in cuts if a < b}
     assert max(pairs.values()) < .6, pairs
