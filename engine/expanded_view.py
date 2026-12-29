@@ -131,6 +131,7 @@ class ExpandedView:
         unit = manager.visualizer_admission.display
         if manager._retired or not takes_a_press(source) or unit is None or unit.is_retired:
             return False
+        manager.hidden_widgets.show()               # who asks for the Visualizer wants to see it
         _available, expanded = unit.runtime.scene_controller.visualizer_expand_glyph
         return self.press_glyph(unit, not expanded)
 

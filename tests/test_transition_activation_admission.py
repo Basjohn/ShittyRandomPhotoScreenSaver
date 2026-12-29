@@ -1,6 +1,6 @@
 """Final transition admission fencing against activation (Phase E, doc 07 §2.3/§5.6).
 
-These cross the real engine random/cycle preparation seam and prove that a
+These cross the real engine random preparation seam and prove that a
 transition deactivated (or made hardware-invalid) *after* a choice was prepared
 can never instantiate merely because it was resolved earlier or because a
 candidate list became empty. A deactivated Crossfade last-resort must never run;
@@ -9,7 +9,7 @@ not a renderer bypass. The render-time final-admission fail-closed seam moved of
 the retired ``TransitionFactory`` to the Quick request resolver — its stale-choice
 rejection (deactivated / hardware-invalid / out-of-pool) is now proven by
 ``test_qtquick_transition_request_resolution`` — so only the still-live engine
-random-prep and C-key cycle seams remain here.
+random-prep seam remains here.
 
 They are inert while every transition is activated (the shipped default).
 """
@@ -132,62 +132,3 @@ def test_engine_zero_activated_state_repairs_and_selects_activated():
     assert is_transition_activated(settings.get("transitions"), "Crossfade")    # the repair is what was stored
 
 
-# --- C-key cycle seam ------------------------------------------------------
-
-
-def test_cycle_never_selects_deactivated_crossfade():
-    from engine import engine_handlers
-
-    # Only Ripple activated; Crossfade deactivated. Cycling must land on an
-    # activated transition, never the deactivated Crossfade.
-    activation = {name: False for name in get_transition_setting_names()}
-    activation["Ripple"] = True
-    transitions = {
-        "type": "Slide",
-        "random_always": False,
-        "pool": {name: True for name in get_transition_setting_names()},
-        "activation": activation,
-    }
-    settings = _FakeSettingsManager(transitions=transitions, hw_accel=True)
-    engine = SimpleNamespace(
-        settings_manager=settings,
-        _transition_types=list(get_transition_setting_names()),
-        _current_transition_index=0,
-    )
-
-    engine_handlers.on_cycle_transition(engine)
-
-    chosen = settings.get("transitions.type")
-    assert chosen != "Crossfade"
-    assert is_transition_activated(settings.get("transitions"), chosen)    # the repair is what was stored
-    assert chosen == "Ripple"
-
-
-def test_cycle_recovery_reactivates_crossfade_when_no_hw_candidate():
-    from engine import engine_handlers
-
-    # Only Burn (hw-required) activated, every hw-safe transition (incl.
-    # Crossfade) deactivated, hardware off. Cycling has no activated hw-available
-    # candidate, so it must perform the explicit canonical recovery repair
-    # (reactivate + persist Crossfade) rather than select a deactivated Crossfade.
-    activation = {name: False for name in get_transition_setting_names()}
-    activation["Burn"] = True
-    transitions = {
-        "type": "Slide",
-        "random_always": False,
-        "pool": {name: True for name in get_transition_setting_names()},
-        "activation": activation,
-    }
-    settings = _FakeSettingsManager(transitions=transitions, hw_accel=False)
-    engine = SimpleNamespace(
-        settings_manager=settings,
-        _transition_types=list(get_transition_setting_names()),
-        _current_transition_index=0,
-    )
-
-    engine_handlers.on_cycle_transition(engine)
-
-    chosen = settings.get("transitions.type")
-    assert chosen == "Crossfade"
-    # The repair is persisted, never made in the read value (a stored value is read-only, proposal 3).
-    assert is_transition_activated(settings.get("transitions"), "Crossfade") is True

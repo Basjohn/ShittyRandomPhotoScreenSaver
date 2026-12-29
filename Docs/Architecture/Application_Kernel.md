@@ -1,19 +1,17 @@
 # What outlives the displays
 
 Displays come and go during a run: a changed monitor, a layout edit, a Settings exit. Everything on this page is made
-once a run and ended once. The order was recorded from the running code on 24 December, before the owner of these things
-moved out of the screensaver engine, and `tests/test_application_life_order.py` holds it for every way out.
+once a run and ended once. `tests/test_application_life_order.py` holds the order for every way out.
 
 **The application kernel** (`engine/application_kernel.py`) is the plain object that holds it: settings, events,
 threads, resources, worker processes, services, display power, running apps, pause owner, AUTO-PAUSE. `main` makes one
-for a run and gives it to the engine, which reads its old fields from it. Its module loads no display, picture, source
-or transition (`tests/test_application_kernel.py`), so a player can have a kernel without a screensaver. `start()` makes
+for a run and gives it to the engine, which reads them from it. Its module loads no display, picture, source or
+transition (`tests/test_application_kernel.py`), so a player can have a kernel without a screensaver. `start()` makes
 steps 3 to 7; `run()` holds the event loop and what must be true once it is left.
 
-One thing moved for it: the image bans were read between threads and theme. Nothing in between needs them.
 
 A running kernel does load `rendering.quick.widgets` (and with it Qt Quick), `rendering.transition_registry` and
-`sources.rss.pools`: the settings manager and the stored theme read their definitions there, as they always did.
+`sources.rss.pools`: the settings manager and the stored theme read their definitions there.
 
 ## Made
 

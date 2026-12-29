@@ -211,10 +211,9 @@ Quality the frame is near the same.
 ## Order of work
 
 Each step ends in pictures beside the plate, past the Visual Auditor, before the next. The numbers are cited by the
-code.
+code. Steps 1 (the core can do it) and 6e (the street built lightly, its text compiled quickly: [the
+handover](Concrete_Rain_Handover.md#6e-step-by-step)) are done.
 
-- [x] 1. **Can the core do it:** yes. `StorageImage` stays between frames and is resized by `image_size`, a compute
-  entry runs only when its counter changes, a pass is skipped by `when`.
 - [~] 2 and 3. **The street at night, wet and still** (the [lab](../../../tools/labs/concrete_rain/lab.py)).
 - [~] 3b. **Into the core:** `rendering/gl_programs/concrete_street.py` and `concrete_water.py`, the program
   `rendering/native/concrete_rain_program.py`, seen through `tools/labs/concrete_rain/native_lab.py`. The GPU keeps
@@ -251,9 +250,6 @@ code.
   told to, both upscalers washed the rings out; flat wet ground is said to come from outside the picture (`openWater`)
   except within seven pixels of an edge, and `open.frag` enlarges the water itself after the step. No frame of a turn,
   zoom or new size is dark.
-- [x] 6e. **The street built lightly, its text compiled quickly:** [the
-  handover](Concrete_Rain_Handover.md#6e-step-by-step). The times are accepted and the bar of 1.5 ms over a standing
-  frame is dropped (lead, 24 Dec). Its shaders are [prepared ahead](../../Architecture/Shader_Preparation.md).
 - [~] 6c. **The alley** (Preset 2), held to "equal or better" than the plate (operator, 22 Dec: "moving slowly to
   the quality parity part now instead of 1:1 placement"; "a dark oppressive scene not a disco"; "Our windows are better
   than the mock now": leave their look; keep our colours). It is in the mode as Back Alley.

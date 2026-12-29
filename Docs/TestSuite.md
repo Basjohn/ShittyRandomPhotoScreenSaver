@@ -35,7 +35,7 @@ transactional behaviour, with test-owned fixtures. Keep experimental tooling out
   `qt_app`, not the suite's storage, QML or cleanup fixtures. `test_neon_lake_landscape_extension.py` runs with
   `--noconftest` too (pure mesh and projection, no pixels).
 
-## Mandatory authored-data test prohibition (pre-creation gate)
+### Mandatory authored-data test prohibition (pre-creation gate)
 
 **STOP before writing a test that assumes an operator theme, preset, default or setting has any particular value or
 identity.** Every authored option stays freely mutable, and so do presentation recipes written in QML (tint, opacity,
@@ -77,7 +77,7 @@ warnings by capturing real construction. Source-only checks cannot certify signa
 rendering or drag latency. Screen pixels, DPI on real hardware, OS mouse routing and two real displays need a bounded
 physical check when that seam changes.
 
-## Shared paint/Edit parity acceptance
+### Shared paint/Edit parity acceptance
 
 The selected Edit mapper projects actual QML paint through inherited item and QML Scale, Translate and Rotation,
 ancestor clipping and visibility, and adds no geometry observer to normal runtime.
@@ -98,10 +98,6 @@ ancestor clipping and visibility, and adds no geometry observer to normal runtim
   the post limit or adding a size owner.
 - A change to Edit paint, drag or role lifetime needs the native Windows run of the files in section 11.
 
-## Current child-geometry and owner lifecycle gates
-
-These focused gates supplement the destination profile; their files are in section 11. A new contract enters that table
-with its source change.
 
 ## 2. Status vocabulary
 
@@ -300,9 +296,8 @@ folder.
 
 ### 6.4 Visualizers
 
-Read first: `Guides/Visualizer_Change_Checklist.md`, `Guardrails/Visualizer_Presentation.md`,
-`Guides/Visualizer_Reactivity_Authoring.md`, `Guardrails/Performance_Optimization_Contract.md`. Shared work preserves
-source freshness, authored logical cadence, latest-state delivery, mode hot-swap and viewport contracts.
+Read first: `Guides/Visualizer_Change_Checklist.md`, which says what else is read. Shared work preserves source
+freshness, authored logical cadence, latest-state delivery, mode hot-swap and viewport contracts.
 
 **Audio analysis is not visual shaping.** Only Spectrum (`spectrum`), Extruded Spectrum (`extruded_spectrum`) and Neon
 Lake (`shockwave_grid`) use the Spectrum shaper; every other mode takes bands, waveform and onset data as it needs, and
@@ -397,10 +392,11 @@ frozen input, provenance and consumer before calling it stale; never silently lo
 
 ### 4x MSAA repeat-render noise (driver)
 
-The same frame drawn again through a 4x target differs by 1 level (rarely 2-3) on a pixel or two in Waveform Ribbon
-(more with Floor Give and mist) and on about 0.7% of pixels in Neon Lake. It is the multisampled colour (up to 3/255 per
-sample), not renderer state: single-sample renders are exact. Per-sample floor shading removes it for +1.2 to +2.0 ms at
-1080p and was not taken. Tests compare with `tests/_msaa_render_noise.py`.
+The same frame drawn again through a multisampled target can differ by 1 level (rarely 2-3). Measured at 4x (5 Nov;
+Visualizers draw 2 samples at most): a pixel or two in Waveform Ribbon (more with Floor Give and mist) and about 0.7% of
+pixels in Neon Lake. It is the multisampled colour (up to 3/255 per sample), not renderer state: single-sample renders
+are exact. Per-sample floor shading removes it for +1.2 to +2.0 ms at 1080p and was not taken. Tests compare with
+`tests/_msaa_render_noise.py`.
 
 ### Static source assertions
 
@@ -443,7 +439,8 @@ exists. Keep this page small enough to answer one question quickly: **what deser
 
 ## 11. Test files by subject
 
-Names are under `tests/`. A `*` stands for a family.
+Names are under `tests/`. A `*` stands for a family. The focused gates of child geometry and owner lifecycle supplement
+the destination profile; a new contract enters this table with its source change.
 
 | Subject | Test files |
 | --- | --- |

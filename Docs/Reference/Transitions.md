@@ -14,9 +14,13 @@ transition count. Registry-derived Settings/tests/tools discover the current set
 What is activated, what is in the Random pool and every option's start value stand in
 `core/settings/default_settings.py` alone and change with the operator's word. Tendril Reveal was rejected and is fully
 retired: it has no registry descriptor, Settings surface, renderer or shader, and stored Tendril state is removed by
-canonical transition normalization. Melt is accepted as it is: the photograph itself melts from a chosen origin under
-gravity, without the rejected detached droplet bodies or ray-marched pseudo-volume. All landed transitions are
-operator-accepted (2026-10-12); the reference appearance checks apply only to new work or a concrete regression.
+canonical transition normalization. Diffuse, Block Puzzle Flip (succeeded by Jigsaw Piece Flip), Ink Bloom, Relief Rise
+and Accordion Fold are retired too (operator, 2026-10-10): startup strips them from stored profiles
+(`core/settings/transition_retired.py`; a retired current type becomes Crossfade), and what stays of their sheets is the
+two-sided print and flat-face normals (`rendering/gl_programs/sheet_fold.py`). Melt is accepted as it is: the photograph
+itself melts from a chosen origin under gravity, without the rejected detached droplet bodies or ray-marched
+pseudo-volume. All landed transitions are operator-accepted (2026-10-12); the reference appearance checks apply only to
+new work or a concrete regression.
 
 | Effect | Appearance | Controls |
 | --- | --- | --- |
@@ -102,6 +106,7 @@ Registry-scaled tests must prove that adding transitions does not increase recur
 transition, that non-selected implementations are not constructed/advanced/warmed, and that repeated run/reservation
 replacement returns transition-specific resources to the expected parked floor.
 
+### Runs, shared machinery and each effect
 - Direction and seed resolve before request admission. Renderers consume explicit immutable parameters; no per-frame
   Settings access or random choices. Random reserves its next session-memory choice on the preceding idle edge, with the
   selected implementation and CPU run geometry prepared ahead of the next batch. Warm-up is one unit at a time over all
@@ -304,10 +309,6 @@ replacement returns transition-specific resources to the expected parked floor.
   helpers (`rendering/gl_programs/photo_colour.py`: `photo_accent_colour`, the most used vivid colour weighted by chroma
   times brightness, made luminous by `photo_glow_colour`; `photo_dominant_colour` is Exploding Tiles' body colour, in
   the same module). The core builds both fields once a run (`native_fields.py`, a job beside the frame on Vulkan).
-- **Retired 2026-10-10 (operator):** Diffuse, Block Puzzle Flip (succeeded by Jigsaw Piece Flip), Ink Bloom, Relief Rise
-  and Accordion Fold. Startup strips them from stored profiles (`core/settings/transition_retired.py`; a retired current
-  type becomes Crossfade). What stays of their sheets is the two-sided print and flat-face normals
-  (`rendering/gl_programs/sheet_fold.py`).
 - **Liquid Lens** (`rendering/gl_programs/liquid_lens_program.py`) is one full-picture pass (no scene target, nothing
   allocated per run). Its motion is planned on the CPU once per run (`lens_plan`: the middle, then seeded pitstops
   scored for a hop of about 0.45 picture heights away from earlier stops, each keeping the lens inside the picture at
@@ -436,11 +437,10 @@ replacement returns transition-specific resources to the expected parked floor.
   endpoint draws are supplemented by near-endpoint continuity tests so endpoint branches cannot hide pops.
 - New Settings pages follow the same lazy build, hydrate, save and retirement owner. Canonical defaults and generated
   snapshots remain under the existing Settings authority.
-- Crumble's weighting menu names the actual release order: Top, Bottom, Random Weighted, Random Choice and Age Weighted.
-  Former Bias Old Image/Bias New Image values both resolved to Top; reopening and saving replaces those misleading
-  labels.
+- Crumble's weighting menu names the actual release order: Top Weighted, Bottom Weighted, Random Weighted, Random Choice
+  and Age Weighted. A stored `Bias Old Image` or `Bias New Image` reads as Top Weighted (`crumble_weighting`).
 
-## Verification and remaining acceptance
+## Verification
 
 `tests/test_qtquick_future_transition_gl.py` renders through the real driver and production host to check exact/near
 endpoints, repeatability, parameter and direction sensitivity, and resource retirement. Dormancy/count-invariance
@@ -717,38 +717,38 @@ Automated image differences are not aesthetic acceptance. Previously implemented
 following reference checks **only if** a newly observed regression or new transition tranche requires targeted
 appearance review:
 
-- [ ] appearance and timing with actual photos at authored durations, including optics/depth controls;
-- [ ] Glass Shards Collide / Shards Break Again, and Crumble Slabs Collide (default and low Collapse Depth), judged in
+- appearance and timing with actual photos at authored durations, including optics/depth controls;
+- Glass Shards Collide / Shards Break Again, and Crumble Slabs Collide (default and low Collapse Depth), judged in
   motion;
-- [ ] Crumble crack complexity at its default and debris;
-- [ ] Motion Trails on every transition descriptor/request surface that offers it: strength and length
+- Crumble crack complexity at its default and debris;
+- Motion Trails on every transition descriptor/request surface that offers it: strength and length
   on real photos;
-- [ ] Photo reflections: Block Spins Edge Glass in both halves of diagonal spins; Glass Shatter's and
+- Photo reflections: Block Spins Edge Glass in both halves of diagonal spins; Glass Shatter's and
   Exploding Tiles' reflections on real photos (deliberately subtle: look at full size);
-- [ ] Motion Blur on every shared-3D transition that exposes it: strength of the 360-degree shutter at
+- Motion Blur on every shared-3D transition that exposes it: strength of the 360-degree shutter at
   its default duration and at short durations, blur edges on real photos, High and Balanced;
-- [ ] 3D Block Spins Edge Glass: Reflection, Refraction and Both on real photos in every direction, next
+- 3D Block Spins Edge Glass: Reflection, Refraction and Both on real photos in every direction, next
   to Off (the sheen and gloss must read the same);
-- [ ] Exploding Tiles: build-up, rumble and detonation timing, burst and drift pacing (debris clears by ~65-80%), side
+- Exploding Tiles: build-up, rumble and detonation timing, burst and drift pacing (debris clears by ~65-80%), side
       colour, sparks, shadows and flash strength on several photos and directions; 3D Detail High vs Balanced vs
       Performance on both displays, including cost with active Visualizers;
-- [ ] both displays with active music and representative heavy load: Visualizer freshness, frame-spacing tails and
+- both displays with active music and representative heavy load: Visualizer freshness, frame-spacing tails and
   transition first use;
-- [ ] Direction labels on real photos: "Left to Right" moves from the left, Burn's "Top to Bottom" and diagonals burn
+- Direction labels on real photos: "Left to Right" moves from the left, Burn's "Top to Bottom" and diagonals burn
       from the top and its ash falls, Block Spins' diagonals sweep from the named corner;
-- [ ] Beam on real photos in several directions and colours at its default duration and longer: the blade's look
+- Beam on real photos in several directions and colours at its default duration and longer: the blade's look
   (core, band, halo), the light it casts, steadiness (no flicker anywhere), spark density and fall, the scorch's
   strength and how it cures, Glow, Scorch and Cure Time at both ends (a slow cure crosses sooner);
-- [ ] Burn's Flames and Ember Veins on real photos in every direction: flame height and colour
+- Burn's Flames and Ember Veins on real photos in every direction: flame height and colour
   with Glow Intensity and the two colours, the wall of fire along a vertical edge, how visible the veins are at
   different Char Widths;
-- [ ] Cube Turn on real photos in every direction: turn pace, how far the camera draws back, the
+- Cube Turn on real photos in every direction: turn pace, how far the camera draws back, the
   backdrop's dimness, Gloss;
-- [ ] Disintegrate on real photos in several wind directions: grain size, wind strength, swirl, the noisy
+- Disintegrate on real photos in several wind directions: grain size, wind strength, swirl, the noisy
   front and fade; High vs Balanced on both displays, and GPU cost with active Visualizers;
-- [ ] Page Curl (laminate roll) on real photos from every origin: roll size and growth across Curl
+- Page Curl (laminate roll) on real photos from every origin: roll size and growth across Curl
   Size (the thinnest roll on Performance's coarser grid especially), pace, the print's colour on the roll, the clear
   coat and Gloss, the shade under the roll, High vs Balanced vs Performance smoothness of the roll on both displays;
-- [ ] Blinds 3D Slats on real photos in both orientations: the wave's pace, slat
+- Blinds 3D Slats on real photos in both orientations: the wave's pace, slat
   lighting and Slat Gloss, the shade through the gaps, 6 vs 48 slats, High vs Balanced;
-- [ ] the installed/frozen build: activation and Settings round-trip, repeated switch/interrupt/retire.
+- the installed/frozen build: activation and Settings round-trip, repeated switch/interrupt/retire.

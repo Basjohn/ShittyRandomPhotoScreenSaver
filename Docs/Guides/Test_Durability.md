@@ -46,13 +46,13 @@ authored or operator editable.
 `tools/test_oracle_review.py` lists potential `presentation-recipe-oracle` assertions for review; the blocking
 `mutable-presentation-recipe-pin` guard rejects hard-coded recipe comparisons without a test-owned setup.
 
-## 1. The rule
+## 1. The rule: who owns the expected value
 
 Before an exact assertion, ask what owns the expected value. Mutable product authority: **read or derive from it**. Test
 fixture: **assert it exactly**. Deliberate protocol, compatibility, golden, safety or negative-control invariant:
 **assert it exactly and say why**. A test that changes whenever normal authoring progresses is a smell.
 
-## Ownership test before creating or deleting an assertion
+### Before creating or deleting an assertion
 
 **A literal number, pixel value, string, enum or colour does not make an assertion good or bad. Ask who can change it
 without editing code.**

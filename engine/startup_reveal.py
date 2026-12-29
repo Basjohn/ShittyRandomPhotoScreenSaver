@@ -56,6 +56,8 @@ class StartupReveal:
         self.shared: QuickStartupRevealCoordinator | None = None
         self._late: dict[int, QuickStartupRevealCoordinator] = {}
         self._deadline: Any = None
+        self._gates: dict[int, float] = {}              # where each screen's gate stands, whatever Z does over it
+        self.shown = 1.0                                # over all gates (``engine.hidden_widgets``)
         self._forget()
 
     def _forget(self) -> None:
@@ -108,10 +110,27 @@ class StartupReveal:
     def set_gates(self, opacity: float, *, screens: frozenset[int] | None = None) -> int:
         """The gate of ``screens`` (all displays when None), and how many roots it moved. Family-authored fades are never
         rewritten; each display's host stores its own gate, so a root admitted later inherits that display's value."""
-        manager, affected = self._manager_ref(), 0
-        for display in tuple(manager.displays) if manager is not None else ():
-            if display.is_retired or screens is not None and int(display.screen_index) not in screens:
+        manager = self._manager_ref()
+        chosen = [display for display in (tuple(manager.displays) if manager is not None else ())
+                  if screens is None or int(display.screen_index) in screens]
+        self._gates.update({int(display.screen_index): float(opacity) for display in chosen})
+        return self._project(chosen)
+
+    def gate(self, screen: int) -> float:
+        """Where the gate of ``screen`` stands. What is seen through it is this times ``shown``."""
+        return self._gates.get(int(screen), 1.0)
+
+    def set_shown(self, shown: float) -> int:
+        """How much of every display's layer is shown through its gate, and how many roots that moved."""
+        self.shown, manager = float(shown), self._manager_ref()
+        return self._project(manager.displays if manager is not None else ())
+
+    def _project(self, displays: Iterable[Any]) -> int:
+        affected = 0
+        for display in tuple(displays):
+            if display.is_retired:
                 continue
+            opacity = self.gate(display.screen_index) * self.shown
             affected += len(display.presenter.set_startup_reveal_opacity(opacity))
             try:
                 affected += bool(display.runtime.scene_controller.set_visualizer_startup_reveal_opacity(opacity))
@@ -308,6 +327,7 @@ class StartupReveal:
     def end(self) -> None:
         """The generation's displays end, and everything known of them with them."""
         self.cancel()
+        self._gates.clear()
         self._forget()
 
 

@@ -1,5 +1,8 @@
-> Operator-supplied concept brief, copied verbatim from `references/Reactive_Liquid_Audio_Melt_Pool_Concept_Needs-Vulkan_Update.zip` (local, git-ignored) on 2026-10-25 so the plan can
-> link it. The mock image(s) (Reactive_Liquid_Audio_Melt_Pool_Low_High_Concept.png) stay in that package. **Deferred (operator, 22 Dec 2026): Concrete Rain, which it was to be the basis for, already has much higher fidelity.**
+> Operator-supplied concept brief, copied verbatim from
+> `references/Reactive_Liquid_Audio_Melt_Pool_Concept_Needs-Vulkan_Update.zip` (local, git-ignored) on 2026-10-25 so the
+> plan can link it. The mock image(s) (Reactive_Liquid_Audio_Melt_Pool_Low_High_Concept.png) stay in that package.
+> **Deferred (operator, 22 Dec 2026): Concrete Rain, which it was to be the basis for, already has much higher
+> fidelity.**
 
 # SRPSS | Reactive Liquid / Audio Melt Pool
 
@@ -51,6 +54,9 @@ addendum makes it a Vulkan-native mode that uses mesh shaders, which Waveform's 
 
 **Status:** proposed Visualizer concept and architecture/acceptance brief. **Not implemented, not accepted, not an
 instruction to modify the repo or its current plan.**
+
+The brief (sections 1 to 7) is copied word for word. Where it speaks of GL state, or of what `Future_Work.md` proposes,
+today's pages and the addendum (section 8) hold.
 
 **Supplied mock:** `Reactive_Liquid_Audio_Melt_Pool_Low_High_Concept.png` (1672 × 941). This is the specific two-panel
 **REACTIVE LIQUID / AUDIO MELT POOL** illustration with a dark concrete chamber, low-react continuous molten pool at

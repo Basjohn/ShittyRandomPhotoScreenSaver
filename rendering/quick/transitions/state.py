@@ -140,15 +140,6 @@ class TransitionRequest:
             raise RuntimeError(f"transition registry lost {self.transition_id!r}")
         return descriptor.setting_name
 
-    @property
-    def include_in_cycle(self) -> bool:
-        descriptor = get_transition_descriptor_for_runtime_identity(
-            self.transition_id
-        )
-        if descriptor is None:  # pragma: no cover - fenced during construction
-            raise RuntimeError(f"transition registry lost {self.transition_id!r}")
-        return bool(descriptor.include_in_cycle)
-
     def parameter_dict(self) -> dict[str, TransitionValue]:
         return dict(self.parameters)
 

@@ -105,9 +105,8 @@ QQuickItem(ItemHasContents)
     -> the native core draws into targets it owns, inside the owning QQuickWindow scene, on OpenGL or Vulkan
 ```
 
-The Python `QSGRenderNode` direct-OpenGL path (render node, host, clip host, renderer registry and the Python renderers)
-is deleted; transitions and Visualizer modes supply values (`scene_values` / `block_values` / the native route's frame
-stream) and the core draws them. `Docs/Guardrails.md` (graphics backend) and
+There is no Python render path: transitions and Visualizer modes supply values (`scene_values` / `block_values` / the
+native route's frame stream) and the core draws them. `Docs/Guardrails.md` (graphics backend) and
 `Docs/Future_Work/Native_Core_P3_Decisions.md` own the decision.
 
 Why this is the selected path:

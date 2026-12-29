@@ -1,12 +1,12 @@
 # Settings Theme Architecture
 
-Expansion persistence follows the [single-current-context Settings bucket
-contract](Settings_Bucket_Persistence_Contract.md). Connector rails show that hierarchy; they do not own its stored
-editing path.
-
 Durable contract for the QWidget Settings theme system, native backdrop ownership and theme authoring. This document
 owns the current Settings-theme architecture. Historical investigation belongs under `Docs/Historical_Bugs/`; temporary
 theme migration notes do not override this contract.
+
+Expansion persistence follows the [single-current-context Settings bucket
+contract](Settings_Bucket_Persistence_Contract.md). Connector rails show that hierarchy; they do not own its stored
+editing path.
 
 ## Product boundary
 
@@ -97,8 +97,8 @@ heading and segment shows the part it stands on, between its fill and its words 
 (operator, 28 Dec). The sheet scrolls with its page. Each control's cut is kept, a paint only copies it. A new button of
 an ordinary style sheet is a `RaisedButton`; the test of every page's buttons finds one that is not.
 
-**Each material is told by what lies in it** (operator, 29 Dec: "the surface is always frosted regardless"; until then
-all five were one sheet, only stronger or weaker): Glass has broad reflections with a firm edge, Acrylic an even plate
+**Each material is told by what lies in it** (operator, 29 Dec: "the surface is always frosted regardless"; one common
+sheet, only stronger or weaker, does not do it): Glass has broad reflections with a firm edge, Acrylic an even plate
 with a fine grain, Frosted a grain in broad uneven light, Mica thin flat plates over one another, Smoked nothing at all:
 a flat dark pane with a lit rim. **Nothing glows or drifts in a button** (operator, the same day: milk in Frosted was
 worse than the dark grain, smoke in Smoked "looks like a lump of light instead of our typical flat lifted/raised
@@ -146,9 +146,9 @@ the button is latched only on a choice of the user's own. Open acceptance is tra
 
 `ui/settings_theme_spec.py` owns the compiled `DEFAULT_DARK_SETTINGS_THEME` and schema-v6 semantic vocabulary.
 
-Since 22 Dec 2026 (`[~]`) the product runs on Appearance Theme documents ([One Appearance
-Theme](#one-appearance-theme)); a `.srtheme` is only what an older profile is converted from: SRPSS writes and ships
-none since 24 Dec 2026. Its content is a document's Settings scope, and that scope owns:
+The product runs on Appearance Theme documents (`[~]`, [One Appearance Theme](#one-appearance-theme)); a `.srtheme` is
+only what an older profile is converted from, and SRPSS writes and ships none. Its content is a document's Settings
+scope, and that scope owns:
 
 - `backdrop.mode`: `off`, `acrylic`, `glass`, `frosted`, `mica` or `smoked`;
 - `backdrop.tint`: material tint recipe payload; retained in the schema for all modes, but Glass does not apply it. The
@@ -295,12 +295,11 @@ pale material keeps 90 % density (`LIGHT_DENSITY_BASELINE`, the same table in `S
 the -20 % calibration that suits dark Frosted and Mica turns a pale window mid-grey. The recipe every light theme
 shares: tint alpha about 236 and a saturated pale hue; near-white controls on it; **one solid deep colour with white
 text for the selected page**, a pale wash of it for the open bucket and selected row; one second hue for checked pills;
-borders, shadows and text in the theme's own dark hue, never neutral grey or black. Evidence:
-`.artifacts/evidence/settings/light_themes/20261222_rework/`. What the whole family needed besides colours: a control
-that only follows a pale card keeps its own fill instead of sampling the wallpaper again
+borders, shadows and text in the theme's own dark hue, never neutral grey or black. What the whole family needs besides
+colours: a control that only follows a pale card keeps its own fill instead of sampling the wallpaper again
 (`ChildMaterialSurface.onPaleCard`; a material the user picked for it still applies); Weather's rain, humidity and wind
 glyphs have dark twins for dark ink; Borderless fields on pale themes lift toward white; the Studio's accent is the most
-saturated colour *that reads on a panel* (a pastel used to win and was darkened to grey, in two dark themes too) and its
+saturated colour *that reads on a panel* (else a pastel wins and is darkened to grey, on dark themes too) and its
 selected fill on a pale theme is a clean pastel of that accent; a light Widget mirror draws the media progress track in
 the border colour. Evidence: `.artifacts/evidence/settings/light_themes/20261222_rework/`.
 
@@ -428,9 +427,8 @@ activate it once and write once. If the write fails, the previous document is ac
 store. A swatch edit stays in settings, not in a file: Undo, Revert and export already carry settings, and an edit must
 not write to the disk on the GUI thread.
 
-**The fifteen Widget themes that had no Settings theme** got their own on 22 Dec, made once from their own card
-colours. Every text role holds its bar on its material: on dark Glass, Acrylic and Frosted that takes a half-dense
-`content.surface`. Lilac Frost is Frosted in window and cards, because a light theme on Glass is not allowed.
+Every text role holds its bar on its material: on dark Glass, Acrylic and Frosted that takes a half-dense
+`content.surface`. A light theme on Glass is not allowed (so Lilac Frost is Frosted, window and cards).
 
 [SMP](../Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md) takes its looks from the same theme; whether skins with
 artwork of their own follow is decided after its release. Theme work has no dependency on player packages or screens.
@@ -539,10 +537,9 @@ layered-window behaviour. Preserve Winlogon restrictions.
 
 ## Theme Studio
 
-**Opens, previews, edits and saves since 22 Dec 2026, `[~]` until accepted** ([its
-sheet](../Tasks/Design/Theme_Studio.md)). OPEN STUDIO on the Themes page opens it over the selected theme. Its window is
-any Studio's ([Visualizer Studio, module ownership](../Reference/Visualizer_Studio.md)); what is its own is
-`ui/studio/appearance/`.
+**Opens, previews, edits and saves; `[~]` until accepted** ([its sheet](../Tasks/Design/Theme_Studio.md)). OPEN STUDIO
+on the Themes page opens it over the selected theme. Its window is any Studio's ([Visualizer Studio, module
+ownership](../Reference/Visualizer_Studio.md)); what is its own is `ui/studio/appearance/`.
 
 **The stage shows the product's own surfaces, drawn in a process of their own.** The active theme is one per process
 (`ui/appearance_active.py`), so a draft applied inside the running product would restyle the product. The preview
@@ -814,9 +811,10 @@ contract.
 The mode -> AccentPolicy mapping is one function, `core/windows/dwm_blur.py:apply_backdrop`, called by Settings'
 backdrop owner and by the Visualizer Studio's frameless window (`ui/studio/surface.py`), which carries the active
 theme's material the same way (applied once on first show; Normal makes no call). The Studio window is a Qt Quick
-(OpenGL, alpha surface) top-level rather than a layered QWidget HWND, so its composition is not covered by the
-physical validation of the Settings HWND: it awaits its own physical Default Dark / Acrylic / Glass smoke
-(`Docs/Tasks/Materials.md` 1.9). The forged edge painter is likewise shared (`ui/settings_window_edge.py`, below).
+(OpenGL, alpha surface) top-level rather than a layered QWidget HWND, so its composition is not covered by the physical
+validation of the Settings HWND: it awaits its own physical Default Dark / Acrylic / Glass smoke (the box is in
+[Materials](../Tasks/Materials.md#17c-the-studio-windows-material-on-a-real-desktop)). The forged edge painter is
+likewise shared (`ui/settings_window_edge.py`, below).
 
 ## Non-Windows material underlay
 
@@ -870,19 +868,21 @@ The rounded Settings outer edge remains renderer-owned: its geometry and painter
 Studio's frameless window, never copied. Its geometry is fragile and is **not** theme data; only its colour
 (`chrome.outer_border`) is themed.
 
-**Windows rounds both windows itself (22 Dec 2026).** On Windows 11 Settings and the Studio ask the system for its
-rounded corners and no line of its own (`core/windows/dwm_corners.py`, asked at each show, square while maximised by
-us). The compositor then clips everything in the window along its curve, the AccentPolicy blur too, which no region,
-mask or painting of ours can, smooths the edge and adds its soft shadow, which fades with the window. The border is
-painted inside that curve (`system_clipped`): as wide as before, its inner edge concentric. The radius is Windows' own,
-8 px (`SYSTEM_CORNER_RADIUS`), bordered or Borderless: a rounder one would show blur between the two curves again.
-Microsoft's guidance says layered windows are not rounded; ours are, on build 26300, and the note repeating it kept this
-untried for six weeks. Before, square blur lay outside every corner, widest in Borderless, whose painted radius was
-twice as large. Evidence: `.artifacts/evidence/settings/native_corners/20261222_*` (`borderless_before` against
-`borderless_after`, `bordered_after`, `studio_before` against `studio_after`), 150 %, one wallpaper, a dark Glass and a
-light Frosted theme. Where the system does not round windows (Windows 10, Linux), the corners below stay as they are.
+**Windows rounds both windows itself.** On Windows 11 Settings and the Studio ask the system for its rounded corners and
+no line of its own (`core/windows/dwm_corners.py`, asked at each show, square while maximised by us). The compositor
+then clips everything in the window along its curve, the AccentPolicy blur too, which no region, mask or painting of
+ours can, smooths the edge and adds its soft shadow, which fades with the window. The border is painted inside that
+curve (`system_clipped`): as wide as before, its inner edge concentric. The radius is Windows' own, 8 px
+(`SYSTEM_CORNER_RADIUS`), bordered or Borderless: a rounder one would show blur between the two curves again.
+[Microsoft's rounded-corner
+guidance](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners) says that per-pixel
+alpha layering and window regions are excluded from system rounding, the opt-in API included. For layering that is not
+what the system does: ours are rounded (build 26300). Do not take the note as settled. Evidence:
+`.artifacts/evidence/settings/native_corners/20261222_*` (`borderless_before` against `borderless_after`,
+`bordered_after`, `studio_before` against `studio_after`), 150 %, one wallpaper, a dark Glass and a light Frosted theme.
+Where the system does not round windows (Windows 10, Linux), the corners below stay as they are.
 
-**See-through corners (11 Nov 2026, plan 1B.9; the fallback since 22 Dec).** The native window is a rectangle; the
+**See-through corners: the fallback where the system does not round (plan 1B.9).** The native window is a rectangle; the
 rounded silhouette is the 4 px rounded border itself. Every pixel outside the border's outer edge is left see-through:
 the painter overwrites it with alpha 1/255 (`CORNER_OUTSIDE_ALPHA`), whatever the content painted there, so the corner
 shows the desktop through the window's material and never a painted colour. Not alpha 0: Settings is a layered window
@@ -896,19 +896,16 @@ Maximised, the edge is a plain rectangle and nothing is cleared. Bars: `tests/te
 (painter at 100/150/200%, negative control), `tests/test_settings_forged_edge_over_content.py` (real dialog, size grip),
 `tests/test_studio_chrome.py` (the real Studio shell rendered off-screen, negative control).
 
-This replaced the *forged* edge (April to 10 Nov 2026): opaque corner caps and a 6 px backing stroke in the title-bar
-colour forced opaque camouflaged the rectangle outside the border. The border's outer arc already reaches almost to
-the window corner, so the caps only ever showed as a small wedge of flat camouflage colour at each corner (a
-near-white speck on light themes), and the backing, 1 px wider than the border on each side, showed as a 1 px line
-just inside it. That line was camouflage showing through, not an authored highlight (no theme role; its colour was
-the title-bar fill forced opaque), so it was dropped with the caps.
+Not again: the *forged* edge, opaque corner caps and a 6 px backing stroke in the title-bar colour forced opaque to
+camouflage the rectangle outside the border. The caps showed as a small wedge of flat colour at each corner (a
+near-white speck on light themes), the backing as a 1 px line just inside the border.
 
 The edge paints **over** the window's content in both windows (the Studio's edge item at z 1000; Settings' overlay, a
 mouse-transparent child kept above every other child). Settings' shell surfaces fill the whole window
 (`window.dialog_glass`, the title bar), so an edge painted beneath them is covered: dark themes author those surfaces
 nearly clear and hid the defect, light themes author them nearly opaque and lost the border and the rounded corners
-(fixed 8 Nov 2026; bar: `tests/test_settings_forged_edge_over_content.py`). `SettingsDialog.paintEvent` paints only
-the non-Windows material underlay (`paint_material_underlay`), beneath the content.
+(bar: `tests/test_settings_forged_edge_over_content.py`). `SettingsDialog.paintEvent` paints only the non-Windows
+material underlay (`paint_material_underlay`), beneath the content.
 
 **What painting cannot remove.** The AccentPolicy material covers the whole window rectangle and ignores window regions
 and masks, so a painted see-through corner still shows the *blurred* desktop, not the raw desktop. Only the system's own
@@ -920,10 +917,7 @@ close this native composition gate.
 profile and controlled backgrounds; never substitute its offscreen functional checks for those pixels. The rejected
 logical-mask and post-Accent physical-region evidence of 9 Nov is under
 `.artifacts/evidence/settings/native_outer_border/` (`20261109_border_before`, `20261109_border_candidate`,
-`20261109_region_diagnostic`, `20261109_physical_region_diagnostic`). [Microsoft's rounded-corner
-guidance](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners) also excludes
-per-pixel alpha layering and window regions from system rounding, including the opt-in API; for layering that is not
-what the system does (22 Dec, above).
+`20261109_region_diagnostic`, `20261109_physical_region_diagnostic`).
 
 ### Native corner measurements (11 Nov 2026, plan 1B.9)
 
@@ -945,6 +939,9 @@ and remove it only at 100 %, where the corner is then square. The width stays 4 
 aliased staircase but still composes the material across the whole rectangle.
 
 **Shipped: see-through corners** (above). The Studio is proven off-screen: its corner alpha outside the border is 1.
+
+## Shadows, borders, popups and bucket rails
+
 Settings shadows remain under `ui/widgets/control_shadow.py`; ThemeSpec supplies their semantic visual parameters.
 Runtime screensaver widget shadow authority is separate. A control's body cast (`_BodyShadowEffect`) draws the control
 through `drawSource` (exact), except inside another effect (a `StyledPopup`'s body carries a drop shadow): there
@@ -1003,16 +1000,14 @@ original units through `ui/onboarding/common.py`, including Arrange's readable m
 
 ## `dark.qss` status
 
-`themes/dark.qss` is **retired and physically deleted**. Both runtime loaders are gone after caller-proofing the
-surviving structure: `ui/settings_theme.py` owns the narrow Settings-root typography/checkbox structural base,
-`ui/settings_menu_style.py` owns tray-menu structure using ThemeSpec context-menu roles, and the color-picker wrapper
-owns its residual subsettings chrome. No legacy palette was copied into a replacement monolith.
+There is no `themes/dark.qss` and no loader for one. `ui/settings_theme.py` owns the narrow Settings-root
+typography/checkbox structural base, `ui/settings_menu_style.py` the tray-menu structure using ThemeSpec context-menu
+roles, and the color-picker wrapper its residual subsettings chrome.
 
 The permanent rule is simple: never restore `dark.qss`, add a fallback stylesheet loader, or replace it with another
 monolithic Settings QSS. Surviving structure belongs to narrow renderer/component owners; colour, opacity and shadow
 semantics belong to `SettingsThemeSpec`. Native backdrop code and forged edge geometry remain separate owners unless an
-independently proven defect requires change. Acceptance evidence is retained in `Docs/TestSuite.md`; the completed
-execution diary is not a live architecture document.
+independently proven defect requires change.
 
 ## Theme authoring contract
 

@@ -111,8 +111,8 @@ shows what is drawn, never a control that cannot change the mode.
 
 VRS shades fewer fragments, which is another job than reconstruction, so the two add up. **Where a mode has VRS and it
 is on, it is on under Native, DLSS and FSR alike** (operator, 26 Dec). The operator set it on for every level on 18 and
-19 Dec. The rule that stood here from 4 Dec, no VRS under an upscaler until each pair had its own proof, was never asked
-for and is withdrawn; an agent had built it into Concrete Rain without a word in Settings.
+19 Dec. A rule of no VRS under an upscaler until each pair has its own proof was never asked for and does not hold (an
+agent had built it into Concrete Rain without a word in Settings).
 
 A switch that is on is never ignored in silence: a mode that cannot do what a switch says shows that at the switch. A
 pair that visibly harms a picture is reported with pictures, and the operator decides.
@@ -122,8 +122,7 @@ pair that visibly harms a picture is reported with pictures, and the operator de
 Not built. The operator's word of 7 Nov stands: no door is closed on what DLSS 4 and FSR 3 can give, and where ([the
 note](../Historical_Work/Graphics_Backend_Decision_2026-11-05.md)). At most a choice of the user's for slow, ambient
 scenes on a full display at high refresh, with its added delay measured; never on by default, because interpolated
-frames blur what the hits do. The ban that stood here from 4 Dec named no request and no measurement and is withdrawn
-(26 Dec).
+frames blur what the hits do. No ban on it holds (26 Dec): one had named no request and no measurement.
 
 **With the player as the source** (operator's idea, 29 Dec; not promoted, nothing measured): its
 [ring](ShittyMusicPlayer/06_Audio_Core_Design.md) holds the sound about half a second before it is heard. So a scene

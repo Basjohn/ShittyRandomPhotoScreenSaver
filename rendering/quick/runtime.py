@@ -52,9 +52,7 @@ class QuickDisplayRuntime(QObject):
     retirement_completed = Signal(int)
     input_state_changed = Signal(object)
     exit_requested = Signal()
-    previous_requested = Signal()
     next_requested = Signal()
-    cycle_transition_requested = Signal()
     play_pause_requested = Signal()
     pointer_moved = Signal()
     home_play_pause_requested = Signal()
@@ -71,6 +69,7 @@ class QuickDisplayRuntime(QObject):
     layout_slot_preview_dismiss_requested = Signal()
     visualizer_expand_toggle_requested = Signal()
     pause_toggle_requested = Signal()
+    widgets_toggle_requested = Signal()
     # Floats: a drag's steps are fractions (an int signature truncated them all to nothing).
     view_orbit_rates_changed = Signal(float, float)
     view_framed_flight_rates_changed = Signal(float, float, float, float)
@@ -256,11 +255,7 @@ class QuickDisplayRuntime(QObject):
         self._scene.transition_first_frame.connect(self._on_transition_first_frame)
         self._input.input_state_changed.connect(self.input_state_changed.emit)
         self._input.exit_requested.connect(self.exit_requested.emit)
-        self._input.previous_image_requested.connect(self.previous_requested.emit)
         self._input.next_image_requested.connect(self.next_requested.emit)
-        self._input.cycle_transition_requested.connect(
-            self.cycle_transition_requested.emit
-        )
         self._input.play_pause_requested.connect(self.play_pause_requested.emit)
         self._input.pointer_moved.connect(self.pointer_moved.emit)
         self._input.home_play_pause_requested.connect(
@@ -303,6 +298,7 @@ class QuickDisplayRuntime(QObject):
             self.visualizer_expand_toggle_requested.emit
         )
         self._input.pause_toggle_requested.connect(self.pause_toggle_requested.emit)
+        self._input.widgets_toggle_requested.connect(self.widgets_toggle_requested.emit)
         self._input.view_orbit_rates_changed.connect(self.view_orbit_rates_changed.emit)
         self._input.view_framed_flight_rates_changed.connect(self.view_framed_flight_rates_changed.emit)
         self._input.view_orbit_requested.connect(self.view_orbit_requested.emit)

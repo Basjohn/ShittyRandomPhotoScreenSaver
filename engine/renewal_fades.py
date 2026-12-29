@@ -100,11 +100,11 @@ class RenewalFades:
         manager = self._live_manager()
         if manager is None or self._fade_out is not None:
             return False
-        gates = {int(unit.screen_index): float(unit.presenter.startup_reveal_opacity)
-                 for unit in manager._live_quick_units()}
-        start = max(gates.values(), default=0.0)
-        if start <= 0.0 or not self._take_the_gates(manager):
-            return False
+        units = manager._live_quick_units()
+        if not any(unit.presenter.startup_reveal_opacity > 0.0 for unit in units) or not self._take_the_gates(manager):
+            return False                                    # closed gates, or Z has hidden what stands behind them
+        gates = {int(unit.screen_index): manager.startup_reveal.gate(unit.screen_index) for unit in units}
+        start = max(gates.values())
         self._leave_the_reveal(manager, fade)
         even = len(set(gates.values())) == 1
 
@@ -195,6 +195,7 @@ class RenewalFades:
         self._fade = fade
         self._opens_gates = self._take_the_gates(manager)
         manager.startup_reveal.set_gates(0.0)
+        manager.hidden_widgets.forget()             # what comes in is shown, whatever Z had hidden
         self._pending = True
 
     # The new layer comes ------------------------------------------------------------------------------------------------------

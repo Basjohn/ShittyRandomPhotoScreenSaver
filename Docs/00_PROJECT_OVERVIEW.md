@@ -17,7 +17,7 @@ Settings, providers, persistence, orchestration and logical runtimes are Python.
 - Presentation architecture: [Compositor](Architecture/Compositor_Architecture.md). Rules before work:
   [Guardrails](Guardrails.md).
 - Active work: [Current Plan](../Current_Plan.md). Deferred ideas: [Future Work](../Future_Work.md). Failures and
-  regressions: `Docs/Historical_Bugs/`.
+  regressions: [Historical Bugs](Historical_Bugs.md).
 - Settings: [Settings architecture](Architecture/Settings_Architecture.md). Old saved data:
   [Persisted input](Architecture/Persisted_Input_Compatibility.md).
 - Building: GitHub only ([remote build](Guides/GitHub_Remote_Build.md)).

@@ -52,7 +52,6 @@ from rendering.display_modes import DisplayMode
 from rendering.runtime_input import suppress_runtime_pointer_input
 from rendering.transition_registry import (
     canonicalize_transition_name,
-    get_cycle_transition_names,
     is_transition_available_for_hw,
 )
 from core.settings.capability_activation import (
@@ -334,13 +333,6 @@ class ScreensaverEngine(QObject):
         self._display_image_history: List[Dict[int, ImageMetadata]] = []     # by screen
         self._image_ban_store = None  # lazy persistent owner, not a Settings list
         self._ban_advance_pending = False  # consumed by an existing completion edge
-        # Canonical list of transition types used for C-key cycling. Legacy
-        # "Claw Marks" entries have been fully removed from the engine and are
-        # mapped to "Crossfade" at selection time for back-compat only. The
-        # Shuffle transition has been retired for v1.2 and no longer appears in
-        # the active rotation.
-        self._transition_types: List[str] = get_cycle_transition_names()
-        self._current_transition_index: int = 0  # Will sync with settings in initialize()
         # Caching / prefetch
         self._image_cache: Optional[ImageCache] = None
         self._prefetcher: Optional[ImagePrefetcher] = None
@@ -605,21 +597,6 @@ class ScreensaverEngine(QObject):
             from core.sources.image_bans import ImageBanStore
             self._image_ban_store = ImageBanStore(self.settings_manager._storage_path)
 
-            # Sync transition cycle index with current settings
-            transitions_state = self.settings_manager.get('transitions')
-            default_transition = str(require_canonical_default('transitions.type'))
-            current_transition = (
-                transitions_state.get('type', default_transition)
-                if isinstance(transitions_state, dict)
-                else default_transition
-            )
-            try:
-                self._current_transition_index = self._transition_types.index(current_transition)
-                logger.debug(f"Transition cycle index synced to {self._current_transition_index} ({current_transition})")
-            except ValueError:
-                self._current_transition_index = 0
-                logger.debug(f"Unknown transition '{current_transition}', defaulting to index 0")
-            
             # Register worker factories
             self._process_supervisor.register_worker_factory(WorkerType.IMAGE, image_worker_main)
             self._process_supervisor.register_worker_factory(
@@ -1050,7 +1027,6 @@ class ScreensaverEngine(QObject):
             _connect_runtime_signal("save_image_requested", self._on_save_image_requested)
             _connect_runtime_signal("ban_image_requested", self._on_ban_image_requested)
             _connect_runtime_signal("clear_image_bans_requested", self._on_clear_image_bans_requested)
-            _connect_runtime_signal("cycle_transition_requested", self._on_cycle_transition)
             _connect_runtime_signal("settings_requested", self._on_settings_requested)
             _connect_runtime_signal("minimize_requested", self._on_minimize_requested)
             _connect_runtime_signal(
@@ -2088,7 +2064,7 @@ class ScreensaverEngine(QObject):
             display_manager.set_random_transition_selection(selection)
 
     def _on_previous_requested(self, *, _gate_reserved: bool = False) -> None:
-        """Handle previous image request (Z key).
+        """Handle previous image request (context menu).
 
         Uses per-display history so each display reverts to its own
         previous image instead of sharing a single queue pointer.
@@ -2149,7 +2125,7 @@ class ScreensaverEngine(QObject):
                 self._clear_unaccepted_image_change_work()
 
     def _on_next_requested(self) -> None:
-        """Handle next image request (X key)."""
+        """Handle next image request (context menu, double click)."""
         logger.info("Next image requested")
         if self._show_next_image(origin="manual_next"):
             self._rebase_rotation_timer(reason="manual_next")
@@ -2243,11 +2219,6 @@ class ScreensaverEngine(QObject):
         finally:
             self._own_sources_write = None
         logger.info("[COLLECTION] Added %s to local sources", directory)
-
-    def _on_cycle_transition(self) -> None:
-        """Delegates to engine.engine_handlers."""
-        from engine.engine_handlers import on_cycle_transition
-        on_cycle_transition(self)
 
     def _on_settings_requested(self) -> None:
         """Delegates to engine.engine_handlers."""

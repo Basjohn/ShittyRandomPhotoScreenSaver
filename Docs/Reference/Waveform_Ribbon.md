@@ -447,10 +447,10 @@ Small glass spheres that run down the ribbons (operator, 16 Dec).
   at the waveform and could miss its clearance/light. A focus-centred asinh mapping concentrates the SAME fixed
   grid around the actual body's camera depth, while integrating the complete near/far interval. Injection, surface
   sampling and detail helpers share one inverse mapping; legacy positive-depth consumers retain their old mapping.
-- `waveform_atmosphere.py` and `waveform_field.py` own the packet-derived GPU field. Beyond its fixed table, evaluate
-  the same retained interior spline or endpoint continuation as the drawn cloth. No camera-dependent field resampling,
-  CPU readback, side closure or hidden alternate fog. Same-x cross-section distance remains an approximation around
-  steep longitudinal bends. A retained moving-body wake is not built.
+- `waveform_atmosphere.py` and the `waveform_field.comp` shader own the packet-derived GPU field. Beyond its fixed
+  table, evaluate the same retained interior spline or endpoint continuation as the drawn cloth. No camera-dependent
+  field resampling, CPU readback, side closure or hidden alternate fog. Same-x cross-section distance remains an
+  approximation around steep longitudinal bends. A retained moving-body wake is not built.
 
 ### Floor
 - **Reflectivity (R)** (`floor_reflection`; operator, 1 November): how strongly the floor mirrors the scene, quiet →

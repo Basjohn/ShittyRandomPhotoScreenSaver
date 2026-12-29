@@ -56,7 +56,7 @@ function limits(reference, ratio) {
 
 // The Settings variant's material calibration of combined surface density
 // (core/settings/surface_opacity.py SETTINGS_DENSITY_BASELINE / settings_surface_density;
-// tests/test_surface_materials.py keeps the two tables equal).
+// tests/test_surface_contrast_solver.py keeps the two tables equal).
 var SETTINGS_DENSITY_BASELINE = { "acrylic": -0.10, "frosted": -0.20, "mica": -0.20, "glass": 0.10,
                                   "smoked": -0.10 }
 // A pale material's own calibration (surface_opacity.py LIGHT_DENSITY_BASELINE).

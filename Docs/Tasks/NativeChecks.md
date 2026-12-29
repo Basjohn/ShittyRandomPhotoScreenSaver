@@ -24,10 +24,11 @@ folders and for how turned cards are judged.
 - [ ] Waveform follow-ups:
   - [ ] One GL_INVALID_ENUM on the route's first 4x frame on OpenGL (none single-sampled; a debug context caught
     no message); not the Group Wave squares (numeric overflow, fixed). Attribute with the next OpenGL route work.
-  - [ ] The quiet-GPU `stream_ring` recheck (`mesh_buffer_check.py --rounds stream_ring`, GPU state and clocks
-    before and after, margins against 0.05 ms, the median margins and the D5.3 tail watch reviewed) with Waveform now
-    drawing natively. Awaiting Validation before a Waveform consumer: the available-GPU proof validates the harness, not
-    quiet-GPU performance admission.
+  - [ ] The `stream_ring` recheck (`mesh_buffer_check.py --rounds stream_ring`, GPU state and clocks before and after,
+  margins against 0.05 ms, the median margins and the D5.3 tail watch reviewed) with Waveform now drawing natively,
+  under the operator's load and never waiting for a quiet GPU
+  ([measuring](../Guides/Visualizer_Proofs.md#7-smoothness-and-cost)). Awaiting Validation before a Waveform consumer:
+  the available-GPU proof validates the harness, not performance admission.
 
 - [ ] Transition warm-up side defects (N5.2h fix 7):
   - [ ] Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`; kept out of the

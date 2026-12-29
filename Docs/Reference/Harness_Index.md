@@ -79,7 +79,8 @@ The smallest set that can falsify the change, then the maintained profile (`test
 destination`), the whole suite only for the lead at a milestone. Commands, the isolated and split forms, and why a run
 opens nothing on the user's desktop (`tools/window_watch.py <command>` shows any run's windows): TestSuite section 3. A
 red whole-tree run is no proof the active change failed until its log is read; a pytest summary followed by a process
-that never exits is a shutdown ownership fault, not a reason for a longer timeout.
+that never exits is a shutdown ownership fault, not a reason for a longer timeout. `tests/run_chunked.py` is the
+maintained test runner: no second runner facade, no bypass of its profile isolation.
 
 ### GODZIP Foundry operator commands
 
@@ -242,8 +243,6 @@ read the screen:** on a private desktop `BitBlt`, `PrintWindow(0)` and `QScreen.
 screen, so the product's `\` capture is never pressed. Its first lines and `tests/test_built_product_run.py` hold the
 rest.
 
-`tests/run_chunked.py` is the maintained test runner: no second runner facade, no bypass of its profile isolation.
-
 ## 2. Quick transition regression harnesses
 
 - Textured progressions of an effect, the frames drawn by the native core with no window:
@@ -303,9 +302,10 @@ Lab tools are under `tools/labs/` (Waveform's gates: `Docs/Historical_Work/Wavef
 
 Bounded sidecars that production never imports: they write only to the evidence folder they are given and keep Settings
 and presets. The coverage probe draws single shaders in an OpenGL context of its own; the others run on the processor.
-Their numbers are no display or listening acceptance. Findings, measurement definitions and limits are the Extruded
-Bubble investigation page's sections 6 to 18. Extruded Bubble is accepted: use these only for a concrete regression,
-with `anything_mixed2.jsonl`'s opening seconds and accepted 2D Bubble as the positive comparator.
+Their numbers are no display or listening acceptance. Findings, measurement definitions and limits are sections 6 to 18
+of the [Extruded Bubble investigation](../Historical_Work/Investigation.md). Extruded Bubble is accepted: use these only
+for a concrete regression, with `anything_mixed2.jsonl`'s opening seconds and accepted 2D Bubble as the positive
+comparator.
 
 | Claim | `-m tools.visualizer_replay.<tool>` |
 | --- | --- |

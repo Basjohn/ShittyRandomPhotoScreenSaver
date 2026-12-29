@@ -285,8 +285,8 @@ Use the [card material contract](../../Architecture/Card_Surface_Materials.md) t
 
 ## 7. Product shape (operator, 11 Nov 2026, evening)
 
-The operator's clarification, in their order. SMP stays long term: the native core, the existing defects and the
-fullscreen Visualizer come first. It is written down now so that work done before then does not close doors.
+The operator's clarification, in their order. What comes first is [plan 02's
+order](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates).
 
 - P1. **Three builds from profiles.** The Dashboard build carries the full player *along with* the compositor (images,
   transitions, every widget). An SMP build has the player without it: no transitions, no image presenter, no widgets
@@ -370,8 +370,9 @@ needed to meet P4 and stays unadmitted unless the operator asks for it.
 P5 true.
 
 - *Separate owner and record.* SMP Edit edits one thing: the section tree of a Full mode layout, stored in SMP's own
-  layout record (profile scoped, with layout slots as the saver has), which is part of the player's root in the one
-  settings store: a gesture writes once, when it is committed. It never reads or writes the widget layout record that
+  layout record (profile scoped, with layout slots as the saver has), which is part of [the player's own settings
+  store](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026): a gesture writes
+  once, when it is committed. It never reads or writes the widget layout record that
   ordinary Edit, Arrange and Fullscreen Visualizer Edit own, and those never touch the tree. Neither owner knows the
   other exists; there is no mode flag inside the existing Edit owner.
 - *Shared parts, not shared state.* The handles, guides, snap rules, lock glyph, keyboard nudging, the

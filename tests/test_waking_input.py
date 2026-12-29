@@ -40,7 +40,7 @@ def _owner(*, interactive, orbit=False, flight=False):
     if flight:
         owner.set_framed_flight_enabled(True)
     heard = []
-    for name in ("exit_requested", "play_pause_requested", "next_image_requested", "previous_image_requested"):
+    for name in ("exit_requested", "play_pause_requested", "widgets_toggle_requested"):
         getattr(owner, name).connect(lambda name=name: heard.append(name))
     return owner, heard
 
@@ -99,8 +99,8 @@ def test_a_wake_by_the_mouse_takes_no_later_key(qt_app, clock):
     note_display_power(False)
     note_display_power(True)                    # the mouse woke them
     clock[0] += runtime_input.WAKE_GUARD_S
-    owner.handle_key_press(_key(Qt.Key.Key_X, "x"))
-    assert heard == ["next_image_requested"]
+    owner.handle_key_press(_key(Qt.Key.Key_Z, "z"))
+    assert heard == ["widgets_toggle_requested"]
 
 
 @pytest.mark.parametrize("key, interactive", [(Qt.Key.Key_Escape, True), (Qt.Key.Key_Escape, False), (Qt.Key.Key_A, False)])

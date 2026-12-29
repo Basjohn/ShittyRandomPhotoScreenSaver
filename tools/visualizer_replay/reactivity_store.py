@@ -67,7 +67,7 @@ TIERS: dict[str, int] = {
 DEFAULT_TIER = 1
 DEFERRED_MODES = {
     'sphere': 'Operator 1 Dec: current Sphere reactivity is poor; intentionally unprotected placeholder until it improves.',
-    'concrete_rain': 'No baseline yet: its music mapping is a placeholder (Docs/Tasks/Design/Concrete_Rain.md, step 6).',
+    'concrete_rain': 'No baseline yet: its music is built and not yet accepted (Docs/Tasks/Design/Concrete_Rain.md, step 6).',
 }
 _TIER2_DECISION = ("Visualizer_Proofs.md section 10, 30 Nov 2026 (operator): simpler reaction/render path for "
                    "which a lighter permanent fingerprint has proven sufficient")

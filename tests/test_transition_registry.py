@@ -3,13 +3,11 @@ from __future__ import annotations
 from core.animation.types import EasingCurve
 from rendering.transition_registry import (
     canonicalize_transition_name,
-    get_cycle_transition_names,
     get_transition_descriptor_for_runtime_identity,
     get_transition_setting_names,
     is_transition_available_for_hw,
     iter_transition_descriptors,
 )
-from engine.screensaver_engine import ScreensaverEngine
 
 
 def test_transition_registry_canonicalizes_legacy_names() -> None:
@@ -17,17 +15,6 @@ def test_transition_registry_canonicalizes_legacy_names() -> None:
     assert canonicalize_transition_name("Claw Marks") == "Crossfade"
     assert canonicalize_transition_name("Shuffle") == "Crossfade"
     assert canonicalize_transition_name("Random", fallback="Crossfade") == "Random"
-
-
-def test_transition_registry_cycle_names_include_burn() -> None:
-    names = get_cycle_transition_names()
-    assert "Burn" in names
-    assert names == get_transition_setting_names()
-
-
-def test_engine_cycle_list_comes_from_transition_registry() -> None:
-    engine = ScreensaverEngine()
-    assert engine._transition_types == get_cycle_transition_names()
 
 
 def test_transition_registry_hw_gating_metadata_is_queryable() -> None:

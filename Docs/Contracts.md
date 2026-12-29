@@ -92,6 +92,9 @@ it. `tests/test_settings_live_every_leaf_l7a.py` holds every default leaf to "ke
 - Fades keep their owners: the Visualizer's mode-transition clock, the ordinary host's cover under an Expanded
   Visualizer, and `fadeOpacity` / `startupRevealOpacity` for widgets. Do not repurpose the startup latch for every
   Settings change. No coordinated fade surrounds a typography change.
+- **Z (operator, 29 Dec)** multiplies every display's reveal gate by one number (`StartupReveal.set_shown`,
+  `engine/hidden_widgets.py`), faded by the reveal's own coordinator; it adds no opacity property and changes no gate.
+  Nothing is stored: V, Edit, a layout load, the way back from Settings and a new generation show the widgets again.
 
 ### Settings session: Undo and Revert Changes
 
@@ -382,6 +385,7 @@ into the manager.
 | --- | --- |
 | One change of the wallpaper over all displays; the next transition made ready | `image_batch`, `transition_warmup` |
 | How the displays come up, and what they say while there is no picture; a monitor that comes, goes or changes | `startup_reveal`, `picture_notice`, `monitor_watch` |
+| Z: every widget and the Visualizer hidden, and back | `hidden_widgets` |
 | Paused and switched off: what stops, and what it looks like | `displays_pause`, `paused_overlay` (why: `pause_owner`) |
 | What the displays take from the settings; the gentle rebuild | `displays_look`, `displays_renewal` |
 | Edit: its session, the frame around a 3D Visualizer, the glyphs under the pointer | `layout_edit`, `visualizer_edit_frame`, `hover_edit_glyphs` |
@@ -571,8 +575,8 @@ in the shared Edit session. A drag counts once at release, not per pointer sampl
 reset, or other discrete editor change counts once. Only state-changing completed actions enter the bounded history; the
 fourth-previous action is evicted. Each snapshot records values of the existing item, not a competing state model. Undo
 republishes through the shared session, never writes Settings, has no redo stack, and is disabled outside Edit and
-during an active pointer gesture. The entire history is cleared at Edit teardown. Plain `Z` retains its normal
-previous-image behaviour outside Edit. The lock toggle changes transient QML chrome only, so it is not an undoable
+during an active pointer gesture. The entire history is cleared at Edit teardown. Plain `Z` does
+nothing in Edit. The lock toggle changes transient QML chrome only, so it is not an undoable
 geometry action. No extra polling, timer, per-frame work, persisted schema, or input owner is introduced.
 
 **Settings undo (separate from Edit undo).** Each Settings dialog owns one `SettingsUndo` (`ui/settings_undo.py`):

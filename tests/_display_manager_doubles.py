@@ -173,6 +173,7 @@ def bare_display_manager(*, visualizer: Any = None, visualizer_on: Any = None, s
     from engine.expanded_view import ExpandedView
     from engine.hover_edit_glyphs import HoverEditGlyphs
     from engine.image_batch import ImageBatch
+    from engine.hidden_widgets import HiddenWidgets
     from engine.layout_edit import LayoutEdit
     from engine.layout_slots import LayoutSlots
     from engine.media_routes import MediaRoutes
@@ -201,7 +202,8 @@ def bare_display_manager(*, visualizer: Any = None, visualizer_on: Any = None, s
               "hover_edit_glyphs": HoverEditGlyphs, "expanded_view": ExpandedView, "expanded_overlays": ExpandedOverlays,
               "layout_edit": LayoutEdit, "context_menus": ContextMenus, "layout_slots": LayoutSlots, "pause": DisplaysPause,
               "look": DisplaysLook, "renewal": DisplaysRenewal, "startup_reveal": StartupReveal,
-              "paused_overlay": PausedOverlay, "renewal_fades": RenewalFades, "media_routes": MediaRoutes}
+              "paused_overlay": PausedOverlay, "renewal_fades": RenewalFades, "hidden_widgets": HiddenWidgets,
+              "media_routes": MediaRoutes}
     for name, owner in owners.items():
         setattr(manager, name, owner(manager))
     manager.monitor_watch = SimpleNamespace(kept_identities=None, stop=lambda: None)      # the real one follows the app

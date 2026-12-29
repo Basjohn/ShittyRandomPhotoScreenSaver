@@ -143,8 +143,6 @@ class RuntimeInputOwner(QObject):
 
     exit_requested = Signal()
     next_image_requested = Signal()
-    previous_image_requested = Signal()
-    cycle_transition_requested = Signal()
     play_pause_requested = Signal()
     pointer_moved = Signal()        # every pointer move, before any gesture or exit rule (AUTO-PAUSE's idle stamp)
     home_play_pause_requested = Signal()
@@ -162,6 +160,7 @@ class RuntimeInputOwner(QObject):
     # V: toggle the Expanded (fullscreen) Visualizer, one physical press. The product owner
     # routes it to the expand/collapse glyph's own press, with every admission rule it has.
     visualizer_expand_toggle_requested = Signal()
+    widgets_toggle_requested = Signal()     # Z: hide or show every widget, one physical press
     pause_toggle_requested = Signal()       # P: the overlay Pause glyph's own toggle, one physical press
     # While a 3D freeform Visualizer is shown: W/A/S/D publish the held keys' combined direction
     # (turn, tilt) whenever it changes (the view turns at a steady rate while held, whatever the
@@ -430,6 +429,11 @@ class RuntimeInputOwner(QObject):
             return None
 
     @staticmethod
+    def is_widgets_toggle_key(event: QKeyEvent) -> bool:
+        """The Z key."""
+        return RuntimeInputOwner._is_letter_key(event, Qt.Key.Key_Z, "z", 0x5A)
+
+    @staticmethod
     def is_expand_toggle_key(event: QKeyEvent) -> bool:
         """The V key (by key, text or native virtual key, like the other letter hotkeys)."""
         return RuntimeInputOwner._is_letter_key(event, Qt.Key.Key_V, "v", 0x56)
@@ -454,8 +458,8 @@ class RuntimeInputOwner(QObject):
             return False
 
     _SHORTCUT_KEYS = frozenset({
-        Qt.Key.Key_Z, Qt.Key.Key_X, Qt.Key.Key_C, Qt.Key.Key_Space, Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up,
-        Qt.Key.Key_Down, Qt.Key.Key_PageUp, Qt.Key.Key_PageDown, Qt.Key.Key_Home, Qt.Key.Key_End, Qt.Key.Key_Q,
+        Qt.Key.Key_Space, Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_PageUp,
+        Qt.Key.Key_PageDown, Qt.Key.Key_Home, Qt.Key.Key_End, Qt.Key.Key_Q,
     })
 
     def _key_exits(self, event: QKeyEvent) -> bool:
@@ -467,9 +471,9 @@ class RuntimeInputOwner(QObject):
         if self.clicks_reach_scene():
             return False
         text, native = (event.text() or "").lower(), int(event.nativeVirtualKey() or 0)
-        if (key in self._SHORTCUT_KEYS or text in ("z", "x", "c") or native in (0x5A, 0x58, 0x43)
-                or self._layout_slot_id_for_key_event(event) is not None or self.is_expand_toggle_key(event)
-                or self.is_pause_toggle_key(event)):
+        if (key in self._SHORTCUT_KEYS or self._layout_slot_id_for_key_event(event) is not None
+                or self.is_expand_toggle_key(event) or self.is_pause_toggle_key(event)
+                or self.is_widgets_toggle_key(event)):
             return False
         if not self._view_orbit_enabled:
             return True
@@ -542,20 +546,11 @@ class RuntimeInputOwner(QObject):
             else:
                 self.layout_slot_load_requested.emit(slot_id)
             return True
-        if key_text == "z" or key == Qt.Key.Key_Z or native_vk == 0x5A:
-            self.previous_image_requested.emit()
-            return True
         if key == Qt.Key.Key_Left:
             self.previous_track_requested.emit()
             return True
-        if key_text == "x" or key == Qt.Key.Key_X or native_vk == 0x58:
-            self.next_image_requested.emit()
-            return True
         if key == Qt.Key.Key_Right:
             self.next_track_requested.emit()
-            return True
-        if key_text == "c" or key == Qt.Key.Key_C or native_vk == 0x43:
-            self.cycle_transition_requested.emit()
             return True
         if self.is_expand_toggle_key(event):
             # Key repeat never re-toggles; under the context menu the key does nothing.
@@ -565,6 +560,10 @@ class RuntimeInputOwner(QObject):
         if self.is_pause_toggle_key(event):
             if not event.isAutoRepeat() and not self._context_menu_active:
                 self.pause_toggle_requested.emit()
+            return True
+        if self.is_widgets_toggle_key(event):
+            if not event.isAutoRepeat() and not self._context_menu_active:
+                self.widgets_toggle_requested.emit()
             return True
         if (self._view_orbit_enabled and (key == Qt.Key.Key_R or key_text == "r" or native_vk == 0x52)
                 and not (event.modifiers() & (Qt.KeyboardModifier.ControlModifier

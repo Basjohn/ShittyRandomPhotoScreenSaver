@@ -1,16 +1,6 @@
 # Transition Change Checklist
 
-Quick transition presentation is the current production path. Use this for future transition changes.
-
-## Geometry and shader negative controls from retired minor incidents
-
-- Random selection or rotation never rewrites the operator's authored transition direction; session choice is separate
-  from Settings persistence.
-- Circular/angle-dependent transitions must not treat wrapped `atan` angles as monotonically linear across the branch
-  cut; inspect the wrap seam at representative aspect ratios.
-- Animated noise fields (including Melt) require spatial continuity: chaotic floating-point hashes can diverge between
-  compiler/precision paths and make obvious rectangular cell boundaries; prefer deterministically defined lattice hashes
-  with tested interpolation and end states.
+What a change to a transition keeps and proves: the path a run takes, its Settings, what a run starts with and the gate.
 
 ## Canonical flow
 
@@ -53,12 +43,10 @@ through the same controls; only visibility and the remaining fields (`custom_fie
 the page never shows is saved as stored (canonical when absent), never as a literal.
 `tests/test_transition_custom_pages_through_spec.py` probes the resolver's admitted range against every widget.
 
-## Retired transition presentation
+## No second presentation
 
-All canonical transitions have Quick implementations. The old `transition_factory`/GL-compositor pixel stack and its
-presentation helpers are retired and absent from current source. They are not visual-reference authority and must not be
-reconstructed to satisfy stale tests or old documentation. Historical failure mechanisms belong in
-`Docs/Historical_Bugs/`.
+There is no other transition stack: `transition_factory` and the GL-compositor pixel stack are not visual references and
+are never rebuilt to satisfy a stale test or page. Failure mechanisms belong in `Docs/Historical_Bugs/`.
 
 ## Preserve
 
@@ -127,8 +115,17 @@ for each value.
 ## GPU ownership
 
 The native core draws every transition and owns, warms and releases its GPU resources. A Python implementation only
-supplies values (`block_values` / `scene_values`): it holds no GPU object and touches no graphics state. (The Python
-render host and the state fence every implementation once had to restore were deleted at N5.2h, 28 Nov 2026.)
+supplies values (`block_values` / `scene_values`): it holds no GPU object and touches no graphics state.
+
+## Geometry and shader traps
+
+- Random selection or rotation never rewrites the operator's authored transition direction; session choice is separate
+  from Settings persistence.
+- Circular/angle-dependent transitions must not treat wrapped `atan` angles as monotonically linear across the branch
+  cut; inspect the wrap seam at representative aspect ratios.
+- Animated noise fields (including Melt) require spatial continuity: chaotic floating-point hashes can diverge between
+  compiler/precision paths and make obvious rectangular cell boundaries; prefer deterministically defined lattice hashes
+  with tested interpolation and end states.
 
 ## Future change gate
 

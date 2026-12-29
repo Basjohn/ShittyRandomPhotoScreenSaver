@@ -365,8 +365,8 @@ def normalize_transition_capability_state(transitions_config: Mapping[str, Any])
     """The transitions config with the capability invariants enforced, or None when it already holds them.
 
     This is the ONE canonical normalization authority for transition activation,
-    consumed consistently by E2 SETUP, engine Random preparation, the transition
-    factory admission boundary, and C-key cycling. It enforces:
+    consumed consistently by E2 SETUP, engine Random preparation and the transition
+    factory admission boundary. It enforces:
 
     1. **At least one activated transition.** Malformed/legacy all-false state
        reactivates the deterministic recovery transition (Crossfade). This is an

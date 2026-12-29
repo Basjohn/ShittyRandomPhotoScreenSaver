@@ -40,8 +40,10 @@ below is what a user without a library sees, never a stage of its own.
 - [ ] **Gate, step 7:** two distinct rectangles can be moved onto different monitors and restored; only one Settings
       row/family and one neutral library ownership authority. Other widgets/visualizer unchanged.
 
-1. Add the launch predicate and prove the disabled process remains dormant. Establish one family and its grouped
-   navigation before drawing either member. The player's side of Settings comes with this step
+1. Prove that the disabled process stays dormant behind [the launch
+   gate](Reentry.md#0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---smp-until-production-ready-and-feature-rich)
+   (built). Establish one family and its grouped navigation before drawing either member. The player's side of Settings
+   comes with this step
    ([when](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)).
 2. Drive both empty states through real descriptors, binder and `rendering/quick/display_presenter.py`.
    Move one pane across displays, cancel, then save. Inspect `rendering/quick/custom_layout_owner.py` to
@@ -105,28 +107,6 @@ canonical mapping once and test it through both schema and retained Quick projec
 - [ ] Test display transfer, monitor off/return, mixed DPI, saved layout slot, theme, double click, selected Edit
       mapping, disabled family and Settings restart. No saved rect disappears because its pane is hidden.
 
-**Step 6 | Indexed library + editable saved playlists, in the music's process**
-
-- [ ] Shared-root SQLite DB with isolated test root, transactional migrations/backups and a safe scanner in the media
-      host that reads tags and art through the core's probe
-      ([03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core)); how a song is known again stands
-      [below](#song-identity). Implement section 3.3 identity/provenance, mandatory FTS5, query indexes, paged immutable
-      models and bounded write transactions from the first schema version. Indexed list, search, sort, track status,
-      playlist create/rename/reorder/add/remove; all of it also while nothing plays and no device is there.
-- [ ] Background bounded/cancellable scanning + immutable revisions; correct missing/renamed/unavailable track identity,
-      a second media host refused, safe GUI virtualization.
-- [ ] **Gate, step 6:** sizable real folder can be indexed and playlist edited with GUI responsive, and every action
-      survives restart/Settings opening. No track file altered.
-
-1. Prove storage isolation before opening any DB. Start with a migration round-trip, a crash in the middle of a write
-   and a second media host that must not start. Demonstrate that the previous schema remains recoverable and a failed
-   commit publishes nothing.
-2. Index a bounded test root, persist identities, page one query and edit one ordered playlist end to end.
-   Inject a rename plus an ambiguous duplicate, a stalled reader and stale scan completion.
-3. Scale only after restart, cancellation and durability pass. Test two programs as clients of one media host before
-   step 9, and again with the real products at step 11. [The library's chapter](Library.md) owns richer metadata and
-   browsing.
-
 ### 3.2 What each pane does
 
 **Library pane:** folder picker; incremental scan progress/status/cancel; live list of indexed tracks (track, title,
@@ -152,15 +132,37 @@ Missing-file entries remain visible/repairable rather than silently disappearing
 
 ### 3.3 Persistence layout and initial DB
 
+**Step 6 | Indexed library + editable saved playlists, in the music's process**
+
+- [ ] Shared-root SQLite DB with isolated test root, transactional migrations/backups and a safe scanner in the media
+      host that reads tags and art through the core's probe
+      ([03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#mc-native-media-core)); how a song is known again stands
+      [below](#song-identity). Implement this section's identity/provenance, mandatory FTS5, query indexes, paged
+      immutable models and bounded write transactions from the first schema version. Indexed list, search, sort, track
+      status, playlist create/rename/reorder/add/remove; all of it also while nothing plays and no device is there.
+- [ ] Background bounded/cancellable scanning + immutable revisions; correct missing/renamed/unavailable track identity,
+      a second media host refused, safe GUI virtualization.
+- [ ] **Gate, step 6:** sizable real folder can be indexed and playlist edited with GUI responsive, and every action
+      survives restart/Settings opening. No track file altered.
+
+1. Prove storage isolation before opening any DB. Start with a migration round-trip, a crash in the middle of a write
+   and a second media host that must not start. Demonstrate that the previous schema remains recoverable and a failed
+   commit publishes nothing.
+2. Index a bounded test root, persist identities, page one query and edit one ordered playlist end to end.
+   Inject a rename plus an ambiguous duplicate, a stalled reader and stale scan completion.
+3. Scale only after restart, cancellation and durability pass. Test two programs as clients of one media host before
+   step 9, and again with the real products at step 11. [The library's chapter](Library.md) owns richer metadata and
+   browsing.
+
 **Database architecture decision (16 Nov 2026): use SQLite, with a deliberately designed schema and query model from its
 first version.** The library database is not a home-grown native storage engine: SQLite already implements performant
 native B-tree/FTS indexes and ACID transactions. Avoid a custom C++ DB or live ORM objects per QML row unless
 measurements prove a need. The first schema version must accommodate future detailed metadata and high-frequency library
 edits without a destructive rewrite.
 
-**Operator's test-storage decision (16 Nov 2026; binding at M0/M2):** all SMP **library database read/write, scan,
-index/FTS rebuild, bulk-edit, backup/restore, migration, WAL-concurrency and large-fixture performance tests** use a
-deliberately isolated per-run root beneath `D:\Temp\SRPSS\SMP_Library_Tests\<run-id>\`, **not the checkout's SSD,
+**Operator's test-storage decision (16 Nov 2026; binding at steps 0 and 6):** all SMP **library database read/write,
+scan, index/FTS rebuild, bulk-edit, backup/restore, migration, WAL-concurrency and large-fixture performance tests** use
+a deliberately isolated per-run root beneath `D:\Temp\SRPSS\SMP_Library_Tests\<run-id>\`, **not the checkout's SSD,
 `%APPDATA%`, a process-default temporary directory, or any user's live library**. Pass the absolute location explicitly
 to `StorageRoot`/the harness; no environment variables or implicit temp-path fallback. This keeps repeated large writes
 and generated fixtures off the repository drive and provides a useful slower-storage stress baseline. **Drive letter

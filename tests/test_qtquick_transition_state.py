@@ -57,7 +57,6 @@ def test_request_uses_registry_identity_and_deep_freezes_authored_parameters():
     assert request.requested_name == "Random"
     assert request.selected_from_random is True
     assert request.easing_curve is EasingCurve.LINEAR
-    assert request.include_in_cycle is True
     assert request.source_image_identity == "old"
     assert request.destination_image_identity == "new"
     assert request.parameter_dict() == {
