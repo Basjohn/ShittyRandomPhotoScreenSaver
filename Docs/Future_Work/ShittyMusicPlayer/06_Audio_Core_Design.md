@@ -649,7 +649,8 @@ thread that calls it, without Python's lock, an engine or a device, and `stop()`
 
 - **The one reader of tags.** The listener for these notes stands beside the one for the loudness, in the same reader of
   each kind of tag. When a song is played nobody listens for them, and the file is read as before: the same bytes for
-  each of the ten kinds of files, plain, with notes and with a cover.
+  each of the ten kinds of files, plain, with notes and with a cover, and every sample the same out of the builds before
+  and after (29 Dec; `.artifacts/evidence/media/audio_probe/20261229_playing_is_the_same/`).
 - **Nothing is taken apart and nothing is guessed.** A list has as many artists as the file keeps apart; "AC/DC" and
   "One, Two" stay one name. What nobody has written is empty. ID3's numbers for genres become their words.
 - **Several tags fill each other up,** note by note: first the format's own, then ID3, then an APE tag, then the chunks
