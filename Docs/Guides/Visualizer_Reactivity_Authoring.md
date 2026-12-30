@@ -205,6 +205,18 @@ always keep an eye on though as well as of course the waveform reaction trace to
   frequency with the block (the Low-Mid lane +0.91 at 256, -0.23 on one song at 512); the passage intensity follows it
   least (+0.63, -0.45) and sits above 0.7 on half the music.
 
+- **What that score proves, and what not** (30 Dec, 16 songs whose singer has a track of its own): the vocal band
+  follows the singer with +0.67 in the middle song and the rest of the band with +0.77; the least is +0.21. A second
+  with the singer has more of it than one without in 87 of 100 cases, in one song in 43. So a high score says that a
+  drive follows the *middle of the sound*, and that bass does not lead it; it does not say that it follows the voice.
+  Other ranges, only the middle of the stereo picture, or the audio core's voice line are no better. Whether a mode
+  shows the singer is proven only on songs whose singer is known apart, or by eye.
+- **Why bass drowns the rest, measured there too:** 30 to 150 Hz follows the bass (+0.86) far more than the drums
+  (+0.57). A kick is a sudden rise in it, never its level. Evidence:
+  `.artifacts/evidence/visualizers/voice_yardstick/20261230/README.md`.
+- **What the beat map can and cannot give** (30 Dec, nothing reads it yet): its `pulse` is right in 67 of 77 songs, the
+  first beat of a bar in about 8 of 10, and people themselves disagree about half and double speed. So nothing may be
+  built on "the" tempo; and whatever takes the pulse has to look right without it, because some songs have none.
 - **Author routing in the canonical routing matrix** (the Studio's response tuner, then Save To Preset), never as a
   hidden code lane: the change above is three routing values per curated preset, set through the Studio, nothing in
   code. Routing is preset content the operator owns and retunes.
