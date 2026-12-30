@@ -20,7 +20,9 @@ struct BeatMap {
 
     std::vector<Beat> beats; // empty: the song has none that can be heard
     int bar = 4;             // beats in one
-    bool sure = false;       // all in all. What is not sure may still be right
+    // It goes by one clock, no other tempo is nearly as likely, and nor are the places between its beats. This is a global
+    // confidence estimate. It does not certify individual stretches or the phase of a subsampled pulse.
+    bool sure = false;
     double speed = 0.0;      // 0 to 1: how far the next likely speed, half or double, stands behind this one. No sure sign
     // Seconds. The beats, or every other one of a fast song and one more between two of a slow one: so it is the same
     // whether the song was counted at its speed, at half or at double of it, which people do not agree on either.

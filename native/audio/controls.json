@@ -5721,7 +5721,7 @@
   {
     "name": "mp3 sum: a measurement made without them is not true any more",
     "file": "src/measure.h",
-    "code": "constexpr int kMeasuredBy = 7;",
+    "code": "constexpr int kMeasuredBy = 8;",
     "without": "constexpr int kMeasuredBy = 2;",
     "test": "mp3_a_wrong_checksum_says_nothing_of_the_first_and_the_last_frame_nor_among_others"
   },
@@ -5931,7 +5931,7 @@
   {
     "name": "beats: all of a song goes by its clock",
     "file": "src/sound/beats.cpp",
-    "code": "if (strong(grid) <= 0.93 * strong(beats))",
+    "code": "if (strong(grid) <= 0.93 * strong(beats) && !(meets(grid, each) >= kMeets && middleOf(clear(grid)) >= kHeld * middleOf(is)))",
     "without": "if (strong(grid) > 0.0)",
     "test": "a_quiet_part_gets_its_beats_from_where_the_drums_play"
   },
@@ -5980,8 +5980,8 @@
   {
     "name": "beats: what is not clear is not sure",
     "file": "src/sound/beats.cpp",
-    "code": "map.sure = middle >= 5.5 && (best.clock || sure >= 0.75);",
-    "without": "map.sure = middle >= 0.0 && (best.clock || sure >= 0.0);",
+    "code": "map.sure = middle >= 5.5 && best.clock && others < kOther && best.aside < kBetween;",
+    "without": "map.sure = middle >= 0.0 || (best.clock && others < kOther && best.aside < kBetween);",
     "test": "what_has_no_beat_gets_none_or_says_that_it_is_not_sure"
   },
   {

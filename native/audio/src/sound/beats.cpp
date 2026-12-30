@@ -21,6 +21,11 @@ constexpr size_t kTempi = 141, kOctave = 60;   // and so many tempi above it, so
 constexpr size_t kFewest = 12;                 // beats, or it is no song
 constexpr double kUsual = 105.0;               // beats a minute: of two speeds that fit alike the nearer to it is right
 constexpr double kPlayer = 0.16;               // so far may a player leave the tempo
+constexpr int kAside = 4;                      // beats that lie a quarter, a half or three quarters aside go by the same clock
+constexpr double kMeets = 0.8;                 // so much of what stands out has to lie on the beats of a clock,
+constexpr double kHeld = 0.5;                  // and so much of how clear the beats were has to stay
+constexpr double kOther = 0.4;                 // a map is not sure where another tempo is as likely as this part of it,
+constexpr double kBetween = 0.2;               // or the places half a beat aside are
 
 double tempoOf(size_t i) { return kSlowest * std::exp2(double(i) / double(kOctave)); }
 
@@ -107,6 +112,7 @@ std::vector<size_t> back(const std::vector<Came> &before, const Numbers &best)
 struct Rival {
     double odds = 0.0, tempo = 0.0;
     bool clock = false;
+    double aside = 1.0; // of a clock: how likely the places half a beat aside are, against these
     Numbers beats;
     double stands = 0.0, every = 0.0, turns = 0.0; // how clear; how even every two are; whether kick and snare take turns
     // Its bars.
@@ -165,6 +171,8 @@ private:
     Numbers follow(Numbers beats, double reach) const;
     Numbers polished(Numbers beats) const;
     bool clockwork(Numbers &beats) const;
+    double meets(const Numbers &grid, double step) const;
+    void comparePhase(Rival &clock) const;
     void weigh(Rival &rival) const;
     void bars(Rival &rival) const;
     bool patch(Rival &best, const std::vector<Rival> &all) const;
@@ -506,38 +514,70 @@ Numbers Search::polished(Numbers beats) const
     return beats;
 }
 
-// Whether all that is clearly heard goes by one clock. Then all of the song does.
+// How much of what stands out around the beats of a clock lies on them, stretch by stretch. A song that is played by hand
+// leaves them for a while; one that goes by a clock does not, however loud it is beside them.
+double Search::meets(const Numbers &grid, double step) const
+{
+    constexpr size_t kStretch = 8;
+    const int reach = int(step / 5.0);
+    double on = 0.0, all = 1e-9;
+    for (size_t i = 0; i + kStretch <= grid.size(); i += kStretch / 2) {
+        double top = -1.0, mean = 0.0;
+        int at = 0;
+        for (int d = -reach; d <= reach; ++d) {
+            double sum = 0.0;
+            for (size_t n = i; n < i + kStretch; ++n)
+                sum += hit(grid[n] + d);
+            mean += sum / (2 * reach + 1);
+            if (sum > top)
+                top = sum, at = d;
+        }
+        all += top - mean, on += std::abs(at) <= 4 ? top - mean : 0.0;
+    }
+    return on / all;
+}
+
+// Whether the song goes by one clock. Then all of its beats do, also where the ones that were found had slipped aside to
+// what is louder there: people's marks lie on one clock in five songs of six.
 bool Search::clockwork(Numbers &beats) const
 {
     const Numbers is = clear(beats);
-    const double most = std::max(hundredth(is, 90.0), 2.0);
+    const double most = std::max(hundredth(is, 90.0), 2.0), usual = middleOf(stepsOf(beats));
     const size_t count = beats.size();
+    if (!(usual > 10.0))
+        return false;
     Numbers weights(count);
     for (size_t i = 0; i < count; ++i)
-        weights[i] = std::pow(std::clamp(is[i] / most, 0.0, 1.0), 3.0);
-    double k = 0.0, b = 0.0, step = 0.0;
-    for (int again = 0; again < 4; ++again) {
-        double all = 1e-9, kk = 0.0, kb = 0.0, off = 0.0;
-        k = b = 0.0;
-        for (size_t i = 0; i < count; ++i)
-            all += weights[i], k += weights[i] * double(i), b += weights[i] * beats[i];
-        k /= all, b /= all;
-        for (size_t i = 0; i < count; ++i)
-            kk += weights[i] * (double(i) - k) * (double(i) - k), kb += weights[i] * (double(i) - k) * (beats[i] - b);
-        step = kb / (kk + 1e-9 * all);
-        const auto offOf = [&](size_t i) { return beats[i] - b - step * (double(i) - k); };
-        for (size_t i = 0; i < count; ++i)
-            off += weights[i] * offOf(i) * offOf(i);
-        const double far = std::max(3.0 * std::sqrt(off / all), 3.0);
-        for (size_t i = 0; i < count; ++i)
-            weights[i] *= std::abs(offOf(i)) < far ? 1.0 : 0.0;
+        weights[i] = std::pow(std::clamp(is[i] / most, 0.0, 1.0), 3.0) + 0.02;
+    // The clock on which most beats lie, or a quarter, a half or three quarters aside of it. Those would bend a line
+    // through all of them.
+    double top = -1.0, step = usual, b = 0.0;
+    // Keep the period resolution over the full duration, but bound the work per trial even for hour-long sets.
+    // One representative per equal interval for the search. All beats vote on phase and validate the result.
+    const size_t samples = std::min(count, size_t(256));
+    for (size_t trial = 0; trial <= count; ++trial) {
+        if (stop_.load())
+            return false;
+        const double each = usual * (0.99 + 0.02 * double(trial) / double(count));
+        double re = 0.0, im = 0.0;
+        for (size_t j = 0; j < samples; ++j) {
+            const size_t i = j * (count - 1) / (samples - 1);
+            const double turn = 2.0 * kPi * kAside * beats[i] / each;
+            re += weights[i] * std::cos(turn), im += weights[i] * std::sin(turn);
+        }
+        if (const double sum = re * re + im * im; sum > top)
+            top = sum, step = each, b = std::atan2(im, re) / (2.0 * kPi * kAside) * each;
     }
-    if (!(step > 10.0))
-        return false;
+    std::array<double, kAside> parts {};
+    for (size_t i = 0; i < count; ++i) {
+        const double part = (beats[i] - b) / step;
+        parts[size_t(std::lround((part - std::floor(part)) * kAside)) % kAside] += weights[i];
+    }
+    b += step * double(std::max_element(parts.begin(), parts.end()) - parts.begin()) / kAside;
     // So finely that the last beat is met too.
     double best = -1e300, first = 0.0, each = step;
     for (int i = -6; i <= 6; ++i) {
-        const double is_ = step * (1.0 + 1.5 * i / double(count_)), from = std::fmod(std::fmod(b - is_ * k, is_) + is_, is_);
+        const double is_ = step * (1.0 + 1.5 * i / double(count_)), from = std::fmod(std::fmod(b, is_) + is_, is_);
         const auto many = int((double(count_) - 6.0 - from) / is_);
         for (int d = -8; d <= 8; ++d) {
             double sum = 0.0;
@@ -559,10 +599,28 @@ bool Search::clockwork(Numbers &beats) const
         std::partial_sort(some.begin(), some.begin() + ptrdiff_t(top), some.end(), std::greater<>());
         return std::accumulate(some.begin(), some.begin() + ptrdiff_t(top), 0.0) / double(top);
     };
-    if (strong(grid) <= 0.93 * strong(beats))
+    if (strong(grid) <= 0.93 * strong(beats) && !(meets(grid, each) >= kMeets && middleOf(clear(grid)) >= kHeld * middleOf(is)))
         return false;
     beats = std::move(grid);
     return true;
+}
+
+// A clock says where the beats may be, and not which half of these places they are: that is weighed.
+void Search::comparePhase(Rival &clock) const
+{
+    Rival other;
+    other.clock = true;
+    const double half = middleOf(stepsOf(clock.beats)) / 2.0, shift = clock.beats.front() >= half ? -half : half;
+    for (const double at : clock.beats)
+        other.beats.push_back(at + shift);
+    outside(other.beats);
+    if (other.beats.size() < kFewest)
+        return;
+    weigh(other);
+    if (other.odds > clock.odds)
+        std::swap(clock, other);
+    if (clock.odds > 0.0)
+        clock.aside = other.odds / clock.odds;
 }
 
 // How likely these beats are the song's.
@@ -796,11 +854,14 @@ BeatMap Search::find()
             return;
         Rival one;
         one.clock = clockwork(beats);
+        if (stop_.load())
+            return;
         one.beats = one.clock ? std::move(beats) : polished(std::move(beats));
         if (one.beats.size() < kFewest)
             return;
         weigh(one);
-        one.odds *= one.clock ? 1.05 : 1.0;
+        if (one.clock)
+            comparePhase(one), one.odds *= 1.05;
         if (!one.clock || std::none_of(all.begin(), all.end(), [&](const Rival &other) { return other.clock && std::abs(std::log2(one.tempo / other.tempo)) < 0.01; }))
             all.push_back(std::move(one));
     };
@@ -836,7 +897,10 @@ BeatMap Search::find()
             break;
         }
     Rival best = all[chosen];
-    double next = 0.0;
+    double next = 0.0, others = 0.0;
+    for (const Rival &one : all)
+        if (!kin(one, best) && whole(best) > 0.0)
+            others = std::max(others, whole(one) / whole(best));
     for (const Rival &one : all)
         for (const double times : { 2.0, 0.5, 3.0, 1.0 / 3.0 })
             next = std::abs(one.tempo / best.tempo / times - 1.0) < 0.04 ? std::max(next, one.odds / best.odds) : next;
@@ -860,12 +924,12 @@ BeatMap Search::find()
     }
 
     const Numbers is = clear(best.beats);
-    const double middle = middleOf(is), sure = double(std::count_if(is.begin(), is.end(), [](double one) { return one >= BeatMap::kClear; })) / double(is.size());
+    const double middle = middleOf(is);
     BeatMap map;
     if (stop_.load() || middle < 3.0) // nothing that anybody would tap to
         return map;
     map.bar = best.bar;
-    map.sure = middle >= 5.5 && (best.clock || sure >= 0.75);
+    map.sure = middle >= 5.5 && best.clock && others < kOther && best.aside < kBetween;
     map.speed = std::clamp(1.0 - next, 0.0, 1.0);
     for (size_t i = 0; i < best.beats.size(); ++i)
         map.beats.push_back({ best.beats[i] / kPlaces + 0.004, is[i], best.places[i] }); // a hit is seen 4 ms before it is heard

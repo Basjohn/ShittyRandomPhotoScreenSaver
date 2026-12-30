@@ -744,7 +744,9 @@ only.
     *Built 30 Dec* (`src/sound/onsets.cpp`, `beats.cpp`). While the song goes by, `OnsetFinder` notes 200 times a second
     how much louder it gets in three ranges, and 50 times which notes sound. At the end `findBeats` weighs all of it:
     - One clock, if what is clearly heard runs by one: then the whole song does, and a quiet beginning gets its beats
-      from the drums. Otherwise the beats are walked one by one, as a player leaves the tempo.
+      from the drums. A quarter-beat slip can still support the same period. All beats vote for the phase and
+      the opposite half-beat gets its own comparison. Strong rivals or an untested opposite phase withhold
+      global confidence. Otherwise when the clock does not fit, the finder follows the player beat by beat.
     - The backbeat tells the speed: at the right one, kick and snare take turns; at half or double they do not.
     - No empty every other or third beat, and not as much between the beats as on them; the bass has the last word.
     - Bars begin where notes and bass change; the count may slip once in a while, at a price.
