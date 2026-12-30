@@ -1175,7 +1175,7 @@ class ResolvedVisualizerPresentation:
     # shell's records (its frame draws no chrome; authored, scale-free) and on a non-Default display-wide record.
     # Empty: the frame's own (a card shell's records but those). Never persisted.
     overlay_chrome: FrozenFields = FrozenFields()
-    # Only a same-view private playback return samples the previous GPU image. One releases it.
+    # Only a same-view Vulkan resume samples the previous GPU image. One releases it.
     resume_mix: float = 1.0
 
     def __post_init__(self) -> None:

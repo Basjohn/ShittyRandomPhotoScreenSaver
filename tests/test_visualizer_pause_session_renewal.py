@@ -12,8 +12,8 @@ process the live engine runs on paced recorded capture with the owner's own cade
   (``BeatEngine.end_session``: a new activation, analysis cold). The newest frame stays on screen, frozen: nothing is
   presented while paused.
 - The pause's end renews the session (on the worker a new session configured) and the handover is gentle: the held
-  frame fades out on the new session's own publications, then the new session fades in, never a jump; nothing from
-  before the pause is presented after the fade-out.
+  image blends into the new session on a same-view Vulkan manual or automatic resume. Otherwise the held frame
+  fades out on the new session's publications, then the new session fades in.
 - The displays' power ends the session too, holding nothing (A7-L3): the renewal reveals from hidden.
 - The Settings session's park is warm: the session is kept (Settings rebuilds the Visualizer with everything else).
 - A paused card is visible, never empty (C2, 16 Dec): an owner built under a pause, one whose first appearance or
@@ -25,7 +25,7 @@ process the live engine runs on paced recorded capture with the owner's own cade
   renewal still hands over; in process Media's edges during a pause wake nothing and the renewal carries them.
 
 Negative controls: the pre-6B-1 warm park (no session-ending reason) keeps the session and presents the pre-pause frame
-again with no fade; a renewal that binds at once (no fade-out of the held frame) jumps.
+again with no fade; a renewal that shows the new frame at full strength without blending jumps.
 """
 from __future__ import annotations
 
@@ -116,6 +116,70 @@ def _in_process_rig(pcm, mode: str = "spectrum"):
         raise
     _FrameClock(owner)
     return rig, owner
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("expanded", (False, True), ids=("card", "fullscreen"))
+def test_manual_and_automatic_release_blend_only_over_the_same_drawn_view(qt_app, pcm, expanded, vulkan_run):
+    from types import SimpleNamespace
+
+    from engine.displays_pause import DisplaysPause
+    from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_MINIMIZED, PAUSE_SAVER, PAUSE_USER, PauseState
+    from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding
+
+    stand_in, rig, owner = _stand_in_rig(pcm)
+    try:
+        _pump(rig, 5.0, until=lambda: not owner._owes_paused_frame())
+        if expanded:
+            assert owner.full_display.set_expanded_display(True)
+        binding = VisualizerHostBinding(SimpleNamespace(admitted_owner=lambda: owner))
+        rig.visualizer_admission = SimpleNamespace(display=owner.host, binding=binding)
+        rig._retired = False
+        pause = DisplaysPause(rig)
+        frames = []
+        held = None
+        commit = owner.apply_presentation
+
+        def record(ordinary, *, wide=None):
+            picture = wide if wide is not None else ordinary
+            frames.append((picture.resume_mix, picture.content_fade, picture.expanded_display, rig.published[-1] is held))
+            commit(ordinary, wide=wide)
+
+        owner.apply_presentation = record
+        owner._sync.set_presentation_route(*owner.full_display.route())
+        for reason in (*MANUAL_RESUME_REASONS, PAUSE_MINIMIZED, PAUSE_SAVER):
+            pause.state = before = PauseState(frozenset({reason}))
+            assert pause._pause_visualizer()
+            held = owner._worker_recovery["held"].state
+            frames.clear()
+            pause.state = PauseState()
+            assert pause._pause_visualizer(before)
+            lifted = []
+            assert owner.call_when_renewed(lambda: lifted.append(len(frames)))
+            _pump(rig, 8.0, until=lambda: owner.is_settled)
+            assert owner.is_settled and len(lifted) == 1 and lifted[0] > 0
+            assert all(full is expanded for _, _, full, _ in frames)
+            mix = [value for value, *_ in frames]
+            if reason in MANUAL_RESUME_REASONS:
+                assert mix[0] == 0.0 and mix[-1] == 1.0 and mix == sorted(mix)
+                assert sum(0 < v < 1 for v in mix) >= 2
+                assert all(fade == 1.0 and not reused for _, fade, _, reused in frames)
+                assert mix[lifted[0] - 1] == 0.0
+            else:
+                assert all(value == 1.0 for value in mix)
+                assert min(fade for _, fade, _, _ in frames) == 0.0
+
+        # A second park before any fresh publication cancels the first release's request.
+        pause.state = before = PauseState(frozenset({PAUSE_USER}))
+        assert pause._pause_visualizer()
+        pause.state = PauseState()
+        assert pause._pause_visualizer(before)
+        pause.state = PauseState(frozenset({PAUSE_MINIMIZED}))
+        assert pause._pause_visualizer()
+        assert not owner._worker_recovery.get("blend")
+    finally:
+        rig.close()
+        stand_in.close()
 
 
 def _count_recovery_deadlines(monkeypatch, owner) -> list:

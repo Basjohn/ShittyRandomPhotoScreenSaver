@@ -55,9 +55,9 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
      release), so the helper process exits with its last lease (point 1's 1C). The pause's end rebuilds the Visualizer
      alone (operator: "with auto-pauses it itself only needs to rebuild"): a fresh session, engine generation and
      activation id, so no frame carries audio from before the pause, through the session renewal its worker recovery
-     uses, shown gently (operator: "either a crossfade or a fade out and fade in. But gentle"): the held frame fades out
-     on the new session's frames, then they fade in. The Settings pause parks the owner warm and its close rebuilds it
-     "with everything else" (the presentation renewal replaces the owner on the kept helper). Rejected (R-290, built and
+     uses, shown gently (operator: "either a crossfade or a fade out and fade in. But gentle"): the same-view Vulkan
+     blend in `Docs/Contracts.md` (Resuming the same view), otherwise a fade through hidden. The Settings pause parks
+     the owner warm and its close rebuilds it "with everything else" (the presentation renewal replaces the owner on the kept helper). Rejected (R-290, built and
      withdrawn 14 Dec): releasing the owner behind a grabbed still; the grab copied a frame the core already held
      (operator: "The whole grab was a waste of time and architecture"), each resume rebuilt every native item, and
      closing the routes freed about 3 MB. The native content stays loaded while paused (operator, 16 Dec): measured

@@ -99,8 +99,10 @@ class _RenewingOwner:
     def __init__(self, waits=True):
         self.waits, self.callback, self.edges = waits, None, []
 
-    def set_park_reason(self, reason, active):
+    def set_park_reason(self, reason, active, *, blend_on_resume=False):
         self.edges.append((reason, active))
+        if reason == "paused" and not active:
+            assert blend_on_resume
         return True
 
     def call_when_renewed(self, callback):
@@ -116,9 +118,7 @@ def _resumed_over_a_renewal(m, monkeypatch, *, waits=True):
 
     owner, armed = _RenewingOwner(waits), []
     _paused_and_settled(m)
-    admit_double(m.manager, owner)
-    monkeypatch.setattr(m.manager.pause, "_pause_visualizer",
-                        lambda: owner.set_park_reason("paused", m.manager.pause.state.paused))
+    admit_double(m.manager, owner, m.manager.displays[0])
 
     def single_shot(delay_ms, callback, *args):
         handle = SimpleNamespace(delay_ms=delay_ms, fire=lambda: callback(*args), cancelled=False)

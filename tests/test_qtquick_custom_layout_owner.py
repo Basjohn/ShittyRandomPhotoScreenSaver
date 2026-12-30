@@ -885,8 +885,8 @@ def test_a_pause_or_the_displays_going_off_cancel_edit_before_the_park_and_refus
         real_cancel = QuickCustomLayoutOwner.cancel
         monkeypatch.setattr(QuickCustomLayoutOwner, "cancel", lambda self, *, closing=False: real_cancel(self))
     real_visualizer_pause = DisplaysPause._pause_visualizer
-    monkeypatch.setattr(DisplaysPause, "_pause_visualizer", lambda self: (
-        events.append("edit open at the park" if owner.is_active else "park"), real_visualizer_pause(self))[1])
+    monkeypatch.setattr(DisplaysPause, "_pause_visualizer", lambda self, previous=None: (
+        events.append("edit open at the park" if owner.is_active else "park"), real_visualizer_pause(self, previous))[1])
     real_runtime_power = unit.runtime.set_display_power
     monkeypatch.setattr(unit.runtime, "set_display_power", lambda on: (
         on or events.append("edit open at the runtime park" if owner.is_active else "runtime park"),
