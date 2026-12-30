@@ -716,10 +716,11 @@ only.
   `measured_by` rises, the library will keep it.
   - *What it is for.* The Visualizers of our own player then meet every beat, even where it can hardly be heard (Same
     Sea), and each hit may be drawn when it is heard, because the ring runs half a second ahead. Nothing in it follows
-    or adapts to the music while it plays ([Visualizer
-    reactivity](../../Guides/Visualizer_Reactivity_Authoring.md), section 2B). A song from Spotify or a browser has no
-    map and stays as it is. **No Visualizer reads it before it is proven, and how one reacts changes only on the
-    operator's own word.** Behind it: [what repeats from bar to bar](#voice-boost), for Voice Boost.
+    or adapts to the music while it plays ([Visualizer reactivity](../../Guides/Visualizer_Reactivity_Authoring.md),
+    section 2B). A song from Spotify or a browser has no map and stays as it is. **No Visualizer reads it before it is
+    proven, and how one reacts changes only on the operator's own word.**
+  - *And for Voice Boost:* the map also gives, for every few seconds of a song, up to seven other places with the same
+    beats, met to 20 ms. With them the [right voice](#voice-boost) is found more often.
   - [ ] **1. The truth first,** before any finder is written. The ten recordings serve (looked at 30 Dec): each `.jsonl`
     carries its sound, 60 s in mono at 48 kHz, and `pcm_from_capture_histories` rebuilds it without a hole. They are the
     operator's music and never leave this machine. Beats and bars are marked for each by hand and eye, against the drawn
@@ -1909,12 +1910,23 @@ the `sound` command, one strength. Nobody has judged by ear how it sounds; what 
   The height is still wrong in one place of three, and in nearly half where the voice is 7 dB under the music. [What
   repeats](#a-beat-map-per-song) is the next thing that can help there. Figures: `steady.py`, `grid.py` and `final.py`
   in the evidence folder.
-- [ ] **What repeats from bar to bar is no voice** (operator, 29 Dec), with the [beat map](#a-beat-map-per-song). The
-  beats say which other places of the song lie alike; what all of them have in an overtone is accompaniment, and is
-  raised less. On 32 songs: 0.4 to 0.8 dB more for the voice, and 0.6 less for an instrument where nobody sings. One
-  number for each overtone does it as well as one for every frequency (144 kB a song, before packing), one for a whole
-  moment does not. The places come from the beats alone and never from comparing all spectra with each other, which is
-  what a patent on this has (US 9,093,056, until 2033). To prove first: refrains, which repeat with their voice.
+- [ ] **What repeats from bar to bar is no voice** (operator, 29 Dec; and 30 Dec: the wrong choices should be "way under
+  a third"), with the [beat map](#a-beat-map-per-song). The beats say which other places of the song lie alike; what
+  half of them have in common is accompaniment, and is taken out **before the voice's height is looked for**. Tried on
+  30 Dec with the finder rebuilt in Python, 7 places, the same voice alone as the truth:
+  - *It chooses wrongly less often:* 37 % of the places before, 29 after, on 12 songs; 34 before, 31 after, on 12
+    others.
+  - *A refrain* that has its voice in three of the places does no harm as long as at least half are without it: 37
+    before, 35 after, and 33 when the places are sought for every 3.4 s anew instead of for the whole passage.
+  - *More places or a stricter share* (15, or a third of them) take the gain away again. How finely a place is met, 21
+    ms or 5, makes no difference.
+  - *Aim:* one place in five or fewer. This alone does not reach it, so the finder itself has to get better as well.
+  - *Raised less where it repeats,* the older trial on 32 songs: 0.4 to 0.8 dB more for the voice, and 0.6 less for an
+    instrument where nobody sings; one number for each overtone is enough (144 kB a song, before packing).
+  - *Until a song's map is there,* today's line serves. The places come from the beats alone and never from comparing
+    all spectra with each other, which is what a patent on this has (US 9,093,056, until 2033).
+  - *To prove first:* a song that is nearly all refrain; what it costs in the core. Scripts:
+    `.artifacts/evidence/media/beat_map/20261230_repeats/`.
 - *Figures and scripts:* `.artifacts/evidence/media/vocal_boost/20261229_truth/`.
 
 ### Past the PC's sound effects
