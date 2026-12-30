@@ -736,9 +736,21 @@ only.
   - [~] **2. Songs whose truth is exact by making:** made beats from 50 to 220 a minute, with swing, a pause, a change
     of tempo, a beat that only the bass has, noise over it, and one with no beat at all. *30 Dec:* 32 of them are made,
     the same every time. They move into the core's tests with the finder.
-  - [ ] **3. The finder,** beside `VoiceFinder`: how the sound jumps in several ranges of frequency, the tempo over
+  - [~] **3. The finder,** beside `VoiceFinder`: how the sound jumps in several ranges of frequency, the tempo over
     time, the way through the whole song that fits best, then where a bar begins, then the parts. No AI model. Beside
     each beat stands how sure it is: a song without one says so and gets no made-up grid.
+    *30 Dec, in Python, before the core:* it works, and does so by five rules.
+    - One clock, if what is clearly heard runs by one: then the whole song does, and a quiet beginning gets its beats
+      from the drums. Otherwise each beat goes to its own sound.
+    - The backbeat tells the speed: at the right one, kick and snare take turns; at half or double they do not.
+    - No empty every other or third beat, and not as much between the beats as on them.
+    - Bars begin where notes and bass change; the count may slip once in a while, at a price.
+    - Sureness stands beside each beat, and one for the song. A song without a beat says so.
+
+    Right in every beat: 25 of 29 made songs, 8 of the ten recordings, 6 of 7 whole songs. Bars: 26, 6 and 5. On 27
+    songs it was never tuned on, 20 find the same beats from each half alone. Weak: above 190 a minute (half), a sudden
+    change of tempo, no drums and played by hand. The sureness of a beat catches 72 % of the wrong ones, but not a wrong
+    speed. Nothing in three from a real record has been tried.
   - [ ] **4. What it must reach,** settled now so that no result moves the mark: a beat counts when it lies within 70 ms
     of the true one, the measure the field uses. On the made songs 99 of 100, within 10 ms. On the ten recordings
     and the whole songs 95 of 100 in the middle song and none below 80, or that song says it is unsure. Half and double
