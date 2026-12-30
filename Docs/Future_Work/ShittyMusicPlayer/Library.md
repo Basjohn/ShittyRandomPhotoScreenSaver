@@ -142,10 +142,22 @@ the writer, linked into the same core.
   [`Measure`](06_Audio_Core_Design.md#measuring-a-song) gives loudness, highest value, height on two speakers, the seek
   bar's waveform (2 bytes a place), how loud every half second is and how high it goes (two bytes each; [Night Mode's
   plan](06_Audio_Core_Design.md#night-mode-planned-ahead) is made from it), the histogram for an album's loudness (4000
-  bytes, nearly all zeros, so it packs to a few hundred) and the hash of the sound's packets. By the hash [a song is
-  known again](Workspace.md#song-identity), and its groups, plays and measured numbers go with it. Another encoding of
-  the same song has another hash. With the numbers stands the number of the way they were measured, which the core
-  gives: a song that has an older one is measured again.
+  bytes, nearly all zeros, so it packs to a few hundred) and the hash of the sound's packets. Since 30 Dec it also gives
+  the leading voice's line and the beat map. By the hash [a song is known again](Workspace.md#song-identity), and its
+  groups, plays and measured numbers go with it. Another encoding of the same song has another hash. With the numbers
+  stands the number of the way they were measured, which the core gives: a song that has an older one is measured again.
+- [ ] **Preparing the music is known and optional** (operator, 30 Dec: "We'd make all this known and optional but
+  suggested to the user in the onboarding wizard's smp part or smp build"). It means the waveform, the loudness, the
+  beat map and the voice's line of every song.
+  - *In the setup wizard's part for the player:* "Prepare my music in the background", suggested. It says what it is for
+    ([Voice Boost](06_Audio_Core_Design.md#voice-boost), Night Mode, the seek bar, the [beat
+    map](06_Audio_Core_Design.md#a-beat-map-per-song)), how far it is and what it takes up. It can be stopped, goes on
+    where it was, and stands back behind everything else. Without it a song is measured when it is first played.
+  - *Kept in `derived.db`,* one place, by the hash of the sound: a renamed or moved song keeps its data, no music folder
+    gets a file, and folders that cannot be written to work the same.
+  - *Proposed by the lead, for the operator to decide:* a second choice, off, "Keep a copy with my music": one file in
+    each music root and not one beside every song, by the same hash. It is for another PC or a new installation, and is
+    only read when `derived.db` does not know a song. It never holds paths, plays or anything else about the listener.
 - [ ] Optional duplicate discovery distinguishes identical bytes, probable recording matches/different encodes and
       similar names; background hashes/fingerprints bounded, no automatic delete, never conflate live/remaster versions.
       User can retain, ignore or explicitly remove after confirmation.
