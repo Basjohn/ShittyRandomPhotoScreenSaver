@@ -2914,8 +2914,8 @@
   {
     "name": "reel: songs are compared, and not what lies behind their speakers' maps",
     "file": "src/engine/reel.h",
-    "code": "return level / map.quieter();",
-    "without": "return level + 0 * map.quieter();",
+    "code": "* level / map.quieter();",
+    "without": "* level + 0 * map.quieter();",
     "test": "the_level_of_one_song_goes_over_into_the_next_ones"
   },
   {
@@ -4139,8 +4139,8 @@
   {
     "name": "night: a song's later parts have their place in the plan",
     "file": "src/engine/reel.cpp",
-    "code": "const double second = part.cue.since + (",
-    "without": "const double second = 0.0 * part.cue.since + (",
+    "code": "const double second = part.cue.since + (strand.frame(place)",
+    "without": "const double second = 0.0 * part.cue.since + (strand.frame(place)",
     "test": "a_song_of_several_parts_has_one_plan"
   },
   {
@@ -4447,8 +4447,8 @@
   {
     "name": "seen: a late number for this song mixes nothing again",
     "file": "src/engine/reel.cpp",
-    "code": "!row_[i].soundsAs(part.cue))",
-    "without": "row_[i] != part.cue)",
+    "code": "!row_[i].liesAs(part.cue)))",
+    "without": "row_[i] != part.cue))",
     "test": "a_late_number_of_the_song_that_follows_mixes_nothing_again"
   },
   {
@@ -4468,8 +4468,8 @@
   {
     "name": "seen: and not by the ear's a second time",
     "file": "src/engine/reel.cpp",
-    "code": "part->cue.level * yielding.at(since, left),",
-    "without": "part->cue.level,",
+    "code": "levelAt(*part, strand->frame(place)) * yielding.at(since, left),",
+    "without": "levelAt(*part, strand->frame(place)),",
     "test": "no_song_gets_more_than_its_own_level_at_a_join_for_the_ear_or_the_picture"
   },
   {
@@ -5903,15 +5903,15 @@
   {
     "name": "lift: the song is softer by what makes room for it",
     "file": "src/engine/engine.cpp",
-    "code": "cue.level *= std::pow(10.0, -Lift::kQuieter / 20.0);",
-    "without": "cue.level *= std::pow(10.0, -0.0 * Lift::kQuieter / 20.0);",
+    "code": "cue.softer = std::pow(10.0, -Lift::kQuieter / 20.0);",
+    "without": "cue.softer = std::pow(10.0, -0.0 * Lift::kQuieter / 20.0);",
     "test": "the_engine_raises_the_voice_of_a_song_that_was_measured"
   },
   {
     "name": "lift: a song goes by its own seconds",
     "file": "src/engine/reel.cpp",
-    "code": "part.cue.voice->at(part.cue.since + ",
-    "without": "part.cue.voice->at(0.0 * part.cue.since + ",
+    "code": "const double second = part.cue.since + (frame -",
+    "without": "const double second = 0.0 * part.cue.since + (frame -",
     "test": "a_part_of_a_song_goes_by_the_songs_own_seconds"
   },
   {
@@ -5924,8 +5924,8 @@
   {
     "name": "lift: a little under it all the time",
     "file": "src/sound/lift.cpp",
-    "code": "(kShared * more * share + steady * (1.0 - share));",
-    "without": "(kShared * more * share + 0.0 * steady * (1.0 - share));",
+    "code": "(kShared * more * share + steady * (amount - share));",
+    "without": "(kShared * more * share + 0.0 * steady * (amount - share));",
     "test": "what_lies_on_the_voices_overtones_is_raised_and_what_lies_beside_them_a_little"
   },
   {
@@ -6123,5 +6123,68 @@
     "code": "constexpr size_t kFewest = 20; ",
     "without": "constexpr size_t kFewest = 4; ",
     "test": "places_alike_lie_where_the_beats_and_the_hits_are_the_same"
+  },
+  {
+    "name": "voice: a new line is gone over to slowly",
+    "file": "src/engine/reel.cpp",
+    "code": "constexpr double kGlide = 4.0; ",
+    "without": "constexpr double kGlide = 0.03; ",
+    "test": "a_line_that_comes_while_its_song_is_heard_is_gone_over_to_slowly"
+  },
+  {
+    "name": "voice: the switch is quick",
+    "file": "src/engine/reel.cpp",
+    "code": "return part.cue.lifts && cue.lifts && (cue.begun",
+    "without": "return (part.cue.lifts || cue.begun) && (cue.begun",
+    "test": "only_the_switch_itself_is_quick"
+  },
+  {
+    "name": "voice: a song nobody has heard yet simply has its line",
+    "file": "src/engine/reel.cpp",
+    "code": "cue.lifts && (cue.begun || strand.rise > 0);",
+    "without": "cue.lifts && (cue.begun || strand.rise >= 0);",
+    "test": "only_the_switch_itself_is_quick"
+  },
+  {
+    "name": "voice: a switch does not wait until a line is reached",
+    "file": "src/engine/reel.cpp",
+    "code": "(cue.lifts != part.cue.lifts && !part.lines.empty())",
+    "without": "(cue.lifts != part.cue.lifts && part.lines.size() > 99)",
+    "test": "only_the_switch_itself_is_quick"
+  },
+  {
+    "name": "voice: one line is gone over to after the other",
+    "file": "src/engine/reel.cpp",
+    "code": "std::max(frame, part.lines.back().from + glideOf(part));",
+    "without": "frame;",
+    "test": "another_line_or_none_is_gone_over_to_slowly_too"
+  },
+  {
+    "name": "voice: the next part of a song goes on with it",
+    "file": "src/engine/reel.cpp",
+    "code": "    part.lines = before.lines;\n",
+    "without": "    part.lines.clear();\n",
+    "test": "a_song_of_two_parts_goes_over_to_its_line_as_one"
+  },
+  {
+    "name": "voice: songs give way to each other as they are at the join",
+    "file": "src/engine/reel.cpp",
+    "code": " / gain(part, part.first);",
+    "without": " / part.cue.gain();",
+    "test": "a_song_of_two_parts_goes_over_to_its_line_as_one"
+  },
+  {
+    "name": "voice: the Visualizers see nothing of the way to a line",
+    "file": "src/engine/reel.cpp",
+    "code": "const double heard = levelAt(*part, strand->frame(place)) * yielding",
+    "without": "const double heard = part->cue.gain() * part->cue.map.quieter() * yielding",
+    "test": "a_line_that_comes_while_its_song_is_heard_is_gone_over_to_slowly"
+  },
+  {
+    "name": "voice: between two lines the lift is some of both",
+    "file": "src/sound/lift.cpp",
+    "code": "(aim.over < 1.0 ? (1.0 - aim.over) * shareOf(k, aim.was) : 0.0)",
+    "without": "(aim.over < 0.0 ? (1.0 - aim.over) * shareOf(k, aim.was) : 0.0)",
+    "test": "another_line_or_none_is_gone_over_to_slowly_too"
   }
 ]

@@ -1968,9 +1968,16 @@ the `sound` command, one strength. Nobody has judged by ear how it sounds; what 
   - *What repeats* brings nothing by itself on real singers, where a made voice had promised 5 to 8 points; with the
     better choice it brings 3, in 23 to 25 of 30 songs.
   - *Still open:* where nobody sings, whatever leads is raised nearly as much. Nobody has judged by ear.
-- [ ] **It must come in gently** (operator, 30 Dec: whatever uses the beat map is optional, and one that arrives must
-  not cause a sudden change in listening). Today a line that is found while its song plays is gone over to in 30 ms. It
-  shall glide in over a few seconds, by the place in the song, as [Night Mode](#night-mode) does.
+- [~] **The switch is quick, and what has only been measured comes gently** (operator, 30 Dec: "VB should only kick in
+  quickly if it is toggled while a song is playing. If it is enabled in general and its data changes it should gently
+  get there").
+  - *Switched* by the listener, it is there or gone within 30 ms, also in the middle of a glide.
+  - *A line that comes while its song is heard,* another one or none at all is gone over to in four seconds, by the
+    place in the song: the lift and the 3.8 dB that make room for it go together. Nothing is mixed again, the
+    Visualizers see nothing of it, and the parts of one song go on with it.
+  - *A song that nobody has heard yet* is right from its first frame on. So whoever plays songs keeps what was measured
+    and gives it along with `track` and `next`. The test player does so until it is closed. The library has to store it
+    for good, by `measured_by`; then a song glides once at most.
 - *Figures and scripts:* `.artifacts/evidence/media/vocal_boost/20261230_real_singers/`, and before it
   `20261229_truth/` beside it and `.artifacts/evidence/media/beat_map/20261230_repeats/`.
 

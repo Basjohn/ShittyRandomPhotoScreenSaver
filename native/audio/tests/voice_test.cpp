@@ -871,6 +871,17 @@ TEST(a_song_of_two_parts_goes_over_to_its_line_as_one)
     note(shown(steepest(level, 4800), 6) + " from frame to frame");
     CHECK(steepest(level, 4800) < 1e-4);
     CHECK(level[size_t(48000 * 4.2)] > kSofter + 0.05 && std::abs(level.back() - kSofter) < 1e-5);
+    // And back up, when the line is taken from it.
+    const std::vector<Cue> again = rowOf();
+    Finish up(format, format.rate / 2);
+    up.begin(wished(again, { line, line }), 0, treatment);
+    all = mixOn(up, format, 48000 * 2);
+    up.change(wished(again, { nullptr, nullptr }), treatment);
+    const Mixed then = mixOn(up, format, 48000 * 5);
+    all.sound.insert(all.sound.end(), then.sound.begin(), then.sound.end());
+    const std::vector<double> rising = levels(all.sound);
+    CHECK(steepest(rising, 4800) < 1e-4);
+    CHECK(rising[size_t(48000 * 4.2)] < 0.95 && std::abs(rising.back() - 1.0) < 1e-5);
 }
 
 TEST(only_the_switch_itself_is_quick)
@@ -909,6 +920,18 @@ TEST(only_the_switch_itself_is_quick)
     CHECK(same(switched, off, 0.0, 2.0) && same(switched, on, 2.2, 6.0) && same(switched, off, 6.2, 10.0));
     // Known before anything is heard, it is there from the first frame on.
     CHECK(play(true, {}, [&](Player &player, int half) { if (half == 0) learns(player); }) == on);
+    {
+        // Also when it has waited for a while, and the first half second lies there already.
+        Player player;
+        player.engine.command({ ++player.number, Kind::Track, 1, 0, Player::reading(song), 1.0, false, {}, 0, {}, {}, {}, {} });
+        player.sound({ .voice = true });
+        player.send(Kind::Pause);
+        player.run(48000);
+        learns(player);
+        player.send(Kind::Play);
+        const Bytes waited = player.run(48000 * 3);
+        CHECK(same(waited, on, 0.0, 3.0));
+    }
     // Known only while it plays, it comes slowly.
     const Bytes later = play(true, {}, [&](Player &player, int half) { if (half == 4) learns(player); });
     CHECK(same(later, off, 0.0, 2.0) && !same(later, on, 2.2, 3.0) && !same(later, on, 4.0, 5.0) && same(later, on, 7.0, 10.0));
@@ -920,4 +943,12 @@ TEST(only_the_switch_itself_is_quick)
             player.sound({ .voice = half == 8 });
     });
     CHECK(same(both, off, 3.2, 4.0) && same(both, on, 4.2, 10.0));
+    // So it is while a line goes away.
+    const Bytes gone = play(true, line, [&](Player &player, int half) {
+        if (half == 4)
+            player.engine.command({ ++player.number, Kind::Measured, 1, 0, nullptr, 1.0, false, {}, 0, {}, {}, {}, {} });
+        if (half == 6)
+            player.sound({ .voice = false });
+    });
+    CHECK(same(gone, on, 0.0, 2.0) && !same(gone, off, 2.2, 3.0) && same(gone, off, 3.2, 10.0));
 }
