@@ -520,7 +520,7 @@ PyMethodDef methods[] = {
       "  the song's line before anything is heard: one level for each section, which moves only where the song itself changes.\n"
       "  A song without a line has one level all the way. It comes and goes within a second;\n"
       "  voice: the leading voice is raised by one amount for the whole song, along the line that was measured of it. The song\n"
-      "  is played 3 dB softer with it, so that it is about as loud. One without that line stays as it is).\n"
+      "  is played 1.5 dB softer with it. Off or without a line, neither the lift nor the reduction applies.\n"
       "  All of it holds for this and every later song, and what is left out is as here;\n"
       "- output (device, '' for wherever the system plays; alone, whether it is ours alone; raw, whether the sound goes past\n"
       "  the system's effects, as an equalizer or a leveling of the loudness. It stays shared, and what the device itself does\n"

@@ -19,9 +19,9 @@ namespace srpss_audio {
 // not on what was asked for before.
 class Lift {
 public:
-    static constexpr double kMore = 9.0;        // dB
-    static constexpr double kSteady = 2.0;      // and so many under it, all the time, on what both sides share: for what has no height
-    static constexpr double kQuieter = 3.8;     // so many dB softer a song with a line is played, or it would be louder as a whole
+    static constexpr double kMore = 5.6;        // dB
+    static constexpr double kSteady = 1.1;      // and so many under it, all the time, on what both sides share: for what has no height
+    static constexpr double kQuieter = 1.5;     // so many dB softer a song with a line is played, or it would be louder as a whole
     static constexpr double kMostSeconds = 0.4; // of ahead() and memory() together
 
     explicit Lift(const Format &stream);
