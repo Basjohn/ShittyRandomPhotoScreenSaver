@@ -1,0 +1,29 @@
+#pragma once
+
+#include <atomic>
+#include <vector>
+
+#include "onsets.h"
+
+namespace srpss_audio {
+
+// Where the beats of a song lie, from its beginning to its end. It is found once, when the song is measured, from all of it
+// at once: so a quiet beginning gets its beats from where the drums play. Nothing in it follows the song while it is heard.
+struct BeatMap {
+    struct Beat {
+        double second = 0.0;
+        double clear = 0.0; // how far the sound on this beat and the ones around it stands out from that between them
+        int place = 0;      // in its bar, from 0 on
+    };
+    static constexpr double kClear = 4.0; // from here on a beat is sure
+
+    std::vector<Beat> beats; // empty: the song has none that can be heard
+    int bar = 4;             // beats in one
+    bool sure = false;       // all in all. What is not sure may still be right
+    double speed = 0.0;      // 0 to 1: how far the next likely speed, half or double, stands behind this one
+};
+
+// Nothing is found when `stop` was set. It looks there several times in every tenth of a second.
+BeatMap findBeats(const Onsets &onsets, const std::atomic<bool> &stop);
+
+} // namespace srpss_audio

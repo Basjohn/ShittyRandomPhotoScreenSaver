@@ -1,0 +1,891 @@
+#include "beats.h"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <numeric>
+
+#include "filters.h"
+#include "fourier.h"
+
+namespace srpss_audio {
+
+namespace {
+
+using Numbers = std::vector<double>;
+
+constexpr double kPlaces = Onsets::kPerSecond;
+constexpr double kMinute = 60.0 * kPlaces;     // places
+constexpr double kSlowest = 45.0;              // beats a minute,
+constexpr size_t kTempi = 141, kOctave = 60;   // and so many tempi above it, so many to an octave
+constexpr size_t kFewest = 12;                 // beats, or it is no song
+constexpr double kUsual = 105.0;               // beats a minute: of two speeds that fit alike the nearer to it is right
+constexpr double kPlayer = 0.16;               // so far may a player leave the tempo
+
+double tempoOf(size_t i) { return kSlowest * std::exp2(double(i) / double(kOctave)); }
+
+double meanOf(const Numbers &all) { return all.empty() ? 0.0 : std::accumulate(all.begin(), all.end(), 0.0) / double(all.size()); }
+
+double spreadOf(const Numbers &all)
+{
+    const double mean = meanOf(all);
+    double sum = 0.0;
+    for (const double is : all)
+        sum += (is - mean) * (is - mean);
+    return all.empty() ? 0.0 : std::sqrt(sum / double(all.size()));
+}
+
+// The value under which so many hundredths of them lie.
+double hundredth(Numbers all, double part)
+{
+    if (all.empty())
+        return 0.0;
+    const double at = double(all.size() - 1) * part / 100.0;
+    const auto low = all.begin() + ptrdiff_t(at);
+    std::nth_element(all.begin(), low, all.end());
+    const double one = *low, two = low + 1 < all.end() ? *std::min_element(low + 1, all.end()) : one;
+    return one + (at - std::floor(at)) * (two - one);
+}
+double middleOf(Numbers all) { return hundredth(std::move(all), 50.0); }
+
+Numbers stepsOf(const Numbers &beats)
+{
+    Numbers all;
+    for (size_t i = 1; i < beats.size(); ++i)
+        all.push_back(beats[i] - beats[i - 1]);
+    return all;
+}
+double tempoOf(const Numbers &beats) { return kMinute / std::max(middleOf(stepsOf(beats)), 1.0); }
+
+// The mean over the places around each. Beyond the ends there is nothing.
+Numbers smoothed(const Numbers &all, int64_t beside)
+{
+    Numbers out(all.size());
+    double sum = 0.0;
+    const auto count = int64_t(all.size());
+    for (int64_t i = 0; i < std::min(beside, count); ++i)
+        sum += all[size_t(i)];
+    for (int64_t i = 0; i < count; ++i) {
+        sum += i + beside < count ? all[size_t(i + beside)] : 0.0;
+        sum -= i > beside ? all[size_t(i - beside - 1)] : 0.0;
+        out[size_t(i)] = sum / double(2 * beside + 1);
+    }
+    return out;
+}
+
+// The same with weights, an odd number of them.
+Numbers blurred(const Numbers &all, std::initializer_list<double> weights)
+{
+    Numbers out(all.size(), 0.0);
+    const auto half = int64_t(weights.size() / 2), count = int64_t(all.size());
+    for (int64_t i = 0; i < count; ++i)
+        for (int64_t k = -half; k <= half; ++k)
+            if (i + k >= 0 && i + k < count)
+                out[size_t(i)] += weights.begin()[k + half] * all[size_t(i + k)];
+    return out;
+}
+
+double between(const Numbers &all, double at)
+{
+    if (at <= 0.0)
+        return all.front();
+    const auto low = size_t(at);
+    return low + 1 < all.size() ? all[low] + (at - double(low)) * (all[low + 1] - all[low]) : all.back();
+}
+
+// Of all ways through a table, a row for each time, the best one. `from` is the best way to each state of the next row.
+using Came = std::vector<uint16_t>;
+std::vector<size_t> back(const std::vector<Came> &before, const Numbers &best)
+{
+    std::vector<size_t> way(before.size() + 1);
+    way.back() = size_t(std::max_element(best.begin(), best.end()) - best.begin());
+    for (size_t i = before.size(); i-- > 0;)
+        way[i] = before[i][way[i + 1]];
+    return way;
+}
+
+struct Rival {
+    double odds = 0.0, tempo = 0.0;
+    bool clock = false;
+    Numbers beats;
+    double stands = 0.0, every = 0.0, turns = 0.0; // how clear; how even every two are; whether kick and snare take turns
+    // Its bars.
+    int bar = 4;
+    double gap = 0.0;
+    std::vector<int> places;
+};
+
+// Their tempi are the same, or one is a half or a double of the other.
+bool kin(const Rival &one, const Rival &two)
+{
+    const double octaves = std::log2(one.tempo / two.tempo);
+    return std::abs(octaves - std::round(octaves)) < 0.03;
+}
+
+// One song.
+class Search {
+public:
+    Search(const Onsets &onsets, const std::atomic<bool> &stop) : onsets_(onsets), stop_(stop), count_(onsets.jumps[0].size())
+    {
+        // Each range against its own last seconds, so that a quiet part says as much as a loud one.
+        for (size_t r = 0; r < jumps_.size(); ++r) {
+            const Numbers all(onsets.jumps[r].begin(), onsets.jumps[r].end()), usual = smoothed(all, 20);
+            Numbers &is = jumps_[r], power(count_);
+            is.resize(count_);
+            for (size_t i = 0; i < count_; ++i)
+                is[i] = std::max(all[i] - usual[i], 0.0), power[i] = is[i] * is[i];
+            power = smoothed(power, 600);
+            const double least = 0.1 * spreadOf(is) + 1e-6;
+            for (size_t i = 0; i < count_; ++i)
+                is[i] = std::min(is[i] / (std::sqrt(std::max(power[i], 0.0)) + least), 6.0);
+        }
+        Numbers all(count_);
+        for (size_t i = 0; i < count_; ++i)
+            all[i] = (1.3 * jumps_[0][i] + jumps_[1][i] + 0.8 * jumps_[2][i]) / 3.0;
+        hits_ = blurred(all, { 0.25, 0.6, 1.0, 0.6, 0.25 });
+        spread_ = spreadOf(hits_);
+    }
+
+    BeatMap find();
+
+private:
+    double hit(double at) const { return hits_[size_t(std::clamp<int64_t>(std::llround(at), 0, int64_t(count_) - 1))]; }
+    double near(size_t range, double at) const;
+    double loudest(double at) const { return near(0, at) + near(1, at) + near(2, at); }
+    Numbers clear(const Numbers &beats) const;
+
+    std::vector<double> tempi(Numbers &all, Numbers &heard) const;
+    Numbers even(double tempo) const;
+    Numbers loose(const std::vector<double> &tempi, double times) const;
+    Numbers walk(double tempo) const;
+    Numbers filled(Numbers beats) const;
+    Numbers shifted(const Numbers &beats, double free) const;
+    static Numbers straight(const Numbers &beats, const Numbers &weights, double reach);
+    Numbers follow(Numbers beats, double reach) const;
+    Numbers polished(Numbers beats) const;
+    bool clockwork(Numbers &beats) const;
+    void weigh(Rival &rival) const;
+    void bars(Rival &rival) const;
+    bool patch(Rival &best, const std::vector<Rival> &all) const;
+
+    const Onsets &onsets_;
+    const std::atomic<bool> &stop_;
+    const size_t count_;
+    std::array<Numbers, 3> jumps_;
+    Numbers hits_, heard_; // where something is hit; and how much there is to go by
+    double spread_ = 0.0;
+};
+
+double Search::near(size_t range, double at) const
+{
+    const auto here = int64_t(std::llround(at)), last = int64_t(count_) - 1;
+    double most = 0.0;
+    for (int64_t i = std::clamp<int64_t>(here - 5, 0, last); i <= std::clamp<int64_t>(here + 5, 0, last); ++i)
+        most = std::max(most, jumps_[range][size_t(i)]);
+    return most;
+}
+
+// How far the sound on each beat and the eight to either side of it stands out from that between them.
+Numbers Search::clear(const Numbers &beats) const
+{
+    constexpr int kBeside = 8, kParts = 24;
+    const auto count = int64_t(beats.size());
+    Numbers on(beats.size()), all(beats.size()), out(beats.size());
+    for (int64_t i = 0; i < count; ++i) {
+        const double step = (beats[size_t(std::min(i + 1, count - 1))] - beats[size_t(std::max<int64_t>(i - 1, 0))]) / (i > 0 && i + 1 < count ? 2.0 : 1.0);
+        on[size_t(i)] = hit(beats[size_t(i)]);
+        for (int part = 0; part < kParts; ++part)
+            all[size_t(i)] += hit(beats[size_t(i)] + step * part / kParts) / kParts;
+    }
+    std::array<double, 2 * kBeside + 1> weights;
+    double sum = 0.0, squares = 0.0;
+    for (size_t i = 0; i < weights.size(); ++i)
+        sum += weights[i] = 0.5 - 0.5 * std::cos(2.0 * kPi * double(i + 1) / double(weights.size() + 1));
+    for (double &weight : weights)
+        weight /= sum, squares += weight * weight;
+    for (int64_t i = 0; i < count; ++i) {
+        for (int64_t k = -kBeside; k <= kBeside; ++k) {
+            const auto at = size_t(std::clamp<int64_t>(i + k, 0, count - 1));
+            out[size_t(i)] += weights[size_t(k + kBeside)] * (on[at] - all[at]);
+        }
+        out[size_t(i)] /= std::sqrt(squares) * spread_ + 1e-9;
+    }
+    return out;
+}
+
+// How well each tempo repeats around every second: the tempo's way through the song, how likely each is in all of it, and
+// how much is heard.
+std::vector<double> Search::tempi(Numbers &all, Numbers &heard) const
+{
+    constexpr int64_t kWindow = int64_t(12 * kPlaces), kEach = int64_t(kPlaces);
+    const Fourier fourier(8192);
+    Numbers sound(count_);
+    for (size_t i = 0; i < count_; ++i)
+        sound[i] = (jumps_[0][i] + jumps_[1][i] + jumps_[2][i]) / 3.0;
+    sound = blurred(sound, { 0.146447, 0.5, 0.853553, 1.0, 0.853553, 0.5, 0.146447 });
+    const double mean = meanOf(sound);
+    const size_t seconds = std::max(count_ / size_t(kEach), size_t(1));
+    std::vector<Numbers> table(seconds, Numbers(kTempi));
+    Numbers work(2 * fourier.size), room(2 * fourier.size), alike(size_t(kWindow) + 1), how(seconds);
+    all.assign(kTempi, 0.0);
+    for (size_t s = 0; s < seconds && !stop_.load(); ++s) {
+        std::fill(work.begin(), work.end(), 0.0);
+        for (int64_t i = 0; i < kWindow; ++i)
+            if (const int64_t at = int64_t(s) * kEach + i - kWindow / 2; at >= 0 && at < int64_t(count_))
+                work[size_t(2 * i)] = (sound[size_t(at)] - mean) * (0.5 - 0.5 * std::cos(2.0 * kPi * double(i) / double(kWindow - 1)));
+        fourier.transform(work, room);
+        for (size_t k = 0; k < fourier.size; ++k)
+            work[2 * k] = work[2 * k] * work[2 * k] + work[2 * k + 1] * work[2 * k + 1], work[2 * k + 1] = 0.0;
+        fourier.transform(work, room);
+        for (size_t i = 0; i < size_t(kWindow); ++i)
+            alike[i] = work[2 * i] / (work[0] + 1e-9);
+        alike[size_t(kWindow)] = 0.0;
+        for (size_t t = 0; t < kTempi; ++t) {
+            const double lag = kMinute / tempoOf(t);
+            constexpr double kWeights[] = { 1.0, 0.8, 0.5, 0.8 };
+            for (int m = 0; m < 4; ++m)
+                table[s][t] += lag * (m + 1) < double(kWindow - 1) ? kWeights[m] * between(alike, lag * (m + 1)) / 3.1 : 0.0;
+            all[t] += table[s][t] / double(seconds);
+        }
+        how[s] = std::max(*std::max_element(table[s].begin(), table[s].end()), 0.0);
+    }
+    Numbers best(kTempi);
+    std::vector<Came> before;
+    for (size_t s = 0; s < seconds; ++s) {
+        Numbers now(kTempi);
+        Came from(kTempi, 0);
+        for (size_t t = 0; t < kTempi; ++t) {
+            const double away = std::log2(tempoOf(t) / 115.0) / 0.9;
+            double most = s ? -1e300 : 0.0;
+            for (size_t k = 0; s && k < kTempi; ++k)
+                if (const double way = best[k] - std::min(0.8 * std::abs(double(k) - double(t)), 8.0); way > most)
+                    most = way, from[t] = uint16_t(k);
+            now[t] = most + 10.0 * table[s][t] - 0.5 * away * away * std::min(3.0 * how[s], 0.8);
+        }
+        best = std::move(now);
+        if (s)
+            before.push_back(std::move(from));
+    }
+    std::vector<double> out;
+    for (const size_t t : back(before, best))
+        out.push_back(tempoOf(t));
+    const double most = std::max(hundredth(how, 90.0), 0.02);
+    heard.resize(count_);
+    for (size_t i = 0; i < count_; ++i)
+        heard[i] = std::clamp(between(how, double(i) / double(kEach)) / most, 0.03, 1.0);
+    return out;
+}
+
+// Beats of one tempo.
+Numbers Search::even(double tempo) const
+{
+    Numbers out;
+    for (double at = 0.0; at < double(count_); at += kMinute / tempo)
+        out.push_back(at);
+    return out;
+}
+
+// Beats that go from hit to hit, near the tempo of each second.
+Numbers Search::loose(const std::vector<double> &tempi, double times) const
+{
+    constexpr double kStiff = 400.0;
+    Numbers score = hits_, costs;
+    std::vector<int32_t> from(count_, -1);
+    double step = 0.0;
+    int64_t least = 0, most = 0;
+    for (int64_t t = 0; t < int64_t(count_); ++t) {
+        if (const double is = kMinute / (tempi[std::min(size_t(double(t) / kPlaces), tempi.size() - 1)] * times); is != step) {
+            step = is, least = int64_t(std::ceil(0.7 * step)), most = int64_t(1.35 * step);
+            costs.assign(size_t(most) + 1, 0.0);
+            for (int64_t k = least; k <= most; ++k)
+                costs[size_t(k)] = kStiff * std::pow(std::log(double(k) / step), 2.0);
+        }
+        double best = -1e300;
+        for (int64_t k = std::min(most, t); k >= least; --k)
+            if (const double way = score[size_t(t - k)] - costs[size_t(k)]; way > best)
+                best = way, from[size_t(t)] = int32_t(t - k);
+        if (from[size_t(t)] >= 0)
+            score[size_t(t)] += best;
+    }
+    const auto last = ptrdiff_t(std::min(size_t(1.2 * step), count_));
+    Numbers out;
+    for (auto t = int32_t(std::max_element(score.end() - last, score.end()) - score.begin()); t >= 0; t = from[size_t(t)])
+        out.push_back(double(t));
+    std::reverse(out.begin(), out.end());
+    return out;
+}
+
+// The same as a player does it: every place may be a beat, and the tempo itself goes a little way from beat to beat.
+Numbers Search::walk(double tempo) const
+{
+    constexpr double kStiff = 2000.0;
+    constexpr int kFar = 12; // places that a beat may be longer or shorter than the last
+    const double middle = kMinute / tempo;
+    const auto shortest = int(middle * (1.0 - kPlayer)), states = int(middle * (1.0 + kPlayer)) + 2 - shortest, longest = shortest + states - 1;
+    if (int64_t(count_) <= 2 * longest)
+        return {};
+    const size_t ring = size_t(longest) + 1;
+    std::vector<float> score(ring * size_t(states)), costs(size_t(states) * size_t(2 * kFar + 1));
+    std::vector<uint8_t> from(count_ * size_t(states));
+    for (int k = 0; k < states; ++k)
+        for (int d = -kFar; d <= kFar; ++d)
+            if (k + d >= 0 && k + d < states)
+                costs[size_t(k * (2 * kFar + 1) + d + kFar)] = float(kStiff * std::pow(std::log(double(shortest + k) / double(shortest + k + d)), 2.0));
+    std::vector<float> before(size_t(states), 0.0f);
+    for (size_t t = 0; t < count_; ++t) {
+        float *const now = score.data() + t % ring * size_t(states);
+        const auto hit = float(hits_[t]);
+        if (t < size_t(longest)) {
+            std::fill_n(now, states, hit);
+            continue;
+        }
+        for (int k = 0; k < states; ++k)
+            before[size_t(k)] = score[(t - size_t(shortest + k)) % ring * size_t(states) + size_t(k)];
+        for (int k = 0; k < states; ++k) {
+            const float *const cost = costs.data() + k * (2 * kFar + 1) + kFar;
+            float best = -1e30f;
+            int which = k;
+            for (int i = std::max(k - kFar, 0); i <= std::min(k + kFar, states - 1); ++i)
+                if (const float way = before[size_t(i)] - cost[i - k]; way > best)
+                    best = way, which = i;
+            now[k] = hit + best;
+            from[t * size_t(states) + size_t(k)] = uint8_t(which);
+        }
+    }
+    size_t at = count_ - 1, state = 0;
+    float best = -1e30f;
+    for (size_t t = count_ - size_t(longest); t < count_; ++t)
+        for (size_t k = 0; k < size_t(states); ++k)
+            if (const float is = score[t % ring * size_t(states) + k]; is > best)
+                best = is, at = t, state = k;
+    Numbers out { double(at) };
+    while (at >= size_t(longest)) {
+        // The beat before lies a step of the state that this one came from behind it.
+        const size_t came = from[at * size_t(states) + state];
+        at -= size_t(shortest) + came;
+        state = came;
+        out.push_back(double(at));
+    }
+    std::reverse(out.begin(), out.end());
+    return out;
+}
+
+// Beats up to both ends.
+Numbers Search::filled(Numbers beats) const
+{
+    Numbers some;
+    for (size_t i = 0; i < beats.size(); ++i)
+        if (i == 0 || beats[i] - beats[i - 1] > 10.0)
+            some.push_back(beats[i]);
+    if (some.size() > 6) {
+        const double first = middleOf(stepsOf({ some.begin(), some.begin() + 6 })), last = middleOf(stepsOf({ some.end() - 6, some.end() }));
+        Numbers before;
+        for (double at = some.front() - first; at > 0.0; at -= first)
+            before.push_back(at);
+        some.insert(some.begin(), before.rbegin(), before.rend());
+        for (double at = some.back() + last; at < double(count_); at += last)
+            some.push_back(at);
+    }
+    std::erase_if(some, [this](double at) { return at < 0.0 || at >= double(count_); });
+    return some;
+}
+
+// The beats moved to the sound. Each may lie anywhere around where it was, and one that goes another way than the last pays.
+Numbers Search::shifted(const Numbers &beats, double free) const
+{
+    constexpr double kLeap = 14.0;
+    const size_t count = beats.size();
+    Numbers steps = stepsOf(beats);
+    steps.push_back(steps.back());
+    const auto states = size_t(std::max(middleOf(steps), 2.0));
+    const auto half = double(states / 2);
+    Numbers best(states), came(states);
+    std::vector<uint16_t> which(states);
+    std::vector<Came> before;
+    const auto sound = [&](size_t i, size_t s) {
+        const double weight = heard_[size_t(std::clamp(beats[i], 0.0, double(count_ - 1)))];
+        return weight * hit(beats[i] + (double(s) - half) * steps[i] / double(states));
+    };
+    for (size_t s = 0; s < states; ++s)
+        best[s] = sound(0, s);
+    for (size_t i = 1; i < count; ++i) {
+        const auto top = size_t(std::max_element(best.begin(), best.end()) - best.begin());
+        came = best;
+        std::iota(which.begin(), which.end(), uint16_t(0));
+        // The states lie in a circle. Twice around, there and back, every one has heard of every other.
+        for (size_t k = 1; k < 2 * states; ++k)
+            if (const size_t s = k % states, one = (k - 1) % states; came[one] - free > came[s])
+                came[s] = came[one] - free, which[s] = which[one];
+        for (size_t k = 2 * states - 1; k-- > 0;)
+            if (const size_t s = k % states, one = (k + 1) % states; came[one] - free > came[s])
+                came[s] = came[one] - free, which[s] = which[one];
+        for (size_t s = 0; s < states; ++s) {
+            if (best[top] - kLeap > came[s])
+                came[s] = best[top] - kLeap, which[s] = uint16_t(top);
+            came[s] += sound(i, s);
+        }
+        best.swap(came);
+        before.push_back(which);
+    }
+    Numbers out(count);
+    double turns = 0.0, last = 0.0;
+    const std::vector<size_t> way = back(before, best);
+    for (size_t i = 0; i < count; ++i) {
+        const double is = (double(way[i]) - half) / double(states); // of a step. It goes on from where the last one was
+        turns -= i ? std::round(is + turns - last) : 0.0;
+        last = is + turns;
+        out[i] = beats[i] + last * steps[i];
+    }
+    return out;
+}
+
+// Each beat on a line through its neighbours, where those count that are heard: so a quiet part goes on as the nearest
+// loud one does.
+Numbers Search::straight(const Numbers &beats, const Numbers &weights, double reach)
+{
+    const auto count = int64_t(beats.size()), far = int64_t(15.0 * reach);
+    Numbers fade(size_t(far) + 1), out(beats.size());
+    for (size_t i = 0; i < fade.size(); ++i)
+        fade[i] = std::exp(-double(i) / reach);
+    for (int64_t i = 0; i < count; ++i) {
+        double all = 0.0, k1 = 0.0, b1 = 0.0, k2 = 0.0, kb = 0.0;
+        for (int64_t k = std::max<int64_t>(i - far, 0); k <= std::min(i + far, count - 1); ++k) {
+            const double weight = fade[size_t(std::abs(k - i))] * weights[size_t(k)], x = double(k - i), y = beats[size_t(k)] - beats[size_t(i)];
+            all += weight, k1 += weight * x, b1 += weight * y, k2 += weight * x * x, kb += weight * x * y;
+        }
+        k1 /= all, b1 /= all;
+        out[size_t(i)] = beats[size_t(i)] + b1 - (kb - all * k1 * b1) / (k2 - all * k1 * k1 + 1e-9) * k1;
+    }
+    return out;
+}
+
+Numbers Search::follow(Numbers beats, double reach) const
+{
+    for (const double free : { 0.35, 0.6, 1.0 }) {
+        if (beats.size() < kFewest || stop_.load())
+            return {};
+        Numbers weights;
+        for (const double at : beats)
+            weights.push_back(heard_[size_t(at)]);
+        beats = shifted(beats, free);
+        const Numbers is = clear(beats);
+        const double most = std::max(hundredth(is, 90.0), 2.0);
+        for (size_t i = 0; i < beats.size(); ++i)
+            weights[i] = std::pow(std::clamp(is[i] / most, 0.02, 1.0) * weights[i], 2.0) + 1e-6;
+        beats = filled(straight(beats, weights, reach));
+    }
+    return beats;
+}
+
+// A song that is played by hand, or one that changes: each beat goes to its own sound, and its nearest neighbours with it.
+Numbers Search::polished(Numbers beats) const
+{
+    for (const double reach : { 3.0, 1.6 }) {
+        Numbers top(beats.size()), weights(beats.size());
+        for (size_t i = 0; i < beats.size(); ++i) {
+            top[i] = -1e300;
+            int to = 0;
+            for (int d = -8; d <= 8; ++d)
+                if (const double is = hit(std::nearbyint(beats[i]) + d) - 0.04 * std::abs(d); is > top[i])
+                    top[i] = is, to = d;
+            beats[i] += to;
+        }
+        const double most = hundredth(top, 80.0) + 1e-9;
+        for (size_t i = 0; i < beats.size(); ++i)
+            weights[i] = std::pow(std::clamp(top[i] / most, 0.02, 1.0), 2.0);
+        beats = straight(beats, weights, reach);
+    }
+    return beats;
+}
+
+// Whether all that is clearly heard goes by one clock. Then all of the song does.
+bool Search::clockwork(Numbers &beats) const
+{
+    const Numbers is = clear(beats);
+    const double most = std::max(hundredth(is, 90.0), 2.0);
+    const size_t count = beats.size();
+    Numbers weights(count);
+    for (size_t i = 0; i < count; ++i)
+        weights[i] = std::pow(std::clamp(is[i] / most, 0.0, 1.0), 3.0);
+    double k = 0.0, b = 0.0, step = 0.0;
+    for (int again = 0; again < 4; ++again) {
+        double all = 1e-9, kk = 0.0, kb = 0.0, off = 0.0;
+        k = b = 0.0;
+        for (size_t i = 0; i < count; ++i)
+            all += weights[i], k += weights[i] * double(i), b += weights[i] * beats[i];
+        k /= all, b /= all;
+        for (size_t i = 0; i < count; ++i)
+            kk += weights[i] * (double(i) - k) * (double(i) - k), kb += weights[i] * (double(i) - k) * (beats[i] - b);
+        step = kb / (kk + 1e-9 * all);
+        const auto offOf = [&](size_t i) { return beats[i] - b - step * (double(i) - k); };
+        for (size_t i = 0; i < count; ++i)
+            off += weights[i] * offOf(i) * offOf(i);
+        const double far = std::max(3.0 * std::sqrt(off / all), 3.0);
+        for (size_t i = 0; i < count; ++i)
+            weights[i] *= std::abs(offOf(i)) < far ? 1.0 : 0.0;
+    }
+    if (!(step > 10.0))
+        return false;
+    // So finely that the last beat is met too.
+    double best = -1e300, first = 0.0, each = step;
+    for (int i = -6; i <= 6; ++i) {
+        const double is_ = step * (1.0 + 1.5 * i / double(count_)), from = std::fmod(std::fmod(b - is_ * k, is_) + is_, is_);
+        const auto many = int((double(count_) - 6.0 - from) / is_);
+        for (int d = -8; d <= 8; ++d) {
+            double sum = 0.0;
+            for (int n = 0; n < many; ++n)
+                sum += between(hits_, from + 0.5 * d + n * is_);
+            if (many > 0 && sum / many > best)
+                best = sum / many, first = from + 0.5 * d, each = is_;
+        }
+    }
+    Numbers grid;
+    for (int n = 0; first + n * each <= double(count_) - 1.0; ++n)
+        if (first + n * each >= 0.0)
+            grid.push_back(first + n * each);
+    if (grid.size() < kFewest)
+        return false;
+    const auto strong = [this](const Numbers &all) {
+        Numbers some = clear(all);
+        const size_t top = std::min(std::max(some.size() / 3, size_t(8)), some.size());
+        std::partial_sort(some.begin(), some.begin() + ptrdiff_t(top), some.end(), std::greater<>());
+        return std::accumulate(some.begin(), some.begin() + ptrdiff_t(top), 0.0) / double(top);
+    };
+    if (strong(grid) <= 0.93 * strong(beats))
+        return false;
+    beats = std::move(grid);
+    return true;
+}
+
+// How likely these beats are the song's.
+void Search::weigh(Rival &rival) const
+{
+    const Numbers &beats = rival.beats, is = clear(beats);
+    const size_t count = beats.size();
+    std::array<Numbers, 3> on;
+    Numbers all(count);
+    for (size_t i = 0; i < count; ++i)
+        for (size_t r = 0; r < 3; ++r)
+            on[r].push_back(near(r, beats[i])), all[i] += on[r].back();
+    const double most = meanOf(all) + 1e-9;
+    // Between two beats, that part of the way on.
+    const auto beside = [&](double part, auto &&sound) {
+        double sum = 0.0;
+        for (size_t i = 0; i + 1 < count; ++i)
+            sum += sound(beats[i] + part * (beats[i + 1] - beats[i]));
+        return sum / double(count - 1);
+    };
+    const auto loud = [this](double at) { return loudest(at); };
+    const auto everyOf = [](const Numbers &from, size_t first, size_t step) {
+        double sum = 0.0, many = 0.0;
+        for (size_t i = first; i < from.size(); i += step)
+            sum += from[i], many += 1.0;
+        return sum / std::max(many, 1.0);
+    };
+    const auto evenness = [&](size_t step) {
+        double least = 1e300, top = 1e-9;
+        for (size_t r = 0; r < step; ++r)
+            least = std::min(least, everyOf(all, r, step)), top = std::max(top, everyOf(all, r, step));
+        return least / top;
+    };
+    // At the right speed the kick and the snare take turns.
+    const auto turnsOf = [&](size_t first, size_t step) {
+        const auto side = [&](const Numbers &from) {
+            const double one = everyOf(from, first, 2 * step), two = everyOf(from, first + step, 2 * step);
+            return (one - two) / (one + two + 1e-9);
+        };
+        const double both = side(on[0]) * side(on[1]);
+        return both < 0.0 ? std::sqrt(-both) : 0.0;
+    };
+    const double middle = middleOf(is);
+    double low = 0.0;
+    for (const double one : is)
+        low += std::min(one, middle) / double(count);
+    rival.stands = std::max({ (middle + low) / 2.0, 0.8 * hundredth(is, 75.0), 0.01 });
+    rival.tempo = tempoOf(beats);
+    rival.every = evenness(2);
+    const double third = evenness(3), thirds = std::min(beside(1.0 / 3.0, loud), beside(2.0 / 3.0, loud)) / most;
+    // The bass has the last word over what is loud between the beats.
+    const double under = std::min(beside(0.5, loud) / most, 0.35 + beside(0.5, [this](double at) { return near(0, at); }) / (meanOf(on[0]) + 1e-9));
+    double turns = rival.turns = turnsOf(0, 1);
+    const bool three = rival.every > 0.8 && third > 0.25 && third < 0.85 && rival.tempo > 100.0;
+    if (three) {
+        size_t first = 0;
+        for (size_t r = 1; r < 3; ++r)
+            first = everyOf(all, r, 3) > everyOf(all, first, 3) ? r : first;
+        turns = std::max(turns, turnsOf(first, 3));
+    }
+    const double away = std::log2(rival.tempo / kUsual) / (rival.tempo < kUsual ? 0.6 : 0.85);
+    rival.odds = rival.stands * (1.0 + 4.0 * std::min(turns, 0.3)) * (std::exp(-0.5 * away * away) + 0.03)
+        * std::clamp((rival.every - 0.2) / 0.3, 0.12, 1.0)                                                       // no empty every other beat,
+        * std::clamp(three ? (third - 0.1) / 0.2 : (third - 0.35) / 0.3, 0.15, 1.0)                              // nor every third,
+        * std::clamp((1.1 - under) / 0.25, 0.2, 1.0)                                                             // not as much between them
+        * std::clamp(1.0 - 1.8 * std::max(thirds - std::max(under, 0.4), 0.0), 0.15, 1.0);                       // nor at their thirds
+}
+
+// Which beats begin a bar: there the notes and the bass change.
+void Search::bars(Rival &rival) const
+{
+    const Numbers &beats = rival.beats;
+    const auto count = int64_t(beats.size()), places = int64_t(onsets_.chords.size());
+    std::vector<int64_t> at;
+    for (const double beat : beats)
+        at.push_back(std::llround(beat / Onsets::kPerNotes));
+    at.push_back(std::min(at.back() + int64_t(std::llround(middleOf(stepsOf(beats)) / Onsets::kPerNotes)), places));
+    Numbers sum(beats.size());
+    const auto add = [&](const Numbers &is, double weight) {
+        const double mean = meanOf(is), spread = spreadOf(is) + 1e-9;
+        for (size_t i = 0; i < is.size(); ++i)
+            sum[i] += weight * std::min((is[i] - mean) / spread, 3.0);
+    };
+    using Notes = std::array<double, 12>;
+    const auto lengthOf = [](const Notes &is) { return std::sqrt(std::inner_product(is.begin(), is.end(), is.begin(), 0.0)); };
+    for (const std::vector<Onsets::Notes> *from : { &onsets_.chords, &onsets_.bass }) {
+        std::vector<Notes> notes(beats.size());
+        double loudest = 0.0;
+        for (int64_t i = 0; i < count; ++i) {
+            const int64_t first = at[size_t(i)] + 2, last = std::min(std::max(at[size_t(i + 1)], at[size_t(i)] + 3), places);
+            for (int64_t k = first; k < last; ++k)
+                for (size_t n = 0; n < 12; ++n)
+                    notes[size_t(i)][n] += (*from)[size_t(k)][n] / double(last - first);
+            loudest = std::max(loudest, lengthOf(notes[size_t(i)]));
+        }
+        for (Notes &one : notes) {
+            const double length = lengthOf(one) + 1e-3 * loudest + 1e-9;
+            for (double &note : one)
+                note /= length;
+        }
+        for (const auto &[many, weight] : { std::pair { 1, 1.0 }, { 2, 1.2 }, { 4, 1.2 }, { 8, 1.0 } }) {
+            Numbers is(beats.size());
+            for (int64_t i = many; i <= count - many; ++i) {
+                Notes before {}, behind {};
+                for (int64_t k = 0; k < many; ++k)
+                    for (size_t n = 0; n < 12; ++n)
+                        before[n] += notes[size_t(i - 1 - k)][n], behind[n] += notes[size_t(i + k)][n];
+                is[size_t(i)] = 1.0 - std::inner_product(before.begin(), before.end(), behind.begin(), 0.0) / (lengthOf(before) * lengthOf(behind) + 1e-9);
+            }
+            add(is, weight);
+        }
+    }
+    Numbers low;
+    for (const double beat : beats)
+        low.push_back(near(0, beat));
+    add(low, 0.8);
+
+    double best = -1e300;
+    for (const int bar : { 4, 3 }) {
+        Numbers each(size_t(bar), 0.0);
+        for (int r = 0; r < bar; ++r) {
+            double many = 0.0;
+            for (size_t i = size_t(r); i < sum.size(); i += size_t(bar))
+                each[size_t(r)] += sum[i], many += 1.0;
+            each[size_t(r)] /= many;
+        }
+        std::sort(each.begin(), each.end(), std::greater<>());
+        const double sure = std::sqrt(double(count) / bar);
+        if (const double is = each[0] * sure * (bar == 4 ? 1.0 : 0.8); is > best)
+            best = is, rival.bar = bar, rival.gap = (each[0] - each[1]) * sure / (spreadOf(sum) + 1e-9);
+    }
+    // Where in the bar each beat is. The count may slip, at a price: some players add a beat.
+    const auto bar = size_t(rival.bar);
+    const double slip = rival.clock ? 90.0 : 30.0;
+    Numbers way(bar, 0.0);
+    way[0] = sum[0];
+    std::vector<Came> before;
+    for (size_t i = 1; i < sum.size(); ++i) {
+        const auto top = size_t(std::max_element(way.begin(), way.end()) - way.begin());
+        Numbers now(bar);
+        Came from(bar);
+        for (size_t s = 0; s < bar; ++s) {
+            const size_t one = (s + bar - 1) % bar;
+            const bool slips = way[one] < way[top] - slip;
+            now[s] = slips ? way[top] - slip : way[one], from[s] = uint16_t(slips ? top : one);
+        }
+        now[0] += sum[i];
+        way = std::move(now);
+        before.push_back(std::move(from));
+    }
+    rival.places.clear();
+    for (const size_t place : back(before, way))
+        rival.places.push_back(int(place));
+}
+
+// Another tempo for a part of the song, where that is heard and the best one is not.
+bool Search::patch(Rival &best, const std::vector<Rival> &all) const
+{
+    const size_t seconds = count_ / size_t(kPlaces);
+    if (best.beats.size() < 40 || seconds < 2)
+        return false;
+    constexpr double kPrice = 24.0;
+    std::vector<Numbers> table;
+    size_t own = 0;
+    double alone = 0.0;
+    for (const Rival &one : all) {
+        const Numbers is = clear(one.beats);
+        const double part = one.odds / best.odds * best.stands / one.stands;
+        const bool other = kin(one, best) && std::abs(one.tempo / best.tempo - 1.0) > 0.3; // the same beats at another speed
+        Numbers row;
+        for (size_t s = 0, i = 0; s < seconds; ++s) {
+            const double at = double(s) * kPlaces;
+            while (i + 1 < one.beats.size() && one.beats[i + 1] <= at)
+                ++i;
+            const double here = std::clamp(is[i], 0.0, 12.0), next = std::clamp(is[std::min(i + 1, is.size() - 1)], 0.0, 12.0);
+            const double way = i + 1 < one.beats.size() ? std::clamp((at - one.beats[i]) / (one.beats[i + 1] - one.beats[i]), 0.0, 1.0) : 0.0;
+            row.push_back((here + way * (next - here)) * (other ? 0.0 : part > 0.6 ? 1.0 : part));
+        }
+        if (one.odds == best.odds && one.beats == best.beats)
+            own = table.size(), alone = std::accumulate(row.begin(), row.end(), 0.0);
+        table.push_back(std::move(row));
+    }
+    Numbers now(table.size());
+    for (size_t i = 0; i < table.size(); ++i)
+        now[i] = table[i][0] - (i == own ? 0.0 : kPrice / 2.0);
+    std::vector<Came> before;
+    for (size_t s = 1; s < seconds; ++s) {
+        const auto top = size_t(std::max_element(now.begin(), now.end()) - now.begin());
+        const double most = now[top] - kPrice;
+        Came from(table.size());
+        for (size_t i = 0; i < table.size(); ++i)
+            from[i] = uint16_t(now[i] < most ? top : i), now[i] = std::max(now[i], most) + table[i][s];
+        before.push_back(std::move(from));
+    }
+    const double most = *std::max_element(now.begin(), now.end());
+    const std::vector<size_t> way = back(before, now);
+    if (most < alone * (best.clock ? 1.12 : 1.02) || std::all_of(way.begin(), way.end(), [&](size_t i) { return i == way[0]; }))
+        return false;
+    Numbers beats;
+    for (size_t s = 0; s < seconds;) {
+        size_t end = s;
+        while (end < seconds && way[end] == way[s])
+            ++end;
+        const Numbers &from = all[way[s]].beats;
+        const double least = beats.empty() ? -1.0 : beats.back() + 0.6 * middleOf(stepsOf(from));
+        for (const double at : from)
+            if (at >= double(s) * kPlaces && at > least && (end == seconds || at < double(end) * kPlaces))
+                beats.push_back(at);
+        s = end;
+    }
+    best.beats = std::move(beats);
+    best.clock = false;
+    return true;
+}
+
+BeatMap Search::find()
+{
+    Numbers likely;
+    const std::vector<double> song = tempi(likely, heard_);
+    // The likeliest tempi and what may be mistaken for them.
+    std::vector<size_t> peaks;
+    for (size_t t = 1; t + 1 < kTempi; ++t)
+        if (likely[t] >= likely[t - 1] && likely[t] >= likely[t + 1])
+            peaks.push_back(t);
+    std::stable_sort(peaks.begin(), peaks.end(), [&](size_t one, size_t two) { return likely[one] > likely[two]; });
+    peaks.resize(std::min(peaks.size(), size_t(5)));
+    constexpr double kLeast = 46.0, kMost = 224.0;
+    std::vector<double> tried;
+    for (const size_t peak : peaks)
+        for (const double times : { 1.0, 0.5, 2.0, 1.5, 3.0 }) {
+            const double tempo = tempoOf(peak) * times;
+            if (tempo > kLeast && tempo < kMost && std::none_of(tried.begin(), tried.end(), [&](double one) { return std::abs(std::log2(tempo / one)) <= 0.02; }))
+                tried.push_back(tempo);
+        }
+    std::vector<Rival> all;
+    const auto enter = [&](Numbers beats) {
+        if (beats.size() < kFewest || stop_.load())
+            return;
+        Rival one;
+        one.clock = clockwork(beats);
+        one.beats = one.clock ? std::move(beats) : polished(std::move(beats));
+        Numbers halves;
+        double low = 0.0, high = 0.0, under = 0.0, over = 0.0;
+        for (size_t i = 0; i < one.beats.size(); ++i) {
+            low += near(0, one.beats[i]) / double(one.beats.size()), high += loudest(one.beats[i]) / double(one.beats.size());
+            if (i + 1 == one.beats.size())
+                break;
+            halves.push_back((one.beats[i] + one.beats[i + 1]) / 2.0);
+            under += near(0, halves.back()) / double(one.beats.size() - 1), over += loudest(halves.back()) / double(one.beats.size() - 1);
+        }
+        if (under > 1.35 * low && over > 0.8 * high) // the bass lies between them: there the beats are
+            one.beats = std::move(halves);
+        weigh(one);
+        one.odds *= one.clock ? 1.05 : 1.0;
+        if (!one.clock || std::none_of(all.begin(), all.end(), [&](const Rival &other) { return other.clock && std::abs(std::log2(one.tempo / other.tempo)) < 0.01; }))
+            all.push_back(std::move(one));
+    };
+    for (const double tempo : tried)
+        enter(follow(even(tempo), 10.0));
+    for (const double times : { 0.5, 1.0, 2.0 }) // and as the tempo goes, for a song that changes it
+        if (const double tempo = middleOf(song) * times; tempo > kLeast && tempo < kMost) {
+            const Numbers beats = filled(loose(song, times));
+            enter(follow(beats, 10.0));
+            enter(follow(beats, 4.0));
+        }
+    if (all.empty() || stop_.load())
+        return {};
+    std::stable_sort(all.begin(), all.end(), [](const Rival &one, const Rival &two) { return one.odds > two.odds; });
+    all.resize(std::min(all.size(), size_t(8)));
+    for (Rival &one : all)
+        bars(one);
+
+    // Of a tempo and its halves and doubles the likeliest, and of two that are as likely the one whose bars are clearer.
+    // Another family of tempi only if the chords speak for it.
+    const auto whole = [](const Rival &one) { return one.odds * (1.0 + one.gap / (one.gap + 6.0)) * (one.bar == 3 && one.every <= 0.8 ? 0.65 : 1.0); };
+    const auto close = [](const Rival &one) { return one.odds * (1.0 + 0.3 * one.gap / (one.gap + 6.0)); };
+    size_t chosen = 0;
+    for (size_t i = 1; i < all.size(); ++i)
+        chosen = !kin(all[i], all[chosen]) && whole(all[i]) > whole(all[chosen]) ? i : chosen;
+    for (size_t i = 0; i < all.size(); ++i)
+        chosen = kin(all[i], all[chosen]) && close(all[i]) > close(all[chosen]) ? i : chosen;
+    // Kick and snare take turns only at twice the speed: that is the speed.
+    for (size_t i = 0; i < all.size(); ++i)
+        if (const Rival &one = all[i], &is = all[chosen];
+            std::abs(one.tempo / is.tempo - 2.0) < 0.04 && one.turns > 0.1 && is.turns < 0.04 && one.every > 0.6 && one.odds > 0.3 * is.odds) {
+            chosen = i;
+            break;
+        }
+    Rival best = all[chosen];
+    double next = 0.0;
+    for (const Rival &one : all)
+        for (const double times : { 2.0, 0.5, 3.0, 1.0 / 3.0 })
+            next = std::abs(one.tempo / best.tempo / times - 1.0) < 0.04 ? std::max(next, one.odds / best.odds) : next;
+    if (patch(best, all)) {
+        const double odds = best.odds;
+        weigh(best), bars(best);
+        best.odds = odds;
+    }
+    if (!best.clock) {
+        Rival one;
+        one.beats = filled(walk(best.tempo));
+        if (one.beats.size() >= kFewest) {
+            one.beats = polished(std::move(one.beats));
+            weigh(one);
+            if (meanOf(clear(one.beats)) > 0.95 * meanOf(clear(best.beats)) && one.odds > 0.7 * best.odds) {
+                bars(one);
+                best = std::move(one);
+            }
+        }
+    }
+
+    const Numbers is = clear(best.beats);
+    const double middle = middleOf(is), sure = double(std::count_if(is.begin(), is.end(), [](double one) { return one >= BeatMap::kClear; })) / double(is.size());
+    BeatMap map;
+    if (stop_.load() || middle < 3.0) // nothing that anybody would tap to
+        return map;
+    map.bar = best.bar;
+    map.sure = middle >= 5.5 && (best.clock || sure >= 0.75);
+    map.speed = std::clamp(1.0 - next, 0.0, 1.0);
+    for (size_t i = 0; i < best.beats.size(); ++i)
+        map.beats.push_back({ best.beats[i] / kPlaces + 0.004, is[i], best.places[i] }); // a hit is seen 4 ms before it is heard
+    return map;
+}
+
+} // namespace
+
+BeatMap findBeats(const Onsets &onsets, const std::atomic<bool> &stop)
+{
+    if (onsets.jumps[0].size() < size_t(8 * kPlaces) || stop.load())
+        return {};
+    return Search(onsets, stop).find();
+}
+
+} // namespace srpss_audio
