@@ -721,15 +721,21 @@ only.
     proven, and how one reacts changes only on the operator's own word.**
   - *And for Voice Boost:* the map also gives, for every few seconds of a song, up to seven other places with the same
     beats, met to 20 ms. With them the [right voice](#voice-boost) is found more often.
-  - [ ] **1. The truth first,** before any finder is written. The ten recordings serve (looked at 30 Dec): each `.jsonl`
+  - [~] **1. The truth first,** before any finder is written. The ten recordings serve (looked at 30 Dec): each `.jsonl`
     carries its sound, 60 s in mono at 48 kHz, and `pcm_from_capture_histories` rebuilds it without a hole. They are the
     operator's music and never leave this machine. Beats and bars are marked for each by hand and eye, against the drawn
     waveform and spectrum, and checked by a click laid over the sound in a file. The marks are kept as numbers. What
     they cannot say: the beginning and end of a song, a change of tempo over minutes, stereo. For that whole songs from
     the operator's library beside them (at least five of the ten are there), of every kind: no drums, a live tempo, 3/4,
     a tempo that changes, half and double time.
-  - [ ] **2. Songs whose truth is exact by making:** made beats from 50 to 220 a minute, with swing, a pause, a change
-    of tempo, a beat that only the bass has, noise over it, and one with no beat at all.
+    *30 Dec:* the ten are marked, all in four. Seven agree with the bare waveform within 10 ms; in the three with hardly
+    any drums the beats are good to 20 or 30 ms. Seven were found in the library by their sound. Left: somebody listens
+    to the clicks, and whole songs of the other kinds. What the marking taught the finder: a quiet beginning gets its
+    beats from the part that has drums; the bar shows in the bass and the chords, not in the drums; a tempo is needed to
+    a hundredth and may still wander.
+  - [~] **2. Songs whose truth is exact by making:** made beats from 50 to 220 a minute, with swing, a pause, a change
+    of tempo, a beat that only the bass has, noise over it, and one with no beat at all. *30 Dec:* 32 of them are made,
+    the same every time. They move into the core's tests with the finder.
   - [ ] **3. The finder,** beside `VoiceFinder`: how the sound jumps in several ranges of frequency, the tempo over
     time, the way through the whole song that fits best, then where a bar begins, then the parts. No AI model. Beside
     each beat stands how sure it is: a song without one says so and gets no made-up grid.
