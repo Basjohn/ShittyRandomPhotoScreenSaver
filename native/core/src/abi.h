@@ -578,4 +578,5 @@
 //    where its texel's light is; nothing out of focus, nothing changed. The two messages Qt's own filter hides are
 //    excused only where Qt6Gui made the call (validation_message(id, text) says one in our name). A window's registry
 //    entry leaves with the registry: composite_live's "window_registries". Backward compatible for a program.
-#define SRPSS_NATIVE_CORE_ABI 102
+// 103: composite_set resume_mix, a Vulkan composite's one frozen picture during private playback resume.
+#define SRPSS_NATIVE_CORE_ABI 103

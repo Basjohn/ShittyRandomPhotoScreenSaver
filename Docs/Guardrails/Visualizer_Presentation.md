@@ -296,6 +296,10 @@ native item's surface would be faded after the shader (two roundings, and anothe
 `u_fade`). Shell and content thus fade coherently and honour the coordinated startup reveal, and `content_fade` stays
 free for the mode-transition crossfade.
 
+For private playback resume on Vulkan the native composite can instead mix the frozen and fresh premultiplied
+texels at that progress. The content itself draws at full strength behind it. This uses the same owner and clock,
+one transient GPU copy of the last complete target and no readback or second live scene.
+
 Frameless modes fade content without inventing card dependencies. Never two opacity owners or two presentation paths for
 the same visible pixels.
 

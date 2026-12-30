@@ -464,7 +464,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       stands.
     - **The look belongs to the Visualizer** (`set_visualizer_quiet`, the quiet paused state decision 14 owes SMP). It
       dims in 0.6 s to PAUSED's strength, without a word. The dim stays over the outgoing frame and lifts as the
-      new picture fades in ([contract](../Contracts.md)). A card dims as one
+      new picture fades in (including the same-view [playback crossfade](../Contracts.md)). A card dims as one
       rectangle, frame included, under Now Playing and every control; a Visualizer without a card dims as its own
       silhouette, because a rectangle would stand on the wallpaper as a dark box. Under PAUSED or an open Settings it
       draws only what is missing, so the dims never add up.

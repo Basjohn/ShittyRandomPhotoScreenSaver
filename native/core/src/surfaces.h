@@ -140,6 +140,10 @@ public:
     bool record(QRhi *rhi, QRhiCommandBuffer *cb, bool *recorded, QString *error);
 
     QRhiTexture *texture() const;
+    // Vulkan, render thread. Copy the current target before its next write, once per private resume.
+    QRhiTexture *resumeTexture() const;
+    bool beginResume();
+    void endResume();
     QSize pixelSize() const;
     qint64 passesRecorded() const { return m_passes.loadRelaxed(); }
     qint64 clears() const { return m_clears.loadRelaxed(); } // the surface's own clears of an unwritten target (M4)

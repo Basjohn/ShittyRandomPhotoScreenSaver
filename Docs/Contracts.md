@@ -819,9 +819,12 @@ or a helper until the displays return; under a pause a Visualizer with nothing o
 
 **A Visualizer that stands still by itself** ("When Nothing Plays: Pause") is one more park reason on that same path,
 `nothing_plays`, set and cleared by the owner from Media's playback alone. It stops nothing else: the pause owner never
-hears of it. In the card and fullscreen the held picture stays dim through its fade-out. The dim lifts with the
-fresh picture's reveal, after the usual bounded renderer preparation wait. A gap in publications cannot skip
-either half of this private renewal. The host draws the dim through `set_visualizer_quiet`
+hears of it. In the card and fullscreen a same-view Vulkan playback return blends from the last drawn texture
+to the fresh session after the bounded renderer preparation wait. The native composite copies it once on the GPU
+before overwriting it, samples it only during the blend and releases it at completion, cancellation or resize.
+No audio, logical history or second renderer crosses the boundary. Other renewals keep the fade through hidden.
+The held picture stays dim until the reveal. Publication gaps cannot skip the fade. The host draws the dim through
+`set_visualizer_quiet`
 ([decision 22](Future_Work/Pause_Controls_and_Hidden_Work.md)). Bar: `tests/test_visualizer_nothing_plays.py`.
 
 **Products** (the Screensaver, the Dashboard, later the player) are described once, in `core/product.py`: a product's

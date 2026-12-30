@@ -27,7 +27,7 @@ from typing import Any, NamedTuple, Sequence
 
 #: The composite's options (``CompositeConfig`` in ``composite.h``).
 COMPOSITE_OPTIONS = ("rect", "coverage", "quarters", "pattern", "visible", "opacity", "surface_format", "pixel_ratio",
-                     "fade_ms", "layer", "opaque")
+                     "fade_ms", "layer", "opaque", "resume_mix")
 #: Where a composite's surface lies in the frame's dependency order (``SurfaceLayer`` in ``surfaces.h``, D5.2; N5.7a): a
 #: card's content, or the display's background layer (recorded before every other surface of its window).
 SURFACE_LAYERS = ("content", "background")
@@ -216,7 +216,7 @@ class CompositeItem:
         parent, ``coverage`` {rect, radius} item-local or None (skipped), ``quarters``, ``pattern``
         (``SURFACE_PATTERNS``), ``visible``, ``opacity``, ``fade_ms`` (a change of ``visible`` fades over it), ``layer``
         (``SURFACE_LAYERS``), ``opaque`` (N5.7a: a content that covers every texel opaquely is drawn in Qt's opaque
-        pass, as the retained image node it stands for)."""
+        pass, as the retained image node it stands for), Vulkan ``resume_mix`` (1 releases the frozen image)."""
         unknown = sorted(set(config) - set(COMPOSITE_OPTIONS))
         if unknown:
             raise ValueError(f"unknown composite option(s) {', '.join(unknown)} "

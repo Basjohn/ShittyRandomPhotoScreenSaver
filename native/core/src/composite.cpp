@@ -117,12 +117,13 @@ struct CompositeOffsets
     int coverageRect = -1;
     int sizes = -1;
     int viewport = -1;
+    int resumeMix = -1;
     int clearDiscard = -1;
     int size = 0;
     bool valid() const
     {
         return matrix >= 0 && opacity >= 0 && coverageOn >= 0 && coverageRadius >= 0 && quarters >= 0
-            && coverageRect >= 0 && sizes >= 0 && viewport >= 0 && clearDiscard >= 0 && size > 0;
+            && coverageRect >= 0 && sizes >= 0 && viewport >= 0 && resumeMix >= 0 && clearDiscard >= 0 && size > 0;
     }
 };
 
@@ -153,6 +154,8 @@ void reflectOffsets(const QShader &shader, CompositeOffsets *out)
                 o.sizes = member.offset;
             else if (member.name == QByteArrayLiteral("viewport"))
                 o.viewport = member.offset;
+            else if (member.name == QByteArrayLiteral("resumeMix"))
+                o.resumeMix = member.offset;
             else if (member.name == QByteArrayLiteral("clearDiscard"))
                 o.clearDiscard = member.offset;
         }
@@ -201,7 +204,8 @@ bool rectFromJson(const QJsonValue &value, QRectF *out)
 class SurfaceTexture final : public QSGTexture
 {
 public:
-    explicit SurfaceTexture(std::shared_ptr<Surface> surface) : m_surface(std::move(surface))
+    explicit SurfaceTexture(std::shared_ptr<Surface> surface, bool frozen = false)
+        : m_surface(std::move(surface)), m_frozen(frozen)
     {
         // Never filtered: the material reads whole texels (texelFetch); the sampler's state is only declared.
         setFiltering(QSGTexture::Nearest);
@@ -209,14 +213,15 @@ public:
         setHorizontalWrapMode(QSGTexture::ClampToEdge);
         setVerticalWrapMode(QSGTexture::ClampToEdge);
     }
-    qint64 comparisonKey() const override { return qint64(quintptr(m_surface->texture())); }
-    QRhiTexture *rhiTexture() const override { return m_surface->texture(); }
+    qint64 comparisonKey() const override { return qint64(quintptr(rhiTexture())); }
+    QRhiTexture *rhiTexture() const override { return m_frozen ? m_surface->resumeTexture() : m_surface->texture(); }
     QSize textureSize() const override { return m_surface->pixelSize(); }
     bool hasAlphaChannel() const override { return true; }
     bool hasMipmaps() const override { return false; }
 
 private:
     std::shared_ptr<Surface> m_surface;
+    bool m_frozen;
 };
 
 class CompositeMaterial final : public QSGMaterial
@@ -240,12 +245,15 @@ public:
     QSGMaterialType *type() const override
     {
         static QSGMaterialType materialType;
-        return &materialType;
+        static QSGMaterialType resumeType;
+        return frozen ? &resumeType : &materialType;
     }
     QSGMaterialShader *createShader(QSGRendererInterface::RenderMode renderMode) const override;
 
     SurfaceTexture *texture = nullptr; // owned by the node
     std::shared_ptr<CompositeStats> stats;
+    SurfaceTexture *frozen = nullptr;
+    float resumeMix = 1.0f;
     float coverageOn = 1.0f;
     float coverageRadius = 0.0f; // device pixels
     float quarters = 0.0f;
@@ -257,10 +265,11 @@ public:
 class CompositeShader final : public QSGMaterialShader
 {
 public:
-    CompositeShader()
+    explicit CompositeShader(bool resume)
     {
         const QShader vs = shaderFrom(composite_vert_qsb, composite_vert_qsb_size);
-        const QShader fs = shaderFrom(composite_frag_qsb, composite_frag_qsb_size);
+        const QShader fs = resume ? shaderFrom(composite_resume_frag_qsb, composite_resume_frag_qsb_size)
+                                  : shaderFrom(composite_frag_qsb, composite_frag_qsb_size);
         setShader(VertexStage, vs);
         setShader(FragmentStage, fs);
         reflectOffsets(fs, &m_offsets);
@@ -303,6 +312,7 @@ public:
         put(buffer, m_offsets.viewport, viewportValues, 16);
         // 8.0 round 2 (b): a blended draw discards the texels of zero (composite.frag); an opaque one writes them all.
         const float clearDiscard = m->flags().testFlag(QSGMaterial::Blending) ? 1.0f : 0.0f;
+        put(buffer, m_offsets.resumeMix, &m->resumeMix, 4);
         put(buffer, m_offsets.clearDiscard, &clearDiscard, 4);
         if (m->stats) {
             const QPointF shift = originShift(matrix, viewport);
@@ -317,9 +327,8 @@ public:
     {
         Q_UNUSED(state);
         Q_UNUSED(oldMaterial);
-        if (binding != 1)
-            return;
-        *texture = static_cast<CompositeMaterial *>(newMaterial)->texture;
+        auto *m = static_cast<CompositeMaterial *>(newMaterial);
+        *texture = binding == 2 ? m->frozen : m->texture;
     }
 
 private:
@@ -329,7 +338,7 @@ private:
 QSGMaterialShader *CompositeMaterial::createShader(QSGRendererInterface::RenderMode renderMode) const
 {
     Q_UNUSED(renderMode);
-    return new CompositeShader;
+    return new CompositeShader(frozen != nullptr);
 }
 
 class CompositeNode final : public QSGGeometryNode
@@ -380,7 +389,40 @@ public:
     bool isSubtreeBlocked() const override { return !m_drawable; }
 
     Surface *surface() const { return m_surface.get(); }
-    CompositeMaterial &material() { return m_material; }
+    // Leave the steady material and its one sampler alone. Capture only on the leading edge, never
+    // re-capture a partly revealed frame if the target was resized or its format changed.
+    CompositeMaterial &materialFor(float mix)
+    {
+        if (mix >= 1.0f) {
+            if (m_resuming) {
+                setMaterial(&m_material);
+                m_surface->endResume();
+                m_resuming = false;
+            }
+            return m_material;
+        }
+        if (!m_resuming) {
+            m_resuming = true;
+            if (m_surface->beginResume()) {
+                if (!m_frozen) {
+                    m_frozen = std::make_unique<SurfaceTexture>(m_surface, true);
+                    m_blend = std::make_unique<CompositeMaterial>();
+                    m_blend->texture = m_texture;
+                    m_blend->frozen = m_frozen.get();
+                    m_blend->stats = m_stats;
+                }
+                setMaterial(m_blend.get());
+            } else {
+                qWarning("Visualizer resume: no drawn Vulkan target to retain or texture allocation failed");
+            }
+        }
+        if (!m_surface->resumeTexture()) {
+            setMaterial(&m_material);
+            return m_material;
+        }
+        m_blend->resumeMix = mix;
+        return *m_blend;
+    }
     const WindowSurfaces *registry() const { return m_registry.get(); }
 
     void setRect(const QRectF &rect)
@@ -420,6 +462,9 @@ public:
 private:
     QSGGeometry m_geometry;
     CompositeMaterial m_material;
+    bool m_resuming = false;
+    std::unique_ptr<SurfaceTexture> m_frozen;
+    std::unique_ptr<CompositeMaterial> m_blend;
     std::shared_ptr<Surface> m_surface;
     SurfaceTexture *m_texture = nullptr;
     std::shared_ptr<WindowSurfaces> m_registry;
@@ -502,6 +547,14 @@ bool CompositeConfig::update(const QByteArray &json, CompositeConfig *out, QStri
         }
         c.opacity = opacity;
     }
+    if (o.contains(QStringLiteral("resume_mix"))) {
+        const double mix = o.value(QStringLiteral("resume_mix")).toDouble(-1.0);
+        if (!(mix >= 0.0 && mix <= 1.0)) {
+            *error = QStringLiteral("resume_mix is 0 to 1");
+            return false;
+        }
+        c.resumeMix = mix;
+    }
     if (o.contains(QStringLiteral("fade_ms"))) {
         const double fade = o.value(QStringLiteral("fade_ms")).toDouble(-1.0);
         if (!(fade >= 0.0 && fade <= 60000.0)) {
@@ -563,6 +616,7 @@ QJsonObject CompositeConfig::toJson() const
     o.insert(QStringLiteral("surface_format"), surfaceFormat);
     o.insert(QStringLiteral("visible"), visible);
     o.insert(QStringLiteral("opacity"), opacity);
+    o.insert(QStringLiteral("resume_mix"), resumeMix);
     o.insert(QStringLiteral("fade_ms"), fadeMs);
     o.insert(QStringLiteral("layer"), layer);
     o.insert(QStringLiteral("opaque"), opaque);
@@ -1008,7 +1062,7 @@ QSGNode *CompositeItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *d
                 node->surface()->markDirty();
             if (m_mode && m_mode->sync())
                 node->surface()->markDirty();
-            CompositeMaterial &m = node->material();
+            CompositeMaterial &m = node->materialFor(m_config.visible ? float(m_config.resumeMix) : 1.0f);
             m.setOpaque(m_config.opaque);       // N5.7a; markDirty(DirtyMaterial) below files it again in Qt's renderer
             m.coverageOn = m_config.coverage ? 1.0f : 0.0f;
             m.coverageRadius = float(m_config.coverageRadius * qMin(rx, ry));

@@ -76,6 +76,7 @@ struct CompositeConfig
     // A change of `visible` fades over this many milliseconds (0: at once): a failed route fades its card out, never
     // hides it (audit N29 M1).
     qreal fadeMs = 0.0;
+    qreal resumeMix = 1.0;
     // The window's own logical-to-framebuffer ratio per axis (framebuffer pixels / window.size(), the ratio Qt's
     // projection draws with); 0: the window's device pixel ratio. At a scale where the logical window size times the
     // device pixel ratio is not the framebuffer (2560x1440 at 150 %: logical 1707) the two differ (audit 14 Nov, H1).

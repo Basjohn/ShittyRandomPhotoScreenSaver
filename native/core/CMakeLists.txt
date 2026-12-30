@@ -64,8 +64,13 @@ set(_product_shader_sources
 set(_shader_headers)
 set(_shader_includes "#pragma once\n")
 set(_shader_rows)
-foreach(_src ${_shader_sources} ${_product_shader_sources})
+foreach(_src ${_shader_sources} ${_product_shader_sources} composite_resume.frag)
     get_filename_component(_file "${_src}" NAME)
+    set(_defines)
+    if(_file STREQUAL "composite_resume.frag")
+        set(_src "${CMAKE_CURRENT_SOURCE_DIR}/shaders/composite.frag")
+        set(_defines -D RESUME_BLEND)
+    endif()
     string(MAKE_C_IDENTIFIER "${_file}_qsb" _symbol)
     set(_composed "${_gen}/composed/${_file}")
     set(_qsb "${_gen}/${_file}.qsb")
@@ -74,7 +79,7 @@ foreach(_src ${_shader_sources} ${_product_shader_sources})
         OUTPUT "${_qsb}" "${_hdr}"
         COMMAND "${CMAKE_COMMAND}" -DINPUT=${_src} -DOUTPUT=${_composed} -DCONVENTIONS=${_conventions}
                 -DDEFOCUS=${_defocus} -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/compose_shader.cmake"
-        COMMAND "${CORE_QSB}" --glsl 430 --hlsl 50 --msl 12 -o "${_qsb}" "${_composed}"
+        COMMAND "${CORE_QSB}" ${_defines} --glsl 430 --hlsl 50 --msl 12 -o "${_qsb}" "${_composed}"
         COMMAND "${CMAKE_COMMAND}" -DINPUT=${_qsb} -DOUTPUT=${_hdr} -DSYMBOL=${_symbol}
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_file.cmake"
         DEPENDS "${_src}" "${_conventions}" "${_defocus}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/compose_shader.cmake"

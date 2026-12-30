@@ -50,7 +50,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 102  # the taps of the circles between, Qt's two messages, a window's registry entry (29 Dec).
+EXPECTED_ABI = 103  # Vulkan composite resume_mix.
 HOST_KINDS = ("window", "hidden")
 
 

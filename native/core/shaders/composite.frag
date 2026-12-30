@@ -23,10 +23,14 @@ layout(std140, binding = 0) uniform buf {
     vec4 coverageRect;
     vec4 sizes;
     vec4 viewport;
+    float resumeMix;
     float clearDiscard;
 };
 
 layout(binding = 1) uniform sampler2D content;
+#ifdef RESUME_BLEND
+layout(binding = 2) uniform sampler2D frozen;
+#endif
 
 void main()
 {
@@ -50,6 +54,9 @@ void main()
     else if (turns == 3)
         texel = ivec2(outputSize.y - 1 - pixel.y, pixel.x);
     vec4 drawn = texelFetch(content, texel, 0);
+#ifdef RESUME_BLEND
+    drawn = mix(texelFetch(frozen, texel, 0), drawn, resumeMix);
+#endif
     // Current_Plan.md 8.0 round 2 (b): in a blended draw a texel of zero changes nothing (premultiplied source-over:
     // dst x (1 - 0) + 0 x opacity = dst, exactly), yet its fragment still reads and writes the window's pixel. Such a
     // fragment is discarded: no read-modify-write where the mode drew nothing (above a curve, between bars). An opaque

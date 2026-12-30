@@ -110,6 +110,8 @@ struct Surface::Resources
 {
     QRhi *rhi = nullptr;
     ColorTarget target;
+    RhiOwned<QRhiTexture> frozen;
+    bool copyPending = false;
     RhiOwned<QRhiBuffer> vertices;
     RhiOwned<QRhiBuffer> uniforms;
     RhiOwned<QRhiBuffer> conventions;
@@ -159,6 +161,38 @@ QString Surface::lastPrime() const
 {
     QMutexLocker lock(&m_mutex);
     return m_lastPrime;
+}
+
+QRhiTexture *Surface::resumeTexture() const
+{
+    return m_res ? m_res->frozen.get() : nullptr;
+}
+
+bool Surface::beginResume()
+{
+    if (resumeTexture())
+        return true;
+    if (!m_res || !drawnGeneration() || m_res->rhi->backend() != QRhi::Vulkan)
+        return false;
+    auto &r = *m_res;
+    r.frozen.reset(r.rhi->newTexture(texture()->format(), pixelSize(), 1));
+    if (!r.frozen->create()) {
+        r.frozen.reset();
+        return false;
+    }
+    setLive(liveResources() + 1);
+    r.copyPending = true;
+    markDirty();
+    return true;
+}
+
+void Surface::endResume()
+{
+    if (resumeTexture()) {
+        m_res->frozen.reset();
+        m_res->copyPending = false;
+        setLive(liveResources() - 1);
+    }
 }
 
 void Surface::addWork(const FrameWork &done)
@@ -225,6 +259,7 @@ bool Surface::ensureTarget(QRhi *rhi, const QSize &pixels, QString *error, QRhiT
         return true;
     m_targetClear = false;
     m_drawnGeneration = 0;
+    endResume();
     // The same objects at the new size (the render pass descriptor and the pipeline stay compatible: same format).
     m_res->target.texture->setPixelSize(pixels);
     if (!m_res->target.texture->create() || !m_res->target.renderTarget->create()) {
@@ -286,7 +321,7 @@ bool Surface::ensurePass(QString *error)
         r.pipeline.reset();
         return false;
     }
-    setLive(kTargetObjects + kPassObjects);
+    setLive(kTargetObjects + kPassObjects + (resumeTexture() ? 1 : 0));
     return true;
 }
 
@@ -302,6 +337,12 @@ bool Surface::record(QRhi *rhi, QRhiCommandBuffer *cb, bool *recorded, QString *
     if (m_res->rhi != rhi || !cb) {
         *error = QStringLiteral("the surface is recorded on another QRhi, or with no command buffer");
         return false;
+    }
+    if (m_res->copyPending) {
+        auto *updates = rhi->nextResourceUpdateBatch();
+        copyTextureCounted(updates, resumeTexture(), texture(), QRhiTextureCopyDescription());
+        resourceUpdateCounted(cb, updates);
+        m_res->copyPending = false;
     }
     if (m_content) {
         if (m_content->keepsTarget(rhi, m_res->target)) {
