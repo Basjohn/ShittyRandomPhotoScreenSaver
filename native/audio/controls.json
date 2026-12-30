@@ -5721,7 +5721,7 @@
   {
     "name": "mp3 sum: a measurement made without them is not true any more",
     "file": "src/measure.h",
-    "code": "constexpr int kMeasuredBy = 5;",
+    "code": "constexpr int kMeasuredBy = 6;",
     "without": "constexpr int kMeasuredBy = 2;",
     "test": "mp3_a_wrong_checksum_says_nothing_of_the_first_and_the_last_frame_nor_among_others"
   },
@@ -5927,5 +5927,103 @@
     "code": "(kShared * more * share + steady * (1.0 - share));",
     "without": "(kShared * more * share + 0.0 * steady * (1.0 - share));",
     "test": "what_lies_on_the_voices_overtones_is_raised_and_what_lies_beside_them_a_little"
+  },
+  {
+    "name": "beats: all of a song goes by its clock",
+    "file": "src/sound/beats.cpp",
+    "code": "if (strong(grid) <= 0.93 * strong(beats))",
+    "without": "if (strong(grid) > 0.0)",
+    "test": "a_quiet_part_gets_its_beats_from_where_the_drums_play"
+  },
+  {
+    "name": "beats: the bass has the last word",
+    "file": "src/sound/beats.cpp",
+    "code": "0.35 + beside(0.5, [this]",
+    "without": "35.0 + beside(0.5, [this]",
+    "test": "the_bass_says_where_the_beat_is_when_the_snare_falls_between"
+  },
+  {
+    "name": "beats: another tempo for a part of the song",
+    "file": "src/sound/beats.cpp",
+    "code": "if (patch(best, all)) {",
+    "without": "if (best.odds < 0.0 && patch(best, all)) {",
+    "test": "a_song_may_change_its_tempo"
+  },
+  {
+    "name": "beats: a player is followed",
+    "file": "src/sound/beats.cpp",
+    "code": "one.beats = filled(walk(best.tempo));",
+    "without": "one.beats = filled(walk(best.tempo)), one.beats.clear();",
+    "test": "a_player_who_leaves_the_tempo_is_followed"
+  },
+  {
+    "name": "beats: kick and snare take turns at the right speed",
+    "file": "src/sound/beats.cpp",
+    "code": "(1.0 + 4.0 * std::min(rival.turns, 0.3))",
+    "without": "(1.0 + 0.0 * std::min(rival.turns, 0.3))",
+    "test": "kick_and_snare_by_turns_make_the_speed_certain"
+  },
+  {
+    "name": "beats: at twice the speed kick and snare take turns",
+    "file": "src/sound/beats.cpp",
+    "code": "one.turns > 0.1 && is.turns < 0.04",
+    "without": "one.turns > 9.0 && is.turns < 0.04",
+    "test": "the_beats_and_bars_of_songs_with_a_clock_are_found"
+  },
+  {
+    "name": "beats: a song without a beat gets none",
+    "file": "src/sound/beats.cpp",
+    "code": "middle < 3.0) // nothing",
+    "without": "middle < -1e9) // nothing",
+    "test": "what_has_no_beat_gets_none_or_says_that_it_is_not_sure"
+  },
+  {
+    "name": "beats: what is not clear is not sure",
+    "file": "src/sound/beats.cpp",
+    "code": "map.sure = middle >= 5.5 && (best.clock || sure >= 0.75);",
+    "without": "map.sure = middle >= 0.0 && (best.clock || sure >= 0.0);",
+    "test": "what_has_no_beat_gets_none_or_says_that_it_is_not_sure"
+  },
+  {
+    "name": "beats: a bar begins where the chords change",
+    "file": "src/sound/beats.cpp",
+    "code": "            add(is, weight);",
+    "without": "            add(is, weight * 0.0);",
+    "test": "the_beats_and_bars_of_songs_with_a_clock_are_found"
+  },
+  {
+    "name": "onsets: a quiet song is heard like a loud one",
+    "file": "src/sound/onsets.cpp",
+    "code": "(std::sqrt(std::max(around_, 0.0) / double(counted_)) + kQuiet)",
+    "without": "(0.1 + std::sqrt(std::max(around_, 0.0) / double(counted_)) + kQuiet)",
+    "test": "the_beats_are_the_same_however_the_song_is_cut_at_every_rate_and_wherever_it_begins"
+  },
+  {
+    "name": "onsets: what comes begins at its second",
+    "file": "src/sound/onsets.cpp",
+    "code": "while (next_ < int64_t(std::ceil(second * Onsets::kPerSecond - 1e-9)))",
+    "without": "while (next_ < 0 * int64_t(second))",
+    "test": "the_beats_are_the_same_however_the_song_is_cut_at_every_rate_and_wherever_it_begins"
+  },
+  {
+    "name": "onsets: a part ends where it ends",
+    "file": "src/sound/onsets.cpp",
+    "code": "        blocks_.resize(keep), powers_.resize(keep);\n        next_ = last;",
+    "without": "        next_ += 0;",
+    "test": "a_song_in_two_parts_and_two_rates_has_one_way_of_beats"
+  },
+  {
+    "name": "onsets: nothing is kept of an hour and more",
+    "file": "src/sound/onsets.cpp",
+    "code": "long_ = long_ || begins_ + double(fed_) / format_.rate > kLongest;",
+    "without": "long_ = long_ || begins_ + double(fed_) / format_.rate > 1e9;",
+    "test": "measuring_a_song_finds_its_beats_and_ends_when_it_is_told_to"
+  },
+  {
+    "name": "measuring stands back behind the others",
+    "file": "src/io/behind.cpp",
+    "code": "pthread_setschedparam(pthread_self(), SCHED_IDLE, &how);",
+    "without": "static_cast<void>(how);",
+    "test": "the_work_behind_stands_back_and_the_caller_does_not"
   }
 ]

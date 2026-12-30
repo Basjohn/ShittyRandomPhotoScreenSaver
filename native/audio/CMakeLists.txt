@@ -106,6 +106,7 @@ add_library(srpss_audio OBJECT
     src/engine/render.cpp
     src/engine/ring.cpp
     src/engine/song.cpp
+    src/io/behind.cpp
     src/io/file_reader.cpp
     src/io/file_thread.cpp
     src/io/reader.cpp
@@ -113,6 +114,7 @@ add_library(srpss_audio OBJECT
     src/io/system_event.cpp
     src/measure.cpp
     src/probe.cpp
+    src/sound/beats.cpp
     src/sound/curve.cpp
     src/sound/equalizer.cpp
     src/sound/fourier.cpp
@@ -121,6 +123,7 @@ add_library(srpss_audio OBJECT
     src/sound/lows.cpp
     src/sound/meter.cpp
     src/sound/night.cpp
+    src/sound/onsets.cpp
     src/sound/resampler.cpp
     src/sound/speakers.cpp
     src/sound/staging.cpp
@@ -238,6 +241,7 @@ add_executable(srpss_audio_tests
     tests/ape_pack.cpp
     tests/ape_sdk.cpp
     tests/ape_test.cpp
+    tests/beats_test.cpp
     tests/damage_test.cpp
     tests/device_test.cpp
     tests/engine_test.cpp

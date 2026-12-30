@@ -300,6 +300,29 @@ def with_the_voice_forward(core, folder: Path) -> bool:
             and 3.0 < 10 * math.log10(power[1] / power[0]) < 7.0)
 
 
+def with_its_beats(core, folder: Path) -> bool:
+    """The beats of a made song are where they were put, a silent one has none, and measuring leaves the asking thread as it was."""
+    rate, file, step = 48000, folder / "audio_check_beats.wav", 24000
+    beat = [round(16000 * math.sin(math.tau * 60 * i / rate) * math.exp(-i / 3000)) for i in range(step)]
+    high = [round(6000 * math.sin(math.tau * 2000 * i / rate) * math.exp(-i / 600)) for i in range(step)]
+    bar = array.array("h", beat + high + beat + high)
+    found = []
+    for song in (bar * 10, array.array("h", bytes(2 * rate * 20))):
+        with wave.open(str(file), "wb") as out:
+            out.setnchannels(1)
+            out.setsampwidth(2)
+            out.setframerate(rate)
+            out.writeframes(song.tobytes())
+        try:
+            found.append(core.module.Measure(str(file)).run()["beats"])
+        finally:
+            file.unlink()
+    beats, none = found
+    times = [time / 1e4 for time in array.array("I", beats["times"])] if beats else []
+    return (none is None and 38 <= len(times) <= 41 and all(abs(time - round(2 * time) / 2) < 0.015 for time in times)
+            and len(beats["places"]) == len(beats["clear"]) == len(times) and beats["sure"] and 0 <= beats["speed"] <= 1)
+
+
 def for_speakers(core, folder: Path) -> bool:
     """A sound on the left is heard from both right speakers of 5.1 where it is wished everywhere and the sides are changed
     over. Without a wish it is where it was, and what no room can be is refused with a sentence."""
@@ -626,6 +649,7 @@ def check(module_dir: Path, folder: Path, name: str) -> dict:
     checks["the sound follows the equalizer's curve"] = equalized(core, folder)
     checks["Night Mode lifts what is soft and leaves nothing behind"] = at_night(core, folder)
     checks["Voice Boost follows a measured voice and raises it"] = with_the_voice_forward(core, folder)
+    checks["the beats of a song are found when it is measured"] = with_its_beats(core, folder)
     checks["the sound is on the speakers that are wished for"] = for_speakers(core, folder)
     checks.update(seen(core, folder))
     checks.update(measured(core, folder))

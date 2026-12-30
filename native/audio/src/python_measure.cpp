@@ -1,12 +1,16 @@
-// The one pass over a song as Python has it. It works on the thread that asks, and Python's lock is free meanwhile.
+// The one pass over a song as Python has it. The thread that asks waits for it, and Python's lock is free meanwhile.
 #include "python_measure.h"
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <exception>
 #include <memory>
 #include <string>
+#include <vector>
 
+#include "io/behind.h"
 #include "measure.h"
 #include "python_values.h"
 
@@ -37,19 +41,37 @@ PyObject *hexOf(const Digest::Value &value)
     return PyUnicode_FromString(text.c_str());
 }
 
+PyObject *beatsOf(const BeatMap &map)
+{
+    if (map.beats.empty())
+        Py_RETURN_NONE;
+    std::vector<uint32_t> times;
+    std::vector<uint8_t> places, clear;
+    for (const BeatMap::Beat &beat : map.beats) {
+        times.push_back(uint32_t(std::lround(beat.second * 1e4)));
+        places.push_back(uint8_t(beat.place));
+        clear.push_back(uint8_t(std::lround(std::clamp(beat.clear / BeatMap::kClear * 128.0, 0.0, 255.0))));
+    }
+    return Py_BuildValue("{s:N,s:N,s:N,s:i,s:N,s:d}", "times", bytesOf(times.data(), times.size() * sizeof(uint32_t)), "places",
+                         bytesOf(places.data(), places.size()), "clear", bytesOf(clear.data(), clear.size()), "bar", map.bar, "sure",
+                         PyBool_FromLong(map.sure), "speed", map.speed);
+}
+
 PyObject *run(PyObject *self, PyObject *)
 {
     Pass &pass = held<Pass>(self);
     std::optional<Measurement> found;
     try {
         const Unlocked unlocked;
-        Reason reason;
-        if (const std::unique_ptr<Reader> reader = openFile(pass.path, pass.stop, reason)) {
-            found = measure(*reader, pass.places, pass.stop);
-        } else if (!pass.stop.load()) {
-            found.emplace().waveform.resize(pass.places * 2);
-            found->trouble = std::move(reason);
-        }
+        behind([&] {
+            Reason reason;
+            if (const std::unique_ptr<Reader> reader = openFile(pass.path, pass.stop, reason)) {
+                found = measure(*reader, pass.places, pass.stop);
+            } else if (!pass.stop.load()) {
+                found.emplace().waveform.resize(pass.places * 2);
+                found->trouble = std::move(reason);
+            }
+        });
     } catch (const std::exception &error) {
         PyErr_SetString(PyExc_RuntimeError, error.what());
         return nullptr;
@@ -58,11 +80,11 @@ PyObject *run(PyObject *self, PyObject *)
         Py_RETURN_NONE;
     const Measurement &is = *found;
     static_assert(sizeof(LoudnessCounts) == 4000);
-    return Py_BuildValue("{s:N,s:d,s:d,s:N,s:N,s:N,s:N,s:N,s:L,s:N,s:s,s:s,s:N,s:s,s:s,s:i}", "loudness", numberOrNone(is.loudness), "peak", is.peak,
+    return Py_BuildValue("{s:N,s:d,s:d,s:N,s:N,s:N,s:N,s:N,s:N,s:L,s:N,s:s,s:s,s:N,s:s,s:s,s:i}", "loudness", numberOrNone(is.loudness), "peak", is.peak,
                          "mixture", is.mixture, "blocks", bytesOf(is.counts.data(), sizeof(is.counts)), "waveform",
                          bytesOf(is.waveform.data(), is.waveform.size()), "line",
                          bytesOf(is.line.data(), is.line.size()), "voice",
-                         bytesOf(is.voice.data(), is.voice.size()), "hash", hexOf(is.packets), "frames",
+                         bytesOf(is.voice.data(), is.voice.size()), "beats", beatsOf(is.beats), "hash", hexOf(is.packets), "frames",
                          static_cast<long long>(is.frames), "format", formatOf(is.format), "codec",
                          is.format.rate ? codecName(is.codec) : "", "not_played", notPlayed(is.narrow), "gaps", listOf(is.gaps, gapOf), "fault",
                          faultName(is.trouble.fault), "reason", is.trouble.text.c_str(), "measured_by", kMeasuredBy);
@@ -93,7 +115,8 @@ PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
 
 PyMethodDef methods[] = {
     { "run", run, METH_NOARGS,
-      "run() -> dict or None: goes through the song, on this thread and without Python's lock. None: it was stopped.\n"
+      "run() -> dict or None: goes through the song and waits for that without Python's lock. The work stands back\n"
+      "behind all other threads, so that no sound and no picture waits for it. None: it was stopped.\n"
       "- loudness: of the whole song in LUFS (EBU R 128). None: no part of it is loud enough to have one;\n"
       "- peak: its highest value, between the samples too, full scale being 1; mixture: the same when it is played on two\n"
       "  speakers. command() takes these three, the line and the voice as `measured`;\n"
@@ -104,6 +127,10 @@ PyMethodDef methods[] = {
       "  for each step. 0 is silence. Night Mode is planned from it;\n"
       "- voice: two bytes for every fiftieth of a second, how high the leading voice sings, in steps of a 72nd of an octave from\n"
       "  90 Hz on, and how surely somebody does. 0 is nobody. Voice Boost goes by it;\n"
+      "- beats: None: it has none that anybody would tap to, or lasts an hour and more. Else times: when each beat is, four\n"
+      "  bytes, in ten-thousandths of a second; places: where it is in its bar, from 0 on, a byte; clear: how far it stands\n"
+      "  out from what is between the beats, a byte, sure from 128 on; bar: beats in one; sure: all in all; speed: 0 to 1,\n"
+      "  how far half or double the speed is from being as likely. Under 0.5 it may be the song's;\n"
       "- hash: of its packets, 32 letters. Another name or other tags change nothing of it;\n"
       "- frames, format, codec, not_played, gaps: as state() of an engine has them;\n"
       "- measured_by: a number to be kept with the others. When runtime_info() has a higher one the song is measured again;\n"

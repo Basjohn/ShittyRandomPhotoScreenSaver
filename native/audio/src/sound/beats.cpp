@@ -589,9 +589,9 @@ void Search::weigh(Rival &rival) const
         return least / top;
     };
     // At the right speed the kick and the snare take turns.
-    const auto turnsOf = [&](size_t first, size_t step) {
+    const auto turnsOf = [&] {
         const auto side = [&](const Numbers &from) {
-            const double one = everyOf(from, first, 2 * step), two = everyOf(from, first + step, 2 * step);
+            const double one = everyOf(from, 0, 2), two = everyOf(from, 1, 2);
             return (one - two) / (one + two + 1e-9);
         };
         const double both = side(on[0]) * side(on[1]);
@@ -607,18 +607,11 @@ void Search::weigh(Rival &rival) const
     const double third = evenness(3), thirds = std::min(beside(1.0 / 3.0, loud), beside(2.0 / 3.0, loud)) / most;
     // The bass has the last word over what is loud between the beats.
     const double under = std::min(beside(0.5, loud) / most, 0.35 + beside(0.5, [this](double at) { return near(0, at); }) / (meanOf(on[0]) + 1e-9));
-    double turns = rival.turns = turnsOf(0, 1);
-    const bool three = rival.every > 0.8 && third > 0.25 && third < 0.85 && rival.tempo > 100.0;
-    if (three) {
-        size_t first = 0;
-        for (size_t r = 1; r < 3; ++r)
-            first = everyOf(all, r, 3) > everyOf(all, first, 3) ? r : first;
-        turns = std::max(turns, turnsOf(first, 3));
-    }
+    rival.turns = turnsOf();
     const double away = std::log2(rival.tempo / kUsual) / (rival.tempo < kUsual ? 0.6 : 0.85);
-    rival.odds = rival.stands * (1.0 + 4.0 * std::min(turns, 0.3)) * (std::exp(-0.5 * away * away) + 0.03)
+    rival.odds = rival.stands * (1.0 + 4.0 * std::min(rival.turns, 0.3)) * (std::exp(-0.5 * away * away) + 0.03)
         * std::clamp((rival.every - 0.2) / 0.3, 0.12, 1.0)                                                       // no empty every other beat,
-        * std::clamp(three ? (third - 0.1) / 0.2 : (third - 0.35) / 0.3, 0.15, 1.0)                              // nor every third,
+        * std::clamp((third - 0.35) / 0.3, 0.15, 1.0)                                                            // nor every third,
         * std::clamp((1.1 - under) / 0.25, 0.2, 1.0)                                                             // not as much between them
         * std::clamp(1.0 - 1.8 * std::max(thirds - std::max(under, 0.4), 0.0), 0.15, 1.0);                       // nor at their thirds
 }
@@ -796,17 +789,6 @@ BeatMap Search::find()
         Rival one;
         one.clock = clockwork(beats);
         one.beats = one.clock ? std::move(beats) : polished(std::move(beats));
-        Numbers halves;
-        double low = 0.0, high = 0.0, under = 0.0, over = 0.0;
-        for (size_t i = 0; i < one.beats.size(); ++i) {
-            low += near(0, one.beats[i]) / double(one.beats.size()), high += loudest(one.beats[i]) / double(one.beats.size());
-            if (i + 1 == one.beats.size())
-                break;
-            halves.push_back((one.beats[i] + one.beats[i + 1]) / 2.0);
-            under += near(0, halves.back()) / double(one.beats.size() - 1), over += loudest(halves.back()) / double(one.beats.size() - 1);
-        }
-        if (under > 1.35 * low && over > 0.8 * high) // the bass lies between them: there the beats are
-            one.beats = std::move(halves);
         weigh(one);
         one.odds *= one.clock ? 1.05 : 1.0;
         if (!one.clock || std::none_of(all.begin(), all.end(), [&](const Rival &other) { return other.clock && std::abs(std::log2(one.tempo / other.tempo)) < 0.01; }))

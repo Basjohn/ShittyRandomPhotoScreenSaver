@@ -8,6 +8,7 @@
 #include <emmintrin.h>
 
 #include "engine/song.h"
+#include "sound/onsets.h"
 #include "sound/voice.h"
 #include "sound/widen.h"
 
@@ -101,7 +102,7 @@ private:
 constexpr size_t kFrames = size_t(Meter::kMostFed); // unpacked at once
 
 // Everything of the song goes through this once.
-bool walk(Song &song, const std::atomic<bool> &stop, Meter &meter, Waveform &waveform, VoiceFinder &voice, Digest &packets)
+bool walk(Song &song, const std::atomic<bool> &stop, Meter &meter, Waveform &waveform, VoiceFinder &voice, OnsetFinder &onsets, Digest &packets)
 {
     std::vector<uint8_t> bytes;
     std::vector<double> frames;
@@ -123,6 +124,7 @@ bool walk(Song &song, const std::atomic<bool> &stop, Meter &meter, Waveform &wav
         meter.begin(format);
         waveform.begin(song.toSong(part, 0), double(song.format().rate) / format.rate);
         voice.begin(format, double(song.toSong(part, 0)) / song.format().rate);
+        onsets.begin(format, double(song.toSong(part, 0)) / song.format().rate);
         bytes.resize(kFrames * format.frameBytes());
         frames.resize(kFrames * format.channels);
         while (!track->ended()) {
@@ -135,6 +137,7 @@ bool walk(Song &song, const std::atomic<bool> &stop, Meter &meter, Waveform &wav
             meter.feed(frames.data(), int64_t(count));
             waveform.feed(frames.data(), int64_t(count), format.channels);
             voice.feed(frames.data(), int64_t(count));
+            onsets.feed(frames.data(), int64_t(count));
         }
         while (!stop.load() && track->skim()) { }
         if (stop.load())
@@ -155,9 +158,14 @@ std::optional<Measurement> measure(Reader &reader, size_t places, const std::ato
     Meter meter;
     Waveform waveform(places);
     VoiceFinder voice;
+    OnsetFinder onsets;
+    BeatMap beats;
     Digest packets;
     try {
-        if (!walk(song, stop, meter, waveform, voice, packets))
+        if (!walk(song, stop, meter, waveform, voice, onsets, packets))
+            return std::nullopt;
+        beats = findBeats(onsets.finish(), stop);
+        if (stop.load())
             return std::nullopt;
     } catch (const std::exception &) {
         song.note(noMemory());
@@ -166,7 +174,7 @@ std::optional<Measurement> measure(Reader &reader, size_t places, const std::ato
     voice.finish();
     const int64_t frames = std::max<int64_t>(song.frames(), 0);
     return Measurement { meter.loudness(), meter.counts(), meter.peak(), meter.mixture(), waveform.finish(frames, meter.peak()), meter.line(),
-                         voice.line(), packets.finish(), frames, song.codec(), song.narrow(), song.format(), song.gaps(), song.trouble() };
+                         voice.line(), std::move(beats), packets.finish(), frames, song.codec(), song.narrow(), song.format(), song.gaps(), song.trouble() };
 }
 
 } // namespace srpss_audio

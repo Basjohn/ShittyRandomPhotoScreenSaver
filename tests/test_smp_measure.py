@@ -130,6 +130,21 @@ def test_the_line_says_where_the_song_is_loud_and_night_mode_goes_by_it(core, tm
     assert np.ptp(first) < 1e-3 and np.ptp(soft) < 1e-3 and soft.mean() - first.mean() == pytest.approx(10, abs=1.5)
 
 
+def test_the_beats_are_where_they_were_put_and_measuring_does_not_hold_up_the_one_who_asks(core, tmp_path):
+    step, place = RATE // 2, np.arange(RATE // 2) / RATE
+    kick, snare = 0.5 * np.sin(math.tau * 60 * place) * np.exp(-place / 0.06), 0.3 * np.random.default_rng(1).normal(0, 0.5, step) * np.exp(-place / 0.03)
+    chords = [sum(np.sin(math.tau * tone * np.arange(4 * step) / RATE) for tone in chord) * 0.03 for chord in ((262, 330, 392), (220, 262, 330), (175, 220, 262), (196, 247, 294))]
+    song = np.concatenate([np.concatenate([kick, snare, kick, snare]) + chord for _ in range(4) for chord in chords])
+    file = str(_wav(tmp_path / "song.wav", np.stack([song, song], 1)))
+    beats = core.Measure(file).run()["beats"]
+    times, places, clear = (np.frombuffer(beats[name], kind) for name, kind in (("times", np.uint32), ("places", np.uint8), ("clear", np.uint8)))
+    assert len(times) == len(places) == len(clear) and 62 <= len(times) <= 65
+    assert np.abs(times / 1e4 - np.round(times / 5e3) / 2).max() < 0.01 and beats["bar"] == 4
+    assert np.array_equal(places, np.round(times / 5e3).astype(int) % 4)
+    assert beats["sure"] and clear.min() >= 128 and 0 <= beats["speed"] <= 1
+    assert core.Measure(str(_wav(tmp_path / "silence.wav", np.zeros((RATE * 20, 2))))).run()["beats"] is None
+
+
 def test_the_voices_line_says_how_high_it_is_and_voice_boost_raises_it(core, tmp_path):
     place = np.arange(6 * RATE) / RATE
     height = np.where(place < 3, 220.0, 330.0)
@@ -139,7 +154,7 @@ def test_the_voices_line_says_how_high_it_is_and_voice_boost_raises_it(core, tmp
     file = str(_wav(tmp_path / "song.wav", np.stack([voice + bass, voice], 1)))
     found = core.Measure(file).run()
     line = np.frombuffer(found["voice"], np.uint8).reshape(-1, 2)
-    assert len(line) == 6 * 50 and found["measured_by"] == core.runtime_info()["measured_by"] >= 5
+    assert len(line) == 6 * 50 and found["measured_by"] == core.runtime_info()["measured_by"] >= 6
     said = 90 * 2 ** ((line[:, 0].astype(float) - 1) / 72)
     assert np.abs(np.log2(said[25:140] / 220)).max() < 0.03 and np.abs(np.log2(said[160:275] / 330)).max() < 0.03
     assert line[25:275, 1].min() > 90                                      # of 255: the surer note is the measure of the other
