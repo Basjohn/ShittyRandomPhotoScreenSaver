@@ -41,7 +41,7 @@ SESSION_ENDING_PARK_REASONS = frozenset({PARK_REASON_DISPLAY_POWER, PARK_REASON_
 #: everyday use (10,409 states a second apart, 111 changes of song) no player said "not playing" between two songs, and
 #: the shortest stop that went on with the same song was one second.
 NOTHING_PLAYS_HOLD_MS = 2000
-#: How long the quiet dim takes to come (decision 22); it leaves with the held frame's own fade-out.
+#: How long the quiet dim takes to come (decision 22). It lifts with the fresh picture.
 QUIET_DIM_S = 0.6
 
 
@@ -323,11 +323,11 @@ class VisualizerPark:
             logger.exception("[SPOTIFY_VIS][PAUSE] What waited for the Visualizer to wake failed")
 
     def _project_quiet(self) -> None:
-        """The dim of a Visualizer that stands still by itself (decisions 14 and 22): from the freeze until the renewed
-        session paces the held frame's fade-out, and never on dark displays. The host draws it."""
+        """Keep the outgoing picture dim until the fresh one can fade in. The host's dim animation runs even
+        between publications, so starting it at the first wake could brighten a still fully visible frame."""
         quiet = (self._session_ended and PARK_REASON_NOTHING_PLAYS in self._park_reasons
                  and PARK_REASON_DISPLAY_POWER not in self._park_reasons
-                 or self._quiet_drawn and self.renewal_waits())
+                 or self._quiet_drawn and self._unparked and self._mode_transition_phase in ("recovering", "waiting_target"))
         if quiet != self._quiet_drawn and self._host is not None:
             self._quiet_drawn = quiet
             self._host.set_visualizer_quiet(quiet, QUIET_DIM_S if quiet else self._transition_half_duration_s)

@@ -437,7 +437,7 @@ def test_settings_opening_during_the_owed_frame_ends_it_and_completes_nothing_be
 
 @pytest.mark.qt
 @pytest.mark.parametrize("mode", ("spectrum", "sphere"))                      # with a card, and without one
-def test_it_dims_by_itself_never_adds_to_paused_and_the_dim_leaves_with_the_held_frame(qt_app, rigs, mode):
+def test_its_quiet_dim_does_not_add_to_paused_and_stays_on_the_held_frame(qt_app, rigs, mode):
     from PySide6.QtQuick import QQuickItem
 
     _stand_in, rig, owner = rigs(mode=mode)
@@ -473,10 +473,71 @@ def test_it_dims_by_itself_never_adds_to_paused_and_the_dim_leaves_with_the_held
     owner.set_playing(True)
     assert root.property("quiet") is True                                     # nothing new to show yet: still dim
     _pump(rig, 10.0, until=lambda: len(fades) >= 2)
-    assert root.property("quiet") is False and fades[1][1] is False           # it goes as the held frame goes
+    assert fades[1][1] is True                                                # the outgoing frame stays dim
     _shown(rig, owner)
     _pump(rig, 5.0, until=lambda: shade() == 0.0)
-    assert shade() == 0.0 and not box.isVisible() and not silhouette.property("active")
+    assert root.property("quiet") is False and shade() == 0.0
+    assert not box.isVisible() and not silhouette.property("active")
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("expanded", (False, True), ids=("normal", "fullscreen"))
+def test_a_stalled_renewal_keeps_the_held_picture_dim_and_presents_both_fades(qt_app, rigs, monkeypatch, expanded):
+    _stand_in, rig, owner = rigs()
+    ordinary_rect = owner.host.visualizer_item.presentation.outer_rect
+    if expanded:
+        assert owner.full_display.set_expanded_display(True)
+    _fall_silent(rig, owner)
+    held_rect = owner.host.visualizer_item.presentation.outer_rect
+    assert (held_rect != ordinary_rect) is expanded
+    root = owner.host.scene_controller._visualizer_root
+    held = owner._worker_recovery["held"].state
+    strength = float(root.property("quietDim"))
+    _pump(rig, 5.0, until=lambda: float(root.property("quietShade")) == pytest.approx(strength))
+    assert strength > 0.0 and float(root.property("quietShade")) == pytest.approx(strength)
+
+    frames, stalled = [], set()
+    sync = owner._sync_present_transaction
+    # The unshown window never draws. Let the replacement renderer need several publications to prepare.
+    item = owner.host.visualizer_item
+    monkeypatch.setattr(item, "renderer_reveals_on_drawn_frame", lambda mode: True)
+    monkeypatch.setattr(item, "renderer_preparation_running", lambda *args: True)
+    monkeypatch.setattr(item, "renderer_prepared", lambda *args: sum(not frame[0] for frame in frames) >= 2)
+
+    def record():
+        phase, count = owner._mode_transition_phase, len(rig.published)
+        published = sync()
+        next_phase = owner._mode_transition_phase
+        new_frame = len(rig.published) != count
+        if new_frame:
+            presentation = owner.host.visualizer_item.presentation
+            assert presentation.outer_rect == held_rect
+            frames.append((rig.published[-1] is held, float(presentation.content_fade),
+                           bool(root.property("quiet")), float(root.property("quietShade"))))
+        if phase == "recovering" and new_frame and phase not in stalled:
+            stalled.add(phase)
+            owner._transition_clock.skip(2.0 * owner._transition_half_duration_s)
+        if phase == "waiting_target" and next_phase == "fading_in":
+            stalled.add(next_phase)
+            owner._transition_clock.skip(2.0 * owner._transition_half_duration_s)
+        return published
+
+    monkeypatch.setattr(owner, "_sync_present_transaction", record)
+    owner.set_playing(True)
+    _shown(rig, owner)
+
+    assert owner.full_display.expanded_display is expanded
+    assert stalled == {"recovering", "fading_in"}
+    outgoing = [fade for is_held, fade, _quiet, _shade in frames if is_held]
+    incoming = [fade for is_held, fade, _quiet, _shade in frames if not is_held]
+    assert outgoing and outgoing[0] == pytest.approx(1.0), frames
+    assert incoming and incoming[0] == 0.0 and incoming[-1] == pytest.approx(1.0), frames
+    assert incoming[:3] == [0.0] * 3
+    assert sum(0.0 < fade < 1.0 for fade in outgoing) >= 2, frames
+    assert sum(0.0 < fade < 1.0 for fade in incoming) >= 2, frames
+    assert outgoing == sorted(outgoing, reverse=True) and incoming == sorted(incoming), frames
+    assert all(quiet and shade == pytest.approx(strength) for is_held, _fade, quiet, shade in frames if is_held), frames
+    assert all(not quiet for is_held, fade, quiet, _shade in frames if not is_held and fade > 0.0), frames
 
 
 @pytest.mark.qt

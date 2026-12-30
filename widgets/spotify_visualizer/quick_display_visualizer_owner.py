@@ -57,6 +57,8 @@ from widgets.spotify_visualizer.visualizer_park import (
 logger = get_logger(__name__)
 
 _MODE_TRANSITION_HALF_DURATION_S = 0.25
+# A slow publication on waking from silence may stretch a fade, never spend the whole half in one frame.
+_RESUME_FADE_STEP = 1.0 / 8.0
 # Authored first-appearance reveal for the visualizer scene fade. The whole
 # visualizer (card + GL content) eases up from zero once per activation so it
 # never snaps in when its heavy first frame lands outside the coordinated
@@ -171,6 +173,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._mode_transition_phase = "idle"
         self._mode_transition_started_at = 0.0
         self._mode_transition_fade = 1.0
+        self._quiet_reveal = False
         # (mode, activation id) the waiting target's reveal holds for, and since when.
         self._preparing_activation: tuple[str, int] | None = None
         # (activation, its preparation units last seen, when they last advanced): the reveal's liveness bound.
@@ -1387,11 +1390,18 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 self._mode_transition_phase = "fading_in"
                 self._mode_transition_started_at = now
                 self._mode_transition_fade = 0.0
+                self._quiet_reveal = self._quiet_drawn
             return published
 
         if phase == "fading_in":
+            previous = self._mode_transition_fade
+            if self._quiet_reveal and duration > 0.0 and progress > previous + _RESUME_FADE_STEP:
+                progress = previous + _RESUME_FADE_STEP
+                self._mode_transition_started_at = now - progress * duration
             self._mode_transition_fade = progress
             published = self._sync.sync_latest()
+            if not published and self._quiet_reveal:
+                self._mode_transition_fade = previous
             # Persistence/action completion follows a fully visible target
             # snapshot, never merely elapsed wall time.
             if progress >= 1.0 and published:
@@ -2439,6 +2449,12 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     def _bind_replacement(self, identity: tuple[int, int], now: float, *, reveal: bool) -> None:
         controller = self._controller
         controller.close_render_admission()       # a replacement may reuse the old identity; its revisions restart
+        if reveal and self._quiet_drawn:
+            # A cold renderer can spend the first records preparing. Give it the same bounded wait as a mode swap
+            # so the fade cannot run over an empty card and leave the first drawn frame fully bright.
+            self._bind_target(controller.mode_id, int(identity[0]), int(identity[1]), now)
+            self._await_target(now)
+            return
         self._render_identity = self._host.bind_visualizer_render_source(
             controller, engine_generation=int(identity[0]), activation_id=int(identity[1]))
         self._preparing_activation = None
@@ -2467,10 +2483,19 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         duration = self._transition_half_duration_s
         elapsed = max(0.0, now - recovery["started_at"])
         progress = 1.0 if duration <= 0.0 else min(1.0, elapsed / duration)
+        previous = self._mode_transition_fade
+        if self._quiet_drawn and duration > 0.0 and recovery["fade_from"] > 0.0:
+            limit = 1.0 - previous / recovery["fade_from"] + _RESUME_FADE_STEP
+            if progress > limit:
+                progress = limit
+                recovery["started_at"] = now - progress * duration
         if progress < 1.0:
             self._mode_transition_fade = float(recovery["fade_from"]) * (1.0 - progress)
             recovery["revision"] += 1
-            return self._present_held(recovery["held"], recovery["revision"])
+            published = self._present_held(recovery["held"], recovery["revision"])
+            if not published and self._quiet_drawn:
+                self._mode_transition_fade = previous
+            return published
         recovery["done"] = True
         self._mode_transition_fade = 0.0
         if recovery["identity"] is not None:
