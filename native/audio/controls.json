@@ -5721,7 +5721,7 @@
   {
     "name": "mp3 sum: a measurement made without them is not true any more",
     "file": "src/measure.h",
-    "code": "constexpr int kMeasuredBy = 6;",
+    "code": "constexpr int kMeasuredBy = 7;",
     "without": "constexpr int kMeasuredBy = 2;",
     "test": "mp3_a_wrong_checksum_says_nothing_of_the_first_and_the_last_frame_nor_among_others"
   },
@@ -5826,8 +5826,8 @@
   {
     "name": "voice: what stands beside an overtone counts against it",
     "file": "src/sound/voice.cpp",
-    "code": "- 0.5f * (level[one.under] + level[one.over])",
-    "without": "- 0.0f * (level[one.under] + level[one.over])",
+    "code": "- kBetween * (level[one.under] + level[one.over])",
+    "without": "- 0.0f * kBetween * (level[one.under] + level[one.over])",
     "test": "a_voice_is_told_from_a_chord_that_stands_in_the_middle_with_it"
   },
   {
@@ -5840,8 +5840,8 @@
   {
     "name": "voice: the line begins where its part of the song does",
     "file": "src/sound/voice.cpp",
-    "code": "while (scored_ < next)\n        step({}), ++scored_;",
-    "without": "scored_ = next;",
+    "code": "        levels_.resize(levels_.size() + size_t(next - scored_) * (ear_->lines + 1), 0.0f);\n        scored_ = next;",
+    "without": "        scored_ = next;",
     "test": "the_line_is_the_same_however_the_song_is_cut_and_moves_with_its_beginning"
   },
   {
@@ -5917,7 +5917,7 @@
   {
     "name": "voice: as sure of a phrase as of most of it",
     "file": "src/sound/voice.cpp",
-    "code": "constexpr int64_t kPhrase = 12;",
+    "code": "constexpr int64_t kPhrase = 50;",
     "without": "constexpr int64_t kPhrase = 0;",
     "test": "the_line_says_how_high_the_leading_voice_sings"
   },
@@ -6046,5 +6046,82 @@
     "code": "if (tempo < BeatMap::kCalmest && i + 1 < map.beats.size())",
     "without": "if (tempo < 0.0 && i + 1 < map.beats.size())",
     "test": "the_pulse_is_the_same_whether_a_song_is_counted_slow_or_fast"
+  },
+  {
+    "name": "voice: what places alike have in common is taken out",
+    "file": "src/sound/voice.cpp",
+    "code": "constexpr double kTaken = 1.3;",
+    "without": "constexpr double kTaken = 0.0;",
+    "test": "a_voice_is_found_under_a_louder_melody_that_comes_again_in_every_bar"
+  },
+  {
+    "name": "voice: the song is decided with its beats",
+    "file": "src/sound/voice.cpp",
+    "code": "decide(heights_.empty() ? &alike : nullptr, stop);",
+    "without": "decide(nullptr, stop);",
+    "test": "a_voice_is_found_under_a_louder_melody_that_comes_again_in_every_bar"
+  },
+  {
+    "name": "voice: a singer has a range",
+    "file": "src/sound/voice.cpp",
+    "code": "constexpr double kOwnAway = 0.2; ",
+    "without": "constexpr double kOwnAway = 0.0; ",
+    "test": "a_singer_is_looked_for_in_his_own_range"
+  },
+  {
+    "name": "voice: silence says nothing of what is usual",
+    "file": "src/sound/voice.cpp",
+    "code": "        if (levels_[i * row] > 0.0f)\n            usual",
+    "without": "        if (levels_[i * row] >= 0.0f)\n            usual",
+    "test": "the_line_is_the_same_however_the_song_is_cut_and_moves_with_its_beginning"
+  },
+  {
+    "name": "voice: a small part of the sound is nobody's voice",
+    "file": "src/sound/voice.cpp",
+    "code": "constexpr float kNobody = 0.3f;",
+    "without": "constexpr float kNobody = -20.0f;",
+    "test": "where_nobody_sings_the_line_is_less_sure"
+  },
+  {
+    "name": "voice: a long song is decided piece by piece",
+    "file": "src/sound/voice.cpp",
+    "code": "    if (levels_.size() >= kOpen * row)\n        decide(nullptr, std::atomic<bool> { false });",
+    "without": "    if (levels_.size() >= kOpen * row)\n        levels_.clear();",
+    "test": "a_song_longer_than_what_is_open_has_a_line_to_its_end"
+  },
+  {
+    "name": "voice: another rate begins another piece",
+    "file": "src/sound/voice.cpp",
+    "code": "        if (ear_)\n            decide(nullptr, std::atomic<bool> { false });",
+    "without": "        levels_.clear();",
+    "test": "a_song_whose_parts_have_two_rates_has_one_line"
+  },
+  {
+    "name": "alike: what lies around a beat has to be alike too",
+    "file": "src/sound/alike.cpp",
+    "code": "constexpr size_t kBeside = 4; ",
+    "without": "constexpr size_t kBeside = 0; ",
+    "test": "places_alike_lie_where_the_beats_and_the_hits_are_the_same"
+  },
+  {
+    "name": "alike: a place lies as far behind its beat",
+    "file": "src/sound/alike.cpp",
+    "code": "where[many++] = beats_[other] + part * (beats_[other + 1] - beats_[other]);",
+    "without": "where[many++] = beats_[other] + 0.0 * part;",
+    "test": "places_alike_lie_where_the_beats_and_the_hits_are_the_same"
+  },
+  {
+    "name": "alike: the next beats are no other place",
+    "file": "src/sound/alike.cpp",
+    "code": "constexpr size_t kApart = 3; ",
+    "without": "constexpr size_t kApart = 1; ",
+    "test": "places_alike_lie_where_the_beats_and_the_hits_are_the_same"
+  },
+  {
+    "name": "alike: a song with few beats has none",
+    "file": "src/sound/alike.cpp",
+    "code": "constexpr size_t kFewest = 20; ",
+    "without": "constexpr size_t kFewest = 4; ",
+    "test": "places_alike_lie_where_the_beats_and_the_hits_are_the_same"
   }
 ]

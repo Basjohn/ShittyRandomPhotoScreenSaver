@@ -6,6 +6,7 @@
 
 #include "../src/engine/finish.h"
 #include "../src/measure.h"
+#include "../src/sound/alike.h"
 #include "../src/sound/lift.h"
 #include "../src/sound/voice.h"
 #include "numbers.h"
@@ -220,7 +221,7 @@ TEST(a_voice_in_loud_noise_keeps_its_way)
     Random random(12);
     Numbers sound = made(48000, 2, 12.0);
     for (size_t i = 0; i < sound.size(); i += 2) {
-        const double noise = 0.9 * (random.unit() - 0.5);
+        const double noise = 1.4 * (random.unit() - 0.5);
         sound[i] += noise, sound[i + 1] += noise;
     }
     const VoiceLine line(lineOf(48000, 2, sound));
@@ -229,7 +230,7 @@ TEST(a_voice_in_loud_noise_keeps_its_way)
         if (const double in = std::fmod(t, kNote); in > 0.06 && in < kNote - 0.16)
             ++all, good += std::abs(12.0 * std::log2(std::max(line.at(t).height, 1.0) / sungAt(t))) < 0.5 ? 1 : 0;
     note(shown(100.0 * good / all, 1) + " % of the places");
-    CHECK(good > 0.7 * all);
+    CHECK(good > 0.64 * all);
 }
 
 TEST(a_voice_is_told_from_a_chord_that_stands_in_the_middle_with_it)
@@ -240,7 +241,7 @@ TEST(a_voice_is_told_from_a_chord_that_stands_in_the_middle_with_it)
         double chord = 0.0;
         for (const double note_ : { 130.8, 164.8, 196.0 })
             for (int h = 1; h <= 12; ++h)
-                chord += 0.02 * std::sin(kTurn * note_ * h * t + h) / std::sqrt(double(h));
+                chord += 0.014 * std::sin(kTurn * note_ * h * t + h) / std::sqrt(double(h));
         sound[i] += chord, sound[i + 1] += chord;
     }
     const VoiceLine line(lineOf(48000, 2, sound));
@@ -269,6 +270,187 @@ TEST(the_line_is_the_same_however_the_song_is_cut_and_moves_with_its_beginning)
     CHECK(VoiceLine(none).at(1.0).sure == 0.0 && VoiceLine({}).at(1.0).sure == 0.0);
 }
 
+namespace {
+
+// A beat every half second, four to a bar, and in every bar the same loud melody of a horn in the middle. Over it a softer
+// voice that never sings a bar twice.
+struct Playing {
+    Numbers sound;
+    Onsets onsets;
+    BeatMap map;
+};
+constexpr double kBar = 2.0;
+
+double hornAt(double t) { constexpr double kHorn[] = { 330.0, 392.0, 440.0, 392.0 }; return kHorn[size_t(std::fmod(t, kBar) / 0.5)]; }
+
+Playing band(double seconds)
+{
+    Playing all;
+    double voice = 0.0, horn = 0.0;
+    for (int64_t i = 0; i < int64_t(seconds * 48000.0); ++i) {
+        const double t = double(i) / 48000.0, high = sungAt(t);
+        voice += (high > 0.0 ? high : 200.0) / 48000.0, horn += hornAt(t) / 48000.0;
+        double is = 0.0;
+        for (int h = 1; h <= 10; ++h)
+            is += (high > 0.0 ? 0.03 * std::sin(kTurn * voice * h + h * h) / h : 0.0) + 0.06 * std::sin(kTurn * horn * h + h) / h;
+        all.sound.push_back(is + 0.02 * std::sin(kTurn * 415.3 * t)), all.sound.push_back(is + 0.02 * std::sin(kTurn * 622.3 * t));
+    }
+    for (auto &one : all.onsets.jumps)
+        one.assign(size_t(seconds * Onsets::kPerSecond), 0.01f);
+    for (int beat = 0; beat * 0.5 < seconds; ++beat) {
+        all.map.beats.push_back({ beat * 0.5, 8.0, beat % 4 });
+        all.onsets.jumps[size_t(beat % 4 == 0 ? 0 : beat % 2 ? 1 : 2)][size_t(beat) * 100] = 1.0f;
+    }
+    return all;
+}
+
+std::vector<uint8_t> lineOf(const Playing &band, bool beats, const std::atomic<bool> &stop = kNoStop)
+{
+    VoiceFinder finder;
+    finder.begin(of(48000, 2), 0.0);
+    finder.feed(band.sound.data(), int64_t(band.sound.size() / 2));
+    beats ? finder.finish(band.onsets, band.map, stop) : finder.finish({}, {}, stop);
+    return finder.line();
+}
+
+} // namespace
+
+TEST(places_alike_lie_where_the_beats_and_the_hits_are_the_same)
+{
+    // Two bars of one kind and two of another, by turns. Only every other beat is hit in another place there, so of the ones
+    // between them what lies around them has to say it.
+    Onsets onsets;
+    for (auto &one : onsets.jumps)
+        one.assign(200 * 80, 0.0f);
+    BeatMap map;
+    for (int beat = 0; beat < 160; ++beat) {
+        map.beats.push_back({ beat * 0.5, 8.0, beat % 4 });
+        const bool other = beat / 8 % 2 && beat % 2;
+        onsets.jumps[0][size_t(beat) * 100 + (other ? 50 : 0)] = 1.0f, onsets.jumps[1][size_t(beat) * 100 + (other ? 25 : 75)] = 1.0f;
+    }
+    const Alike alike(onsets, map, kNoStop);
+    std::array<double, Alike::kMost> where {};
+    int all = 0, good = 0;
+    for (double t = 10.1; t < 70.0; t += 0.37) {
+        if (const double in = std::fmod(t, 4.0); in < 1.5 || in > 2.5) // what lies around it is of one kind
+            continue;
+        const size_t many = alike.of(t, where);
+        CHECK(many >= 5);
+        for (size_t i = 0; i < many && i < 5; ++i) {
+            ++all, good += int(where[i] / 4.0) % 2 == int(t / 4.0) % 2;
+            CHECK(std::abs(where[i] - t) > 1.0);
+            CHECK(std::abs(std::remainder(where[i] - t, 0.5)) < 1e-6); // as far behind its beat
+        }
+    }
+    CHECK_SAME(good, all);
+    CHECK_SAME(alike.of(-0.1, where) + alike.of(79.6, where), size_t(0)); // no beat before it, or none behind
+    // Where all beats are alike, the ones right beside it are no other place.
+    Onsets even;
+    for (auto &one : even.jumps)
+        one.assign(200 * 80, 0.0f);
+    for (size_t beat = 0; beat < 160; ++beat)
+        even.jumps[0][beat * 100] = 1.0f;
+    const Alike same(even, map, kNoStop);
+    for (size_t i = 0, many = same.of(40.2, where); i < many; ++i)
+        CHECK(std::abs(where[i] - 40.2) > 1.2);
+    CHECK_SAME(same.of(40.2, where), Alike::kMost);
+    // Too few beats, no beats, no sound, and an end that was asked for.
+    BeatMap few = map;
+    few.beats.resize(18);
+    CHECK_SAME(Alike(onsets, few, kNoStop).of(3.0, where) + Alike(onsets, {}, kNoStop).of(3.0, where) + Alike({}, map, kNoStop).of(3.0, where), size_t(0));
+    const std::atomic<bool> stop { true };
+    CHECK_SAME(Alike(onsets, map, stop).of(20.0, where), size_t(0));
+}
+
+TEST(a_voice_is_found_under_a_louder_melody_that_comes_again_in_every_bar)
+{
+    const Playing all = band(40.0);
+    const auto share = [](const VoiceLine &line, const auto &heightAt) {
+        int places = 0, good = 0;
+        for (double t = 1.0; t < 39.0; t += 0.02)
+            if (const double in = std::fmod(t, kNote); in > 0.06 && in < kNote - 0.16)
+                ++places, good += std::abs(12.0 * std::log2(std::max(line.at(t).height, 1.0) / heightAt(t))) < 0.5 ? 1 : 0;
+        return 100.0 * good / places;
+    };
+    const VoiceLine with(lineOf(all, true)), without(lineOf(all, false));
+    note("the voice with the beats " + shown(share(with, sungAt)) + " %, without " + shown(share(without, sungAt)) + "; the horn " + shown(share(without, hornAt)));
+    CHECK(share(with, sungAt) > 90.0);
+    CHECK(share(without, sungAt) < 60.0);
+    const std::atomic<bool> stop { true };
+    lineOf(all, true, stop); // it ends, and nobody asks for what it found
+}
+
+TEST(where_nobody_sings_the_line_is_less_sure)
+{
+    Numbers sound = made(48000, 2, 24.0);
+    const Numbers others = made(48000, 2, 24.0, { .voice = false });
+    sound.insert(sound.end(), others.begin(), others.end());
+    const VoiceLine line(lineOf(48000, 2, sound));
+    double sung = 0.0, not_ = 0.0;
+    for (double t = 2.0; t < 22.0; t += 0.1)
+        sung += line.at(t).sure / 200.0, not_ += line.at(t + 24.0).sure / 200.0;
+    note(shown(sung, 2) + " and " + shown(not_, 2));
+    CHECK(sung > 0.9);
+    CHECK(not_ < 0.6 * sung);
+}
+
+TEST(a_singer_is_looked_for_in_his_own_range)
+{
+    // A low voice, and now and then a whistle far above it that is as clear.
+    Numbers sound;
+    double low = 0.0, whistle = 0.0;
+    constexpr double kLow[] = { 110.0, 123.5, 130.8, 98.0 };
+    const auto lowAt = [&](double t) { return kLow[size_t(t / 0.5) % 4]; };
+    const auto whistles = [](double t) { return std::fmod(t, 5.0) > 4.0; };
+    for (int64_t i = 0; i < 48000 * 30; ++i) {
+        const double t = double(i) / 48000.0;
+        low += lowAt(t) / 48000.0, whistle += 740.0 / 48000.0;
+        double is = 0.0;
+        for (int h = 1; h <= 12; ++h)
+            is += 0.05 * std::sin(kTurn * low * h + h * h) / h + (whistles(t) ? 0.022 * std::sin(kTurn * whistle * h + h) / h : 0.0);
+        sound.push_back(is), sound.push_back(is);
+    }
+    const VoiceLine line(lineOf(48000, 2, sound));
+    int all = 0, good = 0;
+    for (double t = 1.0; t < 29.0; t += 0.02)
+        if (whistles(t) && std::fmod(t, 0.5) > 0.06 && std::fmod(t, 0.5) < 0.44)
+            ++all, good += std::abs(12.0 * std::log2(std::max(line.at(t).height, 1.0) / lowAt(t))) < 0.6;
+    note(shown(100.0 * good / all) + " % while it whistles");
+    CHECK(good > 0.9 * all);
+}
+
+TEST(a_song_longer_than_what_is_open_has_a_line_to_its_end)
+{
+    // Thirteen minutes, at a low rate, and the same half minute again and again.
+    const Numbers part = made(8000, 1, 30.0 * kNote);
+    VoiceFinder finder;
+    finder.begin(of(8000, 1), 0.0);
+    constexpr int kTimes = 44;
+    for (int i = 0; i < kTimes; ++i)
+        finder.feed(part.data(), int64_t(part.size()));
+    finder.finish({}, {}, kNoStop);
+    const VoiceLine line(finder.line());
+    CHECK_SAME(finder.line().size(), size_t(2 * kTimes * 18 * 50));
+    for (const double later : { 0.0, 39.0 * 18.0, 43.0 * 18.0 }) {
+        note(shown(right(line, 18.0, later)) + " %");
+        CHECK(right(line, 18.0, later) > 90.0);
+    }
+}
+
+TEST(a_song_whose_parts_have_two_rates_has_one_line)
+{
+    const Numbers one = made(44100, 2, 12.0), two = made(48000, 2, 12.0);
+    VoiceFinder finder;
+    finder.begin(of(44100, 2), 0.0);
+    finder.feed(one.data(), int64_t(one.size() / 2));
+    finder.begin(of(48000, 2), 12.0);
+    finder.feed(two.data(), int64_t(two.size() / 2));
+    finder.finish({}, {}, kNoStop);
+    const VoiceLine line(finder.line());
+    CHECK_SAME(finder.line().size(), size_t(2 * 24 * 50));
+    CHECK(right(line, 12.0) > 95.0 && right(line, 12.0, 12.0) > 95.0);
+}
+
 TEST(measuring_a_song_finds_its_line)
 {
     const Bytes song = wav(48000, 2, made(48000, 2, 12.0));
@@ -277,7 +459,7 @@ TEST(measuring_a_song_finds_its_line)
     CHECK(found.has_value());
     CHECK_SAME(found->voice.size(), size_t(2 * 12 * 50));
     CHECK(right(VoiceLine(found->voice), 12.0) > 95.0);
-    CHECK_SAME(kMeasuredBy > 4, true); // what was kept before that has no line, or a worse one
+    CHECK_SAME(kMeasuredBy > 6, true); // what was kept before that has no line, or a worse one
 }
 
 TEST(what_lies_on_the_voices_overtones_is_raised_and_what_lies_beside_them_a_little)

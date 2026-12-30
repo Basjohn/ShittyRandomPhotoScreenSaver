@@ -50,6 +50,12 @@ double hundredth(std::vector<float> all, double part)
     return *at;
 }
 
+constexpr float kSilent = -1e9f;
+bool sounds(const Scores &scores)
+{
+    return std::any_of(scores.begin(), scores.end(), [](float is) { return is != 0.0f; });
+}
+
 struct Way {
     std::vector<uint8_t> heights;
     std::vector<float> points;
@@ -67,6 +73,7 @@ Way wayThrough(const std::vector<Scores> &scores, double middle, double away)
     for (size_t place = 0; place < scores.size(); ++place) {
         const size_t top = size_t(std::max_element(best.begin(), best.end()) - best.begin());
         const double most = best[top];
+        const float counts = sounds(scores[place]) ? 1.0f : 0.0f; // in silence no height is better than another
         std::array<double, kHeights> now;
         for (int i = 0; i < int(kHeights); ++i) {
             double is = most - kMostLeap;
@@ -74,7 +81,7 @@ Way wayThrough(const std::vector<Scores> &scores, double middle, double away)
             for (int k = std::max(i - kNear, 0); k <= std::min(i + kNear, int(kHeights) - 1); ++k)
                 if (const double way = best[size_t(k)] - kLeap * std::abs(i - k); way > is)
                     is = way, from = size_t(k);
-            now[size_t(i)] = is - most + scores[place][size_t(i)] - price[size_t(i)];
+            now[size_t(i)] = is - most + scores[place][size_t(i)] - counts * price[size_t(i)];
             before[place][size_t(i)] = uint8_t(from);
         }
         best = now;
@@ -82,14 +89,18 @@ Way wayThrough(const std::vector<Scores> &scores, double middle, double away)
     Way way { std::vector<uint8_t>(scores.size()), std::vector<float>(scores.size()) };
     size_t at = size_t(std::max_element(best.begin(), best.end()) - best.begin());
     for (size_t place = scores.size(); place-- > 0; at = before[place][at])
-        way.heights[place] = uint8_t(at), way.points[place] = scores[place][at] - price[at];
+        way.heights[place] = uint8_t(at), way.points[place] = sounds(scores[place]) ? scores[place][at] - price[at] : kSilent;
     return way;
 }
 
 // The height that half of what is surely sung lies under.
 double middleOf(const Way &way)
 {
-    const double ground = hundredth(way.points, kSurest);
+    std::vector<float> points;
+    std::copy_if(way.points.begin(), way.points.end(), std::back_inserter(points), [](float is) { return is > kSilent; });
+    if (points.empty())
+        return kUsual;
+    const double ground = hundredth(std::move(points), kSurest);
     std::array<double, kHeights> all {};
     for (size_t i = 0; i < way.heights.size(); ++i)
         all[way.heights[i]] += std::max(double(way.points[i]) - ground, 0.0);
@@ -375,15 +386,17 @@ void VoiceFinder::decide(const Alike *alike, const std::atomic<bool> &stop)
     std::vector<Scores> scores(count), parts(count);
     std::vector<const float *> others;
     std::array<double, Alike::kMost> where;
-    double usual = 0.0;
+    double usual = 0.0, heard = 0.0;
     for (size_t i = 0; i < count && !stop.load(); ++i) {
         others.clear();
         for (size_t k = 0, many = alike ? alike->of(double(had + i) / VoiceLine::kPerSecond, where) : 0; k < many; ++k)
             if (const int64_t at = std::llround(where[k] * VoiceLine::kPerSecond) - int64_t(had); at >= 0 && at < int64_t(count))
                 others.push_back(levels_.data() + size_t(at) * row);
         ear_->score(levels_.data() + i * row, others, scores[i], parts[i]);
-        usual += *std::max_element(scores[i].begin(), scores[i].end()) / double(count);
+        if (levels_[i * row] > 0.0f)
+            usual += *std::max_element(scores[i].begin(), scores[i].end()), heard += 1.0;
     }
+    usual /= std::max(heard, 1.0);
     Way way = wayThrough(scores, kUsual, kAway * usual);
     for (int i = 0; i < kOwn && !stop.load(); ++i)
         way = wayThrough(scores, middleOf(way), kOwnAway * usual);
