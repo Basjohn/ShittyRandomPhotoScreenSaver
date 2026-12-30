@@ -408,6 +408,41 @@ def test_it_says_that_it_waits_for_the_drive_while_it_opens_a_song_and_while_it_
 
 
 @needs_module
+def test_a_song_that_is_played_again_is_known_from_its_first_moment_on_until_its_file_changes(player, tmp_path, monkeypatch):
+    window, sent = player.window, []
+    send = window.songs.send
+    monkeypatch.setattr(window.songs, "send", lambda kind, **wish: (sent.append((kind, wish)), send(kind, **wish))[1])
+    file = tmp_path / "again.wav"
+
+    def write(loud: int) -> None:
+        with wave.open(str(file), "wb") as song:
+            song.setnchannels(1)
+            song.setsampwidth(2)
+            song.setframerate(48000)
+            song.writeframes(array.array("h", (round(loud * math.sin(i * math.tau / 48)) for i in range(96000 + loud))).tobytes())
+
+    def measured() -> dict:
+        until = time.monotonic() + 30
+        while not window.songs.measured and time.monotonic() < until:
+            window.songs.read()
+        return next(iter(window.songs.measured.values()))
+
+    write(8000)
+    window.open([file])
+    first = measured()
+    assert [kind for kind, _ in sent if kind == "measured"] and "measured" not in dict(sent)["track"]
+    sent.clear()
+    window.open([file])
+    player.wait(0.5)
+    assert dict(sent)["track"]["measured"]["voice"] == first["voice"] and "measured" not in [kind for kind, _ in sent]
+    assert not [result for result in window.songs.state["results"] if result["kind"] == "refused"]
+    write(4000)
+    sent.clear()
+    window.open([file])
+    assert "measured" not in dict(sent)["track"] and measured()["loudness"] < first["loudness"] - 5
+
+
+@needs_module
 def test_a_song_that_follows_is_played_at_the_loudness_that_was_measured(player, tmp_path):
     """Two loud tones without a tag. The first one is heard at once and keeps its loudness, the second one's is known in time."""
     window, sound = player.window, player.engine.sound

@@ -663,17 +663,6 @@ TEST(the_engine_raises_the_voice_of_a_song_that_was_measured)
     const std::vector<uint8_t> line = lineOf(48000, 2, sound);
     const Bytes off = play(false, line), unknown = play(true, {}), on = play(true, line);
     CHECK(off == unknown && on != off);
-    {
-        // Known only while it plays, it holds from then on.
-        Player player;
-        player.track(song, 1);
-        player.sound({ .voice = true });
-        player.send(Kind::Play);
-        player.run(48000);
-        player.engine.command({ ++player.number, Kind::Measured, 1, 0, nullptr, 1.0, false, {}, 0, {}, {}, {}, line });
-        player.run(48000);
-        CHECK(player.run(48000) == on);
-    }
     const auto numbers = [](const Bytes &bytes) {
         Numbers all(bytes.size() / 4);
         for (size_t i = 0; i < all.size(); ++i) {
@@ -687,4 +676,248 @@ TEST(the_engine_raises_the_voice_of_a_song_that_was_measured)
     const double less = decibels(strength(numbers(on), 48000, 2, 1, 60.0, 0.0, 1.0), strength(numbers(off), 48000, 2, 1, 60.0, 0.0, 1.0));
     note(shown(less, 2) + " dB beside the voice");
     CHECK(std::abs(less + Lift::kQuieter) < 0.05);
+}
+
+namespace {
+
+constexpr double kGoes = 4.0; // seconds from one line to another one
+
+// A song that is one number all the time. No overtone lies there, so what comes out is its level.
+Bytes still(uint32_t rate, double seconds) { return wav(rate, 2, Numbers(size_t(2 * seconds * rate), 0.25)); }
+
+const double kSofter = std::pow(10.0, -Lift::kQuieter / 20.0);
+
+// How soft a song is that has gone over to its first line for so long.
+double softAt(double second)
+{
+    return std::pow(kSofter, 0.5 - 0.5 * std::cos(kPi * std::clamp(second / kGoes, 0.0, 1.0)));
+}
+
+std::vector<Cue> wished(std::vector<Cue> row, const std::vector<Voice> &voices)
+{
+    for (size_t i = 0; i < row.size(); ++i)
+        row[i].voice = voices[i], row[i].softer = kSofter, row[i].lifts = row[i].begun = true;
+    return row;
+}
+
+std::vector<double> levels(const Numbers &sound)
+{
+    std::vector<double> all;
+    for (size_t i = 0; i < sound.size(); i += 2)
+        all.push_back(sound[i] / 0.25);
+    return all;
+}
+
+double steepest(const std::vector<double> &level, size_t from)
+{
+    double most = 0.0;
+    for (size_t i = from + 1; i < level.size(); ++i)
+        most = std::max(most, std::abs(level[i] - level[i - 1]));
+    return most;
+}
+
+} // namespace
+
+TEST(a_line_that_comes_while_its_song_is_heard_is_gone_over_to_slowly)
+{
+    for (const uint32_t rate : { 48000u, 44100u }) {
+        const Case at(std::to_string(rate) + " Hz");
+        const Format format = of(48000, 2);
+        const Treatment treatment {}; // the level alone
+        Row row({ still(rate, 14.0) });
+        if (rate != 48000)
+            row.cues[0].filter = std::make_shared<const RateFilter>(rate, 48000);
+        const Voice line = steady(300.0, 14.0);
+        Finish finish(format, format.rate / 2);
+        finish.begin(wished(row.cues, { nullptr }), 0, treatment);
+        Mixed all = mixOn(finish, format, 48000);
+        CHECK(!finish.change(wished(row.cues, { line }), treatment)); // nothing that is there already is mixed again
+        const Mixed rest = mixOn(finish, format, 48000 * 6, 5);
+        all.sound.insert(all.sound.end(), rest.sound.begin(), rest.sound.end());
+        const std::vector<double> level = levels(all.sound);
+        // It begins no later than what was mixed ahead, and is then just this long.
+        size_t begins = 48000;
+        while (begins < level.size() && level[begins] > 0.99999)
+            ++begins;
+        note("begins " + shown((double(begins) - 48000.0) / 48.0, 0) + " ms behind it");
+        CHECK(begins < size_t(48000 * 1.2));
+        double off = 1.0;
+        for (double since = 0.0; since < 0.2; since += 0.0002) { // so far it may lie before what can be seen of it
+            double most = 0.0;
+            for (size_t i = begins; i < level.size(); i += 480)
+                most = std::max(most, std::abs(level[i] - softAt(double(i - begins) / 48000.0 + since)));
+            off = std::min(off, most);
+        }
+        note(shown(off, 6) + " beside the way it should go");
+        CHECK(off < 2e-4);
+        CHECK(steepest(level, 4800) < 1e-4);
+        CHECK(std::abs(level.back() - kSofter) < 1e-5);
+        // The Visualizers see nothing of it.
+        for (size_t i = 9600; i < rest.seen.size(); ++i)
+            CHECK(std::abs(rest.seen[i] - 0.25f) < 1e-5f);
+        // Going back into it brings the same numbers again.
+        finish.warm(48000 * 7 - 20000);
+        const int64_t back = 48000 * 7 - 20000;
+        finish.back(back);
+        const Mixed again = mixOn(finish, format, 20000, 9);
+        for (size_t i = 0; i < again.sound.size(); ++i)
+            CHECK(again.sound[i] == all.sound[size_t(back) * 2 + i]);
+    }
+}
+
+TEST(another_line_or_none_is_gone_over_to_slowly_too)
+{
+    const Format format = of(48000, 2);
+    const Treatment treatment = lifting(format);
+    const Row row({ wav(48000, 2, made(48000, 2, 24.0)) });
+    const auto from = [&](const Voice &first, const std::vector<std::pair<int, Voice>> &then) {
+        Finish finish(format, format.rate / 2);
+        for (const Cue &cue : row.cues)
+            cue.deck->seek(0);
+        finish.begin(wished(row.cues, { first }), 0, treatment);
+        Numbers all;
+        int second = 0;
+        const auto mixTo = [&](int until) {
+            const Mixed piece = mixOn(finish, format, int64_t(until - second) * 48000);
+            all.insert(all.end(), piece.sound.begin(), piece.sound.end()), second = until;
+        };
+        for (const auto &[when, voice] : then) {
+            mixTo(when);
+            CHECK(!finish.change(wished(row.cues, { voice }), treatment));
+        }
+        mixTo(20);
+        return all;
+    };
+    const auto unlike = [](const Numbers &a, const Numbers &b, int first, int last) {
+        double most = 0.0;
+        for (size_t i = size_t(first) * 96000; i < size_t(last) * 96000; ++i)
+            most = std::max(most, std::abs(a[i] - b[i]));
+        return most;
+    };
+    const Voice one = steady(300.0, 24.0), same = steady(300.0, 24.0), other = steady(420.0, 24.0);
+    const Numbers off = from(nullptr, {}), on = from(one, {}), onOther = from(other, {});
+    CHECK(unlike(off, on, 1, 20) > 0.005 && unlike(on, onOther, 1, 20) > 0.005);
+    // The same line from another measurement: between the two the voice does not sag.
+    CHECK(unlike(from(one, { { 3, same } }), on, 0, 20) < 1e-9);
+    // Another line, and none.
+    CHECK(unlike(from(one, { { 3, other } }), on, 0, 3) == 0.0 && unlike(from(one, { { 3, other } }), onOther, 9, 20) < 1e-9);
+    CHECK(unlike(from(one, { { 3, nullptr } }), off, 9, 20) < 1e-12);
+    // One that comes while it is still under way to another one waits for its turn, and only the newest one does.
+    const Numbers three = from(nullptr, { { 3, one }, { 4, other }, { 5, nullptr } }), last = from(nullptr, { { 3, one }, { 4, nullptr } });
+    CHECK(unlike(three, last, 0, 20) < 1e-12);
+    CHECK(unlike(three, off, 13, 20) < 1e-12);
+    CHECK(unlike(from(nullptr, { { 3, one }, { 4, other } }), onOther, 13, 20) < 1e-9);
+}
+
+TEST(songs_meet_without_a_step_while_one_of_them_goes_over_to_its_line)
+{
+    const Format format = of(48000, 2);
+    const Treatment treatment {}; // the level alone
+    const Voice line = steady(300.0, 8.0);
+    for (const uint32_t second : { 48000u, 44100u })
+        for (const bool isKnown : { false, true }) {
+            const Case at(std::to_string(second) + " Hz, the next one " + (isKnown ? "with" : "without") + " a line");
+            Row row({ still(48000, 4.0), still(second, 4.0) });
+            if (second != 48000)
+                row.cues[1].filter = std::make_shared<const RateFilter>(second, 48000);
+            // A filter that begins has an edge of its own. What the lines do is seen against the same songs without any.
+            const std::vector<double> plain = levels(whole(wished(row.cues, { nullptr, nullptr }), treatment, 48000 * 7).sound);
+            for (const Cue &cue : row.cues)
+                cue.deck->seek(0);
+            Finish finish(format, format.rate / 2);
+            finish.begin(wished(row.cues, { nullptr, isKnown ? line : nullptr }), 0, treatment);
+            Mixed all = mixOn(finish, format, 48000 * 2);
+            finish.change(wished(row.cues, { line, isKnown ? line : nullptr }), treatment);
+            const Mixed rest = mixOn(finish, format, 48000 * 5);
+            all.sound.insert(all.sound.end(), rest.sound.begin(), rest.sound.end());
+            std::vector<double> level = levels(all.sound);
+            CHECK_SAME(level.size(), plain.size());
+            for (size_t i = 0; i < level.size(); ++i)
+                level[i] = plain[i] > 0.1 ? level[i] / plain[i] : level[i - 1];
+            note(shown(steepest(level, 4800), 5) + " from frame to frame");
+            CHECK(steepest(level, 4800) < 0.004);
+            CHECK(std::abs(level.back() - (isKnown ? kSofter : 1.0)) < 1e-4);
+            // Neither gets more than it has: at the join it is the softer one of the two.
+            CHECK(level[48000 * 4] < softAt(1.2) + 1e-3);
+        }
+}
+
+TEST(a_song_of_two_parts_goes_over_to_its_line_as_one)
+{
+    const Format format = of(48000, 2);
+    const Treatment treatment {}; // the level alone
+    const Voice line = steady(300.0, 8.0);
+    Bell mixer, control;
+    const auto song = std::make_shared<srpss_audio::Song>(1, Player::reading(still(48000, 4.0)));
+    const auto rowOf = [&] {
+        std::vector<Cue> cues;
+        for (int i = 0; i < 2; ++i) {
+            const auto deck = std::make_shared<Deck>(song, 0, mixer, control);
+            while (!deck->ready())
+                std::this_thread::yield();
+            cues.push_back({ deck, nullptr, SpeakerMap(deck->format(), deck->format()), 1.0, {} });
+        }
+        cues[1].since = 4.0;
+        return cues;
+    };
+    const std::vector<Cue> row = rowOf();
+    Finish finish(format, format.rate / 2);
+    finish.begin(wished(row, { nullptr, nullptr }), 0, treatment);
+    Mixed all = mixOn(finish, format, 48000 * 2);
+    finish.change(wished(row, { line, line }), treatment);
+    const Mixed rest = mixOn(finish, format, 48000 * 5);
+    all.sound.insert(all.sound.end(), rest.sound.begin(), rest.sound.end());
+    const std::vector<double> level = levels(all.sound);
+    note(shown(steepest(level, 4800), 6) + " from frame to frame");
+    CHECK(steepest(level, 4800) < 1e-4);
+    CHECK(level[size_t(48000 * 4.2)] > kSofter + 0.05 && std::abs(level.back() - kSofter) < 1e-5);
+}
+
+TEST(only_the_switch_itself_is_quick)
+{
+    const Numbers sound = made(48000, 2, 12.0);
+    const Bytes song = wav(48000, 2, sound);
+    const std::vector<uint8_t> line = lineOf(48000, 2, sound);
+    const auto play = [&](bool voice, const std::vector<uint8_t> &known, const auto &then) {
+        Player player;
+        player.engine.command({ ++player.number, Kind::Track, 1, 0, Player::reading(song), 1.0, false, {}, 0, {}, {}, {}, known });
+        player.sound({ .voice = voice });
+        then(player, 0);
+        player.send(Kind::Play);
+        Bytes all;
+        for (int half = 1; half <= 20; ++half) {
+            const Bytes piece = player.run(24000);
+            all.insert(all.end(), piece.begin(), piece.end());
+            then(player, half);
+        }
+        return all;
+    };
+    const auto learns = [&](Player &player) {
+        player.engine.command({ ++player.number, Kind::Measured, 1, 0, nullptr, 1.0, false, {}, 0, {}, {}, {}, line });
+    };
+    const auto nothing = [](Player &, int) { };
+    const Bytes off = play(false, line, nothing), on = play(true, line, nothing);
+    const size_t second = 48000 * 8;
+    const auto same = [&](const Bytes &a, const Bytes &b, double from, double to) {
+        return std::equal(a.begin() + ptrdiff_t(from * double(second)), a.begin() + ptrdiff_t(to * double(second)), b.begin() + ptrdiff_t(from * double(second)));
+    };
+    // Switched on and off while the song plays, it is there and gone in a moment.
+    const Bytes switched = play(false, line, [](Player &player, int half) {
+        if (half == 4 || half == 12)
+            player.sound({ .voice = half == 4 });
+    });
+    CHECK(same(switched, off, 0.0, 2.0) && same(switched, on, 2.2, 6.0) && same(switched, off, 6.2, 10.0));
+    // Known before anything is heard, it is there from the first frame on.
+    CHECK(play(true, {}, [&](Player &player, int half) { if (half == 0) learns(player); }) == on);
+    // Known only while it plays, it comes slowly.
+    const Bytes later = play(true, {}, [&](Player &player, int half) { if (half == 4) learns(player); });
+    CHECK(same(later, off, 0.0, 2.0) && !same(later, on, 2.2, 3.0) && !same(later, on, 4.0, 5.0) && same(later, on, 7.0, 10.0));
+    // Switched while it is under way, it does not finish that first.
+    const Bytes both = play(true, {}, [&](Player &player, int half) {
+        if (half == 4)
+            learns(player);
+        if (half == 6 || half == 8)
+            player.sound({ .voice = half == 8 });
+    });
+    CHECK(same(both, off, 3.2, 4.0) && same(both, on, 4.2, 10.0));
 }

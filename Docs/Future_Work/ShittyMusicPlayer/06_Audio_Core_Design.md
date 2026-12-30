@@ -104,8 +104,8 @@ formulas and decoders that are not ours; scripts and figures in `.artifacts/evid
 | Play, pause, seek, volume | as named | a seek is right to the frame; pause and play without a click in 30 ms; the volume rises by 20 dB a second |
 | Visualizers | the [ring](#5-the-ring-for-the-visualizers), half a second ahead, and [what they hear](#what-the-visualizers-hear) | every song at one level, with the equalizer, without the speakers and the volume; one look costs 8 microseconds |
 | Devices | Windows shared and alone, Linux shared, another device, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects) | on the operator's PC, shared: past the effects Windows' mixer gets the numbers of the memory, times 1.000000; with them it is 20 dB more for soft sound; no gap in play, pause, seek, mute, the way past the effects and from one device to the other; 30 minutes and 20 songs in a row under load without a gap, the clock true to 0.004 ms. Alone (29 Dec): 44.1 to 192 kHz taken as they are in 24 bits, the told delay 20 ms where shared says 50, another rate in 0.1 s, given back three seconds after a pause. USB headphones plugged in are followed within 0.1 s; pulled out, the song pauses and goes on from there on the speakers. [Seen once, and not to be done again](#on-a-real-device-seen-once) without a reason |
-| Voice Boost | [the leading voice, along its pitch](#voice-boost) | in the middle it stands about 4 dB further forward against the music, 3 with much room around it, 0.3 when it is spread wide |
-| Processor and memory | | 0.7 % of one core for a FLAC at 44.1 kHz, 1.2 % for AAC, 3 % for Monkey's Audio at its strongest; 1.7 % with conversion and ten sliders; 6.5 % with 31 sliders, surround on 7.1, bass and Night Mode at once, 8.9 % at 192 kHz. 45 MB with all of that. A song of four minutes is measured in a second, behind everything else |
+| Voice Boost | [the leading voice, along its pitch](#voice-boost) | real singers stand 2.3 dB further forward in the middle song, a made voice in the middle about 4; the lift moves 0.13 dB within a second |
+| Processor and memory | | 0.7 % of one core for a FLAC at 44.1 kHz, 1.2 % for AAC, 3 % for Monkey's Audio at its strongest; 1.7 % with conversion and ten sliders; 6.5 % with 31 sliders, surround on 7.1, bass and Night Mode at once, 8.9 % at 192 kHz. 45 MB with all of that. A song of four minutes is measured in a second and a half, behind everything else |
 | Host | the [event that wakes Python](#how-python-is-woken), a [small test player](#11-both-systems), `tools/smp_player.py` | |
 
 #### The count
@@ -116,7 +116,7 @@ it, the queue, the settings, the library, is not in it.
 
 | | Parts |
 | --- | --- |
-| Built and seen to work: 28 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; Voice Boost (30 December); the beat map (30 December), which nothing goes by yet; limiter; what lies between two samples in it; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; Windows alone; a device that is unplugged; the way past the PC's effects; what the host is told; a file's title, artists and picture (29 December); Linux, by [the best that can be done](#on-a-real-device-seen-once) |
+| Built and seen to work: 28 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; Voice Boost (30 December); the beat map (30 December), which only Voice Boost goes by so far; limiter; what lies between two samples in it; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; Windows alone; a device that is unplugged; the way past the PC's effects; what the host is told; a file's title, artists and picture (29 December); Linux, by [the best that can be done](#on-a-real-device-seen-once) |
 | Not built: 2 | reading from the network; a place for effects of the user's own |
 
 **What is not built,** in more words: reading from the network, which radio needs
@@ -602,7 +602,7 @@ all other threads.
 | `hash` | BLAKE2b, 128 bits, of all packets as they lie in the file. Another name or other tags change nothing of it |
 | `line` | two bytes for every half second: how loud it is to the ear and its highest value, -70 LUFS or dB of full scale and 0.3 for each step. [Night Mode](#night-mode) is planned from it |
 | `voice` | two bytes for every fiftieth of a second: how high the leading voice sings and how surely somebody does, 24 kB for four minutes. [Voice Boost](#voice-boost) goes by it |
-| `beats` | None, or `times` in ten-thousandths of a second, `places` in the bar, `clear` (sure from 128 on), `bar`, `sure`, `speed`, `pulse`: the [beat map](#a-beat-map-per-song). Nothing goes by it yet |
+| `beats` | None, or `times` in ten-thousandths of a second, `places` in the bar, `clear` (sure from 128 on), `bar`, `sure`, `speed`, `pulse`: the [beat map](#a-beat-map-per-song). The voice's line is found with it; nothing else goes by it yet |
 | `blocks` | how many pieces of 0.4 s were how loud, in 1000 steps of 0.1 LU: 4000 bytes, most of them 0 |
 | `frames`, `format`, `codec`, `not_played`, `gaps`, `fault`, `reason` | as the engine's state has them |
 | `measured_by` | the number of the way it was measured. `runtime_info()` has the one of today |
@@ -622,8 +622,8 @@ all other threads.
   `measured_by`, and a change of what a decoder makes of a file, or of what is measured in it, raises it (`kMeasuredBy`,
   `src/measure.h`). It became 2 when HE-AAC v2 played in stereo: the same hash had other peaks then, and a lift that
   Night Mode planned on the old ones would be too high. It is 3 since MP3's checksums are read, 4 since the voice's line
-  is measured, 5 since that is right more often, and 6 since the beats are found. A song with a lower number than
-  `runtime_info()` gives is measured again when it is next in the queue.
+  is measured, 5 since that is right more often, 6 since the beats are found, and 7 since the line is decided with them.
+  A song with a lower number than `runtime_info()` gives is measured again when it is next in the queue.
 - *Keeps open:* the range of loudness (LRA) needs pieces of 3 s, a second histogram beside this one.
 
 **What it takes,** a song of four minutes in stereo on one core of GitHub's machines, Linux and Windows. It reads the
@@ -1917,9 +1917,17 @@ the `sound` command, one strength. Nobody has judged by ear how it sounds; what 
 - **The leading voice's pitch is found when the song is [measured](#measuring-a-song),** in one pass and never while it
   is heard (operator, 27 Dec: what follows the music as it plays always fails). In each fiftieth of a second every
   height from 90 to 785 Hz is asked how far its first twelve overtones stand out of what both sides share. The line is
-  the way through the whole song on which they do so most, with a price for every leap. How sure it is stands beside it,
-  against the surest quarter of the song, and holds over half a second, so that nothing wavers with every syllable. It
-  takes 1.4 ms for a second of sound, a third of a second for a song.
+  the way through the whole song on which they do so most, with a price for every leap. It is decided at the end of the
+  pass, once the [beats](#a-beat-map-per-song) are known:
+  - *What repeats is no voice* (operator, 29 Dec). `Alike` says which 15 beats lie like this one, by the hits around
+    them; what half of those places have in common is taken out first. What sounds in them is never compared with each
+    other, which is what a patent on this has (US 9,093,056, until 2033).
+  - *A singer keeps to a range:* first it looks round the usual one, 260 Hz, then twice round this song's own.
+  - *How sure it is* says how much of the whole sound lies on the voice's overtones, held over two seconds, so that
+    nothing wavers with a syllable. A song without a map, one over twelve minutes and one with parts of several rates
+    are decided without what repeats.
+  - *Cost:* 0.3 s for four minutes while it listens and 0.45 s at the end; 22 MB while a song of four minutes is
+    measured, 67 at most.
 - **Along that line the overtones from 120 Hz to 9 kHz are raised by 9 dB,** seven parts of it on what
   [surround](#the-speakers-one-stage-behind-the-ring) calls shared, three on each side as it is, so that a voice that is
   spread wide does not fall behind. A channel of its own in the middle and a song in mono get all of it. It follows no
@@ -1948,27 +1956,23 @@ the `sound` command, one strength. Nobody has judged by ear how it sounds; what 
   - Tried and dropped: a price of its own for an octave (nothing), blocks twice as long (better for a spoken voice,
     worse for a sung one, twice the time), more or fewer overtones (nothing).
 
-  The height is still wrong in one place of three, and in nearly half where the voice is 7 dB under the music. [What
-  repeats](#a-beat-map-per-song) is the next thing that can help there. Figures: `steady.py`, `grid.py` and `final.py`
-  in the evidence folder.
-- [ ] **What repeats from bar to bar is no voice** (operator, 29 Dec; and 30 Dec: the wrong choices should be "way under
-  a third"), with the [beat map](#a-beat-map-per-song). The beats say which other places of the song lie alike; what
-  half of them have in common is accompaniment, and is taken out **before the voice's height is looked for**. Tried on
-  30 Dec with the finder rebuilt in Python, 7 places, the same voice alone as the truth:
-  - *It chooses wrongly less often:* 37 % of the places before, 29 after, on 12 songs; 34 before, 31 after, on 12
-    others.
-  - *A refrain* that has its voice in three of the places does no harm as long as at least half are without it: 37
-    before, 35 after, and 33 when the places are sought for every 3.4 s anew instead of for the whole passage.
-  - *More places or a stricter share* (15, or a third of them) take the gain away again. How finely a place is met, 21
-    ms or 5, makes no difference.
-  - *Aim:* one place in five or fewer. This alone does not reach it, so the finder itself has to get better as well.
-  - *Raised less where it repeats,* the older trial on 32 songs: 0.4 to 0.8 dB more for the voice, and 0.6 less for an
-    instrument where nobody sings; one number for each overtone is enough (144 kB a song, before packing).
-  - *Until a song's map is there,* today's line serves. The places come from the beats alone and never from comparing
-    all spectra with each other, which is what a patent on this has (US 9,093,056, until 2033).
-  - *To prove first:* a song that is nearly all refrain; what it costs in the core. Scripts:
-    `.artifacts/evidence/media/beat_map/20261230_repeats/`.
-- *Figures and scripts:* `.artifacts/evidence/media/vocal_boost/20261229_truth/`.
+  Figures: `steady.py`, `grid.py` and `final.py` in the evidence folder.
+- [~] **On real singers** (30 Dec; whole songs whose singer has a track of his own; 30 to work with, 30 kept aside and
+  looked at once):
+  - *The wrong height is taken* in 27 % of the sung places of the songs kept aside, before in 35; better in 27 of the
+    30. On the songs it was made with 21 %, before 31. The aim, one in five, is not reached on songs it does not know.
+  - *It is much steadier:* the lift moves by 0.13 dB within a second, before by 1.06, and never sags. The operator's
+    measure: "Reliable and not wavering is more valuable than extra loudness though both are nice."
+  - *The singer stands further forward,* 2.3 dB in the middle song, before 2.1. Of 13 ways to say how sure it is, the
+    ones that hold back best where nobody sings sag while somebody does, so the steadiest was taken.
+  - *What repeats* brings nothing by itself on real singers, where a made voice had promised 5 to 8 points; with the
+    better choice it brings 3, in 23 to 25 of 30 songs.
+  - *Still open:* where nobody sings, whatever leads is raised nearly as much. Nobody has judged by ear.
+- [ ] **It must come in gently** (operator, 30 Dec: whatever uses the beat map is optional, and one that arrives must
+  not cause a sudden change in listening). Today a line that is found while its song plays is gone over to in 30 ms. It
+  shall glide in over a few seconds, by the place in the song, as [Night Mode](#night-mode) does.
+- *Figures and scripts:* `.artifacts/evidence/media/vocal_boost/20261230_real_singers/`, and before it
+  `20261229_truth/` beside it and `.artifacts/evidence/media/beat_map/20261230_repeats/`.
 
 ### Past the PC's sound effects
 

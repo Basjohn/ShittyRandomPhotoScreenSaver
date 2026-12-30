@@ -637,9 +637,11 @@ Cue Engine::cue(const std::shared_ptr<Deck> &deck, bool together)
     cue.goesOn = together;
     const uint32_t ofSong = deck->song()->format().rate;
     cue.since = ofSong > 0 ? double(deck->song()->toSong(deck->part(), 0)) / ofSong : 0.0;
-    if (wishes_.voice && deck->song()->voice) {
+    cue.lifts = wishes_.voice;
+    cue.softer = std::pow(10.0, -Lift::kQuieter / 20.0);
+    cue.begun = deck->song()->begun;
+    if (wishes_.voice) {
         cue.voice = deck->song()->voice;
-        cue.level *= std::pow(10.0, -Lift::kQuieter / 20.0);
     }
     if (wishes_.night)
         cue.night = nightFor(*deck, cue, said);

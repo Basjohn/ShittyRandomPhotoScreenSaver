@@ -13,6 +13,7 @@ constexpr int64_t kFallMs = 30;     // from a song's level down to the next one'
 constexpr int64_t kRiseMs = 5;      // up from the last one's: nothing clicks, and an attack at once loses half a dB
 constexpr int64_t kThereMs = 100;   // of a track must be there before it comes in over another one
 constexpr int64_t kKeptSeconds = 1; // of what has come out: back() may go there
+constexpr double kGlide = 4.0;      // seconds from a song's line to another one of it, or from none
 constexpr double kApart = 400.0;    // dB a second: Night Mode's way from a song to one that does not belong to it
 
 uint8_t depthOf(const Format &format)
@@ -60,6 +61,72 @@ size_t Reel::Strand::heard(int64_t place) const
     while (i + 1 < parts.size() && parts[i + 1].named <= place)
         ++i;
     return i;
+}
+
+int64_t Reel::glideOf(const Part &part) { return int64_t(kGlide * part.cue.deck->format().rate); }
+
+Reel::Lines Reel::linesAt(const Part &part, double frame)
+{
+    const VoiceLine *goal = part.cue.voice.get();
+    for (size_t i = part.lines.size(); i-- > 0; goal = part.lines[i].was.get())
+        if (const double since = frame - double(part.lines[i].from), all = double(glideOf(part)); since >= 0.0)
+            return { part.lines[i].was.get(), goal, since < all ? 0.5 - 0.5 * std::cos(2.0 * kQuarterTurn * since / all) : 1.0 };
+    return { nullptr, goal, 1.0 };
+}
+
+// What the numbers of a part are multiplied by at a frame of its strand. As much of the lift as there is, so much softer it is.
+double Reel::levelAt(const Part &part, double frame)
+{
+    const Lines is = linesAt(part, frame);
+    return part.cue.level * std::pow(part.cue.softer, (is.was ? 1.0 - is.over : 0.0) + (is.now ? is.over : 0.0));
+}
+
+// Whether that is another one somewhere between two of them.
+bool Reel::glides(const Part &part, double from, double to)
+{
+    return std::any_of(part.lines.begin(), part.lines.end(), [&](const Turn &turn) {
+        return double(turn.from) < to && double(turn.from + glideOf(part)) > from;
+    });
+}
+
+// Its line is another one because somebody has measured it, and not because of a wish. A song that nobody has heard yet
+// simply has the new one. One that comes in over another one may be heard, though the other is still the one that counts.
+bool Reel::isGentle(const Strand &strand, const Part &part, const Cue &cue)
+{
+    return part.cue.lifts && cue.lifts && (cue.begun || strand.rise > 0);
+}
+
+bool Reel::switches(const Strand &strand, const Part &part, const Cue &cue)
+{
+    return !isGentle(strand, part, cue) && (cue.voice != part.cue.voice || (cue.lifts != part.cue.lifts && !part.lines.empty()));
+}
+
+// It gets its cue's line: from this frame of the strand on, or as if it had always had it.
+void Reel::learn(const Strand &strand, Part &part, const Cue &cue, int64_t frame)
+{
+    if (switches(strand, part, cue)) {
+        part.lines.clear();
+    } else if (cue.voice != part.cue.voice && (part.lines.empty() || part.lines.back().from <= frame)) {
+        // One after the other. What lies further back than anybody goes is forgotten.
+        const int64_t from = part.lines.empty() ? frame : std::max(frame, part.lines.back().from + glideOf(part));
+        while (part.lines.size() > 1 && part.lines[1].from < frame - 2 * kKeptSeconds * part.cue.deck->format().rate)
+            part.lines.erase(part.lines.begin());
+        part.lines.push_back({ from, part.cue.voice });
+    }
+    part.cue.voice = cue.voice;
+    part.cue.softer = cue.softer;
+    part.cue.lifts = cue.lifts;
+}
+
+// The next part of one song goes on with what the one before it, which ends at a frame of its strand, was about.
+void Reel::inherit(const Part &before, int64_t end, Part &part)
+{
+    if (before.cue.deck->song() != part.cue.deck->song() || before.cue.voice != part.cue.voice)
+        return;
+    part.lines = before.lines;
+    const int64_t rate = part.cue.deck->format().rate, other = before.cue.deck->format().rate;
+    for (Turn &turn : part.lines)
+        turn.from = part.first + (turn.from - end) * rate / other;
 }
 
 Reel::Reel(std::vector<Cue> row, int64_t frame, const Format &stream, int64_t before)
@@ -125,7 +192,7 @@ Reel::Meeting Reel::meeting()
     // A filter is fed ahead of what has come out of it.
     const int64_t fed = last.resampler ? (kMost + last.resampler->reach()) * up / down + 1 : 0;
     if (chains()) {
-        found.due = found.end - fed - (next.gain() < last.parts.back().cue.gain() ? rate_ * kFallMs / 1000 + 1 : 0);
+        found.due = found.end - fed - (next.gain() < last.parts.back().cue.level / last.parts.back().cue.map.quieter() ? rate_ * kFallMs / 1000 + 1 : 0);
     } else if (next.join.kind == Join::Kind::Gapless) {
         found.due = found.end - fed - rate_ / 20; // its own filter begins before its first frame
     } else {
@@ -184,6 +251,8 @@ void Reel::start(const Meeting &now)
         }
     }
     coming.parts.push_back({ std::move(next), silent, 0, named });
+    if (const int64_t end = endOf(last); end >= 0)
+        inherit(last.parts.back(), end, coming.parts.back());
     strands_.push_back(std::move(coming));
     settle(strands_.back());
 }
@@ -219,6 +288,7 @@ bool Reel::goOn(Strand &strand)
         Part part { std::move(next_.front()), strand.read, 0, placeOf(strand, strand.read) };
         next_.erase(next_.begin());
         part.cue.deck->seek(0);
+        inherit(strand.parts.back(), strand.read, part);
         strand.parts.push_back(std::move(part));
     }
     ++strand.part;
@@ -249,24 +319,41 @@ Reel::Yield Reel::yields(const Part &part, double before, double behind)
     return { before, behind, rate * kRiseMs / 1000, rate * kFallMs / 1000 };
 }
 
-// How the track that is read does for the ear.
-Reel::Yield Reel::yields(const Strand &strand) const
+// How a track does for the ear that ends at this frame of its strand. Every song counts as it is at the join itself.
+Reel::Yield Reel::yields(const Strand &strand, size_t which, int64_t end) const
 {
-    const Part &part = strand.parts[strand.part];
-    const auto &[before, next, behind] = neighbours(strand, strand.part);
-    const double own = part.cue.gain();
-    return yields(part, before ? before->cue.gain() / own : 1.0, behind ? behind->gain() / own : 1.0);
+    const Part &part = strand.parts[which];
+    const auto &[before, next, behind] = neighbours(strand, which);
+    const auto gain = [](const Part &of, int64_t frame) { return levelAt(of, double(frame)) / of.cue.map.quieter(); };
+    double rises = 1.0, falls = 1.0;
+    if (before)
+        rises = gain(*before, which > 0 ? part.first : endOf(*(&strand - 1))) / gain(part, part.first);
+    if (next) {
+        falls = gain(*next, next->first) / gain(part, end);
+    } else if (behind && part.lines.empty()) {
+        falls = behind->gain() / part.cue.gain();
+    } else if (behind) { // it may go on with what this one is about
+        Part coming { *behind };
+        inherit(part, end, coming);
+        falls = gain(coming, 0) / gain(part, end);
+    }
+    return yields(part, rises, falls);
 }
 
 // So many of the frames that are there of the track that is read either all have its `own` level, or none has.
 int64_t Reel::alike(const Strand &strand, int64_t held, bool all, bool &own) const
 {
     const Part &part = strand.parts[strand.part];
-    const Yield beside = yields(strand);
+    const Yield beside = yields(strand, strand.part, strand.read + held);
+    int64_t alone = kNever; // until its line begins or ends to be another one
+    for (const Turn &turn : part.lines)
+        for (const int64_t edge : { turn.from, turn.from + glideOf(part) })
+            if (edge > strand.read)
+                alone = std::min(alone, edge - strand.read);
     const int64_t rises = beside.before < 1.0 ? beside.rise - (strand.read - part.first + part.from) : 0;
     const int64_t falls = all && beside.behind < 1.0 ? beside.fall : 0;
     own = rises <= 0 && held > falls;
-    return own ? held - falls : rises > 0 ? std::min(held, rises) : held;
+    return std::min(alone, own ? held - falls : rises > 0 ? std::min(held, rises) : held);
 }
 
 // The strand's next frames at the track's rate, for the stream's speakers and at their level.
@@ -301,7 +388,7 @@ int64_t Reel::take(Strand &strand, double *to, int64_t wanted)
 
     const Part &part = strand.parts[strand.part];
     const Cue &cue = part.cue;
-    const Yield beside = yields(strand);
+    const Yield beside = yields(strand, strand.part, strand.read + held);
     const int64_t since = strand.read - part.first + part.from;
     int64_t got = 0;
     if (cue.map.nothing()) {
@@ -311,9 +398,11 @@ int64_t Reel::take(Strand &strand, double *to, int64_t wanted)
         got = cue.deck->mix(taken_.data(), std::min(wanted, kMost));
         cue.map.apply(taken_.data(), to, got);
     }
-    if (cue.level != 1.0 || beside.before < 1.0 || beside.behind < 1.0)
+    const bool moves = glides(part, double(strand.read), double(strand.read + got));
+    const double level = levelAt(part, double(strand.read));
+    if (moves || level != 1.0 || beside.before < 1.0 || beside.behind < 1.0)
         for (int64_t i = 0; i < got; ++i) {
-            const double now = cue.level * beside.at(double(since + i), double(all ? held - i : beside.fall));
+            const double now = (moves ? levelAt(part, double(strand.read + i)) : level) * beside.at(double(since + i), double(all ? held - i : beside.fall));
             for (uint32_t c = 0; c < channels_; ++c)
                 to[size_t(i) * channels_ + c] *= now;
         }
@@ -468,9 +557,8 @@ void Reel::share(double *to, int64_t count) const
         const auto &[before, follows, behind] = voice.beside;
         const int64_t end = which + 1 < strand.parts.size() ? follows->first : behind ? endOf(strand) : -1;
         voice.ends = end < 0 ? double(kNever) : double(end);
-        const double own = part.cue.gain();
-        voice.heard = yields(part, before ? before->cue.gain() / own : 1.0, behind ? behind->gain() / own : 1.0);
-        moving = moving || part.turns + rate_ * kFallMs / 1000 > place_
+        voice.heard = yields(strand, which, std::max<int64_t>(end, 0));
+        moving = moving || glides(part, strand.frame(place_), strand.frame(place_ + count)) || part.turns + rate_ * kFallMs / 1000 > place_
             || (before && strand.frame(place_) - voice.begins < double(voice.heard.rise))
             || (behind && voice.ends - strand.frame(place_ + count) < double(voice.heard.fall));
         sounds[i] = voice;
@@ -485,7 +573,7 @@ void Reel::share(double *to, int64_t count) const
             const double before = beside.before ? against(*beside.before) : 1.0;
             const double behind = beside.next ? against(*beside.next)
                 : beside.behind ? beside.behind->seen.level / beside.behind->map.quieter() / gain : 1.0;
-            const double heard = part->cue.level * yielding.at(since, left), seen = own * yields(*part, before, behind).at(since, left);
+            const double heard = levelAt(*part, strand->frame(place)) * yielding.at(since, left), seen = own * yields(*part, before, behind).at(since, left);
             if (all == 1)
                 return seen / heard;
             const double weight = strand->level(place), share = weight * heard / seen;
@@ -555,7 +643,10 @@ Reel::Piece Reel::mix(double *to, double *shares, int64_t wanted)
             if (strand.closes <= place_ || strand.begins > place_)
                 continue;
             const bool fades = strand.fall > 0 || place_ < strand.riseAt + strand.rise;
-            if (const Cue &cue = strand.parts[strand.part].cue; sounding == 1 && !fades && !strand.resampler && cue.level == 1.0) {
+            const Part &part = strand.parts[strand.part];
+            const Cue &cue = part.cue;
+            if (sounding == 1 && !fades && !strand.resampler && levelAt(part, double(strand.read)) == 1.0
+                && !glides(part, double(strand.read), double(strand.read + 1))) {
                 bool all = false, own = false;
                 const int64_t held = cue.deck->waiting(all);
                 if (alike(strand, held, all, own); cue.map.moves() && own)
@@ -605,16 +696,19 @@ Reel::Name Reel::nameOf(int64_t place) const
     return name;
 }
 
-VoiceLine::Tone Reel::voice(int64_t place) const
+VoiceLine::Aim Reel::voice(int64_t place) const
 {
-    VoiceLine::Tone tone;
+    VoiceLine::Aim aim;
     for (const Strand &strand : strands_)
         for (const Part &part : strand.parts)
-            if (part.named <= place)
-                tone = part.cue.voice ? part.cue.voice->at(part.cue.since + (strand.frame(place) - double(part.first - part.from))
-                                                           / part.cue.deck->format().rate)
-                                      : VoiceLine::Tone {};
-    return tone;
+            if (part.named <= place) {
+                const double frame = strand.frame(place);
+                const double second = part.cue.since + (frame - double(part.first - part.from)) / part.cue.deck->format().rate;
+                const auto toneOf = [second](const VoiceLine *line) { return line ? line->at(second) : VoiceLine::Tone {}; };
+                const Lines is = linesAt(part, frame);
+                aim = { toneOf(is.was), toneOf(is.now), is.over };
+            }
+    return aim;
 }
 
 bool Reel::enough(int64_t wanted)
@@ -690,14 +784,16 @@ bool Reel::change(std::vector<Cue> row)
         for (const Part &part : strand.parts)
             if (const size_t i = rowOf(part); i < row_.size()) {
                 // How the first one of a row has come in is over.
-                if (i == 0 ? row_[i].level != part.cue.level || row_[i].map != part.cue.map || row_[i].voice != part.cue.voice
-                           : !row_[i].soundsAs(part.cue))
+                if (switches(strand, part, row_[i])
+                    || (i == 0 ? row_[i].level != part.cue.level || row_[i].map != part.cue.map : !row_[i].liesAs(part.cue)))
                     return true;
             }
     for (Strand &strand : strands_)
         for (Part &part : strand.parts)
-            if (const size_t i = rowOf(part); i < row_.size())
+            if (const size_t i = rowOf(part); i < row_.size()) {
+                learn(strand, part, row_[i], strand.read);
                 turn(part, row_[i]);
+            }
     std::vector<Cue> then(row_.begin() + ptrdiff_t(last) + 1, row_.end());
     next_.swap(then);
     if (std::equal(then.begin(), then.end(), next_.begin(), next_.end(), [](const Cue &a, const Cue &b) { return a.soundsAs(b); }))
@@ -733,7 +829,7 @@ void Reel::back(int64_t place)
             if (const size_t i = rowOf(part); i < row_.size()) {
                 part.cue.map = row_[i].map;
                 part.cue.level = row_[i].level;
-                part.cue.voice = row_[i].voice;
+                learn(strand, part, row_[i], strand.steps(place) / strand.up());
                 part.cue.join = row_[i].join;
                 turn(part, row_[i]);
             }

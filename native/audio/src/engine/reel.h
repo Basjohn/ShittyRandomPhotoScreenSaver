@@ -48,17 +48,24 @@ struct Cue {
     double since = 0.0;                       // so many seconds of its song lie before it
     std::shared_ptr<const NightPlan> night {}; // of its song. Null: there is no Night Mode
     std::shared_ptr<const VoiceLine> voice {}; // of its song, too. Null: the voice is not raised, or nobody has measured it
+    double softer = 1.0;                      // while a voice is raised its level is multiplied by this, too
+    bool lifts = false;                       // voices are to be raised, whether it has a line or not
+    bool begun = false;                       // something of its song has been heard
 
-    double gain() const { return level / map.quieter(); } // what is done to the song itself
+    double gain() const { return (voice ? softer : 1.0) * level / map.quieter(); } // what is done to the song itself
 
     // For one stream: the filter follows from the deck, and so does whether the music goes on.
+    bool liesAs(const Cue &other) const // but for its voice
+    {
+        return deck == other.deck && map == other.map && level == other.level && join == other.join;
+    }
     bool soundsAs(const Cue &other) const
     {
-        return deck == other.deck && map == other.map && level == other.level && join == other.join && voice == other.voice;
+        return liesAs(other) && voice == other.voice;
     }
     bool operator==(const Cue &other) const
     {
-        return soundsAs(other) && seen == other.seen && goesOn == other.goesOn && since == other.since
+        return soundsAs(other) && seen == other.seen && goesOn == other.goesOn && since == other.since && lifts == other.lifts
             && (night == other.night || (night && other.night && *night == *other.night));
     }
 };
@@ -98,7 +105,7 @@ public:
     // What Night Mode does there, up to as far back.
     NightAim night(int64_t place) const;
     // How the leading voice of the song that is heard there sings, for whoever raises it.
-    VoiceLine::Tone voice(int64_t place) const;
+    VoiceLine::Aim voice(int64_t place) const;
     bool enough(int64_t wanted); // that many frames are there, or all that will come of the track that is read
     bool over() const;           // everything has come out
     int64_t left();              // frames until the last track of the row ends, -1: nobody knows
@@ -106,7 +113,9 @@ public:
 
     // Another row. It begins with a track of the old one that is heard now. True: it changes what has come out already, and
     // back() has to follow. Otherwise it is simply gone on with. For another Seen alone nothing is mixed again: the next
-    // frames go over to it. What Night Mode does is not in the reel's sound, so another plan is only noted.
+    // frames go over to it. What Night Mode does is not in the reel's sound, so another plan is only noted. And another line
+    // of a song that is heard is gone over to from the next frames on, in a few seconds: it has only been measured by now.
+    // Where somebody switches the voice's lift itself, that is mixed again and is there at once.
     bool change(std::vector<Cue> row);
     // The next frame is this one again, at most a second back, and from there on it is as the newest row says.
     void back(int64_t place);
@@ -115,6 +124,12 @@ private:
     static constexpr int64_t kLongAgo = -kNever / 2;
     static constexpr size_t kVoices = 8;
 
+    // From a frame of the strand on a part goes over to another line, or to none. It was this one before, and what it goes to
+    // is the next one's, or its cue's.
+    struct Turn {
+        int64_t from = 0;
+        std::shared_ptr<const VoiceLine> was {};
+    };
     struct Part {
         Cue cue;
         int64_t first = 0; // the strand's frame, at the track's rate, that the track's frame `from` falls on
@@ -122,6 +137,12 @@ private:
         int64_t named = 0; // from this frame of the reel on it is the one that is heard
         int64_t turns = kLongAgo; // from this frame on it goes over to its cue's Seen, from what that `was` before
         Seen was {};
+        std::vector<Turn> lines {}; // one behind the other. None: its cue's has always been its line
+    };
+    // Which lines count at a frame of the strand, and how far it has gone from the first to the second.
+    struct Lines {
+        const VoiceLine *was = nullptr, *now = nullptr;
+        double over = 1.0;
     };
     struct Strand {
         std::shared_ptr<const RateFilter> filter;
@@ -177,7 +198,15 @@ private:
     int64_t nearestOf(const Strand &strand, int64_t frame) const;
     Neighbours neighbours(const Strand &strand, size_t part) const;
     static Yield yields(const Part &part, double before, double behind);
-    Yield yields(const Strand &strand) const;
+    Yield yields(const Strand &strand, size_t which, int64_t end) const;
+    static int64_t glideOf(const Part &part);
+    static Lines linesAt(const Part &part, double frame);
+    static double levelAt(const Part &part, double frame);
+    static bool glides(const Part &part, double from, double to);
+    static bool isGentle(const Strand &strand, const Part &part, const Cue &cue);
+    static bool switches(const Strand &strand, const Part &part, const Cue &cue);
+    static void learn(const Strand &strand, Part &part, const Cue &cue, int64_t frame);
+    static void inherit(const Part &before, int64_t end, Part &part);
     int64_t alike(const Strand &strand, int64_t held, bool all, bool &own) const;
     double seenAt(const Part &part, int64_t place) const;
     size_t voices(int64_t place, const Strand *(&found)[kVoices]) const;

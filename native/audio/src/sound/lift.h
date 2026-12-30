@@ -33,7 +33,7 @@ public:
     int64_t memory() const { return 5 * hop_; } // and so many before it
 
     using Sound = std::function<void(double *to, int64_t place, int64_t count)>; // the stream's frames, silent where there are none
-    using Tones = std::function<VoiceLine::Tone(int64_t place)>;
+    using Tones = std::function<VoiceLine::Aim(int64_t place)>;
 
     // What was found out for the last places, so that it is not found out twice. It must be thrown away when the sound or the
     // line is another one.

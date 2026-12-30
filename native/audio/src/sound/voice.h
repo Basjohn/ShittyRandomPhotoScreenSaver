@@ -34,6 +34,14 @@ public:
     };
     Tone at(double second) const; // between two places it goes from the one to the other, unless the voice leaps there
 
+    // What is raised at a place. While a song goes over from one line to another one it is some of both.
+    struct Aim {
+        Tone was {}, now {};
+        double over = 1.0; // so much of the way is behind it: 1 is all of it
+        // How much of the whole lift there is: a song without a line has none.
+        double amount() const { return (was.known ? 1.0 - over : 0.0) + (now.known ? over : 0.0); }
+    };
+
     static constexpr double kLowest = 90.0; // Hz
     static double heightOf(double number);
 

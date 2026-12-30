@@ -101,6 +101,7 @@ class Songs:
         self.damage: dict[int, str] = {}
         self.ends: dict[int, str] = {}             # why a file was refused, or broke off
         self.measured: dict[int, dict[str, Any]] = {}
+        self._kept: dict[tuple[Path, int, int], dict[str, Any]] = {}  # what was measured, by the file as it was then
         self._asked: set[int] = set()              # the tracks whose files are read beside the playing, or were
         self._jobs: list[tuple[int, Any, Future, Callable[[int, dict[str, Any]], None]]] = []
         self._helper = ThreadPoolExecutor(1, "asking")
@@ -146,16 +147,37 @@ class Songs:
 
     def _give(self, *, first: bool = False) -> None:
         track, file = self._waiting.popleft()
+        known = self._kept.get(self._mark(file))
+        wish = {"track": track, "path": str(file)}
+        if known:                                  # so it is right from its first moment on, however often it is played
+            self.measured[track], wish["measured"] = known, self._numbers(known)
         if first or self.state["phase"] in ("empty", "ended"):
-            number = self.send("track", track=track, path=str(file))
+            number = self.send("track", **wish)
         else:
-            number = self.send("next", track=track, path=str(file), after=self.state["track"])
+            number = self.send("next", **wish, after=self.state["track"])
         self._given, self._answered = (number, track, file), False
         if track not in self._asked:
             self._asked.add(track)
-            for question, answer in ((self._core.Probe, self.said.__setitem__), (self._core.Measure, self._tell_measured)):
+            mark = self._mark(file)
+            questions: list[tuple[Any, Callable[[int, dict[str, Any]], None]]] = [(self._core.Probe, self.said.__setitem__)]
+            if not known:
+                questions.append((self._core.Measure, lambda of, found: self._tell_measured(of, found, mark)))
+            for question, answer in questions:
                 job = question(str(file))
                 self._jobs.append((track, job, self._helper.submit(job.run), answer))
+
+    @staticmethod
+    def _mark(file: Path) -> tuple[Path, int, int]:
+        """The file as it is now: one that was changed is another one."""
+        try:
+            is_now = file.stat()
+        except OSError:
+            return file, 0, 0
+        return file, is_now.st_size, is_now.st_mtime_ns
+
+    @staticmethod
+    def _numbers(found: dict[str, Any]) -> dict[str, Any]:
+        return {key: found[key] for key in ("loudness", "peak", "mixture", "line", "voice")}
 
     def stop_asking(self) -> None:
         for _, job, _, _ in self._jobs:
@@ -172,11 +194,11 @@ class Songs:
             track, _, done, answer = one
             answer(track, done.result())
 
-    def _tell_measured(self, track: int, found: dict[str, Any]) -> None:
+    def _tell_measured(self, track: int, found: dict[str, Any], mark: tuple[Path, int, int]) -> None:
         """The engine gets the numbers as soon as they are there. What counts now and what later is its own rule."""
         if found["format"]["rate"]:
-            self.measured[track] = found
-            self.send("measured", track=track, measured={key: found[key] for key in ("loudness", "peak", "mixture", "line", "voice")})
+            self.measured[track] = self._kept[mark] = found
+            self.send("measured", track=track, measured=self._numbers(found))
 
     def title(self, track: int) -> str:
         """Its title and its artists. Without a title there is nothing to show."""
