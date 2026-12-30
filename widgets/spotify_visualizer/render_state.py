@@ -1175,6 +1175,8 @@ class ResolvedVisualizerPresentation:
     # shell's records (its frame draws no chrome; authored, scale-free) and on a non-Default display-wide record.
     # Empty: the frame's own (a card shell's records but those). Never persisted.
     overlay_chrome: FrozenFields = FrozenFields()
+    # Only a same-view private playback return samples the previous GPU image. One releases it.
+    resume_mix: float = 1.0
 
     def __post_init__(self) -> None:
         if not isinstance(self.shell_policy, VisualizerShellPolicy):
@@ -1237,7 +1239,7 @@ class ResolvedVisualizerPresentation:
             abs_tol=1e-12,
         ):
             raise ValueError("current aspect ratio does not match viewport extent")
-        for name in ("scene_fade", "content_fade"):
+        for name in ("scene_fade", "content_fade", "resume_mix"):
             value = _finite(getattr(self, name), name=name)
             if not 0.0 <= value <= 1.0:
                 raise ValueError(f"{name} must be in [0, 1]")

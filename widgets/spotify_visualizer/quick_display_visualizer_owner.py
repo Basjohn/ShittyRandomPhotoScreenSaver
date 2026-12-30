@@ -977,6 +977,12 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     def resolve_ordinary_presentation(self, *, mode_id: str | None = None) -> Any:
         mode_id = self._controller.mode_id if mode_id is None else mode_id
         scene_fade = self._activation_scene_fade()
+        # Blend complete, premultiplied pictures. Attenuating the mode as well would reintroduce the dip.
+        mix = 1.0
+        if self._resume_blend:
+            t = self._mode_transition_fade
+            mix = t * t * (3.0 - 2.0 * t)
+        content = 1.0 if self._resume_blend else self._mode_transition_fade
         if self._presentation_resolver is not None:
             presentation = self._presentation_resolver()
             if presentation is None:
@@ -984,9 +990,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             return replace(
                 presentation,
                 scene_fade=float(presentation.scene_fade) * scene_fade,
-                content_fade=(
-                    float(presentation.content_fade) * self._mode_transition_fade
-                ),
+                content_fade=float(presentation.content_fade) * content,
+                resume_mix=mix,
             )
         from widgets.spotify_visualizer.presentation_geometry import (
             resolve_visualizer_presentation,
@@ -1028,7 +1033,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                     # never multiplied by the *previous* retained record.
                     # Reusing old fade recursively could trap a mode at zero
                     # opacity after an Edit/profile hot-swap.
-                    content_fade=self._mode_transition_fade,
+                    content_fade=content, resume_mix=mix,
                 )
             viewport_extent = controller_extent
         elif self._committed_layout_extent is not None:
@@ -1054,7 +1059,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             viewport_extent=viewport_extent,
             content_rotation_quarters=content_rotation_quarters,
             scene_fade=scene_fade,
-            content_fade=self._mode_transition_fade,
+            content_fade=content, resume_mix=mix,
             **self._card_shadow_kwargs,
         )
 
@@ -1353,7 +1358,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
 
         now = self.now()
         elapsed = max(0.0, now - self._mode_transition_started_at)
-        duration = self._transition_half_duration_s
+        duration = self._reveal_duration_s()
         progress = 1.0 if duration <= 0.0 else min(1.0, elapsed / duration)
         if phase == "fading_out":
             self._mode_transition_fade = self._fade_out_from * (1.0 - progress)
@@ -1410,6 +1415,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 self._mode_transition_phase = "idle"
                 self._mode_transition_started_at = 0.0
                 self._mode_transition_fade = 1.0
+                self._resume_blend = False
                 if self._recovery_stage and self._worker is not None and self._worker_failures:
                     # An engine-worker recovery's replacement session is fully revealed (its first presentable frame
                     # faded in): it proved itself, so the two-strike rule starts again (checkpoint audit 10, A10-L4). A
@@ -2403,6 +2409,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         nothing held (or the displays off) there is no fade: the replacement is bound, hidden when anything was shown
         or an activation was in flight. Never vanishes. Bounded: the recovery deadline is armed (``_on_recovery_deadline``)
         and the request serial is bumped, so a crossfade deadline armed earlier cannot fire into it (A7-M3)."""
+        self._resume_blend = False
         held, self._recovery_held = self._recovery_held, None
         if self._sync is None or self._mode_transition_phase == "failed":
             return
@@ -2462,7 +2469,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             self._await_target(now)
 
     def _sync_recovery(self, now: float) -> bool:
-        """``recovering``: each replacement publication paces one step of the held frame's fade-out (the replacement's
+        """``recovering``: a same-view Vulkan playback return goes straight to the fresh stream under the frozen
+        composite. Otherwise each replacement publication paces one step of the held frame's fade-out (the replacement's
         frame is taken, never shown); once faded out (or with nothing held), the replacement is bound and revealed as
         soon as its identity is known."""
         recovery = self._worker_recovery
@@ -2474,6 +2482,19 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 self._finish_worker_recovery(now)
                 return self._sync.sync_latest()
             return False
+        if (self._quiet_drawn and self._controller.playing and self._renewing and recovery["started_at"] is None
+                and self._pending_mode_activation is None and not self._full_display.fading
+                and recovery["fade_from"] == 1.0):
+            from rendering.quick.bootstrap import quick_backend_api
+
+            if quick_backend_api() == "vulkan":
+                # Bind on a real publication. The surface still holds its parked pixels until the first fresh
+                # draw. The core takes one copy before that write, so no old logical frame enters the new stream.
+                if recovery["identity"] is None or self._controller.logical_mailbox.peek() is None:
+                    return False
+                self._resume_blend = True
+                self._finish_worker_recovery(now)
+                return self._sync.sync_latest()
         publication = self._controller.logical_mailbox.take()
         if publication is None:
             return False

@@ -1657,6 +1657,7 @@ class NativeVisualizerRoute:
         self._code = code
         self._card = self._placed = self._settings = None
         self._snapshot = None
+        self._resume_mix = 1.0
         self._faded_out = False       # a new activation: its card's content fade brings it in
         self._prepared_reported = False
         for kind, other in tuple(self._contents.items()):
@@ -1781,7 +1782,7 @@ class NativeVisualizerRoute:
         try:
             if content is not None:
                 # The hide first, on its own (L3); at once, as the Python item (rule (a)).
-                self._guarded(lambda: content.composite.set(visible=False, fade_ms=0))
+                self._guarded(lambda: content.composite.set(visible=False, fade_ms=0, resume_mix=1.0))
                 try:
                     content.unbind()
                 finally:
@@ -2056,6 +2057,10 @@ class NativeVisualizerRoute:
                 placed = (geometry, origin)
             full = self.card(presentation, drawn, geometry, metrics)
             card = content.shown_card(full, drawn)
+            mix = drawn.presentation.resume_mix
+            if mix != self._resume_mix:
+                content.composite.set(resume_mix=mix)
+                self._resume_mix = mix
             if snapshot is None and card == self._card and placed == self._placed and not recheck:
                 return False
             if card != self._card:

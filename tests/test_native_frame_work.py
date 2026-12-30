@@ -184,6 +184,51 @@ def test_a_window_made_again_counts_from_zero_and_nothing_is_taken_away():
 
 # ------------------------------------------------------------------------------------------------------------ the built core
 
+def test_private_resume_blends_one_frozen_gpu_image_and_releases_it(native_core, qt_app):
+    import numpy as np
+    from PySide6.QtQuick import QQuickItem
+    from rendering.quick.bootstrap import quick_backend_api
+
+    if quick_backend_api() != "vulkan":
+        pytest.skip("The frozen composite is a Vulkan operation")
+    host = native_core.hidden_host(96, 64)
+    root = QQuickItem()
+    try:
+        host.set_content(root)
+        item = native_core.composite(root)
+
+        def pixels(**options):
+            item.set(**options)
+            return np.frombuffer(host.read().rgba, dtype=np.uint8).astype(int)
+
+        def resources():
+            return item.state()["surface"]["live_resources"]
+
+        white = pixels(rect=[0, 0, 96, 64], coverage=None, visible=True, pattern="white")
+        steady = resources()
+        before = host.work_counts()
+        start = pixels(pattern="texel_id", resume_mix=0.0)
+        middle = pixels(resume_mix=0.5)
+        assert resources() == steady + 1
+        end = pixels(resume_mix=1.0)
+        assert resources() == steady
+        assert host.work_counts().since(before).total["copies"] == 1
+        assert np.array_equal(start, white) and np.max(abs(end - white)) > 100
+        assert np.max(abs(2 * middle - white - end)) <= 2
+        # A second return starts from the new picture. A resize cancels it and cannot capture a partial blend.
+        assert np.array_equal(pixels(pattern="white", resume_mix=0.0), end)
+        pixels(rect=[0, 0, 48, 32], resume_mix=0.25)
+        pixels(resume_mix=0.5)
+        assert resources() == steady and host.work_counts().since(before).total["copies"] == 2
+        item.destroy()
+        host.frames(2)
+    finally:
+        host.set_content(None)
+        host.close()
+        root.deleteLater()
+        qt_app.processEvents()
+
+
 def test_a_hidden_hosts_frames_are_counted_and_rest_when_nothing_is_recorded(native_core, qt_app):
     from PySide6.QtQuick import QQuickItem
 

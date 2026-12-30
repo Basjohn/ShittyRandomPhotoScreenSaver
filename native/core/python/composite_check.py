@@ -335,6 +335,27 @@ def round_texels(core, engine, app, api: str, host, out: Path) -> dict:
         control = analyse_texels(frames["texel_id"], frames["hidden"], unturned)
         record["negative_turn_read_unturned"] = control
         checks["negative_control_turn_read_unturned_fails"] = not control["pass"]
+        if api == "vulkan":
+            # Alternate two known pictures across repeated resumes. At every release the very next input must
+            # win on its first draw, with no frozen texel or queued frame left over. Also run under sync validation.
+            import numpy as np
+
+            item = scene.composite
+            item.set(visible=True, pattern="white")
+            white = scene.read()[0]
+            before = host.work_counts()
+            exact = True
+            for _ in range(4):
+                item.set(pattern="texel_id", resume_mix=0.0)
+                exact &= np.array_equal(scene.read()[0], white)
+                item.set(resume_mix=0.5)
+                host.frames(2)
+                item.set(resume_mix=1.0)
+                exact &= np.array_equal(scene.read()[0], frames["texel_id"])
+                item.set(pattern="white")
+                exact &= np.array_equal(scene.read()[0], white)
+            checks["resume_releases_on_the_current_frame"] = bool(exact)
+            checks["one_copy_per_resume"] = host.work_counts().since(before).total["copies"] == 4
     finally:
         scene.close(app)
         host.frames(2)                                 # Qt Quick deletes the node at the next sync

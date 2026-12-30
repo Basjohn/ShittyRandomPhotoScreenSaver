@@ -2,7 +2,8 @@
 
 With Pause chosen a Visualizer that hears nothing freezes and comes back "exactly as after a normal pause": one more park
 reason (``nothing_plays``), set from Media's own word after a short hold, taken away the moment music plays, its return
-the pause's own (``_renew_session``). The REAL owner on the unshown rig of ``test_visualizer_pause_session_renewal``: on
+the pause's own (``_renew_session``) with a frozen-image crossfade on Vulkan when playback resumes in place.
+The REAL owner on the unshown rig of ``test_visualizer_pause_session_renewal``: on
 the engine worker behind the supervisor stand-in, and in process; recorded music, no device, no window.
 """
 from __future__ import annotations
@@ -104,7 +105,9 @@ def _record_phases(rig, owner) -> list:
 
 @pytest.mark.qt
 @pytest.mark.parametrize("worker, mode", [(True, "spectrum"), (False, "spectrum"), (True, "sphere"), (False, "sphere")])
-def test_the_return_takes_a_pauses_own_steps(qt_app, rigs, worker, mode):
+def test_the_return_renews_once_and_only_vulkan_blends_without_replaying_the_old_state(qt_app, rigs, worker, mode):
+    from rendering.quick.bootstrap import quick_backend_api
+
     _stand_in, rig, owner = rigs(worker, mode)
     phases = _record_phases(rig, owner)
     walks, handovers = [], []
@@ -129,7 +132,10 @@ def test_the_return_takes_a_pauses_own_steps(qt_app, rigs, worker, mode):
         assert owner.park_state is ParkState.RENEWING and (owner._worker is not None) is worker
         _shown(rig, owner)
         walks.append(list(phases))
-        handovers.append(_handover(fades, held.state))
+        if silence and quick_backend_api() == "vulkan":
+            assert fades and all(value == 1.0 and logical is not held.state for value, logical in fades)
+        else:
+            handovers.append(_handover(fades, held.state))
     assert walks[0] == walks[1] and walks[1][0] == "recovering" and walks[1][-1] == "idle", walks
     for handover in handovers:
         assert handover["monotone"] and handover["ends_shown"] and not handover["cuts"], handover["values"]
@@ -482,8 +488,11 @@ def test_its_quiet_dim_does_not_add_to_paused_and_stays_on_the_held_frame(qt_app
 
 @pytest.mark.qt
 @pytest.mark.parametrize("expanded", (False, True), ids=("normal", "fullscreen"))
-def test_a_stalled_renewal_keeps_the_held_picture_dim_and_presents_both_fades(qt_app, rigs, monkeypatch, expanded):
-    _stand_in, rig, owner = rigs()
+@pytest.mark.parametrize("api", ("vulkan", "opengl"))
+def test_a_stalled_renewal_waits_for_the_draw_and_never_cuts(qt_app, rigs, monkeypatch, expanded, api, run_on):
+    run_on(api)
+    blend = api == "vulkan"
+    _stand_in, rig, owner = rigs(mode="concrete_rain" if blend else "spectrum")
     ordinary_rect = owner.host.visualizer_item.presentation.outer_rect
     if expanded:
         assert owner.full_display.set_expanded_display(True)
@@ -512,7 +521,9 @@ def test_a_stalled_renewal_keeps_the_held_picture_dim_and_presents_both_fades(qt
         if new_frame:
             presentation = owner.host.visualizer_item.presentation
             assert presentation.outer_rect == held_rect
-            frames.append((rig.published[-1] is held, float(presentation.content_fade),
+            if blend:
+                assert presentation.content_fade == 1.0
+            frames.append((rig.published[-1] is held, presentation.resume_mix if blend else presentation.content_fade,
                            bool(root.property("quiet")), float(root.property("quietShade"))))
         if phase == "recovering" and new_frame and phase not in stalled:
             stalled.add(phase)
@@ -530,10 +541,14 @@ def test_a_stalled_renewal_keeps_the_held_picture_dim_and_presents_both_fades(qt
     assert stalled == {"recovering", "fading_in"}
     outgoing = [fade for is_held, fade, _quiet, _shade in frames if is_held]
     incoming = [fade for is_held, fade, _quiet, _shade in frames if not is_held]
-    assert outgoing and outgoing[0] == pytest.approx(1.0), frames
+    if blend:
+        assert not outgoing, frames
+        assert all(quiet and shade == pytest.approx(strength) for _, _, quiet, shade in frames[:3]), frames
+    else:
+        assert outgoing and outgoing[0] == pytest.approx(1.0), frames
+        assert sum(0.0 < fade < 1.0 for fade in outgoing) >= 2, frames
     assert incoming and incoming[0] == 0.0 and incoming[-1] == pytest.approx(1.0), frames
     assert incoming[:3] == [0.0] * 3
-    assert sum(0.0 < fade < 1.0 for fade in outgoing) >= 2, frames
     assert sum(0.0 < fade < 1.0 for fade in incoming) >= 2, frames
     assert outgoing == sorted(outgoing, reverse=True) and incoming == sorted(incoming), frames
     assert all(quiet and shade == pytest.approx(strength) for is_held, _fade, quiet, shade in frames if is_held), frames

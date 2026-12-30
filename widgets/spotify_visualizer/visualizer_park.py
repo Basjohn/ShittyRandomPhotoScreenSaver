@@ -117,6 +117,7 @@ class VisualizerPark:
     _kept_awake: frozenset = frozenset()                # who holds it awake (``keep_awake``)
     _awaits_waking: tuple = ()                          # ``when_awake``: (who, do, given up), in the order asked
     _quiet_drawn = False                                # the host draws the quiet dim (``_project_quiet``)
+    _resume_blend = False                               # the composite is mixing from one frozen GPU image
 
     @property
     def park_state(self) -> ParkState:
@@ -322,6 +323,10 @@ class VisualizerPark:
         except Exception:
             logger.exception("[SPOTIFY_VIS][PAUSE] What waited for the Visualizer to wake failed")
 
+    def _reveal_duration_s(self) -> float:
+        """A single crossfade uses the time of both halves. The fresh stream starts drawing immediately."""
+        return self._transition_half_duration_s * (2 if self._resume_blend else 1)
+
     def _project_quiet(self) -> None:
         """Keep the outgoing picture dim until the fresh one can fade in. The host's dim animation runs even
         between publications, so starting it at the first wake could brighten a still fully visible frame."""
@@ -330,7 +335,7 @@ class VisualizerPark:
                  or self._quiet_drawn and self._unparked and self._mode_transition_phase in ("recovering", "waiting_target"))
         if quiet != self._quiet_drawn and self._host is not None:
             self._quiet_drawn = quiet
-            self._host.set_visualizer_quiet(quiet, QUIET_DIM_S if quiet else self._transition_half_duration_s)
+            self._host.set_visualizer_quiet(quiet, QUIET_DIM_S if quiet else self._reveal_duration_s())
 
     def call_when_renewed(self, callback: Callable[[], None]) -> bool:
         """Run ``callback`` once at the first presentation the renewed session paces (its held frame begins to fade out,
@@ -494,8 +499,8 @@ class VisualizerPark:
 
     def _renew_session(self) -> bool:
         """The last park reason's end after a session-ending one (6B-1): the Visualizer rebuilds on a fresh session
-        and the handover is gentle, the held frame fading out on the new session's first publications and the new
-        session then fading in (the recovery's own handover: ``_sync_recovery``, ``_finish_worker_recovery``); with
+        through the recovery's handover (``_sync_recovery``, ``_finish_worker_recovery``). A private Vulkan playback
+        return blends from the frozen image. Otherwise the held frame fades out and the new session fades in. With
         nothing held (the displays were off) it is revealed from hidden. On the engine worker a new session is
         configured and, if this owner started, started, as a failed session's replacement is (the helper is spawned
         again; a configure that fails falls back in process as a failed replacement's does); in process the logical
@@ -583,8 +588,9 @@ class VisualizerPark:
         """The displays went off (C7): the frame on screen is presented once more, hidden, where nobody can see it go.
         Left as it was drawn, the return showed it frozen until the renewed session's first frame cut it to nothing
         before its own fade in."""
-        if self._mode_transition_fade <= 0.0:
+        if self._mode_transition_fade <= 0.0 and not self._resume_blend:
             return                                    # hidden already (a mode change, a reveal that had not begun)
+        self._resume_blend = False
         self._mode_transition_fade = 0.0
         try:
             self._present_held(shown, int(revision) + 1)
