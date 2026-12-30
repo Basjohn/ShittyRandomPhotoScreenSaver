@@ -34,8 +34,9 @@ constexpr float kLeft = 0.1f;        // and so much stays of every frequency
 constexpr size_t kOpen = 12 * 60 * size_t(VoiceLine::kPerSecond); // places that are decided at once
 constexpr int kSteps = 3;            // of the line's numbers in a quarter tone
 constexpr double kFloor = 0.8;       // the part of the frequencies that is quieter than what counts as the ground
-constexpr double kSure = 0.75;       // as sure as in this part of the song's places it is all there
-constexpr int64_t kPhrase = 12;      // places to either side over which that is held
+constexpr double kSure = 0.6;        // as sure as in this part of the song's places it is all there,
+constexpr float kNobody = 0.3f;      // and at this part of that nobody sings
+constexpr int64_t kPhrase = 50;      // places to either side over which that is held
 constexpr double kHeld = 0.8;        // as sure as in this part of them
 constexpr size_t kHeights = 76;      // quarter tones, from VoiceLine::kLowest up to 785 Hz
 constexpr int kMostHeight = 1 + int(kHeights - 1) * kSteps + kSteps / 2;
@@ -196,9 +197,10 @@ public:
     }
 
     // How far the overtones of every height stand out in a place, and out of what the ones like it have in common.
-    void score(const float *is, const std::vector<const float *> &alike, Scores &scores)
+    // And what part of all that sounds lies on them: by that a voice is told from what leads where nobody sings.
+    void score(const float *is, const std::vector<const float *> &alike, Scores &scores, Scores &parts)
     {
-        scores.fill(0.0f);
+        scores.fill(0.0f), parts.fill(0.0f);
         if (is[0] == 0.0f)
             return;
         std::copy(is, is + lines + 1, level.begin());
@@ -207,6 +209,9 @@ public:
             for (size_t k = 1; k <= lines; ++k)
                 level[k] = std::max(level[k] - float(kTaken) * common[k], kLeft * level[k]);
         }
+        const float whole = std::sqrt(std::inner_product(is + 1, is + lines + 1, is + 1, 0.0f)) + 1e-9f;
+        for (const Tooth &one : teeth)
+            parts[one.height] += one.weight * ((1.0f - one.part) * level[one.low] + one.part * level[one.low + 1]) / whole;
         std::copy(level.begin() + 1, level.end(), sorted.begin());
         const auto ground = sorted.begin() + ptrdiff_t(double(lines) * kFloor);
         std::nth_element(sorted.begin(), ground, sorted.begin() + ptrdiff_t(lines));
@@ -367,7 +372,7 @@ void VoiceFinder::decide(const Alike *alike, const std::atomic<bool> &stop)
     const size_t row = ear_->lines + 1, count = levels_.size() / row, had = heights_.size();
     if (count == 0)
         return;
-    std::vector<Scores> scores(count);
+    std::vector<Scores> scores(count), parts(count);
     std::vector<const float *> others;
     std::array<double, Alike::kMost> where;
     double usual = 0.0;
@@ -376,7 +381,7 @@ void VoiceFinder::decide(const Alike *alike, const std::atomic<bool> &stop)
         for (size_t k = 0, many = alike ? alike->of(double(had + i) / VoiceLine::kPerSecond, where) : 0; k < many; ++k)
             if (const int64_t at = std::llround(where[k] * VoiceLine::kPerSecond) - int64_t(had); at >= 0 && at < int64_t(count))
                 others.push_back(levels_.data() + size_t(at) * row);
-        ear_->score(levels_.data() + i * row, others, scores[i]);
+        ear_->score(levels_.data() + i * row, others, scores[i], parts[i]);
         usual += *std::max_element(scores[i].begin(), scores[i].end()) / double(count);
     }
     Way way = wayThrough(scores, kUsual, kAway * usual);
@@ -387,7 +392,7 @@ void VoiceFinder::decide(const Alike *alike, const std::atomic<bool> &stop)
         const float is = scores[i][at], under = scores[i][at > 0 ? at - 1 : at], over = scores[i][std::min(at + 1, kHeights - 1)];
         const float bend = under - 2.0f * is + over, beside = bend < 0.0f ? std::clamp(0.5f * (under - over) / bend, -0.5f, 0.5f) : 0.0f;
         heights_.push_back(uint8_t(std::clamp(1 + int(std::lround(double(kSteps) * (double(at) + beside))), 1, kMostHeight)));
-        sure_.push_back(is);
+        sure_.push_back(parts[i][at]);
     }
     levels_.clear();
 }
@@ -413,7 +418,7 @@ std::vector<uint8_t> VoiceFinder::line() const
     std::nth_element(some.begin(), all, some.end());
     const float most = *all;
     std::vector<float> sure(sure_.size());
-    std::transform(sure_.begin(), sure_.end(), sure.begin(), [most](float is) { return std::clamp(is / most, 0.0f, 1.0f); });
+    std::transform(sure_.begin(), sure_.end(), sure.begin(), [most](float is) { return is > 0.0f ? std::clamp((is / most - kNobody) / (1.0f - kNobody), 1e-6f, 1.0f) : 0.0f; });
     // Twice over the places around each, without those where there is nothing: as sure as most of them are, then their mean.
     const auto held = [](const std::vector<float> &from, const auto &of) {
         std::vector<float> to(from.size()), around;
