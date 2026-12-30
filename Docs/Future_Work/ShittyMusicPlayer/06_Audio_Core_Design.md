@@ -772,6 +772,13 @@ only.
       three), and one more between two of a slow one. It is the same whether the song was counted at its speed, at half
       or at double. Whoever draws by the beats takes the pulse, and where the map is not sure, or not there, does
       without it. The user is never asked to correct one (operator, 30 Dec).
+    - [ ] **The root, and a map that knows when it is wrong** (operator, 30 Dec: "Attacking the root, the improved
+      beatmaps"; "We can't feed the visualizer unreliable information unless it is fractional"). First why the finder
+      leaves the beat in the 10 songs, and counts 3 at half or double speed. Then a map is sure only where a second,
+      independent way finds the same beats, and where they stay the same when the song is a little faster, cut at the
+      beginning or coded anew. The operator's 3685 songs show where a map contradicts itself; what is right only
+      people's marks can say. **No Visualizer reads it** before, of the maps that say they are sure, at most one in
+      fifty is wrong on marks that nothing was settled on. An unsure stretch is never used.
     - Listening for the snare on two and four for the bars gave two songs more on the ones it was tried on and none on
       those kept aside. Not taken.
     - Songs played by hand were marked with the help of the same onsets the finder uses, and by nobody's ear. The audit
