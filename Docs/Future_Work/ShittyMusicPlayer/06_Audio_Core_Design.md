@@ -1895,8 +1895,9 @@ the `sound` command, one strength. Nobody has judged by ear how it sounds; what 
 - **Where it must miss:** where nobody sings the leading instrument is raised, about 2 dB. A gain that moves with the
   pitch leaves something in the music, 13 dB below it, where the voice is and some 15 dB softer than the voice.
 - [~] **It wavered while somebody sings** (heard by the operator, 30 Dec, in one song and not in another; mended the
-  same day). The lift jumped in 31 % of the time in which a made voice sang, now in about 18 %, on songs nothing was
-  tuned on, and the voice stands as far forward as before. What did it:
+  same day). At the sung lines of the operator's songs the lift asked for moved by more than 3 dB within a tenth of a
+  second in 17 % of the time, now in 0.3 %. With all that a made voice does to it, it jumped in 31 % of the time and now
+  in about 18, on songs nothing was tuned on; the voice stands as far forward as before. What did it:
   - *The height was wrong* in 40 % of the places, now in 33. What stands in the middle counts by how alike the sides
     are, twice; a side alone hardly does; a leap that is no step costs four times as much; what counts as the ground is
     higher.
