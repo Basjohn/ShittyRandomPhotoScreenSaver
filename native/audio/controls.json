@@ -5126,7 +5126,7 @@
   {
     "name": "measure: a stopped opening is no song that cannot be played",
     "file": "src/measure.cpp",
-    "code": "        if (stop.load())\n            return false; // whatever was found out since then may be wrong\n",
+    "code": "        if (stop.load())\n            return std::nullopt; // whatever was found out since then may be wrong\n",
     "without": "",
     "test": "a_measurement_can_be_stopped_in_the_middle_of_a_search"
   },

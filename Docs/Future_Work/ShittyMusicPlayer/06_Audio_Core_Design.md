@@ -760,24 +760,27 @@ only.
     *30 Dec, in the core:* twelve songs of other kinds were marked first and kept aside: three and six in a bar, piano
     without drums, old recordings, Bat Out of Hell. The middle one has every beat right, 8 have 95 of 100 or more, and
     none is more than 6 ms early or late. All 29 made songs are right within 70 ms, 28 of them within 10.
-    - Beats that people marked (the Harmonix Set, MIT, 55 songs of the operator's library on the same recording) say: 48
-      right, 3 at half or double speed, 4 otherwise wrong.
+    - **Against beats that people marked** (the Harmonix Set, laid onto 77 songs of the operator's library by comparing
+      sound with sound): the beats are right in 64, the `pulse` in 67, the bars in 53 of the 64. Of the 10 with a wrong
+      pulse 6 say they are sure. Half of the songs were kept aside: the pulse is right in 31 of those 38, and in 36 of
+      the 39 it was made on.
     - **The speed itself stays a matter of taste.** Around 70 to 80 or 140 to 160 a minute people are split about evenly
-      over which of the two it is. A stronger leaning to what most people tap made more songs wrong than right, so there
-      is none. `speed` is no sure sign.
+      over which of the two it is. A choice learned from 420 songs of the set was right in 376 of them where today's is
+      in 365, but in no more on the real sound, and it lost songs that are right today. So none was taken. `speed` is no
+      sure sign.
     - **Hence `pulse`:** the beats at 72 to 144 a minute, every other one of a fast song (the first of each bar of
       three), and one more between two of a slow one. It is the same whether the song was counted at its speed, at half
-      or at double. The rule was made on 59 songs (55 the same as by people's marks) and judged once on 41 kept aside:
-      34, and 5 of the other 7 said they were sure. Whoever draws by the beats takes the pulse, and where the map is not
-      sure, or not there, does without it. The user is never asked to correct one (operator, 30 Dec).
-    - Bars are right in about 9 of 10 songs whose beats are. Listening for the snare on two and four changed which are
-      wrong, not how many.
+      or at double. Whoever draws by the beats takes the pulse, and where the map is not sure, or not there, does
+      without it. The user is never asked to correct one (operator, 30 Dec).
+    - Listening for the snare on two and four for the bars gave two songs more on the ones it was tried on and none on
+      those kept aside. Not taken.
     - Songs played by hand were marked with the help of the same onsets the finder uses, and by nobody's ear. The audit
       has to mark some by ear.
   - [~] **5. What it costs** beside the 0.3 to 5 s the pass takes now: half a second for four minutes at most, and a few
-    kB a song. *30 Dec:* 0.35 s, a third of it at the end of the song, and 6 bytes for each beat. An hour and more is
-    not looked at. All of the pass now runs on a thread that stands back behind every other one (`io/behind.cpp`), so
-    that neither the sound nor a Visualizer waits for it.
+    kB a song. *30 Dec:* 0.35 s, a third of it at the end of the song, and about 4 kB. Beside four songs being measured,
+    on two cores of the processor, a thread that must wake 90 times a second was never late; before, 6 of 540 times. An
+    hour and more is not looked at. All of the pass now runs on a thread that stands back behind every other one
+    (`io/behind.cpp`), so that neither the sound nor a Visualizer waits for it.
   - [ ] **6. An audit** by somebody who has not built it, with songs the builder has not seen.
 
 ### The limiter

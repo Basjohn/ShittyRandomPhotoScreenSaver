@@ -112,8 +112,6 @@ bool walk(Song &song, const std::atomic<bool> &stop, Meter &meter, Waveform &wav
         const std::unique_ptr<Track> track = song.open(part, { stop }, reason);
         if (track)
             reason = track->examine();
-        if (stop.load())
-            return false; // whatever was found out since then may be wrong
         if (!track || reason.failed()) {
             song.lose(part, std::move(reason));
             break;
@@ -166,7 +164,7 @@ std::optional<Measurement> measure(Reader &reader, size_t places, const std::ato
             return std::nullopt;
         beats = findBeats(onsets.finish(), stop);
         if (stop.load())
-            return std::nullopt;
+            return std::nullopt; // whatever was found out since then may be wrong
     } catch (const std::exception &) {
         song.note(noMemory());
     }
