@@ -162,14 +162,15 @@ std::optional<Measurement> measure(Reader &reader, size_t places, const std::ato
     try {
         if (!walk(song, stop, meter, waveform, voice, onsets, packets))
             return std::nullopt;
-        beats = findBeats(onsets.finish(), stop);
+        const Onsets heard = onsets.finish();
+        beats = findBeats(heard, stop);
+        voice.finish(heard, beats, stop);
         if (stop.load())
             return std::nullopt; // whatever was found out since then may be wrong
     } catch (const std::exception &) {
         song.note(noMemory());
     }
     meter.finish();
-    voice.finish();
     const int64_t frames = std::max<int64_t>(song.frames(), 0);
     return Measurement { meter.loudness(), meter.counts(), meter.peak(), meter.mixture(), waveform.finish(frames, meter.peak()), meter.line(),
                          voice.line(), std::move(beats), packets.finish(), frames, song.codec(), song.narrow(), song.format(), song.gaps(), song.trouble() };

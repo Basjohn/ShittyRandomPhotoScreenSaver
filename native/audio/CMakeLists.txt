@@ -114,6 +114,7 @@ add_library(srpss_audio OBJECT
     src/io/system_event.cpp
     src/measure.cpp
     src/probe.cpp
+    src/sound/alike.cpp
     src/sound/beats.cpp
     src/sound/curve.cpp
     src/sound/equalizer.cpp

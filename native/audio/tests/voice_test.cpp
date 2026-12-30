@@ -79,7 +79,7 @@ std::vector<uint8_t> lineOf(uint32_t rate, uint32_t channels, const Numbers &sou
         finder.feed(sound.data() + at * channels, part);
         at += part;
     }
-    finder.finish();
+    finder.finish({}, {}, kNoStop);
     return finder.line();
 }
 

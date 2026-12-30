@@ -1,15 +1,20 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
 
 #include "../base/format.h"
+#include "beats.h"
 #include "fourier.h"
+#include "onsets.h"
 
 namespace srpss_audio {
+
+class Alike;
 
 // Where the leading voice of a song lies, from its beginning to its end: how high it sings, and how surely somebody does. It
 // is found once, when the song is measured (VoiceFinder), so that nothing has to be guessed while the song is heard. It
@@ -37,8 +42,10 @@ private:
 };
 
 // Finds that line in one pass over a song. In every place it asks of each height that a voice can have how far its overtones
-// stand out of what both sides of the sound share, and takes the way through all places on which they do so most and which
-// leaps least. It hears no words and knows no voices: where nobody sings it follows what leads instead.
+// stand out of what both sides of the sound share, once what the place has in common with the ones like it is taken out, and
+// takes the way through all places on which they do so most and which leaps least. A singer keeps to a range: first it looks
+// round the usual one, then round this song's own. It hears no words and knows no voices: where nobody sings it follows what
+// leads instead.
 class VoiceFinder {
 public:
     VoiceFinder();
@@ -47,21 +54,18 @@ public:
     // What comes now has this format and begins at this second of the song.
     void begin(const Format &format, double second);
     void feed(const double *frames, int64_t count);
-    void finish(); // nothing comes any more. The line is known now
+    // Nothing comes any more, and the song's beats are known. Now the line is too, unless `stop` was set.
+    void finish(const Onsets &onsets, const BeatMap &beats, const std::atomic<bool> &stop);
     std::vector<uint8_t> line() const;
 
 private:
-    // Quarter tones, from VoiceLine::kLowest up to 785 Hz.
-    static constexpr size_t kHeights = 76;
-    using Scores = std::array<float, kHeights>;
     class Ear; // for one rate
 
     void look();
     void end();
     void place(int64_t next);
     void hear(int64_t of);
-    void step(const Scores &scores);
-    void settle(size_t count);
+    void decide(const Alike *alike, const std::atomic<bool> &stop);
 
     std::unique_ptr<Ear> ear_;
     Format format_;
@@ -73,10 +77,10 @@ private:
     std::vector<double> sound_; // left, right and centre in turn, from the frame `from_` on
     int64_t from_ = 0;
 
-    // The ways to every height, and the best one's points.
-    std::array<double, kHeights> best_ {};
-    std::vector<std::array<uint8_t, kHeights>> before_; // from which height each came
-    std::vector<Scores> scores_;
+    // What was heard in every place that is still open: how strong each frequency is that may be the voice's. The one at 0, of
+    // which there is none, says whether there is anything. A song of twelve minutes is open to its end; a longer one, and
+    // one whose parts have other rates, is decided piece by piece, without the places that lie alike.
+    std::vector<float> levels_;
     std::vector<uint8_t> heights_;
     std::vector<float> sure_;
 };
