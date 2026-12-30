@@ -105,7 +105,7 @@ formulas and decoders that are not ours; scripts and figures in `.artifacts/evid
 | Visualizers | the [ring](#5-the-ring-for-the-visualizers), half a second ahead, and [what they hear](#what-the-visualizers-hear) | every song at one level, with the equalizer, without the speakers and the volume; one look costs 8 microseconds |
 | Devices | Windows shared and alone, Linux shared, another device, unplugged and lost, [past the PC's effects](#past-the-pcs-sound-effects) | on the operator's PC, shared: past the effects Windows' mixer gets the numbers of the memory, times 1.000000; with them it is 20 dB more for soft sound; no gap in play, pause, seek, mute, the way past the effects and from one device to the other; 30 minutes and 20 songs in a row under load without a gap, the clock true to 0.004 ms. Alone (29 Dec): 44.1 to 192 kHz taken as they are in 24 bits, the told delay 20 ms where shared says 50, another rate in 0.1 s, given back three seconds after a pause. USB headphones plugged in are followed within 0.1 s; pulled out, the song pauses and goes on from there on the speakers. [Seen once, and not to be done again](#on-a-real-device-seen-once) without a reason |
 | Voice Boost | [the leading voice, along its pitch](#voice-boost) | in the middle it stands about 4 dB further forward against the music, 3 with much room around it, 0.3 when it is spread wide |
-| Processor and memory | | 0.7 % of one core for a FLAC at 44.1 kHz, 1.2 % for AAC, 3 % for Monkey's Audio at its strongest; 1.7 % with conversion and ten sliders; 6.5 % with 31 sliders, surround on 7.1, bass and Night Mode at once, 8.9 % at 192 kHz. 45 MB with all of that. A song of four minutes is measured in half a second |
+| Processor and memory | | 0.7 % of one core for a FLAC at 44.1 kHz, 1.2 % for AAC, 3 % for Monkey's Audio at its strongest; 1.7 % with conversion and ten sliders; 6.5 % with 31 sliders, surround on 7.1, bass and Night Mode at once, 8.9 % at 192 kHz. 45 MB with all of that. A song of four minutes is measured in a second, behind everything else |
 | Host | the [event that wakes Python](#how-python-is-woken), a [small test player](#11-both-systems), `tools/smp_player.py` | |
 
 #### The count
@@ -116,10 +116,10 @@ it, the queue, the settings, the library, is not in it.
 
 | | Parts |
 | --- | --- |
-| Built and seen to work: 27 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; Voice Boost (30 December); limiter; what lies between two samples in it; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; Windows alone; a device that is unplugged; the way past the PC's effects; what the host is told; a file's title, artists and picture (29 December); Linux, by [the best that can be done](#on-a-real-device-seen-once) |
-| Not built: 3 | the beat map; reading from the network; a place for effects of the user's own |
+| Built and seen to work: 28 | rates, widths and channels; the formats; the stereo of HE-AAC v2, by a way of our own and without its width; damaged files; resampler; gapless; fade and crossfade; ReplayGain from tags; the pass that measures a song; equalizer; level, distance and bass of the speakers; upmixing and downmixing; balance, mono, swapped sides and crossfeed; Night Mode; Voice Boost (30 December); the beat map (30 December), which nothing goes by yet; limiter; what lies between two samples in it; volume, mute and dither; play, pause, seek and stop; the Visualizers' ring; Windows shared; Windows alone; a device that is unplugged; the way past the PC's effects; what the host is told; a file's title, artists and picture (29 December); Linux, by [the best that can be done](#on-a-real-device-seen-once) |
+| Not built: 2 | reading from the network; a place for effects of the user's own |
 
-**What is not built,** in more words: the [beat map](#a-beat-map-per-song); reading from the network, which radio needs
+**What is not built,** in more words: reading from the network, which radio needs
 last of all; DSD, ASIO and PipeWire without its Pulse side, which nothing here promises. The player that uses all this,
 with its queue, settings and saved state, is not begun (`smp/` holds the ring's reader). Whoever builds something more
 begins at [For the next builder](#14-for-the-next-builder).
@@ -589,8 +589,9 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
 ### Measuring a song
 
 Built `[~]` (`native/audio/src/measure.cpp`, `src/sound/meter.cpp`, `weighing.cpp`). `Measure(path, places).run()` goes
-through a song once and gives everything there is to know of its sound. It runs on the thread that calls it, without
-Python's lock, without an engine or a device, and `stop()` ends it at once, whatever it is at.
+through a song once and gives everything there is to know of its sound. It runs without Python's lock, without an engine
+or a device, and `stop()` ends it at once, whatever it is at. Whoever calls it waits; the work itself stands back behind
+all other threads.
 
 | It gives | How |
 | --- | --- |
@@ -601,6 +602,7 @@ Python's lock, without an engine or a device, and `stop()` ends it at once, what
 | `hash` | BLAKE2b, 128 bits, of all packets as they lie in the file. Another name or other tags change nothing of it |
 | `line` | two bytes for every half second: how loud it is to the ear and its highest value, -70 LUFS or dB of full scale and 0.3 for each step. [Night Mode](#night-mode) is planned from it |
 | `voice` | two bytes for every fiftieth of a second: how high the leading voice sings and how surely somebody does, 24 kB for four minutes. [Voice Boost](#voice-boost) goes by it |
+| `beats` | None, or `times` in ten-thousandths of a second, `places` in the bar, `clear` (sure from 128 on), `bar`, `sure`, `speed`, `pulse`: the [beat map](#a-beat-map-per-song). Nothing goes by it yet |
 | `blocks` | how many pieces of 0.4 s were how loud, in 1000 steps of 0.1 LU: 4000 bytes, most of them 0 |
 | `frames`, `format`, `codec`, `not_played`, `gaps`, `fault`, `reason` | as the engine's state has them |
 | `measured_by` | the number of the way it was measured. `runtime_info()` has the one of today |
@@ -620,8 +622,8 @@ Python's lock, without an engine or a device, and `stop()` ends it at once, what
   `measured_by`, and a change of what a decoder makes of a file, or of what is measured in it, raises it (`kMeasuredBy`,
   `src/measure.h`). It became 2 when HE-AAC v2 played in stereo: the same hash had other peaks then, and a lift that
   Night Mode planned on the old ones would be too high. It is 3 since MP3's checksums are read, 4 since the voice's line
-  is measured, and 5 since that is right more often. A song with a lower number than `runtime_info()` gives is measured
-  again when it is next in the queue.
+  is measured, 5 since that is right more often, and 6 since the beats are found. A song with a lower number than
+  `runtime_info()` gives is measured again when it is next in the queue.
 - *Keeps open:* the range of loudness (LRA) needs pieces of 3 s, a second histogram beside this one.
 
 **What it takes,** a song of four minutes in stereo on one core of GitHub's machines, Linux and Windows. It reads the
@@ -739,29 +741,43 @@ only.
   - [~] **3. The finder,** beside `VoiceFinder`: how the sound jumps in several ranges of frequency, the tempo over
     time, the way through the whole song that fits best, then where a bar begins, then the parts. No AI model. Beside
     each beat stands how sure it is: a song without one says so and gets no made-up grid.
-    *30 Dec, in Python, before the core:* it works, and does so by these rules.
+    *Built 30 Dec* (`src/sound/onsets.cpp`, `beats.cpp`). While the song goes by, `OnsetFinder` notes 200 times a second
+    how much louder it gets in three ranges, and 50 times which notes sound. At the end `findBeats` weighs all of it:
     - One clock, if what is clearly heard runs by one: then the whole song does, and a quiet beginning gets its beats
-      from the drums. Otherwise each beat goes to its own sound.
+      from the drums. Otherwise the beats are walked one by one, as a player leaves the tempo.
     - The backbeat tells the speed: at the right one, kick and snare take turns; at half or double they do not.
-    - No empty every other or third beat, and not as much between the beats as on them.
+    - No empty every other or third beat, and not as much between the beats as on them; the bass has the last word.
     - Bars begin where notes and bass change; the count may slip once in a while, at a price.
-    - Sureness stands beside each beat, and one for the song. A song without a beat says so.
+    - Three kinds of sureness: of each beat, of the whole, and of the speed. A song without a beat gets none.
 
+    The parts of a song (verse, refrain) are not looked for yet. They come with [what
+    repeats](#voice-boost), which needs them first.
   - [~] **4. What it must reach,** settled now so that no result moves the mark: a beat counts when it lies within 70 ms
     of the true one, the measure the field uses. On the made songs 99 of 100, within 10 ms. On the ten recordings
     and the whole songs 95 of 100 in the middle song and none below 80, or that song says it is unsure. Half and double
     tempo are counted and told apart from right. Then how early or late it lies on average: 10 ms at most, or a picture
     drawn by it is seen to be late.
-    *30 Dec, in Python:* reached but for one. Twelve songs of other kinds were marked first, kept aside and shown to the
-    finder once: three and six in a bar, piano without drums, old recordings, Bat Out of Hell.
-    - The middle song has every beat right, 9 of 12 have 95 of 100 or more, and none is more than 4 ms early or late.
-    - All 29 made songs are right within 70 ms, and 27 of them have 99 of 100 within 10 ms; the other two have 98.
-    - Not reached: Radioactive, and Rag Doll among the older ones, are counted at half speed and say they are sure.
-    - Bars are right in 6 of 8. They have no pass mark yet.
+    *30 Dec, in the core:* twelve songs of other kinds were marked first and kept aside: three and six in a bar, piano
+    without drums, old recordings, Bat Out of Hell. The middle one has every beat right, 8 have 95 of 100 or more, and
+    none is more than 6 ms early or late. All 29 made songs are right within 70 ms, 28 of them within 10.
+    - Beats that people marked (the Harmonix Set, MIT, 55 songs of the operator's library on the same recording) say: 48
+      right, 3 at half or double speed, 4 otherwise wrong.
+    - **The speed itself stays a matter of taste.** Around 70 to 80 or 140 to 160 a minute people are split about evenly
+      over which of the two it is. A stronger leaning to what most people tap made more songs wrong than right, so there
+      is none. `speed` is no sure sign.
+    - **Hence `pulse`:** the beats at 72 to 144 a minute, every other one of a fast song (the first of each bar of
+      three), and one more between two of a slow one. It is the same whether the song was counted at its speed, at half
+      or at double. The rule was made on 59 songs (55 the same as by people's marks) and judged once on 41 kept aside:
+      34, and 5 of the other 7 said they were sure. Whoever draws by the beats takes the pulse, and where the map is not
+      sure, or not there, does without it. The user is never asked to correct one (operator, 30 Dec).
+    - Bars are right in about 9 of 10 songs whose beats are. Listening for the snare on two and four changed which are
+      wrong, not how many.
     - Songs played by hand were marked with the help of the same onsets the finder uses, and by nobody's ear. The audit
       has to mark some by ear.
-  - [ ] **5. What it costs** beside the 0.3 to 5 s the pass takes now: half a second for four minutes at most, and a few
-    kB a song.
+  - [~] **5. What it costs** beside the 0.3 to 5 s the pass takes now: half a second for four minutes at most, and a few
+    kB a song. *30 Dec:* 0.35 s, a third of it at the end of the song, and 6 bytes for each beat. An hour and more is
+    not looked at. All of the pass now runs on a thread that stands back behind every other one (`io/behind.cpp`), so
+    that neither the sound nor a Visualizer waits for it.
   - [ ] **6. An audit** by somebody who has not built it, with songs the builder has not seen.
 
 ### The limiter

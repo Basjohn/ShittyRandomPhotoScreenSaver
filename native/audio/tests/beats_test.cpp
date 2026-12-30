@@ -4,6 +4,7 @@
 #include <functional>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 
 #include "../src/io/behind.h"
 #include "../src/measure.h"
@@ -208,6 +209,28 @@ TEST(kick_and_snare_by_turns_make_the_speed_certain)
     CHECK(turns > 0.35);
 }
 
+TEST(the_pulse_is_the_same_whether_a_song_is_counted_slow_or_fast)
+{
+    // Tempo, beats in a bar, and so many pulses for each beat.
+    for (const auto &[tempo, bar, many] : { std::tuple { 60.0, 4, 2.0 }, { 99.0, 4, 1.0 }, { 141.0, 4, 1.0 }, { 160.0, 4, 0.5 }, { 196.0, 4, 0.5 }, { 104.0, 3, 1.0 }, { 168.0, 3, 1.0 / 3.0 } }) {
+        const double is = tempo;
+        const Song song = made({ .tempo = [is](double) { return is; }, .bar = bar });
+        const BeatMap map = beatsOf(song.sound);
+        Numbers wanted;
+        for (double beat = 0.0; beat < double(song.beats.size() - 1) + 1e-6; beat += 1.0 / many) {
+            const size_t one = size_t(beat + 1e-6);
+            wanted.push_back(song.beats[one] + (beat - double(one)) * 60.0 / tempo);
+        }
+        double hits = 0.0;
+        for (const double at : wanted)
+            hits += std::any_of(map.pulse.begin(), map.pulse.end(), [&](double one) { return std::abs(one - at) < 0.012; });
+        note(shown(tempo, 0) + ": " + shown(100.0 * hits / double(wanted.size())) + " %, " + std::to_string(map.pulse.size()) + " of " + std::to_string(wanted.size()));
+        CHECK(hits >= 0.97 * double(wanted.size()));
+        CHECK(std::abs(double(map.pulse.size()) - double(wanted.size())) <= 4.0);
+        CHECK(std::is_sorted(map.pulse.begin(), map.pulse.end()));
+    }
+}
+
 TEST(a_song_may_change_its_tempo)
 {
     const Song leaps = made({ .tempo = [](double t) { return t < 30.0 ? 100.0 : 140.0; } }), grows = made({ .tempo = [](double t) { return 90.0 + t / 2.0; } });
@@ -281,6 +304,25 @@ TEST(the_beats_are_the_same_however_the_song_is_cut_at_every_rate_and_wherever_i
     for (double &one : beats)
         one += 4.0;
     CHECK(right(beats, later, 0.01) >= 99.0);
+}
+
+TEST(no_beat_lies_outside_the_song_wherever_it_is_cut)
+{
+    // Played by hand, and it begins and ends a little beside a beat, whose sound is still heard or not yet.
+    const Song songs[] = { made({ .tempo = [](double t) { return 88.0 * wander(t); }, .loose = 0.03 }, 30.0), made({ .tempo = [](double t) { return 96.0 * wander(t); }, .drums = false, .bass = false, .loose = 0.03 }, 30.0) };
+    int outside = 0, songsWith = 0;
+    for (const Song &song : songs)
+        for (int i = -10; i <= 10; ++i) {
+            const auto at = [&](double beat) { return ptrdiff_t((beat + 0.006 * i) * 48000); };
+            const Numbers part(song.sound.begin() + at(song.beats[2]), song.sound.begin() + at(song.beats[song.beats.size() - 3]));
+            const BeatMap map = beatsOf(part);
+            songsWith += map.beats.size() > 20;
+            for (const BeatMap::Beat &one : map.beats)
+                outside += one.second < 0.0 || one.second > double(part.size()) / 48000.0 + 0.004;
+        }
+    note(std::to_string(outside) + " outside, " + std::to_string(songsWith) + " songs with beats");
+    CHECK_SAME(songsWith, 42);
+    CHECK_SAME(outside, 0);
 }
 
 TEST(a_song_in_two_parts_and_two_rates_has_one_way_of_beats)

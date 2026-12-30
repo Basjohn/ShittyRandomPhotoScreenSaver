@@ -16,11 +16,15 @@ struct BeatMap {
         int place = 0;      // in its bar, from 0 on
     };
     static constexpr double kClear = 4.0; // from here on a beat is sure
+    static constexpr double kCalmest = 72.0; // pulses a minute, and never twice as many
 
     std::vector<Beat> beats; // empty: the song has none that can be heard
     int bar = 4;             // beats in one
     bool sure = false;       // all in all. What is not sure may still be right
-    double speed = 0.0;      // 0 to 1: how far the next likely speed, half or double, stands behind this one
+    double speed = 0.0;      // 0 to 1: how far the next likely speed, half or double, stands behind this one. No sure sign
+    // Seconds. The beats, or every other one of a fast song and one more between two of a slow one: so it is the same
+    // whether the song was counted at its speed, at half or at double of it, which people do not agree on either.
+    std::vector<double> pulse;
 };
 
 // Nothing is found when `stop` was set. It looks there several times in every tenth of a second.

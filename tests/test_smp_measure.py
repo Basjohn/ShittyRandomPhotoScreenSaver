@@ -141,7 +141,7 @@ def test_the_beats_are_where_they_were_put_and_measuring_does_not_hold_up_the_on
     assert len(times) == len(places) == len(clear) and 62 <= len(times) <= 65
     assert np.abs(times / 1e4 - np.round(times / 5e3) / 2).max() < 0.01 and beats["bar"] == 4
     assert np.array_equal(places, np.round(times / 5e3).astype(int) % 4)
-    assert beats["sure"] and clear.min() >= 128 and 0 <= beats["speed"] <= 1
+    assert beats["sure"] and clear.min() >= 128 and 0 <= beats["speed"] <= 1 and beats["pulse"] == beats["times"]
     assert core.Measure(str(_wav(tmp_path / "silence.wav", np.zeros((RATE * 20, 2))))).run()["beats"] is None
 
 

@@ -188,7 +188,7 @@ The steps keep their numbers, because other pages name them.
     part on 28 Dec, on the operator's word; the readers of the files' formats were run and not read again). A file's
     title, artists and picture are
     [built](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#what-a-file-says-of-itself) `[~]`, and so is
-    Voice Boost; the beat map comes next, the network with radio.
+    Voice Boost and the beat map; the network comes with radio.
   - [ ] The player starts at -10 dB the first time, later where it was left (lead, 27 Dec, from the operator's own run).
   - [ ] Steps 5 to 11.
 

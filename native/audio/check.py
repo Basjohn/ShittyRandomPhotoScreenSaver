@@ -320,7 +320,7 @@ def with_its_beats(core, folder: Path) -> bool:
     beats, none = found
     times = [time / 1e4 for time in array.array("I", beats["times"])] if beats else []
     return (none is None and 38 <= len(times) <= 41 and all(abs(time - round(2 * time) / 2) < 0.015 for time in times)
-            and len(beats["places"]) == len(beats["clear"]) == len(times) and beats["sure"] and 0 <= beats["speed"] <= 1)
+            and len(beats["places"]) == len(beats["clear"]) == len(times) and beats["sure"] and 0 <= beats["speed"] <= 1 and beats["pulse"] == beats["times"])
 
 
 def for_speakers(core, folder: Path) -> bool:

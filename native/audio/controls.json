@@ -6025,5 +6025,26 @@
     "code": "pthread_setschedparam(pthread_self(), SCHED_IDLE, &how);",
     "without": "static_cast<void>(how);",
     "test": "the_work_behind_stands_back_and_the_caller_does_not"
+  },
+  {
+    "name": "beats: none lies outside the song",
+    "file": "src/sound/beats.cpp",
+    "code": "    std::erase_if(beats, [this](double at) { return at < 0.0 || at >= double(count_); });",
+    "without": "    std::erase_if(beats, [this](double at) { return at < -1e9 || at >= 1e9 + double(count_); });",
+    "test": "no_beat_lies_outside_the_song_wherever_it_is_cut"
+  },
+  {
+    "name": "beats: a fast song pulses every other beat",
+    "file": "src/sound/beats.cpp",
+    "code": "const int every = tempo < 2.0 * BeatMap::kCalmest ? 1 : map.bar == 3 ? 3 : 2;",
+    "without": "const int every = 1;",
+    "test": "the_pulse_is_the_same_whether_a_song_is_counted_slow_or_fast"
+  },
+  {
+    "name": "beats: a slow song pulses between its beats too",
+    "file": "src/sound/beats.cpp",
+    "code": "if (tempo < BeatMap::kCalmest && i + 1 < map.beats.size())",
+    "without": "if (tempo < 0.0 && i + 1 < map.beats.size())",
+    "test": "the_pulse_is_the_same_whether_a_song_is_counted_slow_or_fast"
   }
 ]

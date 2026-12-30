@@ -52,9 +52,12 @@ PyObject *beatsOf(const BeatMap &map)
         places.push_back(uint8_t(beat.place));
         clear.push_back(uint8_t(std::lround(std::clamp(beat.clear / BeatMap::kClear * 128.0, 0.0, 255.0))));
     }
-    return Py_BuildValue("{s:N,s:N,s:N,s:i,s:N,s:d}", "times", bytesOf(times.data(), times.size() * sizeof(uint32_t)), "places",
+    std::vector<uint32_t> pulse;
+    for (const double second : map.pulse)
+        pulse.push_back(uint32_t(std::lround(second * 1e4)));
+    return Py_BuildValue("{s:N,s:N,s:N,s:i,s:N,s:d,s:N}", "times", bytesOf(times.data(), times.size() * sizeof(uint32_t)), "places",
                          bytesOf(places.data(), places.size()), "clear", bytesOf(clear.data(), clear.size()), "bar", map.bar, "sure",
-                         PyBool_FromLong(map.sure), "speed", map.speed);
+                         PyBool_FromLong(map.sure), "speed", map.speed, "pulse", bytesOf(pulse.data(), pulse.size() * sizeof(uint32_t)));
 }
 
 PyObject *run(PyObject *self, PyObject *)
@@ -130,7 +133,8 @@ PyMethodDef methods[] = {
       "- beats: None: it has none that anybody would tap to, or lasts an hour and more. Else times: when each beat is, four\n"
       "  bytes, in ten-thousandths of a second; places: where it is in its bar, from 0 on, a byte; clear: how far it stands\n"
       "  out from what is between the beats, a byte, sure from 128 on; bar: beats in one; sure: all in all; speed: 0 to 1,\n"
-      "  how far half or double the speed is from being as likely. Under 0.5 it may be the song's;\n"
+      "  how far half or double the speed is from being as likely, which is no sure sign; pulse: like\n"
+      "  times, but never slower than 72 a minute nor as fast as 144: the same at half and at double the speed;\n"
       "- hash: of its packets, 32 letters. Another name or other tags change nothing of it;\n"
       "- frames, format, codec, not_played, gaps: as state() of an engine has them;\n"
       "- measured_by: a number to be kept with the others. When runtime_info() has a higher one the song is measured again;\n"

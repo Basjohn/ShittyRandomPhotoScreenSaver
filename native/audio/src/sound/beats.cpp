@@ -159,6 +159,7 @@ private:
     Numbers loose(const std::vector<double> &tempi, double times) const;
     Numbers walk(double tempo) const;
     Numbers filled(Numbers beats) const;
+    void outside(Numbers &beats) const;
     Numbers shifted(const Numbers &beats, double free) const;
     static Numbers straight(const Numbers &beats, const Numbers &weights, double reach);
     Numbers follow(Numbers beats, double reach) const;
@@ -371,6 +372,12 @@ Numbers Search::walk(double tempo) const
 }
 
 // Beats up to both ends.
+// None before the song begins and none behind its end, where a beat that is moved to its sound may come to lie.
+void Search::outside(Numbers &beats) const
+{
+    std::erase_if(beats, [this](double at) { return at < 0.0 || at >= double(count_); });
+}
+
 Numbers Search::filled(Numbers beats) const
 {
     Numbers some;
@@ -386,7 +393,7 @@ Numbers Search::filled(Numbers beats) const
         for (double at = some.back() + last; at < double(count_); at += last)
             some.push_back(at);
     }
-    std::erase_if(some, [this](double at) { return at < 0.0 || at >= double(count_); });
+    outside(some);
     return some;
 }
 
@@ -494,6 +501,7 @@ Numbers Search::polished(Numbers beats) const
         for (size_t i = 0; i < beats.size(); ++i)
             weights[i] = std::pow(std::clamp(top[i] / most, 0.02, 1.0), 2.0);
         beats = straight(beats, weights, reach);
+        outside(beats);
     }
     return beats;
 }
@@ -789,6 +797,8 @@ BeatMap Search::find()
         Rival one;
         one.clock = clockwork(beats);
         one.beats = one.clock ? std::move(beats) : polished(std::move(beats));
+        if (one.beats.size() < kFewest)
+            return;
         weigh(one);
         one.odds *= one.clock ? 1.05 : 1.0;
         if (!one.clock || std::none_of(all.begin(), all.end(), [&](const Rival &other) { return other.clock && std::abs(std::log2(one.tempo / other.tempo)) < 0.01; }))
@@ -838,8 +848,9 @@ BeatMap Search::find()
     if (!best.clock) {
         Rival one;
         one.beats = filled(walk(best.tempo));
-        if (one.beats.size() >= kFewest) {
+        if (one.beats.size() >= kFewest)
             one.beats = polished(std::move(one.beats));
+        if (one.beats.size() >= kFewest) {
             weigh(one);
             if (meanOf(clear(one.beats)) > 0.95 * meanOf(clear(best.beats)) && one.odds > 0.7 * best.odds) {
                 bars(one);
@@ -858,6 +869,14 @@ BeatMap Search::find()
     map.speed = std::clamp(1.0 - next, 0.0, 1.0);
     for (size_t i = 0; i < best.beats.size(); ++i)
         map.beats.push_back({ best.beats[i] / kPlaces + 0.004, is[i], best.places[i] }); // a hit is seen 4 ms before it is heard
+    const double tempo = tempoOf(best.beats);
+    const int every = tempo < 2.0 * BeatMap::kCalmest ? 1 : map.bar == 3 ? 3 : 2;
+    for (size_t i = 0; i < map.beats.size(); ++i) {
+        if (map.beats[i].place % every == 0)
+            map.pulse.push_back(map.beats[i].second);
+        if (tempo < BeatMap::kCalmest && i + 1 < map.beats.size())
+            map.pulse.push_back((map.beats[i].second + map.beats[i + 1].second) / 2.0);
+    }
     return map;
 }
 
