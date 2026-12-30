@@ -631,7 +631,8 @@ def test_each_exit_replaces_the_visualizer_owner_built_parked_and_resumed(vrig):
 
     real_park = owner_class.set_park_reason
 
-    def park(self, reason, active):
+    def park(self, reason, active, *, blend_on_resume=False):
+        assert not blend_on_resume, "a newly admitted owner must not blend from the retired one"
         if reason == PARK_REASON_SETTINGS_SESSION:
             parks.setdefault(id(self), []).append(bool(active))
         return real_park(self, reason, active)

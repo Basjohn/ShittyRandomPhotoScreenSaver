@@ -158,7 +158,7 @@ class VisualizerPark:
         """The reasons the Visualizer is parked now (empty: it runs)."""
         return self._park_reasons
 
-    def set_park_reason(self, reason: str, active: bool) -> bool:
+    def set_park_reason(self, reason: str, active: bool, *, blend_on_resume: bool = False) -> bool:
         """Add or clear one parking reason; the Visualizer is parked exactly while any reason is present.
 
         Reasons compose: it parks when the first is added and resumes only when the last is cleared, so closing a
@@ -186,6 +186,9 @@ class VisualizerPark:
         reasons = frozenset(reasons)
         if reasons == before:
             return False
+        if self._worker_recovery is not None:
+            # The release must be the last reason. A new park before the first publication cancels its intent.
+            self._worker_recovery["blend"] = blend_on_resume and not reasons and self._session_ended
         try:
             return self._take_park_reasons(reasons, settings_open=(
                 active and reason == PARK_REASON_SETTINGS_SESSION and PARK_REASON_PAUSED not in reasons))
@@ -499,8 +502,8 @@ class VisualizerPark:
 
     def _renew_session(self) -> bool:
         """The last park reason's end after a session-ending one (6B-1): the Visualizer rebuilds on a fresh session
-        through the recovery's handover (``_sync_recovery``, ``_finish_worker_recovery``). A private Vulkan playback
-        return blends from the frozen image. Otherwise the held frame fades out and the new session fades in. With
+        through the recovery's handover (``_sync_recovery``, ``_finish_worker_recovery``). An eligible same-view Vulkan
+        resume blends from the frozen image. Otherwise the held frame fades out and the new session fades in. With
         nothing held (the displays were off) it is revealed from hidden. On the engine worker a new session is
         configured and, if this owner started, started, as a failed session's replacement is (the helper is spawned
         again; a configure that fails falls back in process as a failed replacement's does); in process the logical

@@ -91,7 +91,7 @@ def _owner_class(constructed: list):
             """The Settings session's warm park (6B-1: a pause other than Settings ends the session instead)."""
             return "settings_session" in self.park_reasons
 
-        def set_park_reason(self, reason, active) -> bool:
+        def set_park_reason(self, reason, active, *, blend_on_resume=False) -> bool:
             assert reason in ("paused", "settings_session"), reason
             before = self.park_reasons
             self.park_reasons = before | {reason} if active else before - {reason}

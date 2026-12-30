@@ -173,12 +173,12 @@ class DisplaysPause:
             self._refresh_menus(f"paused={paused}")             # no Edit while paused; Pause reads Resume
         logger.info("[PAUSE] Displays %s reasons=%s", "paused" if paused else "resumed",
                     ",".join(sorted(state.reasons)) or "-")
-        changed = self._pause_visualizer()
+        changed = self._pause_visualizer(previous)
         if lift:
             overlay.fade_to(0.0, start=True)        # once the Visualizer renews itself: on its first frame
         return changed
 
-    def _pause_visualizer(self) -> bool:
+    def _pause_visualizer(self, previous: PauseState | None = None) -> bool:
         """Settings parks it warm, and its close renews it with everything else. Any other pause ends its session behind
         its last frame, and the resume fades a new one in (decision 2, 6B-1; ``VisualizerHostBinding.apply_paused``)."""
         manager = self._manager_ref()
@@ -186,7 +186,11 @@ class DisplaysPause:
             return False
         paused, under_settings = bool(self.state.reasons - {PAUSE_SETTINGS_SESSION}), self.under_settings
         try:
-            return manager.visualizer_admission.binding.apply_paused(paused, settings_session=under_settings)
+            blend = (previous is not None and not self.state.paused and self.state.display_power_on
+                     and previous.display_power_on and bool(previous.reasons)
+                     and previous.reasons.issubset(MANUAL_RESUME_REASONS))
+            return manager.visualizer_admission.binding.apply_paused(
+                paused, settings_session=under_settings, blend_on_resume=blend)
         except Exception:
             logger.exception("[PAUSE] Visualizer park edge failed paused=%s settings_session=%s", paused, under_settings)
             return False

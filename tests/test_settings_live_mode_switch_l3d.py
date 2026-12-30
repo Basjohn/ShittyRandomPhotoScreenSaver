@@ -56,7 +56,7 @@ class _Owner:
         self.failed = False
         self.failure_callback = failure_callback
 
-    def set_park_reason(self, reason, active):
+    def set_park_reason(self, reason, active, *, blend_on_resume=False):
         self.events.append(("park", bool(active)))
         return True
 

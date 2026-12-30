@@ -819,13 +819,17 @@ or a helper until the displays return; under a pause a Visualizer with nothing o
 
 **A Visualizer that stands still by itself** ("When Nothing Plays: Pause") is one more park reason on that same path,
 `nothing_plays`, set and cleared by the owner from Media's playback alone. It stops nothing else: the pause owner never
-hears of it. In the card and fullscreen a same-view Vulkan playback return blends from the last drawn texture
-to the fresh session after the bounded renderer preparation wait. The native composite copies it once on the GPU
+hears of it. The private dim stays on the held picture until the reveal.
+
+**Resuming the same view.** In the card and fullscreen, Vulkan blends from the last fully drawn texture to the
+fresh session on private playback return or when manual or automatic pause clears the last park reason.
+The existing bounded renderer preparation wait precedes the reveal. The native composite copies the texture once on the GPU
 before overwriting it, samples it only during the blend and releases it at completion, cancellation or resize.
 No audio, logical history or second renderer crosses the boundary. Other renewals keep the fade through hidden.
-The held picture stays dim until the reveal. Publication gaps cannot skip the fade. The host draws the dim through
-`set_visualizer_quiet`
-([decision 22](Future_Work/Pause_Controls_and_Hidden_Work.md)). Bar: `tests/test_visualizer_nothing_plays.py`.
+Publication gaps cannot skip the blend. Settings exit replaces the owner behind closed gates (see above).
+The host draws the private dim through `set_visualizer_quiet`
+([decision 22](Future_Work/Pause_Controls_and_Hidden_Work.md)). Bars: `tests/test_visualizer_nothing_plays.py`
+and `tests/test_visualizer_pause_session_renewal.py`.
 
 **Products** (the Screensaver, the Dashboard, later the player) are described once, in `core/product.py`: a product's
 name, settings folder, earlier names, the ways it is started, and one answer for each thing it does (keeps Interaction

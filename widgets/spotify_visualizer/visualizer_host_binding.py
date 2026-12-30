@@ -708,7 +708,7 @@ class VisualizerHostBinding:
 
     # ----------------------------------------------------- pause
 
-    def apply_paused(self, paused: bool, *, settings_session: bool = False) -> bool:
+    def apply_paused(self, paused: bool, *, settings_session: bool = False, blend_on_resume: bool = False) -> bool:
         """The pause owner's state (``DisplaysPause.apply_pause_state``): the admitted owner parks or unparks for its
         ``settings_session`` reason (the Settings session's pause: a warm park) and its ``paused`` reason (any other
         pause reason: the park also ends its session, and the pause's end renews it gently, 6B-1). The Settings reason
@@ -722,7 +722,7 @@ class VisualizerHostBinding:
         from widgets.spotify_visualizer.visualizer_park import PARK_REASON_PAUSED, PARK_REASON_SETTINGS_SESSION
 
         changed = bool(owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, bool(settings_session)))
-        return bool(owner.set_park_reason(PARK_REASON_PAUSED, bool(paused))) or changed
+        return bool(owner.set_park_reason(PARK_REASON_PAUSED, bool(paused), blend_on_resume=blend_on_resume)) or changed
 
     # ----------------------------------------------------- release / retire
 
