@@ -6186,5 +6186,12 @@
     "code": "(aim.over < 1.0 ? (1.0 - aim.over) * shareOf(k, aim.was) : 0.0)",
     "without": "(aim.over < 0.0 ? (1.0 - aim.over) * shareOf(k, aim.was) : 0.0)",
     "test": "another_line_or_none_is_gone_over_to_slowly_too"
+  },
+  {
+    "name": "voice: where all places are as sure the range is theirs",
+    "file": "src/sound/voice.cpp",
+    "code": "- ground + 1e-6;",
+    "without": "- ground;",
+    "test": "a_voice_that_never_changes_has_its_own_height_and_not_the_lowest_one"
   }
 ]

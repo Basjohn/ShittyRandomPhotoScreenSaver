@@ -419,6 +419,23 @@ TEST(a_singer_is_looked_for_in_his_own_range)
     CHECK(good > 0.9 * all);
 }
 
+TEST(a_voice_that_never_changes_has_its_own_height_and_not_the_lowest_one)
+{
+    for (const double height : { 110.0, 220.0, 300.0, 500.0, 700.0 }) {
+        const Case at(shown(height, 0) + " Hz");
+        Numbers sound;
+        for (int64_t i = 0; i < 48000 * 6; ++i) {
+            double is = 0.0;
+            for (int h = 1; h <= 8; ++h)
+                is += 0.05 * std::sin(kTurn * height * h * double(i) / 48000.0) / h;
+            sound.push_back(is), sound.push_back(is);
+        }
+        const VoiceLine line(lineOf(48000, 2, sound));
+        for (double t = 0.5; t < 5.5; t += 0.1)
+            CHECK(std::abs(12.0 * std::log2(std::max(line.at(t).height, 1.0) / height)) < 0.4);
+    }
+}
+
 TEST(a_song_longer_than_what_is_open_has_a_line_to_its_end)
 {
     // Thirteen minutes, at a low rate, and the same half minute again and again.

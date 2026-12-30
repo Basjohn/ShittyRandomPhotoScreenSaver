@@ -103,7 +103,8 @@ double middleOf(const Way &way)
     const double ground = hundredth(std::move(points), kSurest);
     std::array<double, kHeights> all {};
     for (size_t i = 0; i < way.heights.size(); ++i)
-        all[way.heights[i]] += std::max(double(way.points[i]) - ground, 0.0);
+        if (way.points[i] >= ground)
+            all[way.heights[i]] += double(way.points[i]) - ground + 1e-6; // where all are as sure as each other, all count alike
     double sum = std::accumulate(all.begin(), all.end(), 0.0) / 2.0;
     size_t at = 0;
     while (at + 1 < kHeights && sum > all[at])
