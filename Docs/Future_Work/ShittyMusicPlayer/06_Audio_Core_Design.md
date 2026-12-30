@@ -768,6 +768,14 @@ only.
       over which of the two it is. A choice learned from 420 songs of the set was right in 376 of them where today's is
       in 365, but in no more on the real sound, and it lost songs that are right today. So none was taken. `speed` is no
       sure sign.
+    - **Visualizer Feed (SMP player only, operator 31 Dec).** Improve the finder first, then use steady pulse for
+      what remains. The Settings choice belongs only to the player. **Direct** uses the live sound as today and
+      remains the default. **Direct with beat help** is the proposed middle choice. Live sound still drives every
+      frame, with extra beat information only where independently verified. **Beatmaps & Steady Pulse** uses
+      reliable mapped timing and a steady pulse where the map is absent or unsure. Never derive hits from the
+      stored waveform of roughly 1,000 points per song. Both map-assisted choices wait for the accuracy gate below.
+      Change the default only after proof and explicit operator approval. Preparing or receiving a map must never
+      stall a frame or cause a sudden change.
     - **Hence `pulse`:** the beats at 72 to 144 a minute, every other one of a fast song (the first of each bar of
       three), and one more between two of a slow one. It is the same whether the song was counted at its speed, at half
       or at double. Whoever draws by the beats takes the pulse, and where the map is not sure, or not there, does
