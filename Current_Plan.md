@@ -63,8 +63,8 @@ moves, so that a build is not expected to break [the
 rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Until then the app is tried from source.
 
 **First of all** (operator, 30 Dec): the [beat map per
-song](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-beat-map-per-song), in its six boxes, under high
-scrutiny. Everything else keeps its order behind it.
+song](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-beat-map-per-song), with the remaining accuracy checks
+and independent audit. Everything else keeps its order behind it.
 
 **The way there** (the lead's order, 28 Dec; the boxes below say what each is):
 1. What still reshapes the app: the rest of the [Visualizer's owner](Docs/Tasks/DeadCode.md#visualizer-owner), the Alt
@@ -101,8 +101,7 @@ build if `main` is clean.
      System Stats over the fullscreen Visualizer, [Idle or
      Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec), the strip that tells shaders
      are being prepared, the new sources page, the two opaque Neon Lake looks.
-  4. [ ] Night Mode is judged from the loudness of its three pairs; Voice Boost is built and measured, and [what
-         repeats](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#voice-boost) comes with the beat map.
+  4. [ ] Judge Night Mode from the loudness of its three pairs.
   5. [ ] All shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`): the switch
          stands ready.
   6. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.

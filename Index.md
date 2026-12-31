@@ -106,6 +106,7 @@ not.
 | Question | Page |
 | --- | --- |
 | Decisions, order and chapters | [Plan 02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md), which leads to the chapters beside it |
+| Audio audits | [Voice Boost balance and power control](Docs/Audits/Voice_Boost_2026-12-31.md), [Beat timing and confidence](Docs/Audits/Beat_Map_2026-12-31.md) |
 | The audio core | [Design](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md), [HE-AAC](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md), [FFmpeg leaves](Docs/Future_Work/ShittyMusicPlayer/08_FFmpeg_Leaves.md); seams to the app: [03](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
 | How it looks | [Full-player mock](Docs/Future_Work/ShittyMusicPlayer/04_Full_Player_Mock_2026-11-11.md), [theme, and skins (deferred)](Docs/Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md) |
 | Sorting a real library | [Lessons and tools](Docs/Future_Work/ShittyMusicPlayer/Library_Sorting/Library_Sorting_Lessons.md) |

@@ -1926,7 +1926,7 @@ minute. The hand that is gone is there to compare. Evidence: `.artifacts/evidenc
 
 ### Voice Boost
 
-Built `[~]` (`native/audio/src/sound/voice.cpp` finds the voice, `lift.cpp` raises it). Off by default: `voice=True` in
+Built and [audited](../../Audits/Voice_Boost_2026-12-31.md) (`native/audio/src/sound/voice.cpp` finds the voice, `lift.cpp` raises it). Off by default: `voice=True` in
 the `sound` command, one strength. Off bypasses both the lift and the level cut. The future Settings slider controls power only
 while the switch is on.
 
@@ -1961,7 +1961,7 @@ while the switch is on.
   03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones).
 - **Where it must miss:** where nobody sings the leading instrument is raised, about 2 dB. A gain that moves with the
   pitch leaves something in the music, 13 dB below it, where the voice is and some 15 dB softer than the voice.
-- [~] **It wavered while somebody sings** (heard by the operator, 30 Dec, in one song and not in another; mended the
+- **It wavered while somebody sings** (heard by the operator, 30 Dec, in one song and not in another; mended the
   same day). At the sung lines of the operator's songs the lift asked for moved by more than 3 dB within a tenth of a
   second in 17 % of the time, now in 0.3 %. With all that a made voice does to it, it jumped in 31 % of the time and now
   in about 18, on songs nothing was tuned on; the voice stands as far forward as before. What did it:
@@ -1974,7 +1974,7 @@ while the switch is on.
     worse for a sung one, twice the time), more or fewer overtones (nothing).
 
   Figures: `steady.py`, `grid.py` and `final.py` in the evidence folder.
-- [~] **On real singers** (30 Dec; whole songs whose singer has a track of his own; 30 to work with, 30 kept aside and
+- **Earlier results on real singers** (30 Dec; whole songs whose singer has a track of his own; 30 to work with, 30 kept aside and
   looked at once):
   - *The wrong height is taken* in 27 % of the sung places of the songs kept aside, before in 35; better in 27 of the
     30. On the songs it was made with 21 %, before 31. The aim, one in five, is not reached on songs it does not know.
@@ -1984,8 +1984,9 @@ while the switch is on.
     ones that hold back best where nobody sings sag while somebody does, so the steadiest was taken.
   - *What repeats* brings nothing by itself on real singers, where a made voice had promised 5 to 8 points; with the
     better choice it brings 3, in 23 to 25 of 30 songs.
-  - *Still open:* where nobody sings, whatever leads is raised nearly as much. Nobody has judged by ear.
-- [~] **The switch is quick, and what has only been measured comes gently** (operator, 30 Dec: "VB should only kick in
+  - *Still open:* leading instruments can be raised between phrases. The [listening comparison](../../Audits/Voice_Boost_2026-12-31.md)
+    covers the new balance and the remaining risk.
+- **The switch is quick, and what has only been measured comes gently** (operator, 30 Dec: "VB should only kick in
   quickly if it is toggled while a song is playing. If it is enabled in general and its data changes it should gently
   get there").
   - *Switched* by the listener, it is there or gone within 30 ms, also in the middle of a glide.
