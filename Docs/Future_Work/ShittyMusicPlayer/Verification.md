@@ -219,6 +219,11 @@ failure cases by layout, theme, scale and content. These are planned checks, dis
   multiple selection, keyboard focus, hover, a repeated queue entry and a missing file. Test history, reordering,
   filtering, clearing, Back, list/grid changes and return to the playing item. Check empty, partial, disconnected,
   damaged and preparing states. Verify no text movement as times, actions or scrollbars change.
+- [ ] **Slides and fades.** Reverse a drawer and change tabs midway through a slide. Catch a moving pane,
+  swap it and fold a neighbour. Check position continuity, no overshoot, no blank edges, no lag under the
+  pointer and a single settled destination. Inspect the title bar junction with rails on both sides.
+  Exercise hover reveals and required handover fades without stacking transitions. Repeat with reduced
+  motion and motion off.
 - [ ] **Motion.** Browse across a join. Rapidly skip white, black, red, cyan, similar and missing covers.
   Test accent and environment separately and together. Pause, resume, minimise, restore, change scale,
   switch Small/Full and move between displays. Measure frame luminance and stale images alongside audible

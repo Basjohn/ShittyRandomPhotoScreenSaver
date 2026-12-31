@@ -91,18 +91,25 @@ cover. A skin (§8.2B) is a later overlay, never a competing engine.
       icons, control/seek/scrollbar thickness, minimum hit sizes and accessibility roles. Theme the visual **gutter and
       shared edge** without introducing holes into the §16A rectangular tiling tree. Do not require an unsupported
       blur/shader feature to render a fallback correctly; share one bounded backdrop capture per host, not one per row.
-- [ ] **The Studios' motion, shared and not copied:** colour and opacity over about 120 ms, `Easing.OutQuad` for hover
-      and moves, `Easing.OutBack` over 200 ms for an entrance (`ui/studio/qml/`; no shared helper exists yet). Make one
-      small declarative helper with roles for appear, hover, press, selection, pane reveal, dock and swap, resize and
-      status, and let the Studios use it too. Only presentation values move, at event edges: never sound, the layout
-      tree or a Visualizer's clock.
+- [ ] **Slide to show a change of place** (operator, 31 Dec). Use the shared Qt Quick motion roles.
+      Slide the active marker between tabs, bring a drawer from its owning edge, reverse the route on Back
+      and let neighbouring sections slide into the space opened by a fold, reorder or swap. Keep motion local
+      to the changing area. Use a short, smooth ease out without bounce or overshoot. Keep the title bar and
+      unaffected panes steady. The item under the hand follows immediately. Only its neighbours ease into
+      place at the [live drag timing](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live).
+      On interruption continue from the visible position toward the latest destination, with no queued moves.
+- [ ] **Fade when something appears, disappears or changes in place.** Keep the existing hover glyph and
+      tab fades, colour transitions, artwork crossfades and required display handovers. A new title need
+      not send a whole panel sliding away. Keep established fade timings with their owners. Avoid applying a
+      second fade over a transition already in progress. Animate presentation only, never audio timing,
+      persisted geometry or the Visualizer clock.
 - [ ] **Reduced motion and performance:** respect OS/application reduced-motion and a full motion-disable option,
       deterministic initial/restore state, interruptible/reversible transitions and sensible shortened/fade-only
       equivalents. Avoid independent effects/timers per virtualised row, per-frame Python animation work, shader
       recompiles, backdrop duplication or hidden-window animation. Keep a single authority for animation when a reusable
       Qt Quick component already owns it.
 - [ ] **Early proof:** with the first panels, demonstrate 0/pill and mixed per-corner outer/inner radii, material and
-      opaque fallbacks, light/dark contrast, mouse focus/click geometry, Studio-style entry/bounce and its
+      opaque fallbacks, light/dark contrast, mouse focus/click geometry, a slide, its reversal, a fade and their
       reduced-motion equivalent, live token changes and 100/125/150/200% DPR on both initial panes. Ensure changing the
       theme never changes saved geometry, split ratios, row IDs, queue or playback. Full mode extends it to adjoining
       panes, rearrangement and several hosts.
@@ -118,7 +125,8 @@ cover. A skin (§8.2B) is a later overlay, never a competing engine.
   join. Keep an outer rim and use one fine separator on a shared edge rather than two matching bright lines.
   Outer corners can take the theme's full radius. Tighten inner corners where panels meet. At a T or four-way
   junction avoid dots of doubled light, holes and stacked shadows. Derive edge ownership from the actual
-  neighbours during swaps and at every display scale. Preserve sharp themes and deliberately split corners.
+  neighbours during swaps and at every display scale. Where a transport rail meets the title bar, terminate
+  its divider at the shared seam. Avoid a bright cap, doubled line or a line running into the window controls. Preserve sharp themes and deliberately split corners.
 - [ ] **Prioritise the eye.** Give the primary playback ring the most presence among controls. Keep ordinary
   navigation faces, idle scrollbars and repeated cover edges restrained. Current playback, selected navigation,
   keyboard focus and pressed state must read separately. Avoid giving every thumbnail a neon frame or putting

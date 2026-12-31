@@ -294,9 +294,8 @@ Use the [card material contract](../../Architecture/Card_Surface_Materials.md) t
   semantic accent, so every theme, light themes included, gets a correct one.
 - **16 Nov clarification:** the mock does not prescribe fixed radii, spacing, materials or motion. The first SMP QML
   panes use the typed semantic roles of [05 section 8.2A](05_Theme_Skin_Studio.md): shape/surface/typography/state
-  roles, including sharp-to-pill outer and inner radii and split-corner treatments. Motion defaults reuse the Studios'
-  Qt Quick bounce/OutBack, hover and colour transitions; theme authors can later adjust motion presets and
-  reduced-motion behaviour without rebuilding the UI.
+  roles, including sharp-to-pill outer and inner radii and split-corner treatments. Use the [shared slide and fade rules](05_Theme_Skin_Studio.md#82a-theme-shape-and-motion-skeleton-built-with-m1-edited-richly-later-operator-16-nov)
+  for position changes, reveals and reduced motion.
 - The Visualizer pane is the live Visualizer on the same material, so the window's most vivid element is real.
 - Cost: one backdrop capture shared by all panes of the window, no per-pane blur passes; dormant when the window
   is hidden or minimised.
