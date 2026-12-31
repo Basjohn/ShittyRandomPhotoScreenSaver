@@ -1927,7 +1927,8 @@ minute. The hand that is gone is there to compare. Evidence: `.artifacts/evidenc
 ### Voice Boost
 
 Built `[~]` (`native/audio/src/sound/voice.cpp` finds the voice, `lift.cpp` raises it). Off by default: `voice=True` in
-the `sound` command, one strength. Nobody has judged by ear how it sounds; what it does is measured.
+the `sound` command, one strength. Off bypasses both the lift and the level cut. The future Settings slider controls power only
+while the switch is on.
 
 - **The leading voice's pitch is found when the song is [measured](#measuring-a-song),** in one pass and never while it
   is heard (operator, 27 Dec: what follows the music as it plays always fails). In each fiftieth of a second every
@@ -1943,17 +1944,18 @@ the `sound` command, one strength. Nobody has judged by ear how it sounds; what 
     are decided without what repeats.
   - *Cost:* 0.3 s for four minutes while it listens and 0.45 s at the end; 22 MB while a song of four minutes is
     measured, 67 at most.
-- **Along that line the overtones from 120 Hz to 9 kHz are raised by 9 dB,** seven parts of it on what
+- **Along that line the overtones from 120 Hz to 9 kHz are raised by up to 5.6 dB,** seven parts of it on what
   [surround](#the-speakers-one-stage-behind-the-ring) calls shared, three on each side as it is, so that a voice that is
   spread wide does not fall behind. A channel of its own in the middle and a song in mono get all of it. It follows no
   loudness: twice as loud in is exactly twice as loud out.
-- **The song is played 3.8 dB softer with it,** or it would be louder as a whole. A song nobody has measured stays as it
-  is, to the last bit; when its line comes in the middle of it, it goes over to it as to any new wish.
+- **The song is played 1.5 dB softer with it.** The steady lift is 1.1 dB. This leaves more of the backing audible
+  and takes the edge off the raised voice. A song without a line stays as it is to the last bit.
+  A line arriving during playback glides in over four seconds.
 - **It stands in front of the equalizer and is for the ear alone.** The Visualizers get the song without it, through a
   second memory of the equalizer (`Finish::curve`). `Lift` changes nothing itself: it says what is to be added to a
   frame, out of the reel's kept sound and the line. So a step back, another row and a cut anywhere give the same
   numbers. Behind a jump its blocks lie elsewhere; what it adds is off by -30 dB of that.
-- **What it brings,** on 20 songs with a made voice laid into passages nobody sings in: 3.9 dB in the middle, one song
+- **Earlier measurements at the original 9 dB lift and 3.8 dB cut**, on 20 songs with a made voice laid into passages nobody sings in: 3.9 dB in the middle, one song
   in ten 1.7 or less; at 6 dB it would be 2.7. In 21 of 24 songs it does more where the song's own singer sings than
   where nobody does. Tried and dropped: [page
   03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones).
@@ -1988,7 +1990,7 @@ the `sound` command, one strength. Nobody has judged by ear how it sounds; what 
   get there").
   - *Switched* by the listener, it is there or gone within 30 ms, also in the middle of a glide.
   - *A line that comes while its song is heard,* another one or none at all is gone over to in four seconds, by the
-    place in the song: the lift and the 3.8 dB that make room for it go together. Nothing is mixed again, the
+    place in the song: the lift and the level cut go together. Nothing is mixed again, the
     Visualizers see nothing of it, and the parts of one song go on with it.
   - *A song that nobody has heard yet* is right from its first frame on. So whoever plays songs keeps what was measured
     and gives it along with `track` and `next`. The test player does so until it is closed. The library has to store it
