@@ -712,97 +712,46 @@ only.
 
 ### A beat map per song
 
-- [ ] **Next in the whole plan** (operator, 30 Dec: "Beatmaps are important. High scrutiny"; accepted 24 Dec). It does
-  not wait for the player's own process: the map goes the way of the [voice's line](#voice-boost). The one pass that
-  measures a song also notes its beats, bars and parts, once, as one fixed map. `Measure` gives it, `measured` takes it,
-  `measured_by` rises, the library will keep it.
-  - *What it is for.* The Visualizers of our own player then meet every beat, even where it can hardly be heard (Same
-    Sea), and each hit may be drawn when it is heard, because the ring runs half a second ahead. Nothing in it follows
-    or adapts to the music while it plays ([Visualizer reactivity](../../Guides/Visualizer_Reactivity_Authoring.md),
-    section 2B). A song from Spotify or a browser has no map and stays as it is. **No Visualizer reads it before it is
-    proven, and how one reacts changes only on the operator's own word.**
-  - *And for Voice Boost:* the map also gives, for every few seconds of a song, up to seven other places with the same
-    beats, met to 20 ms. With them the [right voice](#voice-boost) is found more often.
-  - [~] **1. The truth first,** before any finder is written. The ten recordings serve (looked at 30 Dec): each `.jsonl`
-    carries its sound, 60 s in mono at 48 kHz, and `pcm_from_capture_histories` rebuilds it without a hole. They are the
-    operator's music and never leave this machine. Beats and bars are marked for each by hand and eye, against the drawn
-    waveform and spectrum, and checked by a click laid over the sound in a file. The marks are kept as numbers. What
-    they cannot say: the beginning and end of a song, a change of tempo over minutes, stereo. For that whole songs from
-    the operator's library beside them (at least five of the ten are there), of every kind: no drums, a live tempo, 3/4,
-    a tempo that changes, half and double time.
-    *30 Dec:* the ten are marked, all in four. Seven agree with the bare waveform within 10 ms; in the three with hardly
-    any drums the beats are good to 20 or 30 ms. Seven were found in the library by their sound. Left: somebody listens
-    to the clicks, and whole songs of the other kinds. What the marking taught the finder: a quiet beginning gets its
-    beats from the part that has drums; the bar shows in the bass and the chords, not in the drums; a tempo is needed to
-    a hundredth and may still wander.
-  - [~] **2. Songs whose truth is exact by making:** made beats from 50 to 220 a minute, with swing, a pause, a change
-    of tempo, a beat that only the bass has, noise over it, and one with no beat at all. *30 Dec:* 32 of them are made,
-    the same every time. They move into the core's tests with the finder.
-  - [~] **3. The finder,** beside `VoiceFinder`: how the sound jumps in several ranges of frequency, the tempo over
-    time, the way through the whole song that fits best, then where a bar begins, then the parts. No AI model. Beside
-    each beat stands how sure it is: a song without one says so and gets no made-up grid.
-    *Built 30 Dec* (`src/sound/onsets.cpp`, `beats.cpp`). While the song goes by, `OnsetFinder` notes 200 times a second
-    how much louder it gets in three ranges, and 50 times which notes sound. At the end `findBeats` weighs all of it:
-    - One clock, if what is clearly heard runs by one: then the whole song does, and a quiet beginning gets its beats
-      from the drums. A quarter-beat slip can still support the same period. After the ordinary search and tempo
-      changes are settled, only the winning non-clock sequence is checked for a sustained slip. At least eight
-      consecutive beats must share the displacement, at least half must lie on the main phase, and 85% must fit
-      the same period to within a twentieth of a beat on some quarter subdivision. Otherwise keep the original
-      timing. This correction never selects a competing tempo.
-    - The backbeat tells the speed: at the right one, kick and snare take turns; at half or double they do not.
-    - No empty every other or third beat, and not as much between the beats as on them; the bass has the last word.
-    - Bars begin where notes and bass change; the count may slip once in a while, at a price.
-    - Three kinds of sureness: of each beat, of the whole, and of the speed. A song without a beat gets none.
+**Next in the whole plan** (operator, 30 Dec). Improve the finder first. The [beat map audit](../../Audits/Beat_Map_2026-12-31.md)
+records the working set, failures and test methods. A map may already help Voice Boost. **Keep it out of visualizers
+until the independent check passes.** External sound such as a browser or Spotify always stays live.
 
-    The parts of a song (verse, refrain) are not looked for yet. They come with [what
-    repeats](#voice-boost), which needs them first.
-  - [~] **4. What it must reach,** settled now so that no result moves the mark: a beat counts when it lies within 70 ms
-    of the true one, the measure the field uses. On the made songs 99 of 100, within 10 ms. On the ten recordings
-    and the whole songs 95 of 100 in the middle song and none below 80, or that song says it is unsure. Half and double
-    tempo are counted and told apart from right. Then how early or late it lies on average: 10 ms at most, or a picture
-    drawn by it is seen to be late.
-    *30 Dec, in the core:* twelve songs of other kinds were marked first and kept aside: three and six in a bar, piano
-    without drums, old recordings, Bat Out of Hell. The middle one has every beat right, 8 have 95 of 100 or more, and
-    none is more than 6 ms early or late. All 29 made songs are right within 70 ms, 28 of them within 10.
-    - **Against beats that people marked** (the Harmonix Set, laid onto 77 songs of the operator's library by comparing
-      sound with sound): the beats are right in 64, the `pulse` in 67, the bars in 53 of the 64. Of the 10 with a wrong
-      pulse 6 say they are sure. Half of the songs were kept aside: the pulse is right in 31 of those 38, and in 36 of
-      the 39 it was made on.
-    - **The speed itself stays a matter of taste.** Around 70 to 80 or 140 to 160 a minute people are split about evenly
-      over which of the two it is. A choice learned from 420 songs of the set was right in 376 of them where today's is
-      in 365, but in no more on the real sound, and it lost songs that are right today. So none was taken. `speed` is no
-      sure sign.
-    - **Visualizer Feed (SMP player only, operator 31 Dec).** Improve the finder first, then use steady pulse for
-      what remains. The Settings choice belongs only to the player. **Direct** uses the live sound as today and
-      remains the default. **Direct with beat help** is the proposed middle choice. Live sound still drives every
-      frame, with extra beat information only where independently verified. **Beatmaps & Steady Pulse** uses
-      reliable mapped timing and a steady pulse where the map is absent or unsure. Never derive hits from the
-      stored waveform of roughly 1,000 points per song. Both map-assisted choices wait for the accuracy gate below.
-      Change the default only after proof and explicit operator approval. Preparing or receiving a map must never
-      stall a frame or cause a sudden change.
-    - **Hence `pulse`:** the beats at 72 to 144 a minute, every other one of a fast song (the first of each bar of
-      three), and one more between two of a slow one. It is the same whether the song was counted at its speed, at half
-      or at double when phase and meter agree. For a clock within one onset sample of the boundary over the
-      entire beat span, choose the boundary rate for pulse subdivision only. The beat times stay untouched.
-      Whoever draws by the beats takes the pulse, and where the map is not sure, or not there, does
-      without it. The user is never asked to correct one (operator, 30 Dec).
-    - [ ] **The root, and a map that knows when it is wrong** (operator, 30 Dec: "Attacking the root, the improved
-      beatmaps"; "We can't feed the visualizer unreliable information unless it is fractional"). First why the finder
-      leaves the beat in the 10 songs, and counts 3 at half or double speed. Then a map is sure only where a second,
-      independent way finds the same beats, and where they stay the same when the song is a little faster, cut at the
-      beginning or coded anew. The operator's 3685 songs show where a map contradicts itself; what is right only
-      people's marks can say. **No Visualizer reads it** before, of the maps that say they are sure, at most one in
-      fifty is wrong on marks that nothing was settled on. An unsure stretch is never used.
-    - Listening for the snare on two and four for the bars gave two songs more on the ones it was tried on and none on
-      those kept aside. Not taken.
-    - Songs played by hand were marked with the help of the same onsets the finder uses, and by nobody's ear. The audit
-      has to mark some by ear.
-  - [~] **5. What it costs** beside the 0.3 to 5 s the pass takes now: half a second for four minutes at most, and a few
-    kB a song. *30 Dec:* 0.35 s, a third of it at the end of the song, and about 4 kB. Beside four songs being measured,
-    on two cores of the processor, a thread that must wake 90 times a second was never late; before, 6 of 540 times. An
-    hour and more is not looked at. All of the pass now runs on a thread that stands back behind every other one
-    (`io/behind.cpp`), so that neither the sound nor a Visualizer waits for it.
-  - [ ] **6. An audit** by somebody who has not built it, with songs the builder has not seen.
+**How it works.** One measurement pass returns beats, bar positions, clarity, speed confidence and a pulse.
+`OnsetFinder` samples changes in three frequency bands at 200 Hz and notes at 50 Hz. `findBeats` weighs tempos,
+fits a clock or follows a changing beat, and uses bass and note changes for bars. Only the winning non-clock
+sequence can be repaired. At least eight successive beats must share a displacement, half the beats must lie on
+the principal phase and 85% on its quarter subdivisions. A clock can carry a quiet introduction. A song without
+enough evidence gets no grid. [Voice Boost](#voice-boost) compares up to 15 similar places using the beat timings.
+Those matches give no verse or refrain labels.
+
+**Which timing counts.** Use the delivered `pulse`. Below 72 BPM insert midpoints. From 144 BPM take alternate
+beats, or the first of each three-beat bar. A fixed clock within one 5 ms onset sample of either boundary over its
+whole span takes the boundary value. Half and double counts agree only when phase and meter agree. Neither the
+global `sure` flag nor `speed` certifies a stretch. Never ask listeners to correct a map. Keep all timing relative to the sound being heard, including
+the player's half-second lead. See [Visualizer reactivity](../../Guides/Visualizer_Reactivity_Authoring.md), section 2B.
+
+**Remaining checks**
+
+- [ ] Test local confidence on a displaced rhythm, a real phase change, a breakdown, a restart and a tempo change.
+  Require agreement with an independent detector and stability after trimming, re-encoding and a small speed change.
+  Test alternate-beat phase and meter explicitly. Withhold uncertain stretches. Use the library for contradictions,
+  never as its own timing reference.
+- [ ] Verify marks by ear against clicks, including hand-played music, 3/4, six beats per bar, weak drums and varying
+  tempo. Check drift independently of the finder. Score raw beats, bars and actual pulse separately. Match once within
+  70 ms. Require 99% within 10 ms on made songs, median 95% on recordings, none below 80% unless unsure and absolute
+  mean offset at most 10 ms. Report half and double counts separately.
+- [ ] Have an independent reviewer test untouched marks. **At most one wrong map per fifty declared sure.**
+  Include coverage and wrong accepted stretches. Keep the reviewed work sets out of this decision.
+- [ ] Measure the added cost against 0.5 seconds per four minutes and a few kB per song. Test cancellation during
+  the period search and extend the short 90 Hz load checks to long songs and rapid track changes.
+  Inject thread creation and priority failures in `io/behind.cpp` and make degraded scheduling observable.
+  Check that late map delivery never stalls a frame or changes the sound abruptly.
+
+**Visualizer Feed (SMP player only, operator 31 Dec).** Direct uses live sound and stays the default. Direct with
+beat help is the proposed middle choice, adding only independently verified beats to live sound. Beatmaps & Steady
+Pulse uses verified timing and a steady pulse for absent or unsure passages. Both assisted choices wait for the
+accuracy check. Change the default only with proof and explicit operator approval. The stored waveform has about
+1,000 points per song and cannot supply hits.
 
 ### The limiter
 

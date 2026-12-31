@@ -153,6 +153,10 @@ the writer, linked into the same core.
     ([Voice Boost](06_Audio_Core_Design.md#voice-boost), Night Mode, the seek bar, the [beat
     map](06_Audio_Core_Design.md#a-beat-map-per-song)), how far it is and what it takes up. It can be stopped, goes on
     where it was, and stands back behind everything else. Without it a song is measured when it is first played.
+  - Prioritize accuracy and reliable playback over scan speed (operator, 31 Dec). Measure off the playback and
+    UI threads at low priority. Give the current and next tracks precedence over bulk work. Start with one job
+    during playback. Increase concurrency only with demonstrated headroom. Keep the full analysis at every speed.
+    Test rapid track changes, cancellation and playback under load against the [timing audit](../../Audits/Beat_Map_2026-12-31.md).
   - *Kept in `derived.db`,* one place, by the hash of the sound: a renamed or moved song keeps its data, no music folder
     gets a file, and folders that cannot be written to work the same.
   - *Proposed by the lead, for the operator to decide:* a second choice, off, "Keep a copy with my music": one file in

@@ -50,6 +50,8 @@ The combined score adds the relative mid-to-side level in 250–4,000 Hz to 20 l
 
 Local evidence lives in `.artifacts/evidence/media/beat_map/20261231_clocks/` (`edges.py`, `edge_results.py`, `confidence.py` and `confidence_results.py`).
 
+The [revision 8 beat-map comparison](Beat_Map_2026-12-31.md#what-to-test-next) found changes on three full mixes. Include *Sing With Me* around 198 seconds when checking the next revision.
+
 ## A later Settings control
 
 1. Add a separate finite strength in the range 0–1 to the sound command, state and native wishes. Keep the switch authoritative. At zero, bypass the effect. At full strength, reproduce the accepted On sound. Keep song measurements independent of the listener's preference.
