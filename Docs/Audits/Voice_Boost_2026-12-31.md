@@ -27,7 +27,28 @@ I compared the rebuilt audio against the original, matching the dry references s
 
 The original 3.8 dB cut applies even to bass below the vocal range whenever a line is present. Reducing that cut alone also makes the sharp voice louder. The correction reduces the cut to 1.5 dB, the harmonic lift from 9 to 5.6 dB and steady lift from 2 to 1.1 dB. That approximately halves the added amplitude. A fully selected centred harmonic goes from +5.2 to +4.1 dB net. Unselected bass recovers 2.3 dB. No new analysis, filters, buffers or per-frame decisions.
 
-Keep the phrase smoothing. In the earlier 30-song held-out evaluation the median forward shift was 2.3 dB but mean pitch error remained 26.8%. A stronger pitch-driven boost risks emphasizing instruments. The next useful test is to compare the actual output over isolated piano, guitar and drum passages against sung passages at the same input level. Use the separate singer stems as the reference. Trial a phrase-level reduction only in sustained instrument-only regions. Reject it if the starts or ends of sung lines sag or if gain jumps become more frequent. Avoid boosting every quiet syllable independently.
+Keep the phrase smoothing. In the earlier 30-song held-out evaluation the median forward shift was 2.3 dB but mean pitch error remained 26.8%. A stronger pitch-driven boost risks emphasizing instruments.
+
+## Why a simple threshold is unsafe
+
+I used the 30 work songs with separate stems. For every whole second I took the median of the 50 native confidence values. A sustained sung second has five consecutive seconds centred on it with vocal power above 1% of that stem’s peak one-second power. A sustained instrumental second has five seconds below 0.01% with the mix still above 1% of its own peak. Neighbouring observations overlap.
+
+Confidence reached 90% in **66.1% of 1,362 sustained instrumental seconds** and 91.0% of 3,527 sustained sung seconds. It measures harmonic evidence. An instrument can supply that evidence too.
+
+For a conservative trial I set each cutoff at the first percentile of sustained singing on 20 work songs. These are the results on the other ten work songs, ordered by the hash of their name. This is an exploratory split within the work material. The separate evaluation set stayed closed.
+
+| Proposed signal for reducing the lift | Instrumental seconds found / 446 | Sung seconds wrongly flagged / 1,041 | Other active vocal seconds wrongly flagged / 493 |
+|---|---:|---:|---:|
+| Native confidence | 112 | 10 | 7 |
+| Relative stereo centre energy | 3 | 0 | 0 |
+| Centre energy and native confidence | 81 | 1 | 1 |
+| Both, requiring five consecutive low readings | 47 | 0 | 0 |
+
+The combined score adds the relative mid-to-side level in 250–4,000 Hz to 20 log10(confidence + 0.05). It uses a three-second maximum of the centre signal relative to the track’s 90th percentile. The last rule still flagged nine strong vocal seconds on the first 20 songs and caught only 47 of 446 instrumental seconds on the other ten. No gate was added to playback.
+
+**Recommendation.** Keep the stable lift. Prioritize the listener’s strength control over automatic suppression. The next worthwhile detection experiment should distinguish the recurring lead instrument from the singer across similar sections, using isolated stems only for scoring. Reject any change that loses phrase attacks or adds noticeable gain jumps. Compare with the five-second rule above and include mono and wide voices.
+
+Local evidence lives in `.artifacts/evidence/media/beat_map/20261231_clocks/` (`edges.py`, `edge_results.py`, `confidence.py` and `confidence_results.py`).
 
 ## A later Settings control
 
