@@ -197,8 +197,8 @@ native_lab.py --place alley --size 3840x2160 --cold stuff.comp street.comp --par
   each one when its question is answered.
 - **Main beside your branch:** start the same lab by its path in the main checkout; it takes the code of the tree it
   lies in.
-- **Packs:** `tools/concrete_rain_native_shaders.py --write`, then `--check` (47 packs, some 8 s). Pictures come from
-  the packs, never from the texts: no bake, no change.
+- **Packs:** `tools/concrete_rain_native_shaders.py --write`, then `--check`. Use `shader_files()` for the current inventory.
+  Product captures use the baked packs. The cold-compile lab bakes its own inputs.
 - **Tests:** `tests/test_concrete_rain_mode.py`, and `test_shader_packs.py` after a bake.
 - **Counting the rain's crowns** (6g's figures): draw each moment twice, with and without the rain's own splashes, and
   count the patches that differ by 9 of 255 or more.

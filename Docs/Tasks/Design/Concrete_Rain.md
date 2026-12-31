@@ -59,12 +59,12 @@ Both plates are the operator's and both are reachable in Studio with settings al
   cables; a second white lamp and a lit doorway in the mist at the end; tall dark houses with tiny warm windows; the
   whole ground one sheet of black water with thin rings and small upright splashes. Contrast and wet edges carry it.
 - **How:** the place is the setting **Street** (Street Corner, Back Alley), beside the lamps' colours, the rain and the
-  haze. All that differs outside the drawing is one entry a street in `core/settings/concrete_rain_streets.py`: the
+  haze. Each street has one entry in `core/settings/concrete_rain_streets.py` for the
   camera's home, where kicks and snares land, which notes spark in each lamp and which setting colours it, whether a
-  pipe pours. A third street is such an entry, its texts and its name. What is shared stays one text (light, lens, mist,
-  rain, rings, splashes, tone); only the distance to the nearest thing, what it is made of, the lamps' places and the
+  pipe pours. For a third street [prove the source route](Neon_Nights_and_Serenity.md#prove-the-third-street-first) too.
+  Share the light, lens, mist, rain, rings, splashes and tone. The distances, materials, lamp positions and
   far lights are the street's own. Each street has its own packs, because both in one shader would double the build and
-  the march; the eight packs whose text is the same are kept once.
+  the march; packs with identical source are kept once.
 - **Walls stand upright** in both plates: the lens is shifted down, as an architect's is, and tips only when the eye
   looks well down.
 

@@ -10,6 +10,8 @@ moving during builds, captures and review. All paths below start at the reposito
 ## Index
 
 - [Neon Nights](#neon-nights)
+  - [Prove the third street first](#prove-the-third-street-first)
+  - [Spend the render budget where it shows](#spend-the-render-budget-where-it-shows)
 - [Serenity](#serenity)
 - [Studio controls](#studio-controls)
 - [Critical visual review](#critical-visual-review)
@@ -19,6 +21,7 @@ moving during builds, captures and review. All paths below start at the reposito
 - [ ] Use `references/Concrete Rain Preset 3 Neon Nights Mock.png` (local, SHA-256 starts `833C34C1D6F3`).
   The older alley goal is now `references/Concrete Rain Preset 4 Mock.png` and stays separate. Keep Amber Night and Back Alley intact.
   Start the new street now, independently of the remaining all-angle work or disk cache experiment.
+- [ ] Prove [the third street](#prove-the-third-street-first) before tuning the finished look.
 - [ ] Match the whole frame first. Place the camera low over a narrow industrial street, with upright walls
   and a deep vanishing point. Frame the distant blue high-rise, two small receding tail-light pairs and
   rain haze between dark wet shutters, drainpipes, kerbs and grates. Separate cold cyan lamps on the left
@@ -30,6 +33,53 @@ moving during builds, captures and review. All paths below start at the reposito
 - [ ] Follow the [street design](Concrete_Rain.md#two-streets-two-plates) and [handover](Concrete_Rain_Handover.md).
   Use the existing Street choice, native geometry, shared lighting and water passes. Keep static work out of
   steady frames. Prove the look can be rebuilt in Studio and saved as **Neon Nights** in slot 3.
+
+### Prove the third street first
+
+- [ ] **Make a wrong street fail cheaply.** In `rendering/native/concrete_rain_program.py`, `texts()`
+  currently sends every non-Corner street through `of_alley` with the alley's cables. An in-memory third
+  no-pipe entry reproduced all 27 Alley texts, 16 under new filenames, and passed the existing all-street
+  equality comparison. Give each street an explicit source route. Reject unknown streets. Keep shared
+  passes shared. In `tests/test_concrete_rain_mode.py` compare each pair of streets per common pack for
+  equal source versus equal pack name. Deliberately route Neon to Alley once to prove the check catches it.
+  Also check a distinct landmark in direct, reflected and moving views. File counts alone cannot prove this.
+- [ ] **Check the real route.** Include the Street choice label and applicable Studio controls. Check window
+  figures and camera framing for the new street. The figure test lists only two texts. The cold-compile
+  lab (`tools/labs/concrete_rain/native_lab.py`) has two place choices, fixed focal lengths and synthetic
+  lighting. Extend its street selection before timing Neon. For the picture use the saved preset through
+  `motion.py` and confirm the resolved street and lens. Follow the [bake and capture steps](Concrete_Rain_Handover.md#the-lab).
+- [ ] **Block out the road before dressing it.** Establish the low eye, both kerbs, water mask, large light
+  sources and their dark gaps together. Test the goal crop, a tall card and a short turn. Back Alley has
+  continuous deep water without a kerb. In `concrete_water.py`, `STANDING` also changes wave shape, lamp
+  streaks and the `gentle` limit near its doorway. The corner has grate-specific coordinates. Check both
+  branches for inherited landmarks. Define the new shore, paved areas, puddle depths, kick lanes and snare
+  rows together. Land crowns on dark water, clear of pavements, vehicles and saturated reflections.
+- [ ] **Budget the light before adding lights.** Map the existing eight lamp slots to visible sources and
+  fills. Check shader order against `Street.lamps`, spark eligibility and the index exclusions in the shaft
+  and splash loops. Give every authored source its [Studio controls](#studio-controls). Test each against
+  black and saturated settings. Keep every channel of the reference colour in `marched` positive because
+  `lamp_colour` divides by it. Preserve the four packed W values in `u_lamp_light`. Check that cyan and
+  magenta stay distinct in spray, glass and puddles without whitening the whole street or pulsing its base.
+- [ ] **Keep the street still.** Start with stationary distant cars and paired tail lights. Prove their
+  occlusion and reflected positions before adding detail. Omit the pipe passes through `pours=False`
+  where absent. Separate changes that rebuild the kept images from live light and ripple controls.
+  Check `street_values` and `KeptStreet` during slider drags. A live multiplier must leave a settled view
+  settled. A changed baked input must invalidate the right view. Switch Corner → Neon → Alley → Neon
+  during refinement and after settling. Inspect the first frame and exposed edges for stale light or geometry.
+
+### Spend the render budget where it shows
+
+- [ ] Retain the [split compile and coarse later hops](Concrete_Rain_Handover.md#2-the-first-compile).
+  Count actual storage images and bindings before adding a target. The existing renderer already reached
+  the storage image limit. Keep rare effects out of the full-screen water fragment. Measure even small
+  shader edits with real strikes. Do not reduce marching bands or ray counts on a still-frame result.
+- [ ] Time cold compilation, first useful picture, refinement, settled playback and camera motion separately
+  against both existing streets. Use [cost.py and motion.py](Concrete_Rain_Handover.md#the-lab) with the
+  same idle, ordinary and loud passages. Feed all 90 recording ticks per second even when capturing at 60.
+  Test VRS on and off at normal size at 1080p and 1440p as well as 4K. Inspect grilles, shutters and thin
+  neon edges for steps and shimmer. Follow a newly exposed lamp or post for ten adjacent frames and check
+  differences. Keep the [dry-edge correction and horizontal VRS](Concrete_Rain.md#budget). Compare full
+  rate and supported upscalers. See [prior traps](Concrete_Rain_Handover.md#traps) before repeating a trial.
 
 ## Serenity
 
