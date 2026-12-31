@@ -209,6 +209,17 @@ TEST(kick_and_snare_by_turns_make_the_speed_certain)
     CHECK(turns > 0.35);
 }
 
+TEST(a_fraction_of_an_onset_sample_cannot_double_a_clocks_pulse)
+{
+    const double span = 240.0, sample = 1.0 / Onsets::kPerSecond;
+    for (const double boundary : { BeatMap::kCalmest, 2.0 * BeatMap::kCalmest }) {
+        const double close = boundary * (1.0 - 0.75 * sample / span);
+        CHECK(BeatMap::pulseTempo(close, span) == boundary);
+        CHECK(BeatMap::pulseTempo(close, 2.0 * span) == close);
+        CHECK(BeatMap::pulseTempo(close, 0.0) == close);
+    }
+}
+
 TEST(the_pulse_is_the_same_whether_a_song_is_counted_slow_or_fast)
 {
     // Tempo, beats in a bar, and so many pulses for each beat.

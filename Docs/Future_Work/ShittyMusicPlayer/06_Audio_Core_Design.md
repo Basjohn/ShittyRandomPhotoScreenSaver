@@ -780,7 +780,9 @@ only.
       stall a frame or cause a sudden change.
     - **Hence `pulse`:** the beats at 72 to 144 a minute, every other one of a fast song (the first of each bar of
       three), and one more between two of a slow one. It is the same whether the song was counted at its speed, at half
-      or at double. Whoever draws by the beats takes the pulse, and where the map is not sure, or not there, does
+      or at double when phase and meter agree. For a clock within one onset sample of the boundary over the
+      entire beat span, choose the boundary rate for pulse subdivision only. The beat times stay untouched.
+      Whoever draws by the beats takes the pulse, and where the map is not sure, or not there, does
       without it. The user is never asked to correct one (operator, 30 Dec).
     - [ ] **The root, and a map that knows when it is wrong** (operator, 30 Dec: "Attacking the root, the improved
       beatmaps"; "We can't feed the visualizer unreliable information unless it is fractional"). First why the finder

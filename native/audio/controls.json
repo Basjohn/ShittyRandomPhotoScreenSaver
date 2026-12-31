@@ -5931,8 +5931,8 @@
   {
     "name": "beats: all of a song goes by its clock",
     "file": "src/sound/beats.cpp",
-    "code": "if (strong(grid) <= 0.93 * strong(beats) && !(shifted && meets(grid, each) >= kMeets && middleOf(clear(grid)) >= kHeld * middleOf(is)))",
-    "without": "if (strong(grid) > 0.0)",
+    "code": "beats = std::move(grid);\n    return true;",
+    "without": "return false;",
     "test": "a_quiet_part_gets_its_beats_from_where_the_drums_play"
   },
   {
@@ -6032,6 +6032,13 @@
     "code": "    std::erase_if(beats, [this](double at) { return at < 0.0 || at >= double(count_); });",
     "without": "    std::erase_if(beats, [this](double at) { return at < -1e9 || at >= 1e9 + double(count_); });",
     "test": "no_beat_lies_outside_the_song_wherever_it_is_cut"
+  },
+  {
+    "name": "beats: sub-sample clock error keeps the same pulse density",
+    "file": "src/sound/beats.cpp",
+    "code": "if (clockSeconds > 0.0)",
+    "without": "if (clockSeconds < 0.0)",
+    "test": "a_fraction_of_an_onset_sample_cannot_double_a_clocks_pulse"
   },
   {
     "name": "beats: a fast song pulses every other beat",

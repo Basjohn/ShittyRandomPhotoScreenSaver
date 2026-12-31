@@ -18,6 +18,9 @@ struct BeatMap {
     static constexpr double kClear = 4.0; // from here on a beat is sure
     static constexpr double kCalmest = 72.0; // pulses a minute, and never twice as many
 
+    // Only for selecting pulse density. A fitted clock can miss the boundary by a fraction of one onset sample.
+    static double pulseTempo(double bpm, double clockSeconds);
+
     std::vector<Beat> beats; // empty: the song has none that can be heard
     int bar = 4;             // beats in one
     bool sure = false;       // all in all. What is not sure may still be right

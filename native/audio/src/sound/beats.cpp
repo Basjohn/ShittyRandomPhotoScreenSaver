@@ -951,7 +951,8 @@ BeatMap Search::find()
     map.speed = std::clamp(1.0 - next, 0.0, 1.0);
     for (size_t i = 0; i < best.beats.size(); ++i)
         map.beats.push_back({ best.beats[i] / kPlaces + 0.004, is[i], best.places[i] }); // a hit is seen 4 ms before it is heard
-    const double tempo = tempoOf(best.beats);
+    const double span = best.clock ? (best.beats.back() - best.beats.front()) / kPlaces : 0.0;
+    const double tempo = BeatMap::pulseTempo(tempoOf(best.beats), span);
     const int every = tempo < 2.0 * BeatMap::kCalmest ? 1 : map.bar == 3 ? 3 : 2;
     for (size_t i = 0; i < map.beats.size(); ++i) {
         if (map.beats[i].place % every == 0)
@@ -963,6 +964,15 @@ BeatMap Search::find()
 }
 
 } // namespace
+
+double BeatMap::pulseTempo(double bpm, double clockSeconds)
+{
+    if (clockSeconds > 0.0)
+        for (const double boundary : { kCalmest, 2.0 * kCalmest })
+            if (std::abs(bpm / boundary - 1.0) * clockSeconds <= 1.0 / Onsets::kPerSecond)
+                return boundary;
+    return bpm;
+}
 
 BeatMap findBeats(const Onsets &onsets, const std::atomic<bool> &stop)
 {
