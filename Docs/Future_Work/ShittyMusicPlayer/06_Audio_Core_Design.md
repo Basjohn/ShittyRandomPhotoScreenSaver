@@ -744,9 +744,11 @@ only.
     *Built 30 Dec* (`src/sound/onsets.cpp`, `beats.cpp`). While the song goes by, `OnsetFinder` notes 200 times a second
     how much louder it gets in three ranges, and 50 times which notes sound. At the end `findBeats` weighs all of it:
     - One clock, if what is clearly heard runs by one: then the whole song does, and a quiet beginning gets its beats
-      from the drums. A quarter-beat slip can still support the same period. All beats vote for the phase. Only a
-      sustained shift of at least eight beats with half the song on the main phase uses the folded period.
-      Otherwise the ordinary straight-line fit and the player-following path still apply.
+      from the drums. A quarter-beat slip can still support the same period. After the ordinary search and tempo
+      changes are settled, only the winning non-clock sequence is checked for a sustained slip. At least eight
+      consecutive beats must share the displacement, at least half must lie on the main phase, and 85% must fit
+      the same period to within a twentieth of a beat on some quarter subdivision. Otherwise keep the original
+      timing. This correction never selects a competing tempo.
     - The backbeat tells the speed: at the right one, kick and snare take turns; at half or double they do not.
     - No empty every other or third beat, and not as much between the beats as on them; the bass has the last word.
     - Bars begin where notes and bass change; the count may slip once in a while, at a price.

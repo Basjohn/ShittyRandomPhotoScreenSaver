@@ -168,7 +168,8 @@ private:
     static Numbers straight(const Numbers &beats, const Numbers &weights, double reach);
     Numbers follow(Numbers beats, double reach) const;
     Numbers polished(Numbers beats) const;
-    bool clockwork(Numbers &beats) const;
+    enum class Fit { Straight, PhaseSlip };
+    bool clockwork(Numbers &beats, Fit fit) const;
     double meets(const Numbers &grid, double step) const;
     bool slipped(const Numbers &beats, const Numbers &weights, double &step, double &b) const;
     void weigh(Rival &rival) const;
@@ -569,22 +570,23 @@ bool Search::slipped(const Numbers &beats, const Numbers &weights, double &step,
         parts[size_t(std::lround((part - std::floor(part)) * kAside)) % kAside] += weights[i];
     }
     b += step * double(std::max_element(parts.begin(), parts.end()) - parts.begin()) / kAside;
-    size_t on = 0, run = 0, longest = 0;
+    size_t on = 0, aligned = 0, run = 0, longest = 0;
     int previous = 0;
     for (const double at : beats) {
         const double phase = (at - b) * kAside / step;
         const int nearest = int(std::lround(phase));
         const int part = std::abs(phase - nearest) <= 0.2 ? (nearest % kAside + kAside) % kAside : -1;
+        aligned += part >= 0;
         on += part == 0;
         run = part > 0 ? (part == previous ? run + 1 : 1) : 0;
         longest = std::max(longest, run);
         previous = part;
     }
-    return longest >= kStretch && on * 2 >= count;
+    return longest >= kStretch && on * 2 >= count && double(aligned) >= 0.85 * double(count);
 }
 
 // Whether all that is clearly heard goes by one clock. Then all of the song does.
-bool Search::clockwork(Numbers &beats) const
+bool Search::clockwork(Numbers &beats, Fit fit) const
 {
     const Numbers is = clear(beats);
     const double most = std::max(hundredth(is, 90.0), 2.0);
@@ -593,8 +595,8 @@ bool Search::clockwork(Numbers &beats) const
     for (size_t i = 0; i < count; ++i)
         weights[i] = std::pow(std::clamp(is[i] / most, 0.0, 1.0), 3.0);
     double k = 0.0, b = 0.0, step = 0.0;
-    const bool shifted = slipped(beats, weights, step, b);
-    if (stop_.load())
+    const bool shifted = fit == Fit::PhaseSlip;
+    if (shifted && !slipped(beats, weights, step, b))
         return false;
     for (int again = 0; !shifted && again < 4; ++again) {
         double all = 1e-9, kk = 0.0, kb = 0.0, off = 0.0;
@@ -875,9 +877,7 @@ BeatMap Search::find()
         if (beats.size() < kFewest || stop_.load())
             return;
         Rival one;
-        one.clock = clockwork(beats);
-        if (stop_.load())
-            return;
+        one.clock = clockwork(beats, Fit::Straight);
         one.beats = one.clock ? std::move(beats) : polished(std::move(beats));
         if (one.beats.size() < kFewest)
             return;
@@ -939,6 +939,17 @@ BeatMap Search::find()
                 best = std::move(one);
             }
         }
+    }
+
+    // A slip can only repair the chosen sequence. Feeding a repaired grid into patch can displace a
+    // better hand-played stretch with beats from another tempo. Recompute bar positions on the new grid.
+    if (!best.clock && !stop_.load() && clockwork(best.beats, Fit::PhaseSlip)) {
+        Rival repaired;
+        repaired.clock = true;
+        repaired.beats = std::move(best.beats);
+        weigh(repaired);
+        bars(repaired);
+        best = std::move(repaired);
     }
 
     const Numbers is = clear(best.beats);
