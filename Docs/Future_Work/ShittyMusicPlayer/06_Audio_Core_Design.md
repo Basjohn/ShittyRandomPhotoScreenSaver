@@ -744,7 +744,11 @@ only.
     *Built 30 Dec* (`src/sound/onsets.cpp`, `beats.cpp`). While the song goes by, `OnsetFinder` notes 200 times a second
     how much louder it gets in three ranges, and 50 times which notes sound. At the end `findBeats` weighs all of it:
     - One clock, if what is clearly heard runs by one: then the whole song does, and a quiet beginning gets its beats
-      from the drums. Otherwise the beats are walked one by one, as a player leaves the tempo.
+      from the drums. A quarter-beat slip can still support the same period. After the ordinary search and tempo
+      changes are settled, only the winning non-clock sequence is checked for a sustained slip. At least eight
+      consecutive beats must share the displacement, at least half must lie on the main phase, and 85% must fit
+      the same period to within a twentieth of a beat on some quarter subdivision. Otherwise keep the original
+      timing. This correction never selects a competing tempo.
     - The backbeat tells the speed: at the right one, kick and snare take turns; at half or double they do not.
     - No empty every other or third beat, and not as much between the beats as on them; the bass has the last word.
     - Bars begin where notes and bass change; the count may slip once in a while, at a price.
@@ -778,7 +782,9 @@ only.
       stall a frame or cause a sudden change.
     - **Hence `pulse`:** the beats at 72 to 144 a minute, every other one of a fast song (the first of each bar of
       three), and one more between two of a slow one. It is the same whether the song was counted at its speed, at half
-      or at double. Whoever draws by the beats takes the pulse, and where the map is not sure, or not there, does
+      or at double when phase and meter agree. For a clock within one onset sample of the boundary over the
+      entire beat span, choose the boundary rate for pulse subdivision only. The beat times stay untouched.
+      Whoever draws by the beats takes the pulse, and where the map is not sure, or not there, does
       without it. The user is never asked to correct one (operator, 30 Dec).
     - [ ] **The root, and a map that knows when it is wrong** (operator, 30 Dec: "Attacking the root, the improved
       beatmaps"; "We can't feed the visualizer unreliable information unless it is fractional"). First why the finder

@@ -19,6 +19,10 @@ constexpr double kMinute = 60.0 * kPlaces;     // places
 constexpr double kSlowest = 45.0;              // beats a minute,
 constexpr size_t kTempi = 141, kOctave = 60;   // and so many tempi above it, so many to an octave
 constexpr size_t kFewest = 12;                 // beats, or it is no song
+constexpr int kAside = 4;                      // beats that lie a quarter, a half or three quarters aside go by the same clock
+constexpr double kMeets = 0.8;                 // so much of what stands out has to lie on the beats of a clock,
+constexpr double kHeld = 0.5;                  // and so much of how clear the beats were has to stay
+constexpr size_t kStretch = 8;
 constexpr double kUsual = 105.0;               // beats a minute: of two speeds that fit alike the nearer to it is right
 constexpr double kPlayer = 0.16;               // so far may a player leave the tempo
 
@@ -164,7 +168,10 @@ private:
     static Numbers straight(const Numbers &beats, const Numbers &weights, double reach);
     Numbers follow(Numbers beats, double reach) const;
     Numbers polished(Numbers beats) const;
-    bool clockwork(Numbers &beats) const;
+    enum class Fit { Straight, PhaseSlip };
+    bool clockwork(Numbers &beats, Fit fit) const;
+    double meets(const Numbers &grid, double step) const;
+    bool slipped(const Numbers &beats, const Numbers &weights, double &step, double &b) const;
     void weigh(Rival &rival) const;
     void bars(Rival &rival) const;
     bool patch(Rival &best, const std::vector<Rival> &all) const;
@@ -506,8 +513,80 @@ Numbers Search::polished(Numbers beats) const
     return beats;
 }
 
+// How much of what stands out around the beats of a clock lies on them, stretch by stretch. A song that is played by hand
+// leaves them for a while; one that goes by a clock does not, however loud it is beside them.
+double Search::meets(const Numbers &grid, double step) const
+{
+    const int reach = int(step / 5.0);
+    double on = 0.0, all = 1e-9;
+    for (size_t i = 0; i + kStretch <= grid.size(); i += kStretch / 2) {
+        double top = -1.0, mean = 0.0;
+        int at = 0;
+        for (int d = -reach; d <= reach; ++d) {
+            double sum = 0.0;
+            for (size_t n = i; n < i + kStretch; ++n)
+                sum += hit(grid[n] + d);
+            mean += sum / (2 * reach + 1);
+            if (sum > top)
+                top = sum, at = d;
+        }
+        all += top - mean, on += std::abs(at) <= 4 ? top - mean : 0.0;
+    }
+    return on / all;
+}
+
+// A run of beats locked to a different subdivision can bend a line through the whole song.
+// Accept a shared period only with a sustained displacement and independent support on the main phase.
+bool Search::slipped(const Numbers &beats, const Numbers &weights, double &step, double &b) const
+{
+    const size_t count = beats.size();
+    if (count < 2 * kStretch)
+        return false;
+    const double usual = middleOf(stepsOf(beats));
+    if (!(usual > 10.0))
+        return false;
+    // The clock on which most beats lie, or a quarter, a half or three quarters aside of it. Those would bend a line
+    // through all of them.
+    double top = -1.0;
+    // Keep the period resolution over the full duration, but bound the work per trial even for hour-long sets.
+    // One representative per equal interval for the search. All beats vote on phase and validate the result.
+    const size_t samples = std::min(count, size_t(256));
+    for (size_t trial = 0; trial <= count; ++trial) {
+        if (stop_.load())
+            return false;
+        const double each = usual * (0.99 + 0.02 * double(trial) / double(count));
+        double re = 0.0, im = 0.0;
+        for (size_t j = 0; j < samples; ++j) {
+            const size_t i = j * (count - 1) / (samples - 1);
+            const double turn = 2.0 * kPi * kAside * beats[i] / each;
+            re += weights[i] * std::cos(turn), im += weights[i] * std::sin(turn);
+        }
+        if (const double sum = re * re + im * im; sum > top)
+            top = sum, step = each, b = std::atan2(im, re) / (2.0 * kPi * kAside) * each;
+    }
+    std::array<double, kAside> parts {};
+    for (size_t i = 0; i < count; ++i) {
+        const double part = (beats[i] - b) / step;
+        parts[size_t(std::lround((part - std::floor(part)) * kAside)) % kAside] += weights[i];
+    }
+    b += step * double(std::max_element(parts.begin(), parts.end()) - parts.begin()) / kAside;
+    size_t on = 0, aligned = 0, run = 0, longest = 0;
+    int previous = 0;
+    for (const double at : beats) {
+        const double phase = (at - b) * kAside / step;
+        const int nearest = int(std::lround(phase));
+        const int part = std::abs(phase - nearest) <= 0.2 ? (nearest % kAside + kAside) % kAside : -1;
+        aligned += part >= 0;
+        on += part == 0;
+        run = part > 0 ? (part == previous ? run + 1 : 1) : 0;
+        longest = std::max(longest, run);
+        previous = part;
+    }
+    return longest >= kStretch && on * 2 >= count && double(aligned) >= 0.85 * double(count);
+}
+
 // Whether all that is clearly heard goes by one clock. Then all of the song does.
-bool Search::clockwork(Numbers &beats) const
+bool Search::clockwork(Numbers &beats, Fit fit) const
 {
     const Numbers is = clear(beats);
     const double most = std::max(hundredth(is, 90.0), 2.0);
@@ -516,7 +595,10 @@ bool Search::clockwork(Numbers &beats) const
     for (size_t i = 0; i < count; ++i)
         weights[i] = std::pow(std::clamp(is[i] / most, 0.0, 1.0), 3.0);
     double k = 0.0, b = 0.0, step = 0.0;
-    for (int again = 0; again < 4; ++again) {
+    const bool shifted = fit == Fit::PhaseSlip;
+    if (shifted && !slipped(beats, weights, step, b))
+        return false;
+    for (int again = 0; !shifted && again < 4; ++again) {
         double all = 1e-9, kk = 0.0, kb = 0.0, off = 0.0;
         k = b = 0.0;
         for (size_t i = 0; i < count; ++i)
@@ -559,7 +641,7 @@ bool Search::clockwork(Numbers &beats) const
         std::partial_sort(some.begin(), some.begin() + ptrdiff_t(top), some.end(), std::greater<>());
         return std::accumulate(some.begin(), some.begin() + ptrdiff_t(top), 0.0) / double(top);
     };
-    if (strong(grid) <= 0.93 * strong(beats))
+    if (strong(grid) <= 0.93 * strong(beats) && !(shifted && meets(grid, each) >= kMeets && middleOf(clear(grid)) >= kHeld * middleOf(is)))
         return false;
     beats = std::move(grid);
     return true;
@@ -795,7 +877,7 @@ BeatMap Search::find()
         if (beats.size() < kFewest || stop_.load())
             return;
         Rival one;
-        one.clock = clockwork(beats);
+        one.clock = clockwork(beats, Fit::Straight);
         one.beats = one.clock ? std::move(beats) : polished(std::move(beats));
         if (one.beats.size() < kFewest)
             return;
@@ -859,6 +941,17 @@ BeatMap Search::find()
         }
     }
 
+    // A slip can only repair the chosen sequence. Feeding a repaired grid into patch can displace a
+    // better hand-played stretch with beats from another tempo. Recompute bar positions on the new grid.
+    if (!best.clock && !stop_.load() && clockwork(best.beats, Fit::PhaseSlip)) {
+        Rival repaired;
+        repaired.clock = true;
+        repaired.beats = std::move(best.beats);
+        weigh(repaired);
+        bars(repaired);
+        best = std::move(repaired);
+    }
+
     const Numbers is = clear(best.beats);
     const double middle = middleOf(is), sure = double(std::count_if(is.begin(), is.end(), [](double one) { return one >= BeatMap::kClear; })) / double(is.size());
     BeatMap map;
@@ -869,7 +962,8 @@ BeatMap Search::find()
     map.speed = std::clamp(1.0 - next, 0.0, 1.0);
     for (size_t i = 0; i < best.beats.size(); ++i)
         map.beats.push_back({ best.beats[i] / kPlaces + 0.004, is[i], best.places[i] }); // a hit is seen 4 ms before it is heard
-    const double tempo = tempoOf(best.beats);
+    const double span = best.clock ? (best.beats.back() - best.beats.front()) / kPlaces : 0.0;
+    const double tempo = BeatMap::pulseTempo(tempoOf(best.beats), span);
     const int every = tempo < 2.0 * BeatMap::kCalmest ? 1 : map.bar == 3 ? 3 : 2;
     for (size_t i = 0; i < map.beats.size(); ++i) {
         if (map.beats[i].place % every == 0)
@@ -881,6 +975,15 @@ BeatMap Search::find()
 }
 
 } // namespace
+
+double BeatMap::pulseTempo(double bpm, double clockSeconds)
+{
+    if (clockSeconds > 0.0)
+        for (const double boundary : { kCalmest, 2.0 * kCalmest })
+            if (std::abs(bpm / boundary - 1.0) * clockSeconds <= 1.0 / Onsets::kPerSecond)
+                return boundary;
+    return bpm;
+}
 
 BeatMap findBeats(const Onsets &onsets, const std::atomic<bool> &stop)
 {
