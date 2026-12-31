@@ -8,7 +8,8 @@ The single live list of Waveform Ribbon failures, proposed corrections and requi
 recorded-music run and the lead's judgement of the pictures close it. It leads with two side defects (slow streams
 throwing tall arcs, travel never rebased) and reactivity findings that need the operator's word, then covers the
 recovery baseline, four-ribbon Preset 3, particles, strands, floor, atmosphere, camera and the loaded render budget.
-Tests establish mechanisms, not visual acceptance.
+Tests establish mechanisms, not visual acceptance. The separate [Serenity preset](Design/Neon_Nights_and_Serenity.md#serenity)
+follows Neon Nights in the visual work.
 
 ## Index
 

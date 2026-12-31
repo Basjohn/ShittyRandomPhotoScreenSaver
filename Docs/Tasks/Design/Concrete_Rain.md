@@ -293,8 +293,10 @@ handover](Concrete_Rain_Handover.md#6e-step-by-step)) are done.
     the approved renders.
   - Left: the operator's own eyes on the last corrections, the live check, and [what is
     open](Concrete_Rain_Handover.md#left-open).
-- [ ] 7. **All round and above** (every side and from above, nothing missing from any turn), then more presets (neon
-  side street, blue hour) and, once at its acceptance, the live check under the calibrated game load
+[Preset 3 · Neon Nights](Neon_Nights_and_Serenity.md#neon-nights) runs in parallel with this remaining work.
+
+- [ ] 7. **All round and above** (every side and from above, nothing missing from any turn), then blue hour
+  and, once at its acceptance, the live check under the calibrated game load
   (`tools/visualizer_live_check.py --load game60`, budgets in the [change
   checklist](../../Guides/Visualizer_Change_Checklist.md) 1C). Registration, Settings, Studio and the two presets are
   in. Proof for all round: stills with orbit and occlusion, wet reflections from moved views, multi-view native

@@ -6,6 +6,14 @@ nobody can trace to the operator, a measurement or a plain technical reason limi
 
 ## 1. Roles and roster
 
+**Next-session exception (operator, 31 Dec).** Start the [five priority tasks](../../Current_Plan.md#parallel-start)
+together where possible. During the double allowance until 3 January 2027, use additional independent builders
+where needed. The usual two-builder count and alternating dispatch order yield to this brief. Preserve the
+usage stops in §7. Keep tests that compete for the same timing resources separate. For
+[Neon Nights and Serenity](../Tasks/Design/Neon_Nights_and_Serenity.md), a builder may own the picture
+itself. A separate critical Visual Auditor and the lead judge it. This delegation applies to both presets
+through review, even if the extra allowance ends first.
+
 **The roster (operator, 27 Dec 2026).** The same agents had been used over and over in contexts far past the point where
 a successor could take over, audits had slackened, and agents went in circles. So:
 - **The lead,** on extra effort, is a pro-active orchestrator. It plans in detail what it understands, turns agents
@@ -238,7 +246,9 @@ files and its journal are what survive.
 
 - **Read the plan limits before every dispatch** (`mcp__ccd_session_mgmt__get_usage`). From 75 % of the 5-hour window
   one working agent. At 85 % of the 5-hour window: every running agent commits what is on disk and writes its exact next
-  step into its journal, and the lead runs `tools/agent_handover.py --commit`. At 90 % of it: no new dispatch. **The
+  step into its journal, and the lead runs `tools/agent_handover.py --commit`. At 90 % used (10 % remaining), schedule one continuation for five hours later
+  unless already scheduled and stop new dispatches. At 97 % used (3 % remaining), write a minimal accurate
+  journal and stop immediately. These limits concern the five-hour window. **The
   week runs at full pace until 95 %** (operator, 29 Dec): the lead never slows down, cuts agents or holds a dispatch
   back before that. **95 % is a soft brake** (operator, 29 Dec): running work is saved and ends in good order, what is
   left is planned, cut into small boxes and written down, and the lead judges whether `main` is generally clean, at the

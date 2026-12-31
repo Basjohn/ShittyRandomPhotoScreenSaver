@@ -82,6 +82,7 @@ not.
 | Bubble's gradient | [Bubble Gradient](Docs/Reference/Bubble_Gradient.md); `core/gradient_geometry.py` |
 | Waveform Ribbon | [Waveform Ribbon](Docs/Reference/Waveform_Ribbon.md), [accepted direction](Docs/Reference/Waveform_Ribbon_Visual_Authority_20261103.md), [ribbon paths](Docs/Reference/Ribbon_Path.md) |
 | Neon Lake; Voxel Sphere | [Neon Lake](Docs/Reference/Neon_Lake_Basin.md); [Voxel Sphere](Docs/Reference/Sphere_Visualizer.md) |
+| Priority presets | [Neon Nights and Serenity](Docs/Tasks/Design/Neon_Nights_and_Serenity.md) |
 | Concrete Rain | [How it is built](Docs/Tasks/Design/Concrete_Rain.md), [handover](Docs/Tasks/Design/Concrete_Rain_Handover.md) |
 | A Visualizer over a whole display | [Expanded Visualizer](Docs/Future_Work/Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md) |
 | Transitions | [Transitions](Docs/Reference/Transitions.md); changing one: [Checklist](Docs/Guides/Transition_Change_Checklist.md) |

@@ -70,15 +70,6 @@ is deferred with no slot (operator, 22 Dec: Concrete Rain already has the higher
 (`Docs/Future_Work/Usu_Moonscape.md`, `Usu_Blender_Work.md`) is a separate long-term concept. Other concepts were
 dropped on 25 Oct.
 
-Local preset studies for existing modes (31 Dec). Keep the current presets intact. These are visual references only.
-
-- **Concrete Rain, possible Preset 4.** `references/Concrete Rain Preset 4 Mock.png` extends the Miami
-  Library street. Low view down wet industrial concrete, cyan streetlights to the left, pink light from
-  windows to the right, distant tail lights, dark gaps between broken reflections and rain rings up close.
-- **Waveform Ribbon, light scene.** `references/Waveform Ribbon Pearl Gloss Mock.png` expands the Pearl
-  Artwork strip. Try the existing Studio first. Keep cobalt and lilac sheets distinct against pearl light,
-  with a thin luminous horizon and a softer mirror image fading into the glossy floor.
-
 ### Primitives after the ice (deferred, 27 Dec 2026)
 
 The operator, on what is left of the primitives: "Ice has wasted so much time it leaves a poor taste in my mouth, I am

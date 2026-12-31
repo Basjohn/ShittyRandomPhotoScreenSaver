@@ -2,10 +2,9 @@
 
 ## Summary
 
-This plan orders all live SRPSS work: the screensaver, the Dashboard, their widgets and the music visualizers. New
-primitives are deferred; what stands is corrected, made cheaper and offered to older presets (10, 8). Beside it run
-product fixes and quality of life (11), appearance (14) and the player's audio core (15), whose player comes last. The
-lead clears dead code out of that player's way (14b). Accepted reactivity stays closed.
+Start audio core and beat maps, side defects, dead code, test improvement and Neon Nights in parallel where
+possible. Serenity follows Neon Nights in the visual work. Existing reactivity stays closed. The full player
+still follows the stable point.
 
 ## Index
 
@@ -13,6 +12,8 @@ lead clears dead code out of that player's way (14b). Accepted reactivity stays 
 - [0. Scope and rules](#0-scope-and-rules)
   - [Accepted baseline (not live work)](#accepted-baseline-not-live-work)
 - [1. Order of work (strict)](#1-order-of-work-strict)
+  - [Parallel start](#parallel-start)
+  - [Following work](#following-work)
   - [Run order](#run-order)
 - [Related work by scope](#related-work-by-scope)
 - [Conditional work](#conditional-work)
@@ -62,16 +63,25 @@ product, waits for the stable point** (operator, 28 Dec: a version in which hard
 moves, so that a build is not expected to break [the
 rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Until then the app is tried from source.
 
-**First of all** (operator, 30 Dec): the [beat map per
-song](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-beat-map-per-song), with the remaining accuracy checks
-and independent audit. Everything else keeps its order behind it.
+### Parallel start
 
-**The way there** (the lead's order, 28 Dec; the boxes below say what each is):
-1. What still reshapes the app: the rest of the [Visualizer's owner](Docs/Tasks/DeadCode.md#visualizer-owner), the Alt
-   controls with it; one build of the drawing core with all that waits for one. Beside it the audio core's last parts
-   and the slowest tests. **Next, once what runs has landed (operator, 29 Dec): what is left of the audio core, side
-   defects, and lingering dead code, the last with care; the order is the lead's.** In small boxes: the
-   Visualizer's owner, "The place", with the Alt controls.
+**Next session, launch these together wherever independent** (operator, 31 Dec). The heavier use of the
+temporary double allowance until 3 January 2027 is intentional. Follow the [roster and usage limits](Docs/Guides/Orchestrator_Handbook.md#1-roles-and-roster).
+Give each owner a separate scope. Coordinate shared files and take exclusive timings in turn. Keep the other
+work moving while a build, benchmark or visual review runs.
+
+- [ ] **Audio core and [beat maps](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-beat-map-per-song).**
+  Start with [local confidence and phase changes](Docs/Audits/Beat_Map_2026-12-31.md#what-to-test-next).
+- [ ] **[Side defects](Docs/Tasks/SideDefects.md).** Start with [Settings materials](Docs/Tasks/SideDefects.md#material-audit).
+- [ ] **[Dead code](Docs/Tasks/DeadCode.md#visualizer-owner).** Continue the Visualizer owner, The place and Alt controls.
+- [ ] **[Test improvement](Docs/Tasks/Hygiene.md#slow-tests).** Time and shorten the slow checks without losing coverage.
+- [ ] **[Concrete Rain Preset 3 · Neon Nights](Docs/Tasks/Design/Neon_Nights_and_Serenity.md#neon-nights)** now,
+  then [Waveform Ribbon · Serenity](Docs/Tasks/Design/Neon_Nights_and_Serenity.md#serenity). Delegate each to a
+  builder and have an independent critical Visual Auditor judge it. Neither blocks the other work.
+
+### Following work
+
+1. Coordinate pending drawing-core changes for one build where possible.
 2. What a user meets: side defects first, then the top of QoL, and every `[~]` judged.
 3. **The stable point:** the hidden runs of [Validation](Docs/Tasks/Validation.md) from source, the list of shaders,
    then the build and its trial.
@@ -81,19 +91,12 @@ Not seen in any built product yet: a resize
 with DLSS or FSR, the Visualizer without a Media card, the Steam switch, the Theme Studio's window, the installers, the
 Linux packages.
 
-**How the slots are filled** ([roster](Docs/Guides/Orchestrator_Handbook.md#1-roles-and-roster)): **two builders and one
-auditor** (operator, 29 Dec), and the lead; extra effort for core-level tasks only. In each line the box that stands
-higher starts first. Every second task comes from the interface line. The week runs at full pace until 95 % of its
-usage, [a soft brake](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps): save, plan, and one full
-build if `main` is clean.
+**Ordinary scheduling** resumes after the temporary allowance. Follow the
+[roster](Docs/Guides/Orchestrator_Handbook.md#1-roles-and-roster), taking the highest remaining box in each
+line and every second task from the interface line.
 
 - **The lead's own:**
-  1. [ ] **[Dead code](Docs/Tasks/DeadCode.md)** (operator, 27 Dec: worth far more than the plan had it): it
-     clears the ground for the player. It fills all the time the lead has beside orders, audits and merges, and holds up
-     no builder.
-  2. [ ] [Raised parts of Settings without the material](Docs/Tasks/SideDefects.md#material-audit) (operator, 28 Dec):
-     every page looked at, buttons and folding heads first.
-  3. [ ] Every `[~]` that only waited for the operator's look is judged by the Visual Auditor and the lead: what passes
+  1. [ ] Every `[~]` that only waited for the operator's look is judged by the Visual Auditor and the lead: what passes
      is closed, what does not becomes a box. Among them: [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md), [Crescent
      Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md),
      the slots' previews and layout loads ([QoL](Docs/Tasks/QoL.md)), the Settings pages' alignment, Extruded Spectrum's
@@ -101,11 +104,11 @@ build if `main` is clean.
      System Stats over the fullscreen Visualizer, [Idle or
      Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec), the strip that tells shaders
      are being prepared, the new sources page, the two opaque Neon Lake looks.
-  4. [ ] Judge Night Mode from the loudness of its three pairs.
-  5. [ ] All shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`): the switch
+  2. [ ] Judge Night Mode from the loudness of its three pairs.
+  3. [ ] All shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`): the switch
          stands ready.
-  6. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.
-  7. [ ] Before the next public release: the whole [list of shaders](Docs/Tasks/Design/Shader_Preparation.md) made on an
+  4. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.
+  5. [ ] Before the next public release: the whole [list of shaders](Docs/Tasks/Design/Shader_Preparation.md) made on an
      idle machine (36 minutes, last of all, because every change of the core makes it stale), then `--check` in the
      release build.
 - **Visual,** one heavy visualizer job at a time. Box 3 goes to a builder; 1 and 2 are looks and so the lead's own,
@@ -124,7 +127,6 @@ build if `main` is clean.
          over the fullscreen Visualizer (operator, 27 Dec). Built, waiting for the operator's eye.
   2. [ ] The improvements a user would feel most, in the order at the top of [QoL](Docs/Tasks/QoL.md).
   3. [ ] [The GPU's row on the System Stats card](Docs/Tasks/QoL.md) for AMD and Intel.
-  4. [ ] [The slowest tests](Docs/Tasks/Hygiene.md).
 - **The cores** ([what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes)); the picture stays
   the same, the lead times each before and after, and what counts is 4K:
   1. [~] [HE-AAC](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md#the-order-of-commits), last of the formats: v1 and v2,
@@ -137,9 +139,6 @@ build if `main` is clean.
   4. [ ] What is left of a resize: a slow drag that costs 1.1 to 1.6 ms a frame more, and the one long frame that makes
      the settled feature (35 to 45 ms with DLSS) ([Performance](Docs/Tasks/Performance.md)).
   5. [ ] What a transition at the app's start still waits for ([side defect](Docs/Tasks/SideDefects.md)).
-  6. [ ] The player's core: a trial of a small [Vocal
-     Boost](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones)
-     without any AI model, by one amount for the whole song.
 
 ### Run order
 
@@ -208,7 +207,6 @@ Use remaining capacity after the work above, in the order inside each checklist.
 - [ ] [Audit and Linux credential findings](Docs/Tasks/Audit.md).
 - [ ] [Worker and native substrate gaps](Docs/Tasks/NativeCore.md) and [mode, background and NF
       defects](Docs/Tasks/NativeModes.md).
-- [ ] [Side defects](Docs/Tasks/SideDefects.md).
 - [ ] [Startup and widget legibility](Docs/Tasks/Runtime.md).
 - [ ] [Waveform camera, floor and atmosphere](Docs/Tasks/Waveform.md).
 - [ ] [Bubble rendering and side defect](Docs/Tasks/Bubble.md).
