@@ -3,7 +3,7 @@
 ## Summary
 
 The design reference for the full-size ShittyMusicPlayer window, the operator's long-range goal. It transcribes the
-annotated mock as requirements, keeps the lead's UX adjustments apart as proposals, lists open questions, and records
+annotated mock as requirements, sets out the approved visual direction and records
 the product shape, the SMP Edit contract route and long-term audio and library goals. SMP is admitted; plan 02 owns the
 order.
 
@@ -15,10 +15,11 @@ order.
 - [3. Where each requirement lands in plan 02](#3-where-each-requirement-lands-in-plan-02)
   - [3.1 What the app already has for it (the lead's look through the code, 26
     December)](#31-what-the-app-already-has-for-it-the-leads-look-through-the-code-26-december)
-- [4. The lead's UX adjustments (proposals, kept apart from the operator's
-  requirements)](#4-the-leads-ux-adjustments-proposals-kept-apart-from-the-operators-requirements)
+- [4. Full view design](#4-full-view-design)
+  - [Transport in every shape](#transport-in-every-shape)
+  - [Lyrics and artist imagery](#lyrics-and-artist-imagery)
 - [5. Material direction (against the example image)](#5-material-direction-against-the-example-image)
-- [6. Open questions for the operator (no action needed now)](#6-open-questions-for-the-operator-no-action-needed-now)
+- [6. Navigation and scope](#6-navigation-and-scope)
 - [7. Product shape (operator, 11 Nov 2026, evening)](#7-product-shape-operator-11-nov-2026-evening)
 - [8. SMP Edit: the contract route (the lead's design; the operator left the route to
   the…](#8-smp-edit-the-contract-route-the-leads-design-the-operator-left-the-route-to-the-lead)
@@ -44,11 +45,10 @@ future host guarantees remain binding design references; each is built in its st
 
 This supersedes the original untracked concept image `MusicBee_SRPSS_Concept_2026-09-24.png`.
 
-**Reading by task.** Sections 1–3 record the annotations. Section 4 contains proposals. Sections 7–9
+**Reading by task.** Sections 1–3 record the annotations. Section 4 governs the presentation. Sections 7–9
 carry the later product clarification and Edit design, including the separate SMP tree and shared controls.
 Use [Workspace](Workspace.md), [Library](Library.md), [Media](Media.md), [hosts and layouts](Hosts.md),
-[Settings](Settings.md) and [appearance](05_Theme_Skin_Studio.md) for execution. Keep the three questions
-in §6 open until needed. The absence of local images on another machine does not change the annotations.
+[Settings](Settings.md) and [appearance](05_Theme_Skin_Studio.md) for execution. [Visual checks](Verification.md#full-view-visual-checks) cover the whole composition. The absence of local images on another machine does not change the annotations.
 
 ## 1. Layout of the mock
 
@@ -106,12 +106,10 @@ Each line is the annotation's meaning; the quoted words are the operator's.
   LED behind them, by the controls, likely near Shuffle. A click switches the effect and the LED lights up in the
   theme's own colour for "on". Whichever is disabled in the options is not drawn at all: "we like to keep the UI
   clean".
-  - *The lead's part of it:* off is a hollow ring and on a filled, softly glowing one, so it is never told by colour
+  - Off is a hollow ring and on a filled, softly glowing one, so it is never told by colour
     alone. It fades and never blinks. The tooltip says the whole name, on or off, and what it does; each has a key. The
-    LED answers the click at once, the sound follows within a second. Switching the option off switches the effect off
-    too, so nothing works unseen. The two act on what our own player plays, so with Spotify or a browser as the source
-    they are not drawn. VB comes only if the trial of [Vocal
-    Boost](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones) goes well.
+    lamp acknowledges the click at once. Follow [Sound while listening](Settings.md#sound-while-listening)
+    for pending measurement, control strength and bypass. Hide both for Spotify and browser playback.
 
 **Whole window**
 - R15. All backgrounds inherit the surface material and theme colours.
@@ -174,35 +172,30 @@ The player takes what is there before anything new is drawn. Read in the code, n
 and it decides whether a large library feels quick; then the section tree; then the parts above as each panel needs
 them.
 
-## 4. The lead's UX adjustments (proposals, kept apart from the operator's requirements)
+## 4. Full view design
 
-Each is a proposal for the operator to accept or strike; none changes plan 02's order.
+Operator, 31 Dec. **Make one beautifully constructed piece whose innards can be rearranged.** A listener
+should be able to organise a collection all day, then leave a listening arrangement on screen all evening.
+Keep the density, precision and keyboard reach of a desktop library. Give the music, artwork and actual
+Visualizer room to carry the atmosphere. Avoid a permanent promotional area, oversize headings and idle labels.
 
-- A1. **One filter field.** The mock has a "Search Playlist" field in the navigation row and a search glyph in the
-  Tracks header. Two search entry points with different scopes confuse. Proposal: the navigation-row field always
-  searches the active tab's main list and says so in its placeholder; the Tracks header's glyph opens the library
-  filter drop-down (R8) and shows the active filter as removable chips beside the index strip, so "stays filtered"
-  is visible without relying on the glyph's glow alone.
-- A2. **Index strip follows the sort column.** All / A-Z only makes sense for a text sort. When the list is sorted
-  by Plays (as in the mock) the strip should dim, or switch to ranges for the sorted column, instead of jumping by
-  artist under a Plays sort.
-- A3. **Row actions appear on hover or selection for every row,** not only the playing one, and the heart shows
-  filled for favourites in every row, so favourites can be seen and set without first playing the track.
-- A4. **Transport alignment grid (R14).** One baseline for every control in the bar; the play/pause ring is the
-  only element allowed to exceed the row height, centred on that baseline; the elapsed time sits at the seek bar's
-  left end and the total at its right end (the mock repeats the duration under the title and again as
-  "0:52 / 3:41"; one of them goes).
-- A5. **"CS" needs a name.** The mock's "CS" glyph has no annotation. Until the operator says what it is, it is not
-  designed.
-- A6. **Queue header carries the count and a view menu** ("Playing Queue (12)" with a list-options glyph, as the
-  material example shows); the mock's plain "Playing Tracks" loses both.
+Every position and proportion in the mock is an example. Except for the title bar, the listener can move,
+resize, flip and swap the parts in the [section tree](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal).
+The shape given to each part determines its presentation. A visual design decision here does not advance
+a feature ahead of [its step](02_ShittyMusicPlayer_Implementation_Plan.md).
+
+- A1–A3. Use the [Library presentation](Workspace.md#reading-and-navigating-the-library) for scoped search,
+  persistent filters, the sort-aware index and actions. The two different songs marked playing in the mock
+  illustrate a failure. Use the [one playback identity](Workspace.md#queue-and-playback-identity).
+- A4. Use the [transport alignment and forms](#transport-in-every-shape) below.
+- A5. Leave the undefined CS control out.
+- A6. The queue count, view menu and history belong to the Playlist pane.
 - A7. **Edit mode affordance (R3).** Entering SMP Edit shows each section's handles and a swap target on drag, with the
   same handle sizes and guides as ordinary Edit, and a "Reset Layout" in the Edit bar. The Transport is a section like
   any other and can go to the top or a side (operator, P4 in section 7); only the order of previous, play/pause and next
   stays fixed, since muscle memory matters more than freedom there. Everything else in it can be shown, hidden and moved
   (A10). The contract route is section 8.
-- A8. **Minimum sizes and collapse order.** When the window narrows, panes collapse in a stated order (Track
-  Information first, then the left pane to a strip, then the queue to an overlay), never by clipping text.
+- A8. Use the [one folding rule](Hosts.md#fitting-the-given-space) for all arrangements.
 - A9. **Keyboard and accessibility.** Every glyph-only control has a tooltip and a key; the Tracks table is fully
   keyboard-navigable (type-ahead jumps, Enter plays, Menu key opens the track menu).
 - A10. **What stands inside a section is the user's choice, too** (operator, 26 December: the interface has to be very
@@ -227,10 +220,9 @@ Each is a proposal for the operator to accept or strike; none changes plan 02's 
     tree](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)). It is
     not the wide dock model with floating panels, which stays out.
 
-- <a id="a12"></a>[~] A12. **The parts inside a section can be sized as well as moved** (operator, 28 December, not
-  final and open to a better way: the full view should have rearrangeable children "like our widgets do", with live
+- <a id="a12"></a>A12. **The parts inside a section can be sized as well as moved** (operator, 28 December, the full view should have rearrangeable children "like our widgets do", with live
   swaps and sizes, and a child edit mode for "the size, placement and proportions of each element"). A10 shows, hides
-  and moves them. The lead's proposal for the rest:
+  and moves them. Prototype these interactions first on Transport and Track Information.
   - *Two levels, as in the widgets.* SMP Edit first moves, swaps and sizes whole sections. The lock glyph on a section
     opens its children, and only then do its parts take the pointer, so arranging the player never nudges a button.
   - *One child editor, not a second.* A part is declared as a widget's child is ([Custom Child
@@ -248,6 +240,42 @@ Each is a proposal for the operator to accept or strike; none changes plan 02's 
     close up round it. That keeps new parts of later releases from landing on top of an old arrangement.
   - *Resets for a part, a section and the whole layout.* A slot holds the sections and their children together.
   - *Free placement is not offered in lists.* In the Library and the queue the columns are the parts: order and width.
+
+### Transport in every shape
+
+- [ ] In a wide bar group Shuffle, Previous, Play/Pause, Next and Repeat, then volume, cover and track,
+  seek and times, then favourite, queue, audio and settings. This is an initial arrangement. The central
+  three stay in sequence. Let the rest travel or hide under A10. Play/Pause has the strongest ring. Its
+  neighbours have equal weight and distance. Keep the outer pair quieter. Align optical centres across the
+  bar even when the ring is taller. Align title and artist with the usable seek span. A title change must
+  never move the playback controls.
+- [ ] On either side rotate the **arrangement** into a rail. Keep icons and labels upright, centre the
+  trio on one axis, keep their order top to bottom and give seek the long axis where useful. Show elapsed
+  at the start and total at the end, once each, with tabular figures. Keep the shorter volume control
+  distinct by its speaker glyph. Indicate the start and direction unambiguously. A flip must not reverse
+  Previous and Next or mirror text. Keep ordinary seek and volume semantics, including keyboard operation.
+- [ ] At tiny sizes keep the centred trio and the useful stretch of seek first. Remove optional text and
+  secondary actions in order of value, with the same actions reachable from the compact menu if folded.
+  Respect intentional hiding. Shrink decoration before hit targets. Never hide a manipulated control mid-drag.
+  Keep each form's edits when it returns. Small mode remains recognisably the existing Media widget.
+- [ ] Use the shared seek and volume controls. Show precise proposed time on hover or focus and distinguish
+  the drag target from the audible position. Keep the time label inside the window at both ends, including
+  hours on long books. Give chapters and personal bookmarks distinct marks when available. Start with the
+  plain seek bar. An optional quiet waveform overview may later use the stored peaks for navigation only,
+  never for hit timing. Keep the [sound controls](Settings.md#sound-while-listening) close to the transport.
+
+### Lyrics and artist imagery
+
+- [ ] When Lyrics arrives, set a comfortable reading width even in an ultrawide space. Keep line positions
+  stable when emphasis changes. Highlight the current line through ink and weight, leaving its neighbours
+  readable. Use gentle movement and honour reduced motion. Manual scrolling suspends following until the
+  listener returns to the current line. Give untimed lyrics a normal readable scroll. A narrow panel wraps
+  cleanly. Avoid compulsory word effects and permanent mode labels.
+- [ ] For Artist Collage use one strong picture when only one is suitable. Compose two or three distinct
+  pictures where space and quality allow, choosing splits around the subjects. Adapt to tall and wide frames
+  with [smart fill](Library.md#smart-fill-and-track-details). Never tile duplicate low-resolution images
+  to fill a quota. Use a steady placeholder for absent art and a gentle change when imagery arrives. Share
+  A11's reveals. Hidden presentations do no work.
 
 ## 5. Material direction (against the example image)
 
@@ -276,12 +304,16 @@ Use the [card material contract](../../Architecture/Card_Surface_Materials.md) t
   behind a window ([Hosts §8.6](Hosts.md#86-environment-source-for-backgrounds-and-reflections), operator, 13 Dec; newer
   than the 12 Nov words "Material is meant to show what is behind"). In the Dashboard it is the picture on display.
 
-## 6. Open questions for the operator (no action needed now)
+## 6. Navigation and scope
 
-- What "CS" in the transport bar stands for.
-- Whether Lyrics and Artist Collage are in the first full-player milestone or later presentations of the pane.
-- Whether the wider dock model of plan 02 section 16 (tabbed stacks, floating panels on other monitors) is
-  wanted at all, now that Full mode is a tree of sections (section 8.5).
+- [ ] Keep Back, the familiar glyph family, explicit active destination and clear paths to Music, Playlists
+  and Edit. A narrow rail keeps keyboard names and tooltips. The diagonal mode arrow, window maximise,
+  Visualizer expansion and Pop Out have different actions and distinct glyphs.
+- [ ] Follow [Media](Media.md#7-expanded-media-the-layout-of-the-full-mode). Now Playing is a toast.
+  Use Listening for the arrangement, with no duplicate Now Playing tab. Give Music Explorer a permanent
+  place only if it offers a distinct destination beyond Library browsing. Omit inactive placeholders.
+  Audiobooks replaces Podcasts at the admitted step. Its chapters and bookmarks share the transport.
+  Later Lyrics and Artist Collage use the same section. Floating stacks remain outside this design.
 
 ## 7. Product shape (operator, 11 Nov 2026, evening)
 
@@ -341,12 +373,12 @@ differs.
 Library (Tracks), Queue (Playing Tracks), Track Information, Artwork, Visualizer (or Lyrics or Artist Collage in
 its place), Transport, Search / Filter, Status. Each content declares, as data and in one registry:
 
-- its minimum width and height, and a preferred aspect where it has one (Artwork);
+- its minimum usable dimensions per form. Artwork fills whatever shape it receives, including a thin strip;
 - the orientations it supports and how it presents in each: Transport as a horizontal bar (top or bottom) or a
   vertical rail (left or right); the Visualizer as a tall pane, a wide strip or any rectangle (it is the real
   Visualizer card, which already renders at any aspect); Track Information stacked or side by side, with its
   alignment swap (R11); Navigation as a row or a rail;
-- its fold priority when the window is too small (plan 02 section 16A's order), and what it folds into;
+- its fold priority when the window is too small ([Hosts](Hosts.md#fitting-the-given-space)), and what it folds into;
 - its parts (A10): each with a name, whether it is shown at first, the places it may stand in, its smallest width, and
   the option or the source without which it is not drawn.
 
@@ -393,7 +425,7 @@ P5 true.
   where the compositor's sections have nothing to show, the SMP section is Arrange's main section.
 - *Inside a section, the section's own rules.* The Visualizer section keeps its glyph row and its own view gestures;
   Track Information keeps its alignment swap. SMP Edit moves and sizes sections; of what is inside them it shows, hides
-  and moves the parts a section has named (A10), and nothing else. Proposed since: it sizes them too, behind the
+  and moves the parts a section has named (A10). It sizes them behind the
   section's lock ([A12](#a12)).
 - *Proof owed when built:* the existing Edit suites (ordinary Edit, Arrange parity, Fullscreen Edit) run unchanged
   and green with SMP present and with SMP Edit entered; the widget layout record is byte-identical before and

@@ -14,6 +14,7 @@ each step, decisions that stay evidence-gated and explicit non-goals. A planned 
   - [0A.6 Lifecycle contracts](#0a6-lifecycle-contracts)
   - [0A.7 Performance budgets](#0a7-performance-budgets)
   - [0A.8 Risks](#0a8-risks)
+- [Full view visual checks](#full-view-visual-checks)
 - [11. Automated test/verification matrix (names below are
   PLANNED)](#11-automated-testverification-matrix-names-below-are-planned)
 - [12. Change-acceptance discipline and deferred risks](#12-change-acceptance-discipline-and-deferred-risks)
@@ -191,6 +192,43 @@ scope cannot release the other's hold. What comes back is a new session in both 
   restoration path.
 - [ ] Review [release activation](Reentry.md), approval and unsupported capabilities explicitly before lifting `--smp`.
   Recheck dormant cost after the change, including profiles where a family remains off.
+
+## Full view visual checks
+
+Use the [Full design](04_Full_Player_Mock_2026-11-11.md#4-full-view-design) at the steps that introduce each part.
+Keep a small set of representative combinations, then vary one stressor at a time. Use a private desktop or
+offscreen captures and memory audio. Measure transitions before showing evidence. Save stills, timing and
+failure cases by layout, theme, scale and content. These are planned checks, distinct from illustrative art.
+
+- [ ] **Appearance.** Compare Miami Afterdark, Matte Graphite, light and saturated Two Tone looks. Include
+  plain, strongly translucent over a busy picture, smoked, sharp and heavily rounded examples. Inspect
+  typography, contrast, shared-edge seams and four-way joins at 100, 125, 150 and 200 percent. Repeat after
+  flips and swaps. Compare a theme preview with the populated player. Check hover, focus and disabled ink.
+- [ ] **Arrangements.** Try the four starts and a rearranged one. Move transport through top, bottom, both
+  rails and tiny controls. Exchange artwork and Visualizer, flip text and picture and take either to nearly
+  the whole window. Test a thin horizontal strip, portrait, square, landscape and ultrawide with Concrete Rain,
+  Bubble, Extruded Bubble, Neon Lake, Waveform Ribbon and a quiet spectrum. Check the real scene framing,
+  glyph access and viewport. No stretch, lost subject, black frame or reset when the shape changes.
+- [ ] **Artwork.** Use square typography to the edges, round objects, extreme panoramas, a tall portrait,
+  two people near opposite edges, off-centre faces, illustrated covers, rotated files and missing or late art.
+  Verify complete box coverage and circular shapes staying circular. Compare centre and subject-aware crops
+  at matched zoom. Count avoidable face cuts and lost lettering. Reject unstable crops or any extra work on
+  the drag path. Check detail inspection, thumbnail consistency and replacement by a sharper cached version.
+- [ ] **Real collections.** Exercise 10,000 tracks, mostly absent artwork, long classical titles, mixed scripts,
+  featured artists, duplicate titles, multiple editions and a multi-hour book. Combine active playback with
+  multiple selection, keyboard focus, hover, a repeated queue entry and a missing file. Test history, reordering,
+  filtering, clearing, Back, list/grid changes and return to the playing item. Check empty, partial, disconnected,
+  damaged and preparing states. Verify no text movement as times, actions or scrollbars change.
+- [ ] **Motion.** Browse across a join. Rapidly skip white, black, red, cyan, similar and missing covers.
+  Test accent and environment separately and together. Pause, resume, minimise, restore, change scale,
+  switch Small/Full and move between displays. Measure frame luminance and stale images alongside audible
+  identity, cadence, input latency, queue depth and audio continuity. Compare against the same workload at
+  rest and after repeated changes. Include motion disabled. No catch-up burst, extra steady passes or stale
+  resources when settled. Apply the [live drag budget](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live).
+- [ ] **Editing.** Repeatedly cross the same folding threshold while searching, dragging, seeking and navigating
+  by keyboard. Try a refused split, a swap, a child resize, a full flip, undo, cancel, save and slot restore.
+  Compare visible item, scroll offset, focus, metadata alignment, target bounds and saved proportions.
+  Confirm that unrelated settings, the audio clock and the Visualizer's private state survive.
 
 ## 11. Automated test/verification matrix (names below are PLANNED)
 

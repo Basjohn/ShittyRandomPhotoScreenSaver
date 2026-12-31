@@ -130,6 +130,68 @@ immutable library/playlist revision (not direct QML-to-QML references). Independ
 asks the media host. Deleting a playlist never deletes tracks. Duplicate named playlists require a clear policy.
 Missing-file entries remain visible/repairable rather than silently disappearing and reindexing the playlist order.
 
+#### Reading and navigating the Library
+
+- [ ] **Start dense, stay readable.** Try a narrow status gutter, Artist, Title, Album, Duration, Plays, favourite
+  and trailing menu in that order. Give the title slightly stronger ink, keep albums secondary, right-align
+  durations and counts with tabular figures. Keep artist names separately reachable under the
+  [clickable names rule](Library.md#clickable-names). Underline just the name under the pointer or keyboard,
+  never the commas, ampersands or “feat.”. Keep a clear selection target away from links.
+- [ ] Compare compact (22–26 logical px), standard (29–34) and comfortable artwork rows (40–48) as starting
+  studies. Font metrics, accessible targets and user scaling win. Preserve user column widths and order.
+  Use faint alternate shading only where it helps the eye follow long rows. Avoid a rule under each song.
+  Reserve the leading and trailing action spaces so hover, favourite and playback changes never shift text.
+  Keep filled favourites visible. Reveal the other actions on hover, selection or keyboard focus.
+- [ ] Preserve distinguishing endings such as live venues, remaster years, mix names and classical movement
+  numbers. Try middle elision when adjacent names would otherwise appear identical. Show the full accessible
+  name and reveal it on focus or hover. Avoid automatic marquees. Test long credits and mixed scripts.
+- [ ] **Show where the listener is.** A compact path such as **Music › Artists › Broadside** replaces the
+  generic heading when drilling down. Show counts where useful (48 tracks · 3 albums). Earlier segments go
+  back to their saved list state. Keep one scoped search field. Show its scope even with text entered, such
+  as **Library** or the playlist name. The Tracks magnifier opens advanced filters. Both it and the heart
+  use the [same filter](Library.md#51-first-class-favorites-groups-and-browse-modes).
+- [ ] Make active filters removable in place. Bound their footprint to one line, e.g. **Favourites ×  Rock ×
+  2010–2019 ×  +3**. The overflow exposes remaining filters and Clear. Keep a visible indication when folded.
+  The index follows the sorted field, with meaningful buckets for digits, symbols and other scripts. On Plays
+  or Duration show relevant ranges or omit the index. Never jump by artist under a numeric heading.
+- [ ] Preserve the visible track and its approximate offset, selection, keyboard focus, sort, filters and
+  navigation history across list/grid changes, swaps, resizes and revisions. Anchor by identity, including
+  occurrence in an ordered list. When an item disappears, retain a nearby surviving neighbour. Never snap
+  someone browsing back to playback on a track change. Offer a direct return to the playing item.
+
+#### Queue and playback identity
+
+- [ ] Allow all these states to coexist. A reserved play mark and accent edge with a restrained tinted row
+  identify playback. Paused keeps the identity and changes the glyph. Selection uses a separate quiet fill
+  across one or many items, keyboard focus a clear outline and hover a local tint. Mark the next item lightly.
+  Use a static status glyph, never a row of continuously animated meters. A play **action** on another row
+  must be visually distinct from the persistent playing **indicator**. Keep status and actions accessible
+  by keyboard, including the row menu. Never depend on colour alone.
+- [ ] Distinguish **Playing Queue (12)** and its view menu from a named saved playlist and from a dynamic
+  group. In the same list use a collapsible Recently played region, the current occurrence, then **Up next**
+  with remaining upcoming duration where known. Keep the dividers quiet. In a tiny pane preserve the current
+  and next entries first. Repeat artwork can stay quiet. Mark only the playing occurrence of a repeated song.
+  Differentiate explicit requests from automatic continuation where the queue knows the difference.
+- [ ] Show a precise insertion line on reorder, a count for a dragged selection and distinct feedback for
+  enqueue versus replace. Keep the destination legible while scrolling. Preserve unavailable entries in order
+  with a reason and repair action. A normal reorder must never look like moving a pane in SMP Edit.
+- [ ] During a crossfade use the [engine's track identity](06_Audio_Core_Design.md) at the midpoint. Library,
+  queue, title, progress, details and any toast agree on the same occurrence at the same update. Never start
+  the next title at zero if the incoming song is already several seconds in. Art can blend through the join.
+  Discard obsolete results on skips, seeks and replacement. Never drive identity from the cover's arrival.
+
+#### Empty and interrupted states
+
+- [ ] Provide Add Music and Open Files in an empty Library. An empty queue offers browsing. A filtered list
+  with no results names the active constraint and offers Clear. Keep the idle transport in its normal position.
+  A missing folder retains rows, location and repair action. A damaged file has a small warning with accessible
+  details. A disconnected output explains the pause and offers device selection. Keep errors local to their
+  owner. Never repaint the whole window or open a blocking dialog for ordinary background work.
+- [ ] For optional preparation show one quiet line, e.g. **Preparing music · 1,246 of 3,685**, with a restrained
+  progress line, details and pause or stop. Use an honest indeterminate count while discovering files.
+  No per-track spinners or modal scan. Listening, searching and editing continue. Respect the
+  [background work priorities](Library.md#52-artwork-and-metadata).
+
 ### 3.3 Persistence layout and initial DB
 
 **Step 6 | Indexed library + editable saved playlists, in the music's process**

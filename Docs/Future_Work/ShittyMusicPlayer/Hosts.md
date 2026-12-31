@@ -44,8 +44,8 @@ Admitted 23 Dec 2026, waits for its
 
 - [ ] At the start of step 5 the player's entry stands in all canonical profile/default/storage selectors
       ([8.1](#81-profile--settingsstorage--packaging)), preserving existing Standard+Dashboard. In step 9 construct the
-      native desktop `QQuickWindow`, independent Library+Playlist panes, left live visualizer, lower-right artwork and
-      compact/full/immersive.
+      native desktop `QQuickWindow`, independent Library+Playlist panes, movable Visualizer and artwork,
+      and compact/full/immersive presentations.
 - [ ] Add SMP-only Pop Out as an independent **optional post-host** subgate; if renderer rehost cannot be proven, leave
       Pop Out disabled rather than fork renderer. Add safe active-display toasts only after host lifetime proven.
 - [ ] **Gate, step 9:** snaps, taskbar, focus, Alt+Tab, mixed DPI/hotplug, same audio/visualizer state across desktop
@@ -267,8 +267,8 @@ How the switch goes:
       choose an ordinary native `QQuickWindow`-based presentation boundary and audit platform/window flags. Not the
       existing screensaver's topmost multi-display compositor.
 - [ ] Visual reference: recovered MusicBee-like charcoal/slate design with restrained accent, but **live canonical
-      visualizer replaces the LEFT Artist Pictures pane**, artwork and details remain in lower-right Track Information,
-      central music library and right queue/playlist; persistent transport, seek/volume. Remove Podcasts navigation.
+      Visualizer takes the artist pane in the Library example**, artwork and details remain in lower-right Track Information,
+      central music library and right queue/playlist with transport, seek and volume. These positions are examples only.
 - [ ] The two Dashboard music-workspace pane identities become independent sections of the split tree, still under **one
       logical Library & Playlists feature**. Desktop user manipulates normal resizable splitter and section controls,
       not global SRPSS CUSTOM Edit, while preserving shared pane models/theme colours and profile-local placement.
@@ -314,7 +314,7 @@ How the switch goes:
   [2B](Reentry.md#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)); only the SMP profile
   build has no compositor (no transitions, no image presenter, no widgets that are not the Visualizer or media related),
   as §8.1 already requires of its runtime imports.
-- [ ] **Left pane edges (full-player mock R4):** the left pane's edges are adjustable in X, Y and XY (a corner moves
+- [ ] **All panel edges (full-player mock R4):** each pane's edges are adjustable in X, Y and XY (a corner moves
   both), within the per-content minimums of §16A.
 - [ ] **Backgrounds and colours (full-player mock R15, R16):** every pane and bar background inherits the surface
   material and the theme colours (the widget material system, `Docs/Architecture/Card_Surface_Materials.md`), and
@@ -326,12 +326,11 @@ The appearance portions of this host contract live in [§8.2A–B](05_Theme_Skin
 
 ### 8.3 Visualizer Pop Out: SMP-only product feature
 
-- [ ] **The left pane shows Visualizer, Lyrics or Artist Collage (full-player mock R5, R6, long-range):** the left
-  pane of the full player presents one of the three. As Visualizer it is the real Visualizer card with its real glyph
+- [ ] **The movable pane shows Visualizer, Lyrics or Artist Collage (full-player mock R5, R6, long-range):** the
+  section wherever placed presents one of the three. As Visualizer it is the real Visualizer card with its real glyph
   row (glyph parity, including the Pop Out glyph below), not a second renderer; Lyrics and Artist Collage are further
-  presentations of the same pane. Lyrics stay bound by §5.2's local-first, later-milestone rule, and whether Lyrics and
-  Artist Collage belong to the first full-player milestone is an open operator question
-  (`04_Full_Player_Mock_2026-11-11.md` section 6).
+  presentations of the same pane. Follow the [later presentations](04_Full_Player_Mock_2026-11-11.md#lyrics-and-artist-imagery)
+  and keep lyrics local first.
 - [ ] The glyph is a **square outline containing outward diagonal arrow** (not the ↗ Expand glyph), with tooltip
       `POP OUT VISUALIZER`. It moves the *one* visualizer into a separate **always-on-top** desktop window. Dashboard
       does not need it for product acceptance; a focused Dashboard test shell is allowed only if it proves a difficult
@@ -430,10 +429,10 @@ Use the later section-tree direction below for Full mode at every window size.
   browse-mode sidebar (All / Artists / Genres / Favourites / Groups) is a region of the library pane, not a separate
   identity.
 - [ ] **What stands inside a panel can be shown, hidden and moved as well** (operator, 26 Dec):
-  [A10](04_Full_Player_Mock_2026-11-11.md#4-the-leads-ux-adjustments-proposals-kept-apart-from-the-operators-requirements),
+  [A10](04_Full_Player_Mock_2026-11-11.md#4-full-view-design),
   with the buttons and lamps of the transport as its first case. Kept in the same layout record and slots.
-- [~] **And sized, with the widgets' own child editor** (operator, 28 Dec, not final):
-  [A12](04_Full_Player_Mock_2026-11-11.md#a12), the lead's proposal. To be tried on the Transport and Track Information
+- [ ] **Size children with the widgets' own child editor** (operator, 31 Dec). Follow
+  [A12](04_Full_Player_Mock_2026-11-11.md#a12). To be tried on the Transport and Track Information
   before the other sections get it.
 - [ ] **In Dashboard:** the two workspace panes are ordinary CUSTOM widgets (step 7): move, resize, per-display route,
   saved layout slots, Arrange, Edit-only keyboard controls, reset, exactly like every other family. Expanded Media (step
@@ -524,7 +523,7 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
 - **Structure:** each layout is a guillotine split tree.
   - An internal node is a horizontal or vertical split with one normalised ratio.
   - A leaf is a section holding one content identity from the §16 inventory, or several of which one is shown (tabs,
-    [A11](04_Full_Player_Mock_2026-11-11.md#4-the-leads-ux-adjustments-proposals-kept-apart-from-the-operators-requirements)):
+    [A11](04_Full_Player_Mock_2026-11-11.md#4-full-view-design)):
     Navigation, Library, Playlist/Queue, Track Information, Artwork, Visualizer, Transport (play/seek/volume),
     Search/Filter, Status/Audio path.
 - **No holes or overlaps by construction:**
@@ -542,40 +541,75 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
 3. **Resize:** drag a shared edge to change that one split's ratio.
    - Snap stops at 1/4, 1/3, 1/2, 2/3 and 3/4 of the split.
    - Snap to neighbouring parallel edges, so rows and columns line up across the screen; Shift drags freely.
-   - Per-content minimums clamp the drag (e.g. Transport height, Library and Queue width, Artwork near its aspect);
+   - Per-content minimums clamp the drag (e.g. Transport height, readable Library and Queue widths, usable artwork target);
      a split never yields a section below its minimum.
 4. **Split / remove:** split a section to add a content (only contents not yet shown are offered). Removing a
    section gives its whole space to its sibling, so space never becomes dead.
 
-**Fitting and alignment:**
-- **Small screens:** when a screen is too small for the minimums, sections fold in a declared priority order
-  (Status → Search → Artwork → Queue …; Transport and the current focus content last). They return when space allows.
-  They never overlap or go off screen.
+#### Fitting the given space
+
+- [ ] **Every section fits its own rectangle.** Support horizontal and vertical placement, thin strips,
+  miniature controls and nearly full-window artwork or Visualizer. Flip the ordering of content and its
+  alignment without mirroring lettering, album art, glyph meanings or scene geometry. No fixed flank,
+  aspect lock on a pane, reserved empty slot or forced rearrangement when a song or Visualizer changes.
+  Recompute exposed corners and shared boundaries as neighbours change.
+- [ ] **When space runs out**, first reduce decorative spacing, secondary labels and passive status. Combine
+  artwork and details in the compact form where grouped, then fold secondary controls. Collapse inactive
+  search to a glyph. Keep a live query and its focus. Fold the least useful inactive section for this
+  arrangement next. Protect the section the listener is using, the transport and the layout's main purpose
+  longest. A Library layout protects browsing, Stage protects the picture. Carry the priority with content
+  through swaps. A folded queue remains reachable inside Playlists without a floating overlay.
+- [ ] Give each form a stable return threshold so a trembling pointer cannot repeatedly fold and unfold it.
+  Restore the saved proportions, contents, selection and focus when space returns. Automatic reflow never
+  rewrites a slot, reopens intentionally hidden parts or interrupts an active gesture. No clipped targets,
+  orphaned dividers or inaccessible controls.
 - **Styling:** one semantic theme gutter/underlay and inherited surface/shape/motion roles (section 8.2A),
   with configurable perfectly sharp through fully round outer/inner corners, shared-junction treatment and
   per-role materials. The default uses the existing legibility face right up to the border rather than a
   second accidental inset panel (Card_Surface_Materials.md); a chosen theme may intentionally differentiate
   roles. The tiling tree still has no empty leaves; visual gutters are not layout gaps.
 - **Reflow:** each content reflows to its rect instead of scaling. Library switches between grid and list by width,
-  Transport compresses to icons, Artwork fits its aspect, and the Visualizer fills its section through plan 01's
+  Transport compresses to icons, Artwork uses [smart fill](Library.md#smart-fill-and-track-details), and the Visualizer fills its section through plan 01's
   viewport owner.
 - **What lays out what** (lead, 26 Dec, on the operator's question whether panels should be Flow containers):
   - *The panels:* the tree above, by its own ratios. A Flow would leave holes and cannot be dragged by an edge.
   - *Inside a panel:* Qt's row, column and grid layouts. There every part has a smallest, a wanted and a largest width,
     so a seek bar stretches and a button does not, and all stand on one line (R14). A panel picks its form by its own
     size, never the window's. What no longer fits goes in a declared order, a part the user has hidden is not laid out
-    ([A10](04_Full_Player_Mock_2026-11-11.md#4-the-leads-ux-adjustments-proposals-kept-apart-from-the-operators-requirements)).
+    ([A10](04_Full_Player_Mock_2026-11-11.md#4-full-view-design)).
     From a bar to a rail the same controls move over and are not built anew, so nothing loses its state.
   - *Flow:* only where things are alike and may wrap: genre and mood boxes, filter chips, tags.
   - *Long lists and walls of covers:* list and grid views, which build only what is seen.
   - *Not used:* `FlexboxLayout`, a technology preview still in Qt 6.12, whose interface may change.
 
+#### Starting arrangements and Edit feedback
+
+- [ ] Try these four starting compositions in the same tree. Ratios illustrate intent at a roomy size. Each
+  one can be changed completely. Layout previews show the user's actual proportions, contents and orientation
+  using inexpensive static representations. Never run additional Visualizers to draw previews.
+
+  | Start | What the listener sees |
+  |---|---|
+  | Library | A tall Visualizer or its sister presentation, dense tracks in the middle, queue over details at the side. Try 25 / 52 / 23 percent with transport below. |
+  | Listening | A landscape Visualizer in roughly the upper two thirds of the main space, browsable tracks below, queue and details to one side. |
+  | Visualizer Stage | Give the scene most of the window with a compact queue, reduced details and quiet transport. |
+  | Minimal | Edge-to-edge Visualizer with a discreet transport, optionally revealed on hover or keyboard focus. Respect the existing optional toast. No empty bar at rest. |
+
+- [ ] At rest show no permanent grips. Approaching a live divider reveals its resize cursor and a local edge
+  highlight. In Edit show section names, fine boundaries and handles. Emphasise the moving section and valid
+  destinations. In child Edit retain the parent's outline, smaller handles on the children and quieter
+  neighbours. Identify the active scope before a drag and prevent cross-scope moves.
+- [ ] Show an edge for resize, a swap symbol on the receiving content, a directional split at the proposed
+  boundary and brief alignment guides. At a minimum indicate the limiting edge. For invalid placements give
+  a quiet symbol and short reason. Keep feedback distinct without colour. Leave the live result visible
+  under the hand. Never bury it under a large tinted rectangle. Preserve the list's
+  [visible item](Workspace.md#reading-and-navigating-the-library), child arrangements and interaction state
+  through the move. A flip and its inverse restore the same composition.
+
 **Editing and persistence:**
 - **Arrange:** SMP fullscreen gets its own Arrange: section outlines and labels, edge handles, drag-to-swap, and a
   per-section menu (change content, split horizontally/vertically, remove). Like Dashboard Edit, it edits a draft; Save
   commits and Esc/Cancel restores the saved tree.
-- **Built-in starts:** 3–4 layouts, e.g. Visualizer Stage (Visualizer large, Transport bottom, Queue right),
-  Library, Now Playing (Artwork + Track Information + Visualizer), Minimal (Visualizer + Transport).
 - **Slots:** ten, with the same store, keys, preview and second press as the saver's Layout Slots.
 - **Persisted in the SMP profile** (the player's one store, [kept by the music's
   process](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)): whether SMP is

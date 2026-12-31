@@ -14,6 +14,7 @@ looking as good as possible). Their design is kept here and nothing is built, te
 - [2. Timing and ownership](#2-timing-and-ownership)
 - [8.2A Theme, shape and motion skeleton: built with M1, edited richly later (operator,
   16…](#82a-theme-shape-and-motion-skeleton-built-with-m1-edited-richly-later-operator-16-nov)
+  - [Material hierarchy](#material-hierarchy)
 - [3. One Themes tab and scoped opt-in](#3-one-themes-tab-and-scoped-opt-in)
 - [4. `.srskin` is a safe, self-contained ZIP](#4-srskin-is-a-safe-self-contained-zip)
 - [5. Visual Theme & Skin Studio](#5-visual-theme--skin-studio)
@@ -106,6 +107,27 @@ cover. A skin (§8.2B) is a later overlay, never a competing engine.
       theme never changes saved geometry, split ratios, row IDs, queue or playback. Full mode extends it to adjoining
       panes, rearrangement and several hosts.
 
+### Material hierarchy
+
+- [ ] **One continuous object.** Give the environment the richest colour variation, the major sections a
+  clear but restrained material boundary and the controls the quietest resting state. The actual Visualizer
+  supplies the moving colour. Preserve readable tracks when a bright cover or scene sits beside them.
+  Keep the selected theme recognisable with a plain backdrop and all effects at rest. Follow the
+  [surface contract](../../Architecture/Card_Surface_Materials.md) and its ink correction.
+- [ ] **Light belongs to the material.** Let one broad reflection or soft colour field continue across a
+  join. Keep an outer rim and use one fine separator on a shared edge rather than two matching bright lines.
+  Outer corners can take the theme's full radius. Tighten inner corners where panels meet. At a T or four-way
+  junction avoid dots of doubled light, holes and stacked shadows. Derive edge ownership from the actual
+  neighbours during swaps and at every display scale. Preserve sharp themes and deliberately split corners.
+- [ ] **Prioritise the eye.** Give the primary playback ring the most presence among controls. Keep ordinary
+  navigation faces, idle scrollbars and repeated cover edges restrained. Current playback, selected navigation,
+  keyboard focus and pressed state must read separately. Avoid giving every thumbnail a neon frame or putting
+  a second card behind each label. Show a usable thumb. Use the existing glyph family with consistent stroke,
+  optical size and centred baselines in a compact rail as well as a wide bar.
+- [ ] **Preview the actual player** in the SMP theme preview with a populated list, repeated art, a long title,
+  concurrent selection and playback, a transport and a still representing the Visualizer. Show a bright and a
+  dark environment, as well as the plain treatment. Keep SMP previews out of other products while gated.
+
 ## 3. One Themes tab and scoped opt-in
 
 Once SMP skins are admitted, extend the existing Themes tab without displacing Style Overrides. Provide one **Appearance
@@ -122,7 +144,20 @@ profile. Profile-specific choices cannot mutate the user's selected global theme
 
 **Optional artwork accent (operator-approved, 13 Dec).** An opt-in accent colour taken from the current track's
 artwork, computed once per track off the GUI thread and applied through the semantic theme roles, never as a
-hard-coded colour. Off, the theme's own accent applies; it never mutates the selected theme.
+hard-coded colour. Off, the theme's own accent applies. It never mutates the selected theme.
+
+- [ ] Prefer a characteristic hue with enough separation from the material and readable active ink. The most
+  common pixel may be an unhelpful neutral. Check alternatives against this theme's actual states. A neutral
+  cover or missing art can keep the theme accent. Derive colour from the same source across crop sizes so
+  resizing a pane never recolours the player.
+- [ ] Limit the accent to the play ring, seek progress, current item and restrained active or environmental
+  highlights. Leave ordinary text, outlines, unrelated glyphs and semantic warnings stable. Album backdrop
+  and artwork accent remain independent choices.
+- [ ] Coordinate art, environment and highlight changes with the [track handover](Workspace.md#queue-and-playback-identity).
+  Start from what is actually visible on interruption. Keep the existing fade and reduced-motion rules.
+  Avoid a bright intermediate, a trip through a default colour or a stale image on restore. A late cover
+  changes once when ready, with no replay of intermediate skips. Reuse the host capture and cached colours.
+  Stop at the settled result. No polling, extra scene, repeated sampling or subsequent frame cost.
 
 ## 4. `.srskin` is a safe, self-contained ZIP
 

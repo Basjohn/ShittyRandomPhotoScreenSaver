@@ -17,6 +17,7 @@ work with their gate and proof requirements.
   - [5.4 Shuffle By](#54-shuffle-by)
   - [5.5 Moods](#55-moods)
 - [15. SMP icon and artwork rules](#15-smp-icon-and-artwork-rules)
+  - [Smart fill and track details](#smart-fill-and-track-details)
 
 ## Scope and status
 
@@ -334,3 +335,38 @@ measures have been tried).
   - Kept simple: one resolver, one chooser for artists and albums, no search over the whole library in the background.
     What is stored, and when, follows the table of the [lean library](Workspace.md#lean-library).
 - [ ] **Gate:** step 5 for the Media glyph; step 7 for precedence and cache; step 11 for the exe icon.
+
+### Smart fill and track details
+
+Operator, 31 Dec. **Fill the rectangle the listener gives the picture.** A cover can occupy a tiny square, a
+portrait column, a shallow strip or most of Full. Its proportions never dictate a split. Use the picture's own
+box wherever the listener puts the details, including the small versions in rows and controls.
+
+- [ ] **Crop to fill.** Honour image orientation first. Scale uniformly by the larger of box width over image
+  width and box height over image height. Clip the excess inside the actual themed shape. Prefer this slight
+  zoom to shrinking the cover and filling margins with a blurred copy. No bars, stretch, mirrored edges or
+  second border. A square in a square keeps the whole square. Never add gratuitous zoom on top of the fill.
+  An extreme aspect mismatch necessarily discards more. Allow inspection of the complete original from
+  Track Information without changing the layout, crop or music file.
+- [ ] **Choose the useful part.** Centre ordinary graphic covers. Respect an available focal point.
+  For photographs, test a local face-aware crop against centring. Face protection is a preference where feasible,
+  with no commitment to ship a detector. Move the crop along the excess axis before sacrificing a face. Include
+  forehead and chin where possible. Prefer a group kept together over cutting through several faces. Avoid
+  treating a logo as a portrait. Preserve important lettering and drawn borders where the crop permits.
+  With weak evidence keep the deterministic centre. At impossible aspect ratios keep the best composition
+  and still fill. No identification or network lookup for framing.
+- [ ] **Keep the subject steady.** If content analysis proves worthwhile, do it once off the UI and drawing
+  threads on a bounded local preview. Reuse the same normalised subject coordinates across sizes. During
+  a drag update only the crop from the newest rectangle, keeping the subject in place until the image edge
+  limits it. Use cached pixels until the hand rests. No repeated detection, high-resolution decoding or
+  animated pan while resizing. A sharper image inherits the same framing. Reject stale results on rapid skips.
+  Retain the original and its orientation. Never persist a destructive crop.
+- [ ] **Let the information fit.** In a tall section put the picture above title, artist, album and year, then a
+  restrained format line. In a wide one put the picture on either side and align the header and text together.
+  In a small one keep the thumbnail, title and artist first. Expose remaining technical detail on demand.
+  A flip changes arrangement, never the image's handedness or reading direction. Honour child edits. When
+  Artwork stands separately, Track Information can devote its space to metadata without repeating the cover.
+- [ ] **When there is no picture** use a quiet theme-derived face with album or artist initials and a restrained
+  SMP glyph motif. Keep it legible at thumbnail size. Offer Find a Picture on interaction in the appropriate
+  detail view. Reuse the same identity in the grid, queue and controls. Never display another song's art while
+  waiting or start an online request to fill a hole.

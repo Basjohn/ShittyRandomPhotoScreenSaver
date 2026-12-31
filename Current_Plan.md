@@ -189,7 +189,7 @@ The steps keep their numbers, because other pages name them.
     [built](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#what-a-file-says-of-itself) `[~]`, and so is
     Voice Boost and the beat map; the network comes with radio.
   - [ ] The player starts at -10 dB the first time, later where it was left (lead, 27 Dec, from the operator's own run).
-  - [ ] Steps 5 to 11.
+  - [ ] Steps 5 to 11. At steps 7–9 apply the [Full view checks](Docs/Future_Work/ShittyMusicPlayer/Verification.md#full-view-visual-checks).
 
 ## Related work by scope
 

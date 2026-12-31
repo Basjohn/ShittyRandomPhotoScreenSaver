@@ -12,6 +12,7 @@ foundations and keeps the Appearance Theme and skins from owning player state. A
 - [9. Player-oriented Settings: preserve SRPSS dormancy, add safe live
   policy](#9-player-oriented-settings-preserve-srpss-dormancy-add-safe-live-policy)
 - [14. The player's Settings](#14-the-players-settings)
+  - [Sound while listening](#sound-while-listening)
   - [14.0 One Settings window, the same pages, one owner of the values (lead, 23 Dec
     2026)](#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)
 
@@ -98,6 +99,24 @@ force construction of the saver.
 Operator: "When SMP is available (Library Widget ON) a new SMP Tab should exist in settings allowing for well organised
 adjustments to items related to SMP and audio processing. Use Pills and maintain high quality thematic UX. We should
 already have in the plans for what to hide when running an SMP only build and how to do it."
+
+### Sound while listening
+
+- [ ] In Full offer a compact Qt Quick sound panel beside the transport. Start with output, volume and the
+  active processing summary. Open EQ, speakers and upmixing, Night Mode, Voice Boost, crossfade and ReplayGain
+  as needed. The panel and the Settings pages share the same values, availability and commands. Leave
+  infrequent setup in Settings. Keep playback, list focus and the current song visible where space permits.
+- [ ] Offer an expandable path from source through active processing to actual output. For example, FLAC,
+  24-bit, 96 kHz stereo → ReplayGain, EQ, Voice Boost, limiter → speakers, 48 kHz stereo. Read the engine's
+  facts, including the real processing order and any conversion. Distinguish requested settings from the
+  device in use. Omit inactive stages, state unknowns honestly and refresh on changes without a polling loop.
+  Fold the path vertically on a narrow panel. Leave it closed for listeners who never ask.
+- [ ] Use the [NM and VB lamps](04_Full_Player_Mock_2026-11-11.md#2-the-operators-annotations-as-requirements).
+  Keep the switch distinct from Voice Boost strength. Off bypasses lift and compensation entirely. Preserve
+  the chosen strength for next time. On at zero has no lift. Follow the [strength design](../../Audits/Voice_Boost_2026-12-31.md#a-later-settings-control).
+  Reflect a switch request immediately. Use a steady partial ring and accessible “On · preparing” while
+  waiting for measurement, a filled lamp when operating, and a clear reason if unavailable. Never blink,
+  animate with syllables or claim the effect is operating without data. The sound still follows its own ramp.
 
 ### 14.0 One Settings window, the same pages, one owner of the values (lead, 23 Dec 2026)
 
