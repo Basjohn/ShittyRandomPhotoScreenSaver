@@ -272,14 +272,10 @@ class _PassiveController:
     def __init__(self, *, thread_manager, app_filter) -> None:
         self.thread_manager = thread_manager
         self.app_filter = app_filter
-        self.runtime_generation = None
         self.retired = False
 
     def set_thread_manager(self, thread_manager) -> None:
         self.thread_manager = thread_manager
-
-    def set_runtime_generation(self, generation) -> None:
-        self.runtime_generation = generation
 
     def retire(self) -> None:
         self.retired = True
@@ -457,12 +453,12 @@ def test_media_runtime_provider_failover_retargets_existing_app_volume_owner() -
     # host identity arrives, otherwise a browser-configured owner can remain
     # unsupported forever after Media itself has failed over successfully.
     model.on_media_runtime_provider_changed(
-        "spotify_browser", "spotify", source="media_runtime_autofallback", persist=True
+        "spotify_browser", "spotify"
     )
     assert volume_runtime.provider_calls == ["spotify"]
 
     model.on_media_runtime_provider_changed(
-        "spotify", "spotify_browser", source="media_runtime_autofallback", persist=True
+        "spotify", "spotify_browser"
     )
     assert volume_runtime.provider_calls == ["spotify", "spotify_browser"]
 
@@ -678,7 +674,7 @@ def test_media_model_handles_empty_provider_change_and_f4_state() -> (
 
     runtime.publish(_snapshot(3, image=_image(), info=_info()))
     model.on_media_runtime_provider_changed(
-        "musicbee", "spotify", source="settings", persist=False
+        "musicbee", "spotify"
     )
     assert model.hasTrack is False
     assert model.controlsAvailable is False
@@ -856,7 +852,6 @@ def test_media_real_runtime_owner_activates_through_current_scene_host(qt_app) -
         assert qmlEngine(item) is engine
         assert service.shared_owner is not None
         assert service.shared_owner.controller is not None
-        assert service.shared_owner.controller.runtime_generation == 93
         assert service.is_running() is True
         assert thread_manager.jobs
 

@@ -995,15 +995,6 @@ def test_display_manager_owns_layout_slot_persistence_and_fenced_reload(
 @pytest.mark.qt
 def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app) -> None:
     published = []
-    media_wakes = []
-
-    class _MediaService:
-        def wake_from_idle(self) -> None:
-            media_wakes.append(True)
-
-    class _RuntimeManager:
-        def get_widget_service(self, widget_id: str):
-            return _MediaService() if widget_id == "media" else None
 
     class _Unit:
         def __init__(self, screen_index: int, size: QSize, dpr: float) -> None:
@@ -1011,7 +1002,6 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
             self._size = QSize(size)
             self._dpr = dpr
             self.runtime = SimpleNamespace(
-                widget_runtime_manager=_RuntimeManager(),
                 scene_controller=SimpleNamespace(presentation_image=None),
                 describe_runtime_state=lambda: {"screen_index": self.screen_index},
                 auxiliary_controller=SimpleNamespace(
@@ -1117,8 +1107,6 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
         ]
         assert all(item.display_mode is DisplayMode.FIT for item in descriptors)
         assert manager.has_presented_image() is False
-        assert manager.media_routes.wake() == 2
-        assert media_wakes == [True, True]
         assert manager.describe_display_states() == (
             {"screen_index": 2},
             {"screen_index": 5},

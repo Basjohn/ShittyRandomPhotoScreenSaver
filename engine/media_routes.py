@@ -1,12 +1,22 @@
-"""Where the music keys, the volume wheel over the Visualizer and the waking of an idle player go: to the one Media card
-there is, on whichever display it stands. Nothing here holds a player or keeps a state. GUI thread only."""
+"""Where the music keys and the volume wheel over the Visualizer go: to the one Media card there is, on whichever display
+it stands; and the waking of an idle player, which asks no display. Nothing here holds a player or keeps a state. GUI
+thread only."""
 from __future__ import annotations
 
+import sys
 from typing import TYPE_CHECKING, Any
 import weakref
 
 if TYPE_CHECKING:
     from rendering.quick.display_unit import QuickDisplayUnit
+
+
+def wake_media() -> None:
+    """Ask once what plays now, after a rest in which no event may have come. With Media switched off its runtime was never
+    loaded, and is not loaded for this."""
+    media = sys.modules.get("widgets.media_runtime")
+    if media is not None:
+        media.wake_media_from_idle()
 
 
 class MediaRoutes:
@@ -33,17 +43,5 @@ class MediaRoutes:
         return bool(step) and any(unit.request_app_volume_step(step)
                                   for unit in self._from(self._manager_ref().visualizer_admission.display))
 
-    def wake(self) -> int:
-        """What reads the player starts again after its rest: every card's, or without a card the Visualizer's own."""
-        manager, awakened = self._manager_ref(), 0
-        for unit in manager.displays:
-            service = unit.runtime.widget_runtime_manager.get_widget_service("media")
-            if service is not None:
-                service.wake_from_idle()
-                awakened += 1
-        if not awakened and (visualizer := manager.visualizer_admission.visualizer) is not None:
-            awakened = int(visualizer.wake_playback())
-        return awakened
 
-
-__all__ = ["MediaRoutes"]
+__all__ = ["MediaRoutes", "wake_media"]

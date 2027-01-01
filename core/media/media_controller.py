@@ -109,7 +109,6 @@ class BaseMediaController:
 
     def __init__(self, thread_manager=None) -> None:
         self._thread_manager = thread_manager
-        self._runtime_generation = None
         self._retired = False
         self._task_owner_id = f"{id(self):x}"
         self._command_result_handler: Callable[[MediaCommandResult], None] | None = None
@@ -118,10 +117,6 @@ class BaseMediaController:
     def set_thread_manager(self, thread_manager) -> None:
         """Inject the engine-owned ThreadManager."""
         self._thread_manager = thread_manager
-
-    def set_runtime_generation(self, runtime_generation) -> None:
-        """Tag controller work for the owning screensaver runtime generation."""
-        self._runtime_generation = runtime_generation
 
     def set_command_result_handler(
         self,
@@ -337,7 +332,7 @@ class WindowsGlobalMediaController(BaseMediaController):
             self._PlaybackStatus = PlaybackStatus
             self._available = True
             logger.info("[MEDIA] Windows GSMTC controller initialized")
-            # H1 diagnostic: record the thread/generation that initializes the
+            # H1 diagnostic: record the thread that initializes the
             # GSMTC controller. This is the exact evidence marker that precedes
             # the dual-display replacement-generation native termination.
             try:
@@ -346,7 +341,6 @@ class WindowsGlobalMediaController(BaseMediaController):
                 trace_media_native_stage(
                     component="media_controller",
                     stage="winrt_init",
-                    generation=getattr(self, "_runtime_generation", None),
                     once=False,
                 )
             except Exception:
@@ -405,7 +399,6 @@ class WindowsGlobalMediaController(BaseMediaController):
             lane = tm.create_affinity_lane(
                 lane_id=f"media_winrt_observe_{self._task_owner_id}_{generation}",
                 category="media_event_observation",
-                runtime_generation=getattr(self, "_runtime_generation", None),
                 owner=self,
             )
         except Exception:
@@ -911,10 +904,6 @@ class WindowsGlobalMediaController(BaseMediaController):
                 # Cleared on the IO worker once the WinRT command really finished.
                 self._command_inflight = False
 
-        _run_and_clear._srpss_runtime_generation = getattr(
-            self, "_runtime_generation", None
-        )
-
         executor = getattr(self, "_work_executor", None)
         if executor is not None:
             try:
@@ -976,10 +965,6 @@ class WindowsGlobalMediaController(BaseMediaController):
                 else self._run_coro_in_isolated_loop
             )
             return runner(coro_factory)
-
-        _run_in_loop._srpss_runtime_generation = getattr(
-            self, "_runtime_generation", None
-        )
 
         if already_on_io_worker:
             if self._gsmc_inflight:

@@ -28,7 +28,8 @@ Before adding `FooRuntimeService`, answer:
 5. What retires it and fences stale completion?
 
 Do not add a service for naming symmetry. A runtime-generation shared one is an owner and a lease on
-`widgets/runtime_lease.py`; do not write its attach, start, stop and retire again.
+`widgets/runtime_lease.py`; do not write its attach, start, stop and retire again. One that must go on while displays are
+replaced says `per_generation = False`, and then none of its work may carry a display generation.
 
 ### Edit child roles
 

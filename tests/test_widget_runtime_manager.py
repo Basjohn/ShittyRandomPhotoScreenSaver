@@ -82,7 +82,7 @@ class _MediaConsumer:
     def __init__(self):
         self.injected = None
         self._runtime_generation = 73
-        self._thread_manager = None
+        self._thread_manager = object()         # Media's owner is the app's: its threads say which one
 
     def set_runtime_service(self, service):
         self.injected = service

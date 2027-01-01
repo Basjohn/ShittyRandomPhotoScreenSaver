@@ -843,15 +843,8 @@ class MediaPresentationModel(CustomChildren, QObject):
             )
         self._replace_snapshot(next_snapshot)
 
-    def on_media_runtime_provider_changed(
-        self,
-        old_provider: str,
-        provider: str,
-        *,
-        source: str,
-        persist: bool,
-    ) -> None:
-        del old_provider, source, persist
+    def on_media_runtime_provider_changed(self, _old_provider: str, provider: str) -> None:
+        """Another player runs, by choice or because the chosen one has nothing. The stored choice stays as it is."""
         if not self.is_active:
             return
 

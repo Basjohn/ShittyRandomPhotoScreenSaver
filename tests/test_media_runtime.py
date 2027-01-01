@@ -24,8 +24,10 @@ from widgets import media_runtime
 from widgets.media_runtime import (
     MediaPlaybackLease,
     MediaRuntimeService,
+    _SharedMediaRuntimeOwner,
     reset_shared_media_runtime_for_tests,
     shared_media_owner_count,
+    wake_media_from_idle,
 )
 
 
@@ -122,7 +124,6 @@ class _Controller:
         self.info = info
         self.selected_provider = selected_provider
         self.thread_manager = None
-        self.runtime_generation = None
         self.query_calls: list[tuple[str, ...]] = []
         self.reuse_identities: list[tuple | None] = []
         self.artwork_asked: list[bool] = []
@@ -172,9 +173,6 @@ class _Controller:
 
     def set_thread_manager(self, thread_manager) -> None:
         self.thread_manager = thread_manager
-
-    def set_runtime_generation(self, runtime_generation) -> None:
-        self.runtime_generation = runtime_generation
 
     def set_command_result_handler(self, handler) -> None:
         self.command_result_handler = handler
@@ -271,17 +269,8 @@ class _Consumer:
     def on_media_runtime_snapshot(self, snapshot) -> None:
         self.snapshots.append(snapshot)
 
-    def on_media_runtime_provider_changed(
-        self,
-        old_provider,
-        provider,
-        *,
-        source,
-        persist,
-    ) -> None:
-        self.provider_changes.append(
-            (old_provider, provider, source, bool(persist))
-        )
+    def on_media_runtime_provider_changed(self, old_provider, provider) -> None:
+        self.provider_changes.append((old_provider, provider))
 
     def on_media_runtime_volume_target(self, provider, source_id) -> None:
         self.volume_targets.append((provider, source_id))
@@ -362,7 +351,7 @@ def test_two_display_leases_share_one_controller_poll_and_query() -> None:
     assert len(factory.controllers) == 1
     assert len(tm.timers) == 1
     assert len(tm.jobs) == 1
-    assert tm.jobs[0][2]["task_id"].startswith("media_runtime_query_41_")
+    assert tm.jobs[0][2]["task_id"].startswith("media_runtime_query_")
 
     tm.complete()
     assert [snapshot.info.title for snapshot in first_consumer.snapshots] == ["Track"]
@@ -766,7 +755,7 @@ def test_inflight_query_is_coalesced_and_stale_stop_restart_result_is_rejected()
     service = _lease(consumer, factory)
     service.start()
     assert service.refresh(bust_cache=True) is False
-    service.wake_from_idle()
+    wake_media_from_idle()
     assert len(tm.jobs) == 1
 
     service.stop()
@@ -1008,7 +997,7 @@ def test_rejected_play_pause_completion_clears_optimism_and_reconciles() -> None
     assert consumer.snapshots[-1].info.state == MediaPlaybackState.PLAYING
 
 
-def test_failover_persists_once_and_syncs_every_display_volume_target() -> None:
+def test_failover_tells_every_display_and_syncs_its_volume_target() -> None:
     tm = _ThreadManager()
     accepted = _track(title="Browser", source_id="firefox.exe")
     factory = _ControllerFactory(
@@ -1022,10 +1011,7 @@ def test_failover_persists_once_and_syncs_every_display_volume_target() -> None:
 
     tm.complete()
 
-    changes = [change for consumer in consumers for change in consumer.provider_changes]
-    assert len(changes) == 2
-    assert all(change[:3] == ("spotify", "spotify_browser", "media_runtime_autofallback") for change in changes)
-    assert sum(1 for change in changes if change[3]) == 1
+    assert all(consumer.provider_changes == [("spotify", "spotify_browser")] for consumer in consumers)
     assert all(
         consumer.volume_targets == [("spotify_browser", "firefox.exe")]
         for consumer in consumers
@@ -1106,7 +1092,7 @@ def test_a_new_player_is_silent_until_it_says_otherwise() -> None:
     assert visualizer.heard == [True, False, True]
 
 
-def test_the_visualizer_is_told_first_and_a_card_stays_the_one_that_saves_a_failover() -> None:
+def test_the_visualizer_is_told_of_a_failover_before_every_card() -> None:
     tm = _ThreadManager()
     factory = _ControllerFactory({"spotify": _track()})
     factory.selected_providers["spotify"] = "spotify_browser"
@@ -1122,7 +1108,7 @@ def test_the_visualizer_is_told_first_and_a_card_stays_the_one_that_saves_a_fail
     visualizer.set_playing = lambda playing, **_when: order.append(playing)
     tm.complete()
     assert order[:2] == [False, True] and set(order[2:]) == set(cards)          # the new player, then what it plays
-    assert sum(change[3] for card in cards for change in card.provider_changes) == 1
+    assert all(card.provider_changes == [("spotify", "spotify_browser")] for card in cards)
 
 
 def test_shared_lease_requires_a_real_runtime_scope() -> None:
@@ -1146,46 +1132,82 @@ def test_one_lease_cannot_be_rebound_to_a_second_consumer() -> None:
         service.attach_consumer(second)
 
 
-def test_same_generation_rejects_a_second_thread_manager_without_leaking_lease() -> None:
-    first_tm = _ThreadManager()
-    second_tm = _ThreadManager()
-    factory = _ControllerFactory({"spotify": _track()})
-    first = _lease(_Consumer(first_tm, generation=91), factory)
-    second_consumer = _Consumer(second_tm, generation=91)
-    second = MediaRuntimeService(
-        provider="spotify",
-        controller_factory=factory,
-    )
-    second.set_thread_manager(second_tm)
-
-    with pytest.raises(RuntimeError, match="one ThreadManager"):
-        second.attach_consumer(second_consumer)
-
-    assert second.shared_owner is None
-    assert second._consumer() is None
-    assert shared_media_owner_count() == 1
-    first.retire()
-    assert shared_media_owner_count() == 0
+@pytest.fixture
+def real_ui_thread(monkeypatch, qt_app):
+    """Callbacks go through the real ThreadManager, which throws away what belongs to displays that have gone."""
+    monkeypatch.undo()
+    return qt_app
 
 
-def test_distinct_runtime_generations_own_and_retire_independent_media_families() -> None:
+def _the_displays_go(generation: int, *cards: MediaRuntimeService) -> None:
+    """As ``teardown_display_runtime`` does it: first their callbacks are refused, then their cards end."""
+    ThreadManager.cancel_scheduled_single_shots(generation)
+    ThreadManager.cancel_queued_ui_callbacks(generation)
+    for card in cards:
+        card.retire()
+
+
+def test_the_visualizer_hears_on_while_every_display_is_replaced(real_ui_thread) -> None:
+    """Into the player's window and back: the displays and their cards go while a song plays, the Visualizer stays."""
     tm = _ThreadManager()
     factory = _ControllerFactory({"spotify": _track()})
-    first = _lease(_Consumer(tm, generation=101), factory)
-    second = _lease(_Consumer(tm, generation=102), factory)
+    visualizer, old, new = _Visualizer(tm, 7101), _Consumer(tm, 7101), _Consumer(tm, 7102)
+    lease, card = _playback(visualizer, factory), _lease(old, factory)
+    assert card.start() and lease.start()
+    tm.complete()
+    assert visualizer.heard == [True] and len(old.snapshots) == 1
+    owner, player = lease.shared_owner, factory.controllers[0][1]
 
-    assert shared_media_owner_count() == 2
-    assert first.shared_owner is not second.shared_owner
-    assert first.start() is True
-    assert second.start() is True
-    assert len(factory.controllers) == 2
-    assert len(tm.timers) == 2
+    player.fire_dirty("playback")                       # asked before the displays go, answered after
+    _the_displays_go(7101, card)
+    tm.complete()
+    player.fire_dirty("media_properties")               # the observation that began under them speaks on
+    tm.complete()
+    card = _lease(new, factory)
+    assert card.start()
+    while tm.jobs:
+        tm.complete()
 
-    first.retire()
-    assert shared_media_owner_count() == 1
-    assert second.is_running() is True
-    second.retire()
-    assert shared_media_owner_count() == 0
+    assert card.shared_owner is owner and shared_media_owner_count() == 1
+    assert visualizer.heard[1:] and all(visualizer.heard)           # told again, and never that it stopped
+    assert new.snapshots[-1].info.title == "Track" and len(old.snapshots) == 1
+    assert len(factory.controllers) == 1 and (player.observation_started, player.observation_stopped) == (1, 0)
+    card.retire()
+    assert owner.is_running()
+    lease.retire()
+    assert owner.is_retired() and shared_media_owner_count() == 0
+
+
+def test_a_press_just_before_the_displays_go_is_still_confirmed(real_ui_thread, qtbot, monkeypatch) -> None:
+    monkeypatch.setattr(_SharedMediaRuntimeOwner, "_PLAYBACK_CONFIRMATION_REFRESH_DELAY_MS", 1)
+    tm = _ThreadManager()
+    factory = _ControllerFactory({"spotify": _track()})
+    visualizer = _Visualizer(tm, 7103)
+    lease, card = _playback(visualizer, factory), _lease(_Consumer(tm, 7103), factory)
+    assert card.start() and lease.start()
+    tm.complete()
+    assert card.play_pause() and visualizer.heard == [True, False]
+    _the_displays_go(7103, card)
+    qtbot.waitUntil(lambda: bool(tm.jobs), timeout=2000)            # it asks whether the player did it
+    factory.controllers[0][1].info = _track(MediaPlaybackState.PAUSED)
+    tm.complete()
+    assert lease.shared_owner.expected_playback_state is None and visualizer.heard[-1] is False
+    lease.retire()
+
+
+def test_a_card_that_joins_with_the_stored_player_leaves_a_failover_alone() -> None:
+    """Nothing but a card's own new choice changes the player that runs (``set_provider_runtime``)."""
+    tm = _ThreadManager()
+    browser = _track(title="Browser", source_id="firefox.exe")
+    factory = _ControllerFactory({"spotify": browser, "spotify_browser": browser, "musicbee": _track(title="Bee")})
+    factory.selected_providers["spotify"] = "spotify_browser"
+    first = _lease(_Consumer(tm, 7104), factory)
+    assert first.start()
+    tm.complete()
+    assert first.provider == "spotify_browser"
+    joins = _lease(_Consumer(tm, 7105), factory, provider="spotify")
+    assert joins.start() and joins.provider == first.provider == "spotify_browser"
+    assert joins.set_provider_runtime("musicbee") and first.provider == "musicbee"
 
 
 def test_command_result_and_native_event_share_one_coalescing_owner() -> None:
@@ -1474,9 +1496,9 @@ def test_a_wake_starts_the_runtime_that_could_not_start_for_the_visualizer_alone
     with monkeypatch.context() as broken:
         broken.setattr(tm, "schedule_recurring", refuse)
         assert not visualizer.lease.start()
-        visualizer.lease.wake_from_idle()
+        wake_media_from_idle()
         assert not visualizer.lease.is_running()    # it still cannot, and that is no error
-    visualizer.lease.wake_from_idle()
+    wake_media_from_idle()
     assert visualizer.lease.is_running()
     tm.complete()
     assert visualizer.heard[-1] is True
