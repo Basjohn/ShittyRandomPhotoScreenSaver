@@ -509,7 +509,7 @@ card style; not provider, persistence, SettingsManager, network or cadence. Fami
 | --- | --- | --- |
 | Clock | shared `GlobalClockTicker`; no invented service | stable per-instance Clock model/QML |
 | Weather | manager-owned `WeatherRuntimeService` | stable Weather model/QML |
-| Media | runtime-generation shared Media + display lease, and the Visualizer's own (`MediaPlaybackLease`: whether music plays, told before every card, with or without one; `tests/test_visualizer_hears_media.py`); the cover is read, fetched and decoded only while a lease that shows it (`shows_artwork`) runs, and at once when the first one comes; separate shared volume/mute | one Media model/QML + process-engine artwork provider |
+| Media | the app's one shared Media + display lease, and the Visualizer's own (`MediaPlaybackLease`: whether music plays, told before every card, with or without one; `tests/test_visualizer_hears_media.py`); the cover is read, fetched and decoded only while a lease that shows it (`shows_artwork`) runs, and at once when the first one comes; separate shared volume/mute | one Media model/QML + process-engine artwork provider |
 | Reddit/Reddit2 | independent configured `RedditRuntimeService` per member | separate stable models, one family QML |
 | Gmail | runtime-generation shared Gmail + `GmailBackend.instance()` + display lease; with no saved sign-in method Gmail signs in by IMAP with an app password (`core/gmail/gmail_bootstrap.py` `DEFAULT_BACKEND_MODE`, the one owner of the default; operator, 20 Dec: OAuth does not work) | retained model/QML |
 | Achievement Pulse | neutral Steam runtime/preparation/cache/selection owners | retained model/QML |
@@ -523,6 +523,13 @@ the owner of its generation, all leases of an owner use one ThreadManager, and t
 lease that asked while the owner could not start waits, and joins when the owner starts for any other; nothing polls. A
 service writes only its owner and its commands. Feeds and Games You Follow use only its registry of owners: their leases
 find the owner at the start, not when a card attaches. Bar: `tests/test_runtime_lease_contract.py`.
+Media's owner is the app's and belongs to no display generation (`per_generation = False`): while anyone leases it, the
+Visualizer alone for one, every display may be replaced and it goes on with its player, its observation and a question
+under way. So none of its work, its controller's or its lanes' carries a generation; its own counters refuse what is
+late, and the barrier that waits for a generation's work at a replacement does not wait for Media's: an owner that
+ends drains its lane itself, two seconds at most. A lease that joins never changes the player that runs: a card's own new choice does (`set_provider_runtime`), and
+a failover stands until then and is never stored. The last lease still retires it, so that nothing of it is left while
+nobody listens.
 `rendering/quick/widgets/card_scaffold.py` keeps the rule for every card on its display: the model goes with its item,
 a card that can suspend its work is told of cover and pause, and a CUSTOM payload gives back to Settings what it does
 not name. Bar: `tests/test_card_scaffold.py`.

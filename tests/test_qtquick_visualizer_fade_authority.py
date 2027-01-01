@@ -138,6 +138,7 @@ def test_owner_scene_fade_eases_from_zero_on_activation():
     class _StubPresentation:
         scene_fade: float = 1.0
         content_fade: float = 1.0
+        resume_mix: float = 1.0
 
     clock = {"now": 100.0}
     from tests._display_manager_doubles import bare_visualizer_owner

@@ -480,10 +480,10 @@ def test_the_rss_refresh_and_medias_reconcile_wait_and_catch_up_once(qt_app, mon
     engine._display_selection_suspended = lambda: False
     monkeypatch.setattr("engine.engine_rss.get_rss_background_cap", lambda _engine: 30)
     media = media_runtime._SharedMediaRuntimeOwner(provider="spotify", thread_manager=ThreadManager,
-                                                   runtime_generation=7, controller=SimpleNamespace())
+                                                   controller=SimpleNamespace())
     media._running = True
     media.refresh = lambda **kwargs: reconciles.append(kwargs["reason"])
-    monkeypatch.setitem(media_runtime._SharedMediaRuntimeOwner.owners._owners, ("runtime", 7), media)
+    monkeypatch.setitem(media_runtime._SharedMediaRuntimeOwner.owners._owners, ("thread_manager", 7), media)
     generation = iter(range(1, 10))
 
     def apply(hold, on):

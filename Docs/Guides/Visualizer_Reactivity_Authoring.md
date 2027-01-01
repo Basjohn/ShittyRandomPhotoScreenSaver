@@ -217,6 +217,11 @@ always keep an eye on though as well as of course the waveform reaction trace to
 - **What the beat map can and cannot give** (30 Dec, nothing reads it yet): its `pulse` is right in 67 of 77 songs, the
   first beat of a bar in about 8 of 10, and people themselves disagree about half and double speed. So nothing may be
   built on "the" tempo; and whatever takes the pulse has to look right without it, because some songs have none.
+- **A suspicion to prove, not to act on** (2 Jan, the ten stored clips beside beat map revision 9): strong snare events
+  lie on the pulse two to four times as often as chance, kick events (3.5 to 4.8 a second) hardly more often than
+  chance. Perhaps every bass note counts as a kick. The maps were not checked by ear and no made song was run as a
+  control. Evidence: `.artifacts/evidence/visualizers/beat_yardstick/20270102_first_look/README.md`. The tool that settles
+  it: [beat and voice yardstick](../Tasks/Hygiene.md#beat-yardstick).
 - **Author routing in the canonical routing matrix** (the Studio's response tuner, then Save To Preset), never as a
   hidden code lane: the change above is three routing values per curated preset, set through the Studio, nothing in
   code. Routing is preset content the operator owns and retunes.

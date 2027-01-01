@@ -226,11 +226,12 @@ def test_every_build_on_every_desktop_opens_settings_over_its_live_displays(
     if diagnostic:
         core.build_profile.activate_diagnostic_build()
     monkeypatch.setattr(settings_session, "open_session", lambda *a, **kw: events.append("session"))
+    monkeypatch.setattr(engine_handlers, "wake_media", lambda: events.append("wake"))
     monkeypatch.setattr(engine_handlers, "log_lifecycle_resource_snapshot", lambda *a, **kw: None)
     monkeypatch.setattr(engine_handlers, "_record_diagnostic_stage", lambda *a, **kw: None)
     monkeypatch.setattr(lifecycle_window, "open_window", lambda *a, **kw: None)
     monkeypatch.setattr(destruction, "continue_after_runtime_destruction", lambda *a, **kw: events.append("barrier"))
-    manager = SimpleNamespace(layout_edit=SimpleNamespace(cancel=lambda: False), media_routes=SimpleNamespace(wake=lambda: None))
+    manager = SimpleNamespace(layout_edit=SimpleNamespace(cancel=lambda: False))
     engine = SimpleNamespace(display_manager=manager, _display_initialized=True,
                              _settings_session=None, _settings_dialog_active=False,
                              _pending_runtime_destruction_barrier=None,
@@ -241,7 +242,7 @@ def test_every_build_on_every_desktop_opens_settings_over_its_live_displays(
     events.clear()                                           # control: without a display generation, the other route
     engine._display_initialized = False
     engine_handlers.on_settings_requested(engine)
-    assert events == ["stop", "barrier"]
+    assert events == ["wake", "stop", "barrier"]             # a player started meanwhile is asked for first
 
 
 def test_the_session_route_needs_a_live_display_manager():

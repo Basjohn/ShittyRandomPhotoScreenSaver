@@ -324,7 +324,7 @@ def observing_owner(monkeypatch):
     posted = []
     monkeypatch.setattr(media_runtime.ThreadManager, "run_on_ui_thread", staticmethod(posted.append))
     start, other = list(MEDIA_PROVIDER_REGISTRY)[:2]
-    owner = media_runtime._SharedMediaRuntimeOwner(provider=start, thread_manager=None, runtime_generation=None)
+    owner = media_runtime._SharedMediaRuntimeOwner(provider=start, thread_manager=None)
     refreshes = []
     monkeypatch.setattr(owner, "_launch_dirty_refresh", lambda **kwargs: refreshes.append(kwargs))
     controller = _ObservingController()

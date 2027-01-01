@@ -521,7 +521,7 @@ synchronously executes detach/release on the affinity owner. This lane is Condit
 
 Media refresh queries (the Visualizer's play/pause truth) and transport commands run on a separate lane owned by the
 shared Media runtime owner: a ThreadManager-owned dedicated `media` worker (`create_affinity_lane(worker="media")`),
-created on first use, generation-tagged and stopped when the owner retires. They never run on the FIFO IO pool, where
+created on first use, tagged with no display generation and stopped when the owner retires. They never run on the FIFO IO pool, where
 network work (unbounded DNS/connect stalls) could starve them, and never on the observation worker, whose teardown waits
 a bounded 2 s on that thread. The owner injects the lane into its controller (`set_work_executor`);
 one-in-flight/one-pending refresh, command de-duplication and event authority are unchanged, and there is no polling

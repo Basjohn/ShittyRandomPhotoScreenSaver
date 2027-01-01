@@ -167,6 +167,7 @@ class _MotionPresentation:
     dpr: float = 1.0
     scene_fade: float = 1.0
     content_fade: float = 1.0
+    resume_mix: float = 1.0
 
 
 class _OwnerHost:

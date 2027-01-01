@@ -226,8 +226,7 @@ def engine_parts() -> dict[str, Any]:
     """What the engine reaches through a stand-in manager that shows nothing: the slots' pictures go nowhere, and a pause
     changes nothing and fades nothing (so Settings' dialog is built at once)."""
     return {"layout_slots": SimpleNamespace(previews=SimpleNamespace(set_pictures=lambda _pictures: None)),
-            "pause": SimpleNamespace(apply_pause_state=lambda _state, _previous: False),
-            "media_routes": SimpleNamespace(wake=lambda: 0)}
+            "pause": SimpleNamespace(apply_pause_state=lambda _state, _previous: False)}
 
 
 def paused_edges(on_edge):

@@ -43,6 +43,7 @@ from core.settings.session_changes import (
 from core.settings.stored_values import same_stored_value
 from core.settings.store_write_back import SECTION_WRITE_ROOTS, write_back_store_values  # noqa: F401 (re-export)
 from core.threading.manager import ThreadManager
+from engine.media_routes import wake_media
 from engine.pause_owner import PAUSE_SETTINGS_SESSION
 
 if TYPE_CHECKING:
@@ -468,7 +469,7 @@ def open_session(engine: ScreensaverEngine, *, target: str = "") -> None:
     except Exception:
         logger.debug("Failed to cancel CUSTOM edit session before settings", exc_info=True)
     try:
-        manager.media_routes.wake()
+        wake_media()
     except Exception as e:
         logger.debug("[ENGINE] Failed to wake Media runtime from idle: %s", e)
 
