@@ -88,6 +88,13 @@ moving during builds, captures and review. All paths below start at the reposito
   faint. So at every age from the hit to the last trace, for large and small ones, in motion and in a turned view. When a
   ring begins and how the music moves it stay as they are.
 
+- [ ] <a id="shared-water"></a>**The floor is built on the accepted water** (operator, 2 Jan: why is the builder not
+  "using any of the proven methods for other presets with things like water?"). `concrete_water.py` sums every wave's
+  slope and lights it once; the corner's thin film and the alley's deep water (`STANDING`) are both tried untouched
+  first, beside the mock. Own terms only where neither reaches it: columns as wide as their window with its bars, the
+  kerb's beads. No second water. The same goes for walls, glass, lamps and rain: the other two places' way first. A floor
+  of its own was tried and refused on 2 Jan (rings like wire, beads like confetti).
+
 ### Spend the render budget where it shows
 
 - [ ] Retain the [split compile and coarse later hops](Concrete_Rain_Handover.md#2-the-first-compile).
