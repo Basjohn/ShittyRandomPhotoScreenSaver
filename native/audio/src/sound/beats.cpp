@@ -432,6 +432,8 @@ public:
     BeatMap find();
 
 private:
+    // Asked at every place, it looks at every 4,096th: twenty seconds of the song.
+    bool isStopped(size_t at) const { return at % 4096 == 0 && stop_.load(); }
     double hit(double at) const { return hits_[size_t(std::clamp<int64_t>(std::llround(at), 0, int64_t(count_) - 1))]; }
     double near(size_t range, double at) const;
     double loudest(double at) const { return near(0, at) + near(1, at) + near(2, at); }
@@ -539,7 +541,7 @@ std::vector<double> Search::tempi(Numbers &all, Numbers &heard) const
     }
     Numbers best(kTempi);
     std::vector<Came> before;
-    for (size_t s = 0; s < seconds; ++s) {
+    for (size_t s = 0; s < seconds && !stop_.load(); ++s) {
         Numbers now(kTempi);
         Came from(kTempi, 0);
         for (size_t t = 0; t < kTempi; ++t) {
@@ -582,6 +584,8 @@ Numbers Search::loose(const std::vector<double> &tempi, double times) const
     double step = 0.0;
     int64_t least = 0, most = 0;
     for (int64_t t = 0; t < int64_t(count_); ++t) {
+        if (isStopped(size_t(t)))
+            return {};
         if (const double is = kMinute / (tempi[std::min(size_t(double(t) / kPlaces), tempi.size() - 1)] * times); is != step) {
             step = is, least = int64_t(std::ceil(0.7 * step)), most = int64_t(1.35 * step);
             costs.assign(size_t(most) + 1, 0.0);
@@ -621,6 +625,8 @@ Numbers Search::walk(double tempo) const
                 costs[size_t(k * (2 * kFar + 1) + d + kFar)] = float(kStiff * std::pow(std::log(double(shortest + k) / double(shortest + k + d)), 2.0));
     std::vector<float> before(size_t(states), 0.0f);
     for (size_t t = 0; t < count_; ++t) {
+        if (isStopped(t))
+            return {};
         float *const now = score.data() + t % ring * size_t(states);
         const auto hit = float(hits_[t]);
         if (t < size_t(longest)) {
