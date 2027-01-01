@@ -169,7 +169,7 @@ def test_complete_settings_root_renders_without_legacy_file_or_placeholders() ->
     assert "button-layout: 1" in qss
     assert "QLabel:disabled" in qss
     disabled = theme.color("text.disabled")
-    assert f"#{disabled.r:02x}{disabled.g:02x}{disabled.b:02x}" in qss.lower()
+    assert f"rgba({disabled.r}, {disabled.g}, {disabled.b}, {disabled.a})" in qss
 
 
 def test_tray_menu_structure_is_narrow_and_semantic() -> None:
