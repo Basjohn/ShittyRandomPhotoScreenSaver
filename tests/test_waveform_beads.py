@@ -382,7 +382,8 @@ def test_a_bead_eases_between_its_two_speeds_and_takes_a_new_one_live():
     slow, fast = .5, 3.
     beads = BeadControls('W1', speed=fast, idle_speed=slow, speed_reactivity=0.)
     crossings = {'up': 0, 'down': 0}
-    _shots, model = _play(beads, _steady(SILENT, 8.), flow_speed=1.)
+    warmup = _steady(SILENT, 8.)
+    _shots, model = _play(beads, warmup, flow_speed=1., retain_from=len(warmup))
     for _ in range(8):
         for way, level, seconds in (('up', LOUD, 1.5), ('down', SILENT, 3.)):
             shots, model = _play(beads, _steady(level, seconds), model=model, flow_speed=1.)
@@ -561,7 +562,8 @@ def test_a_switched_off_bead_fades_out_and_is_then_dropped():
 def test_the_bead_survives_the_studios_exact_step_state():
     from ui.studio.replay_engine import StepState
     beads = BeadControls('Shuffle', echoes=2)
-    _shots, model = _play(beads, list(_inputs())[:500])
+    warmup = list(_inputs())[:500]
+    _shots, model = _play(beads, warmup, retain_from=len(warmup))
     rest = list(_inputs())[500:]
     state = StepState(None, keep=(), owners=(model,))
     first = [shot.beads for shot in _play(beads, rest, model=model)[0]]
