@@ -153,6 +153,9 @@ moving during builds, captures and review. All paths below start at the reposito
   for brightness jumps, drift and flicker without exposing the operator. Follow the
   [proof guide](../../Guides/Visualizer_Proofs.md) for matched 4K costs, frame times, memory, queue depth,
   stale frames and recovery after switches. Compare older presets and a different mode before and after.
+- [ ] **Accepted at parity with the mock or better, and not before** (operator, 2 Jan: so every other Concrete Rain
+  preset turned out well, after many refusals of work and of shortcuts). An auditor's pass is advice. The lead judges
+  the picture beside the mock before any merge, and sends it back as often as it takes.
 - [ ] The lead checks the auditor's findings, evidence and Studio round trip. Keep an unaccepted candidate
   marked [~] with a concrete correction or test. Land each verified preset separately and retire its live
   boxes. Keep the local targets and evidence. Neither preset gates unrelated checkpoints.
