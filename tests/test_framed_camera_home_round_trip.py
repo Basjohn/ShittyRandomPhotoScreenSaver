@@ -5,11 +5,11 @@ Preset 9's Reset Camera came back somewhere other than where the Studio saved it
 the pose from the preset and the lens from the canonical defaults. One owner now holds the home
 (``core.settings.framed_camera.home_view``); Reset, preset selection and the in-saver live save all read or write
 that one record. The saved camera is derived from each mode's own control ranges and its current home, never a
-preset value; writes go to a tmp copy of the curated tree, so no authored file is touched. Nothing is shown.
+preset value; writes go to a test-owned temporary catalogue. Nothing is shown.
 """
 from __future__ import annotations
 
-import shutil
+import json
 import uuid
 
 import pytest
@@ -25,15 +25,64 @@ from tests._display_manager_doubles import admit_double
 ORBITING = tuple(d.mode_id for d in iter_visualizer_mode_descriptors() if d.view_orbit_settings)
 
 
+def _authored_cameras(mode):
+    """Two admitted test-owned cameras, independent of the home/save functions under test."""
+    from core.settings.default_contract import require_canonical_default
+    from core.settings.framed_camera import admit_camera_parameters
+    from core.settings.visualizer_mode_settings import require_mode_settings
+
+    settings = require_mode_settings(mode)
+    spec = spec_for_mode(mode)
+    cameras = []
+    for fraction, eye in ((.4, (.05, -.03, .04)), (.6, (-.07, .02, -.03))):
+        camera = {}
+        for key in get_visualizer_view_pose_keys(mode):
+            control = settings.control(key)
+            value = control.low + fraction * (control.high - control.low)
+            camera[key] = float(control.admit(value, value))
+        if spec is not None:
+            fov = spec.key('camera_fov')
+            control = settings.control(fov)
+            value = control.low + fraction * (control.high - control.low)
+            camera[fov] = float(control.admit(value, value))
+            position = spec.key('camera_position')
+            values = {key: require_canonical_default('widgets.spotify_visualizer.' + key) for key in spec.input_keys}
+            values.update(camera)
+            values[position] = list(eye)
+            camera[position] = settings.control(position).admit(list(admit_camera_parameters(spec, values)), list(eye))
+            assert any(camera[position]), 'the fixture must exercise a nonzero eye offset'
+        cameras.append(camera)
+    assert cameras[0] != cameras[1]
+    return cameras
+
+
 @pytest.fixture
-def preset_root(tmp_path, monkeypatch):
+def preset_root(tmp_path, monkeypatch, mode):
+    from core.settings import visualizer_preset_indices as indices
+
     root = tmp_path / "presets"
-    shutil.copytree(vp.get_visualizer_presets_dir(), root)
+    for selected in vp.MODES:
+        pose_keys = set(get_visualizer_view_pose_keys(selected))
+        cameras = _authored_cameras(selected) if selected == mode else ({},)
+        folder = root / selected
+        folder.mkdir(parents=True)
+        for slot, (name, camera) in enumerate(zip(('near', 'far'), cameras), start=1):
+            payload = {'mode': selected, 'snapshot': {'widgets': {'spotify_visualizer': {
+                'mode': selected, **{key: value for key, value in camera.items() if key not in pose_keys}}}}}
+            if camera:
+                payload['starting_view'] = {key: camera[key] for key in pose_keys}
+            (folder / f'preset_{slot}_{name}.json').write_text(json.dumps(payload), encoding='utf-8')
+    before = {path.relative_to(root): path.read_bytes() for path in root.rglob('*.json')}
     monkeypatch.setattr(vp, "_presets_root", lambda: root)
-    vp.reload_presets()
+    monkeypatch.setattr(vp, '_snapshot_presets_root', lambda: root / 'no_overrides')
+    monkeypatch.setattr(vp, '_PRESETS', {selected: [vp._custom_preset()] for selected in vp.MODES})
+    for name in ('_PRESET_SOURCE_PATHS', '_PRESET_SOURCE_SLOTS', '_LOADED_SOURCE_PATHS', '_LOADED_FOLDER_STATE'):
+        monkeypatch.setattr(vp, name, {selected: type(value)() for selected, value in getattr(vp, name).items()})
+    monkeypatch.setattr(indices, '_REPORTED', set())
     yield root
-    monkeypatch.undo()
-    vp.reload_presets()
+    after = {path.relative_to(root): path.read_bytes() for path in root.rglob('*.json')}
+    assert after.keys() == before.keys()
+    assert {path for path in before if before[path] != after[path]} <= {root.joinpath(mode, 'preset_1_near.json').relative_to(root)}
 
 
 @pytest.fixture
@@ -78,11 +127,18 @@ def _close(camera: dict):
 
 
 def _curated_slot(mode: str) -> int:
-    custom = vp.get_custom_preset_index(mode)
-    for index in range(vp.get_preset_count(mode)):
-        if index != custom and vp.get_preset_file_path(mode, index) is not None:
-            return index
-    pytest.skip(f"{mode} has no curated preset file")
+    assert vp.get_custom_preset_index(mode) == 2
+    presets = vp.get_presets(mode)
+    assert len(presets) == 3 and presets[-1].is_custom
+    pose_keys = set(get_visualizer_view_pose_keys(mode))
+    for index, (name, expected) in enumerate(zip(('near', 'far'), _authored_cameras(mode))):
+        path = vp.get_preset_file_path(mode, index)
+        assert path is not None and path.parent == vp._presets_root() / mode
+        assert path.name == f'preset_{index + 1}_{name}.json'
+        assert presets[index].starting_view == {key: expected[key] for key in pose_keys}
+        assert {key: presets[index].settings[key] for key in expected if key not in pose_keys} == {
+            key: expected[key] for key in expected if key not in pose_keys}
+    return 0
 
 
 def _between(low: float, high: float, current: float) -> float:
