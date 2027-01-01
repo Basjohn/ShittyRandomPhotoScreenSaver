@@ -2,8 +2,8 @@
 
 Drives the real SettingsDialog (its Visualizers tab, lazy mode bodies and preset sliders) and the real Studio
 bridge on the hidden offscreen surface; nothing is shown. Membership comes from the Studio registry and the
-preset owner, never a hand list. Writes go only to a tmp copy of a real curated preset folder, reached through
-the canonical preset owner's own root, so no authored file is touched; no preset value or wording is pinned.
+preset owner, never a hand list. Each case owns its temporary catalogues and exercises the canonical owner's actual
+script/installed root selection; no operator-authored preset is read or changed.
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ def _manager(tmp_path, mode, modes):
 
 
 @pytest.fixture
-def real_dialog(qt_app, tmp_path):
+def real_dialog(qt_app, tmp_path, owned_catalogue):
     from ui.settings_dialog import SettingsDialog
     from ui.studio.controller import StudioController
     built = []
@@ -167,17 +167,62 @@ def test_open_studio_on_a_curated_slot_opens_the_studio_on_that_slot(real_dialog
 
 # ------------------------------------------------------------------------------------ Save To <Preset>
 @pytest.fixture
-def preset_copy(tmp_path, monkeypatch):
-    """A tmp copy of the mode's real curated folder, made the preset owner's root (then restored)."""
-    root = tmp_path / "presets"
-    shutil.copytree(vp.get_visualizer_presets_dir(MODE), root / MODE)
-    monkeypatch.setattr(vp, "_presets_root", lambda: root)
-    vp.reload_presets(MODE)
+def owned_catalogue(tmp_path, monkeypatch):
+    from collections import deque
+    from core.settings import session_changes, visualizer_preset_indices as indices
+    from core.settings.framed_camera import spec_for_mode
+    from core.settings.visualizer_mode_registry import get_visualizer_view_pose_keys
+
+    root = tmp_path / 'owned_presets'
+    pose_keys = get_visualizer_view_pose_keys(MODE)
+    settings = require_mode_settings(MODE)
+    fov = spec_for_mode(MODE).key('camera_fov')
+    for mode in vp.MODES:
+        folder = root / mode
+        folder.mkdir(parents=True)
+        for slot, (name, fraction) in enumerate((('near', .4), ('far', .6)) if mode == MODE else (('owned', .5),), start=1):
+            artwork = {key: deepcopy(require_canonical_default('widgets.spotify_visualizer.' + key))
+                       for key in vp.preset_artwork_keys(mode)} if mode == MODE else {}
+            payload = {'mode': mode, 'description': f'Owned {name} \u2014 preserved',
+                       'snapshot': {'widgets': {'spotify_visualizer': {'mode': mode, **artwork}}}}
+            if mode == MODE:
+                values = {}
+                for key in (*pose_keys, fov):
+                    control = settings.control(key)
+                    value = control.low + fraction * (control.high - control.low)
+                    values[key] = float(control.admit(value, value))
+                payload['starting_view'] = {key: values[key] for key in pose_keys}
+                payload['snapshot']['widgets']['spotify_visualizer'][fov] = values[fov]
+            (folder / f'preset_{slot}_{name}.json').write_bytes(
+                (json.dumps(payload, indent=4, ensure_ascii=False) + '\n').encode('utf-8'))
+    other_bytes = {path.relative_to(root): path.read_bytes() for path in root.rglob('*.json') if path.parent.name != MODE}
+    monkeypatch.setattr(vp, '_bundled_presets_root', lambda: root)
+    monkeypatch.setattr(vp, '_shared_presets_root', lambda: tmp_path / 'unused_shared')
+    monkeypatch.setattr(vp, 'is_installed_runtime', lambda: False)
+    monkeypatch.setattr(vp, '_snapshot_presets_root', lambda: tmp_path / 'no_overrides')
+    monkeypatch.setattr(vp, '_PRESETS', {mode: [vp._custom_preset()] for mode in vp.MODES})
+    for name in ('_PRESET_SOURCE_PATHS', '_PRESET_SOURCE_SLOTS', '_LOADED_SOURCE_PATHS', '_LOADED_FOLDER_STATE'):
+        monkeypatch.setattr(vp, name, {mode: type(value)() for mode, value in getattr(vp, name).items()})
+    monkeypatch.setattr(vp, '_FOUND_SHARED_ROOTS', set())
+    monkeypatch.setattr(indices, '_REPORTED', set())
+    monkeypatch.setattr(session_changes, '_outside_count', 0)
+    monkeypatch.setattr(session_changes, '_outside_last_not_carried', 0)
+    monkeypatch.setattr(session_changes, '_outside_recent', deque(maxlen=session_changes._outside_recent.maxlen))
+    assert vp.get_visualizer_presets_dir() == root
+    # Installed-route cases later switch to a Ribbon-only shared tree. Other modes keep their owned warm catalogues.
+    vp.reload_presets()
+    assert vp.get_custom_preset_index(MODE) == 2
     yield root
-    monkeypatch.undo()
-    vp.reload_presets(MODE)
-    for path in (root / MODE).glob("*.json"):
+    assert vp.wait_for_preset_catalogue_disk_owner()
+    for path in root.rglob('*.json'):
         os.chmod(path, stat.S_IREAD | stat.S_IWRITE)
+    assert {path.relative_to(root): path.read_bytes() for path in root.rglob('*.json') if path.parent.name != MODE} == other_bytes
+
+
+@pytest.fixture
+def preset_copy(owned_catalogue):
+    """The same owned catalogue the real dialog reads; permission cleanup belongs to its owner."""
+    return owned_catalogue
 
 
 class _Prompts(list):
