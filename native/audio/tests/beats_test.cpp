@@ -378,6 +378,215 @@ TEST(measuring_a_song_finds_its_beats_and_ends_when_it_is_told_to)
     CHECK(finder.finish().jumps[0].empty());
 }
 
+namespace {
+
+// What plays on beats that are given one by one, so that a part of a song can begin where nobody expects it. Two styles: the
+// drums alone, or a whole band.
+struct Parts {
+    explicit Parts(double seconds, bool band_) : maker(48000, seconds), band(band_) { }
+    enum What { All, Drums, Rest }; // the rest: bass and hats
+
+    void play(const Numbers &at, size_t first, double step, What what = All, double level = 1.0, double later = 0.0)
+    {
+        constexpr std::array<int, 4> kRoots { 0, 9, 5, 7 };
+        for (size_t i = 0; i < at.size(); ++i) {
+            const double second = at[i] + later * step;
+            const size_t beat = first + i;
+            if (what != Rest) {
+                if (beat % 2 == 0)
+                    maker.put(second, 0.2, [&](double t) { return level * 0.5 * std::sin(kTurn * 64.0 * t) * std::exp(-t / 0.065); });
+                else
+                    maker.hiss(second, level, 0.041);
+            }
+            if (what != Drums)
+                maker.hiss(second + step / 2.0, 0.08, 0.02);
+            if (band && what != Drums) {
+                maker.hiss(second, 0.1, 0.012);
+                maker.note(second, 0.8 * step, 65.4 * std::exp2((kRoots[beat / 4 % 4] + (beat % 2 ? 7 : 0)) % 12 / 12.0), 0.15, 0.006, 0.3);
+            }
+        }
+    }
+    BeatMap map() { return beatsOf(maker.sound_of(1.0, 0.0004)); }
+
+    Maker maker;
+    const bool band;
+};
+
+Numbers evenly(double from, size_t count, double step)
+{
+    Numbers all;
+    for (size_t i = 0; i < count; ++i)
+        all.push_back(from + double(i) * step);
+    return all;
+}
+Numbers part(const Numbers &all, size_t from, size_t to) { return { all.begin() + ptrdiff_t(from), all.begin() + ptrdiff_t(to) }; }
+
+// What the map tells from the first of these beats to the last one.
+struct Told {
+    int met = 0;    // of the beats, by the pulse
+    int beside = 0; // pulses that lie on none of them
+    int clear = 0;  // beats of the map that are sure
+};
+Told told(const BeatMap &map, const Numbers &beats)
+{
+    const auto meets = [](const Numbers &all, double at) { return std::any_of(all.begin(), all.end(), [at](double one) { return std::abs(one - at) < 0.04; }); };
+    const auto within = [&](double at) { return at > beats.front() - 0.05 && at < beats.back() + 0.05; };
+    Told is;
+    for (const double at : beats)
+        is.met += meets(map.pulse, at);
+    for (const double at : map.pulse)
+        is.beside += within(at) && !meets(beats, at);
+    for (const BeatMap::Beat &one : map.beats)
+        is.clear += within(one.second) && one.clear >= BeatMap::kClear;
+    return is;
+}
+std::string shown(const Told &is) { return std::to_string(is.met) + " met, " + std::to_string(is.beside) + " beside, " + std::to_string(is.clear) + " clear"; }
+
+// Forty of 160 beats, whose music lies aside by a part of a beat; `quiet` is how much of the drums is left where it was.
+struct Aside {
+    Told before, there, behind;
+    bool sure = false;
+};
+Aside aside(bool band, double tempo, double by, double quiet, bool drumsOnly = false)
+{
+    const double step = 60.0 / tempo;
+    const Numbers all = evenly(0.5, 160, step), middle = part(all, 60, 100);
+    Parts song(all.back() + 1.5, band);
+    song.play(part(all, 0, 60), 0, step), song.play(part(all, 100, 160), 100, step);
+    song.play(middle, 60, step, drumsOnly ? Parts::Drums : Parts::All, 1.0, by);
+    if (drumsOnly)
+        song.play(middle, 60, step, Parts::Rest);
+    if (quiet > 0.0)
+        song.play(middle, 60, step, Parts::Drums, quiet);
+    const BeatMap map = song.map();
+    const Aside is { told(map, part(all, 0, 58)), told(map, part(all, 62, 98)), told(map, part(all, 102, 160)), map.sure };
+    note(test::shown(tempo, 0) + ", " + test::shown(by, 2) + " aside over " + test::shown(quiet, 2) + ": " + shown(is.there) + "; before " + shown(is.before) + "; behind " + shown(is.behind));
+    return is;
+}
+
+} // namespace
+
+TEST(no_beat_is_told_where_the_rhythm_lies_aside_and_nothing_is_left_of_it)
+{
+    // The song comes back to its clock, so nobody can say whether its beat had moved.
+    for (const bool band : { false, true })
+        for (const double tempo : { 96.0, 120.0, 136.0 })
+            for (const double by : { 0.25, 0.5 })
+                for (const double quiet : { 0.0, 0.12 }) {
+                    const Aside is = aside(band, tempo, by, quiet);
+                    CHECK(is.sure);
+                    CHECK(is.there.met == 0 && is.there.beside == 0 && is.there.clear == 0);
+                    CHECK(is.before.met >= 56 && is.behind.met >= 56 && is.before.beside + is.behind.beside == 0);
+                }
+}
+
+TEST(a_beat_that_is_still_heard_goes_on_under_a_louder_rhythm)
+{
+    // It is told by its clock, and not called clear: what is beside it is louder.
+    for (const double tempo : { 96.0, 120.0, 136.0 })
+        for (const double by : { 0.25, 0.5 })
+            for (const bool drumsOnly : { false, true }) {
+                const Aside is = aside(drumsOnly, tempo, by, drumsOnly ? 0.0 : 0.5, drumsOnly);
+                CHECK(is.there.met >= 34 && is.there.beside == 0);
+                CHECK(is.there.clear == 0);
+                CHECK(is.before.clear >= 54 && is.behind.clear >= 54);
+            }
+}
+
+TEST(behind_an_edit_the_beats_are_where_the_song_goes_on)
+{
+    for (const bool band : { false, true })
+        for (const size_t at : { size_t(60), size_t(100) })
+            for (const double by : { 0.25, 0.5, 0.75 }) {
+                const double step = 0.5;
+                const Numbers first = evenly(0.5, at, step), second = evenly(0.5 + (double(at) + by) * step, 160 - at, step);
+                Parts song(82.0, band);
+                song.play(first, 0, step), song.play(second, at, step);
+                const BeatMap map = song.map();
+                const Told one = told(map, first), two = told(map, second);
+                note(test::shown(by, 2) + " later from beat " + std::to_string(at) + " on: " + shown(one) + "; " + shown(two));
+                CHECK(map.sure);
+                CHECK(one.met >= int(at) - 3 && two.met >= int(160 - at) - 3 && one.beside + two.beside <= 1);
+            }
+}
+
+TEST(a_silence_is_bridged_only_by_a_clock_that_comes_back)
+{
+    const double step = 0.5;
+    const Numbers all = evenly(0.5, 160, step), silence = part(all, 64, 96);
+    const auto songOf = [&](const Numbers &from, const Numbers &to, double length) {
+        Parts song(to.back() + 1.5, true);
+        song.play(from, 0, length), song.play(to, 100, length);
+        return song.map();
+    };
+    const BeatMap back = songOf(part(all, 0, 60), part(all, 100, 160), step);
+    note("the same clock: " + shown(told(back, silence)));
+    CHECK(told(back, silence).met == 32 && told(back, silence).clear == 0);
+    for (const double by : { 0.25, 0.5 }) {
+        Numbers later = part(all, 100, 160);
+        for (double &one : later)
+            one += by * step;
+        const BeatMap map = songOf(part(all, 0, 60), later, step);
+        note(test::shown(by, 2) + " later: " + shown(told(map, silence)) + "; then " + shown(told(map, later)));
+        CHECK(told(map, silence).met + told(map, silence).beside == 0);
+        CHECK(told(map, later).met >= 57);
+    }
+    // A player whom nobody hears can be anywhere.
+    Numbers hand { 0.5 };
+    for (size_t i = 0; i < 159; ++i)
+        hand.push_back(hand.back() + step / wander(hand.back()));
+    const BeatMap map = songOf(part(hand, 0, 60), part(hand, 100, 160), step);
+    note("by hand: " + shown(told(map, part(hand, 64, 96))) + "; before " + shown(told(map, part(hand, 0, 58))));
+    CHECK(told(map, part(hand, 64, 96)).met + told(map, part(hand, 64, 96)).beside == 0);
+    CHECK(told(map, part(hand, 0, 58)).met >= 52);
+}
+
+TEST(a_song_that_stops_and_begins_anew_has_no_pulse_in_between)
+{
+    for (const double pause : { 3.3, 8.6 }) {
+        const double step = 0.5;
+        const Numbers first = evenly(0.5, 80, step), second = evenly(0.5 + (80.0 + pause) * step, 80, step);
+        Parts song(second.back() + 1.5, true);
+        song.play(first, 0, step), song.play(second, 80, step);
+        const BeatMap map = song.map();
+        const auto between = std::count_if(map.pulse.begin(), map.pulse.end(), [&](double at) { return at > first.back() + 0.1 && at < second.front() - 0.1; });
+        note(test::shown(pause) + " beats: " + std::to_string(between) + " pulses; " + shown(told(map, first)) + "; " + shown(told(map, second)));
+        CHECK(between <= 1);
+        CHECK(told(map, first).met >= 77 && told(map, second).met >= 77);
+    }
+}
+
+TEST(what_plays_alone_before_the_band_is_no_edit)
+{
+    // Between the beats, as it goes on when the band is there; and in even eighths, which say nothing against the clock.
+    for (const bool eighths : { false, true }) {
+        const double step = 60.0 / 96.0;
+        const Numbers all = evenly(0.5, 160, step), before = part(all, 0, 40);
+        Parts song(all.back() + 1.5, true);
+        song.play(part(all, 40, 160), 40, step);
+        for (const double at : eighths ? before : all)
+            for (const double later : { 0.0, 0.5 })
+                if (eighths || later > 0.0)
+                    song.maker.note(at + later * step, 0.3 * step, 523.0, 0.1, 0.004, 0.15);
+        const BeatMap map = song.map();
+        note((eighths ? "eighths: " : "between: ") + shown(told(map, before)) + "; then " + shown(told(map, part(all, 42, 160))));
+        CHECK(told(map, before).beside == 0 && (!eighths || told(map, before).met >= 36));
+        CHECK(told(map, part(all, 42, 160)).met >= 114);
+    }
+}
+
+TEST(a_part_in_another_tempo_has_a_pulse_of_its_own)
+{
+    const double slow = 0.5, fast = 0.5 / 1.3;
+    const Numbers first = evenly(0.5, 80, slow), second = evenly(0.5 + 80.0 * slow, 100, fast);
+    Parts song(second.back() + 1.5, true);
+    song.play(first, 0, slow), song.play(second, 80, fast);
+    const BeatMap map = song.map();
+    note("120 a minute: " + shown(told(map, first)) + "; 156: " + shown(told(map, second)));
+    CHECK(told(map, first).met >= 77 && told(map, first).beside <= 1);
+    CHECK(told(map, second).met >= 47 && told(map, second).met <= 52);
+}
+
 TEST(the_work_behind_stands_back_and_the_caller_does_not)
 {
 #ifdef _WIN32

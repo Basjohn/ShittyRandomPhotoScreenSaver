@@ -148,7 +148,7 @@ public:
         Numbers firm;
         Numbers here;                // the same for the sound around it alone: under 0 that speaks for another place
         std::vector<Stretch> aside;  // where the song leaves a map whose tempo is steady
-        double other = 1.0;          // how hard it is struck a quarter, a half or three quarters behind the beats, where hardest, against on them
+        double half = 1.0, quarter = 1.0; // how hard it is struck half a beat behind the beats, and a quarter to either side, against on them
     };
     Word hear(const Numbers &beats);
     static constexpr double kFirm = 0.5;    // from here on a beat is borne out: half a change more against it, and it would not be
@@ -270,12 +270,12 @@ void Witness::learn(const std::vector<int> &later)
         one /= length;
 }
 
-// What it costs a player to go to the next place, which he may from beat to beat. Whose tempo goes by a fiftieth within four
-// bars can be anywhere when nobody has heard him for six beats, and one who keeps it four times as well cannot before a clock
-// that is cut could.
+// What it costs to go to the next place within the beat, which a player may from beat to beat. One whose tempo changes by a
+// hundredth within four bars is an eighth of a beat aside when nobody has heard him for twelve beats, and can be anywhere for
+// half a change. The steadier the tempo is the more it costs; a clock never moves, unless it is cut.
 double Witness::driftOf(const Numbers &beats)
 {
-    constexpr double kFree = 0.02, kLeast = kFirm / double(2 * (kOn + 1));
+    constexpr double kFree = 0.01, kLeast = kFirm / double(2 * (kOn + 1));
     const size_t many = std::min((beats.size() - 1) / 2, size_t(16));
     Numbers off;
     for (size_t i = 0; i + 2 * many < beats.size(); ++i)
@@ -401,7 +401,8 @@ Witness::Word Witness::hear(const Numbers &beats)
         for (size_t c = 0; c < struck.size(); ++c)
             struck[c] += range[ptrdiff_t(c)] - least;
     }
-    word.other = std::max({ struck[kCells / 4], struck[kCells / 2], struck[3 * kCells / 4] }) / (struck[0] + 1e-12);
+    word.half = struck[kCells / 2] / (struck[0] + 1e-12);
+    word.quarter = std::max(struck[kCells / 4], struck[3 * kCells / 4]) / (struck[0] + 1e-12);
     return word;
 }
 
@@ -1292,14 +1293,17 @@ BeatMap Search::find()
         if (one.kind == Witness::Stretch::Kind::Beside)
             std::fill(borne.begin() + ptrdiff_t(one.from), borne.begin() + ptrdiff_t(one.to), true);
     map.bar = best.bar;
-    map.sure = middle >= 5.5 && (best.clock || heard >= 0.75) && word.other <= 1.0 && partOf(borne, [](bool one) { return one; }) >= 0.5;
+    const double tempo = BeatMap::pulseTempo(tempoOf(best.beats), best.clock ? (best.beats.back() - best.beats.front()) / kPlaces : 0.0);
+    // Most of it has to be borne out, and no other place in the beat may be struck harder than the beats are. Where the pulse goes
+    // twice as fast as they do, half a beat behind them is one of its own.
+    const double other = tempo < BeatMap::kCalmest ? word.quarter : std::max(word.quarter, word.half);
+    map.sure = middle >= 5.5 && (best.clock || heard >= 0.75) && other <= 1.0 && partOf(borne, [](bool one) { return one; }) >= 0.5;
     map.speed = std::clamp(1.0 - next, 0.0, 1.0);
     for (size_t i = 0; i < count; ++i)
         map.beats.push_back({ best.beats[i] / kPlaces + 0.004, is[i], best.places[i] }); // a hit is seen 4 ms before it is heard
 
     // Every so many beats one pulse; 0: two for each.
     const auto everyOf = [&](double tempo) { return tempo < BeatMap::kCalmest ? 0 : tempo < 2.0 * BeatMap::kCalmest ? 1 : map.bar == 3 ? 3 : 2; };
-    const double tempo = BeatMap::pulseTempo(tempoOf(best.beats), best.clock ? (best.beats.back() - best.beats.front()) / kPlaces : 0.0);
     const double slowest = tempo < BeatMap::kCalmest ? 0.0 : tempo < 2.0 * BeatMap::kCalmest ? BeatMap::kCalmest : 2.0 * BeatMap::kCalmest;
     const double fastest = tempo < BeatMap::kCalmest ? BeatMap::kCalmest : tempo < 2.0 * BeatMap::kCalmest ? 2.0 * BeatMap::kCalmest : 1e300;
     for (size_t i = 0; i < count; ++i) {
