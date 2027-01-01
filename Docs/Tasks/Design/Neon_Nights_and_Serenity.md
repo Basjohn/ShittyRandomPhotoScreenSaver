@@ -95,6 +95,26 @@ moving during builds, captures and review. All paths below start at the reposito
   kerb's beads. No second water. The same goes for walls, glass, lamps and rain: the other two places' way first. A floor
   of its own was tried and refused on 2 Jan (rings like wire, beads like confetti).
 
+- [ ] <a id="done-before"></a>**Nothing solved for Preset 1 and 2 is solved a second time** (operator, 2 Jan: "make sure we
+  are not ignoring hard work done in other areas of Preset 1 and 2 either. We've done this work before"). Read from the
+  builders' texts that day; a row goes when its part is accepted. The rulings behind them are in
+  [Concrete Rain](Concrete_Rain.md).
+
+  | Part | What stands there already | Neon on 2 Jan |
+  |---|---|---|
+  | Water | `concrete_water`: every slope summed, lit once | Had its own; back on the alley's |
+  | Kerb | Corner (`mapGround`, `stuffAt`, `wetHere`): stones with own height and tilt, chips, worn edge that shines in places, dark face, film on top; `spill` over it. The operator: handled "quite well" | A bare, even copy and a line of beads laid on it |
+  | Pavement | Corner: each slab its tilt, cracks, joints with a wet lip, puddled film | Almost flat, no lip, no cracks |
+  | Hits and splashes | `concrete_splash`: clear water that bends the street behind it, soft, no two alike ("our hard achieved splashes were/are good"; the mocks' crisp crown is not copied) | Replaced by threads of light: out again |
+  | Colour of a hit | Corner: that of the lamps beside it. Alley: grey, by a rule of its own behind `STANDING` | Took the alley's grey; wants the corner's |
+  | Where drops burst | Alley's `perch`: lids, feet of walls and posts | None; the pavements, boxes and sills want it |
+  | Lit rain in the water | Alley's `litRain`: a shaft under each lamp, lit windows, a post's wet edge, all seen in the water | Empty. These are the mock's faint upright lines in the dark |
+  | Thin wet lines | Alley's `softAt`: they climb without steps | 0 everywhere |
+  | Drops on steel | Corner's `beads`, alley's `beads_`, `drops_`, `beadsAlong` | Its own `wetted`; compare |
+  | Wet walls | Corner's `stonework`, `spalls`, `pits`, soaked runs; alley's bricks | Its own render, accepted near by; compare the right-hand house |
+  | Lit window | `concrete_window`: beat, figure, glow on wall and water, never white | In use at the lower right window |
+  | Lamps and sparks, rain by loudness, long waves, moving view, VRS on dry edges | Shared passes with their rulings | In use; waves come back with the water |
+
 - [ ] <a id="trails-off"></a>**A light in the water trails off, it is never cut** (operator, 2 Jan, of the columns' straight
   edges, worst on the right; "I'm wondering if the mock has this as a mistake as well given how lights trail off in water
   in the other presets"). Brightest along its middle, each column frays to both sides and at both ends into dashes, then
