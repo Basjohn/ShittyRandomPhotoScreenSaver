@@ -60,10 +60,12 @@ def after(rows, start, end):
     return window[:, 1:].mean(axis=0)
 
 
-def break_change(c, length, signed=False):
+def break_change(c, length, signed=False, *, control=None):
     """Largest relative change of the mean height/bend drives 1.5-12 s after a break against the unbroken control
     (``signed``: the largest swell, negative when what follows is only smaller)."""
-    control, broken = run(c, 48., uneven=True), run(c, 48., break_at=27., break_for=length, uneven=True)
+    if control is None:
+        control = run(c, 48., uneven=True)
+    broken = run(c, 48., break_at=27., break_for=length, uneven=True)
     end = 27.+length
     change = after(broken, end+1.5, end+12.)/after(control, end+1.5, end+12.)-1.
     return float(change.max()) if signed else float(np.abs(change).max())
@@ -71,9 +73,11 @@ def break_change(c, length, signed=False):
 
 def test_a_two_to_five_second_break_does_not_rescale_what_follows(monkeypatch):
     c = replace(controls(), breathing=1.)
+    control = run(c, 48., uneven=True)
+    control.setflags(write=False)
     for length in (2., 5.):
         # Memoryless: once the followers have taken the music back (1.5 s), what follows is what the unbroken song draws.
-        assert break_change(c, length) < .01, length
+        assert break_change(c, length, control=control) < .01, length
     # Negative control: a remembered peak sizes what follows differently until the song's next peak.
     remembered_peak(monkeypatch)
     assert break_change(c, 5.) > .05
