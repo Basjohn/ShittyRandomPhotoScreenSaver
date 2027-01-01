@@ -20,6 +20,7 @@ from core.visualizer_engine.engine_worker import EngineSession, visualizer_worke
 from core.visualizer_engine.packet_mailbox import PacketMailbox
 from core.visualizer_engine.recorded_capture import synthesise_pause
 from tools.visualizer_replay import live_engine_gate as gate
+from tests._compact_clip_decode import cached_clip_decode, shared_clip_decode
 
 GENERATION = gate.GENERATION
 U32_NONE = 0xFFFFFFFF
@@ -75,7 +76,7 @@ def _drive(mode, script, *, order="production", observe=None):
 
 
 @pytest.mark.qt
-def test_production_order_ticks_read_the_previous_commit(qt_app, monkeypatch):
+def test_production_order_ticks_read_the_previous_commit(qt_app, monkeypatch, shared_clip_decode):
     # Live, the tick's own engine step submits the newest block's analysis and the tick reads what is committed then:
     # the previous block's. The rig holds that analysis at the admission gate until the tick returns, so the tick
     # reads exactly the previous commit, every time (A3-H1); ``settled`` order (slice 1) reads its own block's.
@@ -125,7 +126,7 @@ def test_production_order_ticks_read_the_previous_commit(qt_app, monkeypatch):
 
 @pytest.mark.qt
 @pytest.mark.parametrize("scenario", ["pause_warm", "pause_cold", "reentry"])
-def test_pause_resume_and_reentry_tick_identical_frames_in_the_worker(qt_app, supervisor, scenario):
+def test_pause_resume_and_reentry_tick_identical_frames_in_the_worker(qt_app, supervisor, scenario, shared_clip_decode):
     # The paused tick path (idle waveform/bars, the warm-capture grace and, cold, its expiry), the resume (wake, ramp,
     # capture reopening on its lane, the fence) and display power re-entry: the worker's frames and slot heads equal
     # the in-process ones, for a sample-drawing mode, a bar mode and the 3D simulation.
@@ -139,7 +140,7 @@ def test_pause_resume_and_reentry_tick_identical_frames_in_the_worker(qt_app, su
 
 
 @pytest.mark.qt
-def test_a_cold_pause_stops_capture_and_the_resume_reopens_it(qt_app):
+def test_a_cold_pause_stops_capture_and_the_resume_reopens_it(qt_app, shared_clip_decode):
     # Past the warm grace the paused tick stops capture (the authored clock decides it); the resume reopens it on its
     # lane before the next block (the session waits on the lane's completion edge) and restarts the ramp.
     frames = synthesise_pause(_clip(3.0), at_s=1.0, pause_s=7.0)
@@ -160,7 +161,7 @@ def test_a_cold_pause_stops_capture_and_the_resume_reopens_it(qt_app):
 
 @pytest.mark.qt
 @pytest.mark.parametrize("scenario", ["pause_warm", "reentry"])
-def test_the_fence_never_admits_the_retained_frame_on_reentry(qt_app, monkeypatch, scenario):
+def test_the_fence_never_admits_the_retained_frame_on_reentry(qt_app, monkeypatch, scenario, shared_clip_decode):
     # Resume and display power re-entry arm the fence on the engine's commit sequence (the owner's set_playing /
     # set_display_power): the ticks before a post-re-entry commit present nothing from the retained frame, the first
     # tick after one does. Control: with the arm disabled the retained frame is presented at once.
@@ -208,7 +209,7 @@ def test_the_fence_never_admits_the_retained_frame_on_reentry(qt_app, monkeypatc
 @pytest.mark.qt
 @pytest.mark.parametrize("pair", [("spectrum", "extruded_bubble"), ("extruded_bubble", "spectrum"),
                                   ("oscilloscope", "bubble")])
-def test_an_in_session_mode_switch_ticks_identical_frames_in_the_worker(qt_app, supervisor, pair):
+def test_an_in_session_mode_switch_ticks_identical_frames_in_the_worker(qt_app, supervisor, pair, shared_clip_decode):
     # VIS_SET_MODE applied at the next tick boundary on the existing session (playing, then paused with a switch
     # back, then resumed): identical frames and slot heads in process and in the worker.
     mode, partner = pair
@@ -221,7 +222,7 @@ def test_an_in_session_mode_switch_ticks_identical_frames_in_the_worker(qt_app, 
 
 
 @pytest.mark.qt
-def test_a_mode_switch_is_applied_in_place_never_a_rebuild(qt_app):
+def test_a_mode_switch_is_applied_in_place_never_a_rebuild(qt_app, shared_clip_decode):
     # The engine, its capture source, the mailbox and the runtime generation stay; the engine commits one new
     # generation and activation; the newest request before a tick wins; a mode the ABI cannot name is refused at
     # request time and leaves the session intact.
@@ -248,7 +249,7 @@ def test_a_mode_switch_is_applied_in_place_never_a_rebuild(qt_app):
 
 
 @pytest.mark.qt
-def test_a_same_mode_request_is_the_owners_preset_activation_never_dropped(qt_app):
+def test_a_same_mode_request_is_the_owners_preset_activation_never_dropped(qt_app, shared_clip_decode):
     # A4-M3: VIS_SET_MODE for the current mode carries a preset (or settings); it is applied as the owner's same-mode
     # preset activation (new settings, a new engine activation, frames under it), never acknowledged and dropped.
     from widgets.spotify_visualizer.feature_replay import offline_activation_request
@@ -274,7 +275,7 @@ def test_a_same_mode_request_is_the_owners_preset_activation_never_dropped(qt_ap
 
 
 @pytest.mark.qt
-def test_an_admission_failure_publishes_nothing_of_that_tick(qt_app, monkeypatch):
+def test_an_admission_failure_publishes_nothing_of_that_tick(qt_app, monkeypatch, shared_clip_decode):
     # A4-L6: an analysis that outwaits the admission gate (production order) fails the session before that tick's
     # frame reaches the mapping, not after. The failure is recorded while the tick runs (as the compute lane would).
     from widgets.spotify_visualizer import tick_pipeline
@@ -303,7 +304,7 @@ def test_an_admission_failure_publishes_nothing_of_that_tick(qt_app, monkeypatch
 
 
 @pytest.mark.qt
-def test_each_slot_carries_the_identity_and_flags_a_native_reader_validates(qt_app):
+def test_each_slot_carries_the_identity_and_flags_a_native_reader_validates(qt_app, shared_clip_decode):
     # Plain struct at the ABI's offsets, no codec: the header's configure-time identity; every slot's own identity
     # (runtime/engine generation, activation, mode code) and flags under its seqlock, equal to the frame it holds,
     # changing with the frame across an in-place switch (A3-M4).
@@ -419,7 +420,7 @@ def test_an_installed_capture_source_is_used_whatever_its_truth_value(qt_app):
 
 
 @pytest.mark.qt
-def test_the_warm_resume_capture_restart_is_frame_neutral(qt_app, monkeypatch):
+def test_the_warm_resume_capture_restart_is_frame_neutral(qt_app, monkeypatch, shared_clip_decode):
     # A3-L2: ``wake`` restarts a capture that went quiet, judged on the wall clock (0.5 s), so whether a warm resume in
     # the rig restarts depends on how long the rig took. Forced both ways on the history-drawing mode: the restart
     # runs on the capture lane before the next block and the frames are identical.
@@ -435,7 +436,7 @@ def test_the_warm_resume_capture_restart_is_frame_neutral(qt_app, monkeypatch):
 
 
 @pytest.mark.qt
-def test_a_free_running_worker_never_strands_or_tears_a_frame(qt_app, supervisor):
+def test_a_free_running_worker_never_strands_or_tears_a_frame(qt_app, supervisor, shared_clip_decode):
     # Not an identity check: the worker in ``free`` order (commits race the tick) with the reader taking frames on its
     # own wake thread; no exception, revisions only advance, the last frame is taken, nothing torn.
     result = gate.stress_in_worker(supervisor, _clip(1.0), "spectrum")
@@ -443,7 +444,7 @@ def test_a_free_running_worker_never_strands_or_tears_a_frame(qt_app, supervisor
 
 
 @pytest.mark.qt
-def test_a_paused_input_with_a_new_capture_publication_fails_closed(qt_app):
+def test_a_paused_input_with_a_new_capture_publication_fails_closed(qt_app, shared_clip_decode):
     # The recorder records no new publication while paused; an input that carries one is outside the rig's contract.
     frames = _clip(0.2)
     reader = PacketMailbox(role="reader")
