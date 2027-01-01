@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
+import weakref
 from types import SimpleNamespace
 
 import pytest
@@ -31,15 +32,37 @@ class _Engine:
         return 42
 
 
+class _Place:
+    """The stand-in's ``place``: where the binding puts it (``origins``), and the display of its host."""
+
+    older_entry = None
+
+    def __init__(self, owner) -> None:
+        self._owner_ref = weakref.ref(owner)               # as the real one holds it
+        self.origins: list[tuple[float, float]] = []
+
+    @property
+    def ordinary_host(self):
+        return self._owner_ref().host
+
+    def resolved_outer_size(self):
+        return (420.0, 280.0)
+
+    def set_authored_outer_origin(self, x, y) -> bool:
+        self.origins.append((float(x), float(y)))
+        return True
+
+    def refresh_stored_layout(self) -> None:
+        """Retained geometry runs it on the renewal's fresh owner."""
+
+
 def _owner_class(constructed: list):
     class _Owner:
         """Stands in for QuickDisplayVisualizerOwner (never a real GL owner)."""
 
-        place = property(lambda self: self)                 # it stands in for its own place too
-
         def __init__(self, host, *, bar_count, initial_mode, **kwargs) -> None:
             del bar_count
-            self.host = self.ordinary_host = host
+            self.host = host
             self.card_shadow_kwargs = kwargs.get("card_shadow_kwargs")
             self.controller = SimpleNamespace(
                 mode_id=initial_mode,
@@ -52,7 +75,7 @@ def _owner_class(constructed: list):
             self.is_started = False
             self.is_retired = False
             self.retire_calls = 0
-            self.origins: list[tuple[float, float]] = []
+            self.place = _Place(self)
             constructed.append(self)
 
         def when_first_shown(self, call) -> None:
@@ -60,13 +83,6 @@ def _owner_class(constructed: list):
 
         def configure(self, **kwargs) -> None:
             self.configured = dict(kwargs)
-
-        def resolved_outer_size(self):
-            return (420.0, 280.0)
-
-        def set_authored_outer_origin(self, x, y) -> bool:
-            self.origins.append((float(x), float(y)))
-            return True
 
         def engine_identity(self):
             engine = self.controller.engine
@@ -103,7 +119,7 @@ def _owner_class(constructed: list):
             self.is_started = True
 
         def set_host(self, host) -> bool:
-            self.host = self.ordinary_host = host
+            self.host = host
             return True
 
         def retire(self) -> bool:
@@ -699,18 +715,14 @@ def test_display_manager_no_longer_builds_or_imports_the_owner() -> None:
 
 
 class _PlacedOwner:
-    ordinary_host = None
-    place = property(lambda self: self)                 # it stands in for its own place too
+    host = None
 
     def __init__(self) -> None:
-        self.origin = None
+        self.place = _Place(self)
 
-    def resolved_outer_size(self):
-        return (420.0, 280.0)
-
-    def set_authored_outer_origin(self, x, y) -> bool:
-        self.origin = (float(x), float(y))
-        return True
+    @property
+    def origin(self):
+        return self.place.origins[-1] if self.place.origins else None
 
 
 def _docking_binding(position: str = "Top Left"):

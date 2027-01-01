@@ -134,8 +134,6 @@ def test_now_playing_shows_the_media_card_of_the_other_live_display(
             return 23
 
     class _Owner:
-        place = property(lambda self: self)                 # it stands in for its own place too
-
         def __init__(self, runtime, *, bar_count, initial_mode, **_kwargs) -> None:
             # Absorb the current owner's construction kwargs (engine_factory,
             # card_shadow_kwargs, transition_clock, ...).
@@ -152,18 +150,15 @@ def test_now_playing_shows_the_media_card_of_the_other_live_display(
                 record_resolved_activation=lambda _activation: None,
             )
             self.playing = []
+            self.place = SimpleNamespace(
+                ordinary_host=None, older_entry=None, resolved_outer_size=lambda: (320., 140.),
+                set_authored_outer_origin=lambda _x, _y: True, configure_committed_layout=lambda **_stored: None)
             self.is_retired = False
             self.is_started = False                  # the real owner's read surface: started by start()
             owners.append(self)
 
         def configure(self, **_kwargs) -> None:
             return None
-
-        def resolved_outer_size(self):
-            return (320., 140.)
-
-        def set_authored_outer_origin(self, x, y):
-            self.authored_outer_origin = (x, y)
 
         def engine_identity(self):
             engine = self.controller.engine

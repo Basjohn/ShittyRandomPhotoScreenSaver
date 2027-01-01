@@ -782,12 +782,13 @@ class QuickCustomLayoutOwner:
                 "phase=%s; session remains active", phase,
             )
             return False
-        # A change of layout profile inside this Edit gave the Visualizer a place of the draft that ends here.
-        drafted_place = any(item.model_identity == "spotify_visualizer" and item.profile_parked
-                            for item in self._session.items())
         restore_error: Exception | None = None
+        drafted_place = False
         try:
             self._session.restore_baseline()
+            # A change of layout profile inside this Edit gave the Visualizer a place of the draft that ends here.
+            drafted_place = owner is not None and any(
+                item.model_identity == "spotify_visualizer" and item.profile_parked for item in self._session.items())
         except Exception as exc:
             # Baseline state lives in settings/session primitives; a dead retained
             # Quick object must not strand one display in Edit. Close the shared
@@ -798,8 +799,12 @@ class QuickCustomLayoutOwner:
                 "closing session and reconciling retained runtime"
             )
         cleanup_corruption = self._finish()
-        if drafted_place and owner is not None:
-            owner.place.drop_drafted_place()
+        if drafted_place and not cleanup_corruption:           # the rebuild asked for below reads what is stored itself
+            try:
+                owner.place.drop_drafted_place()
+            except Exception as exc:
+                restore_error = exc
+                logger.exception("[CUSTOM_LAYOUT] The Visualizer could not go back to its stored place during Cancel")
         if restore_error is not None or cleanup_corruption:
             logger.error(
                 "[CUSTOM_LAYOUT] Cancel requires retained-runtime reconciliation "
@@ -1080,7 +1085,8 @@ class QuickCustomLayoutOwner:
         The entry is the one ordinary Edit and the direct Visualizer gesture write, through the same commit: the
         Visualizer item admitted from the ordinary card's record (``ordinary_presentation``; the scene draws the
         display-wide one), so its rect and world are exactly the card's, with the draft orientation map. Returns
-        (Visualizer owner, local rect, world) for the live promotion, or None when nothing could be admitted.
+        (Visualizer owner, local rect, world) for the live promotion, or None when nothing could be admitted: with the
+        Visualizer gone meanwhile, its turn is not saved, the overlays are, and Fullscreen Edit closes as ever.
         """
 
         owner, _unit = self._visualizer_provider()

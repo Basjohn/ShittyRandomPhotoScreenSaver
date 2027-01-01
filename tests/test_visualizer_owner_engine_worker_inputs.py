@@ -244,7 +244,7 @@ def test_fullscreen_edit_envelopes_on_the_worker(qt_app, pcm, monkeypatch, pre_f
         else:
             envelope = resolve_owner_edit_content_envelope(owner, owner.place.resolve_ordinary_presentation())
         assert (envelope is None) is pre_fix
-        before = owner.controller.bar_count
+        before = owner.controller.bar_count = 7           # no session's count: the switch has to change it
         assert owner.request_mode_change("extruded_spectrum",
                                          **gate.activation_inputs(rig.widgets, "extruded_spectrum"))
         _pump(rig, 3.0, until=lambda: owner._mode_transition_phase == "idle"

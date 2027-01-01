@@ -16,10 +16,9 @@ MODES = ("spectrum", "bubble", "oscilloscope")
 
 class _Owner:
     is_retired = False
-    older_entry = None
-    place = property(lambda self: self)                 # it stands in for its own place too
 
     def __init__(self, mode="spectrum") -> None:
+        self.place = SimpleNamespace(older_entry=None)
         self.controller = SimpleNamespace(mode_id=mode)
         self.asked: list[tuple[str, dict]] = []
 

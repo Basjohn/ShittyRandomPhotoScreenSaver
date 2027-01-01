@@ -33,13 +33,11 @@ class VisualizerPlace:
 
     def __init__(self, owner: Any, card_shadow_kwargs: Mapping[str, object], stored_place: StoredPlace | None) -> None:
         self._owner_ref = weakref.ref(owner)
-        #: Asked only where a hidden activation changes the layout profile, and where the stored layout was written anew.
+        #: Asked where a hidden activation changes the layout profile, where the stored layout was written anew, and
+        #: where Edit is cancelled after such a change.
         self._stored_place = stored_place
         self._card = dict(card_shadow_kwargs)
         self._rect: Rect | None = None
-        # A one-shot fence until the first retained presentation is committed: a publication between a stored place and
-        # that one may put other metrics into the controller, and the card would keep them until a cold start.
-        self._extent: Extent | None = None
         #: A place stored before each layout profile had its own: (the profile it is claimed for, the variant it is stored
         #: as), until a Save or a completed change of mode writes it anew. None: there is none.
         self.older_entry: tuple[str, str] | None = None
@@ -63,17 +61,18 @@ class VisualizerPlace:
     def set_authored_outer_origin(self, x: float, y: float) -> bool:
         """Set ordinary/non-CUSTOM presentation origin without adding a cadence.
 
-        A committed CUSTOM rect is authoritative and rejects this path entirely.
-        When the owner is already active, the new origin is projected once at
-        this event boundary; subsequent normal visualizer publications reuse it.
+        A committed CUSTOM rect is authoritative: the origin is only kept then,
+        for a mode of a kind that has nothing stored. When the owner is already
+        active, the new origin is projected once at this event boundary;
+        subsequent normal visualizer publications reuse it. Whether the card moves.
         """
         owner = self._owner_ref()
-        if owner.is_retired or self._rect is not None:
+        if owner.is_retired:
             return False
-        origin = (float(x), float(y))
-        if origin == self._origin:
-            return False
+        origin, moved = (float(x), float(y)), self._origin
         self._origin = origin
+        if origin == moved or self._rect is not None:
+            return False
         if owner.is_configured:
             if owner.is_started:
                 # Through the current route: an expanded view stays display-wide while its ordinary rect moves.
@@ -98,7 +97,12 @@ class VisualizerPlace:
         return True
 
     def resolved_outer_size(self) -> tuple[float, float]:
-        """Return current outer size for ordinary layout planning (the ordinary rect, also while expanded)."""
+        """The outer size ordinary layout planning places (the ordinary rect, also while expanded). A stored rectangle
+        takes no part in it: the place planned beside one is for a card that has none."""
+        if self._rect is not None:
+            from rendering.visualizer_placement import resolve_authored_visualizer_outer_size
+
+            return resolve_authored_visualizer_outer_size(self.ordinary_host.visualizer_area)
         presentation = self.resolve_ordinary_presentation()
         return (float(presentation.outer_rect[2]), float(presentation.outer_rect[3]))
 
@@ -138,7 +142,7 @@ class VisualizerPlace:
         # its normal fitted baseline.  Do not copy the outgoing family
         # rectangle: it is exactly the malformed 2D/3D coupling this seam
         # removes.  The next normal CUSTOM Save writes the named profile.
-        self._rect = self._extent = None
+        self._rect = None
         self._owner_ref().controller.hydrate_committed_layout_metrics(CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE, {})
 
     def _take(self, local_rect: Rect, viewport_extent: Extent | None, rotations: object) -> None:
@@ -154,7 +158,6 @@ class VisualizerPlace:
             if extent[0] <= 0.0 or extent[1] <= 0.0:
                 raise ValueError("visualizer stored viewport extent must be positive")
         self._rect = (x, y, width, height)
-        self._extent = extent
         self._owner_ref().controller.hydrate_committed_layout_metrics(extent, rotations)
 
     def refresh_stored_layout(self) -> None:
@@ -266,17 +269,21 @@ class VisualizerPlace:
         # in-process mode switch without requiring recreation.
         controller.commit_content_rotation_map(content_rotation_by_mode)
         self._rect = tuple(float(value) for value in presentation.outer_rect)
-        self._extent = (extent_width, extent_height)
         self.older_entry = None
 
     # The ordinary record ----------------------------------------------------------------------------------------------
     @property
     def ordinary_presentation(self) -> Any:
         """The ordinary card's resolved record: the drawn one, or, while the card is display-wide, the record the
-        display-wide one derives from (its latest resolve). None before the first presentation."""
+        display-wide one derives from (its latest resolve). None before the first presentation, and where the owner or
+        what draws it is gone."""
         owner = self._owner_ref()
-        full_display = owner.full_display
-        return full_display.ordinary_record if full_display.drawn else owner.host.visualizer_item.presentation
+        if owner.host is None:
+            return None
+        if owner.full_display.drawn:
+            return owner.full_display.ordinary_record
+        item = owner.host.visualizer_item
+        return None if item is None else item.presentation
 
     def resolve_ordinary_presentation(self, *, mode_id: str | None = None) -> Any:
         """The ordinary card's record now, or the one ``mode_id`` would have."""
@@ -290,10 +297,8 @@ class VisualizerPlace:
         mode_id = controller.mode_id if mode_id is None else mode_id
         fades = owner.presentation_fades()
         ordinary_host = self.ordinary_host
-        # A live CUSTOM working override remains the strongest temporary
-        # authority.  Otherwise, a freshly rehydrated persisted extent wins
-        # only until the first retained presentation consumes it; after that
-        # the controller's committed extent is authoritative as before.
+        # A live CUSTOM working override is the strongest temporary authority;
+        # otherwise the controller's committed extent is the card's.
         viewport_extent, content_rotation_quarters, has_custom_override = (
             controller.presentation_layout_metrics_for_mode(mode_id)
         )
@@ -322,8 +327,6 @@ class VisualizerPlace:
                 # Reusing old fade recursively could trap a mode at zero
                 # opacity after an Edit/profile hot-swap.
                 return replace(working, **fades)
-        elif self._extent is not None:
-            viewport_extent = self._extent
         rect = self._rect
         if rect is None:
             outer_origin = self._origin
@@ -367,10 +370,6 @@ class VisualizerPlace:
             controller.commit_presentation_metrics(ordinary)
         # None: the ordinary card's world is the controller's own metrics; an equal one does nothing.
         controller.set_drawn_world_extent(None if wide is None else wide.viewport_extent)
-        # The retained scene has now consumed one coherent presentation.  Drop
-        # the one-shot persisted-layout hydration fence so later live CUSTOM
-        # edits / transfers continue to follow the controller normally.
-        self._extent = None
 
 
 __all__ = ["VisualizerPlace"]

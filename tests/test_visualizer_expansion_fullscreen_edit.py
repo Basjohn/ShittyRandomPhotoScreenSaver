@@ -1274,9 +1274,6 @@ class _Visualizer:
     orientation map, the ordinary card's record and the live promotion (recorded). The production owner's side of
     the same calls is proven by ``test_the_production_owner_draws_promotes_and_restores_a_turn_while_expanded``."""
 
-    older_entry = None                   # what is stored has its own profile
-    place = property(lambda self: self)                 # it stands in for its own place too
-
     def __init__(self, mode: str, ordinary, rotations: dict | None = None) -> None:
         from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
 
@@ -1284,15 +1281,12 @@ class _Visualizer:
             mode_id=mode, presentation_policy=get_visualizer_presentation_policy(mode),
             committed_viewport_extent=tuple(ordinary.viewport_extent),
             committed_content_rotations=dict(rotations or {}))
-        self.ordinary_presentation = ordinary
+        # Its records are already what it would draw; what is stored has its own profile.
+        self.place = SimpleNamespace(older_entry=None, ordinary_presentation=ordinary,
+                                     present_custom_layout_draft=lambda: None,
+                                     commit_live_custom_layout=lambda **kwargs: self.promoted.append(kwargs))
         self.full_display = SimpleNamespace(release_prepared_display=lambda: False)      # no neighbour is ever prepared
         self.promoted: list[dict] = []
-
-    def present_custom_layout_draft(self) -> None:
-        pass                             # this stand-in's records are already what it would draw
-
-    def commit_live_custom_layout(self, **kwargs) -> None:
-        self.promoted.append(kwargs)
 
 
 def _ordinary_card(mode: str = "spectrum"):
@@ -1396,6 +1390,36 @@ def test_the_expanded_card_offers_rotate_widget_content_through_the_one_edit_ses
         if edit.owner.is_active:
             edit.owner.cancel()
         display.scene.set_visualizer_viewport_config_sink(None)
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("gone", ["the owner", "what draws it"])
+def test_a_turn_saved_after_the_visualizer_has_gone_still_saves_the_overlays_and_closes(display, tmp_path, gone):
+    from tests._display_manager_doubles import bare_visualizer_owner, visualizer_host_double
+
+    settings = _manager(tmp_path)
+    _draw(display, media=_Media(), config=_projection(_seed(settings)))
+    _open(display)
+    edit = _Fullscreen(display, settings, _Visualizer("spectrum", _ordinary_card()))
+    left = bare_visualizer_owner()
+    try:
+        assert edit.start()
+        binding, before = next(iter(edit.owner._bindings.values())), _value(settings)
+        assert edit.model.rotateContent(edit.row("visualizer"))
+        edit.drag("preset", 40, 30)
+        if gone == "the owner":
+            assert left.retire()
+        else:
+            left._host = visualizer_host_double(visualizer_item=None)
+        edit.visualizer = left
+        assert edit.owner.save() is True
+        assert not edit.owner.is_active and edit.reloads == []
+        assert _value(settings) != before                            # the overlays' places are stored
+        assert _visualizer_entry(settings, binding.screen) is None   # and no turn of a card that is not there
+    finally:
+        if edit.owner.is_active:
+            edit.owner.cancel()
+        left.retire()
 
 
 @pytest.mark.qt

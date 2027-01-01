@@ -283,9 +283,6 @@ def rrig(real_rig, monkeypatch):  # noqa: F811
         def set_edit_orbit_publication_callback(self, _callback):
             return None
 
-        def refresh_stored_layout(self):
-            return None
-
         styles = None
 
         full_display = property(lambda self: self)

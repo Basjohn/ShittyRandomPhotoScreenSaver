@@ -198,8 +198,8 @@ class VisualizerHostBinding:
         (:func:`rendering.visualizer_placement.resolve_visualizer_authored_placement`).
         ``authored_layout_enabled`` defaults to the host presenter's switch;
         global CUSTOM always resolves undocked, on Media's plain authored slot.
-        A committed Visualizer CUSTOM rect remains authoritative inside the owner
-        and rejects any authored origin. Returns ``None`` only when the owner
+        A committed Visualizer CUSTOM rect remains authoritative inside the owner,
+        which only keeps the origin then. Returns ``None`` only when the owner
         cannot report its size. No timer/poller/cadence owner is involved.
         """
 
@@ -453,8 +453,9 @@ class VisualizerHostBinding:
             # Authored placement is resolved before start so the first retained
             # Visualizer presentation never appears at the old (0, 0) default.
             # Global CUSTOM disables docking, not authored anchoring: an
-            # uncommitted Visualizer then sits on Media's plain authored slot (a
-            # committed CUSTOM rect rejects the origin inside the owner).
+            # uncommitted Visualizer then sits on Media's plain authored slot. A
+            # committed CUSTOM rect keeps the card where it is; the origin waits
+            # for a mode of a kind that has nothing stored.
             # Stacking reservation/observer are installed only after successful
             # single-owner admission below.
             placement = self.resolve_placement(chosen, owner)

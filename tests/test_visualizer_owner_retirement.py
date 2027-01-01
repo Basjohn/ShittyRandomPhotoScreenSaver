@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from tests._display_manager_doubles import bare_display_manager
 
 
 class _Owner:
-    place = property(lambda self: self)                 # it stands in for its own place too
-
     def __init__(self, *, joins: bool = True) -> None:
         self.is_retired = False
-        self.ordinary_host = None
+        self.place = SimpleNamespace(ordinary_host=None, older_entry=None)
         self.joins = joins
         self.retire_calls = 0
 

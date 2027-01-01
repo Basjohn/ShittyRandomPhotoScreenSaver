@@ -55,19 +55,19 @@ fresh look at the whole repository (27 Dec) stands below.
   1. [ ] **Needless, and goes with its part below:** a sent commit (`_worker_commit`) copies the request it belongs to;
      `_worker_identity` says what the link was answered; `_recovery_stage`, `_renewing`, `_worker_failures` and
      `_worker_recovery` are one recovery; `_preparing_activation` repeats the bound identity; the first activation's
-     inputs reach `configure` in four forms, and `bind` is handed what `engine_identity` just said; only tests pass a
-     `presentation_resolver`.
+     inputs reach `configure` in four forms, and `bind` is handed what `engine_identity` just said.
   2. [ ] **The parts,** each finished before the next begins. Out already: the full display and moves
-     (`visualizer_full_display.py`).
+     (`visualizer_full_display.py`), and the place (`visualizer_place.py`): the stored rectangle, the authored origin,
+     the card's look, the home display, the ordinary record.
 
      | Part | What it owns | Its fields | Who asks it |
      | --- | --- | --- | --- |
-     | The place | the stored rectangle, Edit's live one, the card's look: the ordinary record | `_committed_layout_*`, `_legacy_*`, `_authored_outer_origin`, `_card_shadow_kwargs`, `_ordinary_host` | host binding, Edit, the full display |
      | The change of mode | one request from the click to the last frame of its fade, its deadline, what is prepared for it | `_mode_transition_*`, `_pending_mode_activation`, `_worker_commit`, `_preparing_*`, `_transition_*` | the clicks, Settings |
      | The engine's process | the link, its identity, recovery, falling back | `_worker*`, `_recovery_*`, `_activation_inputs`, `_frame_completion`, `_renewing` | the owner, the pause |
      | What stays | the host, the controller, the sync, start and end | `_host`, `_controller`, `_sync`, `_publication_wake`, `_render_identity`, `_started`, `_retired` | everybody |
 - [ ] <a id="alt-controls"></a>**The Alt controls of the 3D Visualizers go** (operator, 28 Dec: they may go as long as
-  holding the left and the right button stays; no priority of its own). They go with the owner's part "The place"
+  holding the left and the right button stays; no priority of its own). They did not go with the owner's part "The
+  place", which left them as they were: they are the next step after it, a task of its own before "The change of mode"
   ([plan](../../Current_Plan.md#1-order-of-work-strict)): Alt and left drag, right drag and wheel in
   `rendering/runtime_input.py`, the direct move and resize they start (`custom_layout_owner.py`,
   `engine/visualizer_view.py`, `scene_controller.py`), their half of `CustomLayoutOverlay.qml`, and the pages. Holding

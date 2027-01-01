@@ -366,11 +366,9 @@ def test_missing_profile_selects_baseline_instead_of_copying_outgoing_3d_pose():
     owner = bare_visualizer_owner()
     owner._controller = _Controller()
     owner.place._rect = (40.0, 50.0, 700.0, 160.0)
-    owner.place._extent = (700.0, 160.0)
     owner.place._stored_place = lambda _mode: None
     owner.place.activate_committed_layout_profile("shockwave_grid")
     assert owner.place._rect is None
-    assert owner.place._extent is None
     assert owner._controller.hydrated == (CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE, {})
 
 
@@ -457,9 +455,8 @@ def test_transferred_manager_resolves_target_profile_on_current_display():
             return True
 
     class _Owner:
-        is_retired, older_entry = False, None
-        ordinary_host = property(lambda self: self.host)
-        place = property(lambda self: self)                 # it stands in for its own place too
+        is_retired = False
+        place = property(lambda self: SimpleNamespace(older_entry=None, ordinary_host=self.host))
         def set_host(self, host): self.host = host
 
     a, b = _Screen(), _Screen("other-screen", 1200)
@@ -527,6 +524,55 @@ def test_production_manager_startup_hydrates_exact_named_profile_before_first_re
         assert presentation.viewport_extent == extents[profile]
     finally:
         manager.cleanup(); manager.retire_runtime(); qt_app.processEvents()
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("position", ("Top Left", "Center", "Bottom Right"))
+def test_a_change_to_a_kind_never_stored_puts_the_card_where_a_start_in_it_does(
+        qt_app, monkeypatch, visualizer_in_process, position):
+    """Custom, with a stored place for the framed modes alone. The authored place was refused while a rectangle was
+    stored, so a change to Sphere put its card in the corner of the display, at (0, 0)."""
+    from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
+    from engine.display_manager import DisplayManager
+    from rendering.quick.display_unit import QuickDisplayUnit
+    from tests.test_onboarding_arrange_model import _only_default_widget
+    from tests.test_qtquick_custom_layout_owner import _Settings
+    from tests.test_qtquick_h_cutover import _ManagerVisualizerEngine
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+
+    screen = qt_app.primaryScreen(); geometry = screen.geometry()
+    engine = _ManagerVisualizerEngine()
+    monkeypatch.setattr("widgets.spotify_visualizer.beat_engine.get_shared_spotify_beat_engine", lambda _count: engine)
+    monkeypatch.setattr(QuickDisplayVisualizerOwner, "_start_logical_runtime", lambda self, **_kwargs: None)
+    monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
+    stored = {"rect": {"x": 70 / geometry.width(), "y": 90 / geometry.height(), "width": 480 / geometry.width(),
+                       "height": 160 / geometry.height()},
+              "size_payload": {"viewport_extent": [960., 320.]}, "resize_mode": "visualizer_rect"}
+
+    def sphere_card(started_in):
+        widgets = _only_default_widget("spotify_visualizer")
+        widgets["media"].update(enabled=False, position=position)
+        widgets["spotify_visualizer"].update(
+            enabled=True, position="Custom", monitor="1", mode=started_in,
+            mode_activation=build_visualizer_mode_activation(("spectrum", "sphere")))
+        widgets["custom_layout"] = {"version": 2, "displays": {
+            get_screen_signature(screen): {"spotify_visualizer": {PLANAR: deepcopy(stored)}}}}
+        settings = _Settings(widgets); settings.get_application_name = lambda: "Screensaver"
+        manager = DisplayManager(settings_manager=settings, runtime_generation=966)
+        try:
+            assert manager.initialize_displays() == len(qt_app.screens())
+            owner = manager.visualizer_admission.visualizer
+            first = owner.place.resolve_ordinary_presentation().outer_rect
+            if started_in != "sphere":
+                assert first == (70., 90., 480., 160.)              # the stored one is not touched by the authored
+                owner.place.activate_committed_layout_profile("sphere")
+                owner.controller.set_mode("sphere")
+            return owner.place.resolve_ordinary_presentation().outer_rect
+        finally:
+            manager.cleanup(); manager.retire_runtime(); qt_app.processEvents()
+
+    started, changed = sphere_card("sphere"), sphere_card("spectrum")
+    assert started[:2] != (0., 0.) and changed == started
 
 
 @pytest.mark.parametrize("mode,legacy_source", (("spectrum", "default"), ("extruded_spectrum", "freeform_3d")))
