@@ -10,8 +10,9 @@ graphics card's load at full clock where its driver tells it. It is not Task Man
 The widget is admitted only while its measurement cost stays beneath product noise and it is completely dormant without
 an active card. Every source rides one sampler pulse. The GPU is read through its driver's own library (4.5; operator
 lifted the refusal of the GPU on 24 Dec); what stays refused is Windows' counters (they returned `query_error` and took
-about 363 ms to set up). The family is activated by default so Setup and its pill are visible; the member is off by
-default. The former `--devstats` gate is retired, with a one-time profile admission that does not enable the member.
+about 363 ms to set up). The family is activated by default so Setup and its pill are visible; whether its card is on at
+first is the canonical default's to say. The former `--devstats` gate is retired, with a one-time profile admission that
+does not enable the member.
 
 CPU and RAM source reads measured about 0.5–1.5 ms, idle and under contention.
 
@@ -144,7 +145,7 @@ and Fill Opacity stand on the Fullscreen page, place and size in Fullscreen Edit
   a bar is lower. Bars and sections start and end on whole pixels.
 - **It wears Now Playing's card** (operator, 26 Dec), and what that card does decides here too: the theme's own fill,
   as see-through as the theme makes it, never denser for the sake of a contrast figure; the theme's border, round
-  corners and shadow. **Card** off (the default): each section is a small card of its own in that look. Card on: the
+  corners and shadow. **Card** off: each section is a small card of its own in that look. Card on: the
   sections stand together on one such card, in the widget's own section colours. **Border** can be switched off; the
   corners stay round and, as Now Playing's without a border, the shadow is crisp. **Fill Opacity** makes the fill weaker
   or stronger, with the card and without it. Text, names and bars keep the widget's own colours.

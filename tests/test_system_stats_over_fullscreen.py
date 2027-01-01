@@ -516,7 +516,7 @@ def test_a_lower_box_shows_fewer_rows_and_a_taller_one_brings_them_back(display,
     """Fullscreen Edit's bottom handle: whole rows leave from the end, those that stay fill the box, one always stays,
     and Save draws what the draft showed."""
     settings = _manager(tmp_path)
-    _shown_with(display, card, _projection(_seed(settings, system_stats={"always_show": True})), _Media())
+    _shown_with(display, card, _projection(_seed(settings, system_stats={"always_show": True, "card": False})), _Media())
     edit = _Fullscreen(display, settings)
     assert edit.start()
     _settle(display, lambda: _presence(display) >= 1.0)
@@ -561,7 +561,7 @@ def test_a_lower_box_shows_fewer_rows_and_a_taller_one_brings_them_back(display,
 def test_a_box_as_high_as_the_rows_keeps_them_all(display, card, tmp_path):
     """A width drag stores the height too, as drawn: rounding must not cost a row."""
     settings = _manager(tmp_path)
-    _shown_with(display, card, _projection(_seed(settings)), _Media())
+    _shown_with(display, card, _projection(_seed(settings, system_stats={"card": False})), _Media())
     edit = _Fullscreen(display, settings)
     assert edit.start()
     _settle(display, lambda: _presence(display) >= 1.0)
@@ -788,7 +788,7 @@ def test_the_sections_wear_the_card_that_now_playing_wears(display, card):
 
     def drawn(**options) -> list:
         display.scene.set_visualizer_expanded_overlay_config(_config(
-            now_playing={"always_show": True, "card": True}, system_stats={"always_show": True, **options}))
+            now_playing={"always_show": True, "card": True}, system_stats={"always_show": True, "card": False, **options}))
         _settle(display, lambda: _presence(display) >= 1.0 and _presence(display, "expandedOverlayNowPlaying") >= 1.0)
         rows = _rows(display)
         assert len(rows) == 5
