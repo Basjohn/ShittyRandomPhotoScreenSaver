@@ -363,7 +363,8 @@ TEST(a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_its_files_say_s
     const auto open = [&](Hangs hangs, Reason &reason) {
         return openFile(std::make_unique<DeadFile>(drive, Bytes(1000, 1), hangs), gone, kNoStop, reason);
     };
-    CHECK(FileDrive::of(good) != FileDrive::of(gone));
+    const auto known = FileDrive::of(gone); // somebody has another file on it: its count outlives the threads
+    CHECK(FileDrive::of(good) != known);
     for (int i = 0; i < FileDrive::kMostLeft; ++i) {
         const Case at("file " + std::to_string(i));
         Reason reason;
@@ -378,7 +379,7 @@ TEST(a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_its_files_say_s
         CHECK(openFile(good, kNoStop, reason) != nullptr); // on a drive that answers, as often as anybody likes
     drive->comeBack();
     CHECK(waitFor([&] { return open(Hangs::Opening, reason) != nullptr; }));
-    CHECK(waitFor([&] { return FileDrive::of(gone)->left.load() == 0; }));
+    CHECK(waitFor([&] { return known->left.load() == 0; }));
 }
 
 TEST(files_that_fail_together_are_known_by_their_names)
