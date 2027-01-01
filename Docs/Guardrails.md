@@ -139,7 +139,7 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   ([handbook](Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Verification is the lead's: hidden runs,
   Display 1, renders; nothing is handed to the operator to check.
 - **Tests earn their cost through distinct regression protection.** Extend existing behavioural coverage when its
-  setup and contract match; keep independent-state and lifecycle cases separate. Follow [Test Durability's feature
+  setup and contract match; keep independent-state and lifecycle cases separate. Follow the [test-writing feature
   checklist](Guides/Test_Durability.md#7-new-feature-checklist) for Visualizer changes, deterministic fixture reuse and
   measured test cost. Never trade meaningful coverage or isolation for a smaller test count or faster green run.
 - Treat source-only validation as source evidence. Do not close an unverified functional or visual failure.
@@ -190,8 +190,9 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   reflow, containment and nested ownership.
 - [Documentation Maintenance](Guides/Documentation_Maintenance.md): document roles, one owner for each rule, plans.
 - [Visualizer proofs](Guides/Visualizer_Proofs.md): how a change of a Visualizer is proved.
-- [Test Durability](Guides/Test_Durability.md) and [Test Suite](TestSuite.md): exact-value limits, prohibited tests and
-  suite inventory.
+- **Testing starts at [Test Suite](TestSuite.md):** commands, isolation, evidence and subject routing. **Before adding
+  or changing tests, read [Writing and Maintaining Tests](Guides/Test_Durability.md):** coverage, oracle/input ownership,
+  fixture isolation and cost. These are execution and authoring references respectively, not alternative rulebooks.
 - [Logging Guide](Guides/Logging_Guide.md): diagnostic captures and evidence logging.
 - [Linux Compatibility](Guardrails/Linux_Compatibility.md): platform branching, the single path-root owner, marked
   dependencies, loud unavailability and Linux evidence limits.

@@ -1,9 +1,14 @@
 # Test Suite Guide
 
+**Start here for testing.** To run tests or interpret a result, use this page. **Before adding, extending or rewriting
+a test, read [Writing and Maintaining Tests](Guides/Test_Durability.md)** for coverage, input ownership, fixture reuse
+and cost. For a Visualizer change, also follow [Visualizer proofs](Guides/Visualizer_Proofs.md) to select the relevant
+rendering and response evidence. A focused pass proves only the selected checks.
+
 This page owns **which evidence counts, how tests are run, the standing test rules, and which test files hold which
 subject**. A test's own file is the record of what it checks; this page does not retell it. Which command proves which
 claim is [Harness_Index](Reference/Harness_Index.md); how a test must be written to stay true is
-[Test Durability](Guides/Test_Durability.md); one row per tool is [Tooling](Reference/Tooling.md); execution order is
+[Writing and Maintaining Tests](Guides/Test_Durability.md); one row per tool is [Tooling](Reference/Tooling.md); execution order is
 `Current_Plan.md`. The source tree and `tests/run_chunked.py` own the inventory: never copy a count or a run's status
 into this page.
 

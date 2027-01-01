@@ -119,7 +119,7 @@ not.
 | **Preparing a release:** build, trial, notes, pictures, draft, upload | [Release draft](Docs/Guides/Release_Draft.md) |
 | Which tool does what | [Tooling](Docs/Reference/Tooling.md) |
 | Which command checks what; where output goes | [Harness Index](Docs/Reference/Harness_Index.md) |
-| Running tests; writing ones that last | [Test Suite Guide](Docs/TestSuite.md); [Test Durability](Docs/Guides/Test_Durability.md) |
+| Testing: running, interpreting results, adding or changing tests | [Start at the Test Suite Guide](Docs/TestSuite.md) |
 | Builds of the products and the native modules (GitHub only) | [GitHub Remote builds](Docs/Guides/GitHub_Remote_Build.md) |
 | Python 3.14; licences in every product | [Toolchain](Docs/Guides/Python314_Cutover.md); [Third-Party Notices](Docs/Guides/Third_Party_Notices.md) |
 | Logs; watching Qt and QML | [Logging Guide](Docs/Guides/Logging_Guide.md); [Observability](Docs/Guides/Qt_QML_Observability.md) |

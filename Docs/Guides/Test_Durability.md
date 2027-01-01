@@ -1,4 +1,9 @@
-# Test Durability
+# Writing and Maintaining Tests
+
+**Read before adding or changing tests.** This guide owns test design: behavioural coverage, independent expected
+results, mutable inputs, fixture isolation and proportionate cost. For execution commands, platform/backend admission
+and what a passing run establishes, return to the [Test Suite Guide](../TestSuite.md). Existing links keep the stable
+`Test_Durability.md` path.
 
 SRPSS tests are strict about **contracts** and tolerant of **authored data that may change**. A regression bar fails
 when product behaviour regresses, not because the operator changed a default, added a Visualizer mode or renamed or
