@@ -1,7 +1,8 @@
-"""Curated 3D snapshots explicitly own every consumed profile value."""
+"""Test-owned 3D preset files own their consumed values, independent of the shipped catalogue."""
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
@@ -25,7 +26,10 @@ from tests._display_manager_doubles import visualizer_host_double
 
 _BASE = get_raw_default_settings()["widgets"]["spotify_visualizer"]
 _MODES = ("extruded_spectrum", "shockwave_grid")
-_CASES = tuple((mode, index) for mode in _MODES for index, preset in enumerate(get_presets(mode)) if not preset.is_custom)
+_RECIPES = ("low", "high", "optional_legacy")
+_CASES = tuple(pytest.param(mode, index, id=f"{mode}-{recipe}")
+               for mode in _MODES for index, recipe in enumerate(_RECIPES))
+_CATALOGUE_ROOT: Path | None = None
 
 
 def _owned(mode):
@@ -44,9 +48,123 @@ def _live_camera_position(mode):
 
 def _raw(mode, index):
     path = get_preset_file_path(mode, index)
-    assert path is not None
-    assert path.resolve().is_relative_to((Path(__file__).resolve().parents[1] / "presets" / "visualizer_modes").resolve())
+    assert path is not None and _CATALOGUE_ROOT is not None
+    assert path.resolve().is_relative_to(_CATALOGUE_ROOT.resolve())
+    recipe = _RECIPES[index] if mode in _MODES else f"lender_{index}"
+    assert path.name == f"preset_{index + 1}_{recipe}.json"
     return json.loads(path.read_text(encoding="utf-8"))["snapshot"]["widgets"]["spotify_visualizer"]
+
+
+def _fixture_payload(mode, variant):
+    from tests._visualizer_frozen_settings import frozen_visualizer_settings
+    held = frozen_visualizer_settings(mode)
+    raw = {key: deepcopy(held.get(key, _BASE[key])) for key in _owned(mode)}
+    raw["mode"] = mode
+    # Distinct test-owned response/shape/finish inputs, never copies of the operator's art.
+    for suffix, values in {
+        "bar_count": (23, 41, 33), "audio_block_size": (256, 1024, 512),
+        "input_gain": (0.71, 1.43, 1.12), "manual_floor": (0.13, 0.41, 0.29),
+        "visual_smoothing_enabled": (False, True, False), "visual_smoothing": (0.17, 0.73, 0.42),
+        "mirrored": (False, True, False), "wave_amplitude": (0.23, 0.77, 0.51),
+        "profile_floor": (0.11, 0.27, 0.23), "drop_speed": (0.71, 1.81, 1.13),
+        "bar_fill_color": ([21, 97, 172, 101], [201, 43, 81, 191], [51, 137, 201, 143]),
+        "bar_border_color": ([31, 71, 111, 151], [191, 131, 71, 211], [81, 121, 161, 201]),
+        "ghost_alpha": (0.12, 0.26, 0.19), "ghost_decay": (0.31, 0.71, 0.51),
+        "gloss": (0.17, 0.79, 0.43), "reflection": (0.11, 0.67, 0.37),
+        "face_mirror": (0.0, 0.8, 0.4),
+    }.items():
+        key = f"{mode}_{suffix}"
+        if key in raw:
+            raw[key] = deepcopy(values[variant])
+    raw[f"{mode}_shape_nodes"] = ([[0.0, 0.17], [0.4, 0.81], [1.0, 0.29]],
+                                     [[0.0, 0.73], [0.6, 0.23], [1.0, 0.61]],
+                                     [[0.0, 0.31], [0.5, 0.67], [1.0, 0.43]])[variant]
+    if mode == "spectrum":
+        raw["spectrum_render_mode"] = ("segment", "bars", "bars")[variant]
+    position = _live_camera_position(mode)
+    if position is not None:
+        raw[position] = ([1.5, 0.3, -2.0], [-1.0, 0.7, 1.3], [0.4, -0.2, 0.9])[variant]
+    if mode == "extruded_spectrum":
+        raw["extruded_spectrum_colouring"] = ("Spectral Faces", "Bar Colours", "Spectral Faces")[variant]
+    if variant == 2:
+        # Missing non-profile leaves resolve through the schema. Missing temporal
+        # profile leaves have their separate persisted-lender migration checks below.
+        optional = ("gloss", "reflection", "face_mirror") if mode == "extruded_spectrum" else (
+            "cloud_coverage", "cloud_opacity", "cloud_scale")
+        for suffix in optional:
+            assert raw.pop(f"{mode}_{suffix}", None) is not None
+        raw["shockwave_grid_splashes"] = True
+    return raw
+
+
+@pytest.fixture(scope="module", autouse=True)
+def synthetic_catalogue(tmp_path_factory):
+    import sys
+    from core.settings import visualizer_presets as catalog
+    from core.settings import visualizer_preset_indices as indices
+
+    root = tmp_path_factory.mktemp("owned_3d_presets")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys.modules[__name__], "_CATALOGUE_ROOT", root)
+        patch.setattr(catalog, "_presets_root", lambda: root)
+        patch.setattr(catalog, "_snapshot_presets_root", lambda: root / "no_overrides")
+        patch.setattr(catalog, "_PRESETS", {mode: [catalog._custom_preset()] for mode in catalog.MODES})
+        for name in ("_PRESET_SOURCE_PATHS", "_PRESET_SOURCE_SLOTS", "_LOADED_SOURCE_PATHS", "_LOADED_FOLDER_STATE"):
+            patch.setattr(catalog, name, {mode: type(value)() for mode, value in getattr(catalog, name).items()})
+        patch.setattr(indices, "_REPORTED", set())
+        for mode in catalog.MODES:
+            recipes = _RECIPES if mode in _MODES else tuple(f"lender_{i}" for i in range(2 if mode == "spectrum" else 1))
+            for index, recipe in enumerate(recipes):
+                raw = _fixture_payload(mode, index) if mode in (*_MODES, "spectrum") else {"mode": mode}
+                folder = root / mode
+                folder.mkdir(exist_ok=True)
+                (folder / f"preset_{index + 1}_{recipe}.json").write_text(json.dumps({
+                    "mode": mode, "preset_index": index,
+                    "snapshot": {"widgets": {"spotify_visualizer": raw}}}), encoding="utf-8")
+        before = {path.relative_to(root): path.read_bytes() for path in root.rglob("*.json")}
+        yield root
+        assert {path.relative_to(root): path.read_bytes() for path in root.rglob("*.json")} == before
+
+
+def test_synthetic_catalogue_has_distinct_complete_and_optional_recipes(synthetic_catalogue):
+    for mode in _MODES:
+        assert len(get_presets(mode)) == len(_RECIPES) + 1
+        first, second, optional = (_raw(mode, i) for i in range(len(_RECIPES)))
+        for suffix in ("bar_count", "audio_block_size", "shape_nodes", "input_gain"):
+            assert first[f"{mode}_{suffix}"] != second[f"{mode}_{suffix}"]
+        omitted = "gloss" if mode == "extruded_spectrum" else "cloud_opacity"
+        assert f"{mode}_{omitted}" in first and f"{mode}_{omitted}" not in optional
+        assert optional["shockwave_grid_splashes"] is True
+        assert "shockwave_grid_splashes" not in get_presets(mode)[2].settings
+    assert _raw("spectrum", 0)["spectrum_bar_count"] != _raw("spectrum", 1)["spectrum_bar_count"]
+
+
+@pytest.mark.parametrize("mode", _MODES)
+def test_sparse_curated_temporal_fields_use_own_defaults_without_a_lender(mode, tmp_path, monkeypatch):
+    from core.settings import visualizer_presets as catalog
+
+    raw = _fixture_payload(mode, 0)
+    missing = (f"{mode}_visual_smoothing", f"{mode}_solid_bar_hysteresis_enabled")
+    for key in missing:
+        raw.pop(key)
+    root = tmp_path / "sparse_curated"
+    folder = root / mode
+    folder.mkdir(parents=True)
+    (folder / "preset_1_sparse.json").write_text(json.dumps({
+        "mode": mode, "snapshot": {"widgets": {"spotify_visualizer": raw}}}), encoding="utf-8")
+    for name in ("_PRESETS", "_PRESET_SOURCE_PATHS", "_PRESET_SOURCE_SLOTS", "_LOADED_SOURCE_PATHS", "_LOADED_FOLDER_STATE"):
+        monkeypatch.setattr(catalog, name, dict(getattr(catalog, name)))
+    catalog._PRESETS[mode] = [catalog._custom_preset()]
+    monkeypatch.setattr(catalog, "_presets_root", lambda: root)
+    read = catalog.get_presets
+
+    def no_lender(selected):
+        assert selected != "spectrum", "a curated file must not consult the Spectrum catalogue"
+        return read(selected)
+    monkeypatch.setattr(catalog, "get_presets", no_lender)
+    loaded = get_presets(mode)[0].settings
+    assert all(key not in raw for key in missing)
+    assert {key: loaded[key] for key in missing} == {key: _BASE[key] for key in missing}
 
 
 def test_extruded_curated_presets_preserve_their_own_response_without_live_organs_borrowing():
@@ -358,9 +476,8 @@ def test_current_3d_activation_reaches_live_owner_without_spectrum_borrowing(mod
 @pytest.mark.parametrize(("mode", "index"), _CASES)
 def test_every_curated_3d_file_normalizes_without_requiring_any_authored_value(mode, index):
     raw = _raw(mode, index)
-    # Curated files are operator-authored, including optional/missing leaves.
-    # Do not assert exhaustive contents or artistic values.  Only verify that
-    # the loader returns the same normalized, owned configuration.
+    # Test-owned recipes include complete and optional/legacy files. Verify
+    # the real loader returns their normalized owned configuration.
     assert raw.get("mode") == mode  # identity/schema, not an artistic value
     # A freely edited legacy preset may still carry a *retired* leaf until
     # the importer migrates it.  Test post-migration ownership, never require
@@ -369,7 +486,8 @@ def test_every_curated_3d_file_normalizes_without_requiring_any_authored_value(m
 
     migrated = strip_retired_visualizer_settings(raw)
     assert set(migrated) <= _owned(mode) | {"mode"}
-    normalized = normalize_visualizer_mode_payload(mode, raw)
+    from core.settings.visualizer_migrations import migrate_preset_section
+    normalized = normalize_visualizer_mode_payload(mode, migrate_preset_section(mode, raw))
     assert normalized == get_presets(mode)[index].settings
     assert not (set(raw) - set(migrated)) & set(normalized)
 
@@ -379,7 +497,8 @@ def test_curated_3d_apply_model_activation_and_source_projection_ignore_poisoned
     raw = _raw(mode, index)
     # Runtime resolves optional newly-added mode keys through the canonical
     # schema without silently changing the shipped curated JSON file.
-    normalized = normalize_visualizer_mode_payload(mode, raw)
+    from core.settings.visualizer_migrations import migrate_preset_section
+    normalized = normalize_visualizer_mode_payload(mode, migrate_preset_section(mode, raw))
     original = deepcopy(_BASE)
     original.update(mode=mode)
     original.update(preset_choice(original, mode, index))
@@ -439,7 +558,8 @@ def test_curated_3d_apply_model_activation_and_source_projection_ignore_poisoned
 def test_raw_curated_3d_normalization_cannot_borrow_changed_spectrum_catalogue(mode, index, monkeypatch):
     import core.settings.visualizer_presets as catalog
 
-    before = normalize_visualizer_mode_payload(mode, _raw(mode, index))
+    from core.settings.visualizer_migrations import migrate_preset_section
+    before = normalize_visualizer_mode_payload(mode, migrate_preset_section(mode, _raw(mode, index)))
     read = catalog.get_preset_settings
 
     def hostile_lender(selected_mode, preset_index):
@@ -458,7 +578,7 @@ def test_raw_curated_3d_normalization_cannot_borrow_changed_spectrum_catalogue(m
         return read(selected_mode, preset_index)
 
     monkeypatch.setattr(catalog, "get_preset_settings", hostile_lender)
-    assert normalize_visualizer_mode_payload(mode, _raw(mode, index)) == before
+    assert normalize_visualizer_mode_payload(mode, migrate_preset_section(mode, _raw(mode, index))) == before
 
 
 @pytest.mark.parametrize("variant", (0, 1))
@@ -559,13 +679,14 @@ def test_persisted_startup_promotes_missing_owned_temporal_and_profile_keys_befo
     app = "Owned3DProfile"
     path = determine_storage_path(app, base_dir=tmp_path)
     path.parent.mkdir(parents=True)
-    # The last curated Spectrum preset (not the first, whenever the operator ships more than one):
-    # the selected preset is copied, whichever it is and whatever it holds.
+    # The last synthetic Spectrum lender deliberately differs from the first:
+    # startup must promote the selected recipe rather than silently choosing slot zero.
     source_index = get_custom_preset_index("spectrum") - 1
     legacy = {"mode": mode, "preset_spectrum": source_index,
               f"preset_{mode}": get_custom_preset_index(mode),
               f"{mode}_visual_smoothing": 0.23}
-    expected = apply_preset_to_config("spectrum", source_index, deepcopy(legacy))
+    # Independent expected recipe: a wrong first-slot selection must not poison both sides of the comparison.
+    expected = normalize_visualizer_mode_payload("spectrum", _raw("spectrum", source_index))
     path.write_text(json.dumps({"version": 2, "snapshot": {
         "widgets": {"spotify_visualizer": legacy}}}), encoding="utf-8")
     manager = SettingsManager(application=app, storage_base_dir=tmp_path)
@@ -641,10 +762,11 @@ def test_replay_real_capture_consumes_owned_temporal_state_and_engine_shape(mode
 def test_recorder_applies_source_projection_before_its_engine_configuration(monkeypatch, qt_app):
     from tools.visualizer_replay import record
     from widgets.spotify_visualizer import source_config_applier
-    # The recorder reads a scratch copy of the profile through ``SettingsManager(application=..., storage_base_dir=...)``.
-    monkeypatch.setattr("core.settings.settings_manager.SettingsManager", lambda **_kw: SimpleNamespace(
-        get=lambda _: deepcopy(_BASE), flush=lambda timeout=0.0: True,
-    ))
+    # Own the copied-profile boundary too: no operator files or themes are copied by this test.
+    @contextmanager
+    def test_profile(_purpose):
+        yield SimpleNamespace(get=lambda _: deepcopy(_BASE), flush=lambda timeout=0.0: True)
+    monkeypatch.setattr("tools.profile_copy.copied_settings_manager", test_profile)
     projected = []
     original = source_config_applier.resolve_mode_source_config
     expected_nodes = [[0.0, 0.13], [1.0, 0.71]]
