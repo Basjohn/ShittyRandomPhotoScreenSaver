@@ -143,6 +143,8 @@ def _build_color_picker_wrapper_stylesheet(theme: SettingsThemeSpec) -> str:
             min-height: 20px;
         }}
         QDialog#subsettingsDialog QColorDialog QSpinBox {{
+            border-top-color: {render_qss_rgba255(theme.derived_color("field.lit"))};
+            border-bottom-color: {render_qss_rgba255(theme.derived_color("field.shade"))};
             padding-right: 16px;
         }}
         /* Settings' stepper design (round dots, no arrows), compact. */

@@ -162,8 +162,25 @@ def _main_button_ink(raw, colors):
                                               state_ink=True)
 
 
+#: The outline of a value field (spin box, drop-down) in faint relief: how much lighter its top side is than the other
+#: two, and darker its foot. Not a gradient fill: with one, Qt measures a spin box 32 px narrower than it draws it.
+FIELD_EDGE_LIT = FIELD_EDGE_SHADE = .3
+
+
+def _field_edges(raw, colors, native):
+    # Opaque: a style sheet draws a rounded border in pieces, whose joints show in a translucent one. A theme that draws
+    # no edge (Borderless) keeps none.
+    border = colors["control.input.border"]
+    own = 0 if _is_light_ink(raw["control.input.text"]) else 255
+    edge = (composite_over(border, _surface(native, colors, FIELD_STACKS[0], own)) if border.a else border)
+    for name, toward, share in (("edge", edge, 0.0), ("lit", Rgba(255, 255, 255), FIELD_EDGE_LIT),
+                                ("shade", Rgba(0, 0, 0), FIELD_EDGE_SHADE)):
+        colors[f"@field.{name}"] = Rgba(*_mixed(edge, toward, share).as_tuple()[:3], edge.a)
+
+
 def _state_inks(raw, colors, native):
     _switched_off_words(raw, colors, native)
+    _field_edges(raw, colors, native)
     _main_button_ink(raw, colors)
     locations = defaultdict(list)
     for state, stack in CONTROL_STATE_TEXT_STACKS:

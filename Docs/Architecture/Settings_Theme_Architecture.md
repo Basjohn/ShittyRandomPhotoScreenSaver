@@ -679,7 +679,9 @@ the authored colour still gives the hue. The words of a switched-off row (`text.
 segment's `control.mode.disabled_text`: `SWITCHED_OFF_WORDS`, Off themes included) stand at 3:1 on their panel,
 neither above nor below, one step down in every theme. On and off are one control, the circle tick. A popup's main
 button is filled as the chosen pill is (`MAIN_BUTTON_FILL`), its words in `popup.main.text`, and its line grows under
-the pointer. Status words ("Conflicts with ...", an account's state) take
+the pointer. Popups, value fields and slider handles have a faint relief (`POPUP_RELIEF`, `_field_edges`, the
+`relieved` style token); lists, text fields, menus and tooltips have none, and a field without an edge (Borderless)
+has none either. Status words ("Conflicts with ...", an account's state) take
 `SettingsThemeSpec.status_text(kind)`: the theme's own success, warning and error colours raised to 4.5:1 over every
 place they stand in, computed when first asked for; `shared_styles.show_status` is the only way a page shows one.
 
