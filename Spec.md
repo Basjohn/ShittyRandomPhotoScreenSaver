@@ -508,6 +508,10 @@ Setup choices do not download, and Settings relinquishes its cache writer before
 periodic Settings acquisition or separate pool/transport is added. Detailed bounds and lifecycle proof live in
 `Docs/Reference/Wallpaper_Pool_Selection.md`.
 
+The ThreadManager's shared pools are sized by what goes through them and never by the processors: four threads for files
+and networks, at most four for computing (a picture, a transition's geometry, the Visualizer's next steps). Work of many
+pieces brings an executor of its own.
+
 Retained Windows GSMTC event observation has a stricter ownership rule than ordinary burst IO. The manager, selected
 session and their subscription/remove tokens are created, rebound, detached and released only on one lazy
 ThreadManager-owned **affinity lane**. The general IO pool is not an apartment authority and the Qt UI thread must never
