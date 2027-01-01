@@ -782,6 +782,9 @@ class QuickCustomLayoutOwner:
                 "phase=%s; session remains active", phase,
             )
             return False
+        # A change of layout profile inside this Edit gave the Visualizer a place of the draft that ends here.
+        drafted_place = any(item.model_identity == "spotify_visualizer" and item.profile_parked
+                            for item in self._session.items())
         restore_error: Exception | None = None
         try:
             self._session.restore_baseline()
@@ -795,6 +798,8 @@ class QuickCustomLayoutOwner:
                 "closing session and reconciling retained runtime"
             )
         cleanup_corruption = self._finish()
+        if drafted_place and owner is not None:
+            owner.drop_drafted_place()
         if restore_error is not None or cleanup_corruption:
             logger.error(
                 "[CUSTOM_LAYOUT] Cancel requires retained-runtime reconciliation "

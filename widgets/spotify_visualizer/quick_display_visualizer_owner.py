@@ -863,6 +863,18 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._activate_committed_layout_profile(self._controller.mode_id)
         self._full_display.reapply(request_present=True)
 
+    def drop_drafted_place(self) -> None:
+        """Edit was cancelled after a change of layout profile inside it, which took its draft for the stored place: what
+        is stored counts again, on the display the card came back to. A commit in flight (a pause cancels Edit at any
+        moment) brings its target, so its profile is the one to stand."""
+        if self._retired:
+            return
+        commit = self._worker_commit
+        self._controller.render_bridge.discard_pending()
+        self._activate_committed_layout_profile(self._controller.mode_id if commit is None else commit["target"])
+        if self._started and self._sync is not None and self.is_settled:
+            self._full_display.reapply(request_present=True)
+
     def present_custom_layout_draft(self) -> None:
         """Resolve and commit the current route once at a CUSTOM Save edge, so the drawn record carries the working
         override before ``commit_live_custom_layout`` validates against it.

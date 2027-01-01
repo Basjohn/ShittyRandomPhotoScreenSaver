@@ -111,6 +111,7 @@ class _Rig:
         state._display_bars_source_activation = 5
 
     refuse_transfer = False
+    admission = None                 # the real ``VisualizerAdmission`` a test placed it with: it follows a transfer
 
     def _transfer(self, target) -> bool:
         """``VisualizerHostBinding.transfer``'s owner edge (``refuse_transfer``: the host binding refuses)."""
@@ -121,6 +122,8 @@ class _Rig:
         source.detach_visualizer_owner(self.owner)
         target.attach_visualizer_owner(self.owner)
         self.current["unit"] = target
+        if self.admission is not None:
+            self.admission._admitted = self.admission._admitted._replace(display=target)
         return True
 
     def publish(self, seconds: float = 1.0 / 60.0) -> bool:
@@ -548,6 +551,25 @@ def test_an_arrow_hop_that_no_longer_stands_at_zero_opacity_fades_back_where_it_
         rig.close()
 
 
+def _switch_mode(rig: _Rig, mode: str) -> None:
+    """A change of mode from the click to the last frame of its fade."""
+    from widgets.spotify_visualizer.feature_replay import offline_activation_request
+
+    owner = rig.owner
+    assert owner.request_mode_change(mode, **offline_activation_request(mode))
+    for _ in range(400):
+        if owner._mode_transition_phase == "waiting_target":
+            # The in-process stand-in engine's first frame of the target activation (as the rig's own start).
+            identity, state = owner._render_identity, owner.controller.logical_tick_state
+            state._waiting_for_fresh_engine_frame = False
+            state._display_bars_source_generation = identity.engine_generation
+            state._display_bars_source_activation = identity.activation_id
+        rig.publish()
+        if owner._mode_transition_phase == "idle":
+            break
+    assert owner._mode_transition_phase == "idle"
+
+
 @pytest.mark.parametrize("moved", [True, False], ids=["after-an-arrow-move", "same-display"])
 def test_an_edit_mode_switch_to_a_framed_3d_profile_publishes_with_the_targets_shell(qt_app, quiet_ticks, moved):
     """Inside Edit (the hover arrow opens it), a mode switch from a planar card to a framed 3D mode exchanges Edit's
@@ -558,8 +580,6 @@ def test_an_edit_mode_switch_to_a_framed_3d_profile_publishes_with_the_targets_s
     log: after an arrow move, Extruded Spectrum in Edit). Now the target publishes, completes, and lands on Edit's
     working rect for the new profile, frameless. Negative control (checked on the pre-fix owner): every one of the
     target's snapshots refused, the activation held in ``waiting_target``; the same switch outside Edit completed."""
-    from widgets.spotify_visualizer.feature_replay import offline_activation_request
-
     rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
     try:
         owner = rig.owner
@@ -582,18 +602,8 @@ def test_an_edit_mode_switch_to_a_framed_3d_profile_publishes_with_the_targets_s
         monkey = (lambda logical, presentation, **kwargs:
                   publish(logical, presentation, **kwargs) or refused.append(presentation.shell_policy) or False)
         owner.controller.publish_render_snapshot = monkey
-        assert owner.request_mode_change("extruded_spectrum", **offline_activation_request("extruded_spectrum"))
-        for _ in range(400):
-            if owner._mode_transition_phase == "waiting_target":
-                # The in-process stand-in engine's first frame of the target activation (as the rig's own start).
-                identity, state = owner._render_identity, owner.controller.logical_tick_state
-                state._waiting_for_fresh_engine_frame = False
-                state._display_bars_source_generation = identity.engine_generation
-                state._display_bars_source_activation = identity.activation_id
-            rig.publish()
-            if owner._mode_transition_phase == "idle":
-                break
-        assert owner._mode_transition_phase == "idle" and refused == [] and rig.reloads == []
+        _switch_mode(rig, "extruded_spectrum")
+        assert refused == [] and rig.reloads == []
         record = scene.visualizer_item.presentation
         draft = next(entry for entry in rig.layout.session.items() if entry.model_identity == "spotify_visualizer"
                      and not entry.profile_parked and not entry.removed)
@@ -606,6 +616,81 @@ def test_an_edit_mode_switch_to_a_framed_3d_profile_publishes_with_the_targets_s
         rig.layout.cancel()
     finally:
         rig.close()
+
+
+class _Manager:
+    """What ``VisualizerAdmission.layout_profile`` asks its manager for."""
+
+    def __init__(self, rig: _Rig) -> None:
+        self._rig, self._quick_custom_layout_owner = rig, rig.layout
+
+    @property
+    def look(self):
+        return SimpleNamespace(widgets=self._rig.settings.get_widgets_map())
+
+
+@pytest.mark.parametrize("stored", [True, False], ids=["a-stored-place", "the-authored-place"])
+@pytest.mark.parametrize("modes, hopped", [
+    (("extruded_spectrum", "spectrum"), False), (("extruded_spectrum",), False),
+    (("extruded_spectrum", "spectrum"), True)], ids=["and-back", "stays", "and-back-on-the-other-display"])
+def test_cancel_after_a_mode_switch_inside_edit_leaves_no_place_of_the_cancelled_one(
+        qt_app, quiet_ticks, stored, modes, hopped):
+    """Inside Edit the card is moved and the mode changes to another layout profile; then Cancel. The card stands where
+    the same changes of mode without that Edit put it, and the authored place is heard again where nothing is stored.
+    Before, the change of profile left the cancelled Edit's place behind as the stored one: every case failed."""
+    from engine.visualizer_admission import VisualizerAdmission, _Admitted
+
+    def drag(rig, dx, dy):
+        item = next(entry for entry in rig.layout.session.active_items()
+                    if entry.model_identity == "spotify_visualizer")
+        item.set_geometry(item.current_global_rect.translated(dx, dy))
+        rig.layout.session.notify_item_changed(item)
+
+    def run(edited: bool):
+        rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
+        try:
+            manager = _Manager(rig)
+            admission = rig.admission = VisualizerAdmission(manager)
+            admission._admitted = _Admitted(rig.owner, rig.units[0])
+            rig.owner._committed_layout_profile_resolver = admission.layout_profile
+            rig.owner._edit_layout_profile_activator = (
+                lambda target: not rig.layout.is_editing or rig.layout.activate_edit_visualizer_profile(target))
+            assert rig.publish(2.0)
+            if stored:
+                assert rig.layout.start() is True
+                drag(rig, 40, 30)
+                rig.publish()
+                assert rig.layout.save() is True
+                rig.publish()
+            if edited:
+                assert rig.layout.start() is True
+                drag(rig, 90, 60)
+                rig.publish()
+                if hopped:
+                    scene = rig.units[0].runtime.scene_controller
+                    assert scene.custom_layout_overlay.model.transferItem(_visualizer_row(scene), "right") is True
+                    _publish_until_moved(rig)
+                    assert rig.current["unit"] is rig.units[1]
+            for mode in modes:
+                _switch_mode(rig, mode)
+                if edited:
+                    drag(rig, 15, 10)
+                    rig.publish()
+            if edited:
+                assert rig.layout.cancel() is True
+            for _ in range(3):
+                rig.publish()
+            assert rig.reloads == [] and rig.current["unit"] is rig.units[0]
+            heard = rig.owner.set_authored_outer_origin(120., 130.)
+            rig.publish()
+            record = rig.owner.host.scene_controller.visualizer_item.presentation
+            return heard, record.outer_rect, record.viewport_extent, record.content_rotation_quarters
+        finally:
+            rig.close()
+
+    plain, cancelled = run(False), run(True)
+    assert cancelled[0] is plain[0]
+    assert cancelled[1] == pytest.approx(plain[1]) and cancelled[2:] == plain[2:]
 
 
 def test_a_new_render_identity_while_the_arrow_is_held_is_prepared_again(qt_app, quiet_ticks):
