@@ -128,16 +128,21 @@ def _band(record, camber):
     return heights.min(), heights.max()
 
 
-@pytest.mark.parametrize('amount', (1., MOST_BREATHING))
-@pytest.mark.parametrize('camber', (0., .35, 1.))
-def test_the_largest_bead_at_its_fullest_breath_stays_inside_the_waveform(camber, amount):
-    """Operator, 16 Dec: beads "must not escape the waveform, generally travel the center of the waveform"."""
-    beads = BeadControls('All', size=1.5, echoes=MAX_ECHOES, breathing=amount)
+@pytest.fixture(scope='module', params=(1., MOST_BREATHING))
+def fullest_breath_payloads(request):
+    """Camber is applied after playback; share only immutable bead bytes, never a live model."""
+    beads = BeadControls('All', size=1.5, echoes=MAX_ECHOES, breathing=request.param)
     shots, _ = _play(beads, [dict(step, breath=1.) for step in _inputs()])
+    return tuple(shot.beads for shot in shots)
+
+
+@pytest.mark.parametrize('camber', (0., .35, 1.))
+def test_the_largest_bead_at_its_fullest_breath_stays_inside_the_waveform(camber, fullest_breath_payloads):
+    """Operator, 16 Dec: beads "must not escape the waveform, generally travel the center of the waveform"."""
     checked = held_back = 0
-    for shot in shots[::5]:
-        drawn = np.frombuffer(standing(shot.beads, camber), np.float32).reshape(-1, STRIDE)
-        for raw, bead in zip(_records(shot), drawn):
+    for payload in fullest_breath_payloads[::5]:
+        drawn = np.frombuffer(standing(payload, camber), np.float32).reshape(-1, STRIDE)
+        for raw, bead in zip(np.frombuffer(payload, np.float32).reshape(-1, STRIDE), drawn):
             y, radius = float(bead[1]), float(bead[3])
             assert y >= radius                                       # never in the floor
             low, high = _band(raw, camber)
@@ -569,11 +574,23 @@ def _places(direction, seconds=14., **bead):
     return [np.sort(_records(shot)[:, 0]) for shot in shots]
 
 
-def test_each_direction_runs_its_own_way():
+@pytest.fixture(scope='module')
+def centre_in_payloads():
+    """Two independent claims about the same 1,260-tick run; bytes retain the original float32 precision."""
+    return tuple(places.tobytes() for places in _places('Centre In'))
+
+
+@pytest.fixture
+def centre_in_places(centre_in_payloads):
+    # Each consumer gets its own container; frombuffer's byte-backed arrays are read-only.
+    return [np.frombuffer(payload, np.float32) for payload in centre_in_payloads]
+
+
+def test_each_direction_runs_its_own_way(centre_in_places):
     """One bead for the two plain ways, a pair for the two Centre ways; which way each one moves, from the picture."""
     for direction, expected in (('Head To Tail', (-1,)), ('Tail To Head', (1,)), ('Centre Out', (-1, 1)),
                                 ('Centre In', (1, -1))):
-        places = _places(direction)
+        places = centre_in_places if direction == 'Centre In' else _places(direction)
         assert max(map(len, places)) == len(expected), direction
         ways = set()
         for before, after in zip(places, places[1:]):
@@ -624,8 +641,8 @@ def test_past_its_history_a_bead_sits_on_the_ribbon_as_it_is_drawn():
     assert past > 200 and worst < .02, (past, worst)
 
 
-def test_a_centre_in_pair_meets_in_the_middle_at_one_pace():
-    gaps = [(places[1] - places[0], places.mean()) for places in _places('Centre In') if len(places) == 2]
+def test_a_centre_in_pair_meets_in_the_middle_at_one_pace(centre_in_places):
+    gaps = [(places[1] - places[0], places.mean()) for places in centre_in_places if len(places) == 2]
     gap, middle = min(gaps)
     assert gap < .5 and abs(middle) < 1.5, (gap, middle)
 
