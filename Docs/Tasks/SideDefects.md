@@ -186,6 +186,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Tests, tools and packaging
 
+- [ ] **Theme preview's Qt activation call is deprecated.** `SettingsPreview` calls
+  `QApplication.setActiveWindow` (`ui/studio/appearance/preview_settings.py:95`); the real Theme Studio parity check
+  reports its Qt 6.12 deprecation. Owner: Settings/theme side-defect worker. Replace at that boundary while preserving
+  the hidden host and inactive operator desktop; prove `test_theme_studio_parity.py` with deprecations treated as errors.
+
 - [ ] **The check that a mode switch shows no old frame proves nothing any more.**
       [R-184](../Historical_Bugs/R-184_Engine_Worker_Mode_Switch_Kept_Drawing_The_Outgoing_Frame_After_Its_Fade_Out.md)'s
       mend taken out, Sphere, Extruded Spectrum and Waveform Ribbon pass `test_visualizer_owner_render_parity.py` all

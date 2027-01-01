@@ -51,7 +51,7 @@ def share(frame, colour: tuple) -> float:
 def apart(one, other) -> float:
     """The share of the pixels that differ. A few levels do not count: where a letter lies in the scene graph's glyph
     texture depends on what was written before it, and its edges are rounded there."""
-    first, second = (np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4).astype(int)
+    first, second = (np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4).astype(np.int16)
                      for image in (one, other))
     return float((np.abs(first - second).max(axis=2) > 4).mean())
 
