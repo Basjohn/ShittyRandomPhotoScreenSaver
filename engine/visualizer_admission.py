@@ -297,7 +297,7 @@ class VisualizerAdmission:
         # without one starts from its own fitted place and never from a copy of that one.
         entry = resolve_visualizer_custom_entry(
             manager.look.widgets, screen, target_mode,
-            legacy_layout_profile=getattr(owner, "_legacy_layout_profile", None))
+            legacy_layout_profile=None if owner.older_entry is None else owner.older_entry[0])
         if entry is None:
             return None
         payload = entry.size_payload

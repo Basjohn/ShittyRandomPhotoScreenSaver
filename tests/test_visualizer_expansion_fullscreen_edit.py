@@ -1274,6 +1274,8 @@ class _Visualizer:
     orientation map, the ordinary card's record and the live promotion (recorded). The production owner's side of
     the same calls is proven by ``test_the_production_owner_draws_promotes_and_restores_a_turn_while_expanded``."""
 
+    older_entry = None                   # what is stored has its own profile
+
     def __init__(self, mode: str, ordinary, rotations: dict | None = None) -> None:
         from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
 

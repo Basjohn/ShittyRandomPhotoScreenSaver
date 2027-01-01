@@ -595,12 +595,6 @@ class VisualizerHostBinding:
         from core.settings.visualizer_mode_registry import (
             get_visualizer_layout_profile,
         )
-        legacy_source_variant = (
-            custom_entry.geometry_variant
-            if custom_entry.geometry_variant in {"default", "freeform_3d"}
-            else None
-        )
-
         owner.configure_committed_layout(
             local_rect=(
                 float(local_rect.x()),
@@ -617,11 +611,10 @@ class VisualizerHostBinding:
                     CONTENT_ROTATION_QUARTERS_PAYLOAD_KEY, 0
                 ),
             ),
-            legacy_layout_profile=(
-                get_visualizer_layout_profile(mode)
-                if legacy_source_variant is not None else None
+            older_entry=(
+                (get_visualizer_layout_profile(mode), custom_entry.geometry_variant)
+                if custom_entry.geometry_variant in {"default", "freeform_3d"} else None
             ),
-            legacy_source_variant=legacy_source_variant,
         )
 
     # --------------------------------------------------------------- transfer

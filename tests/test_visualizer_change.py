@@ -16,7 +16,7 @@ MODES = ("spectrum", "bubble", "oscilloscope")
 
 class _Owner:
     is_retired = False
-    _legacy_layout_profile = _legacy_layout_source_variant = None
+    older_entry = None
 
     def __init__(self, mode="spectrum") -> None:
         self.controller = SimpleNamespace(mode_id=mode)
@@ -215,7 +215,7 @@ def test_an_older_place_goes_to_the_profile_that_used_it(rig, older, mode, varia
 
 def test_the_owners_own_marks_count_first_and_go_once_they_are_stored(rig, older, monkeypatch):
     older.stored("default")
-    rig.owner._legacy_layout_profile, rig.owner._legacy_layout_source_variant = "its own", "freeform_3d"
+    rig.owner.older_entry = ("its own", "freeform_3d")
 
     def full():
         raise OSError("disk full")
@@ -224,8 +224,8 @@ def test_the_owners_own_marks_count_first_and_go_once_they_are_stored(rig, older
     with pytest.raises(OSError):
         rig.change.mode_completed("bubble")
     assert older.claimed == [("its own", "freeform_3d")]
-    assert rig.owner._legacy_layout_profile == "its own" and rig.owner._legacy_layout_source_variant == "freeform_3d"
+    assert rig.owner.older_entry == ("its own", "freeform_3d")
     monkeypatch.undo()
     monkeypatch.setattr(change_module, "_claim_older_geometry", lambda *_args: None)
     rig.change.mode_completed("bubble")
-    assert rig.owner._legacy_layout_profile is None and rig.owner._legacy_layout_source_variant is None
+    assert rig.owner.older_entry is None

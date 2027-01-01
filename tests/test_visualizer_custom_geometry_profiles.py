@@ -293,8 +293,7 @@ def test_mode_completion_promotes_only_the_authored_legacy_claim_and_preserves_s
 
     settings.set = set_mode
     owner = SimpleNamespace(
-        _legacy_layout_profile=EXTRUDED,
-        _legacy_layout_source_variant="freeform_3d",
+        older_entry=(EXTRUDED, "freeform_3d"),
     )
     from tests._display_manager_doubles import bare_display_manager
     manager = bare_display_manager(
@@ -314,8 +313,7 @@ def test_mode_completion_promotes_only_the_authored_legacy_claim_and_preserves_s
     assert variants[SPHERE] == sibling
     assert PLANAR not in variants
     assert settings.widgets["spotify_visualizer"]["mode"] == "shockwave_grid"
-    assert owner._legacy_layout_profile is None
-    assert owner._legacy_layout_source_variant is None
+    assert owner.older_entry is None
     assert settings.save_calls == 1
 
 
@@ -459,7 +457,7 @@ def test_transferred_manager_resolves_target_profile_on_current_display():
             return True
 
     class _Owner:
-        is_retired = False
+        is_retired, older_entry = False, None
         ordinary_host = property(lambda self: self.host)
         def set_host(self, host): self.host = host
 

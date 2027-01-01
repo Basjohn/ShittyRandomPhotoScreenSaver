@@ -175,7 +175,6 @@ def test_edge_constructs_configures_binds_starts_and_retires(qt_app, monkeypatch
         assert engine.release_count == 1
         assert owner._sync is None
         assert owner._pending_mode_activation is None
-        assert owner._presentation_resolver is None
         assert owner._committed_layout_profile_resolver is None
         assert owner.host is None
         assert owner.render_identity is None

@@ -1084,7 +1084,7 @@ class QuickCustomLayoutOwner:
         """
 
         owner, _unit = self._visualizer_provider()
-        presentation = getattr(owner, "ordinary_presentation", None) if owner is not None else None
+        presentation = None if owner is None else owner.ordinary_presentation
         if presentation is None:
             logger.error("[CUSTOM_LAYOUT] Fullscreen Edit orientation has no ordinary Visualizer record; not saved")
             return None
@@ -2681,8 +2681,8 @@ class QuickCustomLayoutOwner:
             baseline_enabled=True,
             current_enabled=True,
             geometry_kind=get_visualizer_geometry_kind(owner.controller.mode_id),
-            legacy_layout_profile=getattr(owner, "_legacy_layout_profile", None),
-            legacy_source_variant=getattr(owner, "_legacy_layout_source_variant", None),
+            legacy_layout_profile=None if owner.older_entry is None else owner.older_entry[0],
+            legacy_source_variant=None if owner.older_entry is None else owner.older_entry[1],
             resize_capable=True,
             source_monitor_route=get_effective_monitor_value_for_widget(
                 "spotify_visualizer", widgets

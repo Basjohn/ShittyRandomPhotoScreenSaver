@@ -157,18 +157,6 @@ def _request(mode: str, preset: int) -> dict:
     return offline_activation_request(mode, preset)
 
 
-@dataclass(frozen=True)
-class _MotionPresentation:
-    """The fields the owner reads of a resolved presentation record for Spectrum's motion span and its fades."""
-
-    content_rect: tuple = (0.0, 0.0, 420.0, 280.0)
-    content_rotation_quarters: int = 0
-    uniform_visual_scale: float = 1.0
-    dpr: float = 1.0
-    scene_fade: float = 1.0
-    content_fade: float = 1.0
-
-
 class _OwnerHost:
     """The production owner's methods on a recording controller (its scene, bind and backdrop stubbed and logged as
     ``owner.*``), constructed by the host binding's own ``construct`` (A6-L4: never a hand copy of it)."""
@@ -189,10 +177,8 @@ class _OwnerHost:
             lambda target: log.append(("owner.activate_committed_layout_profile", (target,), {})))
         owner._pending_mode_activation = None
         # What the real owner carries since the Spectrum motion span (685fd21fd) and the native route (8bf041325):
-        # ``start`` resolves the prospective drawn record through ``full_display.resolve_motion`` (the ordinary
-        # route's resolver, here a fixed record), and ``_sync`` is the presentation sync the host binding's own
+        # ``start`` resolves the prospective drawn record through ``full_display.resolve_motion``, and ``_sync`` is the presentation sync the host binding's own
         # ``construct`` asks (unset until the owner binds a scene; the owner's guards read it as absent).
-        owner._presentation_resolver = lambda: _MotionPresentation()
         owner._activation_fade_started_at = None
         owner._mode_transition_fade = 1.0
         owner._sync = None

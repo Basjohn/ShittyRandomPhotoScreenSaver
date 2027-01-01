@@ -126,26 +126,12 @@ def test_owner_scene_fade_eases_from_zero_on_activation():
     so no pre-start metrics resolve can hide the scene.
     """
 
-    from dataclasses import dataclass, replace as _replace  # noqa: F401
-    from types import SimpleNamespace
-
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import (
-        QuickDisplayVisualizerOwner,
-        ACTIVATION_SCENE_FADE_DURATION_S,
-    )
-
-    @dataclass(frozen=True)
-    class _StubPresentation:
-        scene_fade: float = 1.0
-        content_fade: float = 1.0
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import ACTIVATION_SCENE_FADE_DURATION_S
 
     clock = {"now": 100.0}
     from tests._display_manager_doubles import bare_visualizer_owner
 
     owner = bare_visualizer_owner()
-    # The mode id is read first, whichever path resolves the presentation.
-    owner._controller = SimpleNamespace(mode_id="spectrum")
-    owner._presentation_resolver = lambda: _StubPresentation()
     owner._mode_transition_fade = 1.0
     owner._activation_fade_started_at = None
     owner._transition_clock = lambda: clock["now"]

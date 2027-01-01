@@ -127,7 +127,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         bar_count: int,
         initial_mode: str,
         engine_factory: Callable[[int], Any] | None = None,
-        presentation_resolver: Callable[[], Any] | None = None,
         committed_layout_profile_resolver: Callable[[str], tuple[
             tuple[float, float, float, float], tuple[float, float] | None, object
         ] | None] | None = None,
@@ -153,7 +152,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._controller.logical_mailbox.set_trace_screen_index(
             int(host.screen_index)
         )
-        self._presentation_resolver = presentation_resolver
         # The DisplayManager resolves this through the one canonical
         # ``custom_layout`` map.  It is consulted only at the hidden mode
         # activation boundary, never from the logical/render cadence.
@@ -167,8 +165,9 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         )
         self._committed_layout_rect: tuple[float, float, float, float] | None = None
         self._committed_layout_extent: tuple[float, float] | None = None
-        self._legacy_layout_profile: str | None = None
-        self._legacy_layout_source_variant: str | None = None
+        #: A place stored before each layout profile had its own: (the profile it is claimed for, the variant it is stored
+        #: as), until a Save or a completed change of mode writes it anew. None: there is none.
+        self.older_entry: tuple[str, str] | None = None
         self._authored_outer_origin: tuple[float, float] = (0.0, 0.0)
         self._mode_transition_phase = "idle"
         self._mode_transition_started_at = 0.0
@@ -749,11 +748,10 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     def configure_committed_layout(
         self,
         *,
-        local_rect: tuple[float, float, float, float] | None,
+        local_rect: tuple[float, float, float, float],
         viewport_extent: tuple[float, float] | None = None,
         content_rotation_by_mode: object = None,
-        legacy_layout_profile: str | None = None,
-        legacy_source_variant: str | None = None,
+        older_entry: tuple[str, str] | None = None,
     ) -> None:
         """Hydrate one saved CUSTOM outer rect before logical runtime start.
 
@@ -765,53 +763,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
 
         if self._retired or self._started:
             raise RuntimeError("visualizer committed layout must bind before start")
-        if local_rect is None:
-            self._committed_layout_rect = None
-            self._committed_layout_extent = None
-            self._legacy_layout_profile = None
-            self._legacy_layout_source_variant = None
-            return
-        x, y, width, height = (float(value) for value in local_rect)
-        if width <= 0.0 or height <= 0.0:
-            raise ValueError("visualizer committed layout rect must be positive")
-        if viewport_extent is None:
-            extent = None
-        else:
-            extent = (float(viewport_extent[0]), float(viewport_extent[1]))
-            if extent[0] <= 0.0 or extent[1] <= 0.0:
-                raise ValueError("visualizer committed viewport extent must be positive")
-        self._committed_layout_rect = (x, y, width, height)
-        self._committed_layout_extent = extent
-        self._legacy_layout_profile = (
-            str(legacy_layout_profile).strip().lower()
-            if legacy_layout_profile is not None
-            else None
-        )
-        self._legacy_layout_source_variant = (
-            str(legacy_source_variant).strip().lower()
-            if legacy_source_variant is not None
-            else None
-        )
-        if (self._legacy_layout_profile is None) != (self._legacy_layout_source_variant is None):
-            raise ValueError("legacy visualizer layout claim requires both profile and source variant")
-        # Rehydrate physical CUSTOM truth before the authored logical runtime can
-        # consume it. Orientation is layout state, not a Visualizer preset.
-        hydration_extent = extent or self._controller.committed_viewport_extent
-        self._controller.hydrate_committed_layout_metrics(
-            hydration_extent,
-            content_rotation_by_mode,
-        )
-        # The same resolved record is later published by the GUI synchronization
-        # edge, validating the current mode policy without creating another owner.
-        self._controller.commit_presentation_metrics(
-            self.resolve_ordinary_presentation()
-        )
-        # Keep the persisted extent as a one-shot recreation hydration fence
-        # until the first retained presentation is actually committed.  A
-        # same-process replacement can otherwise briefly republish canonical
-        # metrics between construction and first presentation, which leaves
-        # viewport-sensitive Bubble presentation scaling wrong until a cold
-        # restart.  This is state-only and adds no cadence/polling owner.
+        self._take_stored_place(local_rect, viewport_extent, content_rotation_by_mode)
+        self.older_entry = older_entry
 
     def _activate_committed_layout_profile(self, target_mode: str) -> None:
         """Select a cross-family CUSTOM pose while the target remains hidden."""
@@ -834,17 +787,24 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 {},
             )
             return
-        local_rect, viewport_extent, rotations = resolved
+        self._take_stored_place(*resolved)
+
+    def _take_stored_place(self, local_rect: tuple[float, float, float, float],
+                           viewport_extent: tuple[float, float] | None, rotations: object) -> None:
+        """A stored rectangle, its view's extent and its turned content are this Visualizer's from here on, before
+        anything of it is drawn. An entry without an extent has the canonical one."""
         x, y, width, height = (float(value) for value in local_rect)
         if width <= 0.0 or height <= 0.0:
-            raise ValueError("visualizer profile rect must be positive")
+            raise ValueError("visualizer stored rect must be positive")
         if viewport_extent is None:
             extent = CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
         else:
             extent = (float(viewport_extent[0]), float(viewport_extent[1]))
             if extent[0] <= 0.0 or extent[1] <= 0.0:
-                raise ValueError("visualizer profile viewport extent must be positive")
+                raise ValueError("visualizer stored viewport extent must be positive")
         self._committed_layout_rect = (x, y, width, height)
+        # A one-shot fence until the first retained presentation is committed: a publication between construction and
+        # that one may put other metrics into the controller, and the card would keep them until a cold start.
         self._committed_layout_extent = extent
         self._controller.hydrate_committed_layout_metrics(extent, rotations)
 
@@ -955,8 +915,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._controller.commit_content_rotation_map(content_rotation_by_mode)
         self._committed_layout_rect = tuple(float(value) for value in presentation.outer_rect)
         self._committed_layout_extent = (extent_width, extent_height)
-        self._legacy_layout_profile = None
-        self._legacy_layout_source_variant = None
+        self.older_entry = None
 
     @property
     def ordinary_presentation(self) -> Any:
@@ -995,16 +954,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             t = self._mode_transition_fade
             mix = t * t * (3.0 - 2.0 * t)
         content = 1.0 if self._resume_blend else self._mode_transition_fade
-        if self._presentation_resolver is not None:
-            presentation = self._presentation_resolver()
-            if presentation is None:
-                return None
-            return replace(
-                presentation,
-                scene_fade=float(presentation.scene_fade) * scene_fade,
-                content_fade=float(presentation.content_fade) * content,
-                resume_mix=mix,
-            )
         from widgets.spotify_visualizer.presentation_geometry import (
             resolve_visualizer_presentation,
         )
@@ -2695,7 +2644,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._full_display.retire()
         self._ordinary_host = None
         self._transition_failure_callback = None
-        self._presentation_resolver = None
         self._committed_layout_profile_resolver = None
         self._edit_layout_profile_activator = None
         self._render_identity = None
