@@ -283,7 +283,7 @@ class VisualizerAdmission:
         owner, unit = self._admitted
         if owner.host is not unit.runtime:
             raise RuntimeError("visualizer profile display disagrees with the owner's host")
-        screen = owner.ordinary_host.visualizer_screen
+        screen = owner.place.ordinary_host.visualizer_screen
         bounds = screen.geometry()
         layout = manager._quick_custom_layout_owner
         if layout.is_editing and layout.session is not None:
@@ -297,7 +297,7 @@ class VisualizerAdmission:
         # without one starts from its own fitted place and never from a copy of that one.
         entry = resolve_visualizer_custom_entry(
             manager.look.widgets, screen, target_mode,
-            legacy_layout_profile=None if owner.older_entry is None else owner.older_entry[0])
+            legacy_layout_profile=None if owner.place.older_entry is None else owner.place.older_entry[0])
         if entry is None:
             return None
         payload = entry.size_payload

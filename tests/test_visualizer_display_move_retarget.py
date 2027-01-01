@@ -99,9 +99,9 @@ class _Rig:
             visualizer_provider=lambda: (self.owner, self.current["unit"]), reload_request=self.reloads.append,
             visualizer_unit_transfer=self._transfer, live_config_commit=lambda: None)
         _configure_visualizer(self.owner, playing=True)
-        self.owner.set_authored_outer_origin(100., 100.)
+        self.owner.place.set_authored_outer_origin(100., 100.)
         self.owner.bind(engine_generation=3, activation_id=5)
-        self.owner.apply_presentation(self.owner.resolve_ordinary_presentation())
+        self.owner.place.apply_presentation(self.owner.place.resolve_ordinary_presentation())
         self.owner.start(interval_s=10.)
         state = self.owner.controller.logical_tick_state
         state._mode_teardown_block_until_ready = False
@@ -652,7 +652,7 @@ def test_cancel_after_a_mode_switch_inside_edit_leaves_no_place_of_the_cancelled
             manager = _Manager(rig)
             admission = rig.admission = VisualizerAdmission(manager)
             admission._admitted = _Admitted(rig.owner, rig.units[0])
-            rig.owner._committed_layout_profile_resolver = admission.layout_profile
+            rig.owner.place._stored_place = admission.layout_profile
             rig.owner._edit_layout_profile_activator = (
                 lambda target: not rig.layout.is_editing or rig.layout.activate_edit_visualizer_profile(target))
             assert rig.publish(2.0)
@@ -681,7 +681,7 @@ def test_cancel_after_a_mode_switch_inside_edit_leaves_no_place_of_the_cancelled
             for _ in range(3):
                 rig.publish()
             assert rig.reloads == [] and rig.current["unit"] is rig.units[0]
-            heard = rig.owner.set_authored_outer_origin(120., 130.)
+            heard = rig.owner.place.set_authored_outer_origin(120., 130.)
             rig.publish()
             record = rig.owner.host.scene_controller.visualizer_item.presentation
             return heard, record.outer_rect, record.viewport_extent, record.content_rotation_quarters
@@ -967,7 +967,7 @@ def test_fullscreen_excursion_returns_to_the_ordinary_card(qt_app, quiet_ticks, 
     rig = _Rig(qt_app, QRect(1280, 60, 900, 580))
     try:
         assert rig.publish(2.0)
-        assert rig.owner.set_authored_outer_origin(793., 363.)
+        assert rig.owner.place.set_authored_outer_origin(793., 363.)
         source, target = rig.units
         source_scene = source.runtime.scene_controller
         before = source_scene.visualizer_item.presentation.outer_rect
@@ -1056,7 +1056,7 @@ def test_a_fullscreen_excursion_comes_back_on_its_display_after_a_settings_retur
     rig = _Rig(qt_app, QRect(1280, 60, 900, 580))
     try:
         assert rig.publish(2.0)
-        assert rig.owner.set_authored_outer_origin(793., 363.)
+        assert rig.owner.place.set_authored_outer_origin(793., 363.)
         source, target = rig.units
         before = source.runtime.scene_controller.visualizer_item.presentation.outer_rect
         covers, writes = [], []
@@ -1113,7 +1113,7 @@ def test_3d_fullscreen_return_hop_preserves_ordinary_display_geometry(qt_app, qu
         d0, d1 = rig.units
         _arrow_move_and_save(rig, "right")
         assert rig.publish()
-        ordinary = rig.owner.ordinary_presentation
+        ordinary = rig.owner.place.ordinary_presentation
         rect = ordinary.outer_rect
         extent = ordinary.viewport_extent
         widgets = rig.settings.get_widgets_map()
@@ -1160,14 +1160,14 @@ def test_3d_fullscreen_return_hop_preserves_ordinary_display_geometry(qt_app, qu
             assert coordinator.expand_on_display(source, target)
             finish(Phase.EXPANDED)
             assert rig.current["unit"] is target
-            assert rig.owner.ordinary_presentation.outer_rect == rect
-            assert rig.owner.ordinary_presentation.viewport_extent == extent
+            assert rig.owner.place.ordinary_presentation.outer_rect == rect
+            assert rig.owner.place.ordinary_presentation.viewport_extent == extent
             assert rig.settings.get_widgets_map()["custom_layout"] == before_settings["custom_layout"]
         assert coordinator.glyph_pressed(d1, False)
         finish(Phase.ORDINARY)
         assert rig.current["unit"] is d1
         assert d1.runtime.scene_controller.visualizer_item.presentation.outer_rect == rect
-        assert rig.owner.ordinary_presentation.viewport_extent == extent
+        assert rig.owner.place.ordinary_presentation.viewport_extent == extent
         assert rig.settings.get_widgets_map() == before_settings | {"spotify_visualizer": {
             **before_settings["spotify_visualizer"], "expanded_display_requested": False}}
         assert tuple(getattr(params, key) for key in orbit_keys) == orbit

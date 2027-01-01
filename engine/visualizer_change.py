@@ -132,7 +132,7 @@ class VisualizerChange:
         settings.set("widgets.spotify_visualizer.mode", mode_id)
         settings.save()
         if owner is not None:                                   # claimed for good, now that it is stored
-            owner.older_entry = None
+            owner.place.older_entry = None
         manager.context_menus.refresh_all()
         manager.visualizer_view.publish_admission()
         manager.visualizer_edit_frame.refresh()
@@ -266,7 +266,7 @@ def _resolve_preset(settings: Any, mode: str, direction: int, index: int | None)
 def _claim_older_geometry(owner: Any, settings: Any) -> None:
     """A place stored before each layout profile had its own goes to the profile that used it, once a mode change
     completes."""
-    profile, source = (None, None) if owner is None or owner.older_entry is None else owner.older_entry
+    profile, source = (None, None) if owner is None or owner.place.older_entry is None else owner.place.older_entry
     custom_map = settings.get("widgets.custom_layout", {})
     displays = custom_map.get("displays", {}) if isinstance(custom_map, Mapping) else {}
     older = {variant for layouts in (displays.values() if isinstance(displays, Mapping) else ())

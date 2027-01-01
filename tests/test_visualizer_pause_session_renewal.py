@@ -138,14 +138,14 @@ def test_manual_and_automatic_release_blend_only_over_the_same_drawn_view(qt_app
         pause = DisplaysPause(rig)
         frames = []
         held = None
-        commit = owner.apply_presentation
+        commit = owner.place.apply_presentation
 
         def record(ordinary, *, wide=None):
             picture = wide if wide is not None else ordinary
             frames.append((picture.resume_mix, picture.content_fade, picture.expanded_display, rig.published[-1] is held))
             commit(ordinary, wide=wide)
 
-        owner.apply_presentation = record
+        owner.place.apply_presentation = record
         owner._sync.set_presentation_route(*owner.full_display.route())
         for reason in (*MANUAL_RESUME_REASONS, PAUSE_MINIMIZED, PAUSE_SAVER):
             pause.state = before = PauseState(frozenset({reason}))

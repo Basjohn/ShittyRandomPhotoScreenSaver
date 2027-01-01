@@ -173,7 +173,7 @@ class _OwnerHost:
         owner._transition_clock = lambda: 0.0
         owner._refresh_backdrop = lambda: log.append(("owner.refresh_backdrop", (), {}))
         owner._edit_layout_profile_activator = None
-        owner._activate_committed_layout_profile = (
+        owner.place.activate_committed_layout_profile = (
             lambda target: log.append(("owner.activate_committed_layout_profile", (target,), {})))
         owner._pending_mode_activation = None
         # What the real owner carries since the Spectrum motion span (685fd21fd) and the native route (8bf041325):
@@ -199,8 +199,8 @@ class _OwnerHost:
             return owner._render_identity
 
         owner.bind = bind
-        owner.resolved_outer_size = lambda: (420.0, 280.0)
-        owner.set_authored_outer_origin = lambda x, y: log.append(("owner.set_authored_outer_origin", (), {})) or True
+        owner.place.resolved_outer_size = lambda: (420.0, 280.0)
+        owner.place.set_authored_outer_origin = lambda x, y: log.append(("owner.set_authored_outer_origin", (), {})) or True
         self.owner = owner
 
     def construct(self, mode: str, preset: int, playing: bool, display_on: bool) -> None:
@@ -497,8 +497,8 @@ def test_the_owner_names_each_failed_activation_step_and_restores_the_outgoing_m
         host.construct("spectrum", 0, True, True)
         if failing.startswith("owner."):
             name = failing.split(".", 1)[1]
-            target = host.controller.render_bridge if name == "discard_pending" else host.owner
-            attribute = "discard_pending" if name == "discard_pending" else "_activate_committed_layout_profile"
+            target = host.controller.render_bridge if name == "discard_pending" else host.owner.place
+            attribute = "discard_pending" if name == "discard_pending" else "activate_committed_layout_profile"
 
             def fail(*_args, _name=failing):
                 host.log.append((_name, (), {}))

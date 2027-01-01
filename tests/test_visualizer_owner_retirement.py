@@ -6,6 +6,8 @@ from tests._display_manager_doubles import bare_display_manager
 
 
 class _Owner:
+    place = property(lambda self: self)                 # it stands in for its own place too
+
     def __init__(self, *, joins: bool = True) -> None:
         self.is_retired = False
         self.ordinary_host = None

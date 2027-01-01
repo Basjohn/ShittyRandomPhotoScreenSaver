@@ -46,6 +46,7 @@ _ASK_A_HOST = {
     "widgets/spotify_visualizer/quick_display_visualizer_owner.py": _HOLDS_A_HOST,
     "widgets/spotify_visualizer/visualizer_full_display.py": _HOLDS_A_HOST,
     "widgets/spotify_visualizer/visualizer_host_binding.py": _HOLDS_A_HOST,
+    "widgets/spotify_visualizer/visualizer_place.py": _HOLDS_A_HOST,
     "engine/visualizer_admission.py": {"host", "ordinary_host"},
 }
 
@@ -72,8 +73,8 @@ def test_a_host_is_asked_for_the_interface_and_nothing_else():
     assert {name: names - NAMES for name, names in asked.items()} == dict.fromkeys(asked, set())
     assert all(asked.values()), asked
     assert NAMES - set().union(*asked.values()) == set()
-    owner, full_display, binding, _admission = sources.values()
-    for source in (owner, full_display, binding):
+    owner, full_display, binding, place, _admission = sources.values()
+    for source in (owner, full_display, binding, place):
         for inside in ("scene_controller", "display_identity"):
             assert inside not in source, f"{inside} is the display's own"
 
@@ -101,9 +102,9 @@ class _Places:
             self.first, initial_mode="spectrum", bar_count=24, engine_factory=lambda _count: _LiveCommitEngine(),
             card_shadow_kwargs=SHADOW, transition_clock=lambda: self.clock[0])
         _configure_visualizer(owner, playing=True)
-        owner.set_authored_outer_origin(100.0, 100.0)
+        owner.place.set_authored_outer_origin(100.0, 100.0)
         owner.bind(engine_generation=3, activation_id=5)
-        owner.apply_presentation(owner.resolve_ordinary_presentation())
+        owner.place.apply_presentation(owner.place.resolve_ordinary_presentation())
         owner.start(interval_s=10.0)
         state = owner.controller.logical_tick_state
         state._mode_teardown_block_until_ready = False
@@ -192,7 +193,7 @@ def test_the_owner_begins_moves_and_ends_in_places_that_are_no_displays(places):
     assert owner.full_display.move_display(rig.second, end_expanded=False, hop=lambda: owner.set_host(rig.second),
                                            on_complete=landed.append)
     rig.publish_until_moved()
-    assert landed == [True] and owner.host is rig.second is owner.ordinary_host
+    assert landed == [True] and owner.host is rig.second is owner.place.ordinary_host
     assert (owner.render_identity, owner.controller, owner.controller.engine) == (identity, controller, engine)
     assert rig.shown["second"].scene_fade == 1.0
     _in_order(calls, ("second", "begin_visualizer_prewarm"), ("second", "feed_visualizer_prewarm"),
@@ -294,10 +295,11 @@ def test_a_move_cut_short_while_the_visualizer_wakes_tells_its_asker(places, mon
 
 @pytest.mark.parametrize("when", ["still", "mid move", "after a move", "display-wide"])
 def test_a_retired_owner_is_freed_by_its_references_alone(places, when):
-    """R-178: the part that holds the full display and the moves holds its owner weakly, or the saver ends late."""
+    """R-178: the parts that hold the full display with its moves, and the place, hold their owner weakly, or the saver
+    ends late."""
     rig = places()
     rig.publish(2.0)
-    full = rig.owner.full_display
+    full, place = rig.owner.full_display, rig.owner.place
     if when == "display-wide":
         full.set_expanded_display(True, animate=True)
         rig.publish(0.1)
@@ -310,8 +312,7 @@ def test_a_retired_owner_is_freed_by_its_references_alone(places, when):
         assert rig.owner.retire()
         kept, rig.owner = weakref.ref(rig.owner), SimpleNamespace(retire=lambda: None)
         assert full.prepared_display is None and not full.fading
-        del full
-        assert kept() is None
+        assert kept() is None and place._owner_ref() is None
     finally:
         gc.enable()
 
@@ -412,7 +413,7 @@ def test_a_beginning_that_fails_half_way_leaves_nobody_listening(display, monkey
     owner = QuickDisplayVisualizerOwner(display, initial_mode="spectrum", bar_count=24,
                                         engine_factory=lambda _count: _LiveCommitEngine(), card_shadow_kwargs=SHADOW)
     _configure_visualizer(owner, playing=True)
-    owner.set_authored_outer_origin(100.0, 100.0)
+    owner.place.set_authored_outer_origin(100.0, 100.0)
     with pytest.raises(RuntimeError, match="no framed view"):
         owner.bind(engine_generation=3, activation_id=5)
     assert listening == [True]                                # it had begun

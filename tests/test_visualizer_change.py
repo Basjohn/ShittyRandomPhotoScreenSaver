@@ -17,6 +17,7 @@ MODES = ("spectrum", "bubble", "oscilloscope")
 class _Owner:
     is_retired = False
     older_entry = None
+    place = property(lambda self: self)                 # it stands in for its own place too
 
     def __init__(self, mode="spectrum") -> None:
         self.controller = SimpleNamespace(mode_id=mode)
@@ -215,7 +216,7 @@ def test_an_older_place_goes_to_the_profile_that_used_it(rig, older, mode, varia
 
 def test_the_owners_own_marks_count_first_and_go_once_they_are_stored(rig, older, monkeypatch):
     older.stored("default")
-    rig.owner.older_entry = ("its own", "freeform_3d")
+    rig.owner.place.older_entry = ("its own", "freeform_3d")
 
     def full():
         raise OSError("disk full")
@@ -224,8 +225,8 @@ def test_the_owners_own_marks_count_first_and_go_once_they_are_stored(rig, older
     with pytest.raises(OSError):
         rig.change.mode_completed("bubble")
     assert older.claimed == [("its own", "freeform_3d")]
-    assert rig.owner.older_entry == ("its own", "freeform_3d")
+    assert rig.owner.place.older_entry == ("its own", "freeform_3d")
     monkeypatch.undo()
     monkeypatch.setattr(change_module, "_claim_older_geometry", lambda *_args: None)
     rig.change.mode_completed("bubble")
-    assert rig.owner.older_entry is None
+    assert rig.owner.place.older_entry is None

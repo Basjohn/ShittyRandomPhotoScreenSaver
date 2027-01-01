@@ -799,7 +799,7 @@ class QuickCustomLayoutOwner:
             )
         cleanup_corruption = self._finish()
         if drafted_place and owner is not None:
-            owner.drop_drafted_place()
+            owner.place.drop_drafted_place()
         if restore_error is not None or cleanup_corruption:
             logger.error(
                 "[CUSTOM_LAYOUT] Cancel requires retained-runtime reconciliation "
@@ -1058,9 +1058,9 @@ class QuickCustomLayoutOwner:
             try:
                 # The display-wide route draws the turn only at its next publication: draw it now (a Save in the
                 # turn's own GUI turn, as Rotate outside Edit's, plan 1D.7), so the promotion validates what is drawn.
-                owner.present_custom_layout_draft()
+                owner.place.present_custom_layout_draft()
                 # The ordinary live promotion (as an ordinary Edit Save's), before Edit retires the preview override.
-                owner.commit_live_custom_layout(
+                owner.place.commit_live_custom_layout(
                     local_rect=local_rect, viewport_extent=extent, content_rotation_by_mode=rotations)
             except RetainedRuntimeIncoherenceError as exc:
                 promotion_error = exc
@@ -1084,7 +1084,7 @@ class QuickCustomLayoutOwner:
         """
 
         owner, _unit = self._visualizer_provider()
-        presentation = None if owner is None else owner.ordinary_presentation
+        presentation = None if owner is None else owner.place.ordinary_presentation
         if presentation is None:
             logger.error("[CUSTOM_LAYOUT] Fullscreen Edit orientation has no ordinary Visualizer record; not saved")
             return None
@@ -1578,9 +1578,9 @@ class QuickCustomLayoutOwner:
             return False
         if target.is_retired or target not in self._participants_provider():
             return False
-        home = owner.ordinary_host
+        home = owner.place.ordinary_host
         self._transfer_visualizer_between_units(source, target)
-        owner.set_ordinary_host(home)
+        owner.place.set_ordinary_host(home)
         return True
 
     @staticmethod
@@ -2681,8 +2681,8 @@ class QuickCustomLayoutOwner:
             baseline_enabled=True,
             current_enabled=True,
             geometry_kind=get_visualizer_geometry_kind(owner.controller.mode_id),
-            legacy_layout_profile=None if owner.older_entry is None else owner.older_entry[0],
-            legacy_source_variant=None if owner.older_entry is None else owner.older_entry[1],
+            legacy_layout_profile=None if owner.place.older_entry is None else owner.place.older_entry[0],
+            legacy_source_variant=None if owner.place.older_entry is None else owner.place.older_entry[1],
             resize_capable=True,
             source_monitor_route=get_effective_monitor_value_for_widget(
                 "spotify_visualizer", widgets
@@ -3747,7 +3747,7 @@ class QuickCustomLayoutOwner:
                 extent = item.current_viewport_extent
                 if extent is None:
                     raise RetainedRuntimeIncoherenceError("CUSTOM live visualizer geometry has no viewport extent")
-                owner.commit_live_custom_layout(
+                owner.place.commit_live_custom_layout(
                     local_rect=(local.x, local.y, local.width, local.height),
                     viewport_extent=extent,
                     content_rotation_by_mode=item.current_size_payload.get(

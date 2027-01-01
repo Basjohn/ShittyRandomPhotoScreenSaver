@@ -166,7 +166,7 @@ def test_edge_constructs_configures_binds_starts_and_retires(qt_app, monkeypatch
         assert logical is not None
         assert logical.is_running() is True
         assert engine.acquire_count == 1
-        owner._committed_layout_profile_resolver = lambda _mode: None
+        owner.place._stored_place = lambda _mode: None
 
         assert owner.retire() is True
         # The sole logical runtime is joined/stopped and detached from the controller.
@@ -175,7 +175,7 @@ def test_edge_constructs_configures_binds_starts_and_retires(qt_app, monkeypatch
         assert engine.release_count == 1
         assert owner._sync is None
         assert owner._pending_mode_activation is None
-        assert owner._committed_layout_profile_resolver is None
+        assert owner.place._stored_place is None
         assert owner.host is None
         assert owner.render_identity is None
         # Idempotent.

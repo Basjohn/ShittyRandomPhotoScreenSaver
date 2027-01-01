@@ -1275,6 +1275,7 @@ class _Visualizer:
     the same calls is proven by ``test_the_production_owner_draws_promotes_and_restores_a_turn_while_expanded``."""
 
     older_entry = None                   # what is stored has its own profile
+    place = property(lambda self: self)                 # it stands in for its own place too
 
     def __init__(self, mode: str, ordinary, rotations: dict | None = None) -> None:
         from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
@@ -1495,7 +1496,7 @@ def test_the_production_owner_previews_saves_and_cancels_a_turn_while_expanded(q
         turn()
         turned = drawn()
         assert turned.content_rotation_quarters == 1 and turned.outer_rect == expanded.outer_rect
-        assert owner.ordinary_presentation.outer_rect == ordinary.outer_rect
+        assert owner.place.ordinary_presentation.outer_rect == ordinary.outer_rect
         assert controller.committed_content_rotation_quarters == 0
         assert edit.cancel()
         assert drawn() == expanded and controller.committed_content_rotation_quarters == 0

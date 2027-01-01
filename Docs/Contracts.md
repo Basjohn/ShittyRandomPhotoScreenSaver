@@ -821,15 +821,14 @@ or a helper until the displays return; under a pause a Visualizer with nothing o
 `nothing_plays`, set and cleared by the owner from Media's playback alone. It stops nothing else: the pause owner never
 hears of it. The private dim stays on the held picture until the reveal.
 
-**Resuming the same view.** In the card and fullscreen, Vulkan blends from the last fully drawn texture to the
-fresh session on private playback return or when manual or automatic pause clears the last park reason.
-The existing bounded renderer preparation wait precedes the reveal. The native composite copies the texture once on the GPU
-before overwriting it, samples it only during the blend and releases it at completion, cancellation or resize.
-No audio, logical history or second renderer crosses the boundary. Other renewals keep the fade through hidden.
-Publication gaps cannot skip the blend. Settings exit replaces the owner behind closed gates (see above).
-The host draws the private dim through `set_visualizer_quiet`
-([decision 22](Future_Work/Pause_Controls_and_Hidden_Work.md)). Bars: `tests/test_visualizer_nothing_plays.py`
-and `tests/test_visualizer_pause_session_renewal.py`.
+**Resuming the same view.** In the card and fullscreen, Vulkan blends from the last fully drawn texture to the fresh
+session on private playback return or when manual or automatic pause clears the last park reason. The existing bounded
+renderer preparation wait precedes the reveal. The native composite copies the texture once on the GPU before
+overwriting it, samples it only during the blend and releases it at completion, cancellation or resize. No audio,
+logical history or second renderer crosses the boundary. Other renewals keep the fade through hidden. Publication gaps
+cannot skip the blend. Settings exit replaces the owner behind closed gates (see above). The host draws the private dim
+through `set_visualizer_quiet` ([decision 22](Future_Work/Pause_Controls_and_Hidden_Work.md)). Bars:
+`tests/test_visualizer_nothing_plays.py` and `tests/test_visualizer_pause_session_renewal.py`.
 
 **Products** (the Screensaver, the Dashboard, later the player) are described once, in `core/product.py`: a product's
 name, settings folder, earlier names, the ways it is started, and one answer for each thing it does (keeps Interaction
@@ -1262,8 +1261,10 @@ admissions) and Edit retirement. A host is any unit with the display-unit surfac
 Visualizer is shown in, the owner and the binding know one written interface and nothing behind it, `VisualizerHost`
 (`widgets/spotify_visualizer/visualizer_host.py`): the rectangle, the item that draws, what the place tells the owner, a
 move, the input. What is drawn over the whole display, every fade there, back and to another display, and the
-neighbour kept ready are recorded in `visualizer_full_display.py` alone (`owner.full_display`), which holds its owner
-weakly. A display's runtime is the only one there is. The caller keeps only the admitted (owner, unit) record
+neighbour kept ready are recorded in `visualizer_full_display.py` alone (`owner.full_display`). Where the ordinary card
+stands, what is stored of it, its look and its home display are recorded in `visualizer_place.py` alone (`owner.place`);
+what Edit drafts is its until Save, and a cancelled Edit leaves nothing of it there. Both hold their owner weakly. A
+display's runtime is the only one there is. The caller keeps only the admitted (owner, unit) record
 and reaches the binding through `VisualizerHostServices`, whose callables hold it weakly. `DisplayManager` never imports
 or builds the owner; a future host (Expanded Visualizer, SMP dock or Pop Out) binds through the same binding and never
 adds a second construction site. Whether music plays the Visualizer hears itself: its owner holds a lease on the shared

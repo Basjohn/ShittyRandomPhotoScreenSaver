@@ -134,6 +134,8 @@ def test_now_playing_shows_the_media_card_of_the_other_live_display(
             return 23
 
     class _Owner:
+        place = property(lambda self: self)                 # it stands in for its own place too
+
         def __init__(self, runtime, *, bar_count, initial_mode, **_kwargs) -> None:
             # Absorb the current owner's construction kwargs (engine_factory,
             # card_shadow_kwargs, transition_clock, ...).

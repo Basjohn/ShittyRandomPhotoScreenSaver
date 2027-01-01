@@ -293,7 +293,7 @@ def test_mode_completion_promotes_only_the_authored_legacy_claim_and_preserves_s
 
     settings.set = set_mode
     owner = SimpleNamespace(
-        older_entry=(EXTRUDED, "freeform_3d"),
+        place=SimpleNamespace(older_entry=(EXTRUDED, "freeform_3d")),
     )
     from tests._display_manager_doubles import bare_display_manager
     manager = bare_display_manager(
@@ -313,7 +313,7 @@ def test_mode_completion_promotes_only_the_authored_legacy_claim_and_preserves_s
     assert variants[SPHERE] == sibling
     assert PLANAR not in variants
     assert settings.widgets["spotify_visualizer"]["mode"] == "shockwave_grid"
-    assert owner.older_entry is None
+    assert owner.place.older_entry is None
     assert settings.save_calls == 1
 
 
@@ -365,12 +365,12 @@ def test_missing_profile_selects_baseline_instead_of_copying_outgoing_3d_pose():
 
     owner = bare_visualizer_owner()
     owner._controller = _Controller()
-    owner._committed_layout_rect = (40.0, 50.0, 700.0, 160.0)
-    owner._committed_layout_extent = (700.0, 160.0)
-    owner._committed_layout_profile_resolver = lambda _mode: None
-    owner._activate_committed_layout_profile("shockwave_grid")
-    assert owner._committed_layout_rect is None
-    assert owner._committed_layout_extent is None
+    owner.place._rect = (40.0, 50.0, 700.0, 160.0)
+    owner.place._extent = (700.0, 160.0)
+    owner.place._stored_place = lambda _mode: None
+    owner.place.activate_committed_layout_profile("shockwave_grid")
+    assert owner.place._rect is None
+    assert owner.place._extent is None
     assert owner._controller.hydrated == (CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE, {})
 
 
@@ -459,6 +459,7 @@ def test_transferred_manager_resolves_target_profile_on_current_display():
     class _Owner:
         is_retired, older_entry = False, None
         ordinary_host = property(lambda self: self.host)
+        place = property(lambda self: self)                 # it stands in for its own place too
         def set_host(self, host): self.host = host
 
     a, b = _Screen(), _Screen("other-screen", 1200)
@@ -520,8 +521,8 @@ def test_production_manager_startup_hydrates_exact_named_profile_before_first_re
         assert manager.initialize_displays() == len(qt_app.screens())
         owner = manager.visualizer_admission.visualizer; profile = MODE_PROFILE[mode]
         assert owner is not None and owner.controller.mode_id == mode
-        assert owner._committed_layout_rect == rects[profile]
-        presentation = owner.resolve_ordinary_presentation()
+        assert owner.place._rect == rects[profile]
+        presentation = owner.place.resolve_ordinary_presentation()
         assert presentation.outer_rect == rects[profile]
         assert presentation.viewport_extent == extents[profile]
     finally:
@@ -596,12 +597,12 @@ def test_runtime_edit_save_touches_only_active_profile_and_preserves_all_sibling
         _configure_visualizer(owner)
         active = resolve_visualizer_custom_entry(widgets, screen, mode); assert active is not None
         geom = screen.geometry(); r = active.rect
-        owner.configure_committed_layout(
+        owner.place.configure_committed_layout(
             local_rect=(r.x * geom.width(), r.y * geom.height(), r.width * geom.width(), r.height * geom.height()),
             viewport_extent=tuple(active.size_payload["viewport_extent"]),
         )
         identity = owner.bind(engine_generation=3, activation_id=5)
-        owner.apply_presentation(owner.resolve_ordinary_presentation()); owner.start()
+        owner.place.apply_presentation(owner.place.resolve_ordinary_presentation()); owner.start()
         assert layout.start()
         item = next(entry for entry in layout.session.items() if entry.model_identity == "spotify_visualizer")
         assert item.source_key.geometry_variant == profile
@@ -679,12 +680,12 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
         committed_layout_profile_resolver=manager.visualizer_admission.layout_profile)
     admit_double(manager, owner, manager.visualizer_admission.display); unit.attach_visualizer_owner(owner)
     monkeypatch.setattr(owner, "_start_logical_runtime", lambda **_kwargs: None)
-    lookups = []; real_resolver = owner._committed_layout_profile_resolver
-    owner._committed_layout_profile_resolver = lambda mode: lookups.append((mode, owner._mode_transition_fade)) or real_resolver(mode)
+    lookups = []; real_resolver = owner.place._stored_place
+    owner.place._stored_place = lambda mode: lookups.append((mode, owner._mode_transition_fade)) or real_resolver(mode)
     try:
         _configure_visualizer(owner)
-        owner.configure_committed_layout(local_rect=poses[PLANAR][0], viewport_extent=poses[PLANAR][1])
-        owner.bind(engine_generation=17, activation_id=23); owner.apply_presentation(owner.resolve_ordinary_presentation()); owner.start()
+        owner.place.configure_committed_layout(local_rect=poses[PLANAR][0], viewport_extent=poses[PLANAR][1])
+        owner.bind(engine_generation=17, activation_id=23); owner.place.apply_presentation(owner.place.resolve_ordinary_presentation()); owner.start()
         retained_item = unit.runtime.scene_controller.visualizer_item; current_profile = PLANAR
         before_settings = deepcopy(manager.look.widgets); profile_scale = {}
         for mode in mode_cycle:
@@ -696,9 +697,9 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
             assert unit.runtime.scene_controller.visualizer_item is retained_item
             expected_lookup = 0 if target_profile == current_profile else 1
             assert len(lookups) == previous_lookups + expected_lookup
-            assert owner._committed_layout_rect == poses[target_profile][0]
+            assert owner.place._rect == poses[target_profile][0]
             assert owner.controller.committed_viewport_extent == poses[target_profile][1]
-            presentation = owner.resolve_ordinary_presentation(); owner.apply_presentation(presentation)
+            presentation = owner.place.resolve_ordinary_presentation(); owner.place.apply_presentation(presentation)
             assert presentation.outer_rect == pytest.approx(poses[target_profile][0], abs=.001)
             assert presentation.viewport_extent == poses[target_profile][1]
             if target_profile in profile_scale:
@@ -946,8 +947,8 @@ def test_stalled_outgoing_fade_cancels_uncommitted_switch_without_reconstruction
         "core.threading.manager.ThreadManager.single_shot",
         staticmethod(lambda ms, func, *args: scheduled.append(lambda: func(*args))),
     )
-    owner.resolve_ordinary_presentation = lambda: "outgoing_stage"
-    owner.apply_presentation = presented.append
+    owner.place.resolve_ordinary_presentation = lambda: "outgoing_stage"
+    owner.place.apply_presentation = presented.append
     owner._request_retained_present = lambda: presented.append("request")
     owner._arm_transition_deadline()
     scheduled[0]()

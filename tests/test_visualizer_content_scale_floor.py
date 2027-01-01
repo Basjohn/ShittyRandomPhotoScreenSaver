@@ -105,9 +105,9 @@ def test_runtime_edit_sessions_never_compound_the_content_scale_below_the_minimu
     try:
         _configure_visualizer(visualizer, playing=True)
         # The canonical card: its canonical world drawn 1:1.
-        visualizer.configure_committed_layout(local_rect=(40.0, 40.0) + CANONICAL, viewport_extent=CANONICAL)
+        visualizer.place.configure_committed_layout(local_rect=(40.0, 40.0) + CANONICAL, viewport_extent=CANONICAL)
         visualizer.bind(engine_generation=3, activation_id=5)
-        visualizer.apply_presentation(visualizer.resolve_ordinary_presentation())
+        visualizer.place.apply_presentation(visualizer.place.resolve_ordinary_presentation())
         visualizer.start(interval_s=10.0)
         state = visualizer.controller.logical_tick_state
         state._mode_teardown_block_until_ready = False

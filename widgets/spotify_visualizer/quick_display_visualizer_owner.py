@@ -21,18 +21,12 @@ process for the run. In process, every edge runs here: the controller's beat eng
 
 from __future__ import annotations
 
-import math
 import sys
 import time
 import weakref
-from dataclasses import replace
 from typing import Any, Callable, Mapping
 
 from core.logging.logger import get_logger, is_viz_diagnostics_enabled
-from rendering.quick.lifecycle_errors import RetainedRuntimeIncoherenceError
-from widgets.spotify_visualizer.render_state import (
-    CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE,
-)
 from core.authored_clock import authored_now
 from widgets.spotify_visualizer.logical_edges import (
     ActivationProgress,
@@ -53,6 +47,7 @@ from widgets.spotify_visualizer.visualizer_full_display import VisualizerFullDis
 from widgets.spotify_visualizer.visualizer_host import VisualizerHost
 from widgets.spotify_visualizer.visualizer_park import (
     PARK_REASON_DISPLAY_POWER, PARK_REASON_NOTHING_PLAYS, OwedFrame, VisualizerPark)
+from widgets.spotify_visualizer.visualizer_place import StoredPlace, VisualizerPlace
 
 logger = get_logger(__name__)
 
@@ -127,9 +122,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         bar_count: int,
         initial_mode: str,
         engine_factory: Callable[[int], Any] | None = None,
-        committed_layout_profile_resolver: Callable[[str], tuple[
-            tuple[float, float, float, float], tuple[float, float] | None, object
-        ] | None] | None = None,
+        committed_layout_profile_resolver: StoredPlace | None = None,
         edit_layout_profile_activator: Callable[[str], bool] | None = None,
         card_shadow_kwargs: Mapping[str, object],
         transition_failure_callback: Callable[[str], None] | None = None,
@@ -152,23 +145,13 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._controller.logical_mailbox.set_trace_screen_index(
             int(host.screen_index)
         )
-        # The DisplayManager resolves this through the one canonical
-        # ``custom_layout`` map.  It is consulted only at the hidden mode
-        # activation boundary, never from the logical/render cadence.
-        self._committed_layout_profile_resolver = committed_layout_profile_resolver
+        self._place = VisualizerPlace(self, card_shadow_kwargs, committed_layout_profile_resolver)
         self._edit_layout_profile_activator = edit_layout_profile_activator
-        self._card_shadow_kwargs = dict(card_shadow_kwargs)
         self._transition_clock = transition_clock or time.perf_counter
         self._place_followed = False                  # ``_redraw_at_place`` is on its way
         self._transition_half_duration_s = max(
             0.0, float(transition_half_duration_s)
         )
-        self._committed_layout_rect: tuple[float, float, float, float] | None = None
-        self._committed_layout_extent: tuple[float, float] | None = None
-        #: A place stored before each layout profile had its own: (the profile it is claimed for, the variant it is stored
-        #: as), until a Save or a completed change of mode writes it anew. None: there is none.
-        self.older_entry: tuple[str, str] | None = None
-        self._authored_outer_origin: tuple[float, float] = (0.0, 0.0)
         self._mode_transition_phase = "idle"
         self._mode_transition_started_at = 0.0
         self._mode_transition_fade = 1.0
@@ -205,7 +188,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._undrawn: tuple[Any, float] | None = None
         self._says_preparing = False
         self._first_shown: weakref.WeakMethod | None = None    # ``when_first_shown``: called once, then dropped
-        self._ordinary_host: VisualizerHost | None = None
         self._full_display = VisualizerFullDisplay(self)
         # Native core P2b: the process path, read once per construction (never an environment flag): the engine worker
         # by default, in process when ``--viz-in-process`` chose it. ``_worker`` is the live
@@ -258,15 +240,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         return self._render_identity
 
     @property
-    def ordinary_host(self) -> VisualizerHost | None:
-        """The host whose bounds constrain the committed ordinary placement."""
-        return self._ordinary_host or self._host
-
-    def set_ordinary_host(self, host: VisualizerHost | None) -> None:
-        """Preserve the ordinary geometry context across a presentation-only hop."""
-        self._ordinary_host = None if host is self._host else host
-
-    @property
     def host(self) -> VisualizerHost | None:
         """Where the Visualizer is shown; None once retired."""
         return self._host
@@ -274,6 +247,11 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     def when_first_shown(self, call: Callable[[], None]) -> None:
         """``call`` (a method, kept weakly) runs once, when this owner's first frame has gone to its scene."""
         self._first_shown = weakref.WeakMethod(call)
+
+    @property
+    def place(self) -> VisualizerPlace:
+        """Where the ordinary card stands, and its look."""
+        return self._place
 
     @property
     def full_display(self) -> VisualizerFullDisplay:
@@ -294,6 +272,20 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     def is_settled(self) -> bool:
         """No change of mode or preset and no recovery is under way."""
         return self._mode_transition_phase == "idle"
+
+    @property
+    def is_change_requested(self) -> bool:
+        """A change of mode or preset waits for its turn or is under way."""
+        return self._pending_mode_activation is not None
+
+    @property
+    def arriving_mode_id(self) -> str:
+        """The mode whose card is the next one: a commit in flight brings its target, else the mode there is."""
+        return self._controller.mode_id if self._worker_commit is None else self._worker_commit["target"]
+
+    @property
+    def is_configured(self) -> bool:
+        return self._configured
 
     @property
     def is_bound(self) -> bool:
@@ -440,8 +432,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
 
         self._sync = QuickVisualizerPresentationSync(
             self._controller,
-            resolve_presentation=self.resolve_ordinary_presentation,
-            commit_presentation=self.apply_presentation,
+            resolve_presentation=self._place.resolve_ordinary_presentation,
+            commit_presentation=self._place.apply_presentation,
             request_present=self._request_retained_present,
             resolve_screen_index=lambda: int(self._host.screen_index),
         )
@@ -703,229 +695,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             host.set_visualizer_quiet(True, 0.0)
         return True
 
-    def set_authored_outer_origin(self, x: float, y: float) -> bool:
-        """Set ordinary/non-CUSTOM presentation origin without adding a cadence.
-
-        A committed CUSTOM rect is authoritative and rejects this path entirely.
-        When the owner is already active, the new origin is projected once at
-        this event boundary; subsequent normal visualizer publications reuse it.
-        """
-
-        if self._retired or self._committed_layout_rect is not None:
-            return False
-        origin = (float(x), float(y))
-        if origin == self._authored_outer_origin:
-            return False
-        self._authored_outer_origin = origin
-        if self._configured:
-            if self._started:
-                # Through the current route: an expanded view stays display-wide while its ordinary rect moves.
-                self._full_display.reapply()
-            else:
-                self._controller.commit_presentation_metrics(self.resolve_ordinary_presentation())
-        return True
-
-    def apply_card_chrome(self, card_shadow_kwargs: Mapping[str, object]) -> bool:
-        """Refresh the retained card through its current route without activating a Visualizer."""
-        if self._retired:
-            raise RuntimeError("a retired Visualizer cannot accept card chrome")
-        values = dict(card_shadow_kwargs)
-        if values.keys() != self._card_shadow_kwargs.keys():
-            raise ValueError("Visualizer card chrome must contain the complete construction projection")
-        if values == self._card_shadow_kwargs:
-            return False
-        self._card_shadow_kwargs = values
-        if self._configured:
-            self._full_display.reapply(request_present=True)
-        return True
-
-    def resolved_outer_size(self) -> tuple[float, float]:
-        """Return current outer size for ordinary layout planning (the ordinary rect, also while expanded)."""
-
-        presentation = self.resolve_ordinary_presentation()
-        return (float(presentation.outer_rect[2]), float(presentation.outer_rect[3]))
-
-    def configure_committed_layout(
-        self,
-        *,
-        local_rect: tuple[float, float, float, float],
-        viewport_extent: tuple[float, float] | None = None,
-        content_rotation_by_mode: object = None,
-        older_entry: tuple[str, str] | None = None,
-    ) -> None:
-        """Hydrate one saved CUSTOM outer rect before logical runtime start.
-
-        The rect, optional physical viewport extent and sparse per-mode content
-        orientation are ordinary committed truth. The retained CUSTOM session
-        may later install temporary overrides, but no edit-session owner is
-        duplicated here.
-        """
-
-        if self._retired or self._started:
-            raise RuntimeError("visualizer committed layout must bind before start")
-        self._take_stored_place(local_rect, viewport_extent, content_rotation_by_mode)
-        self.older_entry = older_entry
-
-    def _activate_committed_layout_profile(self, target_mode: str) -> None:
-        """Select a cross-family CUSTOM pose while the target remains hidden."""
-
-        resolver = self._committed_layout_profile_resolver
-        resolved = None if resolver is None else resolver(str(target_mode))
-        if resolved is None:
-            logger.info(
-                "[CUSTOM_LAYOUT] Visualizer target has no saved profile pose "
-                "mode=%s; selecting authored baseline", target_mode,
-            )
-            # A profile that has never been authored deliberately starts from
-            # its normal fitted baseline.  Do not copy the outgoing family
-            # rectangle: it is exactly the malformed 2D/3D coupling this seam
-            # removes.  The next normal CUSTOM Save writes the named profile.
-            self._committed_layout_rect = None
-            self._committed_layout_extent = None
-            self._controller.hydrate_committed_layout_metrics(
-                CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE,
-                {},
-            )
-            return
-        self._take_stored_place(*resolved)
-
-    def _take_stored_place(self, local_rect: tuple[float, float, float, float],
-                           viewport_extent: tuple[float, float] | None, rotations: object) -> None:
-        """A stored rectangle, its view's extent and its turned content are this Visualizer's from here on, before
-        anything of it is drawn. An entry without an extent has the canonical one."""
-        x, y, width, height = (float(value) for value in local_rect)
-        if width <= 0.0 or height <= 0.0:
-            raise ValueError("visualizer stored rect must be positive")
-        if viewport_extent is None:
-            extent = CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
-        else:
-            extent = (float(viewport_extent[0]), float(viewport_extent[1]))
-            if extent[0] <= 0.0 or extent[1] <= 0.0:
-                raise ValueError("visualizer stored viewport extent must be positive")
-        self._committed_layout_rect = (x, y, width, height)
-        # A one-shot fence until the first retained presentation is committed: a publication between construction and
-        # that one may put other metrics into the controller, and the card would keep them until a cold start.
-        self._committed_layout_extent = extent
-        self._controller.hydrate_committed_layout_metrics(extent, rotations)
-
-    def refresh_stored_layout(self) -> None:
-        """Project Arrange's committed profile through the ordinary route while retaining the parked engine.
-
-        Arrange already committed via custom_layout_commit. Unlike Edit it has no temporary viewport override
-        to promote; use the existing profile resolver and route once, discarding an unread old-geometry snapshot.
-        Only a renewal asks, of its new owner before that draws: a frame that stands already would keep its old size.
-        """
-        if self._retired or not self._started or self._sync is None:
-            raise RetainedRuntimeIncoherenceError("stored layout refresh requires a bound running visualizer")
-        if self._controller.has_custom_viewport_override or self._pending_mode_activation is not None:
-            raise RetainedRuntimeIncoherenceError("stored layout refresh conflicts with a live Edit or activation")
-        self._controller.render_bridge.discard_pending()
-        self._activate_committed_layout_profile(self._controller.mode_id)
-        self._full_display.reapply(request_present=True)
-
-    def drop_drafted_place(self) -> None:
-        """Edit was cancelled after a change of layout profile inside it, which took its draft for the stored place: what
-        is stored counts again, on the display the card came back to. A commit in flight (a pause cancels Edit at any
-        moment) brings its target, so its profile is the one to stand."""
-        if self._retired:
-            return
-        commit = self._worker_commit
-        self._controller.render_bridge.discard_pending()
-        self._activate_committed_layout_profile(self._controller.mode_id if commit is None else commit["target"])
-        if self._started and self._sync is not None and self.is_settled:
-            self._full_display.reapply(request_present=True)
-
-    def present_custom_layout_draft(self) -> None:
-        """Resolve and commit the current route once at a CUSTOM Save edge, so the drawn record carries the working
-        override before ``commit_live_custom_layout`` validates against it.
-
-        While the card is display-wide (Fullscreen Edit's turn) the route consumes the override only at its next
-        publication, so a Save in the same GUI turn as the turn found the drawn record stale and rebuilt the runtime
-        (Rotate outside Edit commits at once, plan 1D.7). One event edge, never a cadence.
-        """
-        if self._started and not self._retired:
-            self._full_display.reapply(request_present=True)
-
-    def commit_live_custom_layout(
-        self,
-        *,
-        local_rect: tuple[float, float, float, float],
-        viewport_extent: tuple[float, float],
-        content_rotation_by_mode: object = None,
-    ) -> None:
-        """Promote active CUSTOM geometry/orientation without recreating its generation."""
-
-        if self._retired or not self._started or self._sync is None:
-            raise RetainedRuntimeIncoherenceError("live CUSTOM layout requires a bound running visualizer")
-        x, y, width, height = (float(value) for value in local_rect)
-        extent_width, extent_height = (float(value) for value in viewport_extent)
-        if not all(
-            math.isfinite(value)
-            for value in (x, y, width, height, extent_width, extent_height)
-        ) or width <= 0.0 or height <= 0.0 or extent_width <= 0.0 or extent_height <= 0.0:
-            raise ValueError("live CUSTOM visualizer geometry must be finite and positive")
-        if not self._controller.has_custom_viewport_override:
-            raise RetainedRuntimeIncoherenceError("live CUSTOM visualizer commit requires an active override")
-        drawn = self._host.visualizer_item.presentation
-        # Display-wide (Fullscreen Edit's Rotate Widget Content): the scene draws the expanded variant; the ordinary
-        # card's record it derives from is the CUSTOM truth promoted here (never the display-wide one).
-        presentation = self.ordinary_presentation
-        if presentation is None or drawn is None:
-            raise RetainedRuntimeIncoherenceError("live CUSTOM visualizer has no retained presentation")
-        if presentation.viewport_extent != (extent_width, extent_height):
-            raise RetainedRuntimeIncoherenceError("live CUSTOM visualizer extent differs from retained presentation")
-        from widgets.spotify_visualizer.presentation_orientation import (
-            resolve_content_rotation_for_mode,
-        )
-        expected_rotation = resolve_content_rotation_for_mode(
-            content_rotation_by_mode,
-            self._controller.mode_id,
-        )
-        if presentation.content_rotation_quarters != expected_rotation:
-            raise RetainedRuntimeIncoherenceError(
-                "live CUSTOM visualizer orientation differs from retained presentation"
-            )
-        expected = (x, y, width, height)
-        # CUSTOM owns an integer QRect while the retained visualizer owns a
-        # uniform floating projection.  Each edge of that QRect is rounded
-        # independently, so require the exact half-pixel envelope rather than
-        # falsely rejecting valid tall/narrow worlds.  The presentation is the
-        # authoritative visible value promoted below.
-        if any(
-            abs(value - target) > 0.500001
-            for value, target in zip(presentation.outer_rect, expected, strict=True)
-        ):
-            raise RetainedRuntimeIncoherenceError("live CUSTOM visualizer rectangle differs from retained presentation")
-        # The retained scene already displays this exact projection. Promote
-        # it before CUSTOM removes its temporary extent override, so the next
-        # ordinary publication resolves the same rect/world pair.
-        # Validate the controller policy before changing either owner field.
-        # This preserves the prior committed pair if a malformed presentation
-        # is ever routed here.
-        self._controller.commit_presentation_metrics(presentation)
-        # The editor displayed this presentation, but an unread logical snapshot
-        # may have been composed against the *previous* CUSTOM authority. It is
-        # never legal to relabel its immutable geometry as current. Discard only
-        # that unconsumed snapshot; the next ordinary logical publication carries
-        # the freshly committed, coherent stage/viewport pair.
-        self._controller.render_bridge.discard_if_presentation_differs(drawn)
-        # Save promotes the complete sparse map, not only the currently visible
-        # mode, so modes rotated earlier in the same edit session survive an
-        # in-process mode switch without requiring recreation.
-        self._controller.commit_content_rotation_map(content_rotation_by_mode)
-        self._committed_layout_rect = tuple(float(value) for value in presentation.outer_rect)
-        self._committed_layout_extent = (extent_width, extent_height)
-        self.older_entry = None
-
-    @property
-    def ordinary_presentation(self) -> Any:
-        """The ordinary card's resolved record: the drawn one, or, while the card is display-wide, the record the
-        display-wide one derives from (its latest resolve). None before the first presentation."""
-
-        if self._full_display.drawn:
-            return self._full_display.ordinary_record
-        return self._host.visualizer_item.presentation
-
     def _activation_scene_fade(self) -> float:
         """Return the authored 0 -> 1 first-appearance scene fade progress.
 
@@ -945,108 +714,13 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             return 1.0
         return linear * linear * (3.0 - 2.0 * linear)
 
-    def resolve_ordinary_presentation(self, *, mode_id: str | None = None) -> Any:
-        mode_id = self._controller.mode_id if mode_id is None else mode_id
-        scene_fade = self._activation_scene_fade()
+    def presentation_fades(self) -> dict[str, float]:
+        """The opacities of a record made now, by their names in it."""
         # Blend complete, premultiplied pictures. Attenuating the mode as well would reintroduce the dip.
-        mix = 1.0
+        fade, mix = self._mode_transition_fade, 1.0
         if self._resume_blend:
-            t = self._mode_transition_fade
-            mix = t * t * (3.0 - 2.0 * t)
-        content = 1.0 if self._resume_blend else self._mode_transition_fade
-        from widgets.spotify_visualizer.presentation_geometry import (
-            resolve_visualizer_presentation,
-        )
-
-        ordinary_host = self.ordinary_host
-        committed_rect = self._committed_layout_rect
-        # A live CUSTOM working override remains the strongest temporary
-        # authority.  Otherwise, a freshly rehydrated persisted extent wins
-        # only until the first retained presentation consumes it; after that
-        # the controller's committed extent is authoritative as before.
-        controller_extent, content_rotation_quarters, has_custom_override = (
-            self._controller.presentation_layout_metrics_for_mode(mode_id)
-        )
-        from core.settings.visualizer_mode_registry import get_visualizer_geometry_kind, get_visualizer_presentation_policy
-        policy = (self._controller.presentation_policy if mode_id == self._controller.mode_id
-                  else get_visualizer_presentation_policy(mode_id))
-        if has_custom_override:
-            # A display-wide card is never the ordinary working stage (Fullscreen Edit's orientation preview sets an
-            # override while the scene draws the expanded variant): resolve the ordinary record from committed truth.
-            working = (None if self._full_display.drawn
-                       else self._host.visualizer_item.presentation)
-            # The working stage is reused only while it is this mode's shell: after Edit's hidden profile switch
-            # (planar to a framed 3D mode) it is still the outgoing card's, and a new profile can share its extent
-            # (a display with no saved pose starts at the canonical baseline), so every snapshot of the target was
-            # refused for its shell until the activation deadline rebuilt the runtime (7 Dec, the operator's log).
-            if (mode_id == self._controller.mode_id and working is not None and
-                    tuple(working.viewport_extent) == tuple(controller_extent) and
-                    working.content_rotation_quarters == content_rotation_quarters and
-                    working.shell_policy is policy.shell_policy and working.clip_policy is policy.clip_policy and
-                    working.viewport_resize_capable == policy.viewport_resize_capable):
-                # GUI-side sync: retained CUSTOM's live stage is already the
-                # presentation authority. Reuse that exact stage for logical
-                # composition, never republish the previous committed size into
-                # the edit scene. No shadow rectangle or queue is introduced.
-                return replace(
-                    working, scene_fade=scene_fade,
-                    # Fade is derived from this owner's current transition,
-                    # never multiplied by the *previous* retained record.
-                    # Reusing old fade recursively could trap a mode at zero
-                    # opacity after an Edit/profile hot-swap.
-                    content_fade=content, resume_mix=mix,
-                )
-            viewport_extent = controller_extent
-        elif self._committed_layout_extent is not None:
-            viewport_extent = self._committed_layout_extent
-        else:
-            viewport_extent = controller_extent
-        if committed_rect is None:
-            outer_origin = self._authored_outer_origin
-            uniform_scale = 1.0
-        else:
-            outer_origin = (committed_rect[0], committed_rect[1])
-            uniform_scale = committed_rect[2] / max(1e-6, viewport_extent[0])
-        is_freeform = get_visualizer_geometry_kind(mode_id) == "freeform_3d"
-        return resolve_visualizer_presentation(
-            policy=policy,
-            display_size=ordinary_host.visualizer_area,
-            outer_origin=outer_origin,
-            committed_outer_size=(committed_rect[2], committed_rect[3]) if (
-                is_freeform and committed_rect is not None and not has_custom_override
-            ) else None,
-            dpr=ordinary_host.visualizer_pixel_ratio,
-            uniform_visual_scale=uniform_scale,
-            viewport_extent=viewport_extent,
-            content_rotation_quarters=content_rotation_quarters,
-            scene_fade=scene_fade,
-            content_fade=content, resume_mix=mix,
-            **self._card_shadow_kwargs,
-        )
-
-    def apply_presentation(self, ordinary: Any, *, wide: Any = None) -> None:
-        """Show the record a published snapshot carries: the ordinary card's, or ``wide``, the display-wide one made from
-        it. The controller keeps the ordinary metrics either way, and learns the world of a display-wide card
-        (``set_drawn_world_extent``: it grows on the display's long axis, and a simulation whose world is the extent must
-        live in the world the renderer lays its frame onto).
-
-        On the GUI-side synchronization edge, so a snapshot is never published while the ``VisualizerRenderItem`` has no
-        record or another one.
-        """
-
-        self._host.apply_visualizer_presentation(ordinary if wide is None else wide)
-        # CUSTOM's live projection is temporary working truth. Committing it
-        # here would overwrite the normal baseline on every logical frame, so
-        # Cancel could only restore the last edit rectangle. Save promotes it
-        # explicitly through commit_live_custom_layout instead.
-        if not self._controller.has_custom_viewport_override:
-            self._controller.commit_presentation_metrics(ordinary)
-        # None: the ordinary card's world is the controller's own metrics; an equal one does nothing.
-        self._controller.set_drawn_world_extent(None if wide is None else wide.viewport_extent)
-        # The retained scene has now consumed one coherent presentation.  Drop
-        # the one-shot persisted-layout hydration fence so later live CUSTOM
-        # edits / transfers continue to follow the controller normally.
-        self._committed_layout_extent = None
+            fade, mix = 1.0, fade * fade * (3.0 - 2.0 * fade)
+        return {"scene_fade": self._activation_scene_fade(), "content_fade": fade, "resume_mix": mix}
 
     def _signal_transition_failure(self, reason: str) -> None:
         """Escalate an unrecoverable activation once through generation-fenced reload.
@@ -1641,7 +1315,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             # Edit's target profile was already projected/validated
             # BEFORE stopping the outgoing logical runtime. Never
             # repeat a fallible QML projection inside this transaction.
-            self._activate_committed_layout_profile(profile_target)
+            self._place.activate_committed_layout_profile(profile_target)
 
         def recover(activation_step: str) -> bool:
             # Inside the failed transaction, before it ends. Qt's GUI callback
@@ -1659,7 +1333,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                     if edit_profile_switched and self._edit_layout_profile_activator is not None:
                         self._edit_layout_profile_activator(outgoing_mode)
                     if edit_profile_switched:
-                        self._activate_committed_layout_profile(outgoing_mode)
+                        self._place.activate_committed_layout_profile(outgoing_mode)
                     self._start_logical_runtime()
                 except Exception:
                     logger.exception(
@@ -2053,7 +1727,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 # target's identity is bound in this turn, which drops that frame at the next sync; here the identity
                 # waits for the reply, so the outgoing frame is dropped explicitly (R-184).
                 self._host.drop_visualizer_retained_frame()
-                self._activate_committed_layout_profile(target)
+                self._place.activate_committed_layout_profile(target)
             if target == 'spectrum':
                 # Target ticks precede the GUI reply; preserve the actual expanded
                 # route/style/DPR as well as target policy/profile/orientation.
@@ -2144,7 +1818,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 logger.exception("[SPOTIFY_VIS] Could not restore the outgoing Edit profile mode=%s", outgoing)
         if commit["profile_changed"]:
             try:
-                self._activate_committed_layout_profile(outgoing)
+                self._place.activate_committed_layout_profile(outgoing)
             except Exception:
                 logger.exception("[SPOTIFY_VIS] Could not restore the outgoing layout profile mode=%s", outgoing)
         self._controller.set_display_motion_span_px(commit['outgoing_motion_span_px'])
@@ -2642,9 +2316,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._worker_commit = None
         self._recovery_stage = 0
         self._full_display.retire()
-        self._ordinary_host = None
+        self._place.retire()
         self._transition_failure_callback = None
-        self._committed_layout_profile_resolver = None
         self._edit_layout_profile_activator = None
         self._render_identity = None
         self._started = False

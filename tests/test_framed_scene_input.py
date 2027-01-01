@@ -54,9 +54,9 @@ def card(qt_app, tmp_path, monkeypatch):
     manager.context_menus.refresh_all = lambda: None
     manager.visualizer_edit_frame.refresh = lambda *a: None
     _configure_visualizer(visualizer, playing=True)
-    visualizer.configure_committed_layout(local_rect=(220., 180., 480., 210.), viewport_extent=(160., 90.))
+    visualizer.place.configure_committed_layout(local_rect=(220., 180., 480., 210.), viewport_extent=(160., 90.))
     visualizer.bind(engine_generation=3, activation_id=5)
-    visualizer.apply_presentation(visualizer.resolve_ordinary_presentation())
+    visualizer.place.apply_presentation(visualizer.place.resolve_ordinary_presentation())
     # Wire the same generation-fenced product callbacks as runtime binding.
     for signal, callback in [('view_orbit_requested', manager.visualizer_view.orbit),
         ('view_orbit_rates_changed', manager.visualizer_view.set_orbit_rates),

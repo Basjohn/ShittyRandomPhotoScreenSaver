@@ -240,9 +240,9 @@ def test_fullscreen_edit_envelopes_on_the_worker(qt_app, pcm, monkeypatch, pre_f
             monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_on_worker_committed", stale)
             with monkeypatch.context() as patch:
                 patch.setattr(PacketMailbox, "last_taken", property(lambda self: None))
-                envelope = resolve_owner_edit_content_envelope(owner, owner.resolve_ordinary_presentation())
+                envelope = resolve_owner_edit_content_envelope(owner, owner.place.resolve_ordinary_presentation())
         else:
-            envelope = resolve_owner_edit_content_envelope(owner, owner.resolve_ordinary_presentation())
+            envelope = resolve_owner_edit_content_envelope(owner, owner.place.resolve_ordinary_presentation())
         assert (envelope is None) is pre_fix
         before = owner.controller.bar_count
         assert owner.request_mode_change("extruded_spectrum",

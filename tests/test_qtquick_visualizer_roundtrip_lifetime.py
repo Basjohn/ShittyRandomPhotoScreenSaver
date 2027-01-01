@@ -48,7 +48,7 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
     )
     try:
         _configure_visualizer(owner)
-        owner.configure_committed_layout(
+        owner.place.configure_committed_layout(
             local_rect=(120.0, 80.0, 630.0, 280.0),
             viewport_extent=(630.0, 280.0),
         )
@@ -61,13 +61,13 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
                 policy=owner.controller.presentation_policy,
                 display_size=(1920.0, 1080.0),
                 viewport_extent=(420.0, 280.0),
-                **owner._card_shadow_kwargs,
+                **owner.place._card,
             )
         )
         owner.bind(engine_generation=3, activation_id=5)
-        first = owner.resolve_ordinary_presentation()
+        first = owner.place.resolve_ordinary_presentation()
         assert first.viewport_extent == (630.0, 280.0)
-        owner.apply_presentation(first)
+        owner.place.apply_presentation(first)
         admission = object()
         middle_admission = object()
         source.scene_controller.set_visualizer_double_click_admission(admission)
@@ -83,9 +83,9 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
             display_size=(1920.0, 1080.0),
             outer_origin=(260.0, 190.0),
             viewport_extent=(630.0, 280.0),
-            **owner._card_shadow_kwargs,
+            **owner.place._card,
         )
-        owner.apply_presentation(second)
+        owner.place.apply_presentation(second)
 
         assert source.scene_controller._visualizer_item.render_identity is None
         assert target.scene_controller.visualizer_item is not None
@@ -120,7 +120,7 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
         for destination in (source, target, source, target):
             current.scene_controller.transfer_visualizer_to(destination.scene_controller)
             assert owner.set_host(destination)
-            owner.apply_presentation(second)
+            owner.place.apply_presentation(second)
             assert all(isValid(obj) for obj in protected), "transfer"
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             assert all(isValid(obj) for obj in protected), "deferred deletion"

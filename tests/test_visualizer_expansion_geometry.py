@@ -366,7 +366,7 @@ def test_the_ordinary_path_keeps_its_own_resolve_and_commit(qt_app, looped_clip)
     try:
         owner.bind(engine_generation=1, activation_id=1)
         sync = owner._sync
-        ordinary_pair = (owner.resolve_ordinary_presentation, owner.apply_presentation)
+        ordinary_pair = (owner.place.resolve_ordinary_presentation, owner.place.apply_presentation)
         assert (sync._resolve_presentation, sync._commit_presentation) == ordinary_pair
         assert owner.full_display.set_expanded_display(True) is True and owner.full_display.expanded_display
         assert (sync._resolve_presentation, sync._commit_presentation) == (
@@ -375,7 +375,7 @@ def test_the_ordinary_path_keeps_its_own_resolve_and_commit(qt_app, looped_clip)
         assert (sync._resolve_presentation, sync._commit_presentation) == ordinary_pair
         # Laying out the ordinary card still plans with the ordinary size while expanded.
         owner.full_display.set_expanded_display(True)
-        assert owner.resolved_outer_size() == (420.0, 280.0)
+        assert owner.place.resolved_outer_size() == (420.0, 280.0)
     finally:
         owner.retire()
         runtime.close_runtime()

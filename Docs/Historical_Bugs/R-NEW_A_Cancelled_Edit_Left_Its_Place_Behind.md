@@ -10,8 +10,9 @@ of that display.
 (`VisualizerAdmission.layout_profile`), and the owner kept that answer as the stored rectangle. Save writes it anew;
 Cancel restored the session's items alone.
 
-**Cure:** `QuickCustomLayoutOwner.cancel` tells the owner to read what is stored again once the session is over and the
-card is back on its display, only where that Edit changed the layout profile.
+**Cure:** `QuickCustomLayoutOwner.cancel` has the Visualizer's place (`VisualizerPlace.drop_drafted_place`) read what is
+stored again once the session is over and the card is back on its display, only where that Edit changed the layout
+profile.
 
 **Guard:** `test_cancel_after_a_mode_switch_inside_edit_leaves_no_place_of_the_cancelled_one`
 (`tests/test_visualizer_display_move_retarget.py`) with the real overlay, session and admission: with and without a

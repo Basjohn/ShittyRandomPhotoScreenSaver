@@ -35,6 +35,8 @@ def _owner_class(constructed: list):
     class _Owner:
         """Stands in for QuickDisplayVisualizerOwner (never a real GL owner)."""
 
+        place = property(lambda self: self)                 # it stands in for its own place too
+
         def __init__(self, host, *, bar_count, initial_mode, **kwargs) -> None:
             del bar_count
             self.host = self.ordinary_host = host
@@ -698,6 +700,7 @@ def test_display_manager_no_longer_builds_or_imports_the_owner() -> None:
 
 class _PlacedOwner:
     ordinary_host = None
+    place = property(lambda self: self)                 # it stands in for its own place too
 
     def __init__(self) -> None:
         self.origin = None

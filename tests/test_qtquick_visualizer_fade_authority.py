@@ -137,15 +137,15 @@ def test_owner_scene_fade_eases_from_zero_on_activation():
     owner._transition_clock = lambda: clock["now"]
 
     # Not yet armed -> fully opaque (never hidden by the fade before start).
-    assert owner.resolve_ordinary_presentation().scene_fade == 1.0
+    assert owner.place.resolve_ordinary_presentation().scene_fade == 1.0
 
     # Armed -> starts hidden, eases up, lands exactly on 1.0 and stays there.
     owner._activation_fade_started_at = 100.0
-    assert owner.resolve_ordinary_presentation().scene_fade == 0.0
+    assert owner.place.resolve_ordinary_presentation().scene_fade == 0.0
     clock["now"] = 100.0 + ACTIVATION_SCENE_FADE_DURATION_S / 2.0
-    midway = owner.resolve_ordinary_presentation().scene_fade
+    midway = owner.place.resolve_ordinary_presentation().scene_fade
     assert 0.0 < midway < 1.0
     clock["now"] = 100.0 + ACTIVATION_SCENE_FADE_DURATION_S + 5.0
-    assert owner.resolve_ordinary_presentation().scene_fade == 1.0
+    assert owner.place.resolve_ordinary_presentation().scene_fade == 1.0
     # content_fade stays the mode-transition layer, untouched by the scene fade.
-    assert owner.resolve_ordinary_presentation().content_fade == 1.0
+    assert owner.place.resolve_ordinary_presentation().content_fade == 1.0

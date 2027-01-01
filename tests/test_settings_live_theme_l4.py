@@ -198,21 +198,21 @@ def test_visualizer_card_refresh_keeps_controller_engine_and_custom_rectangle(qt
                                    card_shadow_kwargs=resolve_visualizer_card_shadow_kwargs(widgets, _shadows()))
     try:
         _configure_visualizer(owner)
-        owner.configure_committed_layout(local_rect=(100., 120., 360., 240.), viewport_extent=(420., 280.))
+        owner.place.configure_committed_layout(local_rect=(100., 120., 360., 240.), viewport_extent=(420., 280.))
         owner.bind(engine_generation=5, activation_id=6)
-        initial = owner.resolve_ordinary_presentation()
-        owner.apply_presentation(initial)
+        initial = owner.place.resolve_ordinary_presentation()
+        owner.place.apply_presentation(initial)
         identities = (id(owner), id(owner.controller), id(owner.controller.engine))
         set_active_widget_theme(_light_theme())
         expected = resolve_visualizer_card_shadow_kwargs(widgets, _shadows(3))
-        assert owner.apply_card_chrome(expected)
+        assert owner.place.apply_card_chrome(expected)
         actual = unit.runtime.scene_controller.visualizer_item.presentation
         assert actual.outer_rect == initial.outer_rect
         assert actual.viewport_extent == initial.viewport_extent
         assert actual.shell_style["background_color"] == expected["background_color"]
         assert actual.shell_style["border_color"] == expected["border_color"]
         assert (id(owner), id(owner.controller), id(owner.controller.engine)) == identities
-        assert not owner.apply_card_chrome(expected)
+        assert not owner.place.apply_card_chrome(expected)
         assert not owner.full_display.fading
     finally:
         owner.retire()
