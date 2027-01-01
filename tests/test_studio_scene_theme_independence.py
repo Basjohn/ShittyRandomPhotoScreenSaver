@@ -1,7 +1,7 @@
 """The Studio's scene never follows the Settings theme; only its chrome does (every registered Studio).
 
-Each registered Studio is opened twice through the hidden ``HiddenStudioSurface``, under the darkest and the
-lightest shipped Settings theme (active theme and Studio tokens both), at the same fixture and time. With the chrome
+Each registered Studio is opened twice through the hidden ``HiddenStudioSurface``, under contrasting test-owned
+dark and light Settings themes (active theme and Studio tokens both), at the same fixture and time. With the chrome
 drawn over the scene hidden (toolbars, handles, the frame's border), the viewport slot's pixels must be the same, up to
 the documented multisample noise (``tests/_msaa_render_noise.py``).
 
@@ -15,7 +15,7 @@ Nothing shows a window.
 """
 from __future__ import annotations
 
-from pathlib import Path
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -26,14 +26,13 @@ from ui.studio.registry import studio_modes
 
 pytestmark = pytest.mark.usefixtures("native_core")
 
-THEMES = sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.srappearance"))
-
 
 class _Store:
     def __init__(self, mode):
-        from core.settings.visualizer_presets import resolve_visualizer_activation_payload
-        self.values = dict(resolve_visualizer_activation_payload({"mode": mode, f"preset_{mode}": 0},
-                                                                 mode=mode).resolved_config)
+        from core.settings.visualizer_settings_snapshot import activation_visualizer_section
+        from tests._visualizer_frozen_settings import frozen_visualizer_settings
+        self.values = activation_visualizer_section(
+            {**frozen_visualizer_settings(mode), "mode": mode}, mode, resolve_preset_indices=False)
 
     def snapshot(self):
         return dict(self.values)
@@ -62,17 +61,27 @@ def _viewport_luminance(theme) -> float:
     return sum(int(text[i:i + 2], 16) for i in (0, 2, 4))
 
 
+def _require_theme_contrast(dark, light):
+    from ui.theme_semantics import settings_theme_is_light
+    assert not settings_theme_is_light(dark) and settings_theme_is_light(light)
+    assert _viewport_luminance(light) - _viewport_luminance(dark) > 128
+
+
 @pytest.fixture(scope="module")
 def dark_and_light():
-    """The shipped themes whose viewport chrome lies furthest apart (a dark and a light theme)."""
-    from tools.shipped_themes import load_window_theme
-    from ui.theme_semantics import settings_theme_is_light
-    themes = [load_window_theme(path) for path in THEMES]
-    dark = [t for t in themes if not settings_theme_is_light(t)]
-    light = [t for t in themes if settings_theme_is_light(t)]
-    if not dark or not light:
-        pytest.skip("needs a dark and a light shipped theme")
-    return min(dark, key=_viewport_luminance), max(light, key=_viewport_luminance)
+    """Opposing test-owned colours, independent of the operator's theme catalogue."""
+    from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, NativeBackdropStyle, Rgba
+    themes = []
+    for tone, background, ink in (("dark", 0, 255), ("light", 255, 0)):
+        surface, text = Rgba(background, background, background), Rgba(ink, ink, ink)
+        themes.append(replace(
+            DEFAULT_DARK_SETTINGS_THEME, name=f"Scene fixture {tone}",
+            backdrop=NativeBackdropStyle("off", surface),
+            colors={**DEFAULT_DARK_SETTINGS_THEME.colors, "text.primary": text, "panel.group.surface": surface},
+            values={**DEFAULT_DARK_SETTINGS_THEME.values, "text.tone": tone}))
+    dark, light = themes
+    _require_theme_contrast(dark, light)
+    return dark, light
 
 
 def _named(root, name):
@@ -209,3 +218,20 @@ def test_the_former_capture_on_a_warm_cache_shows_the_pre_seek_frame_negative_co
     _warm_engine_answers(qt_app, "spectrum", dark)
     with pytest.raises(AssertionError, match="the scene drew nothing"):
         _scene_pixels(qt_app, "spectrum", dark, settle=False)
+
+
+def test_scene_fixture_inputs_do_not_read_authored_content(monkeypatch):
+    def forbidden(*args, **kwargs):
+        raise AssertionError("scene fixtures must not read authored presets or themes")
+
+    monkeypatch.setattr("core.settings.visualizer_presets.resolve_visualizer_activation_payload", forbidden)
+    monkeypatch.setattr("core.settings.visualizer_presets.get_presets", forbidden)
+    monkeypatch.setattr("tools.shipped_themes.load_window_theme", forbidden)
+    monkeypatch.setattr("ui.appearance_theme.load_appearance_file", forbidden)
+    for entry in studio_modes():
+        values = _Store(entry.mode_id).snapshot()
+        assert values["mode"] == entry.mode_id and values["enabled"]
+    dark, light = dark_and_light.__wrapped__()
+    assert dark is not light
+    with pytest.raises(AssertionError):
+        _require_theme_contrast(dark, dark)
