@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
 )
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRect, QRectF, Qt
 from PySide6.QtGui import QImage, QPainter, QPixmap
 
 from core.logging.logger import get_logger
@@ -148,7 +148,8 @@ def _about_notice_style() -> str:
 
 
 def _theme_about_art_pixmap(source_path: str, mask_path: str) -> QPixmap:
-    """Build one themed About pixmap from explicit liquid-mask assets."""
+    """Build one themed About pixmap from explicit liquid-mask assets, cut to what is drawn: the header sets its gaps
+    from edge to edge of the pictures, and clear room inside them would make those uneven."""
 
     target = _SETTINGS_THEME.color("about.art.liquid")
     rgba = themed_about_rgba(
@@ -157,14 +158,17 @@ def _theme_about_art_pixmap(source_path: str, mask_path: str) -> QPixmap:
         (target.r, target.g, target.b),
     )
     height, width, _channels = rgba.shape
+    drawn = rgba[..., 3] > 8
+    columns, lines = drawn.any(axis=0).nonzero()[0], drawn.any(axis=1).nonzero()[0]
     image = QImage(
         rgba.data,
         width,
         height,
         int(rgba.strides[0]),
         QImage.Format.Format_RGBA8888,
-    ).copy()
-    return QPixmap.fromImage(image)
+    )
+    ink = QRect(int(columns[0]), int(lines[0]), int(columns[-1] - columns[0]) + 1, int(lines[-1] - lines[0]) + 1)
+    return QPixmap.fromImage(image.copy(ink))
 
 
 def _refresh_about_art_sources(dialog: "SettingsDialog") -> None:
@@ -247,9 +251,10 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     card_layout.setContentsMargins(24, 12, 24, 24)
     card_layout.setSpacing(12)
 
-    # Header with logo and Shoogle artwork
+    # Header with logo and Shoogle artwork, the pair in the middle of the card
     header_layout = QHBoxLayout()
-    header_layout.setSpacing(16)
+    header_layout.setSpacing(24)                # clear of the logo's shadow
+    header_layout.addStretch()
 
     # Store references on dialog for responsive rescaling
     dialog._about_content_card = content_card
@@ -446,12 +451,11 @@ def _header_room(dialog: "SettingsDialog", page: QWidget) -> int:
 
 
 def update_about_header_images(dialog: "SettingsDialog") -> None:
-    """Scale About header images responsively based on dialog width.
+    """Scale the About header pictures to the room the page has.
 
-    The logo and fish artwork are always scaled down from their source
-    resolution using smooth, high-DPI aware transforms and never
-    upscaled beyond 100% size. When the settings dialog is narrow the
-    images shrink together so they never clip or overlap.
+    Both are scaled from their source resolution by one factor, with smooth,
+    high-DPI aware transforms: as large as the card's width and the height left
+    over the words allow, at most twice their size.
 
     Args:
         dialog: The SettingsDialog instance holding the source pixmaps.
@@ -480,23 +484,26 @@ def update_about_header_images(dialog: "SettingsDialog") -> None:
         return
 
     page = card.parentWidget()
-    last = getattr(dialog, "_about_last_card_size", None)
-    if last and abs(current_width - last[0]) < 12 and abs(page.height() - last[1]) < 12:
+    if getattr(dialog, "_about_last_card_size", None) == (current_width, page.height()):
         return
     dialog._about_last_card_size = (current_width, page.height())
 
-    available = current_width - card.contentsMargins().left() - card.contentsMargins().right()
+    inside = card.layout().contentsMargins()
+    available = current_width - inside.left() - inside.right()
     if available <= 0:
         return
 
+    logo_drop = 5
     spacing = header_layout.spacing()
     total_w = logo_src.width() + shoogle_src.width()
     if total_w <= 0 or available <= spacing + 10:
         scale = 1.0
     else:
-        scale = max(0.5, min(2.0, (available - spacing) / float(total_w)))
+        scale = max(0.5, min(2.0, (available - spacing - 1) / float(total_w)))     # each picture may round up
     # Nor higher than leaves the words under it their place: squeezed, the page drew them up into the pictures.
-    room = _header_room(dialog, page) / float(max(logo_src.height(), shoogle_src.height()))
+    # The logo hangs ``logo_drop`` under the row's top.
+    tall = _header_room(dialog, page)
+    room = min((tall - logo_drop) / float(logo_src.height()), tall / float(shoogle_src.height()))
     scale = min(scale, max(0.4, room))
 
     try:
@@ -518,17 +525,12 @@ def update_about_header_images(dialog: "SettingsDialog") -> None:
 
         logical_w = max(1, int(round(scaled.width() / dpr)))
         logical_h = max(1, int(round(scaled.height() / dpr)))
-        label.setMinimumSize(logical_w, logical_h)
-        label.setMaximumSize(logical_w, logical_h)
+        label.setFixedSize(logical_w, logical_h + y_offset)
         label.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        label.setContentsMargins(0, y_offset, 0, 0)
 
-        if y_offset != 0:
-            label.setContentsMargins(0, max(0, y_offset), 0, 0)
-        else:
-            label.setContentsMargins(0, 0, 0, 0)
-
-    _apply(logo_src, logo_label, y_offset=5)
-    _apply(shoogle_src, shoogle_label, y_offset=0)
+    _apply(logo_src, logo_label, y_offset=logo_drop)
+    _apply(shoogle_src, shoogle_label)
 
 def _refresh_live_about_tabs(theme: SettingsThemeSpec) -> None:
     """Refresh every currently built About tab after a theme switch."""
