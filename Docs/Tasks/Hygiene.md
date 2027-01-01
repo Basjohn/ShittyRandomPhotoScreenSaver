@@ -91,15 +91,6 @@ status.
   since 27 Dec; the list with a proposal for each is part 4 of
   `.artifacts/handover/audits_20261228/tests_and_tools/REPORT.md`. Done from it (29 Dec): the derivative scan (9 s in
   place of 80), and everything that bakes a shader pack to compare it (`tools/shader_bake_memory.py`).
-- [ ] **ThreadManager hygiene (AC-13 remainder).** `core/threading/manager.py` sizes COMPUTE at `cpu_count - 1` (23 on
-  the operator's machine) for two real submitters and a two-lane cap, and `_ui_diagnostics["delivered_by_generation"]`
-  gains an entry per generation and is never pruned. Fix: size COMPUTE from the need (`min(4, displays * 2)`, said in
-  `Spec.md`) and prune the entry with the queued and scheduled counters once a cancelled generation is idle. Bar: the
-  pool limit stays bounded with `os.cpu_count` patched to 64; after N cancelled idle generations the dictionary stays
-  bounded. Only the terminal owner's shutdown cancels every single-shot (`tests/test_thread_manager_shutdown_scope.py`).
-  A late single-shot from a closed Settings generation is admitted unless parented to the dialog
-  (`_schedule_runtime_single_shot` does that); its retired service leases still cannot reach a service (`Spec.md`,
-  Lifecycle).
 - [ ] The Reddit helper's third-party notices (side defect, 9 Dec): its PyInstaller build writes no Nuitka report, so it
   ships Python, requests, urllib3, certifi (MPL-2.0), idna and charset-normalizer with no notices. Give
   `tools/third_party_notices.py` the helper's own owner source (PyInstaller's analysis TOC), with a refusal test for an

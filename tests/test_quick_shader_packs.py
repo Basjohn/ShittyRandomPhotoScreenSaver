@@ -84,13 +84,12 @@ def test_every_quick_shader_pack_is_current_and_holds_what_draws_it():
         assert held == wanted, f"{pack.name}: {sorted(held)}, not {sorted(wanted)}"
 
 
-def test_a_pack_carries_only_the_languages_of_what_draws_it(monkeypatch, tmp_path):
+def test_a_pack_carries_only_the_languages_of_what_draws_it(tmp_path):
     """24 Dec (the drawing core's audit, finding 2): a third of every mode's and transition's pack was Direct3D and
     Metal, which the product does not offer, and Qt unpacks a pack whole on the GUI thread. Qt Quick's own keep every
     target; the core's carry OpenGL's where OpenGL draws them, a Vulkan-only mode's SPIR-V alone."""
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 
-    monkeypatch.setattr(regen_qrc, "PACKS_BY_BACKEND", True, raising=False)
     every, glsl = _target_names(regen_qrc.quick_shader_targets()), {"GLSL 460", "GLSL 430"}
     sources = regen_qrc.quick_shader_sources()
     quick = {source for source in sources if f"{source.name}.qsb" in regen_qrc.qt_quick_pack_names()}

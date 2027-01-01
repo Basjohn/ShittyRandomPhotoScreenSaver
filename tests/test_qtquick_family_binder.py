@@ -253,9 +253,9 @@ def test_clock_adapter_enumerates_enabled_instances_without_qt() -> None:
     assert adapter.enabled_instance_ids({"clock": {"enabled": False}}) == ()
 
 
-def test_system_stats_adapter_is_public_but_member_defaults_dormant_without_qt() -> None:
+def test_system_stats_adapter_is_public_and_its_member_follows_its_switch_without_qt() -> None:
     adapter = SystemStatsFamilyAdapter()
-    assert adapter.enabled_instance_ids({}) == ()
+    assert adapter.enabled_instance_ids({"system_stats": {"enabled": False}}) == ()
     assert adapter.enabled_instance_ids(
         {"system_stats": {"enabled": True}}
     ) == ("system_stats",)
@@ -434,10 +434,10 @@ def test_every_admitted_family_reports_a_real_preferred_size(qt_app) -> None:
             "steam": {"enabled": True},
             "achievement_pulse": {"enabled": True},
             "abandonment_issues": {"enabled": True},
+            "system_stats": {"enabled": True},
+            "system_audio_osd": {"enabled": True},
         }
         built = binder.bind(config)
-        # Every family got admitted and built. The System Volume OSD is enabled
-        # by canonical default (5.0.4 RC), so it is admitted without config.
         assert set(built) == {
             "clock",
             "weather",
@@ -447,6 +447,7 @@ def test_every_admitted_family_reports_a_real_preferred_size(qt_app) -> None:
             "gmail",
             "achievement_pulse",
             "abandonment_issues",
+            "system_stats",
             "system_audio_osd",
         }
         for widget_id in built:

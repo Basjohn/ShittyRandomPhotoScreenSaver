@@ -45,6 +45,7 @@ def test_system_stats_settings_roundtrip_preserves_canonical_product_scope(
     try:
         defaults = get_default_settings()["widgets"]["system_stats"]
         assert tab.system_stats_enabled.isChecked() is defaults["enabled"]
+        tab.system_stats_enabled.setChecked(False)
         assert tab.system_stats_page._rows.isHidden() is True
         # EXACT-VALUE INVARIANT: 10 seconds is the admitted minimum sampler
         # workload/safety bound, not merely today's mutable default.

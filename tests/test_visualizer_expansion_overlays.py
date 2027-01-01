@@ -549,7 +549,7 @@ def stats_card(qt_app):
 def _draw_stats(display, card, *, now_playing=None, media=None, font_size=None, hold_ms=FAST["holdMs"],
                 **options) -> None:
     display.scene.set_visualizer_overlay_stats_model(card.model)
-    config = _config(now_playing=now_playing or {}, system_stats=options)
+    config = _config(now_playing=now_playing or {}, system_stats={"card": False, **options})
     _draw(display, media=media, config=config if font_size is None else {**config, "fontSize": font_size})
     for key, value in {**FAST, "holdMs": hold_ms}.items():
         _slot(display, STATS).setProperty(key, value)
@@ -929,13 +929,14 @@ def test_a_changed_option_or_edit_forgets_the_place_and_the_same_options_again_d
     _settle(display, lambda: _up(display, NOW_PLAYING, STATS))
     _settle(display, lambda: _hidden(display, NOW_PLAYING) and _hidden(display, STATS))
     options = {"corner": "bottom_left", "always_show": False, "hover_reveal": True}
+    own = {**options, "card": False}
 
     def publish(stats) -> None:
         display.scene.set_visualizer_expanded_overlay_config(
             {**_config(now_playing=options, system_stats=stats), "fontSize": 16})
         _render(display)
 
-    publish(options)
+    publish(own)
     assert float(_prop(track, "stackShift")) > 0.0
     if change is None:
         # Brought back alone to its old place, then Edit: it stands where its options say, as Edit always showed it.
@@ -946,7 +947,7 @@ def test_a_changed_option_or_edit_forgets_the_place_and_the_same_options_again_d
         _root(display).setProperty("expandedOverlayEditing", True)
         _settle(display, lambda: float(_prop(track, "stackShift")) == 0.0)
         return
-    publish({**options, **change})
+    publish({**own, **change})
     assert float(_prop(track, "stackShift")) == 0.0
     region = _region(display, NOW_PLAYING)
     assert _rect(region, _root(display)) == _rect(track, _root(display))

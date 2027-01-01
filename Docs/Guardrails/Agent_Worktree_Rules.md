@@ -2,8 +2,9 @@
 
 Every agent the lead dispatches reads this file first. Its task is a plan item in `Current_Plan.md`; this file is the
 environment and the rules that never change between tasks. The lead owns this file and the plan; the lead's side of the
-workflow is the [Orchestrator Handbook](../Guides/Orchestrator_Handbook.md#start-here).
-The [usage hard stop](../Guides/Orchestrator_Handbook.md#5-usage-limits-cut-offs-and-session-changes) overrides normal closeout. Save early.
+workflow is the [Orchestrator Handbook](../Guides/Orchestrator_Handbook.md#start-here). The [usage hard
+stop](../Guides/Orchestrator_Handbook.md#5-usage-limits-cut-offs-and-session-changes) overrides normal closeout. Save
+early.
 
 **First action, before reading anything else:** create `.artifacts/handover/JOURNAL.md` in your worktree with your plan
 item's name, the name of your model and the line "started".
@@ -13,14 +14,16 @@ item's name, the name of your model and the line "started".
 .artifacts"`). A worktree without one counts as unused and is deleted the moment you stop, `.artifacts/handover` with
 it.
 
-**One task, then you are done.** Report, and a successor takes the next one. Past about 400k tokens of context hand over
-at the next working stage. If you have tried the same thing twice, stop and say so.
+**One task, then you are done.** Report, and a successor takes the next one. Past about 400k tokens of context (or what
+your brief grants) hand over at the next working stage. If you have tried the same thing twice, stop and say so.
+Never read a file of more than about 600 lines whole: ask `tools/code_lookup.py`, then read the lines it names.
 
 ## Environment (binding; calls outside these shapes are refused and waste a turn)
 
 - You are in a git worktree of the SRPSS repository (PySide6 and Qt Quick, Windows 11); your cwd is the worktree. One
   simple command per Bash call: no `&&`, `;`, `||`, pipes, subshells, `$(...)`, heredocs or `cd`. Never `python -c`:
-  write a script with the Write tool under `.artifacts/scratch/<your task>/` and run it by path.
+  write a script with the Write tool under `.artifacts/work/<your task>/` and run it by path. (`.artifacts/scratch/` is
+  a link to another drive, where the Write tool is refused; it is for what your scripts put out.)
 - Python: `F:\Programming\Apps\ShittyRandomPhotoScreenSaver\.venv\Scripts\python.exe`, for your worktree's files too. A
   script puts the worktree root on `sys.path` first and has an `if __name__ == "__main__":` guard.
 - Before any test or render run `tools/worktree_prepare.py` once: it builds the Qt resource packs, links the recordings
@@ -39,10 +42,10 @@ at the next working stage. If you have tried the same thing twice, stop and say 
 - Do not call `update_plan` or `wrap_up`. Do not edit `Current_Plan.md`, unless your brief asks for one named line; you
   never tick, delete or reword a box. Follow the item to its [owning
   checklist](../Guides/Documentation_Maintenance.md#live-plan-and-task-checklists) and read only what it needs.
-- Only with the operator's explicit approval, a Linux task of the lead's runs the staged revision in the named Debian WSL2 lane ([rules](Linux_Compatibility.md),
-  section 9; [commands](../Guides/Linux_Guide.md), section 10). Never write back to the Windows checkout, start a
-  competing run, change global settings, show a window, or use `wsl --shutdown`: it ends the operator's other systems
-  too.
+- Only with the operator's explicit approval, a Linux task of the lead's runs the staged revision in the named Debian
+  WSL2 lane ([rules](Linux_Compatibility.md), section 9; [commands](../Guides/Linux_Guide.md), section 10). Never write
+  back to the Windows checkout, start a competing run, change global settings, show a window, or use `wsl --shutdown`:
+  it ends the operator's other systems too.
 
 ## Runs
 

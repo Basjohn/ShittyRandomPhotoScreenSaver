@@ -94,9 +94,9 @@ def test_a_mode_shader_bakes_from_its_composed_source_not_its_raw_text(tmp_path)
     copy = tmp_path / "spectrum.frag"
     shutil.copyfile(source, copy)
     pack = tmp_path / "spectrum.frag.qsb"
-    regen_qrc._bake_quick_shader(qsb, copy, pack, regen_qrc.quick_shader_targets(), subprocess.run)
+    regen_qrc._bake_quick_shader(qsb, copy, pack, regen_qrc.source_targets(source), subprocess.run)
     assert pack.is_file() and pack.read_bytes() == source.with_name("spectrum.frag.qsb").read_bytes()
-    raw = subprocess.run([str(qsb), *regen_qrc.quick_shader_targets(), str(copy), "-o", str(tmp_path / "raw.qsb")],
+    raw = subprocess.run([str(qsb), *regen_qrc.source_targets(source), str(copy), "-o", str(tmp_path / "raw.qsb")],
                          capture_output=True, text=True, timeout=120)
     assert raw.returncode != 0 and "fragPixel" in (raw.stdout + raw.stderr)
 

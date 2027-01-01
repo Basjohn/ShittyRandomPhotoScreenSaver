@@ -11,17 +11,17 @@
    `tools/agent_handover.py` (inventory only), active agents, branch tips and the relevant journals. Check
    uncommitted work before assigning it. If the handoff is missing, rebuild its essentials from those sources.
    Resume live work in place. Lost conversational context is no reason to dispatch a duplicate.
-4. Choose independent, admitted work under the [roster](#1-roles-and-roster). Follow the [cycle](#3-the-cycle-step-by-step)
-   and [audit](#4-audit-checklist-every-merge-significant-work-by-an-auditor-first) before [integration](#6-merging).
-   Consult [limits](#7-hard-limits-the-lead-keeps) and [native work](#core-changes)
-   as needed. Workers start with [worktree rules](../Guardrails/Agent_Worktree_Rules.md).
+4. Choose independent, admitted work under the [roster](#1-roles-and-roster). Follow the
+   [cycle](#3-the-cycle-step-by-step) and [audit](#4-audit-checklist-every-merge-significant-work-by-an-auditor-first)
+   before [integration](#6-merging). Consult [limits](#7-hard-limits-the-lead-keeps) and [native work](#core-changes) as
+   needed. Workers start with [worktree rules](../Guardrails/Agent_Worktree_Rules.md).
 
-**Rolling handoff.** Keep `handoff.md` local, unshipped and in place. Never delete it on startup.
-At ownership changes, integration, interruption and before compaction, refresh only what a successor needs.
-Record the roster authorisation, scope and any end condition. Keep a short table of task, owner, branch or worktree, state and exact next step. Include pending reviews,
-exclusive runs, protected edits, decisive evidence and commit IDs where useful, and any scheduled wake.
-Remove spent instructions. Put lasting decisions in the owning page and detailed recovery in worker journals.
-The weekly `WeekHighlights.md` also stays local.
+**Rolling handoff.** Keep `handoff.md` local, unshipped and in place. Never delete it on startup. At ownership changes,
+integration, interruption and before compaction, refresh only what a successor needs. Record the roster authorisation,
+scope and any end condition. Keep a short table of task, owner, branch or worktree, state and exact next step. Include
+pending reviews, exclusive runs, protected edits, decisive evidence and commit IDs where useful, and any scheduled wake.
+Remove spent instructions. Put lasting decisions in the owning page and detailed recovery in worker journals. The weekly
+`WeekHighlights.md` also stays local.
 
 ## 1. Roles and roster
 
@@ -34,9 +34,10 @@ without waiting for the operator where evidence can settle them.
 | Normal | Up to two builders and one independent auditor. Alternate general assignments with side defects or user-facing improvements. |
 | Elevated, explicitly requested by the operator | Up to four total. Open with four builders if ready, shift to three builders and one auditor as work arrives, or two of each to clear reviews. |
 
-Keep a user-facing task moving where possible. Count auditors inside the elevated cap. Only the lead dispatches.
-Refill a slot when useful work is ready. Never wait for an entire group or create a queue of unreviewed branches.
-A calendar date or available quota alone grants no extra slots. Recheck authorisation on recovery. Usage stops override both rosters.
+Keep a user-facing task moving where possible. Count auditors inside the elevated cap. Only the lead dispatches. Refill
+a slot when useful work is ready. Never wait for an entire group or create a queue of unreviewed branches. A calendar
+date or available quota alone grants no extra slots. Recheck authorisation on recovery. Usage stops override both
+rosters.
 
 Respect independent sessions' assignments, branches, journals and schedules. Coordinate shared files and run
 only one heavy visualizer job at a time across sessions. Independent test improvement leaves each builder
@@ -50,6 +51,9 @@ then motion at idle and with quiet and loud music. Artistic approval and enginee
 **Context.** One bounded task per agent. Name the functions and sections needed, aiming below 100k tokens of
 reading. Send corrections only to the original builder of the unmerged work while it has room. At about 300k
 give substantial corrections to a successor. At 400k close the current stage, checkpoint and hand over.
+A sensitive or long task may have moderately more, about 500k, above all one that comes back to the lead for several
+rounds (operator, 1 Jan). Its brief says so, and only where the task needs it. The reading limit stays: two builders
+spent 400k on 90 and 53 calls by reading large files whole, so a brief names line ranges and when to begin editing.
 A new task gets a fresh agent. If a builder repeats itself, reassess the cause and approach before another round.
 
 **Decisions.** Settle testable questions locally. Record reasons for choices within scope. The operator reserves
@@ -119,7 +123,8 @@ The folder, its tests and `tools/agent_cost.py` are kept out of Git (operator, 2
 checkout alone, with a copy in `D:/SRPSS_Keep/Local agent tools`, renewed after a change of them. Its tests:
 `tests/test_lead_push_guard.py`, `tests/test_lead_brief_guard.py`, `tests/test_helper_waits_guard.py`.
 
-**Looking up code.** Use `python tools/code_lookup.py NAME [NAME ...]` for definitions and callers or a path for an outline.
+**Looking up code.** Use `python tools/code_lookup.py NAME [NAME ...]` for definitions and callers or a path for an
+outline.
 
 ## 2. Where everything is
 
@@ -190,9 +195,9 @@ ruling, and is never carried a second time.
 ## 4. Audit checklist (every merge; significant work by an Auditor first)
 
 **Significant work is audited before it is merged** (operator, 27 Dec: fewer audits made the work suffer), at the least
-by the usual Auditor. Send core architecture and unresolved high-risk questions to the Auditor of complex work. Significant is what a user
-would notice, what can lose settings, crash, get loud or cost every frame, and any change over several owners. The lead
-still reads every branch itself.
+by the usual Auditor. Send core architecture and unresolved high-risk questions to the Auditor of complex work.
+Significant is what a user would notice, what can lose settings, crash, get loud or cost every frame, and any change
+over several owners. The lead still reads every branch itself.
 
 **Small, low-risk changes** need a focused check, the lead's review and a picture if visible.
 The significance criteria above override file count. A one-line lifetime change can still need an auditor.
@@ -281,7 +286,8 @@ to resume it. Keep unmerged work until accepted or deliberately abandoned with t
 ## 6. Merging
 
 **Finished and audited work is merged the same hour** (operator, 23 Dec), never kept for a batch, a build or a question.
-Fetch first. Reconcile concurrent commits, preserve unrelated edits and check the staged paths. From the main checkout, on `main`:
+Fetch first. Reconcile concurrent commits, preserve unrelated edits and check the staged paths. From the main checkout,
+on `main`:
 
     git merge --no-ff worktree-agent-<id> -m "Merge <what landed>" -m "Co-authored by an incoming existential crisis."
     (run the item's tests on the merge)
@@ -320,10 +326,10 @@ Fetch first. Reconcile concurrent commits, preserve unrelated edits and check th
   (`Docs/Guardrails.md` owns the rule).
 - **Measuring never waits for a quiet machine,** never refuses and never asks the operator to hold back load: a tool
   gives its figure and counts our own part ([Visualizer proofs](Visualizer_Proofs.md), 7).
-- **Builds** use GitHub via `tools/build_runner.py --mode github --run`. Only the lead starts builds.
-  Build core and audio modules as needed. Locally the Build Runner compiles only the two installers from
-  returned products. Each product build needs the operator's approval except under the weekly rule in section 5.
-  Run the full suite only when requested or justified by major architecture changes. See [Release draft](Release_Draft.md).
+- **Builds** use GitHub via `tools/build_runner.py --mode github --run`. Only the lead starts builds. Build core and
+  audio modules as needed. Locally the Build Runner compiles only the two installers from returned products. Each
+  product build needs the operator's approval except under the weekly rule in section 5. Run the full suite only when
+  requested or justified by major architecture changes. See [Release draft](Release_Draft.md).
 - **Product builds and trials of built products wait for the stable point** (operator, 28 Dec): the version after which
   little is worked on but quality of life and the player ([the plan's way
   there](../../Current_Plan.md#1-order-of-work-strict)). A build in the middle of rebuilding proves nothing that still
@@ -332,9 +338,9 @@ Fetch first. Reconcile concurrent commits, preserve unrelated edits and check th
   freeze a user notices, lost settings or data, sound that is too loud, and anything in ordinary use that does not work
   or visibly breaks or stutters. The lead reads `SideDefects.md`, the open audits and the last reports first, and writes
   what holds the build into the plan's build entry. A bug found while a build runs stops that build.
-- **Linux** testing requires the operator's explicit yes. Otherwise report it untested. Use Debian WSL2 ([Linux guide](Linux_Guide.md), section 10; [isolation
-  contract](../Guardrails/Linux_Compatibility.md)). No brief, box or proof asks for a native Linux machine, an AMD or an
-  Intel card ([the rule](../Guardrails.md#hardware-we-never-have)).
+- **Linux** testing requires the operator's explicit yes. Otherwise report it untested. Use Debian WSL2 ([Linux
+  guide](Linux_Guide.md), section 10; [isolation contract](../Guardrails/Linux_Compatibility.md)). No brief, box or
+  proof asks for a native Linux machine, an AMD or an Intel card ([the rule](../Guardrails.md#hardware-we-never-have)).
 - **Verification is the lead's job:** what a harness, a hidden run or a Display 1 run can prove is proved, not handed to
   the operator. What has no simple test goes to the Watchlist and holds nothing open.
 
@@ -344,9 +350,9 @@ Fetch first. Reconcile concurrent commits, preserve unrelated edits and check th
   Keep long output in artifacts and return paths, findings and uncertainties. Avoid status-only turns.
 - Weigh residual improvements against live priorities. Park a stopped direction with its evidence and branch.
   Split off any independently sound work for review. Never merge unfinished work just to clear a slot.
-- **Proof economy** (owner: [Visualizer proofs](Visualizer_Proofs.md)). Reuse valid branch evidence. Run the item's focused tests on the merge.
-  Repeat expensive proofs only where the integrated code or conditions could alter the result. Stored references are keyed
-  on what draws them. Runs that need nobody start as soon as the machine allows.
+- **Proof economy** (owner: [Visualizer proofs](Visualizer_Proofs.md)). Reuse valid branch evidence. Run the item's
+  focused tests on the merge. Repeat expensive proofs only where the integrated code or conditions could alter the
+  result. Stored references are keyed on what draws them. Runs that need nobody start as soon as the machine allows.
 - **Every run takes a turn** through `tools/run_turn.py`, the lead's too: it holds count, memory and processor room and
   puts what it starts last on the card. A queued run has no `timeout` around it. A hung process is a finding: dump it
   (`run_chunked._write_windows_timeout_dump`), then stop it.
@@ -370,8 +376,8 @@ Vulkan is the product's default and new work is Vulkan only
     only where the next change needs it.
   - *It takes away what it replaces,* in the same change: the old way, its switch, its tests, its page.
   - *Both systems,* Windows and Linux, from one body wherever the system does not force two. Windows carries the proof;
-    the Linux module builds with its own tests. With approval, Debian loads it and draws one frame. More only for code that is
-    Linux's own. A Debian run never holds up a merge.
+    the Linux module builds with its own tests. With approval, Debian loads it and draws one frame. More only for code
+    that is Linux's own. A Debian run never holds up a merge.
   - *Each proof runs once* ([proof guide](Visualizer_Proofs.md), 8). The module goes into `release/` of main in the same
     step as the merge, and into an open worktree together with main's merge there, never before: a tree refuses a module
     whose number is not its own.
