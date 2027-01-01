@@ -12,6 +12,7 @@ import time
 from PySide6.QtGui import QImage
 
 from core.logging.logger import get_logger, is_cache_logging_enabled
+from core.task_control import ExpectedTaskCancellation
 from rendering.display_modes import DisplayMode
 from rendering.image_quality import RESAMPLE_FILTERS
 from utils.image_cache import ImageCache
@@ -219,6 +220,8 @@ class ImagePrefetcher:
 
         def _on_done(images: dict[str, QImage], error: Exception | None = None) -> None:
             try:
+                if isinstance(error, ExpectedTaskCancellation):     # its runtime ended first, at every exit: no fault
+                    return
                 if error is not None:
                     logger.error("[PREFETCH] Worker derivative batch failed\n  path: %s\n  reason: %s", path, error)
                     return
