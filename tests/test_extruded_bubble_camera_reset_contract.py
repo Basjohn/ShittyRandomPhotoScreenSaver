@@ -2,7 +2,8 @@
 
 These are source-contract and preset metadata gates, NOT installed gesture/visual acceptance.
 """
-from pathlib import Path
+import json
+from copy import deepcopy
 
 import pytest
 
@@ -14,36 +15,75 @@ from tools.visualizer_replay.eb_simulation_support import simulation_module
 simulation_module()
 from rendering.gl_programs.extruded_bubble_scene import physical_camera
 
-ROOT = Path(__file__).resolve().parents[1]
 MODE = 'extruded_bubble'
+POSE_KEYS = (
+    'extruded_bubble_turn', 'extruded_bubble_tilt', 'extruded_bubble_scene_scale',
+    'extruded_bubble_scene_pan_x', 'extruded_bubble_scene_pan_y')
+FOV_KEY = 'extruded_bubble_camera_fov'
 
 
-def test_reset_home_uses_existing_curated_starting_poses_without_mutation():
-    for index, preset in enumerate(get_presets(MODE)):
-        if index == get_custom_preset_index(MODE):
-            continue
-        before = dict(preset.starting_view)
-        assert starting_camera_pose(MODE, index) == before
-        assert preset.starting_view == before
-        assert set(before) == {
-            'extruded_bubble_turn', 'extruded_bubble_tilt', 'extruded_bubble_scene_scale',
-            'extruded_bubble_scene_pan_x', 'extruded_bubble_scene_pan_y'}
+@pytest.fixture
+def owned_camera_catalogue(tmp_path, monkeypatch, caplog):
+    from core.settings import visualizer_presets as catalog
+    from core.settings import visualizer_preset_indices as indices
+
+    cases = ((dict(zip(POSE_KEYS, (.23, -.17, .85, .13, -.19))), 31.),
+             (dict(zip(POSE_KEYS, (-.41, .29, 1.65, -.21, .27))), 53.))
+    root = tmp_path / 'owned_presets'
+    folder = root / MODE
+    folder.mkdir(parents=True)
+    for slot, (pose, fov) in zip((1, 3), cases):
+        payload = {'mode': MODE, 'starting_view': pose,
+                   'snapshot': {'widgets': {'spotify_visualizer': {'mode': MODE, FOV_KEY: fov}}}}
+        (folder / f'preset_{slot}_owned.json').write_text(json.dumps(payload), encoding='utf-8')
+    malformed = deepcopy(payload)
+    malformed['starting_view'][FOV_KEY] = cases[1][1]
+    bad_name = 'preset_2_bad_lens.json'
+    (folder / bad_name).write_text(json.dumps(malformed), encoding='utf-8')
+    before = {path.name: path.read_bytes() for path in folder.glob('*.json')}
+
+    monkeypatch.setattr(catalog, '_presets_root', lambda: root)
+    monkeypatch.setattr(catalog, '_snapshot_presets_root', lambda: root / 'no_overrides')
+    monkeypatch.setattr(catalog, '_PRESETS', {mode: [catalog._custom_preset()] for mode in catalog.MODES})
+    for name in ('_PRESET_SOURCE_PATHS', '_PRESET_SOURCE_SLOTS', '_LOADED_SOURCE_PATHS', '_LOADED_FOLDER_STATE'):
+        monkeypatch.setattr(catalog, name, {mode: type(value)() for mode, value in getattr(catalog, name).items()})
+    monkeypatch.setattr(indices, '_REPORTED', set())
+
+    # A real cold build compacts the sparse valid slots and rejects only the
+    # sibling whose pose metadata incorrectly includes the otherwise valid lens.
+    assert len(get_presets(MODE)) == len(cases) + 1
+    assert get_custom_preset_index(MODE) == len(cases)
+    assert any(bad_name in record.getMessage() and 'starting_view' in record.getMessage()
+               for record in caplog.records)
+    yield cases
+    assert {path.name: path.read_bytes() for path in folder.glob('*.json')} == before
 
 
-def test_custom_reset_has_canonical_home_and_starting_view_excludes_lens_intrinsics():
+def test_reset_home_uses_existing_curated_starting_poses_without_mutation(owned_camera_catalogue):
+    for index, (expected, _fov) in enumerate(owned_camera_catalogue):
+        preset = get_presets(MODE)[index]
+        pose = starting_camera_pose(MODE, index)
+        assert pose == expected
+        assert preset.starting_view == expected
+        assert set(pose) == set(POSE_KEYS)
+        pose[POSE_KEYS[0]] += .1
+        assert starting_camera_pose(MODE, index) == expected
+        assert preset.starting_view == expected
+
+
+def test_custom_reset_has_canonical_home_and_starting_view_excludes_lens_intrinsics(owned_camera_catalogue):
     result = starting_camera_pose(MODE, get_custom_preset_index(MODE))
     assert result == {k: require_canonical_default('widgets.spotify_visualizer.' + k)
-                      for k in result}
+                      for k in POSE_KEYS}
     # Starting-view metadata owns pose only. Camera FOV is a separately admitted
     # mode control, which the operator may author in the normal preset snapshot.
-    import json
-    for path in (ROOT / 'presets/visualizer_modes/extruded_bubble').glob('*.json'):
-        assert 'extruded_bubble_camera_fov' not in json.loads(path.read_text()).get('starting_view', {})
-        controls = json.loads(path.read_text())['snapshot']['widgets']['spotify_visualizer']
-        if 'extruded_bubble_camera_fov' in controls:
-            from core.settings.visualizer_mode_settings import require_mode_settings
-            control = require_mode_settings(MODE).control('extruded_bubble_camera_fov')
-            assert control.coerce(controls[control.key]) == controls[control.key]
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    control = require_mode_settings(MODE).control(FOV_KEY)
+    for index, (_pose, fov) in enumerate(owned_camera_catalogue):
+        preset = get_presets(MODE)[index]
+        assert FOV_KEY not in preset.starting_view
+        assert preset.settings[FOV_KEY] == fov
+        assert control.coerce(preset.settings[FOV_KEY]) == fov
 
 
 def test_physical_pan_screen_axes_match_alt_right_drag():
