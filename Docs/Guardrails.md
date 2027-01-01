@@ -21,6 +21,10 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   which leaves it Python's). A child of the application stays until the program ends: whoever makes one closes it.
   `tests/test_qt_objects_end_on_their_thread.py` counts what is left over; `tools/qt_garbage_census.py` does so for any
   test.
+- **Pictures on a worker (R-322):** give Qt's reader a file's name, never a `QBuffer`, `QFile` or other device made in
+  Python: Qt asks such a device through Python while it holds the one lock of all its image formats, and the GUI thread
+  that builds a QML card holds Python while it waits for that lock. Both then stand for ever. `QImage.fromData` is no way
+  round: it keeps Python from every other thread for the whole decode. Bar: `tests/test_pictures_on_workers.py`.
 - **PySide tree walks and delayed callbacks (R-270, AC-10):** `findChildren`/`findChild` are not read-only: they
   re-parent every wrapper they return under the walked one, so never walk a whole tree with them from a long-lived root
   or while a child awaits `deleteLater`; use `engine.runtime_destruction.qobject_descendants`. Likewise `.screen()`

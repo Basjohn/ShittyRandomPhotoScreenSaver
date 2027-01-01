@@ -30,11 +30,11 @@ from dataclasses import dataclass, replace
 import hashlib
 import itertools
 import math
+import tempfile
 import time
 import weakref
 from typing import Any, Callable, Iterable, Optional
 
-from PySide6.QtCore import QBuffer, QByteArray
 from PySide6.QtGui import QImage, QImageReader
 
 from core.authored_clock import authored_now
@@ -160,7 +160,12 @@ def compute_media_artwork_key(payload: Optional[bytes]) -> tuple[int, str]:
 
 
 def decode_media_artwork(artwork: Optional[bytes]) -> QImage | None:
-    """Decode source-resolution artwork on the existing shared I/O worker."""
+    """Decode source-resolution artwork on the existing shared I/O worker.
+
+    Through a file of its own, which is gone again on return: Qt must not read a device made in Python on a worker, which
+    deadlocks with the GUI thread, and ``QImage.fromData`` keeps Python from the GUI thread for the whole decode
+    (``Docs/Guardrails.md``, "Pictures on a worker").
+    """
 
     if not artwork:
         return None
@@ -177,14 +182,13 @@ def decode_media_artwork(artwork: Optional[bytes]) -> QImage | None:
         header_hex,
     )
     try:
-        byte_array = QByteArray(data)
-        buffer = QBuffer(byte_array)
-        if not buffer.open(QBuffer.OpenModeFlag.ReadOnly):
-            return None
-        reader = QImageReader(buffer)
-        reader.setAutoTransform(True)
-        image = reader.read()
-        buffer.close()
+        with tempfile.NamedTemporaryFile(prefix="srpss_cover_", delete_on_close=False) as file:
+            file.write(data)
+            file.close()
+            reader = QImageReader(file.name)
+            reader.setAutoTransform(True)
+            image = reader.read()
+            del reader                          # it keeps the file open, and Windows would not let it go
     except MemoryError:
         logger.error("[MEDIA_RUNTIME] Out of memory decoding artwork", exc_info=True)
         return None
