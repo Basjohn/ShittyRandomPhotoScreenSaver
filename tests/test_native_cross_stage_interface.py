@@ -24,10 +24,35 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture(scope="module")
-def bake(tmp_path_factory):
+def selected_shader_toolchain():
+    from tools import regen_qrc
+
+    python, run = Path(sys.executable), subprocess.run
+    validate = regen_qrc._selected_toolchain_identity
+    return python, run, validate, validate(python, run)
+
+
+@pytest.fixture
+def reuse_shader_toolchain(monkeypatch, selected_shader_toolchain):
+    from tools import regen_qrc
+
+    python, run, validate, identity = selected_shader_toolchain
+
+    def lookup(selected_python, selected_run):
+        # Only these admission tests' unchanged toolchain is shared. Different
+        # interpreters/runners and removed tools retain the real validator.
+        if (selected_python == python and selected_run is run
+                and identity.rcc_executable.is_file()):
+            return identity
+        return validate(selected_python, selected_run)
+
+    monkeypatch.setattr(regen_qrc, "_selected_toolchain_identity", lookup)
+
+
+@pytest.fixture
+def bake(tmp_path, reuse_shader_toolchain):
     import probe_rings
-    folder = tmp_path_factory.mktemp("cross_stage_interface")
-    return lambda source, name: probe_rings.bake(source, name, folder)
+    return lambda source, name: probe_rings.bake(source, name, tmp_path)
 
 
 def _reflection(pack, path):

@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from tests.test_native_cross_stage_interface import (
-    MODULE_DIR, _admit, _reflection, _sampler_source, _source, bake, pytestmark,
+    MODULE_DIR, _admit, _reflection, _sampler_source, _source, bake, pytestmark, reuse_shader_toolchain, selected_shader_toolchain,
 )
 
 

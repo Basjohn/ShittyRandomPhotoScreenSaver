@@ -10,7 +10,7 @@ import struct
 
 import pytest
 
-from tests.test_native_cross_stage_interface import MODULE_DIR, _reflection, _source, bake, pytestmark
+from tests.test_native_cross_stage_interface import MODULE_DIR, _reflection, _source, bake, pytestmark, reuse_shader_toolchain, selected_shader_toolchain
 
 
 @pytest.fixture(scope="module")
