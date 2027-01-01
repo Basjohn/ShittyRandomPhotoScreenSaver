@@ -123,17 +123,18 @@ in the colour of what is pointed at. The dots of spin boxes and drop-downs hold 
 every fill their field has then, in a user's own theme too: the projection sees to it (`_readable_steppers`).
 
 **Where the keyboard stands** (`ui/widgets/keyboard_focus.py`). The push buttons of a page, of the sidebar and of a
-popup, and the heads that fold, get the edge the window's buttons have, inside their own border, as one overlay for each
-window that goes with the focus. It comes only with a key: a click, a window that opens or comes back, and a focus that
-Qt passes on because a button was switched off or hidden (which Qt also calls a Tab) show none, so it asks what the user
-did last on that window and never Qt's reason. The buttons keep their focus policy, because a click on one ends the
-typing beside it. Its colour is the theme's `control.mode.checked_border`, held at 3:1 on every fill such a button has,
-at rest and chosen (`FOCUS_GROUNDS`, `SettingsThemeSpec.focus_edge`); where none can hold it, a tight shadow carries the
-edge as it does the window's buttons. A colour swatch has the edge of the buttons beside it, along its own corners
-(`focus_body`) and always with that shadow, since its fill is any colour the user likes. It is the only line that says
-so: Settings' style sheet switches Qt's own box off (`outline: none`), so a new kind of window of Settings needs
-`show_keyboard_focus`. A slider's handle gets the look of the one moved last. Segmented choices and the window's
-buttons draw their own.
+popup, the heads that fold and the circle ticks get the edge the window's buttons have, as one overlay for each window
+that goes with the focus. It stands inside the button's own border; on a tick's ring and on a button no wider than 40 px
+it lies on that edge itself, heavier than it, so that one line shows also where the two colours are the same. It comes
+only with a key: a click, a window that opens or comes back, and a focus that Qt passes on because a button was switched
+off or hidden (which Qt also calls a Tab) show none, so it asks what the user did last on that window and never Qt's
+reason. The buttons keep their focus policy, because a click on one ends the typing beside it. Its colour is the theme's
+`control.mode.checked_border`, held at 3:1 on every fill such a button has, at rest and chosen (`FOCUS_GROUNDS`,
+`SettingsThemeSpec.focus_edge`); where none can hold it, a tight shadow carries the edge as it does the window's
+buttons. A colour swatch has the edge of the buttons beside it, along its own corners (`focus_body`) and always with
+that shadow, since its fill is any colour the user likes. It is the only line that says so: Settings' style sheet
+switches Qt's own box off (`outline: none`), so a new kind of window of Settings needs `show_keyboard_focus`. A slider's
+handle gets the look of the one moved last. Segmented choices and the window's buttons draw their own.
 
 Shared combo/spin controls own row alignment. User-data combos use `StyledComboBox.use_bounded_width` and `widen_popup`
 for a bounded resting control and a screen-capped list that can show longer entries; models filled later must follow

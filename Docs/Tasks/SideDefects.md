@@ -77,20 +77,9 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Settings, themes and widgets
 
-- [ ] <a id="material-audit"></a>**Raised parts of Settings without the material** (operator, 28 Dec: Settings looked at
-      as a whole; raised sections and buttons carry a dense, readable hint of the material, as long as it costs no
-      speed). The lead and the Visual Auditor looked at 35 pages in four themes, each for itself
-      (`.artifacts/handover/audits_20261228/settings_pages/`). An accepted look: the operator sees before and after,
-      then it is merged.
-  - Accepted (28 Dec; `.artifacts/evidence/settings/20261228_material_audit/`): material on every button, tab, folding
-    heading and segment, cut from one sheet across the page. OPEN STUDIO keeps its capitals (operator, 6 Nov).
-  - [ ] **What is off, and what is chosen:** a switched-off row is hardly dimmer in two themes and nearly gone in
-    Default Dark; a popup's main button has the other's fill and only a paler edge. About's banner casts on the first
-    line under it, and its three dots look switched off. One switch for on and off (a circle here, a slide in 3D
-    Quality).
-  - [ ] About's button with the three dots is hardly seen beside its neighbours: it has colours of its own
-    (`about.more.*`). It becomes one of them, and its roles leave with the others below.
-  - [ ] A faint relief for popups, value fields, slider handles. None for lists, text fields, menus and tooltips.
+- [ ] <a id="material-audit"></a>**Borderless Settings has no relief on value fields** (the rest of the material asked
+      for on 28 Dec stands): the relief is a lit and shaded outline, and a gradient fill instead makes Qt measure spin
+      boxes 32 px narrow. Owner: Settings/theme.
 - [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in `ui/studio/appearance/parts.py`. In
       Settings: the size grip, disabled helper text, group title text, the slider's recommended mark, the ghost action's
       own colours, the check box's four edge colours twice, the popup's own container, button and input colours, two
@@ -111,10 +100,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       first.
 - [ ] **Letters show through Guided Setup's picture of Spectrum.** The preview has another
   text's lettering behind it. Owner: whoever takes those pictures next.
-- [ ] **Small looks in Settings, seen 28 Dec:** the keyboard marker is two lines close together on the smallest buttons
-      in Default Dark; a folded heading's edge is faint there; on the Visualizers page a preset's name nearly touches
-      the slider's handle. Owner: whoever does [the material's rest](#material-audit).
-
 ## Start, transitions and shaders
 
 - [~] **The start's own transition holds one long frame where the Visualizer joins: 48 ms since 27 Dec, 65 to 78 in the
@@ -190,6 +175,9 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   (`ui/studio/appearance/preview_settings.py:95`); the real Theme Studio parity check reports its Qt 6.12 deprecation.
   Owner: Settings/theme side-defect worker. Replace at that boundary while preserving the hidden host and inactive
   operator desktop; prove `test_theme_studio_parity.py` with deprecations treated as errors.
+      Looked at 2 Jan: Qt's named successor, `activateWindow`, asks Windows for the foreground, which would take the
+      operator's keyboard to a window nobody sees, and without an active window the stage's focused field is not drawn.
+      The call stays until the lead decides (keep it with that one warning let through, or drop that state).
 
 - [ ] **The check that a mode switch shows no old frame proves nothing any more.**
       [R-184](../Historical_Bugs/R-184_Engine_Worker_Mode_Switch_Kept_Drawing_The_Outgoing_Frame_After_Its_Fade_Out.md)'s
