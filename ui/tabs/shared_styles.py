@@ -1044,6 +1044,9 @@ def _circle_indicator_urls(theme: SettingsThemeSpec | None = None) -> dict[str, 
         return resources
 
 
+CIRCLE_RING_PX = 22      # the circle tick's ring, across
+
+
 def _build_circle_checkbox_style(theme: SettingsThemeSpec | None = None) -> str:
     urls = _circle_indicator_urls(theme)
     style = """
@@ -1067,8 +1070,8 @@ QCheckBox[circleIndicator='true'][tightSpacing='true'] {
 }
 
 QCheckBox[circleIndicator='true']::indicator {
-    width: 22px;
-    height: 22px;
+    width: @@ring@@px;
+    height: @@ring@@px;
     border-radius: 11px;
     margin: 6px 12px 6px 0px;
     border: none;
@@ -1106,7 +1109,7 @@ QCheckBox[circleIndicator='true']::indicator:disabled:checked {
 """
     for name, url in urls.items():
         style = style.replace("@@" + name + "@@", url)
-    return style
+    return style.replace("@@ring@@", str(CIRCLE_RING_PX))
 
 
 CIRCLE_CHECKBOX_STYLE = _build_circle_checkbox_style()

@@ -1,5 +1,9 @@
-"""Where the keyboard stands: the edge the window's buttons have (``ui/widgets/window_button.py``) on the push buttons and
-the folding heads of Settings and of its popups. A slider's handle gets the look of the one moved last instead.
+"""Where the keyboard stands: the edge the window's buttons have (``ui/widgets/window_button.py``) on the push buttons, the
+folding heads and the circle ticks of Settings and of its popups. A slider's handle gets the look of the one moved last
+instead.
+
+Inside a button it is a line of its own. On a circle tick it lies on the ring itself, heavier than it, so that it shows
+also where its colour is the ring's.
 
 One owner for each window, one edge that goes with the focus. It shows only where a key moved the focus: not after a click,
 not because a window opened or came back, and not where Qt passes the focus on because its button was hidden or switched
@@ -12,12 +16,12 @@ import weakref
 
 from PySide6.QtCore import QEvent, QObject, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QWindow
-from PySide6.QtWidgets import QApplication, QPushButton, QSlider, QStyle, QStyleOptionButton, QWidget
+from PySide6.QtWidgets import QApplication, QCheckBox, QPushButton, QSlider, QStyle, QStyleOptionButton, QWidget
 from shiboken6 import isValid
 
 from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme_runtime import get_active_settings_theme
-from ui.tabs.shared_styles import mark_last_moved_control
+from ui.tabs.shared_styles import CIRCLE_RING_PX, mark_last_moved_control
 from ui.widgets.continuous_border import BucketToggle
 from ui.widgets.control_shadow import _body_radius
 from ui.widgets.window_button import WindowButton, into_device_pixels, paint_focus_edge
@@ -26,12 +30,13 @@ _POINTER = (QEvent.Type.MouseButtonPress, QEvent.Type.TouchBegin, QEvent.Type.Ta
 _MODIFIERS = (Qt.Key.Key_Shift, Qt.Key.Key_Control, Qt.Key.Key_Alt, Qt.Key.Key_AltGr, Qt.Key.Key_Meta)
 _WITHIN = 4.5               # clear of the button's own border, whose twin it would be beside it
 _TIGHTEST = 2.0             # of its corners, where the button's own are nearly square
+_ON_RING = 3.0              # the line on a tick's ring: heavier than the ring, clear of its dot
 
 
 class _Edge(QWidget):
     """The edge: a child of its button, so that it scrolls, is cut and disappears with it."""
 
-    def __init__(self, button: QPushButton | BucketToggle) -> None:
+    def __init__(self, button: QPushButton | BucketToggle | QCheckBox) -> None:
         super().__init__()
         self.setProperty("settingsShadowInternal", True)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
@@ -50,7 +55,14 @@ class _Edge(QWidget):
         button = self.parentWidget()
         page = button.objectName() == "tabButton"
         kind = "page" if page else getattr(button, "focus_kind", "button")
-        if (drawn := getattr(button, "focus_body", None)) is not None:      # one that draws itself knows its shape
+        if tick := isinstance(button, QCheckBox):
+            option = QStyleOptionButton()
+            button.initStyleOption(option)
+            # The style gives the indicator with its margins; the ring stands at its left, in the middle of its height.
+            box = QRectF(button.style().subElementRect(QStyle.SubElement.SE_CheckBoxIndicator, option, button))
+            body = QRectF(box.x(), box.center().y() - CIRCLE_RING_PX / 2, CIRCLE_RING_PX, CIRCLE_RING_PX)
+            radius = CIRCLE_RING_PX / 2
+        elif (drawn := getattr(button, "focus_body", None)) is not None:    # one that draws itself knows its shape
             body, radius = drawn()
         else:
             if isinstance(button, BucketToggle):
@@ -60,12 +72,16 @@ class _Edge(QWidget):
                 option.initFrom(button)
                 body = QRectF(button.style().subElementRect(QStyle.SubElement.SE_PushButtonBevel, option, button))
             radius = settings_corner_radius(6.0) if page else _body_radius(button, body.height())
-        chosen = button.isChecked() or getattr(button, "main", False)       # both stand on a chosen fill
+        # Both stand on a chosen fill; a tick's ring never does.
+        chosen = not tick and (button.isChecked() or getattr(button, "main", False))
         color, halo = (QColor(*part.as_tuple()) for part in get_active_settings_theme().focus_edge(kind, chosen))
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         dots, body = into_device_pixels(painter, body)
-        paint_focus_edge(painter, body, max(_TIGHTEST, radius - _WITHIN) * dots, dots, color, halo, _WITHIN)
+        if tick:
+            paint_focus_edge(painter, body, (radius - _ON_RING / 2) * dots, dots, color, halo, 0, _ON_RING)
+        else:
+            paint_focus_edge(painter, body, max(_TIGHTEST, radius - _WITHIN) * dots, dots, color, halo, _WITHIN)
         painter.end()
 
 
@@ -101,14 +117,16 @@ class KeyboardFocus(QObject):
         if self._stands_on is None or self._stands_on() is not now:
             if self._by_key and isinstance(now, QSlider):
                 mark_last_moved_control(now)
-            marked = self._by_key and isinstance(now, (QPushButton, BucketToggle)) and not isinstance(now, WindowButton)
+            marked = self._by_key and not isinstance(now, WindowButton) and (
+                isinstance(now, (QPushButton, BucketToggle))
+                or (isinstance(now, QCheckBox) and bool(now.property("circleIndicator"))))
             self._stands_on = weakref.ref(now) if marked else None
         if self._stands_on is None:
             self._take_off()
         else:
             self.stand_on(now)
 
-    def stand_on(self, button: QPushButton | BucketToggle) -> None:
+    def stand_on(self, button: QPushButton | BucketToggle | QCheckBox) -> None:
         self._take_off()
         self._edge = _Edge(button)
 

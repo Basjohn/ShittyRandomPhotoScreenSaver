@@ -273,3 +273,22 @@ def test_the_edge_is_seen_on_every_fill_in_every_shipped_theme():
             assert min(contrast_ratio(composite_over(edge, ground), ground) for ground in grounds) >= (
                 TITLEBAR_STROKE_FLOOR - .05), (entry.name, kind, chosen)
     assert carried == {True, False}
+
+
+def test_a_circle_tick_has_the_edge_for_the_keyboard_and_not_after_a_click(window):
+    from PySide6.QtWidgets import QCheckBox
+
+    ring, plain = QCheckBox("ring"), QCheckBox("plain")
+    ring.setProperty("circleIndicator", True)
+    for part in (ring, plain):
+        window.layout().addWidget(part)
+    QCoreApplication.processEvents()                                            # it shows them only then
+    QWidget.setTabOrder(window.buttons[-1], ring)
+    QWidget.setTabOrder(ring, plain)
+    window.buttons[-1].setFocus()
+    _tab(window)
+    assert window.focusWidget() is ring and _marked(window) == [ring]
+    _tab(window)
+    assert window.focusWidget() is plain and not _marked(window)
+    _click(window, ring)
+    assert window.focusWidget() is ring and not _marked(window)
