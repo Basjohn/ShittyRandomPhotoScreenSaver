@@ -67,6 +67,35 @@ class TestThreadManagerInit:
         assert manager.config[ThreadPoolType.IO] == 4
         manager.shutdown()
 
+    @pytest.mark.parametrize("processors, most", [(64, 4), (2, 1), (None, 1)])
+    def test_the_compute_pool_goes_by_its_work_and_not_by_the_processors(self, monkeypatch, processors, most):
+        monkeypatch.setattr(manager_module.os, "cpu_count", lambda: processors)
+        manager = ThreadManager()
+        try:
+            assert 1 <= manager.config[ThreadPoolType.COMPUTE] <= most
+        finally:
+            manager.shutdown()
+
+    def test_a_run_of_many_generations_leaves_nothing_counted_behind(self, qapp):
+        """A count for each generation goes with the generation's last callback, or a long run keeps one for ever."""
+        class Owner:
+            def __init__(self, generation):
+                self._runtime_generation = generation
+
+            def told(self):
+                pass
+
+        def counted():
+            return {name: len(kept) for name, kept in manager_module._ui_diagnostics.items() if isinstance(kept, dict)}
+
+        before = counted()
+        for generation in range(910_000, 910_040):
+            owner = Owner(generation)
+            assert manager_module._callable_runtime_identity(owner.told)[3] == generation
+            manager_module._record_ui_queue(owner.told)
+            manager_module._run_tracked_ui_callable(owner.told, (), {}, was_queued=True)
+        assert counted() == before
+
     def test_app_shared_manager_registration_roundtrip(self):
         manager = ThreadManager()
         try:

@@ -48,7 +48,6 @@ _ui_diagnostics: Dict[str, Any] = {
     "last_duration_ms": 0.0,
     "last_completed_ts": 0.0,
     "queued_by_generation": {},
-    "delivered_by_generation": {},
     "scheduled_single_shots": 0,
     "scheduled_single_shots_by_generation": {},
     "scheduled_single_shot_owners": {},      # generation -> {callback name: pending}; the barrier timeout names them
@@ -326,8 +325,6 @@ def _run_tracked_ui_callable(
         if rejected:
             _ui_diagnostics["delivered"] += 1
             _ui_diagnostics["rejected"] += 1
-            delivered = _ui_diagnostics["delivered_by_generation"]
-            delivered[generation_key] = int(delivered.get(generation_key, 0)) + 1
             _ui_diagnostics["last_duration_ms"] = 0.0
             _ui_diagnostics["last_completed_ts"] = time.time()
             return
@@ -346,8 +343,6 @@ def _run_tracked_ui_callable(
                 int(_ui_diagnostics["active"]) - 1,
             )
             _ui_diagnostics["delivered"] += 1
-            delivered = _ui_diagnostics["delivered_by_generation"]
-            delivered[generation_key] = int(delivered.get(generation_key, 0)) + 1
             if failed:
                 _ui_diagnostics["failed"] += 1
             _ui_diagnostics["last_callback"] = label
@@ -685,12 +680,11 @@ class ThreadManager:
         self._shutdown = False
         self._terminal_owner = bool(terminal_owner)
         
-        # Default configuration for screensaver
-        cpu_count = os.cpu_count() or 1
-        compute_workers = max(1, cpu_count - 1)
         default_config = {
             ThreadPoolType.IO: 4,        # RSS feeds, file I/O
-            ThreadPoolType.COMPUTE: compute_workers,  # Image processing
+            # A picture, a transition's geometry and the Visualizer's next steps: four at once at most, however many
+            # processors there are. What works through many pieces has an executor of its own.
+            ThreadPoolType.COMPUTE: min(4, max(1, (os.cpu_count() or 1) - 1)),
         }
         self.config = {**default_config, **(config or {})}
         

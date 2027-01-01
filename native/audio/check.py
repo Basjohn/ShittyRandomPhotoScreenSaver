@@ -465,7 +465,8 @@ def measured(core, folder: Path) -> dict[str, bool]:
         == (5 * rate, rate, "pcm", "", [], "")
         and abs(core.module.album_loudness([found["blocks"]] * 3) + 23) < 0.1 and core.module.album_loudness([bytes(4000)]) is None
         and nothing is None and (missing["fault"], missing["format"]["rate"]) == ("cannot_read", 0)
-        and found["measured_by"] == missing["measured_by"] == core.info["measured_by"] > 0,
+        and found["measured_by"] == missing["measured_by"] == core.info["measured_by"] > 0
+        and found["behind"] is missing["behind"] is True,
         "and played at the loudness that was found": state["gain"]["source"] == "measured" and abs(state["gain"]["given"] - 5) < 0.1
         and abs(about.level / level - 1) < 0.02 and abs(about.loudness - found["loudness"]) < 1e-4,
     }

@@ -1,8 +1,10 @@
 #include "behind.h"
 
+#include <atomic>
 #include <exception>
+#include <stdexcept>
 #include <system_error>
-#include <thread>
+#include <utility>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -21,38 +23,41 @@ namespace srpss_audio {
 
 namespace {
 
-void standBack()
+bool standBack()
 {
 #ifdef _WIN32
-    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST);
+    return SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST) != 0;
 #else
     const sched_param how {};
-    pthread_setschedparam(pthread_self(), SCHED_IDLE, &how);
+    return pthread_setschedparam(pthread_self(), SCHED_IDLE, &how) == 0;
 #endif
 }
 
 } // namespace
 
-void behind(const std::function<void()> &work)
+const Aside kAside { [](std::function<void()> work) { return std::thread(std::move(work)); }, standBack };
+
+bool behind(const std::function<void()> &work, const Aside &aside)
 {
     std::exception_ptr error;
     std::thread thread;
+    bool isBehind = false;
     try {
-        thread = std::thread([&] {
-            standBack();
+        thread = aside.begin([&] {
+            isBehind = aside.standBack();
             try {
                 work();
             } catch (...) {
                 error = std::current_exception();
             }
         });
-    } catch (const std::system_error &) { // there are too many threads
-        work();
-        return;
+    } catch (const std::system_error &) {
+        throw std::runtime_error("The system has no thread for it now.");
     }
     thread.join();
     if (error)
         std::rethrow_exception(error);
+    return isBehind;
 }
 
 } // namespace srpss_audio

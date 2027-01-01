@@ -18,9 +18,9 @@ moving during builds, captures and review. All paths below start at the reposito
 
 ## Neon Nights
 
-- [ ] Use `references/Concrete Rain Preset 3 Neon Nights Mock.png` (local, SHA-256 starts `833C34C1D6F3`).
-  The older alley goal is now `references/Concrete Rain Preset 4 Mock.png` and stays separate. Keep Amber Night and Back Alley intact.
-  Start the new street now, independently of the remaining all-angle work or disk cache experiment.
+- [ ] Use `references/Concrete Rain Preset 3 Neon Nights Mock.png` (local, SHA-256 starts `833C34C1D6F3`). The older
+  alley goal is now `references/Concrete Rain Preset 4 Mock.png` and stays separate. Keep Amber Night and Back Alley
+  intact. Start the new street now, independently of the remaining all-angle work or disk cache experiment.
 - [ ] Prove [the third street](#prove-the-third-street-first) before tuning the finished look.
 - [ ] Match the whole frame first. Place the camera low over a narrow industrial street, with upright walls
   and a deep vanishing point. Frame the distant blue high-rise, two small receding tail-light pairs and
@@ -31,7 +31,7 @@ moving during builds, captures and review. All paths below start at the reposito
   perspective, scattered crowns and still patches. Let music move the water. Keep the street lighting
   steady through quiet passages, beats, pause and resume. Check the low view and moved views.
 - [ ] Follow the [street design](Concrete_Rain.md#two-streets-two-plates) and [handover](Concrete_Rain_Handover.md).
-  Use the existing Street choice, native geometry, shared lighting and water passes. Keep static work out of
+  Use the existing Street choice, the marched street text, shared lighting and water passes. Keep static work out of
   steady frames. Prove the look can be rebuilt in Studio and saved as **Neon Nights** in slot 3.
 
 ### Prove the third street first
@@ -43,11 +43,11 @@ moving during builds, captures and review. All paths below start at the reposito
   passes shared. In `tests/test_concrete_rain_mode.py` compare each pair of streets per common pack for
   equal source versus equal pack name. Deliberately route Neon to Alley once to prove the check catches it.
   Also check a distinct landmark in direct, reflected and moving views. File counts alone cannot prove this.
-- [ ] **Check the real route.** Include the Street choice label and applicable Studio controls. Check window
-  figures and camera framing for the new street. The figure test lists only two texts. The cold-compile
-  lab (`tools/labs/concrete_rain/native_lab.py`) has two place choices, fixed focal lengths and synthetic
-  lighting. Extend its street selection before timing Neon. For the picture use the saved preset through
-  `motion.py` and confirm the resolved street and lens. Follow the [bake and capture steps](Concrete_Rain_Handover.md#the-lab).
+- [ ] **Check the real route.** Include the Street choice label and applicable Studio controls. Check window figures and
+  camera framing for the new street. The figure test lists only two texts. The cold-compile lab
+  (`tools/labs/concrete_rain/native_lab.py`) has two place choices, fixed focal lengths and synthetic lighting. Extend
+  its street selection before timing Neon. For the picture use the saved preset through `motion.py` and confirm the
+  resolved street and lens. Follow the [bake and capture steps](Concrete_Rain_Handover.md#the-lab).
 - [ ] **Block out the road before dressing it.** Establish the low eye, both kerbs, water mask, large light
   sources and their dark gaps together. Test the goal crop, a tall card and a short turn. Back Alley has
   continuous deep water without a kerb. In `concrete_water.py`, `STANDING` also changes wave shape, lamp
@@ -66,6 +66,20 @@ moving during builds, captures and review. All paths below start at the reposito
   Check `street_values` and `KeptStreet` during slider drags. A live multiplier must leave a settled view
   settled. A changed baked input must invalidate the right view. Switch Corner → Neon → Alley → Neon
   during refinement and after settling. Inspect the first frame and exposed edges for stale light or geometry.
+
+- [ ] <a id="a-modest-turn"></a>**The street holds in a modest turn to each side** (operator, 1 Jan: avoid what the
+  earlier presets ran into). The camera offers 12° left and right, 4° up and down, and a little nearer, farther and
+  aside (`core/settings/concrete_rain_camera.py`). At every end of that range, with the widest lens, in the card, a wide
+  and a tall view:
+  - *The place goes on.* The near walls, pavements, kerbs and the sky that only a turn shows are built and dressed like
+    the rest: no bare wall, no open edge, no ground that stops, nothing made for the home view alone. Neon Lake's land
+    and water ended where an orbit looked past them.
+  - *Every light stays with its source,* and so do its haze and its column in the water. In Neon Lake's Crescent Gap the
+    rays left the Moon as soon as the view turned.
+  - *The moving view is clean.* No steps on thin things (the alley's cables), no comb along a lit wall's edge, no glow
+    or dashes in the strip a post uncovers (both seen at the corner), no dark or grainy next angle.
+  - *Proof:* film a slow turn from end to end through home and look at neighbouring frames at 3x, then at both ends at
+    rest. A finished still hides these faults, and so does the home view.
 
 ### Spend the render budget where it shows
 

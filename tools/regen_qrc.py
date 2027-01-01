@@ -639,18 +639,13 @@ def quick_shader_targets() -> tuple[str, ...]:
     return tuple(targets)
 
 
-#: Finding 2 of the native core's audit (24 Dec): until the packs are baked by it, every pack carries every target. To
-#: switch over, delete this name and its use in ``pack_targets``, then run ``tools/regen_qrc.py --shaders`` once.
-PACKS_BY_BACKEND = False
-
-
 def pack_targets(backends: Collection[str] | None) -> tuple[str, ...]:
     """The ``qsb`` target arguments of a pack the native core draws on ``backends`` (a mode's or a transition's
     ``renderer_backends``): OpenGL's GLSL where OpenGL draws it, nothing beside SPIR-V where only Vulkan does. Qt
     unpacks a pack whole, on the GUI thread, so a language nothing reads is paid at every mode change. ``None``: a pack
     Qt Quick reads itself, every target."""
     targets = quick_shader_targets()
-    if backends is None or not PACKS_BY_BACKEND:
+    if backends is None:
         return targets
     at = targets.index("--glsl")
     return targets[at:at + 2] if "opengl" in backends else ()
