@@ -31,6 +31,23 @@ needs_module = pytest.mark.skipif(
     not BUILT, reason=NOT_BUILT)
 
 
+@pytest.fixture(scope="module")
+def native_clip_cache():
+    """The same immutable input for independent replays; decoding is not this module's subject."""
+    from functools import lru_cache
+    import tools.expanded_visualizer_evidence as evidence
+
+    cached = lru_cache(maxsize=1)(evidence.shipped_clip)
+    yield cached
+    cached.cache_clear()
+
+
+@pytest.fixture
+def replay_clip(native_clip_cache, monkeypatch):
+    """Install only for consumers of layer L; restore the real loader after every test."""
+    monkeypatch.setattr("tools.expanded_visualizer_evidence.shipped_clip", native_clip_cache)
+
+
 def _run(mode: str, controls=(), variant: str = "a", run_key: str | None = None, expect=None):
     from tools.visualizer_replay import native_record_identity as layer_l
 
@@ -74,7 +91,7 @@ def test_every_native_mode_is_declared():
 
 @needs_module
 @pytest.mark.parametrize("mode", sorted(MODES))
-def test_every_input_of_the_shown_span_is_digested(qt_app, mode, monkeypatch):
+def test_every_input_of_the_shown_span_is_digested(qt_app, mode, monkeypatch, replay_clip):
     from tools.visualizer_replay import native_record_identity as layer_l
     from tools.visualizer_replay import reactivity_store as rs
 
@@ -98,7 +115,7 @@ def test_every_input_of_the_shown_span_is_digested(qt_app, mode, monkeypatch):
 
 
 @needs_module
-def test_a_run_of_the_widened_set_is_digested_under_its_own_settings(qt_app):
+def test_a_run_of_the_widened_set_is_digested_under_its_own_settings(qt_app, replay_clip):
     # The Choice offers' runs (``--run``): every offer of the Oscilloscope's set, run under its own settings, and an
     # unknown key refused. Control: the offers' runs are their own, not the base run again: their delivered settings
     # differ from the base run's (an analysis offer such as the audio block size reaches the engine, not the core,
@@ -123,7 +140,7 @@ def test_a_run_of_the_widened_set_is_digested_under_its_own_settings(qt_app):
 @needs_module
 @pytest.mark.parametrize("mode", ["bubble", "oscilloscope", "extruded_bubble", "shockwave_grid"])
 @pytest.mark.parametrize("kind,column", [("setting", "settings"), ("block", "blocks")])
-def test_a_perturbed_setting_and_a_perturbed_block_member_are_caught_at_their_input(qt_app, mode, kind, column):
+def test_a_perturbed_setting_and_a_perturbed_block_member_are_caught_at_their_input(qt_app, mode, kind, column, replay_clip):
     # Audit 9 L4: the settings and block levels are standing controls, as the record level's are.
     clean = _clean(mode)
     assert _again(mode)["stopped_at"] is None
@@ -136,7 +153,7 @@ def test_a_perturbed_setting_and_a_perturbed_block_member_are_caught_at_their_in
 @needs_module
 @pytest.mark.parametrize("mode", ["bubble", "oscilloscope", "extruded_bubble", "shockwave_grid"])
 @pytest.mark.parametrize("kind", ["ulp", "drop"])
-def test_a_one_ulp_record_change_and_a_dropped_frame_are_caught_at_their_input(qt_app, mode, kind):
+def test_a_one_ulp_record_change_and_a_dropped_frame_are_caught_at_their_input(qt_app, mode, kind, replay_clip):
     # Extruded Bubble's and Neon Lake's records change every frame (their clocks), so a dropped frame shows at the
     # record level; Bubble's and the Oscilloscope's from one input to the next too.
     report = _run(mode, controls=[(kind, AT)], expect=_clean(mode))
@@ -147,16 +164,15 @@ def test_a_one_ulp_record_change_and_a_dropped_frame_are_caught_at_their_input(q
 
 # --------------------------------------------------------- Mirror Faces' wallpaper (the parity script's photograph)
 
-def test_a_wallpaper_change_is_a_reflect_step_of_the_rigs_second_photograph_while_the_mode_shows():
+def test_a_wallpaper_change_is_a_reflect_step_of_the_rigs_second_photograph_while_the_mode_shows(native_clip_cache):
     # The change goes where the take reaches its time, along the rig's own path (``OwnerRig.reflect``); the script's
     # first photograph (the parity script's) is kept, and the scripted run is that script. Controls: a mode that
     # reflects no photograph, a change at or past the mode switch and one past the take's end are refused.
-    import tools.expanded_visualizer_evidence as evidence
     from tools.visualizer_replay import native_record_identity as layer_l
     from tools.visualizer_replay import owner_render_parity as parity
 
     WALLPAPER_AT = layer_l.WALLPAPER_AT
-    frames = evidence.shipped_clip(SECONDS).frames
+    frames = native_clip_cache(SECONDS).frames
     scripted = layer_l.SCRIPTED_RUNS["extruded_spectrum"][":wallpaper"]
     assert scripted(frames, "extruded_spectrum", {}) == layer_l.with_wallpaper_change(
         parity.parity_script(frames, "extruded_spectrum"), "extruded_spectrum", WALLPAPER_AT)
@@ -250,7 +266,7 @@ def test_control_a_mirror_left_off_reflects_at_the_rigs_strength(monkeypatch):
 
 
 @needs_module
-def test_extruded_spectrum_crossfades_its_mirror_faces_at_a_wallpaper_change_identically(qt_app, monkeypatch):
+def test_extruded_spectrum_crossfades_its_mirror_faces_at_a_wallpaper_change_identically(qt_app, monkeypatch, replay_clip):
     # The route's records while Mirror Faces crossfades: a blend strictly between 0 and 1 (the previous wallpaper
     # still showing), every input digested. Control: the same slice without the change never crossfades (the first
     # photograph fades in with blend 1).
@@ -288,10 +304,8 @@ SHORT_COVERAGE_AT = {"orbit": 3.6, "orbit_end": 3.75, "tier": 3.85, "stroke": 3.
 
 
 @pytest.fixture(scope="module")
-def coverage_clip(qt_app):
-    import tools.expanded_visualizer_evidence as evidence
-
-    return evidence.shipped_clip(SECONDS)
+def coverage_clip(qt_app, native_clip_cache):
+    return native_clip_cache(SECONDS)
 
 
 def _edits(script) -> list:
@@ -332,7 +346,7 @@ def test_neon_lakes_coverage_run_is_a_named_script_on_the_parity_scripts_inputs(
         assert after[0] >= at > before[-1]
 
 
-def test_control_a_run_name_no_script_declares_is_refused():
+def test_control_a_run_name_no_script_declares_is_refused(replay_clip):
     # A run name neither the Settings offers nor SCRIPTED_RUNS declare is refused.
     from tools.visualizer_replay import native_record_identity as layer_l
 
@@ -549,7 +563,7 @@ def _settings_fixture_file(tmp_path, mode, **edits):
     return path
 
 
-def test_a_plain_delivery_run_honours_a_settings_fixture_and_a_plain_run_without_deliveries_refuses_it(tmp_path, monkeypatch):
+def test_a_plain_delivery_run_honours_a_settings_fixture_and_a_plain_run_without_deliveries_refuses_it(tmp_path, monkeypatch, replay_clip):
     from tools.visualizer_replay import native_record_identity as layer_l
     from tools.visualizer_replay import owner_worker_gate as gate
 
@@ -574,7 +588,7 @@ def test_a_plain_delivery_run_honours_a_settings_fixture_and_a_plain_run_without
     assert seen["shockwave_grid_marker_for_test"] == 7
 
 
-def test_preset_at_lands_once_at_the_first_input_at_or_after_its_time_and_only_on_a_plain_delivery_run(tmp_path):
+def test_preset_at_lands_once_at_the_first_input_at_or_after_its_time_and_only_on_a_plain_delivery_run(tmp_path, replay_clip):
     from types import SimpleNamespace
 
     from tools.visualizer_replay import native_record_identity as layer_l
