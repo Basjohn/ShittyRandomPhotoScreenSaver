@@ -97,12 +97,11 @@ heading and segment shows the part it stands on, between its fill and its words 
 (operator, 28 Dec). The sheet scrolls with its page. Each control's cut is kept, a paint only copies it. A new button of
 an ordinary style sheet is a `RaisedButton`; the test of every page's buttons finds one that is not.
 
-**Each material is told by what lies in it** (operator, 29 Dec: "the surface is always frosted regardless"; one common
-sheet, only stronger or weaker, does not do it): Glass has broad reflections with a firm edge, Acrylic an even plate
-with a fine grain, Frosted a grain in broad uneven light, Mica thin flat plates over one another, Smoked nothing at all:
-a flat dark pane with a lit rim. **Nothing glows or drifts in a button** (operator, the same day: milk in Frosted was
-worse than the dark grain, smoke in Smoked "looks like a lump of light instead of our typical flat lifted/raised
-styling"). A coloured fill of middling lightness, such as the chosen tab's, gets Acrylic's and Mica's body in its own
+**Candidate for comparison.** Keep a still material sheet per page. Mica uses overlapping mineral planes
+with light only along exposed facets. Acrylic has a fine satin grain and a broad cast. Smoked uses dark,
+layered absorption with a restrained rim. Share the direction of light and let the theme supply the hue.
+Glass and Frosted retain their established treatments. Decorative borders remain independent of the material.
+A coloured fill of middling lightness, such as the chosen tab's, gets the material's body in its own
 colour over a slightly deeper ground (`coloured`, `deeper_under`): white light would take away the colour it is told by.
 Panels have that body under their fill at about half the strength (`lay_panel_relief`). The words stay at 4.4 to 1 at
 the lightest and darkest place, or keep 97 % (on panels 96 %) of what they had where that was less, in every shipped

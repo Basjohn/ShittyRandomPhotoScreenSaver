@@ -52,15 +52,21 @@ PANEL_RELIEF = {
 @lru_cache(maxsize=1)
 def _grain() -> QImage:
     """One still tile of light and dark specks, a device pixel each."""
-    side, tile = 128, QImage(128, 128, QImage.Format.Format_ARGB32)
+    return _grain_tile(cast=False)
+
+
+def _grain_tile(*, cast: bool) -> QImage:
+    """Write premultiplied pixels directly. Acrylic uses the rotated pattern with dimmer light specks."""
+    side = 128
+    tile = QImage(side, side, QImage.Format.Format_ARGB32_Premultiplied)
     for y in range(side):
         for x in range(side):
-            speck = (x * 0x9E3779B9 ^ (y * 0x85EBCA6B + 0x27D4EB2F)) & 0xFFFFFFFF
-            speck = ((speck ^ speck >> 16) * 0x7FEB352D) & 0xFFFFFFFF
-            speck = (((speck ^ speck >> 15) * 0x846CA68B) & 0xFFFFFFFF) >> 24
-            tile.setPixelColor(x, y, QColor(255, 255, 255, 2 * speck - 255) if speck > 127
-                               else QColor(0, 0, 0, 255 - 2 * speck))
-    return tile.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+            sample = _speck(y, side - 1 - x) if cast else _speck(x, y)
+            tone = 2 * sample - 255
+            if cast and tone > 0:
+                tone = round(tone * .5)
+            tile.setPixel(x, y, tone * 0x01010101 if tone > 0 else -tone << 24)
+    return tile
 
 
 def _speck(x: int, y: int, more: int = 0) -> int:
@@ -71,41 +77,72 @@ def _speck(x: int, y: int, more: int = 0) -> int:
 
 
 def _cast() -> QImage:
-    """The grain with its light specks fainter than its dark ones: else it lies on a dark fill as a grey veil."""
-    tile, side = QImage(128, 128, QImage.Format.Format_ARGB32), _grain().width()
-    for y in range(side):
-        for x in range(side):
-            speck = _grain().pixelColor(y, side - 1 - x)            # not Frosted's own specks once more
-            tile.setPixelColor(x, y, QColor(speck.red(), speck.red(), speck.red(),
-                                            round(speck.alpha() * (.5 if speck.red() > 127 else 1.0))))
-    return tile.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+    return _grain_tile(cast=True)
+
+
+def _smoke() -> QImage:
+    """Vary the density of the tint at three scales. Wrap both axes so the sheet has no seams."""
+    width, height = 96, 56
+    density = QImage(width + 2, height + 2, QImage.Format.Format_ARGB32_Premultiplied)
+    # Include a wrapped sample on each side for the interpolation at the tile boundary.
+    for row in range(height + 2):
+        y = 2 * pi * (row - 1) / height
+        for column in range(width + 2):
+            x = 2 * pi * (column - 1) / width
+            # Warp a slow, oblique flow. The fine layers follow the same folds as the deep ones.
+            flow = x + 2 * y + .74 * sin(2 * x - y) + .33 * cos(x + 3 * y)
+            depth = sin(flow) + .54 * cos(2 * flow - x) + .27 * sin(5 * flow + y)
+            tone = round(34 * depth)
+            # Premultiplied grey. Absorb much more light than the exposed side scatters.
+            density.setPixel(column, row, (tone * 0x01010101) if tone > 0 else (-4 * tone << 24))
+    scale = 7
+    enlarged = density.scaled(density.size() * scale, Qt.AspectRatioMode.IgnoreAspectRatio,
+                              Qt.TransformationMode.SmoothTransformation)
+    return enlarged.copy(scale, scale, width * scale, height * scale)
 
 
 def _plates() -> QImage:
     """A still tile of thin flat plates that lie over one another, as mica splits: each a little lighter or darker than what
     is under it, with a hair of light on its edge."""
-    width, height = 420, 300
+    width, height = 576, 384
     tile = QImage(width, height, QImage.Format.Format_ARGB32_Premultiplied)
     tile.fill(0)
     painter = QPainter(tile)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    for number in range(30):
+    extent = QRectF(0, 0, width, height)
+    for number in range(40):
         by_chance = [_speck(number, which, 3) / 255 for which in range(16)]
         x, y, corners = by_chance[0] * width, by_chance[1] * height, 5 + number % 3
-        plate = QPolygonF([QPointF(x + cos(turn) * (60 + 84 * by_chance[3 + corner]),
-                                   y + sin(turn) * (26 + 44 * by_chance[3 + corner]))
+        plate = QPolygonF([QPointF(x + cos(turn) * (76 + 96 * by_chance[3 + corner]),
+                                   y + sin(turn) * (23 + 60 * by_chance[3 + corner]))
                            for corner in range(corners) for turn in [(corner + .7 * by_chance[2]) * 2 * pi / corners]])
-        painter.setBrush(_light(.10 + .22 * by_chance[12]) if number % 2 else _shade(.16 + .30 * by_chance[12]))
-        painter.setPen(QPen(_light(.18 + .34 * by_chance[13]), 1.0))
+        # A single light catches the upper cleavage, leaving the lower face in shadow.
+        face = QLinearGradient(x - 34, y - 38, x + 34, y + 38)
+        if number % 2:
+            face.setColorAt(0, _light(.16 + .14 * by_chance[12]))
+            face.setColorAt(1, _light(.035))
+        else:
+            face.setColorAt(0, _shade(.14))
+            face.setColorAt(1, _shade(.50 + .22 * by_chance[12]))
+        edge = QLinearGradient(x, y - 40, x, y + 12)
+        edge.setColorAt(0, _light(.52))
+        edge.setColorAt(1, _shade(.12))
+        painter.setBrush(face)
+        painter.setPen(QPen(QBrush(edge), 1.0))
+        bounds = plate.boundingRect().adjusted(-1, -1, 1, 1)
         for right in (-width, 0, width):
             for low in (-height, 0, height):
-                painter.drawPolygon(plate.translated(right, low))
+                if not bounds.translated(right, low).intersects(extent):
+                    continue
+                painter.translate(right, low)
+                painter.drawPolygon(plate)
+                painter.translate(-right, -low)
     painter.end()
     return tile
 
 
 #: What lies in a material, as a tile of device pixels.
-_BODIES = {"grain": _cast, "plates": _plates}
+_BODIES = {"grain": _cast, "plates": _plates, "smoke": _smoke}
 
 
 @lru_cache(maxsize=None)
@@ -230,20 +267,20 @@ RAISED = {
         (0.0, -.85), (.12, -1.0), (.135, .75), (.24, 1.0), (.255, -.15), (.29, -.25), (.305, .5), (.34, .55), (.355, -.55),
         (.60, -1.0), (.615, .35), (.70, .6), (.715, -.35), (1.0, -.85))),
     # A cast plate: even, with a fine dense grain.
-    "acrylic": Raised(light=.02, deep=.16, rim=.16, slant=(900.0, 500.0), body="grain", much=.13,
-                      on_colour=.30, under=.10, on_pale=.7,
-                      sheet=((0.0, .4), (.5, -.6), (1.0, .4))),
+    "acrylic": Raised(light=.115, deep=.23, rim=.23, slant=(530.0, 240.0), body="grain", much=.072,
+                      on_colour=.22, under=.085, on_pale=.7,
+                      sheet=((0.0, -.35), (.19, .8), (.31, .48), (.54, -.70), (.77, -.98), (1.0, -.35))),
     # Dense and grained, in broad uneven light (operator, 29 Dec: better than a pale cloudy milk).
     "frosted": Raised(light=.10, deep=.16, rim=.18, grain=.06, sheet=(
         (0.0, -.2), (.09, .55), (.17, 1.0), (.24, .25), (.33, -.7), (.42, -.1), (.50, .45), (.58, -.45), (.70, -1.0),
         (.80, -.3), (.88, .3), (1.0, -.2))),
     # A dull mineral that splits into thin flat plates.
-    "mica": Raised(light=.05, deep=.20, rim=.12, slant=(800.0, 300.0), body="plates", much=.18,
-                      on_colour=.60, under=.16, on_pale=.45,
+    "mica": Raised(light=.05, deep=.20, rim=.19, slant=(800.0, 300.0), body="plates", much=.175,
+                   on_colour=.60, under=.16, on_pale=.45,
                    sheet=((0.0, -.35), (.5, -.75), (1.0, -.35))),
-    # A flat dark pane, even from edge to edge: nothing drifts or shines in it (operator, 29 Dec: "a lump of light instead of
-    # our typical flat lifted/raised styling").
-    "smoked": Raised(light=0.0, deep=.30, rim=.20, sheet=((0.0, -1.0), (1.0, -1.0))),
+    "smoked": Raised(light=.025, deep=.34, rim=.24, body="smoke", much=.46, under=.14,
+                     on_colour=.38, on_pale=.12, slant=(610.0, 300.0),
+                     sheet=((0.0, -.55), (.34, -.1), (.72, -1.0), (1.0, -.55))),
 }
 
 

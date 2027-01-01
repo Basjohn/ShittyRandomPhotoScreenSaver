@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QPointF, Qt
@@ -108,7 +109,6 @@ def test_the_small_words_on_a_panel_lose_nothing_by_its_material(theme):
 def test_each_material_is_told_from_every_other_on_the_same_button(qt_app, monkeypatch):
     """Operator, 29 Dec: "the surface is always frosted regardless". No material's pattern is another's, only stronger or
     weaker, which is what one common sheet for all five made of them."""
-    from types import SimpleNamespace
 
     owner, cuts = QWidget(), {}
     owner.resize(220, 34)
@@ -153,9 +153,12 @@ def _laid(owner: QWidget, fill: QColor = QColor(40, 40, 40)) -> QImage:
     return image
 
 
-def test_two_buttons_show_two_parts_of_one_sheet_which_scrolls_with_them(qt_app, glass):
+@pytest.mark.parametrize("mode", ("glass", "mica", "smoked", "acrylic"))
+def test_two_buttons_show_two_parts_of_one_sheet_which_scrolls_with_them(qt_app, monkeypatch, mode):
     from PySide6.QtWidgets import QScrollArea
 
+    monkeypatch.setattr(material_relief, "get_active_settings_theme",
+                        lambda: SimpleNamespace(backdrop=SimpleNamespace(mode=mode)))
     scroll, page = QScrollArea(), QWidget()
     first, second = QWidget(page), QWidget(page)
     page.resize(900, 2000), first.setGeometry(20, 20, 200, 32), second.setGeometry(228, 20, 200, 32)

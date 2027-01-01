@@ -390,7 +390,7 @@ def test_a_covering_panel_wears_light_and_shade_and_every_other_only_what_lies_i
         in_theme(theme)
         grey = panel(QColor(128, 128, 128))
         plain = all(grey.pixelColor(x, y) == QColor(128, 128, 128) for x in range(0, 300, 7) for y in range(0, 200, 7))
-        assert plain == (mode not in ("acrylic", "mica")), mode
+        assert plain == (mode not in ("acrylic", "mica", "smoked")), mode
 
 
 def test_on_a_fill_that_is_there_already_the_material_is_as_faint_as_it_would_show_through(qt_app, in_theme, clear):
