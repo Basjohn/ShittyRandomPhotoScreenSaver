@@ -81,6 +81,13 @@ moving during builds, captures and review. All paths below start at the reposito
   - *Proof:* film a slow turn from end to end through home and look at neighbouring frames at 3x, then at both ends at
     rest. A finished still hides these faults, and so does the home view.
 
+- [ ] <a id="ripples"></a>**A ripple is a slope of the water and never a drawn line** (operator, 2 Jan: the worst part of
+  the near water in the first composition). Each ring is one clean round curve in the road's perspective that turns fully
+  at both sides, without corners, flat fronts or cuts by another wave. It shows only where its slope turns a light to the
+  eye, in that light's colour, with a dark trough beside each crest. Hairlines, closer towards the middle, the outermost
+  faint. So at every age from the hit to the last trace, for large and small ones, in motion and in a turned view. When a
+  ring begins and how the music moves it stay as they are.
+
 ### Spend the render budget where it shows
 
 - [ ] Retain the [split compile and coarse later hops](Concrete_Rain_Handover.md#2-the-first-compile).
@@ -133,6 +140,10 @@ moving during builds, captures and review. All paths below start at the reposito
 
 ## Critical visual review
 
+- [ ] **At the end of every stage, not only of the whole** (operator, 2 Jan): once the builder is confident, a fresh
+  critical Visual Auditor judges the picture cold. The builder has one extra agent for this and calls it itself, one at a
+  time, two rounds for a stage at most; its brief says nothing of what the builder thinks of the picture. The lead then
+  looks at the picture and at every finding. The builder compares with the goal at 3x after every step by itself.
 - [ ] Give a fresh Visual Auditor the named goal, the best previous attempt and matched hidden captures.
   Judge the whole composition first, then compare at 3x by region. Score material, light placement, depth,
   detail, movement and resemblance separately. Identify specific misses and the next correction. Recheck
