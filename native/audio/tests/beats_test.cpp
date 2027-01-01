@@ -443,11 +443,11 @@ Told told(const BeatMap &map, const Numbers &beats)
 std::string shown(const Told &is) { return std::to_string(is.met) + " met, " + std::to_string(is.beside) + " beside, " + std::to_string(is.clear) + " clear"; }
 
 // Forty of 160 beats, whose music lies aside by a part of a beat; `quiet` is how much of the drums is left where it was.
-struct Aside {
+struct Moved {
     Told before, there, behind;
     bool sure = false;
 };
-Aside aside(bool band, double tempo, double by, double quiet, bool drumsOnly = false)
+Moved aside(bool band, double tempo, double by, double quiet, bool drumsOnly = false)
 {
     const double step = 60.0 / tempo;
     const Numbers all = evenly(0.5, 160, step), middle = part(all, 60, 100);
@@ -459,7 +459,7 @@ Aside aside(bool band, double tempo, double by, double quiet, bool drumsOnly = f
     if (quiet > 0.0)
         song.play(middle, 60, step, Parts::Drums, quiet);
     const BeatMap map = song.map();
-    const Aside is { told(map, part(all, 0, 58)), told(map, part(all, 62, 98)), told(map, part(all, 102, 160)), map.sure };
+    const Moved is { told(map, part(all, 0, 58)), told(map, part(all, 62, 98)), told(map, part(all, 102, 160)), map.sure };
     note(test::shown(tempo, 0) + ", " + test::shown(by, 2) + " aside over " + test::shown(quiet, 2) + ": " + shown(is.there) + "; before " + shown(is.before) + "; behind " + shown(is.behind));
     return is;
 }
@@ -473,7 +473,7 @@ TEST(no_beat_is_told_where_the_rhythm_lies_aside_and_nothing_is_left_of_it)
         for (const double tempo : { 96.0, 120.0, 136.0 })
             for (const double by : { 0.25, 0.5 })
                 for (const double quiet : { 0.0, 0.12 }) {
-                    const Aside is = aside(band, tempo, by, quiet);
+                    const Moved is = aside(band, tempo, by, quiet);
                     CHECK(is.sure);
                     CHECK(is.there.met == 0 && is.there.beside == 0 && is.there.clear == 0);
                     CHECK(is.before.met >= 56 && is.behind.met >= 56 && is.before.beside + is.behind.beside == 0);
@@ -486,7 +486,7 @@ TEST(a_beat_that_is_still_heard_goes_on_under_a_louder_rhythm)
     for (const double tempo : { 96.0, 120.0, 136.0 })
         for (const double by : { 0.25, 0.5 })
             for (const bool drumsOnly : { false, true }) {
-                const Aside is = aside(drumsOnly, tempo, by, drumsOnly ? 0.0 : 0.5, drumsOnly);
+                const Moved is = aside(drumsOnly, tempo, by, drumsOnly ? 0.0 : 0.5, drumsOnly);
                 CHECK(is.there.met >= 34 && is.there.beside == 0);
                 CHECK(is.there.clear == 0);
                 CHECK(is.before.clear >= 54 && is.behind.clear >= 54);
