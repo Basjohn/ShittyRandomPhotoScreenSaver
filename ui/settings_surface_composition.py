@@ -52,6 +52,7 @@ SETTINGS_TEXT_STACKS: tuple[tuple[str, tuple[str, ...], bool], ...] = (
     ("control.ghost_action.text", (*_GROUP, "control.ghost_action.surface"), False),
     ("about.blurb.text", (*_CONTENT, "about.card.surface"), False),
     ("about.hotkeys.text", (*_CONTENT, "about.card.surface"), False),
+    ("about.hotkeys.text", (*_CONTENT, "about.card.surface", "about.link.surface"), False),
     ("about.link.text", (*_CONTENT, "about.card.surface", "about.link.surface"), False),
     ("about.notice.text", (*_CONTENT, "about.card.surface", "about.notice.surface"), False),
 )

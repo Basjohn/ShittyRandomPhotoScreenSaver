@@ -11,10 +11,10 @@ import weakref
 from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSpacerItem,
 )
-from PySide6.QtCore import QRect, QRectF, Qt
-from PySide6.QtGui import QImage, QPainter, QPixmap
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt
+from PySide6.QtGui import QImage, QPainter, QPainterPath, QPen, QPixmap
 
 from core.logging.logger import get_logger
 from core.settings.runtime_keys import RUNTIME_KEY_GROUPS, RUNTIME_KEYS_NOTE
@@ -30,7 +30,8 @@ from core.windows.secure_url_launcher import open_url
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
 from ui.settings_outside_effects import with_outside_effect_note
 from ui.tabs.shared_styles import set_style_sheet
-from ui.widgets.material_relief import RaisedButton, lay_panel_relief
+from ui.widgets.continuous_border import stroke_rounded_border, theme_color
+from ui.widgets.material_relief import RaisedButton, lay_panel_relief, lay_raised
 from ui.widgets.outlined_button import OutlinedButton
 from ui.resources.assets import resource_path
 
@@ -68,6 +69,66 @@ class _ContentCard(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         lay_panel_relief(painter, QRectF(self.rect()), settings_corner_radius(8.0), over=True)
+        painter.end()
+
+
+#: The least room between the logo and Shoogle: clear of the logo's shadow.
+_ART_GAP = 24
+
+#: The keys' box is a surface of the card's links; how much of their outline its own line and the lines in it have.
+_KEYS_FILL, _KEYS_LINE = "about.link.surface", "about.link.border"
+_KEYS_EDGE, _KEYS_DIVIDER = .55, .4
+
+
+class _KeysBox(QWidget):
+    """The running saver's keys on one slightly raised piece of the theme's material, a line between each two sets."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setObjectName("aboutKeysBox")              # ``control_shadow`` gives it its cast by this name
+        self.setProperty("settingsPanel", True)
+        self._row = QHBoxLayout(self)
+        self._row.setContentsMargins(0, 10, 0, 11)
+        self._row.setSpacing(0)
+        self.sets: list[QLabel] = []
+        for html in runtime_keys_html():
+            words = QLabel(html)
+            words.setTextFormat(Qt.TextFormat.RichText)
+            words.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+            self.sets.append(words)
+            self._row.addStretch(1)                     # as much room on either side of every set, and so of every line
+            self._row.addWidget(words)
+            self._row.addStretch(1)
+        self.restyle()
+
+    def restyle(self) -> None:
+        for words in self.sets:
+            set_style_sheet(words, _about_hotkeys_style())
+        for words, html in zip(self.sets, runtime_keys_html()):
+            words.setText(html)                         # a set's title has a colour of its own
+        self.update()
+
+    def dividers(self) -> list[float]:
+        """Where a line stands: in the middle between two sets."""
+        return [(left.geometry().right() + 1 + right.geometry().left()) / 2 for left, right in zip(self.sets, self.sets[1:])]
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        del event
+        body, radius, fill = QRectF(self.rect()), settings_corner_radius(8.0), theme_color(_KEYS_FILL)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        path = QPainterPath()
+        path.addRoundedRect(body, radius, radius)
+        painter.fillPath(path, fill)
+        lay_raised(painter, self, body, radius, fill)
+        edge, divider = theme_color(_KEYS_LINE), theme_color(_KEYS_LINE)
+        edge.setAlphaF(edge.alphaF() * _KEYS_EDGE)
+        divider.setAlphaF(divider.alphaF() * _KEYS_DIVIDER)
+        stroke_rounded_border(self, edge, 1.0, radius, painter)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)          # upright and one pixel wide: never a blur
+        painter.setPen(QPen(divider, 1.0))
+        for x in self.dividers():
+            painter.drawLine(QPointF(round(x), 12), QPointF(round(x), self.height() - 13))
         painter.end()
 
 
@@ -118,24 +179,25 @@ def _strong(words: str) -> str:
     return f'<span style="font-family: Jost; font-weight: 700;">{words}</span>'
 
 
-def runtime_keys_html() -> str:
-    """Every key of the running saver (``core/settings/runtime_keys.py``) in columns, one table: the keys line up."""
+def runtime_keys_html() -> list[str]:
+    """Every key of the running saver (``core/settings/runtime_keys.py``) in sets, from the left: a table each, in which
+    the keys line up."""
 
     placed = {title for column in _KEY_COLUMNS for title in column}
     columns = (*_KEY_COLUMNS, tuple(group.title for group in RUNTIME_KEY_GROUPS if group.title not in placed))
     groups = {group.title: group for group in RUNTIME_KEY_GROUPS}
-    cells = []
-    for number, column in enumerate(columns):
+    named = _theme_qss_color("about.link.text")         # told from the keys under it, which are as bold
+    sets = []
+    for column in columns:
         rows = []
         for title in column:
-            above = ' style="padding-top: 7px;"' if rows else ""
-            rows.append(f'<tr><td colspan="2"{above}>{_strong(title)}</td></tr>')
-            rows += (f'<tr><td style="padding-right: 8px; white-space: nowrap;">{_strong(row.shown)}</td>'
+            above = 8 if rows else 0
+            rows.append(f'<tr><td colspan="2" style="padding-top: {above}px; padding-bottom: 2px;">'
+                        f'<span style="font-size: 13px; color: {named};">{_strong(title)}</span></td></tr>')
+            rows += (f'<tr><td style="padding-right: 10px; white-space: nowrap;">{_strong(row.shown)}</td>'
                      f'<td style="white-space: nowrap;">{row.does}</td></tr>' for row in groups[title].rows)
-        apart = "" if number == len(columns) - 1 else ' style="padding-right: 28px;"'
-        cells.append(f'<td{apart}><table cellspacing="0" cellpadding="0">{"".join(rows)}</table></td>')
-    return (f'<div>{_strong("Hotkeys While Running")} ({RUNTIME_KEYS_NOTE})</div>'
-            f'<table cellspacing="0" cellpadding="0" style="margin-top: 4px;"><tr>{"".join(cells)}</tr></table>')
+        sets.append(f'<table cellspacing="0" cellpadding="0">{"".join(rows)}</table>')
+    return sets
 
 
 def _about_notice_style() -> str:
@@ -207,6 +269,7 @@ def _apply_about_theme(dialog: "SettingsDialog") -> None:
     hotkeys = getattr(dialog, "_about_hotkeys_label", None)
     if hotkeys is not None:
         set_style_sheet(hotkeys, _about_hotkeys_style())
+        dialog._about_keys_box.restyle()
 
     notice = getattr(dialog, "reset_notice_label", None)
     if notice is not None:
@@ -248,13 +311,12 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     content_card.setObjectName("aboutContentCard")
     content_card.setStyleSheet(_about_content_card_style())
     card_layout = QVBoxLayout(content_card)
-    card_layout.setContentsMargins(24, 12, 24, 24)
+    card_layout.setContentsMargins(24, 12, 24, 18)
     card_layout.setSpacing(12)
 
-    # Header with logo and Shoogle artwork, the pair in the middle of the card
+    # Header: the logo at the card's left, Shoogle at its right, and the room that is left between them (operator, 2 Jan)
     header_layout = QHBoxLayout()
-    header_layout.setSpacing(24)                # clear of the logo's shadow
-    header_layout.addStretch()
+    header_layout.setSpacing(0)
 
     # Store references on dialog for responsive rescaling
     dialog._about_content_card = content_card
@@ -277,6 +339,7 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     except Exception:
         logger.debug("[ABOUT] Failed to load Logo.png", exc_info=True)
     header_layout.addWidget(logo_label, 0, Qt.AlignmentFlag.AlignTop)
+    header_layout.addSpacerItem(QSpacerItem(_ART_GAP, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum))
 
     shoogle_label = QLabel()
     shoogle_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
@@ -291,7 +354,6 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
         logger.debug("[ABOUT] Failed to load Shoogle300W.png", exc_info=True)
     header_layout.addWidget(shoogle_label, 0, Qt.AlignmentFlag.AlignTop)
     _refresh_about_art_sources(dialog)
-    header_layout.addStretch()
     card_layout.addLayout(header_layout)
 
     # Blurb loaded from external text file when available
@@ -366,13 +428,18 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     card_layout.addLayout(buttons_row)
 
     # What every key does while the saver runs, beneath the links
-    hotkeys_label = QLabel(runtime_keys_html())
+    hotkeys_label = QLabel(f'{_strong("Hotkeys While Running")} ({RUNTIME_KEYS_NOTE})')
     hotkeys_label.setTextFormat(Qt.TextFormat.RichText)
     hotkeys_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
     hotkeys_label.setStyleSheet(_about_hotkeys_style())
     dialog._about_hotkeys_label = hotkeys_label
     hotkeys_label.setOpenExternalLinks(False)
-    card_layout.addWidget(hotkeys_label)
+    dialog._about_keys_box = _KeysBox()
+    keys_column = QVBoxLayout()
+    keys_column.setSpacing(5)                   # the heading belongs to its box
+    keys_column.addWidget(hotkeys_label)
+    keys_column.addWidget(dialog._about_keys_box)
+    card_layout.addLayout(keys_column)
 
     layout.addWidget(content_card)
     layout.addStretch()
@@ -494,12 +561,11 @@ def update_about_header_images(dialog: "SettingsDialog") -> None:
         return
 
     logo_drop = 5
-    spacing = header_layout.spacing()
     total_w = logo_src.width() + shoogle_src.width()
-    if total_w <= 0 or available <= spacing + 10:
+    if total_w <= 0 or available <= _ART_GAP + 10:
         scale = 1.0
     else:
-        scale = max(0.5, min(2.0, (available - spacing - 1) / float(total_w)))     # each picture may round up
+        scale = max(0.5, min(2.0, (available - _ART_GAP - 1) / float(total_w)))     # each picture may round up
     # Nor higher than leaves the words under it their place: squeezed, the page drew them up into the pictures.
     # The logo hangs ``logo_drop`` under the row's top.
     tall = _header_room(dialog, page)
