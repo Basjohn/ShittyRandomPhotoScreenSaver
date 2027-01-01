@@ -156,7 +156,6 @@ public:
 private:
     static constexpr int kOn = 2;           // so many places aside it is still on the beat: a twelfth of it, 40 ms at 120 a minute
     static constexpr int64_t kBeside = 2;   // beats to either side that are heard with each
-    static constexpr double kLean = 0.3;    // the song's own pattern counts 1, and that beats are struck harder than the rest so much
     static constexpr double kLeft = 0.125;  // of a pattern that is still on its old places so much is no chance,
     static constexpr double kTells = 1.0 / 3.0; // if it explains so much of what the moved one leaves open
     static constexpr double kSame = 0.75;   // so like itself it is where all of it has moved
@@ -206,7 +205,7 @@ void Witness::look(const Numbers &beats)
     const size_t count = beats.size();
     std::vector<Cells> own(count);
     for (size_t r = 0; r < blows_.size(); ++r) {
-        double all = 1e-12, most = 0.0;
+        double all = 1e-12;
         size_t i = 0;
         for (const Blow &blow : blows_[r]) {
             while (i + 1 < count && beats[i + 1] <= blow.at)
@@ -215,13 +214,11 @@ void Witness::look(const Numbers &beats)
                 continue;
             const auto cell = int(std::lround((blow.at - beats[i]) / std::max(beats[i + 1] - beats[i], 1.0) * kCells));
             own[i + size_t(cell / kCells)][r * kCells + size_t(cell % kCells)] += blow.height;
-            all += blow.height, most = std::max(most, blow.height);
+            all += blow.height;
         }
-        // A few blows in a range that has no others say no more than the many of another.
-        const double usual = all / double(count) + most / 4.0;
         for (Cells &one : own)
             for (size_t c = r * kCells; c < (r + 1) * kCells; ++c)
-                one[c] /= usual;
+                one[c] *= double(count) / all;
     }
     around_.assign(count, {});
     Numbers strength(count), struck(count);
@@ -371,24 +368,16 @@ Witness::Word Witness::hear(const Numbers &beats)
     Word word;
     word.firm.assign(count, 0.0), word.here.assign(count, 0.0);
     look(beats);
-    Cells lean {};
-    for (size_t c = 0; c < lean.size(); ++c)
-        lean[c] = ((c + 1) % kCells <= 2 ? 1.0 : 0.0) - 3.0 / kCells;
-    const double length = std::sqrt(alike(lean, lean, 0));
     const double drift = driftOf(beats);
     std::vector<int> later(count, 0);
     std::vector<std::array<double, kCells>> signs(count);
     for (int again = 0; again < 3; ++again) {
         learn(later);
-        Cells wanted;
-        for (size_t c = 0; c < wanted.size(); ++c)
-            wanted[c] = pattern_[c] + kLean * lean[c] / length;
-        const double full = std::sqrt(alike(wanted, wanted, 0)) * double(kBeside + 1); // beats that lie within what is heard with each
         for (size_t i = 0; i < count; ++i) {
             if (stop_.load())
                 return word;
             for (int c = 0; c < kCells; ++c)
-                signs[i][size_t(c)] = alike(around_[i], wanted, c) / full;
+                signs[i][size_t(c)] = alike(around_[i], pattern_, c) / double(kBeside + 1); // beats that lie within what is heard with each
         }
         walk(signs, beats, drift, word.firm, later);
     }
