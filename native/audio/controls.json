@@ -5721,7 +5721,7 @@
   {
     "name": "mp3 sum: a measurement made without them is not true any more",
     "file": "src/measure.h",
-    "code": "constexpr int kMeasuredBy = 8;",
+    "code": "constexpr int kMeasuredBy = 9;",
     "without": "constexpr int kMeasuredBy = 2;",
     "test": "mp3_a_wrong_checksum_says_nothing_of_the_first_and_the_last_frame_nor_among_others"
   },
@@ -5980,8 +5980,8 @@
   {
     "name": "beats: what is not clear is not sure",
     "file": "src/sound/beats.cpp",
-    "code": "map.sure = middle >= 5.5 && (best.clock || sure >= 0.75);",
-    "without": "map.sure = middle >= 0.0 && (best.clock || sure >= 0.0);",
+    "code": "map.sure = middle >= 5.5 && (best.clock || heard >= 0.75) && other <= 1.0 && partOf(borne, [](bool one) { return one; }) >= 0.5;",
+    "without": "map.sure = middle >= 0.0 && (best.clock || heard >= 0.0) && other <= 1e300;",
     "test": "what_has_no_beat_gets_none_or_says_that_it_is_not_sure"
   },
   {
@@ -6043,16 +6043,86 @@
   {
     "name": "beats: a fast song pulses every other beat",
     "file": "src/sound/beats.cpp",
-    "code": "const int every = tempo < 2.0 * BeatMap::kCalmest ? 1 : map.bar == 3 ? 3 : 2;",
-    "without": "const int every = 1;",
+    "code": "tempo < 2.0 * BeatMap::kCalmest ? 1 : map.bar == 3 ? 3 : 2; };",
+    "without": "1; };",
     "test": "the_pulse_is_the_same_whether_a_song_is_counted_slow_or_fast"
   },
   {
     "name": "beats: a slow song pulses between its beats too",
     "file": "src/sound/beats.cpp",
-    "code": "if (tempo < BeatMap::kCalmest && i + 1 < map.beats.size())",
-    "without": "if (tempo < 0.0 && i + 1 < map.beats.size())",
+    "code": "if (every == 0 && i + 1 < count",
+    "without": "if (every < 0 && i + 1 < count",
     "test": "the_pulse_is_the_same_whether_a_song_is_counted_slow_or_fast"
+  },
+  {
+    "name": "beats: the pulse is silent where the song leaves the map",
+    "file": "src/sound/beats.cpp",
+    "code": "borne[i] = word.firm[i] > Witness::kFirm;",
+    "without": "borne[i] = true;",
+    "test": "no_beat_is_told_where_the_rhythm_lies_aside_and_nothing_is_left_of_it"
+  },
+  {
+    "name": "beats: a rhythm aside that comes back is no edit",
+    "file": "src/sound/beats.cpp",
+    "code": "if (one.from > 0 && one.to < later.size() && apart(",
+    "without": "if (one.from > later.size() && one.to < later.size() && apart(",
+    "test": "no_beat_is_told_where_the_rhythm_lies_aside_and_nothing_is_left_of_it"
+  },
+  {
+    "name": "beats: a little that is left is not a beat that goes on",
+    "file": "src/sound/beats.cpp",
+    "code": "kLeft = 0.125;",
+    "without": "kLeft = 0.0;",
+    "test": "no_beat_is_told_where_the_rhythm_lies_aside_and_nothing_is_left_of_it"
+  },
+  {
+    "name": "beats: a beat that is still heard goes on",
+    "file": "src/sound/beats.cpp",
+    "code": "if (one.kind == Witness::Stretch::Kind::Beside)",
+    "without": "if (one.kind == Witness::Stretch::Kind::Edit)",
+    "test": "a_beat_that_is_still_heard_goes_on_under_a_louder_rhythm"
+  },
+  {
+    "name": "beats: no beat is clear where another place has more for it",
+    "file": "src/sound/beats.cpp",
+    "code": "if (!borne[i] || word.here[i] <= 0.0)",
+    "without": "if (!borne[i])",
+    "test": "a_beat_that_is_still_heard_goes_on_under_a_louder_rhythm"
+  },
+  {
+    "name": "beats: behind an edit they go on with the song",
+    "file": "src/sound/beats.cpp",
+    "code": "if (one.kind != Witness::Stretch::Kind::Edit)",
+    "without": "if (one.kind != Witness::Stretch::Kind::Beside)",
+    "test": "behind_an_edit_the_beats_are_where_the_song_goes_on"
+  },
+  {
+    "name": "beats: an edit may lie at any beat of a silence",
+    "file": "src/sound/beats.cpp",
+    "code": "stays[size_t(to)] = std::clamp(std::abs(off) - 1.0, 0.0, 1.0);",
+    "without": "stays[size_t(to)] = 0.0;",
+    "test": "a_silence_is_bridged_only_by_a_clock_that_comes_back"
+  },
+  {
+    "name": "beats: a player whom nobody hears may drift",
+    "file": "src/sound/beats.cpp",
+    "code": "kFree = 0.01,",
+    "without": "kFree = 0.02,",
+    "test": "a_silence_is_bridged_only_by_a_clock_that_comes_back"
+  },
+  {
+    "name": "beats: a silence before the band is no doubt",
+    "file": "src/sound/beats.cpp",
+    "code": "kFirm = 0.5;",
+    "without": "kFirm = 1.1;",
+    "test": "what_plays_alone_before_the_band_is_no_edit"
+  },
+  {
+    "name": "beats: a part in another tempo has its own pulse",
+    "file": "src/sound/beats.cpp",
+    "code": "here * 1.1 < slowest || here > 1.1 * fastest ?",
+    "without": "here * 1.1 < 0.0 * slowest || here > 1e300 * fastest ?",
+    "test": "a_part_in_another_tempo_has_a_pulse_of_its_own"
   },
   {
     "name": "voice: what places alike have in common is taken out",

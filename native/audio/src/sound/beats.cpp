@@ -158,7 +158,6 @@ private:
     static constexpr int64_t kBeside = 2;   // beats to either side that are heard with each
     static constexpr double kLeft = 0.125;  // of a pattern that is still on its old places so much is no chance,
     static constexpr double kTells = 1.0 / 3.0; // if it explains so much of what the moved one leaves open
-    static constexpr double kSame = 0.75;   // so like itself it is where all of it has moved
     using Cells = std::array<double, 3 * kCells>;
     struct Blow {
         double at = 0.0, height = 0.0;
@@ -210,7 +209,7 @@ void Witness::look(const Numbers &beats)
         for (const Blow &blow : blows_[r]) {
             while (i + 1 < count && beats[i + 1] <= blow.at)
                 ++i;
-            if (blow.at < beats[0] || i + 1 >= count)
+            if (blow.at < beats[i] || i + 1 >= count)
                 continue;
             const auto cell = int(std::lround((blow.at - beats[i]) / std::max(beats[i + 1] - beats[i], 1.0) * kCells));
             own[i + size_t(cell / kCells)][r * kCells + size_t(cell % kCells)] += blow.height;
@@ -305,7 +304,7 @@ void Witness::walk(const std::vector<std::array<double, kCells>> &signs, const N
             if (to + k < int64_t(steps.size()))
                 beside.push_back(steps[size_t(to + k)]);
         }
-        const double off = kCells * ((beats[size_t(to)] - beats[size_t(i - 1)]) / middleOf(beside) - double(to - i + 1));
+        const double off = kCells * ((beats[size_t(to)] - beats[size_t(i - 1)]) / std::max(middleOf(beside), 1.0) - double(to - i + 1));
         jump[size_t(to)] = (int(std::lround(off)) % kCells + kCells) % kCells;
         stays[size_t(to)] = std::clamp(std::abs(off) - 1.0, 0.0, 1.0);
     }
@@ -336,8 +335,8 @@ void Witness::walk(const std::vector<std::array<double, kCells>> &signs, const N
     }
 }
 
-// What has happened where the pattern lies aside. After an edit all of it does, like itself, nothing is left where it was, and it
-// does not come back. A rhythm that is put beside a beat which goes on leaves something of the pattern there, or at least comes
+// What has happened where the pattern lies aside. After an edit all of it does, nothing is left where it was, and it does not
+// come back. A rhythm that is put beside a beat which goes on leaves something of the pattern there, or at least comes
 // back to the very same clock. Then nobody can say where the beat was meanwhile, unless it was still heard.
 Witness::Stretch::Kind Witness::kindOf(const Stretch &one, const std::vector<int> &later) const
 {
@@ -359,7 +358,7 @@ Witness::Stretch::Kind Witness::kindOf(const Stretch &one, const std::vector<int
     const auto apart = [](int a, int b) { const int is = std::abs(a - b); return std::min(is, kCells - is); };
     if (one.from > 0 && one.to < later.size() && apart(later[one.from - 1], later[one.to]) <= kOn)
         return goesOn ? Stretch::Kind::Beside : Stretch::Kind::Unknown;
-    return !goesOn && fresh >= kSame * std::sqrt(length) ? Stretch::Kind::Edit : Stretch::Kind::Unknown;
+    return goesOn ? Stretch::Kind::Unknown : Stretch::Kind::Edit;
 }
 
 Witness::Word Witness::hear(const Numbers &beats)
