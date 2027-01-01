@@ -116,28 +116,23 @@ changes with a mode. A *capability* says what is built in and may run: displays,
       ([Application_Kernel.md](../../Architecture/Application_Kernel.md)); SMP Mode and the player give it what they
       show.
 - [ ] **Who knows that music plays goes along into SMP Mode** (audit A3, second step). The Visualizer hears it itself,
-      without a Media card (built): its owner gets a lease from its host (`VisualizerHostServices.playback_lease`) and
-      tells everything else `set_playing`. That seam stays. What it leases, `_SharedMediaRuntimeOwner` in
-      `widgets/media_runtime.py`, still belongs to one generation of displays and goes with them. SMP Mode needs:
-      1. *One owner for the app.* It becomes an application service (`APPLICATION_SERVICE_CATALOG`), made by the first
-         lease and ended by the kernel; a generation of displays, and the player's window, only lease it. Today the last
-         lease retires it. Then the last one lets it rest instead: no events, no 30 s heartbeat, no lane at work, and
-         its old state is not told again before the first fresh answer (that rule exists: `_snapshot_requires_refresh`).
-      2. *No display generation on its work.* Queries, answers, confirmations and the Media lane carry one today
-         (`_srpss_runtime_generation`), so the end of the displays would drop them. Its own counters fence them already
-         (`_owner_generation`, `_request_id`, `_provider_generation`); the generation goes, the service's key comes.
-      3. *The chosen player.* An owner is made with the stored provider and dies at every end of Settings, so a new
-         choice arrives by itself. One that lives on must be told, with or without a card, and a failover must not be
-         undone by the next lease that joins with the stored name (today that is a warning in the log).
-      4. *The hold of its heartbeat* (`set_media_reconcile_held`) and the wake from idle speak to that one owner, not to
-         a list of displays (`engine/media_routes.py`).
-      5. *Our own player as a second source.* It answers the same four calls (`attach_consumer`, `start`,
-         `wake_from_idle`, `retire`), and says besides whose sound is heard (`hear`). A lease says what it needs: the
+      without a Media card: its owner gets a lease from its host (`VisualizerHostServices.playback_lease`) and tells
+      everything else `set_playing`. What it leases, `_SharedMediaRuntimeOwner` in `widgets/media_runtime.py`, is the
+      app's since 2 January and belongs to no generation of displays ([Contracts](../../Contracts.md), "Presentation
+      destruction"): while the Visualizer holds its lease the displays may go and the player's window may come, and it
+      hears no pause. The heartbeat's hold and the wake from idle speak to that one owner. It is no application service
+      and has no resting state: with nobody listening it ends, as before, and making it anew costs 9 ms. Still open:
+      1. *A choice made without a card.* Every end of Settings renews the Visualizer and its lease, so an owner that no
+         card holds is made anew with the stored player. Once Settings can close without that (the player's own window),
+         the owner must be told.
+      2. *Our own player as a second source.* It answers the same calls (`attach_consumer`, `start`,
+         `retire`), and says besides whose sound is heard (`hear`). A lease says what it needs: the
          player's window and the Library card set `shows_artwork` as a Media card does, the Visualizer does not, and
          without a lease that shows the cover none is read. Which of the two the Visualizer follows is [Media's
          question](Media.md#42-source-and-media-provider-arbitration).
-      6. *Proof:* the displays go and the player's window comes while a song plays, and the Visualizer that moves over
-         hears no pause between them.
+      3. *Proof in the running app:* the displays go and the player's window comes while a song plays, and the
+         Visualizer that moves over hears no pause between them. With leases alone it is held by
+         `tests/test_media_runtime.py`.
 - [ ] **The Visualizer outlives the displays it came from** (audit of the display manager, 28 Dec). Today it cannot:
       `QuickDisplayUnit.retire` ends it, `VisualizerHostBinding.transfer` takes only a display of the running
       generation, the admission raises once its manager is gone, and the Visualizer has its generation's number from its

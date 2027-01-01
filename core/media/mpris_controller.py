@@ -359,7 +359,6 @@ class LinuxMprisMediaController(BaseMediaController):
             if callable(result_handler) and not self._retired:
                 result_handler(result)
 
-        _run._srpss_runtime_generation = self._runtime_generation
         self._command_inflight = True
         try:
             if self._work_executor is not None:
@@ -424,7 +423,6 @@ class LinuxMprisMediaController(BaseMediaController):
             lane = self._thread_manager.create_affinity_lane(
                 lane_id=f"media_mpris_observe_{self._task_owner_id}",
                 category="media_event_observation",
-                runtime_generation=self._runtime_generation,
                 owner=self,
                 worker="media_mpris_observer",
             )

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, List, Optional, Sequence
+import itertools
 import time
 import math
 from widgets.spotify_visualizer.raw_audio_scale import raw_at_reference_fft
@@ -130,6 +131,11 @@ _PLAY_RAMP_DURATION_S = 1.0
 #: The first block of another source moves the bars as far as a block does one step after the one before, however long the
 #: change took. (After more than two seconds they would take its values at once.)
 _CHANGE_OF_SOUND_S = 0.011
+
+
+#: In the names of an engine's lanes, never its address: a lane that still waits for a hung driver keeps its name, and a
+#: new engine may get the address of the one that has gone.
+_LANE_NUMBERS = itertools.count(1)
 
 
 class _SpotifyBeatEngine(QObject):
@@ -366,7 +372,7 @@ class _SpotifyBeatEngine(QObject):
             raise RuntimeError("visualizer audio capture requires ThreadManager")
         try:
             lane = tm.create_affinity_lane(
-                lane_id=f"spotify_visualizer.audio_capture:{id(self)}",
+                lane_id=f"spotify_visualizer.audio_capture:{next(_LANE_NUMBERS)}",
                 category="visualizer.audio_capture",
                 owner=self,
                 worker="audio_capture",
@@ -409,7 +415,7 @@ class _SpotifyBeatEngine(QObject):
             lane = tm.create_compute_lane(
                 self._run_analysis_request,
                 self._accept_analysis_lane_result,
-                lane_id=f"spotify_visualizer.audio_analysis:{id(self)}",
+                lane_id=f"spotify_visualizer.audio_analysis:{next(_LANE_NUMBERS)}",
                 category="visualizer.audio_analysis",
             )
         except Exception:

@@ -67,7 +67,6 @@ def test_media_transport_command_starts_while_network_stalls_the_io_pool(saturat
     owner = _SharedMediaRuntimeOwner(
         provider="spotify",
         thread_manager=saturated_io_pool,
-        runtime_generation=None,
         controller=controller,
     )
     try:
@@ -88,9 +87,7 @@ def test_media_lane_is_not_the_observation_worker_and_stops_with_its_owner(satur
     observation = saturated_io_pool.create_affinity_lane(
         lane_id="observation_probe", category="media_event_observation"
     )
-    owner = _SharedMediaRuntimeOwner(
-        provider="spotify", thread_manager=saturated_io_pool, runtime_generation=77
-    )
+    owner = _SharedMediaRuntimeOwner(provider="spotify", thread_manager=saturated_io_pool)
     try:
         lane = owner._ensure_media_lane()
         names = {
@@ -101,7 +98,7 @@ def test_media_lane_is_not_the_observation_worker_and_stops_with_its_owner(satur
         snapshot = saturated_io_pool.get_diagnostic_snapshot()
         media = snapshot["dedicated_affinity_lanes"]["media"]
         assert [entry["category"] for entry in media["lanes"]] == ["media_runtime"]
-        assert media["lanes"][0]["runtime_generation"] == 77
+        assert media["lanes"][0]["runtime_generation"] is None
     finally:
         owner.retire()
         observation.stop(wait=True, timeout=1.0)
@@ -123,7 +120,6 @@ def test_media_refresh_starts_while_network_stalls_the_io_pool(qt_app, saturated
 
     class _Controller:
         def set_thread_manager(self, _tm): pass
-        def set_runtime_generation(self, _generation): pass
         def set_command_result_handler(self, _handler): pass
         def supports_event_observation(self): return False
         def retire(self): pass
