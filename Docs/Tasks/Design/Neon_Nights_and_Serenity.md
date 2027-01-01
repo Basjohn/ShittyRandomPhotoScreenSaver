@@ -108,12 +108,13 @@ moving during builds, captures and review. All paths below start at the reposito
   | Hits and splashes | `concrete_splash`: clear water that bends the street behind it, soft, no two alike ("our hard achieved splashes were/are good"; the mocks' crisp crown is not copied) | Replaced by threads of light: out again |
   | Colour of a hit | Corner: that of the lamps beside it. Alley: grey, by a rule of its own behind `STANDING` | Took the alley's grey; wants the corner's |
   | Where drops burst | Alley's `perch`: lids, feet of walls and posts | None; the pavements, boxes and sills want it |
+  | Falling rain | `veil`, `shafts`, the streaks of `concrete_rain`: short drops at several depths, in gusts, denser with loudness, lit near a lamp (operator: "far superior in Preset 1 and 2") | In use for three rounds, but grey and even under this street's lamps; then rewritten instead of finding out why, without the gusts: long scratches, a curtain when loud. Theirs again, and the reason found |
   | Lit rain in the water | Alley's `litRain`: a shaft under each lamp, lit windows, a post's wet edge, all seen in the water | Empty. These are the mock's faint upright lines in the dark |
   | Thin wet lines | Alley's `softAt`: they climb without steps | 0 everywhere |
   | Drops on steel | Corner's `beads`, alley's `beads_`, `drops_`, `beadsAlong` | Its own `wetted`; compare |
   | Wet walls | Corner's `stonework`, `spalls`, `pits`, soaked runs; alley's bricks | Its own render, accepted near by; compare the right-hand house |
   | Lit window | `concrete_window`: beat, figure, glow on wall and water, never white | In use at the lower right window |
-  | Lamps and sparks, rain by loudness, long waves, moving view, VRS on dry edges | Shared passes with their rulings | In use; waves come back with the water |
+  | Lamps and sparks, long waves, moving view, VRS on dry edges | Shared passes with their rulings | In use; waves come back with the water |
 
 - [ ] <a id="trails-off"></a>**A light in the water trails off, it is never cut** (operator, 2 Jan, of the columns' straight
   edges, worst on the right; "I'm wondering if the mock has this as a mistake as well given how lights trail off in water
