@@ -242,6 +242,8 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
       (`core/settings/storage_paths.py`); `core/platform_paths.py::user_local_root` names the local one. Do not put the
       live WAL database on a network filesystem even when media files live there. Keep theme/layout/profile preferences
       out of library tables.
+- [ ] Before freezing the schema, establish the [typed section registry](Track_Data.md#design-before-the-first-schema)
+      and pass its [expansion rehearsal](Track_Data.md#expansion-rehearsal). Keep SQL ownership in this repository.
 - [ ] Versioned normalized model: stable track ID independent of file path; separate source-file
       location/stat/fingerprint/availability and original tag/provenance records; a fast, flattened **resolved display
       projection** for grid/list queries. Model artists/album artists/multiple credits, albums/disc editions, genres,
@@ -290,12 +292,12 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
   The first page is 0.3 ms with an index on its order and 15 ms without. A search is under 0.4 ms, a heart or a counted
   play well under 0.1 ms and 4 to 8 KB written, a safe copy of the whole library 1.6 s.
 
-  - **Three stores, by what a loss would cost:**
+  - **Three stores, by what a loss would cost.** Apply the [track data contract](Track_Data.md#storage-contract)
+    at the first schema design, including separate tag inputs, measurements and authored lyrics.
     1. `library.db`: what the user made (hearts, groups, playlists, ratings, plays, own pictures and edits) and the
        facts a list needs. Small, so it is the only one that is copied for safety, before every change of its schema.
-    2. `derived.db`: what the core worked out (loudness, waveform, histogram) and what a lookup answered. It may be
-       deleted at any time and comes back by itself. The waveform is made when a song is first played and then kept (2
-       KB a song); no list ever reads it.
+    2. `derived.db`: rebuildable analysis and permitted lookup caches. Refill on demand or by requested
+       preparation. No list reads a waveform. A cache miss never triggers an unsolicited online request.
     3. Pictures as files in one folder, named by the hash of their content, so an album's cover is there once and not
        once a song. Thumbnails are derived and have a ceiling in bytes; pictures the user chose have none and are never
        cleaned away. **No picture is ever a value in a database.**
@@ -314,7 +316,7 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
     | A song played | one count and the time, once, at its end or when left | write while it plays |
     | Queue and position | one small row, on pause, close and once a minute at most | go with every tick of the seek bar |
     | Picture set | one reference, one file | copy a file that lies in the music folder already |
-    | Lookup | its answer in `derived.db`, a "nothing found" for 30 days | ask again at every look |
+    | Lookup | permitted results in `derived.db`, definitive misses up to 30 days within provider limits | ask again at every look |
     | Artwork found by the order | the chosen source and the folder's date | search the folder again while its date is the same |
     | Playing another player ([the switch](Media.md#42-source-and-media-provider-arbitration)) | nothing | enter foreign songs into the library |
 
@@ -330,8 +332,8 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
     deleting `derived.db` loses nothing the user made; the table's numbers at 100,000 songs, first page under 50 ms on
     the hard disk.
 - [ ] <a id="song-identity"></a>**A song's identity.** A song has a track ID of its own; its path is only where it lies.
-      Once it has been read whole, which happens while it plays, its identity is the [hash of its
-      sound](06_Audio_Core_Design.md#measuring-a-song). A song that was never read whole is found again by size, length
+      A full measurement supplies the [sound hash](06_Audio_Core_Design.md#measuring-a-song) for reuse and
+      move confirmation. It never replaces the track ID or merges distinct copies' user data. A song that was never read whole is found again by size, length
       and tags, if exactly one new file fits. A moved song that has its hash is found the same way, because its new file
       is unread; the hash confirms it at its next play. If several fit or none does, the file is a new song, and the old
       one is kept as missing, never deleted, with what the user gave it (hearts, groups). No pass reads the whole

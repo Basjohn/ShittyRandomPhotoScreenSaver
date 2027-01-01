@@ -113,8 +113,9 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 - [ ] **Gate:** no undocumented changes to shared physical/lifecycle contract. Follow
       [02](02_ShittyMusicPlayer_Implementation_Plan.md) for order.
 
-- [ ] Before DB work verify [§3.3 test isolation and FTS5](Workspace.md#33-persistence-layout-and-initial-db). Confirm
-  [current theme](05_Theme_Skin_Studio.md) acceptance separately. Use neutral fake services and test-owned settings.
+- [ ] Before DB work verify [§3.3 test isolation and FTS5](Workspace.md#33-persistence-layout-and-initial-db). Read the
+  [library extension contract](Track_Data.md#design-before-the-first-schema) before choosing the first schema.
+  Confirm [current theme](05_Theme_Skin_Studio.md) acceptance separately. Use neutral fake services and test-owned settings.
   Record baseline process counts, presentation ownership and [budgets](Verification.md) with the same inputs.
 - [ ] Recheck [mock §6](04_Full_Player_Mock_2026-11-11.md) only when an unresolved choice affects the next slice. Build
   the long-term named-player comparison at admission. No unverified parity or codec claims.

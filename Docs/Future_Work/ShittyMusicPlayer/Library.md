@@ -139,13 +139,13 @@ the writer, linked into the same core.
       tags/sidecar where supported; never reinterpret standard `GENRE`/`COMMENT`/`GROUPING` by default, and never
       rewrite thousands of files upon group rename. A comments fallback requires deliberate warning/choice.
 - [ ] **What the core finds out about a song's sound is kept once,** with size and time of the file, in the store that
-  may be deleted ([lean library](Workspace.md#lean-library)); only its hash is in the library itself:
+  may be deleted ([lean library](Workspace.md#lean-library)); follow the [track data contract](Track_Data.md#storage-contract) for the hash, tag inputs and cache keys.
   [`Measure`](06_Audio_Core_Design.md#measuring-a-song) gives loudness, highest value, height on two speakers, the seek
   bar's waveform (2 bytes a place), how loud every half second is and how high it goes (two bytes each; [Night Mode's
   plan](06_Audio_Core_Design.md#night-mode-planned-ahead) is made from it), the histogram for an album's loudness (4000
   bytes, nearly all zeros, so it packs to a few hundred) and the hash of the sound's packets. Since 30 Dec it also gives
-  the leading voice's line and the beat map. By the hash [a song is known again](Workspace.md#song-identity), and its
-  groups, plays and measured numbers go with it. Another encoding of the same song has another hash. With the numbers
+  the leading voice's line and the beat map. A [confirmed move](Workspace.md#song-identity) preserves groups and plays by track ID.
+  Copies with identical sound can share measurements. Another encoding of the same song has another hash. With the numbers
   stands the number of the way they were measured, which the core gives: a song that has an older one is measured again.
 - [ ] **Preparing the music is known and optional** (operator, 30 Dec: "We'd make all this known and optional but
   suggested to the user in the onboarding wizard's smp part or smp build"). It means the waveform, the loudness, the
@@ -166,9 +166,8 @@ the writer, linked into the same core.
 - [ ] Optional duplicate discovery distinguishes identical bytes, probable recording matches/different encodes and
       similar names; background hashes/fingerprints bounded, no automatic delete, never conflate live/remaster versions.
       User can retain, ignore or explicitly remove after confirmation.
-- [ ] Optional local embedded unsynchronised lyrics and `.lrc` sidecars can be added after core library acceptance.
-      Online lyrics require legal/provider validation, and remain non-blocking. Podcasts and radio come last,
-      below.
+- [ ] After core library acceptance, add [local lyrics and timed playback](Track_Data.md#lyrics-in-playback).
+      Follow the [source research and provider gates](Track_Data.md#lyrics-sources) before any online lookup.
 - [ ] **Radio and podcasts, last in the plan** (operator, 23 Dec: "no podcasts is mostly
   because of maintanence burden but I would like to eventually support radio/podcasts ... If musicbee can do it, we want
   to be able to do it better"). Upkeep is therefore the first design question: no station list and no podcast list of

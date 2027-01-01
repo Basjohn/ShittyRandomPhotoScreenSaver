@@ -243,6 +243,15 @@ a feature ahead of [its step](02_ShittyMusicPlayer_Implementation_Plan.md).
 
 ### Transport in every shape
 
+- [ ] Fit [Switch player](Media.md#player-drawer) as one optional transport part. Use the active logo in
+  a circular inset with a small directional notch, not a revolving refresh arrow. On open, extend the same
+  bevel, tint and edge light into a pill. Slide towards available space along a row or rail, flip inward at
+  an edge and anchor above the controls when tiny. Overlay within the host, never resize adjacent panels.
+  Keep targets legible. Scroll overflow within the capsule, showing names in a compact list when logos collide.
+  Test swapped sides, portrait, thin strips and high DPI. Honour reduced motion. Arrow keys move focus,
+  Enter selects, Escape or outside click dismisses. Restore focus and consume the click so it cannot seek,
+  drag, refresh or double-trigger. Hiding the part leaves no hole. Keep the same chooser in the player menu.
+
 - [ ] In a wide bar group Shuffle, Previous, Play/Pause, Next and Repeat, then volume, cover and track,
   seek and times, then favourite, queue, audio and settings. This is an initial arrangement. The central
   three stay in sequence. Let the rest travel or hide under A10. Play/Pause has the strongest ring. Its
@@ -266,7 +275,7 @@ a feature ahead of [its step](02_ShittyMusicPlayer_Implementation_Plan.md).
 
 ### Lyrics and artist imagery
 
-- [ ] When Lyrics arrives, set a comfortable reading width even in an ultrawide space. Keep line positions
+- [ ] When [Lyrics](Track_Data.md#lyrics-in-playback) arrives, set a comfortable reading width even in an ultrawide space. Keep line positions
   stable when emphasis changes. Highlight the current line through ink and weight, leaving its neighbours
   readable. Use gentle movement and honour reduced motion. Manual scrolling suspends following until the
   listener returns to the current line. Give untimed lyrics a normal readable scroll. A narrow panel wraps

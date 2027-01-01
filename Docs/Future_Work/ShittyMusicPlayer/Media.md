@@ -25,7 +25,7 @@ Admitted 23 Dec 2026, waits for its
 **Step 5 | The `smp` Media provider and the outbound Windows SMTC**
 
 - [ ] Add an explicit `smp` Media provider that speaks to the music's process through the client; external providers
-      remain available, the source selector chooses one analysis owner. Outbound SMTC belongs to the music's process, so
+      remain available, one provider receives transport commands. Analysis has its own single owner. Outbound SMTC belongs to the music's process, so
       it lives through every window that comes and goes; proved first, because that process has no visible window. Own
       session filtered from external GSMTC reading in every program of ours: all of them, the Screensaver too, know our
       player through [our own connection](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026), which also
@@ -62,23 +62,34 @@ dispatch boundary, leaving all existing external IDs/behaviour intact.
       queries its own SMTC through global GSMTC. A process that is gone is shown as such, and nothing waits for it.
 - [ ] Keep Spotify, MusicBee, browser, Apple Music and YouTube Music external sources selectable; keep their specific
       source identification and fallback rules. No implicit provider activation when SMP starts.
-- [ ] **One switch between relaying another player and SMP itself (operator, 25 Dec),** in every place that shows a
-      player: the Media card, SMP's own windows and Expanded Media.
-      - A click on the player's logo slides out a short list: SMP first, then the players Windows reports right now
-        (Spotify, MusicBee, a browser and so on), each with its logo and what it plays; the chosen one is marked, and
-        stays in the list, dimmed, while it is closed.
-      - **Choosing a player** relays it: its song, cover, seek bar and buttons, and the Visualizer follows it. SMP
-        pauses and keeps its queue and its place. Nothing is started in the other player.
-      - **Choosing a song, album or playlist in SMP's library switches back to SMP** and plays it. The player relayed
-        until then is paused through its own session, where it allows that, so two songs never sound at once. One
-        setting turns that pausing off.
-      - **Only an act of the user switches.** Spotify starting by itself, a track's end, a toast, a media key or a start
-        of the app never does. The choice is remembered.
-      - What only SMP can do (equalizer, gapless, levels, queue, lyrics from the file) is not offered while another
-        player is relayed; the library stays usable, for it is the way back.
-      - Without SMP installed the same list holds the outside players alone, so the lighter products gain it too.
-- [ ] The Visualizer follows the chosen player, SMP by its own samples and any other by what the system plays. It
-      never mixes both.
+- [ ] <a id="player-drawer"></a>**Switch player** (step 5, then every host). Use the provider logo as one
+  optional round button in Media, Expanded Media, Dashboard SMP Mode and standalone SMP, Small and Full.
+  It changes which player we follow. It never changes window mode, refreshes metadata, cycles sources or
+  toggles repeat. Keep the host controls in [§7.1](#71-ui-modes-and-glyph-semantics) distinct.
+  - Click once to slide a capsule out from the button. Show SMP first where admitted, then the available
+    [Windows media sessions](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager.getsessions).
+    Mark the current choice with a ring and check. Keep a missing selection dimmed and labelled until it
+    returns or the listener picks another. On a build without SMP the same control offers external players only.
+  - Use each player's logo and accessible name, with current track and app name on focus or hover. Distinguish
+    simultaneous sessions of the same app. Reuse known provider rules. For other exposed sessions show a
+    neutral app glyph if no reliable icon exists. Label a browser as its host, never guess a site from a title.
+    Filter our own publisher. Bind commands to a live session and generation, never a list index or logo.
+    Reconcile on session events. A disappearing or ambiguous session cannot redirect a click to its neighbour.
+  - Selecting an external player pauses SMP, retains its queue and position, withdraws its outbound session
+    and relays that player's details and supported controls. Never launch or resume the external app.
+    Selecting SMP restores its controls and saved position without pressing Play. Re-selecting closes the drawer.
+  - **Play** on a local track, album, playlist, queue entry or opened file targets SMP even while following
+    Spotify. Browsing, highlighting, editing and enqueueing alone leave focus alone. Validate local playback
+    before committing a switch. On local Play request [pause](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssession.trypauseasync)
+    once from the outgoing playing session unless disabled. Retain that exact session and track generation across a focus-only
+    return to SMP. Discard it on track change, session loss, explicit external pause or a new selection. On refusal, timeout or missing capability, disclose possible overlap.
+    Never mute the system or claim guaranteed silence. Reject stale completions and preserve the queue on failure.
+  - Remember only explicit choices under the [shared selection rule](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026).
+    Launch, layout changes, media keys, another app starting and automatic track changes cannot take focus.
+    Keep the library available while relaying. Reserve local DSP, queue transport, measured waveform and local
+    lyrics for SMP. Never substitute a similarly named library track for an external session.
+- [ ] The Visualizer follows the chosen player, SMP by its own samples and any other by system loopback.
+      Loopback can include other apps. Never claim per-app isolation or mix it with SMP's decoded samples.
 - [ ] When switching sources, retire source-specific subscriptions/generations cleanly, preserve playback/queue, avoid
       stale metadata/art flashes or dual decoded+loopback analysis of the same audible track. Changing Media selection
       cannot kill player or auto-restart system sources.

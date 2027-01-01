@@ -69,6 +69,12 @@ Admitted 23 Dec 2026, waits for its
 
 ## 8. Standalone SMP product: native host, not a renamed screensaver
 
+- [ ] **Standalone SMP also works as a thin controller.** Ship the [player drawer](Media.md#player-drawer)
+  and external session adapters in the pure player. No dependency on Dashboard, its compositor, a Media
+  widget installation or an indexed library. Opening Small or Full on Spotify must work with zero local tracks.
+  Relaying alone opens no local decoder or output device and starts no scan. A paused local queue can survive.
+  Give Dashboard SMP Mode the same behaviour. Resizing, swapping hosts or returning to Dashboard retains focus.
+
 ### 8.0 What sleeps, what goes, and what a profile decides (lead, 23 Dec 2026)
 
 The operator asked whether entering the full player should tear down the compositor and the widgets or put them to
@@ -299,7 +305,7 @@ How the switch goes:
   it is today and Full mode is a display-wide presentation on one display, as the fullscreen Visualizer is (document 04
   sections 8.2, 8.3 and 8.7: one implementation, two hosts).
 - [ ] **Mini player (SMP profile; operator-approved, 13 Dec):** Small mode is one Media card component in two hosts, the
-  card in the compositor builds and a frameless desktop window here, with `images/SMP.ico` as its provider glyph
+  card in the compositor builds and a frameless desktop window here, with `images/SMP.ico` as its provider glyph when SMP is selected
   ([Library §15](Library.md#15-smp-icon-and-artwork-rules)). The window snaps to screen edges and the taskbar and has an
   always-on-top toggle, an optional idle fade, a tray icon and the DWM backdrop material. It may hold the Visualizer as
   a thin strip (§8.5). It never pauses: no pause reason dims, stops or blocks it (decision 14 of the [pause

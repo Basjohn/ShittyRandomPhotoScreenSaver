@@ -41,7 +41,8 @@ our visualizers make us especially unique."
   included. They carry the audio core for [the app's own two sounds](08_FFmpeg_Leaves.md) and for nothing else ([the
   gate](Reentry.md#0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---smp-until-production-ready-and-feature-rich)).
 - **The thin client stays.** Showing and controlling Spotify and other players, with the Visualizers on the system's
-  sound, works as today and loads nothing of the player. Choosing SMP is what goes thick.
+  sound, works without loading local playback in the thin client. The [player drawer](Media.md#player-drawer) also works in standalone SMP and Dashboard SMP Mode.
+  Playing a library item selects SMP. Changing the host or showing a library never starts playback.
 - **The three products keep apart.** Screensaver, Dashboard and SMP each keep their own settings and defaults, and none
   can leak into another. The player's own settings live in the SMP profile only, so it looks and sounds the same however
   it was entered.
@@ -104,13 +105,13 @@ The third column has the older names, for older notes.
 | 3. The whole engine `[~]` | Gapless, ReplayGain, equalizer, fades, crossfade, [speakers, upmixing and headphones](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), and loudness for songs without tags: [built](06_Audio_Core_Design.md#scope-and-status); [Voice Boost](06_Audio_Core_Design.md#voice-boost) too | M3, [playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
 | 4. Visualizers hear it | The ring with its lead over the sound, and the switch between it and the system's sound: [built](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`. Who tells the Visualizers that the player plays comes with the music's process, step 5 | M3 |
 | 5. The player without a new face | First [the product's entry](Hosts.md#81-profile--settingsstorage--packaging) with its settings folder. Then the music's process, queue, saved state, media keys, today's Media card as its face. It [plays files and folders](Hosts.md#files-before-a-library) before there is a library | M3, M5, [media](Media.md) |
-| 6. Library | Database, scanner, tags, identity, playlists, search | M2, [workspace](Workspace.md) and [library](Library.md) |
+| 6. Library | Database, [section contracts and expansion proofs](Track_Data.md#design-before-the-first-schema), scanner, tags, identity, playlists, search | M2, [workspace](Workspace.md) and [library](Library.md) |
 | 7. Panels on the Dashboard | The Library and Playlist widget: two panes, groups, favourites, artwork | M1, M4 |
 | 8. Full mode | Follow the [Full design](04_Full_Player_Mock_2026-11-11.md#4-full-view-design) and [visual checks](Verification.md#full-view-visual-checks). First [the hand](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live): panels that move and resize live, to the bar. Then Expanded Media, first inside the compositor: artwork, track, transport and Visualizer, then library and queue | M6, M7, [mock](04_Full_Player_Mock_2026-11-11.md) |
 | 9. Kernel and window | What outlives the displays gets an owner of its own; the desktop window as second host of Full and Small mode | M7, [hosts](Hosts.md) |
 | 10. Mode switching | Inside the running app: the displays retire and the player's window is built, and the way back ([one program on the screen, one for the music](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026)) | new |
 | 11. The SMP product | Installer, file types, one instance, power, tray; the gate opens on the operator's word | M9, [release](Verification.md#release) |
-| Later | Tag writing, online lookup, lyrics, audiobooks, Pop Out; after tag writing [moods](Library.md#55-moods), and then [Shuffle By](Library.md#54-shuffle-by) genre, group or mood | M10, [library](Library.md) |
+| Later | Tag writing, online lookup, [lyrics](Track_Data.md#lyrics-sources), audiobooks, Pop Out; after tag writing [moods](Library.md#55-moods), and then [Shuffle By](Library.md#54-shuffle-by) genre, group or mood | M10, [library](Library.md) |
 | Last | Radio and podcasts (operator, 23 Dec: "last in that plan, or second last if we count skins") | new, [library](Library.md) |
 | Deferred | Skins, until the operator says otherwise (28 Dec) | M10, [skins](05_Theme_Skin_Studio.md) |
 

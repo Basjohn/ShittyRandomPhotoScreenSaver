@@ -150,6 +150,10 @@ is what the boxes below build.
 | Visualizers, 3D Quality | yes | yes, the same page | yes |
 | Accessibility, Themes, About | yes | - (they belong to the window) | yes |
 
+- [ ] Put [Switch player](Media.md#player-drawer) visibility in the existing part list for each layout.
+  The player menu and Media card context menu open the same chooser even when hidden. The Player page owns
+  the preference to pause the outgoing external player on local Play. Keep these separate from the photo
+  Sources tab and from Visualizer Feed. Visibility changes never change playback or create another provider key.
 - [ ] A tab is declared once, in `SETTINGS_TAB_DESCRIPTORS`, with the sides it stands on beside `available(product)`. A
       tab on both sides is one page with one state, never two. The window keeps its one list of keys and its one stack;
       a side only chooses which buttons the column shows. The player's tabs are in the Dashboard's list from the start

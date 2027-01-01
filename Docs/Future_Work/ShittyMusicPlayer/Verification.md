@@ -177,6 +177,14 @@ scope cannot release the other's hold. What comes back is a new session in both 
 - [ ] Update `Spec.md`, focused Docs/Reference and Docs/Contracts for actually accepted new owners, plus
       `Docs/TestSuite.md` and user-facing README. Do not keep stale parallel proposal assertions as destination
       authority.
+- [ ] **Switch player** ([contract](Media.md#player-drawer), steps 5, 8–11). Exercise Spotify, SMP,
+      two sessions of one app, an unfamiliar app and a session vanishing under the pointer. Verify the
+      exact command recipient, no auto-play on focus, no self-session, no stale art or lyric line, one
+      analysis owner and no external library entries. Include denied pause, local open failure and rapid
+      switches. Hide and restore the button in swapped, narrow, vertical and tiny layouts. Use keyboard and menu.
+      Run both Small and Full in Dashboard SMP Mode and the installed standalone build with an empty library.
+      Start on Spotify, browse without switching, play a playlist item, return to Spotify and verify retained
+      queue and position. Check [track data proofs](Track_Data.md#acceptance) at their respective steps.
 - [ ] **Gate, step 11:** usable standalone player, no screensaver/Dashboard contracts weakened, no two visualizer
       implementations, zero unverified performance/codec claims.
 
