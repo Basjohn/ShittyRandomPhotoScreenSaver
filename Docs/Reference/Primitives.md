@@ -709,9 +709,11 @@ state ([Proofs](../Guides/Visualizer_Proofs.md), 7).
   (`Scene3D_Resources.md`; R-125 to R-128).
 
 ### Portability (what a primitive must satisfy to bake)
-- **Bake targets**: SPIR-V, GLSL 430, HLSL 5.0, MSL 1.2 for what OpenGL draws today; GLSL ES is **not** a target. A
-  scalar half-float storage image is `r16f`. These targets bind what OpenGL draws today and never shrink a new
-  primitive: one that needs more takes a Vulkan-only pack, as N6.7's mesh stages do.
+- **Bake targets**: every shader has to compile to SPIR-V, GLSL 430, HLSL 5.0 and MSL 1.2; GLSL ES is **not** a target.
+  A pack carries only what draws it: SPIR-V, and GLSL where OpenGL draws the mode or transition too (`pack_targets` in
+  `tools/regen_qrc.py`, asked of the registries). Only the packs Qt Quick reads itself keep all four. A scalar
+  half-float storage image is `r16f`. These targets bind what OpenGL draws today and never shrink a new primitive: one
+  that needs more takes a Vulkan-only pack, as N6.7's mesh stages do.
 - **No 64-bit types** in any shader on any backend (D4).
 - **Reserved block bindings**: 16 `SCENE3D_COMPUTE_BLOCK_BINDING`, 17 `SCENE3D_CONVENTIONS_BLOCK_BINDING`, 18
   `SCENE3D_PASS_BLOCK_BINDING` (`rendering/gl_programs/scene3d.py`); the per-frame uniform block sits on 15. Samplers,
