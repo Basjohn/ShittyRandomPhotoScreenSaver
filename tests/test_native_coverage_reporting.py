@@ -175,9 +175,24 @@ def test_unavailable_malformed_and_interrupted_reports_never_claim_zero_coverage
     assert "3 unavailable process reports" in output
     assert "skip total UNKNOWN" in output and "0 tests skipped" not in output
     assert not summary["complete"]
-    # A stale completed report is removed before an execution attempt, even when that child never writes one.
-    runner._native_coverage_command(["test-owned-command"], interrupted)
-    assert not interrupted.exists()
+
+
+def test_new_attempt_does_not_delete_or_count_an_old_report(tmp_path, monkeypatch, capsys):
+    from tests import run_chunked as runner
+    old, current = tmp_path / "old.native.json", tmp_path / "new.native.json"
+    coverage._Reporter(old).pytest_sessionfinish(SimpleNamespace(exitstatus=0), 0)
+    original = old.read_bytes()
+
+    def refuse_unlink(*args, **kwargs):
+        raise PermissionError("reporting cannot delete evidence")
+
+    monkeypatch.setattr(Path, "unlink", refuse_unlink)
+    cmd = runner._native_coverage_command(["test-owned-command"], current)
+    assert f"--native-coverage-report={current}" in cmd
+    result = runner._native_coverage_summary([current])
+    assert result["unavailable"] == [str(current)]
+    assert "skip total UNKNOWN" in capsys.readouterr().out
+    assert old.read_bytes() == original
 
 
 @pytest.mark.parametrize("first_count,last_count", [(2, 0), (0, 3)])
@@ -206,3 +221,59 @@ def test_isolated_retry_preserves_attempts_and_counts_only_final_coverage(
     assert f"Native coverage: {last_count} tests skipped" in capsys.readouterr().out
     assert len(set(attempts)) == 2 and all(path.exists() for path in attempts)
     assert len(json.loads(attempts[0].read_text())["missing"]) == first_count
+
+
+def test_duplicate_isolated_submissions_and_retry_own_distinct_reports(tmp_path, monkeypatch, capsys):
+    from threading import Lock
+    from tests import run_chunked as runner
+    monkeypatch.setattr(runner, "LOG_DIR", tmp_path)
+    monkeypatch.setattr(runner, "_DURATIONS", tmp_path / "durations.json")
+    monkeypatch.setattr(runner, "_BASELINE_DURATIONS", tmp_path / "no-baseline.json")
+    attempts, lock = [], Lock()
+
+    def run(target, *, coverage_report, **kwargs):
+        with lock:
+            index = len(attempts)
+            attempts.append(coverage_report)
+        reporter = coverage._Reporter(coverage_report)
+        names = ("old",) if index == 0 else ("shared", "second" if index == 1 else "retry")
+        for name in names:
+            report = _report("the native core is not built in this checkout")
+            report.nodeid = f"test_owned.py::test_{name}"
+            reporter.pytest_runtest_logreport(report)
+        reporter.pytest_sessionfinish(SimpleNamespace(exitstatus=1 if index == 0 else 0), 0)
+        return target, 1 if index == 0 else 0, 0.1, "test-owned attempt"
+
+    monkeypatch.setattr(runner, "_run_isolated_file", run)
+    target = tmp_path / "test_owned.py"
+    assert runner._run_isolated([target, target], jobs=2, extra=[], timeout_seconds=30) == 0
+    assert len(attempts) == len(set(attempts)) == 3
+    assert "Native coverage: 3 tests skipped" in capsys.readouterr().out
+    assert all(path.exists() for path in attempts)
+
+
+@pytest.mark.parametrize("returncode", [0, 1])
+def test_split_reporting_write_failure_warns_without_changing_test_exit(tmp_path, monkeypatch, capsys, returncode):
+    from tests import run_chunked as runner
+    monkeypatch.setattr(runner, "LOG_DIR", tmp_path)
+    target = tmp_path / "test_owned.py"
+    monkeypatch.setattr(runner.subprocess, "run", lambda *a, **k: SimpleNamespace(
+        stdout="test_owned.py::test_case\n", stderr="", returncode=0))
+
+    def ran(batch, *, run_dir, **kwargs):
+        (run_dir / f"batch_{batch.number:02d}.log").write_text("test-owned result", encoding="utf-8")
+        coverage._Reporter(run_dir / f"batch_{batch.number:02d}.native.json").pytest_sessionfinish(
+            SimpleNamespace(exitstatus=returncode), returncode)
+        return batch, returncode, 0.1, False
+
+    monkeypatch.setattr(runner, "_run_balanced_batch", ran)
+    write = Path.write_text
+
+    def refuse_summary(path, *args, **kwargs):
+        if path.name == "native_coverage.json":
+            raise PermissionError("test-owned reporting failure")
+        return write(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", refuse_summary)
+    assert runner._run_split(target, parts=1, jobs=1, extra=[], timeout_seconds=30) == returncode
+    assert "WARNING: native coverage summary unavailable" in capsys.readouterr().err

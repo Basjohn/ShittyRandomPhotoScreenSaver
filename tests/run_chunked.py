@@ -62,13 +62,13 @@ LOG_DIR = TESTS_DIR.parent / "logs"
 
 def _native_coverage_command(cmd: list[str], report: Path) -> list[str]:
     """Only execution children report coverage; collection preflights do not."""
-    report.unlink(missing_ok=True)
+    # Callers own a fresh per-submission path (or an exclusive batch run directory). Never remove old evidence.
     return [*cmd, "-p", "tests._native_coverage", f"--native-coverage-report={report}"]
 
 
 def _native_coverage_summary(paths: list[Path], interrupted: list[Path] | None = None) -> dict:
     keys = ("missing", "ambiguous", "collection_missing", "collection_ambiguous")
-    totals = dict.fromkeys(keys, 0)
+    nodes = {key: set() for key in keys}
     unavailable = []
     for path in paths:
         try:
@@ -80,9 +80,10 @@ def _native_coverage_summary(paths: list[Path], interrupted: list[Path] | None =
                            or any(not isinstance(node, str) for node in report[key]) for key in keys)):
                 raise ValueError("incomplete or malformed report")
             for key in keys:
-                totals[key] += len(set(report[key]))
+                nodes[key].update(report[key])
         except (OSError, ValueError, TypeError, AttributeError):
             unavailable.append(str(path))
+    totals = {key: len(value) for key, value in nodes.items()}
     complete = not (unavailable or totals['ambiguous'] or totals['collection_missing'] or totals['collection_ambiguous'])
     summary = {**totals, "processes": len(paths), "unavailable": unavailable, "complete": complete}
     count = (f"{totals['missing']} tests skipped for missing native module" if complete else
@@ -587,20 +588,22 @@ def _run_isolated(targets: list[Path], *, jobs: int, timeout_seconds: float | No
     durations = _load_durations()
     print(f"=== Isolated: {len(targets)} files, {jobs} at a time; logs in {log_dir} ===", flush=True)
     t0 = time.time()
-    failed: list[tuple[Path, str]] = []
+    failed: list[tuple[int, Path, str]] = []
     done = 0
-    coverage_paths = {target: log_dir / f"native_{uuid.uuid4().hex}.json" for target in targets}
-    coverage_codes: dict[Path, int] = {}
+    coverage_paths = [log_dir / f"native_{uuid.uuid4().hex}.json" for _target in targets]
+    coverage_codes: dict[int, int] = {}
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        futures = [pool.submit(_run_isolated_file, target, timeout_seconds=timeout_seconds, extra=extra,
-                               log_dir=log_dir, coverage_report=coverage_paths[target]) for target in targets]
+        futures = {pool.submit(_run_isolated_file, target, timeout_seconds=timeout_seconds, extra=extra,
+                               log_dir=log_dir, coverage_report=coverage_paths[index]): index
+                   for index, target in enumerate(targets)}
         for future in as_completed(futures):
             target, rc, elapsed, summary = future.result()
-            coverage_codes[target] = rc
+            index = futures[future]
+            coverage_codes[index] = rc
             done += 1
             durations[target.name] = round(elapsed, 2)
             if rc != 0:
-                failed.append((target, summary))
+                failed.append((index, target, summary))
                 print(f"  [{done}/{len(targets)}] FAIL {target.name} [{elapsed:.1f}s] {summary}", flush=True)
     wall = time.time() - t0
     _DURATIONS.write_text(json.dumps(durations, indent=0, sort_keys=True), encoding="utf-8")
@@ -609,7 +612,7 @@ def _run_isolated(targets: list[Path], *, jobs: int, timeout_seconds: float | No
     load_sensitive: list[tuple[Path, str]] = []
     if failed:
         print(f"\n=== Rerunning {len(failed)} failed files alone ===", flush=True)
-        for target, first in sorted(failed):
+        for index, target, first in sorted(failed, key=lambda item: item[1]):
             # Keep the parallel-run failure: the rerun rewrites <stem>.log, and a load-sensitive file's only
             # evidence is the run that failed.
             first_log = log_dir / f"{target.stem}.log"
@@ -618,11 +621,11 @@ def _run_isolated(targets: list[Path], *, jobs: int, timeout_seconds: float | No
             first_dump = log_dir / f"{target.stem}.dmp"
             if first_dump.exists():
                 first_dump.replace(log_dir / f"{target.stem}.under_load.dmp")
-            coverage_paths[target] = log_dir / f"native_{uuid.uuid4().hex}.json"
+            coverage_paths[index] = log_dir / f"native_{uuid.uuid4().hex}.json"
             _target, rc, elapsed, summary = _run_isolated_file(target, timeout_seconds=timeout_seconds,
                                                                extra=extra, log_dir=log_dir,
-                                                               coverage_report=coverage_paths[target])
-            coverage_codes[target] = rc
+                                                               coverage_report=coverage_paths[index])
+            coverage_codes[index] = rc
             (load_sensitive if rc == 0 else real).append((target, first if rc == 0 else summary))
             print(f"  {'passes alone' if rc == 0 else 'FAILS again'}: {target.name} [{elapsed:.1f}s] {summary}",
                   flush=True)
@@ -639,8 +642,8 @@ def _run_isolated(targets: list[Path], *, jobs: int, timeout_seconds: float | No
         print(f"    FAILED: {target.name}: {summary}   (log: {log_dir / (target.stem + '.log')})")
     print(f"  Result: {'ALL PASSED' if not real else 'FAILURES'}"
           f"{' (load-sensitive files listed above)' if load_sensitive else ''}")
-    _native_coverage_summary(list(coverage_paths.values()),
-                             [coverage_paths[target] for target, rc in coverage_codes.items() if rc not in (0, 1, 5)])
+    _native_coverage_summary(coverage_paths,
+                             [coverage_paths[index] for index, rc in coverage_codes.items() if rc not in (0, 1, 5)])
     return 1 if real else 0
 
 
@@ -959,7 +962,10 @@ def _run_split(path: Path, *, parts: int, jobs: int, extra: list[str], timeout_s
     print(f"{path.name}: {'FAILED' if failed else 'passed'} ({run_dir})", flush=True)
     coverage = _native_coverage_summary([run_dir / f"batch_{number:02d}.native.json"
                                          for number in range(1, len(dealt) + 1)], interrupted_coverage)
-    (run_dir / "native_coverage.json").write_text(json.dumps(coverage, indent=2), encoding="utf-8")
+    try:
+        (run_dir / "native_coverage.json").write_text(json.dumps(coverage, indent=2), encoding="utf-8")
+    except OSError as exc:
+        print(f"WARNING: native coverage summary unavailable at {run_dir}: {exc}", file=sys.stderr)
     return 1 if failed else 0
 
 

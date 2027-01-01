@@ -92,13 +92,8 @@ status.
   since 27 Dec; the list with a proposal for each is part 4 of
   `.artifacts/handover/audits_20261228/tests_and_tools/REPORT.md`. Done from it (29 Dec): the derivative scan (9 s in
   place of 80), and everything that bakes a shader pack to compare it (`tools/shader_bake_memory.py`).
-- [ ] The test runner says how many tests skipped because `release/native_module/` is missing: a green run there proves
-  less than it seems (`tests/run_chunked.py`).
-  - [~] Report audited missing-module skip reasons through an explicit pytest plugin and per-attempt JSON evidence;
-    aggregate final attempts in balanced, isolated, split and profile runs. Distinguish ambiguous platform gates,
-    collection skips and unavailable reports; preserve exit codes, selection, private-desktop relay and scheduling.
-    Verify tiny real subprocess runs, no-conftest/no-Qt, nested runs, negative reasons, stale reports and retries.
-    Prove reporting-only unlink/write failures leave test execution and its exit status intact before accepting.
+- [ ] Prove and fix isolated-runner log/dump collisions for repeated resolved targets or different paths with the
+  same filename; retain both initial-failure histories and make each attempt's diagnostics independently readable.
 - [ ] **ThreadManager hygiene (AC-13 remainder).** `core/threading/manager.py` sizes COMPUTE at `cpu_count - 1` (23 on
   the operator's machine) for two real submitters and a two-lane cap, and `_ui_diagnostics["delivered_by_generation"]`
   gains an entry per generation and is never pruned. Fix: size COMPUTE from the need (`min(4, displays * 2)`, said in

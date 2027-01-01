@@ -186,8 +186,21 @@ python tests/run_chunked.py --isolated --changed --base HEAD~3
 ```
 
 A fresh interpreter per file, hours for all: use it for cross-test contamination, a troublesome file or a focused
-change (`--changed` follows the import graph, `tools/impacted_tests.py`). Logs and dumps go to `logs/pytest_isolated/`,
-which a new isolated run clears; `*.under_load.*` keeps the first failure before the alone retry.
+change (`--changed` follows the import graph, `tools/impacted_tests.py`). Logs and dumps go to `logs/pytest_isolated/`;
+a new isolated run clears old logs and dumps, retaining UUID native-report sidecars. `*.under_load.*` keeps the first
+failure before the alone retry.
+
+Balanced, isolated, split and maintained-profile runs report the number of distinct test cases skipped by the audited
+missing-native-module guards. Each execution attempt writes its own `*.native.json` (profile/isolated reports use
+`native_<id>.json`); collection preflights do not contribute. Isolated retries retain earlier evidence and count only
+the final attempt for each submission. Duplicate node IDs across final processes count once. The balanced
+`summary.json` includes `native_coverage`; split runs also keep `native_coverage.json`.
+
+An unavailable, malformed or interrupted process report, a collection-level skip whose test count is unknown, or an
+ambiguous old platform/build guard makes the total **UNKNOWN**, with confirmed skips reported separately. A reporting
+write failure warns without changing the test exit status. ABI mismatch, an older built module, GPU availability and
+Qt skips are different reasons and are excluded. Zero missing-module skips does not claim complete native/GPU coverage.
+The reporter imports no native or Qt implementation; explicit `--noconftest` runs still support it.
 
 ### 3.4 Defaults authority
 
