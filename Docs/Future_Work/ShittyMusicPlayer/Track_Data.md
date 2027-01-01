@@ -10,8 +10,10 @@ research candidates pending validation. No new decoder, account, scanner or back
 ## Index
 
 - [Design before the first schema](#design-before-the-first-schema)
+- [Query fields and saved filters](#query-fields-and-saved-filters)
 - [Identity and revisions](#identity-and-revisions)
 - [Storage contract](#storage-contract)
+- [Analysis payload access](#analysis-payload-access)
 - [Publishing and invalidation](#publishing-and-invalidation)
 - [Migrations and recovery](#migrations-and-recovery)
 - [Expansion rehearsal](#expansion-rehearsal)
@@ -46,6 +48,26 @@ research candidates pending validation. No new decoder, account, scanner or back
   descriptor scans or graph walks per displayed row, audio buffer or tick. Keep the existing [query, projection,
   FTS and pagination rules](Workspace.md#33-persistence-layout-and-initial-db). A new feature pays nothing
   for a list view until a specific column or search surface is admitted and measured.
+
+## Query fields and saved filters
+
+- [ ] Each section declares its queryable fields once, beside the typed repository handler. Declare a stable
+  field ID, type and units, allowed operators and operands, missing-value and multi-value semantics, sort
+  and collation rules, dependencies and supported indexed query shapes. A display label can change without
+  breaking a saved filter. Offer only fields supported by the current repository and admitted features.
+- [ ] Use those declarations for the filter editor, favourites, browsing, sort and dynamic playlists.
+  Save a versioned expression of field IDs, typed values, comparisons, All/Any groups and sort order in
+  `library.db`. Frozen playlists retain their ordered entry IDs. Bound expression depth, term count and result
+  pages. Validate on the host, compile approved operations to parameterised SQL and use stable page ordering.
+  Keep SQL and storage names out of saved rules. Preserve an unknown rule on load and explain why it cannot
+  run. Silently dropping a clause could broaden a playlist or change what plays.
+- [ ] Compare a saved query and the same interactive filter on a fixture with repeated credits, absent ratings,
+  unplayed tracks and missing analysis. An unknown tempo cannot satisfy a BPM range. An explicit “never played”
+  condition differs from a timestamp comparison. Use small indexed facts for eligible analysis filters and
+  mark unavailable facts unknown on cache loss. Filtering must never start measurement or decode a beat map.
+- [ ] Keep the existing metadata FTS index lean. If lyrics search is admitted later, give it a separate,
+  opt-in, rebuildable index over permitted text only. Ordinary artist/title searches must read zero lyric
+  pages. Clear affected search entries when a source is removed or retention expires.
 
 ## Identity and revisions
 
@@ -91,6 +113,23 @@ research candidates pending validation. No new decoder, account, scanner or back
   Preserve beat uncertainty, bar position and pulse information. A caller can request just waveform or just
   gain. No visualizer feed change follows from storing a map.
 
+## Analysis payload access
+
+- [ ] Start with compact SQLite BLOBs in `derived.db`. The repository accepts a typed detail request
+  (audio identity, section, variant and optional range) and returns bounded immutable data or an explicit
+  availability state. Keep encoding, compression, byte cache and physical location behind that section.
+  The consumer never receives a SQL handle, table name or storage path. No second storage engine in v1.
+- [ ] Keep measurements distinct from interpretations. A mood rule consumes compatible measured facts and
+  carries its own revision. Changing that rule invalidates its suggestions alone. Preserve user overrides.
+  Decode again only when a required measurement is missing or incompatible.
+- [ ] Finish decoding, analysis and compression before the short write transaction. Recheck the source and
+  publish together. Playback of an already prepared track can continue through a busy database. Deliver data
+  ahead of use. No database access from an audio callback, render thread, cue advance or frame update.
+- [ ] Before adopting any packed file store, demonstrate a measured problem with representative payload sizes,
+  including high-resolution variants. Compare cold and warm detail reads, peak memory, database and journal
+  growth, eviction and crash recovery under scan and playback. Require a material gain and a recovery proof
+  without changing callers. Keep the current store if the evidence is inconclusive.
+
 ## Publishing and invalidation
 
 - [ ] One background measurement supplies related outputs in [library priority order](Library.md#52-artwork-and-metadata).
@@ -135,6 +174,8 @@ research candidates pending validation. No new decoder, account, scanner or back
 
 | Simulated extension or change | Required result |
 | --- | --- |
+| A saved filter combines rating, tempo, confidence and last play | Interactive and saved queries agree before and after a field label change. Cache eviction yields unknown analysis without an audio read. |
+| A changed mood rule | Reuse compatible measurements. Preserve personal labels and read no audio when all inputs exist. |
 | An optional high-detail waveform | Add a resolution variant. A normal seek bar reads only its own variant. No list rewrite, second scanner or gain recalculation. |
 | A translated timed lyric with a personal offset | Add a document and binding. Preserve the original text and offset across restore. No remeasurement or per-frame database work. |
 | A new beat algorithm | Reject incompatible results, schedule only the actual dependency group, retain known-good unrelated data. No change to library identity or provider focus. |

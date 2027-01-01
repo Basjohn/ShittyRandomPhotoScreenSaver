@@ -181,9 +181,11 @@ scope cannot release the other's hold. What comes back is a new session in both 
       two sessions of one app, an unfamiliar app and a session vanishing under the pointer. Verify the
       exact command recipient, no auto-play on focus, no self-session, no stale art or lyric line, one
       analysis owner and no external library entries. Include denied pause, local open failure and rapid
-      switches. Hide and restore the button in swapped, narrow, vertical and tiny layouts. Use keyboard and menu.
+      switches. Capture opening, selection, interruption and closing in each presentation. Check logo identity,
+      stable button positions, no duplicate click and no stale image. Hide and restore the part in swapped,
+      narrow, vertical and tiny layouts. Check high DPI, reduced motion, keyboard and menu.
       Run both Small and Full in Dashboard SMP Mode and the installed standalone build with an empty library.
-      Start on Spotify, browse without switching, play a playlist item, return to Spotify and verify retained
+      Start on Spotify, add local fixtures, browse without switching, play a playlist item, return to Spotify and verify retained
       queue and position. Check [track data proofs](Track_Data.md#acceptance) at their respective steps.
 - [ ] **Gate, step 11:** usable standalone player, no screensaver/Dashboard contracts weakened, no two visualizer
       implementations, zero unverified performance/codec claims.

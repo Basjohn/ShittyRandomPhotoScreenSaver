@@ -243,17 +243,28 @@ a feature ahead of [its step](02_ShittyMusicPlayer_Implementation_Plan.md).
 
 ### Transport in every shape
 
-- [ ] Fit [Switch player](Media.md#player-drawer) as one optional transport part. Use the active logo in
-  a circular inset with a small directional notch, not a revolving refresh arrow. On open, extend the same
-  bevel, tint and edge light into a pill. Slide towards available space along a row or rail, flip inward at
-  an edge and anchor above the controls when tiny. Overlay within the host, never resize adjacent panels.
-  Keep targets legible. Scroll overflow within the capsule, showing names in a compact list when logos collide.
-  Test swapped sides, portrait, thin strips and high DPI. Honour reduced motion. Arrow keys move focus,
-  Enter selects, Escape or outside click dismisses. Restore focus and consume the click so it cannot seek,
-  drag, refresh or double-trigger. Hiding the part leaves no hole. Keep the same chooser in the player menu.
+- [ ] **[Player Source](Media.md#player-drawer)** travels, swaps and hides as one transport part.
+  Its active logo opens the chooser directly. No separate switch button. Offer **Logo** by default,
+  **Logo and name** for generous space and **Glyph** for monochrome layouts. **Hidden** removes the part
+  and its gap while the player and card menus retain the same action. Keep the selected provider, not
+  a cached logo, as the source of identity. If a name will not fit, fold to Logo until space returns.
+- [ ] Seat the logo in a shallow circular inset using the transport's glass or metal. Preserve its colours
+  and optical centre. Keep the edge light quieter than Play. Use a small notch towards the opening side
+  that brightens on hover or keyboard focus. The themed glyph suggests a choice of players without copying
+  Refresh or Repeat. Test the SMP mark against bright and dark covers at the smallest supported size.
+- [ ] Extend the same rim and surface into a capsule, sliding down a rail or along a row and reversing
+  near an edge. On tiny players temporarily cover the title inside the window. Restore it without moving
+  the transport or resizing a panel. Scroll excess items and show session names when logos coincide.
+  Arrow keys move focus, Enter selects, Escape or outside click dismisses. Restore focus and consume the
+  click so it cannot seek, drag or refresh.
+- [ ] On confirmed selection, slide the chosen logo into the original seat as the pill retracts. Clip the
+  others behind the rim and soften their exit with the usual fade. With Glyph, retain the glyph and update
+  its accessible label. Dismissal leaves the old mark in place. On rejection, interruption or a second
+  choice, settle on the latest confirmed source. Never hold transport commands for an animation, replay
+  a selection on completion or run an idle animation. Honour reduced motion with an immediate change.
 
 - [ ] In a wide bar group Shuffle, Previous, Play/Pause, Next and Repeat, then volume, cover and track,
-  seek and times, then favourite, queue, audio and settings. This is an initial arrangement. The central
+  seek and times, then favourite, queue, audio, Player Source and settings. This is an initial arrangement. The central
   three stay in sequence. Let the rest travel or hide under A10. Play/Pause has the strongest ring. Its
   neighbours have equal weight and distance. Keep the outer pair quieter. Align optical centres across the
   bar even when the ring is taller. Align title and artist with the usable seek span. A title change must

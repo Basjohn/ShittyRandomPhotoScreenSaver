@@ -62,11 +62,12 @@ dispatch boundary, leaving all existing external IDs/behaviour intact.
       queries its own SMTC through global GSMTC. A process that is gone is shown as such, and nothing waits for it.
 - [ ] Keep Spotify, MusicBee, browser, Apple Music and YouTube Music external sources selectable; keep their specific
       source identification and fallback rules. No implicit provider activation when SMP starts.
-- [ ] <a id="player-drawer"></a>**Switch player** (step 5, then every host). Use the provider logo as one
-  optional round button in Media, Expanded Media, Dashboard SMP Mode and standalone SMP, Small and Full.
+- [ ] <a id="player-drawer"></a>**Player Source** (step 5, then every host). The active provider logo is the
+  button. Use one [movable part](04_Full_Player_Mock_2026-11-11.md#transport-in-every-shape) in Media, Expanded Media, Dashboard SMP Mode and standalone SMP, Small and Full.
   It changes which player we follow. It never changes window mode, refreshes metadata, cycles sources or
   toggles repeat. Keep the host controls in [§7.1](#71-ui-modes-and-glyph-semantics) distinct.
-  - Click once to slide a capsule out from the button. Show SMP first where admitted, then the available
+  - Name the action “Switch player” and announce the selected provider and expanded state even in glyph mode.
+    Click once to slide a capsule out from the button. Show SMP first where admitted, then the available
     [Windows media sessions](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager.getsessions).
     Mark the current choice with a ring and check. Keep a missing selection dimmed and labelled until it
     returns or the listener picks another. On a build without SMP the same control offers external players only.

@@ -250,6 +250,8 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
       formats and user ratings/play counts/last-played, favourites, playlists with stable ordered entries, groups,
       artwork references and later audiobook bookmarks/chapters through linked records. Preserve unknown tags, multiple
       performers, differing editions and missing files without conflating track identities.
+- [ ] Use the [query field declarations](Track_Data.md#query-fields-and-saved-filters) for search, filters,
+      sort and dynamic playlists. Keep [analysis payload access](Track_Data.md#analysis-payload-access) outside browsing.
 - [ ] **Mandatory FTS5:** verify the shipped SQLite's FTS5 before step 6, with one maintained index over searchable
       title/artist/album and selected metadata. Define case/accent/Unicode and prefix search behaviour. Incrementally
       maintain/rebuild it on ingest, edit, delete, restore and migration; FTS is derived, not canonical metadata. Add

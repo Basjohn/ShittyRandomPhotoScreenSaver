@@ -150,7 +150,9 @@ is what the boxes below build.
 | Visualizers, 3D Quality | yes | yes, the same page | yes |
 | Accessibility, Themes, About | yes | - (they belong to the window) | yes |
 
-- [ ] Put [Switch player](Media.md#player-drawer) visibility in the existing part list for each layout.
+- [ ] Put [Player Source](Media.md#player-drawer) in the existing part list for each layout. The same part
+  descriptor supplies placement, visibility and presentation in Edit and Arrange. Use its existing visibility
+  flag for Hidden. Never store a second visibility toggle or persist a space-saving substitution.
   The player menu and Media card context menu open the same chooser even when hidden. The Player page owns
   the preference to pause the outgoing external player on local Play. Keep these separate from the photo
   Sources tab and from Visualizer Feed. Visibility changes never change playback or create another provider key.

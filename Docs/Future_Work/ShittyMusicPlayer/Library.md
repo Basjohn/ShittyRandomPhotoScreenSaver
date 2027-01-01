@@ -86,7 +86,8 @@ about names, duplicates and artwork lookup (26 Dec 2026). Research only: the box
   filter drop-down are one filter owner over the same list. The favourites heart is the same control as the search
   glyph but applies the favourites filter; the search glyph opens the library filter drop-down. A filter stays
   applied until the user unselects it, and the glyph glows slightly while a filter is active. Neither glyph owns a
-  second filtered copy of the list.
+  second filtered copy of the list. Use the [typed query fields](Track_Data.md#query-fields-and-saved-filters)
+  for both entry points and for dynamic playlists.
 - [ ] **Audiobooks as a Library special group (full-player mock R2, long-term goal):** the full-player navigation shows
   AUDIOBOOKS where the concept image showed Podcasts, so §8.2's removal of Podcasts navigation stands and this replaces
   it. Audiobooks are a special group in the Library, not a separate product area: the user can add and remove audiobook
