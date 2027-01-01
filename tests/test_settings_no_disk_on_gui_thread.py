@@ -225,8 +225,10 @@ def _synthetic_preset(mode: str, slot: int, name: str) -> dict:
 
 @pytest.fixture
 def synthetic_presets(tmp_path, monkeypatch):
-    """Every mode reads two synthetic presets from a temporary folder; the real catalogue comes back afterwards."""
+    """Warm every owned catalogue, then restore the original registry objects after workers drain."""
     import json
+    from collections import deque
+    from core.settings import session_changes, visualizer_preset_indices as indices
     root = tmp_path / "presets"
     for mode in vp.MODES:
         (root / mode).mkdir(parents=True)
@@ -235,11 +237,16 @@ def synthetic_presets(tmp_path, monkeypatch):
                 json.dumps(_synthetic_preset(mode, slot, f"Synthetic {slot + 1}")), encoding="utf-8")
     monkeypatch.setattr(vp, "_presets_root", lambda: root)
     monkeypatch.setattr(vp, "_snapshot_presets_root", lambda: tmp_path / "no_overrides")
+    monkeypatch.setattr(vp, '_PRESETS', {mode: [vp._custom_preset()] for mode in vp.MODES})
+    for name in ('_PRESET_SOURCE_PATHS', '_PRESET_SOURCE_SLOTS', '_LOADED_SOURCE_PATHS', '_LOADED_FOLDER_STATE'):
+        monkeypatch.setattr(vp, name, {mode: type(value)() for mode, value in getattr(vp, name).items()})
+    monkeypatch.setattr(indices, '_REPORTED', set())
+    monkeypatch.setattr(session_changes, '_outside_count', 0)
+    monkeypatch.setattr(session_changes, '_outside_last_not_carried', 0)
+    monkeypatch.setattr(session_changes, '_outside_recent', deque(maxlen=session_changes._outside_recent.maxlen))
     vp.reload_presets()
     yield root
     assert vp.wait_for_preset_catalogue_disk_owner()
-    monkeypatch.undo()
-    vp.reload_presets()
 
 
 def _moved_setting(mode: str) -> tuple[str, object]:
