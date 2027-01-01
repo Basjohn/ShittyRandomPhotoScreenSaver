@@ -138,23 +138,6 @@ def runtime_keys_html() -> str:
             f'<table cellspacing="0" cellpadding="0" style="margin-top: 4px;"><tr>{"".join(cells)}</tr></table>')
 
 
-def _about_more_style() -> str:
-    return f"""
-        QPushButton {{
-            font-size: 14px;
-            font-weight: bold;
-            padding: 0;
-            border: 1px solid {_theme_rgba255('about.more.border')};
-            border-radius: {settings_corner_px(4, 8)};
-            background-color: {_theme_rgba255('about.more.surface')};
-            color: {_theme_rgba255('about.more.text')};
-        }}
-        QPushButton:hover {{
-            background-color: {_theme_rgba255('about.more.hover_surface')};
-        }}
-    """
-
-
 def _about_notice_style() -> str:
     return (
         f"color: {_theme_qss_color('about.notice.text')}; "
@@ -220,10 +203,6 @@ def _apply_about_theme(dialog: "SettingsDialog") -> None:
     hotkeys = getattr(dialog, "_about_hotkeys_label", None)
     if hotkeys is not None:
         set_style_sheet(hotkeys, _about_hotkeys_style())
-
-    more = getattr(dialog, "more_options_btn", None)
-    if more is not None:
-        set_style_sheet(more, _about_more_style())
 
     notice = getattr(dialog, "reset_notice_label", None)
     if notice is not None:
@@ -432,11 +411,10 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     button_row.addWidget(dialog.export_settings_btn)
 
     # More options button (context menu)
-    dialog.more_options_btn = RaisedButton("⋮", "about.more", (4.0, 8.0))
+    dialog.more_options_btn = OutlinedButton("⋮", role="secondary", font_px=18, font_weight=700)
     # Square, as tall as the row's buttons.
     side = dialog.export_settings_btn.sizeHint().height()
     dialog.more_options_btn.setFixedSize(side, side)
-    dialog.more_options_btn.setStyleSheet(_about_more_style())
     dialog.more_options_btn.setToolTip("More options")
     dialog.more_options_btn.clicked.connect(dialog._show_more_options_menu)
     button_row.addWidget(dialog.more_options_btn)
