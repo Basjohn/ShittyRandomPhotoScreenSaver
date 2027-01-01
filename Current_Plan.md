@@ -2,8 +2,8 @@
 
 ## Summary
 
-Advance audio core and beat maps, side defects, dead code and Neon Nights in parallel where possible.
-Test improvement has a separate owner. Serenity follows Neon Nights in the visual work. Existing reactivity stays closed. The full player
+Advance audio core and beat maps, side defects, dead code and Neon Nights in parallel where possible. Test improvement
+has a separate owner. Serenity follows Neon Nights in the visual work. Existing reactivity stays closed. The full player
 still follows the stable point.
 
 ## Index
@@ -70,16 +70,20 @@ Check ownership in the rolling handoff before dispatch. Stagger competing measur
 
 - [ ] **Audio core and [beat maps](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-beat-map-per-song).**
   Start with [local confidence and phase changes](Docs/Audits/Beat_Map_2026-12-31.md#what-to-test-next).
-- [ ] **[Side defects](Docs/Tasks/SideDefects.md).** Start with [Settings materials](Docs/Tasks/SideDefects.md#material-audit).
-- [ ] **[Dead code](Docs/Tasks/DeadCode.md#visualizer-owner).** Continue the Visualizer owner, The place and Alt controls.
-- [ ] **[Test improvement](Docs/Tasks/Hygiene.md#slow-tests), independent session.** Time and shorten the slow checks without losing coverage.
+- [ ] **[Side defects](Docs/Tasks/SideDefects.md).** Start with [Settings
+      materials](Docs/Tasks/SideDefects.md#material-audit).
+- [ ] **[Dead code](Docs/Tasks/DeadCode.md#visualizer-owner).** Continue the Visualizer owner, The place and Alt
+      controls.
+- [ ] **[Test improvement](Docs/Tasks/Hygiene.md#slow-tests), independent session.** Time and shorten the slow checks
+      without losing coverage.
 - [ ] **[Concrete Rain Preset 3 · Neon Nights](Docs/Tasks/Design/Neon_Nights_and_Serenity.md#neon-nights)** now,
   then [Waveform Ribbon · Serenity](Docs/Tasks/Design/Neon_Nights_and_Serenity.md#serenity). Delegate each to a
   builder and have an independent critical Visual Auditor judge it. Neither blocks the other work.
 
 ### Following work
 
-1. Coordinate drawing-core ABI reservations and [prove each ready module](Docs/Guides/Orchestrator_Handbook.md#core-changes).
+1. Coordinate drawing-core ABI reservations and [prove each ready
+   module](Docs/Guides/Orchestrator_Handbook.md#core-changes).
 2. What a user meets: side defects first, then the top of QoL, and every `[~]` judged.
 3. **The stable point:** the hidden runs of [Validation](Docs/Tasks/Validation.md) from source, the list of shaders,
    then the build and its trial.
@@ -102,10 +106,8 @@ Take the highest remaining box in each available line under the
      Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec), the strip that tells shaders
      are being prepared, the new sources page, the two opaque Neon Lake looks.
   2. [ ] Judge Night Mode from the loudness of its three pairs.
-  3. [ ] All shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`): the switch
-         stands ready.
-  4. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.
-  5. [ ] Before the next public release: the whole [list of shaders](Docs/Tasks/Design/Shader_Preparation.md) made on an
+  3. [ ] [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night.
+  4. [ ] Before the next public release: the whole [list of shaders](Docs/Tasks/Design/Shader_Preparation.md) made on an
      idle machine (36 minutes, last of all, because every change of the core makes it stale), then `--check` in the
      release build.
 - **Visual,** one heavy visualizer job at a time. Box 3 goes to a builder; 1 and 2 are looks and so the lead's own,
@@ -185,7 +187,8 @@ The steps keep their numbers, because other pages name them.
     [built](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#what-a-file-says-of-itself) `[~]`, and so is
     Voice Boost and the beat map; the network comes with radio.
   - [ ] The player starts at -10 dB the first time, later where it was left (lead, 27 Dec, from the operator's own run).
-  - [ ] Steps 5 to 11. At steps 7–9 apply the [Full view checks](Docs/Future_Work/ShittyMusicPlayer/Verification.md#full-view-visual-checks).
+  - [ ] Steps 5 to 11. At steps 7–9 apply the [Full view
+        checks](Docs/Future_Work/ShittyMusicPlayer/Verification.md#full-view-visual-checks).
 
 ## Related work by scope
 
