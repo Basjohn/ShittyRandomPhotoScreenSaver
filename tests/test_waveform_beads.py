@@ -36,14 +36,16 @@ def _records(snapshot):
     return np.frombuffer(snapshot.beads, np.float32).reshape(-1, STRIDE)
 
 
-def _play(beads, steps=None, *, view=VIEW, model=None, **changes):
-    """(snapshots, model) of ``steps`` (the seeded music by default) under ``beads``."""
+def _play(beads, steps=None, *, view=VIEW, model=None, retain_from=0, **changes):
+    """Run every tick; return (snapshots from ``retain_from``, model), using seeded music by default."""
     controls = _controls(beads, **changes)
     model = model or WaveformDynamics(controls)
     shots = []
-    for step in (_inputs() if steps is None else steps):
+    for index, step in enumerate(_inputs() if steps is None else steps):
         step = dict(step)
-        shots.append(model.advance(step.pop('dt', TICK), **step, controls=controls, view_span=view))
+        snapshot = model.advance(step.pop('dt', TICK), **step, controls=controls, view_span=view)
+        if index >= retain_from:
+            shots.append(snapshot)
     return shots, model
 
 
@@ -360,8 +362,8 @@ def test_speed_reactivity_is_the_only_thing_that_makes_music_hurry_the_bead(reac
     beads = BeadControls('W1', speed=4., speed_reactivity=reactivity)
 
     def pace(level):
-        shots, _ = _play(beads, _steady(level, 30.), flow_speed=2.)
-        return float(np.median(_ahead(shots[900:])))
+        shots, _ = _play(beads, _steady(level, 30.), flow_speed=2., retain_from=900)
+        return float(np.median(_ahead(shots)))
     quiet, loud = pace(dict(bands=(.1, .1, .1), intensity=.1, presence=1.)), pace(LOUD)
     assert loud == pytest.approx(quiet, rel=.05) if reactivity == 0. else loud > 1.3 * quiet
 
@@ -369,7 +371,7 @@ def test_speed_reactivity_is_the_only_thing_that_makes_music_hurry_the_bead(reac
 def test_an_idle_bead_runs_at_idle_speed_and_a_playing_one_at_speed():
     def pace(level, speed, idle_speed):
         beads = BeadControls('W1', speed=speed, idle_speed=idle_speed, speed_reactivity=0.)
-        return float(np.median(_ahead(_play(beads, _steady(level, 30.))[0][900:])))
+        return float(np.median(_ahead(_play(beads, _steady(level, 30.), retain_from=900)[0])))
     for speed, idle_speed in ((3., 8.), (12., 1.)):
         assert pace(SILENT, speed, idle_speed) == pytest.approx(idle_speed, rel=.05)
         assert pace(LOUD, speed, idle_speed) == pytest.approx(speed, rel=.05)
@@ -435,7 +437,7 @@ def test_the_whole_of_speed_reactivity_reaches_the_motion():
 
     def pace(level, reactivity):
         beads = BeadControls('W1', speed=3., idle_speed=3., speed_reactivity=reactivity)
-        return float(np.median(_ahead(_play(beads, _steady(level, 25.))[0][900:])))
+        return float(np.median(_ahead(_play(beads, _steady(level, 25.), retain_from=900)[0])))
     steady, most, lower = (pace(LOUD, reactivity) for reactivity in (0., top, top * 2. / 3.))
     assert most > lower > steady
     assert (most - steady) / (lower - steady) == pytest.approx(1.5, rel=.05)
