@@ -147,9 +147,15 @@ def audit(qt_app):
     return module
 
 
+@pytest.fixture(scope="module")
+def audit_clip(audit):
+    """Share only frozen inputs; every replay still starts a fresh production DSP engine."""
+    return audit.load_clip(WINDOW["clip"], WINDOW["seconds"], WINDOW["start"])
+
+
 @pytest.mark.parametrize("mode", MODES)
-def test_shown_controls_move_the_published_frame_and_hidden_ones_never_do(audit, mode):
-    clip = audit.load_clip(WINDOW["clip"], WINDOW["seconds"], WINDOW["start"])
+def test_shown_controls_move_the_published_frame_and_hidden_ones_never_do(audit, audit_clip, mode):
+    clip = audit_clip
     base = audit.baseline_values(mode, audit.frozen(mode))
     plan = audit.variations(mode, base)
     baselines: dict = {}
