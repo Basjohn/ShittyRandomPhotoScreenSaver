@@ -260,6 +260,12 @@ void OnsetFinder::jump(int64_t of)
     Block &level = levels_[size_t(of % 3)];
     for (size_t i = 0; i < kAll; ++i)
         level[i] = std::log1p(near * block[i]);
+    for (size_t r = 0, i = 0; r < kBands.size(); ++r) {
+        float sum = 0.0f;
+        for (const size_t to = i + kBands[r]; i < to; ++i)
+            sum += block[i] * block[i];
+        out_.loud[r].push_back(std::sqrt(sum / float(kBands[r])));
+    }
     if (of >= 2) {
         const Block &before = levels_[size_t((of - 2) % 3)];
         for (size_t r = 0, i = 0; r < kBands.size(); ++r) {
