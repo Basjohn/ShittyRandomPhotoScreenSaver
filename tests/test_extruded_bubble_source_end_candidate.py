@@ -21,16 +21,20 @@ from tools.visualizer_replay.eb_simulation_support import simulation_module
 from tests._eb_program_source import program_source
 
 
-def test_legacy_eb_preset_angles_migrate_without_clobbering_presets():
+def test_legacy_eb_preset_angles_migrate_without_clobbering_presets(tmp_path):
     import hashlib
     spec = require_mode_settings('extruded_bubble')
-    # Every curated file, whatever the operator currently ships (count/slots are authored).
-    paths = sorted((ROOT / 'presets/visualizer_modes/extruded_bubble').glob('preset_*.json'))
-    assert paths
-    for path in paths:
+    # Legacy azimuth/height, including both cardinal axes and an oblique path,
+    # plus independently authored modern endpoints. Never depend on current art.
+    sources = ((0., 0.), (90., 0.), (35., -25.), (-.3, .7, .2, .4, -.6, -.8))
+    keys = ('extruded_bubble_light_direction', 'extruded_bubble_stream_direction')
+    for index, source in enumerate(sources):
+        authored = {key: list(source) for key in keys}
+        path = tmp_path / f'preset_{index + 1}_owned_path.json'
+        path.write_text(json.dumps({'snapshot': {'widgets': {'spotify_visualizer': authored}}}), encoding='utf-8')
         old = path.read_bytes()
         values = json.loads(old)['snapshot']['widgets']['spotify_visualizer']
-        for key in ('extruded_bubble_light_direction', 'extruded_bubble_stream_direction'):
+        for key in keys:
             control = spec.control(key)
             assert isinstance(control, ScenePath)
             points = control.admit(values[key], values[key])
@@ -38,6 +42,18 @@ def test_legacy_eb_preset_angles_migrate_without_clobbering_presets():
             assert max(abs(coord) for coord in points) <= 1.0
             norm = math.sqrt(sum(x*x for x in direction_of(points)))
             assert abs(norm - 1.0) < 1e-9
+            if index < 2:
+                # Physical compatibility: the light travels away from its legacy
+                # source vector; the stream travels along its legacy direction.
+                expected = {keys[0]: ((0., 0., 1.), (-1., 0., 0.)),
+                            keys[1]: ((0., 1., 0.), (1., 0., 0.))}
+                assert direction_of(points) == expected[key][index]
+            elif len(source) == 2:
+                signs = (-1., 1., 1.) if key == keys[0] else (1., 1., 1.)
+                assert all(value * sign > 0. for value, sign in zip(direction_of(points), signs))
+            elif len(source) == 6:
+                assert points == list(source)
+        assert values == authored
         assert hashlib.sha256(path.read_bytes()).digest() == hashlib.sha256(old).digest()
 
 
