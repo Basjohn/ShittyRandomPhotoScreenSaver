@@ -107,10 +107,15 @@ moving during builds, captures and review. All paths below start at the reposito
   distant lights and any new ribbon or floor illumination. Expose colour and strength for each independently
   authored source. Keep its spill, haze and reflection consistent when it changes. Check each source in
   isolation and with the others. Keep the previous presets' values and appearance.
-- [ ] Expose **water ripple strengths and depth** in Studio. Make the visible strength of each ripple source
-  and the depth of its disturbance independently adjustable. Show how changing depth bends the reflection.
-  Check quiet and peak responses, zero, intermediate and high settings. Reopen a saved preset and verify
-  the same result without hard-coded test values.
+- [ ] For Neon Nights, make vocal waves just a little easier to see. Start with Studio's **Rain → Voice Bends**
+  (`concrete_rain_voice_ripples`). Tune the sideways sway of lamp reflections on syllables. Preserve dark gaps,
+  rain, drops, impact rings, splashes and the modest kick, snare and beat lighting. Keep Amber Night and
+  Back Alley unchanged. If the sway is masked, check reflection placement and the local `gentle` limit first.
+  Keep new ripple strengths adjustable in Studio. Skip a separate depth slider if it complicates Studio or
+  duplicates Voice Bends. The puddle geometry above does not require a depth slider.
+- [ ] Compare matched hidden clips with Voice Bends at zero, the starting value and a small increase.
+  Check exposed vocals and vocals in a loud mix, then drums alone and idle for unintended changes.
+  Verify the saved setting survives reopening. Keep the existing audio response and timing.
 
 ## Critical visual review
 
