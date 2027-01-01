@@ -145,8 +145,8 @@ private:
 
 class FileReader final : public Reader {
 public:
-    FileReader(std::unique_ptr<SystemFile> file, const std::string &path, const std::atomic<bool> &stop)
-        : path_(path), file_(std::move(file), stop)
+    FileReader(std::unique_ptr<SystemFile> file, const std::string &path, std::shared_ptr<FileDrive> drive, const std::atomic<bool> &stop)
+        : path_(path), file_(std::move(file), std::move(drive), stop)
     {
     }
 
@@ -255,12 +255,13 @@ private:
 
 std::unique_ptr<Reader> openFile(std::unique_ptr<SystemFile> file, const std::string &path, const std::atomic<bool> &stop, Reason &reason)
 {
-    if (!stop.load() && FileThread::areTooManyLeft()) {
-        reason = { Fault::CannotRead, "The file cannot be read now: a drive does not answer." };
+    const std::shared_ptr<FileDrive> drive = FileDrive::of(path);
+    if (!stop.load() && drive->hasTooMany()) {
+        reason = { Fault::CannotRead, "The file cannot be read now: its drive does not answer." };
         return nullptr;
     }
     if (!path.empty() && path.find('\0') == std::string::npos) {
-        auto reader = std::make_unique<FileReader>(std::move(file), path, stop);
+        auto reader = std::make_unique<FileReader>(std::move(file), path, drive, stop);
         if (reader->open())
             return reader;
     }

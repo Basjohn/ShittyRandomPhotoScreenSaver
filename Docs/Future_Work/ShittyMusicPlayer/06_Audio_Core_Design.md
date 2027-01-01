@@ -404,9 +404,13 @@ The reason is then "stopped", never "damaged", and nobody hears it. It costs a t
 here, and under a microsecond for each piece of 256 KB. A jump still waits for a read that hangs, and the state does not
 say `waiting` before the system has given up.
 
-A drive that stays away may keep such a thread for good, so there is a limit for the whole program
-(`FileThread::kMostLeft`): once eight are left behind, every further file is told at once as one that cannot be read
-now, until one of them has ended. That holds for a file on a good drive too, for nobody can tell before it is asked.
+A drive that stays away may keep such a thread for good, so there is a limit for each drive (`FileDrive::kMostLeft`,
+`io/drive.h`): once eight are left behind on one, every further file there is told at once as one that cannot be read
+now, until one of them has ended. All other drives go on `[~]` (2 Jan; before, the limit was the whole program's, and a
+music folder on a network drive that had gone away would have silenced the good ones too). Which drive a file lies on is
+told from its name, for one that is gone would not answer that either: on Windows the computer of a network path, else
+the letter; on Linux the place where the disk is mounted, and each network folder a desktop has opened by itself. A link
+to another drive counts where the link lies.
 
 **No search goes on for ever** (24 Dec 2026 `[~]`). A made file could be searched nearly without an end: 512 KB of false
 FLAC heads took more than 75 s, and the list waited for that song. `Stoppable` counts the bytes that one search is
@@ -591,7 +595,9 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
 Built `[~]` (`native/audio/src/measure.cpp`, `src/sound/meter.cpp`, `weighing.cpp`). `Measure(path, places).run()` goes
 through a song once and gives everything there is to know of its sound. It runs without Python's lock, without an engine
 or a device, and `stop()` ends it at once, whatever it is at. Whoever calls it waits; the work itself stands back behind
-all other threads.
+all other threads. `behind` says whether it could: where the system does not allow it, whoever has more songs waits until
+nothing plays. With no thread left for it nothing is measured and that is raised; it is never done by the caller, in
+front of the others `[~]` (2 Jan).
 
 | It gives | How |
 | --- | --- |
@@ -744,7 +750,6 @@ the player's half-second lead. See [Visualizer reactivity](../../Guides/Visualiz
   Include coverage and wrong accepted stretches. Keep the reviewed work sets out of this decision.
 - [ ] Measure the added cost against 0.5 seconds per four minutes and a few kB per song. Test cancellation during
   the period search and extend the short 90 Hz load checks to long songs and rapid track changes.
-  Inject thread creation and priority failures in `io/behind.cpp` and make degraded scheduling observable.
   Check that late map delivery never stalls a frame or changes the sound abruptly.
 
 **Visualizer Feed (SMP player only, operator 31 Dec).** Direct uses live sound and stays the default. Direct with

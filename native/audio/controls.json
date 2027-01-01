@@ -5734,17 +5734,31 @@
   },
   {
     "name": "hang: a handful of threads is left behind and no more",
-    "file": "src/io/file_thread.cpp",
+    "file": "src/io/drive.h",
     "code": "return left.load() >= kMostLeft;",
     "without": "return left.load() < 0;",
-    "test": "a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_a_file_says_so_at_once"
+    "test": "a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_its_files_say_so_at_once_and_no_others"
+  },
+  {
+    "name": "hang: each drive has a count of its own",
+    "file": "src/io/drive.cpp",
+    "code": "const std::string name = driveOnLinux(path, mounted());",
+    "without": "const std::string name = driveOnLinux(path.substr(path.size()), mounted());",
+    "test": "a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_its_files_say_so_at_once_and_no_others"
+  },
+  {
+    "name": "hang: a folder whose name only begins like a drive's is not on it",
+    "file": "src/io/drive.cpp",
+    "code": "(path.size() == place.size() || path[place.size()] == '/')",
+    "without": "path.size() >= place.size()",
+    "test": "files_that_fail_together_are_known_by_their_names"
   },
   {
     "name": "hang: they count until their drive has answered",
     "file": "src/io/file_thread.cpp",
-    "code": "    left -= desk->isLeft;\n",
+    "code": "    desk->drive->left -= desk->isLeft;\n",
     "without": "",
-    "test": "a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_a_file_says_so_at_once"
+    "test": "a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_its_files_say_so_at_once_and_no_others"
   },
   {
     "name": "hang: a question that finds no memory ends nothing",
@@ -6022,9 +6036,23 @@
   {
     "name": "measuring stands back behind the others",
     "file": "src/io/behind.cpp",
-    "code": "pthread_setschedparam(pthread_self(), SCHED_IDLE, &how);",
-    "without": "static_cast<void>(how);",
+    "code": "return pthread_setschedparam(pthread_self(), SCHED_IDLE, &how) == 0;",
+    "without": "return how.sched_priority == 0;",
     "test": "the_work_behind_stands_back_and_the_caller_does_not"
+  },
+  {
+    "name": "measuring says when it may not stand back",
+    "file": "src/io/behind.cpp",
+    "code": "isBehind = aside.standBack();",
+    "without": "isBehind = aside.standBack() || true;",
+    "test": "work_that_may_not_stand_back_is_done_and_says_so_and_without_a_thread_it_is_not_done"
+  },
+  {
+    "name": "measuring is not done before the others for want of a thread",
+    "file": "src/io/behind.cpp",
+    "code": "throw std::runtime_error(\"The system has no thread for it now.\");",
+    "without": "work();\n        return false;",
+    "test": "work_that_may_not_stand_back_is_done_and_says_so_and_without_a_thread_it_is_not_done"
   },
   {
     "name": "beats: none lies outside the song",

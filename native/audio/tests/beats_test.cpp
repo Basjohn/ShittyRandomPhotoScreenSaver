@@ -394,7 +394,7 @@ TEST(the_work_behind_stands_back_and_the_caller_does_not)
 #endif
     const int before = now();
     int within = -1;
-    behind([&] { within = now(); });
+    CHECK(behind([&] { within = now(); }));
     CHECK_SAME(within, back);
     CHECK_SAME(now(), before);
     // What goes wrong there is told here.
@@ -405,4 +405,22 @@ TEST(the_work_behind_stands_back_and_the_caller_does_not)
         said = error.what();
     }
     CHECK_SAME(said, std::string("no"));
+}
+
+TEST(work_that_may_not_stand_back_is_done_and_says_so_and_without_a_thread_it_is_not_done)
+{
+    bool isDone = false;
+    const auto work = [&] { isDone = true; };
+    CHECK(!behind(work, Aside { kAside.begin, [] { return false; } }));
+    CHECK(isDone);
+    isDone = false;
+    std::string said;
+    try {
+        behind(work, Aside { [](std::function<void()>) -> std::thread { throw std::system_error(std::make_error_code(std::errc::resource_unavailable_try_again)); },
+                             kAside.standBack });
+    } catch (const std::runtime_error &error) {
+        said = error.what();
+    }
+    CHECK(!isDone); // never by the caller, before all others
+    CHECK(said.find("thread") != std::string::npos);
 }
