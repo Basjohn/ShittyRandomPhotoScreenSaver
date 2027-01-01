@@ -67,6 +67,20 @@ moving during builds, captures and review. All paths below start at the reposito
   settled. A changed baked input must invalidate the right view. Switch Corner → Neon → Alley → Neon
   during refinement and after settling. Inspect the first frame and exposed edges for stale light or geometry.
 
+- [ ] <a id="a-modest-turn"></a>**The street holds in a modest turn to each side** (operator, 1 Jan: avoid what the
+  earlier presets ran into). The camera offers 12° left and right, 4° up and down, and a little nearer, farther and
+  aside (`core/settings/concrete_rain_camera.py`). At every end of that range, with the widest lens, in the card, a wide
+  and a tall view:
+  - *The place goes on.* The near walls, pavements, kerbs and the sky that only a turn shows are built and dressed like
+    the rest: no bare wall, no open edge, no ground that stops, nothing made for the home view alone. Neon Lake's land
+    and water ended where an orbit looked past them.
+  - *Every light stays with its source,* and so do its haze and its column in the water. In Neon Lake's Crescent Gap the
+    rays left the Moon as soon as the view turned.
+  - *The moving view is clean.* No steps on thin things (the alley's cables), no comb along a lit wall's edge, no glow
+    or dashes in the strip a post uncovers (both seen at the corner), no dark or grainy next angle.
+  - *Proof:* film a slow turn from end to end through home and look at neighbouring frames at 3x, then at both ends at
+    rest. A finished still hides these faults, and so does the home view.
+
 ### Spend the render budget where it shows
 
 - [ ] Retain the [split compile and coarse later hops](Concrete_Rain_Handover.md#2-the-first-compile).
