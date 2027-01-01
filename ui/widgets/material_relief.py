@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 
 
 from core.settings.surface_borders import settings_corner_radius
+from ui.settings_surface_composition import MAIN_BUTTON_FILL
 from ui.settings_theme_runtime import get_active_settings_theme
 
 
@@ -345,6 +346,8 @@ class _RaisedPaint(QObject):
         if event.type() != QEvent.Type.Paint:
             return False
         fill = f"control.button.{'hover_surface' if button.underMouse() else 'surface'}"
+        if button.objectName() == "mainButton":
+            fill = MAIN_BUTTON_FILL
         raised_button(button, fill, settings_corner_radius(8.0, 15.0), 1.5).end()
         return True
 

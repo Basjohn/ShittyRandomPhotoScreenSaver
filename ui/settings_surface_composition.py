@@ -110,6 +110,11 @@ SWITCHED_OFF_TEXT_ROLE = "control.input.disabled_text"
 SWITCHED_OFF_FRAMES = (("control.input.disabled_border", 1.8), ("control.stepper.disabled_surface", 2.4))
 FIELD_STACKS = tuple((*parent, "control.input.surface") for parent in (_GROUP, _SUBSECTION))
 
+# The words of a switched-off row (a tick or a label, a tab, a segment) stand at that floor on their panel, neither above
+# it nor below: one step down that reads in every theme. As authored they were hardly dimmer than a live row in some
+# themes and nearly gone in others.
+SWITCHED_OFF_WORDS = ("text.disabled", "control.mode.disabled_text")
+
 # Words that say how something stands (free, connected, "Will stack with ..."; "Conflicts with ..."; failed): the
 # theme's own success, warning and error colours, which it chose for icons, as text at the text bar.
 STATUS_TEXT_ROLES = {"success": "popup.icon.success", "warning": "popup.icon.warning", "error": "popup.icon.error"}
@@ -124,7 +129,59 @@ def readable_disabled_ink(ink: Rgba, surface: Rgba) -> Rgba:
     return _correct_ink(ink, [(Rgba(surface.r, surface.g, surface.b), DISABLED_TEXT_FLOOR)])
 
 
+def _switched_off_words(raw, colors, native):
+    # Over the desktops a switched-off field's words are judged over (``_switched_off_fields``), for its reason.
+    own = 0 if _is_light_ink(raw["text.primary"]) else 255      # the side of the live words: a dim grey has none
+    panels = [_surface(native, colors, stack, desktop) for stack in (_GROUP, _SUBSECTION) for desktop in (own, 128)]
+
+    def stands(ink):
+        return min(contrast_ratio(composite_over(ink, panel), panel) for panel in panels)
+
+    for role in SWITCHED_OFF_WORDS:
+        ink = _correct_ink(raw[role], [(panel, DISABLED_TEXT_FLOOR) for panel in panels])
+        if stands(ink) < DISABLED_TEXT_FLOOR:       # a panel this colour cannot be reached from: as far as it goes
+            colors[role] = ink
+            continue
+        low, high = 0, ink.a
+        while low < high:
+            middle = (low + high) // 2
+            low, high = ((low, middle) if stands(Rgba(ink.r, ink.g, ink.b, middle)) >= DISABLED_TEXT_FLOOR
+                         else (middle + 1, high))
+        colors[role] = Rgba(ink.r, ink.g, ink.b, low)
+
+
+#: A popup's main button is filled as the chosen pill is; these are the two popup bodies it stands on.
+MAIN_BUTTON_FILL = "navigation.subtab.selected_surface"
+_POPUP_BODIES = ("popup.container.surface", "color_picker.window")
+
+
+def _main_button_ink(raw, colors):
+    fills = [composite_over(colors[MAIN_BUTTON_FILL], composite_over(colors[body], Rgba(desktop, desktop, desktop)))
+             for body in _POPUP_BODIES for desktop in (0, 255)]
+    colors["@popup.main.text"] = _correct_ink(raw["navigation.subtab.text"], [(fill, 4.5) for fill in fills],
+                                              state_ink=True)
+
+
+#: The outline of a value field (spin box, drop-down) in faint relief: how much lighter its top side is than the other
+#: two, and darker its foot. Not a gradient fill: with one, Qt measures a spin box 32 px narrower than it draws it.
+FIELD_EDGE_LIT = FIELD_EDGE_SHADE = .3
+
+
+def _field_edges(raw, colors, native):
+    # Opaque: a style sheet draws a rounded border in pieces, whose joints show in a translucent one. A theme that draws
+    # no edge (Borderless) keeps none.
+    border = colors["control.input.border"]
+    own = 0 if _is_light_ink(raw["control.input.text"]) else 255
+    edge = (composite_over(border, _surface(native, colors, FIELD_STACKS[0], own)) if border.a else border)
+    for name, toward, share in (("edge", edge, 0.0), ("lit", Rgba(255, 255, 255), FIELD_EDGE_LIT),
+                                ("shade", Rgba(0, 0, 0), FIELD_EDGE_SHADE)):
+        colors[f"@field.{name}"] = Rgba(*_mixed(edge, toward, share).as_tuple()[:3], edge.a)
+
+
 def _state_inks(raw, colors, native):
+    _switched_off_words(raw, colors, native)
+    _field_edges(raw, colors, native)
+    _main_button_ink(raw, colors)
     locations = defaultdict(list)
     for state, stack in CONTROL_STATE_TEXT_STACKS:
         locations[state].extend((_surface(native, colors, stack, pole), 5.1) for pole in (0, 255))

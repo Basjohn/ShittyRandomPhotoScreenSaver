@@ -92,7 +92,7 @@ _PLACES: Final = (
     (SETTINGS_SCOPE, "Sources & About Pages", "help", {
         "colors.sources.rss_input": "Feed Address", "colors.about": "About",
         "colors.about.art": "About", "colors.about.card": "About Card", "colors.about.link": "About Links",
-        "colors.about.more": "About More", "colors.about.notice": "About Notice", "colors.about.hotkeys": "About",
+        "colors.about.notice": "About Notice", "colors.about.hotkeys": "About",
         "colors.about.blurb": "About",
     }),
     (WIDGETS_SCOPE, "Cards", "copy", {
@@ -163,6 +163,7 @@ WITHOUT_EFFECT: Final = frozenset({"settings.shadows.scrollbar", *(_WIDGETS_COLO
     "popup.container.border", "popup.button.surface", "popup.button.hover_surface", "popup.button.pressed_surface",
     "popup.button.border", "popup.button.text", "popup.input.surface", "popup.input.border", "popup.input.text",
     "popup.icon.info", "popup.icon.question",
+    "about.more.surface", "about.more.text", "about.more.border", "about.more.hover_surface",
     "context.submenu.surface", "context.submenu.selected_surface", "context.submenu.checked_surface", "context.submenu.border",
     "context.submenu.text", "context.submenu.checked_text",
     "color_picker.base", "color_picker.text", "color_picker.button", "color_picker.button_text"))})

@@ -138,23 +138,6 @@ def runtime_keys_html() -> str:
             f'<table cellspacing="0" cellpadding="0" style="margin-top: 4px;"><tr>{"".join(cells)}</tr></table>')
 
 
-def _about_more_style() -> str:
-    return f"""
-        QPushButton {{
-            font-size: 14px;
-            font-weight: bold;
-            padding: 0;
-            border: 1px solid {_theme_rgba255('about.more.border')};
-            border-radius: {settings_corner_px(4, 8)};
-            background-color: {_theme_rgba255('about.more.surface')};
-            color: {_theme_rgba255('about.more.text')};
-        }}
-        QPushButton:hover {{
-            background-color: {_theme_rgba255('about.more.hover_surface')};
-        }}
-    """
-
-
 def _about_notice_style() -> str:
     return (
         f"color: {_theme_qss_color('about.notice.text')}; "
@@ -197,7 +180,7 @@ def _refresh_about_art_sources(dialog: "SettingsDialog") -> None:
         shoogle_mask = resource_path("branding/about/Shoogle300W_LiquidMask.png")
         dialog._about_logo_source = _theme_about_art_pixmap(logo_path, logo_mask)
         dialog._about_shoogle_source = _theme_about_art_pixmap(shoogle_path, shoogle_mask)
-        dialog._about_last_card_width = 0
+        dialog._about_last_card_size = None
         dialog._about_art_liquid = liquid
     except Exception:
         logger.debug("[ABOUT] Failed to theme About artwork", exc_info=True)
@@ -221,13 +204,22 @@ def _apply_about_theme(dialog: "SettingsDialog") -> None:
     if hotkeys is not None:
         set_style_sheet(hotkeys, _about_hotkeys_style())
 
-    more = getattr(dialog, "more_options_btn", None)
-    if more is not None:
-        set_style_sheet(more, _about_more_style())
-
     notice = getattr(dialog, "reset_notice_label", None)
     if notice is not None:
         set_style_sheet(notice, _about_notice_style())
+
+
+class _AboutPage(QWidget):
+    """The page itself: its header pictures are sized to it, each time it is shown or changes size."""
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        super().showEvent(event)
+        self.window()._about_last_card_size = None          # the display it is shown on may have another scale
+        update_about_header_images(self.window())
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        update_about_header_images(self.window())
 
 
 def build_about_tab(dialog: "SettingsDialog") -> QWidget:
@@ -242,7 +234,7 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     Returns:
         The constructed QWidget for the About tab.
     """
-    widget = QWidget()
+    widget = _AboutPage()
     layout = QVBoxLayout(widget)
     layout.setContentsMargins(20, 20, 20, 20)
     layout.setSpacing(15)
@@ -266,7 +258,7 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     dialog._about_shoogle_label = None
     dialog._about_logo_source = None
     dialog._about_shoogle_source = None
-    dialog._about_last_card_width: int = 0
+    dialog._about_last_card_size = None
 
     logo_label = QLabel()
     logo_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
@@ -401,6 +393,12 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     dialog.import_visualizers_btn.clicked.connect(dialog._show_import_visualizers_menu)
     button_row.addWidget(dialog.import_visualizers_btn)
 
+    # In the row's own gap: under it, it took height from the page and moved the card while it showed.
+    dialog.reset_notice_label = QLabel("Settings Reverted to Defaults!")
+    dialog.reset_notice_label.setStyleSheet(_about_notice_style())
+    dialog.reset_notice_label.setVisible(False)
+    button_row.addStretch()
+    button_row.addWidget(dialog.reset_notice_label)
     button_row.addStretch()
 
     dialog.import_settings_btn = OutlinedButton("Import Settings…", role="secondary")
@@ -413,24 +411,38 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     button_row.addWidget(dialog.export_settings_btn)
 
     # More options button (context menu)
-    dialog.more_options_btn = RaisedButton("⋮", "about.more", (4.0, 8.0))
+    dialog.more_options_btn = OutlinedButton("⋮", role="secondary", font_px=18, font_weight=700)
     # Square, as tall as the row's buttons.
     side = dialog.export_settings_btn.sizeHint().height()
     dialog.more_options_btn.setFixedSize(side, side)
-    dialog.more_options_btn.setStyleSheet(_about_more_style())
     dialog.more_options_btn.setToolTip("More options")
     dialog.more_options_btn.clicked.connect(dialog._show_more_options_menu)
     button_row.addWidget(dialog.more_options_btn)
     layout.addLayout(button_row)
 
-    dialog.reset_notice_label = QLabel("Settings Reverted to Defaults!")
-    dialog.reset_notice_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-    dialog.reset_notice_label.setStyleSheet(_about_notice_style())
-    dialog.reset_notice_label.setVisible(False)
-    layout.addWidget(dialog.reset_notice_label)
-
     _LIVE_ABOUT_DIALOGS.add(dialog)
     return widget
+
+
+def _header_room(dialog: "SettingsDialog", page: QWidget) -> int:
+    """The height the header pictures can have on ``page`` with everything else at its own height."""
+    card = dialog._about_content_card
+    inside = card.layout()
+    width = card.width() - inside.contentsMargins().left() - inside.contentsMargins().right()
+
+    def height(item) -> int:
+        if (words := item.widget()) is not None and words.hasHeightForWidth():
+            return words.heightForWidth(width)
+        return item.sizeHint().height()
+
+    rows = [inside.itemAt(index) for index in range(inside.count())]
+    taken = sum(height(item) for item in rows if item.layout() is not dialog._about_header_layout)
+    taken += inside.spacing() * (len(rows) - 1) + inside.contentsMargins().top() + inside.contentsMargins().bottom()
+    outside = page.layout()
+    under = [outside.itemAt(index) for index in range(outside.count())]
+    under = [item for item in under if item.widget() is not card and not item.isEmpty()]
+    taken += sum(item.sizeHint().height() for item in under) + outside.spacing() * len(under)
+    return page.height() - taken - outside.contentsMargins().top() - outside.contentsMargins().bottom()
 
 
 def update_about_header_images(dialog: "SettingsDialog") -> None:
@@ -467,10 +479,11 @@ def update_about_header_images(dialog: "SettingsDialog") -> None:
     if current_width <= 0:
         return
 
-    last_width = getattr(dialog, "_about_last_card_width", 0)
-    if last_width and abs(current_width - last_width) < 12:
+    page = card.parentWidget()
+    last = getattr(dialog, "_about_last_card_size", None)
+    if last and abs(current_width - last[0]) < 12 and abs(page.height() - last[1]) < 12:
         return
-    dialog._about_last_card_width = current_width
+    dialog._about_last_card_size = (current_width, page.height())
 
     available = current_width - card.contentsMargins().left() - card.contentsMargins().right()
     if available <= 0:
@@ -481,8 +494,10 @@ def update_about_header_images(dialog: "SettingsDialog") -> None:
     if total_w <= 0 or available <= spacing + 10:
         scale = 1.0
     else:
-        scale = (available - spacing) / float(total_w)
-        scale = max(0.5, min(2.0, scale))
+        scale = max(0.5, min(2.0, (available - spacing) / float(total_w)))
+    # Nor higher than leaves the words under it their place: squeezed, the page drew them up into the pictures.
+    room = _header_room(dialog, page) / float(max(logo_src.height(), shoogle_src.height()))
+    scale = min(scale, max(0.4, room))
 
     try:
         dpr = float(dialog.devicePixelRatioF())

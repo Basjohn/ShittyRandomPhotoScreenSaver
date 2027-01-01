@@ -15,6 +15,8 @@ from PySide6.QtGui import QColor, QPalette, QPainter, QPen, QBrush, QLinearGradi
 from core.logging.logger import get_logger
 from core.threading.manager import ThreadManager
 from ui.layout_reading import LayoutReading
+from ui.settings_surface_composition import MAIN_BUTTON_FILL
+from ui.settings_theme_qss import render_qss_rgba255
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.settings_theme_spec import SettingsThemeSpec
 from ui.widgets import control_shadow
@@ -141,6 +143,8 @@ def _build_color_picker_wrapper_stylesheet(theme: SettingsThemeSpec) -> str:
             min-height: 20px;
         }}
         QDialog#subsettingsDialog QColorDialog QSpinBox {{
+            border-top-color: {render_qss_rgba255(theme.derived_color("field.lit"))};
+            border-bottom-color: {render_qss_rgba255(theme.derived_color("field.shade"))};
             padding-right: 16px;
         }}
         /* Settings' stepper design (round dots, no arrows), compact. */
@@ -164,8 +168,10 @@ def _build_color_picker_wrapper_stylesheet(theme: SettingsThemeSpec) -> str:
         QDialog#subsettingsDialog QColorDialog QSpinBox::down-button:hover {{
             background-color: {stepper_hover};
         }}
-        /* The main button, as in every popup (OutlinedButton's ``main``): its name in bold in a stronger line. */
+        /* The main button, as in every popup (OutlinedButton's ``main``). */
         QDialog#subsettingsDialog QPushButton#mainButton {{
+            background-color: {_theme_rgba255(theme, MAIN_BUTTON_FILL)};
+            color: {render_qss_rgba255(theme.derived_color("popup.main.text"))};
             font-weight: 700;
             border: 2.25px solid {_theme_rgba255(theme, "control.button.text")};
             padding: 6px 17px;

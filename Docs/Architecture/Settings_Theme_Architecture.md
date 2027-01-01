@@ -132,8 +132,8 @@ at rest and chosen (`FOCUS_GROUNDS`, `SettingsThemeSpec.focus_edge`); where none
 edge as it does the window's buttons. A colour swatch has the edge of the buttons beside it, along its own corners
 (`focus_body`) and always with that shadow, since its fill is any colour the user likes. It is the only line that says
 so: Settings' style sheet switches Qt's own box off (`outline: none`), so a new kind of window of Settings needs
-`show_keyboard_focus`. A slider's handle gets the look of the one moved last. Switches, segmented choices and the
-window's buttons draw their own.
+`show_keyboard_focus`. A slider's handle gets the look of the one moved last. Segmented choices and the window's
+buttons draw their own.
 
 Shared combo/spin controls own row alignment. User-data combos use `StyledComboBox.use_bounded_width` and `widen_popup`
 for a bounded resting control and a screen-capped list that can show longer entries; models filled later must follow
@@ -675,7 +675,13 @@ like the other inks, an Off theme without an adjustment stays authoring identity
 same idea in every theme, Off themes included (`_switched_off_fields`): its text reaches 3:1 on the field without
 coming near the enabled text, and its frame and stepper are mixed opaquely into the field up to a small contrast
 (`SWITCHED_OFF_FRAMES`), because an authored gold or green frame around dim words was the loudest thing in its row;
-the authored colour still gives the hue. Status words ("Conflicts with ...", an account's state) take
+the authored colour still gives the hue. The words of a switched-off row (`text.disabled`, and a switched-off
+segment's `control.mode.disabled_text`: `SWITCHED_OFF_WORDS`, Off themes included) stand at 3:1 on their panel,
+neither above nor below, one step down in every theme. On and off are one control, the circle tick. A popup's main
+button is filled as the chosen pill is (`MAIN_BUTTON_FILL`), its words in `popup.main.text`, and its line grows under
+the pointer. Popups, value fields and slider handles have a faint relief (`POPUP_RELIEF`, `_field_edges`, the
+`relieved` style token); lists, text fields, menus and tooltips have none, and a field without an edge (Borderless)
+has none either. Status words ("Conflicts with ...", an account's state) take
 `SettingsThemeSpec.status_text(kind)`: the theme's own success, warning and error colours raised to 4.5:1 over every
 place they stand in, computed when first asked for; `shared_styles.show_status` is the only way a page shows one.
 

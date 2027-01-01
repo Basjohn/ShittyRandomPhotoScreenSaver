@@ -179,7 +179,6 @@ def test_every_button_of_every_page_has_it(qt_app, tmp_path, glass, monkeypatch)
     from ui import settings_dialog as module
     from ui.widgets import continuous_border, segmented_choice, shader_strip, two_line_button
     from ui.styled_popup import _ColorPickerDialog
-    from ui.widgets.toggle_switch import ToggleSwitch
     from ui.widgets.window_button import WindowButton
 
     laid, real = set(), material_relief.lay_raised
@@ -200,7 +199,7 @@ def test_every_button_of_every_page_has_it(qt_app, tmp_path, glass, monkeypatch)
         return [(type(control).__name__, control.toolTip()) for control in window.findChildren(QWidget)
                 if isinstance(control, (QAbstractButton, segmented_choice.SegmentedChoice)) and control.isVisibleTo(window)
                 and control.isEnabled() and control.width() > 6 and control not in laid
-                and not isinstance(control, (QCheckBox, QRadioButton, ToggleSwitch, WindowButton))]
+                and not isinstance(control, (QCheckBox, QRadioButton, WindowButton))]
 
     try:
         for key, view in (("sources", None), ("display", None), ("widgets", {"subtab_id": "setup"}),
@@ -252,3 +251,52 @@ def test_a_slider_stands_out_from_its_panel_and_more_than_one_that_is_off(theme)
         fill = role.replace("border", "surface")
         drawn = colors.get(f"@{fill}") or [stop.color for stop in theme.gradients[fill].stops]
         assert colors[role].a == 0 and max(map(stands, drawn)) >= SLIDER_HANDLE_FLOOR - .02, role
+
+
+@pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
+def test_a_switched_off_row_is_one_clear_step_down_in_every_theme(theme):
+    from ui.settings_surface_composition import _GROUP, _SUBSECTION, SWITCHED_OFF_WORDS, _is_light_ink
+
+    own = 0 if _is_light_ink(theme.colors["text.primary"]) else 255
+    colors = {role: theme.color(role) for role in (*_GROUP, *_SUBSECTION)}
+    panels = [_surface(theme.material_tint(), colors, stack, desktop)
+              for stack in (_GROUP, _SUBSECTION) for desktop in (own, 128)]
+
+    def stands(role):
+        return min(contrast_ratio(composite_over(theme.color(role), panel), panel) for panel in panels)
+
+    for role in SWITCHED_OFF_WORDS:
+        assert 2.9 <= stands(role) <= 3.4, role                                 # read, and no stronger
+        assert stands("control.checkbox.text") >= 1.8 * stands(role), role      # and plainly not a live row's words
+
+
+@pytest.mark.parametrize("theme", _themes(), ids=lambda theme: theme.name)
+def test_a_popups_main_button_is_filled_apart_from_the_other_and_reads(theme):
+    from tools.showcase_match import oklab
+    from ui.settings_surface_composition import MAIN_BUTTON_FILL
+
+    for body in ("popup.container.surface", "color_picker.window"):
+        for desktop in (0, 255):
+            ground = composite_over(theme.color(body), Rgba(desktop, desktop, desktop))
+            main, other = (composite_over(theme.color(role), ground)
+                           for role in (MAIN_BUTTON_FILL, "control.button.surface"))
+            one, two = (oklab([fill.r, fill.g, fill.b]) for fill in (main, other))
+            assert sum((a - b) ** 2 for a, b in zip(one, two)) ** .5 >= .08, body
+            ink = theme.derived_color("popup.main.text")
+            assert contrast_ratio(composite_over(ink, main), main) >= 4.5, body
+
+
+def test_the_main_button_of_a_popup_is_drawn_filled(qt_app):
+    from ui.styled_popup import StyledPopup
+    from ui.widgets.outlined_button import OutlinedButton
+
+    popup = StyledPopup(None, "Title", "Words", buttons=[("No", "no"), ("No", "yes")], default_button_index=1)
+    other, main = popup.findChildren(OutlinedButton)
+    for button in (other, main):
+        button.resize(96, 32)
+    from tools.showcase_match import oklab
+
+    seen = [oklab([place.red(), place.green(), place.blue()])
+            for place in (button.grab().toImage().pixelColor(12, 16) for button in (main, other))]
+    assert sum((a - b) ** 2 for a, b in zip(*seen)) ** .5 >= .08      # by the fill: the words and the line are elsewhere
+    popup.deleteLater()

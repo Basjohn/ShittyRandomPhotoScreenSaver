@@ -94,13 +94,13 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in `ui/studio/appearance/parts.py`. In
       Settings: the size grip, disabled helper text, group title text, the slider's recommended mark, the ghost action's
       own colours, the check box's four edge colours twice, the popup's own container, button and input colours, two
-      popup icons, the context submenu, the colour dialog's own palette and Usage Ratio's four colours. In the widgets:
-      `gmail.action.hover`, `media.mute.border`, `media.mute.inner_border`, `media.transport.separator`,
-      `steam.panel.alt_surface`, `steam.artwork.surface`, `steam.artwork.stripe`, `system_audio_osd.icon`,
-      `context.menu.disabled_text`, `context.submenu.checked_surface` (since 23 Dec the lit bar is the pointer's alone,
-      and a ring marks the chosen row). Each control takes another role today (the mute button the transport bar's
-      border, the Volume display's speaker the accent). They stay in the format because shipped themes author them.
-      Owner: the format's next version drops them, with the themes rewritten by the converter.
+      popup icons, About's three dots' own colours, the context submenu, the colour dialog's own palette and Usage
+      Ratio's four colours. In the widgets: `gmail.action.hover`, `media.mute.border`, `media.mute.inner_border`,
+      `media.transport.separator`, `steam.panel.alt_surface`, `steam.artwork.surface`, `steam.artwork.stripe`,
+      `system_audio_osd.icon`, `context.menu.disabled_text`, `context.submenu.checked_surface` (since 23 Dec the lit bar
+      is the pointer's alone, and a ring marks the chosen row). Each control takes another role today (the mute button
+      the transport bar's border, the Volume display's speaker the accent). They stay in the format because shipped
+      themes author them. Owner: the format's next version drops them, with the themes rewritten by the converter.
 - [~] **Eight product faults the Theme Studio's coverage found are mended, each with its test:** roles a theme
   sets and a surface did not show, and things unreadable in some themes (the list: this file at `491ebdec6`). Close with
   the Studio's acceptance.
@@ -186,10 +186,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Tests, tools and packaging
 
-- [ ] **Theme preview's Qt activation call is deprecated.** `SettingsPreview` calls
-  `QApplication.setActiveWindow` (`ui/studio/appearance/preview_settings.py:95`); the real Theme Studio parity check
-  reports its Qt 6.12 deprecation. Owner: Settings/theme side-defect worker. Replace at that boundary while preserving
-  the hidden host and inactive operator desktop; prove `test_theme_studio_parity.py` with deprecations treated as errors.
+- [ ] **Theme preview's Qt activation call is deprecated.** `SettingsPreview` calls `QApplication.setActiveWindow`
+  (`ui/studio/appearance/preview_settings.py:95`); the real Theme Studio parity check reports its Qt 6.12 deprecation.
+  Owner: Settings/theme side-defect worker. Replace at that boundary while preserving the hidden host and inactive
+  operator desktop; prove `test_theme_studio_parity.py` with deprecations treated as errors.
 
 - [ ] **The check that a mode switch shows no old frame proves nothing any more.**
       [R-184](../Historical_Bugs/R-184_Engine_Worker_Mode_Switch_Kept_Drawing_The_Outgoing_Frame_After_Its_Fade_Out.md)'s
