@@ -59,6 +59,41 @@ from typing import TextIO
 TESTS_DIR = Path(__file__).resolve().parent
 LOG_DIR = TESTS_DIR.parent / "logs"
 
+
+def _native_coverage_command(cmd: list[str], report: Path) -> list[str]:
+    """Only execution children report coverage; collection preflights do not."""
+    report.unlink(missing_ok=True)
+    return [*cmd, "-p", "tests._native_coverage", f"--native-coverage-report={report}"]
+
+
+def _native_coverage_summary(paths: list[Path], interrupted: list[Path] | None = None) -> dict:
+    keys = ("missing", "ambiguous", "collection_missing", "collection_ambiguous")
+    totals = dict.fromkeys(keys, 0)
+    unavailable = []
+    for path in paths:
+        try:
+            if interrupted and path in interrupted:
+                raise ValueError("process did not finish normally")
+            report = json.loads(path.read_text(encoding="utf-8"))
+            if (report.get("version") != 1 or report.get("complete") is not True
+                    or any(not isinstance(report.get(key), list)
+                           or any(not isinstance(node, str) for node in report[key]) for key in keys)):
+                raise ValueError("incomplete or malformed report")
+            for key in keys:
+                totals[key] += len(set(report[key]))
+        except (OSError, ValueError, TypeError, AttributeError):
+            unavailable.append(str(path))
+    complete = not (unavailable or totals['ambiguous'] or totals['collection_missing'] or totals['collection_ambiguous'])
+    summary = {**totals, "processes": len(paths), "unavailable": unavailable, "complete": complete}
+    count = (f"{totals['missing']} tests skipped for missing native module" if complete else
+             f"missing-module skip total UNKNOWN ({totals['missing']} confirmed skips)")
+    print(f"  Native coverage: {count}; "
+          f"{totals['ambiguous']} ambiguous platform/build skips; "
+          f"{totals['collection_missing'] + totals['collection_ambiguous']} collection skips "
+          f"(test count unknown); {len(unavailable)} unavailable process reports", flush=True)
+    return summary
+
+
 DESTINATION_PROFILE = (
     "test_qtquick_h_cutover.py",
     "test_layout_slots.py",
@@ -306,6 +341,8 @@ def _run_profile(
     groups = _profile_groups(targets, chunks)
     file_results: list[tuple[str, float, int]] = []
     any_fail = False
+    coverage_paths: list[Path] = []
+    interrupted_coverage: list[Path] = []
 
     for group_index, group in enumerate(groups, start=1):
         if not group:
@@ -350,6 +387,9 @@ def _run_profile(
                 if verbose:
                     cmd.append("-v")
                 cmd.extend(extra)
+                coverage = LOG_DIR / "pytest_profile" / f"native_{uuid.uuid4().hex}.json"
+                coverage_paths.append(coverage)
+                cmd = _native_coverage_command(cmd, coverage)
 
                 label = Path(target).name
                 print(f"  -> {label}", flush=True)
@@ -361,6 +401,8 @@ def _run_profile(
                     log_handle=handle,
                 )
                 elapsed = time.time() - t0
+                if timed_out or rc not in (0, 1, 5):
+                    interrupted_coverage.append(coverage)
                 file_results.append((label, elapsed, rc))
 
                 if rc == 0:
@@ -392,6 +434,7 @@ def _run_profile(
     else:
         print("  Result: ALL PROFILE FILES PASSED")
 
+    _native_coverage_summary(coverage_paths, interrupted_coverage)
     return 1 if any_fail else 0
 
 
@@ -469,8 +512,9 @@ def _write_windows_timeout_dump(process: subprocess.Popen, path: Path) -> str:
 
 
 def _run_isolated_file(target: Path, *, timeout_seconds: float | None, extra: list[str],
-                       log_dir: Path) -> tuple[Path, int, float, str]:
+                       log_dir: Path, coverage_report: Path | None = None) -> tuple[Path, int, float, str]:
     cmd = [sys.executable, "-u", "-m", "pytest", str(target), "--tb=short", "-q", "-p", "no:cacheprovider", *extra]
+    cmd = _native_coverage_command(cmd, coverage_report or log_dir / f"native_{uuid.uuid4().hex}.json")
     log_path = log_dir / f"{target.stem}.log"
     dump_path = log_dir / f"{target.stem}.dmp"
     t0 = time.monotonic()
@@ -545,11 +589,14 @@ def _run_isolated(targets: list[Path], *, jobs: int, timeout_seconds: float | No
     t0 = time.time()
     failed: list[tuple[Path, str]] = []
     done = 0
+    coverage_paths = {target: log_dir / f"native_{uuid.uuid4().hex}.json" for target in targets}
+    coverage_codes: dict[Path, int] = {}
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         futures = [pool.submit(_run_isolated_file, target, timeout_seconds=timeout_seconds, extra=extra,
-                               log_dir=log_dir) for target in targets]
+                               log_dir=log_dir, coverage_report=coverage_paths[target]) for target in targets]
         for future in as_completed(futures):
             target, rc, elapsed, summary = future.result()
+            coverage_codes[target] = rc
             done += 1
             durations[target.name] = round(elapsed, 2)
             if rc != 0:
@@ -571,8 +618,11 @@ def _run_isolated(targets: list[Path], *, jobs: int, timeout_seconds: float | No
             first_dump = log_dir / f"{target.stem}.dmp"
             if first_dump.exists():
                 first_dump.replace(log_dir / f"{target.stem}.under_load.dmp")
+            coverage_paths[target] = log_dir / f"native_{uuid.uuid4().hex}.json"
             _target, rc, elapsed, summary = _run_isolated_file(target, timeout_seconds=timeout_seconds,
-                                                               extra=extra, log_dir=log_dir)
+                                                               extra=extra, log_dir=log_dir,
+                                                               coverage_report=coverage_paths[target])
+            coverage_codes[target] = rc
             (load_sensitive if rc == 0 else real).append((target, first if rc == 0 else summary))
             print(f"  {'passes alone' if rc == 0 else 'FAILS again'}: {target.name} [{elapsed:.1f}s] {summary}",
                   flush=True)
@@ -589,6 +639,8 @@ def _run_isolated(targets: list[Path], *, jobs: int, timeout_seconds: float | No
         print(f"    FAILED: {target.name}: {summary}   (log: {log_dir / (target.stem + '.log')})")
     print(f"  Result: {'ALL PASSED' if not real else 'FAILURES'}"
           f"{' (load-sensitive files listed above)' if load_sensitive else ''}")
+    _native_coverage_summary(list(coverage_paths.values()),
+                             [coverage_paths[target] for target, rc in coverage_codes.items() if rc not in (0, 1, 5)])
     return 1 if real else 0
 
 
@@ -729,6 +781,7 @@ def _run_balanced_batch(batch: BalancedBatch, *, run_dir: Path,
            "--tb=short", "-q", "-vv", "-p", "no:cacheprovider",
            "--durations=0", f"--durations-min={_DURATIONS_MIN_SECONDS}",
            "-o", "faulthandler_timeout=60", *extra]
+    cmd = _native_coverage_command(cmd, run_dir / f"batch_{batch.number:02d}.native.json")
     # -vv gives the precise last test name on a stall. Logs are run-local and
     # continuously flushed, so no global 'pytest_chunk_N.log' overwrites.
     t0 = time.monotonic()
@@ -841,6 +894,10 @@ def _run_balanced(targets: list[str], *, chunks: int, jobs: int, extra: list[str
     durations = _aggregate_durations(run_dir)
     (run_dir / "durations.json").write_text(json.dumps(durations, indent=1), encoding="utf-8")
     summary["durations"] = "durations.json"
+    summary["native_coverage"] = _native_coverage_summary(
+        [run_dir / f"batch_{b.number:02d}.native.json" for b, *_ in results],
+        [run_dir / f"batch_{b.number:02d}.native.json" for b, rc, _, timed_out in results
+         if timed_out or rc not in (0, 1, 5)])
     if not extra:       # with -k or the like a file did not run whole
         _remember_durations(durations["per_file"], [f for batch, rc, *_ in results if rc == 0 for f in batch.files])
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
@@ -886,6 +943,7 @@ def _run_split(path: Path, *, parts: int, jobs: int, extra: list[str], timeout_s
     run_dir = LOG_DIR / "pytest_chunked" / (datetime.now().strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:8])
     run_dir.mkdir(parents=True, exist_ok=False)
     failed = 0
+    interrupted_coverage: list[Path] = []
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         runs = [pool.submit(_run_balanced_batch, BalancedBatch(number, tuple(ids), 0.0, False), run_dir=run_dir,
                             timeout_seconds=timeout_seconds, extra=extra, verbose=False)
@@ -896,7 +954,12 @@ def _run_split(path: Path, *, parts: int, jobs: int, extra: list[str], timeout_s
             print(f"  part {batch.number}/{len(dealt)} ({len(batch.files)} tests) [{elapsed:.0f}s] "
                   f"{_summary_line(log.read_text(encoding='utf-8', errors='replace'))}", flush=True)
             failed += rc != 0
+            if _timed_out or rc not in (0, 1, 5):
+                interrupted_coverage.append(run_dir / f"batch_{batch.number:02d}.native.json")
     print(f"{path.name}: {'FAILED' if failed else 'passed'} ({run_dir})", flush=True)
+    coverage = _native_coverage_summary([run_dir / f"batch_{number:02d}.native.json"
+                                         for number in range(1, len(dealt) + 1)], interrupted_coverage)
+    (run_dir / "native_coverage.json").write_text(json.dumps(coverage, indent=2), encoding="utf-8")
     return 1 if failed else 0
 
 
