@@ -20,6 +20,7 @@ cadence).
   the first test to run the default path there, and no such run has been recorded (``Linux_Plan.md``, Phase 4).
 """
 import pytest
+from tests._compact_clip_decode import cached_clip_decode, shared_clip_decode
 
 
 def _modes():
@@ -29,7 +30,7 @@ def _modes():
 
 @pytest.mark.qt
 @pytest.mark.parametrize("mode", _modes())
-def test_the_in_process_production_owner_path_ticks_the_offline_replays_frames(qt_app, mode, run_on):
+def test_the_in_process_production_owner_path_ticks_the_offline_replays_frames(qt_app, mode, run_on, shared_clip_decode):
     import tools.expanded_visualizer_evidence as evidence
     from tools.visualizer_replay.owner_production_replay import production_owner_replay
     from widgets.spotify_visualizer.feature_replay import offline_activation_request
@@ -93,7 +94,7 @@ def default_path(monkeypatch):
 @pytest.mark.qt
 @pytest.mark.parametrize("mode", _modes())
 def test_the_default_production_owner_runs_on_the_engine_worker_with_the_in_process_frames(
-        qt_app, supervisor, default_path, mode):
+        qt_app, supervisor, default_path, mode, shared_clip_decode):
     import tools.expanded_visualizer_evidence as evidence
     from tools.visualizer_replay import owner_worker_gate as gate
 
