@@ -8,7 +8,7 @@ past the largest grid's reach is refused, and that out loud.
 
 These checks drive a live (hidden, offscreen) Neon Lake Studio on test-owned terrains (the stored shapes the brush
 meets; presets are mutable content and never fixtures) under the canonical settings. The land on screen is found
-independently of the brush (``_ground_hit``: the camera's ray marched against the scene's CPU surface).
+independently of the brush (``_ground_hits``: the camera's ray marched against the scene's CPU surface).
 """
 from __future__ import annotations
 
@@ -111,38 +111,48 @@ def neon(qt_app):
         controller.close()
 
 
-def _ground_hit(frame, values, point, geometry):
-    """Grid uv where the ray through ``point`` meets the drawn land (on the stored grid or past it), or None (sky):
-    the camera's ray marched against the scene's CPU surface, independently of the brush's own pick."""
+def _ground_hits(frame, values, points, geometry):
+    """March every original ray independently; batch only the tiny refinement reads of this captured scene."""
     from core.constants.neon_lake_world import FAR_PLANE
     from rendering.gl_programs import neon_terrain_pick as pick
-    from ui.studio import shockwave_grid_adapter as neon
-    view = neon.terrain_view(frame, geometry)
+    from ui.studio import shockwave_grid_adapter as adapter
+    view, terrain = adapter.terrain_view(frame, geometry), adapter._terrain_surface(values)
     fx, fy, fw, fh = view.field
-    u, v = (float(point[0]) - fx) / fw, (float(point[1]) - fy) / fh
-    if not (0.0 <= u <= 1.0 and 0.0 <= v <= 1.0):
-        return None
-    terrain = neon._terrain_surface(values)
-    eye, direction = np.asarray(view.eye, dtype=np.float64), np.asarray(view.ray(u, v), dtype=np.float64)
-
-    def above(t):
-        p = eye + np.multiply.outer(t, direction)
+    eye = np.asarray(view.eye, dtype=np.float64)
+    # Keep the pick's sampling: a finer march finds grazing ridges it steps over, testing resolution rather than reach.
+    samples = np.geomspace(0.01, FAR_PLANE, pick.PICK_SAMPLES)
+    result = [None] * len(points)
+    indices, directions, lower, upper = [], [], [], []
+    for index, point in enumerate(points):
+        u, v = (float(point[0]) - fx) / fw, (float(point[1]) - fy) / fh
+        if not (0.0 <= u <= 1.0 and 0.0 <= v <= 1.0):
+            continue
+        direction = np.asarray(view.ray(u, v), dtype=np.float64)
+        p = eye + np.multiply.outer(samples, direction)
         gu, gv = pick.grid_uv(terrain.size, terrain.basin, p[..., 0], p[..., 2])
-        return p[..., 1] - pick.ground(terrain, gu, gv)
-    # The pick's own sampling: a finer march finds thin ridges at grazing angles the pick steps over, which is the
-    # march's resolution, not the brush's reach.
-    t = np.geomspace(0.01, FAR_PLANE, pick.PICK_SAMPLES)
-    below = np.flatnonzero(above(t) <= 0.0)
-    if below.size == 0:
-        return None
-    index = int(below[0])
-    near, far = (0.0, float(t[0])) if index == 0 else (float(t[index - 1]), float(t[index]))
+        below = np.flatnonzero(p[..., 1] - pick.ground(terrain, gu, gv) <= 0.0)
+        if below.size == 0:
+            continue
+        first = int(below[0])
+        indices.append(index)
+        directions.append(direction)
+        lower.append(0.0 if first == 0 else float(samples[first - 1]))
+        upper.append(float(samples[first]))
+    if not indices:
+        return result
+    directions = np.asarray(directions, dtype=np.float64)
+    near, far = np.asarray(lower, dtype=np.float64), np.asarray(upper, dtype=np.float64)
     for _ in range(pick.PICK_REFINE):
         middle = 0.5 * (near + far)
-        near, far = (middle, far) if float(above(np.array([middle]))[0]) > 0.0 else (near, middle)
-    hit = eye + far * direction
-    gu, gv = pick.grid_uv(terrain.size, terrain.basin, float(hit[0]), float(hit[2]))
-    return float(gu), float(gv)
+        p = eye + middle[:, None] * directions
+        gu, gv = pick.grid_uv(terrain.size, terrain.basin, p[..., 0], p[..., 2])
+        above = p[..., 1] - pick.ground(terrain, gu, gv) > 0.0
+        near, far = np.where(above, middle, near), np.where(above, far, middle)
+    for index, direction, distance in zip(indices, directions, far):
+        hit = eye + float(distance) * direction
+        gu, gv = pick.grid_uv(terrain.size, terrain.basin, float(hit[0]), float(hit[2]))
+        result[index] = (float(gu), float(gv))
+    return result
 
 
 def _on_grid(uv) -> bool:
@@ -153,14 +163,10 @@ def _land(controller, columns=48, rows=27):
     """(screen point, grid uv) of the land on the presented frame, found without the brush."""
     frame, values, geometry = controller.brush_scene()
     width, height = geometry[0]
-    out = []
-    for row in range(rows):
-        for col in range(columns):
-            point = ((col + 0.5) * width / columns, (row + 0.5) * height / rows)
-            hit = _ground_hit(frame, values, point, geometry)
-            if hit is not None:
-                out.append((point, hit))
-    return out
+    points = [((col + 0.5) * width / columns, (row + 0.5) * height / rows)
+              for row in range(rows) for col in range(columns)]
+    hits = _ground_hits(frame, values, points, geometry)
+    return [(point, hit) for point, hit in zip(points, hits) if hit is not None]
 
 
 def _cells(record) -> np.ndarray:
