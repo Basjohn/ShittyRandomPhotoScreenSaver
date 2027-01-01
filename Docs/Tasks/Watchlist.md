@@ -200,8 +200,8 @@ it, and only the frozen release gate has boxes.
   under parallel load and passed alone; the re-run overwrote each log, so the failing test is unknown (most likely a QSG
   clip probe timing out).
 
-- Next time it fails, read `logs/pytest_isolated/<file>.under_load.log` (the isolated runner now keeps the
-  parallel-run failure) and fix the probe's timeout or synchronisation rather than rerunning.
+- Next time it fails, read the indexed `logs/pytest_isolated/<submission>_<file>.under_load.log` printed in its summary
+  (the isolated runner keeps the parallel-run failure) and fix the probe's timeout or synchronisation rather than rerunning.
 
 #### 4x MSAA repeat-render noise (driver, 5 Nov)
 

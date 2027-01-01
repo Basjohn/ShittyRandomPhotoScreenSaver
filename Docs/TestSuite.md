@@ -188,7 +188,9 @@ python tests/run_chunked.py --isolated --changed --base HEAD~3
 A fresh interpreter per file, hours for all: use it for cross-test contamination, a troublesome file or a focused
 change (`--changed` follows the import graph, `tools/impacted_tests.py`). Logs and dumps go to `logs/pytest_isolated/`;
 a new isolated run clears old logs and dumps, retaining UUID native-report sidecars. `*.under_load.*` keeps the first
-failure before the alone retry.
+failure before the alone retry. Each submission uses an indexed name (`0001_test_name.log` and `.dmp`), including
+repeated targets and identical filenames in different directories. The log names its full source path; summaries
+link the exact initial/final diagnostic file. An initial log records the preserved dump's location after a retry.
 
 Balanced, isolated, split and maintained-profile runs report the number of distinct test cases skipped by the audited
 missing-native-module guards. Each execution attempt writes its own `*.native.json` (profile/isolated reports use

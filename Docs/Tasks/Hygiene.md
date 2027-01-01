@@ -92,8 +92,6 @@ status.
   since 27 Dec; the list with a proposal for each is part 4 of
   `.artifacts/handover/audits_20261228/tests_and_tools/REPORT.md`. Done from it (29 Dec): the derivative scan (9 s in
   place of 80), and everything that bakes a shader pack to compare it (`tools/shader_bake_memory.py`).
-- [ ] Prove and fix isolated-runner log/dump collisions for repeated resolved targets or different paths with the
-  same filename; retain both initial-failure histories and make each attempt's diagnostics independently readable.
 - [ ] **ThreadManager hygiene (AC-13 remainder).** `core/threading/manager.py` sizes COMPUTE at `cpu_count - 1` (23 on
   the operator's machine) for two real submitters and a two-lane cap, and `_ui_diagnostics["delivered_by_generation"]`
   gains an entry per generation and is never pruned. Fix: size COMPUTE from the need (`min(4, displays * 2)`, said in

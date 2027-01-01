@@ -204,7 +204,7 @@ def test_isolated_retry_preserves_attempts_and_counts_only_final_coverage(
     monkeypatch.setattr(runner, "_BASELINE_DURATIONS", tmp_path / "no-baseline.json")
     attempts = []
 
-    def run(target, *, coverage_report, log_dir, **kwargs):
+    def run(target, *, coverage_report, log_dir, diagnostic_name, **kwargs):
         first = not attempts
         reporter = coverage._Reporter(coverage_report)
         for index in range(first_count if first else last_count):
@@ -213,7 +213,7 @@ def test_isolated_retry_preserves_attempts_and_counts_only_final_coverage(
             reporter.pytest_runtest_logreport(report)
         reporter.pytest_sessionfinish(SimpleNamespace(exitstatus=1 if first else 0), 1 if first else 0)
         attempts.append(coverage_report)
-        (log_dir / f"{target.stem}.log").write_text("test-owned attempt", encoding="utf-8")
+        (log_dir / f"{diagnostic_name}.log").write_text("test-owned attempt", encoding="utf-8")
         return target, 1 if first else 0, 0.1, "synthetic failure" if first else "passed"
 
     monkeypatch.setattr(runner, "_run_isolated_file", run)

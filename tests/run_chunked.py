@@ -513,16 +513,19 @@ def _write_windows_timeout_dump(process: subprocess.Popen, path: Path) -> str:
 
 
 def _run_isolated_file(target: Path, *, timeout_seconds: float | None, extra: list[str],
-                       log_dir: Path, coverage_report: Path | None = None) -> tuple[Path, int, float, str]:
+                       log_dir: Path, diagnostic_name: str,
+                       coverage_report: Path | None = None) -> tuple[Path, int, float, str]:
     cmd = [sys.executable, "-u", "-m", "pytest", str(target), "--tb=short", "-q", "-p", "no:cacheprovider", *extra]
     cmd = _native_coverage_command(cmd, coverage_report or log_dir / f"native_{uuid.uuid4().hex}.json")
-    log_path = log_dir / f"{target.stem}.log"
-    dump_path = log_dir / f"{target.stem}.dmp"
+    log_path = log_dir / f"{diagnostic_name}.log"
+    dump_path = log_dir / f"{diagnostic_name}.dmp"
     t0 = time.monotonic()
     rc = 124
     # Streaming to disk avoids losing traceback output when a Qt/native hang
     # prevents pytest from exiting, and bounds the parent's memory use.
     with log_path.open("wb") as log:
+        log.write(f"TARGET: {target}\nSUBMISSION: {diagnostic_name}\n\n".encode("utf-8"))
+        log.flush()
         process = subprocess.Popen(cmd, cwd=str(TESTS_DIR.parent), stdout=log, stderr=subprocess.STDOUT)
         try:
             rc = process.wait(timeout=timeout_seconds)
@@ -591,10 +594,12 @@ def _run_isolated(targets: list[Path], *, jobs: int, timeout_seconds: float | No
     failed: list[tuple[int, Path, str]] = []
     done = 0
     coverage_paths = [log_dir / f"native_{uuid.uuid4().hex}.json" for _target in targets]
+    diagnostic_names = [f"{index + 1:04d}_{target.stem}" for index, target in enumerate(targets)]
     coverage_codes: dict[int, int] = {}
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         futures = {pool.submit(_run_isolated_file, target, timeout_seconds=timeout_seconds, extra=extra,
-                               log_dir=log_dir, coverage_report=coverage_paths[index]): index
+                               log_dir=log_dir, diagnostic_name=diagnostic_names[index],
+                               coverage_report=coverage_paths[index]): index
                    for index, target in enumerate(targets)}
         for future in as_completed(futures):
             target, rc, elapsed, summary = future.result()
@@ -604,30 +609,36 @@ def _run_isolated(targets: list[Path], *, jobs: int, timeout_seconds: float | No
             durations[target.name] = round(elapsed, 2)
             if rc != 0:
                 failed.append((index, target, summary))
-                print(f"  [{done}/{len(targets)}] FAIL {target.name} [{elapsed:.1f}s] {summary}", flush=True)
+                print(f"  [{done}/{len(targets)}] FAIL {target} [{elapsed:.1f}s] {summary}", flush=True)
     wall = time.time() - t0
     _DURATIONS.write_text(json.dumps(durations, indent=0, sort_keys=True), encoding="utf-8")
 
-    real: list[tuple[Path, str]] = []
-    load_sensitive: list[tuple[Path, str]] = []
+    real: list[tuple[int, Path, str]] = []
+    load_sensitive: list[tuple[int, Path, str]] = []
     if failed:
         print(f"\n=== Rerunning {len(failed)} failed files alone ===", flush=True)
         for index, target, first in sorted(failed, key=lambda item: item[1]):
             # Keep the parallel-run failure: the rerun rewrites <stem>.log, and a load-sensitive file's only
             # evidence is the run that failed.
-            first_log = log_dir / f"{target.stem}.log"
+            name = diagnostic_names[index]
+            first_log = log_dir / f"{name}.log"
+            preserved_log = log_dir / f"{name}.under_load.log"
             if first_log.exists():
-                first_log.replace(log_dir / f"{target.stem}.under_load.log")
-            first_dump = log_dir / f"{target.stem}.dmp"
+                first_log.replace(preserved_log)
+            first_dump = log_dir / f"{name}.dmp"
             if first_dump.exists():
-                first_dump.replace(log_dir / f"{target.stem}.under_load.dmp")
+                preserved_dump = log_dir / f"{name}.under_load.dmp"
+                first_dump.replace(preserved_dump)
+                with preserved_log.open("a", encoding="utf-8") as log:
+                    log.write(f"\nPreserved initial dump: {preserved_dump}\n")
             coverage_paths[index] = log_dir / f"native_{uuid.uuid4().hex}.json"
             _target, rc, elapsed, summary = _run_isolated_file(target, timeout_seconds=timeout_seconds,
                                                                extra=extra, log_dir=log_dir,
+                                                               diagnostic_name=name,
                                                                coverage_report=coverage_paths[index])
             coverage_codes[index] = rc
-            (load_sensitive if rc == 0 else real).append((target, first if rc == 0 else summary))
-            print(f"  {'passes alone' if rc == 0 else 'FAILS again'}: {target.name} [{elapsed:.1f}s] {summary}",
+            (load_sensitive if rc == 0 else real).append((index, target, first if rc == 0 else summary))
+            print(f"  {'passes alone' if rc == 0 else 'FAILS again'}: {target} [{elapsed:.1f}s] {summary}",
                   flush=True)
 
     print("\n" + "=" * 64)
@@ -635,11 +646,11 @@ def _run_isolated(targets: list[Path], *, jobs: int, timeout_seconds: float | No
     print("=" * 64)
     print(f"  Files: {len(targets)}   passed: {len(targets) - len(real) - len(load_sensitive)}   "
           f"load-sensitive: {len(load_sensitive)}   failed: {len(real)}   wall {wall:.0f}s")
-    for target, summary in load_sensitive:
-        print(f"    load-sensitive (passed alone): {target.name}: {summary}   "
-              f"(failing log: {log_dir / (target.stem + '.under_load.log')})")
-    for target, summary in real:
-        print(f"    FAILED: {target.name}: {summary}   (log: {log_dir / (target.stem + '.log')})")
+    for index, target, summary in load_sensitive:
+        print(f"    load-sensitive (passed alone): {target}: {summary}   "
+              f"(failing log: {log_dir / (diagnostic_names[index] + '.under_load.log')})")
+    for index, target, summary in real:
+        print(f"    FAILED: {target}: {summary}   (log: {log_dir / (diagnostic_names[index] + '.log')})")
     print(f"  Result: {'ALL PASSED' if not real else 'FAILURES'}"
           f"{' (load-sensitive files listed above)' if load_sensitive else ''}")
     _native_coverage_summary(coverage_paths,
