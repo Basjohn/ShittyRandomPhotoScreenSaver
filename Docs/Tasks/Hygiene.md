@@ -91,9 +91,6 @@ status.
   since 27 Dec; the list with a proposal for each is part 4 of
   `.artifacts/handover/audits_20261228/tests_and_tools/REPORT.md`. Done from it (29 Dec): the derivative scan (9 s in
   place of 80), and everything that bakes a shader pack to compare it (`tools/shader_bake_memory.py`).
-  - [ ] Verify balanced-runner learned weights include short phases: the 49 camera-home checks took 30.47 s but
-    learned only 6.14 s from phases above 0.5 s. Prove accurate structured timings and bounded reporting overhead
-    before changing the accepted runner; preserve job counts, native coverage and failure reporting.
 - [ ] **ThreadManager hygiene (AC-13 remainder).** `core/threading/manager.py` sizes COMPUTE at `cpu_count - 1` (23 on
   the operator's machine) for two real submitters and a two-lane cap, and `_ui_diagnostics["delivered_by_generation"]`
   gains an entry per generation and is never pruned. Fix: size COMPUTE from the need (`min(4, displays * 2)`, said in

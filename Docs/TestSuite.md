@@ -171,8 +171,11 @@ python tests/run_chunked.py --chunks 32 --jobs 3 --log
 - All `tests/**/test_*.py` the platform admits, after a collection preflight. Weights come from
   `tests/chunk_duration_baseline.json`, overridden by `logs/pytest_isolated_durations.json`, else estimated.
 - Each run folder `logs/pytest_chunked/<run-id>/` holds verbose `batch_NN.log`, `plan.json`, `summary.json` and
-  `durations.json` (every file and test ranked: cut from it, never from a guess). Nothing lands beside the product's
-  logs.
+  `durations.json` and `batch_NN.timings.json`. Structured timing totals include every setup/call/teardown phase,
+  including phases below the human log's 0.5 s cutoff; collection, process startup and batch wall time remain separate.
+  Only complete successful unfiltered batches teach new local weights. Missing, malformed or interrupted reports
+  warn and retain prior weights; duplicate file basenames cannot teach ambiguous cache entries. Nothing lands beside
+  the product's logs.
 - Tried and not taken: choosing that lane by what a file was seen drawing (of 32 files picked against their names 25
   drew, and the run took 381 s for 204). In a whole run the lane and three evenly filled jobs take the same, so moving
   a file saves nothing (branch `worktree-agent-a1d960c6fc33bfbec`; runs in

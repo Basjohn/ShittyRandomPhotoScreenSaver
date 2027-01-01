@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests import _native_coverage as coverage
+from tests import _test_timings
 
 
 def _report(reason, **edits):
@@ -136,6 +137,7 @@ def test_each_runner_path_reports_actual_skips_without_collection_double_countin
     test_package.mkdir()
     (test_package / "__init__.py").write_text("", encoding="utf-8")
     (test_package / "_native_coverage.py").write_bytes(Path(coverage.__file__).read_bytes())
+    (test_package / "_test_timings.py").write_bytes(Path(_test_timings.__file__).read_bytes())
     monkeypatch.setattr(runner, "TESTS_DIR", test_package)
     runner.LOG_DIR.mkdir()
     target = tmp_path / "test_counts.py"

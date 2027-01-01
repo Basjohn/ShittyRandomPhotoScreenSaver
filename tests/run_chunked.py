@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed, wait
 import json
+import math
 import os
 import re
 import signal
@@ -50,7 +51,7 @@ import subprocess
 import sys
 import time
 import uuid
-from collections import deque
+from collections import Counter, deque
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -573,7 +574,8 @@ def _read_durations(path: Path) -> dict[str, float]:
 def _remember_durations(per_file: dict[str, float], files: list[Path]) -> None:
     """The times of ``files``, which ran whole and passed, for the next run's batches."""
     names = {f.name for f in files}
-    seen = {Path(node).name: seconds for node, seconds in per_file.items() if Path(node).name in names}
+    seen = {Path(node).name: seconds for node, seconds in per_file.items()
+            if Path(node).name in names and type(seconds) in (int, float) and 0 < seconds < 1e6}
     if seen:
         fresh = _DURATIONS.with_suffix(f".{uuid.uuid4().hex[:8]}.tmp")
         fresh.write_text(json.dumps({**_read_durations(_DURATIONS), **seen}, indent=0, sort_keys=True),
@@ -761,40 +763,62 @@ def _kill_test_tree(process: subprocess.Popen) -> None:
 
 
 _DURATIONS_MIN_SECONDS = 0.5
-_DURATION_LINE = re.compile(r"^\s*(\d+(?:\.\d+)?)s\s+(setup|call|teardown)\s+(.+?)\s*$")
 
 
-def _aggregate_durations(run_dir: Path) -> dict:
-    """Per-file and per-test wall time from the batches' ``--durations`` sections.
-
-    Only phases of at least ``_DURATIONS_MIN_SECONDS`` are listed by pytest, so the
-    per-file sums are a lower bound that covers every slow test completely.
-    """
+def _aggregate_durations(paths: list[Path]) -> dict:
+    """Precise phase totals from expected reports, excluding collection/startup/wall overhead."""
     per_test: dict[str, float] = {}
-    for log in sorted(run_dir.glob("batch_*.log")):
-        for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
-            match = _DURATION_LINE.match(line)
-            if match:
-                node = match.group(3).replace("\\", "/")
-                per_test[node] = per_test.get(node, 0.0) + float(match.group(1))
     per_file: dict[str, float] = {}
-    for node, seconds in per_test.items():
-        name = node.split("::", 1)[0]
-        per_file[name] = per_file.get(name, 0.0) + seconds
-    ranked = lambda table: {k: round(v, 2) for k, v in sorted(table.items(), key=lambda kv: -kv[1])}
-    return {"min_phase_seconds": _DURATIONS_MIN_SECONDS,
-            "per_file": ranked(per_file), "per_test": ranked(per_test)}
+    per_batch = {}
+    unavailable = []
+    for path in paths:
+        try:
+            report = json.loads(path.read_text(encoding='utf-8'))
+            counts = [report[key] for key in ('collected', 'finished', 'deselected')]
+            values = report['per_test']
+            if (type(report['version']) is not int or report['version'] != 1 or report['complete'] is not True
+                    or any(type(count) is not int or count < 0 for count in counts)
+                    or counts[0] != counts[1] or not isinstance(values, dict)
+                    or len(values) != counts[0]
+                    or any(not isinstance(node, str) or '::' not in node
+                           or type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 0
+                           for node, seconds in values.items())):
+                raise ValueError('incomplete or malformed timing report')
+            files = {}
+            normalized = {}
+            for node, seconds in values.items():
+                filename, separator, suffix = node.partition('::')
+                filename = filename.replace('\\', '/')
+                node = filename + separator + suffix
+                normalized[node] = normalized.get(node, 0.0) + seconds
+                files[filename] = files.get(filename, 0.0) + seconds
+            merged_tests = {node: per_test.get(node, 0.0) + seconds for node, seconds in normalized.items()}
+            merged_files = {name: per_file.get(name, 0.0) + seconds for name, seconds in files.items()}
+            if not all(math.isfinite(seconds) for seconds in (*merged_tests.values(), *merged_files.values())):
+                raise ValueError('nonfinite aggregate timing totals')
+            per_test.update(merged_tests)
+            per_file.update(merged_files)
+            per_batch[path.name] = dict(per_file=files, deselected=counts[2])
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError) as exc:
+            unavailable.append(str(path))
+            print(f'WARNING: test timings unavailable at {path}: {exc}', file=sys.stderr, flush=True)
+    ranked = lambda table: dict(sorted(table.items(), key=lambda item: -item[1]))
+    return dict(min_phase_seconds=0, per_file=ranked(per_file), per_test=ranked(per_test),
+                per_batch=per_batch, unavailable=unavailable)
 
 
 def _run_balanced_batch(batch: BalancedBatch, *, run_dir: Path,
                         timeout_seconds: float | None, extra: list[str],
-                        verbose: bool) -> tuple[BalancedBatch, int, float, bool]:
+                        verbose: bool, timings: bool = False) -> tuple[BalancedBatch, int, float, bool]:
     logfile = run_dir / f"batch_{batch.number:02d}.log"
     dumpfile = run_dir / f"batch_{batch.number:02d}.dmp"
     cmd = [sys.executable, "-u", "-m", "pytest", *(str(p) for p in batch.files),
            "--tb=short", "-q", "-vv", "-p", "no:cacheprovider",
            "--durations=0", f"--durations-min={_DURATIONS_MIN_SECONDS}",
            "-o", "faulthandler_timeout=60", *extra]
+    if timings:
+        cmd.extend(['-p', 'tests._test_timings',
+                    f'--test-timings-report={run_dir / f"batch_{batch.number:02d}.timings.json"}'])
     cmd = _native_coverage_command(cmd, run_dir / f"batch_{batch.number:02d}.native.json")
     # -vv gives the precise last test name on a stall. Logs are run-local and
     # continuously flushed, so no global 'pytest_chunk_N.log' overwrites.
@@ -882,7 +906,7 @@ def _run_balanced(targets: list[str], *, chunks: int, jobs: int, extra: list[str
                       f"({len(batch.files)} files; estimate {batch.estimated_seconds:.0f}s; "
                       f"{'GPU-exclusive' if batch.gpu_exclusive else 'ordinary'})", flush=True)
                 future = pool.submit(_run_balanced_batch, batch, run_dir=run_dir,
-                                     timeout_seconds=timeout_seconds, extra=extra, verbose=verbose)
+                                     timeout_seconds=timeout_seconds, extra=extra, verbose=verbose, timings=True)
                 inflight[future] = batch
             if not inflight:
                 break
@@ -905,7 +929,7 @@ def _run_balanced(targets: list[str], *, chunks: int, jobs: int, extra: list[str
                "results": [{"batch": b.number, "exit_code": rc, "elapsed": elapsed,
                             "timeout": timed_out, "log": f"batch_{b.number:02d}.log"}
                            for b, rc, elapsed, timed_out in sorted(results, key=lambda item: item[0].number)]}
-    durations = _aggregate_durations(run_dir)
+    durations = _aggregate_durations([run_dir / f"batch_{b.number:02d}.timings.json" for b, *_ in results])
     (run_dir / "durations.json").write_text(json.dumps(durations, indent=1), encoding="utf-8")
     summary["durations"] = "durations.json"
     summary["native_coverage"] = _native_coverage_summary(
@@ -913,11 +937,22 @@ def _run_balanced(targets: list[str], *, chunks: int, jobs: int, extra: list[str
         [run_dir / f"batch_{b.number:02d}.native.json" for b, rc, _, timed_out in results
          if timed_out or rc not in (0, 1, 5)])
     if not extra:       # with -k or the like a file did not run whole
-        _remember_durations(durations["per_file"], [f for batch, rc, *_ in results if rc == 0 for f in batch.files])
+        names = Counter(f.name for f in files)
+        ambiguous = sorted(name for name, count in names.items() if count > 1)
+        if ambiguous:
+            print(f'WARNING: duplicate basenames cannot teach timing weights: {", ".join(ambiguous)}',
+                  file=sys.stderr, flush=True)
+        learned = {}
+        eligible = []
+        for batch, rc, _, timed_out in results:
+            measured = durations['per_batch'].get(f'batch_{batch.number:02d}.timings.json')
+            if rc == 0 and not timed_out and measured is not None and not measured['deselected']:
+                learned.update(measured['per_file'])
+                eligible.extend(f for f in batch.files if names[f.name] == 1)
+        _remember_durations(learned, eligible)
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     failed = [item for item in results if item[1] != 0]
-    print("  Slowest files (summed phases >= "
-          f"{_DURATIONS_MIN_SECONDS}s, durations.json has every file and test):", flush=True)
+    print("  Slowest files (all reported setup/call/teardown phases; see durations.json):", flush=True)
     for name, seconds in list(durations["per_file"].items())[:10]:
         print(f"    {seconds:8.1f}s  {name}", flush=True)
     print(f"\nBALANCED CHUNK SUMMARY: {len(results)} batches; "

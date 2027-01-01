@@ -1,7 +1,8 @@
-"""The chunked runner folds each batch's pytest ``--durations`` into per-file and per-test tables."""
+"""The chunked runner learns precise complete phase totals, independently of human logs."""
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -14,37 +15,74 @@ sys.modules[_SPEC.name] = run_chunked
 _SPEC.loader.exec_module(run_chunked)
 
 
-def test_batch_logs_aggregate_into_ranked_per_file_and_per_test_tables(tmp_path):
-    (tmp_path / "batch_01.log").write_text(
-        "noise\n"
-        "============ slowest 0.5s durations ============\n"
-        "4.00s call     tests\\test_a.py::test_one\n"
-        "1.50s setup    tests\\test_a.py::test_one\n"
-        "0.60s call     tests/test_b.py::test_two[x-1]\n"
-        "not a duration line\n", encoding="utf-8")
-    (tmp_path / "batch_02.log").write_text("9.00s call     tests/test_c.py::test_three\n", encoding="utf-8")
-    table = run_chunked._aggregate_durations(tmp_path)
-    assert list(table["per_file"]) == ["tests/test_c.py", "tests/test_a.py", "tests/test_b.py"]
-    assert table["per_file"]["tests/test_a.py"] == 5.5
-    assert table["per_test"]["tests/test_a.py::test_one"] == 5.5
-    assert "tests/test_b.py::test_two[x-1]" in table["per_test"]
+def _timings(path, values, **edits):
+    record = dict(version=1, complete=True, collected=len(values), finished=len(values),
+                  deselected=0, per_test=values)
+    record.update(edits)
+    path.write_text(json.dumps(record), encoding='utf-8')
+    return path
 
 
-def test_duration_labels_with_spaces_stay_distinct_and_keep_all_their_phases(tmp_path):
-    (tmp_path / "batch_01.log").write_text(
-        "2.00s call     tests/test_a.py::test_direction[Centre In]\n"
-        "0.50s setup    tests/test_a.py::test_direction[Centre In]\n"
-        "3.00s call     tests/test_a.py::test_direction[Centre Out]\n"
-        "0.75s teardown tests/test_a.py::test_direction[Centre Out]  \n", encoding="utf-8")
-    table = run_chunked._aggregate_durations(tmp_path)
-    assert table["per_test"] == {
-        "tests/test_a.py::test_direction[Centre Out]": 3.75,
-        "tests/test_a.py::test_direction[Centre In]": 2.5,
+def test_batch_reports_aggregate_into_ranked_per_file_and_per_test_tables(tmp_path):
+    first = _timings(tmp_path / 'batch_01.timings.json', {
+        'tests\\test_a.py::test_one': 5.500123,
+        'tests/test_b.py::test_two[x-1]': .000123,
+    })
+    second = _timings(tmp_path / 'batch_02.timings.json', {'tests/test_c.py::test_three': 9.0})
+    (tmp_path / 'batch_01.log').write_text('9000.00s call tests/test_b.py::test_two[x-1]')
+    _timings(tmp_path / 'stale.timings.json', {'tests/stale.py::test_not_submitted': 1000.0})
+    table = run_chunked._aggregate_durations([first, second])
+    assert list(table['per_file']) == ['tests/test_c.py', 'tests/test_a.py', 'tests/test_b.py']
+    assert table['per_file']['tests/test_a.py'] == 5.500123
+    assert table['per_test']['tests/test_a.py::test_one'] == 5.500123
+    assert table['per_file']['tests/test_b.py'] == .000123
+    assert table['unavailable'] == [] and table['min_phase_seconds'] == 0
+
+
+def test_duration_labels_preserve_the_entire_parameter_suffix(tmp_path):
+    path = _timings(tmp_path / 'batch_01.timings.json', {
+        'tests\\test_a.py::test_direction[Centre In/x::y\\z]': 2.500001,
+        'tests/test_a.py::test_direction[Centre Out]': 3.750002,
+    })
+    table = run_chunked._aggregate_durations([path])
+    assert table['per_test'] == {
+        'tests/test_a.py::test_direction[Centre Out]': 3.750002,
+        'tests/test_a.py::test_direction[Centre In/x::y\\z]': 2.500001,
     }
-    assert table["per_file"] == {"tests/test_a.py": 6.25}
+    assert table['per_file'] == {'tests/test_a.py': 2.500001 + 3.750002}
 
 
-def _run_of(tmp_path, monkeypatch, exit_codes, extra=()):
+@pytest.mark.parametrize('edits', [
+    {'complete': False}, {'finished': 0}, {'collected': True},
+    {'per_test': {'test_a.py::test': float('nan')}},
+    {'per_test': {'test_a.py::test': float('inf')}},
+    {'per_test': {'test_a.py::test': -.1}},
+    {'per_test': {'test_a.py::test': True}},
+    {'per_test': {'test_a.py::test': 10**400}},
+    {'collected': 2, 'finished': 2},
+    {'collected': 2, 'finished': 2, 'per_test': {'test_a.py::one': 1e308, 'test_a.py::two': 1e308}},
+    {'per_test': []}, {'version': 2}, {'version': True}, {'collected': 0, 'finished': 0},
+])
+def test_bad_or_incomplete_timing_reports_cannot_supply_weights(tmp_path, capsys, edits):
+    path = _timings(tmp_path / 'batch_01.timings.json', {'test_a.py::test': .01}, **edits)
+    table = run_chunked._aggregate_durations([path])
+    assert table['per_file'] == table['per_test'] == table['per_batch'] == {}
+    assert table['unavailable'] == [str(path)]
+    assert 'WARNING: test timings unavailable' in capsys.readouterr().err
+
+
+def test_missing_and_truncated_reports_are_visible_and_leave_good_data_intact(tmp_path, capsys):
+    missing = tmp_path / 'missing.timings.json'
+    broken = tmp_path / 'broken.timings.json'
+    broken.write_text('{')
+    good = _timings(tmp_path / 'good.timings.json', {'test_good.py::test': .000321})
+    table = run_chunked._aggregate_durations([missing, broken, good])
+    assert table['per_file'] == {'test_good.py': .000321}
+    assert table['unavailable'] == [str(missing), str(broken)]
+    assert capsys.readouterr().err.count('WARNING: test timings unavailable') == 2
+
+
+def _run_of(tmp_path, monkeypatch, exit_codes, extra=(), timing_edits=None, timed_out=False):
     """A balanced run of test_a (3 s) and test_b (40 s), each in its own batch, without pytest."""
     learned = tmp_path / "learned.json"
     folder = tmp_path / "tests"
@@ -59,9 +97,9 @@ def _run_of(tmp_path, monkeypatch, exit_codes, extra=()):
         (folder / name).write_text("", encoding="utf-8")
 
     def ran(batch, *, run_dir, **_):
-        (run_dir / f"batch_{batch.number:02d}.log").write_text(
-            "".join(f"{seconds[f.name]:.2f}s call     {f.name}::test_one\n" for f in batch.files), encoding="utf-8")
-        return batch, exit_codes[batch.files[0].name], 1.0, False
+        _timings(run_dir / f"batch_{batch.number:02d}.timings.json",
+                 {f.name + '::test_one': seconds[f.name] for f in batch.files}, **(timing_edits or {}))
+        return batch, exit_codes[batch.files[0].name], 1.0, timed_out
 
     monkeypatch.setattr(run_chunked, "_run_balanced_batch", ran)
     run_chunked._run_balanced([str(folder / name) for name in seconds], chunks=2, jobs=2, extra=list(extra),
@@ -81,9 +119,130 @@ def test_a_failed_batch_and_a_part_of_the_tests_teach_no_time(tmp_path, monkeypa
         "test_a.py": 9.0, "test_old.py": 7.0}
 
 
-def test_every_balanced_batch_asks_pytest_for_its_durations():
-    source = Path(run_chunked.__file__).read_text(encoding="utf-8")
-    assert '"--durations=0"' in source and "--durations-min=" in source
+@pytest.mark.parametrize('edits,timed_out', [({'deselected': 1}, False), ({'complete': False}, False), ({}, True)])
+def test_partial_or_interrupted_batches_retain_previous_weights(tmp_path, monkeypatch, edits, timed_out):
+    assert _run_of(tmp_path, monkeypatch, {'test_a.py': 0, 'test_b.py': 0},
+                   timing_edits=edits, timed_out=timed_out) == {'test_a.py': 9.0, 'test_old.py': 7.0}
+
+
+def test_duplicate_basenames_never_teach_an_ambiguous_weight(tmp_path, monkeypatch):
+    folder = tmp_path / 'tests'
+    folder.mkdir()
+    files = [folder / label / 'test_same.py' for label in ('left', 'right')]
+    for path in files:
+        path.parent.mkdir()
+        path.write_text('')
+    learned = tmp_path / 'learned.json'
+    learned.write_text('{"test_same.py": 7.0}')
+    monkeypatch.setattr(run_chunked, 'TESTS_DIR', folder)
+    monkeypatch.setattr(run_chunked, 'LOG_DIR', tmp_path)
+    monkeypatch.setattr(run_chunked, '_DURATIONS', learned)
+    monkeypatch.setattr(run_chunked, '_BASELINE_DURATIONS', tmp_path / 'absent')
+    def ran(batch, *, run_dir, **kwargs):
+        path = batch.files[0]
+        _timings(run_dir / f'batch_{batch.number:02d}.timings.json', {str(path) + '::test': 40.0})
+        return batch, 0 if path.parent.name == 'left' else 1, 1.0, False
+    monkeypatch.setattr(run_chunked, '_run_balanced_batch', ran)
+    assert run_chunked._run_balanced(list(map(str, files)), chunks=2, jobs=1, extra=[],
+                                     timeout_seconds=None, verbose=False) == 1
+    assert json.loads(learned.read_text()) == {'test_same.py': 7.0}
+
+
+def test_zero_or_out_of_cache_range_totals_preserve_prior_weight_while_healthy_file_learns(tmp_path, monkeypatch):
+    assert _run_of(tmp_path, monkeypatch, {'test_a.py': 0, 'test_b.py': 0}, timing_edits={
+        'per_test': {'test_a.py::one': 0.0, 'test_b.py::two': .000123}, 'collected': 2, 'finished': 2,
+    }) == {'test_a.py': 9.0, 'test_b.py': .000123, 'test_old.py': 7.0}
+    run_chunked._remember_durations({'test_a.py': 1e6, 'test_b.py': 10**400},
+                                    [Path('test_a.py'), Path('test_b.py')])
+    assert run_chunked._load_durations() == {'test_a.py': 9.0, 'test_b.py': .000123, 'test_old.py': 7.0}
+
+
+def test_partial_report_cannot_replace_a_complete_file_weight(tmp_path, monkeypatch, capsys):
+    assert _run_of(tmp_path, monkeypatch, {'test_a.py': 0, 'test_b.py': 0},
+                   timing_edits={'collected': 2, 'finished': 2}) == {'test_a.py': 9.0, 'test_old.py': 7.0}
+    assert capsys.readouterr().err.count('WARNING: test timings unavailable') == 2
+
+
+def test_reporter_sums_all_phases_and_write_failure_does_not_change_exit(tmp_path, capsys):
+    from types import SimpleNamespace
+    from tests._test_timings import _Reporter
+    path = tmp_path / 'timings.json'
+    reporter = _Reporter(path)
+    node = 'test_a.py::TestGroup::test_one[Centre In/x::y]'
+    for phase, seconds in [('setup', .000111), ('call', .000222), ('teardown', .000333)]:
+        reporter.pytest_runtest_logreport(SimpleNamespace(nodeid=node, when=phase, duration=seconds))
+    session = SimpleNamespace(exitstatus=1, testscollected=1)
+    reporter.pytest_sessionfinish(session, 1)
+    record = json.loads(path.read_text())
+    assert record['per_test'][node] == .000111 + .000222 + .000333
+    assert record['complete'] and record['finished'] == 1
+    reporter.path = tmp_path  # Cannot replace a directory with a report.
+    reporter.pytest_sessionfinish(session, 1)
+    assert 'WARNING: test timings unavailable' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('exitstatus,finished,expected', [(0, 1, True), (1, 1, True), (2, 1, False), (0, 0, False)])
+def test_reporter_marks_interrupted_items_and_deselection(tmp_path, exitstatus, finished, expected):
+    from types import SimpleNamespace
+    from tests._test_timings import _Reporter
+    reporter = _Reporter(tmp_path / 'timings.json')
+    reporter.pytest_deselected([object(), object()])
+    reporter.pytest_runtest_logreport(SimpleNamespace(nodeid='test_a.py::test', when='setup', duration=.0001))
+    if finished:
+        reporter.pytest_runtest_logreport(SimpleNamespace(nodeid='test_a.py::test', when='teardown', duration=.0002))
+    reporter.pytest_sessionfinish(SimpleNamespace(exitstatus=exitstatus, testscollected=1), exitstatus)
+    record = json.loads(reporter.path.read_text())
+    assert record['complete'] is expected
+    assert record['deselected'] == 2 and record['finished'] == finished
+
+
+def test_real_child_reports_skip_failures_and_precise_phases_without_parsing_stdout(tmp_path):
+    target = tmp_path / 'test_child.py'
+    target.write_text("""
+import pytest
+@pytest.fixture
+def skipped(): pytest.skip('owned setup skip')
+@pytest.fixture
+def broken_teardown():
+    yield
+    raise RuntimeError('owned teardown error')
+@pytest.mark.parametrize('case', ['Centre In/x::y', 'Centre Out'])
+def test_pass(case): print('9999.00s call test_child.py::test_pass')
+def test_skip(skipped): pass
+def test_fail(): assert False, 'owned call failure'
+def test_error(broken_teardown): pass
+""")
+    (tmp_path / 'conftest.py').write_text("""
+import json
+from pathlib import Path
+import pytest
+reference = {}
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_makereport(item, call):
+    report = yield
+    report.duration = {'setup': .000111, 'call': .000222, 'teardown': .000333}[report.when]
+    reference.setdefault(report.nodeid, []).append(report.duration)
+    return report
+@pytest.hookimpl(trylast=True)
+def pytest_sessionfinish(session, exitstatus):
+    Path(__file__).with_name('reference.json').write_text(json.dumps(reference))
+""")
+    config = tmp_path / 'pytest.ini'
+    config.write_text('[pytest]')
+    report = tmp_path / 'child.timings.json'
+    result = subprocess.run([sys.executable, '-m', 'pytest', '-c', str(config), '-p', 'no:pytest-qt',
+                             '-p', 'no:cacheprovider', '-p', 'tests._test_timings',
+                             f'--test-timings-report={report}', str(target), '-q', '-s'],
+                            cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=30)
+    assert result.returncode == 1, result.stdout + result.stderr
+    record = json.loads(report.read_text())
+    reference = json.loads((tmp_path / 'reference.json').read_text())
+    assert record['complete'] and record['finished'] == record['collected'] == 5
+    assert record['per_test'] == {node: sum(values) for node, values in reference.items()}
+    assert sorted(map(len, reference.values())) == [2, 3, 3, 3, 3]
+    table = run_chunked._aggregate_durations([report])
+    assert sum(table['per_file'].values()) == pytest.approx(sum(map(sum, reference.values())))
+    assert any('Centre In/x::y' in node for node in table['per_test'])
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the native dump is Windows'")
