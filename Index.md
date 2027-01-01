@@ -6,7 +6,7 @@ Find the question, open that one page, read the section you need. A page not nam
 
 | You are | Read, in this order |
 | --- | --- |
-| the lead | `handoff.md` (if present), [Current Plan](Current_Plan.md), [Orchestrator Handbook](Docs/Guides/Orchestrator_Handbook.md) |
+| the lead | [Orchestrator Handbook → Start here](Docs/Guides/Orchestrator_Handbook.md#start-here), then local `handoff.md` and [Current Plan](Current_Plan.md) |
 | an agent with a brief | [Agent Worktree Rules](Docs/Guardrails/Agent_Worktree_Rules.md), then what the brief names |
 | changing product code | [Guardrails](Docs/Guardrails.md), [Contracts](Docs/Contracts.md) (who owns what), the page of the area below |
 | changing a Visualizer | [Visualizer Change Checklist](Docs/Guides/Visualizer_Change_Checklist.md): it alone says what else is read |

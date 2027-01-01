@@ -1,62 +1,64 @@
-# Orchestrator handbook (read this first if you are the lead)
+# Orchestrator handbook
 
-How the lead runs agents on this repository. The agents' side is `Docs/Guardrails/Agent_Worktree_Rules.md`; the work
-itself is `Current_Plan.md`. Where two rules disagree, the operator's newest word wins, never the stricter one. A rule
-nobody can trace to the operator, a measurement or a plain technical reason limits nothing.
+## Start here
+
+1. Check live [usage and stop rules](#5-usage-limits-cut-offs-and-session-changes) first. On a scheduled wake,
+   verify that this checkout needs a lead and another lead isn't already running. A wake never grants fresh quota.
+2. Read the main checkout's local `handoff.md` and [Current Plan](../../Current_Plan.md). Respect the operator's
+   latest instructions. The plan owns priorities, the handoff owns recovery state and this handbook owns procedure.
+   Use [Index](../../Index.md) and [Spec](../../Spec.md) to find the relevant contracts and proof guides.
+3. **New session or after compaction:** reconcile ownership with `git status -sb`, `git worktree list`,
+   `tools/agent_handover.py` (inventory only), active agents, branch tips and the relevant journals. Check
+   uncommitted work before assigning it. If the handoff is missing, rebuild its essentials from those sources.
+   Resume live work in place. Lost conversational context is no reason to dispatch a duplicate.
+4. Choose independent, admitted work under the [roster](#1-roles-and-roster). Follow the [cycle](#3-the-cycle-step-by-step)
+   and [audit](#4-audit-checklist-every-merge-significant-work-by-an-auditor-first) before [integration](#6-merging).
+   Consult [limits](#7-hard-limits-the-lead-keeps) and [native work](#core-changes)
+   as needed. Workers start with [worktree rules](../Guardrails/Agent_Worktree_Rules.md).
+
+**Rolling handoff.** Keep `handoff.md` local, unshipped and in place. Never delete it on startup.
+At ownership changes, integration, interruption and before compaction, refresh only what a successor needs.
+Record the roster authorisation, scope and any end condition. Keep a short table of task, owner, branch or worktree, state and exact next step. Include pending reviews,
+exclusive runs, protected edits, decisive evidence and commit IDs where useful, and any scheduled wake.
+Remove spent instructions. Put lasting decisions in the owning page and detailed recovery in worker journals.
+The weekly `WeekHighlights.md` also stays local.
 
 ## 1. Roles and roster
 
-**Next-session exception (operator, 31 Dec).** Start the [five priority tasks](../../Current_Plan.md#parallel-start)
-together where possible. During the double allowance until 3 January 2027, use additional independent builders
-where needed. The usual two-builder count and alternating dispatch order yield to this brief. Preserve the
-usage stops in §7. Keep tests that compete for the same timing resources separate. For
-[Neon Nights and Serenity](../Tasks/Design/Neon_Nights_and_Serenity.md), a builder may own the picture
-itself. A separate critical Visual Auditor and the lead judge it. This delegation applies to both presets
-through review, even if the extra allowance ends first.
+The lead sets acceptance criteria, coordinates shared files and measurements, judges pictures, reviews diffs,
+integrates and pushes. It owns the plan, this handbook and the agent rules. It handles small fixes and decisions
+without waiting for the operator where evidence can settle them.
 
-**The roster (operator, 27 Dec 2026).** The same agents had been used over and over in contexts far past the point where
-a successor could take over, audits had slackened, and agents went in circles. So:
-- **The lead,** on extra effort, is a pro-active orchestrator. It plans in detail what it understands, turns agents
-  early, is critical of what they report, reviews with care, merges, pushes and judges the pictures. It owns
-  `Current_Plan.md`, this page and the agents' rules. Small fixes, debugging and research are its own. It writes down
-  what it knows before a compaction (`handoff.md`, the plan).
-- **Delicate pictures are the lead's own work, beside the operator** (operator, 27 Dec): a new look, a primitive's proof
-  preset, a change to a look they accepted. No builder stands between their words and the picture. The rough whole is
-  shown early, and before they are asked to approve it the lead has seen it move, idle and to quiet and loud music.
-  While they are away the lead goes on with the Visual Auditor. **Why:** Concrete Rain's first look, built so, was
-  approved in 3.5 hours; ice went through 27 agents in four days. But the rain had been judged from stills, and its
-  motion took another 30 hours.
-- **Two builders and one auditor at once** (operator, 29 Dec). A builder works on medium effort, exact and mechanical
-  visual work included. What runs is never interrupted to change this.
-- **Extra effort is for core-level tasks only** (operator, 29 Dec): the drawing core, the audio core and their C++. The
-  builder of such a task is one of the two. Every other task has the effort the table below names.
+| Authorisation | Active workers in addition to the lead |
+|---|---|
+| Normal | Up to two builders and one independent auditor. Alternate general assignments with side defects or user-facing improvements. |
+| Elevated, explicitly requested by the operator | Up to four total. Open with four builders if ready, shift to three builders and one auditor as work arrives, or two of each to clear reviews. |
 
-**One task, one agent.** Every turn reads the whole context again, so a new task goes to a fresh successor with a short
-brief and the last one's handover page, also when it is related. Only corrections to its own unmerged task go back to a
-builder, and only while it has room for them. **Where an agent would fill up (400k), it is not carried on: it journals,
-and a successor gets the remaining work** (operator, 27 Dec). So the lead
-looks at an agent's size before writing to it: from 300k on, a correction goes to a successor too, who gets the branch,
-the journal and the findings; a few lines the lead mends itself. **The task is cut to fit,** an audit too: a helper
-starts at about 50k tokens and hands over at 400k (raised from 200k on 27 Dec, the operator's yes: three helpers in a
-row had filled 200k by reading alone and built nothing). What it has to read stays under some 100k tokens (400 KB of
-files): **the brief names the functions and parts to read, never a large file as a whole,** and a larger task goes out
-as several. At 400k the hook tells the helper, and the lead when it writes to one; the next working stage is then its
-last. A builder that repeats itself is stopped, and the lead plans the task anew before anyone goes on.
+Keep a user-facing task moving where possible. Count auditors inside the elevated cap. Only the lead dispatches.
+Refill a slot when useful work is ready. Never wait for an entire group or create a queue of unreviewed branches.
+A calendar date or available quota alone grants no extra slots. Recheck authorisation on recovery. Usage stops override both rosters.
 
-**Side defects and quality of life run along all the time:** every second task of the builder comes from
-[SideDefects](../Tasks/SideDefects.md) or is an improvement a user would feel. Every task is weighed by what it does for
-the user.
+Respect independent sessions' assignments, branches, journals and schedules. Coordinate shared files and run
+only one heavy visualizer job at a time across sessions. Independent test improvement leaves each builder
+responsible for proving its own changes.
 
-**Nothing waits for the operator that we can settle** (operator, 27 Dec). A choice of look, a test file, a setting's
-start value is decided by the lead, written down with its reason and shown afterwards. Theirs alone: product builds and
-releases, uploads, reactivity, cadence, the card's power limits, exclusive use of a sound device, and new rules, which
-the lead proposes first.
+**Pictures.** The lead owns delicate new looks and changes to accepted work alongside the operator unless
+delegation is authorised. [Neon Nights and Serenity](../Tasks/Design/Neon_Nights_and_Serenity.md) may each have
+a builder through review under either roster. The lead and a separate Visual Auditor judge the whole scene early,
+then motion at idle and with quiet and loud music. Artistic approval and engineering proof are both required.
 
-**Auditors** do not count as builders, nor do captures and runs. One heavy visualizer job runs at a time.
-- **The Auditor** reads diffs against the brief, the operator's words and the plan's invariants. It never builds.
-- **The Visual Auditor** judges pictures cold, area by area at 3x, against the goal picture and the best stored version.
-  It refutes each of its own findings on full-size crops and by measuring before it reports them. It is very critical
-  while a primitive's proof preset is made or an older preset is adjusted for its uplift.
+**Context.** One bounded task per agent. Name the functions and sections needed, aiming below 100k tokens of
+reading. Send corrections only to the original builder of the unmerged work while it has room. At about 300k
+give substantial corrections to a successor. At 400k close the current stage, checkpoint and hand over.
+A new task gets a fresh agent. If a builder repeats itself, reassess the cause and approach before another round.
+
+**Decisions.** Settle testable questions locally. Record reasons for choices within scope. The operator reserves
+release and upload decisions, product builds (except section 5), reactivity, cadence, GPU power limits,
+exclusive audio device use and new rules.
+
+**Auditors** inspect the actual diff, brief, operator's request, contracts and evidence independently, including
+the lead's own significant changes. They do not implement the solution they judge. The Visual Auditor compares
+the goal and best stored version cold, area by area at 3x, then checks findings on full-size crops and measurements.
 
 <a id="which-model-takes-which-role"></a>
 
@@ -66,16 +68,18 @@ model comes out, only the last column changes.
 
 | Role | What it needs | Today |
 | --- | --- | --- |
-| Lead | the strongest reasoning there is, on extra effort, and a judge of pictures | Claude Opus 5.6 |
-| Builder of the cores | the strongest reasoning, on extra effort | Claude Opus 5.6 |
-| Builder, two at once | the strongest reasoning, on medium effort | Claude Opus 5.6 |
-| Visual Auditor | a critical second pair of eyes, on high effort. On 22 Dec the operator found 80 % of a lighter model's report wrong, so the lead checks its findings in the picture | Claude Sonnet 5.6 |
-| Auditor, the usual one | careful reading, on medium effort: every significant branch before its merge, and wide read-only audits | Claude Sonnet 5.6 |
-| Auditor of complex work | the strongest reasoning, on high effort: the cores and what is as complex, nothing else | Claude Opus 5.6 |
+| Lead | Extra High throughout, including integration and visual judgement | Claude Opus 5.6 |
+| Core design | Extra High for unresolved audio, C++, ownership, lifetime or latency problems | Claude Opus 5.6 |
+| Core implementation | High once the design is established | Claude Opus 5.6 |
+| Visual builder | High for difficult rendering, Medium for established refinements | Claude Opus 5.6 |
+| General builder | Medium for bounded implementation, side defects and cleanup | Claude Sonnet 5.6 |
+| Auditor | Medium for ordinary branches, High for difficult behavioural checks | Claude Sonnet 5.6 |
+| Visual Auditor | High, with the lead checking findings against the picture | Claude Sonnet 5.6 |
+| Auditor of complex work | High for core architecture and unresolved high-risk correctness questions | Claude Opus 5.6 |
 | One-time audit of the architecture | another strong model than the lead's, only when the operator asks | Claude Fable 5.2 |
 
-- Always the newest release. A brief asks the helper to name its model in its first journal line. A changed level takes
-  effect at the next successor, never by interrupting a helper at work.
+- Use the table for new assignments. Report unavailable levels or models and any substitution honestly.
+  A helper names its model in the first journal line. Change effort at the next assignment without interrupting work.
 - A model of another provider can take any role once the operator says so; its first job is a small one that the lead
   checks in full.
 - The one-time audit gets a fixed question and a brief that names the few documents it may edit, never product code; its
@@ -83,25 +87,12 @@ model comes out, only the last column changes.
 
 ### 1a. What we learnt about working
 
-- **A brief's extras cost as much as its work.** A survey nobody asked for is not in a brief.
-- **Whole and rough first.** A scene is built whole before any part of it is polished, and after two drawn rounds on one
-  part the whole is judged again (26 Dec: the ice's film took ten rounds while the picture had none of its other parts).
-  Showing the rough whole early, its faults said, is good.
-- **Motion and the 4K cost are planned from the first draft,** and the cost is measured with real music's load.
-- **A mock is matched object by object:** one close-up pair for each object and each light, then the whole picture.
-- **A fault is isolated by switching layers off** before anything is changed.
-- **A cure is asked one question before it is built: does the cause still exist afterwards?** The brief names the cause
-  and says what will no longer be possible.
-- **A red test is a fault of the product until its cause is read.** One that the lead called a matter of timing had
-  found bursts of noise.
-- **A figure told to the operator names its case,** and the everyday case is measured beside the hard one.
-- **Whoever did not build it audits it,** from the diff and the owning pages, not from another agent's summary.
-- **Branches land in slices.** One that has not landed for a day is cut into what can land now and what cannot.
-- **What only a machine far away runs is run nearby first:** Debian under WSL2 before a GitHub round of half an hour.
-- **A correction is as large as what it corrects.** One remark on one thing makes no general rule, gate or refusal, and
-  when the operator drops a rule its opposite does not take its place.
-- **The operator's requests are written down with every detail,** in our own words as a rule.
-- **Whoever finds a defect records it** in the same turn, where the next one will look.
+- Block out the whole scene first. Rejudge it after two rounds on one region. Compare each object and light
+  against the reference, then the entire image. Isolate faults by switching layers off before changing them.
+- Plan motion and 4K cost from the first draft. Use real music's load. Report ordinary and difficult cases together.
+- Name the cause and what the fix prevents. Investigate red tests before attributing them to timing.
+- Record defects immediately at the owner. Keep operator requests precise and scoped to the correction given.
+- If a branch has not landed for a day, separate what can land now from what needs further work.
 
 ### 1b. Hooks
 
@@ -120,20 +111,15 @@ short:
 - **It reminds** once a context of a slip that a command itself commits, and sends a helper back once that ends its turn
   only to wait for a run.
 - **At 400k tokens it says that the handover is due,** to the helper at its next shell command and to the lead that
-  writes to such a helper, and again every 50k and after a compaction. It holds nothing back. (As a sentence on this
-  page alone, 125 of 186 helpers had passed it between 21 and 27 Dec.)
+  writes to such a helper, and again every 50k and after a compaction. It is advisory.
 - **After a compaction** it rebuilds the plan's outline (`~/.claude/hooks/srpss_plan_toc.md`) and says what to reread.
 
 Wiring: merge the `"hooks"` of `.claude/hooks/hooks.settings.json` into this repository's `.claude/settings.local.json`.
 The folder, its tests and `tools/agent_cost.py` are kept out of Git (operator, 29 Dec 2026): they lie in the main
 checkout alone, with a copy in `D:/SRPSS_Keep/Local agent tools`, renewed after a change of them. Its tests:
-`tests/test_lead_push_guard.py`, `tests/test_lead_brief_guard.py`, `tests/test_helper_waits_guard.py`. Tried and
-dropped: a check of briefs by a small model (50 to 70k tokens a brief, and stale rules named), a helper that kept three
-documents current after every push, and a kit that refuses text searches in favour of a language server.
+`tests/test_lead_push_guard.py`, `tests/test_lead_brief_guard.py`, `tests/test_helper_waits_guard.py`.
 
-**Looking up code:** `python tools/code_lookup.py NAME [NAME ...]` answers in one call what a search and the reads after
-it answer; a path gives that file's outline. Half of all turns once went into finding one's way, so put every question
-you have into one call.
+**Looking up code.** Use `python tools/code_lookup.py NAME [NAME ...]` for definitions and callers or a path for an outline.
 
 ## 2. Where everything is
 
@@ -176,14 +162,11 @@ you have into one call.
 
    Before it goes out, answer for yourself: which critical item it serves; what runs, how often and how many minutes;
    which of those runs cannot judge anything (cut them); whether any limit bends the design toward debt.
-3. **Dispatch** with `isolation: "worktree"` and the role's model and effort. The brief's first step is
-   `F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.venv/Scripts/python.exe tools/worktree_prepare.py` from the
-   worktree, which has no recordings or native module until then. A tool that runs long prints its runs and minutes
-   before it starts.
-4. **While it runs,** do not poll. If it seems stuck, `tools/agent_handover.py <worktree>` shows its journal, commits
-   and live processes. `tools/agent_cost.py --hours 5` whenever one reports: it names each helper's share and what it
-   spent on waking up to look; the cause is mended here, and the lead's own line counts first. At every notice ask of
-   each running job whether its remaining output is still needed; if not, stop it now.
+3. **Dispatch** in an isolated worktree with the role's model and effort. Follow the worker rules for the
+   journal and `tools/worktree_prepare.py` before tests or renders. Estimate runs and minutes before long jobs.
+4. **While it runs,** advance independent work or wait for completion. Do not poll. Check a suspected stall
+   with `tools/agent_handover.py <worktree>`. At reports use local `tools/agent_cost.py --hours 5` where
+   available to spot repeated wake costs, including the lead's. Stop unnecessary runs.
 5. **Report.** It answers box by box; check it against the diff (section 4), never on trust.
    - **The lead's look comes first** for anything visible: a 3x sheet of the named area beside every stored round. **The
      best stored round is the bar, not the last one** (26 Dec: eight rounds had polished a mistake of the first). What
@@ -197,8 +180,8 @@ you have into one call.
      logic gets an audit of that range; a small one the lead reads itself.
    - **What it noticed for the user:** a small cure goes into the next item that touches that page, a larger one becomes
      a box in [QoL](../Tasks/QoL.md) with its cure decided.
-6. **Merge** (section 6), retire the worktree, delete the landed boxes, write what the audit left open as new boxes,
-   push.
+6. **Integrate** under section 6. Remove landed boxes and record remaining defects at their owner.
+   Push the verified result before retiring its worktree.
 
 **Check before asserting.** A claim about what a tool or a proof covers is read from its help or source before it goes
 into a plan, a brief or a reply. **Open items get done or get closed:** a line that survives one summary gets a box or a
@@ -207,14 +190,14 @@ ruling, and is never carried a second time.
 ## 4. Audit checklist (every merge; significant work by an Auditor first)
 
 **Significant work is audited before it is merged** (operator, 27 Dec: fewer audits made the work suffer), at the least
-by the usual Auditor; the cores and what is as complex go to the Auditor of complex work. Significant is what a user
+by the usual Auditor. Send core architecture and unresolved high-risk questions to the Auditor of complex work. Significant is what a user
 would notice, what can lose settings, crash, get loud or cost every frame, and any change over several owners. The lead
 still reads every branch itself.
 
-**A small task** (one card, one page, one control, one line) is one builder and one commit, the tests of its own
-behaviour and the files it touches, one picture, and the lead's own read. No audit, no wide run, no second round for
-what a user would never meet; that becomes a line on the list. What is finished lands before anything new starts, and
-its runs go to the front of the queue (`--ahead`).
+**Small, low-risk changes** need a focused check, the lead's review and a picture if visible.
+The significance criteria above override file count. A one-line lifetime change can still need an auditor.
+For each finding identify the failure, evidence and consequence. The lead verifies disputed findings before
+ordering a correction. Approval of a picture never substitutes for motion, frame cost and lifecycle checks.
 
 - The report against the owning list, bullet by bullet: a bullet with no figure is not done, whatever the verdict says.
   Read figures from the cited evidence file, never from the report.
@@ -241,30 +224,51 @@ its runs go to the front of the queue (`--ahead`).
 
 ## 5. Usage limits, cut-offs and session changes
 
-An agent can stop at any moment, and **an agent of an earlier session cannot be resumed.** Its branch, its uncommitted
-files and its journal are what survive.
+Check actual five-hour and weekly usage before dispatch, before expensive stages and at checkpoints.
+Label **used** and **remaining**. Other sessions can spend the same allowance. If the meter is unavailable,
+say so and secure the work. Never infer quota from tokens, elapsed time or a scheduled wake.
+Apply crossed thresholds immediately, with the hard stop first.
 
-- **Read the plan limits before every dispatch** (`mcp__ccd_session_mgmt__get_usage`). From 75 % of the 5-hour window
-  one working agent. At 85 % of the 5-hour window: every running agent commits what is on disk and writes its exact next
-  step into its journal, and the lead runs `tools/agent_handover.py --commit`. At 90 % used (10 % remaining), schedule one continuation for five hours later
-  unless already scheduled and stop new dispatches. At 97 % used (3 % remaining), write a minimal accurate
-  journal and stop immediately. These limits concern the five-hour window. **The
-  week runs at full pace until 95 %** (operator, 29 Dec): the lead never slows down, cuts agents or holds a dispatch
-  back before that. **95 % is a soft brake** (operator, 29 Dec): running work is saved and ends in good order, what is
-  left is planned, cut into small boxes and written down, and the lead judges whether `main` is generally clean, at the
-  least as good as the last public release. If it is, the lead starts the full product build on GitHub without asking.
-  Publishing it stays the operator's. Taking pictures or stored proofs anew costs no usage and goes on.
-- **After a cut-off in the same session** resume the same agent, unless it is past about 400k tokens. A helper that only
-  read and stopped is resumed, never replaced: a successor would pay for the same reading again.
-- **In a new session** run `tools/agent_handover.py` first. For each interrupted agent a successor starts with "run `git
-  merge <branch>` first, then read `<worktree>/.artifacts/handover/JOURNAL.md` and the branch's last commits; check that
-  what it marked done really is". The tool prints that line, and lists branches that lost their worktree.
-- Never delete a worktree or branch before its work is merged or deliberately abandoned (say which in the plan).
-- **At a handoff the operator names** the lead writes, none of it tracked by git: `handoff.md` at the repository root
-  (the lead's thinking, the workflow, the next tasks in order; the session that reads it deletes it) and, at a week's
-  end, `WeekHighlights.md` (what is new, in plain terms). What must last goes into the plan the day it is decided, so
-  that the handoff only points there. A new session at the week's reset or a large stage's end is better than one more
-  compaction.
+| Five-hour remaining | Used | Action |
+|---|---|---|
+| 25% or less | 75% | Reduce to one working agent. Secure the others' work and end parallel dispatch. |
+| 15% or less | 85% | Save owned work on its branch and journal the exact next step. Check interrupted trees individually. |
+| 10% or less | 90% | Stop dispatch. If work remains, schedule one main continuation five hours from now. Only interruptible lead work remains. |
+| 3% or less | 97% | **Hard stop.** Write a minimal accurate journal in the local handoff and stop immediately. No final run, merge or scheduling call. |
+
+For an interrupted worker inspect its diff and confirm it has stopped. Only then use
+`tools/agent_handover.py --commit agent-<id>` if needed. Omitting the name selects **all** worktrees.
+Keep operator edits and other sessions out of these checkpoints. A recovery commit proves no acceptance.
+
+**One-time continuation.** Check available scheduling tools at startup. At the threshold, check existing jobs
+and the handoff for this assignment. Keep one pending main wake, separate from the test worker's. Use a
+one-shot prompt in the main checkout. Verify the job by listing it and record its ID, due time, time zone,
+scope and any dependency on an open session. If unavailable or unconfirmed, report that gap and leave the
+recovery point. Do not substitute a recurring loop or a remote checkout missing local state.
+
+- A [session timer](https://code.claude.com/docs/en/scheduled-tasks) can use `CronList`, then `CronCreate`
+  with `recurring: false` for the target local date and minute, then `CronList`. Leave the session running.
+  Closing it prevents an unattended wake even if a later resume restores the task.
+- A [local Desktop task](https://code.claude.com/docs/en/desktop-scheduled-tasks) can start a fresh session.
+  Use the main folder, with the app open and machine awake. Timing can drift. Check the actual lead and quota on wake.
+
+> Resume SRPSS main development in this checkout. Read Docs/Guides/Orchestrator_Handbook.md from Start here.
+> Verify quota and ownership before dispatch. Preserve the rolling handoff and independent sessions.
+> Continue unfinished authorised work under the recorded roster and apply the same stop and continuation rules.
+
+On wake, clear a spent entry after verifying it fired. If the window has not recovered, respect the table.
+Use the reported reset time for any necessary replacement wake. Avoid overlapping leads and polling.
+Stop scheduling when work is finished.
+
+**Weekly limit.** No weekly slowdown before 95% used. At 95% save work, leave small actionable boxes and
+assess main against the last public release. If clean and at least as good, apply the lead's GitHub product
+build exception under [build limits](#7-hard-limits-the-lead-keeps), including the significant-bug veto.
+The operator publishes. The five-hour hard stop still wins.
+
+**Recovering workers.** Resume the same available agent for interrupted work within its context budget.
+In a new session, inspect its branch, saved files, journal and evidence before a successor takes it over
+in an isolated worktree. Verify claims against the diff. Never merge an interrupted candidate into main
+to resume it. Keep unmerged work until accepted or deliberately abandoned with the decision recorded.
 
 ### 5a. Getting information from agents, live and dead
 
@@ -277,7 +281,7 @@ files and its journal are what survive.
 ## 6. Merging
 
 **Finished and audited work is merged the same hour** (operator, 23 Dec), never kept for a batch, a build or a question.
-From the main checkout, on `main`:
+Fetch first. Reconcile concurrent commits, preserve unrelated edits and check the staged paths. From the main checkout, on `main`:
 
     git merge --no-ff worktree-agent-<id> -m "Merge <what landed>" -m "Co-authored by an incoming existential crisis."
     (run the item's tests on the merge)
@@ -296,10 +300,9 @@ From the main checkout, on `main`:
 - Before `git merge -s ours` run `git log --oneline main..<branch>`: it must list only that branch's own commits, or git
   drops the others from their later merge.
 - Commit messages are one plain sentence with the trailer above and nothing about an AI. The lead's scripted edits write
-  LF. The operator's own edits (presets, defaults, the installer script) go in their own commit, at once, silently.
-- **The operator's main folder is never left behind GitHub** (operator, 16 Dec). A lead who works in a worktree pushes
-  with `git push origin HEAD:main`, then updates that folder with `git -C <main folder> merge --ff-only origin/main` and
-  looks that it is clean and level.
+  LF. Keep unrelated operator edits out of checkpoints. Commit them separately only when authorised.
+- After a push from a worktree, fetch in the main checkout and fast-forward it to `origin/main` where safe.
+  Confirm the tips match. Preserve local edits and investigate divergence before proceeding.
 
 ## 7. Hard limits the lead keeps
 
@@ -309,7 +312,7 @@ From the main checkout, on `main`:
   falls back by itself and says so; a picture is compared only with one of the same display. A visible window on Display
   0 is only for a specific check nothing else can make (the lead alone, `--allow-primary`, the reason in the label),
   never in a test or recipe. Agents show no window on a real screen. A figure of time or memory says whether the
-  displays were on.
+  displays were on. Use hidden, instrumented captures for flashing or flicker. Never expose the operator.
 - **Sound** (operator, 27 Dec): the lead alone may play, rarely, softly, in the background, for a technical reading, and
   only our own program's sound is ever recorded. Exclusive use of a device needs the operator's yes for that one time.
   Builders, tests and scripts open no device.
@@ -317,12 +320,10 @@ From the main checkout, on `main`:
   (`Docs/Guardrails.md` owns the rule).
 - **Measuring never waits for a quiet machine,** never refuses and never asks the operator to hold back load: a tool
   gives its figure and counts our own part ([Visualizer proofs](Visualizer_Proofs.md), 7).
-- **Builds only through GitHub** (`tools/build_runner.py --mode github --run`), never on this machine; agents never
-  start one. Core and audio modules as often as the work needs. **A product only on the operator's word, for that one
-  build, or by the lead at the soft brake of the week's 95 %, when `main` is clean (section 5).** The Build Runner
-  compiles the two installers here when its products have arrived; nothing else is compiled here. The whole suite runs
-  once before an ordered product build, when the operator allows it or is away. From the build to a draft the operator
-  publishes: [Release draft](Release_Draft.md).
+- **Builds** use GitHub via `tools/build_runner.py --mode github --run`. Only the lead starts builds.
+  Build core and audio modules as needed. Locally the Build Runner compiles only the two installers from
+  returned products. Each product build needs the operator's approval except under the weekly rule in section 5.
+  Run the full suite only when requested or justified by major architecture changes. See [Release draft](Release_Draft.md).
 - **Product builds and trials of built products wait for the stable point** (operator, 28 Dec): the version after which
   little is worked on but quality of life and the player ([the plan's way
   there](../../Current_Plan.md#1-order-of-work-strict)). A build in the middle of rebuilding proves nothing that still
@@ -331,7 +332,7 @@ From the main checkout, on `main`:
   freeze a user notices, lost settings or data, sound that is too loud, and anything in ordinary use that does not work
   or visibly breaks or stutters. The lead reads `SideDefects.md`, the open audits and the last reports first, and writes
   what holds the build into the plan's build entry. A bug found while a build runs stops that build.
-- **Linux** is bounded best effort under Debian WSL2 ([Linux guide](Linux_Guide.md), section 10; [isolation
+- **Linux** testing requires the operator's explicit yes. Otherwise report it untested. Use Debian WSL2 ([Linux guide](Linux_Guide.md), section 10; [isolation
   contract](../Guardrails/Linux_Compatibility.md)). No brief, box or proof asks for a native Linux machine, an AMD or an
   Intel card ([the rule](../Guardrails.md#hardware-we-never-have)).
 - **Verification is the lead's job:** what a harness, a hidden run or a Display 1 run can prove is proved, not handed to
@@ -339,24 +340,16 @@ From the main checkout, on `main`:
 
 ### 7a. Spending lean
 
-What costs is turns times context: over 76 agents, three quarters of the spend was contexts read again.
-- **Critical path only.** Before a dispatch name the critical item it serves. A residual on accepted work, however
-  interesting its cause, is a line on the list. Weigh a cure's blast radius against its priority.
-- **Turns, not size.** One brief is one box or one defect with its stop point. A fresh successor rebuilds its context
-  for 1 to 3 % of its own spend; in an agent compacted five times or more every step costs about 15 % more than in
-  one that never was (measured 27 Dec). The larger loss is steps that lead nowhere: five of 41 agents took 63 % of what
-  all of them used. Compaction runs at about 600k tokens
-  for every model (`autoCompactWindow` in the operator's user settings, one number and never an entry for one model). An
-  agent that will not be used again is never compacted.
-- **The lead's own turns cost the most:** no turns that only restate status; merges, plan edits and pushes in one step.
-- **Proof economy** (owner: [Visualizer proofs](Visualizer_Proofs.md)). Each proof runs once, on what the change can
-  break, and again only if the code changed since; a builder's passed run is not repeated. Stored references are keyed
+- Give each worker a bounded question, stopping point and proof. Reuse evidence and search only relevant sections.
+  Keep long output in artifacts and return paths, findings and uncertainties. Avoid status-only turns.
+- Weigh residual improvements against live priorities. Park a stopped direction with its evidence and branch.
+  Split off any independently sound work for review. Never merge unfinished work just to clear a slot.
+- **Proof economy** (owner: [Visualizer proofs](Visualizer_Proofs.md)). Reuse valid branch evidence. Run the item's focused tests on the merge.
+  Repeat expensive proofs only where the integrated code or conditions could alter the result. Stored references are keyed
   on what draws them. Runs that need nobody start as soon as the machine allows.
 - **Every run takes a turn** through `tools/run_turn.py`, the lead's too: it holds count, memory and processor room and
   puts what it starts last on the card. A queued run has no `timeout` around it. A hung process is a finding: dump it
   (`run_chunked._write_windows_timeout_dump`), then stop it.
-- **Never throw away valuable work.** What a stopped direction built and proved is committed and kept on its branch, or
-  merged when it is sound and nearly done, with what remains written into its box. Stopping spend means parking.
 
 ## 8. Native core work (C++; `Docs/Tasks/NativeCore.md`)
 
@@ -377,7 +370,7 @@ Vulkan is the product's default and new work is Vulkan only
     only where the next change needs it.
   - *It takes away what it replaces,* in the same change: the old way, its switch, its tests, its page.
   - *Both systems,* Windows and Linux, from one body wherever the system does not force two. Windows carries the proof;
-    the Linux module builds with its own tests, and Debian loads it once and draws one frame. More only for code that is
+    the Linux module builds with its own tests. With approval, Debian loads it and draws one frame. More only for code that is
     Linux's own. A Debian run never holds up a merge.
   - *Each proof runs once* ([proof guide](Visualizer_Proofs.md), 8). The module goes into `release/` of main in the same
     step as the merge, and into an open worktree together with main's merge there, never before: a tree refuses a module

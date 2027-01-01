@@ -2,8 +2,8 @@
 
 ## Summary
 
-Start audio core and beat maps, side defects, dead code, test improvement and Neon Nights in parallel where
-possible. Serenity follows Neon Nights in the visual work. Existing reactivity stays closed. The full player
+Advance audio core and beat maps, side defects, dead code and Neon Nights in parallel where possible.
+Test improvement has a separate owner. Serenity follows Neon Nights in the visual work. Existing reactivity stays closed. The full player
 still follows the stable point.
 
 ## Index
@@ -65,23 +65,21 @@ rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Until
 
 ### Parallel start
 
-**Next session, launch these together wherever independent** (operator, 31 Dec). The heavier use of the
-temporary double allowance until 3 January 2027 is intentional. Follow the [roster and usage limits](Docs/Guides/Orchestrator_Handbook.md#1-roles-and-roster).
-Give each owner a separate scope. Coordinate shared files and take exclusive timings in turn. Keep the other
-work moving while a build, benchmark or visual review runs.
+Take independent tasks together under the [authorised roster](Docs/Guides/Orchestrator_Handbook.md#1-roles-and-roster).
+Check ownership in the rolling handoff before dispatch. Stagger competing measurements.
 
 - [ ] **Audio core and [beat maps](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-beat-map-per-song).**
   Start with [local confidence and phase changes](Docs/Audits/Beat_Map_2026-12-31.md#what-to-test-next).
 - [ ] **[Side defects](Docs/Tasks/SideDefects.md).** Start with [Settings materials](Docs/Tasks/SideDefects.md#material-audit).
 - [ ] **[Dead code](Docs/Tasks/DeadCode.md#visualizer-owner).** Continue the Visualizer owner, The place and Alt controls.
-- [ ] **[Test improvement](Docs/Tasks/Hygiene.md#slow-tests).** Time and shorten the slow checks without losing coverage.
+- [ ] **[Test improvement](Docs/Tasks/Hygiene.md#slow-tests), independent session.** Time and shorten the slow checks without losing coverage.
 - [ ] **[Concrete Rain Preset 3 · Neon Nights](Docs/Tasks/Design/Neon_Nights_and_Serenity.md#neon-nights)** now,
   then [Waveform Ribbon · Serenity](Docs/Tasks/Design/Neon_Nights_and_Serenity.md#serenity). Delegate each to a
   builder and have an independent critical Visual Auditor judge it. Neither blocks the other work.
 
 ### Following work
 
-1. Coordinate pending drawing-core changes for one build where possible.
+1. Coordinate drawing-core ABI reservations and [prove each ready module](Docs/Guides/Orchestrator_Handbook.md#core-changes).
 2. What a user meets: side defects first, then the top of QoL, and every `[~]` judged.
 3. **The stable point:** the hidden runs of [Validation](Docs/Tasks/Validation.md) from source, the list of shaders,
    then the build and its trial.
@@ -91,9 +89,8 @@ Not seen in any built product yet: a resize
 with DLSS or FSR, the Visualizer without a Media card, the Steam switch, the Theme Studio's window, the installers, the
 Linux packages.
 
-**Ordinary scheduling** resumes after the temporary allowance. Follow the
-[roster](Docs/Guides/Orchestrator_Handbook.md#1-roles-and-roster), taking the highest remaining box in each
-line and every second task from the interface line.
+Take the highest remaining box in each available line under the
+[roster](Docs/Guides/Orchestrator_Handbook.md#1-roles-and-roster).
 
 - **The lead's own:**
   1. [ ] Every `[~]` that only waited for the operator's look is judged by the Visual Auditor and the lead: what passes

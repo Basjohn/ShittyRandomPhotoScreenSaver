@@ -5,6 +5,7 @@ Canonical durable architecture and product-behavior contracts. [Current Plan](Cu
 regression/failed-method history belongs under `Docs/Historical_Bugs/`, while ordinary chronology belongs in source
 control.
 
+Leads start with the [Orchestrator Handbook](Docs/Guides/Orchestrator_Handbook.md#start-here).
 Read the section of your subject. [Index](Index.md) finds a page by the question you have, and
 [Contracts](Docs/Contracts.md) says which module owns what.
 
