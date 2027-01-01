@@ -193,6 +193,31 @@ Extend the canonical source first; parametrize from the registry so family-wide 
 only for its own behaviour; update no unrelated lists or counts to get green; use self-owned fixtures; keep
 shipped-asset checks apart from behaviour; run the blocking audit before handoff.
 
+### Keep regression protection useful and proportionate
+
+- Before adding a test, name the regression it must catch and inspect the existing owner tests. Extend an existing
+  test or parametrization when the setup and behavioural contract match. Use a separate test for independent state,
+  a distinct failure mode or a lifecycle boundary; do not create one long scenario that hides failures behind earlier
+  steps. Test count and line count are not coverage measures.
+- For a new or changed Visualizer, separate the new contract from existing family-wide coverage. Exercise changed
+  drawing through the real native renderer, changed music response through controlled audio and the real response
+  path, and settings ownership through its owning boundary. A pure calculation or mapping check need not launch
+  Studio or replay an entire clip. Keep real integration coverage for the boundaries the change can affect; do not
+  repeat a whole playback/render matrix for a helper change or an editable artistic adjustment.
+- Reuse deterministic input preparation when equivalent work is repeated: decoding a frozen recording, constructing
+  immutable test data or computing an independent reference. Keep mutable outputs and runtime owners fresh. Share
+  only with bounded lifetime and memory, restore patched globals, and prove standalone and reordered execution.
+  Preserve explicit cold-start, device/thread ownership, invalidation and teardown cases; a warm cache cannot prove
+  them. Do not introduce a new cache or fixture framework for negligible savings.
+- Add cases for meaningful behavioural boundaries, not every combination of equivalent inputs. Keep contrasting
+  inputs, refusal/negative controls and an oracle independent of the operation under test. For expensive replay,
+  rendering or process-based additions, explain why the chosen duration and repetitions are needed and report a
+  focused timing; a named case or assertion should explain each additional expensive run.
+- Optimizing tests must remove repeated work without reducing meaningful inputs or assertions, loosening tolerances,
+  hiding warnings, substituting a fallback or moving cost into production. For substantial fixture reuse, measure
+  comparable before/after runs, check restoration/resource lifetime and show that a representative broken behaviour
+  is still rejected. Individual duration savings do not establish whole-suite wall-clock savings.
+
 ## Optional-tool test scope
 
 No routine GUI, styling, geometry, interaction, usability, artistic-preview or visual-golden tests for subjective or

@@ -138,6 +138,10 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   built on this machine**: GitHub only, on the operator's word
   ([handbook](Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)). Verification is the lead's: hidden runs,
   Display 1, renders; nothing is handed to the operator to check.
+- **Tests earn their cost through distinct regression protection.** Extend existing behavioural coverage when its
+  setup and contract match; keep independent-state and lifecycle cases separate. Follow [Test Durability's feature
+  checklist](Guides/Test_Durability.md#7-new-feature-checklist) for Visualizer changes, deterministic fixture reuse and
+  measured test cost. Never trade meaningful coverage or isolation for a smaller test count or faster green run.
 - Treat source-only validation as source evidence. Do not close an unverified functional or visual failure.
 - **No load runs by agents (operator, 7 Nov 2026).** `game60` / `tools/gpu_load_generator.py` / `--load` is the rare
   end-of-chain worst-case proof, never a baseline or a routine check ("it is hard on my entire system"). Only the lead
