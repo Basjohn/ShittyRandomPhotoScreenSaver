@@ -39,8 +39,9 @@ def _cards_beside(work, pictures: list[bytes], folder: Path) -> None:
                 assert work(data, folder / f"{number}") is not None
                 read[0] += 1
 
-    for _ in range(3):
-        threading.Thread(target=reads, daemon=True).start()
+    readers = [threading.Thread(target=reads, daemon=True) for _ in range(3)]
+    for reader in readers:
+        reader.start()
     built, end = 0, time.monotonic() + SECONDS
     while time.monotonic() < end:
         faulthandler.dump_traceback_later(10.0, exit=True)          # a standstill names both its threads
@@ -51,6 +52,8 @@ def _cards_beside(work, pictures: list[bytes], folder: Path) -> None:
         built += 1
     faulthandler.cancel_dump_traceback_later()
     over.set()
+    for reader in readers:                                          # each takes its last cover's file away
+        reader.join()
     print(f"built={built} read={read[0]}", flush=True)
     os._exit(0 if built > 10 and read[0] > 10 else 3)
 
