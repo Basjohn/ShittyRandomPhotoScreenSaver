@@ -12,6 +12,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Final
+import warnings
 
 from PySide6.QtCore import QEvent, QRect, Qt
 from PySide6.QtGui import QBrush, QImage, QPainter, QTransform
@@ -92,7 +93,11 @@ class SettingsPreview:
         dialog.move(*_OUT_OF_REACH)
         if dialog.windowHandle() is not None:       # a window never on screen does not pass its place on by itself
             dialog.windowHandle().setPosition(*_OUT_OF_REACH)
-        QApplication.setActiveWindow(dialog)        # Qt's own word for it, as while it is used: the desktop hears nothing
+        with warnings.catch_warnings():
+            # Qt's own word for it, as while it is used: the desktop hears nothing. Qt would rather have ``activateWindow``,
+            # which asks Windows for the foreground and would take the user's keyboard to a window nobody sees.
+            warnings.simplefilter("ignore", DeprecationWarning)
+            QApplication.setActiveWindow(dialog)
         if QApplication.focusWidget() is not None:
             QApplication.focusWidget().clearFocus()
         self._dialog = dialog

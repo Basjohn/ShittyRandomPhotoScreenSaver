@@ -100,6 +100,7 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       first.
 - [ ] **Letters show through Guided Setup's picture of Spectrum.** The preview has another
   text's lettering behind it. Owner: whoever takes those pictures next.
+
 ## Start, transitions and shaders
 
 - [~] **The start's own transition holds one long frame where the Visualizer joins: 48 ms since 27 Dec, 65 to 78 in the
@@ -170,14 +171,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       itself only ever sends a branch's commit. Owner: whoever makes that change.
 
 ## Tests, tools and packaging
-
-- [ ] **Theme preview's Qt activation call is deprecated.** `SettingsPreview` calls `QApplication.setActiveWindow`
-  (`ui/studio/appearance/preview_settings.py:95`); the real Theme Studio parity check reports its Qt 6.12 deprecation.
-  Owner: Settings/theme side-defect worker. Replace at that boundary while preserving the hidden host and inactive
-  operator desktop; prove `test_theme_studio_parity.py` with deprecations treated as errors.
-      Looked at 2 Jan: Qt's named successor, `activateWindow`, asks Windows for the foreground, which would take the
-      operator's keyboard to a window nobody sees, and without an active window the stage's focused field is not drawn.
-      The call stays until the lead decides (keep it with that one warning let through, or drop that state).
 
 - [ ] **The check that a mode switch shows no old frame proves nothing any more.**
       [R-184](../Historical_Bugs/R-184_Engine_Worker_Mode_Switch_Kept_Drawing_The_Outgoing_Frame_After_Its_Fade_Out.md)'s
