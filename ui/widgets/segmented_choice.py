@@ -1,7 +1,8 @@
 """The Settings segmented choice: one row of buttons, exactly one chosen, every option visible.
 
 For a short list (a detail level, a render method) a combobox hides the options behind a click; this shows them all.
-Every segment is the same width and a divider sits exactly between two segments. The track, the chosen segment and
+Every segment is the same width, and a divider sits exactly between two segments. Only where a label would not fit its share,
+in a tight row, does its segment take what the label needs from the others. The track, the chosen segment and
 the text take the Settings theme's mode-control tokens (``control.mode.*``: the opaque checked fill and its
 readable ink, the same selected language as the Visualizers page's tabs; the left navigation's own selected fill is
 translucent and vanishes on a light theme), the single outline is one continuous path so it stays seam-free on translucent themes
@@ -146,10 +147,26 @@ class SegmentedChoice(QWidget):
         return QSize(int(least * len(self._labels)) + 2 * int(_BORDER + 0.5), HEIGHT)
 
     def _segments(self) -> list[QRectF]:
-        inner = max(1.0, self.width() - 2.0 * _BORDER)
-        each = inner / len(self._labels)
-        return [QRectF(_BORDER + index * each, _BORDER, each, self.height() - 2 * _BORDER)
-                for index in range(len(self._labels))]
+        out, left = [], _BORDER
+        for width in self._widths(max(1.0, self.width() - 2.0 * _BORDER)):
+            out.append(QRectF(left, _BORDER, width, self.height() - 2 * _BORDER))
+            left += width
+        return out
+
+    def _widths(self, inner: float) -> list[float]:
+        """Equal shares of ``inner``, or for a label longer than its share what it needs and for the others equal shares
+        of the rest. Where even that leaves one too little, equal shares, and the longest is elided."""
+        metrics = QFontMetrics(self._bold())
+        needs = [metrics.horizontalAdvance(label) + 2 * _MIN_PAD + (2 * _MARKER_GAP if value in self._markers else 0) + 1
+                 for value, label in zip(self._values, self._labels)]
+        each = inner / len(needs)
+        long = [need for need in needs if need > each]
+        if not long or len(long) == len(needs):
+            return [each] * len(needs)
+        rest = (inner - sum(long)) / (len(needs) - len(long))
+        if rest < max(need for need in needs if need <= each):
+            return [each] * len(needs)
+        return [need if need > each else rest for need in needs]
 
     def _index_at(self, x: float, y: float) -> int:
         for index, rect in enumerate(self._segments()):

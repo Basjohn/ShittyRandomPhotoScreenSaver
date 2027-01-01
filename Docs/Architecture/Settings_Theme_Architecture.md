@@ -123,17 +123,18 @@ in the colour of what is pointed at. The dots of spin boxes and drop-downs hold 
 every fill their field has then, in a user's own theme too: the projection sees to it (`_readable_steppers`).
 
 **Where the keyboard stands** (`ui/widgets/keyboard_focus.py`). The push buttons of a page, of the sidebar and of a
-popup, and the heads that fold, get the edge the window's buttons have, inside their own border, as one overlay for each
-window that goes with the focus. It comes only with a key: a click, a window that opens or comes back, and a focus that
-Qt passes on because a button was switched off or hidden (which Qt also calls a Tab) show none, so it asks what the user
-did last on that window and never Qt's reason. The buttons keep their focus policy, because a click on one ends the
-typing beside it. Its colour is the theme's `control.mode.checked_border`, held at 3:1 on every fill such a button has,
-at rest and chosen (`FOCUS_GROUNDS`, `SettingsThemeSpec.focus_edge`); where none can hold it, a tight shadow carries the
-edge as it does the window's buttons. A colour swatch has the edge of the buttons beside it, along its own corners
-(`focus_body`) and always with that shadow, since its fill is any colour the user likes. It is the only line that says
-so: Settings' style sheet switches Qt's own box off (`outline: none`), so a new kind of window of Settings needs
-`show_keyboard_focus`. A slider's handle gets the look of the one moved last. Switches, segmented choices and the
-window's buttons draw their own.
+popup, the heads that fold and the circle ticks get the edge the window's buttons have, as one overlay for each window
+that goes with the focus. It stands inside the button's own border; on a tick's ring and on a button no wider than 40 px
+it lies on that edge itself, heavier than it, so that one line shows also where the two colours are the same. It comes
+only with a key: a click, a window that opens or comes back, and a focus that Qt passes on because a button was switched
+off or hidden (which Qt also calls a Tab) show none, so it asks what the user did last on that window and never Qt's
+reason. The buttons keep their focus policy, because a click on one ends the typing beside it. Its colour is the theme's
+`control.mode.checked_border`, held at 3:1 on every fill such a button has, at rest and chosen (`FOCUS_GROUNDS`,
+`SettingsThemeSpec.focus_edge`); where none can hold it, a tight shadow carries the edge as it does the window's
+buttons. A colour swatch has the edge of the buttons beside it, along its own corners (`focus_body`) and always with
+that shadow, since its fill is any colour the user likes. It is the only line that says so: Settings' style sheet
+switches Qt's own box off (`outline: none`), so a new kind of window of Settings needs `show_keyboard_focus`. A slider's
+handle gets the look of the one moved last. Segmented choices and the window's buttons draw their own.
 
 Shared combo/spin controls own row alignment. User-data combos use `StyledComboBox.use_bounded_width` and `widen_popup`
 for a bounded resting control and a screen-capped list that can show longer entries; models filled later must follow
@@ -671,13 +672,21 @@ actual antialiasing; mode-state ink reserves 5.1 for its small geometric icon/te
 (`control.ghost_action.disabled_text`, a disabled button's label) holds a 3:1 floor (`DISABLED_TEXT_FLOOR`) over the
 button fill under the group, subsection and sidebar parents, polarity kept and well below the enabled 4.5:1: the
 authored role is a dim ink at low alpha, which read 1.3-1.75:1 in about 70 of the 100 shipped themes (7 Dec survey);
-like the other inks, an Off theme without an adjustment stays authoring identity. A switched-off field follows the
-same idea in every theme, Off themes included (`_switched_off_fields`): its text reaches 3:1 on the field without
-coming near the enabled text, and its frame and stepper are mixed opaquely into the field up to a small contrast
-(`SWITCHED_OFF_FRAMES`), because an authored gold or green frame around dim words was the loudest thing in its row;
-the authored colour still gives the hue. Status words ("Conflicts with ...", an account's state) take
-`SettingsThemeSpec.status_text(kind)`: the theme's own success, warning and error colours raised to 4.5:1 over every
-place they stand in, computed when first asked for; `shared_styles.show_status` is the only way a page shows one.
+like the other inks, an Off theme without an adjustment stays authoring identity. A switched-off field follows the same
+idea in every theme, Off themes included (`_switched_off_fields`): its text reaches 3:1 on the field without coming near
+the enabled text, and its frame and stepper are mixed opaquely into the field up to a small contrast
+(`SWITCHED_OFF_FRAMES`), because an authored gold or green frame around dim words was the loudest thing in its row; the
+authored colour still gives the hue. The words of a switched-off row (`text.disabled`, and a switched-off segment's
+`control.mode.disabled_text`: `SWITCHED_OFF_WORDS`, Off themes included) stand at 3:1 on their panel, neither above nor
+below, one step down in every theme. On and off are one control, the circle tick. A popup's main button is filled as the
+chosen pill is (`MAIN_BUTTON_FILL`), its words in `popup.main.text`, and its line grows under the pointer. About's keys
+stand in sets on one piece of the material, a link's surface with a folding heading's cast and a faint line between each
+two (`_KeysBox`, `ui/settings_about_tab.py`): the way for a dense list that is only read. Popups, value fields and
+slider handles have a faint relief (`POPUP_RELIEF`, `_field_edges`, the `relieved` style token); lists, text fields,
+menus and tooltips have none, and a field without an edge (Borderless) has none either. Status words ("Conflicts with
+...", an account's state) take `SettingsThemeSpec.status_text(kind)`: the theme's own success, warning and error colours
+raised to 4.5:1 over every place they stand in, computed when first asked for; `shared_styles.show_status` is the only
+way a page shows one.
 
 **What a control draws that no theme holds** is derived in the same place and read with
 `SettingsThemeSpec.derived_color(name)`; a theme's own values stay as they are.

@@ -11,10 +11,10 @@ import weakref
 from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSpacerItem,
 )
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QImage, QPainter, QPixmap
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt
+from PySide6.QtGui import QImage, QPainter, QPainterPath, QPen, QPixmap
 
 from core.logging.logger import get_logger
 from core.settings.runtime_keys import RUNTIME_KEY_GROUPS, RUNTIME_KEYS_NOTE
@@ -30,7 +30,8 @@ from core.windows.secure_url_launcher import open_url
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
 from ui.settings_outside_effects import with_outside_effect_note
 from ui.tabs.shared_styles import set_style_sheet
-from ui.widgets.material_relief import RaisedButton, lay_panel_relief
+from ui.widgets.continuous_border import stroke_rounded_border, theme_color
+from ui.widgets.material_relief import RaisedButton, lay_panel_relief, lay_raised
 from ui.widgets.outlined_button import OutlinedButton
 from ui.resources.assets import resource_path
 
@@ -68,6 +69,66 @@ class _ContentCard(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         lay_panel_relief(painter, QRectF(self.rect()), settings_corner_radius(8.0), over=True)
+        painter.end()
+
+
+#: The least room between the logo and Shoogle: clear of the logo's shadow.
+_ART_GAP = 24
+
+#: The keys' box is a surface of the card's links; how much of their outline its own line and the lines in it have.
+_KEYS_FILL, _KEYS_LINE = "about.link.surface", "about.link.border"
+_KEYS_EDGE, _KEYS_DIVIDER = .55, .4
+
+
+class _KeysBox(QWidget):
+    """The running saver's keys on one slightly raised piece of the theme's material, a line between each two sets."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setObjectName("aboutKeysBox")              # ``control_shadow`` gives it its cast by this name
+        self.setProperty("settingsPanel", True)
+        self._row = QHBoxLayout(self)
+        self._row.setContentsMargins(0, 10, 0, 11)
+        self._row.setSpacing(0)
+        self.sets: list[QLabel] = []
+        for html in runtime_keys_html():
+            words = QLabel(html)
+            words.setTextFormat(Qt.TextFormat.RichText)
+            words.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+            self.sets.append(words)
+            self._row.addStretch(1)                     # as much room on either side of every set, and so of every line
+            self._row.addWidget(words)
+            self._row.addStretch(1)
+        self.restyle()
+
+    def restyle(self) -> None:
+        for words in self.sets:
+            set_style_sheet(words, _about_hotkeys_style())
+        for words, html in zip(self.sets, runtime_keys_html()):
+            words.setText(html)                         # a set's title has a colour of its own
+        self.update()
+
+    def dividers(self) -> list[float]:
+        """Where a line stands: in the middle between two sets."""
+        return [(left.geometry().right() + 1 + right.geometry().left()) / 2 for left, right in zip(self.sets, self.sets[1:])]
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        del event
+        body, radius, fill = QRectF(self.rect()), settings_corner_radius(8.0), theme_color(_KEYS_FILL)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        path = QPainterPath()
+        path.addRoundedRect(body, radius, radius)
+        painter.fillPath(path, fill)
+        lay_raised(painter, self, body, radius, fill)
+        edge, divider = theme_color(_KEYS_LINE), theme_color(_KEYS_LINE)
+        edge.setAlphaF(edge.alphaF() * _KEYS_EDGE)
+        divider.setAlphaF(divider.alphaF() * _KEYS_DIVIDER)
+        stroke_rounded_border(self, edge, 1.0, radius, painter)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)          # upright and one pixel wide: never a blur
+        painter.setPen(QPen(divider, 1.0))
+        for x in self.dividers():
+            painter.drawLine(QPointF(round(x), 12), QPointF(round(x), self.height() - 13))
         painter.end()
 
 
@@ -118,41 +179,25 @@ def _strong(words: str) -> str:
     return f'<span style="font-family: Jost; font-weight: 700;">{words}</span>'
 
 
-def runtime_keys_html() -> str:
-    """Every key of the running saver (``core/settings/runtime_keys.py``) in columns, one table: the keys line up."""
+def runtime_keys_html() -> list[str]:
+    """Every key of the running saver (``core/settings/runtime_keys.py``) in sets, from the left: a table each, in which
+    the keys line up."""
 
     placed = {title for column in _KEY_COLUMNS for title in column}
     columns = (*_KEY_COLUMNS, tuple(group.title for group in RUNTIME_KEY_GROUPS if group.title not in placed))
     groups = {group.title: group for group in RUNTIME_KEY_GROUPS}
-    cells = []
-    for number, column in enumerate(columns):
+    named = _theme_qss_color("about.link.text")         # told from the keys under it, which are as bold
+    sets = []
+    for column in columns:
         rows = []
         for title in column:
-            above = ' style="padding-top: 7px;"' if rows else ""
-            rows.append(f'<tr><td colspan="2"{above}>{_strong(title)}</td></tr>')
-            rows += (f'<tr><td style="padding-right: 8px; white-space: nowrap;">{_strong(row.shown)}</td>'
+            above = 8 if rows else 0
+            rows.append(f'<tr><td colspan="2" style="padding-top: {above}px; padding-bottom: 2px;">'
+                        f'<span style="font-size: 13px; color: {named};">{_strong(title)}</span></td></tr>')
+            rows += (f'<tr><td style="padding-right: 10px; white-space: nowrap;">{_strong(row.shown)}</td>'
                      f'<td style="white-space: nowrap;">{row.does}</td></tr>' for row in groups[title].rows)
-        apart = "" if number == len(columns) - 1 else ' style="padding-right: 28px;"'
-        cells.append(f'<td{apart}><table cellspacing="0" cellpadding="0">{"".join(rows)}</table></td>')
-    return (f'<div>{_strong("Hotkeys While Running")} ({RUNTIME_KEYS_NOTE})</div>'
-            f'<table cellspacing="0" cellpadding="0" style="margin-top: 4px;"><tr>{"".join(cells)}</tr></table>')
-
-
-def _about_more_style() -> str:
-    return f"""
-        QPushButton {{
-            font-size: 14px;
-            font-weight: bold;
-            padding: 0;
-            border: 1px solid {_theme_rgba255('about.more.border')};
-            border-radius: {settings_corner_px(4, 8)};
-            background-color: {_theme_rgba255('about.more.surface')};
-            color: {_theme_rgba255('about.more.text')};
-        }}
-        QPushButton:hover {{
-            background-color: {_theme_rgba255('about.more.hover_surface')};
-        }}
-    """
+        sets.append(f'<table cellspacing="0" cellpadding="0">{"".join(rows)}</table>')
+    return sets
 
 
 def _about_notice_style() -> str:
@@ -165,7 +210,8 @@ def _about_notice_style() -> str:
 
 
 def _theme_about_art_pixmap(source_path: str, mask_path: str) -> QPixmap:
-    """Build one themed About pixmap from explicit liquid-mask assets."""
+    """Build one themed About pixmap from explicit liquid-mask assets, cut to what is drawn: the header sets its gaps
+    from edge to edge of the pictures, and clear room inside them would make those uneven."""
 
     target = _SETTINGS_THEME.color("about.art.liquid")
     rgba = themed_about_rgba(
@@ -174,14 +220,17 @@ def _theme_about_art_pixmap(source_path: str, mask_path: str) -> QPixmap:
         (target.r, target.g, target.b),
     )
     height, width, _channels = rgba.shape
+    drawn = rgba[..., 3] > 8
+    columns, lines = drawn.any(axis=0).nonzero()[0], drawn.any(axis=1).nonzero()[0]
     image = QImage(
         rgba.data,
         width,
         height,
         int(rgba.strides[0]),
         QImage.Format.Format_RGBA8888,
-    ).copy()
-    return QPixmap.fromImage(image)
+    )
+    ink = QRect(int(columns[0]), int(lines[0]), int(columns[-1] - columns[0]) + 1, int(lines[-1] - lines[0]) + 1)
+    return QPixmap.fromImage(image.copy(ink))
 
 
 def _refresh_about_art_sources(dialog: "SettingsDialog") -> None:
@@ -197,7 +246,7 @@ def _refresh_about_art_sources(dialog: "SettingsDialog") -> None:
         shoogle_mask = resource_path("branding/about/Shoogle300W_LiquidMask.png")
         dialog._about_logo_source = _theme_about_art_pixmap(logo_path, logo_mask)
         dialog._about_shoogle_source = _theme_about_art_pixmap(shoogle_path, shoogle_mask)
-        dialog._about_last_card_width = 0
+        dialog._about_last_card_size = None
         dialog._about_art_liquid = liquid
     except Exception:
         logger.debug("[ABOUT] Failed to theme About artwork", exc_info=True)
@@ -220,14 +269,24 @@ def _apply_about_theme(dialog: "SettingsDialog") -> None:
     hotkeys = getattr(dialog, "_about_hotkeys_label", None)
     if hotkeys is not None:
         set_style_sheet(hotkeys, _about_hotkeys_style())
-
-    more = getattr(dialog, "more_options_btn", None)
-    if more is not None:
-        set_style_sheet(more, _about_more_style())
+        dialog._about_keys_box.restyle()
 
     notice = getattr(dialog, "reset_notice_label", None)
     if notice is not None:
         set_style_sheet(notice, _about_notice_style())
+
+
+class _AboutPage(QWidget):
+    """The page itself: its header pictures are sized to it, each time it is shown or changes size."""
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        super().showEvent(event)
+        self.window()._about_last_card_size = None          # the display it is shown on may have another scale
+        update_about_header_images(self.window())
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        update_about_header_images(self.window())
 
 
 def build_about_tab(dialog: "SettingsDialog") -> QWidget:
@@ -242,7 +301,7 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     Returns:
         The constructed QWidget for the About tab.
     """
-    widget = QWidget()
+    widget = _AboutPage()
     layout = QVBoxLayout(widget)
     layout.setContentsMargins(20, 20, 20, 20)
     layout.setSpacing(15)
@@ -252,12 +311,12 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     content_card.setObjectName("aboutContentCard")
     content_card.setStyleSheet(_about_content_card_style())
     card_layout = QVBoxLayout(content_card)
-    card_layout.setContentsMargins(24, 12, 24, 24)
+    card_layout.setContentsMargins(24, 12, 24, 18)
     card_layout.setSpacing(12)
 
-    # Header with logo and Shoogle artwork
+    # Header: the logo at the card's left, Shoogle at its right, and the room that is left between them (operator, 2 Jan)
     header_layout = QHBoxLayout()
-    header_layout.setSpacing(16)
+    header_layout.setSpacing(0)
 
     # Store references on dialog for responsive rescaling
     dialog._about_content_card = content_card
@@ -266,7 +325,7 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     dialog._about_shoogle_label = None
     dialog._about_logo_source = None
     dialog._about_shoogle_source = None
-    dialog._about_last_card_width: int = 0
+    dialog._about_last_card_size = None
 
     logo_label = QLabel()
     logo_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
@@ -280,6 +339,7 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     except Exception:
         logger.debug("[ABOUT] Failed to load Logo.png", exc_info=True)
     header_layout.addWidget(logo_label, 0, Qt.AlignmentFlag.AlignTop)
+    header_layout.addSpacerItem(QSpacerItem(_ART_GAP, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum))
 
     shoogle_label = QLabel()
     shoogle_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
@@ -294,7 +354,6 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
         logger.debug("[ABOUT] Failed to load Shoogle300W.png", exc_info=True)
     header_layout.addWidget(shoogle_label, 0, Qt.AlignmentFlag.AlignTop)
     _refresh_about_art_sources(dialog)
-    header_layout.addStretch()
     card_layout.addLayout(header_layout)
 
     # Blurb loaded from external text file when available
@@ -369,13 +428,18 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     card_layout.addLayout(buttons_row)
 
     # What every key does while the saver runs, beneath the links
-    hotkeys_label = QLabel(runtime_keys_html())
+    hotkeys_label = QLabel(f'{_strong("Hotkeys While Running")} ({RUNTIME_KEYS_NOTE})')
     hotkeys_label.setTextFormat(Qt.TextFormat.RichText)
     hotkeys_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
     hotkeys_label.setStyleSheet(_about_hotkeys_style())
     dialog._about_hotkeys_label = hotkeys_label
     hotkeys_label.setOpenExternalLinks(False)
-    card_layout.addWidget(hotkeys_label)
+    dialog._about_keys_box = _KeysBox()
+    keys_column = QVBoxLayout()
+    keys_column.setSpacing(5)                   # the heading belongs to its box
+    keys_column.addWidget(hotkeys_label)
+    keys_column.addWidget(dialog._about_keys_box)
+    card_layout.addLayout(keys_column)
 
     layout.addWidget(content_card)
     layout.addStretch()
@@ -401,6 +465,12 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     dialog.import_visualizers_btn.clicked.connect(dialog._show_import_visualizers_menu)
     button_row.addWidget(dialog.import_visualizers_btn)
 
+    # In the row's own gap: under it, it took height from the page and moved the card while it showed.
+    dialog.reset_notice_label = QLabel("Settings Reverted to Defaults!")
+    dialog.reset_notice_label.setStyleSheet(_about_notice_style())
+    dialog.reset_notice_label.setVisible(False)
+    button_row.addStretch()
+    button_row.addWidget(dialog.reset_notice_label)
     button_row.addStretch()
 
     dialog.import_settings_btn = OutlinedButton("Import Settings…", role="secondary")
@@ -413,33 +483,46 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     button_row.addWidget(dialog.export_settings_btn)
 
     # More options button (context menu)
-    dialog.more_options_btn = RaisedButton("⋮", "about.more", (4.0, 8.0))
+    dialog.more_options_btn = OutlinedButton("⋮", role="secondary", font_px=18, font_weight=700)
     # Square, as tall as the row's buttons.
     side = dialog.export_settings_btn.sizeHint().height()
     dialog.more_options_btn.setFixedSize(side, side)
-    dialog.more_options_btn.setStyleSheet(_about_more_style())
     dialog.more_options_btn.setToolTip("More options")
     dialog.more_options_btn.clicked.connect(dialog._show_more_options_menu)
     button_row.addWidget(dialog.more_options_btn)
     layout.addLayout(button_row)
 
-    dialog.reset_notice_label = QLabel("Settings Reverted to Defaults!")
-    dialog.reset_notice_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-    dialog.reset_notice_label.setStyleSheet(_about_notice_style())
-    dialog.reset_notice_label.setVisible(False)
-    layout.addWidget(dialog.reset_notice_label)
-
     _LIVE_ABOUT_DIALOGS.add(dialog)
     return widget
 
 
-def update_about_header_images(dialog: "SettingsDialog") -> None:
-    """Scale About header images responsively based on dialog width.
+def _header_room(dialog: "SettingsDialog", page: QWidget) -> int:
+    """The height the header pictures can have on ``page`` with everything else at its own height."""
+    card = dialog._about_content_card
+    inside = card.layout()
+    width = card.width() - inside.contentsMargins().left() - inside.contentsMargins().right()
 
-    The logo and fish artwork are always scaled down from their source
-    resolution using smooth, high-DPI aware transforms and never
-    upscaled beyond 100% size. When the settings dialog is narrow the
-    images shrink together so they never clip or overlap.
+    def height(item) -> int:
+        if (words := item.widget()) is not None and words.hasHeightForWidth():
+            return words.heightForWidth(width)
+        return item.sizeHint().height()
+
+    rows = [inside.itemAt(index) for index in range(inside.count())]
+    taken = sum(height(item) for item in rows if item.layout() is not dialog._about_header_layout)
+    taken += inside.spacing() * (len(rows) - 1) + inside.contentsMargins().top() + inside.contentsMargins().bottom()
+    outside = page.layout()
+    under = [outside.itemAt(index) for index in range(outside.count())]
+    under = [item for item in under if item.widget() is not card and not item.isEmpty()]
+    taken += sum(item.sizeHint().height() for item in under) + outside.spacing() * len(under)
+    return page.height() - taken - outside.contentsMargins().top() - outside.contentsMargins().bottom()
+
+
+def update_about_header_images(dialog: "SettingsDialog") -> None:
+    """Scale the About header pictures to the room the page has.
+
+    Both are scaled from their source resolution by one factor, with smooth,
+    high-DPI aware transforms: as large as the card's width and the height left
+    over the words allow, at most twice their size.
 
     Args:
         dialog: The SettingsDialog instance holding the source pixmaps.
@@ -467,22 +550,27 @@ def update_about_header_images(dialog: "SettingsDialog") -> None:
     if current_width <= 0:
         return
 
-    last_width = getattr(dialog, "_about_last_card_width", 0)
-    if last_width and abs(current_width - last_width) < 12:
+    page = card.parentWidget()
+    if getattr(dialog, "_about_last_card_size", None) == (current_width, page.height()):
         return
-    dialog._about_last_card_width = current_width
+    dialog._about_last_card_size = (current_width, page.height())
 
-    available = current_width - card.contentsMargins().left() - card.contentsMargins().right()
+    inside = card.layout().contentsMargins()
+    available = current_width - inside.left() - inside.right()
     if available <= 0:
         return
 
-    spacing = header_layout.spacing()
+    logo_drop = 5
     total_w = logo_src.width() + shoogle_src.width()
-    if total_w <= 0 or available <= spacing + 10:
+    if total_w <= 0 or available <= _ART_GAP + 10:
         scale = 1.0
     else:
-        scale = (available - spacing) / float(total_w)
-        scale = max(0.5, min(2.0, scale))
+        scale = max(0.5, min(2.0, (available - _ART_GAP - 1) / float(total_w)))     # each picture may round up
+    # Nor higher than leaves the words under it their place: squeezed, the page drew them up into the pictures.
+    # The logo hangs ``logo_drop`` under the row's top.
+    tall = _header_room(dialog, page)
+    room = min((tall - logo_drop) / float(logo_src.height()), tall / float(shoogle_src.height()))
+    scale = min(scale, max(0.4, room))
 
     try:
         dpr = float(dialog.devicePixelRatioF())
@@ -503,17 +591,12 @@ def update_about_header_images(dialog: "SettingsDialog") -> None:
 
         logical_w = max(1, int(round(scaled.width() / dpr)))
         logical_h = max(1, int(round(scaled.height() / dpr)))
-        label.setMinimumSize(logical_w, logical_h)
-        label.setMaximumSize(logical_w, logical_h)
+        label.setFixedSize(logical_w, logical_h + y_offset)
         label.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        label.setContentsMargins(0, y_offset, 0, 0)
 
-        if y_offset != 0:
-            label.setContentsMargins(0, max(0, y_offset), 0, 0)
-        else:
-            label.setContentsMargins(0, 0, 0, 0)
-
-    _apply(logo_src, logo_label, y_offset=5)
-    _apply(shoogle_src, shoogle_label, y_offset=0)
+    _apply(logo_src, logo_label, y_offset=logo_drop)
+    _apply(shoogle_src, shoogle_label)
 
 def _refresh_live_about_tabs(theme: SettingsThemeSpec) -> None:
     """Refresh every currently built About tab after a theme switch."""

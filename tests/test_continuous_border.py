@@ -194,7 +194,8 @@ def test_the_colour_dialog_is_drawn_in_its_theme_at_every_scale(qapp) -> None:
 
             body = dialog.body.geometry()
             title = part(body.left() + 20, body.top() + 4, body.right() - 20, body.top() + 7)
-            assert (title == (240, 240, 230, 255)).all(), scale
+            # Solid, in the body's colour: the popup's material shades it by a level or two at most.
+            assert (title[:, :, 3] == 255).all() and np.abs(title[:, :, :3] - (240, 240, 230)).max() <= 2, scale
             outline = part(body.left() + 20, body.top(), body.right() - 20, body.top() + 3)
             assert (outline[:, :, 1].min(axis=0) < 40).all() and (outline[:, :, 0].min() > 150), scale
             at = slider.mapTo(dialog, QPoint(0, 0))

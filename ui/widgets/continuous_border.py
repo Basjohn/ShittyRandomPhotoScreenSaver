@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from core.settings.surface_borders import settings_corner_radius
 from ui.settings_theme import BUCKET_LARGE_PADDING, BUCKET_PADDING
 from ui.settings_theme_runtime import get_active_settings_theme
-from ui.widgets.material_relief import lay_panel_relief, lay_raised
+from ui.widgets.material_relief import Relief, lay_panel_relief, lay_raised, lay_relief
 
 
 def theme_color(token: str) -> QColor:
@@ -244,6 +244,10 @@ class OutlinedStackedWidget(QStackedWidget):
         paint_content_frame(self)
 
 
+#: A popup's body in faint relief, over its opaque fill: light from the upper left and a lit upper edge.
+POPUP_RELIEF = Relief(edge=.14, sheen=.045)
+
+
 class PopupSurface(QWidget):
     """The shared popup body: Settings panel semantics, seam-free.
 
@@ -276,5 +280,7 @@ class PopupSurface(QWidget):
         fill = QColor(theme_color(self._fill))
         fill.setAlpha(255)
         painter.fillPath(path, fill)
+        lay_relief(painter, rect, max(0.0, radius - inset), POPUP_RELIEF, line=1.0,
+                   dots=painter.deviceTransform().m11())
         stroke_rounded_border(self, theme_color("panel.border"), CONTENT_BORDER_WIDTH, radius, painter)
         painter.end()

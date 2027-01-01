@@ -115,9 +115,9 @@ def test_the_about_page_and_the_menus_rows_read_the_table(qt_app):
     from core.settings.context_menu_rows import CONTEXT_MENU_SECTIONS
     from ui.settings_about_tab import runtime_keys_html
 
-    shown = runtime_keys_html()
+    sets = runtime_keys_html()
     for group in RUNTIME_KEY_GROUPS:
-        assert group.title in shown
+        [shown] = [one for one in sets if f">{group.title}<" in one]            # each group whole, in one set
         for row in group.rows:
             assert row.shown in shown and row.does in shown, row.key_id
     tips = {row.row_id: row.tip for section in CONTEXT_MENU_SECTIONS for row in section}
@@ -147,9 +147,25 @@ def test_the_keys_fit_the_smallest_settings_window(qt_app, settings_manager):
             set_active_settings_theme(theme)
             for _ in range(5):
                 qt_app.processEvents()
-            keys = dialog._about_hotkeys_label
-            assert keys.sizeHint().width() <= keys.width(), theme.name
-            assert keys.sizeHint().height() <= keys.height(), theme.name
+            box = dialog._about_keys_box
+            for words in (dialog._about_hotkeys_label, *box.sets):
+                assert words.sizeHint().width() <= words.width(), theme.name
+                assert words.sizeHint().height() <= words.height(), theme.name
+            lines, sets = box.dividers(), [words.geometry() for words in box.sets]
+            assert len(lines) == len(sets) - 1 == 3
+            for line, left, right in zip(lines, sets, sets[1:]):                # a line between each two, clear of both
+                assert line - left.right() > 8 and right.left() - line > 8, theme.name
+            assert sets[0].left() > 8 and box.width() - sets[-1].right() > 8, theme.name
+            picture = box.grab().toImage()
+            at, half = round(lines[0] * picture.devicePixelRatio()), picture.height() // 2
+            assert picture.pixelColor(at, half) != picture.pixelColor(at - 3, half), theme.name     # and it is drawn
+        for wide in (dialog.minimumWidth(), 2200):       # the logo keeps to the left, Shoogle to the right, above the keys' box
+            dialog.resize(wide, dialog.minimumHeight())
+            for _ in range(5):
+                qt_app.processEvents()
+            logo, shoogle, below = (part.geometry() for part in (dialog._about_logo_label, dialog._about_shoogle_label, box))
+            assert (logo.left(), shoogle.right()) == (below.left(), below.right()), wide
+            assert shoogle.left() - logo.right() >= 24, wide
     finally:
         set_active_settings_theme(before)
         dialog.close()
