@@ -95,6 +95,12 @@ moving during builds, captures and review. All paths below start at the reposito
   kerb's beads. No second water. The same goes for walls, glass, lamps and rain: the other two places' way first. A floor
   of its own was tried and refused on 2 Jan (rings like wire, beads like confetti).
 
+- [ ] <a id="trails-off"></a>**A light in the water trails off, it is never cut** (operator, 2 Jan, of the columns' straight
+  edges, worst on the right; "I'm wondering if the mock has this as a mistake as well given how lights trail off in water
+  in the other presets"). Brightest along its middle, each column frays to both sides and at both ends into dashes, then
+  beads. The mock's one straight edge, at the upper window's column, is not copied. Only the kerb's dark face breaks a
+  column. Checked across each large column beside Preset 1's lamp and Preset 2's door.
+
 ### Spend the render budget where it shows
 
 - [ ] Retain the [split compile and coarse later hops](Concrete_Rain_Handover.md#2-the-first-compile).
