@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+import gc
 import json
 from pathlib import Path
 import subprocess
 import sys
 import threading
 import time
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -1193,6 +1195,48 @@ def test_a_press_just_before_the_displays_go_is_still_confirmed(real_ui_thread, 
     tm.complete()
     assert lease.shared_owner.expected_playback_state is None and visualizer.heard[-1] is False
     lease.retire()
+
+
+class _Lanes(_ThreadManager):
+    """Lanes whose last question hangs: their names stay taken, as in the real registry."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.names: list[str] = []
+        self.asked = 0
+
+    def create_affinity_lane(self, *, lane_id: str, **_kwargs):
+        if lane_id in self.names:
+            raise RuntimeError(f"Affinity lane {lane_id} is already registered")
+        self.names.append(lane_id)
+
+        def submit(_work) -> bool:
+            self.asked += 1
+            return True
+
+        return SimpleNamespace(is_stopped=False, submit=submit, stop=lambda **_kwargs: True)
+
+
+def test_a_new_owner_hears_while_the_lanes_of_those_before_it_still_hang(_isolated_shared_owner) -> None:
+    """Python gives a new owner the address of one that has gone; a lane named after it was refused as taken."""
+    tm = _Lanes()
+    for turn in range(1, 21):
+        lease = _lease(_Consumer(tm, turn), _ControllerFactory({"spotify": _track()}))
+        assert lease.start()
+        assert tm.asked == turn
+        lease.retire()
+        del lease
+        for kept in (tm.timers, tm.jobs, _isolated_shared_owner):       # nothing of the test's own holds the old owner
+            kept.clear()
+        gc.collect()
+    assert len(set(tm.names)) == 20
+
+
+def test_a_controllers_lane_is_never_named_like_one_that_has_gone() -> None:
+    from core.media.media_controller import BaseMediaController
+
+    names = {BaseMediaController()._task_owner_id for _ in range(20)}
+    assert len(names) == 20
 
 
 def test_a_card_that_joins_with_the_stored_player_leaves_a_failover_alone() -> None:

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+import itertools
 import math
 from typing import Any, Callable, Iterable, Optional
 import threading
@@ -100,6 +101,9 @@ class MediaCommandResult:
     error: str = ""
 
 
+_CONTROLLER_NUMBERS = itertools.count(1)
+
+
 class BaseMediaController:
     """Abstract media controller interface.
 
@@ -110,7 +114,7 @@ class BaseMediaController:
     def __init__(self, thread_manager=None) -> None:
         self._thread_manager = thread_manager
         self._retired = False
-        self._task_owner_id = f"{id(self):x}"
+        self._task_owner_id = f"player-{next(_CONTROLLER_NUMBERS)}"     # of this run; an address could come again while an old lane hangs
         self._command_result_handler: Callable[[MediaCommandResult], None] | None = None
         self._work_executor: Callable[[Callable[[], None]], bool] | None = None
 
@@ -341,6 +345,7 @@ class WindowsGlobalMediaController(BaseMediaController):
                 trace_media_native_stage(
                     component="media_controller",
                     stage="winrt_init",
+                    generation=self._task_owner_id,         # its owner's lines stand around it, on the same thread
                     once=False,
                 )
             except Exception:
@@ -920,7 +925,7 @@ class WindowsGlobalMediaController(BaseMediaController):
             tm.submit_io_task(
                 _run_and_clear,
                 task_id=(
-                    f"media_cmd_{getattr(self, '_task_owner_id', f'{id(self):x}')}_"
+                    f"media_cmd_{self._task_owner_id}_"
                     f"{action_name}"
                 ),
                 priority=TaskPriority.HIGH,
@@ -996,7 +1001,7 @@ class WindowsGlobalMediaController(BaseMediaController):
                     _run_in_loop,
                     task_id=(
                         "media_gsmtc_query_"
-                        f"{getattr(self, '_task_owner_id', f'{id(self):x}')}"
+                        f"{self._task_owner_id}"
                     ),
                     priority=TaskPriority.HIGH,
                     callback=_on_done,

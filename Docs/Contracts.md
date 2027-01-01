@@ -526,7 +526,8 @@ find the owner at the start, not when a card attaches. Bar: `tests/test_runtime_
 Media's owner is the app's and belongs to no display generation (`per_generation = False`): while anyone leases it, the
 Visualizer alone for one, every display may be replaced and it goes on with its player, its observation and a question
 under way. So none of its work, its controller's or its lanes' carries a generation; its own counters refuse what is
-late. A lease that joins never changes the player that runs: a card's own new choice does (`set_provider_runtime`), and
+late, and the barrier that waits for a generation's work at a replacement does not wait for Media's: an owner that
+ends drains its lane itself, two seconds at most. A lease that joins never changes the player that runs: a card's own new choice does (`set_provider_runtime`), and
 a failover stands until then and is never stored. The last lease still retires it, so that nothing of it is left while
 nobody listens.
 `rendering/quick/widgets/card_scaffold.py` keeps the rule for every card on its display: the model goes with its item,

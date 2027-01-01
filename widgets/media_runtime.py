@@ -310,7 +310,9 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         self._provider = preserve_provider_setting(provider)
         self._controller_factory = controller_factory
         self._controller: BaseMediaController | None = controller
-        self._number = f"media-{next(_OWNER_NUMBERS)}"          # which owner of this run, in the native trace
+        # Which owner of this run: in the native trace, and in the names of its lanes. Never its address: a lane whose last
+        # question hangs keeps its name, and a new owner may get the old one's address.
+        self._number = f"media-{next(_OWNER_NUMBERS)}"
         # PW-02: refresh queries and transport commands run on this owner's own
         # serial lane (a dedicated "media" worker), never behind network work in
         # the FIFO IO pool, and never on the WinRT observation worker.
@@ -534,7 +536,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             return None
         self._media_lane_serial += 1
         lane = create(
-            lane_id=f"media_runtime_{id(self):x}_{self._media_lane_serial}",
+            lane_id=f"media_runtime_{self._number}_{self._media_lane_serial}",
             category="media_runtime",
             owner=self,
             worker="media",
@@ -1192,7 +1194,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
                 _do_query,
                 callback=_on_result,
                 task_id=(
-                    f"media_runtime_query_{id(self):x}_{owner_generation}_"
+                    f"media_runtime_query_{self._number}_{owner_generation}_"
                     f"{provider_generation}_{request_id}"
                 ),
                 category="media_refresh",

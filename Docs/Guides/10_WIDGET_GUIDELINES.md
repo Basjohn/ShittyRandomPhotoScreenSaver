@@ -140,7 +140,7 @@ their words, frame and header, is `card_frame` and `themed_card_frame` in `rende
 | --- | --- | --- |
 | Clock | neutral `GlobalClockTicker`, stable `ClockPresentationModel` per instance; no runtime service was invented | |
 | Weather | `WeatherRuntimeService` under `WidgetRuntimeManager` owns provider, network, cache, cadence, retry, generation | |
-| Media | runtime-generation shared owner, per-display `MediaRuntimeService` lease; separate app-volume and mute owners | |
+| Media | the app's one shared owner, per-display `MediaRuntimeService` lease; separate app-volume and mute owners | |
 | Reddit / Reddit2 | `RedditRuntimeService` per member over shared family rate-limit and policy; not a second provider | [Reddit](../Reference/Reddit.md) |
 | Gmail | runtime-generation shared owner and process `GmailBackend.instance()` (cache, cadence, actions, sound) | |
 | Steam cards | neutral Steam models, runtime, cache, privacy and provenance seams; `steam_progress` is Games You Follow | [Games You Follow](../Reference/Steam_Games_You_Follow.md) |

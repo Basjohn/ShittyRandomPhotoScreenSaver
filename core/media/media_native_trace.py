@@ -8,7 +8,8 @@ the old two-display generation tears down cleanly, the replacement starts, scree
 -> Core Audio release), with no clean Python return.
 
 Because the failure is native, the decisive evidence is *which* Media component
-reaches *which* stage last, on *which thread*, in *which runtime generation*.
+reaches *which* stage last, on *which thread*, in *which runtime generation* (Media's owner and its controller belong to
+no generation: theirs is their own number of the run, ``media-2``, ``player-2``).
 This tracer emits at most one line per ``(generation, screen, component, stage)``
 so a replacement generation re-emits its full timeline while steady-state
 polling, reactivation and re-admission never spam. It performs **no** polling and

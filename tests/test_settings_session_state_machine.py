@@ -144,7 +144,7 @@ class _Rig:
 
         manager = SimpleNamespace(
             displays=[], _runtime_generation=4,
-            layout_edit=SimpleNamespace(cancel=lambda: False), media_routes=SimpleNamespace(wake=lambda: None),
+            layout_edit=SimpleNamespace(cancel=lambda: False),
             pause=SimpleNamespace(apply_pause_state=paused_edges(
                 lambda on: rig.park.append(bool(on)) or rig.stages.append(("park", bool(on))) or True)),
             # R-279: the display windows' band edge (out of the topmost band while the session's windows are held).
@@ -179,6 +179,7 @@ class _Rig:
 
         monkeypatch.setattr(s, "QCoreApplication", SimpleNamespace(instance=lambda: object()))
         monkeypatch.setattr(h, "_settings_dialog_class", lambda: make_dialog)
+        monkeypatch.setattr(s, "wake_media", lambda: rig.calls.append("wake media"))
         monkeypatch.setattr(s, "_display_owner_window", lambda manager: "display-window")   # so "owner None" is a clear
         monkeypatch.setattr(h, "_record_diagnostic_stage", lambda *a, **k: None)
         monkeypatch.setattr(h, "_retire_settings_service_leases", lambda eng, gen: rig.calls.append(("leases", gen)))
@@ -277,6 +278,7 @@ def test_interactive_request_uses_the_same_session_and_keeps_display_owners(
     rig.drain()
     assert _Dialog.built == 1
     assert rig.engine._pending_settings_request_intent is None
+    assert rig.calls.count("wake media") == 1               # a player started meanwhile is asked for
     if failure:
         assert rig.dialog.closed == 1 and rig.dialog.deleted == 1
         assert any("Settings could not open" in r.getMessage() and r.exc_info for r in caplog.records)
