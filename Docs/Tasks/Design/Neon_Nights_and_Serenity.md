@@ -116,6 +116,13 @@ moving during builds, captures and review. All paths below start at the reposito
   | Lit window | `concrete_window`: beat, figure, glow on wall and water, never white | In use at the lower right window |
   | Lamps and sparks, long waves, moving view, VRS on dry edges | Shared passes with their rulings | In use; waves come back with the water |
 
+- [ ] <a id="one-code"></a>**Before the merge Neon is a place with values, as the alley is**
+  ([the rule](README.md#how-a-primitives-gains-reach-the-other-presets)). The alley changes no shared pass. On 2 Jan Neon
+  rewrote some 50 pieces of shared text (`TONES`, `FLOOR`, `LANDMARKS`). Each one left at the end becomes a named value
+  that every street sets, or something the place itself answers (as `perch`, `litRain`), or it goes. The corner's own
+  landmarks leave the shared text the same way. Preset 1 and 2 keep their pictures to the pixel. A test then holds every
+  street's shared text to be the same but for its place, lamps and values.
+
 - [ ] <a id="trails-off"></a>**A light in the water trails off, it is never cut** (operator, 2 Jan, of the columns' straight
   edges, worst on the right; "I'm wondering if the mock has this as a mistake as well given how lights trail off in water
   in the other presets"). Brightest along its middle, each column frays to both sides and at both ends into dashes, then

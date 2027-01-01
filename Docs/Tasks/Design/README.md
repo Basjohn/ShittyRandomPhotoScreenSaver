@@ -57,6 +57,11 @@ control and visual requirements. [Melt Pool](../../Future_Work/Melt_Pool.md) is 
 Operator, 17 Dec: gains must be "usable without making an utter mess of our systems and spec", and an older preset
 changes only after a yes on its before and after clips. So every gain a primitive brings follows these rules:
 
+- **A mode is one body of code, and a preset is its values** (operator, 2 Jan: "it's why we even have studios. To have 3
+  codebase sections for each preset would be stupendous"). A new preset starts from the accepted ones' methods,
+  untouched, seen beside the mock and beside them. Where they fall short, first find why. Then it takes another value of
+  what exists, then a new value or control that every preset can set, and only then a new method, offered to all. A new
+  place brings its own things, lamps and values; it never patches or copies a shared pass.
 - **One control for each thing one can see**, declared once in `core/settings/visualizer_mode_settings.py`, with its
   `Needs` and a default that draws what was drawn before. A new way to draw something that exists is a new entry in a
   choice (Water Surface: Ripples or Wavelets), never a second switch beside it.
