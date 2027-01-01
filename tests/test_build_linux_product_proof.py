@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from tools import artifact_paths
 from tools.linux_product_proof import validate_probe, validate_sound_probe
 
 
@@ -204,6 +205,8 @@ def test_failed_frozen_probe_prevents_product_archive(tmp_path, monkeypatch, ref
     monkeypatch.setattr(linux_build.subprocess, "run", compile_stub)
     monkeypatch.setattr(linux_product_proof, "run_probe",
                         lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("frozen refusal")))
-    with pytest.raises(ValueError, match=refusal if refusal == 'music player' else f"{refusal} refusal"):
+    # Evidence of its own: in a fresh worktree the first use of the real one runs a command, which is a stand-in here.
+    with artifact_paths.use_root(tmp_path / "artifacts"), \
+            pytest.raises(ValueError, match=refusal if refusal == 'music player' else f"{refusal} refusal"):
         linux_build.build(output, 1, False, native_artifact=artifact, native_run_receipt=tmp_path / "run.json")
     assert not list(output.glob("*.tar.gz"))
