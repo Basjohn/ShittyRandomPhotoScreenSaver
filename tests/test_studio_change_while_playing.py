@@ -21,6 +21,7 @@ from __future__ import annotations
 import pytest
 
 from tools import studio_clip_loop_wrap as wrap
+from tests._compact_clip_decode import cached_clip_decode, shared_clip_decode
 
 pytestmark = pytest.mark.usefixtures("native_core")
 
@@ -159,7 +160,7 @@ FAMILY_MODE = {family: ("waveform_ribbon" if family == "waveform" else family) f
 
 
 @pytest.mark.parametrize("family", sorted(wrap.FAMILIES))
-def test_new_inputs_landing_while_playing_never_freeze_the_preview(playing_studio, family):
+def test_new_inputs_landing_while_playing_never_freeze_the_preview(playing_studio, family, shared_clip_decode):
     """A re-analysed clip landing deep into a pass (the controller's landing: ``add_recorded`` + ``select``): the
     preview is live again within the lead-in plus the backlog bound, not after the pass so far, and plays on."""
     controller, surface, now = playing_studio(FAMILY_MODE[family])
@@ -219,7 +220,7 @@ def _plays_through(controller, surface, now, commit, *, frames=30):
 
 
 @pytest.mark.parametrize("family", sorted(wrap.FAMILIES))
-def test_an_edit_while_playing_plays_on_at_once(playing_studio, family):
+def test_an_edit_while_playing_plays_on_at_once(playing_studio, family, shared_clip_decode):
     """Deep into a later pass of a looping clip, where an exact replay costs the most."""
     controller, surface, now = playing_studio(FAMILY_MODE[family])
     _select_clip(controller, family)
@@ -305,7 +306,7 @@ def test_a_jump_after_an_edit_that_played_on_is_exact_again(playing_studio, mode
     assert not evaluator._carried and controller.transport.time >= AT
 
 
-def test_an_undo_many_passes_later_replays_one_pass_at_most(playing_studio):
+def test_an_undo_many_passes_later_replays_one_pass_at_most(playing_studio, shared_clip_decode):
     """A carried history records no checkpoints, so the last ones of the values undone to are from before the edit: the
     undo replays the pass on screen, not every pass played since."""
     controller, surface, now = playing_studio("waveform_ribbon")

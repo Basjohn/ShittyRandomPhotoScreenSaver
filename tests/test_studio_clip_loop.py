@@ -23,6 +23,7 @@ import numpy as np
 import pytest
 
 from tools import studio_clip_loop_wrap as wrap
+from tests._compact_clip_decode import cached_clip_decode, shared_clip_decode
 
 ROOT = Path(__file__).resolve().parents[1]
 CLIPS = ROOT / "assets" / "production" / "studio_clips"
@@ -166,7 +167,7 @@ def test_the_wrap_builds_only_the_ticks_it_plays():
     assert ticks[101] == 100 and ticks[102] == 101 and built == [(0, 1), (1, 1)]  # read again: not built again
 
 
-def test_later_passes_move_whole_periods_on_and_keep_onsets_increasing(qt_app):
+def test_later_passes_move_whole_periods_on_and_keep_onsets_increasing(qt_app, shared_clip_decode):
     from ui.studio import clip_loop
     inputs = wrap.recorded_inputs("oscilloscope", CLIP)
     ticks = clip_loop.unrolled_ticks(inputs, inputs.fixture.duration)
@@ -188,7 +189,7 @@ def test_later_passes_move_whole_periods_on_and_keep_onsets_increasing(qt_app):
 
 # ----------------------------------------------------------------------------------------------- the picture
 @pytest.mark.parametrize("family", sorted(wrap.FAMILIES))
-def test_the_preview_passes_through_the_wrap_without_a_jump(qt_app, family):
+def test_the_preview_passes_through_the_wrap_without_a_jump(qt_app, family, shared_clip_decode):
     """Every Studio with recorded inputs: the step across the wrap is as ordinary as any other, and the old wrap (the
     transport's time restarting at zero) is the control that is not."""
     probe = wrap.probe(family, CLIP)
@@ -204,7 +205,7 @@ def test_the_preview_passes_through_the_wrap_without_a_jump(qt_app, family):
 
 
 # ----------------------------------------------------------------------------------------------- exact replay
-def test_a_rewind_deep_into_a_run_replays_one_pass_and_the_checkpoints_stay_bounded(qt_app):
+def test_a_rewind_deep_into_a_run_replays_one_pass_and_the_checkpoints_stay_bounded(qt_app, shared_clip_decode):
     values = _values()
     evaluator, inputs = wrap.evaluator_for("waveform", CLIP)
     period = inputs.fixture.duration
@@ -226,7 +227,7 @@ def test_a_rewind_deep_into_a_run_replays_one_pass_and_the_checkpoints_stay_boun
     assert fresh.steps_run <= per_pass + 400
 
 
-def test_a_budgeted_replay_across_the_wrap_converges_to_the_unbudgeted_frame(qt_app):
+def test_a_budgeted_replay_across_the_wrap_converges_to_the_unbudgeted_frame(qt_app, shared_clip_decode):
     values = _values()
     evaluator, inputs = wrap.evaluator_for("waveform", CLIP)
     period = inputs.fixture.duration
@@ -276,7 +277,7 @@ def test_a_worker_primed_with_the_loops_end_records_the_lanes_of_a_running_loop(
     assert np.abs(cold[:90] - steady[:90]).sum(1).mean() > 0.05
 
 
-def test_a_clip_re_analysed_deep_into_a_run_lands_at_the_same_instant_in_one_pass(qt_app):
+def test_a_clip_re_analysed_deep_into_a_run_lands_at_the_same_instant_in_one_pass(qt_app, shared_clip_decode):
     """An engine-owned edit re-analyses the clip; its new inputs replace the old at the transport's instant
     (``add_recorded`` and ``select``) and the history starts at the pass that instant is in, not at pass zero."""
     values = _values()
