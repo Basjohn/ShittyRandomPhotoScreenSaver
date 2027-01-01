@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -42,8 +43,19 @@ def _repo(tmp_path: Path) -> Path:
     return repo
 
 
-def test_repo_local_foundry_state_is_never_archive_payload(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+@pytest.fixture(scope="module")
+def repository_template(tmp_path_factory) -> Path:
+    """Build the common committed starting point once; consumers copy all files, including .git."""
+    return _repo(tmp_path_factory.mktemp("godzip-template"))
+
+
+@pytest.fixture
+def repo(tmp_path: Path, repository_template: Path) -> Path:
+    """An independent working tree and object store at the same per-test path as before."""
+    return Path(shutil.copytree(repository_template, tmp_path / "repo"))
+
+
+def test_repo_local_foundry_state_is_never_archive_payload(tmp_path: Path, repo: Path) -> None:
     state = repo / ".godzip_foundry" / "settings.json"
     state.parent.mkdir()
     state.write_text('{"output_dir": "C:/example"}\n', encoding="utf-8")
@@ -55,8 +67,7 @@ def test_repo_local_foundry_state_is_never_archive_payload(tmp_path: Path) -> No
         core.validate_repo_relpath(".godzip_foundry/settings.json")
 
 
-def test_manifest_archive_records_dirty_source_and_never_implies_deletion(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_manifest_archive_records_dirty_source_and_never_implies_deletion(tmp_path: Path, repo: Path) -> None:
     source_head = core.git_head(repo)
     (repo / "tracked.txt").write_text("archive version\n", encoding="utf-8")
     (repo / "new.txt").write_text("new file\n", encoding="utf-8")
@@ -73,8 +84,7 @@ def test_manifest_archive_records_dirty_source_and_never_implies_deletion(tmp_pa
     assert all(entry.sha256 for entry in inspection.files)
 
 
-def test_older_baseline_with_unrelated_new_commit_is_compatible_and_not_blocked(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_older_baseline_with_unrelated_new_commit_is_compatible_and_not_blocked(tmp_path: Path, repo: Path) -> None:
     (repo / "tracked.txt").write_text("archive version\n", encoding="utf-8")
     archive = tmp_path / "GODZIP_test.zip"
     core.create_godzip(repo, ["tracked.txt"], archive)
@@ -98,8 +108,8 @@ def test_older_baseline_with_unrelated_new_commit_is_compatible_and_not_blocked(
 
 def test_older_baseline_target_overlap_requires_review_and_preserves_rollback_and_debris(
     tmp_path: Path,
+    repo: Path,
 ) -> None:
-    repo = _repo(tmp_path)
     (repo / "tracked.txt").write_text("archive version\n", encoding="utf-8")
     (repo / "new.txt").write_text("new from archive\n", encoding="utf-8")
     (repo / "obsolete.txt").write_text("move me\n", encoding="utf-8")
@@ -160,8 +170,7 @@ def test_internal_git_subprocesses_are_hidden_on_windows(monkeypatch) -> None:
 
 
 
-def test_created_godzip_embeds_workflow_and_hard_excludes_asset_and_reference_trees(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_created_godzip_embeds_workflow_and_hard_excludes_asset_and_reference_trees(tmp_path: Path, repo: Path) -> None:
     ui_assets = repo / "ui" / "assets"
     ui_assets.mkdir(parents=True)
     (ui_assets / "huge.bin").write_bytes(b"x" * 32)
@@ -204,8 +213,7 @@ def test_created_godzip_embeds_workflow_and_hard_excludes_asset_and_reference_tr
             core.create_godzip(repo, [excluded], tmp_path / f"forbidden-{Path(excluded).name}.zip")
 
 
-def test_manifested_godzip_rejects_repository_payload_missing_from_manifest(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_manifested_godzip_rejects_repository_payload_missing_from_manifest(tmp_path: Path, repo: Path) -> None:
     (repo / "ordinary.py").write_text("print('ok')\n", encoding="utf-8")
     archive = tmp_path / "GODZIP_closed_inventory.zip"
     core.create_godzip(repo, ["ordinary.py"], archive)
@@ -217,9 +225,8 @@ def test_manifested_godzip_rejects_repository_payload_missing_from_manifest(tmp_
         core.inspect_godzip(repo, archive)
 
 
-def test_operator_themes_are_hard_excluded_even_when_explicitly_selected(tmp_path: Path) -> None:
+def test_operator_themes_are_hard_excluded_even_when_explicitly_selected(tmp_path: Path, repo: Path) -> None:
     # Only test-authored dummy paths: the operator's real mutable themes are never inspected.
-    repo = _repo(tmp_path)
     settings = repo / "themes" / "Scratch.srtheme"
     widget = repo / "themes" / "widgets" / "Scratch.srwtheme"
     widget.parent.mkdir(parents=True)
@@ -239,8 +246,7 @@ def test_operator_themes_are_hard_excluded_even_when_explicitly_selected(tmp_pat
         core.create_godzip(repo, ["themes/widgets/Scratch.srwtheme"], tmp_path / "blocked2.zip")
 
 
-def test_archive_cleanup_relation_uses_core_hidden_git_path(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_archive_cleanup_relation_uses_core_hidden_git_path(tmp_path: Path, repo: Path) -> None:
     base = core.git_head(repo)
     (repo / "later.txt").write_text("later\n", encoding="utf-8")
     _git(repo, "add", "later.txt")
@@ -252,8 +258,7 @@ def test_archive_cleanup_relation_uses_core_hidden_git_path(tmp_path: Path) -> N
     assert count == 1
     assert core.archive_source_relation(repo, current[:10], current_head=current) == ("current", 0)
 
-def test_legacy_zip_is_unknown_age_and_has_no_implicit_debris(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_legacy_zip_is_unknown_age_and_has_no_implicit_debris(tmp_path: Path, repo: Path) -> None:
     archive = tmp_path / "legacy.zip"
     with zipfile.ZipFile(archive, "w") as handle:
         handle.writestr("tracked.txt", "legacy payload\n")
@@ -282,8 +287,7 @@ def test_tool_choices_are_kept_inside_the_repo_and_survive_a_broken_file(tmp_pat
     assert state.load(tmp_path, "godzip") == {}
 
 
-def test_reserved_godzip_metadata_can_be_moved_as_debris_but_not_replaced(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_reserved_godzip_metadata_can_be_moved_as_debris_but_not_replaced(tmp_path: Path, repo: Path) -> None:
     metadata = repo / ".godzip" / "manifest.json"
     metadata.parent.mkdir()
     metadata.write_text("{}\n", encoding="utf-8")
@@ -323,8 +327,7 @@ def test_workflow_defaults_keep_docs_and_direct_tests_but_not_payload_trees() ->
     assert core.workflow_default_selected("core/runtime.py") is True
 
 
-def test_logzip_uses_direct_loose_logs_only_and_suffixes_duplicates(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_logzip_uses_direct_loose_logs_only_and_suffixes_duplicates(tmp_path: Path, repo: Path) -> None:
     logs = repo / "logs"
     logs.mkdir()
     (logs / "one.log").write_text("one\n", encoding="utf-8")
@@ -424,8 +427,7 @@ def test_selective_sync_backs_up_overwritten_local_target(tmp_path: Path) -> Non
     assert (local / "change.txt").read_text(encoding="utf-8") == "remote value\n"
 
 
-def test_commit_all_stages_untracked_modified_and_deleted(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_commit_all_stages_untracked_modified_and_deleted(tmp_path: Path, repo: Path) -> None:
     (repo / "tracked.txt").write_text("modified\n", encoding="utf-8")
     (repo / "new.txt").write_text("new\n", encoding="utf-8")
     head = core.git_commit_all(repo, "foundry commit")
@@ -500,8 +502,7 @@ def test_zip_candidate_discovery_filters_noise_is_shallow_and_sorts_by_mtime(tmp
     assert all_zips == [unrelated.resolve(), manifested.resolve(), old.resolve()]
 
 
-def test_logzip_can_share_last_godzip_output_directory(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_logzip_can_share_last_godzip_output_directory(tmp_path: Path, repo: Path) -> None:
     logs = repo / "logs"
     logs.mkdir()
     (logs / "run.log").write_text("hello\n", encoding="utf-8")
@@ -516,8 +517,7 @@ def test_logzip_can_share_last_godzip_output_directory(tmp_path: Path) -> None:
     assert not (logs / first.zip_path.name).exists()
 
 
-def test_local_diff_compares_complete_worktree_to_head(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_local_diff_compares_complete_worktree_to_head(tmp_path: Path, repo: Path) -> None:
     head = core.git_head(repo)
     (repo / "tracked.txt").write_text("staged\n", encoding="utf-8")
     _git(repo, "add", "tracked.txt")
@@ -549,8 +549,7 @@ def test_local_diff_compares_complete_worktree_to_head(tmp_path: Path) -> None:
     assert ".godzip_foundry/settings.json" not in result.text
 
 
-def test_godzip_diff_uses_archived_dirty_bytes_and_finds_later_git_and_worktree_changes(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_godzip_diff_uses_archived_dirty_bytes_and_finds_later_git_and_worktree_changes(tmp_path: Path, repo: Path) -> None:
     source_head = core.git_head(repo)
     (repo / "tracked.txt").write_text("baseline dirty\n", encoding="utf-8")
     archive = tmp_path / "GODZIP_baseline.zip"
@@ -606,8 +605,7 @@ def _add_runtime_surface(repo: Path, *, windows_venv: bool = False) -> None:
     python_exe.write_bytes(b"fixture-python")
 
 
-def test_run_flag_discovery_uses_current_main_cli_surface_and_collapses_aliases(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_run_flag_discovery_uses_current_main_cli_surface_and_collapses_aliases(tmp_path: Path, repo: Path) -> None:
     _add_runtime_surface(repo)
 
     flags = core.discover_run_flags(repo)
@@ -643,8 +641,7 @@ def test_run_page_offers_the_no_overscan_test_and_all_leaves_it_alone() -> None:
     assert {flag for flag, check in page.flag_checks.items() if not check.on} == {"--no-overscan", "--smp"}
 
 
-def test_run_command_defaults_to_repo_venv_and_rejects_unknown_flags(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_run_command_defaults_to_repo_venv_and_rejects_unknown_flags(tmp_path: Path, repo: Path) -> None:
     _add_runtime_surface(repo)
 
     command = core.build_run_command(repo, "main.py", core.RUN_DEFAULT_FLAGS)
@@ -658,8 +655,7 @@ def test_run_command_defaults_to_repo_venv_and_rejects_unknown_flags(tmp_path: P
 
 
 
-def test_run_command_accepts_first_class_diagnostic_entrypoint(tmp_path: Path) -> None:
-    repo = _repo(tmp_path)
+def test_run_command_accepts_first_class_diagnostic_entrypoint(tmp_path: Path, repo: Path) -> None:
     _add_runtime_surface(repo)
 
     command = core.build_run_command(repo, "main_diagnostic.py", core.RUN_DEFAULT_FLAGS)
@@ -669,10 +665,9 @@ def test_run_command_accepts_first_class_diagnostic_entrypoint(tmp_path: Path) -
     assert tuple(command[2:]) == core.RUN_DEFAULT_FLAGS
 
 
-def test_windows_run_console_auto_closes_unless_keep_open_is_explicit(monkeypatch, tmp_path: Path) -> None:
+def test_windows_run_console_auto_closes_unless_keep_open_is_explicit(monkeypatch, tmp_path: Path, repo: Path) -> None:
     from types import SimpleNamespace
 
-    repo = _repo(tmp_path)
     # Build the Windows-shaped fixture before substituting the core's os facade.
     (repo / "main.py").write_text(
         "def parse_screensaver_args():\n"
@@ -911,9 +906,8 @@ def test_pull_readme_failure_goes_to_the_status_line(tmp_path: Path) -> None:
     assert core.pull_readme(local).startswith("Pull README failed")
 
 
-def test_generated_shader_qsb_is_not_shipped_even_when_explicitly_selected(tmp_path: Path) -> None:
+def test_generated_shader_qsb_is_not_shipped_even_when_explicitly_selected(tmp_path: Path, repo: Path) -> None:
     """Do not overwrite rebuilt material shaders with a stale GODZIP binary."""
-    repo = _repo(tmp_path)
     source = repo / "rendering" / "quick" / "qml" / "shaders" / "surface_material.vert"
     binary = source.with_suffix(source.suffix + ".qsb")
     source.parent.mkdir(parents=True)
@@ -929,12 +923,11 @@ def test_generated_shader_qsb_is_not_shipped_even_when_explicitly_selected(tmp_p
         core.create_godzip(repo, [rel], tmp_path / "blocked.zip")
 
 
-def test_older_manifest_cannot_overwrite_locally_regenerated_qsb(tmp_path: Path) -> None:
+def test_older_manifest_cannot_overwrite_locally_regenerated_qsb(tmp_path: Path, repo: Path) -> None:
     """Protect the apply side too: old GODZIPs already contain stale QSBs."""
     import hashlib
     import json
 
-    repo = _repo(tmp_path)
     rel = "rendering/quick/qml/shaders/surface_material.vert.qsb"
     target = repo / rel
     target.parent.mkdir(parents=True)
