@@ -17,17 +17,25 @@ from core.settings.stored_values import thaw
 
 
 @pytest.fixture(autouse=True)
-def _restore_visualizer_preset_registry():
-    """The registry is the preset lists AND the source paths/slots built beside them: a test that rebuilds a mode
-    from a redirected root rewrites both, and restoring only the lists left ``get_preset_file_path`` pointing into
-    a deleted-or-smaller temp tree for every later test in the process (release media: ``spectrum:1``)."""
-    registries = (vp._PRESETS, vp._PRESET_SOURCE_PATHS, vp._PRESET_SOURCE_SLOTS, vp._LOADED_SOURCE_PATHS)
-    originals = [{mode: (dict(value) if isinstance(value, dict) else list(value)) for mode, value in registry.items()}
-                 for registry in registries]
+def _restore_visualizer_preset_registry(monkeypatch):
+    """Keep loaded inputs available without changing any original registry identities or side state."""
+    from collections import deque
+    from core.settings import session_changes, visualizer_preset_indices as indices
+
+    for name in ('_PRESETS', '_PRESET_SOURCE_PATHS', '_PRESET_SOURCE_SLOTS', '_LOADED_SOURCE_PATHS',
+                 '_LOADED_FOLDER_STATE'):
+        values = getattr(vp, name)
+        monkeypatch.setattr(vp, name, {mode: (dict(value) if isinstance(value, dict)
+                                            else list(value) if isinstance(value, list) else value)
+                                      for mode, value in values.items()})
+    monkeypatch.setattr(vp, '_FOUND_SHARED_ROOTS', set(vp._FOUND_SHARED_ROOTS))
+    monkeypatch.setattr(indices, '_REPORTED', set(indices._REPORTED))
+    monkeypatch.setattr(session_changes, '_outside_count', session_changes._outside_count)
+    monkeypatch.setattr(session_changes, '_outside_last_not_carried', session_changes._outside_last_not_carried)
+    monkeypatch.setattr(session_changes, '_outside_recent', deque(session_changes._outside_recent,
+                                                                 maxlen=session_changes._outside_recent.maxlen))
     yield
-    for registry, original in zip(registries, originals):
-        registry.clear()
-        registry.update(original)
+    assert vp.wait_for_preset_catalogue_disk_owner()
 
 
 def _seed_curated_slots(curated_root: Path, mode: str, count: int) -> None:
