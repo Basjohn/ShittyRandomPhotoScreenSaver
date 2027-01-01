@@ -14,6 +14,8 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QPushButton
 
 from core.settings.surface_borders import settings_corner_radius
+from ui.settings_surface_composition import MAIN_BUTTON_FILL
+from ui.settings_theme_qss import render_qss_rgba255
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.tabs import shared_styles
 from ui.widgets.material_relief import raised_button
@@ -54,9 +56,9 @@ class OutlinedButton(QPushButton):
         if role not in _ROLES:
             raise ValueError(f"unknown OutlinedButton role: {role!r}")
         self._role = role
-        # ``main``: the one of a popup's buttons that Enter presses. Bold in a stronger line of its own ink; not filled,
-        # which reads as a stuck hover.
-        self._main = main
+        # ``main``: the one of a popup's buttons that Enter presses. Filled as the chosen pill is, in bold and with a
+        # stronger line of its own ink, which grows under the pointer.
+        self.main = main
         if main and font_weight is None:
             font_weight = 700
         style, radius, _stroke, width, _tokens = _ROLES[role]
@@ -76,7 +78,8 @@ class OutlinedButton(QPushButton):
                   f" QPushButton:checked {{ {transparent} }}"
                   f" QPushButton:disabled {{ {transparent} }}")
 
-        def trailing(radius=radius, transparent=transparent, size=size, cap=_ROLE_CORNER_CAPS[role]) -> str:
+        def trailing(radius=radius, transparent=transparent, size=size, cap=_ROLE_CORNER_CAPS[role],
+                     main=main) -> str:
             # Rendered at every refresh, so the corner follows Borderless Settings live (no reference to self).
             # A disabled button's text takes the disabled role paired with its disabled outline
             # (``control.ghost_action.disabled_border``, painted below): it must not read as clickable. The theme's
@@ -84,7 +87,14 @@ class OutlinedButton(QPushButton):
             # ``DISABLED_TEXT_FLOOR``), so it still reads as a present, inactive label in light and Glass themes.
             corner = shared_styles._corner(radius, cap)
             disabled_text = shared_styles._theme_qss_color("control.ghost_action.disabled_text")
-            return (f"QPushButton {{ {transparent} border-radius: {corner};{size} }}" + states
+            filled = ""
+            if main:
+                theme = get_active_settings_theme()
+                ink = render_qss_rgba255(theme.derived_color("popup.main.text"))
+                fill = render_qss_rgba255(theme.color(MAIN_BUTTON_FILL))
+                filled = (f" QPushButton:enabled, QPushButton:enabled:hover, QPushButton:enabled:pressed "
+                          f"{{ background-color: {fill}; color: {ink}; }}")
+            return (f"QPushButton {{ {transparent} border-radius: {corner};{size} }}" + states + filled
                     + f" QPushButton:disabled {{ color: {disabled_text}; }}")
 
         if style is None:
@@ -97,7 +107,7 @@ class OutlinedButton(QPushButton):
 
     def _border_color(self) -> QColor:
         normal, hover, pressed, disabled = _ROLES[self._role][4]
-        if self._main:
+        if self.main:
             normal = hover = "control.button.text"
         if not self.isEnabled():
             token = disabled
@@ -112,10 +122,12 @@ class OutlinedButton(QPushButton):
     def paintEvent(self, event) -> None:  # type: ignore[override]
         del event
         _style, radius, width, _css_width, _tokens = _ROLES[self._role]
-        width += 0.75 if self._main else 0.0
+        if self.main:
+            width += 1.5 if self.underMouse() else 0.75
         radius = settings_corner_radius(radius, _ROLE_CORNER_CAPS[self._role])
         family = "control.mode" if self._role == "themes" else "control.button"
-        painter = raised_button(self, f"{family}.{'hover_surface' if self.underMouse() else 'surface'}", radius, width)
+        fill = f"{family}.{'hover_surface' if self.underMouse() else 'surface'}"
+        painter = raised_button(self, MAIN_BUTTON_FILL if self.main else fill, radius, width)
         inset = width / 2.0
         rect = QRectF(self.rect()).adjusted(inset, inset, -inset, -inset)
         radius = max(0.0, min(radius - inset, rect.height() / 2.0, rect.width() / 2.0))

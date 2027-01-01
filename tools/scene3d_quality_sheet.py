@@ -1,6 +1,6 @@
 """Offscreen sheets of the 3D Quality page (Q-page): the General, 3D Transitions and 3D Visualizers pages and an
 Extruded Bubble Visualizers section, wide and narrow, in a light and a low-contrast Settings theme, over the operator's
-wallpapers (read-only), at 3x nearest-neighbour, plus 8x crops of the switch's and the segmented row's edges.
+wallpapers (read-only), at 3x nearest-neighbour, plus 8x crops of the segmented row's edges.
 
 The REAL ``SettingsDialog`` is built on a fresh scratch profile (never the operator's) under the offscreen Qt platform:
 nothing is ever shown on a display. Evidence lands in ``evidence_dir("settings", "scene3d_quality", label)``.
@@ -82,7 +82,6 @@ def main(argv=None) -> int:
     from ui.settings_dialog import SettingsDialog
     from tools.shipped_themes import shipped_themes
     from ui.widgets.segmented_choice import SegmentedChoice
-    from ui.widgets.toggle_switch import ToggleSwitch
 
     out = artifact_paths.evidence_dir("settings", "scene3d_quality", args.label)
     args.out = out
@@ -130,33 +129,20 @@ def main(argv=None) -> int:
                     str(work / f"{name}__{label}__{stem}__8x.png"))
 
     def edge_crops(dialog, scope):
-        """8x crops (label, QRect, the dialog image they are cut from) of each switch (On and Off) and of the first
-        segmented row's edges inside ``scope``; each control is scrolled into view and the dialog grabbed again."""
-        crops, seen = [], set()
-        for kind, widgets in (("switch", scope.findChildren(ToggleSwitch)), ("segmented", scope.findChildren(SegmentedChoice))):
-            for widget in [w for w in widgets if w.isVisibleTo(dialog) and w.width() > 0]:
-                state = "on" if kind == "switch" and widget.is_on() else "off"
-                tag = f"switch_{state}" if kind == "switch" else "segmented"
-                if tag in seen:
-                    continue
-                seen.add(tag)
-                for scroll in scope.findChildren(QScrollArea):
-                    if scroll.isAncestorOf(widget):
-                        scroll.ensureWidgetVisible(widget, 0, 80)
-                pump(0.15)
-                image = dialog.grab().toImage()
-                top_left = widget.mapTo(dialog, QPoint(0, 0))
-                if kind == "switch":
-                    from ui.widgets.toggle_switch import TRACK_SIZE
-                    track = widget._track_rect()
-                    crops.append((tag, QRect(top_left.x() + int(track.left()) - 6, top_left.y() + int(track.top()) - 6,
-                                             TRACK_SIZE[0] + 12, TRACK_SIZE[1] + 12), image))
-                else:
-                    w, h = widget.width(), widget.height()
-                    crops.append(("segmented_left", QRect(top_left.x() - 6, top_left.y() - 6, 70, h + 12), image))
-                    crops.append(("segmented_mid", QRect(top_left.x() + w // 4, top_left.y() - 6, w // 4 + 40, h + 12),
-                                  image))
-                    crops.append(("segmented_right", QRect(top_left.x() + w - 64, top_left.y() - 6, 70, h + 12), image))
+        """8x crops (label, QRect, the dialog image they are cut from) of the first segmented row's edges inside
+        ``scope``; the row is scrolled into view and the dialog grabbed again."""
+        crops = []
+        for widget in [w for w in scope.findChildren(SegmentedChoice) if w.isVisibleTo(dialog) and w.width() > 0][:1]:
+            for scroll in scope.findChildren(QScrollArea):
+                if scroll.isAncestorOf(widget):
+                    scroll.ensureWidgetVisible(widget, 0, 80)
+            pump(0.15)
+            image = dialog.grab().toImage()
+            top_left = widget.mapTo(dialog, QPoint(0, 0))
+            w, h = widget.width(), widget.height()
+            crops.append(("segmented_left", QRect(top_left.x() - 6, top_left.y() - 6, 70, h + 12), image))
+            crops.append(("segmented_mid", QRect(top_left.x() + w // 4, top_left.y() - 6, w // 4 + 40, h + 12), image))
+            crops.append(("segmented_right", QRect(top_left.x() + w - 64, top_left.y() - 6, 70, h + 12), image))
         for scroll in scope.findChildren(QScrollArea):
             scroll.verticalScrollBar().setValue(0)
         pump(0.1)
@@ -170,7 +156,7 @@ def main(argv=None) -> int:
         settings.set("sources.folders", [str(profile)])
         settings.set("ui.last_tab_key", "scene3d")
         settings.set("appearance.selected_id", entry.theme_id)
-        settings.set("scene3d.waveform_ribbon_vrs", "Off")        # one switch Off, one On: both states in the crops
+        settings.set("scene3d.waveform_ribbon_vrs", "Off")        # one tick off, one on: both states on the pages
         config = deepcopy(settings.get("widgets.spotify_visualizer"))
         config.update(mode="extruded_bubble", enabled=True,
                       mode_activation=build_visualizer_mode_activation(["extruded_bubble"]))

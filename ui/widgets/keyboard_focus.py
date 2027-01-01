@@ -60,7 +60,8 @@ class _Edge(QWidget):
                 option.initFrom(button)
                 body = QRectF(button.style().subElementRect(QStyle.SubElement.SE_PushButtonBevel, option, button))
             radius = settings_corner_radius(6.0) if page else _body_radius(button, body.height())
-        color, halo = (QColor(*part.as_tuple()) for part in get_active_settings_theme().focus_edge(kind, button.isChecked()))
+        chosen = button.isChecked() or getattr(button, "main", False)       # both stand on a chosen fill
+        color, halo = (QColor(*part.as_tuple()) for part in get_active_settings_theme().focus_edge(kind, chosen))
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         dots, body = into_device_pixels(painter, body)

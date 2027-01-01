@@ -1632,11 +1632,6 @@ class SettingsDialog(QDialog):
             return
         self._styled_tabs.add(idx)
 
-    def _update_about_header_images(self) -> None:
-        """Scale About header images responsively. Delegates to ui.settings_about_tab."""
-        from ui.settings_about_tab import update_about_header_images
-        update_about_header_images(self)
-    
     def _connect_signals(self) -> None:
         """Connect signals to slots."""
         # Title bar
@@ -1717,15 +1712,6 @@ class SettingsDialog(QDialog):
         bring_up_to_date(self.content_stack.widget(index))
         self.content_stack.setCurrentIndex(index)
         current_widget = self.content_stack.currentWidget()
-        if index == self._tab_index_for_key("about"):
-            try:
-                self._about_last_card_width = 0
-            except Exception:
-                logger.debug("[SETTINGS] Exception suppressed")
-            try:
-                self._update_about_header_images()
-            except Exception:
-                logger.debug("[SETTINGS] Exception suppressed")
         self._restore_tab_view_state(index, current_widget, entering=True)
         self._reset_scroll_for_tab(index, current_widget)
         self._style_tab_widget(current_widget)
@@ -2820,14 +2806,6 @@ class SettingsDialog(QDialog):
             logger.debug("[SETTINGS] Exception suppressed: %s", e)
         
         # Geometry is saved once, on close: every exit path closes the dialog.
-        
-        # Keep About header images scaled appropriately for the current
-        # dialog width, but guard in case the About tab has not been
-        # constructed yet.
-        try:
-            self._update_about_header_images()
-        except Exception as e:
-            logger.debug("[SETTINGS] Exception suppressed: %s", e)
     
     def showEvent(self, event):
         show_start = time.perf_counter()
@@ -2858,19 +2836,6 @@ class SettingsDialog(QDialog):
             self._apply_native_backdrop_theme(_SETTINGS_THEME)
             self._log_perf_event("SettingsDialog.showEvent.blur", blur_start)
 
-        # Reset cached width so images rescale on every show
-        try:
-            self._about_last_card_width = 0
-        except Exception:
-            pass
-        # Defer image scaling until after Qt processes layout geometry
-        try:
-            self._schedule_runtime_single_shot(
-                0,
-                self._update_about_header_images,
-            )
-        except Exception as e:
-            logger.debug("[SETTINGS] Exception suppressed: %s", e)
         self._log_perf_event("SettingsDialog.showEvent.total", show_start)
         _record_diagnostic_stage("settings_show_event_complete")
     
