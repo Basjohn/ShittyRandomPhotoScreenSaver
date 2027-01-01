@@ -2,8 +2,8 @@
 folding heads and the circle ticks of Settings and of its popups. A slider's handle gets the look of the one moved last
 instead.
 
-Inside a button it is a line of its own. On a circle tick it lies on the ring itself, heavier than it, so that it shows
-also where its colour is the ring's.
+Inside a button it is a line of its own. A circle tick's ring and the smallest buttons have no room for a second line:
+there it lies on their own edge, heavier than it, so that one line shows (also where its colour is the edge's).
 
 One owner for each window, one edge that goes with the focus. It shows only where a key moved the focus: not after a click,
 not because a window opened or came back, and not where Qt passes the focus on because its button was hidden or switched
@@ -30,7 +30,8 @@ _POINTER = (QEvent.Type.MouseButtonPress, QEvent.Type.TouchBegin, QEvent.Type.Ta
 _MODIFIERS = (Qt.Key.Key_Shift, Qt.Key.Key_Control, Qt.Key.Key_Alt, Qt.Key.Key_AltGr, Qt.Key.Key_Meta)
 _WITHIN = 4.5               # clear of the button's own border, whose twin it would be beside it
 _TIGHTEST = 2.0             # of its corners, where the button's own are nearly square
-_ON_RING = 3.0              # the line on a tick's ring: heavier than the ring, clear of its dot
+_SMALLEST = 40              # a button no wider than this has the line on its own edge
+_ON_BUTTON, _ON_RING = 4.0, 3.0     # wide enough to differ from a 2 px border; a ring's dot stays clear of it
 
 
 class _Edge(QWidget):
@@ -78,8 +79,9 @@ class _Edge(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         dots, body = into_device_pixels(painter, body)
-        if tick:
-            paint_focus_edge(painter, body, (radius - _ON_RING / 2) * dots, dots, color, halo, 0, _ON_RING)
+        if tick or (kind == "button" and button.width() <= _SMALLEST):
+            wide = _ON_RING if tick else _ON_BUTTON
+            paint_focus_edge(painter, body, max(_TIGHTEST, radius - wide / 2) * dots, dots, color, halo, 0, wide)
         else:
             paint_focus_edge(painter, body, max(_TIGHTEST, radius - _WITHIN) * dots, dots, color, halo, _WITHIN)
         painter.end()
