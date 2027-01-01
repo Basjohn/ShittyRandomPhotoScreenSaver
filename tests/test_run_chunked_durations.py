@@ -30,6 +30,20 @@ def test_batch_logs_aggregate_into_ranked_per_file_and_per_test_tables(tmp_path)
     assert "tests/test_b.py::test_two[x-1]" in table["per_test"]
 
 
+def test_duration_labels_with_spaces_stay_distinct_and_keep_all_their_phases(tmp_path):
+    (tmp_path / "batch_01.log").write_text(
+        "2.00s call     tests/test_a.py::test_direction[Centre In]\n"
+        "0.50s setup    tests/test_a.py::test_direction[Centre In]\n"
+        "3.00s call     tests/test_a.py::test_direction[Centre Out]\n"
+        "0.75s teardown tests/test_a.py::test_direction[Centre Out]  \n", encoding="utf-8")
+    table = run_chunked._aggregate_durations(tmp_path)
+    assert table["per_test"] == {
+        "tests/test_a.py::test_direction[Centre Out]": 3.75,
+        "tests/test_a.py::test_direction[Centre In]": 2.5,
+    }
+    assert table["per_file"] == {"tests/test_a.py": 6.25}
+
+
 def _run_of(tmp_path, monkeypatch, exit_codes, extra=()):
     """A balanced run of test_a (3 s) and test_b (40 s), each in its own batch, without pytest."""
     learned = tmp_path / "learned.json"

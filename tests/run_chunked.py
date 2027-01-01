@@ -695,7 +695,7 @@ def _kill_test_tree(process: subprocess.Popen) -> None:
 
 
 _DURATIONS_MIN_SECONDS = 0.5
-_DURATION_LINE = re.compile(r"^\s*(\d+(?:\.\d+)?)s\s+(setup|call|teardown)\s+(\S+)")
+_DURATION_LINE = re.compile(r"^\s*(\d+(?:\.\d+)?)s\s+(setup|call|teardown)\s+(.+?)\s*$")
 
 
 def _aggregate_durations(run_dir: Path) -> dict:

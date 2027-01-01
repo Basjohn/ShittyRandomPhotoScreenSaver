@@ -92,8 +92,6 @@ status.
   since 27 Dec; the list with a proposal for each is part 4 of
   `.artifacts/handover/audits_20261228/tests_and_tools/REPORT.md`. Done from it (29 Dec): the derivative scan (9 s in
   place of 80), and everything that bakes a shader pack to compare it (`tools/shader_bake_memory.py`).
-  - [ ] Preserve full parametrized names in duration evidence: prove that labels containing spaces remain
-    separate instead of being merged under their first word (`test_run_chunked_durations.py`).
 - [ ] The test runner says how many tests skipped because `release/native_module/` is missing: a green run there proves
   less than it seems (`tests/run_chunked.py`).
 - [ ] **ThreadManager hygiene (AC-13 remainder).** `core/threading/manager.py` sizes COMPUTE at `cpu_count - 1` (23 on
