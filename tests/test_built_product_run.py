@@ -144,7 +144,8 @@ def test_every_run_of_all_scenes_may_start_while_the_named_display_is_off(monkey
     monkeypatch.setattr(run, "find_product", lambda _folder: (tmp_path / "a.exe", "dashboard"))
     monkeypatch.setattr(run.subprocess, "run", call)
     monkeypatch.setattr(run.evidence_media, "redirect_output", lambda *_args: tmp_path)
-    run.main([str(tmp_path), "--scene", "all"])
+    with run.artifact_paths.use_root(tmp_path / "artifacts"):       # a fresh worktree's real one would be linked first, by a command
+        run.main([str(tmp_path), "--scene", "all"])
     assert started and "0" not in started
 
 

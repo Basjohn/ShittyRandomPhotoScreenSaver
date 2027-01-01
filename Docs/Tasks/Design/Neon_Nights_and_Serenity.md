@@ -88,6 +88,47 @@ moving during builds, captures and review. All paths below start at the reposito
   faint. So at every age from the hit to the last trace, for large and small ones, in motion and in a turned view. When a
   ring begins and how the music moves it stay as they are.
 
+- [ ] <a id="shared-water"></a>**The floor is built on the accepted water** (operator, 2 Jan: why is the builder not
+  "using any of the proven methods for other presets with things like water?"). `concrete_water.py` sums every wave's
+  slope and lights it once; the corner's thin film and the alley's deep water (`STANDING`) are both tried untouched
+  first, beside the mock. Own terms only where neither reaches it: columns as wide as their window with its bars, the
+  kerb's beads. No second water. The same goes for walls, glass, lamps and rain: the other two places' way first. A floor
+  of its own was tried and refused on 2 Jan (rings like wire, beads like confetti).
+
+- [ ] <a id="done-before"></a>**Nothing solved for Preset 1 and 2 is solved a second time** (operator, 2 Jan: "make sure we
+  are not ignoring hard work done in other areas of Preset 1 and 2 either. We've done this work before"). Read from the
+  builders' texts that day; a row goes when its part is accepted. The rulings behind them are in
+  [Concrete Rain](Concrete_Rain.md).
+
+  | Part | What stands there already | Neon on 2 Jan |
+  |---|---|---|
+  | Water | `concrete_water`: every slope summed, lit once | Had its own; back on the alley's |
+  | Kerb | Corner (`mapGround`, `stuffAt`, `wetHere`): stones with own height and tilt, chips, worn edge that shines in places, dark face, film on top; `spill` over it. The operator: handled "quite well" | A bare, even copy and a line of beads laid on it |
+  | Pavement | Corner: each slab its tilt, cracks, joints with a wet lip, puddled film | Almost flat, no lip, no cracks |
+  | Hits and splashes | `concrete_splash`: clear water that bends the street behind it, soft, no two alike ("our hard achieved splashes were/are good"; the mocks' crisp crown is not copied) | Replaced by threads of light: out again |
+  | Colour of a hit | Corner: that of the lamps beside it. Alley: grey, by a rule of its own behind `STANDING` | Took the alley's grey; wants the corner's |
+  | Where drops burst | Alley's `perch`: lids, feet of walls and posts | None; the pavements, boxes and sills want it |
+  | Falling rain | `veil`, `shafts`, the streaks of `concrete_rain`: short drops at several depths, in gusts, denser with loudness, lit near a lamp (operator: "far superior in Preset 1 and 2") | In use for three rounds, but grey and even under this street's lamps; then rewritten instead of finding out why, without the gusts: long scratches, a curtain when loud. Theirs again, and the reason found |
+  | Lit rain in the water | Alley's `litRain`: a shaft under each lamp, lit windows, a post's wet edge, all seen in the water | Empty. These are the mock's faint upright lines in the dark |
+  | Thin wet lines | Alley's `softAt`: they climb without steps | 0 everywhere |
+  | Drops on steel | Corner's `beads`, alley's `beads_`, `drops_`, `beadsAlong` | Its own `wetted`; compare |
+  | Wet walls | Corner's `stonework`, `spalls`, `pits`, soaked runs; alley's bricks | Its own render, accepted near by; compare the right-hand house |
+  | Lit window | `concrete_window`: beat, figure, glow on wall and water, never white | In use at the lower right window |
+  | Lamps and sparks, long waves, moving view, VRS on dry edges | Shared passes with their rulings | In use; waves come back with the water |
+
+- [ ] <a id="one-code"></a>**Before the merge Neon is a place with values, as the alley is**
+  ([the rule](README.md#how-a-primitives-gains-reach-the-other-presets)). The alley changes no shared pass. On 2 Jan Neon
+  rewrote some 50 pieces of shared text (`TONES`, `FLOOR`, `LANDMARKS`). Each one left at the end becomes a named value
+  that every street sets, or something the place itself answers (as `perch`, `litRain`), or it goes. The corner's own
+  landmarks leave the shared text the same way. Preset 1 and 2 keep their pictures to the pixel. A test then holds every
+  street's shared text to be the same but for its place, lamps and values.
+
+- [ ] <a id="trails-off"></a>**A light in the water trails off, it is never cut** (operator, 2 Jan, of the columns' straight
+  edges, worst on the right; "I'm wondering if the mock has this as a mistake as well given how lights trail off in water
+  in the other presets"). Brightest along its middle, each column frays to both sides and at both ends into dashes, then
+  beads. The mock's one straight edge, at the upper window's column, is not copied. Only the kerb's dark face breaks a
+  column. Checked across each large column beside Preset 1's lamp and Preset 2's door.
+
 ### Spend the render budget where it shows
 
 - [ ] Retain the [split compile and coarse later hops](Concrete_Rain_Handover.md#2-the-first-compile).

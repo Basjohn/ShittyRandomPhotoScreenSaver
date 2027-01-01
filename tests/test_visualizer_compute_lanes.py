@@ -92,6 +92,23 @@ def _install_fake_analysis(monkeypatch, engine: _SpotifyBeatEngine):
     return worker_state, snapshot_calls, committed_states
 
 
+def test_no_two_lanes_share_a_name(monkeypatch):
+    """One that still waits for a hung driver keeps its name; the next lane would be refused as registered already."""
+    names = []
+
+    def lane(*_args, lane_id, **_kwargs):
+        names.append(lane_id)
+        return SimpleNamespace(is_stopped=True)
+
+    engine = _SpotifyBeatEngine(bar_count=4)
+    engine._thread_manager = SimpleNamespace(create_affinity_lane=lane, create_compute_lane=lane)
+    monkeypatch.setattr(engine._audio_worker, "set_capture_lane", lambda _lane: None)
+    for ensure in (engine._ensure_capture_lane, engine._ensure_analysis_lane) * 2:
+        ensure()
+    engine._capture_lane = engine._analysis_lane = None
+    assert len(names) == len(set(names)) == 4
+
+
 def test_audio_analysis_uses_persistent_lane_not_general_executor(monkeypatch):
     manager = _ImmediateManager()
     engine = _SpotifyBeatEngine(bar_count=4)

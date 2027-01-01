@@ -11,6 +11,7 @@ import weakref
 
 import pytest
 
+from engine.media_routes import wake_media
 from engine.renewal_fades import SETTINGS_EXIT
 from tests._media_play_rig import PAUSED, PLAYING, STOPPED, _track, media_play_rig
 from tests.test_media_runtime import _Consumer, _lease
@@ -187,13 +188,13 @@ def test_a_settings_session_that_turns_the_card_off_or_changes_the_player_leaves
     assert rig.runtime().provider == "musicbee" and len(rig.cards()) == 2
 
 
-@pytest.mark.parametrize("card, asked", [("ALL", 2), (None, 1)], ids=["with_a_card", "without_a_card"])
-def test_a_wake_from_idle_asks_what_plays_without_a_card_too(stage, card, asked):
+@pytest.mark.parametrize("card", ["ALL", None], ids=["with_a_card", "without_a_card"])
+def test_a_wake_from_idle_asks_what_plays_without_a_card_too(stage, card):
     rig = stage(card=card, first=_track(PAUSED))
     rig.threads.answer_media()
     player = rig.players.controllers[-1][1]
     player.info = _track(PLAYING)                   # and no event came
-    assert rig.manager.media_routes.wake() == asked
+    wake_media()
     assert rig.threads.answer_media() == 1 and rig.hears_playing
 
 
@@ -204,7 +205,7 @@ def test_without_threads_nothing_tells_it_and_it_stands_still(stage, monkeypatch
     monkeypatch.setattr(rig.manager, "_thread_manager", None)
     assert rig.manager.visualizer_admission.admit(list(rig.manager.displays)) is True
     assert rig.runtime() is None and not rig.hears_playing
-    assert rig.manager.media_routes.wake() == 0
+    wake_media()                                    # there is nobody to ask, and that is no error
 
 
 def test_with_the_media_family_off_there_is_neither_a_visualizer_nor_a_runtime(stage, settings_manager):

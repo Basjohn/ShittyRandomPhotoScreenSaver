@@ -1,4 +1,5 @@
-"""What every shared widget service promises its cards: one owner per display generation, and a lease per card.
+"""What every shared widget service promises its cards: one owner per display generation (Media: one for the app), and a
+lease per card.
 
 The six services run here as they are, over fakes for their source, their threads and their timers. What one of them
 does with its own state is in its own test file.
@@ -114,7 +115,8 @@ def family(request, monkeypatch):
     chosen = request.param
     count, reset = (getattr(chosen.module, name) for name in (chosen.owner_count, chosen.reset))
     reset()
-    yield SimpleNamespace(service=chosen.service, owners=count, probe=chosen.probe, sink=chosen.sink)
+    yield SimpleNamespace(service=chosen.service, owners=count, probe=chosen.probe, sink=chosen.sink,
+                          per_generation=chosen.service().owner_type.per_generation)
     reset()
     assert count() == 0
 
@@ -155,7 +157,7 @@ def test_the_cards_of_one_generation_share_an_owner_and_the_last_to_leave_ends_i
     assert owner.is_retired() and not owner.is_running() and family.owners() == 0
 
 
-def test_a_rebuild_of_the_displays_gets_an_owner_of_its_own(family):
+def test_a_rebuild_of_the_displays_gets_an_owner_of_its_own_and_media_goes_on(family):
     """Settings and CUSTOM replace every display under a new generation, on the same threads."""
     threads = _Threads()
     old_card, new_card = _card(family, generation=0), _card(family, generation=1)
@@ -164,11 +166,17 @@ def test_a_rebuild_of_the_displays_gets_an_owner_of_its_own(family):
     assert old.start()
 
     new = _lease(family, new_card, threads)
-    assert new.shared_owner is not old_owner and family.owners() == 2
+    assert (new.shared_owner is not old_owner) is family.per_generation
+    assert family.owners() == 1 + family.per_generation
     old.retire()
 
-    assert old_owner.is_retired() and family.owners() == 1
+    assert old_owner.is_retired() is family.per_generation and family.owners() == 1
     assert new.start() and new.is_running()
+
+
+def test_only_medias_owner_belongs_to_no_generation():
+    """Another one must first lose every display generation its work carries (``SharedRuntimeOwner.per_generation``)."""
+    assert [each.id for each in FAMILIES if not each.values[0].service().owner_type.per_generation] == ["media"]
 
 
 def test_the_same_generation_built_again_does_not_meet_its_retired_owner(family):
@@ -265,8 +273,13 @@ def test_the_cards_of_one_generation_must_use_the_same_threads(family):
     service = _lease(family, cards[0], threads)
     refused = family.service()
     refused.set_thread_manager(_Threads())
-    with pytest.raises(RuntimeError):
+    if family.per_generation:
+        with pytest.raises(RuntimeError):
+            refused.attach_consumer(cards[1])
+    else:                       # other threads are another app, which has an owner of its own
         refused.attach_consumer(cards[1])
+        assert refused.shared_owner is not service.shared_owner
+        refused.detach_consumer()
     with pytest.raises(RuntimeError):
         service.set_thread_manager(_Threads())
     service.set_thread_manager(threads)

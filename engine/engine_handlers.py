@@ -20,6 +20,7 @@ from core.build_profile import is_diagnostic_build
 from core.performance.resource_metrics import log_lifecycle_resource_snapshot
 from core.threading.manager import ThreadManager
 from rendering.runtime_input import suppress_runtime_pointer_input
+from engine.media_routes import wake_media
 from engine.runtime_destruction import request_application_quit
 
 if TYPE_CHECKING:
@@ -243,8 +244,7 @@ def on_settings_requested(
     # Wake the presentation-neutral Media runtime from idle before teardown.
     # This ensures Spotify detection resumes if user opened Spotify while in settings
     try:
-        if engine.display_manager:
-            engine.display_manager.media_routes.wake()
+        wake_media()
     except Exception as e:
         logger.debug("[ENGINE] Failed to wake Media runtime from idle: %s", e)
 

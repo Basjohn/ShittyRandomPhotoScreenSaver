@@ -13,6 +13,7 @@ status.
 
 - [Item 6. Hygiene](#item-6-hygiene)
   - [Settings persistence: remaining defects and validation](#settings-persistence-remaining-defects-and-validation)
+  - [Beat and voice yardstick](#beat-and-voice-yardstick)
   - [Other hygiene](#other-hygiene)
 - [Item 7. Load session of 11 Nov](#item-7-load-session-of-11-nov)
 - [Item 8. §8 Accepted-mode follow-ups](#item-8-8-accepted-mode-follow-ups)
@@ -48,6 +49,30 @@ status.
 - [ ] Side defect: four popups run `exec()` inside the Settings dialog's close while the display runtime keeps running:
   Guided Setup keep/discard (`ui/onboarding/wizard.py`), Arrange apply/discard (`ui/onboarding/arrange.py`), the widget
   route guard (`ui/widget_display_routes.py`) and "no sources" (`ui/settings_dialog.py`).
+
+#### Beat and voice yardstick
+
+- [ ] <a id="beat-yardstick"></a>**A test tool that says whether a mode moves with the beat and with the singer**
+  (operator, 2 Jan: "We DEFINITELY want that tool"). Today's stored proofs say that a reaction changed, never whether it
+  got better. A tool under `tools/visualizer_replay/`, beside `vocal_tracking.py`; nothing of it runs in the product.
+  - **Rules** (operator, 2 Jan). *It is not held against what exists:* no existing visualizer is judged, changed or
+    listed as a fault by it, unless the operator asks or there is a genuine defect. *It always states how sure it is:*
+    every figure comes with the confidence of its map or voice, how many beats or seconds it counts and what chance
+    alone would give; where nobody knows it says so and gives no figure. *Its uses:* new work, such as Concrete Rain's
+    Preset 3, and regressions, where a mode is compared with its own earlier self. It is no gate: no test fails on its
+    score, no threshold, no list of presets. It never changes reactivity; that stays the operator's.
+  - [ ] *Made songs first:* kicks, snares, a bass line and a voice at known places. The tool finds what was put there,
+    its delay too, and tells the same song moved by half a beat or shuffled from the real one. Nothing it says of real
+    music counts before that. It settles whether bass notes count as kicks
+    ([the suspicion](../Guides/Visualizer_Reactivity_Authoring.md)).
+  - [ ] *A map for each stored clip,* checked by ear or marks, kept with the local recordings, with its confidence.
+    Only stretches that the song bears out are scored; a clip without a beat stays as the test that none is invented.
+    New clips for what is missing: played by hand, 3/4, a tempo change.
+  - [ ] *Beat:* the share of beats with a visible answer, how late it comes, how much moves between beats.
+  - [ ] *Voice:* measured on the 30 songs whose singer has a track of its own, against the rest of the band. Our own
+    voice line is highly confident in 66% of long passages without a singer, so it is no reference. Should it become
+    good enough, it is used too, with its confidence.
+  - [ ] *First use:* Concrete Rain's Preset 3, when its picture is accepted. The operator gets the figures in plain words.
 
 #### Other hygiene
 

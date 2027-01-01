@@ -565,7 +565,8 @@ class OrdinaryFamilyPresentationBinder:
         # QQmlComponent.createWithInitialProperties for a later family while an
         # I/O worker ran a decode for an already-activated earlier family).
         # Deferring all activation until construction has fully returned removes
-        # that overlap without changing admission, ownership or retirement.
+        # that overlap without changing admission, ownership or retirement. The
+        # two locks behind it, and their mend: R-322.
         for adapter in self._adapters:
             family_id = adapter.family_id
             if not self._runtime_manager.is_family_effective(config, family_id):

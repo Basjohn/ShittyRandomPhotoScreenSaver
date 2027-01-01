@@ -560,14 +560,6 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
     def is_media_consumer_alive(self) -> bool:
         return not (self._retired or self._retiring)
 
-    def wake_playback(self) -> bool:
-        """Ask once more what plays, after a rest; whether anyone was there to ask."""
-        lease = self._playback_lease
-        if lease is None:
-            return False
-        lease.wake_from_idle()
-        return True
-
     def _leave_playback(self) -> None:
         lease, self._playback_lease = self._playback_lease, None
         if lease is None:

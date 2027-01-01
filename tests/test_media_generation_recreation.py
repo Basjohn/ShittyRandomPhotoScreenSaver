@@ -8,9 +8,10 @@ activate in the *replacement* generation.
 
 Production replaces the whole ``DisplayManager`` with an incremented
 ``runtime_generation`` while reusing the one app-scoped ``ThreadManager``. The
-three shared Media owners (``media`` transport, ``spotify_volume`` app-volume,
-``mute_button`` system-mute) are keyed by ``("runtime", runtime_generation)`` and
-retired by the destruction barrier before the replacement builds.
+shared app-volume (``spotify_volume``) and system-mute (``mute_button``) owners are
+keyed by ``("runtime", runtime_generation)``; the ``media`` transport owner is the
+app's and ends with its last lease. When every display goes, all three are retired
+before the replacement builds.
 
 This regression proves the *deterministic* half of H1: that the generation-keyed
 owner lifecycle is clean across a same-process replacement — old owners retire,
@@ -102,14 +103,10 @@ class _MediaController:
     def __init__(self, provider: str) -> None:
         self.provider = provider
         self.thread_manager = None
-        self.runtime_generation = None
         self.retire_calls = 0
 
     def set_thread_manager(self, thread_manager) -> None:
         self.thread_manager = thread_manager
-
-    def set_runtime_generation(self, runtime_generation) -> None:
-        self.runtime_generation = runtime_generation
 
     def retire(self) -> None:
         self.retire_calls += 1
@@ -395,8 +392,12 @@ def test_replacement_generation_reemits_native_stage_breadcrumbs(caplog) -> None
 
     # Each generation re-emits its own activate timeline for all three owners, so
     # the operator's dual-display bisect can see exactly which component/thread
-    # reaches which stage last in the failing replacement generation.
-    for component in ("media", "spotify_volume", "mute_button"):
+    # reaches which stage last in the failing replacement generation. Media's owner
+    # belongs to no generation and names itself.
+    media_begins = [m.split("gen=")[1].split()[0] for m in native
+                    if "component=media " in m and "stage=owner_activate_begin" in m]
+    assert len(media_begins) == len(set(media_begins)) == 2 and all(name.startswith("media-") for name in media_begins)
+    for component in ("spotify_volume", "mute_button"):
         for generation in (1, 2):
             begin = [
                 m

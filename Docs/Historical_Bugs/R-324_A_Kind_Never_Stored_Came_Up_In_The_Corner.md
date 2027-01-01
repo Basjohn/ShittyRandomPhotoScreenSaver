@@ -1,4 +1,4 @@
-# R-NEW: A kind never stored came up in the corner
+# R-324: A kind never stored came up in the corner
 
 **Seen:** found by an audit on 1 Jan. Custom, with a stored place for the framed modes and none for Sphere, started in
 a framed mode: the change to Sphere drew its card at (0, 0), in the corner of the display. A start in Sphere put it on

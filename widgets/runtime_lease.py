@@ -3,10 +3,11 @@
 A service that several displays show (Media, Gmail, the system's volume ...) has one owner per display generation: it
 holds the source, the timer and the accepted state. Every display's card has a lease, which finds or makes the owner,
 starts and stops its share, and hands the card what the owner publishes. The last lease that leaves ends the owner.
+Media's owner is the app's and no generation's (``per_generation``): displays may come and go while someone listens.
 
 A service writes an owner (``SharedRuntimeOwner``: its name, its ``owners``, and what it does on ``activate``,
 ``deactivate`` and ``retire``) and a lease (``RuntimeLease``: which owner, which two methods of the card, and its own
-commands). What must outlive the displays is an application service instead (``core/application_services.py``).
+commands). What must go on with nobody listening is an application service instead (``core/application_services.py``).
 """
 from __future__ import annotations
 
@@ -24,6 +25,9 @@ class SharedRuntimeOwner:
     name: str
     #: The living owners of the service, ``SharedOwners()``.
     owners: SharedOwners
+    #: False: one owner for the app (for its ThreadManager), which goes on while displays are replaced under a lease that
+    #: stays. None of its work may carry a display generation then: the end of those displays would throw it away.
+    per_generation = True
 
     def __init__(self, *, thread_manager: Any, runtime_generation: Any) -> None:
         self._thread_manager = thread_manager
@@ -109,7 +113,7 @@ OwnerT = TypeVar("OwnerT", bound=SharedRuntimeOwner)
 
 
 class SharedOwners(Generic[HeldT]):
-    """The living owners of one service, at most one per display generation.
+    """The living owners of one service, at most one per display generation (``per_generation``: or one for the app).
 
     Feeds and Games You Follow use only this: their leases find the owner when they start, not when a card attaches.
     """
@@ -124,8 +128,8 @@ class SharedOwners(Generic[HeldT]):
         return iter(tuple(self._owners.values()))
 
     def join(self, runtime_generation: Any, thread_manager: Any, make: Callable[[], HeldT]) -> tuple[HeldT, bool]:
-        """The owner of this generation, and whether it was made just now. Without a generation (tests, previews) the
-        ThreadManager stands for it."""
+        """The owner of this generation, and whether it was made just now. Without a generation (the app's own owner,
+        tests, previews) the ThreadManager stands for it."""
         key = (("runtime", runtime_generation) if runtime_generation is not None
                else ("thread_manager", id(thread_manager)))
         owner = self._owners.get(key)
@@ -147,7 +151,7 @@ class SharedOwners(Generic[HeldT]):
 
 
 class RuntimeLease(Generic[OwnerT]):
-    """One display's share in the owner its generation has of a service."""
+    """One display's share in the owner its generation, or the app, has of a service."""
 
     #: The service's owner.
     owner_type: type[OwnerT]
@@ -210,10 +214,10 @@ class RuntimeLease(Generic[OwnerT]):
             self._runtime_generation = generation
         if self._thread_manager is None:
             self._thread_manager = getattr(consumer, "_thread_manager", None)
-        if self._runtime_generation is None and self._thread_manager is None:
+        shared_by = self._runtime_generation if self.owner_type.per_generation else None
+        if shared_by is None and self._thread_manager is None:
             raise RuntimeError(f"shared {name} lease requires runtime generation or ThreadManager")
-        owner, made = self.owner_type.owners.join(
-            self._runtime_generation, self._thread_manager, self._make_owner)
+        owner, made = self.owner_type.owners.join(shared_by, self._thread_manager, self._make_owner)
         self._consumer_ref = weakref.ref(consumer)
         try:
             owner.attach(self)

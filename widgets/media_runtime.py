@@ -7,14 +7,17 @@ loop and artwork decode path per presenter.
 
 ``MediaRuntimeService`` is a card's lease, stored by its display's
 ``WidgetRuntimeManager``.  ``MediaPlaybackLease`` is the Visualizer's: it hears
-whether music plays, with or without a card.  All leases of one runtime
-generation join one ``_SharedMediaRuntimeOwner``.
+whether music plays, with or without a card.  All leases of the app join one
+``_SharedMediaRuntimeOwner``.  It lives as long as one of them does, whichever
+displays come and go meanwhile, and a lease that joins it never changes its
+provider: a failover stands until a card hands over another choice.
 
 The shared owner contains no QWidget/QPixmap/layout/transition code.  It owns:
 
 * controller/provider construction and retirement;
 * one adaptive poll/query cadence and accepted/retained snapshot;
-* runtime/request/provider/playback generations and optimistic confirmation;
+* request/provider/playback generations and optimistic confirmation: they alone
+  tell late work from current, for none of it belongs to a display generation;
 * one source-resolution QImage decode per accepted artwork identity;
 * first-active/last-active and last-attached consumer accounting.
 
@@ -25,12 +28,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 import hashlib
+import itertools
 import math
+import tempfile
 import time
 import weakref
 from typing import Any, Callable, Iterable, Optional
 
-from PySide6.QtCore import QBuffer, QByteArray
 from PySide6.QtGui import QImage, QImageReader
 
 from core.authored_clock import authored_now
@@ -156,7 +160,12 @@ def compute_media_artwork_key(payload: Optional[bytes]) -> tuple[int, str]:
 
 
 def decode_media_artwork(artwork: Optional[bytes]) -> QImage | None:
-    """Decode source-resolution artwork on the existing shared I/O worker."""
+    """Decode source-resolution artwork on the existing shared I/O worker.
+
+    Through a file of its own, which is gone again on return: Qt must not read a device made in Python on a worker, which
+    deadlocks with the GUI thread, and ``QImage.fromData`` keeps Python from the GUI thread for the whole decode
+    (``Docs/Guardrails.md``, "Pictures on a worker").
+    """
 
     if not artwork:
         return None
@@ -173,14 +182,13 @@ def decode_media_artwork(artwork: Optional[bytes]) -> QImage | None:
         header_hex,
     )
     try:
-        byte_array = QByteArray(data)
-        buffer = QBuffer(byte_array)
-        if not buffer.open(QBuffer.OpenModeFlag.ReadOnly):
-            return None
-        reader = QImageReader(buffer)
-        reader.setAutoTransform(True)
-        image = reader.read()
-        buffer.close()
+        with tempfile.NamedTemporaryFile(prefix="srpss_cover_", delete_on_close=False) as file:
+            file.write(data)
+            file.close()
+            reader = QImageReader(file.name)
+            reader.setAutoTransform(True)
+            image = reader.read()
+            del reader                          # it keeps the file open, and Windows would not let it go
     except MemoryError:
         logger.error("[MEDIA_RUNTIME] Out of memory decoding artwork", exc_info=True)
         return None
@@ -245,6 +253,8 @@ def _coalesce_partial_metadata(
 #: Paused or the displays off: the reconcile waits (``set_media_reconcile_held``).
 _RECONCILE_HELD = False
 
+_OWNER_NUMBERS = itertools.count(1)
+
 
 def set_media_reconcile_held(held: bool) -> None:
     """Paused or the displays off (``PauseState.work_held``, the engine's edge): the 30 s reconcile waits, and runs once
@@ -261,11 +271,19 @@ def set_media_reconcile_held(held: bool) -> None:
             owner.catch_up_reconcile()
 
 
+def wake_media_from_idle() -> None:
+    """After the player may have rested unseen, ask once what plays now: for the cards and the Visualizer alike."""
+
+    for owner in _SharedMediaRuntimeOwner.owners:
+        owner.wake_from_idle()
+
+
 class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
-    """One runtime-generation Media controller/query/model authority."""
+    """The app's one Media controller/query/model authority."""
 
     name = "Media"
     owners: SharedOwners[_SharedMediaRuntimeOwner] = SharedOwners()
+    per_generation = False
 
     _PLAYBACK_CONFIRMATION_REFRESH_DELAY_MS = 300
     _PLAYBACK_CONFIRMATION_TIMEOUT_SEC = 3.0
@@ -289,14 +307,16 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         *,
         provider: str,
         thread_manager: Any,
-        runtime_generation: Any,
         controller: BaseMediaController | None = None,
         controller_factory: ControllerFactory = create_media_controller,
     ) -> None:
-        super().__init__(thread_manager=thread_manager, runtime_generation=runtime_generation)
+        super().__init__(thread_manager=thread_manager, runtime_generation=None)
         self._provider = preserve_provider_setting(provider)
         self._controller_factory = controller_factory
         self._controller: BaseMediaController | None = controller
+        # Which owner of this run: in the native trace, and in the names of its lanes. Never its address: a lane whose last
+        # question hangs keeps its name, and a new owner may get the old one's address.
+        self._number = f"media-{next(_OWNER_NUMBERS)}"
         # PW-02: refresh queries and transport commands run on this owner's own
         # serial lane (a dedicated "media" worker), never behind network work in
         # the FIFO IO pool, and never on the WinRT observation worker.
@@ -436,11 +456,8 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
     def attach(self, lease: "_MediaLease") -> None:
         super().attach(lease)
         if lease.configured_provider != self._provider:
-            logger.warning(
-                "[MEDIA_RUNTIME] Joining live shared provider %s with stale configured value %s",
-                self._provider,
-                lease.configured_provider,
-            )
+            logger.info("[MEDIA_RUNTIME] A lease that names provider %s joins the one that runs, %s",
+                        lease.configured_provider, self._provider)
 
     def activate(self, lease: "_MediaLease") -> bool:
         if self._retired or lease not in self._leases:
@@ -462,7 +479,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         trace_media_native_stage(
             component="media",
             stage="owner_activate_begin",
-            generation=self._runtime_generation,
+            generation=self._number,
         )
         try:
             self._ensure_controller()
@@ -478,7 +495,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             trace_media_native_stage(
                 component="media",
                 stage="owner_activate_complete",
-                generation=self._runtime_generation,
+                generation=self._number,
             )
             if not self._snapshot_requires_refresh:
                 snapshot = self.current_snapshot()
@@ -523,9 +540,8 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             return None
         self._media_lane_serial += 1
         lane = create(
-            lane_id=f"media_runtime_{id(self):x}_{self._media_lane_serial}",
+            lane_id=f"media_runtime_{self._number}_{self._media_lane_serial}",
             category="media_runtime",
-            runtime_generation=self._runtime_generation,
             owner=self,
             worker="media",
         )
@@ -548,18 +564,11 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             controller.set_thread_manager(self._thread_manager)
         except Exception:
             logger.debug("[MEDIA_RUNTIME] Controller ThreadManager injection failed", exc_info=True)
-        setter = getattr(controller, "set_runtime_generation", None)
-        if callable(setter):
-            try:
-                setter(self._runtime_generation)
-            except Exception:
-                logger.debug("[MEDIA_RUNTIME] Controller generation injection failed", exc_info=True)
         result_setter = getattr(controller, "set_command_result_handler", None)
         if callable(result_setter):
             owner_ref = weakref.ref(self)
             owner_generation = self._owner_generation
             provider_generation = self._provider_generation
-            runtime_generation = self._runtime_generation
 
             def _on_command_result(result: MediaCommandResult) -> None:
                 def _deliver() -> None:
@@ -572,10 +581,8 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
                             provider_generation=provider_generation,
                         )
 
-                _deliver._srpss_runtime_generation = runtime_generation
                 ThreadManager.run_on_ui_thread(_deliver)
 
-            _on_command_result._srpss_runtime_generation = runtime_generation
             result_setter(_on_command_result)
         executor_setter = getattr(controller, "set_work_executor", None)
         if callable(executor_setter) and callable(
@@ -660,7 +667,6 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         provider: object,
         *,
         source: str,
-        persist: bool = False,
         accepted_info: MediaTrackInfo | None = None,
         accepted_artwork: PreparedMediaArtwork | None = None,
     ) -> bool:
@@ -694,12 +700,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             # The retired old controller detached its subscriptions; the new
             # provider's controller must observe from scratch.
             self._start_event_observation()
-        self._broadcast_provider_changed(
-            old_provider,
-            normalized,
-            source=source,
-            persist=persist,
-        )
+        self._broadcast_provider_changed(old_provider, normalized)
         logger.info(
             "[MEDIA_RUNTIME] Provider switch: %s -> %s (source=%s)",
             old_provider,
@@ -748,23 +749,9 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             )
         )
 
-    def _broadcast_provider_changed(
-        self,
-        old_provider: str,
-        provider: str,
-        *,
-        source: str,
-        persist: bool,
-    ) -> None:
-        leases = self._live_active_leases()
-        authority = next((lease for lease in leases if lease.is_card), None)
-        for lease in leases:
-            lease._deliver_provider_changed(
-                old_provider,
-                provider,
-                source=source,
-                persist=bool(persist and lease is authority),
-            )
+    def _broadcast_provider_changed(self, old_provider: str, provider: str) -> None:
+        for lease in self._live_active_leases():
+            lease._deliver_provider_changed(old_provider, provider)
 
     def _broadcast_volume_target(self, provider: str, source_id: str) -> None:
         for lease in self._live_active_leases():
@@ -818,7 +805,6 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             return
         owner_ref = weakref.ref(self)
         owner_generation = self._owner_generation
-        runtime_generation = self._runtime_generation
         # L3-c audit S4: a provider switch keeps the owner generation, and the retired controller's
         # ``stop_event_observation`` fences only callbacks not yet posted. A delivery already queued on the UI thread is
         # fenced by the provider generation too, so it never speaks for the new provider's observation.
@@ -833,7 +819,6 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
                         str(reason), owner_generation, provider_generation
                     )
 
-            _deliver._srpss_runtime_generation = runtime_generation
             ThreadManager.run_on_ui_thread(_deliver)
 
         def _on_established(ok: bool, detail: str) -> None:
@@ -844,7 +829,6 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
                         bool(ok), str(detail), owner_generation, provider_generation
                     )
 
-            _deliver._srpss_runtime_generation = runtime_generation
             ThreadManager.run_on_ui_thread(_deliver)
 
         try:
@@ -950,7 +934,6 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         self._timeline_flush_scheduled = True
         self._timeline_flush_token += 1
         token = self._timeline_flush_token
-        runtime_generation = self._runtime_generation
         owner_ref = weakref.ref(self)
 
         def _flush() -> None:
@@ -967,7 +950,6 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             owner._last_timeline_refresh_monotonic = time.monotonic()
             owner._launch_dirty_refresh(timeline_only=True)
 
-        _flush._srpss_runtime_generation = runtime_generation
         ThreadManager.single_shot(max(1, int(delay_ms)), _flush)
 
     def _reconcile(self) -> None:
@@ -988,9 +970,12 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             self._reconcile()
 
     def wake_from_idle(self) -> None:
-        """Force one prompt reconcile refresh (external wake / interaction)."""
+        """One prompt question what plays; an owner that could not start tries again, for nobody else may ever ask."""
 
-        if self._retired or not self._running:
+        if self._retired:
+            return
+        if not self._running:
+            self.admit_waiting()
             return
         self._consecutive_none_count = 0
         self.refresh(bust_cache=True, reason="wake")
@@ -1086,7 +1071,6 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         )
         self._refresh_in_flight = True
         self._refresh_in_flight_request = request_id
-        runtime_generation = self._runtime_generation
         owner_ref = weakref.ref(self)
 
         def _do_query() -> _MediaQueryResult:
@@ -1138,8 +1122,6 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
                 artwork_read=read_artwork,
             )
 
-        _do_query._srpss_runtime_generation = runtime_generation
-
         def _on_result(task_result: Any) -> None:
             candidate = (
                 getattr(task_result, "result", None)
@@ -1179,10 +1161,8 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
                             # never repeated for it, answered or not.
                             owner._read_skipped_artwork()
 
-            _deliver._srpss_runtime_generation = runtime_generation
             ThreadManager.run_on_ui_thread(_deliver)
 
-        _on_result._srpss_runtime_generation = runtime_generation
         self._refresh_source_counts[reason] = (
             self._refresh_source_counts.get(reason, 0) + 1
         )
@@ -1207,7 +1187,6 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
                     return
                 _on_result(_LaneTaskResult(success=True, result=candidate))
 
-            _run_on_media_lane._srpss_runtime_generation = runtime_generation
             if lane.submit(_run_on_media_lane):
                 return True
             logger.debug("[MEDIA_RUNTIME] Media lane closed; refresh not submitted")
@@ -1219,7 +1198,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
                 _do_query,
                 callback=_on_result,
                 task_id=(
-                    f"media_runtime_query_{runtime_generation}_{owner_generation}_"
+                    f"media_runtime_query_{self._number}_{owner_generation}_"
                     f"{provider_generation}_{request_id}"
                 ),
                 category="media_refresh",
@@ -1267,7 +1246,6 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             self.set_provider(
                 failover_provider,
                 source="media_runtime_autofallback",
-                persist=True,
                 accepted_info=info,
                 accepted_artwork=self._artwork,
             )
@@ -1431,7 +1409,6 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         )
         self._clear_query_cache()
         token = self._playback_confirmation_token
-        runtime_generation = self._runtime_generation
         owner_ref = weakref.ref(self)
 
         def _confirm_refresh() -> None:
@@ -1445,7 +1422,6 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
                 return
             owner.refresh(bust_cache=True)
 
-        _confirm_refresh._srpss_runtime_generation = runtime_generation
         ThreadManager.single_shot(
             self._PLAYBACK_CONFIRMATION_REFRESH_DELAY_MS,
             _confirm_refresh,
@@ -1626,7 +1602,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
 
 
 class _MediaLease(RuntimeLease[_SharedMediaRuntimeOwner]):
-    """What a card's lease and the Visualizer's share: the provider an owner is made with, and the wake."""
+    """What a card's lease and the Visualizer's share: the provider an owner is made with."""
 
     owner_type = _SharedMediaRuntimeOwner
     consumer_probe = "is_media_consumer_alive"
@@ -1651,7 +1627,6 @@ class _MediaLease(RuntimeLease[_SharedMediaRuntimeOwner]):
         return _SharedMediaRuntimeOwner(
             provider=self._configured_provider,
             thread_manager=self._thread_manager,
-            runtime_generation=self._runtime_generation,
             controller_factory=self._controller_factory,
         )
 
@@ -1663,12 +1638,6 @@ class _MediaLease(RuntimeLease[_SharedMediaRuntimeOwner]):
     def provider(self) -> str:
         owner = self._owner
         return owner.provider if owner is not None else self._configured_provider
-
-    def wake_from_idle(self) -> None:
-        if self._waits:
-            self.start()        # its owner could not start, and nobody else may ever ask it to
-        elif self._owner is not None:
-            self._owner.wake_from_idle()
 
 
 class MediaPlaybackLease(_MediaLease):
@@ -1689,7 +1658,7 @@ class MediaPlaybackLease(_MediaLease):
     def _deliver_snapshot(self, snapshot: MediaRuntimeSnapshot) -> None:
         self._tell(snapshot.info is not None and snapshot.info.state is MediaPlaybackState.PLAYING)
 
-    def _deliver_provider_changed(self, _old_provider: str, _provider: str, **_how: object) -> None:
+    def _deliver_provider_changed(self, _old_provider: str, _provider: str) -> None:
         self._tell(False)                       # the new player has said nothing yet
 
     def _deliver_volume_target(self, _provider: str, _source_id: str) -> None:
@@ -1706,16 +1675,8 @@ class MediaRuntimeService(_MediaLease):
         owner = self._owner
         return owner.current_info() if owner is not None else None
 
-    def _deliver_provider_changed(
-        self,
-        old_provider: str,
-        provider: str,
-        *,
-        source: str,
-        persist: bool,
-    ) -> None:
-        self._deliver(lambda card: card.on_media_runtime_provider_changed(
-            old_provider, provider, source=source, persist=persist))
+    def _deliver_provider_changed(self, old_provider: str, provider: str) -> None:
+        self._deliver(lambda card: card.on_media_runtime_provider_changed(old_provider, provider))
 
     def _deliver_volume_target(self, provider: str, source_id: str) -> None:
         self._deliver(lambda card: card.on_media_runtime_volume_target(provider, source_id))
@@ -1727,7 +1688,7 @@ class MediaRuntimeService(_MediaLease):
             changed = normalized != self._configured_provider
             self._configured_provider = normalized
             return changed
-        changed = owner.set_provider(provider, source=source, persist=False)
+        changed = owner.set_provider(provider, source=source)
         self._configured_provider = owner.provider
         return changed
 

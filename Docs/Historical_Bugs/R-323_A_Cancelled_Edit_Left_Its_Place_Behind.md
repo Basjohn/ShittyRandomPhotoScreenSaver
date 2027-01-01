@@ -1,4 +1,4 @@
-# R-NEW: A cancelled Edit left its place behind
+# R-323: A cancelled Edit left its place behind
 
 **Seen:** never reported; found on 28 Dec while the Visualizer's place was read for a cut, shown on 1 Jan. Inside Edit
 the card is moved, the mode changes to one with another layout profile (planar to a framed 3D mode, say) and perhaps
