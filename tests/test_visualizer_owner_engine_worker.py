@@ -19,6 +19,7 @@ import threading
 import pytest
 
 from tools.visualizer_replay import owner_worker_gate as gate
+from tests._compact_clip_decode import cached_clip_decode, shared_clip_decode
 
 
 def _modes():
@@ -265,7 +266,7 @@ def test_on_the_worker_the_main_process_keeps_no_engine_and_runs_no_tick(qt_app,
 
 @pytest.mark.qt
 @pytest.mark.parametrize("mode", _modes())
-def test_the_owner_on_the_worker_presents_the_in_process_owners_frames(qt_app, supervisor, mode):
+def test_the_owner_on_the_worker_presents_the_in_process_owners_frames(qt_app, supervisor, mode, shared_clip_decode):
     # Gate (slice 5.2): the real owner + binding on the worker, fed the shipped clip's PCM, publishes to its render
     # bridge the frames the same owner publishes in process on the same PCM through the live engine (production read
     # order), through configure and start, play, a warm pause and resume, a park and unpark and a mode switch through
@@ -277,7 +278,7 @@ def test_the_owner_on_the_worker_presents_the_in_process_owners_frames(qt_app, s
 
 
 @pytest.mark.qt
-def test_a_one_tick_drift_on_one_side_fails_the_identity_gate(qt_app, supervisor, monkeypatch):
+def test_a_one_tick_drift_on_one_side_fails_the_identity_gate(qt_app, supervisor, monkeypatch, shared_clip_decode):
     # Negative control: the in-process side's Media edge one input late (the worker's lands where the owner sends it).
     import tools.expanded_visualizer_evidence as evidence
 

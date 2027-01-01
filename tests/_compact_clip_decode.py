@@ -1,4 +1,4 @@
-"""Bounded immutable input sharing for repeated Studio family extractions, never their DSP results."""
+"""Bounded immutable input sharing for repeated family replays, never their DSP results."""
 import pytest
 
 
