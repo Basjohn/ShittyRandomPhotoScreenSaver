@@ -24,32 +24,14 @@ new decoder, account, scanner or background network service.
 
 ## Design before the first schema
 
-- [ ] **Step 6 starts with the extension contract.** Apply the [Settings
-  lesson](../../Architecture/Settings_Architecture.md) of one declaration and counted work per affected section. Keep
-  the implementation in `LibraryRepository`. The settings registry, audio engine and views have no database ownership.
-  The thin client loads none of it.
-- [ ] Give each coherent section one immutable, typed descriptor beside its repository code. Assemble a
-  closed registry once in the media host. Treat this as an engineering contract, never as user-editable schema.
-  A section can own several related tables. Columns that change together stay together. Split large, optional or
-  independently refreshed data at real read and write boundaries.
-
-| Declared once per section | What uses it |
-| --- | --- |
-| Stable ID, owner, store, durable or rebuildable, identity dimensions | Repository routing, backup and purge safety. Never use display text, paths or enum ordinals as persistent IDs. |
-| Typed inputs and results, units, supported query shapes, page and byte bounds | Validate requests and decode results at the host boundary. Return immutable projections. No arbitrary table or column requests over IPC. |
-| Input revisions and relevant fields, produced facts, downstream dependencies | Derive invalidation and subscriber routing once. Reject missing owners and cycles. Coalesce a batch into one notification per affected scope. |
-| Write authority, conflict policy, retention, refresh trigger and cost counters | Validate commands, schedule rebuilds and prove unrelated work stays at zero. A section without a re-creator cannot be purgeable. |
-| Owned schema objects, migration references, reader and payload versions | Check the installed schema against the registry and select compatible decoders without guessing by payload length. |
-
-- [ ] Keep typed SQL, constraints, indexes and immutable migration steps explicit. Reference those definitions
-  from the descriptor. Do not copy column lists, defaults or precedence rules into a competing metadata schema.
-  Use foreign keys, uniqueness and checks for enforceable invariants. Reject duplicate owners, undeclared writes,
-  incompatible types and unbounded detail requests in tests. Avoid a generic property bag, entity-attribute-value
-  catalogue, automatic ORM graph or one central switch that every feature must edit.
-- [ ] Resolve the registry to direct handlers and dependency lists at host startup. No schema introspection,
-  descriptor scans or graph walks per displayed row, audio buffer or tick. Keep the existing [query, projection,
-  FTS and pagination rules](Workspace.md#33-persistence-layout-and-initial-db). A new feature pays nothing
-  for a list view until a specific column or search surface is admitted and measured.
+- [ ] **Four plain things keep the library easy to extend,** and no registry of descriptors (lead, 2 January, after the
+  audit: there is one owner and one file of SQL, and the machinery would be what nobody dares to touch): one module for
+  each subject with its own typed SQL; the [query fields](#query-fields-and-saved-filters) each subject declares once;
+  one function that turns "what changed" into "which lists", so that one batch is one notice; and the [test that drops
+  what is shown and makes it again](Library_Store.md#1-two-files-five-threads).
+- [ ] Use foreign keys, uniqueness and checks for what must hold. No generic property bag, no table of (song, field,
+  value), no automatic ORM. A new feature pays nothing for a list until a column or a search surface is admitted and
+  measured. The settings, the audio engine and the views own nothing of the database, and the client loads none of it.
 
 ## Query fields and saved filters
 
@@ -73,10 +55,9 @@ new decoder, account, scanner or background network service.
 
 ## Identity and revisions
 
-- [ ] Separate the logical track from physical locations, a selected stream or cue range, measured audio,
-  release membership and playlist occurrences. Repeated playlist entries have their own stable IDs. A file
-  may contain many ranges. Multiple editions may share audio. Do not require a global recording match to
-  create a track. A missing drive changes availability without dissolving relationships.
+- [ ] Song, file and sound are [three things](Library_Store.md#2-a-song-and-how-it-is-known-again). Repeated playlist
+  entries have their own numbers. Do not require a global recording match to create a song. A missing drive changes
+  availability without dissolving relationships.
 - [ ] Keep a revision for each independently mutable input. A file location change, embedded tag edit,
   sidecar replacement, user correction and decoded-audio change have different consequences. Preserve
   original evidence separately from overrides. Resolve user → file → accepted lookup once at the owner.
@@ -156,40 +137,15 @@ new decoder, account, scanner or background network service.
 - [ ] Keep store schema, payload format, analysis algorithm and client protocol versions independent. A parser upgrade
   cannot force a schema migration. What two programs of different age can say to each other is [the pipe's
   rule](Music_Process.md#3-the-pipe): the same number, everything; another one, the basic set.
-- [ ] Use one ordered migration ledger per store. Create fresh and upgraded databases through the same
-  versioned definitions. Prefer additive changes. For large transformations introduce the destination first,
-  backfill in bounded, resumable batches with a durable cursor, verify counts and references, then cut over
-  in a short transaction. Retire obsolete paths once the supported migration is complete.
-- [ ] Use [Workspace recovery](Workspace.md#33-persistence-layout-and-initial-db) before migration. Validate disk space,
-  backups, restore, [integrity and foreign keys](https://www.sqlite.org/pragma.html#pragma_foreign_key_check)
-  separately. An unknown newer durable schema, failed migration, busy writer or unreadable drive must never produce an
-  empty replacement library. Preserve the original, surface the reason and offer safe recovery. Rebuild only proven
-  disposable data. Never drop user content to repair derived state.
+- [ ] [Versions, copies and failures](Library_Store.md#7-versions-copies-failures) hold for both files. Never drop user
+  content to repair derived state, and never show an empty library for one that cannot be read.
 
 ## Expansion rehearsal
 
-- [ ] **Before freezing v1**, exercise these additions in isolated fixtures. Keep the proof and the decisions,
-  discard the experimental features. A successor should be able to add each through its owner, descriptor,
-  migration if needed and focused tests. If a change needs unrelated dispatch, backup, scanner, UI or audio
-  branches, revise the design before committing the first production schema.
-
-| Simulated extension or change | Required result |
-| --- | --- |
-| A saved filter combines rating, tempo, confidence and last play | Interactive and saved queries agree before and after a field label change. Cache eviction yields unknown analysis without an audio read. |
-| A changed mood rule | Reuse compatible measurements. Preserve personal labels and read no audio when all inputs exist. |
-| An optional high-detail waveform | Add a resolution variant. A normal seek bar reads only its own variant. No list rewrite, second scanner or gain recalculation. |
-| A translated timed lyric with a personal offset | Add a document and binding. Preserve the original text and offset across restore. No remeasurement or per-frame database work. |
-| A new beat algorithm | Reject incompatible results, schedule only the actual dependency group, retain known-good unrelated data. No change to library identity or provider focus. |
-| Two cue tracks inside one file, then an audiobook bookmark | Distinct ranges and progress survive a move. No duplicated file facts or playlist ID reassignment. |
-| Album membership changes while a worker finishes | Refresh only affected aggregates and projections. A stale result cannot publish against the new membership. |
-| Newer host, older reader and interrupted upgrade | Preserve unknown fields on edit. Prove restart at each migration boundary, including disk full and restoration from backup. |
-
-- [ ] Compare before and after at the [existing fixture sizes and
-  budgets](Workspace.md#33-persistence-layout-and-initial-db). Count queries, bytes read and written, decoded payloads,
-  scheduled jobs, invalidated rows and notifications. Inspect query plans and peak memory. Test cold and warm use during
-  playback and scan. Fail on unrelated work even when a fast disk hides its cost. Verify fresh and upgraded databases
-  produce the same constraints, indexes, visible results and ownership. Review this evidence independently before
-  admitting the schema.
+- [ ] **Before the first form is fixed,** three additions are tried in fixtures and thrown away: a part of a file with a
+  bookmark, which survives a move; a mood with its rule, which reads no audio when what it needs is there; a saved
+  filter with a field nobody knows, which is kept and says why it cannot run. Each goes in through its own module, a new
+  table and its tests. If one needs a change elsewhere, the design is changed first.
 
 ## Lyrics sources
 

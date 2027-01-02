@@ -110,10 +110,10 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 - [ ] **Gate:** no undocumented changes to shared physical/lifecycle contract. Follow
       [02](02_ShittyMusicPlayer_Implementation_Plan.md) for order.
 
-- [ ] Before DB work verify [§3.3 test isolation and FTS5](Workspace.md#33-persistence-layout-and-initial-db). Read the
-  [library extension contract](Track_Data.md#design-before-the-first-schema) before choosing the first schema. Confirm
-  [current theme](05_Theme_Skin_Studio.md) acceptance separately. Use neutral fake services and test-owned settings.
-  Record baseline process counts, presentation ownership and [budgets](Verification.md) with the same inputs.
+- [ ] Before DB work verify [§3.3 test isolation and FTS5](Workspace.md#33-persistence-layout-and-initial-db). [The
+  library's store](Library_Store.md) decides the first schema. Confirm [current theme](05_Theme_Skin_Studio.md)
+  acceptance separately. Use neutral fake services and test-owned settings. Record baseline process counts, presentation
+  ownership and [budgets](Verification.md) with the same inputs.
 - [ ] Recheck [mock §6](04_Full_Player_Mock_2026-11-11.md) only when an unresolved choice affects the next slice. Build
   the long-term named-player comparison at admission. No unverified parity or codec claims.
 
@@ -289,7 +289,8 @@ explicitly, for a real consumer; loose process-global singletons that survive sh
     start between two songs; measured in a build.
   - *The window is older:* it has the [basic set](#2c-three-of-our-programs-open-at-once-lead-26-dec-2026) and says
     which of our apps needs an update for the rest. Alone, it starts a process of its own age, which plays files and its
-    queue, [leaves the newer library untouched](Track_Data.md#migrations-and-recovery) and says so.
+    queue, goes on with a newer library [as far as the file allows it](Library_Store.md#7-versions-copies-failures) and
+    says so where it does not.
   - Settled with the pipe's first version, because only what the first version can already say works later. Test: each
     of two made-up versions first and second, with a song playing.
 - [ ] When the last window of the Dashboard or the player closes, playback fades out, the queue and position are saved

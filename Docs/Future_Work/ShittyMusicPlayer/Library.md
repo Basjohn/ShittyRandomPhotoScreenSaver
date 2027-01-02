@@ -56,8 +56,8 @@ about names, duplicates and artwork lookup (26 Dec 2026). Research only: the box
 
 ### 5.1 First-class favorites, groups and browse modes
 
-- [ ] Favorites: durable boolean on canonical track ID, heart in Library/Playlist/Media details, cached filter;
-      rescan/rename never erases it. No silent tag write.
+- [ ] Favorites: kept with the moment they were given, on the song's own number, heart in Library/Playlist/Media
+      details, cached filter; rescan/rename never erases it. No silent tag write.
 - [ ] Named personal groups: unlimited **catalogue** entries, but at most **three distinct memberships per track**.
       Transaction/DB enforcement (not UI-only). Group rename/reorder/delete; right-click Add to group / Create group /
       Remove, bulk-add bounded transaction; clear error upon fourth membership. Group is a dynamic collection/query, not
@@ -99,11 +99,10 @@ about names, duplicates and artwork lookup (26 Dec 2026). Research only: the box
 
 Metadata and cover art are read by the core's media probe, `Probe` ([what it gives, and what it
 decides](06_Audio_Core_Design.md#what-a-file-says-of-itself), built `[~]`), on workers of the host, independent of
-playback. A file that stores its length nowhere is read through once. The core
-gives the artist as credited and the single names beside it; whether "feat." or a comma in a credit without such a list
-parts two of them is the library's to decide, never the core's.
-There is no Python tag parser (Mutagen is dropped, 13 Dec) and no Qt Multimedia. If tag writing is admitted, TagLib is
-the writer, linked into the same core.
+playback. A file that stores its length nowhere gets an [estimated one](Library_Store.md#6-scanning) until it is played.
+The core gives the artist as credited and the single names beside it; whether "feat." or a comma in a credit without
+such a list parts two of them is the library's to decide, never the core's. There is no Python tag parser (Mutagen is
+dropped, 13 Dec) and no Qt Multimedia. If tag writing is admitted, TagLib is the writer, linked into the same core.
 
 - [ ] **Convention is the bar, and better than it** (operator, 29 Dec: "Parity PLUS"): tags follow what taggers and
       players agree on (the formats' own rules, MusicBrainz Picard's names, what Mp3tag and foobar2000 write), never the
@@ -136,20 +135,18 @@ the writer, linked into the same core.
       most one MusicBrainz API call per second with identifying User-Agent, finite retries/cache and source provenance.
       Present match confidence/alternatives and require confirmation before writing tags or replacing authoritative
       local art. Offline mode must work fully.
-- [ ] Portable personal groups are DB-first. Optional explicit export/import via safe namespaced custom format
-      tags/sidecar where supported; never reinterpret standard `GENRE`/`COMMENT`/`GROUPING` by default, and never
-      rewrite thousands of files upon group rename. A comments fallback requires deliberate warning/choice.
-- [ ] **What the core finds out about a song's sound is kept once,** with size and time of the file, in the store that
-  may be deleted ([lean library](Workspace.md#lean-library)); follow the [track data
-  contract](Track_Data.md#storage-contract) for the hash, tag inputs and cache keys.
-  [`Measure`](06_Audio_Core_Design.md#measuring-a-song) gives loudness, highest value, height on two speakers, the seek
-  bar's waveform (2 bytes a place), how loud every half second is and how high it goes (two bytes each; [Night Mode's
-  plan](06_Audio_Core_Design.md#night-mode-planned-ahead) is made from it), the histogram for an album's loudness (4000
-  bytes, nearly all zeros, so it packs to a few hundred) and the hash of the sound's packets. Since 30 Dec it also gives
-  the leading voice's line and the beat map. A [confirmed move](Workspace.md#song-identity) preserves groups and plays
-  by track ID. Copies with identical sound can share measurements. Another encoding of the same song has another hash.
-  With the numbers stands the number of the way they were measured, which the core gives: a song that has an older one
-  is measured again.
+- [ ] Personal groups live in the library and travel with its [export](Library_Store.md#7-versions-copies-failures).
+      They are never written into tags unasked, and a renamed group rewrites no file.
+- [ ] **What the core finds out about a song's sound is kept once,** in the store that may be deleted ([lean
+  library](Workspace.md#lean-library)); follow the [track data contract](Track_Data.md#storage-contract) for the hash,
+  tag inputs and cache keys. [`Measure`](06_Audio_Core_Design.md#measuring-a-song) gives loudness, highest value, height
+  on two speakers, the seek bar's waveform (2 bytes a place), how loud every half second is and how high it goes (two
+  bytes each; [Night Mode's plan](06_Audio_Core_Design.md#night-mode-planned-ahead) is made from it), the histogram for
+  an album's loudness (4000 bytes, nearly all zeros, so it packs to a few hundred) and the hash of the sound's packets.
+  Since 30 Dec it also gives the leading voice's line and the beat map. A [confirmed move](Workspace.md#song-identity)
+  preserves groups and plays by track ID. Copies with identical sound can share measurements. Another encoding of the
+  same song has another hash. With the numbers stands the number of the way they were measured, which the core gives: a
+  song that has an older one is measured again.
 - [ ] **Preparing the music is known and optional** (operator, 30 Dec: "We'd make all this known and optional but
   suggested to the user in the onboarding wizard's smp part or smp build"). It means the waveform, the loudness, the
   beat map and the voice's line of every song.
@@ -161,11 +158,11 @@ the writer, linked into the same core.
     threads at low priority. Give the current and next tracks precedence over bulk work. Start with one job during
     playback. Increase concurrency only with demonstrated headroom. Keep the full analysis at every speed. Test rapid
     track changes, cancellation and playback under load against the [timing audit](../../Audits/Beat_Map_2026-12-31.md).
-  - *Kept in `derived.db`,* one place, by the hash of the sound: a renamed or moved song keeps its data, no music folder
-    gets a file, and folders that cannot be written to work the same.
-  - *Proposed by the lead, for the operator to decide:* a second choice, off, "Keep a copy with my music": one file in
-    each music root and not one beside every song, by the same hash. It is for another PC or a new installation, and is
-    only read when `derived.db` does not know a song. It never holds paths, plays or anything else about the listener.
+  - *Kept in `derived.db`,* one place, by [the sound's key](Library_Store.md#2-a-song-and-how-it-is-known-again): a
+    renamed or moved song keeps its data, no music folder gets a file, and folders that cannot be written to work the
+    same.
+  - No file of ours is laid beside the music: for another computer there is the
+    [export](Library_Store.md#7-versions-copies-failures).
 - [ ] Optional duplicate discovery distinguishes identical bytes, probable recording matches/different encodes and
       similar names; background hashes/fingerprints bounded, no automatic delete, never conflate live/remaster versions.
       User can retain, ignore or explicitly remove after confirmation.
@@ -199,8 +196,8 @@ the writer, linked into the same core.
 
 ### 5.3 Storage safety and partial failure
 
-- [ ] Deterministic schema version upgrades, backups before changes, restore testing and explicit library export; the
-      one writer and its readers protected by SQLite transactions. A busy database never blocks a window or the sound.
+- [ ] [Versions, copies, the export and what happens when something
+      breaks](Library_Store.md#7-versions-copies-failures). A busy database never blocks a window or the sound.
 - [ ] Bounded artwork cache with LRU/byte ceiling, invalid-source negative caching, permission/source change
       invalidation, cancellation at scan retirement and no age-based deletion of user-authored group data.
 - [ ] Protected paths: a library folder is not an instruction to rewrite or delete audio files. Tag writes and deletes

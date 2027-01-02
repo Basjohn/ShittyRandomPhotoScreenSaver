@@ -22,10 +22,11 @@ before any of it is built.
 
 ## Scope and status
 
-Lead, 2 January 2027. Designed and set against the code by an auditor of complex work the same day; its fifteen
-findings are worked in (`.artifacts/evidence/audits/player/20270102_settings_store/`). Not built. It holds the values
-that belong to the player wherever it stands: sound, device, playback, library policy, online features, toasts, and
-later the layout of Full view. Theme, Visualizers, 3D Quality and where a window stands [stay with the
+Lead, 2 January 2027. Designed and set against the code by an auditor of complex work the same day; its fifteen findings
+are worked in (`.artifacts/evidence/audits/player/20270102_settings_store/`). Not built. It holds the values that belong
+to the player wherever it stands: sound, device, playback, how the library looks for music (its folders are [the
+library's own](Library_Store.md#6-scanning)), online features, toasts, and later the layout of Full view. Theme,
+Visualizers, 3D Quality and where a window stands [stay with the
 program](Hosts.md#81-profile--settingsstorage--packaging) that shows them. The queue with its repeat and shuffle, and
 the place with its mute, are [no settings](Music_Process.md#6-what-is-kept).
 

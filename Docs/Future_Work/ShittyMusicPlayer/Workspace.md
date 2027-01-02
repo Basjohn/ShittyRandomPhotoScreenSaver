@@ -247,71 +247,19 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
       never in one product's settings. If that place is a network drive, the player says so and refuses it: a live WAL
       database does not work there. Media files may lie anywhere. Keep theme/layout/profile preferences out of library
       tables.
-- [ ] Before freezing the schema, establish the [typed section registry](Track_Data.md#design-before-the-first-schema)
-      and pass its [expansion rehearsal](Track_Data.md#expansion-rehearsal). Keep SQL ownership in this repository.
-- [ ] Versioned normalized model: stable track ID independent of file path; separate source-file
-      location/stat/fingerprint/availability and original tag/provenance records; a fast, flattened **resolved display
-      projection** for grid/list queries. Model artists/album artists/multiple credits, albums/disc editions, genres,
-      formats and user ratings/play counts/last-played, favourites, playlists with stable ordered entries, groups,
-      artwork references and later audiobook bookmarks/chapters through linked records. Preserve unknown tags, multiple
-      performers, differing editions and missing files without conflating track identities.
-- [ ] Use the [query field declarations](Track_Data.md#query-fields-and-saved-filters) for search, filters, sort and
-      dynamic playlists. Keep [analysis payload access](Track_Data.md#analysis-payload-access) outside browsing.
-- [ ] **Mandatory FTS5:** verify the shipped SQLite's FTS5 before step 6, with one maintained index over searchable
-      title/artist/album and selected metadata. Define case/accent/Unicode and prefix search behaviour. Incrementally
-      maintain/rebuild it on ingest, edit, delete, restore and migration; FTS is derived, not canonical metadata. Add
-      trigram substring indexing only if a real substring-search use case justifies write/disk overhead.
-- [ ] **Browse/sort indexes:** design actual SQL query shapes for artists/albums/genres/favourites/groups/playlist
-      membership, availability, recent plays and each offered sort. Use selective composite/covering indexes based on
-      realistic predicates; deterministic `track_id` tie-breakers. Record `EXPLAIN QUERY PLAN` and index size on
-      representative data rather than multiplying speculative indexes for every column combination.
-- [ ] **Virtualised reads:** the repository's workers in the media host return immutable, bounded pages and row
-      revisions over the pipe; a window's model holds them for QML. No per-delegate SQL, filesystem stat, tag parser or
-      image decode. Stable keyset pagination on indexed sort keys where applicable, not deep `OFFSET`; refresh changed
-      rows/affected ranges rather than resetting the entire 50k list. Artwork thumbnails use a separate bounded byte-LRU
-      cache.
-- [ ] **One writer:** only the media host opens the database for writing, and the scanner runs there. Every window reads
-      through the host. A program that opens the file itself, read only, needs a measured reason on this page; there is
-      none today. The lock of the library's folder ([2A](Reentry.md#2a-one-player-per-user-session)) is taken before the
-      database is opened, so a second host never opens it. Enable foreign keys on every connection; connections belong
-      to worker threads of the host, with short commits, a finite busy timeout and bounded retries, for its own readers
-      and its backup stand beside its writer. WAL or not is decided by measuring that one writer with its own readers. A
-      host that is killed in the middle of a write opens the last committed revision again. Publish one coherent
-      revision only after commit; the host tells every window what changed, and no window polls. Make DB-only
-      favourite/rating/group/playlist reorder and bulk tag-overlay edits fast, validated and rollbackable.
-- [ ] **Metadata edit semantics:** distinguish source tags, user-controlled library-only overrides and effective display
-      metadata. DB edits are transactional; writing tags back into media is an explicit, separately recoverable
-      filesystem job with a durable intent/result journal, file identity recheck, backup/temp-file policy where safe,
-      post-write reparse and user-visible conflict/failure. Never claim a SQLite commit and media-file rewrite are
-      atomically one transaction; rescans must not erase unresolved overrides.
+- [ ] **How it is stored, read and scanned** is decided in [the library's store](Library_Store.md): the tables, a song's
+      identity, lists, search, scanning, versions, copies and the pieces it is built in. Short: one writer in the
+      music's process, `library.db` beside `derived.db`, a list held as its order of numbers, missing only when proven.
 - [ ] <a id="lean-library"></a>**The library stays lean for years (operator, 25 Dec): sleek, quick to load, to edit and
   to extend.** Where an idea would cost that, the idea is changed, and the operator is shown the options. **Speed is the
-  measure, not size:** a few hundred MB are fine as long as nothing loads slower for it. Measured 25 Dec with a made-up
-  library of 100,000 songs on a hard disk (SQLite 3.50, a first schema, so a direction and not a promise):
-
-  | | Measured sound data kept apart | Inside the song's row |
-  | --- | --- | --- |
-  | Size | 34 MB, 13 of them the search; the sound data 400 MB beside it | 435 MB |
-  | All songs in order of title | 83 ms | 303 ms |
-  | One field of 5000 songs changed | 3 ms | 1058 ms |
-  | A rescan's comparison, nothing changed | 84 ms | 342 ms |
-
-  The first page is 0.3 ms with an index on its order and 15 ms without. A search is under 0.4 ms, a heart or a counted
-  play well under 0.1 ms and 4 to 8 KB written, a safe copy of the whole library 1.6 s.
-
-  - **Three stores, by what a loss would cost** (decided; the beat maps are in the second). Apply the [track data
-    contract](Track_Data.md#storage-contract) at the first schema design, including separate tag inputs, measurements
-    and authored lyrics.
-    1. `library.db`: what the user made (hearts, groups, playlists, ratings, plays, own pictures and edits) and the
-       facts a list needs. Small, so it is the only one that is copied for safety, before every change of its schema.
-    2. `derived.db`: rebuildable analysis and permitted lookup caches. Refill on demand or by requested
-       preparation. No list reads a waveform. A cache miss never triggers an unsolicited online request.
-    3. Pictures as files in one folder, named by the hash of their content, so an album's cover is there once and not
-       once a song. Thumbnails are derived and have a ceiling in bytes; pictures the user chose have none and are never
-       cleaned away. **No picture is ever a value in a database.**
-  - **One rule for conflicts: the user's word, then the file, then what was looked up,** each kept in a place of its own
-    and never written over the other. A rescan replaces only what came from the file; taking back an edit shows the
-    file's word again. A lookup never outranks either, it only offers.
+  measure, not size:** a few hundred MB are fine as long as nothing loads slower for it. So what was measured of a
+  song's sound lies apart from its row: in the row it made all songs in order of title take 303 ms in place of 83, and
+  one field of 5000 songs 1058 in place of 3 (100,000 made-up songs, hard disk).
+  - **Three stores, by what a loss would cost:** `library.db`, what the user made and the facts a list needs, the only
+    one that is copied for safety; `derived.db`, analysis and permitted lookups, filled again on demand, and a miss
+    never sends an unasked request; pictures as files in one folder, named by the hash of their content. Thumbnails have
+    a ceiling in bytes, pictures the user chose have none and are never cleaned away. **No picture is ever a value in a
+    database.**
   - **What each event may write:**
 
     | Event | Writes | Must not |
@@ -320,55 +268,29 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
     | File changed | that song's facts and its search entry | touch hearts, groups, edits |
     | File moved or renamed | its place, if the song [is known again](#song-identity) | make a second song of it |
     | File gone, or its drive | one mark for the folder or the drive | one write a song; deleting anything |
-    | Heart, rating, group, playlist entry | one row in one step | rewrite the list: entries have spaced places, so a move is one row |
-    | A song played | one count and the time, once, at its end or when left | write while it plays |
+    | Heart, rating, group, playlist entry | one row in one step | rewrite the list |
+    | A song played | its count, the time and [the play](Library_Store.md#3-the-tables), once, at its end or when left | write while it plays |
     | Queue and position | [a record of their own](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026), not in `library.db`: the place on pause, close and once a minute at most, the queue when it has changed | go with every tick of the seek bar |
     | Picture set | one reference, one file, [where the listener wants it](Library.md#save-artwork) | copy a file that lies in the music folder already |
     | Lookup | permitted results in `derived.db`, definitive misses up to 30 days within provider limits | ask again at every look |
     | Artwork found by the order | the chosen source and the folder's date | search the folder again while its date is the same |
     | Playing another player ([the switch](Media.md#42-source-and-media-provider-arbitration)) | nothing | enter foreign songs into the library |
 
-  - **No history without an end:** counts and last times are kept, not a line for every play. A list of recent plays
-    holds the last 1000. Should the operator want statistics by year, sums per month are the form (12 rows a year).
   - **Upkeep without churn:** freed pages are used again; a full rewrite of the file happens only when a quarter of it
-    is empty, idle, at most once a month. Songs missing stay until the user clears them; what nothing refers to any
-    more (a picture, a measurement) goes in the same pass. The log beside the database is cut back after each scan.
-  - **Growing later costs little:** a new fact is a new table or a column that may be empty, never a rewrite of all
-    songs; a new idea names its event, its writes and its ceiling in the table above before it is built.
-  - **Held by tests, on the D: root above:** a second rescan writes 0 bytes; a year of made-up use (20,000 plays, 5000
-    hearts, 200 list edits, weekly rescans) leaves `library.db` within 10 % of a fresh one of the same content;
-    deleting `derived.db` loses nothing the user made; the table's numbers at 100,000 songs, first page under 50 ms on
-    the hard disk.
-- [ ] <a id="song-identity"></a>**A song's identity.** A song has a track ID of its own; its path is only where it lies.
-      A full measurement supplies the [sound hash](06_Audio_Core_Design.md#measuring-a-song) for reuse and move
-      confirmation. It never replaces the track ID or merges distinct copies' user data. A song that was never read
-      whole is found again by size, length and tags, if exactly one new file fits. A moved song that has its hash is
-      found the same way, because its new file is unread; the hash confirms it at its next play. If several fit or none
-      does, the file is a new song, and the old one is kept as missing, never deleted, with what the user gave it
-      (hearts, groups). No pass reads the whole library for it. Two recordings are never made one because title and
-      length are the same, and a rescan writes over a song's fields only after it is known to be that song. Proved on
-      real files: moved, renamed, retagged, two that fit, none that fits.
-- [ ] **Bounded scanning:** journal scan progress and failures, batch inserts/index updates, honour cancellation, yield
-      to interactive reads and writes; explicit roots, no surprise whole-drive scans, symlink cycles or unbounded
-      directory walks.
-- [ ] **Safe migrations and recovery:** versioned schema/migration ledger, foreign-key/integrity checks,
-      backup-before-destructive migration, restore round-trip and FTS rebuild. Use SQLite online backup or `VACUUM INTO`
-      with a compatible version, not a blind copy of a live WAL `.db` alone. Bound/checkpoint WAL growth when readers
-      stay open. Keep missing tracks and user associations until explicit clean-up.
-- [ ] **Evidence at step 6:** real 5k-folder scan and representative 50k/250k fixtures with Unicode, duplicate-looking
-      tracks, missing/network paths, multi-valued tags and edited albums; prove query/edit budgets under simultaneous
-      scan, cold/warm use and two programs that ask the media host at once. DB and generated fixture reads/writes, WAL,
-      FTS/indexes and backups all live under the dedicated `D:\Temp\SRPSS\SMP_Library_Tests\<run-id>` root; log actual
-      HDD/SSD media and avoid filling the drive. Never auto-fallback to the repo SSD. Do not move SQL to the native
-      audio engine or render thread.
-- [ ] Select paths/root folders explicitly; avoid scanning entire drives, system directories, removable/network drives
-      unexpectedly. Prevent symlink cycles, out-of-root traversal, duplicate roots and unbounded recursive directory
-      work.
-- [ ] Discovery/parsing/index work is cancellable and bounded; no UI thread blocking, no per-delegate file stat/decoder,
-      no filesystem polling. Scans may be triggered by user action or an opt-in scheduled change worker with a single
-      authority, not dozens of watch timers.
-- [ ] Asset validation: path containment, media format detection, filename surrogate/Unicode, missing file, permission
-      error, odd tags, corrupt/truncated audio and very large directories. No unexplained silent skip; record per-file
-      errors compactly.
+    is empty, idle, at most once a month. What nothing refers to any more (a picture, a measurement) goes in the same
+    pass. Songs missing stay until the user clears them.
+  - **Growing later costs little:** a new idea names its event, its writes and its ceiling in the table above before it
+    is built.
+  - **Held by tests:** a second rescan writes 0 bytes; a year of made-up use (20,000 plays, 5000 hearts, 200 list edits,
+    weekly rescans) leaves `library.db` within 10 % of a fresh one of the same content; deleting `derived.db` loses
+    nothing the user made; at 100,000 songs the first page comes in under 50 ms on the hard disk.
+- [ ] <a id="song-identity"></a>**A song's identity:** a number of its own that is never given twice; its path is only
+      where it lies. [How it is known again](Library_Store.md#2-a-song-and-how-it-is-known-again) after a move, a retag
+      or both, and when it is not. Two recordings are never made one because title and length are the same. Proved on
+      real files: moved, renamed, retagged, moved and retagged, copied and then deleted, two that fit, none that fits.
+- [ ] **Evidence at step 6:** 50,000 and 250,000 made-up songs with Unicode, songs that look alike, missing and network
+      paths, several values in one tag and edited albums; query and edit budgets beside a running scan, cold and warm,
+      and with two programs that ask at once. Writing tags back into a file is a job of its own with a journal, and is
+      never claimed to be one step with the database.
 - [ ] Before the player's own window (step 9): Dashboard and player on one media host show the same revision, and backup
       and restore are proven with both connected. Keep the database out of settings JSON.

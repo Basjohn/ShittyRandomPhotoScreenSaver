@@ -233,11 +233,11 @@ brings its own rows. The panels come with steps 7 and 9, the standalone player's
       earned it](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#night-mode-shown), dither, resampler, the audio-path
       readout; Night Mode and Voice Boost say here whether they are [offered as a
       lamp](04_Full_Player_Mock_2026-11-11.md#2-the-operators-annotations-as-requirements) by the controls); `Library`
-      (roots, scan policy, identity and rescan rules, missing files, duplicates); `Advanced` (database location, backup,
-      restore, export, diagnostics). Artwork (precedence of §15, cache size, the opt-in fetch and [Save
-      Artwork](Library.md#save-artwork)) and integrations (Media provider for SMP, outbound SMTC, media keys, toasts in
-      the SMP profile) have their controls in `Library`, `Online` and `Player`; which goes where is settled when the
-      first is built.
+      (the folders, which are [data of the library](Library_Store.md#6-scanning) and not settings, when to look, missing
+      files, duplicates, Remember What I Play); `Advanced` (database location, backup, restore, export, diagnostics).
+      Artwork (precedence of §15, cache size, the opt-in fetch and [Save Artwork](Library.md#save-artwork)) and
+      integrations (Media provider for SMP, outbound SMTC, media keys, toasts in the SMP profile) have their controls in
+      `Library`, `Online` and `Player`; which goes where is settled when the first is built.
 - [ ] **UX rules (existing patterns, `Docs/Architecture/Settings_Theme_Architecture.md`):** one-sentence intros and
   tooltips for the rest; Title Case controls, ALL CAPS short tags; the theme's material and connector rails; no hidden
   value-owner widgets (values in the section-lazy cache, AC-01); opening a tab may start the music's process, which

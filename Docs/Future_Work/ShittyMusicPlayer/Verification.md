@@ -47,7 +47,7 @@ record in the handoff:
   opens no library, scans nothing and asks no device. Until the family exists (step 7), `--smp` alone makes the player
   available.
 - panes hidden, no playback: per-display views released; the media host's library rests and closes its connections; no
-  polling, no filesystem watcher (scans are user actions or one opt-in change worker).
+  polling, no filesystem watcher. A song that ends opens the library for the one write that counts it.
 - displays off: playback continues (audio is not presentation); SMP presentation parks like any display content, and the
   Visualizer parks with its analysis, its session ended ([one rule for hidden
   work](../Pause_Controls_and_Hidden_Work.md)); no toast, no HUD animation while parked.
@@ -89,12 +89,15 @@ and features must be very gentle on SSDs but still get the job done."
 **Drives, in the product**
 
 - [ ] Looking at the library reads folder entries, sizes and dates; a file is opened only when it is new or changed. No
-  watcher and no scan without a reason: the user asks, or a folder's own change notice.
-- [ ] Content hash, loudness and waveform peaks are taken from the samples of a song that is being played anyway. A pass
-      over a whole library for loudness and waveforms runs only when the user starts it, one file at a time, and says
-      what it will read. For [a song's identity](Workspace.md#song-identity) there is none.
-- [ ] Writes are gathered into one transaction. Position and play counts are written at pause, stop, track change and
-  exit, and while a song plays once a minute at most, so that a crash costs no more than a minute of a long one.
+      watcher and no scan without a reason: the user asks, or [the start](Library_Store.md#6-scanning) where the setting
+      says so.
+- [ ] Content hash, loudness and waveform come from a [pass of its own](06_Audio_Core_Design.md#measuring-a-song) over
+      the file, behind everything else, the first time a song is played. A pass over a whole library for loudness and
+      waveforms runs only when the user starts it, one file at a time, and says what it will read. For [a song's
+      identity](Workspace.md#song-identity) there is none.
+- [ ] Writes are gathered into one transaction. The position is written at pause, stop, track change and exit, and while
+      a song plays once a minute at most, so that a crash costs no more than a minute of a long one. A play is counted
+      once, at the song's end or when it is left.
 - [ ] The artwork cache writes an image once, has a byte limit and never rewrites what is unchanged.
 - [ ] A test counts bytes: an hour of playing and an unchanged rescan of 50,000 tracks. Goal: under 1 MB written in the
   hour, nothing written by the rescan.
@@ -251,12 +254,12 @@ failure cases by layout, theme, scale and content. These are planned checks, dis
 
 ## 11. Automated test/verification matrix (names below are PLANNED)
 
-Use behavioural assertions, native retained pixels and real transactions. No tests of mutable preset values,
-source text or authored defaults. **Every library DB test**, including tiny cases, follows
-[§3.3 isolation](Workspace.md#33-persistence-layout-and-initial-db) under the explicitly owned D: run root.
-Use the project virtualenv, CLI and sidecars. Keep tests focused and offscreen where possible. Broaden at a
-meaningful risk boundary. Confirm current build instructions before dispatch. This plan triggers no build,
-installer, audible playback or product changes.
+Use behavioural assertions, native retained pixels and real transactions. No tests of mutable preset values, source text
+or authored defaults. **Every library DB test** follows [§3.3
+isolation](Workspace.md#33-persistence-layout-and-initial-db) under the explicitly owned D: run root; where there is
+none (GitHub, Linux) the small cases run in a temporary folder. Use the project virtualenv, CLI and sidecars. Keep tests
+focused and offscreen where possible. Broaden at a meaningful risk boundary. Confirm current build instructions before
+dispatch. This plan triggers no build, installer, audible playback or product changes.
 
 | Proposed test/harness | Required assertions | Step |
 | --- | --- | --- |

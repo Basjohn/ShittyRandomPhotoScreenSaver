@@ -286,8 +286,9 @@ audit, 24 Dec):
   - Sign-ins are no part of it. They stay where the Screensaver and the Dashboard share them today, each in an encrypted
     file of the [shared data root](../../Contracts.md), so SMP has them without asking again. The library is copied for
     safety and may be moved, so no key or password is ever written into it.
-  - Two products of different age share it under the [rules for versions](Track_Data.md#migrations-and-recovery): an
-    older one that finds a newer library neither changes it nor starts an empty one. It says so.
+  - Two products of different age share it under the [rules for versions](Library_Store.md#7-versions-copies-failures):
+    an older one goes on with a newer library as far as the file allows it. Where it does not, it neither changes it nor
+    starts an empty one, and says so.
   - Test, with the first store: a song added and measured while the Dashboard runs is there in SMP, with no second file
     and no second measuring, and the other way round; and a reset of either leaves every byte of it.
 - [ ] The shared data root also contains the theme and preset stores that Dashboard and SMP have in

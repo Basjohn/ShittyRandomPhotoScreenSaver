@@ -118,8 +118,9 @@ Pictures never go over it: a cover is named by its file in the cache, the Visual
 - **One thread decides:** its event loop owns the queue, the engine's commands, the connections and the state. It sleeps
   on the engine's event, the pipe and the system's messages, and has no timer while it rests.
 - **Helpers:** one reads (walks folders, looks at files), one writes (what is kept), and on Linux one listens to the
-  desktop from stage C on, because our D-Bus package blocks while it waits. Measuring and reading what a file says of
-  itself run on the core's own quiet thread. Nothing of these may hold up a command.
+  desktop from stage C on, because our D-Bus package blocks while it waits. Measuring runs on the core's own quiet
+  thread. Reading what a file says of itself runs on the thread that asks, so the library's scanner has [a thread of its
+  own](Library_Store.md#1-two-files-five-threads) that steps back. Nothing of these may hold up a command.
 - **On Windows one hidden top-level window,** made like ours that only hears messages
   (`core/windows/message_window.py`), but not as one of those: Windows tells them neither that the session ends, nor
   that the PC sleeps, nor that an installer wants the program closed. Without it an update would begin to delete the
