@@ -12,9 +12,9 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from core.app_icon_path import icon_path_candidates
 from core.audio.core_module import AudioCore
 from smp.audio import loader
-from ui.app_icon import icon_path_candidates
 
 MEMORY_RATE = 48000
 #: How far the memory's time goes in one step.

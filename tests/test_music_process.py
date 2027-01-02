@@ -642,8 +642,9 @@ def _handed(said: list[str]) -> list[str]:
         sys.argv = before
 
 
-NEVER_LOADED = {"PySide6.QtGui", "PySide6.QtQuick", "PySide6.QtWidgets", "numpy", "core.settings.settings_manager", "core.threading",
-                "engine.application_kernel"}
+#: ``ui`` brings the app's whole pack of pictures with it (audit, 2 January 2027).
+NEVER_LOADED = {"ui", "PySide6.QtGui", "PySide6.QtQuick", "PySide6.QtWidgets", "numpy", "core.settings.settings_manager",
+                "core.threading", "engine.application_kernel"}
 
 
 @pytest.mark.parametrize("more", ("", "PySide6.QtGui"), ids=("as it is", "control: it loads something of the screen"))

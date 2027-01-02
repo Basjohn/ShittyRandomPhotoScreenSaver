@@ -175,7 +175,8 @@ known. With no device at all these controls stand shut and say so.
 **The core build before stage B** (one build; the list is the auditor's, its two questions decided by the lead). All of
 it is built and proven with its tests and controls (2 January 2027). How it works: [what holds for each
 device](06_Audio_Core_Design.md#what-holds-for-each-device). The music's process gives its name, its picture and the
-leave (`smp/host/sound.py`); it sends no table yet, that comes with the store.
+leave (`smp/host/sound.py`); it sends no table yet, that comes with the store. An
+[audit](#after-the-audit-of-the-core) of 2 January found what one more build mends before B3.
 
 1. A command `devices` takes the whole table in place of the one before and is refused whole with its reason. A row:
    `device`, `volume` (0 to 1), `raw`, `alone`, `speakers`, `later` (-500 to 500 ms). One row `other` for a device in
@@ -201,6 +202,27 @@ leave (`smp/host/sound.py`); it sends no table yet, that comes with the store.
     speakers; a table that changes only other rows; a refused table; a table before the first press opens nothing.
 12. The number of the interface goes up, and with it the callers: `tools/smp_player.py`, `smp/host/sound.py`, and the
     core's page ("Commands and state", "Device changes", "Past the PC's sound effects").
+
+<a id="after-the-audit-of-the-core"></a>
+
+**One more build before B3** (audit, 2 January; file and line in
+`.artifacts/evidence/audits/player/20270102_audio_core/`). None of it is heard today, because nobody sends a table yet:
+
+- [ ] A volume turned down in the moment an unknown device comes in counts for that one too: it begins at the newest.
+- [ ] `volume` always names its device; one without a name is for the device that was heard when it was said, never for
+      the next.
+- [ ] `alone` in the row `other` is refused: it would take every device nobody knows for us alone.
+- [ ] The state shows a new device only together with its own volume; without a device it has neither volume nor
+      `known`.
+- [ ] Taking mute off is never heard at an older level, not for one period.
+- [ ] An MP3 without its length: 260 seconds were told as 2429. A guess looks at more than one place of the file.
+- [ ] Ratings of Picard in FLAC, Ogg and Opus; half stars come out the same from MP3 and FLAC.
+- [ ] An Ogg file with a cover of 20 MB is read whole for a look at it; the cover is skipped unless it is asked for.
+- [ ] A test that picture and group arrive at the system, and that a refusal is told.
+
+For B3: each table is built from the newest rows. Exclusive use goes past Windows' own volume on devices that have none
+in hardware, so switching it on can be much louder: it starts soft, and its control says so. The host leaves out names
+that end in a dot or a space, which the core opens.
 
 Voice Boost gets no strength in it: it stays off until it is [good enough](../../Audits/Voice_Boost_2026-12-31.md).
 Dither, resampler, buffer and sample rates have no command, so the table has no row for them.

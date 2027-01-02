@@ -19,10 +19,11 @@ from pathlib import Path
 
 import pytest
 
+from core.app_icon_path import ICON_FILE_NAME, icon_path_candidates
 from ui import app_icon
 
 REPO = Path(__file__).resolve().parents[1]
-ICON = REPO / app_icon.ICON_FILE_NAME
+ICON = REPO / ICON_FILE_NAME
 
 
 def _onefile_layout(root: Path) -> dict:
@@ -32,30 +33,30 @@ def _onefile_layout(root: Path) -> dict:
     extraction = root / "AppData" / "Local" / "SRPSS" / "onefile" / "a765cafa83d50bcd6feb"
     (extraction / "ui" / "studio").mkdir(parents=True)
     (extraction / "SRPSS.exe").write_bytes(b"MZ")
-    shutil.copyfile(ICON, extraction / app_icon.ICON_FILE_NAME)
+    shutil.copyfile(ICON, extraction / ICON_FILE_NAME)
     return {"package_root": extraction, "executable": str(extraction / "SRPSS.exe"), "launcher": str(launcher),
-            "expected": extraction / app_icon.ICON_FILE_NAME}
+            "expected": extraction / ICON_FILE_NAME}
 
 
 def _onedir_layout(root: Path) -> dict:
     dist = root / "Program Files" / "SRPSS Dashboard"
     (dist / "ui" / "studio").mkdir(parents=True)
     (dist / "SRPSS_Dashboard.exe").write_bytes(b"MZ")
-    shutil.copyfile(ICON, dist / app_icon.ICON_FILE_NAME)
+    shutil.copyfile(ICON, dist / ICON_FILE_NAME)
     exe = str(dist / "SRPSS_Dashboard.exe")
-    return {"package_root": dist, "executable": exe, "launcher": exe, "expected": dist / app_icon.ICON_FILE_NAME}
+    return {"package_root": dist, "executable": exe, "launcher": exe, "expected": dist / ICON_FILE_NAME}
 
 
 @pytest.mark.parametrize("layout", [_onefile_layout, _onedir_layout], ids=["onefile", "onedir"])
 def test_icon_path_resolves_in_frozen_layouts(layout, tmp_path, qt_app):
     case = layout(tmp_path)
-    candidates = app_icon.icon_path_candidates(package_root=case["package_root"], executable=case["executable"],
+    candidates = icon_path_candidates(package_root=case["package_root"], executable=case["executable"],
                                                launcher=case["launcher"])
     assert app_icon.application_icon_path(candidates) == case["expected"]
 
 
 def test_icon_path_resolves_in_source(qt_app):
-    assert app_icon.application_icon_path(app_icon.icon_path_candidates(executable="", launcher="")) == ICON
+    assert app_icon.application_icon_path(icon_path_candidates(executable="", launcher="")) == ICON
 
 
 def test_a_file_that_does_not_decode_is_skipped(tmp_path, qt_app):
@@ -64,12 +65,12 @@ def test_a_file_that_does_not_decode_is_skipped(tmp_path, qt_app):
     case = _onefile_layout(tmp_path)
     broken_root = tmp_path / "broken"
     broken_root.mkdir()
-    (broken_root / app_icon.ICON_FILE_NAME).write_bytes(b"not an icon")
-    candidates = app_icon.icon_path_candidates(package_root=broken_root, executable=case["executable"],
+    (broken_root / ICON_FILE_NAME).write_bytes(b"not an icon")
+    candidates = icon_path_candidates(package_root=broken_root, executable=case["executable"],
                                                launcher=case["launcher"])
-    assert candidates[0] == broken_root / app_icon.ICON_FILE_NAME
+    assert candidates[0] == broken_root / ICON_FILE_NAME
     assert app_icon.application_icon_path(candidates) == case["expected"]
-    assert app_icon.application_icon_path([broken_root / app_icon.ICON_FILE_NAME]) is None
+    assert app_icon.application_icon_path([broken_root / ICON_FILE_NAME]) is None
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="executable icon resources are a Windows fallback")
@@ -83,11 +84,11 @@ def test_main_and_studio_read_the_one_owner():
     """No product module but the owner names the icon file; a program's start and the Studio window read the owner."""
     pattern = re.compile(r"SRPSS\.ico")
     product = list(REPO.glob("main*.py"))
-    for folder in ("core", "engine", "rendering", "ui", "widgets"):
+    for folder in ("core", "engine", "rendering", "smp", "ui", "widgets"):
         product.extend((REPO / folder).rglob("*.py"))
-    owner = (REPO / "ui" / "app_icon.py").resolve()
+    owners = {REPO / "core" / "app_icon_path.py", REPO / "ui" / "app_icon.py"}       # where it is, and what windows carry
     naming = [str(p.relative_to(REPO)) for p in product
-              if p.resolve() != owner and pattern.search(p.read_text(encoding="utf-8", errors="replace"))]
+              if p.resolve() not in owners and pattern.search(p.read_text(encoding="utf-8", errors="replace"))]
     assert naming == []
     assert "from ui.app_icon import" in (REPO / "engine" / "app_start.py").read_text(encoding="utf-8")
     assert "apply_application_icon(window)" in (REPO / "ui" / "studio" / "surface.py").read_text(encoding="utf-8")
