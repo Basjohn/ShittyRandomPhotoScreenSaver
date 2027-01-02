@@ -202,6 +202,12 @@ def test_previous_of_a_paused_song_and_of_one_at_its_kept_place(player):
     player.quiet()
     assert player.place == 0.0 and not player.state["playing"]
     player.service.begin(12.0, 8000)                                         # as after a start, before the song is open
+    assert player.place == 12.0
+    while player.service._format() is None or player.service._on_the_way:    # and never at 0 meanwhile, which a face would show
+        assert wait(player.engine.event(), 5)
+        player.service.hear()
+        assert player.place == 12.0
+    player.quiet()
     assert player.place == 12.0 and player.press("previous") is None
     player.quiet()
     assert player.title == "b" and player.place == 0.0

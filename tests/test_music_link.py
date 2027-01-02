@@ -118,7 +118,7 @@ def test_it_hangs_and_that_is_said_and_its_user_has_it_started_anew(house, plays
     n = plays.send("volume", volume=0.3)
     assert until(lambda: plays.reason)
     plays.restart()
-    assert not process.is_running() and plays.reason == ""
+    assert process.pid not in [one.pid for one in house.running()] and plays.reason == ""
     assert plays.sees(phase="paused", volume=0.2) and plays.title == "1" and plays.state["place"]["at"] == 9.0
     assert plays.process["process"] != process.pid and len(house.running()) == 1
 

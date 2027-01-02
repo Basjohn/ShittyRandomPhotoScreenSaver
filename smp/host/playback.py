@@ -389,14 +389,16 @@ class PlaybackService:
                 break
         form = self._format()
         if form is not None:
-            if self._sought and not self._sought[1]:
-                newest, _ = self._segment(*state["at"])
-                if newest and abs(newest[2] / form["rate"] - self._sought[0]) < NEAR_S:
-                    self._sought = None
             if self._at_open:
                 (place, rate), self._at_open = self._at_open, None
                 if rate != form["rate"]:
                     self._go_to(place)
+                else:                                         # it is opened there, and the engine says so a moment later
+                    self._sought = place, 0
+            if self._sought and not self._sought[1]:
+                newest, _ = self._segment(*state["at"])
+                if newest and abs(newest[2] / form["rate"] - self._sought[0]) < NEAR_S:
+                    self._sought = None
             self._give_next()
             if state["phase"] == "playing":
                 self._fails = 0

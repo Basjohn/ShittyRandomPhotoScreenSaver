@@ -91,6 +91,7 @@ def test_a_window_that_comes_during_the_end_takes_it_back(house, taken_back):
         assert until(lambda: late.presence == "none", 10) and house.all_gone()
         return
     assert late.sees(playing=True, phase="playing") and late.process["process"] == pid and "taken back" in house.log()
+    house.close(late, failed=True)
     for process in house.running():                                         # its own end would wait for the long fade
         process.kill()
 
