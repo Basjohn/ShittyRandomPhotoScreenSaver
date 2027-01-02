@@ -47,8 +47,8 @@ class _Heard:
         return state
 
     def command(self, number: int, kind: str, **wish) -> None:
-        if kind == "output":
-            self.routes.append(wish)
+        if kind == "devices":
+            self.routes.append({"raw": wish["other"]["raw"]})
         self._engine.command(number, kind, **wish)
 
     def advance(self, frames: int) -> bytes:

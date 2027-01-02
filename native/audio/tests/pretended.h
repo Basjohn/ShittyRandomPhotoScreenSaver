@@ -55,6 +55,8 @@ class World {
 public:
     std::map<std::string, Unit> units; // by their identity. Between two ticks, once all is settled, the test may read and change them
     std::string standard;
+    std::string before; // that is still named for so many more questions, until somebody is told
+    int late = 0;
     bool real = false;
     bool off = false; // the system's sound service is not running: nobody tells of any device
 

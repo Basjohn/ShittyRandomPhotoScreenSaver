@@ -6340,5 +6340,173 @@
     "code": "- ground + 1e-6;",
     "without": "- ground;",
     "test": "a_voice_that_never_changes_has_its_own_height_and_not_the_lowest_one"
+  },
+  {
+    "name": "devices: an unknown one is no louder than what was heard",
+    "file": "src/engine/engine.cpp",
+    "code": "row ? row->volume : isSaid_ ? std::min(volume_, most) : most;",
+    "without": "row ? row->volume : most;",
+    "test": "a_device_nobody_knows_is_never_louder_than_what_was_heard_nor_than_it_may_begin"
+  },
+  {
+    "name": "devices: an unknown one begins no louder than it may",
+    "file": "src/engine/engine.cpp",
+    "code": "row ? row->volume : isSaid_ ? std::min(volume_, most) : most;",
+    "without": "row ? row->volume : isSaid_ ? volume_ : most;",
+    "test": "a_device_nobody_knows_is_never_louder_than_what_was_heard_nor_than_it_may_begin"
+  },
+  {
+    "name": "devices: each has its own volume",
+    "file": "src/engine/engine.cpp",
+    "code": "    ++turns_;\n    loud(level);",
+    "without": "    ++turns_;\n    volume_ = level;",
+    "test": "a_louder_device_rises_and_a_softer_one_never_starts_louder"
+  },
+  {
+    "name": "devices: a volume for another one is not heard at once",
+    "file": "src/engine/engine.cpp",
+    "code": "isVolume(command.level) && (command.device.empty() || command.device == ears_)",
+    "without": "isVolume(command.level)",
+    "test": "a_volume_is_for_the_device_it_names_however_late_the_engine_hears_of_it"
+  },
+  {
+    "name": "devices: nor when it is carried out",
+    "file": "src/engine/engine.cpp",
+    "code": "        if (command.device.empty() || command.device == ears_) {\n            isSaid_",
+    "without": "        {\n            isSaid_",
+    "test": "a_volume_is_for_the_device_it_names_however_late_the_engine_hears_of_it"
+  },
+  {
+    "name": "devices: a volume that was heard at once stays with its device",
+    "file": "src/engine/engine.cpp",
+    "code": "spoken_.number <= last_ || spoken_.turn != turns_",
+    "without": "spoken_.number <= last_",
+    "test": "a_volume_is_for_the_device_it_names_however_late_the_engine_hears_of_it"
+  },
+  {
+    "name": "devices: a stream on another than was planned is mixed anew",
+    "file": "src/engine/engine.cpp",
+    "code": "(!fits(given_) || given.device != device_)",
+    "without": "!fits(given_)",
+    "test": "a_stream_on_another_device_than_was_planned_is_mixed_for_that_one"
+  },
+  {
+    "name": "devices: another one during a pause is planned for at once",
+    "file": "src/engine/engine.cpp",
+    "code": "output_.device() != device_ || ",
+    "without": "",
+    "test": "another_device_during_a_pause_has_its_own_speakers_before_anybody_plays"
+  },
+  {
+    "name": "devices: what changes for others opens nothing and asks nothing",
+    "file": "src/device/device_output.cpp",
+    "code": "if (differs(used_) || differs(aim_)) {",
+    "without": "if (true) {",
+    "test": "a_table_that_changes_other_rows_only_touches_nothing"
+  },
+  {
+    "name": "devices: a wrong table changes nothing",
+    "file": "src/engine/engine.cpp",
+    "code": "    if (Reason reason = refusal(*command.table); reason.failed())\n        return reason;\n",
+    "without": "",
+    "test": "a_table_with_one_thing_wrong_is_refused_whole"
+  },
+  {
+    "name": "devices: each has one row",
+    "file": "src/engine/device_table.h",
+    "code": "row.device.empty() || table.find(row.device) != &row",
+    "without": "row.device.empty()",
+    "test": "a_table_with_one_thing_wrong_is_refused_whole"
+  },
+  {
+    "name": "devices: there are 64 rows at most",
+    "file": "src/engine/device_table.h",
+    "code": "table.rows.size() > DeviceTable::kMost",
+    "without": "table.rows.size() > 2 * DeviceTable::kMost",
+    "test": "a_table_with_one_thing_wrong_is_refused_whole"
+  },
+  {
+    "name": "devices: nothing is asked before it may be opened",
+    "file": "src/device/device_output.cpp",
+    "code": "if (device.empty() || barred(device).failed() || choose(",
+    "without": "if (device.empty() || choose(",
+    "test": "a_table_before_anybody_has_pressed_play_opens_nothing"
+  },
+  {
+    "name": "devices: what is heard later moves the clock",
+    "file": "src/engine/render.cpp",
+    "code": "heard.time + later_.load()",
+    "without": "heard.time",
+    "test": "a_device_heard_later_than_it_says_moves_the_clock_and_no_sound"
+  },
+  {
+    "name": "leave: without it no device is ours alone, and that is said",
+    "file": "src/device/device_output.cpp",
+    "code": "return isAlone && !mayAlone_ ? noLeave() : Reason {};",
+    "without": "return Reason {};",
+    "test": "a_device_alone_needs_an_engine_that_was_made_with_that_leave"
+  },
+  {
+    "name": "leave: nor is memory",
+    "file": "src/engine/memory_output.cpp",
+    "code": "    if (row_.alone && !mayAlone_)\n        return noLeave();\n",
+    "without": "",
+    "test": "memory_is_one_device_and_takes_the_table"
+  },
+  {
+    "name": "names: half of a letter is one",
+    "file": "src/io/file_name.cpp",
+    "code": "(n == 3 && letter < 0x800)",
+    "without": "(n == 3 && (letter < 0x800 || (letter >= 0xD800 && letter < 0xE000)))",
+    "test": "a_name_is_taken_unit_for_unit_and_what_is_none_is_refused"
+  },
+  {
+    "name": "names: no letter is longer than it has to be",
+    "file": "src/io/file_name.cpp",
+    "code": "(n == 3 && letter < 0x800) || ",
+    "without": "",
+    "test": "a_name_is_taken_unit_for_unit_and_what_is_none_is_refused"
+  },
+  {
+    "name": "names: what goes up stays on its drive and its share",
+    "file": "src/io/file_name.cpp",
+    "code": "if (parts.size() > fixed)",
+    "without": "if (!parts.empty())",
+    "test": "every_absolute_name_gets_the_long_form_of_the_same_place"
+  },
+  {
+    "name": "names: a share has a form of its own",
+    "file": "src/io/file_name.cpp",
+    "code": "isShare ? u\"\\\\\\\\?\\\\UNC\" : u\"\\\\\\\\?\"",
+    "without": "u\"\\\\\\\\?\"",
+    "test": "every_absolute_name_gets_the_long_form_of_the_same_place"
+  },
+  {
+    "name": "reader: a look at a place asks for no more than is there",
+    "file": "src/io/file_reader.cpp",
+    "code": "fetched(index, std::max<uint64_t>(before, 1))",
+    "without": "fetched(index, std::max<uint64_t>(before, kAtOnce))",
+    "test": "a_look_at_a_file_costs_little_and_reading_on_comes_in_long_pieces"
+  },
+  {
+    "name": "reader: who reads on gets longer pieces",
+    "file": "src/io/file_reader.cpp",
+    "code": "fetched(index, std::max<uint64_t>(before, 1))",
+    "without": "fetched(index, 1)",
+    "test": "a_look_at_a_file_costs_little_and_reading_on_comes_in_long_pieces"
+  },
+  {
+    "name": "reader: nothing that is there is asked for again",
+    "file": "src/io/file_reader.cpp",
+    "code": "index + count <= lastUnit() && !pieceOf(index + count)",
+    "without": "index + count <= lastUnit()",
+    "test": "a_look_at_a_file_costs_little_and_reading_on_comes_in_long_pieces"
+  },
+  {
+    "name": "reader: what was not used for the longest time makes room",
+    "file": "src/io/file_reader.cpp",
+    "code": "while (held_ + count > kKept) {",
+    "without": "while (held_ + count > 100 * kKept) {",
+    "test": "a_look_at_a_file_costs_little_and_reading_on_comes_in_long_pieces"
   }
 ]
