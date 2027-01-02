@@ -14,10 +14,12 @@ namespace srpss_audio {
 struct BeatMap {
     struct Beat {
         double second = 0.0;
-        double clear = 0.0; // how far the sound on this beat and the ones around it stands out from that between them
+        // How far the sound on this beat and the ones around it stands out from that between them. It does not say how likely the
+        // beat is right: clear beats are wrong as often as faint ones, so nobody may weigh by it.
+        double clear = 0.0;
         int place = 0;      // in its bar, from 0 on
     };
-    static constexpr double kClear = 4.0; // from here on a beat is sure: it is heard here, and nowhere else beside it as well
+    static constexpr double kClear = 4.0; // from here on a beat is clearly heard here, and nowhere else beside it as well
     static constexpr double kCalmest = 72.0; // pulses a minute, and never twice as many
 
     // Only for selecting pulse density. A fitted clock can miss the boundary by a fraction of one onset sample.
@@ -33,7 +35,7 @@ struct BeatMap {
     std::vector<double> pulse;
 };
 
-// Nothing is found when `stop` was set. It looks there several times in every tenth of a second.
+// Nothing is found when `stop` was set. It ends within a few hundredths of a second: 6 ms in a song, about 50 in a set of an hour.
 BeatMap findBeats(const Onsets &onsets, const std::atomic<bool> &stop);
 
 } // namespace srpss_audio

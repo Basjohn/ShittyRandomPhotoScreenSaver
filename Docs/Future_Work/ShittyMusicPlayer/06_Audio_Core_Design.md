@@ -595,9 +595,9 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
 Built `[~]` (`native/audio/src/measure.cpp`, `src/sound/meter.cpp`, `weighing.cpp`). `Measure(path, places).run()` goes
 through a song once and gives everything there is to know of its sound. It runs without Python's lock, without an engine
 or a device, and `stop()` ends it at once, whatever it is at. Whoever calls it waits; the work itself stands back behind
-all other threads. `behind` says whether it could: where the system does not allow it, whoever has more songs waits until
-nothing plays. With no thread left for it nothing is measured and that is raised; it is never done by the caller, in
-front of the others `[~]` (2 Jan).
+all other threads. `behind` says whether it could: where the system does not allow it, whoever has more songs waits
+until nothing plays. With no thread left for it nothing is measured and that is raised; it is never done by the caller,
+in front of the others `[~]` (2 Jan).
 
 | It gives | How |
 | --- | --- |
@@ -608,7 +608,7 @@ front of the others `[~]` (2 Jan).
 | `hash` | BLAKE2b, 128 bits, of all packets as they lie in the file. Another name or other tags change nothing of it |
 | `line` | two bytes for every half second: how loud it is to the ear and its highest value, -70 LUFS or dB of full scale and 0.3 for each step. [Night Mode](#night-mode) is planned from it |
 | `voice` | two bytes for every fiftieth of a second: how high the leading voice sings and how surely somebody does, 24 kB for four minutes. [Voice Boost](#voice-boost) goes by it |
-| `beats` | None, or `times` in ten-thousandths of a second, `places` in the bar, `clear` (sure from 128 on), `bar`, `sure`, `speed`, `pulse`: the [beat map](#a-beat-map-per-song). The voice's line is found with it; nothing else goes by it yet |
+| `beats` | None, or `times` in ten-thousandths of a second, `places` in the bar, `clear` (clearly heard from 128 on, which is not how right it is), `bar`, `sure`, `speed`, `pulse`: the [beat map](#a-beat-map-per-song). The voice's line is found with it; nothing else goes by it yet |
 | `blocks` | how many pieces of 0.4 s were how loud, in 1000 steps of 0.1 LU: 4000 bytes, most of them 0 |
 | `frames`, `format`, `codec`, `not_played`, `gaps`, `fault`, `reason` | as the engine's state has them |
 | `measured_by` | the number of the way it was measured. `runtime_info()` has the one of today |
@@ -734,11 +734,13 @@ Those matches give no verse or refrain labels.
 **Which timing counts.** Use the delivered `pulse`. Below 72 BPM insert midpoints. From 144 BPM take alternate beats, or
 the first of each three-beat bar. A fixed clock within one 5 ms onset sample of either boundary over its whole span
 takes the boundary value. Half and double counts agree only when phase and meter agree. From revision 9 on `pulse` is
-silent where the song does not bear the beats out, an edit is followed, and a part in another tempo has its own density
+silent where the song does not bear the beats out, and a part in another tempo has its own density. Behind a cut the
+beats go on with the song, but a first or last part that lies on a quarter, a half or three quarters of the beat is
+silent, because an introduction beside the beat sounds the same
 ([why](../../Audits/Beat_Map_2026-12-31.md#revision-9-each-stretch-has-to-be-borne-out)). Neither `sure` alone nor
-`speed` certifies a stretch. Never ask listeners to correct a map. Keep all timing relative to the sound being heard,
-including the player's half-second lead. See [Visualizer reactivity](../../Guides/Visualizer_Reactivity_Authoring.md),
-section 2B.
+`speed` certifies a stretch, and `clear` is no confidence: nobody may weigh by it. Never ask listeners to correct a map.
+Keep all timing relative to the sound being heard, including the player's half-second lead. See [Visualizer
+reactivity](../../Guides/Visualizer_Reactivity_Authoring.md), section 2B.
 
 **Remaining checks**
 
@@ -750,8 +752,9 @@ section 2B.
   tempo. Check drift independently of the finder. Score raw beats, bars and actual pulse separately. Match once within
   70 ms. Require 99% within 10 ms on made songs, median 95% on recordings, none below 80% unless unsure and absolute
   mean offset at most 10 ms. Report half and double counts separately.
-- [ ] Have an independent reviewer test untouched marks. **At most one wrong map per fifty declared sure.**
-  Include coverage and wrong accepted stretches. Keep the reviewed work sets out of this decision.
+- [ ] Have an independent reviewer test untouched marks. **At most one wrong map per fifty declared sure.** Include
+  coverage and wrong accepted stretches. Keep the reviewed work sets out of this decision. Tried on 2 January and [not
+  reached](../../Audits/Beat_Map_2026-12-31.md#the-audit-of-2-january): 2 wrong of 33 sure on fresh sound (2 to 20%).
 - [ ] Measure the added cost against 0.5 seconds per four minutes and a few kB per song. Test cancellation during
   the period search and extend the short 90 Hz load checks to long songs and rapid track changes.
   Check that late map delivery never stalls a frame or changes the sound abruptly.
