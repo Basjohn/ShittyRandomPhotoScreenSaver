@@ -71,17 +71,24 @@ def batches(library: sqlite3.Connection, size: int = BATCH) -> set[int]:
 
 @contextmanager
 def run_folder(name: str = "run") -> Iterator[Path]:
-    """A folder of its own. Nothing is there before, nothing stays."""
+    """A folder of its own. Nothing is there before, nothing stays, also of a test that failed with its store open."""
     root = files.place_of_trials() / f"{name}-{uuid.uuid4().hex[:8]}"
     root.mkdir(parents=True)
     try:
         yield root
     finally:
+        for store in _asked:
+            store.store.close()
+            store.store.wait_closed(20)
+        _asked.clear()
         for attempt in range(20):                       # a killed process lets go of its files a moment later
             shutil.rmtree(root, ignore_errors=attempt < 19)
             if not root.exists():
                 break
             time.sleep(0.05)
+
+
+_asked: list[Asked] = []
 
 
 class Asked:
@@ -91,6 +98,7 @@ class Asked:
         self.heard: list[str] = []
         self.store = Store(folder, library, derived, deliver=lambda call: call(), told=lambda fault: self.heard.append(fault.kind if fault else ""),
                            app="tests", **more)
+        _asked.append(self)
 
     def __call__(self, ask: str, *args: Any, **more: Any) -> Answer:
         over, answers = threading.Event(), []

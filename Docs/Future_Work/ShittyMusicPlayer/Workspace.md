@@ -278,7 +278,7 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
     | Words edited by hand | `edit` | 64 kB a song, never held back, flushed | the edit, and what is shown of it | touch the file's own words |
     | Picture set | `picture` | 64 kB a song, never held back, flushed | one reference, one file, [where the listener wants it](Library.md#save-artwork) | copy a file that lies in the music folder already |
     | Missing songs cleared | `clear` | 64 kB a song, never held back, flushed | the songs go, their words stay in the playlists; a copy comes first | touch songs that are only away |
-    | Measured | `measured` | 128 kB a song, 500 MB an hour | the sound's row and parts in `derived.db` | touch the song's row, but for its key |
+    | Measured | `measured` | 128 kB a song, 500 MB an hour | the sound's row and parts in `derived.db` | touch `library.db`: the key in the file's row is an event of its own, named with L8 |
     | Lookup | `lookup` | 32 kB a song, 100 MB an hour | permitted results in `derived.db`, definitive misses up to 30 days within provider limits | ask again at every look |
     | Artwork found by the order | `cover` | 16 kB a song, 100 MB an hour | the chosen source and the folder's date in `derived.db` | search the folder again while its date is the same |
     | New library, new form, copy given back | `renew` | 1 time the file, never held back | another file, which takes the place of the one before | change a file in itself |

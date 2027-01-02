@@ -376,10 +376,10 @@ answer. The walk of `smp/host/files.py` is, for both.
 - **A copy once a week** if anything of the listener's has changed, when the last window closes or in idle time
   (`VACUUM INTO`, 4 s; SQLite's stepwise backup never ends beside a writer). Three are kept, and three of those made
   before something big, all in `copies` beside the library. They are numbered, because a clock can be put back, and a
-  copy has its name only when it is whole. Each one that is due is given up when somebody asks for something. With it an
-  **export a
-  person can read:** everything OWN as lines of JSON, each song by path, words and the outside of its sound. It moves a
-  library to another computer, and it takes the place of files of ours in music folders, of which there are none.
+  copy has its name only when it is whole. The weekly one is given up when somebody asks for something meanwhile, and
+  made in the next quiet moment. With it an **export a person can read:** everything OWN as lines of JSON, each song by
+  path, words and the outside of its sound. It moves a library to another computer, and it takes the place of files of
+  ours in music folders, of which there are none.
 - **Giving a copy back** makes a new *edition* (a random word in the file), so a kept queue and `derived.db` know that
   the numbers may now mean other songs.
 - **Each failure is its own answer** with a sentence for the listener (`SENTENCES` in `smp/library/files.py` `[~]`, the
