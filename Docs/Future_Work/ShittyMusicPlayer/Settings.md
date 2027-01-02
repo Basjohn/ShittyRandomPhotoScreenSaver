@@ -195,25 +195,10 @@ different source" safe. The app changes these values and the music's process wor
 one file, and each writes its settings file whole. Tried on 23 December with two programs on one test folder: each set a
 key of its own, and the first one's was gone.
 
-- [ ] **Before any of this is built the lead designs it whole** (plan audit, 27 Dec). The
-      [architecture](../../Architecture/Settings_Architecture.md) calls a second store a redesign for the lead, and this
-      is one: defaults, migration, the refusal of a bad value and Reset are `SettingsManager`'s today. To be said: what
-      does it in the music's process, how a window's Cancel, Undo and Reset reach it, and that the boxes above, written
-      for the shared Settings session, follow.
-- [ ] One store for the player's settings, in the music's process, in a file of its own in the SMP profile's folder. It
-      is the only writer. **Not the store of today** (audit of 2 Jan, tried): `JsonSettingsStore` cuts keys at their
-      dots, so a table by the names of devices, and the equalizer's presets, are gone after a reload, and it carries the
-      forms of the widgets' and Visualizers' older versions. Nor `SettingsManager`, which brings the Visualizers' models
-      (0.8 s). The lead's first choice: one small file, written whole (`core/utils/atomic_files.py`) from the table of
-      controls; a few dozen keys need no slices.
-- [ ] A window sends "set this key" and gets every change back, whoever made it. So the panel, the Settings page and a
-      second window show the same value at once. It holds the last known values to draw from and never writes a file.
-- [ ] While a slider is dragged, the value is sent as a trial and heard; at release it is stored, once. Undo takes one
-  such gesture back, on the page as on the panel.
-- [ ] A page that needs the process starts it (0.3 s, no device opened). If it cannot start, the page says so and keeps
-  its controls shut. It never writes around it.
-- [ ] Closing Settings renews nothing for these keys: they are not in the app's store, so `settings_live_apply` never
-  sees them. A Reset, export or import of the Dashboard leaves the player alone; Advanced has the player's own.
+- [ ] One store for the player's settings, in the music's process, in files of its own in the SMP profile's folder. It is the only writer. **[The whole design](Player_Settings_Store.md)** (lead, 2 January 2027): what is stored, a change from the hand to the ear, trying while a slider moves, Undo, Revert, Reset, what is remembered for each device, versions, failures. Not `JsonSettingsStore`, which cuts keys at their dots, and not `SettingsManager`, which brings the Visualizers' models (tried by the audit of 2 January).
+- [ ] So the panel, the Settings page and a second window show the same value at once, and no window writes a file.
+- [ ] A page that needs the process starts it (0.3 s, no device opened). If it cannot start, the page says so and keeps its controls shut.
+- [ ] Closing Settings renews nothing for these keys: they are not in the app's store, so `settings_live_apply` never sees them. A Reset, export or import of the Dashboard leaves the player alone; Advanced has the player's own.
 - [ ] What belongs to the program on the screen stays in its own profile: Visualizers, theme, 3D Quality, windows,
   widgets, and where the two panes of the Library widget stand.
 

@@ -108,7 +108,7 @@ not.
 | --- | --- |
 | Decisions, order and chapters | [Plan 02](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md), which leads to the chapters beside it |
 | Audio audits | [Voice Boost balance and power control](Docs/Audits/Voice_Boost_2026-12-31.md), [Beat timing and confidence](Docs/Audits/Beat_Map_2026-12-31.md) |
-| The process that holds the music | [Design](Docs/Future_Work/ShittyMusicPlayer/Music_Process.md) |
+| The process that holds the music | [Design](Docs/Future_Work/ShittyMusicPlayer/Music_Process.md), [its settings store](Docs/Future_Work/ShittyMusicPlayer/Player_Settings_Store.md) |
 | The audio core | [Design](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md), [HE-AAC](Docs/Future_Work/ShittyMusicPlayer/07_HE_AAC.md), [FFmpeg leaves](Docs/Future_Work/ShittyMusicPlayer/08_FFmpeg_Leaves.md); seams to the app: [03](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
 | How it looks | [Full view](Docs/Future_Work/ShittyMusicPlayer/04_Full_Player_Mock_2026-11-11.md#4-full-view-design), [layouts and Edit](Docs/Future_Work/ShittyMusicPlayer/Hosts.md#starting-arrangements-and-edit-feedback), [artwork](Docs/Future_Work/ShittyMusicPlayer/Library.md#smart-fill-and-track-details), [materials](Docs/Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md#material-hierarchy), [visual checks](Docs/Future_Work/ShittyMusicPlayer/Verification.md#full-view-visual-checks) |
 | Switching players | [Source drawer](Docs/Future_Work/ShittyMusicPlayer/Media.md#player-drawer), [transport layouts](Docs/Future_Work/ShittyMusicPlayer/04_Full_Player_Mock_2026-11-11.md#transport-in-every-shape) |
