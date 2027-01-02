@@ -111,15 +111,24 @@ def on_the_users_desktop() -> bool:
     return desktop_name().casefold() in {USER_DESKTOP.casefold(), "unknown"}
 
 
+#: What a rerun is told on its command line (``-X``), for the case that Windows will not name its desktop.
+AGAIN = "srpss_rerun"
+
+
 def rerun_on_the_test_desktop() -> int:
     """This process's own command line on the test desktop, in this process's place: the same folder, environment,
     console and standard streams, ended with this process if that is killed. Its exit status, as ``sys.exit`` takes it
-    (a crash code is above what a C long holds)."""
+    (a crash code is above what a C long holds).
+
+    Only ever once: whoever asks without looking where he is (``on_the_users_desktop``) would start himself again and
+    again, and did, 3,000 processes deep (2 Jan 2027)."""
+    if AGAIN in sys._xoptions or not on_the_users_desktop():
+        raise RuntimeError("this process is not on the user's desktop any more: ask on_the_users_desktop() before the rerun")
     for stream in (sys.stdout, sys.stderr):
         if stream is not None:
             stream.flush()
     with PrivateDesktop(TEST_DESKTOP) as desktop:
-        process = desktop.start_in_this_place([sys.executable, *sys.orig_argv[1:]])
+        process = desktop.start_in_this_place([sys.executable, "-X", AGAIN, *sys.orig_argv[1:]])
         try:
             code = process.wait()
         except KeyboardInterrupt:                   # Ctrl+C reached the run as well: its own answer counts

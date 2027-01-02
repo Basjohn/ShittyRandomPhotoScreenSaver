@@ -89,3 +89,24 @@ def test_a_desktop_that_a_product_would_not_know_for_ours_is_refused(name):
 
     with pytest.raises(ValueError):
         PrivateDesktop(name)
+
+
+CARELESS = """\
+import sys
+sys.path.insert(0, sys.argv[1])
+from tools import private_desktop
+if sys.argv[2] == "nameless":
+    private_desktop.on_the_users_desktop = lambda: True          # as where Windows will not name a desktop
+print("here", flush=True)
+sys.exit(private_desktop.rerun_on_the_test_desktop())
+"""
+
+
+@pytest.mark.parametrize("case", ("named", "nameless"))
+def test_a_script_that_reruns_itself_without_looking_ends_instead_of_starting_itself_for_ever(tmp_path, case):
+    script = tmp_path / "careless.py"
+    script.write_text(CARELESS, encoding="utf-8")
+    done = subprocess.run([sys.executable, str(script), str(ROOT), case], capture_output=True, text=True, timeout=60,
+                          creationflags=subprocess.CREATE_NO_WINDOW)
+    assert done.returncode != 0 and "ask on_the_users_desktop() before the rerun" in done.stderr
+    assert done.stdout.split() == ["here"] * (1 if case == "named" else 2)       # the tests stand there already
