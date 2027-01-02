@@ -276,3 +276,18 @@ def test_a_slow_engine_never_brings_the_old_picture_back(qt_app, run):
     here.let_go()
     here.shown("oscilloscope")
     assert here.done == ["oscilloscope"]
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("stage, kept", [(FADING_OUT, False), (SENT, False), (HIDDEN, True)])
+def test_what_was_prepared_goes_with_the_request_it_was_for(qt_app, run, monkeypatch, stage, kept):
+    from rendering.quick.visualizer import native_route
+
+    released: list = []
+    monkeypatch.setattr(native_route, "prepare_mode", lambda *_args: True)
+    monkeypatch.setattr(native_route, "release_preparations", lambda: released.append(1))
+    here = run(True)
+    here.ask_and_stop_in(stage, "oscilloscope")
+    released.clear()
+    here.owner.set_display_power(False)
+    assert bool(released) is not kept                                   # a carried request still needs it
