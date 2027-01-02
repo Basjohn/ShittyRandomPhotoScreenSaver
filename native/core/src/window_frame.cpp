@@ -15,6 +15,7 @@
 #ifdef Q_OS_WIN
 #include <QtCore/QCoreApplication>
 #include <QtCore/QMetaObject>
+#include <QtCore/QScopeGuard>
 // Qt's own queue of window events (Qt6::GuiPrivate, pinned to PySide6's exact Qt like every QRhi header here).
 #include <QtGui/private/qguiapplication_p.h>
 #include <QtGui/private/qwindowsysteminterface_p.h>
@@ -280,13 +281,27 @@ bool onTheButton(Frame *frame, UINT message, WPARAM where)
     }
 }
 
+// Whoever hears of a size may size the window again. That one is queued behind and told by the same loop, never from
+// inside the telling; and where it happens every time, the loop ends and leaves the rest to Qt's own turn.
+constexpr int kSizesAtOnce = 16;
+bool g_telling = false;
+
 void tellSizes()
 {
     using Waiting = QWindowSystemInterfacePrivate;
-    while (Waiting::WindowSystemEvent *size = Waiting::peekWindowSystemEvent(Waiting::GeometryChange)) {
-        Waiting::removeWindowSystemEvent(size);
-        QGuiApplicationPrivate::processWindowSystemEvent(size);
-        delete size;
+    if (g_telling)
+        return;
+    g_telling = true;
+    const auto told = qScopeGuard([]() { g_telling = false; });
+    for (int count = 0; count < kSizesAtOnce; ++count) {
+        Waiting::WindowSystemEvent *waiting = Waiting::peekWindowSystemEvent(Waiting::GeometryChange);
+        if (!waiting)
+            return;
+        // A copy: removeWindowSystemEvent deletes what it takes out of the queue (WindowSystemEventList::remove). And out
+        // it goes before it is told, or a size set meanwhile would find this one there again.
+        Waiting::GeometryChangeEvent size(*static_cast<const Waiting::GeometryChangeEvent *>(waiting));
+        Waiting::removeWindowSystemEvent(waiting);
+        QGuiApplicationPrivate::processWindowSystemEvent(&size);
     }
 }
 

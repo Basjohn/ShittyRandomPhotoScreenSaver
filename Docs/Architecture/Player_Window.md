@@ -5,6 +5,10 @@ application's, with a title bar of our own. What it is for and what the operator
 "A visible window"](../Future_Work/ShittyMusicPlayer/Hosts.md#a-normal-window). Why it is built this way:
 [measured](../Research/Player_Window_Probe_2027-01-02.md).
 
+[~] Written so far: the frame (C++, not built yet) and what Windows is asked and told (`smp/window/top_level.py`). The
+class itself, its life, its places and its title bar are [piece
+4](../Future_Work/ShittyMusicPlayer/Hosts.md#the-first-window-in-pieces).
+
 ## The frame, answered in the core
 
 The window is a frameless one of Qt's with Windows' real styles. What its client area is and what lies under the pointer
@@ -28,6 +32,11 @@ tells its scene from its event queue, and a frame that was asked for before the 
 old size. Measured with a step every 11 ms (2 January 2027, `display/player_window/20270102_sizes_told`): 99 of 200
 frames. So after `WM_SIZE` the hook hands on the sizes that wait in Qt's queue, in their order and nothing else. None
 was late then, each size is told once, and it costs 0.04 ms.
+
+- Each is copied, taken out and then told: Qt deletes an event as it takes it out. And it is taken out first, because
+  whoever hears of a size may set another, which would find the old one there again. A size set meanwhile is told by the
+  same loop after the one before it; after sixteen the rest waits for Qt's own turn, so one who sizes the window every
+  time holds nobody.
 
 - The whole queue at once (`flushWindowSystemEvents`) also mends it, but an exposure waits there when a window has
   become smaller, and then Windows' sizing call is held for a whole frame: 13 ms.

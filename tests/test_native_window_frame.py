@@ -4,6 +4,8 @@ before the next frame. On real windows of the tests' own desktop; nothing here n
 from __future__ import annotations
 
 import itertools
+import json
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -234,6 +236,21 @@ def test_the_scene_knows_a_new_size_before_the_next_frame(framed):
     behind, drawn, told = late(True)
     assert behind == 0 and drawn >= 40 and told == 40                         # and each size is told once
     assert late(False)[0] > 0
+
+
+def test_a_window_sized_again_by_who_hears_of_it_is_told_each_size_once_and_in_order():
+    """Hundreds of sizes in a process of its own, which then ends in order. Qt deletes an event it takes out of its queue:
+    telling it afterwards read freed memory (2 January 2027). Seen to fail: that order, with the second delete the C++ had,
+    ends the process with 0xC0000374 every time; only read, it told a width of -6619239 or lost a size in two runs of
+    three."""
+    done = subprocess.run([sys.executable, str(Path(__file__).with_name("_sizes_told_child.py"))], capture_output=True,
+                          text=True, timeout=120, creationflags=subprocess.CREATE_NO_WINDOW)
+    assert done.returncode == 0, (done.returncode, done.stderr[-2000:])
+    said = json.loads(done.stdout.strip().splitlines()[-1])
+    assert said["told"] == said["asked"] and len(said["asked"]) >= 500
+    assert said["deepest"] <= 2                     # one size inside another only where Qt's own turn told the outer one
+    # One who sizes it every time is not waited for: the call comes back and the rest waits for Qt's own turn.
+    assert 0 < said["told_within_one_call"] < said["asked_in_all_by_that_one"] == said["told_in_all_to_that_one"]
 
 
 @pytest.mark.parametrize("first", ("window", "frame"))

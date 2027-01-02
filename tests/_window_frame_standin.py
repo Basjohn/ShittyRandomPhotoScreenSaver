@@ -154,10 +154,25 @@ def _hit(probe, frame: _Frame, where: int) -> int:
                             frame.sizable and not probe.USER32.IsZoomed(frame.hwnd), x, y)
 
 
+_telling = [False]
+#: sizeof(QWindowSystemInterfacePrivate::GeometryChangeEvent) of Qt 6.12: its table, type, flags, accepted, the window's
+#: QPointer and two rectangles.
+_SIZE_EVENT = 8 + 4 + 4 + 8 + 16 + 16 + 16
+
+
 def _tell_sizes() -> None:
-    while event := _QT.peek(2):                         # GeometryChange
-        _QT.remove(event)
-        _QT.process(event)
+    if _telling[0]:
+        return
+    _telling[0] = True
+    try:
+        for _count in range(16):
+            if not (waiting := _QT.peek(2)):            # GeometryChange
+                return
+            size = ctypes.create_string_buffer(ctypes.string_at(waiting, _SIZE_EVENT), _SIZE_EVENT)
+            _QT.remove(waiting)                         # Qt deletes it there
+            _QT.process(size)
+    finally:
+        _telling[0] = False
 
 
 def _answer(hwnd, message, wparam, lparam, _id, _data):
