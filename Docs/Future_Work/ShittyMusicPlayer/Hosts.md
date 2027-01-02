@@ -652,7 +652,9 @@ important to its value." This section stands above everything else in this chapt
   Lists build only the rows one sees and use them again. Covers stretch what they have, and the sharper picture is
   loaded after the hand rests. The Visualizer follows every frame, never black and never empty, and [goes
   on](#visualizer-goes-on).
-- **Others glide to their new place** in about 150 ms and can be caught on the way.
+- **Others glide to their new place** in about 150 ms and can be caught on the way. In a swap both are seen on their
+  way, the one under the hand at once and the other sliding into the place that was left
+  ([movement](05_Theme_Skin_Studio.md#motion)).
 - **Nothing is written before the hand lets go:** then one record, one step of undo, outside Edit too. Esc during a drag
   brings back what was there.
 
@@ -686,6 +688,7 @@ filled, and each is measured again when it is.
 | 5 | The Visualizer in it, and the poison tests after each change that [goes on](#visualizer-goes-on) | 2, 3, 4 |
 | 6 | The edge mended, if 0 or 5 shows the strip | 5 |
 | 7 | [`covered`](#nobody-sees-it) | 5 |
+| 8 | [The part that moves things](05_Theme_Skin_Studio.md#motion): its roles, a slide that can be caught and turned round, the give at a list's end, and no movement at all where the system asks for that; shown with plain panels and a made-up list, before any real panel is drawn. At rest it asks for no frame | 4 |
 
 Beside them: today's editor parted into hand and record, Concrete Rain's cost of a new size, and one record for each
 mode.

@@ -143,9 +143,9 @@ new decoder, account, scanner or background network service.
 ## Expansion rehearsal
 
 - [ ] **Before the first form is fixed,** three additions are tried in fixtures and thrown away: a part of a file with a
-  bookmark, which survives a move; a mood with its rule, which reads no audio when what it needs is there; a saved
-  filter with a field nobody knows, which is kept and says why it cannot run. Each goes in through its own module, a new
-  table and its tests. If one needs a change elsewhere, the design is changed first.
+  [bookmark](Library.md#bookmarks), which survives a move; a mood with its rule, which reads no audio when what it needs
+  is there; a saved filter with a field nobody knows, which is kept and says why it cannot run. Each goes in through its
+  own module, a new table and its tests. If one needs a change elsewhere, the design is changed first.
 
 ## Lyrics sources
 

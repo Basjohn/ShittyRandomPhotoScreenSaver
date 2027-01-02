@@ -2,7 +2,7 @@
 
 ## Summary
 
-What the library can do, and artwork: favourites, at most three group memberships per track
+What the library can do, and artwork: favourites, groups without a limit for each track, bookmarks
 enforced in the database, browse modes, one filter owner, audiobooks as a special group, artwork and metadata through
 the native probe, safe handling of partial failure, and, late, Shuffle By with the moods it needs. All boxes are future
 work with their gate and proof requirements.
@@ -34,18 +34,17 @@ order](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-a
 [Sorting lessons and tools](Library_Sorting/Library_Sorting_Lessons.md) hold what the operator's own library taught
 about names, duplicates and artwork lookup (26 Dec 2026). Research only: the boxes here own the requirements.
 
-**The library's use, metadata, art, favorites and the three-group contract**
+**The library's use, metadata, art, favorites and groups**
 
 - [ ] All/Artists/Genres/Favorites/Groups, list and artwork grid; cached deterministic collages; manual tag edits; local
       covers; optional online lookup; portable group export; optional duplicate view.
-- [ ] Three memberships enforced in the database, whoever asks, favorites preserved across safe rescans, playlist
+- [ ] A song in as many groups as its listener likes, favorites preserved across safe rescans, playlist
       distinction, bounded art/scan/GUI performance, file backups/undo limitations explained.
 - [ ] **Gate:** functional test corpus for MP3/FLAC/Ogg/Opus/MP4 metadata without damage; valid group and edit
       durability; large list/thumbnail benchmarks pass.
 
 - [ ] Prove [a song's identity](Workspace.md#song-identity) with a moved file, offline root and ambiguous pair before
-      deriving favourites, bookmarks or groups. Two windows ask at once for a third and another third membership: one is
-      given, the other is refused with its reason.
+      deriving favourites, bookmarks or groups. Two windows put one song into two groups at once: both are there.
 - [ ] Exercise one library-only override through rescan and restart. Then interrupt an explicit tag write before
   replace and after replace but before DB acknowledgement. Reconcile the journal against the actual file without
   repeating the write or dropping unknown fields. Use disposable fixture copies exclusively.
@@ -58,12 +57,13 @@ about names, duplicates and artwork lookup (26 Dec 2026). Research only: the box
 
 - [ ] Favorites: kept with the moment they were given, on the song's own number, heart in Library/Playlist/Media
       details, cached filter; rescan/rename never erases it. No silent tag write.
-- [ ] Named personal groups: unlimited **catalogue** entries, but at most **three distinct memberships per track**.
-      Transaction/DB enforcement (not UI-only). Group rename/reorder/delete; right-click Add to group / Create group /
-      Remove, bulk-add bounded transaction; clear error upon fourth membership. Group is a dynamic collection/query, not
-      an ordered playlist.
-- [ ] Explicit DB constraint (foreign keys + unique track/group; trigger or transaction-level enforced maximum). A
-      fourth membership cannot slip through, also when two windows ask at the same moment.
+- [ ] <a id="groups"></a>**Groups without a limit** (operator, 2 January 2027: "group limit shouldn't be there, we want
+      to be able to group them by all sorts of different categories", at least five for each song, more with other
+      metadata; before: three). A song can be in any number; what the files say (genre, artist, mood) never counts.
+      Groups can stand under headings of the listener's own ("Occasion", "Language"). Rename, reorder, delete with undo.
+      A group is a question to the library and no ordered playlist.
+  - *Add To Group* is one list with ticks that can be searched, stays open while one ticks several, takes many songs at
+    once, and makes a new group from what was typed. A row shows the first names and "+4", never a wall of them.
 - [ ] Browse **All / Artists / Genres / Favorites / Groups**, with dense list and cached artwork grid; selection and
       keyboard navigation stable across category switches. Display group mosaics, accurate counts, search, sorting and
       drill-down. No synchronous high-resolution art decode in GUI delegates.
@@ -91,9 +91,24 @@ about names, duplicates and artwork lookup (26 Dec 2026). Research only: the box
 - [ ] **Audiobooks as a Library special group (full-player mock R2, long-term goal):** the full-player navigation shows
   AUDIOBOOKS where the concept image showed Podcasts, so §8.2's removal of Podcasts navigation stands and this replaces
   it. Audiobooks are a special group in the Library, not a separate product area: the user can add and remove audiobook
-  items, save bookmarks at track points, and use chapter support and the like. Bookmarks and chapters are Library data
+  items, set [bookmarks](#bookmarks), and use chapter support and the like. Bookmarks and chapters are Library data
   under §3.3 persistence (database rows keyed by canonical track ID, never tags or `profile settings JSON`) and are
-  bound by the same explicit-write and no-silent-tag-write rules as groups. This does not admit podcasts (§1, §12).
+  bound by the same explicit-write and no-silent-tag-write rules as groups. Podcasts themselves come [last in the
+  plan](#radio-and-podcasts).
+
+- [ ] <a id="bookmarks"></a>**Bookmarks the listener sets, names and colours** (operator, 2 January 2027: "custom
+      bookmarking for songs/audiobooks/podcasts that can go into the database. Mostly for audiobooks and podcasts").
+  - *It looks like a bookmark,* a ribbon with its notch, drawn in the theme's own style, in the listener's colour. Left
+    alone it has the theme's [semantic colour](../../Architecture/Settings_Theme_Architecture.md) and changes with the
+    theme; a chosen colour stays. The theme's edge keeps any colour readable on any card.
+  - *Setting one is one press* (a button beside the seek bar, a row in the menu) and never stops the sound. It stands at
+    that moment, called by its chapter or its time; name and colour can be given at once in place, or later.
+  - *Where it shows:* as a small ribbon on the seek bar, its name under the pointer, a click goes there; and in a list
+    with name, place and colour, to play from, rename, recolour, move and delete, each with undo. On audiobooks and
+    podcasts the button is always there, on a song in its menu, and its ribbons once it has any. A chapter's mark looks
+    different.
+  - *It is the listener's own work:* it survives a move, a retag and a rescan, is in the copies and the export, and is
+    never written into a file. One in a podcast that is not saved as a file goes along when it is.
 
 ### 5.2 Artwork and metadata
 
@@ -168,7 +183,7 @@ dropped, 13 Dec) and no Qt Multimedia. If tag writing is admitted, TagLib is the
       User can retain, ignore or explicitly remove after confirmation.
 - [ ] After core library acceptance, add [local lyrics and timed playback](Track_Data.md#lyrics-in-playback).
       Follow the [source research and provider gates](Track_Data.md#lyrics-sources) before any online lookup.
-- [ ] **Radio and podcasts, last in the plan** (operator, 23 Dec: "no podcasts is mostly
+- [ ] <a id="radio-and-podcasts"></a>**Radio and podcasts, last in the plan** (operator, 23 Dec: "no podcasts is mostly
   because of maintanence burden but I would like to eventually support radio/podcasts ... If musicbee can do it, we want
   to be able to do it better"). Upkeep is therefore the first design question: no station list and no podcast list of
   our own to keep right, only open directories and feeds that others maintain, and a stream that fails says why.
@@ -181,7 +196,7 @@ dropped, 13 Dec) and no Qt Multimedia. If tag writing is admitted, TagLib is the
 - [ ] **Library track menu (full-player mock R9):** a row's three-dot menu is the library track menu: Properties,
   Metadata Edit, Quick Tagging, Delete and Add To Group. Each entry is a front for the explicit transactions already
   described here and in §5.1 (tag writes as user transactions with backup, delete only after confirmation and
-  path revalidation, group membership under the three-membership limit); the menu adds no new write path. Quick
+  path revalidation, group membership); the menu adds no new write path. Quick
   Tagging is a short tagging flow over the same metadata transaction, not a second tag writer.
 - [ ] **A delete is a move to the Recycle Bin, and it is checked.** Windows has deleted a whole folder for good, without
       a word, where one path in it had 259 characters or more ([sorting
@@ -202,8 +217,8 @@ dropped, 13 Dec) and no Qt Multimedia. If tag writing is admitted, TagLib is the
       invalidation, cancellation at scan retirement and no age-based deletion of user-authored group data.
 - [ ] Protected paths: a library folder is not an instruction to rewrite or delete audio files. Tag writes and deletes
       require explicit action and source-path revalidation immediately before commit.
-- [ ] Indexed but missing tracks show unavailable status, remain in playlists and keep favorites/groups until an
-      explicit cleanup ([a song's identity](Workspace.md#song-identity)).
+- [ ] Indexed but missing tracks are [grey, with a reason when one is played](Library_Store.md#away), remain in
+      playlists and keep favorites/groups until an explicit cleanup ([a song's identity](Workspace.md#song-identity)).
 
 ### 5.4 Shuffle By
 

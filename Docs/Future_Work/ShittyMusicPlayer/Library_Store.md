@@ -190,7 +190,7 @@ CREATE TABLE song_genre (song INTEGER NOT NULL REFERENCES song ON DELETE CASCADE
   PRIMARY KEY (song, genre)) STRICT, WITHOUT ROWID;
 CREATE INDEX genre_song ON song_genre (genre, song);
 CREATE VIRTUAL TABLE words USING fts5 (title, artist, album, rest, content='', contentless_delete=1,
-  tokenize="unicode61 remove_diacritics 0", prefix='1 2');
+  tokenize="unicode61 remove_diacritics 0 categories 'L* M* N* Co S*'", prefix='1 2');
 
 -- OWN: playlists
 CREATE TABLE list (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, rule TEXT, place INTEGER NOT NULL,  -- rule: NULL for a frozen one
@@ -201,16 +201,20 @@ CREATE TABLE entry (id INTEGER PRIMARY KEY AUTOINCREMENT, list INTEGER NOT NULL 
 CREATE INDEX entry_song ON entry (song) WHERE song IS NOT NULL;
 ```
 
-With step 7, each a new table and nothing touched. That a song is in at most three groups is a trigger, so that it can
-be one line less one day:
+With step 7, each a new table and nothing touched. Groups have [no limit for each song](Library.md#groups), and
+[bookmarks](Library.md#bookmarks) are the listener's own work:
 
 ```sql
-CREATE TABLE grp (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, place INTEGER NOT NULL) STRICT;
+CREATE TABLE grp (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, place INTEGER NOT NULL,
+  heading TEXT NOT NULL DEFAULT '') STRICT;     -- the listener's own category; a song is in as many groups as it likes
+CREATE TABLE bookmark (id INTEGER PRIMARY KEY AUTOINCREMENT, song INTEGER REFERENCES song ON DELETE CASCADE,
+  episode TEXT,                                 -- feed and identity of a podcast's episode that is no file yet
+  at INTEGER NOT NULL, name TEXT NOT NULL DEFAULT '', colour TEXT,  -- milliseconds from its beginning; NULL: the theme's own
+  made INTEGER NOT NULL, changed INTEGER NOT NULL, CHECK ((song IS NULL) <> (episode IS NULL))) STRICT;
+CREATE INDEX bookmark_song ON bookmark (song, at) WHERE song IS NOT NULL;
 CREATE TABLE grp_song (grp INTEGER NOT NULL REFERENCES grp ON DELETE CASCADE, song INTEGER NOT NULL REFERENCES song ON DELETE CASCADE,
   at INTEGER NOT NULL, PRIMARY KEY (song, grp)) STRICT, WITHOUT ROWID;
 CREATE INDEX grp_song_of ON grp_song (grp, song);
-CREATE TRIGGER grp_three BEFORE INSERT ON grp_song WHEN (SELECT count(*) FROM grp_song WHERE song = NEW.song) >= 3
-  BEGIN SELECT RAISE(ABORT, 'three groups'); END;
 CREATE TABLE picture (                         -- OWN. Never the bytes: a file named by its content
   id INTEGER PRIMARY KEY AUTOINCREMENT, content BLOB NOT NULL UNIQUE, kind TEXT NOT NULL, width INTEGER, height INTEGER,
   bytes INTEGER NOT NULL, origin TEXT NOT NULL DEFAULT '', licence TEXT NOT NULL DEFAULT '') STRICT;
@@ -242,7 +246,7 @@ CREATE TABLE cover (file INTEGER PRIMARY KEY, source INTEGER NOT NULL, at BLOB, 
 - **Not in it, on purpose:** a column "last seen", a JSON of everything, a table of (song, field, value).
 
 What comes later is a new table or a column that may be empty, and touches nothing that stands: tag writing, lookups,
-moods, lyrics, bookmarks. An episode of a podcast becomes a song only when it is saved as a file. Rehearsed before the
+moods, lyrics. An episode of a podcast becomes a song only when it is saved as a file. Rehearsed before the
 first form is fixed: a part of a file, a mood, a saved rule with a field nobody knows.
 
 **The core says by which way it read a file** (`read_by`, as `measured_by` for measuring). Whatever it learns to read
@@ -255,6 +259,17 @@ tags, rating, mood, MusicBrainz numbers, whether there are lyrics.
   misses. Accents and capitals do not count, Æ is ae and ß is ss, each Chinese or Japanese sign is a word of its own,
   and Japanese voicing marks stay. So 夜空 is found in 星の夜空へ, which neither of SQLite's own ways does. The rule has a
   number; a new one makes keys and search again in idle time.
+- **Every language and every sign works,** in tags, file names, search, sorting, groups, bookmarks, lists and exports
+  (operator, 2 January 2027). Names are kept as they were written and only the keys are folded. Languages without spaces
+  between words (Thai, Lao, Khmer, Burmese) are searched sign by sign like Chinese and Japanese; Korean by its
+  syllables; Arabic and Hebrew are found with and without their vowel signs, and each name runs in its own direction
+  while the list keeps its own. No text is cut inside a sign that is made of several, and a system without a fitting
+  font is asked for one, never shown as boxes without a word. Marks and signs belong to a word in `words` (its
+  `categories`): SQLite's own choice cut Hindi, Tamil, Bengali, Thai, Khmer and Burmese words at their vowel signs and
+  found no emoji (tried on 30 names, `.artifacts/evidence/audits/player/20270102_library/trials/every_script.txt`).
+  Before that the module brings every text into one form, so that é is one sign however it was written. One table of
+  names from twenty scripts, with emoji, goes through every door: tag, file name, pipe, search, sort, list, playlist
+  file, export.
 - **Artists and albums are rows that last:** pictures and hearts hang on them. Which spellings are one artist the module
   decides ([the rules](Library.md#52-artwork-and-metadata)), and the listener's "Join These Artists" and "These Are Two"
   stand above it. A join changes no file and can be taken back.
@@ -294,6 +309,12 @@ the library holds.
   gone and a folder that was deleted give the same error, so the library folder itself is asked. If more than a tenth of
   a library folder's songs, and more than fifty, would go at once, nothing is marked, and the library says so and asks.
   Everything else is *away*: one row, grey songs.
+- <a id="away"></a>**An unplugged drive greys its songs and deletes nothing** (operator, 2 January 2027). They stay
+  where they are in lists, playlists and search. Who presses Play on one gets our own popup: which song, which drive
+  ("Music (E:) is not connected"), that nothing was removed and that it will play again once the drive is back, with Try
+  Again. One that is missing though its drive is there says so in the same way, with Find It. The queue goes past such a
+  song by itself with one quiet line, because nobody pressed anything. When the drive comes back the system says so, and
+  the songs light up without a scan.
 - **It yields.** Its thread steps back for processor and disk. While music plays from the same drive it reads one file
   at a time. It stops within 100 ms, and a folder on a drive that hangs is left behind on a thread of its own.
 - **It wakes no drive by itself:** network and removable ones are looked at only when asked. Lists and hearts never
@@ -349,12 +370,12 @@ temporary folder there, or the safety tests would never run on Linux.
 | Piece | What | After | Proof, and its control |
 | --- | --- | --- | --- |
 | L0 | The core build: packed bytes, the tags above, `read_by`, the small first piece, the estimated length | | bytes read by 200 made-up files under a ceiling; today's core fails it |
-| L1 | The module of names: keys, sorting, search words, natural order, paths as bytes | | the cases of the [sorting lessons](Library_Sorting/Library_Sorting_Lessons.md), 夜空, Ævi, Straße; a path that is no text comes back; SQLite's own folding fails the table |
+| L1 | The module of names: keys, sorting, search words, natural order, paths as bytes | | the cases of the [sorting lessons](Library_Sorting/Library_Sorting_Lessons.md), 夜空, Ævi, Straße, and the [table of every script](#4-artists-albums-and-words); a path that is no text comes back; SQLite's own folding and its own choice of signs fail the table |
 | L2 | The store: opening, forms, migrations, copies, giving back, threads 2 and 3, refusals | | killed in the middle, full, held, newer, broken, on a network drive; a migration that loses one row is refused |
 | L3 | The tables and the one function that makes SHOWN | L1, L2 | dropped and made again, it is the same; a rescan leaves an edit; joined and taken back; a field left out of the function is found |
 | L4 | The scanner | L3; L0 for rule 2 | the table in [2](#2-a-song-and-how-it-is-known-again) row by row; a library folder gone, empty, on another volume marks nothing; the second scan writes 0 bytes |
 | L5 | Views and search | L3 | the [bar](#5-reading-a-list); the same row stays under the eye after a change; `OFFSET` fails it |
-| L6 | Playlists, hearts, ratings, plays, clearing, M3U8 both ways, the export | L5 | 1,000 random moves equal a plain list; a cleared song leaves its words |
+| L6 | Playlists, hearts, ratings, plays, groups, bookmarks, clearing, M3U8 both ways, the export | L5 | 1,000 random moves equal a plain list; a cleared song leaves its words; a bookmark outlives a move and a retag |
 | L7 | In the process: words of the pipe, the queue from a view, counted plays, the queue's file in two | stage A, L4 to L6 | two windows, one change; a queue of 100,000 within 20 ms on the thread that decides (today 160, and 9 MB written for each song added) |
 | L8 | Measurements kept, an album's loudness, "Prepare My Music" | L2, L7 | the two files of one hash get two rows; `derived.db` deleted loses nothing of the listener's |
 | L9 | SQLite and its search in the player's build, and in no other | L2 | the built player finds 夜空; the Screensaver has no `_sqlite3` |

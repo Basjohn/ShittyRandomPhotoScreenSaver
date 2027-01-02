@@ -157,6 +157,10 @@ the closed gate, no import of the player from the app (`tests/test_smp_gate.py`)
 state](Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-2026) between asleep and gone, the
 [budgets](Verification.md#0a7-performance-budgets) and the [non-goals](Verification.md#explicit-non-goals). Added:
 
+- [ ] **How it feels is part of each piece** (operator, 2 January 2027: "As you do these player parts make sure to keep
+      UX in mind. It will pay off in the long run"). Each piece says what the listener sees while it works, when there
+      is nothing yet and when it cannot, in how few presses the usual thing is done, and how it is taken back. The lead
+      looks at that before the merge, not only at the code.
 - [ ] **A daily player at step 7.** Then the operator can play their own music on the Dashboard, from source, with
   library and queue. Nothing waits for that. But what they miss while they use it goes before what this page guessed.
 - [ ] **A step is closed whole:** both systems, its settings (their rows from step 7 on), its tests, its failures (a

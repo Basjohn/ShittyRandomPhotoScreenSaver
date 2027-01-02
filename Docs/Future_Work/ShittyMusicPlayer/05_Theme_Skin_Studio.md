@@ -92,13 +92,25 @@ cover. A skin (§8.2B) is a later overlay, never a competing engine.
       icons, control/seek/scrollbar thickness, minimum hit sizes and accessibility roles. Theme the visual **gutter and
       shared edge** without introducing holes into the §16A rectangular tiling tree. Do not require an unsupported
       blur/shader feature to render a fallback correctly; share one bounded backdrop capture per host, not one per row.
-- [ ] **Slide to show a change of place** (operator, 31 Dec). Use the shared Qt Quick motion roles.
-      Slide the active marker between tabs, bring a drawer from its owning edge, reverse the route on Back
-      and let neighbouring sections slide into the space opened by a fold, reorder or swap. Keep motion local
-      to the changing area. Use a short, smooth ease out without bounce or overshoot. Keep the title bar and
-      unaffected panes steady. The item under the hand follows immediately. Only its neighbours ease into
-      place at the [live drag timing](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live).
-      On interruption continue from the visible position toward the latest destination, with no queued moves.
+- [ ] <a id="motion"></a>**Movement is built in from the first panel, and tuned at the end** (operator, 2 January 2027:
+      "we have sliding as our designed animation language. Studio does this a little bit, but we want more"). Dear to
+      add later is only the structure, so that comes first: a layout says where a thing *belongs*, one shared part says
+      how it *gets there*, and everything that moves stands under a key of its own, so that it can be followed from one
+      place to the next. Times and curves are a handful of named roles in that part (small, panel, drawer, give), none
+      on a page of its own; they are set by eye at the end, on the real player, in one place. The part does not exist
+      yet: it is [piece 8 of the first window](Hosts.md#the-first-window-in-pieces).
+- [ ] <a id="give"></a>**A list gives at its end** (operator, 2 January 2027: "if you try and drag/scroll higher than
+      exists in a list/custom view area it has a wobble effect"). Pulled or scrolled beyond its first or last row, it
+      follows a little way with growing weight and swings back once. So does a section's edge that is pulled below its
+      smallest size. It is the same in every list of the player and the Studio (today some of the Studio's stop hard).
+      It answers the hand only: nothing gives by itself, and a list that follows the song never does.
+- [ ] **Slide to show a change of place** (operator, 31 Dec). Use the shared Qt Quick motion roles. Slide the active
+      marker between tabs, bring a drawer from its owning edge, reverse the route on Back and let neighbouring sections
+      slide into the space opened by a fold, reorder or swap. Keep motion local to the changing area. Use a short,
+      smooth ease out without bounce: what gives is [the end of a list](#give), not a panel on its way. Keep the title
+      bar and unaffected panes steady. The item under the hand follows immediately. Only its neighbours ease into place
+      at the [live drag timing](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live). On interruption
+      continue from the visible position toward the latest destination, with no queued moves.
 - [ ] **Fade when something appears, disappears or changes in place.** Keep the existing hover glyph and
       tab fades, colour transitions, artwork crossfades and required display handovers. A new title need
       not send a whole panel sliding away. Keep established fade timings with their owners. Avoid applying a

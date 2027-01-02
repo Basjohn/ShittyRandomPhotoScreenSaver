@@ -274,7 +274,7 @@ dispatch. This plan triggers no build, installer, audible playback or product ch
 | `test_pause_never_pauses_playback.py` | Every pause reason in every build leaves playback, queue and position untouched; SMP profile and the Dashboard's Full view: only the Visualizer parks, its quiet state replaces the PAUSED overlay, Settings is non-modal | 5, 7, 9, 10 |
 | `test_smp_visualizer_sound.py`, `test_visualizer_sound_source.py`, `tools/visualizer_replay/player_sound_gate.py` (all built) | Single source/PCM timestamp/epoch, source switch, no double loopback, latest-state and inherited reactivity numerical parity | 4 |
 | `tools/music_backend_native_smoke.py` | Supported Windows codec matrix, seeks/duration/output device, visual latency, audible continuity across UI destruction | 3, 5 |
-| `test_music_groups_and_favorites.py` | Track identity, three-group maximum incl simultaneous fourth, rename, bulk edit, favorite preservation | 7 |
+| `test_music_groups_and_favorites.py` | Track identity, many groups for one song, two windows at once, rename, bulk edit, favorite preservation; bookmarks: name, colour, the theme's own colour, a move, undo | 7 |
 | `test_music_artwork_cache.py` | Precedence, decode/cancel/caps/invalid art, thumbnails/mosaics, a tiny `folder.*`, source rev replacement and bounded disk use | 7 |
 | `test_music_metadata_edit.py` | Write opt-in only, backup/round-trip/unknown-tag preservation, safe failure, portable group explicit import/export | with tag writing |
 | `test_music_online_lookup.py` | User opt-in, safe matching/confidence, MusicBrainz rate/UA, network cancellation and offline fallback | with online lookup |
