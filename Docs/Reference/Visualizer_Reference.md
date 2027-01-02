@@ -280,7 +280,7 @@ A 3D Visualizer's card is moved and sized in Edit alone. Freeform 3D whole-stage
 **centre** (subject to display-edge clamp), while planar/ordinary widgets retain their own established anchor rule.
 These whole-stage paths may not create a timer or borrow geometry from a sibling layout profile. In Edit the frame's
 Orbit glyph turns the view of every orbiting mode, and a held right button pans a framed one as it does outside Edit,
-fullscreen too; both settle through the view-settings owner, with no CUSTOM geometry transaction. Native product-input
+fullscreen too, where a held left drag beside the overlays turns the view; all settle through the view-settings owner, with no CUSTOM geometry transaction. Native product-input
 blocking stays binding; see [Neon Lake](Neon_Lake_Basin.md) and [Extruded Bubble](Extruded_Bubble/Target.md).
 
 Every orbiting 3D mode (framed, and freeform Sphere and Extruded Spectrum: operator, 7 Nov, "both it and sphere are

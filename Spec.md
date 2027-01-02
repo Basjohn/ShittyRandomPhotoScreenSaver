@@ -647,8 +647,10 @@ Media docking is a declared placement policy in the layout descriptor vocabulary
 `WidgetRuntimeDescriptor.docked_to` is `media` (the Visualizer) or `none` (every other widget). While authored placement
 applies, a `media`-docked Visualizer sits beside Media's unstacked card and follows it when Media moves, with both
 reserved as stacking obstacles and Media held fixed. Global CUSTOM and live Edit resolve undocked: a Visualizer with no
-stored place is put beside Media's place of now once, when a start, a change of mode or a renewal needs it, and then
-stays there when Media moves and reserves nothing. Without Media on that display, or declared `none`, it stands on
+stored place is put beside Media's place of now once, when a start, a change of mode (inside Edit too) or a renewal
+needs it, and then stays there when Media moves and reserves nothing. Edit's display arrow puts one that still stands so
+beside the other display's Media; one the user has placed keeps its relative place. Where a side has room for the card
+but not for the whole gap, the gap gives way before Media is covered. Without Media on that display, or declared `none`, it stands on
 Media's plain authored slot. The saver's binding and Settings Arrange resolve it through one function
 (`rendering/visualizer_placement.py::resolve_visualizer_authored_placement`), so the canvas shows the Visualizer exactly
 where the saver puts it.
@@ -723,7 +725,8 @@ distance and A/D goes round the scene. Travel does not alter scene zoom or lens 
 pan-capable card (a mode with a scene pan; in interaction or Ctrl mode, and in Edit, fullscreen too) pans the scene as
 the Studios do; a right click there opens the context menu on release, at the release point; every other right press
 opens the menu on press as before (plan 1B.13; routing in `Docs/Contracts.md`). In Edit the left drag moves the card, so
-the view is turned by the frame's Orbit glyph. For framed 3D modes these operations affect internal scene turn/tilt/pan
+the view is turned by the frame's Orbit glyph; in Fullscreen Edit, which has no such frame, a held left drag beside the
+overlays turns it as outside Edit. For framed 3D modes these operations affect internal scene turn/tilt/pan
 only; they never change the outer card's geometry or viewport. The canonical view-pose owner persists them separately
 from art presets and CUSTOM geometry. Save Preset As can capture the settled pose as optional `starting_view` metadata,
 outside its artwork snapshot; it is an activation input, never a second persistent live camera or renderer override.
