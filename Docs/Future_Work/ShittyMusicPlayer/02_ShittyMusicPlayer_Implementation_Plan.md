@@ -163,8 +163,9 @@ state](Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-
   learn to offer a host. The audit (plan 14b) cuts them first.
 - [ ] **The wall in the other direction:** a short list names what `smp/` may import of the app; a test refuses the
   rest. It comes with step 5's first code.
-- [ ] **The listener's files are read only** until tag writing has its own step with undo and backups. Before that no
-  code path of the player can write into a music folder, and a test proves it.
+- [ ] **The listener's songs are read only** until tag writing has its own step with undo and backups. Before that the
+  player writes nothing into a music folder but a new picture file, and only when the listener chose [Store With
+  Songs](Library.md#save-artwork). A test proves it.
 - [ ] **What could be dropped without hurting the player,** should it ever have to be: Pop Out, online lookup,
       radio and podcasts. Only the operator drops one.
 

@@ -238,7 +238,7 @@ brings its own rows. The panels come with steps 7 and 8, the standalone player's
       audio-path readout; Night Mode and Voice Boost say here whether they are [offered as a
       lamp](04_Full_Player_Mock_2026-11-11.md#2-the-operators-annotations-as-requirements) by the controls); `Library`
       (roots, scan policy, identity and rescan rules, missing files, duplicates); `Advanced` (database location, backup,
-      restore, export, diagnostics). Artwork (precedence of §15, cache size, the opt-in fetch and store-to-folder) and
+      restore, export, diagnostics). Artwork (precedence of §15, cache size, the opt-in fetch and [Save Artwork](Library.md#save-artwork)) and
       integrations (Media provider for SMP, outbound SMTC, media keys, toasts in the SMP profile) have their controls in
       `Library`, `Online` and `Player`; which goes where is settled when the first is built.
 - [ ] **UX rules (existing patterns, `Docs/Architecture/Settings_Theme_Architecture.md`):** one-sentence intros and

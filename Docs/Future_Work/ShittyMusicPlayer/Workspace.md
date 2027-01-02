@@ -318,7 +318,7 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
     | Heart, rating, group, playlist entry | one row in one step | rewrite the list: entries have spaced places, so a move is one row |
     | A song played | one count and the time, once, at its end or when left | write while it plays |
     | Queue and position | one small row, on pause, close and once a minute at most | go with every tick of the seek bar |
-    | Picture set | one reference, one file | copy a file that lies in the music folder already |
+    | Picture set | one reference, one file, [where the listener wants it](Library.md#save-artwork) | copy a file that lies in the music folder already |
     | Lookup | permitted results in `derived.db`, definitive misses up to 30 days within provider limits | ask again at every look |
     | Artwork found by the order | the chosen source and the folder's date | search the folder again while its date is the same |
     | Playing another player ([the switch](Media.md#42-source-and-media-provider-arbitration)) | nothing | enter foreign songs into the library |

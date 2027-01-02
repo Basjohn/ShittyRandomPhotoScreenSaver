@@ -161,7 +161,7 @@ scope cannot release the other's hold. What comes back is a new session in both 
 | a second program writes the library's database | low | high | only the media host opens it for writing, behind the lock of the user's session; a test starts two hosts at once |
 | playback dies with a window or with Settings teardown | low | high | the music is a process of its own; the client is leased and outlives a display generation (P2, step 5) |
 | The player's settings bloat Settings or copy the hidden-owner pattern | medium | medium | P1 registry; §14 pills; no hidden QWidgets |
-| artwork writes into the user's music folders | medium | high (user data) | §15: opt-in, default off, never overwrite, provenance sidecar |
+| artwork writes into the user's music folders | medium | high (user data) | [Save Artwork](Library.md#save-artwork): only by choice, never over a file, its source kept in the library |
 | third pane identity creeps in (queue, now-playing) | medium | medium | §3.2: queue is a view inside the playlists pane; a third top-level identity needs the operator |
 | SMTC WinRT availability in the frozen build | medium | medium | probe before promising; playback never depends on it |
 
