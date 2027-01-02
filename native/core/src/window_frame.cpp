@@ -18,7 +18,7 @@
 #include <QtCore/QScopeGuard>
 // Qt's own queue of window events (Qt6::GuiPrivate, pinned to PySide6's exact Qt like every QRhi header here).
 #include <QtGui/private/qguiapplication_p.h>
-#include <QtGui/private/qwindowsysteminterface_p.h>
+#include <qpa/qwindowsysteminterface_p.h>
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
