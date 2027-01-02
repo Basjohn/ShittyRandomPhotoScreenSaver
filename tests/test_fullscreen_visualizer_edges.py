@@ -164,7 +164,8 @@ def test_fullscreen_hide_borders_draws_no_frame_pixel_on_any_edge(placement):
             screen_index=0, runtime_generation=generation, pixel_shift_enabled=True, pixel_shift_x=x,
             pixel_shift_y=y)) is True
 
-    loader = scene.scene_root.findChild(QQuickItem, "visualizerPresentationLoader")
+    scene.visualizer_surface.attach()
+    shell = scene.visualizer_surface.shell
 
     def scene_origin(item) -> tuple[float, float]:
         point = item.mapToScene(QPointF(0.0, 0.0))
@@ -220,12 +221,12 @@ def test_fullscreen_hide_borders_draws_no_frame_pixel_on_any_edge(placement):
                 shift(*entry_shift)
                 advance(2)
                 expected = (snap_to_device_pixels(entry_shift[0], dpr), snap_to_device_pixels(entry_shift[1], dpr))
-                places.append((f"ordinary@{entry_shift}", scene_origin(loader),
-                               (loader.x() + expected[0], loader.y() + expected[1])))
+                places.append((f"ordinary@{entry_shift}", scene_origin(shell),
+                               (shell.x() + expected[0], shell.y() + expected[1])))
                 show(records[DISPLAY_STYLE_HIDE_BORDERS], overlays_drawn=True)
                 readings[f"entry{index}@{entry_shift}"] = _edge_reading(host.read(), display, dpr)
-                places.append((f"hide_borders_card@{entry_shift}", scene_origin(loader), (0.0, 0.0)))
-                overlay_layer = scene._visualizer_root.findChild(QQuickItem, "visualizerExpandedOverlays")
+                places.append((f"hide_borders_card@{entry_shift}", scene_origin(shell), (0.0, 0.0)))
+                overlay_layer = scene.visualizer_surface.shell.findChild(QQuickItem, "visualizerExpandedOverlays")
                 assert overlay_layer is not None
                 # The full-display overlays keep the shift (burn-in), the card does not.
                 places.append((f"overlays@{entry_shift}", scene_origin(overlay_layer), expected))
@@ -233,14 +234,14 @@ def test_fullscreen_hide_borders_draws_no_frame_pixel_on_any_edge(placement):
                 advance(2)
                 readings[f"entry{index}@{entry_shift}->{step_shift}"] = _edge_reading(host.read(), display, dpr)
                 stepped = (snap_to_device_pixels(step_shift[0], dpr), snap_to_device_pixels(step_shift[1], dpr))
-                places.append((f"hide_borders_card@{step_shift}", scene_origin(loader), (0.0, 0.0)))
+                places.append((f"hide_borders_card@{step_shift}", scene_origin(shell), (0.0, 0.0)))
                 places.append((f"overlays@{step_shift}", scene_origin(overlay_layer), stepped))
                 show(records[DISPLAY_STYLE_BORDERS_TO_EDGE], overlays_drawn=True)
                 frames_read[f"borders_to_edge@{step_shift}"] = _frame_runs(host.read(), display, dpr)
                 # The Default style keeps moving with the shift (its margin holds the shift on the display).
                 show(records[DISPLAY_STYLE_DEFAULT], overlays_drawn=True)
-                places.append((f"default_card@{step_shift}", scene_origin(loader),
-                               (loader.x() + stepped[0], loader.y() + stepped[1])))
+                places.append((f"default_card@{step_shift}", scene_origin(shell),
+                               (shell.x() + stepped[0], shell.y() + stepped[1])))
         finally:
             controller.close_render_admission()
 

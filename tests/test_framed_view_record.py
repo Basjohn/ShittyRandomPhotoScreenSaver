@@ -12,7 +12,6 @@ from __future__ import annotations
 import math
 import pickle
 from dataclasses import dataclass
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -298,32 +297,26 @@ def test_a_framed_view_is_three_finite_positive_numbers():
 
 
 @pytest.mark.qt
-def test_the_scene_publishes_the_framed_view_at_geometry_edges_only(qt_app):
-    # The scene resolves the framed view once per geometry edge of the record its item draws and publishes it to the
-    # bound sink; a fade (the same geometry) publishes nothing; binding publishes the current one.
+def test_the_surface_publishes_the_framed_view_at_geometry_edges_only(qt_app):
+    # The surface resolves the framed view once per geometry edge of the record its item draws and publishes it to
+    # the bound sink; a fade (the same geometry) publishes nothing; binding publishes the current one.
     from dataclasses import replace
 
-    from rendering.quick.scene_controller import QuickSceneController
+    from tests._visualizer_surface_doubles import surface_over
 
     published = []
-    scene = SimpleNamespace(_visualizer_framed_view_sink=None, _visualizer_framed_view_key=None,
-                            _visualizer_framed_view=None, _visualizer_viewport_config_sink=None,
-                            _visualizer_motion_span_sink=None, _visualizer_motion_span_px=None,
-                            _custom_layout_session=None, _custom_layout_fullscreen=False)
-    for name in ("_publish_visualizer_framed_view", "resolve_visualizer_framed_view",
-                 "set_visualizer_viewport_config_sink", "_publish_visualizer_viewport_config"):
-        setattr(scene, name, getattr(QuickSceneController, name).__get__(scene))
+    surface = surface_over()
     card = _card("waveform_ribbon", 1.25)
-    scene.resolve_visualizer_framed_view(card)
-    scene.set_visualizer_viewport_config_sink(lambda *_args: None, framed_view_sink=published.append)
+    surface.resolve_framed_view(card)
+    surface.bind_view(framed_view_sink=published.append, motion_span_sink=lambda _span: None)
     assert published == [renderer_view(card)]
-    scene.resolve_visualizer_framed_view(replace(card, content_fade=0.4))
-    scene.resolve_visualizer_framed_view(replace(card, scene_fade=0.7))
+    surface.resolve_framed_view(replace(card, content_fade=0.4))
+    surface.resolve_framed_view(replace(card, scene_fade=0.7))
     assert len(published) == 1
     wider = resize_visualizer_presentation(card, display_size=(2048.0, 1152.0), outer_origin=(10.0, 10.0),
                                            relative_scale=1.0, viewport_extent=(630.0, 280.0))
-    scene.resolve_visualizer_framed_view(wider)
+    surface.resolve_framed_view(wider)
     assert published == [renderer_view(card), renderer_view(wider)]
-    scene.set_visualizer_viewport_config_sink(None)
-    scene.resolve_visualizer_framed_view(card)
+    surface.release_view()
+    surface.resolve_framed_view(card)
     assert len(published) == 2                                    # unbound: nothing more reaches the old sink

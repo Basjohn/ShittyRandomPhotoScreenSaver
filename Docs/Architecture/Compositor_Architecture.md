@@ -138,6 +138,26 @@ the native core's scene-graph item (custom drawing)
 The logical runtime never mutates Quick scene objects or GPU resources. The presenter never advances authored
 visualizer simulation.
 
+### 7.0 The surface and its host
+
+`VisualizerSurface` (`rendering/quick/visualizer/surface.py`) is the Visualizer's part of a window: the card's shell
+(`VisualizerPresentation.qml`), the item that draws in it with its native route, the source, the framed view, the quiet
+dim, the preparing line, the opacity, the card's material, the hit test and the move to another surface. It knows no
+display. Its host gives it an item to stand in, that item's window, the QML engine and four listeners:
+
+| Listener | Hears | What a display does then |
+| --- | --- | --- |
+| `shell_changed` | the card was made (before it is placed or drawn), or goes | lays on its glyphs, overlays and glow, its shadow and its pixel shift |
+| `placed` | the card stands by a record of its owner's | in Edit, lends it the working size and place over it |
+| `presented` | a frame is asked for, just before it is | the performance text and a running transition's count ride on it |
+| `material_wanted` | what the card needs a backdrop for may have changed | makes or frees the backdrop |
+
+The card is made at the first source or record, whole and in that one call: a host without a Visualizer pays nothing,
+and nothing undressed is ever drawn. `quiesce` ends admission, `detach` takes the card out while the window lives and
+lets go of the host. In a display the host's item is `visualizerPlace` in `DisplayScene.qml`, as large as the display,
+and `QuickSceneController` is the host. The player's window is to be the next one ([Hosts
+8.5](../Future_Work/ShittyMusicPlayer/Hosts.md#85-one-visualizer-surface-many-hosts-operator-approved-13-dec)).
+
 ### 7.1 Shell policy
 
 Card existence is a presentation policy, not a universal visualizer invariant. A carded mode's descriptor selects

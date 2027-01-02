@@ -181,7 +181,7 @@ def _stand(display, mode="extruded_bubble", size=(420.0, 280.0)) -> QQuickItem:
     display.scene.apply_visualizer_presentation(resolve_visualizer_presentation(
         policy=get_visualizer_presentation_policy(mode), display_size=(WIDTH, HEIGHT), outer_origin=(30.0, 30.0),
         committed_outer_size=size, viewport_extent=size, **CHROME), active=True)
-    return display.scene._visualizer_root
+    return display.scene.visualizer_surface.shell
 
 
 def _notice(root) -> QQuickItem | None:

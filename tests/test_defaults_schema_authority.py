@@ -472,7 +472,6 @@ def test_resolved_runtime_consumers_do_not_rebuild_product_defaults() -> None:
 
     visualizer_binding = _text("widgets/spotify_visualizer/visualizer_host_binding.py")
     presentation = _text("widgets/spotify_visualizer/presentation_geometry.py")
-    scene = _text("rendering/quick/scene_controller.py")
     devcurve_frame = _text("widgets/spotify_visualizer/devcurve_frame_runtime.py")
     devcurve_solver = _text("widgets/spotify_visualizer/devcurve_runtime.py")
     transition_request = _text("rendering/quick/transitions/request_resolution.py")
@@ -490,8 +489,9 @@ def test_resolved_runtime_consumers_do_not_rebuild_product_defaults() -> None:
     assert "_DEFAULT_SHADOW_COLOR" not in presentation
     assert 'style["background_color"]' in presentation
     assert 'style["shadow_extensions"]' in presentation
-    assert 'style["background_color"]' in scene
-    assert 'style.get("background_color"' not in scene
+    surface = _text("rendering/quick/visualizer/surface.py")
+    assert 'style["background_color"]' in surface
+    assert 'style.get("background_color"' not in surface
 
     # DevCurve receives a canonical-seeded parameter/node snapshot. Its logical
     # integration and solver may clamp constraints, but cannot author a missing

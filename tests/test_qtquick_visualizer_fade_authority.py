@@ -60,7 +60,7 @@ def test_no_mode_or_native_card_owner_owns_a_fade_clock(mode_id):
 
 def test_scene_root_opacity_derives_from_scene_fade_without_owning_startup_gate():
     source = (
-        ROOT / "rendering" / "quick" / "scene_controller.py"
+        ROOT / "rendering" / "quick" / "visualizer" / "surface.py"
     ).read_text(encoding="utf-8")
     qml = (
         ROOT / "rendering" / "quick" / "qml" / "VisualizerPresentation.qml"

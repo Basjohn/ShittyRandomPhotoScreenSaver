@@ -109,10 +109,11 @@ def test_stale_or_ineligible_hover_does_not_enter_edit(options, widget, blocked)
 
 def test_scene_retains_capabilities_before_lazy_root_creation_and_only_updates_on_change():
     calls = []
-    scene = SimpleNamespace(_visualizer_display_transfer_available=(False, False), _visualizer_root=None)
+    scene = SimpleNamespace(_visualizer_display_transfer_available=(False, False),
+                            _visualizer_surface=SimpleNamespace(shell=None))
     QuickSceneController.set_visualizer_display_transfer_available(scene, True, False)
     assert scene._visualizer_display_transfer_available == (True, False)
-    scene._visualizer_root = SimpleNamespace(setProperty=lambda *args: calls.append(args))
+    scene._visualizer_surface.shell = SimpleNamespace(setProperty=lambda *args: calls.append(args))
     QuickSceneController.set_visualizer_display_transfer_available(scene, True, False)
     assert calls == []
     QuickSceneController.set_visualizer_display_transfer_available(scene, False, True)

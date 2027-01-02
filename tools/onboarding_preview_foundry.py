@@ -661,28 +661,20 @@ def _preview_visualizer_card(scene: "NativeHiddenScene", art: Path, mode: str, *
 
     from PIL import Image
     from PySide6.QtCore import QRectF
-    from PySide6.QtQuick import QQuickItem
     from widgets.spotify_visualizer.presentation_geometry import VisualizerShellPolicy
 
     width, height = size
     bars_path = art.parent / f"card_{mode}_bars.png"
     presentation = snapshot.presentation
     style = presentation.shell_style
-    loader = scene.find("visualizerPresentationLoader")
-    loader.setProperty("active", True)
-    root = loader.property("item")
-    if not isinstance(root, QQuickItem):
-        raise RuntimeError("VisualizerPresentation.qml did not load")
-    loader.setX(_WIDGET_ORIGIN[0]); loader.setY(_WIDGET_ORIGIN[1])
-    loader.setWidth(width); loader.setHeight(height)
-    root.setX(0.0); root.setY(0.0); root.setWidth(width); root.setHeight(height)
+    root = scene.visualizer_card(*_WIDGET_ORIGIN, width, height)
 
     def color(value):
         from PySide6.QtGui import QColor
         red, green, blue, alpha = value
         return QColor(int(red), int(green), int(blue), int(alpha))
 
-    # Same projection as QuickSceneController's shell publication.
+    # Same projection as ``VisualizerSurface.place``.
     root.setProperty("cardShellEnabled", presentation.shell_policy is VisualizerShellPolicy.CARD)
     root.setProperty("cardBackgroundColor", color(style["background_color"]))
     root.setProperty("cardBorderColor", color(style["border_color"]))
@@ -706,7 +698,7 @@ def _preview_visualizer_card(scene: "NativeHiddenScene", art: Path, mode: str, *
     with Image.open(bars_path) as bars:
         bars = bars.convert("RGBA").resize((pixel_width, pixel_height), Image.Resampling.LANCZOS)
         frame.alpha_composite(bars, (left, top))
-    loader.setProperty("active", False)
+    root.setProperty("presentationActive", False)
     return _trim_to_card(frame.crop((left - margin, top - margin,
                                      left + pixel_width + margin, top + pixel_height + margin)), dpr=k)
 

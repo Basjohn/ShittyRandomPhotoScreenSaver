@@ -417,9 +417,9 @@ def test_live_visualizer_card_shadow_is_externalized_below_ordinary_widgets() ->
     visualizer_shadow = scene.index("id: visualizerCardShadowUnderlay")
     ordinary_host = scene.index("id: ordinaryWidgetHost")
     assert shadow_host < visualizer_shadow < ordinary_host
-    assert "readonly property var sourceRoot: visualizerPresentationLoader.item" in scene
+    assert "readonly property var sourceRoot: displayScene.visualizerShell" in scene
     assert "&& sourceRoot.cardShellEnabled" in scene
-    assert "item.externalCardShadow = true" in scene
+    assert "shell.externalCardShadow = true" in scene
     assert "property bool externalCardShadow: false" in presentation
     assert "visible: visualizerPresentationRoot.cardShellEnabled" in presentation
     assert "&& !visualizerPresentationRoot.externalCardShadow" in presentation

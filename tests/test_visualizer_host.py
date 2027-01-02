@@ -441,7 +441,7 @@ def test_a_displays_three_gestures_reach_what_was_admitted_and_nobody_after(disp
 
     def gestures() -> list[bool]:
         return [scene._semantic_double_click_hit_test(at), scene._semantic_middle_click_hit_test(at),
-                scene._handle_visualizer_app_volume_step(-1)]
+                scene.visualizer_surface._on_volume_step(-1)]
 
     assert gestures() == [True, True, True]
     assert reached == [("double click", at), ("middle click", at), ("wheel", -1)]

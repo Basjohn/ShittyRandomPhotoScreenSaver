@@ -512,10 +512,13 @@ production route in its own core-hosted Qt Quick window.
       the fullscreen Visualizer is the same item with another record, and the player's window, docked, immersive, popped
       out or as Small's strip. The Studio stays on the route alone: it has no owner, no session and no fade to share. 20
       of the 28 names a host answers today are the same for every host and live in the display's scene controller; they
-      move, in three steps, each merged by itself and without a changed pixel:
-  1. the item, its shell, the source, the framed view, the quiet dim, the preparing line, the scene's opacity, the move
-     and the hit test leave the controller. The surface is given its parent item, its window and three listeners
-     (placed, presented, card material wanted). *Control:* the scene's opacity not handed on.
+      move, in three steps, each a commit of its own and without a changed pixel:
+  1. [~] built (2 January): the item, its shell, the source, the framed view, the quiet dim, the preparing line, the
+     scene's opacity, the card's material, the move (`give`, `take`) and the hit test stand in the surface. It is given
+     its parent item, its window, the QML engine and four listeners (the card made or gone, placed, presented, card
+     material wanted): [what each is for](../../Architecture/Compositor_Architecture.md#70-the-surface-and-its-host). A
+     bare item in a bare window carries it (`tests/test_visualizer_surface.py`). *Control:* the scene's opacity not
+     handed on.
   2. the same cut in QML: the shell, the content, the dim and the preparing line stay; the glyph row with its tips and
      hints, the glow, the fullscreen overlays and the performance text become the display's own layer over it.
      *Control:* that layer left out.

@@ -1,0 +1,264 @@
+"""One Visualizer surface, any host (``Docs/Future_Work/ShittyMusicPlayer/Hosts.md``, 8.5): a bare item in a bare window
+carries the same surface a display does, and it knows nothing of a display."""
+from __future__ import annotations
+
+import ast
+import gc
+import time
+import weakref
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SIZE = (420, 300)
+
+
+def test_the_surface_asks_for_nothing_of_a_display():
+    tree = ast.parse((ROOT / "rendering/quick/visualizer/surface.py").read_text(encoding="utf-8"))
+    asked = {node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
+    asked |= {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
+    of_a_display = [name for name in asked if name.startswith(("engine", "ui", "rendering.quick.", "widgets."))
+                    and not name.startswith(("rendering.quick.visualizer.", "widgets.spotify_visualizer.render_",
+                                             "widgets.spotify_visualizer.presentation_geometry"))
+                    and name not in ("rendering.quick.bootstrap", "rendering.quick.widgets.surface_material")]
+    assert of_a_display == []
+
+
+class _BareHost:
+    """A plain item in the core's hidden window, a QML engine and four listeners: all that a second host has."""
+
+    def __init__(self) -> None:
+        from PySide6.QtQml import QQmlEngine
+        from PySide6.QtQuick import QQuickItem
+
+        from rendering.quick.visualizer import native_capture
+        from rendering.quick.visualizer.surface import VisualizerSurface
+        from tools.tool_backend import start_tool_backend
+
+        start_tool_backend()
+        self.native = native_capture.claim_hidden_host(self, *SIZE)
+        self.window = native_capture.hidden_window(self.native)
+        self.window.setColor("black")
+        self.engine = QQmlEngine()
+        self.engine.addImportPath(str(ROOT / "rendering/quick/qml"))
+        self.place = QQuickItem(self.window.contentItem())
+        self.place.setSize(self.window.size().toSizeF())
+        self.told: list[str] = []
+        self.surface = VisualizerSurface(
+            window=self.window, parent_item=self.place, engine=self.engine,
+            shell_changed=self.shell_changed, placed=self.placed, presented=self.presented,
+            material_wanted=self.material_wanted)
+
+    def shell_changed(self, shell) -> None:
+        self.told.append("gone" if shell is None else "made")
+
+    def placed(self, _record) -> None:
+        self.told.append("placed")
+
+    def presented(self) -> None:
+        self.told.append("presented")
+
+    def material_wanted(self) -> None:
+        self.told.append("material")
+
+    def frames(self, count: int = 1) -> None:
+        from PySide6.QtWidgets import QApplication
+
+        for _ in range(count):
+            QApplication.processEvents()
+            self.native.frames(1)
+
+    def drawn(self) -> None:
+        """Frames until the core has made the mode's pipelines and drawn it once."""
+        deadline = time.perf_counter() + 30.0
+        while True:
+            status = self.surface.native_route.trace_composite.content_status()
+            if status.draws > 0 and status.warm_pending == 0:
+                return
+            assert time.perf_counter() < deadline, status
+            self.frames()
+
+    def picture(self):
+        frame = self.native.read()
+        return numpy.frombuffer(frame.rgba, dtype=numpy.uint8).reshape(frame.height, frame.width, 4)[..., :3].copy()
+
+    def close(self) -> None:
+        from PySide6.QtCore import QCoreApplication, QEvent
+        from PySide6.QtGui import QColor
+
+        from rendering.quick.visualizer import native_capture
+
+        try:
+            self.surface.detach()
+            self.place.setParentItem(None)
+            self.place.deleteLater()
+            self.engine.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            self.native.frames(1)
+            self.window.setColor(QColor(0, 0, 0, 0))
+        finally:
+            native_capture.release_hidden_host(self)
+
+
+@pytest.fixture
+def bare(qt_app):
+    if qt_app.platformName().lower() != "windows":
+        pytest.skip("the core's hidden host needs the Windows QPA")
+    host = _BareHost()
+    yield host
+    host.close()
+
+
+def _record(width: float, height: float, **more):
+    from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
+    from tests._visualizer_presentation import resolve_presentation
+
+    return resolve_presentation(policy=get_visualizer_presentation_policy("spectrum"), display_size=SIZE,
+                                outer_origin=(10.0, 10.0), viewport_extent=(width, height), **more)
+
+
+def _playing(host, record: list):
+    """A song for Spectrum, as a display's owner gives it: the source bound, and a step that publishes one frame."""
+    from rendering.quick.visualizer.framed_view import resolve_spectrum_motion_span_px
+    from tests._visualizer_frozen_settings import frozen_visualizer_settings
+    from tools.expanded_visualizer_evidence import shipped_clip
+    from tools.visualizer_replay.engine import ReplayBeatEngine
+    from widgets.spotify_visualizer.feature_replay import configure_offline_controller
+    from widgets.spotify_visualizer.quick_presentation_sync import QuickVisualizerPresentationSync
+    from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
+    from widgets.spotify_visualizer.tick_pipeline import logical_tick
+
+    engine = ReplayBeatEngine(32)
+    controller = VisualizerRuntimeController(runtime_generation=1, initial_mode="spectrum",
+                                             engine_factory=lambda _count: engine)
+    controller.engine = engine
+    configure_offline_controller(controller, "spectrum", settings=frozen_visualizer_settings("spectrum"))
+    controller.set_display_motion_span_px(resolve_spectrum_motion_span_px(record[0]))
+    host.surface.bind_source(controller.render_bridge, controller.begin_render_activation(
+        engine_generation=engine.get_generation_id(), activation_id=engine.get_activation_id()))
+    sync = QuickVisualizerPresentationSync(
+        controller, resolve_presentation=lambda: record[0], request_present=host.surface.request_present,
+        commit_presentation=lambda shown: host.surface.apply_presentation(shown, active=True))
+    frames = iter(shipped_clip(4.0).frames)
+
+    def play(clock, count: int) -> None:
+        for _ in range(count):
+            feature = next(frames)
+            clock[0] = feature.timestamp_us / 1_000_000.0
+            controller.playing = feature.playing
+            engine.set_playback_state(feature.playing)
+            engine.accept_feature_frame(feature)
+            assert logical_tick(controller.logical_tick_state) is not None
+            sync.sync_latest()
+            host.frames()
+
+    return controller, play
+
+
+@pytest.mark.qt
+def test_a_bare_item_in_a_bare_window_carries_it_is_sized_rests_and_ends(bare):
+    from shiboken6 import isValid
+
+    from widgets.spotify_visualizer.feature_replay import deterministic_clock
+
+    surface, heard = bare.surface, []
+    assert surface.shell is None and bare.told == []                     # nobody pays before there is a Visualizer
+    record = [_record(300.0, 200.0)]
+    surface.bind_view(framed_view_sink=heard.append, motion_span_sink=lambda _span: None)
+    with deterministic_clock() as clock:
+        controller, play = _playing(bare, record)
+        shell, item = surface.shell, surface.item
+        assert bare.told[0] == "made" and "placed" not in bare.told      # the host dresses it before it stands
+        play(clock, 100)
+        bare.drawn()
+        assert "placed" in bare.told and "presented" in bare.told and len(heard) == 1
+
+        card = bare.picture()
+        inside, outside = card[20:200, 20:300], card[230:, :]
+        assert inside.any() and not outside.any()      # this card has no fill and no frame: it draws, and only there
+
+        # A host's own size is a record: the card and what it draws in follow in the same call.
+        record[0] = _record(390.0, 270.0)
+        play(clock, 5)
+        assert (shell.width(), shell.height()) == (item.width(), item.height())
+        assert shell.width() > 380.0 and len(heard) == 2
+        assert bare.picture()[230:280, 20:380].any()
+
+        # Rest: it dims, and what it drew stays; then it is not shown at all, and comes back as it was.
+        lit = bare.picture().sum()
+        surface.set_quiet(True, 0.0)
+        bare.frames(4)
+        assert 0 < bare.picture().sum() < lit
+        surface.set_quiet(False, 0.0)
+        surface.apply_presentation(record[0], active=False)
+        bare.frames(4)
+        assert not bare.picture().any()
+        surface.apply_presentation(record[0], active=True)
+        bare.frames(4)
+        assert bare.picture().any()
+
+        # The end: nothing begins, every question has an answer, the window is empty and nobody is held.
+        surface.quiesce()
+        with pytest.raises(RuntimeError):
+            surface.apply_presentation(record[0])
+        assert surface.begin_prewarm(SimpleNamespace(), record[0]) is False
+        assert surface.takes_double_click_at(None) is False and surface.show_preparation("", 0.0) is None
+        surface.detach()
+        assert bare.told[-1] == "gone" and surface.shell is None and surface.native_route is None
+        bare.frames(2)
+        assert not isValid(shell) and bare.place.childItems() == [] and not bare.picture().any()
+        controller.close_render_admission()
+
+
+def test_an_ended_surface_holds_none_of_its_host(qt_app):
+    """A host's listeners are its own methods: one kept after the end would keep the whole host."""
+    from tests._visualizer_surface_doubles import surface_over
+
+    class Host:
+        def hears(self, *_told) -> None:
+            pass
+
+    host = Host()
+    surface = surface_over(shell_changed=host.hears, placed=host.hears, presented=host.hears,
+                           material_wanted=host.hears)
+    surface.admit_input(double_click=host, middle_click=host, volume_wheel=host.hears)
+    surface.bind_view(framed_view_sink=host.hears, motion_span_sink=host.hears)
+    gone = weakref.ref(host)
+    surface.detach()
+    del host
+    gc.collect()
+    assert gone() is None
+
+
+def test_what_one_surface_gives_another_shows_in_its_own_pixels(qt_app):
+    """``give`` and ``take``: the running Visualizer changes its host, and only one of them has it."""
+    from PySide6.QtCore import QObject
+
+    from rendering.quick.visualizer.item import VisualizerRenderItem
+    from tests._visualizer_surface_doubles import RecordingShell, surface_over
+    from widgets.spotify_visualizer.render_bridge import VisualizerSnapshotBridge
+
+    hears = QObject()
+    one = surface_over(RecordingShell(), VisualizerRenderItem())
+    other = surface_over(RecordingShell(), VisualizerRenderItem(),
+                         window=SimpleNamespace(devicePixelRatio=lambda: 2.0))
+    bridge = VisualizerSnapshotBridge()
+    identity = bridge.begin_activation(runtime_generation=0, engine_generation=0, activation_id=0, mode_id="spectrum")
+    record = _record(300.0, 200.0)
+    one.bind_source(bridge, identity)
+    one.apply_presentation(record)
+    one.admit_input(double_click=hears, middle_click=None, volume_wheel=None)
+    with pytest.raises(RuntimeError):
+        other.give()                                                     # it has nothing
+
+    given = one.give()
+    assert one.render_identity is None and one.active is False and one._double_click is None
+    other.take(given)
+    assert other.render_identity == identity and other.active is True and other._double_click is hears
+    assert other.presentation == replace(record, dpr=2.0)
+    with pytest.raises(RuntimeError):
+        other.take(given)                                                # it has one already

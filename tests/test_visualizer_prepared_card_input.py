@@ -63,7 +63,7 @@ def test_a_preparing_card_takes_no_input_and_a_wheel_there_reaches_what_is_below
         below.setHeight(720.0)
 
         assert scene.begin_visualizer_prewarm(identity, record) is True
-        root = scene._visualizer_root
+        root = scene.visualizer_surface.shell
         steps: list[int] = []
         root.appVolumeStepRequested.connect(steps.append)
         x, y, width, height = record.outer_rect

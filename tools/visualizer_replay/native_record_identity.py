@@ -1304,7 +1304,7 @@ class IdentityMirror:
 
         scene = runtime.scene_controller
         with owner_render_parity.product_route_withheld():   # the item takes the recording route, not the product's
-            self.item = scene._ensure_visualizer_items()
+            self.item = scene.visualizer_surface.attach()
         self.runtime = runtime
         dpr = (float(runtime.window.devicePixelRatio()) if self.virtual_display is None
                else self.virtual_display.dpr)

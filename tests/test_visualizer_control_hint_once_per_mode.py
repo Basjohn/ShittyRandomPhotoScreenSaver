@@ -44,7 +44,7 @@ def _admit(display, mode: str, shown_modes: set[str]) -> None:
     scene = display.scene
     scene.set_visualizer_control_hints_available(True)
     scene.set_visualizer_control_hint_memory(mode, shown_modes)
-    root = scene._visualizer_root
+    root = scene.visualizer_surface.shell
     for name, value in (("widgetGlowAdmitted", True), ("show3DControlHints", True)):
         root.setProperty(name, value)
     _run(display, 60)
@@ -57,14 +57,14 @@ def _move(display, point: QPointF) -> None:
 
 
 def _card_centre(display) -> QPointF:
-    root = display.scene._visualizer_root
+    root = display.scene.visualizer_surface.shell
     rect = root.mapRectToItem(display.window.contentItem(), QRectF(0.0, 0.0, root.width(), root.height()))
     return rect.center()
 
 
 def _visit(display) -> float:
     """One visit: the pointer enters the card, rests, and leaves. Returns the hint's peak opacity."""
-    root = display.scene._visualizer_root
+    root = display.scene.visualizer_surface.shell
     peak = [0.0]
 
     def sample() -> None:
@@ -108,9 +108,9 @@ def test_expanded_readmission_and_a_rebuilt_root_keep_the_set(display):
     _card(display, FIRST)
     # The lazy root is rebuilt (a display move binds the Visualizer to another display's scene, a new generation
     # builds a new one): a fresh root reads the session's set at its creation edge.
-    display.scene._visualizer_root.setProperty("controlHintShown", False)
+    display.scene.visualizer_surface.shell.setProperty("controlHintShown", False)
     _admit(display, FIRST, shown)
-    assert display.scene._visualizer_root.property("controlHintShown") is True
+    assert display.scene.visualizer_surface.shell.property("controlHintShown") is True
     assert _visit(display) < 0.01
 
 

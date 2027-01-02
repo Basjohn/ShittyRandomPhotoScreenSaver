@@ -105,7 +105,7 @@ def polish_glyph_row(card):
     frames, so a positioner's change waits for a polish that never comes. Call after changing what the row offers."""
     from PySide6.QtQuick import QQuickItem
 
-    row = card.scene._visualizer_root.findChild(QQuickItem, 'visualizerGlyphRow')
+    row = card.scene.visualizer_surface.shell.findChild(QQuickItem, 'visualizerGlyphRow')
     assert row is not None
     row.ensurePolished()
     return row

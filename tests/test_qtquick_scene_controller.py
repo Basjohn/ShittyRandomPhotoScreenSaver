@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF, QRect
-from PySide6.QtQml import QQmlEngine
 from PySide6.QtQuick import QQuickItem
 
 from rendering.quick.scene_controller import (
@@ -29,6 +28,7 @@ from rendering.custom_layout_session import (
 )
 from rendering.widget_descriptors import get_widget_runtime_descriptor
 from rendering.quick.state import QuickSceneReadiness, QuickWindowPolicy
+from rendering.quick.visualizer.surface import make_visualizer_shell
 from rendering.quick.window import QuickDisplayWindow
 from widgets.spotify_visualizer.presentation_geometry import (
     resize_visualizer_presentation,
@@ -423,7 +423,8 @@ def test_scene_controller_is_the_narrow_quick_item_owner():
     )
 
     assert source.count("BackgroundRenderItem(") == 1
-    assert source.count("VisualizerRenderItem(") == 1
+    surface = (ROOT / "rendering" / "quick" / "visualizer" / "surface.py").read_text(encoding="utf-8")
+    assert "VisualizerRenderItem(" not in source and surface.count("VisualizerRenderItem(") == 1
     assert "frameSwapped.connect(" in source
     assert "sceneGraphInvalidated.connect(" in source
     assert "self._retire_qml_objects()" in source
@@ -462,20 +463,13 @@ def test_display_scene_keeps_visualizer_qml_dormant_until_explicit_activation(
         screen_index=0,
         runtime_generation=0,
     )
-    loader = root.findChild(QQuickItem, "visualizerPresentationLoader")
+    place = root.findChild(QQuickItem, "visualizerPlace")
 
-    assert loader is not None
-    assert loader.property("active") is False
-    assert loader.property("item") is None
-    assert loader.clip() is False
+    assert place is not None
+    assert place.childItems() == [] and root.property("visualizerShell") is None
+    assert place.clip() is False
 
-    loader.setProperty("active", True)
-    visualizer_root = loader.property("item")
-    assert isinstance(visualizer_root, QQuickItem)
-    QQmlEngine.setObjectOwnership(
-        visualizer_root,
-        QQmlEngine.ObjectOwnership.CppOwnership,
-    )
+    visualizer_root = make_visualizer_shell(context.engine(), place)
     assert visualizer_root.objectName() == "visualizerPresentationRoot"
     content_host = visualizer_root.findChild(QQuickItem, "visualizerContentHost")
     assert content_host is not None
@@ -516,23 +510,20 @@ def test_scene_controller_applies_one_geometry_record_to_lazy_shell_and_item(
     assert controller.describe_scene_state()["visualizer"]["instantiated"] is False
     controller.apply_visualizer_presentation(presentation)
     item = controller.visualizer_item
-    loader = controller.scene_root.findChild(
-        QQuickItem,
-        "visualizerPresentationLoader",
-    )
-    assert loader is not None and loader.property("active") is True
-    assert loader.x() == 207.0
-    assert loader.y() == 310.0
-    assert loader.width() == 630.0
-    assert loader.height() == 420.0
+    shell = controller.visualizer_surface.shell
+    assert shell is not None and controller.scene_root.property("visualizerShell") is shell
+    assert shell.x() == 207.0
+    assert shell.y() == 310.0
+    assert shell.width() == 630.0
+    assert shell.height() == 420.0
     assert item.presentation is presentation
     assert item.width() == 630.0
     assert item.height() == 420.0
     assert controller.visualizer_contains_scene_position(QPointF(208.0, 311.0)) is True
     assert controller.visualizer_contains_scene_position(QPointF(10.0, 10.0)) is False
-    controller._visualizer_root.setProperty("presentationActive", False)
+    controller.visualizer_surface.shell.setProperty("presentationActive", False)
     assert controller.visualizer_contains_scene_position(QPointF(208.0, 311.0)) is False
-    controller._visualizer_root.setProperty("presentationActive", True)
+    controller.visualizer_surface.shell.setProperty("presentationActive", True)
 
     bridge = VisualizerSnapshotBridge()
     identity = bridge.begin_activation(
@@ -593,16 +584,12 @@ def test_steady_equal_visualizer_publication_performs_no_projection_writes(qt_ap
     )
     try:
         controller.apply_visualizer_presentation(presentation)
-        real_root = controller._visualizer_root
-        real_loader = controller._visualizer_loader
+        real_root = controller.visualizer_surface.shell
         root = _CountingProxy(real_root)
-        loader = _CountingProxy(real_loader)
-        controller._visualizer_root = root
-        controller._visualizer_loader = loader
+        controller.visualizer_surface._shell = root
 
         # Equal (not identical) record, as every steady publication resolves.
         controller.apply_visualizer_presentation(replace(presentation))
-        assert loader.writes == []
         assert [w for w in root.writes if w != "setProperty:customLayoutWorkingVisible"] == []
 
         # A changed fade is visible state and must still project.
@@ -618,15 +605,14 @@ def test_steady_equal_visualizer_publication_performs_no_projection_writes(qt_ap
         controller.apply_visualizer_presentation(faded)
         assert real_root.property("presentationActive") is True
 
-        # CUSTOM sync can move the loader without changing the record.
-        real_loader.setX(5.0)
-        loader.writes.clear()
+        # CUSTOM sync can move the card without changing the record.
+        real_root.setX(5.0)
+        root.writes.clear()
         controller.apply_visualizer_presentation(faded)
-        assert real_loader.x() == 207.0
-        assert "setX" in loader.writes
+        assert real_root.x() == 207.0
+        assert "setX" in root.writes
     finally:
-        controller._visualizer_root = real_root
-        controller._visualizer_loader = real_loader
+        controller.visualizer_surface._shell = real_root
         controller.quiesce_for_retirement()
         window.deleteLater()
         factory.deleteLater()
