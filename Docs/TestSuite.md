@@ -7,14 +7,17 @@ rendering and response evidence. A focused pass proves only the selected checks.
 
 This page owns **which evidence counts, how tests are run, the standing test rules, and which test files hold which
 subject**. A test's own file is the record of what it checks; this page does not retell it. Which command proves which
-claim is [Harness_Index](Reference/Harness_Index.md); how a test must be written to stay true is
-[Writing and Maintaining Tests](Guides/Test_Durability.md); one row per tool is [Tooling](Reference/Tooling.md); execution order is
+claim is [Harness_Index](Reference/Harness_Index.md); how a test must be written to stay true is [Writing and
+Maintaining Tests](Guides/Test_Durability.md); one row per tool is [Tooling](Reference/Tooling.md); execution order is
 `Current_Plan.md`. The source tree and `tests/run_chunked.py` own the inventory: never copy a count or a run's status
 into this page.
 
-**Who runs what.** Product builds, installers and releases happen only on the operator's word
-([Orchestrator Handbook](Guides/Orchestrator_Handbook.md) 7); no agent builds them on its own. The whole suite is the
-lead's, at a milestone. Everyone else runs the focused tests of the change.
+**Who runs what.** Product builds, installers and releases happen only on the operator's word ([Orchestrator
+Handbook](Guides/Orchestrator_Handbook.md) 7); no agent builds them on its own. <a id="whole-suite"></a>**The whole
+suite** is the lead's, and runs only before a full product build that the operator asks for or that is extremely
+significant (operator, 2 Jan 2027). It takes over an hour, so it runs in the background, ahead of the build, and nobody
+waits for it: other work goes on, and its result is read when it is there. Everything else, a merge included, is proven
+by the focused tests of the change.
 
 Tools whose work is disposable or a matter of taste (previews, authoring aids) need no GUI, style or usability tests. A
 tool that can change critical state or data is tested for schema, single source of truth, transformation and

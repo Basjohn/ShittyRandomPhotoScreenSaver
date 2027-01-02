@@ -23,8 +23,9 @@ in the main checkout.
 
 ## 1. Is the work ready
 
-- `main` is `origin/main`, clean, and its tests pass. No significant bug is open: one that is found later, in the build
-  or its trial, stops the release, and steps 2 to 4 are done again.
+- `main` is `origin/main`, clean, and [the whole suite](../TestSuite.md#whole-suite) has passed on it, started early and
+  in the background. No significant bug is open: one that is found later, in the build or its trial, stops the release,
+  and steps 2 to 4 are done again.
 - The version (`versioning.py`) is the next one. A build that replaces an unpublished one keeps its number: put the
   older packages out of reach, or two different builds carry one name.
 

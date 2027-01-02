@@ -328,9 +328,9 @@ on `main`:
   gives its figure and counts our own part ([Visualizer proofs](Visualizer_Proofs.md), 7).
 - **Builds** use GitHub via `tools/build_runner.py --mode github --run`. Only the lead starts builds. Build core and
   audio modules as needed. Locally the Build Runner compiles only the two installers from returned products, and the
-  Reddit helper when it is stale. Each
-  product build needs the operator's approval except under the weekly rule in section 5. Run the full suite only when
-  requested or justified by major architecture changes. See [Release draft](Release_Draft.md).
+  Reddit helper when it is stale. Each product build needs the operator's approval except under the weekly rule in
+  section 5. [When the whole suite runs](../TestSuite.md#whole-suite): before such a build only, in the background. See
+  [Release draft](Release_Draft.md).
 - **Product builds and trials of built products wait for the stable point** (operator, 28 Dec): the version after which
   little is worked on but quality of life and the player ([the plan's way
   there](../../Current_Plan.md#1-order-of-work-strict)). A build in the middle of rebuilding proves nothing that still
