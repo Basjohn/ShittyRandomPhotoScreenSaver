@@ -7,6 +7,7 @@
 #include <functional>
 #include <numeric>
 
+#include "base/bytes.h"
 #include "support.h"
 
 namespace test {
