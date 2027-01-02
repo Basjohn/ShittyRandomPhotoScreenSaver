@@ -1157,16 +1157,17 @@ start.
 owner schedules is a `ThreadManager.single_shot` on a bound slot (held weakly) whose owner reports the generation
 (`_runtime_generation`), or a callable tagged `_srpss_runtime_generation`, so the generation's
 `cancel_scheduled_single_shots` edge cancels it. The Visualizer owner's mode-transition deadline is
-`QuickDisplayVisualizerOwner._on_transition_deadline`, fenced by the request serial
-(`tests/test_visualizer_transition_deadline_registry.py`). Raw `QTimer.singleShot` remains only for 0 ms deferrals and
-`main.py`'s CLI/auto-accept timers (and the opt-in perf driver `core/performance/visualizer_switch_abc_driver.py`);
-`tests/test_lifecycle_hygiene_guards.py` fails any other delayed one. **Cancel, never only fence:** a Settings exit
-renews the widgets inside the same generation, so that generation's cancel edge never runs; a deadline invalidated only
-by a token or serial stays pending (a QTimer under the application holding its closure), one more per exit. An owner
-that fences a delay of a second or more keeps the `single_shot` handle and cancels it wherever it bumps the token
-(`widgets/feed_runtime.py`, `steam_followed_runtime.py`, `reddit_runtime.py`, `friend_pulse_runtime.py`,
-`weather_runtime.py`); the guard fails a token bump beside a dropped handle. A closure over an owner is never stored on
-that owner's own child (a cycle the destruction barrier, reference counting only, refuses): such links hold the owner by
-`weakref` (`QuickDisplayRuntime`'s pixel-shift defer check and hold target). The Media OS-volume write debounce
-(`widgets/media_volume_runtime.py`, 80 ms, token-fenced and generation-tagged) is an **accepted coalescing exception**
-to "timers are a last resort": it coalesces a slider drag into one OS write and is not a cadence timer.
+`QuickDisplayVisualizerOwner._on_transition_deadline`, cancelled where its request ends
+(`tests/test_visualizer_transition_deadline_registry.py`, `tests/test_visualizer_mode_change.py`). Raw
+`QTimer.singleShot` remains only for 0 ms deferrals and `main.py`'s CLI/auto-accept timers (and the opt-in perf driver
+`core/performance/visualizer_switch_abc_driver.py`); `tests/test_lifecycle_hygiene_guards.py` fails any other delayed
+one. **Cancel, never only fence:** a Settings exit renews the widgets inside the same generation, so that generation's
+cancel edge never runs; a deadline invalidated only by a token or serial stays pending (a QTimer under the application
+holding its closure), one more per exit. An owner that fences a delay of a second or more keeps the `single_shot` handle
+and cancels it wherever it bumps the token (`widgets/feed_runtime.py`, `steam_followed_runtime.py`, `reddit_runtime.py`,
+`friend_pulse_runtime.py`, `weather_runtime.py`); the guard fails a token bump beside a dropped handle. A closure over
+an owner is never stored on that owner's own child (a cycle the destruction barrier, reference counting only, refuses):
+such links hold the owner by `weakref` (`QuickDisplayRuntime`'s pixel-shift defer check and hold target). The Media
+OS-volume write debounce (`widgets/media_volume_runtime.py`, 80 ms, token-fenced and generation-tagged) is an **accepted
+coalescing exception** to "timers are a last resort": it coalesces a slider drag into one OS write and is not a cadence
+timer.

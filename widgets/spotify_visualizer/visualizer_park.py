@@ -471,8 +471,8 @@ class VisualizerPark:
             self._drop_recovery_hold()                # a recovery's held frame too (A7-L3)
         if self._mode_transition_phase == "fading_out":
             self._pending_mode_activation = None          # never committed: the outgoing activation is the one renewed
-            if self._preparation_held:
-                self._release_preparation()               # prepared for the dropped request: nothing kept while parked
+        if self._preparation_held and self._pending_mode_activation is None:
+            self._release_preparation()                   # prepared for a request that is gone: nothing kept while parked
         self._begin_worker_recovery(on_screen=on_screen)
         if self._worker_recovery is not None:
             # A renewal always reveals (fade in), also with nothing held: the displays were off, or this owner was

@@ -43,6 +43,16 @@ _CONTROLLER_STEPS = ("stop_logical_runtime", "set_mode", "record_resolved_activa
 _THREAD_MANAGER = object()          # one stand-in both hosts hand the engine
 
 
+@pytest.fixture(autouse=True)
+def _a_list_of_running_visualizers_of_its_own(monkeypatch):
+    """These owners are started and never retired: in the process's own list they count as running for every later test."""
+    from weakref import WeakSet
+
+    from core.shader_preparation import running
+
+    monkeypatch.setitem(running._running, running.A_VISUALIZER, WeakSet())
+
+
 class _Recorder:
     """Records every public call made on it (``prefix`` + name, arguments) into a shared log."""
 
