@@ -68,7 +68,7 @@ def capture(parser: argparse.ArgumentParser, args: argparse.Namespace, out: Path
     scene = host.scene
 
     def presence() -> float:
-        return float(scene._visualizer_root.property("preparingPresence"))
+        return float(scene.visualizer_surface.shell.property("preparingPresence"))
 
     def until(reached, seconds: float = 5.0) -> list[float]:
         seen, end = [], time.perf_counter() + seconds

@@ -98,8 +98,8 @@ def test_perf_huds_centered_with_independent_opacity_and_lower_visualizer_inset(
     root = Path(__file__).resolve().parents[1]
     checks = (
         ('rendering/quick/qml/DisplayScene.qml', 'perfHud', '#99000000', 'anchors.topMargin: 8'),
-        ('rendering/quick/qml/VisualizerPresentation.qml', 'visualizerPerfHud', '#80000000',
-         'anchors.topMargin: visualizerPresentationRoot.expandedDisplay ? 40 : 12'),
+        ('rendering/quick/qml/VisualizerCardControls.qml', 'visualizerPerfHud', '#80000000',
+         'anchors.topMargin: controls.expandedDisplay ? 40 : 12'),
     )
     for filename, object_name, background, top_margin in checks:
         content = (root / filename).read_text(encoding='utf-8')
@@ -112,6 +112,6 @@ def test_perf_huds_centered_with_independent_opacity_and_lower_visualizer_inset(
     # 11px Consolas line (line height under 1.5x the pixel size).
     assert 40 > 8 + 8 + 11 * 1.5
     # The visualizer counter keeps the 1px vertical internal-padding increase.
-    viz = (root / 'rendering/quick/qml/VisualizerPresentation.qml').read_text(encoding='utf-8')
+    viz = (root / 'rendering/quick/qml/VisualizerCardControls.qml').read_text(encoding='utf-8')
     block = viz.split('id: visualizerPerfHud', 1)[1].split('Text {', 1)[0]
     assert 'height: visualizerPerfHudLabel.implicitHeight + 8' in block

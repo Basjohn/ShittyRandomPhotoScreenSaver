@@ -75,7 +75,7 @@ def _facts(host) -> dict:
     from PySide6.QtQuick import QQuickItem
 
     scene = host.scene
-    root = scene._visualizer_root
+    root = scene._visualizer_controls
     stage = scene._expanded_overlay_stage()
     assert stage is not None, "the overlays did not load"
     slot = stage.findChild(QQuickItem, "expandedOverlayPreset")
@@ -149,7 +149,8 @@ def test_an_overlay_card_that_draws_no_border_is_rounder(host, style, borderless
     widget_corner = float(ordinary.shell_style["corner_radius"])
     assert widget_corner > 0.0
     assert float(card.property("cornerRadius")) == pytest.approx(widget_corner * BORDERLESS_RADIUS_SCALE)
-    assert float(host.scene._visualizer_root.property("cardCornerRadius")) == float(record.shell_style["corner_radius"])
+    corner = float(host.scene.visualizer_surface.shell.property("cardCornerRadius"))
+    assert corner == float(record.shell_style["corner_radius"])
 
 
 def test_a_style_leaves_nothing_that_changes_another_displays_pixels(qt_app, native_core):
@@ -285,7 +286,7 @@ def test_now_playing_keeps_the_bordered_widget_chrome_over_a_frameless_mode(host
     assert float(card.property("cornerRadius")) > 0.0 and card.property("shadowEnabled") is True
     # The mode's own frame is untouched: a frameless shell draws no border, a card its own.
     frameless = get_visualizer_presentation_policy(mode).shell_policy is VisualizerShellPolicy.FRAMELESS
-    root_border = float(scene._visualizer_root.property("cardBorderWidth"))
+    root_border = float(scene.visualizer_surface.shell.property("cardBorderWidth"))
     assert root_border == record.border_width
     assert (root_border == 0.0) is (frameless or style == "hide_borders")
 

@@ -448,7 +448,7 @@ def test_its_quiet_dim_does_not_add_to_paused_and_stays_on_the_held_frame(qt_app
 
     _stand_in, rig, owner = rigs(mode=mode)
     scene = owner.host.scene_controller
-    root, display = scene._visualizer_root, scene._scene_root
+    root, display = scene.visualizer_surface.shell, scene._scene_root
     box = root.findChild(QQuickItem, "visualizerQuietShade")
     shade = lambda: float(root.property("quietShade"))  # noqa: E731
     owner.set_park_reason(PARK_REASON_PAUSED, True)                           # a pause has its own dim
@@ -499,7 +499,7 @@ def test_a_stalled_renewal_waits_for_the_draw_and_never_cuts(qt_app, rigs, monke
     _fall_silent(rig, owner)
     held_rect = owner.host.visualizer_item.presentation.outer_rect
     assert (held_rect != ordinary_rect) is expanded
-    root = owner.host.scene_controller._visualizer_root
+    root = owner.host.scene_controller.visualizer_surface.shell
     held = owner._worker_recovery["held"].state
     strength = float(root.property("quietDim"))
     _pump(rig, 5.0, until=lambda: float(root.property("quietShade")) == pytest.approx(strength))
@@ -558,7 +558,7 @@ def test_a_stalled_renewal_waits_for_the_draw_and_never_cuts(qt_app, rigs, monke
 @pytest.mark.qt
 def test_dark_displays_and_the_end_of_the_owner_leave_no_dim_behind(qt_app, rigs):
     _stand_in, rig, owner = rigs()
-    root = owner.host.scene_controller._visualizer_root
+    root = owner.host.scene_controller.visualizer_surface.shell
     _fall_silent(rig, owner)
     owner.set_display_power(False)
     assert root.property("quiet") is False
@@ -584,7 +584,7 @@ def test_a_visualizer_without_a_card_that_dimmed_is_taken_down_whole(qt_app, pcm
             rig, owner = _in_process_rig(pcm, "sphere")
             try:
                 owner.pause_when_nothing_plays(True)
-                root = owner.host.scene_controller._visualizer_root
+                root = owner.host.scene_controller.visualizer_surface.shell
                 for _round in range(2):
                     _shown(rig, owner)
                     _fall_silent(rig, owner)
@@ -655,7 +655,7 @@ def test_without_a_card_what_is_drawn_darkens_and_nothing_around_it_does(qt_app,
                 logical_tick(controller.logical_tick_state)
                 sync.sync_latest()
                 host.render()
-            root = scene._visualizer_root
+            root = scene.visualizer_surface.shell
             assert not root.property("cardShellEnabled")
             playing = picture(lambda: True)
             scene.set_visualizer_quiet(True, 0.0)

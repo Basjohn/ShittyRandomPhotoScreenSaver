@@ -13,11 +13,39 @@ Item {
     property real pixelShiftY: 0.0
     // A Visualizer card that is the display (a Fullscreen style whose card meets every display edge, 1D.13): pixel
     // shift could only move it off one edge and bare a strip of the wallpaper on the other, so the card holds its
-    // place (its loader takes the shift back) and only its full-display overlays keep moving. The scene controller
-    // sets it with each record (``card_is_the_display``).
-    property bool visualizerCardIsTheDisplay: false
+    // ground (``visualizerPlace`` takes the shift back) and only its full-display overlays keep moving. The card says
+    // so itself, with each record; one that is not shown (its Visualizer has gone to another display) is nothing here.
+    readonly property bool visualizerCardIsTheDisplay: visualizerShell !== null && visualizerShell.fillsItsPlace
+        && visualizerShell.presentationActive
     readonly property real visualizerHeldShiftX: visualizerCardIsTheDisplay ? pixelShiftPaintTranslation.x : 0.0
     readonly property real visualizerHeldShiftY: visualizerCardIsTheDisplay ? pixelShiftPaintTranslation.y : 0.0
+    // The Visualizer's card while this display has one (``VisualizerPresentation.qml``, made and placed by its surface,
+    // ``rendering.quick.visualizer.surface``). What this display adds to it is laid on here and in the scene controller.
+    property Item visualizerShell: null
+    // What this display lays over that card (glyphs, tips, hint, glow, overlays, performance text): one for each card,
+    // made and ended with it.
+    readonly property Item visualizerControls: visualizerControlsLoader.item
+    onVisualizerShellChanged: {
+        const shell = visualizerShell
+        if (!shell) {
+            visualizerControlsLoader.source = ""
+            return
+        }
+        shell.externalCardShadow = true
+        // Its quiet dim is PAUSED's, and never adds to it.
+        shell.quietDim = Qt.binding(function() { return displayScene.pausedDimOpacity })
+        shell.pausedDimOver = Qt.binding(function() {
+            return displayScene.settingsPausedOpacity * displayScene.pausedDimOpacity
+        })
+        // The full-display overlays (M3b) step aside for a showing OSD: its lane is handed over once.
+        visualizerControlsLoader.setSource("VisualizerCardControls.qml",
+                                           { shell: shell, expandedOverlayOsdHost: systemAudioOSDForegroundHost })
+        // The shift a card that is the display holds back goes on to those overlays, which keep moving (burn-in).
+        const controls = visualizerControlsLoader.item
+        controls.heldPixelShiftX = Qt.binding(function() { return displayScene.visualizerHeldShiftX })
+        controls.heldPixelShiftY = Qt.binding(function() { return displayScene.visualizerHeldShiftY })
+    }
+    Loader { id: visualizerControlsLoader }
     property var contextMenuModel: null
     property bool contextMenuShadowEnabled: true
     property color contextMenuShadowColor: "#c4000000"
@@ -496,7 +524,7 @@ Item {
             RectangularShadow {
                 id: visualizerCardShadowUnderlay
                 objectName: "visualizerCardShadowUnderlay"
-                readonly property var sourceRoot: visualizerPresentationLoader.item
+                readonly property var sourceRoot: displayScene.visualizerShell
                 readonly property real baseLeft: sourceRoot
                     ? Math.max(0.0, -Number(sourceRoot.cardShadowOffsetX)) : 0.0
                 readonly property real baseTop: sourceRoot
@@ -513,11 +541,11 @@ Item {
                     ? Math.max(0.0, Number(sourceRoot.cardShadowExtendRight)) : 0.0
                 readonly property real extendBottom: sourceRoot
                     ? Math.max(0.0, Number(sourceRoot.cardShadowExtendBottom)) : 0.0
-                x: visualizerPresentationLoader.x - baseLeft - extendLeft
-                y: visualizerPresentationLoader.y - baseTop - extendTop
-                width: visualizerPresentationLoader.width
+                x: (sourceRoot ? sourceRoot.x : 0.0) - baseLeft - extendLeft
+                y: (sourceRoot ? sourceRoot.y : 0.0) - baseTop - extendTop
+                width: (sourceRoot ? sourceRoot.width : 0.0)
                     + baseLeft + baseRight + extendLeft + extendRight
-                height: visualizerPresentationLoader.height
+                height: (sourceRoot ? sourceRoot.height : 0.0)
                     + baseTop + baseBottom + extendTop + extendBottom
                 visible: !!sourceRoot
                     && sourceRoot.visible
@@ -565,32 +593,17 @@ Item {
             enabled: !displayScene.ordinaryWidgetsCovered
         }
 
-        Loader {
-            id: visualizerPresentationLoader
-            objectName: "visualizerPresentationLoader"
-            active: false
-            asynchronous: false
-            source: "VisualizerPresentation.qml"
+        // Where the Visualizer's surface stands its card, by each record's own place on the display. Empty while this
+        // display shows none.
+        Item {
+            id: visualizerPlace
+            objectName: "visualizerPlace"
+            anchors.fill: parent
             z: 20
             // A card that is the display holds its place under pixel shift (visualizerCardIsTheDisplay).
             transform: Translate {
                 x: -displayScene.visualizerHeldShiftX
                 y: -displayScene.visualizerHeldShiftY
-            }
-            onLoaded: {
-                if (item) {
-                    item.externalCardShadow = true
-                    // ... and hands the shift on to its full-display overlays, which keep moving (burn-in).
-                    item.heldPixelShiftX = Qt.binding(function() { return displayScene.visualizerHeldShiftX })
-                    item.heldPixelShiftY = Qt.binding(function() { return displayScene.visualizerHeldShiftY })
-                    // The full-display overlays (M3b) step aside for a showing OSD: hand over its lane once.
-                    item.expandedOverlayOsdHost = systemAudioOSDForegroundHost
-                    // Its quiet dim is PAUSED's, and never adds to it.
-                    item.quietDim = Qt.binding(function() { return displayScene.pausedDimOpacity })
-                    item.pausedDimOver = Qt.binding(function() {
-                        return displayScene.settingsPausedOpacity * displayScene.pausedDimOpacity
-                    })
-                }
             }
         }
 

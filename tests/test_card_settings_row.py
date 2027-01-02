@@ -67,13 +67,12 @@ def saver(qt_app, settings_manager, monkeypatch, qtbot):
                 mode_activation=settings_manager.get("widgets.spotify_visualizer.mode_activation")))),
             manager.displays[unit])
         scene = manager.displays[unit].runtime.scene_controller
-        scene._ensure_visualizer_items()
-        root = scene._visualizer_root
+        scene.visualizer_surface.attach()
+        root = scene.visualizer_surface.shell
         for name, value in (("authoredSceneOpacity", 1.0), ("startupRevealOpacity", 1.0), ("presentationActive", True)):
             root.setProperty(name, value)
-        loader = root.parentItem()
         for name, value in (("x", 100.0), ("y", 100.0), ("width", 200.0), ("height", 120.0)):
-            loader.setProperty(name, value)
+            root.setProperty(name, value)
         return manager.visualizer_admission.visualizer.controller
 
     yield SimpleNamespace(manager=manager, settings=settings_manager, targets=targets, put=put, click=click, host=host,

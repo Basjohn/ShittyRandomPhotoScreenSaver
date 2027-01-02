@@ -108,15 +108,16 @@ def test_stale_or_ineligible_hover_does_not_enter_edit(options, widget, blocked)
 
 
 def test_scene_retains_capabilities_before_lazy_root_creation_and_only_updates_on_change():
-    calls = []
-    scene = SimpleNamespace(_visualizer_display_transfer_available=(False, False), _visualizer_root=None)
+    told = []
+    scene = SimpleNamespace(_visualizer_display_transfer_available=(False, False),
+                            _tell_visualizer_controls=lambda **values: told.append(values))
     QuickSceneController.set_visualizer_display_transfer_available(scene, True, False)
     assert scene._visualizer_display_transfer_available == (True, False)
-    scene._visualizer_root = SimpleNamespace(setProperty=lambda *args: calls.append(args))
+    told.clear()
     QuickSceneController.set_visualizer_display_transfer_available(scene, True, False)
-    assert calls == []
+    assert told == []
     QuickSceneController.set_visualizer_display_transfer_available(scene, False, True)
-    assert calls == [("displayTransferLeftAvailable", False), ("displayTransferRightAvailable", True)]
+    assert told == [{"displayTransferLeftAvailable": False, "displayTransferRightAvailable": True}]
 
 
 def test_manager_projection_follows_current_owner_and_excludes_retired_units(monkeypatch):

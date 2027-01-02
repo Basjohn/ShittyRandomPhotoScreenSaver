@@ -363,10 +363,10 @@ timing-sensitive item for little visible gain"); the operator then saw Spectrum'
   ce07b991/07486d83/985b9d53, is not edited). The material is a static quad: nothing runs per Visualizer frame; it
   samples the shared backdrop, which is captured below z 20, so the Visualizer's own pixels are never read.
 - **Which material.** The Widget Theme baseline (`resolve_global_surface_material`, the same value the Context Menu
-  takes; `engine/displays_look.py` projects it through `QuickSceneController.apply_visualizer_surface_material` once
-  per display generation). There is no per-Visualizer Surface Material row. The controller counts it as backdrop
-  demand only while the Visualizer's presentation root exists on that display, and binds the backdrop to it with the
-  other consumers.
+  takes; `engine/displays_look.py` projects it through `QuickSceneController.apply_visualizer_surface_material` once per
+  display generation, and the Visualizer's surface keeps it). There is no per-Visualizer Surface Material row. The
+  controller counts it as backdrop demand only while the Visualizer's card exists on that display, and binds the
+  backdrop to it with the other consumers.
 - **Fill and material.** The Visualizer-authored Fill is the material's tint, exactly as a card's surface colour is
   for every other card: its alpha moves the tint opacity inside the material's own range (Glass 0.05-0.28), which
   caps it so the glass always reads. Candidates rendered side by side (`visualizer_<mode>__glass*.png` in the

@@ -412,8 +412,7 @@ class SceneMirror:
 
     def _drawing_mode(self) -> str | None:
         """The mode bound to the hidden scene's Visualizer item now (None before any activation)."""
-        item = getattr(self.host.scene, "_visualizer_item", None) if self.host is not None else None
-        identity = getattr(item, "render_identity", None) if item is not None else None
+        identity = None if self.host is None else self.host.scene.visualizer_surface.render_identity
         return None if identity is None else str(identity.mode_id)
 
     def close(self) -> None:
@@ -789,7 +788,7 @@ class NativeSceneMirror(SceneMirror):
             hidden = self.host.scene
             # The hidden host's own frame driver records the window's surfaces (a second one attached here recorded no
             # frame in a measured run, 19 Dec: ``20261219_parity_mirror/mirror_probe.json``).
-            item = hidden._ensure_visualizer_items()
+            item = hidden.visualizer_surface.attach()
         self.route = _ParityRoute.make(self.core, item.parentItem(), self)
         item.attach_native_route(self.route)
         if not NATIVE_UNPRIMED:

@@ -219,7 +219,7 @@ class _Rig:
         assert self.coordinator.phase is Phase.EXPANDED
         assert self.visualizer.calls == [(True, True)] and self.visualizer.full_display.expanded_display
         _run(self.display, 60)
-        root = self.display.scene._visualizer_root
+        root = self.display.scene.visualizer_surface.shell
         assert root is not None and root.isVisible()
         assert not self.display.scene.custom_layout_fullscreen
 

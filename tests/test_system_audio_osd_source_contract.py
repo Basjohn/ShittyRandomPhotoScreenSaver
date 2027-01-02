@@ -42,7 +42,7 @@ def test_osd_has_one_foreground_lane_without_relayering_visualizers():
     osd = _source("rendering/quick/qml/SystemAudioOSDPresentation.qml")
     assert 'objectName: "systemAudioOSDShadowHost"' in scene
     assert 'objectName: "systemAudioOSDForegroundHost"' in scene
-    assert scene.index('id: visualizerPresentationLoader') < scene.index('id: systemAudioOSDShadowHost')
+    assert scene.index('id: visualizerPlace') < scene.index('id: systemAudioOSDShadowHost')
     assert scene.index('id: systemAudioOSDForegroundHost') < scene.index('id: retainedContextMenu')
     assert 'z: 29' in scene and 'z: 30' in scene
     assert '_paint_host_for_identity' in host

@@ -331,7 +331,7 @@ class _PrewarmTrace:
         self.begun: list = []
         self.ended = 0
         self.fed = 0
-        item = scene._ensure_visualizer_items()
+        item = scene.visualizer_surface.attach()
         for name, record in (("begin_prewarm", self.begun.append), ("end_prewarm", None), ("feed_prewarm", None)):
             method = getattr(item, name)
 
@@ -347,7 +347,7 @@ class _PrewarmTrace:
 
     @property
     def root(self):
-        return self.scene._visualizer_root
+        return self.scene.visualizer_surface.shell
 
 
 def _visualizer_row(scene) -> int:

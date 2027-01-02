@@ -48,6 +48,7 @@ def test_build_preflight_and_onedir_validation_cover_qml_shaders_themes_presets_
     for token in (
         "DisplayScene.qml",
         "VisualizerPresentation.qml",
+        "VisualizerCardControls.qml",
         "WidgetInteractionGlow.qml",
         "widget_glow.frag.qsb",
         "surface_material.frag.qsb",

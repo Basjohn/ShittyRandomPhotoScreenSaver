@@ -302,7 +302,6 @@ def capture_visualizers(material_scene, art: Path, materials, output: Path, *, f
     from PIL import Image
     from PySide6.QtCore import QRectF
     from PySide6.QtGui import QColor
-    from PySide6.QtQuick import QQuickItem
     from widgets.spotify_visualizer.presentation_geometry import VisualizerShellPolicy
 
     scene = material_scene.scene
@@ -316,13 +315,7 @@ def capture_visualizers(material_scene, art: Path, materials, output: Path, *, f
             continue
         presentation = snapshot.presentation
         style = presentation.shell_style
-        loader = scene.find("visualizerPresentationLoader")
-        loader.setProperty("active", True)
-        root = loader.property("item")
-        if not isinstance(root, QQuickItem):
-            raise RuntimeError("VisualizerPresentation.qml did not load")
-        loader.setX(ORIGIN[0]); loader.setY(ORIGIN[1]); loader.setWidth(width); loader.setHeight(height)
-        root.setX(0.0); root.setY(0.0); root.setWidth(width); root.setHeight(height)
+        root = scene.visualizer_card(*ORIGIN, width, height)
 
         def color(value):
             return QColor(*(int(channel) for channel in value))

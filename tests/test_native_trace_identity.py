@@ -134,7 +134,7 @@ def _scene():
                             _window=SimpleNamespace(screen_index=1, runtime_generation=5),
                             _frame_trace_render_cycle_sequence=0, _frame_trace_native_baseline=None,
                             _frame_trace_native_draw_cycle=0, _frame_trace_native_draw_identity=None,
-                            _visualizer_item=SimpleNamespace(native_route=SimpleNamespace(trace_composite=composite,
+                            _visualizer_surface=SimpleNamespace(native_route=SimpleNamespace(trace_composite=composite,
                                 trace_draw_identity=lambda comp, stamp: mapping.resolve(comp, stamp))))
     for name in dir(QuickSceneController):
         if name.startswith("_trace_") and callable(getattr(QuickSceneController, name)):
@@ -183,7 +183,7 @@ def test_a_later_unrelated_swap_cannot_consume_an_unswapped_draw():
 def test_a_replaced_composite_or_foreign_window_runtime_cannot_claim_a_logical_draw():
     scene, current, records = _scene()
     scene._trace_before_frame_begin()
-    scene._visualizer_item.native_route.trace_composite = object()
+    scene._visualizer_surface.native_route.trace_composite = object()
     current[0] = _stamp(2, draws=11)
     scene._trace_after_rendering()
     assert not any(event in (84, 86) for event, _fields in records)
@@ -199,7 +199,7 @@ def test_a_replaced_composite_or_foreign_window_runtime_cannot_claim_a_logical_d
 
 def test_unbound_fade_draws_keep_raw_cycles_when_tracking_is_disabled():
     scene, current, records = _scene()
-    composite = scene._visualizer_item.native_route.trace_composite
+    composite = scene._visualizer_surface.native_route.trace_composite
     composite.trace_identity = lambda: None  # policy disabled; native retained-frame fade can still draw
     scene._trace_before_frame_begin()
     current[0] = _stamp(2, draws=11)
@@ -210,7 +210,7 @@ def test_unbound_fade_draws_keep_raw_cycles_when_tracking_is_disabled():
 
 def test_draw_resolution_cannot_borrow_a_later_native_counter():
     scene, current, records = _scene()
-    composite = scene._visualizer_item.native_route.trace_composite
+    composite = scene._visualizer_surface.native_route.trace_composite
     scene._trace_before_frame_begin()
     current[0] = _stamp(2, draws=11)
     composite.trace_identity = lambda: _stamp(4, draws=12)

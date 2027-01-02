@@ -2,7 +2,7 @@
 bottom-right glyph row, at any card size (plan 1E side defect).
 
 Both groups are laid out by different owners (``WidgetHoverEditGlyphs.qml`` for the common set, ``glyphRow`` in
-``VisualizerPresentation.qml`` for the card's own controls); the card hands the common set the row's occupied space.
+``VisualizerCardControls.qml`` for the card's own controls); the card hands the common set the row's occupied space.
 The bars run the production scene in the hidden ``QQuickRenderControl`` host (no window is shown) and assert structure
 only: every visible glyph of either group stays inside the card and no two of them overlap. Sizes are test-owned.
 """
@@ -29,7 +29,7 @@ COMMON = ("hoverEditGlyph-restore", "hoverEditGlyph-close", "hoverEditGlyph-tran
 
 
 def _hover_all(display) -> None:
-    root = display.scene._visualizer_root
+    root = display.scene._visualizer_controls
     root.setProperty("displayTransferLeftAvailable", True)
     root.setProperty("displayTransferRightAvailable", True)
     display.scene.set_visualizer_expand_glyph(True, False, sides=(True, True))

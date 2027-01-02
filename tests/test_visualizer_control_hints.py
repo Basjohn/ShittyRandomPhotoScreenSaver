@@ -24,6 +24,7 @@ from core.settings.models import InputSettings
 from core.settings.default_contract import require_canonical_default
 from rendering.quick.scene_controller import QuickSceneController
 from rendering.quick.state import QuickInputState
+from tests._visualizer_surface_doubles import card_with_controls
 from ui.resources.registration import ensure_core_resources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,11 +55,12 @@ def test_hint_option_canonical_model_and_cached_scene_projection(qt_app, tmp_pat
         def property(self, name): return self.values.get(name)
         def setProperty(self, name, value): self.values[name] = value
     root = Root()
+    scene = SimpleNamespace(_visualizer_controls=root)
     state = QuickInputState(0, 1, interaction_mode_enabled=True, show_3d_control_hints=False)
-    QuickSceneController._apply_visualizer_input_state(SimpleNamespace(_visualizer_root=root), state)
+    QuickSceneController._apply_visualizer_input_state(scene, state)
     assert root.values["show3DControlHints"] is False
     assert root.values["widgetGlowAdmitted"] is True
-    QuickSceneController._apply_visualizer_input_state(SimpleNamespace(_visualizer_root=root),
+    QuickSceneController._apply_visualizer_input_state(scene,
         replace(state, context_menu_active=True, show_3d_control_hints=True))
     assert root.values["show3DControlHints"] is True
     assert root.values["widgetGlowAdmitted"] is False
@@ -140,12 +142,9 @@ def _click(window, point):
 
 @pytest.fixture
 def hint_scene(qt_app):
+    """The window and the controls over the card."""
     ensure_core_resources()
     engine = QQmlEngine()
-    component = QQmlComponent(engine, QUrl.fromLocalFile(str(ROOT/"rendering/quick/qml/VisualizerPresentation.qml")))
-    assert component.isReady(), "\n".join(map(str, component.errors()))
-    root = component.create()
-    assert isinstance(root, QQuickItem)
     control = QQuickRenderControl()
     window = QQuickWindow(control)          # bound to a render control and never shown
     window._render_control = control
@@ -153,12 +152,9 @@ def hint_scene(qt_app):
     # A shown window sizes its content item on expose; this one never is, and the window-level hover observer
     # lives on the content item.
     window.contentItem().setSize(QSizeF(700, 480))
-    root.setParentItem(window.contentItem())
-    root.setWidth(640)
-    root.setHeight(420)
-    for key, value in {"presentationActive":True, "controlHintsAvailable":True,
-                       "widgetGlowAdmitted":True, "cardBackgroundColor":"#30445c"}.items():
-        root.setProperty(key, value)
+    card, root = card_with_controls(
+        engine, window.contentItem(), width=640, height=420, presentationActive=True, controlHintsAvailable=True,
+        widgetGlowAdmitted=True, cardBackgroundColor="#30445c")
     _frame(window)                          # a window nothing renders is never polished on its own
     _move(window, QPoint(680,460))
     QTest.qWait(50)
@@ -170,9 +166,9 @@ def hint_scene(qt_app):
     finally:
         import shiboken6
         observers = window.contentItem().findChildren(QObject, "visualizerControlHintWindowHover")
-        root.setParentItem(None)
-        root.deleteLater()
-        QCoreApplication.sendPostedEvents(root, QEvent.Type.DeferredDelete)
+        card.setParentItem(None)
+        card.deleteLater()
+        QCoreApplication.sendPostedEvents(card, QEvent.Type.DeferredDelete)
         for observer in observers:
             if shiboken6.isValid(observer):
                 QCoreApplication.sendPostedEvents(observer, QEvent.Type.DeferredDelete)
@@ -216,7 +212,8 @@ def test_native_hint_admission_suppresses_edit_menu_borderless_other_mode_and_to
     assert _shown(hint)
     assert hint.isVisible()
     # A real content MouseArea still receives clicks through the artwork.
-    content = root.findChild(QQuickItem, "visualizerContentHost")
+    card = root.property("shell")
+    content = card.findChild(QQuickItem, "visualizerContentHost")
     engine = qmlEngine(root)
     component = QQmlComponent(engine)
     component.setData(b'import QtQuick; MouseArea { anchors.fill: parent; property int presses: 0; onPressed: presses += 1 }', QUrl())
@@ -224,13 +221,13 @@ def test_native_hint_admission_suppresses_edit_menu_borderless_other_mode_and_to
     area.setParentItem(content)
     _click(window, QPoint(round(hint.x()+hint.width()/2), round(hint.y()+hint.height()/2)))
     assert area.property("presses") == 1
-    for key in ("show3DControlHints", "controlHintsAvailable", "volumeWheelEnabled",
-                "widgetGlowAdmitted", "cardShellEnabled", "presentationActive"):
-        root.setProperty(key, False)
+    for owner, key in ((root, "show3DControlHints"), (root, "controlHintsAvailable"), (card, "volumeWheelEnabled"),
+                       (root, "widgetGlowAdmitted"), (card, "cardShellEnabled"), (card, "presentationActive")):
+        owner.setProperty(key, False)
         QTest.qWait(30)
         assert not hint.isVisible(), key
         assert root.property("controlHintEligible") is False
-        root.setProperty(key, True)
+        owner.setProperty(key, True)
         _frame(window)
         QTest.qWait(30)
     # Hints are independently switchable; turning off action glyphs does not
@@ -271,12 +268,12 @@ def test_lazy_visualizer_root_retains_initial_hint_capability(qt_app):
     host = HiddenDisplayHost(640, 400, dpr=1.0)
     try:
         scene = host.scene
-        assert scene._visualizer_root is None
+        assert scene.visualizer_surface.shell is None and scene._visualizer_controls is None
         scene.set_visualizer_control_hints_available(True)
-        scene._ensure_visualizer_items()
-        assert scene._visualizer_root.property("controlHintsAvailable") is True
+        scene.visualizer_surface.attach()
+        assert scene._visualizer_controls.property("controlHintsAvailable") is True
         scene.set_visualizer_control_hints_available(False)
-        assert scene._visualizer_root.property("controlHintsAvailable") is False
+        assert scene._visualizer_controls.property("controlHintsAvailable") is False
     finally:
         host.close()
 
@@ -339,7 +336,8 @@ def test_native_disabled_hidden_and_retired_hint_observer_is_dormant_and_rearms(
     window, root = hint_scene
     hint = root.findChild(QQuickItem, "visualizerControlHint")
     loader = root.findChild(QQuickItem, "visualizerControlHintVisitObserver")
-    for key in ("show3DControlHints", "presentationActive", "controlHintsAvailable"):
+    for owner, key in ((root, "show3DControlHints"), (root.property("shell"), "presentationActive"),
+                       (root, "controlHintsAvailable")):
         _move(window, QPoint(680,460))
         QTest.qWait(40)
         _move(window, QPoint(200,150))
@@ -348,7 +346,7 @@ def test_native_disabled_hidden_and_retired_hint_observer_is_dormant_and_rearms(
         assert hint.opacity() > .85
         observer = window.contentItem().findChild(QObject, "visualizerControlHintWindowHover")
         assert observer is not None
-        root.setProperty(key, False)
+        owner.setProperty(key, False)
         QTest.qWait(40)
         assert root.property("controlHintVisitTracking") is False
         assert root.property("controlHintVisitStarted") is False
@@ -363,7 +361,7 @@ def test_native_disabled_hidden_and_retired_hint_observer_is_dormant_and_rearms(
         QTest.qWait(40)
         assert window.contentItem().findChild(QObject, "visualizerControlHintWindowHover") is None
         _move(window, QPoint(680,460))
-        root.setProperty(key, True)
+        owner.setProperty(key, True)
         QTest.qWait(40)
         assert loader.property("active") is True
         assert root.property("controlHintVisitStarted") is False

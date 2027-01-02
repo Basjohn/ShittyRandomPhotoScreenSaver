@@ -23,15 +23,17 @@ LEFT = Qt.MouseButton.LeftButton
 def admitted_card(production_card):
     card = production_card
     cycles = []
-    card.scene.set_visualizer_double_click_admission(QuickVisualizerDoubleClickAdmission(
+    card.scene.admit_visualizer_input(middle_click=None, volume_wheel=None,
+                                      double_click=QuickVisualizerDoubleClickAdmission(
         region_contains=card.scene.visualizer_contains_scene_position,
         is_active=lambda: True,
         cycle_mode=lambda: cycles.append(1)))
     card.cycles = cycles
-    root = card.scene._visualizer_root
+    root = card.scene._visualizer_controls
     for name, value in (("cameraResetAvailable", True), ("alwaysShowGlyphs", True), ("widgetGlowAdmitted", True),
-                        ("volumeWheelEnabled", True), ("expandGlyphAvailable", True)):
+                        ("expandGlyphAvailable", True)):
         root.setProperty(name, value)
+    card.scene.visualizer_surface.set_wheel_enabled(True)
     return card
 
 
@@ -42,7 +44,7 @@ def _control(card, object_name):
             return item
         return next((hit for child in item.childItems() if (hit := find(child)) is not None), None)
     polish_glyph_row(card)                                    # the card's bottom-right row places the controls
-    item = find(card.scene._visualizer_root)
+    item = find(card.scene._visualizer_controls)
     assert item is not None, object_name
     holder = item if object_name in ("visualizerCameraResetGlyph", "visualizerExpandGlyph") else item.parentItem()
     holder.setProperty("opacity", .92)
@@ -72,7 +74,7 @@ def test_a_double_click_on_an_in_card_control_never_cycles_the_mode(admitted_car
     p = control.mapToScene(QPointF(control.width() / 2, control.height() / 2))
     assert card.scene.visualizer_contains_scene_position(p)      # the control sits inside the card's region
     requests = []
-    getattr(card.scene._visualizer_root, signal).connect(lambda *_a: requests.append(1))
+    getattr(card.scene._visualizer_controls, signal).connect(lambda *_a: requests.append(1))
     _double_click(card, p)
     assert 1 <= len(requests) <= 2                               # the control ran once or twice
     assert card.cycles == [], f"a double-click on {object_name} cycled the Visualizer mode"
@@ -83,7 +85,7 @@ def test_a_double_click_on_the_cards_empty_area_still_cycles_negative_control(ad
     card = admitted_card
     _control(card, "visualizerCameraResetGlyph")
     requests = []
-    card.scene._visualizer_root.cameraResetRequested.connect(lambda: requests.append(1))
+    card.scene._visualizer_controls.cameraResetRequested.connect(lambda: requests.append(1))
     _double_click(card, point(card))
     assert card.cycles == [1]
     assert requests == []

@@ -36,7 +36,7 @@ def z(lrig, monkeypatch):  # noqa: F811
 
 
 def _visualizer_gates(m):
-    return {unit.runtime.scene_controller._visualizer_startup_reveal_opacity for unit in m.manager.displays}
+    return {unit.runtime.scene_controller.visualizer_surface._startup_reveal_opacity for unit in m.manager.displays}
 
 
 def test_z_fades_every_display_s_layer_out_and_in_again(z):

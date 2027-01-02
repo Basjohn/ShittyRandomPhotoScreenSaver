@@ -1015,7 +1015,7 @@ def test_native_visualizer_draw_and_swap_share_the_actual_drawing_cycle() -> Non
         _frame_trace_last_swapped_draw_sequence=0,
         _frame_trace_native_baseline=None,
         _frame_trace_native_draw_cycle=0,
-        _visualizer_item=SimpleNamespace(native_route=route),
+        _visualizer_surface=SimpleNamespace(native_route=route),
     )
     for name in dir(QuickSceneController):
         if name.startswith("_trace_"):

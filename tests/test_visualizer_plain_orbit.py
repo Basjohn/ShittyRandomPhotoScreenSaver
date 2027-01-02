@@ -11,6 +11,7 @@ from PySide6.QtQml import QQmlComponent, QQmlEngine, qmlEngine
 from rendering.quick.input_controller import QuickInputController
 from rendering.quick.window import QuickDisplayWindow
 from rendering.quick.state import QuickWindowPolicy
+from tests._visualizer_surface_doubles import surface_over
 from tests.test_framed_scene_input import card as production_card
 
 
@@ -244,6 +245,20 @@ Item { property bool cardShellEnabled:true; property bool presentationActive:tru
     QCoreApplication.sendPostedEvents(older, QEvent.Type.DeferredDelete)
     assert not shiboken6.isValid(older)
     assert orbit_card.capture.releases == 0
+    _release(orbit_card)
+    assert orbit_card.capture.releases == 1
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize('change,held', [(lambda card: (card.setX(31.0), card.setY(27.0)), True),
+                                         (lambda card: card.setHeight(card.height() + 20.0), False)])
+def test_a_held_turn_outlives_a_card_that_moves_and_not_one_that_changes_its_size(orbit_card, change, held):
+    """The card stands by its record in a place as large as the display, so its x and y are no longer always 0."""
+    _press(orbit_card)
+    _move(orbit_card)
+    change(orbit_card.card)
+    assert (orbit_card.window._plain_orbit_card is orbit_card.card) is held
+    assert orbit_card.capture.releases == (0 if held else 1)
     _release(orbit_card)
     assert orbit_card.capture.releases == 1
 
@@ -633,7 +648,7 @@ Item { x:20; y:20; width:300; height:200; property int taps:0
     other.setParent(card.window)
     other.setParentItem(card.window.contentItem())
     other.setZ(z)
-    scene = SimpleNamespace(_visualizer_root=card.card, _custom_layout_session=None,
+    scene = SimpleNamespace(_visualizer_surface=surface_over(card.card), _custom_layout_session=None,
         _ordinary_widget_host=SimpleNamespace(diagnostic_widget_at=lambda p: SimpleNamespace(item=other)))
     scene.visualizer_contains_scene_position = lambda p: QuickSceneController.visualizer_contains_scene_position(scene,p)
     card.window.bind_plain_orbit_target(lambda p: QuickSceneController._plain_orbit_target_at(scene,p),
@@ -666,7 +681,7 @@ Item { x:20; y:20; width:300; height:200; z:-1
     assert lower is not None, component.errors()
     lower.setParent(card.window)
     lower.setParentItem(card.window.contentItem())
-    scene = SimpleNamespace(_visualizer_root=card.card, _custom_layout_session=None,
+    scene = SimpleNamespace(_visualizer_surface=surface_over(card.card), _custom_layout_session=None,
         _ordinary_widget_host=SimpleNamespace(diagnostic_widget_at=lambda p: SimpleNamespace(item=lower)))
     scene.visualizer_contains_scene_position = lambda p: QuickSceneController.visualizer_contains_scene_position(scene, p)
     card.window.bind_plain_orbit_target(lambda p: QuickSceneController._plain_orbit_target_at(scene, p),
@@ -694,7 +709,7 @@ def test_retained_ordinary_overlap_uses_actual_parent_stacking(orbit_card):
     other.setY(20)
     other.setWidth(300)
     other.setHeight(200)
-    scene = SimpleNamespace(_visualizer_root=card, _custom_layout_session=None,
+    scene = SimpleNamespace(_visualizer_surface=surface_over(card), _custom_layout_session=None,
         _ordinary_widget_host=SimpleNamespace(diagnostic_widget_at=lambda p: SimpleNamespace(item=other)))
     scene.visualizer_contains_scene_position = lambda p: QuickSceneController.visualizer_contains_scene_position(scene, p)
     hit = lambda: QuickSceneController._plain_orbit_target_at(scene, QPointF(200, 130))
@@ -860,7 +875,7 @@ def test_reset_during_nested_ungrab_does_not_save_old_pose(orbit_card, monkeypat
 def test_actual_camera_reset_glyph_retains_press_before_plain_orbit(production_card):
     from tests.test_framed_scene_input import mouse, NONE, polish_glyph_row
     card = production_card
-    root = card.scene._visualizer_root
+    root = card.scene._visualizer_controls
     root.setProperty('cameraResetAvailable', True)
     root.setProperty('alwaysShowGlyphs', True)
     root.setProperty('widgetGlowAdmitted', True)

@@ -312,7 +312,8 @@ class QuickDisplayWindow(QQuickWindow):
         self._plain_orbit_grabber_blocks = grabber_blocks
 
     def watch_plain_orbit_card(self, card) -> None:
-        for name in ('visibleChanged', 'enabledChanged', 'xChanged', 'yChanged', 'widthChanged', 'heightChanged'):
+        # Its size, not its place: a card that only moves keeps the turn that is held on it.
+        for name in ('visibleChanged', 'enabledChanged', 'widthChanged', 'heightChanged'):
             getattr(card, name).connect(self._cancel_plain_orbit_card)
         card.destroyed.connect(self._cancel_plain_orbit_card)
         # QML-declared property notification is not a Python attribute on every

@@ -705,7 +705,7 @@ def _renewed_through_the_seam(m, mode):
     old = _running(m)
     assert m.rig.stops == [] and old is not None and old.controller.mode_id == mode
     scene = m.manager.visualizer_admission.display.runtime.scene_controller
-    item = scene._visualizer_item
+    item = scene.visualizer_surface.item
     old_bridge, old_identity = item._bridge, item.render_identity
     assert old_bridge is old.controller.render_bridge and old_identity is not None
     seam = _RouteSeam()
@@ -716,7 +716,8 @@ def _renewed_through_the_seam(m, mode):
         item._native_route = None
     new = _running(m)
     assert m.rig.stops == [] and new is not None and new is not old
-    assert m.manager.visualizer_admission.display.runtime.scene_controller._visualizer_item is item     # the item is kept
+    shown = m.manager.visualizer_admission.display.runtime.scene_controller
+    assert shown.visualizer_surface.item is item                                                   # the item is kept
     return seam, old_bridge, old_identity, new.controller.render_bridge
 
 
@@ -818,7 +819,7 @@ def test_a_display_the_takeover_covers_again_changes_cover_only_behind_the_close
     # The retirement's takeover uncover and the restore's cover both happen while the gate is closed: never seen.
     assert changes[id(expanded.runtime.scene_controller)] == [(False, 0.25, 0.0), (True, 0.0, 0.0)]
     assert changes[id(other.runtime.scene_controller)] == []
-    assert _gates(m) == {1.0} and expanded.runtime.scene_controller._visualizer_startup_reveal_opacity == 1.0
+    assert _gates(m) == {1.0} and expanded.runtime.scene_controller.visualizer_surface._startup_reveal_opacity == 1.0
 
 
 def test_a_display_the_takeover_releases_uncovers_behind_the_gate_and_comes_back_with_the_reveal(vrig, monkeypatch):

@@ -138,6 +138,36 @@ the native core's scene-graph item (custom drawing)
 The logical runtime never mutates Quick scene objects or GPU resources. The presenter never advances authored
 visualizer simulation.
 
+### 7.0 The surface and its host
+
+`VisualizerSurface` (`rendering/quick/visualizer/surface.py`) is the Visualizer's part of a window: the card's shell
+(`VisualizerPresentation.qml`), the item that draws in it with its native route, the source, the framed view, the quiet
+dim, the preparing line, the opacity, the card's material, the hit test and the move to another surface. It knows no
+display. Its host gives it an item to stand in, that item's window, the QML engine and four listeners:
+
+| Listener | Hears | What a display does then |
+| --- | --- | --- |
+| `shell_changed` | the card was made (before it is placed or drawn), or goes | makes its controls over it or ends them, gives it its shadow and its dim |
+| `placed` | the card stands by a record of its owner's | in Edit, lends it the working size and place over it |
+| `presented` | a frame is asked for, just before it is | the performance text and a running transition's count ride on it |
+| `material_wanted` | what the card needs a backdrop for may have changed | makes or frees the backdrop |
+
+The card is made at the first source or record, whole and in that one call: a host without a Visualizer pays nothing,
+and nothing undressed is ever drawn. `quiesce` ends admission, `detach` takes the card out while the window lives and
+lets go of the host. In a display the host's item is `visualizerPlace` in `DisplayScene.qml`, as large as the display,
+and `QuickSceneController` is the host. The player's window is to be the next one ([Hosts
+8.5](../Future_Work/ShittyMusicPlayer/Hosts.md#85-one-visualizer-surface-many-hosts-operator-approved-13-dec)).
+
+**What a display lays over the card is not the card's.** The glyph row with its tips, the hover Edit glyphs, the 3D
+control hint, the glow, the fullscreen overlays and the performance text are `VisualizerCardControls.qml`. The card
+takes the wheel and nothing else of the pointer, so that it can stand in a window that wants none of these.
+`DisplayScene.qml` makes one set for a card the moment it hears of it and ends it with the card; a display without a
+Visualizer has none. The controls fill the card inside its upper layer (`overLayer`), so they have its coordinates and
+fade with it, over the frame, the quiet dim and the preparing line; only the glow lies under the frame. They read the
+card's state from `shell`. The display's facts reach them through `QuickSceneController._tell_visualizer_controls`
+alone, which keeps none of them: the controller's own fields do, and a new card's controls are told all at once. Edit is
+given the controls too, and asks their `shell` where the card is drawn.
+
 ### 7.1 Shell policy
 
 Card existence is a presentation policy, not a universal visualizer invariant. A carded mode's descriptor selects

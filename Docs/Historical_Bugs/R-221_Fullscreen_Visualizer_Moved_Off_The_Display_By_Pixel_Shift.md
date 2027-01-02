@@ -53,6 +53,10 @@ until a card met the display's edges.
 - `rendering/quick/qml/VisualizerPresentation.qml`: the full-display overlays' loader translates by the held shift, so
   Now Playing and the preset toast keep their burn-in movement (inside the safe area, at least 24 px from the edge).
 
+Since 2 January 2027 the card says it itself (`fillsItsPlace`, set by `VisualizerSurface.place` before the item takes
+the record), `visualizerCardIsTheDisplay` is a binding on it, and the loader is `visualizerPlace`. The full-display
+overlays and `heldPixelShiftX/Y` are in `VisualizerCardControls.qml`.
+
 Event-bound bindings only: nothing runs per frame, no timer. The ordinary card and the Default style move with the
 shift exactly as before. The window and its R-63 overscan are untouched.
 

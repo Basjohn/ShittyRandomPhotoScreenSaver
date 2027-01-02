@@ -1310,6 +1310,7 @@ def run_preflight(mode: ModeName, repo_root: Path = REPO_ROOT, *, iscc_override:
         repo_root / "rendering" / "quick" / "qml" / "FriendPulsePresentation.qml",
         repo_root / "rendering" / "quick" / "qml" / "SystemStatsPresentation.qml",
         repo_root / "rendering" / "quick" / "qml" / "VisualizerPresentation.qml",
+        repo_root / "rendering" / "quick" / "qml" / "VisualizerCardControls.qml",
         repo_root / "rendering" / "quick" / "qml" / "WidgetInteractionGlow.qml",
         repo_root / "rendering" / "quick" / "qml" / "WidgetHoverEditGlyphs.qml",
         repo_root / "rendering" / "quick" / "qml" / "shaders" / "widget_glow.frag.qsb",

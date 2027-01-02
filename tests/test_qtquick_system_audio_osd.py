@@ -261,7 +261,7 @@ def test_osd_foreground_host_is_above_visualizer_and_below_context_menu(qt_app):
     foreground = locate("systemAudioOSDForegroundHost")
     shadow_host = locate("systemAudioOSDShadowHost")
     normal = locate("ordinaryWidgetHost")
-    visualizer = locate("visualizerPresentationLoader")
+    visualizer = locate("visualizerPlace")
     context_menu = locate("retainedContextMenu")
     assert normal.parentItem() is foreground.parentItem() is visualizer.parentItem()
     assert normal.z() < visualizer.z() < shadow_host.z() < foreground.z()
