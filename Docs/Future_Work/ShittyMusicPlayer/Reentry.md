@@ -18,6 +18,8 @@ other programs are.
   - [0A.2 The `--smp` gate (operator: "Gate SMP/Library/Playlist behind --smp until
     production…](#0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---smp-until-production-ready-and-feature-rich)
   - [0A.4 SSOT owners](#0a4-ssot-owners)
+  - [0A.4a What the player takes from today's program, and what it
+    builds](#0a4a-what-the-player-takes-from-todays-program-and-what-it-builds)
 - [1. Product invariants (not negotiable)](#1-product-invariants-not-negotiable)
 - [2. Target ownership map (one application, many
   presentations)](#2-target-ownership-map-one-application-many-presentations)
@@ -161,6 +163,66 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 | the player's Settings tabs | the tab registry descriptor (P1), §14 | per-tab if/elif chains |
 | icon and artwork precedence | §15 (`images/SMP.ico`; `core/media` artwork resolver) | per-widget copies |
 | pane and panel arrangement | Dashboard: the ordinary CUSTOM owner and layout slots; SMP host: one Full section tree with semantic slots (§16) | pixel rects alone |
+
+<a id="what-the-player-takes"></a>
+
+### 0A.4a What the player takes from today's program, and what it builds
+
+From a look at the whole program on 2 January 2027 (operator: "make use of shared code opportunities where it could have
+brought any extra benefits? ... keep in mind our dormancy contracts"). A builder of a player's piece reads its row
+first. With files and lines: `.artifacts/evidence/audits/code/20270102_dead_and_shared/`.
+
+| Wanted | Taken | Built anew |
+| --- | --- | --- |
+| Messages over the pipe | One module for both, `core/process/messages.py`: the music's framing (`frames.py`), and the Theme Studio's preview takes it in place of its own (`preview_protocol.py`, `pack`, `Unpacker`). When stage A is merged | Server and client; the helpers of `core/running_apps.py` become public |
+| Files written whole | `atomic_write_bytes(durable=True)`: the settings' own safe write, everybody's since 2 January | |
+| The store, the database, walking folders | | All of it: nothing there fits, the pages say why |
+| Start, kernel, services, leases | As they are, with a generation for the app itself beside the displays' | |
+| The window | Its hidden first show, its reveal at the second frame and its end leave `ui/studio/surface.py` as two parts both use (with piece 4); where it stood (`ui/settings_window_placement.py`, `ui/widget_screen.py`); full screen (`device_geometry.py`); `bootstrap.host_quick_window` | Its class |
+| Title bar, edges, its buttons | The painted parts of the Studio; bar and edges become one file that only sends signals | |
+| Fade of the whole window | `QuickStartupRevealCoordinator`, without `generation_fade` | |
+| Movement, reduced motion | The rows that arrive, leave and move in the Studio's `ThemePanel.qml` | [The part that moves things](05_Theme_Skin_Studio.md#motion). Nothing today asks the system about reduced motion |
+| The long list, covers in rows | | A list over pages of numbers, one picture a row. The Studio takes it back later |
+| Cover of the song that plays | `media_artwork.py`, `ArtworkFadeImage.qml`: cutting dark bands becomes a switch, the key the whole content | |
+| Small covers | `WorkerTree`, and the rule why Qt reads from a file | The short worker |
+| Small mode's card | `MediaPresentation.qml` and its model, once they load alone (below) | The host that gives it a frame |
+| Snapping and sizes in Edit | `rendering/custom_layout_contract.py` | The tree of sections and its undo |
+| The Visualizer, theme, audio core | As they are, through the [surface](Hosts.md#85-one-visualizer-surface-many-hosts) | |
+| Buttons, menus, questions | Later perhaps the Studio's, when they take their colours as a property | In the card roles first |
+
+**To be freed before it can be taken:**
+
+- [ ] *What one card loads* (before the player's window). The Media card's model brings 137 of our modules, numpy and
+  the feeds. Three lines do it: `core/settings/models/__init__.py` (the snapshot of all Visualizers),
+  `card_scaffold.py` (the table of all cards) and `widget_settings.py` (the feeds' catalogue, goes with B0). Names are
+  handed on when they are asked for. *Proof:* a count of modules, as the kernel has.
+- [ ] *The glyphs' tip* (when the surface's layer stands): built by hand five times, in fixed dark blue that no theme
+  reaches. One `GlyphTip.qml`, its colours from roles; seen under a light theme before the merge.
+
+<a id="one-feature-some-products"></a>
+
+**One feature, some products.** Each question has one place that answers it, and that stays: what a product is
+(`core/product.py`), whether a tab is there (`available(product)`), a service (`available()`), whether the user switched
+it on, whether this PC can draw it, whether a build holds it. A feature of the player follows four lines:
+
+1. It asks for an ability, never for a product by name. A new question is a field that all three answer.
+2. One descriptor, and the code behind it is loaded through that alone. Off means no module, timer, thread or file.
+3. Who *shows* asks for what is available here. Who *stores or repairs* knows everything, or a layout slot taken to the
+   other product loses its card for good.
+4. What a shipped product and the player both use stands outside `smp/` and `core/music_link/`: no build holds those two
+   before the gate opens.
+
+- [ ] *A card family for some products only* (before step 7's first card): `available(product)` in
+  `widget_family_catalog.py`. Without it Library & Playlists shows up in the Screensaver's Settings, Guided Setup and
+  search. Repair (`capability_activation.py`, `layout_slots.py`) goes on asking for all.
+- [ ] *Settings taken over from another product* (before the player has a build; today between Screensaver and
+  Dashboard already): an import carries the other's own defaults along as if they had been chosen, a Dashboard's "second
+  monitor only" among them, and the Screensaver's other monitors stay dark. A value that is the other product's own
+  default (`PROFILE_DEFAULT_OVERRIDES`) is left out, and the import's window says so. *Control:* a value the user
+  did change comes along.
+- [ ] *The player does not pause for the Screensaver* (lead): its entry in `core/product.py` says so today, and [nothing
+  pauses Small mode](Hosts.md#82-real-desktop-ui-and-pane-geometry). Under the saver nobody sees the Visualizer, so
+  [`covered`](Hosts.md#nobody-sees-it) rests it; on a monitor the saver leaves alone it goes on.
 
 ## 1. Product invariants (not negotiable)
 

@@ -81,6 +81,11 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Settings, themes and widgets
 
+- [ ] **Pinned friends, changed in two of our programs at once** (read, 2 January 2027). Screensaver and Dashboard each
+      keep the pins in memory and write the whole list, so a pin set in one is lost at the next click in the other. They
+      no longer share a temp file. Cure: the click is carried out on the list as it stands on the disk, under the
+      folder's lock between programs. Owner: whoever is next in `friend_pulse_runtime.py`.
+
 - [ ] <a id="material-audit"></a>**Borderless Settings has no relief on value fields** (the rest of the material asked
       for on 28 Dec stands): the relief is a lit and shaded outline, and a gradient fill instead makes Qt measure spin
       boxes 32 px narrow. Owner: Settings/theme.

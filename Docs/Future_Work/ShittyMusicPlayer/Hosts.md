@@ -329,11 +329,10 @@ audit, 24 Dec):
     the Dashboard's displays are (`has_tool_windows`). The tray icon is an addition, never the only way to reach it;
   - no state without it: the SMP build opens with it, the switch to full view ends with it on the screen. What closing
     it does stands in [8.0](#like-an-smp-build). Only the music's process, which is no app to the user, has none.
-  - it draws its own title bar and begins a move only once the hand moves (`startSystemMove`, as the Studio and Settings
-    do): at a press on Windows' own bar the system first waits to see whether it becomes a drag, and hands out nothing
-    meanwhile: half a second without a frame
-    ([measured](../../Research/Player_Window_Probe_2027-01-02.md#3-windows-own-loop)). `startSystemMove` showed the same
-    half second under posted messages; whether a real hand ends it is looked at first;
+  - it draws its own title bar and begins a move only once the hand moves (`startSystemMove`, as the Studio does): at a
+    press on Windows' own bar the system first waits to see whether it becomes a drag, and hands out nothing meanwhile:
+    half a second without a frame ([measured](../../Research/Player_Window_Probe_2027-01-02.md#3-windows-own-loop)).
+    `startSystemMove` showed the same half second under posted messages; whether a real hand ends it is looked at first;
   - it lays itself out on its own client size, also where it hangs over the edge of the desktop (the displays cut theirs
     to what lies on it), and takes the scale of the window, not of the monitor. Python never asks it for `screen()`
     ([R-278](../../Historical_Bugs/R-278_A_Screen_Call_Gave_The_Shared_QScreen_Wrapper_To_A_Short_Lived_Owner.md)) and

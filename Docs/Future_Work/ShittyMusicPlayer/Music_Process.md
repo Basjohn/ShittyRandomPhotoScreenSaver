@@ -30,6 +30,10 @@ gate](Reentry.md#0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---sm
 
 ## 1. The parts
 
+What a shipped product uses as well stands in neither of these folders: [the
+rule](Reentry.md#one-feature-some-products).
+
+
 | Part | Where | Loads |
 | --- | --- | --- |
 | The process | `smp/host/` | QtCore and QtNetwork, the audio core. Never QtGui, QtQuick, QtWidgets, numpy, the engine, `SettingsManager` |

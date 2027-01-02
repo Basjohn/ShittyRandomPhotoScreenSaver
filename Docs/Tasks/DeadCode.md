@@ -77,6 +77,16 @@ fresh look at the whole repository (27 Dec) stands below.
     `if placement is None`): every widget has one form on each display, and a place is asked for only where the widget
     is routed and nothing is stored, so the first way always has it (audit of 2 Jan). Prove it with the Arrange tests,
     then take it out.
+- [ ] **After the look at the whole program on 2 January 2027** (all 30,666 definitions by name, all QML, all assets;
+  `.artifacts/evidence/audits/code/20270102_dead_and_shared/`): **nothing large is dead any more.** `peek_many` and the
+  Visualizers' old enum are out. Left, with the next change to its file:
+  - `engine/image_queue.py` keeps a third, mixed order beside the local and the online one. With both kinds of pictures
+    nothing is taken from it, and "remaining" in the log is wrong. One order for each pool answers all three questions.
+  - About 600 lines that ship and only tools or tests run (`HiddenEditorSurface` and its two kin 140,
+    `frame_phases.py` and `frame_work.py` 80, `single_sampled` 40, two of `recorded_capture.py` 40). No start runs them.
+  - `scripts/cutover_python314.ps1` is done with and deletes the `.venv` without asking: the operator is asked whether
+    it goes.
+  - Not looked at: dead C++, stored settings that steer nothing, branches inside living functions.
 - [ ] <a id="shape-lists"></a>**What the shape guards still list** (`LARGE` and `REACHES_UP` in
   `tests/test_product_shape.py`), each with the next real change to its file, never for the number's sake. Box 5 has the
   large owners. Of the 46 times that `core` asks something above it, 12 are `core/visualizer_engine`: it is the engine
