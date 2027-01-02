@@ -521,7 +521,7 @@ def strip(image) -> tuple[int, int]:
             int(numpy.argmin(rows)) if not rows.all() else len(rows))
 
 
-def behind(way: str, mode: str, keep: Path | None = None) -> dict:
+def behind(way: str, mode: str) -> dict:
     """For each step of the edge, every frame drawn after it: of which size it is, the strip beside the card, and how much
     of it differs from the same frame once all is at rest. One moment of the music throughout, so only the size can
     differ."""
@@ -553,13 +553,6 @@ def behind(way: str, mode: str, keep: Path | None = None) -> dict:
                 differs = round(float(far.mean()) * 100.0, 2)
             frames.append({"size": (image.shape[1], image.shape[0]), "strip": strip(image), "differs_percent": differs})
         rows.append({"step": (width, height), "rest_strip": strip(rest), "frames": frames})
-        if keep is not None and number == 6:
-            from PIL import Image
-
-            keep.mkdir(parents=True, exist_ok=True)
-            for place, image in enumerate([*images[:4], rest]):
-                name = "rest" if place == min(4, len(images)) else str(place)
-                Image.fromarray(numpy.ascontiguousarray(image)).save(keep / f"behind_{way}_{mode}_{name}.png")
     scene.close()
     first_new = [[frame for frame in row["frames"] if frame["differs_percent"] is not None] for row in rows]
     return {"steps": len(rows),
@@ -772,11 +765,9 @@ def _one(args) -> dict:
     if args.question != "show":
         faulthandler.dump_traceback_later(HUNG, exit=True)          # a window that hangs is a finding: say where
     try:
-        if args.question == "behind":
-            return behind(args.way, args.mode, args.out)
         if args.question == "show":
             return show(args.way, args.mode, args.display, args.seconds, args.full_screen)
-        return {"ask": ask, "step": step, "loop": loop, "full": full}[args.question](args.way, args.mode)
+        return {"ask": ask, "step": step, "behind": behind, "loop": loop, "full": full}[args.question](args.way, args.mode)
     finally:
         timer_resolution.release()
         del app
