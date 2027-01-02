@@ -949,19 +949,18 @@ def _visible_window_violations(pids: set[int]) -> list[str]:
 def window_could_show(hwnd) -> str | None:
     """A description of a visible window that could show a pixel or take a click, or None when it cannot (a
     non-topmost window with an empty window region, or one fully transparent, click-through and layered)."""
-    gdi32 = ctypes.WinDLL("gdi32")
+    from tools.hidden_window_region import region_of
+
     style = _user32.GetWindowLongW(hwnd, -20)                       # GWL_EXSTYLE
-    region = gdi32.CreateRectRgn(0, 0, 0, 0)
-    empty = _user32.GetWindowRgn(hwnd, region) == 1                 # NULLREGION
-    gdi32.DeleteObject(region)
+    region, error = region_of(hwnd)
     alpha, flags, key = ctypes.c_ubyte(), wintypes.DWORD(), wintypes.DWORD()
     layered = _user32.GetLayeredWindowAttributes(hwnd, ctypes.byref(key), ctypes.byref(alpha), ctypes.byref(flags))
     transparent = (style & 0x80000 and style & 0x20 and layered and flags.value & 2 and alpha.value == 0)
-    if style & 0x8 or not (empty or transparent):
+    if style & 0x8 or not (region == 1 or transparent):
         title, name = ctypes.create_unicode_buffer(256), ctypes.create_unicode_buffer(256)
         _user32.GetWindowTextW(hwnd, title, 256)
         _user32.GetClassNameW(hwnd, name, 256)
-        return f"hwnd {hwnd} '{title.value}' class {name.value} exstyle {style:#x} alpha {alpha.value}"
+        return f"hwnd {hwnd} '{title.value}' class {name.value} exstyle {style:#x} alpha {alpha.value} region {region} error {error}"
     return None
 
 

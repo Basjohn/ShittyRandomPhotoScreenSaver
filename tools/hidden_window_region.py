@@ -17,6 +17,8 @@ def _apis():
     gdi.CreateRectRgn.restype = wintypes.HRGN
     user.SetWindowRgn.argtypes = [wintypes.HWND, wintypes.HRGN, wintypes.BOOL]
     user.SetWindowRgn.restype = ctypes.c_int
+    user.GetWindowRgn.argtypes = [wintypes.HWND, wintypes.HRGN]
+    user.GetWindowRgn.restype = ctypes.c_int
     gdi.DeleteObject.argtypes = [wintypes.HANDLE]
     gdi.DeleteObject.restype = wintypes.BOOL
     return user, gdi
@@ -41,3 +43,21 @@ def set_empty_region(hwnd: int) -> None:
         if not gdi.DeleteObject(region):
             raise OSError(error, "SetWindowRgn failed and DeleteObject failed; refusing hidden window show")
         raise OSError(error, "SetWindowRgn failed; refusing hidden window show")
+
+
+def region_of(hwnd: int) -> tuple[int, int]:
+    """What Windows says of a window's region, and its error: 1 empty, 2 or 3 some of it shows, 0 it has none. Windows
+    says 0 too when the question itself failed, so that answer counts only when it comes twice: a region that is gone
+    stays gone."""
+    user, gdi = _apis()
+    answer = error = 0
+    for _ in range(2):
+        region = gdi.CreateRectRgn(0, 0, 0, 0)
+        ctypes.set_last_error(0)
+        answer = int(user.GetWindowRgn(hwnd, region))
+        error = ctypes.get_last_error()
+        if region:
+            gdi.DeleteObject(region)
+        if answer:
+            break
+    return answer, error
