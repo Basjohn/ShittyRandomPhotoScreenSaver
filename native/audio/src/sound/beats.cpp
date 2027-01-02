@@ -338,6 +338,9 @@ void Witness::walk(const std::vector<std::array<double, kCells>> &signs, const N
 // What has happened where the pattern lies aside. After an edit all of it does, nothing is left where it was, and it does not
 // come back. A rhythm that is put beside a beat which goes on leaves something of the pattern there, or at least comes
 // back to the very same clock. Then nobody can say where the beat was meanwhile, unless it was still heard.
+// Nor can anybody where a first or last part lies on a division of the beat: people play there, before the band comes in on
+// the beat, and the clock goes on without a break, as it does across a cut that happens to take out just so much. Only who cuts
+// meets a place between the divisions, and with it breaks the clock.
 Witness::Stretch::Kind Witness::kindOf(const Stretch &one, const std::vector<int> &later) const
 {
     if (one.to - one.from < kStretch)
@@ -358,7 +361,14 @@ Witness::Stretch::Kind Witness::kindOf(const Stretch &one, const std::vector<int
     const auto apart = [](int a, int b) { const int is = std::abs(a - b); return std::min(is, kCells - is); };
     if (one.from > 0 && one.to < later.size() && apart(later[one.from - 1], later[one.to]) <= kOn)
         return goesOn ? Stretch::Kind::Beside : Stretch::Kind::Unknown;
-    return goesOn ? Stretch::Kind::Unknown : Stretch::Kind::Edit;
+    const auto liesOn = [&one](int parts) { // or next to it
+        const int each = kCells / parts, off = one.later % each;
+        return std::min(off, each - off) <= 1;
+    };
+    const auto struck = [this](int cell) { return pattern_[size_t(cell)] + pattern_[size_t(kCells + cell)] + pattern_[size_t(2 * kCells + cell)]; };
+    // The song itself swings: between its beats it is struck hardest at a third, not at a half or a quarter.
+    const bool thirds = std::max(struck(kCells / 3), struck(2 * kCells / 3)) >= std::max({ struck(kCells / 4), struck(kCells / 2), struck(3 * kCells / 4) });
+    return goesOn || liesOn(4) || (thirds && liesOn(3)) ? Stretch::Kind::Unknown : Stretch::Kind::Edit;
 }
 
 Witness::Word Witness::hear(const Numbers &beats)
@@ -457,6 +467,7 @@ private:
     void bars(Rival &rival) const;
     bool patch(Rival &best, const std::vector<Rival> &all) const;
     bool edited(Rival &best, const std::vector<Witness::Stretch> &aside) const;
+    bool leads(const Rival &best, int every) const;
 
     const Onsets &onsets_;
     const std::atomic<bool> &stop_;
@@ -1176,6 +1187,24 @@ bool Search::edited(Rival &best, const std::vector<Witness::Stretch> &aside) con
     return true;
 }
 
+// Whether the beats that begin every so many are struck harder than the others, in the bass or in the middle. Else as much speaks
+// for a pulse on those.
+bool Search::leads(const Rival &best, int every) const
+{
+    constexpr double kLeads = 1.15;
+    for (const size_t range : { size_t(0), size_t(1) }) {
+        std::array<double, 3> sum {}, many {};
+        for (size_t i = 0; i < best.beats.size(); ++i) {
+            const auto set = size_t(best.places[i] % every);
+            sum[set] += near(range, best.beats[i]), many[set] += 1.0;
+        }
+        const auto struck = [&](size_t set) { return sum[set] / std::max(many[set], 1.0); };
+        if (struck(0) > kLeads * std::max(struck(1), struck(2)))
+            return true;
+    }
+    return false;
+}
+
 BeatMap Search::find()
 {
     Numbers likely;
@@ -1299,16 +1328,17 @@ BeatMap Search::find()
             std::fill(borne.begin() + ptrdiff_t(one.from), borne.begin() + ptrdiff_t(one.to), true);
     map.bar = best.bar;
     const double tempo = BeatMap::pulseTempo(tempoOf(best.beats), best.clock ? (best.beats.back() - best.beats.front()) / kPlaces : 0.0);
+    // Every so many beats one pulse; 0: two for each.
+    const auto everyOf = [&](double tempo) { return tempo < BeatMap::kCalmest ? 0 : tempo < 2.0 * BeatMap::kCalmest ? 1 : map.bar == 3 ? 3 : 2; };
     // Most of it has to be borne out, and no other place in the beat may be struck harder than the beats are. Where the pulse goes
-    // twice as fast as they do, half a beat behind them is one of its own.
+    // twice as fast as they do, half a beat behind them is one of its own. Where it leaves beats out they must not claim to be it.
     const double other = tempo < BeatMap::kCalmest ? word.quarter : std::max(word.quarter, word.half);
-    map.sure = middle >= 5.5 && (best.clock || heard >= 0.75) && other <= 1.0 && partOf(borne, [](bool one) { return one; }) >= 0.5;
+    map.sure = middle >= 5.5 && (best.clock || heard >= 0.75) && other <= 1.0 && partOf(borne, [](bool one) { return one; }) >= 0.5
+        && (everyOf(tempo) < 2 || leads(best, everyOf(tempo)));
     map.speed = std::clamp(1.0 - next, 0.0, 1.0);
     for (size_t i = 0; i < count; ++i)
         map.beats.push_back({ best.beats[i] / kPlaces + 0.004, is[i], best.places[i] }); // a hit is seen 4 ms before it is heard
 
-    // Every so many beats one pulse; 0: two for each.
-    const auto everyOf = [&](double tempo) { return tempo < BeatMap::kCalmest ? 0 : tempo < 2.0 * BeatMap::kCalmest ? 1 : map.bar == 3 ? 3 : 2; };
     const double slowest = tempo < BeatMap::kCalmest ? 0.0 : tempo < 2.0 * BeatMap::kCalmest ? BeatMap::kCalmest : 2.0 * BeatMap::kCalmest;
     const double fastest = tempo < BeatMap::kCalmest ? BeatMap::kCalmest : tempo < 2.0 * BeatMap::kCalmest ? 2.0 * BeatMap::kCalmest : 1e300;
     for (size_t i = 0; i < count; ++i) {

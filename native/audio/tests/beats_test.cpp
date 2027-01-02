@@ -201,6 +201,32 @@ TEST(the_bass_says_where_the_beat_is_when_the_snare_falls_between)
     CHECK(right(song.beats, map, 0.01) >= 99.0);
 }
 
+TEST(a_fast_song_is_sure_only_where_something_says_which_of_two_beats_counts)
+{
+    // The pulse takes every other beat. The kick says which, or the chords do; where every beat is struck alike nobody knows.
+    enum What { Alike, Kick, Chords };
+    const auto songOf = [](double tempo, What what) {
+        Maker maker(48000, 60.0);
+        const double step = 60.0 / tempo;
+        size_t i = 0;
+        for (double at = 0.31; at < 59.0; at += step, ++i) {
+            if (what != Kick || i % 2 == 0)
+                maker.kick(at);
+            maker.hiss(at, what == Kick && i % 2 ? 0.5 : 0.1, what == Kick && i % 2 ? 0.04 : 0.012);
+            for (const double height : { 261.6, 329.6, 392.0 })
+                maker.note(at, 0.9 * step, height, what != Chords || i % 2 == 0 ? 0.06 : 0.012, 0.004, 0.2);
+        }
+        return maker.sound_of(1.0, 0.0004);
+    };
+    for (const double tempo : { 152.0, 172.0 }) {
+        const BeatMap alike = beatsOf(songOf(tempo, Alike)), kick = beatsOf(songOf(tempo, Kick)), chords = beatsOf(songOf(tempo, Chords));
+        note(shown(tempo, 0) + ": " + std::to_string(alike.pulse.size()) + ", " + std::to_string(kick.pulse.size()) + " and " + std::to_string(chords.pulse.size()) + " pulses");
+        CHECK(!alike.beats.empty() && !alike.sure);
+        CHECK(kick.sure && chords.sure);
+    }
+    CHECK(beatsOf(songOf(124.0, Alike)).sure); // there every beat has its pulse
+}
+
 TEST(kick_and_snare_by_turns_make_the_speed_certain)
 {
     const auto speedOf = [](bool off) { return beatsOf(made({ .tempo = [](double) { return 141.0; }, .off = off }).sound).speed; };
@@ -383,7 +409,7 @@ namespace {
 // What plays on beats that are given one by one, so that a part of a song can begin where nobody expects it. Two styles: the
 // drums alone, or a whole band.
 struct Parts {
-    explicit Parts(double seconds, bool band_) : maker(48000, seconds), band(band_) { }
+    explicit Parts(double seconds, bool band_, double hat_ = 0.5) : maker(48000, seconds), band(band_), hat(hat_) { }
     enum What { All, Drums, Rest }; // the rest: bass and hats
 
     void play(const Numbers &at, size_t first, double step, What what = All, double level = 1.0, double later = 0.0)
@@ -399,7 +425,7 @@ struct Parts {
                     maker.hiss(second, level, 0.041);
             }
             if (what != Drums)
-                maker.hiss(second + step / 2.0, 0.08, 0.02);
+                maker.hiss(second + step * hat, 0.08, 0.02);
             if (band && what != Drums) {
                 maker.hiss(second, 0.1, 0.012);
                 maker.note(second, 0.8 * step, 65.4 * std::exp2((kRoots[beat / 4 % 4] + (beat % 2 ? 7 : 0)) % 12 / 12.0), 0.15, 0.006, 0.3);
@@ -410,6 +436,7 @@ struct Parts {
 
     Maker maker;
     const bool band;
+    const double hat; // where between two beats it falls
 };
 
 Numbers evenly(double from, size_t count, double step)
@@ -493,21 +520,52 @@ TEST(a_beat_that_is_still_heard_goes_on_under_a_louder_rhythm)
             }
 }
 
+namespace {
+
+// 160 beats at 120 a minute, and from one of them on all lies so much of a beat later. First what is told of the shorter part.
+struct Cut {
+    Told shorter, longer;
+    bool sure = false;
+};
+Cut cut(bool band, size_t at, double by, double hat)
+{
+    const double step = 0.5;
+    const Numbers first = evenly(0.5, at, step), second = evenly(0.5 + (double(at) + by) * step, 160 - at, step);
+    Parts song(82.0, band, hat);
+    song.play(first, 0, step), song.play(second, at, step);
+    const BeatMap map = song.map();
+    const Told one = told(map, first), two = told(map, second);
+    note(test::shown(by, 2) + " later from beat " + std::to_string(at) + " on: " + shown(one) + "; " + shown(two));
+    return at < 80 ? Cut { one, two, map.sure } : Cut { two, one, map.sure };
+}
+
+} // namespace
+
 TEST(behind_an_edit_the_beats_are_where_the_song_goes_on)
 {
     for (const bool band : { false, true })
         for (const size_t at : { size_t(60), size_t(100) })
-            for (const double by : { 0.25, 0.5, 0.75 }) {
-                const double step = 0.5;
-                const Numbers first = evenly(0.5, at, step), second = evenly(0.5 + (double(at) + by) * step, 160 - at, step);
-                Parts song(82.0, band);
-                song.play(first, 0, step), song.play(second, at, step);
-                const BeatMap map = song.map();
-                const Told one = told(map, first), two = told(map, second);
-                note(test::shown(by, 2) + " later from beat " + std::to_string(at) + " on: " + shown(one) + "; " + shown(two));
-                CHECK(map.sure);
-                CHECK(one.met >= int(at) - 3 && two.met >= int(160 - at) - 3 && one.beside + two.beside <= 1);
+            for (const double by : { 0.15, 0.4, 0.6, 0.85 }) {
+                const Cut is = cut(band, at, by, 0.5);
+                CHECK(is.sure);
+                CHECK(is.shorter.met >= 57 && is.longer.met >= 96 && is.shorter.beside + is.longer.beside <= 3);
             }
+    // A third is no division of a beat that is played in halves or quarters.
+    for (const double hat : { 0.25, 0.5 })
+        for (const double by : { 1.0 / 3.0, 2.0 / 3.0 })
+            CHECK(cut(false, 100, by, hat).shorter.met >= 57);
+}
+
+TEST(a_first_or_last_part_on_a_division_of_the_beat_is_silent)
+{
+    // It may have been cut there. But so an introduction sounds that is played beside the beat, before the band comes in on it.
+    const auto isSilent = [](const Cut &is) { return is.sure && is.shorter.met + is.shorter.beside <= 2 && is.longer.met >= 97 && is.longer.beside == 0; };
+    for (const bool band : { false, true })
+        for (const size_t at : { size_t(60), size_t(100) })
+            for (const double by : { 0.25, 0.5, 0.75 })
+                CHECK(isSilent(cut(band, at, by, 0.5)));
+    for (const double by : { 1.0 / 3.0, 2.0 / 3.0 }) // where the song swings
+        CHECK(isSilent(cut(false, 100, by, 2.0 / 3.0)));
 }
 
 TEST(a_silence_is_bridged_only_by_a_clock_that_comes_back)
