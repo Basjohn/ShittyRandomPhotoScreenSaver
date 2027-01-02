@@ -23,6 +23,7 @@ from PySide6.QtQuick import QQuickItem, QQuickWindow
 
 from core.logging.logger import get_logger
 from ui.widget_screen import window_screen
+from ui.window_life import FirstShow, end_window
 
 logger = get_logger(__name__)
 
@@ -344,10 +345,9 @@ class _SwallowInput(QObject):
 class EditorWindowSurface(QObject):
     """The real, visible window of a Studio (production). A subclass names it and builds its shell.
 
-    Content-ready reveal (``Docs/Reference/Visualizer_Studio.md`` section 4): ``show`` shows the window cloaked and
-    without activation where DWM can cloak it (``awaits_content``); ``reveal`` uncloaks it at the second swapped frame
-    after the request (so the composed picture is a frame drawn after the preview was), raises and activates it, and
-    emits ``revealed``. A window that could not be cloaked was shown as before and reveals at once.
+    Content-ready reveal (``Docs/Reference/Visualizer_Studio.md`` section 4): ``show`` shows the window cloaked where DWM
+    can cloak it (``awaits_content``) and ``reveal`` puts it on screen with a frame drawn after the preview was, then
+    emits ``revealed`` (``ui.window_life.FirstShow``).
 
     Fades (section 4, Studio fades; the controller's ``motion``): with Fade on the shell root fades in over
     ``FADE_IN_MS`` from the reveal (``faded`` at its end) and out over ``FADE_OUT_MS`` at an exit
@@ -361,8 +361,6 @@ class EditorWindowSurface(QObject):
     lost = Signal()
     failed = Signal(str)
 
-    #: Swapped frames between the reveal request and the uncloak (the first may be a frame queued before the request).
-    REVEAL_AFTER_SWAPS = 2
     FADE_IN_MS = 600
     FADE_OUT_MS = 150             # the exit (operator, 8 Dec: "a slightly longer fade 150ms")
 
@@ -429,8 +427,7 @@ class EditorWindowSurface(QObject):
         self._presented = False
         self._retired = False
         self.awaits_content = False        # shown cloaked: the controller reveals it once its preview has drawn
-        self._cloaked = False
-        self._reveal_swaps = 0             # swapped frames still to wait before the uncloak (0: no reveal pending)
+        self._first_show = FirstShow(window, on_screen=self._on_screen, refused=self._on_reveal_refused)
         self._placement: tuple[QRect, bool, QRect | None] | None = None
         self._input_swallower: _SwallowInput | None = None
         motion = getattr(controller, "motion", None)
@@ -481,25 +478,17 @@ class EditorWindowSurface(QObject):
             window.setGeometry(initial_geometry(self._anchor))
         from core import platform_paths
         if platform_paths.IS_WINDOWS:
-            from core.windows.dwm_cloak import disable_transitions, set_cloaked
             self._round_corners()
-            if self._motion_on and not disable_transitions(int(window.winId())):
-                logger.info("[STUDIO] Windows' show transition could not be turned off for the Studio window")
-            # Shown without activation: Settings keeps its look until the reveal (Qt reads this property at the show).
-            window.setProperty("_q_showWithoutActivating", True)
-            self._cloaked = set_cloaked(int(window.winId()), True)
-            if not self._cloaked:
-                window.setProperty("_q_showWithoutActivating", False)
-                logger.info("[STUDIO] The window could not be cloaked: it is shown at its first frame")
-        self.awaits_content = self._cloaked
-        if self.fades and not self._cloaked:
+        # Cloaked it is not activated either: Settings keeps its look until the reveal.
+        self.awaits_content = self._first_show.cloak(own_motion=self._motion_on)
+        if self.fades and not self.awaits_content:
             self._prepare_fade_in()          # shown at once: it fades in from its first frame
         window.show()
         from ui.app_icon import native_window_has_icon
         if native_window_has_icon(window) is False:
             logger.warning("[STUDIO] The native window has no icon: the taskbar shows the default icon")
         self.apply_backdrop()
-        if not self._cloaked:
+        if not self.awaits_content:
             window.requestActivate()
 
     def reveal(self, *, force: bool = False) -> None:
@@ -507,22 +496,22 @@ class EditorWindowSurface(QObject):
         request. ``force`` (the controller's bound and ceiling) uncloaks now, without waiting for any swap."""
         if self._retired:
             return
-        if not self._cloaked:
-            if self._fade_prepared:
-                self._start_fade_in()
-            self.revealed.emit()
-            return
-        if force:
-            # The swaps did not come: shown as it is, at full opacity, without a fade (late, never invisible).
-            self._reveal_swaps = 0
-            self._cancel_fade_in()
-            self._uncloak()
-            return
-        if self.fades and self._reveal_swaps == 0:
-            self._prepare_fade_in()          # the frames swapped before the uncloak are at opacity 0
-        if self._reveal_swaps == 0:
-            self._reveal_swaps = self.REVEAL_AFTER_SWAPS
-        self.window.update()
+        if self._first_show.cloaked:
+            if force:
+                self._cancel_fade_in()       # the swaps did not come: shown as it is, at full opacity, without a fade
+            elif self.fades and not self._first_show.pending:
+                self._prepare_fade_in()      # the frames swapped before the uncloak are at opacity 0
+        self._first_show.reveal(now=force)
+
+    def _on_screen(self) -> None:
+        if self._fade_prepared:
+            self._start_fade_in()
+        self.revealed.emit()
+
+    def _on_reveal_refused(self) -> None:
+        # Never leave an invisible modal window: the failure path retires it and reveals Settings.
+        logger.warning("[STUDIO] The Studio window could not be put on screen: it is closed")
+        self.failed.emit("the Studio window could not be uncloaked")
 
     # ------------------------------------------------------------------ fades (section 4, Studio fades)
     def _restore_colour(self) -> None:
@@ -570,7 +559,7 @@ class EditorWindowSurface(QObject):
         queued hide and destruction). A window not on screen, or without Fade, retires at once."""
         if self._retired:
             return
-        if not self.fades or self._cloaked or not self.window.isVisible():
+        if not self.fades or self._first_show.cloaked or not self.window.isVisible():
             self.retire()
             return
         self.hold()
@@ -581,22 +570,6 @@ class EditorWindowSurface(QObject):
         _FADING_OUT.add(self)
         _cut_fading_out_at_quit()
         self._animate_opacity(0.0, self.FADE_OUT_MS, self.retire)
-
-    def _uncloak(self) -> None:
-        from core.windows.dwm_cloak import set_cloaked
-        window = self.window
-        if not set_cloaked(int(window.winId()), False):
-            # Never leave an invisible modal window: the failure path retires it and reveals Settings.
-            logger.warning("[STUDIO] DWM refused to uncloak the Studio window: it is closed")
-            self.failed.emit("the Studio window could not be uncloaked")
-            return
-        self._cloaked = False
-        window.setProperty("_q_showWithoutActivating", False)
-        window.raise_()
-        window.requestActivate()
-        if self._fade_prepared:
-            self._start_fade_in()
-        self.revealed.emit()
 
     def hold(self) -> None:
         """A mode switch keeps this window on screen until the next one is revealed: it takes no input meanwhile."""
@@ -677,7 +650,7 @@ class EditorWindowSurface(QObject):
         self.window.showMinimized()
 
     def raise_(self) -> None:
-        if self._cloaked:
+        if self._first_show.cloaked:
             return                  # not on screen yet: activating it would only take Settings' activation away
         self.window.raise_()
         self.window.requestActivate()
@@ -686,7 +659,7 @@ class EditorWindowSurface(QObject):
         """The Studio's top-level window while it is on screen, else None. At an exit Settings is revealed beneath it
         and comes forward once it is gone (``WindowPresence.reveal``)."""
         window = self.window
-        return window if not self._retired and not self._cloaked and window.isVisible() else None
+        return window if not self._retired and not self._first_show.cloaked and window.isVisible() else None
 
     def request_frame(self) -> None:
         if not self._retired:
@@ -695,16 +668,12 @@ class EditorWindowSurface(QObject):
     def _on_swapped(self) -> None:
         if self._retired:
             return
-        armed = self._reveal_swaps > 0           # a reveal requested inside ``presented`` counts from the next swap
+        armed = self._first_show.pending         # a reveal requested inside ``presented`` counts from the next swap
         if not self._presented:
             self._presented = True
             self.presented.emit()
-        if armed and self._reveal_swaps > 0 and not self._retired:
-            self._reveal_swaps -= 1
-            if self._reveal_swaps == 0:
-                self._uncloak()
-            else:
-                self.window.update()
+        if armed and not self._retired:
+            self._first_show.swapped()
 
     def _on_scene_graph_error(self, _error, message: str) -> None:
         if not self._retired:
@@ -734,7 +703,7 @@ class EditorWindowSurface(QObject):
         if self._retired:
             return
         self._retired = True
-        self._reveal_swaps = 0                  # a cloaked window is hidden and destroyed cloaked: never seen
+        self._first_show.give_up()              # a cloaked window is hidden and destroyed cloaked: never seen
         self._stop_fade()
         window = self.window
         for signal, slot in ((window.afterAnimating, self.frameStarted.emit),
@@ -745,18 +714,9 @@ class EditorWindowSurface(QObject):
             except (RuntimeError, TypeError):
                 pass
         import time
-        from PySide6.QtCore import QMetaObject
-        self.host.retire()
-        # Never ``window.hide()`` from Python: PySide holds the GIL through that call, and Qt's threaded
-        # render loop waits inside it for the render thread, which must run this viewport's Python (the render
-        # node's release, ``sceneGraphInvalidated``) to invalidate the scene graph: a deadlock that froze the
-        # app with Settings still concealed. The event loop runs the hide and the destruction in C++ with the
-        # GIL released (Settings is already revealed by then).
-        QMetaObject.invokeMethod(window, "hide", Qt.ConnectionType.QueuedConnection)
         window.destroyed.connect(lambda *_a, t=time.perf_counter(): logger.info(
             "[STUDIO] window destroyed %.1f ms after retirement", (time.perf_counter() - t) * 1000.0))
-        window.deleteLater()
-        self.host.release_engine()
+        end_window(window, self.host)           # Settings is already revealed when the event loop gets to it
         self.deleteLater()                      # after its window and its engine
         logger.info("[STUDIO] window hide and destruction queued to the event loop")
 

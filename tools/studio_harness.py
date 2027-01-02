@@ -523,8 +523,7 @@ class StudioSessionDriver:
         for surface in (getattr(controller, "_outgoing", None), getattr(controller, "surface", None)):
             if surface is None or getattr(surface, "_retired", True):
                 continue
-            window = surface.window
-            rows.append((window, not getattr(surface, "_cloaked", False) and window.isVisible()))
+            rows.append((surface.window, surface.covering_window() is not None))
         return rows
 
     def _grab_frame(self) -> None:

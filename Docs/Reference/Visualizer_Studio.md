@@ -43,6 +43,7 @@ No test opens or depends on any real preset, also not a new demonstration one (o
 | `ui/studio/native_viewport.py` | `NativeStudioViewport`, the Studio's one viewport: each Studio frame is wrapped as the render snapshot the saver's scene hands its route and drawn by the native core through a `StudioVisualizerRoute` (the saver's `NativeVisualizerRoute`; every Studio frame is shown as one instant, a first frame before the framebuffer is shown at once, a reflecting mode's wallpaper is introduced settled). Under the viewport it paints `SCENE_BACKING`, the opaque backing snapshots also use, so nothing the chrome paints under the slot composites into a mode's transparent background or translucent edges. Snapshots (tiles, rendered cards, Copy Frame) are drawn by a second route in the process's hidden native host (`NativeFrameCapture`), at most one per frame and only on request. The viewport needs a window the core hosts; a degraded display opens no Studio. |
 | `ui/studio/transport.py` | Play/pause/scrub/loop on the Studio's own time. No timer: it advances on the surface's `afterAnimating` frame start and requests another frame only while playing. |
 | `ui/studio/surface.py` | `EditorShellHost`, `EditorWindowSurface` and `HiddenEditorSurface` carry any Studio's QML shell; `StudioShellHost` (QML engine, shell root and viewport in one `QQuickWindow`), `StudioWindowSurface` (visible window) and `HiddenStudioSurface` (the same shell in the native core's hidden host, used by tests and the capture tools) are the Visualizer's. Same shell, same signals (`frameStarted`, `presented`, `revealed`, `closeRequested`, `lost`, `failed`); the visible window is shown cloaked and revealed on request (section 4, Content-ready reveal). |
+| `ui/window_life.py` | How a Quick window of ours comes up, cloaked until it holds its picture, and how it ends from the event loop: the Studio's and [the player's](../Architecture/Player_Window.md). |
 | `ui/studio/qml/` | `EditorShell.qml` (palette, title bar, window edges, tooltip, helpers) and the shared controls beside it; `StudioShell.qml` is the Visualizer's content inside it. |
 | `ui/studio/settings_entry.py` | How any Studio opens from a Settings page and comes back to it: presence, anchor, Window Motion, theme following, the end of the session and "Studio Unavailable". |
 | `ui/studio/settings_link.py` | `open_mode_studio` and `VisualizerSettingsStore`, the canonical store over the Visualizers tab (see §4), including Save To <Preset>. |
@@ -754,34 +755,33 @@ out of being dragged in mid motion"; it reproduced on every mode at the first wo
 - **Lifecycle.** One Studio at a time (`StudioController.active()`; a second open raises the first). The Studio window
   is application-modal. Settings is concealed when the Studio is revealed (never `QDialog.hide()`, which would end
   Settings' modal loop).
-- **Content-ready reveal (7 Dec, plan step 7 rung 2; always on, not a Window Motion toggle).** The shell's first
-  frame is chrome around an empty viewport ("Preparing the production scene…") while the native core builds the mode's
-  units; showing it was the operator's "shell then flash". So the production window is shown **cloaked**
-  (`DWMWA_CLOAK`, `core/windows/dwm_cloak.py`) and without activation (`_q_showWithoutActivating`): it renders, DWM
-  composes nothing of it (no shell, no backdrop rectangle), and Settings stays visible and unchanged beneath it. The
-  controller reveals it when its preview has drawn (the viewport's first `rendered`), at its first frame for an
-  inspector-only mode, or at the bound of 1.5 s after that first frame (`StudioController.REVEAL_BOUND_MS`; a cold
-  pipeline compile then shows the Preparing badge, as before). The surface uncloaks at the **second swapped frame**
-  after the request, so the composed picture already holds the drawn preview (never a partial frame), then raises and
-  activates the window and reports `revealed`; only then is Settings concealed and the controller's `presented`
-  emitted. `[STUDIO] live mode=... N ms after open (drawn | inspector | bound | ceiling | first frame)` records it.
-  Only the current window's viewport counts as drawn: `rendered` is accepted by sender identity
-  (`sender() is self.viewport`), so a draw of a retired window still queued when a switch happens never reveals the
-  next one. **The reveal is guaranteed:** the bound stays armed until `revealed` (a requested reveal does not stop it),
-  and when it fires it uncloaks at once without waiting for swaps (`reveal(force=True)`); a ceiling of 5 s from
-  `show()` (`StudioController.REVEAL_CEILING_MS`) does the same however far the window got, even before its first
-  frame. Showing the shell late is the last fallback; a cloaked application-modal window is never left on screen. A
-  refused uncloak (`DwmSetWindowAttribute` fails) logs a warning and takes the Studio's failure path (`failed`), so
-  the window is retired and Settings revealed. A window that cannot be cloaked (another platform, a refused DWM call
-  at the show) reveals at its first frame. The
-  hidden host (`HiddenStudioSurface`) is never on screen: it reveals at its first frame unless a test asks it to await
-  content (`await_content=True`). A close or failure before the reveal finds Settings never concealed: its reveal is a
-  no-op, and Settings still comes forward once the Studio window is gone. The cloaked window's taskbar button may
-  appear before the reveal: hiding it cleanly needs either a style toggle (a visible flicker) or `ITaskbarList`
-  `DeleteTab`/`AddTab` around the reveal (a COM owner for one button), so it is left as is (accepted, operator, 7 Dec:
-  "The button appearing on the taskbar is fine"). Qt's Vulkan window keeps rendering while cloaked (probe, 7 Dec: 260
-  swaps in 2 s while cloaked, unthrottled; it uncloaks cleanly), so the preview's first frame arrives before the
-  reveal.
+- **Content-ready reveal (7 Dec, plan step 7 rung 2; always on, not a Window Motion toggle).** The shell's first frame
+  is chrome around an empty viewport ("Preparing the production scene…") while the native core builds the mode's units;
+  showing it was the operator's "shell then flash". So the production window is shown **cloaked** (`DWMWA_CLOAK`,
+  `core/windows/dwm_cloak.py`) and without activation (`_q_showWithoutActivating`): it renders, DWM composes nothing of
+  it (no shell, no backdrop rectangle), and Settings stays visible and unchanged beneath it. The controller reveals it
+  when its preview has drawn (the viewport's first `rendered`), at its first frame for an inspector-only mode, or at the
+  bound of 1.5 s after that first frame (`StudioController.REVEAL_BOUND_MS`; a cold pipeline compile then shows the
+  Preparing badge, as before). `ui/window_life.py` uncloaks it at the **second swapped frame** after the request, so the
+  composed picture already holds the drawn preview (never a partial frame), then raises and activates the window and
+  reports `revealed`; only then is Settings concealed and the controller's `presented` emitted.
+  `[STUDIO] live mode=... N ms after open (drawn | inspector | bound | ceiling | first frame)` records it. Only the
+  current window's viewport counts as drawn: `rendered` is accepted by sender identity (`sender() is self.viewport`), so
+  a draw of a retired window still queued when a switch happens never reveals the next one. **The reveal is
+  guaranteed:** the bound stays armed until `revealed` (a requested reveal does not stop it), and when it fires it
+  uncloaks at once without waiting for swaps (`reveal(force=True)`); a ceiling of 5 s from `show()`
+  (`StudioController.REVEAL_CEILING_MS`) does the same however far the window got, even before its first frame. Showing
+  the shell late is the last fallback; a cloaked application-modal window is never left on screen. A refused uncloak
+  (`DwmSetWindowAttribute` fails) logs a warning and takes the Studio's failure path (`failed`), so the window is
+  retired and Settings revealed. A window that cannot be cloaked (another platform, a refused DWM call at the show)
+  reveals at its first frame. The hidden host (`HiddenStudioSurface`) is never on screen: it reveals at its first frame
+  unless a test asks it to await content (`await_content=True`). A close or failure before the reveal finds Settings
+  never concealed: its reveal is a no-op, and Settings still comes forward once the Studio window is gone. The cloaked
+  window's taskbar button may appear before the reveal: hiding it cleanly needs either a style toggle (a visible
+  flicker) or `ITaskbarList` `DeleteTab`/`AddTab` around the reveal (a COM owner for one button), so it is left as is
+  (accepted, operator, 7 Dec: "The button appearing on the taskbar is fine"). Qt's Vulkan window keeps rendering while
+  cloaked (probe, 7 Dec: 260 swaps in 2 s while cloaked, unthrottled; it uncloaks cleanly), so the preview's first frame
+  arrives before the reveal.
 - **Studio fades (plan step 7 rung 3; Display -> Interaction -> Window Motion, Fade).** With Fade on, the Studio fades
   in 600 ms (ease-out cubic) over Settings at its open and over the held old window at a mode switch, and out in 150 ms
   at an exit (operator, 8 Dec: "Give Studio exit a slightly longer fade 150ms"; Settings' own close stays 80 ms),
