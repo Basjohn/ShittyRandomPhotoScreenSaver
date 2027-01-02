@@ -42,7 +42,7 @@ Never read a file of more than about 600 lines whole: ask `tools/code_lookup.py`
 - Do not call `update_plan` or `wrap_up`. Do not edit `Current_Plan.md`, unless your brief asks for one named line; you
   never tick, delete or reword a box. Follow the item to its [owning
   checklist](../Guides/Documentation_Maintenance.md#live-plan-and-task-checklists) and read only what it needs.
-- Only with the operator's explicit approval, a Linux task of the lead's runs the staged revision in the named Debian
+- Only where its brief says so, a Linux task of the lead's runs the staged revision in the named Debian
   WSL2 lane ([rules](Linux_Compatibility.md), section 9; [commands](../Guides/Linux_Guide.md), section 10). Never write
   back to the Windows checkout, start a competing run, change global settings, show a window, or use `wsl --shutdown`:
   it ends the operator's other systems too.

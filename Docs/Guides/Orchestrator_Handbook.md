@@ -339,9 +339,10 @@ on `main`:
   freeze a user notices, lost settings or data, sound that is too loud, and anything in ordinary use that does not work
   or visibly breaks or stutters. The lead reads `SideDefects.md`, the open audits and the last reports first, and writes
   what holds the build into the plan's build entry. A bug found while a build runs stops that build.
-- **Linux** testing requires the operator's explicit yes. Otherwise report it untested. Use Debian WSL2 ([Linux
-  guide](Linux_Guide.md), section 10; [isolation contract](../Guardrails/Linux_Compatibility.md)). No brief, box or
-  proof asks for a native Linux machine, an AMD or an Intel card ([the rule](../Guardrails.md#hardware-we-never-have)).
+- **Linux** is tested in Debian WSL2 when the work needs it, without asking (operator, 18 Dec, again on 2 Jan: "Yes,
+  when needed"); [when that is](../Guardrails/Linux_Compatibility.md), section 7; [how](Linux_Guide.md), section 10. No
+  brief, box or proof asks for a native Linux machine, an AMD or an Intel card ([the
+  rule](../Guardrails.md#hardware-we-never-have)).
 - **Verification is the lead's job:** what a harness, a hidden run or a Display 1 run can prove is proved, not handed to
   the operator. What has no simple test goes to the Watchlist and holds nothing open.
 
@@ -377,7 +378,7 @@ Vulkan is the product's default and new work is Vulkan only
     only where the next change needs it.
   - *It takes away what it replaces,* in the same change: the old way, its switch, its tests, its page.
   - *Both systems,* Windows and Linux, from one body wherever the system does not force two. Windows carries the proof;
-    the Linux module builds with its own tests. With approval, Debian loads it and draws one frame. More only for code
+    the Linux module builds with its own tests. Debian loads it and draws one frame. More only for code
     that is Linux's own. A Debian run never holds up a merge.
   - *Each proof runs once* ([proof guide](Visualizer_Proofs.md), 8). The module goes into `release/` of main in the same
     step as the merge, and into an open worktree together with main's merge there, never before: a tree refuses a module
