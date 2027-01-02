@@ -186,7 +186,7 @@ Rules:
   than a plain ghost (0.85 at the bar) and a light surface is made more transparent still, toward the brightness of a
   hue ghost like Preset 1's (operator, 8 Nov 2026: Bar Fill ghosts were "too solid and not blurred"). It reads as a soft
   glow, not a dim column of the bar's colours (1B.10, 14 Nov 2026, `spectrum_fill_ghost_shape`): its opacity falls as (1
-  - t)^2 from the bar top to the peak instead of the usual 1 -> 0.15 ramp, so it is gone well before its peak, and its
+- t)^2 from the bar top to the peak instead of the usual 1 -> 0.15 ramp, so it is gone well before its peak, and its
   sides are feathered in (to a quarter at the very edge), over a tenth of the bar's width at the bar and the whole
   half-width from 60% of the way up. It never takes the bar's top stroke, so nothing lines a ghost's top. In solid bars
   it begins at the bar's fill top: the bar's top stroke is drawn over the ghost's start (a transparent top border shows
