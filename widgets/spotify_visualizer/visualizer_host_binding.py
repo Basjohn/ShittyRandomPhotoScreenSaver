@@ -192,13 +192,13 @@ class VisualizerHostBinding:
         media_geometry: Any | None = None,
         authored_layout_enabled: bool | None = None,
     ) -> "VisualizerAuthoredPlacement | None":
-        """Resolve the authored Visualizer placement on ``chosen`` once.
+        """Resolve once where the Visualizer stands on ``chosen`` while nothing is stored for it.
 
         One function for the saver and Settings Arrange
         (:func:`rendering.visualizer_placement.resolve_visualizer_authored_placement`).
-        ``authored_layout_enabled`` defaults to the host presenter's switch;
-        global CUSTOM always resolves undocked, on Media's plain authored slot.
-        A committed Visualizer CUSTOM rect remains authoritative inside the owner,
+        ``authored_layout_enabled`` defaults to the host presenter's switch.
+        Global CUSTOM resolves undocked, yet beside Media where Media is shown:
+        on its plain slot the card could cover it. A committed Visualizer CUSTOM rect remains authoritative inside the owner,
         which only keeps the origin then. Returns ``None`` only when the owner
         cannot report its size. No timer/poller/cadence owner is involved.
         """
@@ -221,22 +221,22 @@ class VisualizerHostBinding:
                 exc_info=True,
             )
             return None
-        media_rect = None
         docked_to = resolve_visualizer_docked_to(
             widgets, authored_layout_enabled=authored_layout_enabled
         )
-        if docked_to == DOCKED_TO_MEDIA:
-            # Docking follows Media's unstacked authored card. Media's route
-            # still anchors the Visualizer when the Media card itself is
-            # disabled (no retained rectangle): it then sits on Media's slot.
-            geometry = media_geometry or chosen.presenter.authored_geometry_for("media")
-            if geometry is not None:
-                media_rect = (
-                    float(geometry.x - bounds.x),
-                    float(geometry.y - bounds.y),
-                    float(geometry.width),
-                    float(geometry.height),
-                )
+        # Docking follows Media's unstacked authored card; under CUSTOM the
+        # card's place is the one it has now. Media's route still anchors the
+        # Visualizer when the Media card itself is disabled (no retained
+        # rectangle): it then sits on Media's slot.
+        geometry = media_geometry or (
+            chosen.presenter.authored_geometry_for("media") if docked_to == DOCKED_TO_MEDIA
+            else chosen.presenter.geometry_for("media"))
+        media_rect = None if geometry is None else (
+            float(geometry.x - bounds.x),
+            float(geometry.y - bounds.y),
+            float(geometry.width),
+            float(geometry.height),
+        )
         placement = resolve_visualizer_authored_placement(
             widgets,
             display_size=(float(bounds.width), float(bounds.height)),
@@ -249,6 +249,12 @@ class VisualizerHostBinding:
                 "[SPOTIFY_VIS] Media+Visualizer ordinary pair exceeds available adjacent space"
             )
         return placement
+
+    def planned_origin(self, owner: Any) -> tuple[float, float] | None:
+        """Where the admitted ``owner``'s card stands on its home display now, with nothing stored for it."""
+        unit = self._ordinary_unit(owner)
+        placement = None if unit is None else self.resolve_placement(unit, owner)
+        return None if placement is None else (placement.x, placement.y)
 
     def _ordinary_unit(self, owner: Any) -> Any:
         services = self._services
@@ -423,6 +429,7 @@ class VisualizerHostBinding:
             bar_count=model.resolve_bar_count(mode),
             initial_mode=mode,
             committed_layout_profile_resolver=services.committed_layout_profile_resolver,
+            planned_origin_resolver=self.planned_origin,
             edit_layout_profile_activator=services.edit_layout_profile_activator,
             transition_failure_callback=services.transition_failure,
             card_shadow_kwargs=card_shadow_kwargs,
@@ -452,10 +459,10 @@ class VisualizerHostBinding:
             self._configure_committed_layout(chosen, owner, widgets, mode)
             # Authored placement is resolved before start so the first retained
             # Visualizer presentation never appears at the old (0, 0) default.
-            # Global CUSTOM disables docking, not authored anchoring: an
-            # uncommitted Visualizer then sits on Media's plain authored slot. A
-            # committed CUSTOM rect keeps the card where it is; the origin waits
-            # for a mode of a kind that has nothing stored.
+            # Global CUSTOM disables docking, not this: an uncommitted Visualizer
+            # is put beside Media and stays there. A committed CUSTOM rect keeps
+            # the card where it is; a mode of a kind that has nothing stored plans
+            # its own place when it comes.
             # Stacking reservation/observer are installed only after successful
             # single-owner admission below.
             placement = self.resolve_placement(chosen, owner)

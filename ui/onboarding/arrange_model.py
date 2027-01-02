@@ -295,6 +295,19 @@ class ArrangeModel:
             return False
         return self._existing_entry(descriptor, display, self._variants_for(descriptor, display)[0]) is None
 
+    def _committed_media(self, display: ArrangeDisplay) -> tuple[float, float, float, float] | None:
+        """Media's CUSTOM rectangle on ``display`` (display-local), where the card is shown there."""
+
+        descriptor = self.descriptors.get("media")
+        if descriptor is None or not self._effective(descriptor) or display not in self._routed_displays(descriptor):
+            return None
+        entry = self._existing_entry(descriptor, display, self._variants_for(descriptor, display)[0])
+        if entry is None:
+            return None
+        rect = self._committed_rect(descriptor, display, entry, bool(entry.size_payload.get("_size_from_content", False)))
+        rect.translate(-display.geometry.topLeft())
+        return float(rect.x()), float(rect.y()), float(rect.width()), float(rect.height())
+
     def _display_projection(self, display: ArrangeDisplay) -> dict[str, ProjectedPlacement]:
         """Where the saver places every uncommitted widget on ``display``."""
 
@@ -313,6 +326,7 @@ class ArrangeModel:
                 display_size=(display.geometry.width(), display.geometry.height()),
                 ordinary=ordinary,
                 visualizer_size=visualizer,
+                committed_media=None if visualizer is None else self._committed_media(display),
             )
             self._projections[display.identity] = projection
         return projection
@@ -331,6 +345,7 @@ class ArrangeModel:
                 display_size=(display.geometry.width(), display.geometry.height()),
                 ordinary=() if visualizer else ((descriptor.widget_id, size),),
                 visualizer_size=size if visualizer else None,
+                committed_media=self._committed_media(display) if visualizer else None,
             )[descriptor.widget_id]
         rect = QRect(
             display.geometry.x() + round(placement.x),

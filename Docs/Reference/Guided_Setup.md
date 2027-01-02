@@ -151,7 +151,7 @@ The canvas uses the saver's own geometry, so boxes land where they are drawn:
 - **Placement.** Uncommitted boxes are placed by `rendering/quick/widgets/authored_layout_projection.py`, which
   composes the display presenter's anchor policy, display-wide stacking/shrink and `DisplayManager`'s Media+Visualizer
   docking with the saver's inputs and build order. Under global CUSTOM they sit on plain anchors and an uncommitted
-  Visualizer on Media's slot, exactly as the saver shows them.
+  Visualizer beside Media (on its slot where Media is not shown), exactly as the saver shows them.
 - **Apply.** CUSTOM is global, so once the operator places anything Apply saves every box where the canvas shows it:
   moved or untouched boxes as content-sized placements at their nearest anchor, resized ones as explicit boxes, exactly
   as Runtime Edit's Save does. Viewing or

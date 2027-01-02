@@ -159,6 +159,9 @@ class _Presenter:
     def authored_geometry_for(self, widget_id):
         return self.media_rect if widget_id == "media" else None
 
+    def geometry_for(self, widget_id):
+        return self.authored_geometry_for(widget_id)
+
     def presentation_for_widget_id(self, _widget_id):
         return None
 
@@ -806,6 +809,7 @@ def test_global_custom_resolves_undocked_and_never_follows_media() -> None:
     binding, host, owner = _docking_binding("Custom")
     placement = binding.resolve_placement(host, owner)
     assert (placement.authored, placement.docked_to) == (False, "none")
+    assert (placement.x, placement.y) == (40.0, 280.0) and placement.media_rect is None    # put beside Media, tied to nothing
     assert binding.install_authored_layout(host, owner, install_observer=True) is False
     assert host.presenter.observer is None and owner.origin is None
     _move_media(host, 900.0, 300.0)

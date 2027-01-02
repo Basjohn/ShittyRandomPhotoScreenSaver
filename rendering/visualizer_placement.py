@@ -1,4 +1,4 @@
-"""The Visualizer's authored (non-CUSTOM) placement, one function for saver and Arrange.
+"""Where the Visualizer stands while nothing is stored for it, one function for saver and Arrange.
 
 Media docking is a declared placement policy in the layout descriptor
 vocabulary: ``WidgetRuntimeDescriptor.docked_to`` is ``"media"`` or ``"none"``.
@@ -8,9 +8,10 @@ The effective policy is the declared one while authored placement applies and
 - ``docked_to == "media"`` with a Media rectangle: the Visualizer sits beside
   Media (:func:`resolve_visualizer_media_origin`), moves when Media moves, and
   Media plus the Visualizer are reserved as stacking obstacles with Media fixed;
-- otherwise: the Visualizer sits on Media's plain authored slot (Media's
-  position/monitor route, no Media-relative displacement) and moving Media's
-  card leaves it in place.
+- under CUSTOM with a Media rectangle: it is put beside Media the same way, once,
+  where it is planned. It follows nobody from there and reserves nothing;
+- without a Media rectangle, or declared undocked: on Media's plain authored slot
+  (Media's position/monitor route, no Media-relative displacement).
 
 ``VisualizerHostBinding`` (the saver) and ``project_authored_display_layout``
 (Settings Arrange) both resolve through :func:`resolve_visualizer_authored_placement`,
@@ -67,7 +68,7 @@ class VisualizerAuthoredPlacement:
     # Authored placement applies (not global CUSTOM, not held off by live Edit).
     authored: bool
     docked_to: str
-    # Media's display-local rectangle when docked beside a presented Media card.
+    # Media's display-local rectangle when docked to a presented Media card (under CUSTOM it is docked to none).
     media_rect: tuple[float, float, float, float] | None = None
     overfull: bool = False
 
@@ -110,11 +111,11 @@ def resolve_visualizer_authored_placement(
     media_rect: Sequence[float] | None = None,
     authored_layout_enabled: bool = True,
 ) -> VisualizerAuthoredPlacement:
-    """Resolve where the authored Visualizer sits on one display.
+    """Resolve where a Visualizer with no place of its own sits on one display.
 
-    ``media_rect`` is Media's unstacked display-local rectangle when the Media
-    card presents there. The Visualizer is reduced to the display and kept whole
-    on it.
+    ``media_rect`` is Media's display-local rectangle when the Media card
+    presents there: its unstacked one while authored placement applies, else the
+    one it has now. The Visualizer is reduced to the display and kept whole on it.
     """
 
     from rendering.quick.widgets.geometry_resolver import resolve_overlay_geometry_policy
@@ -127,15 +128,15 @@ def resolve_visualizer_authored_placement(
         widgets_config
     )
     docked_to = declared_visualizer_docked_to() if authored else DOCKED_TO_NONE
-    docked_media = None
     overfull = False
-    if docked_to == DOCKED_TO_MEDIA and media_rect is not None:
-        docked_media = tuple(float(value) for value in media_rect)
+    beside = None
+    if media_rect is not None and declared_visualizer_docked_to() == DOCKED_TO_MEDIA:
+        beside = tuple(float(value) for value in media_rect)
         x, y, overfull = resolve_visualizer_media_origin(
-            docked_media, (vis_width, vis_height), (width, height)
+            beside, (vis_width, vis_height), (width, height)
         )
     else:
-        # Undocked, or Media's card is not presented: Media's plain authored slot.
+        # Declared undocked, or Media's card is not presented: Media's plain authored slot.
         plain = resolve_overlay_geometry_policy("media", widgets_config).resolve(
             (vis_width, vis_height), OverlayWidgetGeometry(0.0, 0.0, width, height)
         )
@@ -150,18 +151,17 @@ def resolve_visualizer_authored_placement(
         height=vis_height,
         authored=authored,
         docked_to=docked_to,
-        media_rect=docked_media,
+        media_rect=beside if docked_to == DOCKED_TO_MEDIA else None,
         overfull=overfull,
     )
 
 
 def resolve_authored_visualizer_outer_size(display_size: Sequence[float]) -> tuple[float, float]:
-    """The outer box of an uncommitted authored Visualizer when no owner is live.
+    """The outer box of a Visualizer with nothing stored, in Settings Arrange and the saver.
 
-    Settings Arrange uses it where the saver asks its live owner
-    (``resolved_outer_size``): the canonical viewport at scale 1 reduced
-    uniformly to fit the display. The mode policy and card chrome shape only the
-    inside, so neutral values stand in for them.
+    The canonical viewport at scale 1 reduced uniformly to fit the display. The
+    mode policy and card chrome shape only the inside, so neutral values stand in
+    for them.
     """
 
     from core.settings.visualizer_mode_registry import (

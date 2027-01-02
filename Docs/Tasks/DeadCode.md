@@ -65,19 +65,6 @@ fresh look at the whole repository (27 Dec) stands below.
      | The change of mode | one request from the click to the last frame of its fade, its deadline, what is prepared for it | `_mode_transition_*`, `_pending_mode_activation`, `_worker_commit`, `_preparing_*`, `_transition_*` | the clicks, Settings |
      | The engine's process | the link, its identity, recovery, falling back | `_worker*`, `_recovery_*`, `_activation_inputs`, `_frame_completion`, `_renewing` | the owner, the pause |
      | What stays | the host, the controller, the sync, start and end | `_host`, `_controller`, `_sync`, `_publication_wake`, `_render_identity`, `_started`, `_retired` | everybody |
-- [ ] <a id="never-placed"></a>**A Visualizer never placed in Custom stands beside Media** (found by the second audit of
-  "The place", 2 Jan; no dead code, but the same file). Three ways lead to such a card, and they disagree:
-  - a start puts it on Media's authored slot; once Media is stored itself that slot is only the default corner, (30, 30),
-    where the card can cover Media;
-  - a change of mode puts it where it was planned when the layout was still authored, beside Media: (30, 360);
-  - after a hop to another display it keeps the place planned for the first one: Center at (430, 220) for (330, 820).
-
-  Decided (lead, 2 Jan), because a card that covers Media is the worst of the three: wherever Media is shown, such a card
-  stands beside it, at Media's place of now on that display (`resolve_visualizer_media_origin`); without Media, on
-  Media's slot as today. It is planned when it is needed (`activate_committed_layout_profile`, for `ordinary_host`), so
-  the three agree. It still follows nobody and reserves nothing in Custom, and a place that is stored is never touched.
-  Settings Arrange shows the same through the one function (`rendering/visualizer_placement.py`), and `Spec.md`'s two
-  sentences on Media's plain slot change with it. Probes: `.artifacts/evidence/visualizers/place_audit_2/`.
 - [ ] <a id="alt-controls"></a>**The Alt controls of the 3D Visualizers go** (operator, 28 Dec: they may go as long as
   holding the left and the right button stays; no priority of its own). They did not go with the owner's part "The
   place", which left them as they were: they are the next step after it, a task of its own before "The change of mode"
