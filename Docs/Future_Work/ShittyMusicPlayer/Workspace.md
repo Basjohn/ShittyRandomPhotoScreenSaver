@@ -237,11 +237,12 @@ precisely owned test-run directory after verification (retaining evidence when r
 or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real-user paths.
 
 - [ ] <a id="where-the-library-stands"></a>`LibraryRepository` lives in the media host and owns the stores. **They stand
-      in one folder for all products** (decided, lead, 2 January 2027): `%LOCALAPPDATA%/SRPSS/library/` on Windows,
-      `$XDG_DATA_HOME/srpss/library/` on Linux, with an isolated `StorageRoot` for tests. Local and not roaming, where the
-      settings are: Windows may copy a roaming folder at sign-out, and a copied live WAL database is a damaged one. Do
-      not put it on a network filesystem even when media files live there. Keep theme/layout/profile preferences out of
-      library tables.
+      in the data root all products share** (operator, 2 January 2027), beside the sign-ins and caches: the folder
+      `library` in `get_app_data_dir()` (`%APPDATA%/SRPSS/library/`, on Linux `~/.config/SRPSS/library/`), with an
+      isolated `StorageRoot` for tests. One root, one rule for what is shared. Only a company's roaming profile copies
+      that folder at sign-out; for that, and for a library too big for the system's drive, its place can be moved as a
+      whole. If that place is a network drive, the player says so and refuses it: a live WAL database does not work
+      there. Media files may lie anywhere. Keep theme/layout/profile preferences out of library tables.
 - [ ] Before freezing the schema, establish the [typed section registry](Track_Data.md#design-before-the-first-schema)
       and pass its [expansion rehearsal](Track_Data.md#expansion-rehearsal). Keep SQL ownership in this repository.
 - [ ] Versioned normalized model: stable track ID independent of file path; separate source-file

@@ -260,7 +260,7 @@ How the switch goes:
       F3](../../Audits/SMP_Plan_Audit_2026-12-22.md)).
 - [ ] **One library for all products** (operator, 2 January 2027: the Dashboard and SMP never each make a library, a
       database or beat maps of their own). Library, playlists, artwork, measurements and beat maps stand once, in [one
-      folder](Workspace.md#where-the-library-stands) outside every product's settings. Only the music's process writes
+      folder](Workspace.md#where-the-library-stands) of the shared data root. Only the music's process writes
       them, one for each user ([2A](Reentry.md#2a-one-player-per-user-session)), and every product asks it. A profile
       separates settings and never these.
   - Resetting, importing or uninstalling one product leaves the library alone. Only the player's own "remove library"
