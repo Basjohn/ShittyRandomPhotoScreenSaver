@@ -129,6 +129,24 @@ void readTextFrame(const std::string &name, const std::vector<uint8_t> &frame, c
     who.note(called, text);
 }
 
+// Frames of ID3 that are no list of texts. What is handed on stands in front of each.
+bool readOddFrame(const std::string &name, const std::vector<uint8_t> &frame, const TagListeners &who)
+{
+    const std::string_view all(reinterpret_cast<const char *>(frame.data()), frame.size());
+    if (name == "RVA2" || name == "UFID" || name == "UFI" || name == "POPM" || name == "POP") {
+        who.note(name, all); // a volume, a number somebody gave the song, a rating: as they are
+    } else if (name == "USLT" || name == "ULT" || name == "SYLT" || name == "SLT") { // that there are words, and not the words
+        Texts texts(frame, 4, frame[0]);
+        if (name[0] == 'U')
+            texts.next(); // what they are called
+        if (name[0] == 'U' ? !texts.next().empty() : frame.size() > 8)
+            who.note(name, "1");
+    } else {
+        return false;
+    }
+    return true;
+}
+
 // The picture that begins at `at` of what `look` shows, behind some words about it.
 void bring(const Look &look, uint64_t at, uint64_t end, uint32_t shows, const TagListeners &who)
 {
@@ -568,9 +586,7 @@ void readId3Tag(Window &file, uint64_t at, const TagListeners &who)
             frame.erase(frame.begin(), frame.begin() + ptrdiff_t(std::min(frame.size(), again)));
             if (isPicture)
                 readPictureFrame(lookInto(frame), 0, frame.size(), false, who);
-            else if (name == "RVA2")
-                who.note(name, { reinterpret_cast<const char *>(frame.data()), frame.size() });
-            else if (!frame.empty())
+            else if (!frame.empty() && !readOddFrame(name, frame, who))
                 readTextFrame(name, frame, who);
         }
         at += length;

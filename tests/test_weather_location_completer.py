@@ -12,7 +12,8 @@ from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QLabel
 
-from core.settings.widget_settings import WEATHER, Note
+from core.settings.section_spec import Note
+from core.settings.widget_settings import WEATHER
 
 pytestmark = pytest.mark.qt
 

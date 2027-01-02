@@ -24,8 +24,8 @@ the library *can do* stands in [Library.md](Library.md), what its lists look lik
 
 Lead, 2 January 2027, from an audit of the plan against the code with trials of its own
 (`.artifacts/evidence/audits/player/20270102_library/`; the figures here are from there, made-up songs, mostly on a hard
-disk). Designed; built so far: the module of names (L1, `[~]`). This page decides storage, identity, scanning and
-reading; where another page says otherwise, this one holds. [Where the library
+disk). Designed; built so far: the module of names and the store (L1, L2, `[~]`). This page decides storage, identity,
+scanning and reading; where another page says otherwise, this one holds. [Where the library
 stands](Workspace.md#where-the-library-stands) and that it [stays lean](Workspace.md#lean-library) are the operator's
 words and stand there.
 
@@ -46,12 +46,23 @@ words and stand there.
   3. one *asks*, on a connection that cannot write: lists, pages, search, copies;
   4. one *scans*, without a connection. It hands batches to the one that writes;
   5. one *measures*, as built.
+
+  Threads 2 and 3 are `smp/library/store.py` `[~]`, and how they are asked stands at its head. An act is put in a row
+  and answered by a call; only thread 4 and 5 may wait for theirs. Work comes in pieces of some hundred songs, and a
+  hand's act goes between two of them. On the hard disk, under a scan of 65,000 made-up songs (223 MB), a heart was
+  answered after 6 ms in the median and 12 in 95 of 100; the slowest waited 2.0 s, for a cut of the journal at 64 MB.
+  Nobody sees that wait, for no window and not the thread that decides stands behind it.
 - **Journal:** WAL, `synchronous=NORMAL`. A page beside a scan takes 1 ms with it, and up to 4.6 s with the old journal.
   Behind a playlist, a group and an edit of many songs comes a flush of its own (50 ms, unnoticed there). A heart or a
-  counted play may be lost when the power fails, never when we crash, and the file stays whole.
+  counted play may be lost when the power fails, never when we crash, and the file stays whole. The journal is cut by
+  thread 2 at 64 MB, in a quiet moment from 4 MB on, and at the end. A question that is left half read would hold it for
+  ever: its cursors are closed for it, and after 10 s it is stopped. Should the journal reach 256 MB all the same, only
+  a hand's act is written until it is cut.
 - **On a network drive** SQLite says it works, and it does not. The player asks the system what kind of drive it is and
   refuses ([where it stands](Workspace.md#where-the-library-stands)).
-- One function opens a connection; it asks for `foreign_keys`, which are off by default.
+- One function opens a connection; it asks for `foreign_keys`, which are off by default, and keeps what SQLite sorts in
+  memory, off the system's drive. It tries the file for writing first: one that it may not write SQLite opens for
+  reading, without a word, and stays so.
 
 ## 2. A song, and how it is known again
 
@@ -101,17 +112,8 @@ The SQL below runs. A name is an example, a shape is meant; once the code stands
 
 ```sql
 -- library.db. Times: milliseconds since 1970, UTC. Keys and sort texts are made in Python, never by SQL (its lower() knows ASCII only).
-PRAGMA application_id = 1397575756;  -- "SMPL"
-PRAGMA user_version = 1;             -- the form
-
-CREATE TABLE library (               -- one row
-  one INTEGER PRIMARY KEY CHECK (one = 1),
-  edition TEXT NOT NULL,             -- at random, and another one each time a copy is given back
-  writes_from INTEGER NOT NULL,      -- the oldest form whose programs may still write here
-  reads_from INTEGER NOT NULL,       -- and read
-  names_by INTEGER NOT NULL          -- the number of the rule that made keys, sort texts and search words
-) STRICT;
-CREATE TABLE step (form INTEGER PRIMARY KEY, at INTEGER NOT NULL, app TEXT NOT NULL) STRICT;
+-- The number of the form, and the tables "library" (edition, writes_from, reads_from, names_by, rewritten) and "step", are the store's
+-- own and stand in smp/library/files.py. What follows is the first step of a Form there, with the mark 1397575756 ("SMPL").
 
 -- FACT: where things lie
 CREATE TABLE root (
@@ -163,14 +165,16 @@ CREATE TABLE play (at INTEGER NOT NULL, song INTEGER NOT NULL REFERENCES song ON
 CREATE INDEX play_song ON play (song);
 
 -- names. These rows last: pictures, hearts and the listener's joins hang on their numbers. An empty one goes only if nothing does
-CREATE TABLE artist (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, sort TEXT NOT NULL, key TEXT NOT NULL, liked INTEGER) STRICT;
+CREATE TABLE artist (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, sort TEXT NOT NULL, key TEXT NOT NULL) STRICT;
+CREATE TABLE artist_own (artist INTEGER PRIMARY KEY REFERENCES artist ON DELETE CASCADE, liked INTEGER) STRICT;  -- OWN, apart, so that copy and form check count it
 CREATE INDEX artist_key ON artist (key);      -- not unique: two artists may share one
 CREATE INDEX artist_sort ON artist (sort, id);
 CREATE TABLE artist_word (                    -- OWN: "Join These" and "These Are Two"
   key TEXT NOT NULL, song INTEGER NOT NULL DEFAULT 0, artist INTEGER NOT NULL REFERENCES artist,  -- song 0: wherever the key stands
   PRIMARY KEY (key, song)) STRICT, WITHOUT ROWID;
 CREATE TABLE album (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, sort TEXT NOT NULL, key TEXT NOT NULL,
-  artist INTEGER REFERENCES artist, year INTEGER, compilation INTEGER NOT NULL DEFAULT 0, liked INTEGER) STRICT;
+  artist INTEGER REFERENCES artist, year INTEGER, compilation INTEGER NOT NULL DEFAULT 0) STRICT;
+CREATE TABLE album_own (album INTEGER PRIMARY KEY REFERENCES album ON DELETE CASCADE, liked INTEGER) STRICT;      -- OWN
 CREATE INDEX album_key ON album (key);
 CREATE INDEX album_sort ON album (sort, id);
 CREATE TABLE genre (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, key TEXT NOT NULL UNIQUE) STRICT;
@@ -362,18 +366,40 @@ answer. The walk of `smp/host/files.py` is, for both.
   here, and the oldest that may *read*. A new table or column raises only the first, and an older Dashboard goes on
   beside a newer player. So, from the first day: no `SELECT *`, no `INSERT` without its columns, no `INSERT OR REPLACE`,
   which would delete what the older program does not know.
-- **A migration works on a copy:** copied, changed, checked (also that every OWN table has as many rows), then put in
-  its place. The one before stays under its number. A kill at any moment leaves the old file as it was. Twice the space
-  is asked for first.
+- **A file is never changed into another form; another file takes its place** (`_renew` in `smp/library/files.py`
+  `[~]`). Twice the space is asked for, the journal goes into the old file, `library.db.next` is made from it, changed,
+  checked (also that every OWN table has as many rows), flushed, and put in its place in one move of the system. The one
+  before gets its name among the copies first. A new library, a copy given back and a file without its empty pages go
+  the same way. Killed before any line of it, the old one or the new one was there, whole (323 kills).
+- **At the start** are checked: what kind of drive it is, our own lock (`library.lock`, beside the one of the music's
+  process, because this one lies with the files), the first hundred bytes with the form and the length, and the two
+  numbers above. Not the pages: that takes seconds. They are looked through afterwards, table by table between two
+  questions, and only when the last end was none.
 - **A copy once a week** if anything of the listener's has changed, when the last window closes or in idle time
-  (`VACUUM INTO`, 4 s; SQLite's stepwise backup never ends beside a writer). Three are kept. With it an **export a
-  person can read:** everything OWN as lines of JSON, each song by path, words and the outside of its sound. It moves a
-  library to another computer, and it takes the place of files of ours in music folders, of which there are none.
+  (`VACUUM INTO`, 4 s; SQLite's stepwise backup never ends beside a writer). Three are kept, and three of those made
+  before something big, all in `copies` beside the library. They are numbered, because a clock can be put back, and a
+  copy has its name only when it is whole. The weekly one is given up when somebody asks for something meanwhile, and
+  made in the next quiet moment. With it an **export a person can read:** everything OWN as lines of JSON, each song by
+  path, words and the outside of its sound. It moves a library to another computer, and it takes the place of files of
+  ours in music folders, of which there are none.
 - **Giving a copy back** makes a new *edition* (a random word in the file), so a kept queue and `derived.db` know that
   the numbers may now mean other songs.
-- **Broken at the start:** put aside, never deleted; the newest good copy is offered with its date and what it lacks.
-  Never an empty library without a word. **Full:** the scan stops and says so, hearts are tried again. **Held by another
-  program:** patient tries, then "cannot be written now", never "broken".
+- **Each failure is its own answer** with a sentence for the listener (`SENTENCES` in `smp/library/files.py` `[~]`, the
+  one place for them), and a file that could not be read is never written over.
+  - *Broken:* kept among the copies, never deleted or offered; the good copies are offered with their date and what they
+    lack, or an empty library. *Gone, though copies are there:* the same. Never an empty library without a word.
+  - *Full:* the scan stops and says so; what a hand did stays first in the row and is tried again until it is written.
+  - *Held by another program:* three seconds of patient tries, then "cannot be written just now", never "broken".
+  - *Newer, on a network drive, its drive off, open in another of our programs, no room for a new form:* refused, each
+    with what one can do, and nothing is changed.
+  - *A drive that goes and comes back:* everything is let go of, the lock too, and opened anew, by itself; what a hand
+    did waits first in the row. "Damaged" is said only of a file that was opened anew and read through, never because an
+    old copy is bad, and it is known at the next start. A search index or anything else that `Form.make_again` can make
+    is made again.
+  - *Another library in its place:* an act is meant for the edition its caller knew, and is refused on another.
+  - *The player closes before a hand's act could be written:* it is lost, and the listener hears how many.
+  - *`derived.db`* never keeps the library shut: broken, it is put aside and begun anew; a newer program's is left
+    alone, and ours lies beside it as `derived.older.db`.
 - **"Clear Missing Songs" is the one act that destroys work.** It says what hangs on them (12 hearts, 3 playlists),
   leaves their words in the playlists, makes a copy first, and never offers songs that are only away.
 - No path, title or play in a log.
@@ -392,12 +418,12 @@ temporary folder there, or the safety tests would never run on Linux.
 
 | Piece | What | After | Proof, and its control |
 | --- | --- | --- | --- |
-| L0 | The core build: packed bytes, the tags above, `read_by`, the small first piece, the estimated length | | bytes read by 200 made-up files under a ceiling; today's core fails it |
+| L0 `[~]` | The core build: packed bytes, the tags above, `read_by`, the small first piece, the estimated length ([what it tells](06_Audio_Core_Design.md#what-a-file-says-of-itself)). On main since 2 January | | bytes read by 200 made-up files of every format under a ceiling (`tests/test_smp_probe.py`): the core of ABI 20 takes twice as much; each kind of tag in `native/audio/tests/probe_test.cpp` |
 | L1 `[~]` | The module of names: keys, sorting, search words, natural order, paths as bytes | | the cases of the [sorting lessons](Library_Sorting/Library_Sorting_Lessons.md), 夜空, Ævi, Straße, and the [table of every script](#4-artists-albums-and-words); a path that is no text comes back; SQLite's own folding and its own choice of signs fail the table |
-| L2 | The store: opening, forms, migrations, copies, giving back, threads 2 and 3, refusals, the [brake on writing](Workspace.md#write-brake) | | killed in the middle, full, held, newer, broken, on a network drive; a migration that loses one row is refused; a scan that writes in a circle is stopped and named, and a heart given meanwhile is kept |
+| L2 `[~]` | The store: opening, forms, migrations, copies, giving back, threads 2 and 3, refusals, the [brake on writing](Workspace.md#write-brake) | | killed in the middle, full, held, newer, broken, on a network drive; a migration that loses one row is refused; a scan that writes in a circle is stopped and named, and a heart given meanwhile is kept |
 | L3 | The tables and the one function that makes SHOWN | L1, L2 | dropped and made again, it is the same; a rescan leaves an edit; joined and taken back; a field left out of the function is found |
-| L4 | The scanner | L3; L0 for rule 2 | the table in [2](#2-a-song-and-how-it-is-known-again) row by row; a library folder gone, empty, on another volume marks nothing; the second scan writes 0 bytes |
-| L5 | Views and search | L3 | the [bar](#5-reading-a-list); the same row stays under the eye after a change; `OFFSET` fails it |
+| L4 | The scanner. It begins with a question whose answer its own thread can wait for, and names songs to the brake by their path, never by a new number | L3; L0 for rule 2 | the table in [2](#2-a-song-and-how-it-is-known-again) row by row; a library folder gone, empty, on another volume marks nothing; the second scan writes 0 bytes |
+| L5 | Views and search. It begins with two things the store does not have: a newer question that takes the place of an older one (each letter typed into the search), and a revision for lists | L3 | the [bar](#5-reading-a-list); the same row stays under the eye after a change; `OFFSET` fails it |
 | L6 | Playlists, hearts, ratings, plays, groups, bookmarks, clearing, M3U8 both ways, the export | L5 | 1,000 random moves equal a plain list; a cleared song leaves its words; a bookmark outlives a move and a retag |
 | L7 | In the process: words of the pipe, the queue from a view, counted plays, the queue's file in two | stage A, L4 to L6 | two windows, one change; a queue of 100,000 within 20 ms on the thread that decides (today 160, and 9 MB written for each song added) |
 | L8 | Measurements kept, an album's loudness, "Prepare My Music" | L2, L7 | the two files of one hash get two rows; `derived.db` deleted loses nothing of the listener's |

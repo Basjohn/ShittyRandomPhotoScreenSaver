@@ -522,7 +522,7 @@ TEST(a_stream_counts_from_its_start_and_not_from_its_opening)
 {
     // The test's clock runs on while an engine opens it. What passes until it starts is no part of the sound.
     MemoryOutput output;
-    Format given;
+    Planned given;
     output.advance(500);
     CHECK(!output.open(song(1).format(), given).failed());
     output.advance(7000);
@@ -639,11 +639,11 @@ TEST(what_is_no_number_leaves_the_core_as_silence)
             *take.depth(i) = 16;
         }
         take.released.store(24000);
-        Format given;
+        Planned given;
         CHECK(!output.open({ 48000, 1, 4, type, bits, false }, given).failed());
         render.offer(&take);
         render.want(Want::Play);
-        render.start(given, 1);
+        render.start(given.format, 1);
         output.start();
         output.advance(960);
         const Bytes got = output.taken();
@@ -675,12 +675,12 @@ TEST(the_render_thread_takes_over_only_what_still_fits)
         std::memcpy(out.data(), bytes.data(), bytes.size());
         return out;
     };
-    Format given;
+    Planned given;
     CHECK(!output.open(format, given).failed());
     const auto first = take(0, nullptr, 1, 0.25);
     render.offer(first.get());
     render.want(Want::Play);
-    render.start(given, 1);
+    render.start(given.format, 1);
     output.start();
     CHECK(values(1000) == std::vector<double>(1000, 0.25));
 

@@ -30,12 +30,15 @@ struct Gap {
 class Track {
 public:
     // `part`: where in the file it begins, as next() of the part before it says. 0: the file from its beginning.
-    // `also` hears, while the file is opened, what its tags say beside the loudness.
-    static std::unique_ptr<Track> open(std::unique_ptr<Reader> reader, Reason &reason, uint64_t part = 0, TagListener *also = nullptr);
+    // `also` hears, while the file is opened, what its tags say beside the loudness. `mayGuess`: as in Contents. Such a track
+    // is for looking at and not for playing.
+    static std::unique_ptr<Track> open(std::unique_ptr<Reader> reader, Reason &reason, uint64_t part = 0, TagListener *also = nullptr,
+                                       bool mayGuess = false);
 
     const Format &format() const { return contents_.format; }
     CodecId codec() const { return contents_.codec; }
     int64_t frames() const { return contents_.frames; } // -1: unknown until the end
+    bool guessed() const { return contents_.guessed; }  // that is only about its length
     // Where in the file the song goes on as a track of its own, because its rate or its channels change there or another
     // recording begins. 0: nowhere. Most files say it at once, some only when that place is reached.
     uint64_t next() const { return contents_.next; }

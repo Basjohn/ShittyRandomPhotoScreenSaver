@@ -1,4 +1,4 @@
-"""The application icon's one owner: where ``SRPSS.ico`` is, and the icon every product window carries.
+"""The application icon's one owner: the icon every product window carries. Where its file is: ``core.app_icon_path``.
 
 A program's start (``engine/app_start.py``) sets the application icon from :func:`application_icon` right after
 constructing the application, and every standalone top-level window that has a taskbar button of its own (the Studio)
@@ -28,52 +28,13 @@ import sys
 from pathlib import Path
 from typing import Iterable
 
-ICON_FILE_NAME = "SRPSS.ico"
-
-#: The repository root in source, the distribution root in a compiled build (this module is ``ui/app_icon.py``).
-_PACKAGE_ROOT = Path(__file__).resolve().parents[1]
+from core.app_icon_path import icon_path_candidates, process_executable
 
 #: The square sizes taken from an executable's icon resource when no icon file decodes.
 _RESOURCE_SIZES = (16, 24, 32, 48, 64, 128, 256)
 
 _cached_icon = None
 _cached_source = ""
-
-
-def _process_executable() -> str:
-    """The running process's own image (the extracted executable of a onefile build); ``sys.executable`` elsewhere."""
-    if sys.platform == "win32":
-        try:
-            import ctypes
-            buffer = ctypes.create_unicode_buffer(32768)
-            length = ctypes.windll.kernel32.GetModuleFileNameW(None, buffer, len(buffer))
-            if length:
-                return buffer.value
-        except Exception:
-            pass
-    return str(getattr(sys, "executable", "") or "")
-
-
-def icon_path_candidates(*, package_root: Path | str | None = None, executable: str | None = None,
-                         launcher: str | None = None) -> list[Path]:
-    """The places ``SRPSS.ico`` can be, in order: the package root, the running executable's folder, the launcher's
-    folder (``sys.argv[0]``). The keyword arguments replace the live values (tests simulate frozen layouts)."""
-    root = Path(package_root) if package_root is not None else _PACKAGE_ROOT
-    executable = _process_executable() if executable is None else executable
-    if launcher is None:
-        launcher = sys.argv[0] if sys.argv else ""
-    folders: list[Path] = [root]
-    for value in (executable, launcher):
-        if value:
-            folders.append(Path(os.path.abspath(value)).parent)
-    seen: set[str] = set()
-    result: list[Path] = []
-    for folder in folders:
-        key = os.path.normcase(os.path.abspath(str(folder)))
-        if key not in seen:
-            seen.add(key)
-            result.append(folder / ICON_FILE_NAME)
-    return result
 
 
 def _decodes(path: Path) -> bool:
@@ -134,7 +95,7 @@ def application_icon():
     if path is not None:
         icon, source = QIcon(str(path)), str(path)
     if icon.isNull():
-        executable = _process_executable()
+        executable = process_executable()
         icon = _executable_resource_icon(executable)
         source = f"{executable} (icon resource)" if not icon.isNull() else ""
     if not icon.isNull():

@@ -159,6 +159,10 @@ public:
     std::string standard() override
     {
         std::lock_guard lock(world_->mutex_);
+        if (world_->late > 0) {
+            --world_->late;
+            return world_->before;
+        }
         return world_->off ? std::string() : world_->standard;
     }
     bool present(const std::string &device) override

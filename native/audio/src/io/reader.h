@@ -33,10 +33,12 @@ public:
     virtual void anew() { }
     // Work for a quiet moment: fetches one more piece behind the place read last. False: nothing left to fetch.
     virtual bool readAhead() { return false; }
+    // How many bytes the disk has given for it so far. What is asked for twice and lies in memory counts once.
+    virtual uint64_t taken() const { return 0; }
 };
 
-// A file on a disk, read in pieces of 256 KB and kept in memory up to 64 MB, half of it ahead of the place in use. The
-// path is UTF-8. Other programs may write, rename and delete the file meanwhile. What cannot be read ahead is left until it
+// A file on a disk, read in pieces of 64 to 256 KB and kept in memory up to 64 MB, half of it ahead of the place in use. The
+// path is the system's own name as Python's os.fsencode gives it (file_name.h). Other programs may write, rename and delete the file meanwhile. What cannot be read ahead is left until it
 // is wanted. If it cannot be read then, the disk is asked for nothing more before again(), and what is in memory is all
 // there is. Once `stop` is set, which has to be there as long as the reader, nobody waits for the system any more, not even
 // for a dead network drive (FileThread).
@@ -73,6 +75,7 @@ public:
     }
     void anew() override { given_ = 0; }
     bool readAhead() override { return !reading_.stop.load() && inner_->readAhead(); }
+    uint64_t taken() const override { return inner_->taken(); }
 
 private:
     bool isSpent() const { return given_ > most_; }
@@ -94,6 +97,7 @@ public:
     Reason trouble() const override { return reader_.trouble(); }
     bool canTry() const override { return reader_.canTry(); }
     bool again() override { return reader_.again(); }
+    uint64_t taken() const override { return reader_.taken(); }
 
 private:
     Reader &reader_;

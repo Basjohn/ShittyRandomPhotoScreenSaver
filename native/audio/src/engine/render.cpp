@@ -266,7 +266,7 @@ void Render::period()
         if (alike_ >= format_.rate && alike_ - done < format_.rate)
             control_.ring(); // the limiter can change it with every frame: only what lasts is worth telling
         const Moment heard = output_.heard(delivered_);
-        told_ = { stream_, format_.rate, heard.pace, first + heard.frame - delivered_, heard.time, resumes_ ? first : told_.since,
+        told_ = { stream_, format_.rate, heard.pace, first + heard.frame - delivered_, heard.time + later_.load(), resumes_ ? first : told_.since,
                   stop(coming_ ? coming_ : playing_), fade_, heard.lasting };
         toldAt_ = heard.frame;
     } else {

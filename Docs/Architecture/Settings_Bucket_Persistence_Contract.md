@@ -75,7 +75,7 @@ or not yet built has loaded nothing.
   `tests/test_settings_page_frame.py`. Pills stand in columns between the boxes' edges (`pill_row`,
   `FlowLayout(columns=True)`): on one row as wide as the widest, on more each under one of the row above.
 - **A closed heading says what is in it:** `build_bucket_toggle(words=...)`. A described page takes the names of the
-  heading's own controls (`words_of`, `core/settings/widget_settings.py`), so they never go stale.
+  heading's own controls (`words_of`, `core/settings/section_spec.py`), so they never go stale.
 - **Lazy bodies:** only the initial tab builds synchronously; `warm_in_background` tabs build after first paint,
   staggered and cancellable; every other tab builds when visited.
 - **No hidden value owners:** a tab or mode body whose values another surface edits (the Visualizer Studios) keeps

@@ -1,4 +1,4 @@
-"""The Media page's own row (``Own`` in ``core/settings/widget_settings.py``): the player, and what follows from it.
+"""The Media page's own row (``Own`` in ``core/settings/section_spec.py``): the player, and what follows from it.
 
 A page of any other widget has nothing like it: the list and some words differ by system, a stored player this system
 does not have is kept and named, MusicBee needs a plugin, and which player it is says whether a volume slider can do
@@ -18,7 +18,7 @@ from ui.widgets import StyledComboBox
 from ui.widgets.outlined_button import OutlinedButton
 
 if TYPE_CHECKING:
-    from core.settings.widget_settings import Kept
+    from core.settings.section_spec import Kept
     from ui.tabs.spec_page import Field, SpecPage
 
 _PLUGIN_PAGE = "https://www.getmusicbee.com/addons/plugins/98/windows-10-media-control-overlay/"

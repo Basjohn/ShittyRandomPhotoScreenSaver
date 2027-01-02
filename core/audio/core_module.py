@@ -23,7 +23,7 @@ from typing import Any, Mapping
 from core.build_profile import is_compiled_runtime
 
 #: The number Python and the modules agree on: every change of what is called or read raises both.
-EXPECTED_ABI = 20
+EXPECTED_ABI = 21
 APP_SOUND = "_srpss_app_sound"
 
 ROOT = Path(__file__).resolve().parents[2]

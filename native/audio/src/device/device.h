@@ -58,6 +58,7 @@ public:
     virtual Answer wait(uint32_t ms) = 0; // until there may be room again
     virtual void wake() = 0;
     virtual Answer heard(Heard &last) = 0;
+    virtual bool named() const { return true; } // the system has taken what Program says of who plays
 };
 
 // What a system has. The control thread's; watch() rings from any thread.
@@ -88,10 +89,13 @@ public:
     virtual void leave() = 0;
 };
 
-// What a system is told of whoever plays.
+// What a system is told of whoever plays, for every stream alike, so that its list of volumes shows one entry with a name and
+// not the process behind it. An empty text is not told.
 struct Program {
-    std::string name = "ShittyMusicPlayer"; // where the system cannot see it by itself
-    bool music = true;                      // else it is told of no kind
+    std::string name = "ShittyMusicPlayer";
+    bool music = true; // else it is told of no kind
+    std::string icon {};  // Windows: a file, perhaps with a comma and the number of the picture in it. Linux: a name from the icon theme
+    std::string group {}; // streams that say the same one are one entry. Windows: a GUID in braces. Linux: the program's identity
 };
 
 // This computer's. Null: the system gives no way to its sound.

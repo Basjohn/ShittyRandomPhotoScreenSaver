@@ -1,4 +1,4 @@
-"""The Gmail page's own rows (``Own`` in ``core/settings/widget_settings.py``): how the text is shared between sender and
+"""The Gmail page's own rows (``Own`` in ``core/settings/section_spec.py``): how the text is shared between sender and
 subject, and the sound's file with the buttons that choose and try it. Guided Setup has the same two buttons."""
 from __future__ import annotations
 

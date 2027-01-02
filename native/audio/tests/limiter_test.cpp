@@ -292,8 +292,8 @@ TEST(alone_with_a_device_a_loud_song_keeps_its_own_numbers_and_with_the_smallest
     CHECK(is.sound == own && is.pure);
     CHECK(played(song, true, stream(SampleType::S16), nothing).sound == own);
 
-    const auto wish = [](Wishes wishes) { return [wishes](Player &player) { player.sound(wishes); }; };
-    Wishes more, curve, room;
+    const auto wish = [](Wishing wishes) { return [wishes](Player &player) { player.sound(wishes); }; };
+    Wishing more, curve, room;
     more.leveling = Leveling::Track;
     curve.equalizer.sliders = std::vector<double>(10, 0.0);
     curve.equalizer.sliders[2] = 0.1;

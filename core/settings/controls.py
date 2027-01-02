@@ -2,7 +2,8 @@
 
 A setting is declared once, with one of these, in the spec of what owns it: a Visualizer mode's
 (``core/settings/visualizer_mode_settings.py``, which adds the kinds only its Studio edits), a widget's
-(``core/settings/widget_settings.py``) or a transition's (``rendering/transition_settings.py``). ``admit(value, default)`` turns anything a file can hold into a value of the kind.
+(``core/settings/widget_settings.py``), a transition's (``rendering/transition_settings.py``)
+or any other owner's (``core/settings/section_spec.py``). ``admit(value, default)`` turns anything a file can hold into a value of the kind.
 Free of Qt; defaults never live here (``core/settings/default_settings.py``).
 """
 from __future__ import annotations
