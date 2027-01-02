@@ -25,6 +25,8 @@ from dataclasses import dataclass
 from types import ModuleType
 from typing import Any, NamedTuple, Sequence
 
+from core.windows.client_area import client_pixels
+
 #: The composite's options (``CompositeConfig`` in ``composite.h``).
 COMPOSITE_OPTIONS = ("rect", "coverage", "quarters", "pattern", "visible", "opacity", "surface_format", "pixel_ratio",
                      "fade_ms", "layer", "opaque", "resume_mix")
@@ -36,6 +38,9 @@ SURFACE_LAYERS = ("content", "background")
 SURFACE_FORMATS = ("rgba8", "rgba16f")
 #: The harness's surface content (``SurfacePattern`` in ``surfaces.h``): each texel's own index, or opaque white.
 SURFACE_PATTERNS = ("texel_id", "white")
+#: Device pixels a window's framebuffer may differ per axis from its logical size times its ratio (``kFramebufferSlack``
+#: in ``composite.cpp``).
+FRAMEBUFFER_SLACK = 1.5
 _GRID_TOLERANCE = 1e-6   # device pixels: a coordinate this close to a whole pixel is on it
 
 Rect = tuple[float, float, float, float]
@@ -118,6 +123,35 @@ def window_pixel_ratio(window_size: Sequence[float], window_pixels: Sequence[int
     ``QRectF(0, 0, window.size())`` onto the framebuffer). Not the device pixel ratio where the logical size is rounded:
     2560x1440 at 150 % is a 1707x960 window, so x is 2560 / 1707 (audit 14 Nov, H1)."""
     return (float(window_pixels[0]) / float(window_size[0]), float(window_pixels[1]) / float(window_size[1]))
+
+
+def reckoned_window_pixels(window_size: Sequence[float], ratio: float) -> tuple[int, int]:
+    """The framebuffer of a window of ``window_size`` (logical) at ``ratio`` as Qt reckons it: each side times the ratio,
+    rounded half up (``QSize * qreal``)."""
+    return (math.floor(float(window_size[0]) * ratio + 0.5), math.floor(float(window_size[1]) * ratio + 0.5))
+
+
+def is_windows_framebuffer(pixels: Sequence[int], window_size: Sequence[float], ratio: float) -> bool:
+    """Whether ``pixels`` can be the framebuffer of a window of ``window_size`` (logical) at ``ratio``: the core's own
+    rule for it (``CompositeItem::windowPixels``), to ``FRAMEBUFFER_SLACK``. One read before a resize is not."""
+    return min(pixels) >= 1 and all(abs(have - float(side) * ratio) <= FRAMEBUFFER_SLACK
+                                    for have, side in zip(pixels, window_size))
+
+
+def coming_window_pixels(window: Any) -> tuple[int, int] | None:
+    """GUI thread: the framebuffer the next frame of ``window`` will have, for a window whose size has changed since its
+    last one. On Windows the client area, which is what the swap chain is made for; where there is none to ask (Linux,
+    the hidden host's window) Qt's size times its ratio, which is up to a pixel off where the window's own pixels are not
+    a whole number of logical ones. Whoever uses it compares it with what the frame then had.
+
+    None when it cannot be known: a side of nothing, or the two contradict each other (a minimised window keeps its size
+    for Qt)."""
+    size, ratio = (float(window.width()), float(window.height())), float(window.effectiveDevicePixelRatio())
+    # Only a shown window is asked: winId() would make a native window for one that has none.
+    pixels = client_pixels(window.winId()) if window.isVisible() else None
+    if pixels is None:
+        pixels = reckoned_window_pixels(size, ratio)
+    return pixels if is_windows_framebuffer(pixels, size, ratio) else None
 
 
 @dataclass(frozen=True)
@@ -291,4 +325,5 @@ class CompositeItem:
 
 
 __all__ = ["COMPOSITE_OPTIONS", "CompositeGeometry", "CompositeItem", "ContentStatus", "SURFACE_FORMATS", "SURFACE_LAYERS",
-           "SURFACE_PATTERNS", "composite_geometry", "window_pixel_ratio"]
+           "SURFACE_PATTERNS", "coming_window_pixels", "composite_geometry", "is_windows_framebuffer",
+           "reckoned_window_pixels", "window_pixel_ratio"]

@@ -68,7 +68,7 @@ class NoPresence:
     def conceal(self):
         pass
 
-    def reveal(self):
+    def reveal(self, **_how):
         pass
 
 

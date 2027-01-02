@@ -356,11 +356,11 @@ audit, 24 Dec):
 - [ ] <a id="visualizer-goes-on"></a>**Moved or resized, the Visualizer goes on** (operator, 2 January 2027: "Where
       visualizer needs to not restart is when we adjust its sizing/window frame or position and even that is subject to
       our poison tests"). This holds in the Dashboard's Full view and in the SMP build. Today a card changes its size
-      inside a display window that never does, and goes on. A *window* that is sized is a new case: at each step the
-      route waits a frame for the window's new picture (`_wait_for_framebuffer`), so the card would trail the edge by a
-      frame for the whole drag.
-      [Measured](../../Research/Player_Window_Probe_2027-01-02.md#2-a-step-of-the-windows-edge) in a bare window: it is
-      one or two frames at every step, and mended before step 8 builds on it. The displays' own resizing stays as it is.
+      inside a display window that never does, and goes on. A *window* that is sized is a new case: the
+      card trailed its edge by [one or two frames at every
+      step](../../Research/Player_Window_Probe_2027-01-02.md#2-a-step-of-the-windows-edge). Mended on 2 January `[~]`,
+      in the route and so for displays, Studios and this window alike: the first frame of a new size has its card
+      (`Spec.md`, Visualizer native route). What the window itself has to do for it is "The size told in time" below.
       That is: the window dragged, sized, snapped, maximised, put into full screen and back, taken to another monitor;
       Small to Full and back in the SMP build, which is one window, where Small shows its strip; its section sized,
       swapped, moved by a [layout slot](#full-slots).
@@ -374,6 +374,16 @@ audit, 24 Dec):
     with its fade once the hand has let go, and it is named here. On Windows another monitor is none of these: every
     window draws on the one card the core chose, wherever it stands. On Linux the choice follows the window and is
     looked at.
+  - *The size told in time* (tried on 2 January with the stand-in of the native frame hook, which hands Qt's scene its
+    size at `WM_SIZE`). With hand and music on clocks of their own, 8 to 26 of 61 first frames are wrong in a bare
+    window without a hook, with it none, in twelve runs with Spectrum and six with Extruded Bubble. The route then hears
+    of the size by Qt's own signals, and `frame_edge.py` has to tell the scene nothing: also none with that taken out.
+    So this window needs its hook and nothing beside it. Another program that sizes the window from outside still gets
+    up to 11 wrong first frames of 60, each for one frame.
+  - *The Studios' window* gets the same today by asking for the edge itself at `WM_SIZE` (`_StudioQuickWindow`), in
+    Python. To have the native hook instead, it has to take the whole frame that goes with it: real window styles, its
+    edges and its maximise button answered by the core, Windows' own maximise in the place of the pretended one. Then
+    its `nativeEvent` goes, and the telling in `frame_edge.py` once the displays were measured without it.
 - [ ] <a id="nobody-sees-it"></a>**Where nobody sees the Visualizer, it rests** (operator, 2 January 2027: "When
       Minimized or not visible on any display (under windows) the visualizer should ideally use our dimming and paused
       feature we built just for the visualizer"). That feature stands (decision 22 of the [pause

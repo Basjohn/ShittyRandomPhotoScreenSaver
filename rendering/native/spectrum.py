@@ -23,7 +23,7 @@ from functools import lru_cache
 from types import ModuleType
 from typing import Any, Mapping
 
-from rendering.native.composite import CompositeGeometry, CompositeItem
+from rendering.native.composite import CompositeGeometry, CompositeItem, coming_window_pixels
 from rendering.native.packet_reader import reader_config
 
 #: The card's keys (``SpectrumPresentation::fromJson`` in ``spectrum.cpp``).
@@ -299,17 +299,21 @@ def spectrum_presentation(presentation: Any, geometry: CompositeGeometry, *, win
     } | drawn_presentation_values(presentation if drawn_presentation is None else drawn_presentation)
 
 
-def window_metrics(item: Any, composite: Any) -> tuple[tuple[float, float], tuple[int, int]]:
+def window_metrics(item: Any, composite: Any, *,
+                   coming: bool = False) -> tuple[tuple[float, float], tuple[int, int]]:
     """``item``'s window: its logical size and its framebuffer's pixels, the target Qt's projection maps
     ``QRectF(0, 0, window.size())`` onto, as Qt's own swapchain or redirect target reports it through the native item
     (``CompositeItem.window_pixels``; audit N29 L1: no platform call, no rounding of the logical size). Raises
     ``WindowNotReady`` with no window, and ``FramebufferNotReady`` while the native item has not synchronised with the
-    window as it is now (not exposed yet, or resized since: round 2, M3): the route then waits for the window's next
-    synchronisation (an event edge)."""
+    window as it is now (not exposed yet, or resized since: round 2, M3). ``coming``: for a window resized since, the
+    pixels its next frame will have (``composite.coming_window_pixels``) in place of that refusal, where they can be
+    known; what the item then reads wins."""
     window = item.window()
     if window is None:
         raise WindowNotReady("the native item has no window")
     pixels = composite.window_pixels()
+    if pixels is None and coming:
+        pixels = coming_window_pixels(window)
     if pixels is None:
         raise FramebufferNotReady("the native item has not synchronised with its window's framebuffer yet")
     return (float(window.width()), float(window.height())), pixels
@@ -321,7 +325,7 @@ class WindowNotReady(RuntimeError):
 
 class FramebufferNotReady(WindowNotReady):
     """The window is there, but the native item has not synchronised with its framebuffer as it is now (before the
-    window's first frame, or after a resize): the window's next synchronisation brings it."""
+    window's first frame, or after a resize): the window's next frame brings it."""
 
 
 class NativeSpectrum:
