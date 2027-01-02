@@ -130,6 +130,7 @@ def test_logind_keeps_the_pc_awake_while_it_plays_and_its_word_for_sleep_is_a_pa
 def test_a_socket_that_a_dead_process_left_is_in_nobodys_way(house, plays):
     from core.music_link.where import pipe_name
 
+    assert until(lambda: house.kept("place.json"))
     process = psutil.Process(plays.process["process"])
     house.close(plays, failed=True)
     process.kill()

@@ -414,6 +414,7 @@ class Music(QObject):
         if self._last_word:
             return
         self._ending = "session"
+        logger.info("[MUSIC] it ends: %s", words.ENDS["session"])
         self._last_words()
 
     # its end ----------------------------------------------------------------------------------------------------------------
