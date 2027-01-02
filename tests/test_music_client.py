@@ -12,7 +12,7 @@ from PySide6.QtNetwork import QLocalServer
 from core.music_link import client as client_module
 from core.music_link import words
 from core.music_link.client import SILENT, At
-from core.music_link.frames import Reader, packed
+from core.process.messages import Reader, packed
 from core.music_link.where import pipe_name
 from core.product import DASHBOARD, SCREENSAVER
 from tests._music_process import House, Window, let_pass, until

@@ -1,5 +1,8 @@
-"""How a message lies on the pipe: four bytes of length, the lowest first, and then JSON in UTF-8, at most 1 MB. What is longer
-goes in parts, one behind the other under one number, and comes out whole on the other side.
+"""How two processes of ours talk over a pipe or a local socket: the apps with the music's process (``core.music_link``), the
+Theme Studio with its preview. Standard library only.
+
+A message is a JSON object that says what it is (``say``), behind four bytes of length, the lowest first; at most 1 MB. What is
+longer goes in parts, one behind the other under one number, and comes out whole on the other side.
 
 Names of files are written so that every name either system can have comes back as it was, also one that is no proper text.
 """

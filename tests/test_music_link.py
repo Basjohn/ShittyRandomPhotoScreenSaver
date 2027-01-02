@@ -11,8 +11,9 @@ import psutil
 import pytest
 
 from core.music_link import client as client_module
-from core.music_link import frames, words
-from core.music_link.frames import MOST, Nonsense, Reader, packed
+from core.music_link import words
+from core.process import messages
+from core.process.messages import MOST, Nonsense, Reader, packed
 from core.music_link.where import MusicLock, holder, lock_files
 from core.product import PLAYER
 from tests._music_process import ControlProgram, house, plays, pytestmark as needs_the_core, until  # noqa: F401
@@ -60,7 +61,7 @@ def test_what_is_no_message_or_a_broken_part_is_nonsense(data):
 
 
 def test_a_message_without_an_end_is_not_gathered_for_ever(monkeypatch):
-    monkeypatch.setattr(frames, "WHOLE_MOST", 1000)
+    monkeypatch.setattr(messages, "WHOLE_MOST", 1000)
     reader = Reader()
     with pytest.raises(Nonsense):
         for rest in range(50, 0, -1):

@@ -9,11 +9,12 @@ from itertools import product
 
 import pytest
 
+from core.process.messages import Nonsense
 from ui.appearance_roles import WIDGET_ROLES
 from ui.appearance_theme import AppearanceTheme, SettingsScope, WidgetScope, appearance_from_payload, appearance_to_payload
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, NativeBackdropStyle, Rgba
 from ui.studio.appearance import draft as d
-from ui.studio.appearance.preview_protocol import Finding, FrameNotice, ProtocolError, Search, Unpacker, ViewRequest, pack
+from ui.studio.appearance.preview_protocol import Finding, FrameNotice, Search, ViewRequest
 from ui.studio.appearance.preview_views import VIEWS
 from ui.studio.session import StudioEditSession
 from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME
@@ -32,22 +33,6 @@ def a_theme(**roles) -> AppearanceTheme:
 
 
 # messages -------------------------------------------------------------------------------------------------------------------
-
-def test_messages_survive_any_cut_of_the_stream():
-    said = [{"op": "ready"}, {"op": "theme", "text": "Rosé \u2013 ☂", "list": [1, 2.5, None]}, {"op": "quit"}]
-    stream = b"".join(pack(message) for message in said)
-    for size in (1, 3, 7, len(stream)):
-        unpacker, heard = Unpacker(), []
-        for start in range(0, len(stream), size):
-            heard += unpacker.feed(stream[start:start + size])
-        assert heard == said, size
-
-
-@pytest.mark.parametrize("stream", [b"\xff\xff\xff\xff", b"\x00\x00\x00\x02{{", b"\x00\x00\x00\x02[]", b"\x00\x00\x00\x02{}"])
-def test_anything_else_is_refused(stream):
-    with pytest.raises(ProtocolError):
-        list(Unpacker().feed(stream))
-
 
 def test_a_view_request_and_a_frame_notice_arrive_as_they_were_sent():
     for view in VIEWS:
@@ -72,7 +57,7 @@ def test_a_search_and_its_answer_arrive_as_they_were_sent():
                                    {"ticket": -1}, {"state": "asleep"}])
 def test_an_answer_about_nothing_known_is_refused(wrong):
     finding = Finding(4, 7, 3, VIEWS[0].view_id, VIEWS[0].pages[0].page_id, 100, 80, ("a",))
-    with pytest.raises(ProtocolError):
+    with pytest.raises(Nonsense):
         Finding.from_message({**finding.to_message(), **wrong})
 
 
@@ -80,7 +65,7 @@ def test_an_answer_about_nothing_known_is_refused(wrong):
                                    {"backdrop": "plaid"}, {"width": True}, {"serial": "7"}, {"state": "asleep"}])
 def test_a_view_that_cannot_be_drawn_is_refused_before_anything_draws(wrong):
     good = ViewRequest(1, VIEWS[0].view_id, VIEWS[0].pages[0].page_id, 100, 100, 1.0, "dark").to_message()
-    with pytest.raises(ProtocolError):
+    with pytest.raises(Nonsense):
         ViewRequest.from_message({**good, **wrong})
 
 

@@ -14,7 +14,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from core.logging.logger import get_logger
 from core.music_link import words
-from core.music_link.frames import Nonsense, Reader, packed
+from core.process.messages import Nonsense, Reader, packed
 from core.product import product_named
 
 logger = get_logger(__name__)

@@ -41,7 +41,8 @@ def _build_host(start: Mapping[str, Any]) -> Any:
     from PySide6.QtCore import QObject, QTimer
     from PySide6.QtNetwork import QLocalSocket
 
-    from ui.studio.appearance.preview_protocol import Finding, FrameNotice, Search, Unpacker, ViewRequest, pack
+    from core.process.messages import Reader, packed
+    from ui.studio.appearance.preview_protocol import Finding, FrameNotice, Search, ViewRequest
     from ui.studio.appearance.preview_views import DISPLAY, REST, VIEWS, preview_view
 
     class PreviewHost(QObject):
@@ -62,7 +63,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
             self._planned = False
             self._last: bytes | None = None
             self._last_key: tuple[int, int] | None = None
-            self._unpacker = Unpacker()
+            self._reader = Reader()
             self._next = QTimer(self)
             self._next.setSingleShot(True)
             self._next.timeout.connect(self._draw)
@@ -90,34 +91,34 @@ def _build_host(start: Mapping[str, Any]) -> Any:
 
         # what the Studio says ------------------------------------------------------------------------------------------
         def _on_ready_read(self) -> None:
-            for message in self._unpacker.feed(bytes(self._socket.readAll())):
+            for message in self._reader.feed(bytes(self._socket.readAll())):
                 self._take(message)
 
         def _take(self, message: Mapping[str, Any]) -> None:
-            op = message["op"]
-            if op == "memory":
+            said = message["say"]
+            if said == "memory":
                 self._release_memory()
                 self._memory = shared_memory.SharedMemory(name=str(message["name"]), track=False)
-            elif op == "view":
+            elif said == "view":
                 self._request = ViewRequest.from_message(message)
                 self._change()
-            elif op == "theme":
+            elif said == "theme":
                 self._theme, self._revision = message["theme"], int(message["revision"])
                 self._change()
-            elif op == "search":
+            elif said == "search":
                 self._drop_search()
                 self._search = Search.from_message(message)
                 self._schedule()
-            elif op == "rest":
+            elif said == "rest":
                 self._drop_search()
                 self._schedule()
-            elif op == "taken":
+            elif said == "taken":
                 self._waiting = False
                 self._schedule()
-            elif op == "quit":
+            elif said == "quit":
                 self._quit()
             else:
-                raise RuntimeError(f"the Theme Studio said {op!r}")
+                raise RuntimeError(f"the Theme Studio said {said!r}")
 
         def _change(self) -> None:
             self._leave_work()                              # it looked at another picture: it starts again on this one
@@ -338,7 +339,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
             except Exception as error:
                 logger.exception("the %s preview failed", request.view)
                 self._changed_at = 0.0
-                self._say({"op": "failed", "reason": f"{type(error).__name__}: {error}"})
+                self._say({"say": "failed", "reason": f"{type(error).__name__}: {error}"})
                 self._schedule()                            # a search that waits for this picture gets its answer
                 return
             notice = FrameNotice(request.serial, revision, image.width(), image.height(), False)
@@ -365,11 +366,11 @@ def _build_host(start: Mapping[str, Any]) -> Any:
             self._say(FrameNotice(notice.serial, revision, notice.width, notice.height, settled).to_message())
 
         def _say(self, message: Mapping[str, Any]) -> None:
-            self._socket.write(pack(message))
+            self._socket.write(packed(message))
             self._socket.flush()                            # before whatever this turn does next
 
         def begin(self) -> None:
-            self._say({"op": "ready"})
+            self._say({"say": "ready"})
 
     return PreviewHost()
 

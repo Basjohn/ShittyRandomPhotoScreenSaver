@@ -9,8 +9,8 @@ from PySide6.QtCore import QEventLoop, QObject, QTimer, Signal
 from PySide6.QtNetwork import QLocalSocket
 
 from core.logging.logger import get_logger
-from core.music_link.frames import Nonsense, Reader, packed
 from core.music_link.where import WINDOWS, pipe_name
+from core.process.messages import Nonsense, Reader, packed
 from core.running_apps import pipe_answers
 
 logger = get_logger(__name__)

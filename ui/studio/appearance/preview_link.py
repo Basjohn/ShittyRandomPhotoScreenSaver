@@ -24,10 +24,9 @@ from PySide6.QtGui import QGuiApplication, QImage
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from core.logging.logger import get_logger
+from core.process.messages import Nonsense, Reader, packed
 from core.shader_preparation import running
-from ui.studio.appearance.preview_protocol import (
-    Finding, FrameNotice, ProtocolError, Search, Unpacker, ViewRequest, pack,
-)
+from ui.studio.appearance.preview_protocol import Finding, FrameNotice, Search, ViewRequest
 from ui.studio.appearance.preview_views import REST
 
 logger = get_logger(__name__)
@@ -114,7 +113,7 @@ class PreviewLink(QObject):
         self._memory: shared_memory.SharedMemory | None = None
         self._memory_attached = False
         self._socket: QLocalSocket | None = None
-        self._unpacker = Unpacker()
+        self._reader = Reader()
         self._is_ready = False
         self._closed = self._starting = False
         self._serial = 0
@@ -201,7 +200,7 @@ class PreviewLink(QObject):
         if self._search is not None:
             self._search = None
             if self._is_ready and not self._closed:
-                self._say({"op": "rest"})
+                self._say({"say": "rest"})
 
     def _send_search(self) -> None:
         if self._search is not None and self._is_ready and not self._closed:
@@ -221,7 +220,7 @@ class PreviewLink(QObject):
             return
         payload, self._theme = self._theme, None
         self._sent_revision += 1
-        self._say({"op": "theme", "revision": self._sent_revision, "theme": payload()})
+        self._say({"say": "theme", "revision": self._sent_revision, "theme": payload()})
 
     def _provide_memory(self, size: int) -> None:
         """The block the frames lie in: the largest screen's, so a resize never makes another."""
@@ -233,7 +232,7 @@ class PreviewLink(QObject):
         self._release_memory()
         self._memory = shared_memory.SharedMemory(create=True, size=size, track=False)
         self._memory_attached = False
-        self._say({"op": "memory", "name": self._memory.name, "size": size})
+        self._say({"say": "memory", "name": self._memory.name, "size": size})
 
     def _release_memory(self) -> None:
         memory, self._memory = self._memory, None
@@ -244,7 +243,7 @@ class PreviewLink(QObject):
 
     def _say(self, message: dict[str, Any]) -> None:
         if self._socket is not None:
-            self._socket.write(pack(message))
+            self._socket.write(packed(message))
 
     # what the preview says --------------------------------------------------------------------------------------------------
     def _on_connection(self) -> None:
@@ -262,28 +261,28 @@ class PreviewLink(QObject):
         if self._socket is None or self._closed:
             return
         try:
-            for message in self._unpacker.feed(bytes(self._socket.readAll())):
+            for message in self._reader.feed(bytes(self._socket.readAll())):
                 self._take(message)
-        except ProtocolError as error:
+        except Nonsense as error:
             self._break_off(f"the preview said something it never says: {error}")
 
     def _take(self, message: dict[str, Any]) -> None:
-        op = message["op"]
-        if op == "ready":
+        said = message["say"]
+        if said == "ready":
             self._is_ready = True
             self.ready.emit()
             self._send_theme()
             self._send_view()
             self._send_search()
-        elif op == "found":
+        elif said == "found":
             self._take_finding(Finding.from_message(message))
-        elif op == "frame":
+        elif said == "frame":
             self._take_frame(FrameNotice.from_message(message))
-        elif op == "failed":
+        elif said == "failed":
             self._answered(self._sent_revision)
             self.refused.emit(str(message.get("reason") or "the preview failed"))
         else:
-            raise ProtocolError(f"unknown operation {op!r}")
+            raise Nonsense(f"it said {said!r}")
 
     def _answered(self, revision: int) -> None:
         self._answered_revision = max(self._answered_revision, revision)
@@ -292,7 +291,7 @@ class PreviewLink(QObject):
     def _take_frame(self, notice: FrameNotice) -> None:
         memory = self._memory
         if memory is None or notice.size > memory.size:
-            raise ProtocolError(f"a frame of {notice.size} bytes has no block")
+            raise Nonsense(f"a frame of {notice.size} bytes has no block")
         if not self._memory_attached:
             self._memory_attached = True
             memory.unlink()                                 # both ends hold it: its name can go (POSIX; else nothing)
@@ -302,7 +301,7 @@ class PreviewLink(QObject):
         request = self._requests.get(notice.serial)
         for serial in [serial for serial in self._requests if serial < notice.serial]:
             del self._requests[serial]
-        self._say({"op": "taken"})
+        self._say({"say": "taken"})
         self._answered(notice.revision)
         if request is not None:
             self.frame.emit(PreviewFrame(image, request, notice.revision, notice.settled))
@@ -312,11 +311,11 @@ class PreviewLink(QObject):
 
         memory = self._memory
         if memory is None or finding.size > memory.size:
-            raise ProtocolError(f"an answer of {finding.size} bytes has no block")
+            raise Nonsense(f"an answer of {finding.size} bytes has no block")
         labels = None
         if finding.size:
             labels = np.frombuffer(memory.buf, np.uint8, finding.size).reshape(finding.height, finding.width).copy()
-        self._say({"op": "taken"})
+        self._say({"say": "taken"})
         if self._search is None or finding.ticket != self._search.ticket:
             return
         if finding.serial != self._serial or finding.revision != self._sent_revision or self._theme is not None:
@@ -370,7 +369,7 @@ class PreviewLink(QObject):
             self._forget()
             return
         _ENDING.add(self)
-        self._say({"op": "quit"})
+        self._say({"say": "quit"})
         if self._socket is None:
             self.kill()                                     # it never connected: there is no one to ask
         else:

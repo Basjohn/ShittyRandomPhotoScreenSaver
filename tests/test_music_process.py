@@ -13,7 +13,7 @@ import pytest
 from PySide6.QtNetwork import QLocalSocket
 
 from core.music_link import words
-from core.music_link.frames import packed
+from core.process.messages import packed
 from core.music_link.start import Started, command
 from core.music_link.where import pipe_name
 from core.product import DASHBOARD, PLAYER, SCREENSAVER
