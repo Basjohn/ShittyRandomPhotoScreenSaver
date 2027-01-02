@@ -161,7 +161,7 @@ struct Shown {
     std::unique_ptr<View> view;
     std::vector<float> heard, seen;
 
-    explicit Shown(const Wishes &wishes = {}) { player.sound(wishes); }
+    explicit Shown(const Wishing &wishes = {}) { player.sound(wishes); }
     void run(int64_t frames)
     {
         if (!view) {
@@ -206,7 +206,7 @@ TEST(what_lies_in_the_ring_for_this_moment_is_what_is_heard)
         Watched watched;
         Player &player = watched.player;
         uint64_t id = 1;
-        Wishes wishes;
+        Wishing wishes;
         player.track(songs[0], id);
         player.send(Kind::Play);
         for (int i = 0; i < 60; ++i) {
@@ -267,7 +267,7 @@ TEST(what_is_seen_does_not_depend_on_the_speakers_the_volume_or_the_limiter)
     for (const Room::Upmix upmix : { Room::Upmix::Off, Room::Upmix::Surround }) {
         const Case at(upmix == Room::Upmix::Off ? "bass and distances" : "surround");
         Player plain(format), roomy(format);
-        Wishes wishes;
+        Wishing wishes;
         wishes.equalizer = drawn(std::vector<double>(10, 6.0), 0.0);
         std::vector<std::unique_ptr<View>> views;
         for (Player *player : { &plain, &roomy }) {
@@ -331,7 +331,7 @@ TEST(a_wish_for_the_speakers_is_not_seen)
     }
     double furthest = 0;
     for (int i = 0; i < 80; ++i) {
-        Wishes wishes;
+        Wishing wishes;
         wishes.room.upmix = Room::Upmix(i / 7 % 3);
         wishes.room.crossover = i % 14 < 7 ? 0.0 : 100.0;
         moved.sound(wishes);
@@ -352,7 +352,7 @@ TEST(every_block_says_which_song_it_is_from_where_in_it_and_what_begins)
     const Bytes first = telling(makeWav(makeLoud(44100, 2, 16, 3 * 44100)), "REPLAYGAIN_TRACK_GAIN=-7 dB");
     const Bytes second = soft(48000, 2, 6, 4);
     Player player { kStereo };
-    Wishes wishes;
+    Wishing wishes;
     wishes.leveling = Leveling::Track;
     player.sound(wishes);
     player.ring(true);
@@ -407,15 +407,16 @@ TEST(every_song_is_seen_at_one_loudness_whatever_the_ear_gets)
         const char *what;
         const char *tag;
         Loudness measured;
-        Wishes wishes;
+        Wishing wishes;
         double seen, heard; // dB
         double loudness;    // 0: nobody knows
     };
-    const Wishes leveled { Leveling::Track, 0.0 };
+    Wishing leveled;
+    leveled.leveling = Leveling::Track;
     for (const Way &way : { Way { "nobody knows it", nullptr, {}, {}, 0, 0, 0 },
-                            Way { "nobody knows it, and it was to be levelled", nullptr, {}, { Leveling::Track, -5.0 }, 0, 0, 0 },
+                            Way { "nobody knows it, and it was to be levelled", nullptr, {}, { { Leveling::Track, -5.0 } }, 0, 0, 0 },
                             Way { "a tag", "REPLAYGAIN_TRACK_GAIN=-9 dB", {}, {}, -9, 0, -9 },
-                            Way { "a tag, and all of it softer", "REPLAYGAIN_TRACK_GAIN=-9 dB", {}, { Leveling::Track, -3.0 }, -9, -12, -9 },
+                            Way { "a tag, and all of it softer", "REPLAYGAIN_TRACK_GAIN=-9 dB", {}, { { Leveling::Track, -3.0 } }, -9, -12, -9 },
                             Way { "a tag for its album", "REPLAYGAIN_ALBUM_GAIN=-4 dB", {}, {}, -4, 0, -14 },
                             Way { "measured", nullptr, measuredAs(-8), {}, -10, 0, -8 },
                             Way { "measured and levelled", nullptr, measuredAs(-8), leveled, -10, -10, -8 },
@@ -440,7 +441,7 @@ TEST(every_song_is_seen_at_one_loudness_whatever_the_ear_gets)
     }
 
     // The listener's own curve is seen, at that level.
-    Wishes curved;
+    Wishing curved;
     curved.equalizer = drawn({ 6, 6, 3, 0, 0, 0, 0, 0, -6, -9 }, 0.0);
     Shown unknown(curved), known(curved);
     unknown.player.track(makeWav(sound), 1);
@@ -666,11 +667,11 @@ TEST(no_song_gets_more_than_its_own_level_at_a_join_for_the_ear_or_the_picture)
                         const Sound a = tune(one, 3), b = tune(two, 4);
                         const double ear[2] = { leveling == Leveling::Off ? 1.0 : times(first), leveling == Leveling::Off ? 1.0 : times(second) };
                         const double eye[2] = { times(first), times(second) };
-                        Wishes plain, curved;
+                        Wishing plain, curved;
                         curved.equalizer = drawn({ 12, 9, 3, 0, 0, 0, 0, 0, 0, 0 });
-                        const Wishes &before = bass ? curved : plain, &then = bass ? plain : curved;
+                        const Wishing &before = bass ? curved : plain, &then = bass ? plain : curved;
                         Shown told(before), heard(before), seen(before);
-                        Wishes same = before, later = then;
+                        Wishing same = before, later = then;
                         same.leveling = later.leveling = leveling;
                         told.player.sound(same);
                         told.player.track(makeWav(a), 1, 0, measuredAs(-18 - first, 0.1));

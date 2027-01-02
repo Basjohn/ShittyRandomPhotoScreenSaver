@@ -94,6 +94,8 @@ public:
     // Anyone's. The next period begins to follow them.
     void volume(double level); // 1 is full. Upwards it takes its time (Volume)
     bool full() const { return volume_.load() * output_.loudest() == 1.0; } // the volume changes nothing
+    // What is given is heard so many nanoseconds later than the output says. Only the clock goes by it, and no sound does.
+    void later(int64_t by) { later_.store(by); }
     void mute(bool on) { muted_.store(on); }
     void pause(bool on) { paused_.store(on); } // on: it fades out and stands, even if Play is wanted
 
@@ -160,6 +162,7 @@ private:
     std::atomic<int64_t> position_ { 0 };
     std::atomic<Want> want_ { Want::Stand };
     std::atomic<double> volume_ { 1.0 };
+    std::atomic<int64_t> later_ { 0 };
     std::atomic<int64_t> raised_ { 0 }; // when somebody last asked for more, in the output's time
     std::atomic<uint32_t> asked_ { 0 }, answered_ { 0 }, over_ { 0 };
     std::atomic<uint64_t> late_ { 0 }, periods_ { 0 }, last_ { 0 };

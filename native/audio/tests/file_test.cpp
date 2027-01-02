@@ -17,6 +17,7 @@
 #include "../src/base/watch.h"
 #include "../src/engine/deck.h"
 #include "../src/io/drive.h"
+#include "../src/io/file_name.h"
 #include "../src/io/file_thread.h"
 #include "../src/measure.h"
 #include "support.h"
@@ -569,4 +570,201 @@ TEST(the_render_thread_cannot_break_its_rule_unseen)
     if (effort() <= 100) // the memory-checked build has its own memory functions
         CHECK(taken > read && given > taken);
     watch::breaches.store(before);
+}
+
+// Names. Windows' own are units of 16 bits and need be no text; the core gets them as Python's os.fsencode writes them.
+
+namespace {
+
+// As os.fsencode does it: half of a letter like any other one.
+std::string encoded(const std::u16string &name)
+{
+    std::string out;
+    for (size_t i = 0; i < name.size(); ++i) {
+        uint32_t letter = name[i];
+        if (letter >= 0xD800 && letter < 0xDC00 && i + 1 < name.size() && name[i + 1] >= 0xDC00 && name[i + 1] < 0xE000)
+            letter = 0x10000 + ((letter - 0xD800) << 10) + (uint32_t(name[++i]) - 0xDC00);
+        const int more = letter < 0x80 ? 0 : letter < 0x800 ? 1 : letter < 0x10000 ? 2 : 3;
+        static constexpr uint32_t kFirst[] = { 0, 0xC0, 0xE0, 0xF0 };
+        out += char(kFirst[more] | (letter >> (6 * more)));
+        for (int k = more - 1; k >= 0; --k)
+            out += char(0x80 | ((letter >> (6 * k)) & 0x3F));
+    }
+    return out;
+}
+
+const std::u16string kNames[] = {
+    u"Gr\u00FC\u00DFe \u0141\u00F3d\u017A", u"\u0391\u03B8\u03AE\u03BD\u03B1", u"\u041C\u043E\u0441\u043A\u0432\u0430", u"\u05E9\u05DC\u05D5\u05DD",
+    u"\u0645\u0631\u062D\u0628\u0627", u"\u0928\u092E\u0938\u094D\u0924\u0947", u"\u0E2A\u0E27\u0E31\u0E2A\u0E14\u0E35", u"\u10D2\u10D0\u10DB\u10D0",
+    u"\u1230\u120B\u121D", u"\uC548\uB155", u"\u3053\u3093\u306B\u3061\u306F", u"\u4F60\u597D", u"\U00020BB7\u91CE\u5BB6", u"\U0001F3B5 \U0001F468\u200D\U0001F469",
+    u"caf\u00E9", u"cafe\u0301", // one word, written in two ways: two files
+};
+
+} // namespace
+
+TEST(a_name_is_taken_unit_for_unit_and_what_is_none_is_refused)
+{
+    for (uint32_t unit = 1; unit < 0x10000; ++unit) // each of them alone, halves of letters as well
+        CHECK(wideName(encoded(std::u16string(1, char16_t(unit)))) == std::u16string(1, char16_t(unit)));
+    for (const std::u16string &name : kNames)
+        CHECK(wideName(encoded(name)) == name);
+    CHECK(wideName(std::string("a\xED\xA0\x80z")) == std::u16string({ u'a', char16_t(0xD800), u'z' }));
+    for (const char *const wrong : { "\xC0\x80", "\xC1\xBF", "\xE0\x80\x80", "\xE0\x9F\xBF", "\xF0\x8F\xBF\xBF", "\xF4\x90\x80\x80", "\xF5\x80\x80\x80",
+                                     "a\xC3", "a\xE2\x82", "a\xF0\x9F\x8E", "\x80", "\xC3z", "\xFF" }) {
+        const Case at(inQuotes(wrong));
+        CHECK(!wideName(wrong));
+    }
+}
+
+TEST(every_absolute_name_gets_the_long_form_of_the_same_place)
+{
+    const struct {
+        const char16_t *path, *here, *whole;
+    } rows[] = {
+        { u"C:\\Music\\a.mp3", u"", u"\\\\?\\C:\\Music\\a.mp3" },
+        { u"C:/Music//./b/../a.mp3", u"", u"\\\\?\\C:\\Music\\a.mp3" },
+        { u"C:\\..\\..\\a.mp3", u"", u"\\\\?\\C:\\a.mp3" }, // a drive has nothing above it
+        { u"Z:\\a. \\b.", u"", u"\\\\?\\Z:\\a. \\b." },
+        { u"C:\\CON", u"", u"\\\\?\\C:\\CON" },
+        { u"\\\\nas\\music\\x\\..\\a.mp3", u"", u"\\\\?\\UNC\\nas\\music\\a.mp3" },
+        { u"//nas/music/../../a.mp3", u"", u"\\\\?\\UNC\\nas\\music\\a.mp3" }, // nor has a share
+        { u"\\\\?\\C:\\a\\..\\b. ", u"", u"\\\\?\\C:\\a\\..\\b. " },           // word by word already
+        { u"\\\\?\\UNC\\nas\\music\\a", u"", u"\\\\?\\UNC\\nas\\music\\a" },
+        { u"//?/C:/a", u"", u"\\\\?\\C:\\a" },
+        { u"a\\b.mp3", u"C:\\Music", u"\\\\?\\C:\\Music\\a\\b.mp3" },
+        { u"..\\b.mp3", u"\\\\nas\\music\\x", u"\\\\?\\UNC\\nas\\music\\b.mp3" },
+        { u"b.mp3", u"\\\\?\\C:\\Music", u"\\\\?\\C:\\Music\\b.mp3" },
+        { u"\\b.mp3", u"D:\\Music\\x", u"\\\\?\\D:\\b.mp3" },
+        { u"/b.mp3", u"\\\\nas\\music\\x", u"\\\\?\\UNC\\nas\\music\\b.mp3" },
+        { u"C:b.mp3", u"C:\\Music", u"C:b.mp3" }, // from where the program stands on that drive: Windows knows
+        { u"b.mp3", u"", u"b.mp3" },
+        { u"", u"C:\\Music", u"" },
+    };
+    for (const auto &row : rows) {
+        const Case at(encoded(row.path));
+        CHECK_SAME(encoded(longName(row.path, row.here)), encoded(row.whole));
+    }
+    const std::u16string far = u"C:\\" + std::u16string(32000, u'x');
+    CHECK(longName(far, u"") == u"\\\\?\\" + far);
+}
+
+TEST(a_file_of_every_name_opens_and_no_other_in_its_place)
+{
+    std::vector<std::u16string> names(std::begin(kNames), std::end(kNames));
+#ifdef _WIN32
+    for (const std::u16string &odd : { std::u16string { u'x', char16_t(0xD83C) }, std::u16string { char16_t(0xDFB5), u'x' },
+                                       std::u16string(u"ends with a dot."), std::u16string(u"ends with a space "), std::u16string(u"CON") })
+        names.push_back(odd);
+#endif
+    const std::filesystem::path folder = std::filesystem::absolute(scratch()) / "names";
+    std::filesystem::create_directory(folder);
+    const auto real = [&](const std::u16string &name) { // not by the core's own way to it
+#ifdef _WIN32
+        std::filesystem::path top = folder;
+        return std::filesystem::path(L"\\\\?\\" + top.make_preferred().native() + L"\\" + std::wstring(name.begin(), name.end()));
+#else
+        return std::filesystem::path(folder.native() + "/" + encoded(name));
+#endif
+    };
+    const auto dataOf = [](size_t i) { return Bytes(100 + i, uint8_t(i)); };
+    for (size_t i = 0; i < names.size(); ++i) {
+        const Bytes data = dataOf(i);
+        std::ofstream(real(names[i]), std::ios::binary).write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
+    }
+    for (size_t i = 0; i < names.size(); ++i) {
+        const Case at(inQuotes(encoded(names[i])));
+        Reason reason;
+        const auto reader = openFile(utf8(folder) + "/" + encoded(names[i]), kNoStop, reason);
+        CHECK(reader != nullptr);
+        Bytes got(1000);
+        got.resize(reader->read(0, got.data(), got.size()));
+        CHECK(got == dataOf(i));
+    }
+    for (const std::u16string &name : names)
+        std::filesystem::remove(real(name));
+    std::filesystem::remove(folder);
+}
+
+// How much of a file is asked for, and that no byte of it is asked for twice.
+
+namespace {
+
+struct Questions {
+    std::vector<std::pair<uint64_t, size_t>> asked;
+};
+
+// A file that is made up as it is read.
+class MadeUp final : public SystemFile {
+public:
+    MadeUp(uint64_t size, std::shared_ptr<Questions> questions) : size_(size), questions_(std::move(questions)) { }
+    static uint8_t at(uint64_t place) { return uint8_t(place * 31 + (place >> 16)); }
+    bool open(const std::string &) override { return true; }
+    uint64_t size() const override { return size_; }
+    bool renew(const std::string &) override { return true; }
+    bool read(uint64_t from, uint8_t *to, size_t n) override
+    {
+        questions_->asked.push_back({ from, n });
+        for (size_t i = 0; i < n; ++i)
+            to[i] = at(from + i);
+        return from + n <= size_;
+    }
+
+private:
+    const uint64_t size_;
+    const std::shared_ptr<Questions> questions_;
+};
+
+} // namespace
+
+TEST(a_look_at_a_file_costs_little_and_reading_on_comes_in_long_pieces)
+{
+    constexpr uint64_t kUnit = 64 * 1024, kSize = 100 * 1024 * 1024 + 1000;
+    const auto questions = std::make_shared<Questions>();
+    Reason reason;
+    const auto reader = openFile(std::make_unique<MadeUp>(kSize, questions), "a song.wav", kNoStop, reason);
+    CHECK(reader != nullptr);
+    Bytes part(1000);
+    CHECK_SAME(reader->read(0, part.data(), 10), size_t(10));
+    CHECK_SAME(reader->read(kSize - 128, part.data(), 128), size_t(128));
+    CHECK_SAME(reader->taken(), kUnit + 1000); // the tags at its two ends
+    for (size_t i = 0; i < 128; ++i)
+        CHECK(part[i] == MadeUp::at(kSize - 128 + i));
+    questions->asked.clear();
+    for (uint64_t at = 0; at < 2 * 1024 * 1024; at += 1000) {
+        CHECK_SAME(reader->read(at, part.data(), 1000), size_t(1000));
+        CHECK(part[0] == MadeUp::at(at) && part[999] == MadeUp::at(at + 999));
+    }
+    std::vector<size_t> lengths;
+    uint64_t next = kUnit;
+    for (const auto &[from, n] : questions->asked) {
+        CHECK_SAME(from, next); // one behind the other, and none twice
+        next = from + n;
+        lengths.push_back(n / kUnit);
+    }
+    CHECK(lengths.size() == 10 && std::vector<size_t>(lengths.begin(), lengths.begin() + 4) == std::vector<size_t>({ 1, 2, 4, 4 }));
+
+    // What is there already is not asked for again, and what was not used for the longest time goes when 64 MB are full.
+    for (uint64_t at = 0; at < 90 * 1024 * 1024; at += kUnit)
+        reader->read(at, part.data(), 1);
+    const uint64_t before = reader->taken();
+    CHECK(before <= 90 * 1024 * 1024 + 5 * kUnit);
+    reader->read(89 * 1024 * 1024, part.data(), 1);
+    CHECK_SAME(reader->taken(), before);
+    reader->read(0, part.data(), 1);
+    CHECK_SAME(reader->taken(), before + kUnit);
+
+    // Who reads on comes to a piece that is there already: the longer piece ends before it.
+    const auto other = openFile(std::make_unique<MadeUp>(kSize, questions), "another song.wav", kNoStop, reason);
+    CHECK(other != nullptr);
+    other->read(6 * kUnit, part.data(), 1);
+    questions->asked.clear();
+    for (uint64_t at = 0; at < 12 * kUnit; at += kUnit)
+        other->read(at, part.data(), 1);
+    std::vector<bool> came(64);
+    came[6] = true;
+    for (const auto &[from, n] : questions->asked)
+        for (uint64_t unit = from / kUnit; unit < (from + n) / kUnit; ++unit) {
+            CHECK(unit < came.size() && !came[unit]);
+            came[unit] = true;
+        }
 }

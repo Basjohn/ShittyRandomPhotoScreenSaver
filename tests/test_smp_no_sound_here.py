@@ -262,6 +262,30 @@ def _givers(texts: dict[str, str]) -> set[str]:
     return {name for name, text in texts.items() if re.search(r"\bconsent\s*=|[\"']consent[\"']", text)}
 
 
+#: Who may make an engine that takes a device for itself, where the user wishes that: the music's process. The module's own check
+#: gives the leave to an engine that plays into memory.
+LEAVE = {"smp/host/sound.py", "native/audio/check.py"}
+
+
+def _takers(texts: dict[str, str]) -> set[str]:
+    """Who makes an engine with the leave, and who gives it to one that has a way to a device without being the music's process."""
+    found = set()
+    for name, text in texts.items():
+        for call in re.findall(r"\bEngine\(((?:[^()]|\([^()]*\))*)\)", text):
+            if re.search(r"\balone\s*=", call) and (name not in LEAVE or (name.startswith("native/") and re.search(r"\b(listener|app|consent)\s*=", call))):
+                found.add(name)
+    return found
+
+
+def test_only_the_musics_process_makes_an_engine_that_may_have_a_device_for_itself():
+    texts = {name: (ROOT / name).read_text(encoding="utf-8") for name in _naming("Engine(", "*.py") if name != "tests/test_smp_no_sound_here.py"}
+    assert "native/audio/check.py" in texts and _takers(texts) == set()
+    for name, call in (("tools/smp_player.py", "core.module.Engine(listener=True, alone=True)"), ("smp/other.py", "Engine(rate=max(1, 2), alone = leave)"),
+                       ("native/audio/check.py", "Engine(alone=True, listener=True)")):
+        assert _takers({name: call}) == {name}                                # the control: planted, it is found
+    assert _takers({"smp/host/sound.py": "Engine(listener=True, alone=True)", "native/audio/check.py": "Engine(alone=True)"}) == set()
+
+
 def test_nobody_here_consents_to_a_device():
     """A consent is what the operator gives to one run. No script or test contains one, and the tests' program has no way
     to a device: what reaches one is compiled into the module alone."""
@@ -337,7 +361,8 @@ def road_problems(sources: dict[str, str], scripts: dict[str, str]) -> list[str]
     if listening != {PLAYER, CHECK, SOUND}:
         found.append(f"others make a listener's engine: {sorted(listening ^ {PLAYER, CHECK, SOUND})}")
     if not re.search(r"    if silent:\n        core = load\(\)\n        return core\.module\.Engine\(rate=MEMORY_RATE\), core\.module\n"
-                     r"    core = load\(name=loader\.LISTENER_NAME\)\n    return core\.module\.Engine\(listener=True\), core\.module\n",
+                     r"    core = load\(name=loader\.LISTENER_NAME\)\n(?:    #.*\n)*"
+                     r"    return core\.module\.Engine\(listener=True, alone=True, \*\*shown\(\)\), core\.module\n",
                      scripts[SOUND]) or not re.search(r"if wish is False:\n        return .*\n    if is_our_hidden_desktop\(desktop\):\n        return ",
                                                       sources[ADMISSION]) or not re.search(
             r"why_silent = hushed\(desktop=desktop_name\(\), wish=wish\)\n    try:\n        engine, core = make_engine\(why_silent is not None\)",

@@ -129,8 +129,8 @@ def shared(core, folder: Path) -> bool:
             and (half["at"], half["codec"], half["not_played"]) == ((5, 22050), "pcm", "")
             and not any(silent) and (muted["volume"], muted["muted"]) == (0.5, True) and muted["breaches"] == 0
             and half["clock"]["pace"] == 48000.0 and half["clock"]["since"] == 0
-            and half["device"] == dict(id="", name="", alone=False, raw=False, effects="", ready=False, trouble="", gaps=0,
-                                       delay=0, all=[]))
+            and half["device"] == dict(id="memory", name="Memory", alone=False, raw=False, effects="", naming="", ready=True,
+                                       trouble="", gaps=0, delay=0, all=[("memory", "Memory", True)], known=False, later=0))
 
 
 def followed(core, folder: Path) -> dict[str, bool]:
@@ -347,15 +347,16 @@ def for_speakers(core, folder: Path) -> bool:
 
     heard.first = 0
     try:
-        engine.command(1, "sound", speakers={"upmix": "everywhere", "swapped": True})
+        engine.command(1, "devices", other={"volume": 1.0, "speakers": {"upmix": "everywhere", "swapped": True}})
         engine.command(2, "track", track=4, path=str(file))
         engine.command(3, "play")
         everywhere, is_ = heard(), engine.state()
-        engine.command(4, "sound")
+        engine.command(4, "devices", other={"volume": 1.0})
         own, off = heard(), engine.state()
-        engine.command(5, "sound", speakers={"kind": "2.1", "crossover": 80, "boosted": True, "balance": 0.5, "crossfeed": 0.5,
-                                             "mono": True, "places": {"bass": {"level": -3, "distance": 2.5, "there": True}}})
-        engine.command(6, "sound", speakers={"places": {"center": {"distance": math.nan}}})
+        engine.command(5, "devices", other={"volume": 1.0, "speakers": {
+            "kind": "2.1", "crossover": 80, "boosted": True, "balance": 0.5, "crossfeed": 0.5, "mono": True,
+            "places": {"bass": {"level": -3, "distance": 2.5, "there": True}}}})
+        engine.command(6, "devices", other={"volume": 1.0, "speakers": {"places": {"center": {"distance": math.nan}}}})
         engine.advance(rate // 2)
         last = engine.state()
     finally:
@@ -536,15 +537,20 @@ def told(core, folder: Path) -> bool:
 
 
 def nowhere_else(core) -> bool:
-    """In memory there is no device to choose."""
-    engine = core.module.Engine()
+    """Memory is the one device there is, and what holds for it comes with the table, whole or not at all."""
+    engine = core.module.Engine(alone=True, name="A check")
+    row = dict(device="memory", volume=0.25, later=12)
     try:
-        engine.command(1, "output", device="any", alone=True)
+        engine.command(1, "output", device="any")
+        engine.command(2, "devices", devices=[row, dict(device="another", volume=0.5)], other=dict(volume=1.0))
+        engine.command(3, "devices", devices=[row, row], other=dict(volume=1.0))
+        engine.command(4, "volume", level=0.75, device="another")
         engine.advance(480)
-        answer = engine.state()["results"][-1]
+        state = engine.state()
     finally:
         engine.close()
-    return (answer["kind"], answer["of"]) == ("refused", 1)
+    return ([answer["kind"] for answer in state["results"]] == ["refused", "done", "refused", "done"]
+            and (state["volume"], state["device"]["known"], state["device"]["later"]) == (0.25, True, 12))
 
 
 def hosted() -> bool:
@@ -656,11 +662,12 @@ def check(module_dir: Path, folder: Path, name: str) -> dict:
     checks.update(measured(core, folder))
     checks["a file says what it is called and shows its cover"] = named(core, folder)
     checks["a host is woken by what changes and by nothing else"] = told(core, folder)
-    checks["in memory there is no device to choose"] = nowhere_else(core)
+    checks["memory is one device and takes the table of devices"] = nowhere_else(core)
     checks["it has no other module's way to a device"] = all(refused(core, **asked) for owner, asked in ROADS.items() if owner != name)
     if name == core_module.APP_SOUND:
         checks["an app has a name and a volume"] = all(refused(core, **asked) for asked in (
-            dict(app=""), dict(app="SRPSS check"), dict(app="", volume=0.5), dict(app="SRPSS check", volume=1.1)))
+            dict(app=""), dict(app="SRPSS check"), dict(app="", volume=0.5), dict(app="SRPSS check", volume=1.1),
+            dict(app="SRPSS check", volume=0.5, alone=True)))
     if name in ROADS and hosted():
         opens_none = {"_srpss_audio_listener": shut, "_srpss_app_sound": only_read}[name]
         checks["it opens nothing before it is told to"] = opens_none(core, folder)
