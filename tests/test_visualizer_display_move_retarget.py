@@ -572,8 +572,12 @@ def _switch_mode(rig: _Rig, mode: str) -> None:
     """A change of mode from the click to the last frame of its fade."""
     from widgets.spotify_visualizer.feature_replay import offline_activation_request
 
+    assert rig.owner.request_mode_change(mode, **offline_activation_request(mode))
+    _finish_the_change(rig)
+
+
+def _finish_the_change(rig: _Rig) -> None:
     owner = rig.owner
-    assert owner.request_mode_change(mode, **offline_activation_request(mode))
     for _ in range(400):
         if owner._mode_transition_phase == "waiting_target":
             # The in-process stand-in engine's first frame of the target activation (as the rig's own start).
@@ -585,6 +589,39 @@ def _switch_mode(rig: _Rig, mode: str) -> None:
         if owner._mode_transition_phase == "idle":
             break
     assert owner._mode_transition_phase == "idle"
+
+
+@pytest.mark.parametrize("first", ["the-move", "the-change"])
+def test_a_move_to_another_display_during_a_change(qt_app, quiet_ticks, first):
+    """Both run to their end whichever began first: one picture, of the new mode, fully shown on the other display."""
+    rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
+    try:
+        owner = rig.owner
+        assert rig.publish(2.0) and rig.layout.start() is True
+        source_scene = rig.units[0].runtime.scene_controller
+        model, row = source_scene.custom_layout_overlay.model, _visualizer_row(source_scene)
+        before, target = owner.controller.mode_id, "oscilloscope"
+        assert before != target
+        if first == "the-move":
+            assert model.transferItem(row, "right") is True
+            rig.publish()
+            assert owner.full_display.display_move_active
+            _switch_mode(rig, target)
+        else:
+            from widgets.spotify_visualizer.feature_replay import offline_activation_request
+
+            assert owner.request_mode_change(target, **offline_activation_request(target))
+            rig.publish()
+            assert model.transferItem(row, "right") is True and not owner.is_settled
+            _finish_the_change(rig)
+        _publish_until_moved(rig)
+        assert rig.current["unit"] is rig.units[1] and owner.host is rig.units[1].runtime and rig.reloads == []
+        assert owner.controller.mode_id == target == owner.render_identity.mode_id and not owner.is_change_requested
+        record = owner.host.scene_controller.visualizer_item.presentation
+        assert record.scene_fade == record.content_fade == 1.0
+        rig.layout.cancel()
+    finally:
+        rig.close()
 
 
 @pytest.mark.parametrize("moved", [True, False], ids=["after-an-arrow-move", "same-display"])

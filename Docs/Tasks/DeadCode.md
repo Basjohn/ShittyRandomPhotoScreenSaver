@@ -14,6 +14,7 @@ fresh look at the whole repository (27 Dec) stands below.
 - [What counts](#what-counts)
 - [Order of work](#order-of-work)
 - [When a part is done](#when-a-part-is-done)
+- [The change of mode as it was](#the-change-of-mode-as-it-was)
 
 ## What counts
 
@@ -56,7 +57,8 @@ fresh look at the whole repository (27 Dec) stands below.
      `_worker_identity` says what the link was answered; `_recovery_stage`, `_renewing`, `_worker_failures` and
      `_worker_recovery` are one recovery; `_preparing_activation` repeats the bound identity; the first activation's
      inputs reach `configure` in four forms, and `bind` is handed what `engine_identity` just said.
-  2. [ ] **The parts,** each finished before the next begins. Out already: the full display and moves
+  2. [ ] **The parts,** each finished before the next begins. The change of mode is next; what it does today, stage by
+     stage, stands [below](#the-change-of-mode-as-it-was). Out already: the full display and moves
      (`visualizer_full_display.py`), and the place (`visualizer_place.py`): the stored rectangle, the authored origin,
      the card's look, the home display, the ordinary record.
 
@@ -105,3 +107,62 @@ fresh look at the whole repository (27 Dec) stands below.
 - `tools/lost_names.py` says 0: nothing asks for a name that is gone, not even code Windows never runs.
 - Lines before and after in the commit; no new file that only holds what was cut.
 - An audit before the merge that searches for a caller the builder missed.
+
+## The change of mode as it was
+
+Written down from the code before a line was moved (2 Jan, `6c02e6f35`), so that the move can be held to it. "Here" is
+the Visualizer in this process, "the engine" its own process. `O` is `quick_display_visualizer_owner.py`, `P`
+`visualizer_park.py`; the number is the line. "No test" stands where none held the row; what became of it is in the last
+column after the arrow: the tests are written and hold the code before the move
+(`tests/test_visualizer_mode_change.py`).
+
+**The stages of a request.** One picture is there at any time, so one phase says where it is, and a failed session's
+replacement and a renewal after a pause use the same one (`recovering`, `waiting_target`, `fading_in`).
+
+| Stage | Phase | What else says so | How long |
+| --- | --- | --- | --- |
+| none | `idle` | no request | |
+| 1 asked while nothing plays | `recovering` | `kept` in the request | until the renewed session stands hidden |
+| 2 the old picture fades out | `fading_out` | a request, not sent | a quarter of a second, and its last frame drawn |
+| 3 sent to the engine | `waiting_target` | `_worker_commit` | until its answer; here the stage does not exist |
+| 4 hidden | `waiting_target` | bound to its own identity | until its first frame, and its renderer is ready |
+| 5 the new picture fades in | `fading_in` | a request | a quarter of a second, and its last frame drawn |
+| carried | `recovering` and after | a request that is neither kept nor sent | a pause, dark displays or a lost session in 4 or 5 |
+| failed | `failed` | the reload was asked for, or will be at the deadline | until the displays are built again |
+
+**What can meet it.**
+
+| Stage | What comes | What happens | Where | Test |
+| --- | --- | --- | --- | --- |
+| none | a click | taken: 2 begins at the fade drawn now, the deadline of 6 s runs, the mode's files are read on the pool and in the engine | O 1147 | `test_display_manager_admits_exactly_one_configured_quick_visualizer_owner` |
+| none | a click while it stands still because nothing plays, or wakes from that | taken as 1 | O 1177 | `test_a_request_while_it_stands_still_is_shown_with_one_fade_then_it_stands_still_again` |
+| none | the same mode as "another mode", a mode this run cannot draw, a deadline that cannot be armed | refused, nothing changes | O 1172, 1179, 1206 | `test_a_mode_asks_for_another_mode_and_a_preset_for_the_one_that_is_shown`, `test_backend_availability.py`; the deadline: no test, cannot happen with Qt running |
+| 1 to 5, carried, failed | a second click | refused, the first goes on | O 1177 | 1: the test above; 2 to 5: no test -> `test_a_second_click_never_overtakes_the_first` |
+| 2 | the fade's end | Edit takes up the target's place, then the change is made: here at once (4), in the engine by a message (3) | O 998, 1258 | `test_display_manager_admits_...` |
+| 2 | Edit cannot take up the target's place | the request is gone, the old mode is fully there again | O 1283 | `test_hidden_mode_preflight_failure_preserves_running_outgoing_logical_owner` |
+| 2 | the deadline | the request is gone, the old picture is back at once | O 782 | `test_stalled_outgoing_fade_cancels_uncommitted_switch_without_reconstruction` |
+| 2 | the engine never answered its first question | the owner falls back to this process and the request goes on there | O 2020 | `test_a_change_asked_before_the_workers_first_answer_is_shown_when_it_is_reported_done` |
+| 2 | the session is lost | the request is gone; the old mode fades out from where it is and in again | O 1890 | `test_a_crossfade_deadline_armed_before_a_failure_cannot_fire_into_its_recovery` |
+| 2 | the change fails here | the old mode starts again and is fully there; a preset's or an unjoined runtime's ends `failed` | O 1313, 1367 | `test_the_owner_names_each_failed_activation_step_and_restores_the_outgoing_mode` |
+| 3 | an old frame, paused, the old mode Spectrum | **fault 1:** it counts as the new mode's resting picture: the old one fades in again, and if the engine is slower than that fade, the old mode is told and stored as the new one. Mended 2 Jan | O 1016, 1120 | no test -> `test_a_slow_engine_never_brings_the_old_picture_back` (its control: red before) |
+| 3 | the engine's answer | bound, 4 | O 1739 | `test_a_preset_change_on_the_worker_reactivates_the_session_with_the_binding_inputs` |
+| 3 | the engine refuses, or is lost | places and Edit's draft as before, the request is gone, the old mode comes back from hidden | O 1785, 1800 | `test_a_failed_commit_never_flashes_the_outgoing_frame_back` |
+| 4 | the first frame, its renderer ready | 5 | O 1003 | `test_the_reveal_waits_for_the_prepared_renderer` |
+| 4 | a renderer that makes nothing for 1.5 s | 5 all the same | O 1091 | `test_the_reveal_proceeds_at_the_deadline` |
+| 3, 4, 5 | the deadline, the target still at work (Concrete Rain's first time) | put off, four times at most | O 794, 853 | `test_a_slow_but_alive_target_extends_the_activation_deadline_instead_of_reloading` and its neighbours |
+| 3, 4, 5 | the deadline, nothing moved | `failed`; the displays are built again once, with the stored mode | O 718 | `test_visualizer_mode_deadline_is_one_shot_and_never_resurrects_a_retired_owner` |
+| 5 | the last frame of the fade | `idle`, then told as done: only now the mode is stored | O 1028 | `test_display_manager_admits_...` |
+| 5 | storing it fails | `failed`, one reload | O 1061 | `test_mode_completion_persistence_exception_never_reports_idle_success` |
+| 2 to 5 | an error while a frame is shown | `failed`, one reload | O 943 | `test_mode_activation_sync_exception_requests_one_reload_not_repeating_wake_errors` |
+| 2 | a pause by the user | the request is gone, the old picture stands at the fade it has | P 472 | no test -> `test_a_pause_drops_what_has_not_begun_and_lets_the_rest_be_shown_first` |
+| 3, 4, 5 | a pause by the user | the change is shown and told first, then it stands still | P 361 | no test -> the same |
+| 2 to 5 | nothing plays any more | the change is shown and told first | P 373 | `test_a_request_in_the_middle_of_its_own_fade_is_never_cut_short_by_the_silence` (2) |
+| 2, 3 | dark displays | the request is gone, the old mode comes back with them. **Fault 2:** in 3 what was read for the new mode is kept all the dark time; mended 2 Jan | P 444, 472 | no test -> `test_dark_displays_drop_what_the_engine_has_not_taken_and_carry_the_rest` |
+| 4, 5 | dark displays, or the session is lost | carried: the new mode comes with them, then it is told | P 430, O 1871 | no test -> the same, and `test_a_session_lost_on_the_way_costs_only_what_it_had_not_taken` |
+| 1 | the music starts, a pause, dark displays | it waits and is made when the renewed session stands hidden | O 2070 | music: `test_a_song_starting_in_the_middle_of_a_request_wins`; the others: no test -> `test_a_request_of_a_resting_visualizer_waits_through_a_pause` |
+| 2 to 5 | Settings opens | everything stands still where it is; the close builds the Visualizer anew with what is stored, so this request is never told | P 389 | no test -> `test_settings_opened_on_the_way_and_closed_again_leave_nothing_of_the_request` |
+| 2 to 5 | the full display, or back | both fades run, each ends by itself | F `_resolve_fade` | no test -> `test_the_full_display_and_a_change_end_in_one_picture` |
+| 2 to 5 | a move to another display | the same; the answer in 3 binds the display it is on by then | O 638 | no test -> `test_a_move_to_another_display_during_a_change` |
+| 2 to 5 | Edit's Save or Cancel | refused until it is over | `custom_layout_owner.py` 771, 891 | `test_edit_save_refuses_inflight_or_failed_visualizer_activation_before_persisting` |
+| any | retirement | the request is never told | O 2232 | the Settings row |
+| after 5 | its deadline | **fault 3:** it was never taken back, so a timer of a finished change stays for up to six seconds (Spec, "cancel, never only fence"). Mended 2 Jan; a recovery's own and the first answer's deadline still only fence, and go with the engine's process | O 756 | no test -> `test_a_finished_change_leaves_no_deadline` |
