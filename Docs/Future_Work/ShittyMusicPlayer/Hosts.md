@@ -493,17 +493,18 @@ important to its value." This section stands above everything else in this chapt
 
 - **The real panel moves, never an outline or a picture of it.** It lies under the pointer in the very next frame. The
   others make room while it is dragged, so what is seen before letting go is what one gets.
-- <a id="live-geometry"></a>**Places and sizes change without Edit** (operator, 2 January 2027). Two cases: wherever
-  Full mode is shown, on the Dashboard as well, and in both modes when SMP runs as an app of its own. Mini on the
-  Dashboard is a widget like the others and keeps to Edit.
-  - *What is live:* sizing, moving and swapping whole sections in Full; the window's place and size in Mini.
-  - *What is not:* the parts inside. They take the pointer for that only after their section's lock was clicked (Mini
-    has one lock), and closing it ends that.
-  - *What stays in SMP Edit and Arrange,* because it is no geometry: choosing a section's content, splitting, removing,
-    showing and hiding parts.
-  - *How a click stays a click* (lead): a section is taken by its edges, or by a grip at its upper edge that comes with
-    the pointer as the other hover controls do. Everything else belongs to the content: rows, songs dragged to the
-    queue, the seek bar, turning the Visualizer's view.
+- <a id="live-geometry"></a>**Sections are live without Edit, all of it** (operator, 2 January 2027: "Clicking a tabs
+  name for example over visualizer should change it to what you clicked. Dragging and swapping sections needs to be live
+  as well"). Two cases: wherever Full mode is shown, on the Dashboard as well, and in both modes when SMP runs as an app
+  of its own. Mini on the Dashboard is a widget like the others and keeps to Edit.
+  - *Live at any time:* dragging, swapping and sizing sections; what a section shows, by a click on its tab or in its
+    picker; splitting and removing one; in Mini the window's place and size.
+  - *Behind the child lock, and only that:* the parts inside a section (place, size, shown or hidden). A click on its
+    lock opens them, without Edit as well; Mini has one lock.
+  - *SMP Edit is never needed for any of it.* It shows all handles at once and works on a draft with Save and Cancel.
+  - *A drag inside the content stays the content's* (lead): rows, songs dragged to the queue, the seek bar, turning the
+    Visualizer's view. A section is taken wherever its content does not use the pointer, and always by a grip that
+    comes with the pointer at its upper edge, beside the tabs.
 - **Moving costs a transform.** A dragged panel is not laid out again, and its picture of the backdrop comes from one
   blurred picture of the whole window, of which every panel shows its part. No new blur per panel or per frame.
 - **Resizing lays out once per frame at most,** from the newest pointer position; older ones are dropped, never queued.
@@ -656,7 +657,7 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
 - The stored tree round-trips to the byte through save and restore across resolutions and DPR.
 - Folding at small sizes is deterministic and reversible.
 - Swaps never restart audio, the queue or the visualizer clock.
-- Without Edit a section moves, swaps and sizes by its edges and its grip, and the same drag on its content never does;
-  no part moves while its lock is closed.
+- Without Edit a section moves, swaps, sizes, splits, goes and changes what it shows by its tab; a drag that belongs to
+  its content never moves it, and no part moves while its lock is closed.
 - Saving, previewing and loading the player's slots leaves the widgets' ten to the byte as they were, and the other way
   round.

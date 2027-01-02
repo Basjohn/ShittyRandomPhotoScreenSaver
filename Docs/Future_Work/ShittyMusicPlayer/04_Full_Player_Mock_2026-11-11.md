@@ -190,12 +190,12 @@ a feature ahead of [its step](02_ShittyMusicPlayer_Implementation_Plan.md).
 - A4. Use the [transport alignment and forms](#transport-in-every-shape) below.
 - A5. Leave the undefined CS control out.
 - A6. The queue count, view menu and history belong to the Playlist pane.
-- A7. **Edit mode affordance (R3).** Sections are sized, moved and swapped [without Edit](Hosts.md#live-geometry)
+- A7. **Edit mode affordance (R3).** All that can be done to a section works [without Edit](Hosts.md#live-geometry)
   (operator, 2 January 2027). SMP Edit shows every section's handles at once, with the same sizes, guides and swap
-  targets as ordinary Edit, adds what is no geometry, and has a "Reset Layout" in its bar. The Transport is a section
-  like any other and can go to the top or a side (operator, P4 in section 7); only the order of previous, play/pause and
-  next stays fixed, since muscle memory matters more than freedom there. Everything else in it can be shown, hidden and
-  moved (A10). The contract route is section 8.
+  targets as ordinary Edit, and has a "Reset Layout" in its bar. The Transport is a section like any other and can go to
+  the top or a side (operator, P4 in section 7); only the order of previous, play/pause and next stays fixed, since
+  muscle memory matters more than freedom there. Everything else in it can be shown, hidden and moved (A10). The
+  contract route is section 8.
 - A8. Use the [one folding rule](Hosts.md#fitting-the-given-space) for all arrangements.
 - A9. **Keyboard and accessibility.** Every glyph-only control has a tooltip and a key; the Tracks table is fully
   keyboard-navigable (type-ahead jumps, Enter plays, Menu key opens the track menu).
@@ -203,8 +203,8 @@ a feature ahead of [its step](02_ShittyMusicPlayer_Implementation_Plan.md).
   customizable, since we are to surpass MusicBee, and "layout/UX is the biggest challenge"). Until then only whole
   sections could be moved. Now each section names its parts in the registry of 8.4: for the Transport that is Shuffle,
   Repeat, volume, favourite, queue, time, artwork, NM, VB and what comes later. Every part can be shown or hidden, and
-  moved to another place in its section, by drag in SMP Edit and as a plain list in Arrange. Hidden means not drawn, and
-  the others close up without a gap. The first layout shows few parts; "Reset Layout" brings it back.
+  moved to another place in its section, by drag once its lock is open and as a plain list in Arrange. Hidden means not
+  drawn, and the others close up without a gap. The first layout shows few parts; "Reset Layout" brings it back.
 - A11. **Tabs for a panel with several purposes come only with the pointer and fade in gently** (operator, 26 December,
   from a demo of three looks: "No one wants to read the word visualizer for half their lives"). The first such panel is
   the mock's Visualizer, Lyrics and Artist Collage.
@@ -213,6 +213,7 @@ a feature ahead of [its step](02_ShittyMusicPlayer_Implementation_Plan.md).
     at rest; when the pointer comes onto the panel all names fade in within .8 s, the one that is shown marked; after 3
     s without the pointer on one of them they fade out in 1.4 s; on one of them they stay. No second timing is made for
     the player.
+  - A click on a name shows that content at once, [in Edit or not](Hosts.md#live-geometry).
   - They lie over the upper edge of what is shown, so no strip stands empty and nothing moves. The keyboard brings them
     out as well, and in SMP Edit they are always there.
   - A panel with one purpose has no tabs. What is not shown does no work: a hidden Visualizer draws nothing, and comes
@@ -407,7 +408,7 @@ A section chooses its presentation from the rectangle it is given, by rule, so "
 "the Visualizer thin and wide along the bottom" are ordinary results of moving a section, not special layouts.
 
 **8.5 The edit vocabulary.** Section 16A's four operations stand (Choose, Swap, Resize, Split or Remove), and the
-operator's P4 adds two that the tree supports without becoming free-form. Swap, resize and move to an edge work [without
+operator's P4 adds two that the tree supports without becoming free-form. All six work [without
 Edit](Hosts.md#live-geometry) as well, through the same owner and record:
 
 - **Move to an edge:** drag a section to the top, bottom, left or right edge of the window, or of another section,
