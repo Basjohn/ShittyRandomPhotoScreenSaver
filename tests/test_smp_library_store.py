@@ -135,14 +135,10 @@ def _kill_at_random(root: Path, turns: range, what: str = "write") -> tuple[int,
     """One library, killed again and again while it writes. What was told as written must be there, and no batch in half."""
     faults, folder, last = [], root / what, -1
     for turn in turns:
-        process = start(what, folder)
-        told = -1
-        until = None
-        for line in process.stdout:
-            told = int(line)
-            until = until or time.monotonic() + random.Random(turn).uniform(0, 0.25)
-            if time.monotonic() >= until:
-                break
+        process, chance, told = start(what, folder), random.Random(turn), -1
+        for _ in range(chance.randint(1, 40)):          # by what it says and not by a clock: a quick disk would be filled
+            told = int(process.stdout.readline())
+        time.sleep(chance.uniform(0, 0.006))
         process.kill()
         told = max([told, *map(int, _over(process).split())])
         with opened(folder) as store:
@@ -820,7 +816,7 @@ def _under_a_scan(store: Asked, piece: int, pieces: int) -> list[float]:
         began = time.perf_counter()
         assert store("write", "heart", lambda library: library.execute("UPDATE own SET liked = 1 WHERE song = 1"), songs=(1,)).fault is None
         times.append(1000 * (time.perf_counter() - began))
-        time.sleep(0.003)
+        time.sleep(0.0005)
     scanner.join()
     return times
 
