@@ -340,6 +340,48 @@ def test_left_alone_it_ends_with_its_song_and_the_next_start_stands_on_the_one_b
     assert plays_on or window.title == "2" and "left_alone" not in window.reason
 
 
+def test_the_engine_goes_through_settings_and_ends_and_the_music_notices_only_the_end(house, monkeypatch, tmp_path, qtbot):
+    """The real thing: the kernel's own service, the engine's stop and its new displays, and "I close" when the app ends."""
+    from core import product
+    from core.application_services import APPLICATION_GENERATION, MUSIC
+    from core.network import bounded_dns
+    from core.smp import SMP_FLAG
+    from engine import engine_handlers, runtime_destruction
+    from engine.screensaver_engine import EngineState
+    from PySide6.QtCore import QTimer
+    from tests.test_application_services import STUB, _drain_until, engine_without_screens
+    from ui.settings_dialog import SettingsDialog
+
+    monkeypatch.setattr(product, "current_product", lambda: DASHBOARD)
+    monkeypatch.setattr(sys, "argv", [*sys.argv, SMP_FLAG])
+    leases: list = []
+    engine = engine_without_screens(monkeypatch, tmp_path, events=[], leases=leases, consumers=[])
+    monkeypatch.setattr(SettingsDialog, "show", lambda dialog: QTimer.singleShot(0, dialog.reject))
+    engine.kernel._start_running_apps()
+    engine.kernel._start_application_services()
+    services = engine.application_services
+    services.register(STUB, lambda: SimpleNamespace(retire=lambda *, failed: None))
+    assert engine._initialize_display()
+    engine._transition_state(EngineState.RUNNING)
+    media, card = (services.lease(MUSIC, generation=one) for one in (APPLICATION_GENERATION, leases[0].generation))
+    media.service.send("open", paths=[house.songs("1", "2", "3")], play=True)
+    watcher = house.window(SCREENSAVER)
+    assert until(lambda: media.service.state and media.service.state["phase"] == "playing") and until(lambda: watcher._call())
+    pid, number = media.service.process["process"], media.service.state["number"]
+    engine_handlers.on_settings_requested(engine)
+    _drain_until(qtbot, lambda: len(leases) == 2 and engine._get_state() is EngineState.RUNNING and not engine._settings_dialog_active)
+    assert card.service is None and media.service.state["playing"] and media.service.state["number"] <= number + 2      # the watcher came
+    media.service.send("next")
+    assert until(lambda: watcher.title == "2" and watcher.state["phase"] == "playing") and watcher.process["process"] == pid
+    ended: list = []
+    monkeypatch.setattr(bounded_dns, "close_network_admission", lambda: None)
+    monkeypatch.setattr(runtime_destruction, "request_application_quit", ended.append)
+    engine.thread_manager = SimpleNamespace(shutdown=lambda *_a, **_k: True)
+    engine.stop()
+    _drain_until(qtbot, lambda: bool(ended))
+    assert house.all_gone(5) and until(lambda: watcher.presence == "none") and "the last window was closed" in house.log()
+
+
 @pytest.mark.parametrize("noted", (True, False), ids=("as it is", "control: nobody has noted which song it was"))
 def test_a_song_that_ends_the_process_does_not_lock_the_listener_out(house, noted):
     """Every process dies here when it gives the song "2" to the core, as a decoder would that crashes over a file."""

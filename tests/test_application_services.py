@@ -111,13 +111,42 @@ def _drain_until(qtbot, predicate, timeout: int = 15000) -> None:
     qtbot.waitUntil(_check, timeout=timeout)
 
 
+def engine_without_screens(monkeypatch, tmp_path, *, events: list, leases: list, consumers: list) -> ScreensaverEngine:
+    """The engine with its real stop, barriers, Settings dialog and replacement. Only its displays are stand-ins, and no picture
+    is looked for."""
+    from engine import engine_handlers
+    from ui.styled_popup import StyledPopup
+
+    engine = ScreensaverEngine()
+    engine.settings_manager = SettingsManager(
+        organization="Test", application=f"AppServices_{uuid.uuid4().hex}", storage_base_dir=tmp_path,
+    )
+
+    def _start(*, show_first_image=True):
+        engine._transition_state(EngineState.RUNNING)
+        return True
+
+    monkeypatch.setattr(
+        "engine.screensaver_engine.DisplayManager",
+        _fake_display_manager_class(engine, events, leases, consumers),
+    )
+    monkeypatch.setattr(engine, "_initialize_image_sources", lambda: True)
+    monkeypatch.setattr(engine, "_start_rss_background_refresh_if_needed", lambda: None)
+    monkeypatch.setattr(engine, "_setup_rotation_timer", lambda: None)
+    monkeypatch.setattr(engine, "_arm_replacement_watchdog", lambda label=None: None)
+    monkeypatch.setattr(engine, "start", _start)
+    monkeypatch.setattr(engine_handlers, "log_lifecycle_resource_snapshot", lambda *_a, **_k: None)
+    monkeypatch.setattr(engine_handlers, "suppress_runtime_pointer_input", lambda *_a, **_k: None)
+    monkeypatch.setattr(StyledPopup, "exec", lambda popup: 0)
+    return engine
+
+
 @pytest.mark.qt
 def test_settings_round_trip_keeps_the_service_and_fences_the_retired_generation(
     monkeypatch, qt_app, qtbot, tmp_path,
 ):
     from engine import engine_handlers, runtime_destruction
     from ui.settings_dialog import SettingsDialog
-    from ui.styled_popup import StyledPopup
 
     events: list = []
     leases: list = []
@@ -140,14 +169,7 @@ def test_settings_round_trip_keeps_the_service_and_fences_the_retired_generation
             self.watched.append(label or type(owner).__name__)
             super().watch_python_owner(owner, label=label)
 
-    engine = ScreensaverEngine()
-    engine.settings_manager = SettingsManager(
-        organization="Test", application=f"AppServices_{uuid.uuid4().hex}", storage_base_dir=tmp_path,
-    )
-
-    def _start(*, show_first_image=True):
-        engine._transition_state(EngineState.RUNNING)
-        return True
+    engine = engine_without_screens(monkeypatch, tmp_path, events=events, leases=leases, consumers=consumers)
 
     def _settings_show(dialog):
         # The session shows the dialog modelessly (no nested exec loop): the dialog is never put on a screen here, and
@@ -158,20 +180,8 @@ def test_settings_round_trip_keeps_the_service_and_fences_the_retired_generation
         events.append(("dialog_exec", lease is not None and lease.service is built[0]))
         QTimer.singleShot(0, dialog.reject)
 
-    monkeypatch.setattr(
-        "engine.screensaver_engine.DisplayManager",
-        _fake_display_manager_class(engine, events, leases, consumers),
-    )
-    monkeypatch.setattr(engine, "_initialize_image_sources", lambda: True)
-    monkeypatch.setattr(engine, "_start_rss_background_refresh_if_needed", lambda: None)
-    monkeypatch.setattr(engine, "_setup_rotation_timer", lambda: None)
-    monkeypatch.setattr(engine, "_arm_replacement_watchdog", lambda label=None: None)
-    monkeypatch.setattr(engine, "start", _start)
     monkeypatch.setattr(runtime_destruction, "RuntimeDestructionBarrier", _TrackingBarrier)
-    monkeypatch.setattr(engine_handlers, "log_lifecycle_resource_snapshot", lambda *_a, **_k: None)
-    monkeypatch.setattr(engine_handlers, "suppress_runtime_pointer_input", lambda *_a, **_k: None)
     monkeypatch.setattr(SettingsDialog, "show", _settings_show)
-    monkeypatch.setattr(StyledPopup, "exec", lambda popup: 0)
 
     engine.kernel._start_application_services()
     engine.application_services.register(STUB, lambda: built.append(_StubService(events)) or built[-1])
