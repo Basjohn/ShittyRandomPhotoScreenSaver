@@ -177,7 +177,7 @@ Pictures never go over it: a cover is named by its file in the cache, the Visual
 | What | Where | Written |
 | --- | --- | --- |
 | Queue, its name and its source | `queue.json` in the library's standard folder | when it changed, at most every few seconds; flushed to the disk, for it can be long work of the listener's |
-| Queue's name, entry, place; the volume until the store exists | `place.json` beside it | pause, change of song, end, and once a minute while playing |
+| Queue's name, entry, place, mute; volume and chosen player until the store exists | `place.json` beside it | pause, change of song, end, and once a minute while playing |
 | The player's settings | [a store of their own](Player_Settings_Store.md), stage B | once for each finished gesture |
 
 The standard folder, not a moved library's: that one may be on a drive that is off. One function of `storage_paths`
@@ -202,8 +202,8 @@ another name is not used.
 ## 8. Order, each with its proof
 
 Each stage is merged by itself, after its own audit. All proofs play into memory, each in a data folder of its own, on
-the desktop of the tests. The words of the pipe are complete in stage A: a later version cannot teach them to an earlier
-one.
+the desktop of the tests. The *basic set* of the pipe's words is complete in stage A: a later version cannot teach it to
+an earlier one.
 
 - [ ] **A. The process and its pipe.** Lock, pipe with the whole basic set, client, the app's own generation, the hidden
   window with sleep, sign-out, installer and staying awake, files and folders, play, pause, next, previous, seek,
@@ -223,10 +223,9 @@ one.
   - asked to close by Windows, it ends at once and has saved; a window that only hears messages never hears it;
   - two data folders see nothing of each other; a hidden run that presses Play opens no device;
   - one wake-up a minute while it plays, the save, and none while it is paused.
-- [ ] **Before B, one build of the audio core** that takes the table of devices ([what stands in it for
-      each](Player_Settings_Store.md#5-what-is-remembered-for-each-device), and what one nobody has seen before gets: it
-      sounds before anybody could answer) and the sound's name and icon for the volume mixer.
-- [ ] **B. The player's settings store** ([design](Player_Settings_Store.md), in four pieces with their proofs): the
+- [ ] **Before B, one build of the audio core** that takes the table of devices and the sound's name and icon for the
+      volume mixer ([what stands in it](Player_Settings_Store.md#the-core-build-before-b)). It needs nothing of A.
+- [ ] **B. The player's settings store** ([design](Player_Settings_Store.md), in pieces with their proofs): the
       sound's setup, and what is remembered for each device.
 - [ ] **C. The system's media controls** ([9](#9-to-be-shown-first)), MPRIS on Linux. *Proof:* one press is one command,
   also with three of our programs open; none while another player is followed.

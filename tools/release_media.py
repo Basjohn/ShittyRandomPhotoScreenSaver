@@ -39,6 +39,8 @@ MANIFEST = "release_media.json"
 USU_SCENES = usu_scenes.scene_paths()
 TRANSITION_OUTPUT = ROOT / "assets" / "webp" / "trans"
 VISUALIZER_OUTPUT = ROOT / "assets" / "webp" / "viz"
+#: Where a release's pictures and its text wait to be published (``Docs/Guides/Release_Draft.md``).
+RELEASE_FOLDERS = ROOT / "logs" / "release_media"
 TRANSITION_WIDTH = 480
 # Parity (operator direction): every showcase plays at the same frame rate and its authored speed,
 # so none looks faster than another. One encode at one quality: about 10 MB is a comfortable size,
@@ -830,6 +832,13 @@ def is_current(entry: dict, digest: str, output: Path) -> bool:
             and hashlib.sha256(output.read_bytes()).hexdigest() == entry.get("sha256"))
 
 
+def output_allowed(output: Path) -> bool:
+    """Outside the repository anywhere; inside it only the ignored folders that are for it, and never a root of them."""
+    inside = (ROOT / ".artifacts", RELEASE_FOLDERS)
+    return (output in (TRANSITION_OUTPUT, VISUALIZER_OUTPUT) or any(folder in output.parents for folder in inside)
+            or output != ROOT and ROOT not in output.parents)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--list", action="store_true")
@@ -901,11 +910,9 @@ def main(argv=None) -> int:
             or (args.max_bytes is not None and not 0 < args.max_bytes <= HOST_MAX_BYTES)):
         parser.error("invalid capture bounds")
     output = args.output_dir.resolve()
-    if (output == ROOT or output == ROOT / "logs"
-            or ROOT in output.parents and ROOT / "logs" not in output.parents
-            and output not in (TRANSITION_OUTPUT, VISUALIZER_OUTPUT)):
-        parser.error("repository captures must use assets/webp/trans (transitions), assets/webp/viz (Visualizers) "
-                     "or a dedicated ignored logs subdirectory; external release directories are allowed")
+    if not output_allowed(output):
+        parser.error("inside the repository captures go to assets/webp/trans (transitions), assets/webp/viz "
+                     "(Visualizers), a folder under .artifacts, or a release's own folder in logs/release_media")
     if output == TRANSITION_OUTPUT and not transitions_only:
         parser.error("assets/webp/trans holds transition showcases only (--kind transition)")
     if output == VISUALIZER_OUTPUT and args.kind != "visualizer":

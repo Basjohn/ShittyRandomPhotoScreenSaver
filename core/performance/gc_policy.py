@@ -17,8 +17,9 @@ retires, so the live generation's long-lived heap never enters a gen2 scan and a
 retiring one is judged by the strict destruction barrier exactly as an unfrozen
 one would be.
 
-The one explicit collection is ``collect_retired_generations()``: once per
-replacement, after the retiring generation's destruction barrier has completed and
+There are two explicit collections. ``collect_renewed_generation()`` runs once for
+each renewal that keeps the displays (a Settings close, a layout load).
+``collect_retired_generations()`` runs once per replacement, after the retiring generation's destruction barrier has completed and
 before the replacement is constructed (``_construct_and_start_replacement_runtime``).
 Under the RUN thresholds a deep collection practically never runs on its own, so
 without it every retired generation's cyclic garbage stayed for the session, and

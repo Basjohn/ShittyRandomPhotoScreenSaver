@@ -57,8 +57,7 @@ Architecture](../Architecture/Settings_Theme_Architecture.md).
   proof still owed, not missing controls.
 
 - [ ] **No fixed minimum border width (operator, 19 Nov):** built, every positive width draws the ring
-  (`tests/test_widget_border_material_and_media_separators.py`). Left: hidden captures at 1, 2 and 5 px at 100 and 150
-  %.
+  (`tests/test_widget_border_material_and_media_separators.py`). The pictures are in the visual proof below.
 - [ ] **Compatibility proof:** Normal, Flat and zero-width borders keep today's Rectangle border pixel-identically;
   older themes and settings through neutral defaults; Theme inheritance, explicit override, hot switch, missing
   backdrop, opacity reset and no scene-graph churn after repeated Settings edits.

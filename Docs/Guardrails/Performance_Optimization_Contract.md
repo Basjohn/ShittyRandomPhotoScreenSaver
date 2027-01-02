@@ -138,21 +138,22 @@ Further GC work is admitted only when a similarly clear mechanism exists.
 `RuntimeGCPolicy` freezes each display generation's tracked heap at that generation's coordinated reveal (the engine's
 warm-up end, `ScreensaverEngine._freeze_revealed_generation`, RUNNING only) and `teardown_display_runtime` thaws it
 before its destruction barrier on every path; a thaw schedules no collection, so the barrier judges every retiring
-generation by reference counting alone (R-53/R-154). The policy's one explicit collection is
-`collect_retired_generations()`: once per replacement, in `_construct_and_start_replacement_runtime`, after the retiring
-generation's barrier (and the Settings dialog's) has completed and before the replacement exists (R-175). The RUN
-thresholds practically never run a deep collection, so without it every retired generation's cycles stayed for the
-session (~11 MB of the ~20 MB a Settings round trip grew); it costs ~60-90 ms inside the lifecycle window, never at
-frame time, never during a teardown and never before the barrier has judged. A forced gen2 over a frozen Visualizer
-replay heap costs 0.01-0.09 ms against 37-44 ms unfrozen. The freeze lands on a visible frame (the reveal's end, the
-Visualizer already presenting), so its boundary is O(1): `gc.freeze()` and the threshold restore, reported as
-`freeze_boundary_ms`. Nothing there walks the heap. The frozen count (`gc.get_freeze_count()`, a list walk: ~33 ms over
-an ~816k-object heap) is observed at the thaw, behind the closed gates or inside a teardown, and logged there; with
-`--frame-trace` the heap census runs there too, after the unfreeze (R-289: run at the reveal, both stalled the
-just-revealed Visualizer ~350 ms at the end of every Settings exit and start-up reveal). With `--frame-trace` every
-collection is a `GC_BEGIN`/`GC_END` pair (`tools/frame_trace_report.py` prints pauses per hour per generation, steady vs
-lifecycle). No gc callback or census exists without the trace. The original thresholds and frozen set are restored on
-policy stop. Resource retirement must still break its own references.
+generation by reference counting alone (R-53/R-154). The policy has two explicit collections:
+`collect_renewed_generation()`, once for each renewal that keeps the displays (a Settings close, a layout load:
+`engine/presentation_renewal.py`), and `collect_retired_generations()`, once per replacement, in
+`_construct_and_start_replacement_runtime`, after the retiring generation's barrier (and the Settings dialog's) has
+completed and before the replacement exists (R-175). The RUN thresholds practically never run a deep collection, so
+without it every retired generation's cycles stayed for the session (~11 MB of the ~20 MB a Settings round trip grew);
+it costs ~60-90 ms inside the lifecycle window, never at frame time, never during a teardown and never before the
+barrier has judged. A forced gen2 over a frozen Visualizer replay heap costs 0.01-0.09 ms against 37-44 ms unfrozen. The
+freeze lands on a visible frame (the reveal's end, the Visualizer already presenting), so its boundary is O(1):
+`gc.freeze()` and the threshold restore, reported as `freeze_boundary_ms`. Nothing there walks the heap. The frozen
+count (`gc.get_freeze_count()`, a list walk: ~33 ms over an ~816k-object heap) is observed at the thaw, behind the
+closed gates or inside a teardown, and logged there; with `--frame-trace` the heap census runs there too, after the
+unfreeze (R-289: run at the reveal, both stalled the just-revealed Visualizer ~350 ms at the end of every Settings exit
+and start-up reveal). With `--frame-trace` every collection is a `GC_BEGIN`/`GC_END` pair (`tools/frame_trace_report.py`
+prints pauses per hour per generation, steady vs lifecycle). No gc callback or census exists without the trace. The
+original thresholds and frozen set are restored on policy stop. Resource retirement must still break its own references.
 
 - Do not tune GC thresholds merely to reduce collection counts.
 - Do not trade immutable/stable input snapshots for shared mutable state without a correctness proof.
@@ -250,7 +251,7 @@ Qt/Quick/GPU state.
 Startup/recreation may prepare deterministic current-generation work while hidden, but reveal is readiness-owned rather
 than fixed-sleep-owned. Drawing and the work derived from it belong to the native core from the start ([native core
 first](../Guardrails.md#non-negotiable-boundaries)); other native code still needs a measured local bottleneck. Both
-stay inside the one Quick-window-per-display topology.
+stay inside the Quick windows there are: one for each display, and the Studios' and the player's own.
 
 ## 5. Telemetry interpretation guardrails
 
@@ -260,10 +261,10 @@ Do not optimize a number until its semantics are understood.
 monitor or layout replacement) spikes by design: windows, scene graphs, programs and images are built or dropped at
 once. Never count, rank or chase those frames as stalls or spikes. The one lifecycle question is poisoning: are frames
 *after* the generation's coordinated reveal late? `core/diagnostics/lifecycle_window.py` marks each window (opened at
-cold start, Settings pause and every `teardown_display_runtime`; closed by the coordinated reveal). Inside it the
-Visualizer's dt-spike, slow-tick and latency warnings and the event-loop stall recorder stay silent, and `--frame-trace`
-records `lifecycle_begin`/`lifecycle_end`, from which `tools/frame_trace_report.py` prints steady-state swap spacing
-without the windows and a `post_lifecycle_2s` poisoning line.
+cold start, by a Settings close that rebuilds, and by every `teardown_display_runtime`; only a display's coordinated
+reveal closes it). Inside it the Visualizer's dt-spike, slow-tick and latency warnings and the event-loop stall recorder
+stay silent, and `--frame-trace` records `lifecycle_begin`/`lifecycle_end`, from which `tools/frame_trace_report.py`
+prints steady-state swap spacing without the windows and a `post_lifecycle_2s` poisoning line.
 - **Demand-light `dt_max`:** a display with nothing to redraw may intentionally go a long time between swaps. A
       multi-second `dt_max` on that surface is not automatically a multi-second active rendering stall. Pair it with
       demand/activity, active-display timing and visible behavior.
@@ -497,11 +498,11 @@ Every `glGet*`, `glIsEnabled*` and `glGetUniformLocation` is a round trip to the
 milliseconds with the CPU saturated) while the GPU idles. Only tools and tests
 still do it.
 
-**No readback in the product.** Nothing the product draws or computes on the GPU is read back to the CPU, and no
-frame waits on a fence for it (the native core's rule, `Docs/Future_Work/Native_Core_P3_Decisions.md` D5's "What a
-mode's native renderer may not do" and D16 point 8); readbacks belong to harnesses and tools. **The one named
-exception** (lead, 15 Nov 2026, D16 choice G; worded to match D16 after checkpoint audit 5 L5): Extruded Bubble's
-drift pair self-check (D4 "Consequences"), bounded on every side:
+**No readback by a mode or the core.** Nothing they draw or compute on the GPU is read back to the CPU, and no frame
+waits on a fence for it (the native core's rule, `Docs/Future_Work/Native_Core_P3_Decisions.md` D5's "What a mode's
+native renderer may not do" and D16 point 8); readbacks belong to harnesses and tools. **The one named exception**
+(lead, 15 Nov 2026, D16 choice G; worded to match D16 after checkpoint audit 5 L5): Extruded Bubble's drift pair
+self-check (D4 "Consequences"), bounded on every side:
 - *Once per solver*, at its warm-up edge, never again for that solver (`DriftSolver.check`: done once per solver
   lifetime). Only a new solver runs it again (a device loss or a display move may make one).
 - *The warm-up edge* is the solver's first warm-up unit: one of the reveal's hidden frames, or else the first frame
@@ -512,7 +513,10 @@ drift pair self-check (D4 "Consequences"), bounded on every side:
 - *What the result may do*: be logged and kept as the solver's report. Nothing else: it changes no drawing, no
   setting and no later frame's work.
 On OpenGL QRhi reads it synchronously when its batch runs; that stall is lifecycle only on a hidden reveal frame, and a
-visible warm-up frame carries it under the warm-up rule above. Any other readback needs its own line here and in D16.
+visible warm-up frame carries it under the warm-up rule above. The picture of a layout slot is the one other thing read
+back: the display's own finished frame, a few rows a frame, once for each slot's picture, never waited for
+(`rendering/quick/scene_picture.py`, `engine/layout_slot_previews.py`). Any other readback needs its own line here and
+in D16.
 
 Work prepared off the render thread for a renderer (for example `run_geometry` keys) must key on the renderer's own
 inputs: transition renderers draw at the background item's logical size, which is not `display_bounds`: it is the

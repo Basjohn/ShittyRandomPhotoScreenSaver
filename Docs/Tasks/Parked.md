@@ -31,13 +31,12 @@ anything.
 
 ### Bubble conditional optimisation gate (the N5.1 Bubble box keeps a pointer)
 
-- [ ] **N5.1 Bubble conditional optimisation gate (operator, 16 Nov; AFTER accepted native OpenGL/Vulkan parity and the
-  per-pass cost check; section 1's Order, step 8):** recorded music allows controlled, bounded performance-only
-  optimisation without assuming that Bubble's calculations are the cause of any observed GPU utilisation. First name the
-  measured Bubble-owned GPU pass, CPU/GIL, transfer or allocation problem and its baseline; if nothing significant is
-  attributable to Bubble, record a no-change result and close the gate. Do NOT retune motion or response, or rewrite the
-  110-body shader on theoretical complexity alone. The owner is the accepted native path, or the surviving Python
-  logical simulation where that owner is independently shown to be costly.
+- [ ] **N5.1 Bubble conditional optimisation gate (operator, 16 Nov; after the per-pass cost check):** recorded music
+  allows controlled, bounded performance-only optimisation without assuming that Bubble's calculations are the cause of
+  any observed GPU utilisation. First name the measured Bubble-owned GPU pass, CPU/GIL, transfer or allocation problem
+  and its baseline; if nothing significant is attributable to Bubble, record a no-change result and close the gate. Do
+  NOT retune motion or response, or rewrite the 110-body shader on theoretical complexity alone. The owner is the
+  accepted native path, or the surviving Python logical simulation where that owner is independently shown to be costly.
   - [ ] **Baseline before editing:** one synthetic, fully resolved settings case owned by the test (never a curated
     preset), frozen with its SHA-256 and the commit provenance; never resolved from the mutable Studio state or
     regenerated from the candidate.
@@ -74,8 +73,7 @@ anything.
     in-frame (Vulkan only; OpenGL runs in-frame).
   - D9 point 2, consumer (b), the warm-up class: step 6's first-pipeline-creates box. Transition preparation
     (consumer (a)) is N5.2g's.
-- [ ] N5.7b leftovers (the native backdrop pyramid, D7 "as built (N5.7b)"):
-  - [ ] The slower-device fallback (D7 point 3's minimum build interval) is not built; Vulkan follows every layer frame.
+
 - [ ] N5.2a leftovers (the seven transitions drawn on Vulkan from their own product fragments):
   - [ ] The first frame's pipeline build cost when a run switches program, and the 4K cost (not measured). The
     vehicle for a cold compile is the prime threads (Native_Core_P3_Decisions.md D9, "Prime threads").

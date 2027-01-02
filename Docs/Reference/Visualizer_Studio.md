@@ -49,7 +49,7 @@ No test opens or depends on any real preset, also not a new demonstration one (o
 | `core/settings/visualizer_preset_file.py` | Shape-preserving edits of an authored preset file (section merge, in-place patching, source-like formatting, `save_changes_to_preset`), shared by the preset repair tool and the Studio's Save To <Preset>. |
 | `ui/studio/presence.py` | `WindowPresence`: conceal/reveal the *same* Settings dialog without ending its `QDialog.exec()` loop (native `SW_HIDE` on Windows; zero opacity plus off-screen move elsewhere). |
 | `ui/studio/framed.py` | Shared pieces for 3D (and card-presented) adapters: production presentation resolver and uniform aperture scale, `card_framings` / `live_card_framings`, `camera_navigation` over the shared framed camera, `orbit_navigation` for a free-orbit mode (the descriptor's `view_orbit_settings` only). |
-| `ui/studio/engine_answers.py` | The Spectrum family's recorded engine answers (Spectrum, Extruded Spectrum, Neon Lake, DevCurve, Oscilloscope), mode-neutral (`EngineAnswerMode(mode_id, conditional_reads)`): synthetic audio (with the analysis spectrum and onsets a recording carries), the out-of-process `extract`, recorded inputs, the per-mode answer cache, `start_clip_load` and `EngineAnswerEvaluator` (the production step in process on `ExactReplay`). |
+| `ui/studio/engine_answers.py` | The recorded engine answers of every mode whose adapter is an `EngineAnswerEvaluator`, mode-neutral (`EngineAnswerMode(mode_id, conditional_reads)`): synthetic audio (with the analysis spectrum and onsets a recording carries), the out-of-process `extract`, recorded inputs, the per-mode answer cache, `start_clip_load` and `EngineAnswerEvaluator` (the production step in process on `ExactReplay`). |
 | `ui/studio/clip_loop.py` | Seamless Studio clips: the loop period a compact clip names, `Anchor` (the transport's unrolled time -> the history an evaluator replays; a rewind re-anchors to the pass the instant is in), `Cycles` (the endless tick sequence of a looped input: later passes shifted whole periods, onset serials kept increasing), the per-family tick shifts and `primed` (an analysis worker replays the loop's last 2 s before the clip). See §3 "Studio clips". |
 | `ui/studio/exact_replay.py` | `ExactReplay`, the shared exact-history mechanism of the replaying evaluators (the engine-answer modes, Waveform, Bubble, Sphere and Extruded Bubble): checkpoints per values signature, rewinds, the frame budget (`converging`) and the live-gesture path. An evaluator supplies only its step, its state capture and its restyle. The engine-owned / mode-owned split follows from the production source projection (`source_config_applier`). |
 | `ui/studio/brush.py` | The shared heightfield brush instrument: `BrushTarget` (the record's key, `pick` and `footprint` through the mode's production camera, from `adapter.brush_target()` when `capabilities().brush`) and `StudioBrush` (tool settings, held pointer points, the stroke; flushed at frame start). Strokes are painted by `rendering/gl_programs/heightfield_brush.py`. |
@@ -337,22 +337,21 @@ is optional and defaults to "not offered":
   (`StudioController._refresh_clip_analysis`); the previous inputs stay on screen until the new ones land at the same
   instant, and those keys' sliders update on release. Synthetic and held fixtures are authored lanes in every mode
   and do not react to Audio Analysis (the engine-answer modes' note above says why).
-- **Exact replay without a stall (`ui/studio/exact_replay.py`).** The engine-answer evaluators (Spectrum, Extruded
-  Spectrum, Neon Lake, DevCurve, Oscilloscope), Waveform, Bubble, Sphere and Extruded Bubble share one mechanism,
-  `ExactReplay` (the last three without checkpoints, below). Such an evaluator never re-configures its controller for a
-  mode-owned edit: `replay_engine.StepState` captures the production step state (controller, logical tick state,
-  presentation state and the mode runtimes they hold; locks, QObjects and the engine view shared; Waveform: its frame
-  runtime, the compiled configuration shared) right after configuration and at checkpoints (every 90 ticks, for the
-  current values and the last two), and a rewind restores the pristine capture plus the production restyle (Waveform:
-  the runtime's own `reset` and `configure`), or the latest checkpoint of the same values (undo, seek back). The rewound
-  replay equals the production replay. The controller sets a frame budget (`set_frame_budget`,
-  `StudioController.EVALUATION_BUDGET_S`); a replay that does not fit continues on the next frames (`converging`, the
-  controller requests them) while the last frame shown stays on screen (the live-applied one after a click or a drag),
-  and when a rewind alone used the frame's budget, stepping starts on the next frame. What remains per commit is one
-  configuration build (an engine-answer mode's production settings model, Waveform's compiled settings) on the commit
-  frame; a single production tick cannot be split. **Step-state contract:** a step state holds plain values only (the
-  snapshot refuses what it cannot copy, naming the holder); a cache in a logical owner never keys or holds a NumPy dtype
-  object (it fails every Studio of that mode as "uncopyable Float64DType"), but its string, `dtype.str`, as
+- **Exact replay without a stall (`ui/studio/exact_replay.py`).** The engine-answer evaluators, Waveform, Bubble, Sphere
+  and Extruded Bubble share one mechanism, `ExactReplay` (the last three without checkpoints, below). Such an evaluator
+  never re-configures its controller for a mode-owned edit: `replay_engine.StepState` captures the production step state
+  (controller, logical tick state, presentation state and the mode runtimes they hold; locks, QObjects and the engine
+  view shared; Waveform: its frame runtime, the compiled configuration shared) right after configuration and at
+  checkpoints (every 90 ticks, for the current values and the last two), and a rewind restores the pristine capture plus
+  the production restyle (Waveform: the runtime's own `reset` and `configure`), or the latest checkpoint of the same
+  values (undo, seek back). The rewound replay equals the production replay. The controller sets a frame budget
+  (`set_frame_budget`, `StudioController.EVALUATION_BUDGET_S`); a replay that does not fit continues on the next frames
+  (`converging`, the controller requests them) while the last frame shown stays on screen (the live-applied one after a
+  click or a drag), and when a rewind alone used the frame's budget, stepping starts on the next frame. What remains per
+  commit is one configuration build (an engine-answer mode's production settings model, Waveform's compiled settings) on
+  the commit frame; a single production tick cannot be split. **Step-state contract:** a step state holds plain values
+  only (the snapshot refuses what it cannot copy, naming the holder); a cache in a logical owner never keys or holds a
+  NumPy dtype object (it fails every Studio of that mode as "uncopyable Float64DType"), but its string, `dtype.str`, as
   `core/waveform_ribbon_dynamics.py` keys its HSV columns. A step state that holds a logical capture's settings epoch
   (`config_applier.settings_epoch`) restores the runtime and both hosts together: an epoch restored alone matches a
   cache read under other values (Auditor, 19 Dec). Today the Waveform Studio steps the frame runtime directly, so its
