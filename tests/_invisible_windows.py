@@ -13,9 +13,12 @@ nothing from here for that. These helpers do what the desktop cannot:
 - :func:`keep_on_own_screen` settles which screen a window belongs to.
 - :func:`keep_off_screen_unlayered` is for a test whose subject is the native window state itself.
 
-A tool that is started by hand has the user's desktop and these are its way to stay unseen there.
+A tool that is started by hand has the user's desktop. One that opens Settings, a popup or a list first moves itself as the
+tests do (``tools/private_desktop.py::rerun_on_the_test_desktop``): what such a window opens in turn is not held here.
 """
 from __future__ import annotations
+
+import sys
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QWindow
@@ -37,6 +40,13 @@ def keep_off_screen(window):
         _host_on_the_native_core(window)
     else:
         window.setWindowOpacity(0.0)
+        if sys.platform == "win32":
+            from tools.private_desktop import on_the_users_desktop
+
+            if on_the_users_desktop():
+                # Settings fades itself in, and so it came up before the user (2 Jan 2027). On the tests' own desktop
+                # nobody sees it, and its fades are measured there.
+                window.setWindowOpacity = lambda _value, kind=type(window): kind.setWindowOpacity(window, 0.0)
         window.setWindowFlag(Qt.WindowType.WindowTransparentForInput, True)
         window.setWindowFlag(Qt.WindowType.Tool, True)
     return window
