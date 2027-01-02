@@ -146,5 +146,7 @@ class OutlinedButton(QPushButton):
             shadow = inner.subtracted(inner.translated(2.0, 2.5))
             painter.setClipPath(inner)
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 150))
+            # Under a dark theme's gloss, which lights this edge too, it has to be far darker to be seen.
+            light = QColor(*get_active_settings_theme().color(fill).as_tuple()).lightness() > 128
+            painter.setBrush(QColor(0, 0, 0, 150 if light else 220))
             painter.drawPath(shadow)

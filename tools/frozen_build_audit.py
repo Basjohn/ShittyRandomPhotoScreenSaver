@@ -39,10 +39,11 @@ _REQUIRED_MODULES = frozenset({
     "core.visualizer_engine.engine_worker",
 })
 
-#: The music player in development (``core/smp.py``): its package, its audio core and its test player's module are in no
-#: Screensaver and no Dashboard until it is released. ``core.smp`` is only the gate and may ship, and the app's own sounds
-#: have a module of their own (``SOUND_*``), which every product must contain.
-PLAYER_PACKAGE = "smp"
+#: The music player in development (``core/smp.py``): its package, its entry point, its audio core and its test player's
+#: module are in no Screensaver and no Dashboard until it is released. ``core.smp`` is only the gate and may ship, as its
+#: entry in ``core.product``; the app's own sounds have a module of their own (``SOUND_*``), which every product must
+#: contain.
+PLAYER_ROOTS = ("smp", "main_player")
 PLAYER_MODULES = ("_srpss_audio_core", "_srpss_audio_listener")
 
 #: The one authority for the native core's bytes is the validated staging copy; the ignored build-tree copy Nuitka
@@ -188,7 +189,7 @@ def included_modules(report: Path) -> set[str]:
 
 def _is_player_path(path: str) -> bool:
     parts = path.replace("\\", "/").removeprefix("${cwd}/").lower().split("/")
-    return parts[0] == PLAYER_PACKAGE or any(part.startswith(PLAYER_MODULES) for part in parts)
+    return parts[0].partition(".")[0] in PLAYER_ROOTS or any(part.startswith(PLAYER_MODULES) for part in parts)
 
 
 def player_contents(report: Path) -> list[str]:
@@ -200,7 +201,7 @@ def player_contents(report: Path) -> list[str]:
             name = element.get("name") or ""
             if element.tag == "module":
                 parts = name.split(".")
-                if parts[0] == PLAYER_PACKAGE or parts[-1].startswith(PLAYER_MODULES):
+                if parts[0] in PLAYER_ROOTS or parts[-1].startswith(PLAYER_MODULES):
                     found.add(name)
             elif element.tag not in ("data_file", "included_dll", "included_extension"):
                 continue

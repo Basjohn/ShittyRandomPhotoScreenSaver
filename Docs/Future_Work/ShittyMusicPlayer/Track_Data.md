@@ -94,7 +94,7 @@ research candidates pending validation. No new decoder, account, scanner or back
 | Section | Store and identity | What belongs there |
 | --- | --- | --- |
 | Track and source | `library.db`, track ID → source file and revision | User metadata and library relations, file provenance, known audio identity, stream and playable range. Preserve identity through [confirmed moves](Workspace.md#song-identity). |
-| ReplayGain input | `library.db`, file revision and tag source | Original track and album gains, peaks, reference and tag family where present. Keep units and distinguish missing from zero. Preferences stay in the SMP profile. |
+| ReplayGain input | `library.db`, file revision and tag source | Original track and album gains, peaks, reference and tag family where present. Keep units and distinguish missing from zero. Preferences stay in the [player's own store](Reentry.md#0a4-ssot-owners). |
 | Measurements | `derived.db`, audio identity and analysis revision | A small header for duration, format, completeness, measured loudness and peaks. Separate typed payloads for waveform, loudness envelope, album histogram, voice line and beat map. |
 | Album loudness | `derived.db`, release edition and member revisions | Aggregate the correct member histograms with the core. Flag incomplete sets. An album edit invalidates its aggregate, never every member's analysis. |
 | Lyrics choices | `library.db`, track, edition or range and variant | Explicit selection, language, offset, user corrections and imported text the user owns. Keep text in a separate detail table. Preserve corrections with their base revision on a rescan. |

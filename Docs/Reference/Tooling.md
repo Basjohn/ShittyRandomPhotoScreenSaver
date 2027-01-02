@@ -516,6 +516,7 @@ Lab gates and plans: [Docs/Historical_Work/Waveform_Ribbon_Lab_Plan.md](../Histo
 
 | Path | Use |
 |---|---|
+| `main_player.py --smp` | The player in development: starts and ends again. It reads `--debug --verbose --set --life --log-dir=DIR` alone. |
 | `main.py`, `main_dashboard.py` | The product. RUN diagnostics: `--debug/-d --verbose/-v --perf --usage --handle-attribution --viz --geo --life --cache --steam --feeds --studio --noupdates --set --fresh --frame-trace --gui-stall-stacks` (the last needs `--frame-trace`). `--smp` opens the gate of the music player in development, from source only (`core/smp.py`); nothing is visible behind it yet. Bounded runs: `--exit-after SECONDS /s` (RUN only; the product's own terminal path) and `--only-display INDEX` (one screen, numbered as the logs number them). `--log-dir=DIR` redirects logs (a CLI argument, never an environment variable). `tools/d1_run.py`, `tools/run_matrix.py` and `tools/visualizer_live_check.py` wrap these. Contracts: Harness_Index §1B, §10. |
 | `main_diagnostic.py` | The dedicated Diagnostic product entry (own per-user diagnostic log root; excluded from `run_matrix`). |
 | `.github/workflows/windows-build.yml`, `linux-build.yml`, `native-module.yml`, `audio-module.yml` | The only build paths; driven by `tools/github_remote_build.py` / `scripts/linux/build_from_windows.ps1`. |

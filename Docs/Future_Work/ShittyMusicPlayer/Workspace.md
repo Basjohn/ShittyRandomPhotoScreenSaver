@@ -236,12 +236,13 @@ estimated fixture footprint and disk headroom, cap generated output, exclude pro
 precisely owned test-run directory after verification (retaining evidence when requested). If the D: root is unavailable
 or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real-user paths.
 
-- [ ] `LibraryRepository` lives in the media host and owns the database. Choose one **local-disk** shared non-settings
-      database root under SRPSS, with isolated `StorageRoot` for tests; the existing `%APPDATA%/SRPSS/` path is a
-      candidate to audit against local/roaming and WAL constraints before step 6. It is the roaming root
-      (`core/settings/storage_paths.py`); `core/platform_paths.py::user_local_root` names the local one. Do not put the
-      live WAL database on a network filesystem even when media files live there. Keep theme/layout/profile preferences
-      out of library tables.
+- [ ] <a id="where-the-library-stands"></a>`LibraryRepository` lives in the media host and owns the stores. **They stand
+      in the data root all products share** (operator, 2 January 2027), beside the sign-ins and caches: the folder
+      `library` in `get_app_data_dir()` (`%APPDATA%/SRPSS/library/`, on Linux `~/.config/SRPSS/library/`), with an
+      isolated `StorageRoot` for tests. One root, one rule for what is shared. Only a company's roaming profile copies
+      that folder at sign-out; for that, and for a library too big for the system's drive, its place can be moved as a
+      whole. If that place is a network drive, the player says so and refuses it: a live WAL database does not work
+      there. Media files may lie anywhere. Keep theme/layout/profile preferences out of library tables.
 - [ ] Before freezing the schema, establish the [typed section registry](Track_Data.md#design-before-the-first-schema)
       and pass its [expansion rehearsal](Track_Data.md#expansion-rehearsal). Keep SQL ownership in this repository.
 - [ ] Versioned normalized model: stable track ID independent of file path; separate source-file
@@ -267,7 +268,7 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
       cache.
 - [ ] **One writer:** only the media host opens the database for writing, and the scanner runs there. Every window reads
       through the host. A program that opens the file itself, read only, needs a measured reason on this page; there is
-      none today. The lock of the user's session ([2A](Reentry.md#2a-one-player-per-user-session)) is taken before the
+      none today. The lock of the library's folder ([2A](Reentry.md#2a-one-player-per-user-session)) is taken before the
       database is opened, so a second host never opens it. Enable foreign keys on every connection; connections belong
       to worker threads of the host, with short commits, a finite busy timeout and bounded retries, for its own readers
       and its backup stand beside its writer. WAL or not is decided by measuring that one writer with its own readers. A
@@ -294,7 +295,7 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
   The first page is 0.3 ms with an index on its order and 15 ms without. A search is under 0.4 ms, a heart or a counted
   play well under 0.1 ms and 4 to 8 KB written, a safe copy of the whole library 1.6 s.
 
-  - **Three stores, by what a loss would cost.** Apply the [track data contract](Track_Data.md#storage-contract)
+  - **Three stores, by what a loss would cost** (decided; the beat maps are in the second). Apply the [track data contract](Track_Data.md#storage-contract)
     at the first schema design, including separate tag inputs, measurements and authored lyrics.
     1. `library.db`: what the user made (hearts, groups, playlists, ratings, plays, own pictures and edits) and the
        facts a list needs. Small, so it is the only one that is copied for safety, before every change of its schema.
@@ -317,7 +318,7 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
     | Heart, rating, group, playlist entry | one row in one step | rewrite the list: entries have spaced places, so a move is one row |
     | A song played | one count and the time, once, at its end or when left | write while it plays |
     | Queue and position | one small row, on pause, close and once a minute at most | go with every tick of the seek bar |
-    | Picture set | one reference, one file | copy a file that lies in the music folder already |
+    | Picture set | one reference, one file, [where the listener wants it](Library.md#save-artwork) | copy a file that lies in the music folder already |
     | Lookup | permitted results in `derived.db`, definitive misses up to 30 days within provider limits | ask again at every look |
     | Artwork found by the order | the chosen source and the folder's date | search the folder again while its date is the same |
     | Playing another player ([the switch](Media.md#42-source-and-media-provider-arbitration)) | nothing | enter foreign songs into the library |

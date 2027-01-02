@@ -495,7 +495,7 @@ def test_srpss_never_holds_a_display_request_itself():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
-    product = [root / name for name in ("main.py", "main_dashboard.py", "main_diagnostic.py", "versioning.py")]
+    product = [*root.glob("main*.py"), root / "versioning.py"]
     for folder in ("core", "engine", "rendering", "ui", "widgets", "sources", "utils", "utilities", "helpers",
                    "weather"):
         product.extend((root / folder).rglob("*.py"))

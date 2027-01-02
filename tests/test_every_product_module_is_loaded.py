@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 #: What the product's own programs start with (``main*.py`` and the Reddit helper's worker).
-ENTRY_POINTS = ("main", "main_dashboard", "main_diagnostic", "helpers.reddit_helper_worker")
+ENTRY_POINTS = ("main", "main_dashboard", "main_diagnostic", "main_player", "helpers.reddit_helper_worker")
 PRODUCT = ("core", "engine", "helpers", "rendering", "smp", "sources", "ui", "utils", "weather", "widgets")
 
 #: Modules that no entry point loads and that stay, by reason.

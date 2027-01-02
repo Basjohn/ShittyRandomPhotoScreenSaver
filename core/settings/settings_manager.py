@@ -285,13 +285,13 @@ class SettingsManager(QObject):
     # ------------------------------------------------------------------
 
     def _run_initial_migration(self, organization: str, app_name: str, storage_path: Path) -> None:
-        """Perform first-run migration + logging."""
+        """Perform first-run migration + logging. A profile in a folder of its own (a test's, a tool's) takes nothing
+        from the registry: what stands there is the user's."""
 
         try:
-            migrated = self._migrate_from_qsettings(organization, app_name)
             product = product_named(app_name)
-            if not migrated and product is not None and self._storage_base_dir is None:
-                migrated = any(self._migrate_from_qsettings(organization, earlier) for earlier in product.earlier_names)
+            names = () if self._storage_base_dir is not None else (app_name, *(product.earlier_names if product else ()))
+            migrated = any(self._migrate_from_qsettings(organization, name) for name in names)
             if migrated:
                 logger.info(
                     "Migrated legacy QSettings profile '%s/%s' into %s",

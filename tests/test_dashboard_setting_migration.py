@@ -57,3 +57,19 @@ def test_old_qsettings_values_are_promoted(tmp_path, monkeypatch):
     assert module.SettingsManager._migrate_from_qsettings(manager, 'Org', 'Screensaver_MC')
     assert store.value('dashboard.always_on_top') is False
     assert not store.contains('mc.always_on_top')
+
+
+def test_only_a_profile_in_the_users_own_place_takes_over_what_the_registry_holds(tmp_path, monkeypatch):
+    """A test's or a tool's profile asked the user's registry too, and would have begun with their old settings."""
+    import core.settings.settings_manager as module
+    from core.settings import json_store
+
+    asked = []
+    monkeypatch.setattr(module.SettingsManager, '_migrate_from_qsettings',
+                        lambda _manager, _organization, name: asked.append(name) or False)
+    for name in ('Dashboard', 'Screensaver', 'SMP', 'Somebody'):
+        module.SettingsManager(application=name, storage_base_dir=tmp_path / 'own')
+    assert asked == []
+    monkeypatch.setattr(json_store, '_default_appdata_dir', lambda: tmp_path / 'roaming')
+    module.SettingsManager(application='Dashboard')
+    assert asked == ['Dashboard', 'Screensaver_MC']

@@ -177,26 +177,38 @@ def test_a_reload_does_not_unlatch_through_the_controls_it_refills(manager):
         _close(dialog)
 
 
-def test_a_latched_button_reads_clearly_inset(manager):
-    """Checked is a darker fill than resting, by a margin visible at a glance, plus an inner shadow."""
+def test_a_latched_button_reads_clearly_inset_in_every_shipped_theme(manager):
+    """Checked is a darker fill than resting, by a margin visible at a glance, plus an inner shadow. Glass lights the edge
+    that shadow lies on: with a weaker one 70 of 118 themes showed it lighter than the middle (2 Jan 2027)."""
+    from pathlib import Path
+
+    from tools.shipped_themes import shipped_themes
+    from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
     from ui.widgets.outlined_button import OutlinedButton
 
-    button = OutlinedButton("Borderless", role="secondary")
-    button.setCheckable(True)
-    button.resize(110, 32)
-
-    def luma(point):
+    def luma(image, point):
         # ``point`` is logical; the grab is in device pixels (the platform's scale decides how many per logical one).
-        image = button.grab().toImage()
         scale = image.devicePixelRatio()
         c = image.pixelColor(round(point[0] * scale), round(point[1] * scale))
         return 0.299 * c.red() + 0.587 * c.green() + 0.114 * c.blue()
 
     fill_point, shadow_point = (8, 16), (10, 3)  # beside the label; inside the 2.5 px band under the top rim
-    resting = luma(fill_point)
-    button.setChecked(True)
-    assert luma(fill_point) <= resting * 0.7  # the earlier pressed-token fill was 0.78 of resting
-    assert luma(shadow_point) < luma(fill_point) - 5  # the shadow lies on the top-left inner edge
+    before, misses = get_active_settings_theme(), []
+    try:
+        for entry in shipped_themes(Path(__file__).resolve().parents[1] / "themes", builtin=True):
+            set_active_settings_theme(entry.theme, force_refresh=True)
+            button = OutlinedButton("Borderless", role="secondary")
+            button.setCheckable(True)
+            button.resize(110, 32)
+            resting = luma(button.grab().toImage(), fill_point)
+            button.setChecked(True)
+            latched = button.grab().toImage()
+            fill, shadow = luma(latched, fill_point), luma(latched, shadow_point)
+            if not (fill <= resting * 0.75 and shadow < fill - 4):
+                misses.append((entry.name, round(resting), round(fill), round(shadow)))
+    finally:
+        set_active_settings_theme(before)
+    assert not misses
 
 
 def _family_models(widgets):

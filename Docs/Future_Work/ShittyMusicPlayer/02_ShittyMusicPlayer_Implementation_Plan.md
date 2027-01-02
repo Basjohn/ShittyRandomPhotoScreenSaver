@@ -46,6 +46,8 @@ our visualizers make us especially unique."
 - **The three products keep apart.** Screensaver, Dashboard and SMP each keep their own settings and defaults, and none
   can leak into another. The player's own settings live in the SMP profile only, so it looks and sounds the same however
   it was entered.
+- **One library for all of them** (2 January 2027): one database, one set of playlists, artwork and beat maps. The
+  Dashboard and SMP [never each make their own](Hosts.md#81-profile--settingsstorage--packaging).
 - **The operator's sound is never touched while we work**
   ([rules](Verification.md#0a5a-the-operators-sound-and-drives)).
 - **No needless reading or writing**, in the product and while working ([same
@@ -104,7 +106,7 @@ The third column has the older names, for older notes.
 | 2b. FFmpeg leaves SRPSS `[~]` | The app's own sounds play through the audio core, and Qt Multimedia and FFmpeg have left all products. [Left](08_FFmpeg_Leaves.md): the first product built with it | new, 23 Dec |
 | 3. The whole engine `[~]` | Gapless, ReplayGain, equalizer, fades, crossfade, [speakers, upmixing and headphones](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), and loudness for songs without tags: [built](06_Audio_Core_Design.md#scope-and-status); [Voice Boost](06_Audio_Core_Design.md#voice-boost) too | M3, [playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
 | 4. Visualizers hear it | The ring with its lead over the sound, and the switch between it and the system's sound: [built](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`. Who tells the Visualizers that the player plays comes with the music's process, step 5 | M3 |
-| 5. The player without a new face | First [the product's entry](Hosts.md#81-profile--settingsstorage--packaging) with its settings folder. Then the music's process, queue, saved state, media keys, today's Media card as its face. It [plays files and folders](Hosts.md#files-before-a-library) before there is a library | M3, M5, [media](Media.md) |
+| 5. The player without a new face | First [the product's entry](Hosts.md#81-profile--settingsstorage--packaging) with its settings folder `[~]` (2 Jan 2027). Then the music's process, queue, saved state, media keys, today's Media card as its face. It [plays files and folders](Hosts.md#files-before-a-library) before there is a library | M3, M5, [media](Media.md) |
 | 6. Library | Database, [section contracts and expansion proofs](Track_Data.md#design-before-the-first-schema), scanner, tags, identity, playlists, search | M2, [workspace](Workspace.md) and [library](Library.md) |
 | 7. Panels on the Dashboard | The Library and Playlist widget: two panes, groups, favourites, artwork | M1, M4 |
 | 8. Full mode | Follow the [Full design](04_Full_Player_Mock_2026-11-11.md#4-full-view-design) and [visual checks](Verification.md#full-view-visual-checks). First [the hand](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live): panels that move and resize live, to the bar. Then Expanded Media, first inside the compositor: artwork, track, transport and Visualizer, then library and queue | M6, M7, [mock](04_Full_Player_Mock_2026-11-11.md) |
@@ -161,8 +163,9 @@ state](Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-
   learn to offer a host. The audit (plan 14b) cuts them first.
 - [ ] **The wall in the other direction:** a short list names what `smp/` may import of the app; a test refuses the
   rest. It comes with step 5's first code.
-- [ ] **The listener's files are read only** until tag writing has its own step with undo and backups. Before that no
-  code path of the player can write into a music folder, and a test proves it.
+- [ ] **The listener's songs are read only** until tag writing has its own step with undo and backups. Before that the
+  player writes nothing into a music folder but a new picture file, and only when the listener chose [Store With
+  Songs](Library.md#save-artwork). A test proves it.
 - [ ] **What could be dropped without hurting the player,** should it ever have to be: Pop Out, online lookup,
       radio and podcasts. Only the operator drops one.
 
