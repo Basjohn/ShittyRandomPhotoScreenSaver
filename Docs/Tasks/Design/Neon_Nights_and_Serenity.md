@@ -232,15 +232,18 @@ the lead. Keep unrelated work moving during builds, captures and review. All pat
     own (Rain), and today's amount less 30 % is where it starts.
   - The gaps of the distant city between the two main buildings are filled with geometry of its own, lower and farther,
     in the same mist.
+  - **No time goes into speed before the look is accepted** (14:50): cost and compile are measured and brought down
+    afterwards, as a stage of their own.
+  - **The neon tube** hung skew on purpose (5 cm over its length): it hangs straight. It "lacks atmosphere a bit in
+    terms of being affected by the weather": the rain in its light, the wet air round it, drops along its underside.
   - The sky is looked at with the view turned up a little: is its cloud cover good there, are stars needed, is anything
     empty or cut off? What is found wanting is built.
-  - **"A weird gap on the top of the wall on the right … and sort of a charred roof"**
-    (`street/20270102_right_wall_matter/roof_gap_4x.png`). Three causes, all in `farRoofs`, which stands on the right
-    wall's line:
-    - *The gap:* behind the near building (its top at y 7.74, to z 29.2) stands a low house of six metres (7.45, to z
-      35.5), then one of 8.75. The tall one's end wall looks at us bare and has the sky's own colour (23, 32, 48 beside
-      17, 39, 60), so it reads as a hole with a black notch under it. The roofs' heights get a line that reads as
-      buildings, and an end wall is a wall: darker than the sky, with render, a pipe or a window on it.
+  - **The top of the far roof on the right "looks odd and out of place"** (14:50, after first "a weird gap … and sort of
+    a charred roof"; the gap itself "is fine"; `street/20270102_right_wall_matter/roof_gap_4x.png`). All of it is in
+    `farRoofs`, which stands on the right wall's line:
+    - *What stands up there:* a tank, a hut, a rail and masts on a house of 8.75, whose bare end wall has the sky's own
+      colour behind a low house of 7.45. They read as lumps. The roof line becomes that of plain buildings of this
+      street: an end wall that is a wall, one thing on the roof that is known at a glance, or nothing.
     - *The charred roof:* the far eaves are plain boxes whose red light is broken into blotches. They become a gutter
       and a lip like the near one's, lit in one thin line that fades with the distance.
     - *The near eave's far end* crumbles in its last half metre before it stops in the air: it ends whole, at a wall.
