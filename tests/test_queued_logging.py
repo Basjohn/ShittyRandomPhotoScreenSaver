@@ -93,6 +93,29 @@ def test_filters_and_formatters_run_on_the_writer_thread() -> None:
     assert metrics["writer_alive"] is False
 
 
+def test_the_writer_sleeps_until_there_is_something_to_write() -> None:
+    written = threading.Event()
+
+    class Handler(logging.Handler):
+        def emit(self, _record: logging.LogRecord) -> None:
+            written.set()
+
+    handler = Handler()
+    controller = logger_mod._QueuedLoggingController((handler,), main_handler=handler, capacity=8)
+    limits: list[float | None] = []
+    waits = controller._queue.not_empty.wait
+    controller._queue.not_empty.wait = lambda timeout=None: (limits.append(timeout), waits(timeout))[1]
+    for message in ("one", "two"):
+        written.clear()
+        controller.enqueue(_record(logging.INFO, message))
+        assert written.wait(2.0)
+    started = time.monotonic()
+    metrics = controller.close(2.0)
+    assert not metrics["active"] and time.monotonic() - started < 1.0      # the close wakes it, no clock does
+    assert metrics["dequeued"] == 2 and metrics["queue_depth"] == 0
+    assert set(limits) <= {None}, "the writer wakes by a clock"
+
+
 def test_exception_snapshot_detaches_traceback_before_queueing() -> None:
     try:
         raise ValueError("snapshot failure fixture")

@@ -220,7 +220,7 @@ class _QueuedLoggingController:
         self.console_handler = console_handler
         self.capacity = max(1, int(capacity))
         self.ingress_handler = _QueuedLogHandler(self)
-        self._queue: queue.Queue[logging.LogRecord] = queue.Queue(
+        self._queue: queue.Queue[logging.LogRecord | None] = queue.Queue(
             maxsize=self.capacity
         )
         self._accept_lock = threading.Lock()
@@ -557,12 +557,12 @@ class _QueuedLoggingController:
             while True:
                 if self._stop_requested.is_set() and self._queue.empty():
                     break
+                # No time limit: a writer that looked every 50 ms woke each of our processes 16 times a second for its
+                # whole life. ``begin_close`` wakes it with None.
+                record = self._queue.get()
                 try:
-                    record = self._queue.get(timeout=0.05)
-                except queue.Empty:
-                    continue
-                try:
-                    self._dispatch_record(record)
+                    if record is not None:
+                        self._dispatch_record(record)
                 finally:
                     self._queue.task_done()
         finally:
@@ -676,6 +676,10 @@ class _QueuedLoggingController:
                     self._accepting = False
                     self._flush_started_ns = time.perf_counter_ns()
                     self._stop_requested.set()
+                try:
+                    self._queue.put_nowait(None)
+                except queue.Full:
+                    pass      # then it is not waiting, and sees the stop behind the last record
 
     def allow_finalize(self) -> None:
         """Permit the drained writer to emit its summary and close outputs."""
