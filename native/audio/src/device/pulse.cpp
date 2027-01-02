@@ -151,6 +151,7 @@ private:
     const Library &pulse_;
     pa_mainloop *const loop_;
     pa_context *context_ = nullptr;
+    bool named_ = true;
 };
 
 // PulseAudio's names of our speakers, in the order of their bits.

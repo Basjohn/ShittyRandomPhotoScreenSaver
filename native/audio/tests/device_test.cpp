@@ -1175,7 +1175,7 @@ TEST(nobody_hears_anything_without_a_consent)
     CHECK(!player.state().pure);
     // What a wish for the speakers took of the loudness comes back no further than that: here it is the right side's 12 dB,
     // and there is no room for them.
-    Wishes wishes;
+    Wishing wishes;
     wishes.room.places[0].level = 12.0;
     player.sound(wishes);
     player.run(20);
@@ -1327,10 +1327,14 @@ TEST(without_a_consent_the_last_guard_holds_at_full_scale_and_changes_nothing_be
         const Case at(real ? "numbers without an end" : "whole numbers");
         const auto world = computer();
         world->units["a"].takes = [type](const Setup &one) { return one.format.type == type; };
-        DeviceOutput output(pretended(world));
-        CHECK(!output.route({ "a", true }).failed());
-        Format given;
-        CHECK(!output.open(kSong, given).failed());
+        DeviceOutput output(pretended(world), {}, 1.0, true);
+        DeviceTable table;
+        table.other.alone = true;
+        output.devices(std::make_shared<const DeviceTable>(table));
+        CHECK(!output.route("a").failed());
+        Planned planned;
+        CHECK(!output.open(kSong, planned).failed());
+        const Format &given = planned.format;
         const uint32_t frames = output.wait(), least = 8 / given.channels + 1;
         CHECK(frames >= least && given.type == type);
         const float floats[] = { 1.0f, -1.0f, 400.0f, -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN(), 0.7f, -0.3f };
@@ -1369,9 +1373,13 @@ TEST(the_last_guard_holds_whatever_is_wrong_above_it)
             return one.format.type == row.type && one.format.bits == row.bits && one.packed == row.packed;
         };
         DeviceOutput output(pretended(world), Consent { "a test of the guard", -46.0, 1, true });
-        CHECK(!output.route({ "a", true }).failed());
-        Format given;
-        CHECK(!output.open(kSong, given).failed());
+        DeviceTable table;
+        table.other.alone = true;
+        output.devices(std::make_shared<const DeviceTable>(table));
+        CHECK(!output.route("a").failed());
+        Planned planned;
+        CHECK(!output.open(kSong, planned).failed());
+        const Format &given = planned.format;
         const uint32_t frames = output.wait();
         CHECK(frames > 0 && frames <= output.most());
         Bytes bytes(size_t(frames) * given.frameBytes());
