@@ -88,16 +88,15 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 - Step 7's family and onboarding work uses the [widget guide](../../Guides/10_WIDGET_GUIDELINES.md)
   and [Guided Setup](../../Reference/Guided_Setup.md). For Settings navigation use
   [bucket persistence](../../Architecture/Settings_Bucket_Persistence_Contract.md).
-- Source timing (step 4) and host changes (steps 8 and 9) use [Visualizer
+- Source timing (step 4) and host changes (steps 9 and 10) use [Visualizer
   ownership](../../Reference/Visualizer_Reference.md), [presentation](../../Guardrails/Visualizer_Presentation.md) and
-  the [change checklist](../../Guides/Visualizer_Change_Checklist.md). Use [plan
-  01](../Expanded_Visualizer/01_Expanded_Visualizer_Implementation_Plan.md) where takeover is affected.
+  the [change checklist](../../Guides/Visualizer_Change_Checklist.md). 
 - For measurement or release, consult [performance](../../Guardrails/Performance_Optimization_Contract.md)
   or the [test guide](../../TestSuite.md) for the relevant gate.
 
 **Before the first code of a step | Audit, tests and stable baseline**
 
-- [ ] Record applicable Waveform and Expanded Visualizer evidence. Recheck takeover semantics at step 8.
+- [ ] Record applicable Waveform and Expanded Visualizer evidence.
       `Current_Plan.md` updated **only by operator authorisation**; source SHA and changed contracts inventoried.
 - [ ] Diagram widget registry/member admission, Settings UI row/Custom geometry/slot and generation lifetime. Write
       representative two-pane fake-family integration tests first; confirm no hidden second capability.
@@ -228,7 +227,7 @@ The app: Dashboard or SMP entry point (profile + host selection)
   |
   +-- ExpandedPresentation policy, reused semantics
         +-- Expanded Visualizer in SRPSS/Dashboard (Plan 01)
-        +-- Expanded Media, the layout of Full mode
+        +-- Expanded Media, the layout of Full mode (the player's window)
         +-- SMP immersive music display (its own desktop host)
 
         versioned local pipe (commands, state)   ^        shared memory (the ring)   ^
@@ -275,7 +274,7 @@ explicitly, for a real consumer; loose process-global singletons that survive sh
 - [ ] **Never two layers of signal.** A Visualizer has one source: the music process's memory while SMP plays, Windows'
   output otherwise, never both.
 - [ ] **Never two players on the screen.** The standalone player, started while a Dashboard has SMP on, hands its files
-      over the music's pipe, brings the Dashboard into SMP Mode and ends (lead's proposal). The other way round: a
+      over the music's pipe, brings the Dashboard into Full view and ends (lead's proposal). The other way round: a
       Dashboard started while the standalone player is open brings up its displays with the small player on them, and
       when its first picture stands the player's own window fades out and its program ends. The Dashboard is the one
       that stays both times, because it can show the player and the player's profile cannot show displays. The song does

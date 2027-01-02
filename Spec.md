@@ -934,7 +934,7 @@ C++ is Bubble-specific.
 No frosted or glass overlay is drawn on top of the live Visualizer: the Context Menu keeps its material and Now Playing
 stays Normal. Frosted and glass overlays that sample the desktop are for ShittyMusicPlayer (SMP). The planned [player
 drawer](Docs/Future_Work/ShittyMusicPlayer/Media.md#player-drawer) and [track
-data](Docs/Future_Work/ShittyMusicPlayer/Track_Data.md) are shared by SMP Mode and standalone SMP. For the planned
+data](Docs/Future_Work/ShittyMusicPlayer/Track_Data.md) are shared by the Dashboard and standalone SMP. For the planned
 player see [Full view](Docs/Future_Work/ShittyMusicPlayer/04_Full_Player_Mock_2026-11-11.md#4-full-view-design),
 [section sizing](Docs/Future_Work/ShittyMusicPlayer/Hosts.md#fitting-the-given-space) and [material
 hierarchy](Docs/Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md#material-hierarchy).

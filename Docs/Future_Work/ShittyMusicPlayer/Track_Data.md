@@ -2,10 +2,11 @@
 
 ## Summary
 
-Design the storage boundaries at [step 6](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates).
-One library service serves both SMP Mode and standalone SMP. Keep user decisions safe, share audio measurements
-and fetch only the detail a view requests. Lyrics remain a later feature, local first. Online providers are
-research candidates pending validation. No new decoder, account, scanner or background network service.
+Design the storage boundaries at [step
+6](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates). One library service serves
+the Dashboard and standalone SMP. Keep user decisions safe, share audio measurements and fetch only the detail a view
+requests. Lyrics remain a later feature, local first. Online providers are research candidates pending validation. No
+new decoder, account, scanner or background network service.
 
 ## Index
 
@@ -23,9 +24,10 @@ research candidates pending validation. No new decoder, account, scanner or back
 
 ## Design before the first schema
 
-- [ ] **Step 6 starts with the extension contract.** Apply the [Settings lesson](../../Architecture/Settings_Architecture.md)
-  of one declaration and counted work per affected section. Keep the implementation in `LibraryRepository`.
-  The settings registry, audio engine and views have no database ownership. The thin client loads none of it.
+- [ ] **Step 6 starts with the extension contract.** Apply the [Settings
+  lesson](../../Architecture/Settings_Architecture.md) of one declaration and counted work per affected section. Keep
+  the implementation in `LibraryRepository`. The settings registry, audio engine and views have no database ownership.
+  The thin client loads none of it.
 - [ ] Give each coherent section one immutable, typed descriptor beside its repository code. Assemble a
   closed registry once in the media host. Treat this as an engineering contract, never as user-editable schema.
   A section can own several related tables. Columns that change together stay together. Split large, optional or
@@ -132,11 +134,11 @@ research candidates pending validation. No new decoder, account, scanner or back
 
 ## Publishing and invalidation
 
-- [ ] One background measurement supplies related outputs in [library priority order](Library.md#52-artwork-and-metadata).
-  Coalesce identical jobs. Commit a complete generation within `derived.db` and expose only that generation.
-  Validate keys and lengths before use. Reject late results against changed source revisions or playback epochs.
-  Distinguish absent, queued, partial, valid, valid without reliable beats, and failed. A quiet or uncertain
-  song must not cause endless retries. Keep incomplete results out of complete reads.
+- [ ] One background measurement supplies related outputs in [library priority
+  order](Library.md#52-artwork-and-metadata). Coalesce identical jobs. Commit a complete generation within `derived.db`
+  and expose only that generation. Validate keys and lengths before use. Reject late results against changed source
+  revisions or playback epochs. Distinguish absent, queued, partial, valid, valid without reliable beats, and failed. A
+  quiet or uncertain song must not cause endless retries. Keep incomplete results out of complete reads.
 - [ ] Follow the core's `measured_by` compatibility gate. Version the storage encoding separately. A changed lyric
   parser reparses only its input. A changed waveform resolution affects its variant. Recompute coupled outputs
   together when their measurement contract changes. Do not promise independent native passes the core lacks.
@@ -159,11 +161,11 @@ research candidates pending validation. No new decoder, account, scanner or back
   versioned definitions. Prefer additive changes. For large transformations introduce the destination first,
   backfill in bounded, resumable batches with a durable cursor, verify counts and references, then cut over
   in a short transaction. Retire obsolete paths once the supported migration is complete.
-- [ ] Use [Workspace recovery](Workspace.md#33-persistence-layout-and-initial-db) before migration. Validate
-  disk space, backups, restore, [integrity and foreign keys](https://www.sqlite.org/pragma.html#pragma_foreign_key_check)
-  separately. An unknown newer durable schema, failed migration, busy writer or unreadable drive must never
-  produce an empty replacement library. Preserve the original, surface the reason and offer safe recovery.
-  Rebuild only proven disposable data. Never drop user content to repair derived state.
+- [ ] Use [Workspace recovery](Workspace.md#33-persistence-layout-and-initial-db) before migration. Validate disk space,
+  backups, restore, [integrity and foreign keys](https://www.sqlite.org/pragma.html#pragma_foreign_key_check)
+  separately. An unknown newer durable schema, failed migration, busy writer or unreadable drive must never produce an
+  empty replacement library. Preserve the original, surface the reason and offer safe recovery. Rebuild only proven
+  disposable data. Never drop user content to repair derived state.
 
 ## Expansion rehearsal
 
@@ -183,11 +185,12 @@ research candidates pending validation. No new decoder, account, scanner or back
 | Album membership changes while a worker finishes | Refresh only affected aggregates and projections. A stale result cannot publish against the new membership. |
 | Newer host, older reader and interrupted upgrade | Preserve unknown fields on edit. Prove restart at each migration boundary, including disk full and restoration from backup. |
 
-- [ ] Compare before and after at the [existing fixture sizes and budgets](Workspace.md#33-persistence-layout-and-initial-db).
-  Count queries, bytes read and written, decoded payloads, scheduled jobs, invalidated rows and notifications.
-  Inspect query plans and peak memory. Test cold and warm use during playback and scan. Fail on unrelated work
-  even when a fast disk hides its cost. Verify fresh and upgraded databases produce the same constraints,
-  indexes, visible results and ownership. Review this evidence independently before admitting the schema.
+- [ ] Compare before and after at the [existing fixture sizes and
+  budgets](Workspace.md#33-persistence-layout-and-initial-db). Count queries, bytes read and written, decoded payloads,
+  scheduled jobs, invalidated rows and notifications. Inspect query plans and peak memory. Test cold and warm use during
+  playback and scan. Fail on unrelated work even when a fast disk hides its cost. Verify fresh and upgraded databases
+  produce the same constraints, indexes, visible results and ownership. Review this evidence independently before
+  admitting the schema.
 
 ## Lyrics sources
 

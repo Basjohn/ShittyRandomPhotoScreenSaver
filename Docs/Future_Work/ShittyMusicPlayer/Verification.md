@@ -187,9 +187,10 @@ scope cannot release the other's hold. What comes back is a new session in both 
       denied pause, local open failure and rapid switches. Capture opening, selection, interruption and closing in each
       presentation. Check logo identity, stable button positions, no duplicate click and no stale image. Hide and
       restore the part in swapped, narrow, vertical and tiny layouts. Check high DPI, reduced motion, keyboard and menu.
-      Run both Small and Full in Dashboard SMP Mode and the installed standalone build with an empty library. Start on
-      Spotify, add local fixtures, browse without switching, play a playlist item, return to Spotify and verify retained
-      queue and position. Check [track data proofs](Track_Data.md#acceptance) at their respective steps.
+      Run the Dashboard's small player and Full view, and both modes of the installed standalone build, with an empty
+      library. Start on Spotify, add local fixtures, browse without switching, play a playlist item, return to Spotify
+      and verify retained queue and position. Check [track data proofs](Track_Data.md#acceptance) at their respective
+      steps.
 - [ ] **Gate, step 11:** usable standalone player, no screensaver/Dashboard contracts weakened, no two visualizer
       implementations, zero unverified performance/codec claims.
 
@@ -277,8 +278,8 @@ installer, audible playback or product changes.
 | `test_music_online_lookup.py` | User opt-in, safe matching/confidence, MusicBrainz rate/UA, network cancellation and offline fallback | with online lookup |
 | `test_music_provider_arbitration.py` | Internal vs GSMTC, current selection independent of audio service, no self-loop, ext source/volume correctness | 5 |
 | `tools/music_smtc_windows_smoke.py` | SMTC publication by the music's process, which shows no window; media keys/metadata/timeline, exactly one handler, proper unsubscribe | 5 |
-| `test_mc_expanded_media_policy.py` | ↗/↙ semantics, screen reflow, `EB expanded` mutual exclusion, takeover account/lease/OSD & restore | 8 |
-| `test_mc_expanded_media_qml_native.py` | Source labels, control hitboxes/OSD priority, large/portrait/DPR geometry, no stale QML | 8 |
+| `test_dashboard_full_view.py` | ↗ and the way back under a song; displays, widgets, providers, pictures and transitions are gone, and [no more is done than in the SMP build](Hosts.md#like-an-smp-build); close and shrink both bring the Dashboard back | 10 |
+| `test_smp_full_mode_qml_native.py` | Source labels, control hitboxes/OSD priority, large/portrait/DPR geometry, no stale QML | 9 |
 | `test_smp_profile_defaults.py` | Explicit third-profile default/settings/data-root + test isolation, reset/import/export, no Normal/Dashboard corruption | 5 |
 | `test_smp_desktop_hosts.py` | [A normal window](Hosts.md#a-normal-window) in the SMP build, Small and Full, and for the Dashboard's full view; compact/full/immersive focus/snapping geometry model, separate panes, no screensaver engine; one native Visualizer host | 9 |
 | `test_smp_popout_transfer.py` | Separate QQuickWindow lifetime, context-local resource recreation, never two current renderers, clean re-dock/Alt+Tab/hotplug | with Pop Out |
@@ -294,7 +295,7 @@ installer, audible playback or product changes.
 | Additional planned proof | Required assertions | Step |
 | --- | --- | --- |
 | Scoped skin loader | Invalid ZIP or asset rejected atomically, opted-out targets unchanged, no action or geometry changes | deferred, with [skins](05_Theme_Skin_Studio.md) |
-| Full mode layout | Generated edits tile without overlap or duplication, parity with Arrange and reversible folding | 8 |
+| Full mode layout | Generated edits tile without overlap or duplication, parity with Arrange and reversible folding | 9 |
 | Studio exchange | Gesture history, preview isolation, deterministic export and clean production reimport | after the release |
 
 **Operator-only physical items, minimized:** a small number of *irreducible* Windows outcomes: visually approving real
@@ -329,10 +330,7 @@ exploratory manual tests.
   codec support, DSP kernels) but cannot silently replace this with a temporary Qt Multimedia player. The decoder
   dependency remains replaceable; do not create a second Visualizer DSP/clock or bind real-time output to the GPU core.
 
-- **Wallpaper suspension:** if Plan 01 accepted only a narrower no-effect background contract, Dashboard Expanded Media
-  inherits that exact accepted behaviour. It cannot promise stronger suspension without an additional E0/E1 proof.
-
-- **Expanded Media layouts:** should be responsive scene layout using existing Media data; naive uniform scale is
+- **Full mode's layout:** should be responsive scene layout using existing Media data; naive uniform scale is
   explicitly insufficient for a large readable transport UI.
 - **Pop Out:** context-bound visualizer resource migration is difficult and optional for initial SMP unless tested
   cleanly; it is **not** a reason to ship second active renderers.

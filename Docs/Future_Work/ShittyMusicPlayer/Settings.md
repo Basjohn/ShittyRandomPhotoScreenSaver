@@ -131,7 +131,7 @@ listening. Where this and a box elsewhere differ, this holds.
 
 | Face | For | How |
 | --- | --- | --- |
-| **Panels in the player** (Qt Quick) | what one changes while listening: equalizer, device, speakers, crossfade, sleep timer | open at the button they belong to, in SMP Mini, SMP Full and SMP Mode; heard at once, no Save; "More" opens the right page of Settings |
+| **Panels in the player** (Qt Quick) | what one changes while listening: equalizer, device, speakers, crossfade, sleep timer | open at the button they belong to, in the small player and in Full view; heard at once, no Save; "More" opens the right page of Settings |
 | **The Settings window**, the app's one | everything, those included | the window of today, in every product |
 
 Not B as a window: Visualizers with their Studios, 3D Quality, Themes and Accessibility are needed by the standalone
@@ -177,8 +177,8 @@ is what the boxes below build.
 - [ ] The title bar still moves the window: a press that moves drags, one that does not switches. The switch can be
   reached and used with the keyboard.
 - [ ] Each side remembers its last tab and pill (`ui.last_tab_key` is one for the whole window today). "More" in the
-  player and Settings in SMP Mode open the player's side; Settings from the Dashboard opens the side last used. Changing
-  sides changes no mode of the app.
+  player and Settings in Full view open the player's side; Settings from the Dashboard opens the side last used.
+  Changing sides changes no mode of the app.
 - [ ] If Library & Playlists goes off (Undo, Reset, an import), the window goes back to the SRPSS side.
 - [ ] Nothing of the player's side is built or imported before its first visit.
 
@@ -230,7 +230,7 @@ pages come along for the price of one builder.
 **When:** every step brings its settings' keys, defaults and tests; the store and its clients come with step 5. The rows
 a user sees come with step 7: the player's side with its first tab, with Setup and the Library page, and with the rows
 of what is built by then (Playback, Sound). Until then the control program and tests set the keys. From step 7 on a step
-brings its own rows. The panels come with steps 7 and 8, the standalone player's Settings with step 11.
+brings its own rows. The panels come with steps 7 and 9, the standalone player's Settings with step 11.
 
 - [ ] **Declaration:** one `SettingsTabDescriptor` (P1 / AC-01) for each tab of the player's side, with a lazy builder,
       `pill_of(view_state)` where it has pills, and `available(product)`: the gate is open, and the product is the

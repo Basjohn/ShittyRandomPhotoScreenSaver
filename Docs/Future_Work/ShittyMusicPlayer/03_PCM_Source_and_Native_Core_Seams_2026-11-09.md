@@ -262,7 +262,7 @@ The standalone host uses the rendering substrate without importing those feature
 
 ## 5. Proof across the steps
 
-[Dashboard takeover](Media.md) and [desktop rehosting](Hosts.md) reuse the same Visualizer.
+The [player's window](Hosts.md#a-normal-window) shows the same Visualizer as the displays.
 Step 7 tests [Settings](Settings.md) park and resume; step 11 repeats it with installed libraries and actual devices.
 
 ### Prove output without relying on listening

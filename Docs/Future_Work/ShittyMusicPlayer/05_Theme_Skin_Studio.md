@@ -62,7 +62,7 @@ target later requires a genuine consumer and a measured bounded implementation, 
   and four corners, the user's Style Overrides on top of it, and the Theme Studio.
 - **Step 7, with the player's first panels:** their card families and roles, the Studio's parts and preview page for
   them (section 8.2A). No skin loader, no second appearance system.
-- **Steps 8 and 9:** the same looks in the compositor and in the player's own window: accessibility, mixed DPI,
+- **Steps 7 and 9:** the same looks on the Dashboard and in the player's own window: accessibility, mixed DPI,
   lifecycle, no restart of playback or Visualizer on a theme change.
 - **Skins:** deferred; sections 3 to 5 and 8.2B wait for the operator's word.
 
@@ -121,12 +121,12 @@ cover. A skin (§8.2B) is a later overlay, never a competing engine.
   supplies the moving colour. Preserve readable tracks when a bright cover or scene sits beside them.
   Keep the selected theme recognisable with a plain backdrop and all effects at rest. Follow the
   [surface contract](../../Architecture/Card_Surface_Materials.md) and its ink correction.
-- [ ] **Light belongs to the material.** Let one broad reflection or soft colour field continue across a
-  join. Keep an outer rim and use one fine separator on a shared edge rather than two matching bright lines.
-  Outer corners can take the theme's full radius. Tighten inner corners where panels meet. At a T or four-way
-  junction avoid dots of doubled light, holes and stacked shadows. Derive edge ownership from the actual
-  neighbours during swaps and at every display scale. Where a transport rail meets the title bar, terminate
-  its divider at the shared seam. Avoid a bright cap, doubled line or a line running into the window controls. Preserve sharp themes and deliberately split corners.
+- [ ] **Light belongs to the material.** Let one broad reflection or soft colour field continue across a join. Keep an
+  outer rim and use one fine separator on a shared edge rather than two matching bright lines. Outer corners can take
+  the theme's full radius. Tighten inner corners where panels meet. At a T or four-way junction avoid dots of doubled
+  light, holes and stacked shadows. Derive edge ownership from the actual neighbours during swaps and at every display
+  scale. Where a transport rail meets the title bar, terminate its divider at the shared seam. Avoid a bright cap,
+  doubled line or a line running into the window controls. Preserve sharp themes and deliberately split corners.
 - [ ] **Prioritise the eye.** Give the primary playback ring the most presence among controls. Keep ordinary
   navigation faces, idle scrollbars and repeated cover edges restrained. Current playback, selected navigation,
   keyboard focus and pressed state must read separately. Avoid giving every thumbnail a neon frame or putting
@@ -161,11 +161,11 @@ hard-coded colour. Off, the theme's own accent applies. It never mutates the sel
 - [ ] Limit the accent to the play ring, seek progress, current item and restrained active or environmental
   highlights. Leave ordinary text, outlines, unrelated glyphs and semantic warnings stable. Album backdrop
   and artwork accent remain independent choices.
-- [ ] Coordinate art, environment and highlight changes with the [track handover](Workspace.md#queue-and-playback-identity).
-  Start from what is actually visible on interruption. Keep the existing fade and reduced-motion rules.
-  Avoid a bright intermediate, a trip through a default colour or a stale image on restore. A late cover
-  changes once when ready, with no replay of intermediate skips. Reuse the host capture and cached colours.
-  Stop at the settled result. No polling, extra scene, repeated sampling or subsequent frame cost.
+- [ ] Coordinate art, environment and highlight changes with the [track
+  handover](Workspace.md#queue-and-playback-identity). Start from what is actually visible on interruption. Keep the
+  existing fade and reduced-motion rules. Avoid a bright intermediate, a trip through a default colour or a stale image
+  on restore. A late cover changes once when ready, with no replay of intermediate skips. Reuse the host capture and
+  cached colours. Stop at the settled result. No polling, extra scene, repeated sampling or subsequent frame cost.
 
 ## 4. `.srskin` is a safe, self-contained ZIP
 

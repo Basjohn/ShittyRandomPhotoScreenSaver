@@ -43,8 +43,8 @@ our visualizers make us especially unique."
   gate](Reentry.md#0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---smp-until-production-ready-and-feature-rich)).
 - **The thin client stays.** Showing and controlling Spotify and other players, with the Visualizers on the system's
   sound, works without loading local playback in the thin client. The [player drawer](Media.md#player-drawer) also works
-  in standalone SMP and Dashboard SMP Mode. Playing a library item selects SMP. Changing the host or showing a library
-  never starts playback.
+  in standalone SMP and in the Dashboard's Full view. Playing a library item selects SMP. Changing the host or showing a
+  library never starts playback.
 - **The three products keep apart.** Screensaver, Dashboard and SMP each keep their own settings and defaults, and none
   can leak into another. The player's own settings live in the SMP profile only, so it looks and sounds the same however
   it was entered.
@@ -63,12 +63,14 @@ our visualizers make us especially unique."
 
 **What the player is**
 
-- **SMP Mode is a switch of the whole app.** The displays close and the player stands on the desktop. Full mode on one
-  display inside the Dashboard stays a separate choice. The app remembers which it was in.
+- **Full view (SMP Mode) is a switch of the whole app.** The displays close and the player stands on the desktop in a
+  normal window. Until it is shrunk or closed the Dashboard [is an SMP build](Hosts.md#like-an-smp-build) (operator, 2
+  January 2027; before that a full view inside one display was to stay beside it). The app remembers which it was in.
 - **The Library and Playlist widget is the door.** It has to be on for SMP to be available on the Dashboard. A double
-  click on a song in it plays that song and switches to SMP, in the mode SMP was last in.
-- **Expanded Media is an environment of its own: it is the layout of SMP's Full mode.** There is no second full-display
-  media view beside it.
+  click on a song in it plays that song and switches to SMP, in the mode SMP was last in: the Full view, or the small
+  player, which on the Dashboard is the Media card and needs no switch.
+- **Expanded Media is an environment of its own: it is the layout of SMP's Full mode.** There is no other full media
+  view.
 - **Now Playing is always a toast.** Outside SMP it is the toast on the full-display Visualizer. With SMP on it is a
   toast, optional, on the active display.
 - **The music runs in a small process of its own.** Closing the last window still fades out and saves.
@@ -112,9 +114,9 @@ The third column has the older names, for older notes.
 | 5. The player without a new face | First [the product's entry](Hosts.md#81-profile--settingsstorage--packaging) with its settings folder `[~]` (2 Jan 2027). Then [the music's process](Music_Process.md), queue, saved state, media keys, today's Media card as its face. It [plays files and folders](Hosts.md#files-before-a-library) before there is a library | M3, M5, [media](Media.md) |
 | 6. Library | Database, [section contracts and expansion proofs](Track_Data.md#design-before-the-first-schema), scanner, tags, identity, playlists, search | M2, [workspace](Workspace.md) and [library](Library.md) |
 | 7. Panels on the Dashboard | The Library and Playlist widget: two panes, groups, favourites, artwork | M1, M4 |
-| 8. Full mode | Follow the [Full design](04_Full_Player_Mock_2026-11-11.md#4-full-view-design) and [visual checks](Verification.md#full-view-visual-checks). First [the hand](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live): panels that move and resize live, to the bar. Then Expanded Media, first inside the compositor: artwork, track, transport and Visualizer, then library and queue | M6, M7, [mock](04_Full_Player_Mock_2026-11-11.md) |
-| 9. Kernel and window | What outlives the displays gets an owner of its own; the desktop window as second host of Full and Small mode | M7, [hosts](Hosts.md) |
-| 10. Mode switching | Inside the running app: the displays retire and the player's window is built, and the way back ([one program on the screen, one for the music](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026)) | new |
+| 8. The hand | [Panels that move and resize live](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live), before any content, to the bar: first today's editor parted into the hand and the record it edits, without a visible change. Then the section tree with nearly empty panels in a bare window | M6, [mock](04_Full_Player_Mock_2026-11-11.md) |
+| 9. The window | [A normal desktop window](Hosts.md#a-normal-window), the only host of Full mode and the SMP build's Small. Full follows the [Full design](04_Full_Player_Mock_2026-11-11.md#4-full-view-design) and [visual checks](Verification.md#full-view-visual-checks): artwork, track, transport and Visualizer, then library and queue | M6, M7, [hosts](Hosts.md) |
+| 10. Full view in the Dashboard | Inside the running app: the displays retire and the player's window is built, and the way back; the Visualizer outlives the displays it came from ([how the switch goes](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026), [as quiet as the SMP build](Hosts.md#like-an-smp-build)) | new |
 | 11. The SMP product | Installer, file types, one instance, power, tray; the gate opens on the operator's word | M9, [release](Verification.md#release) |
 | Later | Tag writing, online lookup, [lyrics](Track_Data.md#lyrics-sources), audiobooks, Pop Out; after tag writing [moods](Library.md#55-moods), and then [Shuffle By](Library.md#54-shuffle-by) genre, group or mood | M10, [library](Library.md) |
 | Last | Radio and podcasts (operator, 23 Dec: "last in that plan, or second last if we count skins") | new, [library](Library.md) |
@@ -136,7 +138,7 @@ player):
 | --- | --- | --- |
 | Small player | a widget: today's Media card, in Edit, slots and Arrange like every other | the same card in a small [normal window](Hosts.md#a-normal-window) on the real desktop. It snaps to edges, can be sized at any time, and its parts are arranged behind the lock. There is no compositor there, so it is in no slot and no Arrange of the widgets |
 | Library and Playlist | one widget with two panes, each moved and sized by itself (step 7) | two sections of the full player |
-| Full player | not a widget: a view that fills one display, as the full-display Visualizer does, with [a layout of its own](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal) (sections that share the space, with no gap and no overlap) | the same view in a window, with the same layout |
+| Full player | not a widget and nothing on a display: [the displays go and the player's window comes](Hosts.md#like-an-smp-build) | a window, with [a layout of its own](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal) (sections that share the space, with no gap and no overlap) |
 
 What they share is one implementation of each part, one theme and one set of handles; the widgets' stored layout and the
 full player's never write each other.

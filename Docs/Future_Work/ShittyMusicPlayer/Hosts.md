@@ -53,7 +53,7 @@ Admitted 23 Dec 2026, waits for its
 
 ### Implement in dependency order
 
-- [ ] Require [Dashboard Expanded Media](Media.md#dashboard) first. Capture the three profile import graphs before
+- [ ] Capture the three profile import graphs before
       building a window; that profile, defaults and storage are apart is proved in step 5. Keep the start of the music's
       process independent of screensaver startup. Pass [Settings availability](Settings.md) through actual builders.
 - [ ] Exercise Compact with `MediaPresentation.qml` and then Full with the same models,
@@ -73,7 +73,7 @@ Admitted 23 Dec 2026, waits for its
   and external session adapters in the pure player. No dependency on Dashboard, its compositor, a Media
   widget installation or an indexed library. Opening Small or Full on Spotify must work with zero local tracks.
   Relaying alone opens no local decoder or output device and starts no scan. A paused local queue can survive.
-  Give Dashboard SMP Mode the same behaviour. Resizing, swapping hosts or returning to Dashboard retains focus.
+  The Dashboard's Full view behaves the same. Resizing, entering it or leaving it keeps the chosen player.
 
 ### 8.0 What sleeps, what goes, and what a profile decides (lead, 23 Dec 2026)
 
@@ -81,23 +81,31 @@ The operator asked whether entering the full player should tear down the composi
 sleep, whether profiles are enough to keep the products apart, and whether the Visualizer can move into the full
 player's panel alive. The answers, and the rule for every later step:
 
-**If the window stays, its content sleeps. If the window goes, everything in it goes. There is no third state.**
+<a id="like-an-smp-build"></a>
 
-| Way | Display windows | Widgets and transitions | Visualizer |
+**Full view in the Dashboard is an SMP build until it is shrunk or closed** (operator, 2 January 2027: "For all intents
+and purposes when the Dashboard activates Full SMP View/Mode it behaves exactly like an SMP Build until shrunk/closed.
+No widget work happens in the background, no images are gathered, no transitions, no compositor *work* outside of the
+SMP Full Mode requirements"). "Full view" and "SMP Mode" are one thing. It is no view inside a display, and nothing of
+the Dashboard sleeps behind it: what the player does not need is gone, and comes back with the displays.
+
+| Way | Display windows | Widgets, pictures, transitions | Visualizer |
 | --- | --- | --- | --- |
-| Small to Full mode on one display of the Dashboard, and back | stay; the player is a presentation in that window | asleep on that display, by the route the full-display Visualizer uses (`set_ordinary_widgets_covered`); other displays go on | the same item in the same window: a move and a new size |
-| Dashboard to SMP Mode, and back | retired; the player has a window of its own ([the same program](#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026)) | retired with them, built again behind the fade | engine, analysis and mode go on; its picture is built in the new window and takes its history along, as between two displays today (`move_display`) |
+| Dashboard to Full view, and back | retired; the player has [a window of its own](#a-normal-window) ([the same program](#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026)) | retired with them: no provider asks anything, no picture is fetched, read ahead or decoded. Built again behind the fade | engine, analysis and mode go on; its picture is built in the new window and takes its history along, as between two displays today (`move_display`) |
 
-- [ ] **No sleeping displays behind SMP Mode.** They would hold their pictures, 3D scenes and card memory, and would
+- [ ] **Nothing sleeps behind it.** Sleeping displays would hold their pictures, 3D scenes and card memory, and would
   have to be kept right through every changed setting, unplugged monitor and locked session without anyone seeing them.
   The way back needs no such reserve: a layout load already builds a display's content anew behind a fade.
-- [ ] **On the covered display** a full player that hides the photo also stops its transitions: today's Crossfade under
-  the full-display Visualizer is there because its card may be see-through. The panels' backdrop is one still picture of
-  the photo, renewed when the photo changes.
-- **The Visualizer's seam is its owner, not its drawing** (built). The drawing
-  needs no compositor (the Studio shows it in a window without one). Its owner asks the place it is shown in for one
-  written interface, `VisualizerHost`; a display's runtime is the only one there is, and the panel becomes the second.
-  [Who owns what, the order of beginning, frame, move and end, and what is left for the
+- [ ] **Shrunk or closed, the Dashboard is back,** with its displays and the small player on them, and the song goes on.
+  The arrow in the title bar and the window's own close do the same there. In the SMP build the arrow leads to Small,
+  and closing ends the player.
+- [ ] *Proof:* the same ten minutes are counted in the SMP build and in the Dashboard's Full view: requests to the
+  network, files read, pictures decoded, timers, wake-ups, threads, graphics devices, passes drawn. They are equal but
+  for what the kernel keeps, and each difference has a name. The control: one widget's provider left running is found.
+- **The Visualizer's seam is its owner, not its drawing** (built). The drawing needs no compositor (the Studio shows it
+  in a window without one). Its owner asks the place it is shown in for one written interface, `VisualizerHost`; a
+  display's runtime is the only one there is, and the player's window becomes the second. [Who owns what, the order of
+  beginning, frame, move and end, and what is left for the
   panel](../../Audits/Code_Audit_Python_2026-12-24.md#the-visualizer-host-as-written-before-building-24-dec).
 
 **Three words, three things.** A *profile* says whose settings, defaults and files; it is fixed at start and never
@@ -112,9 +120,9 @@ changes with a mode. A *capability* says what is built in and may run: displays,
   for that.
 - **What outlives the displays has an owner that is not the screensaver engine** (built): the application kernel,
       `engine/application_kernel.py`. It starts, runs and ends without an engine and without a display
-      ([Application_Kernel.md](../../Architecture/Application_Kernel.md)); SMP Mode and the player give it what they
-      show.
-- [ ] **Who knows that music plays goes along into SMP Mode** (audit A3, second step). The Visualizer hears it itself,
+      ([Application_Kernel.md](../../Architecture/Application_Kernel.md)); the displays and the player's window give it
+      what they show.
+- [ ] **Who knows that music plays goes along into Full view** (audit A3, second step). The Visualizer hears it itself,
       without a Media card: its owner gets a lease from its host (`VisualizerHostServices.playback_lease`) and tells
       everything else `set_playing`. What it leases, `_SharedMediaRuntimeOwner` in `widgets/media_runtime.py`, is the
       app's since 2 January and belongs to no generation of displays ([Contracts](../../Contracts.md), "Presentation
@@ -137,8 +145,7 @@ changes with a mode. A *capability* says what is built in and may run: displays,
       generation, the admission raises once its manager is gone, and the Visualizer has its generation's number from its
       first host. Its record already stands outside the display manager (`engine/visualizer_admission.py`:
       `visualizer`, `display`). What is missing: one hand-over in the binding lets go of the owner without ending it and
-      takes any `VisualizerHost`, and the kernel holds the owner between the two windows. Mini to Full on one display
-      needs none of this.
+      takes any `VisualizerHost`, and the kernel holds the owner between the two windows.
 
 ### One program on the screen, one for the music (lead, 23 Dec 2026)
 
@@ -148,18 +155,19 @@ process name in task manager etc) and fluid to use".
 
 | Program | What it is | When it runs |
 | --- | --- | --- |
-| **The app** | everything with a window: displays, widgets, Visualizers, SMP Mini, SMP Full and SMP Mode. Started as Dashboard or as SMP; it is the same code, and the profile says what it opens with | as today |
+| **The app** | everything with a window: displays, widgets, Visualizers, the small player and Full view. Started as Dashboard or as SMP; it is the same code, and the profile says what it opens with | as today |
 | **The music** (media host) | queue, library, the player's settings, sound device. No window, no graphics | from the first thing asked of it (a song, the library, a page of the player's settings) until the last window of the Dashboard or the player closes |
 
-**SMP Mode is a switch inside the running app:** the displays retire, the player's window is built, and the reverse on
-the way back. This is the audit's advice. For one evening the lead had replaced it by a second program that takes the
-Dashboard's place; withdrawn the same day, because its reasons do not hold:
+**Full view (SMP Mode) is a switch inside the running app:** the displays retire, the player's window is built, and the
+reverse on the way back. This is the audit's advice. For one evening the lead had replaced it by a second program that
+takes the Dashboard's place; withdrawn the same day, because its reasons do not hold:
 
 - **"Profiles would mix."** A profile is a settings folder, a set of defaults and what Settings shows
   (`json_store.determine_storage_path`, `default_contract`, `ui/settings_tabs.py`). The player's own settings have one
   owner, the music's process, so no program needs to hold two profiles. See the settings box below.
-- **"The player must start by itself anyway."** So it must, and that needs the owner of what outlives the displays
-  (step 9). With that owner the switch is little more: the same builder of the same window, called later.
+- **"The player must start by itself anyway."** So it must, and that needs the owner of what outlives the displays (the
+  application kernel, built). With that owner the switch is little more: the same builder of the same window, called
+  later.
 - **What the recorded runs say:** 180 starts from source took 5 s to the first picture (median; half of them 4 to 6).
   Taking all displays down and building them again inside the running app took 1 to 2 s in ten of eleven runs, first
   picture included (the eleventh waited for a cold compile, cured by ABI 88). The app does this today after a layout
@@ -187,8 +195,8 @@ How the switch goes:
       folder, and the music's process alone reads and writes them; every window asks it ([one Settings window, one owner
       of the values](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)).
       Everything else on the screen stays the Dashboard's.
-- [ ] Measured when it is built: after the switch the app holds no more memory, card memory or wake-ups than the same
-  player started by itself, but for what the kernel keeps. What the displays leave behind is a defect to find.
+- [ ] Measured when it is built: after the switch the app holds and does [no more than the same player started by
+      itself](#like-an-smp-build), but for what the kernel keeps. What the displays leave behind is a defect to find.
 
 **One app for the user, whatever runs behind it:**
 
@@ -316,9 +324,8 @@ audit, 24 Dec):
     is a state of the same window, with its button in the taskbar;
   - it stands among the other windows, never above them unless the listener asks for that, and is never a tool window as
     the Dashboard's displays are (`has_tool_windows`). The tray icon is an addition, never the only way to reach it;
-  - no state without it: the SMP build opens with it, the switch to full view ends with it on the screen. Closing it
-    ends the player; back to the Dashboard's displays goes the arrow in its title bar. Only the music's process, which
-    is no app to the user, has none.
+  - no state without it: the SMP build opens with it, the switch to full view ends with it on the screen. What closing
+    it does stands in [8.0](#like-an-smp-build). Only the music's process, which is no app to the user, has none.
   - An ordinary `QQuickWindow` of its own, never the screensaver's compositor. *Proof:* `test_smp_desktop_hosts.py` asks
     Windows for its styles and its owner in each of the three cases (the build's Small and Full, the Dashboard's full
     view) (a tool window as the control), and the lead looks at taskbar and Alt+Tab on the built product.
@@ -344,17 +351,15 @@ audit, 24 Dec):
   can be moved, resized (X, Y and XY) and swapped. SMP Edit is its own owner over its own record (the section tree of
   §16A), beside the existing Edit modes and never inside them: it is not the global SRPSS CUSTOM Edit (so the bullet
   above stands), and it is built from the same handles, guides, snapping, lock glyph and commit / cancel transaction (so
-  the mock's "existing Edit handlers" stands too). Existing Edit modes must not break: in the Dashboard build, which
-  carries the compositor and the full player, the two live side by side, one edit session per window, neither record
-  touched by the other's session.
+  the mock's "existing Edit handlers" stands too). Existing Edit modes must not break: the Dashboard build carries both,
+  never at the same time on the screen, and neither record is touched by the other's session.
 - [ ] **Small mode and Full mode (operator, 11 Nov 2026):** Small mode is the Media widget as it is now; on the SMP
   profile build it sits on the live desktop, with proper snapping, its outer geometry adjustable at all times and its
   children adjustable behind the lock glyph (the "Compact player" above). Its Up arrow switches to Full mode, the mock's
   layout (the "Full desktop" above). Full mode defaults to full screen but can be adjusted like a normal window, and its
   sections scale their spacing and sizing with it: §16A's section tree is the layout at every window size, not only in
-  full screen. On the Dashboard build neither mode needs to leave the compositor: Small mode is the Media widget where
-  it is today and Full mode is a display-wide presentation on one display, as the fullscreen Visualizer is (document 04
-  sections 8.2, 8.3 and 8.7: one implementation, two hosts).
+  full screen. On the Dashboard build Small mode is the Media widget where it is today, and Full mode is [the same
+  window as in the SMP build](#like-an-smp-build): one implementation, one host.
 - [ ] **Mini player (SMP profile; operator-approved, 13 Dec):** Small mode is one Media card component in two hosts, the
   card in the compositor builds and here [a normal window](#a-normal-window) that draws its own frame, with
   `images/SMP.ico` as its provider glyph when SMP is selected ([Library §15](Library.md#15-smp-icon-and-artwork-rules)).
@@ -412,8 +417,8 @@ The appearance portions of this host contract live in [§8.2A–B](05_Theme_Skin
 Operator, 23 Dec 2026: Now Playing is **always** a toast. Outside SMP that is the toast on the full-display Visualizer,
 as today. With SMP on it is the toast below, optional, on the active display.
 
-- [ ] Track/playback notifications from player events, not media polling. Wherever SMP Mode is on, the Dashboard
-      included; with it off nothing new appears.
+- [ ] Track/playback notifications from player events, not media polling. Wherever the player's window stands, the
+      Dashboard's Full view included; otherwise nothing new appears.
 - [ ] For exact *active display* placement, use one bounded monitor-aware non-activating application overlay with native
       Windows work-area/foreground resolution. OS toasts are not guaranteed display-selectable. Fallback/quiet-mode if
       foreground monitor unavailable. No permanent overlays over games, no focus theft, no more than one bounded toast
@@ -448,7 +453,8 @@ Modes that show or reflect a background read it from one environment source per 
 backdrop/reflection owner (`widgets/spotify_visualizer/backdrop.py`) and the card blur pyramid
 ([Card_Surface_Materials.md](../../Architecture/Card_Surface_Materials.md)). Pictures decode off the GUI thread; the
 blur and the fade between two are the native core's, never a blurred copy Python makes. The SMP profile builds no
-compositor or photo engine to supply it. The screensaver and Dashboard builds keep the photo as their source.
+compositor or photo engine to supply it. The displays of the Screensaver and the Dashboard keep the photo as their
+source. In the Dashboard's Full view there is none, and it reads the sources below.
 
 - [ ] **Sources, chosen per host in the player's settings:**
   - **Desktop Wallpaper**, the default: each monitor's wallpaper and its fit, re-read on the system's change event
@@ -494,8 +500,7 @@ Use the later section-tree direction below for Full mode at every window size.
   [A12](04_Full_Player_Mock_2026-11-11.md#a12). To be tried on the Transport and Track Information
   before the other sections get it.
 - [ ] **In Dashboard:** the two workspace panes are ordinary CUSTOM widgets (step 7): move, resize, per-display route,
-  saved layout slots, Arrange, Edit-only keyboard controls, reset, exactly like every other family. Expanded Media (step
-  8) collapses to the saved layout.
+  saved layout slots, Arrange, Edit-only keyboard controls, reset, exactly like every other family.
 
 **Earlier wider dock proposal, held under mock §6.** Keep this for a future decision only. The later operator
 clarification below governs. No floating panels, tabbed stacks or extra detached hosts are a condition of acceptance.
@@ -553,7 +558,7 @@ important to its value." This section stands above everything else in this chapt
   others make room while it is dragged, so what is seen before letting go is what one gets.
 - <a id="live-geometry"></a>**Sections are live without Edit, all of it** (operator, 2 January 2027: "Clicking a tabs
   name for example over visualizer should change it to what you clicked. Dragging and swapping sections needs to be live
-  as well"). Two cases: wherever Full mode is shown, on the Dashboard as well, and in both modes when SMP runs as an app
+  as well"). Two cases: wherever Full mode is shown, and in both modes when SMP runs as an app
   of its own. Mini on the Dashboard is a widget like the others and keeps to Edit.
   - *Live at any time:* dragging, swapping and sizing sections; what a section shows, by a click on its tab or in its
     picker; splitting and removing one; in Mini the window's place and size.
@@ -577,11 +582,11 @@ displays of different scale, a drag of ten seconds loses no frame the player at 
 spends at most 4 ms on one step (99 of 100), and the sound counts no gap. Films of it go through `tools/motion_look.py`
 before anyone calls it smooth.
 
-**Order.** Step 8 begins with the hand, before any content: today's editor is separated into the hand (handles, guides,
-snapping, keyboard, lock, undo, Save and Cancel) and the record it edits, without a visible change ([audit,
+**Order.** Step 8 is the hand, before any content: today's editor is separated into the hand (handles, guides, snapping,
+keyboard, lock, undo, Save and Cancel) and the record it edits, without a visible change ([audit,
 P1](../../Audits/SMP_Plan_Audit_2026-12-22.md#provisional-themes-settings-text-and-live-panel-layout), adopted). Then
-the section tree with real but nearly empty panels has to meet the bar above. Only then is a panel filled, and each is
-measured again when it is.
+the section tree with real but nearly empty panels, in a bare window that step 9 goes on with, has to meet the bar
+above. Only then, in step 9, is a panel filled, and each is measured again when it is.
 
 ### 16A. SMP fullscreen arrangement (operator, 7 Nov 2026; lead's design proposal)
 
@@ -688,8 +693,8 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
   - *Its own:* the ten layouts, in the player's store, and their pictures, in a folder beside it that they never leave.
     Neither set reads or writes the other. A slot holds the sections and their parts
     ([A12](04_Full_Player_Mock_2026-11-11.md#a12)), never the songs, the volume or the Visualizer's mode.
-  - *Whose the keys are* (lead): where Full is shown, the digits are the player's; on the Dashboard's other displays and
-    after leaving Full they are the widgets' again. In SMP as an app of its own they are always the player's.
+  - *Whose the keys are* (lead): while Full view stands the digits are the player's, after it the widgets' again. In SMP
+    as an app of its own they are always the player's.
   - *Loading one* keeps the window, the sound, the queue, the visible rows and the Visualizer's history. The sections
     glide to their new places.
   - Today's slot code knows the widgets' layout only (`core/settings/layout_slots.py`,
@@ -697,14 +702,14 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
     same layout found again) and what a slot holds, without a visible change; the player is its second user, not a copy.
 - **Persisted in the SMP profile** (the player's one store, [kept by the music's
   process](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)): the active
-  layout tree and the slots, so Full looks the same however it was opened. Whether Full is shown, on which display or
-  in which window, belongs to the program on the screen and is restored by it, in the Dashboard and in SMP each for
-  itself ([8.1](#81-profile--settingsstorage--packaging)). Per-aspect-class variants (16:9, 21:9, portrait) are optional
-  later; normalised ratios cover most cases.
+  layout tree and the slots, so Full looks the same however it was opened. Whether Full is shown, and where its window
+  stands, belongs to the program on the screen and is restored by it, in the Dashboard and in SMP each for itself
+  ([8.1](#81-profile--settingsstorage--packaging)). Per-aspect-class variants (16:9, 21:9, portrait) are optional later;
+  normalised ratios cover most cases.
 
 **Settings → Layout gets a third section, SMP,** beside today's Widget Layout and Context Menu
 (`ui/onboarding/layout_page.py`).
-- Dashboard builds show all three and open the one that matters now: SMP when SMP is fullscreen or was last edited, else
+- Dashboard builds show all three and open the one that matters now: SMP in Full view or when it was edited last, else
   Widget Layout.
 - SMP builds have no Layout tab: SMP's Arrange is the Player tab's Layout pill
   ([Settings §14](Settings.md#14-the-smp-settings-tab-with-pills-operator-box-item-live-target)).
