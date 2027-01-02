@@ -55,7 +55,9 @@ class _Edge(QWidget):
     def paintEvent(self, _event) -> None:  # noqa: N802
         button = self.parentWidget()
         page = button.objectName() == "tabButton"
-        kind = "page" if page else getattr(button, "focus_kind", "button")
+        # A popup's main button, ours or the one Qt's colour dialog made.
+        main = getattr(button, "main", False) or button.objectName() == "mainButton"
+        kind = "page" if page else "main" if main else getattr(button, "focus_kind", "button")
         if tick := isinstance(button, QCheckBox):
             option = QStyleOptionButton()
             button.initStyleOption(option)
@@ -74,7 +76,7 @@ class _Edge(QWidget):
                 body = QRectF(button.style().subElementRect(QStyle.SubElement.SE_PushButtonBevel, option, button))
             radius = settings_corner_radius(6.0) if page else _body_radius(button, body.height())
         # Both stand on a chosen fill; a tick's ring never does.
-        chosen = not tick and (button.isChecked() or getattr(button, "main", False))
+        chosen = not tick and (main or button.isChecked())
         color, halo = (QColor(*part.as_tuple()) for part in get_active_settings_theme().focus_edge(kind, chosen))
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)

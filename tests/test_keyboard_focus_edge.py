@@ -261,6 +261,11 @@ def test_the_edge_is_seen_on_every_fill_in_every_shipped_theme():
     from ui.settings_theme_spec import Rgba
     from ui.theme_semantics import composite_over, contrast_ratio
 
+    def painted(theme, role):
+        """A popup's body is painted solid; every other fill lets through what it says."""
+        color = theme.derived_color(role[1:]) if role.startswith("@") else theme.color(role)
+        return Rgba(*color.as_tuple()[:3]) if role in ("popup.container.surface", "color_picker.window") else color
+
     carried = set()
     for entry in shipped_themes(THEMES, builtin=True):
         theme = entry.theme
@@ -268,7 +273,7 @@ def test_the_edge_is_seen_on_every_fill_in_every_shipped_theme():
             edge, halo = theme.focus_edge(kind, chosen)
             carried.add(bool(halo.a))
             grounds = [Rgba(halo.r, halo.g, halo.b)] if halo.a else [
-                _surface(theme.material_tint(), {name: theme.color(name) for name in stack}, stack, desktop)
+                _surface(theme.material_tint(), {name: painted(theme, name) for name in stack}, stack, desktop)
                 for stack in stacks for desktop in (0, 255)]
             assert min(contrast_ratio(composite_over(edge, ground), ground) for ground in grounds) >= (
                 TITLEBAR_STROKE_FLOOR - .05), (entry.name, kind, chosen)
@@ -292,3 +297,37 @@ def test_a_circle_tick_has_the_edge_for_the_keyboard_and_not_after_a_click(windo
     assert window.focusWidget() is plain and not _marked(window)
     _click(window, ring)
     assert window.focusWidget() is ring and not _marked(window)
+
+
+@pytest.mark.parametrize("make", ["popup", "colour dialog"])
+def test_a_popups_main_button_is_marked_as_a_chosen_main_button(qt_app, monkeypatch, make):
+    """Its fill is the chosen one, so the marker is the edge held for it (the colour dialog's OK is Qt's own button)."""
+    from PySide6.QtWidgets import QDialogButtonBox
+    import ui.settings_theme_spec as spec
+    from ui.styled_popup import StyledPopup, _ColorPickerDialog
+    from ui.widgets.outlined_button import OutlinedButton
+
+    if make == "popup":
+        popup = StyledPopup(None, "Title", "Words", buttons=[("No", "no"), ("Yes", "yes")], default_button_index=1)
+        main = next(button for button in popup.findChildren(OutlinedButton) if button.main)
+    else:
+        popup = _ColorPickerDialog(QColor("red"), None, "Colour", True)
+        main = popup.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
+    asked, real = [], spec.SettingsThemeSpec.focus_edge
+    try:
+        popup.show()
+        popup.activateWindow()
+        QTest.qWait(50)
+        for _ in range(80):
+            if popup.focusWidget() is main and _marked(popup) == [main]:
+                break
+            _tab(popup)
+        assert popup.focusWidget() is main
+        monkeypatch.setattr(spec.SettingsThemeSpec, "focus_edge",
+                            lambda self, kind, chosen: asked.append((kind, chosen)) or real(self, kind, chosen))
+        popup.grab()
+        assert ("main", True) in asked
+    finally:
+        popup.close()
+        popup.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)

@@ -263,7 +263,6 @@ class SegmentedChoice(QWidget):
             enabled = whole and self._enabled[index]
             selected = index == self._index
             hovered = index == self._hover and enabled and not selected
-            fade = 1.0 if enabled else _DISABLED_ALPHA
             if selected or hovered:
                 surface = theme_color("control.mode.checked_surface" if selected else "control.mode.hover_surface")
                 surface.setAlphaF(surface.alphaF() * (1.0 if whole else _DISABLED_ALPHA))
@@ -279,8 +278,10 @@ class SegmentedChoice(QWidget):
                 divider.setAlphaF(divider.alphaF() * 0.4)
                 painter.setPen(QPen(divider, 1.0))
                 painter.drawLine(QPointF(rect.left(), rect.top() + 7), QPointF(rect.left(), rect.bottom() - 7))
-            ink = mode_ink("checked") if selected else mode_ink("hover") if hovered else theme_color("control.mode.text")
-            ink.setAlphaF(ink.alphaF() * fade)
+            ink = (mode_ink("checked") if selected else mode_ink("hover") if hovered
+                   else theme_color("control.mode.text" if enabled else "control.mode.disabled_text"))
+            if selected:
+                ink.setAlphaF(ink.alphaF() * (1.0 if enabled else _DISABLED_ALPHA))
             painter.setFont(bold if selected else self.font())
             painter.setPen(ink)
             marked = self._values[index] in self._markers

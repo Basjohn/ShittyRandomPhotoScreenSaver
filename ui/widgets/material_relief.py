@@ -388,6 +388,12 @@ def lay_panel_relief(painter: QPainter, frame: QRectF, radius: float, *, border:
                   _BODY_OF_A_PANEL if over else panel_share(fill))
 
 
+def _fill_of(role: str):
+    """The colour of ``role``; one the composition derives is named with its ``@``."""
+    theme = get_active_settings_theme()
+    return theme.derived_color(role[1:]) if role.startswith("@") else theme.color(role)
+
+
 def raised_button(button: QPushButton, fill: str, radius: float, inset: float, *, worded: bool = True) -> QStylePainter:
     """``button`` as its style sheet has it, with the material between its fill (``fill``: that colour's role) and its
     words, which the caller writes himself if it is not ``worded``. The painter goes back for what else stands on it; the
@@ -398,7 +404,7 @@ def raised_button(button: QPushButton, fill: str, radius: float, inset: float, *
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.drawControl(QStyle.ControlElement.CE_PushButtonBevel, option)
     lay_raised(painter, button, QRectF(button.rect()).adjusted(inset, inset, -inset, -inset), max(0.0, radius - inset),
-               QColor(*get_active_settings_theme().color(fill).as_tuple()))
+               QColor(*_fill_of(fill).as_tuple()))
     if worded:
         painter.drawControl(QStyle.ControlElement.CE_PushButtonLabel, option)
     return painter

@@ -170,7 +170,7 @@ def _build_color_picker_wrapper_stylesheet(theme: SettingsThemeSpec) -> str:
         }}
         /* The main button, as in every popup (OutlinedButton's ``main``). */
         QDialog#subsettingsDialog QPushButton#mainButton {{
-            background-color: {_theme_rgba255(theme, MAIN_BUTTON_FILL)};
+            background-color: {render_qss_rgba255(theme.derived_color(MAIN_BUTTON_FILL[1:]))};
             color: {render_qss_rgba255(theme.derived_color("popup.main.text"))};
             font-weight: 700;
             border: 2.25px solid {_theme_rgba255(theme, "control.button.text")};

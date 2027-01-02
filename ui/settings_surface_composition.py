@@ -151,16 +151,33 @@ def _switched_off_words(raw, colors, native):
         colors[role] = Rgba(ink.r, ink.g, ink.b, low)
 
 
-#: A popup's main button is filled as the chosen pill is; these are the two popup bodies it stands on.
-MAIN_BUTTON_FILL = "navigation.subtab.selected_surface"
+#: A popup's main button is filled as the chosen pill is (a shade further from its words where even those at their pole
+#: would not be read on it); these are the two popup bodies it stands on.
+MAIN_BUTTON_FILL = "@popup.main.fill"
+_CHOSEN_PILL_FILL = "navigation.subtab.selected_surface"
 _POPUP_BODIES = ("popup.container.surface", "color_picker.window")
+# The material on that fill takes up to .19 from the words' 4.5:1 and .45 from the keyboard marker's 3:1 in the shipped
+# themes: both are held that much higher on the flat fill, so that they stand at the bar as drawn.
+MAIN_BUTTON_TEXT_FLOOR, MAIN_BUTTON_EDGE_FLOOR = 4.75, 3.55
 
 
 def _main_button_ink(raw, colors):
-    fills = [composite_over(colors[MAIN_BUTTON_FILL], composite_over(colors[body], Rgba(desktop, desktop, desktop)))
-             for body in _POPUP_BODIES for desktop in (0, 255)]
-    colors["@popup.main.text"] = _correct_ink(raw["navigation.subtab.text"], [(fill, 4.5) for fill in fills],
-                                              state_ink=True)
+    def grounds(fill):
+        """What the words have to be read on, and how well. With room for the material on the bodies as they are painted:
+        solid (``PopupSurface``)."""
+        for body in _POPUP_BODIES:
+            for desktop in (0, 255):
+                yield composite_over(fill, composite_over(colors[body], Rgba(desktop, desktop, desktop))), 4.5
+            yield composite_over(fill, Rgba(*colors[body].as_tuple()[:3])), MAIN_BUTTON_TEXT_FLOOR
+
+    fill = colors[_CHOSEN_PILL_FILL]
+    ink = _correct_ink(raw["navigation.subtab.text"], list(grounds(fill)), state_ink=True)
+    away = Rgba(0, 0, 0) if _is_light_ink(ink) else Rgba(255, 255, 255)
+    for _step in range(40):
+        if all(contrast_ratio(composite_over(ink, under), under) >= bar for under, bar in grounds(fill)):
+            break
+        fill = Rgba(*_mixed(fill, away, .01).as_tuple()[:3], fill.a)
+    colors["@popup.main.text"], colors[MAIN_BUTTON_FILL] = ink, fill
 
 
 #: The outline of a value field (spin box, drop-down) in faint relief: how much lighter its top side is than the other
@@ -378,7 +395,7 @@ def _carried_by_a_shadow(edge, ink):
 
 
 # What a push button of Settings can be filled with where the keyboard stands on it, and the ink on it: the sidebar's
-# pages, the heads that fold, and every other one; at rest and chosen (open).
+# pages, the heads that fold, a popup's main button, and every other one; at rest and chosen (open).
 _PILL = (*_CONTENT, "navigation.subtab.surface")
 FOCUS_GROUNDS = {
     ("page", False): ("navigation.tab.text", ((*_SIDEBAR, "navigation.tab.surface"),)),
@@ -390,6 +407,7 @@ FOCUS_GROUNDS = {
     ("button", True): ("navigation.subtab.text", (
         (*_CONTENT, "navigation.subtab.selected_surface"), (*_GROUP, "control.mode.checked_surface"),
         (*_SUBSECTION, "control.mode.checked_surface"))),
+    ("main", True): ("@popup.main.text", tuple((body, MAIN_BUTTON_FILL) for body in _POPUP_BODIES)),
     ("fold", False): ("bucket.closed.text", tuple((*under, "bucket.closed.surface") for under in (_CONTENT, _GROUP, _SUBSECTION))),
     ("fold", True): ("bucket.open.text", tuple((*under, "bucket.open.surface") for under in (_CONTENT, _GROUP, _SUBSECTION))),
 }
@@ -404,10 +422,13 @@ def focus_edge(colors, native, kind, chosen):
         pole = 0 if _is_light_ink(edge) else 255
         return edge, shade if shade.a else Rgba(pole, pole, pole)
     ink, stacks = FOCUS_GROUNDS[kind, chosen]
-    fills = [(_surface(native, colors, stack, desktop), TITLEBAR_STROKE_FLOOR) for stack in stacks for desktop in (0, 255)]
+    floor = MAIN_BUTTON_EDGE_FLOOR if kind == "main" else TITLEBAR_STROKE_FLOOR
+    # A popup's body is painted solid (``PopupSurface``).
+    painted = {**colors, **{body: Rgba(*colors[body].as_tuple()[:3]) for body in _POPUP_BODIES}}
+    fills = [(_surface(native, painted, stack, desktop), floor) for stack in stacks for desktop in (0, 255)]
     edge, clear = colors["control.mode.checked_border"], Rgba(0, 0, 0, 0)
     seen = _correct_ink(edge, fills, state_ink=True)
-    if min(contrast_ratio(composite_over(seen, fill), fill) for fill, _floor in fills) >= TITLEBAR_STROKE_FLOOR:
+    if min(contrast_ratio(composite_over(seen, fill), fill) for fill, _floor in fills) >= floor:
         return seen, clear
     pole = 0 if _is_light_ink(colors[ink]) else 255
     return _carried_by_a_shadow(edge, colors[ink]), Rgba(pole, pole, pole)

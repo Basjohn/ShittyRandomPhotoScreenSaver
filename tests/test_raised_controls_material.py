@@ -278,8 +278,8 @@ def test_a_popups_main_button_is_filled_apart_from_the_other_and_reads(theme):
     for body in ("popup.container.surface", "color_picker.window"):
         for desktop in (0, 255):
             ground = composite_over(theme.color(body), Rgba(desktop, desktop, desktop))
-            main, other = (composite_over(theme.color(role), ground)
-                           for role in (MAIN_BUTTON_FILL, "control.button.surface"))
+            main, other = (composite_over(fill, ground) for fill in (
+                theme.derived_color(MAIN_BUTTON_FILL[1:]), theme.color("control.button.surface")))
             one, two = (oklab([fill.r, fill.g, fill.b]) for fill in (main, other))
             assert sum((a - b) ** 2 for a, b in zip(one, two)) ** .5 >= .08, body
             ink = theme.derived_color("popup.main.text")
@@ -300,3 +300,85 @@ def test_the_main_button_of_a_popup_is_drawn_filled(qt_app):
             for place in (button.grab().toImage().pixelColor(12, 16) for button in (main, other))]
     assert sum((a - b) ** 2 for a, b in zip(*seen)) ** .5 >= .08      # by the fill: the words and the line are elsewhere
     popup.deleteLater()
+
+
+def test_a_popups_main_button_reads_and_takes_the_keyboards_marker_as_it_is_drawn(qt_app):
+    """On the drawn material, whose light a flat fill does not know: words at 4.5:1, the marker at 3:1."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QDialogButtonBox
+    from tools.shipped_themes import shipped_themes
+    from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
+    from ui.styled_popup import StyledPopup, _ColorPickerDialog
+    from ui.widgets.outlined_button import OutlinedButton
+
+    def drawn(window, button):
+        window.resize(window.sizeHint())
+        window.layout().activate()
+        qt_app.processEvents()
+        picture = window.grab().toImage()
+        scale, at, high = picture.devicePixelRatio(), button.mapTo(window, QPoint(0, 0)), button.height()
+        places = (picture.pixelColor(round((at.x() + x) * scale), round((at.y() + y) * scale))
+                  for x in range(6, 13) for y in range(high // 2 - 5, high // 2 + 6))
+        return [Rgba(place.red(), place.green(), place.blue()) for place in places]
+
+    before, misses = get_active_settings_theme(), []
+    try:
+        for entry in shipped_themes(Path(__file__).resolve().parents[1] / "themes", builtin=True):
+            theme = entry.theme
+            set_active_settings_theme(theme, force_refresh=True)
+            popup = StyledPopup(None, "Title", "Words", buttons=[("No", "no"), ("Yes", "yes")], default_button_index=1)
+            dialog = _ColorPickerDialog(QColor("red"), None, "Colour", True)
+            ok = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
+            ink = theme.derived_color("popup.main.text")
+            edge, halo = theme.focus_edge("main", True)
+            for window, button in ((popup, next(b for b in popup.findChildren(OutlinedButton) if b.main)), (dialog, ok)):
+                fills = drawn(window, button)
+                words = min(contrast_ratio(composite_over(ink, fill), fill) for fill in fills)
+                grounds = [Rgba(halo.r, halo.g, halo.b)] if halo.a else fills
+                mark = min(contrast_ratio(composite_over(edge, ground), ground) for ground in grounds)
+                if words < 4.5 or mark < 3.0:
+                    misses.append((entry.name, type(window).__name__, round(words, 2), round(mark, 2)))
+                window.deleteLater()
+            qt_app.processEvents()
+    finally:
+        set_active_settings_theme(before)
+    assert not misses
+
+
+def test_a_switched_off_segments_words_are_drawn_as_other_switched_off_words_are(qt_app):
+    from PySide6.QtCore import QPoint
+    from tools.shipped_themes import shipped_themes
+    from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
+    from ui.widgets.segmented_choice import SegmentedChoice
+
+    def picture(theme, word):
+        choice = SegmentedChoice([("a", "High"), ("b", word)])
+        choice.resize(240, 32)
+        choice.set_item_enabled("b", False)
+        image = QImage(480, 64, QImage.Format.Format_ARGB32)
+        image.setDevicePixelRatio(2.0)
+        panel = _surface(theme.material_tint(), {role: theme.color(role) for role in _SUBSECTION}, _SUBSECTION, 0)
+        image.fill(QColor(panel.r, panel.g, panel.b))
+        choice.render(image, QPoint())
+        choice.deleteLater()
+        return image
+
+    def rgba(color):
+        return Rgba(color.red(), color.green(), color.blue())
+
+    before, misses = get_active_settings_theme(), []
+    try:
+        for entry in shipped_themes(Path(__file__).resolve().parents[1] / "themes", builtin=True):
+            set_active_settings_theme(entry.theme, force_refresh=True)
+            worded, blank = picture(entry.theme, "MMMM"), picture(entry.theme, " ")
+            # Where the word covers most, and what lies under it there.
+            ink, ground = max(((rgba(worded.pixelColor(x, y)), rgba(blank.pixelColor(x, y)))
+                               for x in range(280, 440) for y in range(16, 48)),
+                              key=lambda pair: contrast_ratio(*pair))
+            meant = composite_over(entry.theme.color("control.mode.disabled_text"), ground)
+            drawn, wanted = contrast_ratio(ink, ground), contrast_ratio(meant, ground)
+            if abs(drawn - wanted) > .15 * wanted:
+                misses.append((entry.name, round(drawn, 2), round(wanted, 2)))
+    finally:
+        set_active_settings_theme(before)
+    assert not misses, (len(misses), misses[:6])

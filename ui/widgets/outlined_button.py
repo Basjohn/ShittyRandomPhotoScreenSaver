@@ -91,7 +91,7 @@ class OutlinedButton(QPushButton):
             if main:
                 theme = get_active_settings_theme()
                 ink = render_qss_rgba255(theme.derived_color("popup.main.text"))
-                fill = render_qss_rgba255(theme.color(MAIN_BUTTON_FILL))
+                fill = render_qss_rgba255(theme.derived_color(MAIN_BUTTON_FILL[1:]))
                 filled = (f" QPushButton:enabled, QPushButton:enabled:hover, QPushButton:enabled:pressed "
                           f"{{ background-color: {fill}; color: {ink}; }}")
             return (f"QPushButton {{ {transparent} border-radius: {corner};{size} }}" + states + filled
