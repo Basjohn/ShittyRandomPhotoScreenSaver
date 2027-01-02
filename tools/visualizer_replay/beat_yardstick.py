@@ -19,7 +19,8 @@ A line is an .npz with ``t`` (seconds, rising) and ``values`` (one number a fram
 beats are: leave the list empty.
 
 What "visible" means comes from the data: a beat is answered when the movement in its window peaks above what nine in ten
-windows of the same width reach where no beat is. The window is 100 ms wide around the delay the line shows on the whole,
+windows of the same width reach where no beat is, and above what moved in the 30 ms before the window (an answer rises;
+the tail of an earlier movement is not one). The window is 100 ms wide around the delay the line shows on the whole,
 looked for from -40 ms to 200 ms (never past 0.4 of a beat: later than that is another beat's). Chance is the same
 measurement, delay search and all, against as many beats put at random places; the second chance figure slides the real
 beats along the song, which on a steady tempo lands in step by luck about as often as the delay window is of a beat.
@@ -37,6 +38,7 @@ MIN_BEATS = 16
 GRID_S = 0.005
 EARLY_S, LATE_S = -0.04, 0.20
 HALF_WINDOW_S = 0.05
+LEAD = 6                  # grid points (30 ms) before the window that an answer must stand above
 QUIET_SHARE = 90          # a peak "stands out" above this percentile of the windows with no beat
 DRAWS = 300
 RESAMPLES = 1000
@@ -93,7 +95,9 @@ def _score(line: _Line, beats: np.ndarray) -> dict | None:
         return None
     level = float(np.percentile(quiet_peaks, QUIET_SHARE))
     peaks = line.g[windows].max(1)
-    answered = peaks > level + 1e-9 * (1.0 + level)
+    # an answer rises: what only dies away from a movement just before the window is not one
+    lead = line.g[np.clip(starts[:, None] - np.arange(1, LEAD + 1)[None, :], 0, len(line.g) - 1)].max(1)
+    answered = (peaks > level + 1e-9 * (1.0 + level)) & (peaks > lead)
     at_beats = line.g[windows].mean(1)
     frames = (np.searchsorted(line.t, beats + low - GRID_S), np.searchsorted(line.t, beats + high + GRID_S, "right"))
     delays = np.array([line.t[a + int(np.argmax(line.m[a:b]))] - beat for a, b, beat, yes

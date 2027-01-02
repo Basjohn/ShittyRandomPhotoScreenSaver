@@ -61,6 +61,11 @@ def test_on_fast_beats_half_a_beat_late_is_still_another_beats():
     assert not yard.measure(T, planted(0.0, beats=beats), beats + 30.0 / 180.0, 1.0)["figures"]
 
 
+def test_the_dying_away_of_a_movement_is_no_answer():
+    beats = np.array(make_song("fast160").beats)        # half a beat later, the jump's tail is still falling
+    assert not yard.measure(T, planted(0.12, beats=beats), beats + np.median(np.diff(beats)) / 2, 1.0)["figures"]
+
+
 def test_a_movement_that_is_only_busy_does_not_score():
     results = [yard.measure(T, np.random.default_rng(seed).random(len(T)), BEATS, 1.0, seed=seed)
                for seed in range(12)]
