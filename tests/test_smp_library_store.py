@@ -326,6 +326,23 @@ def test_a_broken_library_is_never_written_over_and_a_copy_or_an_empty_one_takes
     store.close()
 
 
+def test_the_journal_of_a_broken_library_is_kept_with_it_and_never_played_into_the_next_one(root):
+    """Killed, and then its file goes bad: what stood in the journal belongs to that file."""
+    _filled(root / "a")
+    with opened(root / "a") as store:
+        store("copy_now")
+        store("write", "heart", add(9, 300))
+        shutil.copytree(root / "a", root / "b", ignore=shutil.ignore_patterns("*-shm", "*.lock"))
+    (root / "b/library.db").write_bytes(os.urandom(40_000))
+    journal = (root / "b/library.db-wal").read_bytes()
+    store = Asked(root / "b")
+    assert journal and store("open").fault.kind == "broken"
+    assert store("give_back", files.copies(root / "b")[0]).fault is None and store("ask", batches).value == {0, 1, 2}
+    store.close()
+    kept, = (root / "b/copies").glob("library.*.aside.*.db-wal")
+    assert kept.read_bytes() == journal and not (root / "b/library.db-wal").exists()
+
+
 def test_a_library_that_is_gone_is_no_first_start(root):
     """Control: an empty folder that never held one is."""
     _filled(root)
@@ -751,12 +768,15 @@ def test_our_count_is_what_the_system_says(root):
     with closing(files.connect(root / "library.db")) as library:
         before, journal, only = system_says(), Journal(root / "library.db"), 0
         journal.begin()
+        cut = 0
         for n in range(20):
             library.execute("BEGIN")
             add(500 + n, 200)(library)
             library.execute("COMMIT")
             only += journal.written("scan")
-        whole, system = only + sum(journal.cut(library).values()), system_says() - before
+            if n % 10 == 9:                              # the journal begins anew behind a cut
+                cut += sum(journal.cut(library).values())
+        whole, system = only + cut, system_says() - before
         journal.shut(library)
     assert abs(whole / system - 1) < 0.02 < 0.05 < abs(only / system - 1)
 
