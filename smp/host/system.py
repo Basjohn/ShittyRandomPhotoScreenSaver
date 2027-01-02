@@ -95,10 +95,12 @@ class _Linux:
             from jeepney import MatchRule, message_bus, new_method_call
             from jeepney.io.blocking import open_dbus_connection
 
-            rule = MatchRule(type="signal", interface="org.freedesktop.login1.Manager", member="PrepareForSleep",
-                             path="/org/freedesktop/login1")
+            said = {"type": "signal", "interface": "org.freedesktop.login1.Manager", "member": "PrepareForSleep",
+                    "path": "/org/freedesktop/login1"}
+            # The bus is told whose word counts. What comes then names its sender by a number, so this side does not ask again.
+            asked, rule = MatchRule(sender="org.freedesktop.login1", **said), MatchRule(**said)
             with open_dbus_connection(bus="SYSTEM") as self._bus:
-                self._bus.send_and_get_reply(new_method_call(message_bus, "AddMatch", "s", (rule.serialise(),)), timeout=5)
+                self._bus.send_and_get_reply(new_method_call(message_bus, "AddMatch", "s", (asked.serialise(),)), timeout=5)
                 with self._bus.filter(rule) as told:
                     while not self._over:
                         self._bus.recv_messages()
