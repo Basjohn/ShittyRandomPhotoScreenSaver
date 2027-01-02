@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from tools.visualizer_replay import record
+from ui.settings_theme_qss import render_qss_color
 from ui.settings_theme_runtime import get_active_settings_theme
 
 
@@ -157,7 +158,10 @@ class MusicRecorder(QWidget):
 
     def _apply_style(self):
         def css(token):
-            return _color(token).name()
+            return _color(token).name()                 # solid: nothing lies under this window's fills
+
+        # A switched-off button's words, as Settings draws them; much of their dimness is their alpha.
+        off = render_qss_color(get_active_settings_theme().color("control.ghost_action.disabled_text"))
 
         self.setStyleSheet(f"""
             QWidget {{ background: {css('bucket.open.surface')}; color: {css('text.primary')}; }}
@@ -169,8 +173,8 @@ class MusicRecorder(QWidget):
                 border-radius: 8px; padding: 10px 16px; }}
             QPushButton:hover {{ background: {css('bucket.closed.hover_surface')}; }}
             QPushButton#primary {{ background: {css('text.primary')}; color: {css('bucket.open.surface')}; font-weight: 600; }}
-            QPushButton:disabled {{ background: {css('control.input.surface')}; color: {css('text.disabled')}; }}
-            QPushButton#primary:disabled {{ background: {css('bucket.closed.surface')}; color: {css('text.disabled')}; }}
+            QPushButton:disabled {{ background: {css('control.input.surface')}; color: {off}; }}
+            QPushButton#primary:disabled {{ background: {css('bucket.closed.surface')}; color: {off}; }}
             QProgressBar {{ border: none; border-radius: 4px; background: {css('control.input.surface')}; max-height: 8px; }}
             QProgressBar::chunk {{ border-radius: 4px; background: {css('text.primary')}; }}
             QListWidget::item {{ padding: 4px; }}
