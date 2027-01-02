@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import math
 import re
 import threading
@@ -16,6 +17,7 @@ from urllib.parse import urlparse
 
 from core.logging.logger import get_logger
 from core.steam.models import SteamResult, SteamResultStatus
+from core.utils.atomic_files import atomic_write_bytes
 
 logger = get_logger(__name__)
 
@@ -332,21 +334,17 @@ def prepare_desaturated_steam_artwork(
 
     from PIL import Image, ImageEnhance
 
-    tmp_path = output_path.with_name(f"{output_path.name}.tmp")
     try:
         with Image.open(source_path) as image:
             prepared = ImageEnhance.Color(image.convert("RGBA")).enhance(
                 1.0 - strength / 100.0
             )
-            prepared.save(tmp_path, format="PNG", optimize=True)
-        tmp_path.replace(output_path)
+            png = io.BytesIO()
+            prepared.save(png, format="PNG", optimize=True)
+        atomic_write_bytes(output_path, png.getvalue())
         prune_asset_cache(cache_dir, protected=frozenset((source_path, output_path)))
         return output_path
     except Exception:
-        try:
-            tmp_path.unlink(missing_ok=True)
-        except Exception:
-            pass
         logger.warning(
             "[STEAM] Could not prepare abandonment artwork source_hash=%s strength=%s",
             hashlib.sha256(source_path.name.encode("utf-8")).hexdigest()[:12],
@@ -463,15 +461,9 @@ def cache_asset_from_bytes(
     with _asset_write_lock:
         cache_dir.mkdir(parents=True, exist_ok=True)
         path = cache_dir / f"{fingerprint}.{kind}"
-        tmp_path = path.with_name(f"{path.name}.tmp")
         try:
-            tmp_path.write_bytes(data)
-            tmp_path.replace(path)
+            atomic_write_bytes(path, data)
         except Exception:
-            try:
-                tmp_path.unlink(missing_ok=True)
-            except Exception:
-                pass
             logger.exception("[STEAM] Failed to write asset cache path=%s", path)
             raise
         # The source worker owns disk work; keep the file just admitted even

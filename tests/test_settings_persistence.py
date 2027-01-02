@@ -17,6 +17,7 @@ from core.settings.persistence import (
 )
 from core.settings.settings_manager import SettingsManager
 import core.settings.persistence as persistence_module
+from core.utils import atomic_files
 
 
 @pytest.fixture(autouse=True)
@@ -614,19 +615,16 @@ def test_windows_atomic_replace_retries_transient_access_denied(
         if len(attempts) < 3:
             raise _TransientAccessDenied("injected WinError 5")
 
-    monkeypatch.setattr(
-        persistence_module,
-        "_windows_move_file_ex_durable_once",
-        _replace_once,
-    )
-    monkeypatch.setattr(persistence_module.time, "sleep", sleeps.append)
+    monkeypatch.setattr(atomic_files.os, "name", "nt")
+    monkeypatch.setattr(atomic_files, "_move_through", _replace_once)
+    monkeypatch.setattr(atomic_files.time, "sleep", sleeps.append)
 
     temp_path = Path("settings.tmp")
     target_path = Path("settings.json")
-    persistence_module._atomic_replace_windows_durable(temp_path, target_path)
+    atomic_files.replace_durable(temp_path, target_path)
 
     assert attempts == [(temp_path, target_path)] * 3
-    assert sleeps == list(persistence_module._WINDOWS_ATOMIC_REPLACE_RETRY_DELAYS[:2])
+    assert sleeps == list(atomic_files._REPLACE_WAITS_S[:2])
 
 
 def test_windows_atomic_replace_does_not_retry_non_transient_error(
@@ -643,18 +641,12 @@ def test_windows_atomic_replace_does_not_retry_non_transient_error(
         attempts += 1
         raise _PermanentError("injected permanent error")
 
-    monkeypatch.setattr(
-        persistence_module,
-        "_windows_move_file_ex_durable_once",
-        _replace_once,
-    )
-    monkeypatch.setattr(persistence_module.time, "sleep", sleeps.append)
+    monkeypatch.setattr(atomic_files.os, "name", "nt")
+    monkeypatch.setattr(atomic_files, "_move_through", _replace_once)
+    monkeypatch.setattr(atomic_files.time, "sleep", sleeps.append)
 
     with pytest.raises(_PermanentError):
-        persistence_module._atomic_replace_windows_durable(
-            Path("settings.tmp"),
-            Path("settings.json"),
-        )
+        atomic_files.replace_durable(Path("settings.tmp"), Path("settings.json"))
 
     assert attempts == 1
     assert sleeps == []

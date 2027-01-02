@@ -33,6 +33,7 @@ from core.settings.owner_files import (
     split_snapshot,
 )
 from core.settings.structured_roots import STRUCTURED_SETTINGS_ROOTS
+from core.utils.atomic_files import replace_durable as _atomic_replace_durable
 
 logger = get_logger(__name__)
 
@@ -596,69 +597,6 @@ def _finish_foreign_record(main_path: Path) -> bool:
             logger.warning("[SETTINGS_PERSIST] Redo record for %s is superseded by a later write; left as is", entry.name)
     _remove_record(main_path)
     return False
-
-
-# Windows can transiently deny replacement while another process/thread has the
-# JSON open without FILE_SHARE_DELETE (AV/indexers and a concurrent settings
-# reader are common examples).  Settings writes are already serialized onto the
-# process-owned persistence worker, so a tiny bounded retry here does not add a
-# timer/poller or block Qt.  The only accepted outcome remains the same atomic
-# durable replacement.
-_WINDOWS_ATOMIC_REPLACE_RETRY_DELAYS = (0.010, 0.025, 0.050, 0.100)
-_WINDOWS_TRANSIENT_REPLACE_ERRORS = {5, 32}  # ACCESS_DENIED, SHARING_VIOLATION
-
-
-def _windows_move_file_ex_durable_once(temp_path: Path, target_path: Path) -> None:
-    import ctypes
-
-    movefile_replace_existing = 0x00000001
-    movefile_write_through = 0x00000008
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    move_file_ex = kernel32.MoveFileExW
-    move_file_ex.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint]
-    move_file_ex.restype = ctypes.c_int
-    if not move_file_ex(
-        str(temp_path),
-        str(target_path),
-        movefile_replace_existing | movefile_write_through,
-    ):
-        raise ctypes.WinError(ctypes.get_last_error())
-
-
-def _is_transient_windows_replace_error(exc: BaseException) -> bool:
-    return int(getattr(exc, "winerror", 0) or 0) in _WINDOWS_TRANSIENT_REPLACE_ERRORS
-
-
-def _atomic_replace_windows_durable(temp_path: Path, target_path: Path) -> None:
-    """Bounded Windows atomic replacement tolerant of transient sharing races."""
-
-    for retry_delay in (*_WINDOWS_ATOMIC_REPLACE_RETRY_DELAYS, None):
-        try:
-            _windows_move_file_ex_durable_once(temp_path, target_path)
-            return
-        except OSError as exc:
-            if retry_delay is None or not _is_transient_windows_replace_error(exc):
-                raise
-            time.sleep(retry_delay)
-
-
-def _atomic_replace_durable(temp_path: Path, target_path: Path) -> None:
-    """Atomically replace *target_path* with platform durability semantics."""
-
-    if os.name == "nt":
-        _atomic_replace_windows_durable(temp_path, target_path)
-        return
-
-    os.replace(temp_path, target_path)
-    # POSIX requires the containing directory entry to be flushed separately
-    # from the file contents.  Unsupported directory fsync is a real write
-    # failure because callers use flush() as a durability acknowledgement.
-    directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
-    directory_fd = os.open(str(target_path.parent), directory_flags)
-    try:
-        os.fsync(directory_fd)
-    finally:
-        os.close(directory_fd)
 
 
 _CONTROLLER_LOCK = threading.RLock()

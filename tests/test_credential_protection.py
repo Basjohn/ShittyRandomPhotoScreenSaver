@@ -274,6 +274,7 @@ def test_linux_callers_preserve_files_on_atomic_replace_failure(linux, collectio
     def reject(*args):
         raise PermissionError("test-owned locked target")
     monkeypatch.setattr(atomic_files.os, "replace", reject)
+    monkeypatch.setattr(atomic_files, "replace_durable", reject)
     manager = GmailOAuthManager(token_path=path)
     manager._save_credentials(GmailCredentials("fake", None, "Bearer", datetime.now(), "fake"))
     with pytest.raises(PermissionError):

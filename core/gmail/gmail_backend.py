@@ -29,6 +29,7 @@ from core.gmail.gmail_imap import GmailImapClient
 from core.gmail.gmail_oauth import GmailOAuthManager
 from core.logging.logger import get_logger
 from core.threading.manager import ThreadManager
+from core.utils.atomic_files import atomic_write_text
 from core.gmail.imap_credentials import ImapSaveRequest, PreparedImapSave, remove_imap_credentials
 
 logger = get_logger(__name__)
@@ -435,8 +436,6 @@ class GmailBackend(QObject):
         try:
             if self._config_path is None:
                 raise RuntimeError("Gmail backend is not initialized")
-            self._config_path.write_text(
-                json.dumps({"mode": self._mode.value}), encoding="utf-8"
-            )
+            atomic_write_text(self._config_path, json.dumps({"mode": self._mode.value}), durable=True)
         except Exception as exc:
             logger.warning("[GMAIL_BACKEND] Failed to save config: %s", exc)

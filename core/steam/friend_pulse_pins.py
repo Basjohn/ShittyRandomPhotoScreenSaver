@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Collection
 
 from core.settings.storage_paths import get_steam_cache_dir
+from core.utils.atomic_files import atomic_write_text
 
 
 PIN_SCHEMA_VERSION = 1
@@ -56,7 +57,6 @@ def save_friend_pulse_pins(
     root: Path | None = None,
 ) -> Path:
     path = pin_path_for_profile_key(profile_key, root=root)
-    path.parent.mkdir(parents=True, exist_ok=True)
     normalized = sorted(
         {
             str(value).strip()
@@ -68,13 +68,5 @@ def save_friend_pulse_pins(
         "schema_version": PIN_SCHEMA_VERSION,
         "pinned_fingerprints": normalized,
     }
-    tmp = path.with_name(path.name + ".tmp")
-    try:
-        tmp.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
-        tmp.replace(path)
-    finally:
-        try:
-            tmp.unlink(missing_ok=True)
-        except Exception:
-            pass
+    atomic_write_text(path, json.dumps(payload, indent=2, sort_keys=True), durable=True)
     return path

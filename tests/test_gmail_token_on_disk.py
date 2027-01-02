@@ -57,7 +57,7 @@ def test_what_fails_leaves_the_old_one_whole(write, broken, tmp_path, monkeypatc
     else:
         def full(*_args, **_more):
             raise OSError("disk full")
-        monkeypatch.setattr(atomic_files.os, "replace", full)
+        monkeypatch.setattr(atomic_files, "replace_durable", full)
     try:
         write(path, monkeypatch)
     except (OSError, RuntimeError):

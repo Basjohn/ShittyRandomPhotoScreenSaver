@@ -697,6 +697,13 @@ def test_pin_load_toggle_reprojects_immediately_and_persists_without_new_cadence
     cadence_categories_after = [task[2] for task in manager.tasks]
     assert cadence_categories_after[:-1] == cadence_categories_before
 
+    # Two clicks are two jobs of a pool: whichever runs last, the last click is what is kept.
+    assert service.toggle_pin(fingerprint) and service.toggle_pin(fingerprint)
+    first, second = manager.tasks[-2][0], manager.tasks[-1][0]
+    second()
+    first()
+    assert saved[1:] == [("profile_safe", frozenset())] * 2
+
 
 def test_final_lease_clears_private_ids_and_pin_state():
     manager = _Manager()

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from core.logging.logger import get_logger
+from core.utils.atomic_files import atomic_write_text, patiently
 
 logger = get_logger(__name__)
 
@@ -71,20 +72,11 @@ def read_profile_state(path: Path) -> SteamProfilePolicyState:
 
 
 def write_profile_state(path: Path, state: SteamProfilePolicyState) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_name(f"{path.name}.tmp")
+    text = json.dumps(state.to_json_payload(), indent=2, sort_keys=True)
     try:
-        tmp_path.write_text(
-            json.dumps(state.to_json_payload(), indent=2, sort_keys=True),
-            encoding="utf-8",
-        )
-        tmp_path.replace(path)
+        patiently(lambda: atomic_write_text(path, text))
         return path
     except Exception:
-        try:
-            tmp_path.unlink(missing_ok=True)
-        except Exception:
-            pass
         logger.exception("[STEAM] Failed to write profile policy state path=%s", path)
         raise
 

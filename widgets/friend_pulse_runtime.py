@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
+from threading import Lock
 import weakref
 from typing import Any, Callable
 
@@ -97,6 +98,8 @@ class _SharedFriendPulseOwner(SharedRuntimeOwner):
         self._avatar_fetcher = avatar_fetcher
         self._pin_loader = pin_loader
         self._pin_saver = pin_saver
+        self._pins_to_save: dict[str, frozenset[str]] = {}
+        self._pin_writing = Lock()
         self._avatar_cache_dir_resolver = avatar_cache_dir_resolver or (
             lambda profile_key: get_steam_cache_dir(profile_key=profile_key)
             / "friend_pulse_avatars"
@@ -619,10 +622,12 @@ class _SharedFriendPulseOwner(SharedRuntimeOwner):
                 lease._deliver_snapshot(self._snapshot)
 
         profile_key = self._profile_key
-        persisted = self._pinned_fingerprints
+        self._pins_to_save[profile_key] = self._pinned_fingerprints
 
         def worker() -> None:
-            self._pin_saver(profile_key, persisted)
+            # Two clicks are two jobs of a pool, which may run in any order: each writes the newest.
+            with self._pin_writing:
+                self._pin_saver(profile_key, self._pins_to_save[profile_key])
 
         worker._srpss_runtime_generation = self._runtime_generation
         try:

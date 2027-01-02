@@ -337,10 +337,10 @@ def test_the_widgets_tab_ends_a_sign_in_and_the_page_going_alone_does_not(qt_app
 
 def test_a_token_save_that_fails_leaves_the_stored_token_whole_and_nothing_beside_it(tmp_path, monkeypatch):
     """The refresh writes over the only token there is: half of one would sign the user out."""
-    import os
     from datetime import datetime
 
     from core.gmail import gmail_oauth
+    from core.utils import atomic_files
     from core.gmail.gmail_oauth import GmailCredentials, GmailOAuthManager
 
     path = tmp_path / "gmail_token.enc"
@@ -354,7 +354,7 @@ def test_a_token_save_that_fails_leaves_the_stored_token_whole_and_nothing_besid
     manager = GmailOAuthManager(token_path=path)
     credentials = GmailCredentials("fake", None, "Bearer", datetime.now(), "fake")
     with monkeypatch.context() as patch:
-        patch.setattr(os, "replace", refused)
+        patch.setattr(atomic_files, "replace_durable", refused)
         manager._save_credentials(credentials)
     assert path.read_bytes() == b"the token before" and list(tmp_path.iterdir()) == [path]
     manager._save_credentials(credentials)

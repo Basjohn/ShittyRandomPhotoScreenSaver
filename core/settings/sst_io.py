@@ -47,6 +47,7 @@ from core.settings.visualizer_presets import (
     normalize_visualizer_custom_snapshot_cache,
 )
 from core.settings.visualizer_settings_snapshot import normalize_visualizer_section_mapping
+from core.utils.atomic_files import atomic_write_text
 
 if TYPE_CHECKING:
     from core.settings.settings_manager import SettingsManager
@@ -447,7 +448,8 @@ def export_to_sst(mgr: "SettingsManager", path: str) -> bool:
 
         target = Path(path)
         text = json.dumps(payload, indent=2, sort_keys=True)
-        run_file_action(lambda: target.write_text(text, encoding='utf-8'))
+        # Whole or not at all: an export over an older one that is cut off would leave neither.
+        run_file_action(lambda: atomic_write_text(target, text, durable=True))
         logger.info("Exported settings snapshot to %s", target)
         return True
     except Exception:
