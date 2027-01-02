@@ -884,7 +884,7 @@ class _FrameEdge:
     made: list = []
 
     def __init__(self, _host, begins) -> None:
-        self.begins, self.asked = begins, False
+        self.begins, self.asked, self.ended = begins, False, False
         self.made.append(self)
 
     def polish(self) -> None:
@@ -896,7 +896,7 @@ class _FrameEdge:
             self.begins()
 
     def deleteLater(self) -> None:
-        pass
+        self.ended = True
 
 
 @pytest.mark.parametrize("told", ((1920, 1080), (1919, 1080)), ids=("as foreseen", "a pixel less"))
@@ -939,6 +939,30 @@ def test_a_resized_windows_very_next_frame_has_its_card_and_what_the_item_then_r
         assert core.log[mark:] == []                  # nothing sent and no frame asked for
     else:
         assert len(_places_after(core, mark)) == 1
+    route.close()
+    assert _FrameEdge.made[0].ended                       # it lies in the host's scene, which may live on
+
+
+def test_an_item_that_never_read_its_window_is_not_drawn_on_a_guess(route_world):
+    # A window whose size Qt never told rightly: before the item has once read the framebuffer, also a frame's own edge
+    # waits for that reading. Control: the same edge once it has read one (a resize since).
+    vars(route_world.window).update(effectiveDevicePixelRatio=lambda: 1.5, isVisible=lambda: False)
+    route, core = route_world.make()
+    bridge, identity = _Bridge(), _identity("spectrum")
+    _wired(route, bridge, identity, lambda: route_world.presentation)
+    route._content_of("spectrum")
+    composite = core.made[0].composite
+    composite.pixels = None
+    bridge.snapshots = [_snapshot(route_world.presentation, 1)]
+    route._frame_begins()
+    assert route.published == 0 and not _places(core) and route_world.window.afterSynchronizing.slots
+    composite.pixels = (2560, 1440)
+    route_world.window.afterSynchronizing.emit()
+    assert route.published == 1
+    composite.pixels = None
+    bridge.snapshots = [_snapshot(route_world.presentation, 2)]
+    route._frame_begins()
+    assert route.published == 2
 
 
 def _places_after(core, mark: int) -> list:

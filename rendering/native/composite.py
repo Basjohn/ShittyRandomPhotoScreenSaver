@@ -131,6 +131,13 @@ def reckoned_window_pixels(window_size: Sequence[float], ratio: float) -> tuple[
     return (math.floor(float(window_size[0]) * ratio + 0.5), math.floor(float(window_size[1]) * ratio + 0.5))
 
 
+def is_windows_framebuffer(pixels: Sequence[int], window_size: Sequence[float], ratio: float) -> bool:
+    """Whether ``pixels`` can be the framebuffer of a window of ``window_size`` (logical) at ``ratio``: the core's own
+    rule for it (``CompositeItem::windowPixels``), to ``FRAMEBUFFER_SLACK``. One read before a resize is not."""
+    return min(pixels) >= 1 and all(abs(have - float(side) * ratio) <= FRAMEBUFFER_SLACK
+                                    for have, side in zip(pixels, window_size))
+
+
 def coming_window_pixels(window: Any) -> tuple[int, int] | None:
     """GUI thread: the framebuffer the next frame of ``window`` will have, for a window whose size has changed since its
     last one. On Windows the client area, which is what the swap chain is made for; where there is none to ask (Linux,
@@ -138,15 +145,13 @@ def coming_window_pixels(window: Any) -> tuple[int, int] | None:
     a whole number of logical ones. Whoever uses it compares it with what the frame then had.
 
     None when it cannot be known: a side of nothing, or the two contradict each other (a minimised window keeps its size
-    for Qt; ``FRAMEBUFFER_SLACK``, the core's own rule for what it takes as the window's)."""
+    for Qt)."""
     size, ratio = (float(window.width()), float(window.height())), float(window.effectiveDevicePixelRatio())
     # Only a shown window is asked: winId() would make a native window for one that has none.
     pixels = client_pixels(window.winId()) if window.isVisible() else None
     if pixels is None:
         pixels = reckoned_window_pixels(size, ratio)
-    if min(pixels) < 1 or any(abs(have - side * ratio) > FRAMEBUFFER_SLACK for have, side in zip(pixels, size)):
-        return None
-    return pixels
+    return pixels if is_windows_framebuffer(pixels, size, ratio) else None
 
 
 @dataclass(frozen=True)
@@ -320,4 +325,5 @@ class CompositeItem:
 
 
 __all__ = ["COMPOSITE_OPTIONS", "CompositeGeometry", "CompositeItem", "ContentStatus", "SURFACE_FORMATS", "SURFACE_LAYERS",
-           "SURFACE_PATTERNS", "coming_window_pixels", "composite_geometry", "reckoned_window_pixels", "window_pixel_ratio"]
+           "SURFACE_PATTERNS", "coming_window_pixels", "composite_geometry", "is_windows_framebuffer",
+           "reckoned_window_pixels", "window_pixel_ratio"]
