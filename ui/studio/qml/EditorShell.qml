@@ -208,8 +208,20 @@ Rectangle {
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton
-            onPressed: studio.startWindowMove()
-            onDoubleClicked: studio.toggleMaximize()
+            // Only once the hand moves: a click alone would bring a maximised window down to its size, and the second
+            // click of two would then maximise it again.
+            property point grip
+            property bool gripped: false
+            onPressed: mouse => { grip = Qt.point(mouse.x, mouse.y); gripped = true }
+            onPositionChanged: mouse => {
+                if (gripped && Math.max(Math.abs(mouse.x - grip.x), Math.abs(mouse.y - grip.y)) >= Application.styleHints.startDragDistance) {
+                    gripped = false
+                    studio.startWindowMove()
+                }
+            }
+            onReleased: gripped = false
+            onCanceled: gripped = false
+            onDoubleClicked: { gripped = false; studio.toggleMaximize() }
         }
         Row {
             anchors.left: parent.left; anchors.leftMargin: 14

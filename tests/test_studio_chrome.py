@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import sys
 import pytest
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
 
 pytestmark = pytest.mark.usefixtures("native_core")
@@ -131,6 +131,28 @@ def test_the_studio_window_is_frameless_with_the_settings_title_bar_and_edge(stu
         window_surface.host.retire()
         window_surface.window.deleteLater()
         window_surface.host.release_engine()
+
+
+def test_the_title_bar_moves_the_window_only_once_the_hand_moves(studio, monkeypatch):
+    """A click brought a maximised Studio down to its size at the press, so a double click never restored it."""
+    from PySide6.QtTest import QTest
+
+    controller, surface = studio("waveform_ribbon")
+    (title_bar,) = _named(surface.host.root, "studioTitleBar")
+    asked = []
+    for name in ("start_move", "toggle_maximize"):
+        monkeypatch.setattr(surface, name, lambda name=name: asked.append(name), raising=False)
+    at = title_bar.mapToScene(QPointF(title_bar.width() / 2, title_bar.height() / 2)).toPoint()
+    hand, left, none = surface.window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+    QTest.mouseClick(hand, left, none, at)
+    assert asked == []
+    QTest.mouseDClick(hand, left, none, at)
+    assert asked == ["toggle_maximize"]
+    QTest.mousePress(hand, left, none, at)
+    for step in (1, 2, 30, 60):
+        QTest.mouseMove(hand, at + QPoint(step, 0))
+    QTest.mouseRelease(hand, left, none, at + QPoint(60, 0))
+    assert asked == ["toggle_maximize", "start_move"]
 
 
 def _resize_area_problems(root):
