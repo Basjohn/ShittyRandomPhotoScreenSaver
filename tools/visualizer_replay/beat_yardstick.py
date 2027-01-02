@@ -20,8 +20,9 @@ beat, "source": "where they come from"}. Nobody knows where the beats are: leave
 is refused until single stretches can be measured.
 
 What "visible" means comes from the data. A beat is answered when the movement in its window peaks at 1.5 times what the
-calmer of the 16 nearest stretches between beats reach (a quarter of them stay below), and above what moved in the 30 ms
-before the window: an answer rises, the tail of an earlier movement is none. So a line may move between the beats as well,
+calmer of the eight stretches between beats before it and of the eight after it reach, and above what moved in the 30 ms
+before the window: an answer rises, the tail of an earlier movement is none. Nor is a speck: what stays below a tenth of
+the largest movement in the 16 beats before, or in the 16 after. So a line may move between the beats as well,
 even in half of the stretches, and a loud passage is compared with itself. Where more than one beat in ten moves like an
 answer and still does not stand out there is no share. The window is 100 ms wide around the delay the line shows on the
 whole, looked for from -40 ms to 200 ms (never past 0.4 of a beat: later than that is another beat's); an answer up to
@@ -29,8 +30,7 @@ whole, looked for from -40 ms to 200 ms (never past 0.4 of a beat: later than th
 
 How far it can be trusted is counted by ``beat_yardstick_odds`` on made lines. The intervals hold the truth about 95 times
 in 100 when each beat is answered or not by itself. When the answers come in long stretches they are wider and still hold
-it less often, which is said beside the figures; but rare stretches without an answer that the line happens not to show
-cannot be known, and then nothing warns.
+it less often (45 to 99); wherever the line shows such stretches, or has too few beats to show them, a sentence says so.
 """
 from __future__ import annotations
 
@@ -51,12 +51,14 @@ HALF_WINDOW_S, HALF_POINTS = 0.05, 10
 LEAD = 6                  # grid points (30 ms) before the window that an answer must stand above
 FADES, GATHERS = 20, 10   # grid points (100 and 50 ms) after a window and before the next that count as neither: an
                           # answer also dies away, and a swelling one gathers; at most half of a short stretch
-NEAR = 16                 # with how many of the nearest stretches between beats a beat is compared
+NEAR = 8                  # with how many stretches between beats a beat is compared, before it and after it
 STANDS_OUT = 1.5          # an answer is this many times what the calmer of those stretches reach
+FAINT = 0.1               # and at least this share of the largest movement in the 16 beats on either side
 DOUBT = 0.10              # no share when more beats than this move like an answer and still do not stand out
 STEADY = 0.5              # the tempo is called steady when an even clock can stand at this share of the beats
 SURE_FROM = 25            # fewer beats than this of their own, and the intervals are too narrow (measured)
 FEW = 40                  # fewer beats than this cannot show whether the answers come in stretches (measured)
+TURNS = 10                # nor can a line that changes between answered and not fewer times than this (measured)
 DRAWS = 300
 
 
@@ -92,6 +94,13 @@ def _latest(beats) -> float:
     return min(LATE_S, 0.4 * float(np.median(np.diff(beats))))
 
 
+def _large(peaks: np.ndarray) -> np.ndarray:
+    """For each beat the largest of ``peaks`` in the 16 beats before it or in the 16 after it, whichever is smaller."""
+    large = sliding_window_view(peaks, min(2 * NEAR, len(peaks))).max(1)
+    after = np.minimum(np.arange(len(peaks)), len(large) - 1)
+    return np.minimum(large[after], large[np.maximum(after - 2 * NEAR, 0)])
+
+
 def _score(line: _Line, beats: np.ndarray, early: float, late: float) -> dict:
     """One measurement of ``line`` against ``beats`` (all inside it), the answer looked for from ``early`` to ``late``."""
     last = len(line.g) - 1
@@ -104,17 +113,21 @@ def _score(line: _Line, beats: np.ndarray, early: float, late: float) -> dict:
     starts = np.clip(line.index(beats) + int(round(low / GRID_S)), 0, last)
     windows = np.minimum(starts[:, None] + np.arange(width)[None, :], last)
     peaks = line.g[windows].max(1)
-    # what each stretch between two beats reaches, and of the nearest stretches what the calmer ones do: a movement in
-    # some of them, or even in most, does not hide the answers, and a loud passage is compared with itself
+    # what each stretch between two beats reaches, and what the calmer of them do before and after each beat (the second
+    # calmest of eight): a movement in half of them does not hide the answers. The side that moves more counts, so
+    # where a loud passage begins its restlessness is no answer
     room = np.maximum(0, np.diff(starts) - width)
     opens = np.minimum(starts[:-1] + width + np.minimum(FADES, room // 3), last - 1)
     closes = np.clip(starts[1:] - np.minimum(GATHERS, room // 6), opens + 1, last)
-    rests = np.maximum(np.maximum.reduceat(line.rises, np.stack((opens, closes), 1).ravel())[::2], line.g[closes - 1])
+    rests = np.maximum.reduceat(line.rises, np.stack((opens, closes), 1).ravel())[::2]
     near = min(NEAR, len(rests))
-    calm = np.sort(sliding_window_view(rests, near), axis=1)[:, near // 4]
-    level = STANDS_OUT * calm[np.clip(np.arange(len(beats)) - near // 2, 0, len(calm) - 1)]
+    calm = np.sort(sliding_window_view(rests, near), axis=1)[:, 1]
+    after = np.minimum(np.arange(len(beats)), len(calm) - 1)
+    level = STANDS_OUT * np.maximum(calm[after], calm[np.maximum(after - near, 0)])
     # an answer rises: what only dies away from a movement just before the window is not one
     lead = line.g[np.maximum(starts[:, None] - np.arange(1, LEAD + 1)[None, :], 0)].max(1)
+    # where a line is almost still anything stands out: an answer is no speck beside the line's large movements either
+    level = np.maximum(level, FAINT * _large(np.maximum.reduceat(line.g, starts)))
     stands_out = peaks > level + 1e-9 * (1.0 + level)
     return {"answered": stands_out & (peaks > lead), "stands_out": stands_out, "peaks": peaks, "rests": rests,
             "low": low, "high": high}
@@ -253,8 +266,10 @@ def measure(t, values, beats, confidence=None, *, seed: int = 1) -> dict:
                 out |= {"past_share": float(past["answered"].mean()),
                         "past_ms": float(_delays(line, beats, past).mean() * 1000)}
                 break
-        return out | {"why": "no answer between {} and {} ms stands out from the movement between the beats".format(
-            *out["looked_ms"])}
+        why = "no answer between {} and {} ms stands out from the movement between the beats".format(*out["looked_ms"])
+        if real["peaks"][:-1].any():
+            why += f", whose largest is {_between(real)[0]:.2f} times the largest at a beat"
+        return out | {"why": why}
     missed = _missed(real)
     if missed.mean() > DOUBT:
         return out | {"why": f"the line moves about as much between the beats as at them: {missed.mean():.0%} of the beats "
@@ -266,7 +281,8 @@ def measure(t, values, beats, confidence=None, *, seed: int = 1) -> dict:
     return out | {
         "figures": True, "why": "", "counted_ms": (round(real["low"] * 1000), round(real["high"] * 1000)), "share": share,
         "share_interval": (_share_interval(answered)[0], _share_interval(answered | missed)[1]),
-        "own_beats": len(answered) / _alike(answered), "answered": answered, "at": beats, "stamps": stamps,
+        "own_beats": len(answered) / _alike(answered), "turns": int(np.count_nonzero(np.diff(answered))),
+        "answered": answered, "stamps": stamps,
         "delay_ms": float(delays.mean()),
         "delay_middle_half_ms": tuple(float(v) for v in np.percentile(delays, (25, 75))),
         "delay_interval_ms": (float(delays.mean()) - delay_reach, float(delays.mean()) + delay_reach),
@@ -312,11 +328,15 @@ def describe(result: dict, source: str = "", what: str = "") -> str:
         f"{b_low:.2f} to {b_high:.2f})"]
     if result["beats"] < FEW:
         lines.append("So few beats cannot show whether the answers come in long stretches. If they do, the intervals hold "
-                     "the truth only 50 to 90 times in 100.")
+                     "the truth only 45 to 90 times in 100.")
     elif result["own_beats"] < SURE_FROM:
         lines.append(f"The answers come in long stretches: these {result['beats']} beats say no more than about "
                      f"{result['own_beats']:.0f} would that are each answered or not by themselves. The intervals allow for it, "
                      "and still hold the truth only 70 to 95 times in 100.")
+    elif result["turns"] < TURNS:
+        rare = "un" if result["share"] > 0.5 else ""
+        lines.append(f"Too few beats are {rare}answered to show whether those come in long stretches. If they do, the intervals hold "
+                     "the truth only about 70 times in 100.")
     if result["even_clock"] >= STEADY:
         lines.append(f"The tempo is steady: something that hears nothing and runs on its own clock at this pace can stand at "
                      f"{result['even_clock']:.0%} of these beats. Only a song whose tempo changes tells the two apart.")

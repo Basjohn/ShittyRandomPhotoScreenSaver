@@ -221,12 +221,21 @@ always keep an eye on though as well as of course the waveform reaction trace to
   lie on the pulse two to four times as often as chance, kick events (3.5 to 4.8 a second) hardly more often than
   chance. Perhaps every bass note counts as a kick. The maps were not checked by ear. Evidence:
   `.artifacts/evidence/visualizers/beat_yardstick/20270102_first_look/README.md`.
-- **Made songs since** (2 Jan, `beat_yardstick bass`; made drums and notes, not real ones): bass notes alone are called
-  kicks under Bubble's and Concrete Rain's audio settings. With kicks between them, Bubble's settings give the kick
-  events to the bass notes (83 of 84) and call the made kick a snare; Concrete Rain's give them to the kicks (29 of 29,
-  of 59 kicks) and call the notes snares. Nothing was changed. Evidence:
-  `.artifacts/evidence/visualizers/shared/beat_yardstick/20270102_stage1/bass_and_kicks.txt`; tool:
-  [beat and voice yardstick](../Tasks/Hygiene.md#beat-yardstick).
+- **Made songs since** (2 Jan; made drums and notes, nothing about real music): bass notes alone draw kick events under
+  the default audio settings of Bubble and of Concrete Rain. With made kicks between the notes, what each is called
+  depends on the settings and on how loud the bass is. Under Concrete Rain's the kicks are called kicks (30 of 31) while
+  the bass is at .28, and the notes are (31 of 31) when it is at .10; Bubble's call the made kick a snare (30 of 31)
+  even without any bass. In the tool's own songs every second kick carries a snare, and that kick is called a snare.
+  Nothing was changed. Evidence: `.artifacts/evidence/visualizers/shared/beat_yardstick/20270102_corrected/bass.txt`;
+  tool: [beat and voice yardstick](../Tasks/Hygiene.md#beat-yardstick).
+- **Reading the beat yardstick** (its rules: `tools/visualizer_replay/beat_yardstick.py --help`). A beat's movement is
+  compared with the calmer stretches around it, so a line may move between the beats as well; where that is about as
+  large and as frequent as the answers it gives no share and says so. Each mode is read by figures that mean the same in
+  every frame (`READ_BY`): a new mode names its own or is refused. Its 95% intervals were counted on made lines
+  (`beat_yardstick_odds.py`): they hold the truth 94 to 99 times in 100 when each beat is answered or not by itself, and
+  less often, down to 47 with only 17 beats, when the answers come in long stretches; a sentence beside the figures says
+  when that may be so. On a steady tempo nothing tells an answer from something that runs on its own clock, and it says
+  that too: only a song whose tempo changes tells them apart.
 - **Author routing in the canonical routing matrix** (the Studio's response tuner, then Save To Preset), never as a
   hidden code lane: the change above is three routing values per curated preset, set through the Studio, nothing in
   code. Routing is preset content the operator owns and retunes.

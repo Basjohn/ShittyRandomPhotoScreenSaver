@@ -81,6 +81,12 @@ def test_on_fast_beats_half_a_beat_late_is_still_another_beats():
     assert not yard.measure(T, planted(0.0, beats=beats), beats + 30.0 / 180.0, 1.0)["figures"]
 
 
+def test_on_slow_beats_an_answer_later_than_the_limit_is_none():
+    beats = np.arange(0.5, 29.5, 1.0)
+    assert yard.measure(T, planted(0.15, beats=beats), beats, 1.0)["figures"]
+    assert not yard.measure(T, planted(0.3, beats=beats), beats, 1.0)["figures"]
+
+
 def test_the_dying_away_of_a_movement_is_no_answer():
     beats = np.array(make_song("fast160").beats)        # half a beat later, the jump's tail is still falling
     assert not yard.measure(T, planted(0.12, beats=beats), beats + np.median(np.diff(beats)) / 2, 1.0)["figures"]
@@ -98,7 +104,7 @@ def test_no_known_beats_or_too_few_give_no_figure():
     line = planted(0.05)
     assert yard.measure(T, line, (), 1.0)["why"] == "no known beats"
     assert yard.measure(T, line, BEATS, 0.0)["why"] == "no known beats"          # nobody knows where they are
-    few = yard.measure(T, line, BEATS[:yard.MIN_BEATS - 1], 1.0)
+    few = yard.measure(T, line, BEATS[:15], 1.0)
     assert not few["figures"] and "too few beats" in few["why"] and "share" not in few
     assert "not stated" in yard.describe(yard.measure(T, line, BEATS))
 
@@ -106,6 +112,7 @@ def test_no_known_beats_or_too_few_give_no_figure():
 def test_a_line_is_compared_with_its_earlier_self():
     same = yard.compare((T, planted(0.05)), (T, planted(0.05)), BEATS, 1.0)
     assert "cannot be told apart" in yard.describe_comparison(same) and same["share"] == 0.0
+    assert same["share_interval"][0] < -0.01 and same["share_interval"][1] > 0.01          # nor are they surely equal
     changed = yard.compare((T, planted(0.05)), (T, planted(0.12, every=2)), BEATS, 1.0)
     low, high = changed["share_interval"]
     assert high < 0.0 and changed["share"] < -0.4 and changed["delay_ms"] > 40
@@ -167,7 +174,13 @@ def test_every_beat_answered_reads_so_whatever_moves_between_them(line):
     ids=("every half beat", "noise", "most half beats"))
 def test_no_share_where_as_much_moves_between_the_beats(line):
     result = yard.measure(T, line, BEATS, 1.0)
-    assert not result["figures"] and "share" not in result and "between the beats" in result["why"]
+    assert not result["figures"] and "share" not in result and "between the beats" in yard.describe(result)
+
+
+def test_silence_says_how_much_moves_between_the_beats():
+    every_half = yard.measure(T, jumps(np.r_[BEATS, HALF_BEATS] + 0.05, noise=0.0), BEATS, 1.0)["why"]
+    assert float(every_half.split("largest is ")[1].split()[0]) == pytest.approx(1.0, abs=0.1)
+    assert "largest is" not in yard.measure(T, np.ones(len(T)), BEATS, 1.0)["why"]
 
 
 @pytest.mark.parametrize("noise", (0.01, 0.3))
@@ -180,13 +193,25 @@ def test_a_loud_passage_is_compared_with_itself():
     quiet = BEATS < 15
     line = jumps(BEATS[quiet] + 0.05, 0.5) + np.where(T > 15, 0.2, 0.0) * np.random.default_rng(3).random(len(T))
     result = yard.measure(T, line, BEATS, 1.0)
-    assert result["figures"] and result["share"] == pytest.approx(quiet.mean(), abs=0.1)     # the change itself costs four beats
+    assert result["figures"] and result["share"] == pytest.approx(quiet.mean(), abs=0.03)
+
+
+def test_a_few_large_movements_neither_choose_the_delay_nor_hide_the_answers():
+    line = planted(0.05) + 7.0 * jumps(BEATS[3::5] + 0.17, noise=0.0)
+    result = yard.measure(T, line, BEATS, 1.0)
+    assert result["share"] > 0.9 and abs(result["delay_ms"] - 50) <= 1000 * FRAME
+
+
+@pytest.mark.parametrize("slow", (0.2 * T, np.sin(2 * np.pi * T / 7.0)), ids=("drift", "sway"))
+def test_slow_movement_without_any_restlessness_is_no_answer(slow):
+    line = slow + jumps(BEATS[::4] + 0.05, 0.3, noise=0.0)
+    assert yard.measure(T, line, BEATS, 1.0)["share"] == pytest.approx(len(BEATS[::4]) / len(BEATS), abs=0.02)
 
 
 def test_beats_in_doubt_widen_the_interval_of_the_share():
     results = [yard.measure(T, jumps(BEATS + 0.05, noise=0.5, seed=seed), BEATS, 1.0) for seed in range(4)]
-    assert all(r["figures"] and r["share_interval"][1] > 0.99 for r in results)
-    assert min(r["share"] for r in results) < 0.96
+    assert all(r["figures"] and r["share_interval"][1] > 0.995 for r in results)
+    assert min(r["share"] for r in results) < 0.97
 
 
 # ------------------------------------------------------------------------------------- what is refused, and why
@@ -258,7 +283,9 @@ def test_answers_in_long_stretches_make_it_less_sure_and_it_says_so():
     wide, narrow = (yard.measure(T, jumps(BEATS[yes] + 0.05), BEATS, 1.0) for yes in (stretches, scattered))
     widths = [r["share_interval"][1] - r["share_interval"][0] for r in (wide, narrow)]
     assert widths[0] > 1.8 * widths[1] and 0.22 < widths[1] < 0.4
-    assert "long stretches" in yard.describe(wide) and "stretches" not in yard.describe(narrow)
+    assert "come in long stretches: these" in yard.describe(wide) and "stretches" not in yard.describe(narrow)
+    rare = [yard.describe(yard.measure(T, jumps(places + 0.05), BEATS, 1.0)) for places in (BEATS, BEATS[3::16])]
+    assert "Too few beats are unanswered" in rare[0] and "Too few beats are answered" in rare[1]
 
 
 def test_few_beats_do_not_hide_how_alike_neighbours_are():
@@ -275,13 +302,16 @@ def test_few_beats_do_not_hide_how_alike_neighbours_are():
 def test_a_mean_is_as_sure_as_its_beats_allow():
     values = np.random.default_rng(4).normal(0.0, 1.0, 400)
     assert 0.09 < yard._mean_reach(values) < 0.13
-    assert yard._mean_reach(values[:9]) > 0.75
+    few = np.random.default_rng(5).normal(0.0, 1.0, (600, 6))
+    assert np.mean([abs(six.mean()) <= yard._mean_reach(six) for six in few]) > 0.955
 
 
 def test_a_delay_that_wanders_is_known_more_finely_than_a_frame():
     result = yard.measure(T, wandering(0.08, 3), BEATS, 1.0)
     low, high = result["delay_interval_ms"]
     assert low < 80 < high and 5.0 < high - low < 14.0
+    others = [yard.measure(T, wandering(0.08, seed), BEATS, 1.0)["delay_ms"] for seed in range(4, 10)]
+    assert abs(np.mean(others) - 80) < 3.0                           # neither early nor late on the whole
     b_low, b_high = result["between_interval"]
     assert 0.0 <= b_low < result["between"] < b_high < 0.2
 

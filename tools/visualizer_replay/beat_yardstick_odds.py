@@ -106,6 +106,8 @@ def cases() -> dict:
     for every in (4, 6, 8, 10):
         out[f"every {every}th beat"] = (f"{len(B[::every]) / len(B):.0%}", lambda r, e=every: jumps(T, B[::e] + 0.05, r))
     out["every 4th beat, in noise 0.3"] = ("25%", lambda r: jumps(T, B[::4] + 0.05, r, noise=0.3))
+    out["every 4th beat, over a slow sway"] = (
+        "25%", lambda r: np.sin(2 * np.pi * T / r.uniform(4, 9)) + jumps(T, B[::4] + 0.05, r, size=0.3, noise=0.0))
     for rise in (100, 200, 300):
         out[f"all beats, swelling for {rise} ms"] = (
             "100%", lambda r, s=rise / 1000: jumps(T, B, r, rise=s, noise=0.002, decay=0.15))
@@ -125,7 +127,7 @@ def cases() -> dict:
 def said(rows) -> str:
     told = [r for r in rows if r["figures"]]
     if not told:
-        why = sorted({r["why"].split(":")[0][:90] for r in rows})
+        why = sorted({r["why"].split(":")[0].split(", whose")[0] for r in rows})
         past = [r["past_ms"] for r in rows if "past_ms" in r]
         return f"0/{len(rows)}  {why}" + (f"; hint at {np.median(past):.0f} ms in {len(past)}" if past else "")
 
