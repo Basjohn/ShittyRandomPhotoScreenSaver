@@ -358,6 +358,7 @@ def test_it_makes_room_only_when_the_songs_that_are_looked_for_are_there(house, 
     older.ask("open", paths=[house.songs("1", "2")], play=True)
     pid, newer = older.process["process"], _newer(house, monkeypatch)
     assert until(lambda: newer.presence == "older") and newer.ask("volume", volume=0.5)["done"]
+    let_pass(2.5)                                                            # longer than an end waits for its fade
     gate.touch()
     assert until(lambda: newer.presence == "here" and newer.state) and newer.process["process"] != pid
     assert newer.sees(playing=True, phase="playing", volume=0.5) and newer.state["queue"]["count"] == 2

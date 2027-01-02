@@ -251,6 +251,18 @@ def test_taken_out_of_a_shuffled_queue_the_others_stay_where_they_are():
         assert heard.count(10) == 1
 
 
+def test_a_latecomer_that_is_taken_out_leaves_nothing_behind():
+    for _ in range(20):
+        queue = _queue("abcd", shuffled=True)
+        for _ in range(3):
+            queue.go_on()
+        queue.add(Song(one) for one in "xyz")
+        late = queue.record()["round"][3]
+        if late:
+            break
+    assert late and queue.remove(late) and queue.record()["round"][3] == []
+
+
 def test_taken_out_as_the_last_of_a_shuffled_round_another_round_begins():
     queue = _queue("abcd", shuffled=True, repeat=ALL)
     for _ in range(3):
