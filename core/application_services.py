@@ -21,8 +21,13 @@ generation can never reach a service, even after ``ThreadManager`` has pruned th
 creates its instance, and only while its capability predicate answers True. A product that declares no service (or
 whose descriptors are unavailable, e.g. Standard SRPSS without ``--smp``) registers nothing and creates nothing.
 
-**Service rules.** A factory imports its implementation lazily (import dormancy). An instance exposes ``retire()``,
-called exactly once, in reverse creation order at terminal shutdown. A service never tags its own delayed work with a
+**The app itself is one generation more** (``APPLICATION_GENERATION``), which the kernel admits when it makes the registry and
+which ends with it. What shows nothing of its own display leases on that: on a display's lease it would be dead after the
+first rebuild.
+
+**Service rules.** A factory imports its implementation lazily (import dormancy). An instance exposes ``retire(failed=)``,
+called exactly once, in reverse creation order at terminal shutdown. ``failed`` says that the app breaks off and nobody has
+closed it: the music plays on then. A service never tags its own delayed work with a
 display or Settings generation (that would let a generation teardown cancel it): it uses a key of its own and cancels
 that in its own ``retire()``.
 """
@@ -32,9 +37,14 @@ from __future__ import annotations
 import threading
 import weakref
 from dataclasses import dataclass
-from typing import Callable, Hashable
+from functools import partial
+from typing import TYPE_CHECKING, Callable, Hashable
 
 from core.logging.logger import get_logger
+from core.smp import is_smp_enabled
+
+if TYPE_CHECKING:
+    from core.running_apps import RunningApps
 
 logger = get_logger(__name__)
 
@@ -45,17 +55,32 @@ class ApplicationServiceDescriptor:
 
     ``available`` is the launch-time product gate (e.g. ``core.smp.is_smp_enabled``), checked once when the kernel
     registers its catalog. ``capability`` is the live gate checked when a lease would create the instance (e.g. the
-    owning family's activation). ``factory`` builds the instance and imports its implementation inside the call.
+    owning family's activation). ``factory`` builds the instance, from what its kernel knows of our other apps, and
+    imports its implementation inside the call.
     """
 
     name: str
     available: Callable[[], bool]
-    factory: Callable[[], object]
+    factory: Callable[["RunningApps | None"], object]
     capability: Callable[[], bool] | None = None
 
 
-# Every application service the product declares. Empty until the music player adds its client (behind --smp).
-APPLICATION_SERVICE_CATALOG: tuple[ApplicationServiceDescriptor, ...] = ()
+def _music_client(running_apps: "RunningApps | None") -> object:
+    from core.music_link.client import MusicClient
+    from core.product import current_product
+
+    return MusicClient(current_product(), running_apps)
+
+
+#: The link to the music's process (``core/music_link``), behind the player's gate.
+MUSIC = "music"
+# Every application service the product declares.
+APPLICATION_SERVICE_CATALOG: tuple[ApplicationServiceDescriptor, ...] = (
+    ApplicationServiceDescriptor(MUSIC, available=is_smp_enabled, factory=_music_client),
+)
+#: The generation of the app itself: admitted with the registry and retired with it. What belongs to no display and no Settings
+#: visit leases on it: Media's owner, and the player's window.
+APPLICATION_GENERATION = "application"
 
 
 class ServiceLease:
@@ -123,14 +148,15 @@ class ApplicationServices:
             self._factories[name] = (factory, capability)
         logger.info("[APP_SERVICES] Registered %s", name)
 
-    def register_catalog(self, catalog: tuple[ApplicationServiceDescriptor, ...]) -> tuple[str, ...]:
+    def register_catalog(self, catalog: tuple[ApplicationServiceDescriptor, ...],
+                         running_apps: "RunningApps | None") -> tuple[str, ...]:
         """Register every descriptor whose product gate is open; return the names registered."""
 
         registered: list[str] = []
         for descriptor in catalog:
             if not bool(descriptor.available()):
                 continue
-            self.register(descriptor.name, descriptor.factory, capability=descriptor.capability)
+            self.register(descriptor.name, partial(descriptor.factory, running_apps), capability=descriptor.capability)
             registered.append(descriptor.name)
         return tuple(registered)
 
@@ -214,7 +240,7 @@ class ApplicationServices:
 
     # -- retirement -----------------------------------------------------------------------------------------------
 
-    def retire(self, name: str) -> bool:
+    def retire(self, name: str, *, failed: bool = False) -> bool:
         """Retire one live service exactly once, revoking every lease of it. A later lease may create it again."""
 
         name = str(name)
@@ -229,21 +255,22 @@ class ApplicationServices:
                         lease._revoked = True
                         leases.discard(lease)
         try:
-            instance.retire()
+            instance.retire(failed=failed)
         except Exception:
             logger.warning("[APP_SERVICES] %s retirement failed", name, exc_info=True)
         logger.info("[APP_SERVICES] Retired %s", name)
         return True
 
-    def retire_all(self, *, reason: str) -> int:
-        """Terminal: close the registry and retire every live service in reverse creation order (idempotent)."""
+    def retire_all(self, *, reason: str, failed: bool = False) -> int:
+        """Terminal: close the registry and retire every live service in reverse creation order (idempotent). ``failed``:
+        not because somebody closes the app, but because it cannot go on."""
 
         with self._lock:
             if self._closed:
                 return 0
             self._closed = True
             names = list(reversed(self._creation_order))
-        retired = sum(1 for name in names if self.retire(name))
+        retired = sum(1 for name in names if self.retire(name, failed=failed))
         with self._lock:
             for leases in self._leases.values():
                 for lease in tuple(leases):

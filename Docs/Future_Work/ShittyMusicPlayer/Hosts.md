@@ -205,9 +205,9 @@ How the switch goes:
   button.
 - [ ] **Volume mixer and media keys.** Windows gives a sound the icon of the window it belongs to, and this process has
   none. It sets name, icon and grouping itself (`IAudioSessionControl`), and one application ID is shared by all our
-  processes, so mixer and media overlay say SRPSS and nothing else. The core can be given a name since step 2b, but only
-  for the app's own sounds, and sets nothing on Windows: name and icon are to come from the process when it makes the
-  engine ([audio audit,
+  processes, so mixer and media overlay say SRPSS and nothing else. The process gives the core its name, its picture and
+  one group for all our music when it makes the engine (`smp/host/sound.py`, 2 January). Left: a look at Windows' mixer
+  in the first run that is heard, the application ID, and whether mail sounds belong in the same entry ([audio audit,
   D5](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d5-the-volume-mixer-shows-no-name)).
 - [ ] **Tray:** one icon, the app's.
 - [ ] **Its end.** The music ends with the last window of the Dashboard or the player; a Screensaver that is connected
@@ -691,9 +691,9 @@ filled, and each is measured again when it is.
 | 2 | The surface, its three steps | |
 | 3 | The binding parted, the card that fills its place | the owner's change of mode |
 | 4 | The player's window: its class and its life | 0, 1 |
-| 5 | The Visualizer in it, and the poison tests after each change that [goes on](#visualizer-goes-on) | 2, 3, 4 |
+| 5 | The Visualizer in it, and the poison tests after each change that [goes on](#visualizer-goes-on). Before that two things leave the display, which the player needs as well (audit of 2 January): turning a 3D Visualizer by hand (`_plain_orbit_target_at` and the window's grab), and making and freeing the backdrop (`SurfaceBackdropOwner`), without which its materials show nothing | 2, 3, 4 |
 | 6 | The edge mended: at each step the card trails by one or two frames, and a step holds the program for 16 ms (Spectrum) to 55 (Concrete Rain), because each is drawn two and a half times. The route can reckon the new size in place of waiting to be told it (`_wait_for_framebuffer`). The displays go the same way: their pictures are the control | 0 |
-| 7 | [`covered`](#nobody-sees-it) | 5 |
+| 7 | [`covered`](#nobody-sees-it), and with it the rest of a Visualizer whose section is folded or behind another tab: the surface itself knows none (`quiesce` is its end, hidden it works on), so the owner lets it rest | 5 |
 | 8 | [The part that moves things](05_Theme_Skin_Studio.md#motion): its roles, a slide that can be caught and turned round, the give at a list's end, and no movement at all where the system asks for that; shown with plain panels and a made-up list, before any real panel is drawn. At rest it asks for no frame | 4 |
 
 Beside them: today's editor parted into hand and record, Concrete Rain's cost of a new size, and one record for each

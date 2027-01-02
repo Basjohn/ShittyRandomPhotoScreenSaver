@@ -86,7 +86,7 @@ class VisualizerChange:
                     logger.exception("[SPOTIFY_VIS] Optional mode-completion observer failed")
 
         def forward() -> bool:
-            return bool(owner.request_mode_change(
+            return bool(owner.mode_change.request_mode(
                 target, settings_model=model, resolved_activation=activation, technical_cache=technical_cache,
                 logical_kwargs=model.kwargs(), presentation_kwargs=presentation_values(settings, model, target),
                 on_complete=completed))
@@ -182,7 +182,7 @@ class VisualizerChange:
         except (TypeError, ValueError):
             logger.warning("[VIS_PRESETS] Quick preset cycle resolution failed mode=%s", mode, exc_info=True)
             return False
-        return bool(owner.request_preset_change(
+        return bool(owner.mode_change.request_preset(
             target.mode, settings_model=model, resolved_activation=activation, technical_cache=technical_cache,
             logical_kwargs=model.kwargs(), presentation_kwargs=presentation_values(settings, model, target.mode),
             on_complete=lambda completed_mode: self.preset_completed(completed_mode, expected_owner=owner, target=target)))

@@ -174,9 +174,10 @@ def test_fullscreen_edit_turns_the_picture_by_the_held_left_button(scene_of, qt_
     saves = []
     card.scene.custom_layout_save_requested.connect(lambda: saves.append(1))
     before = _pose(card)
-    drag(card, point(card), QPointF(1.0, 0.0), button=LEFT)          # no drag: a click
+    middle = QPointF(card.window.width() / 2, card.window.height() / 2)      # the card is as large as the display, its window here is not
+    drag(card, middle, QPointF(1.0, 0.0), button=LEFT)               # no drag: a click
     assert _pose(card) == before and card.writes == []
-    drag(card, point(card), WAY, button=LEFT)
+    drag(card, middle, WAY, button=LEFT)
     after = _pose(card)
     assert {key for key in after if after[key] != before[key]} == set(
         get_visualizer_mode_descriptor(framed.MODE).view_orbit_settings)

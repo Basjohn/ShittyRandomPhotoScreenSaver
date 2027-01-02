@@ -72,7 +72,7 @@ def test_null_hwnd_refuses_before_creating_a_region(monkeypatch):
 
 def test_win32_functions_declare_pointer_width_handles(monkeypatch):
     calls = []
-    user = SimpleNamespace(SetWindowRgn=Function(1, calls, "assign"))
+    user = SimpleNamespace(SetWindowRgn=Function(1, calls, "assign"), GetWindowRgn=Function(1, calls, "ask"))
     gdi = SimpleNamespace(CreateRectRgn=Function(42, calls, "create"),
                           DeleteObject=Function(1, calls, "delete"))
     regions._apis.cache_clear()
@@ -85,6 +85,16 @@ def test_win32_functions_declare_pointer_width_handles(monkeypatch):
         assert ctypes.sizeof(gdi.DeleteObject.argtypes[0]) == ctypes.sizeof(ctypes.c_void_p)
     finally:
         regions._apis.cache_clear()
+
+
+@pytest.mark.parametrize("answers, said, asked", [((1,), 1, 1), ((0, 1), 1, 2), ((0, 0, 1), 0, 2), ((2,), 2, 1)],
+                         ids=("empty", "a question that failed once", "no region", "some of it shows"))
+def test_a_region_counts_as_gone_only_when_windows_says_so_twice(monkeypatch, answers, said, asked):
+    calls, left = fake_apis(monkeypatch), iter(answers)
+    user, _gdi = regions._apis()
+    user.GetWindowRgn = lambda _hwnd, region: calls.append(("ask", region)) or next(left)
+    assert regions.region_of(123)[0] == said
+    assert [name for name, _ in calls] == ["create", "ask", "delete"] * asked
 
 
 def module(monkeypatch, name, **attributes):

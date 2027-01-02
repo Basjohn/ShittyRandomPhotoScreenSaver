@@ -527,7 +527,7 @@ class EngineSession:
         admit_engine_start(controller, engine, on_acquired=self._on_engine_acquired)
         self._live_started = True
         if self._paced:
-            self._start_cadence()            # the owner's ``_start_logical_runtime`` (parked if the displays are off)
+            self._start_cadence()            # the owner's ``start_logical_runtime`` (parked if the displays are off)
         if release_engine_started_parked(engine, display_on=self._display_on, engine_acquired=self._engine_acquired):
             self._engine_acquired = False
             self._released_for_display_power = True

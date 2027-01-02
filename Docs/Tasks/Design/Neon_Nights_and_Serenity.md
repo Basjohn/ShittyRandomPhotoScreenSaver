@@ -201,7 +201,29 @@ the lead. Keep unrelated work moving during builds, captures and review. All pat
      explains, an unseen lamp of a real size is put there.
   3. **Form first, then light, then matter, then water,** each judged by the lead before the next begins. A fault is
      found in the stage that makes it and is never covered by the next.
-  4. The right wall comes alone and first. What it teaches goes to the left side, the lamp and the far end.
+    4. The right wall comes alone and first. What it teaches goes to the left side, the lamp and the far end.
+
+  <a id="right-wall-stages"></a>**Where the right wall stands** (`worktree-agent-a6bbb16f371a1202a`, `2f3b20759`; lead's
+  verdict of 2 January; pictures and the builder's page:
+  `.artifacts/evidence/visualizers/concrete_rain/street/20270102_right_wall_g1b/`):
+
+  - *Light:* taken as the ground for what follows. Dark, lit wall, panes and the shutter's upright band measure near the
+    mock; the band stands by a long leaning tube that nobody sees.
+  - *Form, next, before any matter:*
+    - the two pipes nearly vanish. The mock's have the strongest edges of the whole wall: both rims 110 to 160 of 255 on
+      a body of 10 to 40, ours 35 to 70 and only one of them;
+    - the tube's end is a black ball wider than its tray. The mock's is a small cap with edges, no wider than the tray,
+      with a lit lip; its tube fills the tray; the lit wall reaches the lintel's edge and ends there, sharp;
+    - laths: the mock's are finer and closer with black between them; ours lie 28 pixels apart in the crop and the
+      shadow between them is grey. The blue strips at the lower left go;
+    - the windows' reveal is as bright as the glass; the lower pane lacks the hot tubes behind it;
+    - while the view turns the shutter runs together to an even pink (up to 53 of 255 wrong). A lath's gap and glint are
+      worked out by numbers in `carry`, as Back Alley's cables are.
+  - *The first compile* takes 15 s where the alley takes 7.5 s: explained and brought near the alley's before matter
+    makes it longer. A marched record costs 1.81 ms, 1.6 is wanted.
+  - *Matter,* then *water,* each on the lead's word: Preset 1's `spalls`, `grit`, `rake`, `soaked` as they stand, its
+    `seams` Neon's own; drops by the alley's `beads_` and `drops_`.
+
 
   <a id="order-after-the-method-audit"></a>**What is put right, in this order** (audit of Neon's code against Preset 1
   and 2, 2 January: `.artifacts/evidence/audits/code/20270102_neon_method/`, with every line named). What mirrors or

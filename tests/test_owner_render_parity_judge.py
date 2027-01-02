@@ -169,24 +169,25 @@ def test_an_extra_placement_commits_its_extent_and_turn_and_restores_the_control
 def test_a_deadline_that_cancels_a_fade_out_is_recorded_and_an_extension_is_not():
     # The replay's logical clock against the owner's wall-clock activation deadline (the shift control's defect, 21
     # Nov): a deadline that cancels the fade-out keeps the outgoing mode live, so the run is not the logical run.
+    from types import SimpleNamespace
+
     from tools.visualizer_replay.owner_worker_gate import watch_transition_deadlines
 
-    class Owner:
-        _mode_transition_phase = "fading_out"
-        _pending_mode_activation = object()
+    class Change:
+        phase = "fading_out"
+        is_requested = True
 
-        def _on_transition_deadline(self, serial):
-            if self._mode_transition_phase == "fading_out":       # the product's cancel
-                self._pending_mode_activation = None
-                self._mode_transition_phase = "idle"
+        def _on_deadline(self):
+            if self.phase == "fading_out":                         # the product's cancel
+                self.phase, self.is_requested = "idle", False
 
-    owner = Owner()
+    owner = SimpleNamespace(mode_change=Change())
     fired = watch_transition_deadlines(owner)
     assert fired == []
-    owner._on_transition_deadline(1)                              # what the armed single-shot calls
+    owner.mode_change._on_deadline()                              # what the armed single-shot calls
     assert fired == ["cancelled fading_out"]
-    other = Owner()
-    other._mode_transition_phase = "waiting_target"               # slow but alive: extended, nothing cancelled
+    other = SimpleNamespace(mode_change=Change())
+    other.mode_change.phase = "waiting_target"               # slow but alive: extended, nothing cancelled
     quiet = watch_transition_deadlines(other)
-    other._on_transition_deadline(1)
+    other.mode_change._on_deadline()
     assert quiet == []

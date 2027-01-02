@@ -465,9 +465,9 @@ def test_a_refused_payload_fails_closed_without_recovery_or_in_process_fallback(
             monkeypatch.setattr(owner, "_fall_back_in_process", lambda *a, **k: attempts.append("fallback"))
             monkeypatch.setattr(owner, "_on_engine_worker_failed", lambda *a, **k: attempts.append("recovery"))
             supervisor.worker._session.mailbox._payload = "native"      # the writer's side of the disagreement
-            _pump(rig, 3.0, until=lambda: owner._mode_transition_phase == "failed" or bool(attempts))
+            _pump(rig, 3.0, until=lambda: owner.mode_change.phase == "failed" or bool(attempts))
         assert link.payload_failure_report is not None and link.payload_failure_report["cause"] == "schema"
-        assert owner._mode_transition_phase == "failed" and not attempts, attempts
+        assert owner.mode_change.phase == "failed" and not attempts, attempts
         assert link.closed or link._stopping                                                 # retired
         assert "Frame payload REFUSED" in caplog.text
     finally:
@@ -543,7 +543,7 @@ def test_a_real_worker_whose_payload_the_owner_refuses_ends_its_session(qt_app, 
                 assert not refusals and not lost and owner._worker is first and first.configured
                 assert first.mailbox.refused_payloads == 0 and len(rig.published) > presented
                 return
-            _pump(rig, 30.0, until=lambda: bool(lost) and owner._mode_transition_phase == "failed")
+            _pump(rig, 30.0, until=lambda: bool(lost) and owner.mode_change.phase == "failed")
         assert refusals, lost
         assert all(r["writer_pid"] and r["writer_pid"] != os.getpid() for r in refusals), refusals
         assert all(r["cause"] == "schema" and r["consumed"] == 0 for r in refusals), refusals
@@ -552,7 +552,7 @@ def test_a_real_worker_whose_payload_the_owner_refuses_ends_its_session(qt_app, 
         # Failed closed: the same (retired) session, held failed; no recovery took the run's slot and nothing in
         # process asked for an engine.
         assert owner._worker is link and (link.closed or link._stopping)
-        assert owner._mode_transition_phase == "failed" and owner._worker_failures == 0
+        assert owner.mode_change.phase == "failed" and owner._worker_failures == 0
         assert not engine_worker_link.worker_disabled_for_run()
     finally:
         rig.close()

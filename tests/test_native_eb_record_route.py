@@ -569,13 +569,13 @@ def _check_real_link_owns_the_arena(initial_mode):
         # wait then asserting its own outcome, never a step count that ran out quietly.
         if initial_mode != 'extruded_bubble':
             assert link._geometry_arena is None
-            assert owner.request_mode_change('extruded_bubble',
+            assert owner.mode_change.request_mode('extruded_bubble',
                                              **offline_activation_request('extruded_bubble', 0, None, settings))
             deadline = time.monotonic() + _WAIT_SECONDS
-            while not (owner.controller.mode_id == 'extruded_bubble' and owner._worker_commit is None):
+            while not (owner.controller.mode_id == 'extruded_bubble' and not owner.mode_change._is_sent):
                 assert time.monotonic() < deadline, (
                     f"the mode change to extruded_bubble did not commit within {_WAIT_SECONDS} s "
-                    f"(mode {owner.controller.mode_id}, commit pending {owner._worker_commit is not None})")
+                    f"(mode {owner.controller.mode_id}, commit pending {owner.mode_change._is_sent})")
                 clock[0] += .05
                 _pump(rig, .01)
         arena = link._geometry_arena

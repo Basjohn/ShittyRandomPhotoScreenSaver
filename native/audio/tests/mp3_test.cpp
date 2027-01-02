@@ -3,7 +3,7 @@
 #include <mpg123.h>
 
 #include "../src/containers/frame_header.h"
-#include "../src/measure.h"
+#include "looked.h"
 #include "tags.h"
 
 using namespace srpss_audio;
@@ -109,6 +109,16 @@ std::vector<float> reference(const Bytes &file, uint32_t rate, uint32_t channels
         sound.insert(sound.end(), piece, piece + bytes / sizeof(float));
         CHECK(result == MPG123_OK || result == MPG123_DONE);
     }
+    return sound;
+}
+
+// The same half second again and again, so that the first 64 KB of it, packed, are like all of it.
+Sound tenSeconds()
+{
+    const Sound one = makeSound(44100, 2, 16, 22050);
+    Sound sound = one;
+    for (int i = 1; i < 20; ++i)
+        sound.samples.insert(sound.samples.end(), one.samples.begin(), one.samples.end());
     return sound;
 }
 
@@ -367,6 +377,52 @@ TEST(mp3_a_song_that_begins_with_one_channel_is_stereo_from_its_first_frame)
     for (size_t i = 0; i < one.size(); ++i)
         CHECK(got[2 * i] == one[i] && got[2 * i + 1] == one[i]); // on both sides, as loud as a file with one channel
     CHECK(std::equal(two.begin() + 4 * 1152, two.end(), got.begin() + ptrdiff_t(one.size() * 2 + 4 * 1152)));
+}
+
+TEST(mp3_a_look_at_a_file_that_says_its_length_nowhere_is_near_it_and_what_plays_it_has_it)
+{
+    const Bytes constant = encode(tenSeconds(), { .notes = false }), changing = encode(tenSeconds(), { .variable = true, .notes = false });
+    const auto range = [](const Bytes &file) { // between its shortest and its longest frame
+        std::vector<size_t> frames = framesOf(file);
+        frames.push_back(file.size());
+        size_t shortest = file.size(), longest = 0;
+        for (size_t i = 1; i < frames.size(); ++i)
+            shortest = std::min(shortest, frames[i] - frames[i - 1]), longest = std::max(longest, frames[i] - frames[i - 1]);
+        return longest - shortest;
+    };
+    CHECK(range(constant) <= 1 && range(changing) > 100);
+    proveGuess(constant, 0.005); // two frames of 384
+    proveGuess(changing, 0.1);
+    const Bytes single = encode(makeSound(44100, 1, 16, 10000, 5), { .kbps = 96, .notes = false });
+    CHECK_SAME(proveGuess(Writer().bytes(single).bytes(constant).data, 0.1).format.channels, 2u);
+
+    // What the encoder has noted is believed, and so short a file is counted.
+    for (const Bytes &file : { encode(tenSeconds()), encode(makeSound(44100, 2, 16, 30000), { .notes = false }) }) {
+        const Probed is = looked(file);
+        Reason reason;
+        CHECK(!is.guessed);
+        CHECK_SAME(is.frames, openTrack(file, reason)->frames());
+    }
+}
+
+TEST(mp3_another_tag_changes_nothing_of_a_song_seen_from_outside)
+{
+    const Bytes little = id3Tag(4, { textFrame("TITLE=Another name") }), much = id3Tag(3, { { "PRIV", Bytes(150001, 'x') }, textFrame("TITLE=And another") });
+    const Bytes last = Writer().bytes(apeTag({ "Title=A third" })).text("TAG").bytes(Bytes(125, ' ')).data;
+    for (const bool variable : { false, true }) {
+        const Case at(variable ? "at a changing rate" : "at a constant rate");
+        const Bytes file = encode(tenSeconds(), { .variable = variable, .notes = false });
+        const Probed plain = looked(file);
+        CHECK(plain.guessed);
+        CHECK_SAME(plain.packed, uint64_t(file.size()));
+        for (const Bytes &front : { Bytes(), little, much })
+            for (const Bytes &end : { Bytes(), last }) {
+                const Probed is = looked(Writer().bytes(front).bytes(file).bytes(end).data);
+                CHECK(is.guessed);
+                CHECK_SAME(is.frames, plain.frames);
+                CHECK_SAME(is.packed, plain.packed);
+            }
+    }
 }
 
 TEST(mp3_a_change_of_rate_begins_a_further_part)

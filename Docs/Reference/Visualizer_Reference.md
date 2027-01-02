@@ -420,9 +420,9 @@ mode reuses the shared projection instead of copying it. See [Neon Lake](Neon_La
 **Prepared reveal.** A mode whose descriptor sets `prepared_reveal`, and every mode the native route draws, is revealed
 only once its renderer is ready. The owner holds a mode or preset reveal in `waiting_target` (fade 0) while the native
 core warms the program's units (off the render thread; `renderer_preparation_progress` and `_running`), and reveals
-anyway once `_PREPARED_REVEAL_DEADLINE_S` (1.5 s) passes with no unit completed or running, so a window that renders
+anyway once `PREPARED_REVEAL_DEADLINE_S` (1.5 s) passes with no unit completed or running, so a window that renders
 nothing cannot strand the activation. A slow target's activation deadline is extended while it progresses
-(`_SLOW_TARGET_DEADLINE_EXTENSIONS`). `native_route.prepare_mode` starts a mode's first-entry work (`MODE_PREPARE`)
+(`SLOW_TARGET_EXTENSIONS`). `native_route.prepare_mode` starts a mode's first-entry work (`MODE_PREPARE`)
 ahead on the IO pool. Why a cold driver cache once failed a live activation:
 [R-180](../Historical_Bugs/R-180_Cold_Shader_Link_Failed_A_Live_Neon_Lake_Activation_Into_A_Display_Reload.md). Tests:
 `tests/test_visualizer_prepared_reveal.py`.
@@ -833,7 +833,7 @@ order, curated then Custom, the stored one checked and the ones this run cannot 
 menu's admitted-action path (an open, live generation and an enabled row naming the running mode; the shared
 click-through guard) and a pick-time check that this run draws the preset (`preset_unmet_reason`, as the rows), then the
 same-mode preset activation the step uses (`VisualizerChange.request_preset`,
-`QuickDisplayVisualizerOwner.request_preset_change`): one retained activation, no route close or reopen, persisted on
+`VisualizerModeChange.request_preset`): one retained activation, no route close or reopen, persisted on
 completion with the Custom cache. The rows come from the preset owner's cached catalogue and are rebuilt only when the
 catalogue (`catalogue_token`), the mode, the stored preset or the run's abilities change (`quick_backend_abilities`: a
 Vulkan device's are learned at its first hosted window) (`rendering/quick/context_menu.py`, `QuickPresetMenuRows`). The

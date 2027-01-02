@@ -133,7 +133,7 @@ void proveEveryPlace(Role role)
                 const int64_t place = placeOf(player);
                 checkBytes(player.run(441), slice(another.stored(), 2, place, 441), 2, "in the other stream");
             }
-            player.sound({ Leveling::Track, 3.0, Join::Kind::Gapless, 0.0, { { 3, 0, 0, 0, 0, 0, 0, 0, 0, 3 }, {}, {} }, {}, true });
+            player.sound({ Leveling::Track, 3.0, Join::Kind::Gapless, 0.0, { { 3, 0, 0, 0, 0, 0, 0, 0, 0, 3 }, {}, {} }, true });
             player.run(2400);
             player.send(Kind::Pause);
             player.run(2400);
@@ -419,7 +419,7 @@ TEST(a_command_without_memory_is_refused_and_changes_nothing)
         const Shortage shortage(Role::Control);
         player.track(second, 3);
         player.next(second, 4, 1);
-        player.sound({ Leveling::Track, -3.0, Join::Kind::Gapless, 0.0, { { 3, 0, 0, 0, 0, 0, 0, 0, 0, 3 }, {}, {} }, {} });
+        player.sound({ Leveling::Track, -3.0, Join::Kind::Gapless, 0.0, { { 3, 0, 0, 0, 0, 0, 0, 0, 0, 3 }, {}, {} } });
         player.ring(true);
         got = joined(std::move(got), player.run(4800));
         const State now = player.state();
@@ -456,10 +456,10 @@ TEST(a_mixer_without_memory_lets_what_it_has_made_end_in_a_fade)
     const uint32_t plan = mixer.plan({ row(1.0), {}, 0, true, format });
     while (mixer.ready() != plan)
         std::this_thread::yield();
-    Format given;
+    Planned given;
     CHECK(!output.open(format, given).failed());
     render.want(Want::Play);
-    render.start(given, 1);
+    render.start(given.format, 1);
     output.start();
     const auto run = [&](int periods) {
         for (int i = 0; i < periods; ++i) {

@@ -88,8 +88,8 @@ def test_selected_disabled_mode_reaches_actual_initial_and_target_binding_withou
         owner = rig.build()
         assert owner.controller.mode_id == mode
         inputs = gate.activation_inputs(rig.widgets, mode, acceptance_presentation=selected.presentation)
-        assert owner.request_preset_change(mode, **inputs)
-        owner._activate_pending_mode(2.)
+        assert owner.mode_change.request_preset(mode, **inputs)
+        owner.mode_change._make(2.)
         assert owner.controller.mode_id == mode
         assert owner.controller.presentation_state._scene3d_detail == selected.presentation.scene3d_detail
     finally:
@@ -141,8 +141,8 @@ def test_actual_owner_initial_and_target_activation_select_native_program_sample
                                           {'scene3d_detail':other})
         inputs=gate.activation_inputs(rig.widgets,mode,acceptance_presentation=selected.presentation)
         assert 'scene3d_detail' not in inputs['resolved_activation'].resolved_config
-        assert owner.request_preset_change(mode,**inputs)
-        owner._activate_pending_mode(2.)
+        assert owner.mode_change.request_preset(mode,**inputs)
+        owner.mode_change._make(2.)
         assert samples()==(expected,expected)
     finally:
         rig.close()

@@ -349,7 +349,7 @@ def _owner(engine):
     owner._retired, owner._started, owner._controller = False, True, controller
     owner._unparked = True
     # Unbound (no render admission): a session's end holds and reveals nothing, so only the logical side is exercised.
-    owner._mode_transition_phase = "idle"
+    owner.mode_change.phase = "idle"
     engine.acquire()
     owner._engine_acquired = True
     return owner, controller

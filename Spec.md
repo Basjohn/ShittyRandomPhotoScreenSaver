@@ -1156,8 +1156,8 @@ start.
 **Delayed runtime callbacks join the single-shot registry (AC-10, 7 Nov).** Every delayed callback a display-generation
 owner schedules is a `ThreadManager.single_shot` on a bound slot (held weakly) whose owner reports the generation
 (`_runtime_generation`), or a callable tagged `_srpss_runtime_generation`, so the generation's
-`cancel_scheduled_single_shots` edge cancels it. The Visualizer owner's mode-transition deadline is
-`QuickDisplayVisualizerOwner._on_transition_deadline`, cancelled where its request ends
+`cancel_scheduled_single_shots` edge cancels it. The deadline of a change of the Visualizer's mode is
+`VisualizerModeChange._on_deadline`, cancelled where its request ends
 (`tests/test_visualizer_transition_deadline_registry.py`, `tests/test_visualizer_mode_change.py`). Raw
 `QTimer.singleShot` remains only for 0 ms deferrals and `main.py`'s CLI/auto-accept timers (and the opt-in perf driver
 `core/performance/visualizer_switch_abc_driver.py`); `tests/test_lifecycle_hygiene_guards.py` fails any other delayed

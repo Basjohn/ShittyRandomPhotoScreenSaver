@@ -108,6 +108,7 @@ add_library(srpss_audio OBJECT
     src/engine/song.cpp
     src/io/behind.cpp
     src/io/drive.cpp
+    src/io/file_name.cpp
     src/io/file_reader.cpp
     src/io/file_thread.cpp
     src/io/reader.cpp

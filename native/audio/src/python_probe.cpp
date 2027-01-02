@@ -43,15 +43,36 @@ PyObject *coverOf(const std::optional<Cover> &cover, bool wantsCover)
                          "front", flag(cover->isFront), "data", data);
 }
 
+// How loud its tags say it is, in the numbers that command() takes as `measured`.
+PyObject *loudnessOf(const Loudness &said)
+{
+    const auto units = [](const Loudness::Level &level) -> PyObject * {
+        if (level.source != Loudness::Source::None)
+            return PyFloat_FromDouble(-18.0 - level.gain);
+        Py_RETURN_NONE;
+    };
+    const Loudness::Source by = said.track.source != Loudness::Source::None ? said.track.source : said.album.source;
+    return Py_BuildValue("{s:s,s:N,s:d,s:N,s:d}", "source", sourceName(by), "track", units(said.track), "peak", said.track.peak,
+                         "album", units(said.album), "album_peak", said.album.peak);
+}
+
+PyObject *idsOf(const SongTexts &say)
+{
+    return Py_BuildValue("{s:N,s:N,s:N,s:N,s:N,s:N}", "recording", textOf(say.recordingId), "track", textOf(say.releaseTrackId),
+                         "release", textOf(say.releaseId), "release_group", textOf(say.releaseGroupId), "artists",
+                         listOf(say.artistIds, textOf), "album_artists", listOf(say.albumArtistIds, textOf));
+}
+
 PyObject *run(PyObject *self, PyObject *)
 {
     Question &question = held<Question>(self);
     std::optional<Probed> found;
+    uint64_t taken = 0;
     try {
         const Unlocked unlocked;
         Reason reason;
         if (const std::unique_ptr<Reader> reader = openFile(question.path, question.stop, reason))
-            found = probe(*reader, question.wantsCover, question.stop);
+            found = probe(*reader, question.wantsCover, question.stop), taken = reader->taken();
         else if (!question.stop.load())
             found.emplace().trouble = std::move(reason);
     } catch (const std::exception &error) {
@@ -62,7 +83,7 @@ PyObject *run(PyObject *self, PyObject *)
         Py_RETURN_NONE;
     const Probed &is = *found;
     const SongTexts &say = is.texts;
-    return Py_BuildValue("{s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:s,s:N,s:s,s:s,s:s}", "title", textOf(say.title),
+    return Py_BuildValue("{s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:s,s:N,s:s,s:s,s:s,s:N,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:i}", "title", textOf(say.title),
                          "artist", textOf(say.artist), "album_artist", textOf(say.albumArtist), "original_date", textOf(say.originalDate),
                          "title_sort", textOf(say.titleSort), "artist_sort", textOf(say.artistSort), "album_sort", textOf(say.albumSort),
                          "album_artist_sort", textOf(say.albumArtistSort), "composer_sort", textOf(say.composerSort),
@@ -74,7 +95,11 @@ PyObject *run(PyObject *self, PyObject *)
                          "composers", listOf(say.composers, textOf), "comment", textOf(say.comment), "cover", coverOf(is.cover, question.wantsCover),
                          "frames", numberOf(is.frames, is.frames >= 0), "format", formatOf(is.format),
                          "codec", is.format.rate ? codecName(is.codec) : "", "bit_rate", numberOf(std::llround(is.bitRate()), is.bitRate() > 0),
-                         "not_played", notPlayed(is.narrow), "fault", faultName(is.trouble.fault), "reason", is.trouble.text.c_str());
+                         "not_played", notPlayed(is.narrow), "fault", faultName(is.trouble.fault), "reason", is.trouble.text.c_str(),
+                         "loudness", loudnessOf(is.loudness), "rating", numberOf(say.rating, say.rating > 0), "moods", listOf(say.moods, textOf),
+                         "lyrics", flag(say.hasLyrics), "musicbrainz", idsOf(say), "estimated", flag(is.guessed),
+                         "packed", static_cast<unsigned long long>(is.packed), "read", static_cast<unsigned long long>(taken),
+                         "read_by", kReadBy);
 }
 
 PyObject *stop(PyObject *self, PyObject *)
@@ -113,7 +138,17 @@ PyMethodDef methods[] = {
       "  the picture does not say so at its beginning), size in bytes, front (the file calls it the front cover), and data: its\n"
       "  bytes, if they were asked for, else None;\n"
       "- frames, format, codec, not_played: as state() of an engine has them. frames is None where only playing it tells;\n"
+      "- estimated: frames is only about how long it is, and the bit rate with it: the file says it nowhere, and nobody has\n"
+      "  read it through. An engine and Measure do and have the right number;\n"
+      "- packed: bytes that its sound takes. With codec, format and frames it is the outside of the sound: no tag and no other\n"
+      "  name changes any of them, not even an estimate;\n"
       "- bit_rate: how many bits a second of its sound takes in the file, all of it together;\n"
+      "- loudness: what its tags say of that: dict(source=, track=, peak=, album=, album_peak=), in LUFS, None and 0 where they\n"
+      "  say nothing. source: whose word it is, as state() names it;\n"
+      "- rating: 1 to 100, 20 for each star; moods: a list; lyrics: whether there are any;\n"
+      "- musicbrainz: dict(recording=, track=, release=, release_group=, artists=[], album_artists=[]), their numbers for it;\n"
+      "- read: how many bytes of the file that took; read_by: a number to be kept with the others. When runtime_info() has a\n"
+      "  higher one the file has more to say than was asked then;\n"
       "- fault and reason: why it cannot be played, with a rate of 0, or not to its end, where a later part of it cannot be\n"
       "  opened. Else both are ''. Its tags may be there all the same. That something is missing inside it shows only when\n"
       "  it is unpacked: Measure tells of that." },
@@ -124,7 +159,7 @@ PyMethodDef methods[] = {
 PyType_Slot slots[] = {
     { Py_tp_doc, const_cast<char *>(
         "Probe(path, cover=False): what a file says of itself in its tags, and how long and of what kind its sound is. Most\n"
-        "files say that at their beginning and at their end. Those that say their length nowhere are read through once. No\n"
+        "files say that at their beginning and at their end, and no more of them is read. No\n"
         "engine and no device is needed. cover: whether the bytes of the picture are wanted, too.") },
     { Py_tp_new, reinterpret_cast<void *>(create) },
     { Py_tp_dealloc, reinterpret_cast<void *>(letGo<Question>) },

@@ -5,9 +5,9 @@ The real display manager (two offscreen displays, never shown) driven through th
 Two owners. The REAL owner class (``QuickDisplayVisualizerOwner`` built as the owner tests build it: its own request,
 deadline, preflight, recover and engine-worker abandon code, with only the rendering edges stubbed) for every path the
 owner decides (findings A, B, C and the backend gate). A stand-in that keeps the owner's contract where the real owner
-needs a live render (the commit and its completion): ``request_mode_change`` admits only another mode, only when idle
+needs a live render (the commit and its completion): ``request_mode`` admits only another mode, only when idle
 and not failed; the commit sets the controller's mode and model, then calls ``on_complete``; a raising completion is
-the owner's ``_signal_transition_failure("completion_failed")`` through the real failure wiring (finding E).
+the change's ``fail("completion_failed")`` through the real failure wiring (finding E).
 
 The ruling every end state is held to: a Settings close that keeps the generation ends with the store's Visualizer
 (or in the labelled rebuild, a fresh start from the store), never with the old mode running under a store that names
@@ -69,14 +69,17 @@ class _Owner:
         self.admitted.append((kind, target, kwargs))
         return True
 
-    def request_mode_change(self, target, **kwargs):
+    mode_change = property(lambda self: self)
+    phase = "idle"
+
+    def request_mode(self, target, **kwargs):
         return self._admit("mode", target, kwargs)
 
-    def request_preset_change(self, target, **kwargs):
+    def request_preset(self, target, **kwargs):
         return self._admit("preset", target, kwargs)
 
     def commit(self):
-        """The fading-in completion: a raising ``on_complete`` is ``_signal_transition_failure("completion_failed")``."""
+        """The fading-in completion: a raising ``on_complete`` is ``fail("completion_failed")``."""
         target, kwargs = self.pending
         self.pending = None
         self.controller.mode_id = target
@@ -106,23 +109,15 @@ def _real_owner(manager, mode: str):
     owner._started = True
     owner._controller = SimpleNamespace(mode_id=mode, display_motion_span_px=0.0,
                                         set_display_motion_span_px=lambda _value: None)
-    owner._mode_transition_phase = "idle"
-    owner._mode_transition_started_at = 0.0
-    owner._mode_transition_fade = 1.0
-    owner._pending_mode_activation = None
-    owner._transition_request_serial = 0
-    owner._transition_recovery_issued = False
     owner._transition_clock = lambda: 1.0
-    owner._transition_failure_callback = _failure_wiring(manager)
-    owner._edit_layout_profile_activator = None
+    owner.mode_change._report_failure = _failure_wiring(manager)
     owner._worker = None
-    owner._worker_commit = None
     owner._render_identity = None
-    owner._arm_transition_deadline = lambda: None        # fired by hand: ``_on_transition_deadline`` is the real one
+    owner.mode_change._arm_deadline = lambda: None       # fired by hand: ``_on_deadline`` is the real one
     owner._apply_park = lambda _on: True
     owner.full_display.reapply = lambda **_kwargs: None
-    owner._request_retained_present = lambda: None
-    owner._start_logical_runtime = lambda: None
+    owner.request_present = lambda: None
+    owner.start_logical_runtime = lambda: None
     return owner
 
 
@@ -604,7 +599,7 @@ def test_a_refused_renewal_is_a_logged_rebuild_from_the_parked_state(rrig, caplo
 
 def _held_failed_owner(m):
     """The owner as it stands after an abandoned request (the deadline, the worker, the preflight: all end held failed)."""
-    m.owner._mode_transition_phase = "failed"
+    m.owner.mode_change.phase = "failed"
     return m.owner
 
 
@@ -642,8 +637,8 @@ def test_failure_request_through_engine_during_settings_is_answered_by_the_close
 def _refused_preflight(owner):
     def refuse(_target):
         raise RuntimeError("synthetic Edit profile projection error")
-    owner._edit_layout_profile_activator = refuse
-    owner._activate_pending_mode(10.0)
+    owner.mode_change._switch_edit_profile = refuse
+    owner.mode_change._make(10.0)
 
 
 def test_b_a_menu_switch_keeps_its_quiet_restore(mrig):
@@ -653,7 +648,7 @@ def test_b_a_menu_switch_keeps_its_quiet_restore(mrig):
     owner = _use_real_owner(m, other_profile=True)
     assert m.manager.visualizer_change.request_mode(m.target)
     _refused_preflight(owner)
-    assert m.reloads == [] and owner._mode_transition_phase == "idle"
+    assert m.reloads == [] and owner.mode_change.phase == "idle"
     assert m.running == m.rig.manager.get(_MODE)              # the store still names the outgoing mode
 
 
@@ -683,10 +678,10 @@ def test_c_a_menu_switch_on_a_broken_worker_contract_is_held_failed_as_before(mr
     m = mrig
     owner = _use_real_owner(m)
     assert m.manager.visualizer_change.request_mode(m.target)
-    pending = owner._pending_mode_activation
+    pending = owner.mode_change._request
     _contract_failure(owner)
-    assert m.reloads == [] and owner._mode_transition_phase == "failed"
-    assert owner._pending_mode_activation is pending
+    assert m.reloads == [] and owner.mode_change.phase == "failed"
+    assert owner.mode_change._request is pending
 
 
 # --- release: nothing of the session or the renewal outlives the close ---------------------------------------------------

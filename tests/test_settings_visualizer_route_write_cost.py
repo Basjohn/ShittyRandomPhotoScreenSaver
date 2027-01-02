@@ -538,8 +538,8 @@ class _ClickOwner:
         self.requests: list[dict] = []
         self.controller = SimpleNamespace(mode_id=mode, settings_model=SimpleNamespace(
             mode_activation=_default_activation()))
-        self.double = visualizer_owner_double(self.controller, request_preset_change=self._request,
-                                              request_mode_change=self._request)
+        self.double = visualizer_owner_double(self.controller, request_preset=self._request,
+                                              request_mode=self._request)
 
     def _request(self, target_mode, **kwargs):
         self.requests.append({"mode": target_mode, **kwargs})

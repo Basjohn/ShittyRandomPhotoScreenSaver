@@ -414,7 +414,9 @@ function Get-SRPSSNuitkaQmlPruneArguments {
 
     # The music player in development is in no Screensaver and no Dashboard.
     # core/smp.py names it, and only runs from source ever go through there.
+    # core/application_services.py names the link to its process, behind the same gate.
     $arguments.Add('--nofollow-import-to=smp')
+    $arguments.Add('--nofollow-import-to=core.music_link')
     $arguments.Add('--nofollow-import-to=PySide6.QtMultimedia')
 
     return @($arguments)

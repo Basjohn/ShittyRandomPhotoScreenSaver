@@ -245,7 +245,7 @@ def test_on_the_worker_the_main_process_keeps_no_engine_and_runs_no_tick(qt_app,
         ticks = [state for state in ticks if state is controller.logical_tick_state]   # this owner's only
         assert owner._worker is not None and controller.engine is None and controller.logical_runtime is None
         assert not ticks and sum(bool(p) for p in presented) > 30, (
-            len(presented), gate._newest_published(owner._worker.mailbox), owner._mode_transition_phase,
+            len(presented), gate._newest_published(owner._worker.mailbox), owner.mode_change.phase,
             owner._worker_identity, controller.render_identity, owner._publication_wake.pending,
             owner._publication_wake._closed)
         assert rig.engines == []                       # the controller's engine factory was never asked
@@ -408,11 +408,11 @@ def test_a_preset_change_on_the_worker_reactivates_the_session_with_the_binding_
             owner = rig.build()
             before = owner.render_identity
             inputs = gate.activation_inputs(rig.widgets, "bubble")
-            assert owner.request_preset_change("bubble", **inputs)
+            assert owner.mode_change.request_preset("bubble", **inputs)
             for step in range(200):
                 clock[0] = 0.02 * (step + 1)
                 _pump(rig, 0.02)
-                if owner._mode_transition_phase in ("waiting_target", "fading_in", "idle") and \
+                if owner.mode_change.phase in ("waiting_target", "fading_in", "idle") and \
                         owner.render_identity != before:
                     break
         modes = [(msg, payload) for msg, payload in stand_in.sent if msg == MessageType.VIS_SET_MODE]
@@ -619,7 +619,7 @@ def test_a_lost_session_fades_the_held_frame_out_reconfigures_and_a_loss_before_
             stopped = supervisor.send_request_and_await_response(WorkerType.VISUALIZER, MessageType.VIS_STOP, {},
                                                                  timeout_ms=10_000)
             assert stopped is not None and stopped.success
-            _pump(rig, 1.5, until=lambda: owner._worker is not first and owner._mode_transition_phase == "idle")
+            _pump(rig, 1.5, until=lambda: owner._worker is not first and owner.mode_change.phase == "idle")
             _pump(rig, 1.0)
             second = owner._worker
             assert second is not None and second is not first
@@ -636,28 +636,28 @@ def test_a_lost_session_fades_the_held_frame_out_reconfigures_and_a_loss_before_
             assert held_fades[0] > 0.5 and held_fades[-1] < 0.5, held_fades
             after = [fade for fade, _logical in fades[held_end:]]
             assert after and after[0] == 0.0 and max(after) == 1.0                  # revealed from hidden
-            assert owner._mode_transition_phase == "idle" and not engine_worker_link.worker_disabled_for_run()
+            assert owner.mode_change.phase == "idle" and not engine_worker_link.worker_disabled_for_run()
             assert owner._worker_failures == 0                         # A10-L4: the completed reveal reset the count
             # A later loss, after a completed recovery, recovers the same way.
             stopped = supervisor.send_request_and_await_response(WorkerType.VISUALIZER, MessageType.VIS_STOP, {},
                                                                  timeout_ms=10_000)
             assert stopped is not None and stopped.success
             _pump(rig, 3.0, until=lambda: owner._worker not in (None, second)
-                  and owner._mode_transition_phase == "idle")
+                  and owner.mode_change.phase == "idle")
             third = owner._worker
             assert third is not None and third is not second and third.label_namespace > second.label_namespace
             assert not engine_worker_link.worker_disabled_for_run() and owner._worker_failures == 0
             # A loss before a recovery's reveal completed: the replacement is held back from revealing (it waits for
             # a fresh frame), so the next loss lands while the count still holds the first strike.
-            waiting = owner._worker_waiting_for_fresh_frame
-            monkeypatch.setattr(owner, "_worker_waiting_for_fresh_frame",
+            waiting = owner.mode_change._waits_for_the_session
+            monkeypatch.setattr(owner.mode_change, "_waits_for_the_session",
                                 lambda: owner._worker is not third or waiting())
             stopped = supervisor.send_request_and_await_response(WorkerType.VISUALIZER, MessageType.VIS_STOP, {},
                                                                  timeout_ms=10_000)
             assert stopped is not None and stopped.success
             _pump(rig, 3.0, until=lambda: owner._worker not in (None, third) and owner._worker.configured
-                  and owner._mode_transition_phase == "waiting_target")
-            assert owner._worker not in (None, third) and owner._mode_transition_phase == "waiting_target"
+                  and owner.mode_change.phase == "waiting_target")
+            assert owner._worker not in (None, third) and owner.mode_change.phase == "waiting_target"
             assert owner._worker_failures == 1
             presented = len(rig.published)
             stopped = supervisor.send_request_and_await_response(WorkerType.VISUALIZER, MessageType.VIS_STOP, {},
@@ -700,19 +700,19 @@ def test_a_failure_that_recurs_after_every_completed_recovery_ends_in_process_at
                 assert failed is not None
                 end_the_session()
                 _pump(rig, 3.0, until=lambda: owner._worker not in (None, failed)
-                      and owner._mode_transition_phase == "idle")
-                assert owner._worker not in (None, failed) and owner._mode_transition_phase == "idle"
+                      and owner.mode_change.phase == "idle")
+                assert owner._worker not in (None, failed) and owner.mode_change.phase == "idle"
                 assert owner._worker_failures == 0 and not engine_worker_link.worker_disabled_for_run()
             end_the_session()
             _pump(rig, 1.0, until=lambda: owner._worker is None)
             presented = len(rig.published)
             _pump(rig, 1.5)
-            _pump(rig, 2.0, until=lambda: owner._mode_transition_phase == "idle")
+            _pump(rig, 2.0, until=lambda: owner.mode_change.phase == "idle")
             assert owner._worker is None and engine_worker_link.worker_disabled_for_run()
             assert str(engine_worker_link._run_disabled_reason).startswith("recovery limit")
             assert owner.controller.engine is not None and owner.controller.logical_runtime.is_running()
             assert len(rig.published) > presented + 20                               # in process, presenting
-            assert owner._mode_transition_phase == "idle" and owner._mode_transition_fade == 1.0   # revealed
+            assert owner.mode_change.phase == "idle" and owner.mode_change.fade == 1.0   # revealed
     finally:
         rig.close()
 

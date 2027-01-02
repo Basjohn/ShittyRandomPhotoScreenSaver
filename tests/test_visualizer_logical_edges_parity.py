@@ -10,7 +10,7 @@ edges, the warm park and activations. The warm park is the owner's Settings sess
 edge (since 6B-1 the owner's own display power and pauses end the session, renewed as a new one). Both hosts start the
 cadence through
 ``logical_edges.start_logical_cadence`` (the controller's ``start_logical_runtime`` is recorded, never a thread): the
-owner's real ``_start_logical_runtime`` and a worker-paced session's ``_start_cadence`` (slice 5.1), at start and after
+owner's real ``start_logical_runtime`` and a worker-paced session's ``_start_cadence`` (slice 5.1), at start and after
 every activation (checkpoint audit 6, A6-L4). The call logs and the logical state must be identical: a change to the
 owner's sequence reaches the worker, and a hand copy on either side that drifts fails here. Only the hosts' own parts
 are outside the comparison (logged as ``owner.*`` and checked where they sit): the owner's reader-side mailbox clear,
@@ -181,16 +181,15 @@ class _OwnerHost:
         owner._retired, owner._started, owner._configured = False, False, False
         owner._unparked, owner._engine_acquired = True, False
         owner._transition_clock = lambda: 0.0
-        owner._refresh_backdrop = lambda: log.append(("owner.refresh_backdrop", (), {}))
-        owner._edit_layout_profile_activator = None
+        owner.refresh_backdrop = lambda: log.append(("owner.refresh_backdrop", (), {}))
+        owner.mode_change._switch_edit_profile = None
         owner.place.activate_committed_layout_profile = (
             lambda target: log.append(("owner.activate_committed_layout_profile", (target,), {})))
-        owner._pending_mode_activation = None
         # What the real owner carries since the Spectrum motion span (685fd21fd) and the native route (8bf041325):
         # ``start`` resolves the prospective drawn record through ``full_display.resolve_motion``, and ``_sync`` is the presentation sync the host binding's own
         # ``construct`` asks (unset until the owner binds a scene; the owner's guards read it as absent).
         owner._activation_fade_started_at = None
-        owner._mode_transition_fade = 1.0
+        owner.mode_change.fade = 1.0
         owner._sync = None
         owner._host = visualizer_host_double(
             bind_visualizer_render_source=lambda controller, **identity: controller.begin_render_activation(**identity))
@@ -254,9 +253,11 @@ class _OwnerHost:
         self.owner.set_park_reason(visualizer_park.PARK_REASON_SETTINGS_SESSION, not on)
 
     def activate(self, mode: str, preset: int) -> None:
+        from tests._display_manager_doubles import visualizer_request
+
         kind = "preset" if mode == self.controller.mode_id else "mode"
-        self.owner._pending_mode_activation = {"kind": kind, "mode": mode, **_request(mode, preset)}
-        self.owner._activate_pending_mode(0.0)
+        visualizer_request(self.owner, "fading_out", mode, kind=kind, inputs=_request(mode, preset))
+        self.owner.mode_change._make(0.0)
 
     def adopt_runtime(self) -> None:
         self.controller._logical_runtime = _RecordingRuntime(self.log)
@@ -501,7 +502,7 @@ def test_the_owner_names_each_failed_activation_step_and_restores_the_outgoing_m
     # The owner's failure log names the step, ``recover`` restores the outgoing mode inside the transaction (its
     # runtime restarted before the transaction ends) and the transaction always ends.
     exceptions = _ExceptionLog()
-    monkeypatch.setattr(quick_display_visualizer_owner, "logger", exceptions)
+    monkeypatch.setattr(quick_display_visualizer_owner.visualizer_mode_change, "logger", exceptions)
     host = _OwnerHost("spectrum")
     with pinned_authored_clock(lambda: 100.0):
         host.construct("spectrum", 0, True, True)
@@ -533,12 +534,12 @@ def test_the_owner_names_each_failed_activation_step_and_restores_the_outgoing_m
     tail = [entry[0] for entry in host.log[mark:]]
     assert tail.index("begin_activation_transaction") < tail.index(failing) < tail.index("end_activation_transaction")
     if restored:
-        assert host.controller.mode_id == "spectrum" and host.owner._mode_transition_phase == "idle"
-        # The outgoing mode's cadence restarted inside the transaction (``_start_logical_runtime``).
+        assert host.controller.mode_id == "spectrum" and host.owner.mode_change.phase == "idle"
+        # The outgoing mode's cadence restarted inside the transaction (``start_logical_runtime``).
         restart = "controller.start_logical_runtime"
         assert tail.index(failing) < tail.index(restart) < tail.index("end_activation_transaction")
     else:
-        assert host.owner._mode_transition_phase == "failed" and "controller.start_logical_runtime" not in tail
+        assert host.owner.mode_change.phase == "failed" and "controller.start_logical_runtime" not in tail
 
 
 @pytest.mark.parametrize("host_type", [_OwnerHost, _SessionHost], ids=["owner", "session"])
@@ -558,7 +559,7 @@ def test_a_failed_preset_activation_raises_after_ending_its_transaction_on_both_
         names = [entry[0] for entry in logs[each]]
         assert names.index("reset_smoothing_state") < names.index("end_activation_transaction")
         if each is _OwnerHost:
-            assert host.owner._mode_transition_phase == "failed"
+            assert host.owner.mode_change.phase == "failed"
     assert logs[_OwnerHost] == logs[_SessionHost]
 
 

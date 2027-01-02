@@ -324,19 +324,19 @@ def test_the_driver_takes_no_stills_when_asked_not_to_and_records_a_missing_wind
 
 def test_observed_park_and_activation_calls_are_recorded_with_the_phase(monkeypatch):
     from engine.displays_pause import DisplaysPause
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+    from widgets.spotify_visualizer.visualizer_mode_change import VisualizerModeChange
 
     monkeypatch.setattr(DisplaysPause, "apply_pause_state", lambda _displays, _state, _previous: True)  # the real name
 
     class Manager:
         def _on_image_displayed(self, *a): ...
 
-    class Owner(QuickDisplayVisualizerOwner):
+    class Change(VisualizerModeChange):
         def __init__(self):
             pass
 
-        def _request_visualizer_activation(self, **kwargs):
-            return kwargs["target_mode"] in ("bubble", "target")
+        def _begin(self, _kind, target_mode, **_activation):
+            return target_mode in ("bubble", "target")
 
     class Engine:
         def initialize(self, *a): ...
@@ -357,7 +357,7 @@ def test_observed_park_and_activation_calls_are_recorded_with_the_phase(monkeypa
     driver = SettingsSessionDriver({"cycles": 1}, began=0.0, state_path=None, memory=lambda: {})
     try:
         driver.install(engine_class=Engine, policy_class=Policy, barrier_class=Barrier, scene_class=Scene,
-                       manager_class=Manager, session_module=module, owner_class=Owner)
+                       manager_class=Manager, session_module=module, change_class=Change)
         driver._current = {}
         driver.phase = "open"
         from engine.pause_owner import PAUSE_SETTINGS_SESSION, PauseState
@@ -365,8 +365,8 @@ def test_observed_park_and_activation_calls_are_recorded_with_the_phase(monkeypa
         driver.phase = "closing"
         activation = {"settings_model": 1, "resolved_activation": 1, "technical_cache": {},
                       "logical_kwargs": {}, "presentation_kwargs": {}}
-        Owner().request_preset_change("bubble", **activation)
-        Owner().request_mode_change(target_mode="target", **activation)
+        Change().request_preset("bubble", **activation)
+        Change().request_mode(target_mode="target", **activation)
         current = driver._current
         assert [(c["parked"], c["phase"]) for c in current["park_calls"]] == [(False, "open")]
         assert [(c["layer"], c["phase"], c["result"]) for c in current["activation_calls"]] == [

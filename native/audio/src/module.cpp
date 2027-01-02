@@ -13,6 +13,7 @@
 #include "abi.h"
 #include "compiler.h"
 #include "measure.h"
+#include "probe.h"
 #include "python_measure.h"
 #include "python_probe.h"
 
@@ -95,6 +96,7 @@ PyObject *runtime_info(PyObject *, PyObject *)
         && put(info, "version", PyUnicode_FromString(SRPSS_AUDIO_CORE_VERSION))
         && put(info, "abi", PyLong_FromLong(SRPSS_AUDIO_CORE_ABI))
         && put(info, "measured_by", PyLong_FromLong(srpss_audio::kMeasuredBy))
+        && put(info, "read_by", PyLong_FromLong(srpss_audio::kReadBy))
         && put(info, "py_limited_api", PyLong_FromLong(Py_LIMITED_API))
         && put(info, "platform", PyUnicode_FromString(platform))
         && put(info, "architecture", PyUnicode_FromString("x86_64")) && put(info, "compiler", compilerInfo())
@@ -107,7 +109,7 @@ PyObject *runtime_info(PyObject *, PyObject *)
 PyMethodDef methods[] = {
     { "runtime_info", runtime_info, METH_NOARGS,
       "() -> dict: what this module is: its version, ABI, Python API, system, compiler and file, and by which way it\n"
-      "measures songs (measured_by, see Measure.run)." },
+      "measures songs and reads files (measured_by, see Measure.run, and read_by, see Probe.run)." },
     { "album_loudness", srpss_audio::albumLoudness, METH_O, srpss_audio::kAlbumLoudnessDoc },
     { nullptr, nullptr, 0, nullptr }
 };

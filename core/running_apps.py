@@ -1,4 +1,4 @@
-"""Which of our apps run right now: the Screensaver, the Dashboard, later the player. Told, never asked for.
+"""Which of our apps run right now: the Screensaver, the Dashboard, the player. Told, never asked for.
 
 Each app that shows something listens under a name of its own that says what it is and which process, connects once, at
 its start, to every one already there, and keeps the connection open. **An open connection means "is running".** The
@@ -6,7 +6,8 @@ system closes it when a process ends, crashes or is killed, so the others hear o
 file that outlives a crash.
 
 * It carries one line, who is calling, and takes no commands. Nothing is trusted but that the app runs. An app's role is
-  its product's name (``core.product``).
+  its product's name (``core.product``). The process that holds the player's music is no product and says ``Music``
+  (``core.music_link.words.ROLE``).
 * Only the same user can connect, and only apps with the same data folder see each other (the name holds a digest of
   it): a test, a tool on a copied profile and another user's app are strangers to the ones on the screen.
 * Two apps starting at the same moment may connect both ways. An app counts while any connection to it stands.
@@ -77,7 +78,7 @@ class RunningApps(QObject):
         try:
             start = f"{_PREFIX}.{self._realm or shared_realm()}."
             if sys.platform != "win32":
-                self._folder = _socket_folder()
+                self._folder = socket_folder()
             server = QLocalServer(self)
             server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
             server.newConnection.connect(self._on_callers)
@@ -125,7 +126,7 @@ class RunningApps(QObject):
         pid = rest.partition(".")[0]
         if not _ROLE.fullmatch(role) or not pid.isdecimal():
             return
-        if self._folder is None and not _pipe_answers(name):
+        if self._folder is None and not pipe_answers(name):
             return
         socket = QLocalSocket(self)
         socket.connectToServer(self._address(name))
@@ -186,7 +187,7 @@ class RunningApps(QObject):
             self.changed.emit(who[0])
 
 
-def _pipe_answers(name: str) -> bool:
+def pipe_answers(name: str) -> bool:
     """Windows: whether a caller would be let in at once. Of an app that hung through some fifty starts every place at
     its pipe is taken, and Qt then waits five seconds for one, on the GUI thread."""
     import ctypes
@@ -194,7 +195,7 @@ def _pipe_answers(name: str) -> bool:
     return bool(ctypes.windll.kernel32.WaitNamedPipeW(ctypes.c_wchar_p(f"\\\\.\\pipe\\{name}"), 1))      # milliseconds
 
 
-def _socket_folder() -> Path:
+def socket_folder() -> Path:
     """Linux: the user's own runtime folder, readable by nobody else, cleared at log-out."""
     base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.RuntimeLocation)
     if not base:
@@ -204,4 +205,4 @@ def _socket_folder() -> Path:
     return folder
 
 
-__all__ = ["RunningApps", "shared_realm"]
+__all__ = ["RunningApps", "pipe_answers", "shared_realm", "socket_folder"]

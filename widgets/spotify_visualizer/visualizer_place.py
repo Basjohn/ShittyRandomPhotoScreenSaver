@@ -183,7 +183,7 @@ class VisualizerPlace:
         owner = self._owner_ref()
         if owner.is_retired or not owner.is_started or not owner.is_bound:
             raise RetainedRuntimeIncoherenceError("stored layout refresh requires a bound running visualizer")
-        if owner.controller.has_custom_viewport_override or owner.is_change_requested:
+        if owner.controller.has_custom_viewport_override or owner.mode_change.is_requested:
             raise RetainedRuntimeIncoherenceError("stored layout refresh conflicts with a live Edit or activation")
         owner.controller.render_bridge.discard_pending()
         self.activate_committed_layout_profile(owner.controller.mode_id)
@@ -197,7 +197,7 @@ class VisualizerPlace:
         if owner.is_retired:
             return
         owner.controller.render_bridge.discard_pending()
-        self.activate_committed_layout_profile(owner.arriving_mode_id)
+        self.activate_committed_layout_profile(owner.mode_change.arriving_mode_id)
         if owner.is_started and owner.is_bound and owner.is_settled:
             owner.full_display.reapply(request_present=True)
 

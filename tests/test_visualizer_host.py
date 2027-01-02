@@ -47,6 +47,7 @@ _ASK_A_HOST = {
     "widgets/spotify_visualizer/visualizer_full_display.py": _HOLDS_A_HOST,
     "widgets/spotify_visualizer/visualizer_host_binding.py": _HOLDS_A_HOST,
     "widgets/spotify_visualizer/visualizer_place.py": _HOLDS_A_HOST,
+    "widgets/spotify_visualizer/visualizer_mode_change.py": _HOLDS_A_HOST,
     "engine/visualizer_admission.py": {"host", "ordinary_host"},
 }
 
@@ -73,8 +74,8 @@ def test_a_host_is_asked_for_the_interface_and_nothing_else():
     assert {name: names - NAMES for name, names in asked.items()} == dict.fromkeys(asked, set())
     assert all(asked.values()), asked
     assert NAMES - set().union(*asked.values()) == set()
-    owner, full_display, binding, place, _admission = sources.values()
-    for source in (owner, full_display, binding, place):
+    owner, full_display, binding, place, change, _admission = sources.values()
+    for source in (owner, full_display, binding, place, change):
         for inside in ("scene_controller", "display_identity"):
             assert inside not in source, f"{inside} is the display's own"
 

@@ -34,8 +34,12 @@ APP = ("SRPSS_AUDIO_APP_SOUND", "_srpss_app_sound", "app_sound.cpp", "appsRoad")
 MODULE = "native/audio/src/module.cpp"
 PLAYER = "tools/smp_player.py"
 PLAYER_TEST = "tests/test_smp_player.py"
+#: The music's process: where its one press stands, and where its engine is made.
+PLAYBACK, SOUND = "smp/host/playback.py", "smp/host/sound.py"
+#: Who is heard by nobody: the music's process and the app's own sounds ask the same.
+PROCESS, ADMISSION = "smp/host/process.py", "core/audio/admission.py"
 CHECK = "native/audio/check.py"
-FILES = (CMAKE, WORKFLOW, PROGRAM, GUARD, CONTROLS, LISTING, LIST_GUARD, WASAPI, MODULE, PLAYER, PLAYER_TEST, CHECK)
+FILES = (CMAKE, WORKFLOW, PROGRAM, GUARD, CONTROLS, LISTING, LIST_GUARD, WASAPI, MODULE, PLAYER, PLAYER_TEST, CHECK, PROCESS, ADMISSION)
 
 
 def _naming(word: str, *where: str) -> set[str]:
@@ -258,6 +262,30 @@ def _givers(texts: dict[str, str]) -> set[str]:
     return {name for name, text in texts.items() if re.search(r"\bconsent\s*=|[\"']consent[\"']", text)}
 
 
+#: Who may make an engine that takes a device for itself, where the user wishes that: the music's process. The module's own check
+#: gives the leave to an engine that plays into memory.
+LEAVE = {"smp/host/sound.py", "native/audio/check.py"}
+
+
+def _takers(texts: dict[str, str]) -> set[str]:
+    """Who makes an engine with the leave, and who gives it to one that has a way to a device without being the music's process."""
+    found = set()
+    for name, text in texts.items():
+        for call in re.findall(r"\bEngine\(((?:[^()]|\([^()]*\))*)\)", text):
+            if re.search(r"\balone\s*=", call) and (name not in LEAVE or (name.startswith("native/") and re.search(r"\b(listener|app|consent)\s*=", call))):
+                found.add(name)
+    return found
+
+
+def test_only_the_musics_process_makes_an_engine_that_may_have_a_device_for_itself():
+    texts = {name: (ROOT / name).read_text(encoding="utf-8") for name in _naming("Engine(", "*.py") if name != "tests/test_smp_no_sound_here.py"}
+    assert "native/audio/check.py" in texts and _takers(texts) == set()
+    for name, call in (("tools/smp_player.py", "core.module.Engine(listener=True, alone=True)"), ("smp/other.py", "Engine(rate=max(1, 2), alone = leave)"),
+                       ("native/audio/check.py", "Engine(alone=True, listener=True)")):
+        assert _takers({name: call}) == {name}                                # the control: planted, it is found
+    assert _takers({"smp/host/sound.py": "Engine(listener=True, alone=True)", "native/audio/check.py": "Engine(alone=True)"}) == set()
+
+
 def test_nobody_here_consents_to_a_device():
     """A consent is what the operator gives to one run. No script or test contains one, and the tests' program has no way
     to a device: what reaches one is compiled into the module alone."""
@@ -309,9 +337,9 @@ def road_problems(sources: dict[str, str], scripts: dict[str, str]) -> list[str]
     """How these sources would let a device be opened by anything but the listener's own press in the test player."""
     player, found = sources[PLAYER], door_problems(sources)
 
-    # One hand presses: the one on the Play button of that window.
+    # Two hands press: the one on the Play button of that window, and the one place in the music's process.
     pressing = {name: len(re.findall(r"\bpress\s*=(?!=)|[\"']press[\"']", text)) for name, text in scripts.items()}
-    if {name: count for name, count in pressing.items() if count} != {PLAYER: 1}:
+    if {name: count for name, count in pressing.items() if count} != {PLAYER: 1, PLAYBACK: 1}:
         found.append("somebody else presses, or presses twice")
     slot = re.search(r"^    def _pressed\(self\).*?(?=^    \S|\Z)", player, re.DOTALL | re.MULTILINE)
     if not slot or "press=True" not in slot[0]:
@@ -319,10 +347,27 @@ def road_problems(sources: dict[str, str], scripts: dict[str, str]) -> list[str]
     if player.count("_pressed") != 2 or player.count("self.play_button.clicked.connect(self._pressed)") != 1:
         found.append("the slot is called by something else than the button")
 
-    # And one place makes an engine that could hear it. The check makes one too, on GitHub's own machines, and never presses.
+    act = re.search(r"^    def _press\(self\).*?(?=^    \S|\Z)", scripts[PLAYBACK], re.DOTALL | re.MULTILINE)
+    if not act or "press=True" not in act[0]:
+        found.append("the process presses outside its one place")
+    # Only a wish leads there: Play, a song that is picked, files that are opened to be heard. No start and no kept queue does.
+    callers = {name for name, body in re.findall(r"^    def (\w+)\((.*?)(?=^    (?:def|@|#)|\Z)", scripts[PLAYBACK], re.DOTALL | re.MULTILINE)
+               if "self._press()" in body}
+    if callers != {"play", "choose_song", "open"}:
+        found.append(f"the process presses by itself: {sorted(callers)}")
+
+    # And one place in each makes an engine that could hear it. The check makes one too, on GitHub's own machines, and never presses.
     listening = {name for name, text in scripts.items() if re.search(r"\blistener\s*=(?!=)|[\"']listener[\"']\s*:\s*True", text)}
-    if listening != {PLAYER, CHECK}:
-        found.append(f"others make a listener's engine: {sorted(listening ^ {PLAYER, CHECK})}")
+    if listening != {PLAYER, CHECK, SOUND}:
+        found.append(f"others make a listener's engine: {sorted(listening ^ {PLAYER, CHECK, SOUND})}")
+    if not re.search(r"    if silent:\n        core = load\(\)\n        return core\.module\.Engine\(rate=MEMORY_RATE\), core\.module\n"
+                     r"    core = load\(name=loader\.LISTENER_NAME\)\n(?:    #.*\n)*"
+                     r"    return core\.module\.Engine\(listener=True, alone=True, \*\*shown\(\)\), core\.module\n",
+                     scripts[SOUND]) or not re.search(r"if wish is False:\n        return .*\n    if is_our_hidden_desktop\(desktop\):\n        return ",
+                                                      sources[ADMISSION]) or not re.search(
+            r"why_silent = hushed\(desktop=desktop_name\(\), wish=wish\)\n    try:\n        engine, core = make_engine\(why_silent is not None\)",
+            sources[PROCESS]):
+        found.append("a silent process gets the module that can open a device")
     if (player.count("listener=True") != 1
             or "core.module.Engine(rate=MEMORY_RATE) if args.memory else core.module.Engine(listener=True)" not in player):
         found.append("the start argument for the memory does not keep it from the devices")
@@ -377,6 +422,12 @@ ROAD_BROKEN = {
     "a press when it starts": (PLAYER, "        self.timer.start(TICK_MS)\n", "        self.timer.start(TICK_MS)\n        self._pressed()\n"),
     "a press with the files": (PLAYER, "        self._give(first=True)\n",
                                "        self._give(first=True)\n        self.send('play', press=True)\n"),
+    "a press of the process's own": (PLAYBACK, "        elif current is not None:\n            self._give_current(entry_place, rate)\n",
+                                     "        elif current is not None:\n            self._give_current(entry_place, rate)\n            self._press()\n"),
+    "a second press in the process": (PLAYBACK, 'self._send("play")', 'self._send("play", press=True)'),
+    "a silent process with a device": (SOUND, "    if silent:\n", "    if silent and load:\n"),
+    "a hidden desktop that is heard": (ADMISSION, "    if is_our_hidden_desktop(desktop):\n", "    if desktop == 'Winlogon':\n"),
+    "a process that does not ask": (PROCESS, "make_engine(why_silent is not None)", "make_engine(False)"),
     "a device in spite of the memory": (PLAYER, "if args.memory else", "if args.memory and args.files else"),
     "a test with a device": (PLAYER_TEST, "Engine(rate=smp_player.MEMORY_RATE)", "Engine(listener=True)"),
     "a check that presses": (CHECK, '        engine.command(2, "play")\n        until =', '        engine.command(2, "play", press=True)\n        until ='),
@@ -388,8 +439,9 @@ ROAD_BROKEN = {
 def test_another_way_to_the_listeners_device_is_found(how):
     name, code, instead = ROAD_BROKEN[how]
     sources, scripts = _sources(), _scripts()
-    assert sources[name].count(code) == 1
-    broken = sources[name].replace(code, instead)
+    text = {**scripts, **sources}[name]
+    assert text.count(code) == 1
+    broken = text.replace(code, instead)
     assert road_problems({**sources, name: broken}, {**scripts, **({name: broken} if name in scripts else {})})
 
 

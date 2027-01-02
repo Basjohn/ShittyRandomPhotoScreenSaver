@@ -574,7 +574,7 @@ def test_quick_sync_consumes_the_newest_logical_revision_not_the_gui_snapshot_it
         owner.set_edit_orbit_publication_callback(None)
 
         # A mode transition sequences its fades one GUI publication at a time.
-        monkeypatch.setattr(owner, "_mode_transition_phase", "fading_in")
+        monkeypatch.setattr(owner.mode_change, "phase", "fading_in")
         assert owner._admit_latest_at_sync() is False
         assert mailbox.peek().revision == newest
 

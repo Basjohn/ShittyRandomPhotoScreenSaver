@@ -17,7 +17,7 @@ it too and takes the same PCM through ``RecordedCaptureBackend``.
   block and reads the previous commit; the analysis is held until the tick returns, then settled, as
   ``EngineSession(order="production")``). The worker side's session is input-paced (one ``VIS_INPUT`` per frame through
   the link's test control); every edge is the owner's own (``set_playing``, ``set_park_reason``,
-  ``request_mode_change`` and its crossfade commit, ``start``, ``retire``). Script: configure and start, play, a warm
+  ``mode_change.request_mode`` and its crossfade commit, ``start``, ``retire``). Script: configure and start, play, a warm
   pause/resume, a warm park/unpark (the Settings session's; A6-L8's reader clear), a mode switch through the owner's crossfade. Gate: the logical
   frames the owner publishes to its render bridge are identical, frame for frame (digest of the frame's ``repr``), and
   the worker path stayed on the worker throughout (no fallback).
@@ -329,7 +329,7 @@ class OwnerRig:
             scene.set_presentation_image(image)
         except RuntimeError:                        # an unshown scene whose admission is not open: the same edge
             scene.background_item.set_presentation_image(image)
-            owner._refresh_backdrop()
+            owner.refresh_backdrop()
         if owner.controller.presentation_state._backdrop is None:
             raise RuntimeError("the rig's photograph made no reflected wallpaper")
 
@@ -490,7 +490,7 @@ class OwnerRig:
             published = publish(logical, presentation, logical_revision=logical_revision)
             if published and self.collect_logical:
                 self.published.append(logical)
-                self.phases.append((self.owner._mode_transition_phase, round(float(presentation.content_fade), 6)))
+                self.phases.append((self.owner.mode_change.phase, round(float(presentation.content_fade), 6)))
             return published
 
         controller.publish_render_snapshot = recording
@@ -626,10 +626,10 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                     owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, not bool(value))
                     rig.settle()
                 elif kind == "mode":
-                    if not owner.request_mode_change(value, **activation_inputs(rig.widgets, value, acceptance_presentation=rig.acceptance_presentation, scene3d=rig.scene3d_section)):
+                    if not owner.mode_change.request_mode(value, **activation_inputs(rig.widgets, value, acceptance_presentation=rig.acceptance_presentation, scene3d=rig.scene3d_section)):
                         raise RuntimeError(f"the owner refused the switch to {value}")
                 elif kind == "preset":
-                    if not owner.request_preset_change(value, **activation_inputs(rig.widgets, value, acceptance_presentation=rig.acceptance_presentation, scene3d=rig.scene3d_section)):
+                    if not owner.mode_change.request_preset(value, **activation_inputs(rig.widgets, value, acceptance_presentation=rig.acceptance_presentation, scene3d=rig.scene3d_section)):
                         raise RuntimeError(f"the owner refused the preset activation of {value}")
                 elif kind == "settings":
                     # A Settings edit of logical controls (a "present" edit reaches only presentation controls): the
@@ -646,7 +646,7 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                     if lost:
                         raise RuntimeError(f"the Settings edit does not reach the resolved config (a preset holds "
                                            f"it): {lost}")
-                    if not owner.request_preset_change(current, **inputs_now):
+                    if not owner.mode_change.request_preset(current, **inputs_now):
                         raise RuntimeError(f"the owner refused the Settings edit {value}")
                 elif kind in ("orbit", "reflect", "present"):
                     # Presentation inputs, written on the GUI thread between two ticks; on the worker they are
@@ -659,7 +659,7 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                         from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
 
                         apply_presentation_vis_mode_kwargs(controller.presentation_state, dict(value))
-                        owner._refresh_backdrop()
+                        owner.refresh_backdrop()
                     else:
                         from widgets.spotify_visualizer.view_orbit import set_view_orbit_rates, stop_view_orbit_motion
 
@@ -670,7 +670,7 @@ def identity_run(mode: str, script, *, worker: bool | None, supervisor: Any = No
                                                  value[1], clock[0])
                     owner.forward_presentation_inputs()
                     rig.settle()
-            report.update(inputs=inputs, final_mode=controller.mode_id, phase=owner._mode_transition_phase,
+            report.update(inputs=inputs, final_mode=controller.mode_id, phase=owner.mode_change.phase,
                           on_worker=bool(owner._worker is not None) if worker else None)
             # The replay runs on a logical clock, the owner's activation deadline on the wall clock: a deadline that
             # cancelled or failed a transition here means a slow harness (not the product) changed the run.
@@ -706,16 +706,16 @@ def replay_hang_deadline(ms: int = REPLAY_HANG_DEADLINE_MS):
     Extruded Spectrum beside another batch; alone it passes). A real hang still fires at ``ms`` and still raises
     ``TransitionDeadlineFired``. Read at arming, so every deadline armed inside the block takes it."""
     from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
-    saved = owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS
-    owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS = max(int(ms), saved)
+    saved = owner_module.visualizer_mode_change.ACTIVATION_DEADLINE_MS
+    owner_module.visualizer_mode_change.ACTIVATION_DEADLINE_MS = max(int(ms), saved)
     try:
         yield
     finally:
-        owner_module._ACTIVATION_TRANSACTION_DEADLINE_MS = saved
+        owner_module.visualizer_mode_change.ACTIVATION_DEADLINE_MS = saved
 
 
 class TransitionDeadlineFired(RuntimeError):
-    """The owner's wall-clock activation deadline (``_ACTIVATION_TRANSACTION_DEADLINE_MS``) cancelled or failed a
+    """The owner's wall-clock activation deadline (``ACTIVATION_DEADLINE_MS``) cancelled or failed a
     transition during a logical replay: work the harness did inside the owner's frame loop (a slow judge) held it past
     the deadline, and the run is no longer the product's logical run (a cancelled fade-out keeps the outgoing mode
     live)."""
@@ -723,19 +723,20 @@ class TransitionDeadlineFired(RuntimeError):
 
 def watch_transition_deadlines(owner) -> list:
     """The phases at which ``owner``'s activation deadline cancelled a transition (filled as they fire). Installed
-    before any deadline is armed: the arming passes ``self._on_transition_deadline``, so the instance's wrapper is the
+    before any deadline is armed: the arming passes ``self._on_deadline``, so the instance's wrapper is the
     one the single-shot holds. A deadline that extends a slow but alive target is not recorded; one that fails the
     transition is recorded by the rig's ``transition_failure`` (``record_failure``)."""
     fired: list = []
-    original = owner._on_transition_deadline
+    change = owner.mode_change
+    original = change._on_deadline
 
-    def on_deadline(serial: int, _original=original) -> None:
-        phase = owner._mode_transition_phase
-        _original(serial)
-        if phase == "fading_out" and owner._mode_transition_phase == "idle" and owner._pending_mode_activation is None:
+    def on_deadline() -> None:
+        phase = change.phase
+        original()
+        if phase == "fading_out" and change.phase == "idle" and not change.is_requested:
             fired.append(f"cancelled {phase}")
 
-    owner._on_transition_deadline = on_deadline
+    change._on_deadline = on_deadline
     return fired
 
 

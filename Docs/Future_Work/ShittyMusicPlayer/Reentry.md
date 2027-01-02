@@ -174,7 +174,7 @@ first. With files and lines: `.artifacts/evidence/audits/code/20270102_dead_and_
 
 | Wanted | Taken | Built anew |
 | --- | --- | --- |
-| Messages over the pipe | One module for both, `core/process/messages.py`: the music's framing (`frames.py`), and the Theme Studio's preview takes it in place of its own (`preview_protocol.py`, `pack`, `Unpacker`). When stage A is merged | Server and client; the helpers of `core/running_apps.py` become public |
+| Messages over the pipe | `core/process/messages.py`: the music's process and the Theme Studio's preview both speak it since 2 January | Server and client; the helpers of `core/running_apps.py` become public |
 | Files written whole | `atomic_write_bytes(durable=True)`: the settings' own safe write, everybody's since 2 January | |
 | The store, the database, walking folders | | All of it: nothing there fits, the pages say why |
 | Start, kernel, services, leases | As they are, with a generation for the app itself beside the displays' | |

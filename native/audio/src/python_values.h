@@ -96,6 +96,15 @@ inline const char *codecName(CodecId codec)
     return kCodecs[size_t(codec)];
 }
 
+// Who says how loud a song is.
+inline const char *sourceName(Loudness::Source source)
+{
+    static constexpr const char *kSources[] = { "", "measured", "lame", "sound_check", "loudness_box", "broadcast", "volume_frame",
+                                                "replaygain", "r128" };
+    static_assert(std::size(kSources) == size_t(Loudness::Source::R128) + 1);
+    return kSources[size_t(source)];
+}
+
 // What of a song's sound is there and is not played.
 inline const char *notPlayed(bool narrow) { return narrow ? "width" : ""; }
 
