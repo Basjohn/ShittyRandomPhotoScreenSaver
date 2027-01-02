@@ -45,10 +45,12 @@ future host guarantees remain binding design references; each is built in its st
 
 This supersedes the original untracked concept image `MusicBee_SRPSS_Concept_2026-09-24.png`.
 
-**Reading by task.** Sections 1–3 record the annotations. Section 4 governs the presentation. Sections 7–9
-carry the later product clarification and Edit design, including the separate SMP tree and shared controls.
-Use [Workspace](Workspace.md), [Library](Library.md), [Media](Media.md), [hosts and layouts](Hosts.md),
-[Settings](Settings.md) and [appearance](05_Theme_Skin_Studio.md) for execution. [Visual checks](Verification.md#full-view-visual-checks) cover the whole composition. The absence of local images on another machine does not change the annotations.
+**Reading by task.** Sections 1–3 record the annotations. Section 4 governs the presentation. Sections 7–9 carry the
+later product clarification and Edit design, including the separate SMP tree and shared controls. Use
+[Workspace](Workspace.md), [Library](Library.md), [Media](Media.md), [hosts and layouts](Hosts.md),
+[Settings](Settings.md) and [appearance](05_Theme_Skin_Studio.md) for execution. [Visual
+checks](Verification.md#full-view-visual-checks) cover the whole composition. The absence of local images on another
+machine does not change the annotations.
 
 ## 1. Layout of the mock
 
@@ -181,10 +183,11 @@ should be able to organise a collection all day, then leave a listening arrangem
 Keep the density, precision and keyboard reach of a desktop library. Give the music, artwork and actual
 Visualizer room to carry the atmosphere. Avoid a permanent promotional area, oversize headings and idle labels.
 
-Every position and proportion in the mock is an example. Except for the title bar, the listener can move,
-resize, flip and swap the parts in the [section tree](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal).
-The shape given to each part determines its presentation. A visual design decision here does not advance
-a feature ahead of [its step](02_ShittyMusicPlayer_Implementation_Plan.md).
+Every position and proportion in the mock is an example. Except for the title bar, the listener can move, resize, flip
+and swap the parts in the [section
+tree](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal). The shape given to each part
+determines its presentation. A visual design decision here does not advance a feature ahead of [its
+step](02_ShittyMusicPlayer_Implementation_Plan.md).
 
 - A1–A3. Use the [Library presentation](Workspace.md#reading-and-navigating-the-library) for scoped search,
   persistent filters, the sort-aware index and actions. The two different songs marked playing in the mock
@@ -224,9 +227,10 @@ a feature ahead of [its step](02_ShittyMusicPlayer_Implementation_Plan.md).
     tree](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)). It is
     not the wide dock model with floating panels, which stays out.
 
-- <a id="a12"></a>A12. **The parts inside a section can be sized as well as moved** (operator, 28 December, the full view should have rearrangeable children "like our widgets do", with live
-  swaps and sizes, and a child edit mode for "the size, placement and proportions of each element"). A10 shows, hides
-  and moves them. Prototype these interactions first on Transport and Track Information.
+- <a id="a12"></a>A12. **The parts inside a section can be sized as well as moved** (operator, 28 December, the full
+  view should have rearrangeable children "like our widgets do", with live swaps and sizes, and a child edit mode for
+  "the size, placement and proportions of each element"). A10 shows, hides and moves them. Prototype these interactions
+  first on Transport and Track Information.
   - *Two levels, as in the widgets.* Whole sections come first, [with or without SMP Edit](Hosts.md#live-geometry). The
     lock glyph on a section opens its children, and only then do its parts take the pointer, so arranging the player
     never nudges a button.
@@ -291,11 +295,11 @@ a feature ahead of [its step](02_ShittyMusicPlayer_Implementation_Plan.md).
 
 ### Lyrics and artist imagery
 
-- [ ] When [Lyrics](Track_Data.md#lyrics-in-playback) arrives, set a comfortable reading width even in an ultrawide space. Keep line positions
-  stable when emphasis changes. Highlight the current line through ink and weight, leaving its neighbours
-  readable. Use gentle movement and honour reduced motion. Manual scrolling suspends following until the
-  listener returns to the current line. Give untimed lyrics a normal readable scroll. A narrow panel wraps
-  cleanly. Avoid compulsory word effects and permanent mode labels.
+- [ ] When [Lyrics](Track_Data.md#lyrics-in-playback) arrives, set a comfortable reading width even in an ultrawide
+  space. Keep line positions stable when emphasis changes. Highlight the current line through ink and weight, leaving
+  its neighbours readable. Use gentle movement and honour reduced motion. Manual scrolling suspends following until the
+  listener returns to the current line. Give untimed lyrics a normal readable scroll. A narrow panel wraps cleanly.
+  Avoid compulsory word effects and permanent mode labels.
 - [ ] For Artist Collage use one strong picture when only one is suitable. Compose two or three distinct
   pictures where space and quality allow, choosing splits around the subjects. Adapt to tall and wide frames
   with [smart fill](Library.md#smart-fill-and-track-details). Never tile duplicate low-resolution images
@@ -319,7 +323,8 @@ Use the [card material contract](../../Architecture/Card_Surface_Materials.md) t
   semantic accent, so every theme, light themes included, gets a correct one.
 - **16 Nov clarification:** the mock does not prescribe fixed radii, spacing, materials or motion. The first SMP QML
   panes use the typed semantic roles of [05 section 8.2A](05_Theme_Skin_Studio.md): shape/surface/typography/state
-  roles, including sharp-to-pill outer and inner radii and split-corner treatments. Use the [shared slide and fade rules](05_Theme_Skin_Studio.md#82a-theme-shape-and-motion-skeleton-built-with-m1-edited-richly-later-operator-16-nov)
+  roles, including sharp-to-pill outer and inner radii and split-corner treatments. Use the [shared slide and fade
+  rules](05_Theme_Skin_Studio.md#82a-theme-shape-and-motion-skeleton-built-with-m1-edited-richly-later-operator-16-nov)
   for position changes, reveals and reduced motion.
 - The Visualizer pane is the live Visualizer on the same material, so the window's most vivid element is real.
 - Cost: one backdrop capture shared by all panes of the window, no per-pane blur passes; dormant when the window
@@ -362,7 +367,10 @@ order](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-a
 - P7. **SMP has its own section in Arrange**, "where this can be more easily carried out"; on SMP builds it is
   the main section of Arrange.
 - P8. **On the Dashboard build, Full mode and Small mode do not need to leave the compositor.** Only the SMP profile
-  build puts them on the desktop as windows.
+  build puts them on the desktop as windows. *Since 2 January 2027* the switch to full view opens [a normal
+  window](Hosts.md#a-normal-window) in the Dashboard too. `[~]` Asked of the operator: does a full view inside one
+  display stay beside it (8.3, 8.7, step 8, the [second glyph](Media.md#71-ui-modes-and-glyph-semantics))? The lead
+  would drop it: then Full mode has one host, and is built once. Nothing of it is built before the answer.
 - P6. **Audio and library, eventually:** an equalizer; high-end audio support ("everything from upmixing,
   downmixing to replay gain, device select and so on, audio crossfade too"); "a well indexed growable library
   database"; "full modern music player parity without sacrificing our unique features".
@@ -428,10 +436,10 @@ P5 true.
 
 - *Separate owner and record.* SMP Edit edits one thing: the section tree of a Full mode layout, stored in SMP's own
   layout record (profile scoped, with [ten slots of its own](Hosts.md#full-slots)), which is part of [the player's own
-  settings store](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026): a gesture writes
-  once, when it is committed. It never reads or writes the widget layout record that
-  ordinary Edit, Arrange and Fullscreen Visualizer Edit own, and those never touch the tree. Neither owner knows the
-  other exists; there is no mode flag inside the existing Edit owner.
+  settings store](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026): a
+  gesture writes once, when it is committed. It never reads or writes the widget layout record that ordinary Edit,
+  Arrange and Fullscreen Visualizer Edit own, and those never touch the tree. Neither owner knows the other exists;
+  there is no mode flag inside the existing Edit owner.
 - *Shared parts, not shared state.* The handles, guides, snap rules, lock glyph, keyboard nudging, the
   commit / cancel transaction and the "one undo per gesture" rule are the components and helpers the existing
   Edit modes already use (the route Fullscreen Visualizer Edit took: its own surface, ordinary Edit's handlers).

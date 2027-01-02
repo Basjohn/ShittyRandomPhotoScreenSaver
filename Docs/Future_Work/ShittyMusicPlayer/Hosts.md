@@ -200,7 +200,8 @@ How the switch goes:
   no visible window of its own (Task Manager groups helpers by the program that started them since 2017). Looked at on
   the first built product.
 - [ ] **Taskbar.** The music has no window that shows, so it has no button. The displays have none today and keep none.
-  The player's window, in SMP Mode as in the SMP build, is [a normal one](#a-normal-window) and has its button.
+  The player's window, in the Dashboard's full view as in the SMP build, is [a normal one](#a-normal-window) and has its
+  button.
 - [ ] **Volume mixer and media keys.** Windows gives a sound the icon of the window it belongs to, and this process has
   none. It sets name, icon and grouping itself (`IAudioSessionControl`), and one application ID is shared by all our
   processes, so mixer and media overlay say SRPSS and nothing else. The core can be given a name since step 2b, but only
@@ -307,18 +308,20 @@ audit, 24 Dec):
 ### 8.2 Real desktop UI and pane geometry
 
 - [ ] <a id="a-normal-window"></a>**A visible window like any normal application's** (operator, 2 January 2027: "SMP
-      Builds and SMP Mode switch must have a visible window like a normal application"). It holds for the SMP build and
-      for SMP Mode in the Dashboard, in Small and in Full:
+      Builds and SMP Mode switch must have a visible window like a normal application", and then "SMP mode switch to
+      full view", "And SMP build at all times"). The SMP build has it always, in Small and in Full. In the Dashboard the
+      switch to full view opens it; Small there is the Media card on a display:
   - one button in the taskbar with the app's name and icon, a place in Alt+Tab, and the focus when it opens;
   - it is moved, sized, minimised and closed as usual, and it snaps as Windows snaps; Full is maximised too. Full screen
     is a state of the same window, with its button in the taskbar;
   - it stands among the other windows, never above them unless the listener asks for that, and is never a tool window as
     the Dashboard's displays are (`has_tool_windows`). The tray icon is an addition, never the only way to reach it;
-  - no state without it: a start opens it, the switch to SMP Mode ends with it on the screen, and closing it ends the
-    player. Only the music's process, which is no app to the user, has none.
+  - no state without it: the SMP build opens with it, the switch to full view ends with it on the screen. Closing it
+    ends the player; back to the Dashboard's displays goes the arrow in its title bar. Only the music's process, which
+    is no app to the user, has none.
   - An ordinary `QQuickWindow` of its own, never the screensaver's compositor. *Proof:* `test_smp_desktop_hosts.py` asks
-    Windows for its styles and its owner in each of the four cases (a tool window as the control), and the lead looks at
-    taskbar and Alt+Tab on the built product.
+    Windows for its styles and its owner in each of the three cases (the build's Small and Full, the Dashboard's full
+    view) (a tool window as the control), and the lead looks at taskbar and Alt+Tab on the built product.
 - [ ] Visual reference: recovered MusicBee-like charcoal/slate design with restrained accent, but **live canonical
       Visualizer takes the artist pane in the Library example**, artwork and details remain in lower-right Track
       Information, central music library and right queue/playlist with transport, seek and volume. These positions are
