@@ -1645,7 +1645,8 @@ def test_the_visualizer_frame_reads_its_envelope_whichever_comes_first(qt_app, r
             qt_app.processEvents()
         root = controller.scene_root.findChild(QQuickItem, "visualizerPresentationRoot")
         assert root is not None
-        assert frame.property("contentEnvelopeItem") is root
+        assert frame.property("contentEnvelopeItem") is controller._visualizer_controls
+        assert controller._visualizer_controls.property("shell") is root
         drawn = frame.property("drawnCardRect")
         assert drawn.width() > 0.0 and drawn.height() > 0.0
         controller.clear_custom_layout_session()

@@ -22,22 +22,30 @@ Item {
     // The Visualizer's card while this display has one (``VisualizerPresentation.qml``, made and placed by its surface,
     // ``rendering.quick.visualizer.surface``). What this display adds to it is laid on here and in the scene controller.
     property Item visualizerShell: null
+    // What this display lays over that card (glyphs, tips, hint, glow, overlays, performance text): one for each card,
+    // made and ended with it.
+    readonly property Item visualizerControls: visualizerControlsLoader.item
     onVisualizerShellChanged: {
         const shell = visualizerShell
-        if (!shell)
+        if (!shell) {
+            visualizerControlsLoader.source = ""
             return
+        }
         shell.externalCardShadow = true
-        // ... and hands the shift on to its full-display overlays, which keep moving (burn-in).
-        shell.heldPixelShiftX = Qt.binding(function() { return displayScene.visualizerHeldShiftX })
-        shell.heldPixelShiftY = Qt.binding(function() { return displayScene.visualizerHeldShiftY })
-        // The full-display overlays (M3b) step aside for a showing OSD: hand over its lane once.
-        shell.expandedOverlayOsdHost = systemAudioOSDForegroundHost
         // Its quiet dim is PAUSED's, and never adds to it.
         shell.quietDim = Qt.binding(function() { return displayScene.pausedDimOpacity })
         shell.pausedDimOver = Qt.binding(function() {
             return displayScene.settingsPausedOpacity * displayScene.pausedDimOpacity
         })
+        // The full-display overlays (M3b) step aside for a showing OSD: its lane is handed over once.
+        visualizerControlsLoader.setSource("VisualizerCardControls.qml",
+                                           { shell: shell, expandedOverlayOsdHost: systemAudioOSDForegroundHost })
+        // The shift a card that is the display holds back goes on to those overlays, which keep moving (burn-in).
+        const controls = visualizerControlsLoader.item
+        controls.heldPixelShiftX = Qt.binding(function() { return displayScene.visualizerHeldShiftX })
+        controls.heldPixelShiftY = Qt.binding(function() { return displayScene.visualizerHeldShiftY })
     }
+    Loader { id: visualizerControlsLoader }
     property var contextMenuModel: null
     property bool contextMenuShadowEnabled: true
     property color contextMenuShadowColor: "#c4000000"

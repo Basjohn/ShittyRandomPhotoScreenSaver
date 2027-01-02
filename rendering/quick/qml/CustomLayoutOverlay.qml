@@ -271,7 +271,7 @@ Item {
             // the card's bottom-right glyph row, as on the ordinary Visualizer frame). The card is never moved or
             // sized, so its frame draws no outline and takes no press: the background stays Edit's (double-click Saves).
             readonly property bool fullscreenCard: widgetId === "fullscreen_overlay.visualizer"
-            // The Visualizer card's bottom-right glyph row (VisualizerPresentation.qml glyphRow; operator, 8 Nov: the
+            // The Visualizer card's bottom-right glyph row (VisualizerCardControls.qml glyphRow; operator, 8 Nov: the
             // rotate glyph on the same line as the card's bottom-right glyphs). On a Visualizer frame (ordinary or
             // the expanded card) Edit's own controls of that corner (the preset steps, Rotate Widget Content) continue
             // the card's row from its one geometry source: its inset, glyph size, spacing and fit scale, immediately
@@ -421,11 +421,11 @@ Item {
             z: 10
             // The Visualizer card is drawn on whole device pixels (R-191: ``resolve_card_drawn_rect``), up to half a
             // device pixel from its exact record; its outline and handles sit where the card is drawn. The scene
-            // publishes that rect on the card's root (``drawnCardRect``, display-local like geometryX/Y). Movement
+            // publishes that rect on the card (``drawnCardRect``, display-local like geometryX/Y). Movement
             // keeps the session geometry (the move's press offset is taken from geometryX/Y).
             readonly property rect drawnCardRect: widgetId === "spotify_visualizer" && contentEnvelopeItem
-                    && contentEnvelopeItem.drawnCardRect !== undefined
-                ? contentEnvelopeItem.drawnCardRect : Qt.rect(0, 0, 0, 0)
+                    && contentEnvelopeItem.shell && contentEnvelopeItem.shell.drawnCardRect !== undefined
+                ? contentEnvelopeItem.shell.drawnCardRect : Qt.rect(0, 0, 0, 0)
             readonly property bool followsDrawnCard: drawnCardRect.width > 0 && drawnCardRect.height > 0
             x: followsDrawnCard ? drawnCardRect.x : geometryX
             y: followsDrawnCard ? drawnCardRect.y : geometryY

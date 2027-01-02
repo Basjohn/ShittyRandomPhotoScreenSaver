@@ -10,6 +10,7 @@ from PySide6.QtQml import QQmlComponent, QQmlEngine
 from PySide6.QtQuick import QQuickItem, QQuickWindow
 
 from tests._invisible_windows import keep_off_screen
+from tests._visualizer_surface_doubles import card_with_controls
 
 QML = Path(__file__).resolve().parents[1] / 'rendering' / 'quick' / 'qml'
 
@@ -66,9 +67,14 @@ def test_hover_edit_glyph_component_constructs_and_admits_lock(qt_app):
 def test_existing_ordinary_and_visualizer_roots_load_shared_glyphs(qt_app):
     for name, expected in (
         ('OverlayWidget.qml', 'ordinaryHoverEditGlyphs'),
-        ('VisualizerPresentation.qml', 'visualizerHoverEditGlyphs'),
+        ('VisualizerCardControls.qml', 'visualizerHoverEditGlyphs'),
     ):
-        engine, component, item = _create(name)
+        if name == 'OverlayWidget.qml':
+            engine, component, item = _create(name)
+            card = item
+        else:
+            engine = QQmlEngine()
+            card, item = card_with_controls(engine)
         try:
             # A Loader keeps four glyph items entirely absent at idle.
             assert item.findChild(QQuickItem, expected) is None
@@ -76,14 +82,14 @@ def test_existing_ordinary_and_visualizer_roots_load_shared_glyphs(qt_app):
             if name == 'OverlayWidget.qml':
                 item.setProperty('hoverEditEligible', True)
             else:
-                item.setProperty('presentationActive', True)
+                card.setProperty('presentationActive', True)
                 item.setProperty('displayTransferRightAvailable', True)
             item.setProperty('widgetGlowAdmitted', True)
             qt_app.processEvents()
             assert item.findChild(QQuickItem, expected) is not None
             glyphs = item.findChild(QQuickItem, expected)
             assert glyphs.property('canTransferLeft') is False
-            assert glyphs.property('canTransferRight') is (name == 'VisualizerPresentation.qml')
+            assert glyphs.property('canTransferRight') is (name == 'VisualizerCardControls.qml')
         finally:
-            item.deleteLater()
+            card.deleteLater()
             qt_app.processEvents()

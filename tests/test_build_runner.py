@@ -320,6 +320,7 @@ def test_preflight_passes_a_complete_release_tree(
         tmp_path / "ui" / "studio" / "qml" / "StudioShell.qml",
         tmp_path / "rendering" / "quick" / "qml" / "DisplayScene.qml",
         tmp_path / "rendering" / "quick" / "qml" / "VisualizerPresentation.qml",
+        tmp_path / "rendering" / "quick" / "qml" / "VisualizerCardControls.qml",
         tmp_path / "rendering" / "quick" / "qml" / "FriendPulsePresentation.qml",
         tmp_path / "rendering" / "quick" / "qml" / "SystemStatsPresentation.qml",
         tmp_path / "rendering" / "quick" / "qml" / "WidgetInteractionGlow.qml",

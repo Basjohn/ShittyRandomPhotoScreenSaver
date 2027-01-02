@@ -875,7 +875,7 @@ def test_reset_during_nested_ungrab_does_not_save_old_pose(orbit_card, monkeypat
 def test_actual_camera_reset_glyph_retains_press_before_plain_orbit(production_card):
     from tests.test_framed_scene_input import mouse, NONE, polish_glyph_row
     card = production_card
-    root = card.scene.visualizer_surface.shell
+    root = card.scene._visualizer_controls
     root.setProperty('cameraResetAvailable', True)
     root.setProperty('alwaysShowGlyphs', True)
     root.setProperty('widgetGlowAdmitted', True)

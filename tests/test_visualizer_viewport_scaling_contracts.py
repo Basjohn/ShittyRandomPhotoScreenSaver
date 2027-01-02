@@ -366,7 +366,7 @@ class RetainedPresentationCoherenceTests(unittest.TestCase):
         scene = (ROOT / "rendering/quick/scene_controller.py").read_text()
         qml = (ROOT / "rendering/quick/qml/DisplayScene.qml").read_text()
         viz_qml = (
-            ROOT / "rendering/quick/qml/VisualizerPresentation.qml"
+            ROOT / "rendering/quick/qml/VisualizerCardControls.qml"
         ).read_text()
         self.assertIn("is_perf_metrics_enabled", scene)
         self.assertIn("_update_perf_hud_on_swap", scene)

@@ -515,6 +515,7 @@ class QuickSceneController(QObject):
         ) = None
         # The Visualizer's own surface in this scene: the card, its item and source (made with the scene root).
         self._visualizer_surface: VisualizerSurface | None = None
+        self._visualizer_controls_item: QQuickItem | None = None
         self._visualizer_camera_reset_available = False
         self._visualizer_studio_glyph_available = False
         self._visualizer_content_rotate_glyph_available = False
@@ -837,8 +838,8 @@ class QuickSceneController(QObject):
     def _apply_visualizer_input_state(self, input_state: QuickInputState) -> bool:
         """Project one cached input snapshot onto the optional retained Visualizer."""
 
-        root = self._visualizer_surface.shell
-        if root is None:
+        controls = self._visualizer_controls
+        if controls is None:
             return False
         admitted = bool(
             input_state.admission_open
@@ -859,16 +860,16 @@ class QuickSceneController(QObject):
         }
         changed = False
         for name, value in values.items():
-            if root.property(name) == value:
+            if controls.property(name) == value:
                 continue
-            root.setProperty(name, value)
+            controls.setProperty(name, value)
             changed = True
         if (
             not admitted
             or not input_state.widget_glow_on_click
-            or not bool(root.property("cardShellEnabled"))
-        ) and bool(root.property("widgetGlowClicked")):
-            root.setProperty("widgetGlowClicked", False)
+            or not bool(controls.property("interactionGlowEligible"))
+        ) and bool(controls.property("widgetGlowClicked")):
+            controls.setProperty("widgetGlowClicked", False)
             changed = True
         return changed
 
@@ -1001,12 +1002,12 @@ class QuickSceneController(QObject):
             or state.screen_index != self._window.screen_index
         ):
             return False
-        root = self._visualizer_surface.shell
+        controls = self._visualizer_controls
         visualizer_target = bool(
-            root is not None
-            and bool(root.property("cardShellEnabled"))
-            and bool(root.property("widgetGlowAdmitted"))
-            and bool(root.property("widgetGlowOnClick"))
+            controls is not None
+            and bool(controls.property("interactionGlowEligible"))
+            and bool(controls.property("widgetGlowAdmitted"))
+            and bool(controls.property("widgetGlowOnClick"))
             and self.visualizer_contains_scene_position(scene_position)
         )
         ordinary_target = None
@@ -1019,10 +1020,10 @@ class QuickSceneController(QObject):
             changed = self.ordinary_widget_host.set_widget_glow_click_target_at(
                 state, scene_position
             )
-        if root is not None:
-            current = bool(root.property("widgetGlowClicked"))
+        if controls is not None:
+            current = bool(controls.property("widgetGlowClicked"))
             if current != visualizer_target:
-                root.setProperty("widgetGlowClicked", visualizer_target)
+                controls.setProperty("widgetGlowClicked", visualizer_target)
                 changed = True
         if state.widget_glow_jedi_mode:
             if visualizer_target:
@@ -1418,19 +1419,19 @@ class QuickSceneController(QObject):
     def _custom_layout_content_envelope_item(
         self, item: CustomLayoutSessionItem
     ) -> QQuickItem | None:
-        """Return the retained Visualizer root for derived Edit-only framing.
+        """Return the controls over the Visualizer's card for derived Edit-only framing.
 
-        It is deliberately separate from editable child presentation: the root
-        supplies a read-only renderer-derived envelope and its bottom-right glyph
-        row's geometry only (Edit's preset steps and Rotate Widget Content
-        continue that row, on the ordinary frame and Fullscreen Edit's expanded
-        card alike) and never joins the child editor, snapping or session
-        persistence contracts.
+        It is deliberately separate from editable child presentation: they
+        supply a read-only renderer-derived envelope, the bottom-right glyph
+        row's geometry (Edit's preset steps and Rotate Widget Content continue
+        that row, on the ordinary frame and Fullscreen Edit's expanded card
+        alike) and, through their ``shell``, where the card is drawn. They never
+        join the child editor, snapping or session persistence contracts.
         """
 
         if item.model_identity not in ("spotify_visualizer", FULLSCREEN_CARD_EDIT_ID):
             return None
-        return self._visualizer_surface.shell
+        return self._visualizer_controls
 
     def bind_fullscreen_overlay_edit_session(
         self,
@@ -1527,12 +1528,12 @@ class QuickSceneController(QObject):
 
         if not item.child_geometry_capable:
             return None
-        root = self._visualizer_surface.shell
-        if root is None or not _qobject_is_alive(root):
+        controls = self._visualizer_controls
+        if controls is None:
             return None
-        # Found from the retained root (whose wrapper the controller holds): a wrapper reached through a temporary
+        # Found from the controls (whose wrapper this controller holds): a wrapper reached through a temporary
         # one (the Loader's ``item`` property) is invalidated with it when this returns.
-        slot = root.findChild(QQuickItem, "expandedOverlayNowPlaying")
+        slot = controls.findChild(QQuickItem, "expandedOverlayNowPlaying")
         return slot if slot is not None and _qobject_is_alive(slot) else None
 
     @property
@@ -1552,11 +1553,8 @@ class QuickSceneController(QObject):
         overlays are not drawn.
         """
 
-        root = self._visualizer_surface.shell
         overlay = self._custom_layout_overlay
-        if root is None or overlay is None or not _qobject_is_alive(root):
-            return None
-        stage = self._expanded_overlay_stage()
+        stage = self._expanded_overlay_stage() if overlay is not None else None
         if stage is None:
             return None
         try:
@@ -1644,7 +1642,7 @@ class QuickSceneController(QObject):
         if editing == self._visualizer_overlay_editing:
             return
         self._visualizer_overlay_editing = editing
-        self._project_visualizer_root_property("expandedOverlayEditing", editing)
+        self._tell_visualizer_controls(expandedOverlayEditing=editing)
 
     @property
     def visualizer_overlay_editing(self) -> bool:
@@ -2073,8 +2071,8 @@ class QuickSceneController(QObject):
         collision or persistence.
         """
 
-        root = self._visualizer_surface.shell
-        if root is None:
+        controls = self._visualizer_controls
+        if controls is None:
             return False
         projected = dict(envelope) if isinstance(envelope, Mapping) else {"admitted": False}
         # PySide's dynamic QML property conversion does not consistently expose
@@ -2088,11 +2086,33 @@ class QuickSceneController(QObject):
                 for point in cage if isinstance(point, Mapping)
                 and "x" in point and "y" in point
             ]
-        if root.property("editContentEnvelope") == projected:
+        if controls.property("editContentEnvelope") == projected:
             return False
-        if not root.setProperty("editContentEnvelope", projected):
-            raise RuntimeError("VisualizerPresentation.qml rejected edit content envelope")
+        if not controls.setProperty("editContentEnvelope", projected):
+            raise RuntimeError("VisualizerCardControls.qml rejected edit content envelope")
         return True
+
+    @property
+    def _visualizer_controls(self) -> QQuickItem | None:
+        """What this display lays over the Visualizer's card (``VisualizerCardControls.qml``); None without a card."""
+
+        controls = self._visualizer_controls_item
+        return controls if controls is not None and _qobject_is_alive(controls) else None
+
+    def _tell_visualizer_controls(self, **values: object) -> None:
+        """The one way this display's facts reach the controls. Those to come are told all that stands
+        (``_on_visualizer_shell_changed``), so a caller keeps its fact and need not ask whether there is a card."""
+
+        controls = self._visualizer_controls
+        if controls is not None:
+            for name, value in values.items():
+                controls.setProperty(name, value)
+
+    def _on_visualizer_jedi_mode(self, trigger: str) -> None:
+        # A QML signal's handler: a plain method.
+        controls = self._visualizer_controls
+        if controls is not None and bool(controls.property("interactionGlowEligible")):
+            self._publish_jedi_mode_event(trigger, "visualizer")
 
     @property
     def visualizer_surface(self) -> VisualizerSurface:
@@ -2466,9 +2486,7 @@ class QuickSceneController(QObject):
     def set_visualizer_camera_reset_available(self, available: bool) -> None:
         """Mode-admission edge, retained even before lazy Visualizer creation."""
         self._visualizer_camera_reset_available = bool(available)
-        root = self._visualizer_surface.shell
-        if root is not None:
-            root.setProperty("cameraResetAvailable", bool(available))
+        self._tell_visualizer_controls(cameraResetAvailable=bool(available))
 
     def set_visualizer_studio_rotate_glyphs(self, studio: bool, rotate: bool) -> None:
         """Mode-edge capabilities for the ordinary and expanded card's single control row."""
@@ -2477,20 +2495,14 @@ class QuickSceneController(QObject):
                 self._visualizer_content_rotate_glyph_available) == next_values:
             return
         self._visualizer_studio_glyph_available, self._visualizer_content_rotate_glyph_available = next_values
-        root = self._visualizer_surface.shell
-        if root is not None:
-            root.setProperty("studioGlyphAvailable", next_values[0])
-            root.setProperty("contentRotateGlyphAvailable", next_values[1])
+        self._tell_visualizer_controls(studioGlyphAvailable=next_values[0], contentRotateGlyphAvailable=next_values[1])
 
     def set_visualizer_display_transfer_available(self, left: bool, right: bool) -> None:
         value = bool(left), bool(right)
         if value == self._visualizer_display_transfer_available:
             return
         self._visualizer_display_transfer_available = value
-        root = self._visualizer_surface.shell
-        if root is not None:
-            root.setProperty("displayTransferLeftAvailable", value[0])
-            root.setProperty("displayTransferRightAvailable", value[1])
+        self._tell_visualizer_controls(displayTransferLeftAvailable=value[0], displayTransferRightAvailable=value[1])
 
     def set_visualizer_expand_glyph(self, available: bool, expanded: bool, *,
                                     sides: tuple[bool, bool] = (False, False)) -> None:
@@ -2508,12 +2520,8 @@ class QuickSceneController(QObject):
             return
         self._visualizer_expand_glyph = value
         self._visualizer_expand_sides = offered
-        root = self._visualizer_surface.shell
-        if root is not None:
-            root.setProperty("expandGlyphAvailable", value[0])
-            root.setProperty("expandedDisplay", value[1])
-            root.setProperty("expandLeftAvailable", offered[0])
-            root.setProperty("expandRightAvailable", offered[1])
+        self._tell_visualizer_controls(expandGlyphAvailable=value[0], expandedDisplay=value[1],
+                                       expandLeftAvailable=offered[0], expandRightAvailable=offered[1])
 
     @property
     def visualizer_expand_glyph(self) -> tuple[bool, bool]:
@@ -2582,9 +2590,7 @@ class QuickSceneController(QObject):
         host = self._ordinary_widget_host
         if host is not None:
             host.set_hover_edit_held(held)
-        root = self._visualizer_surface.shell
-        if root is not None and _qobject_is_alive(root):
-            root.setProperty("hoverEditHeld", held)
+        self._tell_visualizer_controls(hoverEditHeld=held)
         return True
 
     def set_settings_paused_opacity(self, opacity: float) -> bool:
@@ -2758,11 +2764,6 @@ class QuickSceneController(QObject):
 
     # ------------------------------------------------- Expanded Visualizer overlays (plan 01 §G, M3b)
 
-    def _project_visualizer_root_property(self, name: str, value: object) -> None:
-        root = self._visualizer_surface.shell
-        if root is not None and _qobject_is_alive(root):
-            root.setProperty(name, value)
-
     def set_visualizer_expanded_overlays_drawn(self, drawn: bool) -> None:
         """Admit (or retire) the full-display overlays: True exactly while the display-wide card is drawn.
 
@@ -2775,7 +2776,7 @@ class QuickSceneController(QObject):
         if drawn == self._visualizer_overlays_drawn:
             return
         self._visualizer_overlays_drawn = drawn
-        self._project_visualizer_root_property("expandedOverlaysDrawn", drawn)
+        self._tell_visualizer_controls(expandedOverlaysDrawn=drawn)
         self._sync_overlay_stats_reading()
 
     def set_visualizer_quiet(self, quiet: bool, fade_s: float) -> None:
@@ -2792,22 +2793,22 @@ class QuickSceneController(QObject):
         if value == self._visualizer_overlay_config:
             return
         self._visualizer_overlay_config = value
-        self._project_visualizer_root_property("expandedOverlayConfig", value)
+        self._tell_visualizer_controls(expandedOverlayConfig=value)
         self._project_expanded_osd_placement()
 
     # The Volume OSD over the expanded card (``fullscreen_overlays.volume_osd``; Fullscreen Edit moves and sizes it).
     VOLUME_OSD_IDENTITY = "system_audio_osd"
 
     def _expanded_overlay_stage(self) -> QQuickItem | None:
-        root = self._visualizer_surface.shell
-        if root is None or not _qobject_is_alive(root):
+        controls = self._visualizer_controls
+        if controls is None:
             return None
-        # Found from the retained root, never through the Loader's ``item`` property: a wrapper reached through that
+        # Found from the controls, never through the Loader's ``item`` property: a wrapper reached through that
         # temporary one is invalidated with it, and with it every other holder's wrapper of the stage's children (the
         # Edit layer's Now Playing presentation included; plan 1B.7 d1).
         # A renewal retires the old stage and makes the new one in one call: until the event loop turns, both are
-        # children of the root, and the retired one has no parent item any more.
-        for stage in root.findChildren(QQuickItem, "expandedVisualizerOverlays"):
+        # children of the controls, and the retired one has no parent item any more.
+        for stage in controls.findChildren(QQuickItem, "expandedVisualizerOverlays"):
             if _qobject_is_alive(stage) and stage.parentItem() is not None:
                 return stage
         return None
@@ -2883,10 +2884,7 @@ class QuickSceneController(QObject):
         if value == self._visualizer_overlay_preset:
             return
         self._visualizer_overlay_preset = value
-        root = self._visualizer_surface.shell
-        if root is not None and _qobject_is_alive(root):
-            root.setProperty("expandedOverlayPresetName", value[0])
-            root.setProperty("expandedOverlayPresetSerial", value[1])
+        self._tell_visualizer_controls(expandedOverlayPresetName=value[0], expandedOverlayPresetSerial=value[1])
 
     def set_visualizer_overlay_media_model(self, model: QObject | None) -> None:
         """The Media card's model the full-display Now Playing shows, or None."""
@@ -2894,7 +2892,7 @@ class QuickSceneController(QObject):
         if model is self._visualizer_overlay_media_model:
             return
         self._visualizer_overlay_media_model = model
-        self._project_visualizer_root_property("expandedOverlayMediaModel", model)
+        self._tell_visualizer_controls(expandedOverlayMediaModel=model)
 
     @property
     def visualizer_overlay_media_model(self) -> QObject | None:
@@ -2906,7 +2904,7 @@ class QuickSceneController(QObject):
         if model is self._visualizer_overlay_stats_model:
             return
         self._visualizer_overlay_stats_model = model
-        self._project_visualizer_root_property("expandedOverlayStatsModel", model)
+        self._tell_visualizer_controls(expandedOverlayStatsModel=model)
         self._sync_overlay_stats_reading()
 
     def _on_overlay_stats_shown_changed(self) -> None:
@@ -2940,9 +2938,7 @@ class QuickSceneController(QObject):
     def set_visualizer_control_hints_available(self, available: bool) -> None:
         """Project framed-camera capability at mode admission, including lazy roots."""
         self._visualizer_control_hints_available = bool(available)
-        root = self._visualizer_surface.shell
-        if root is not None:
-            root.setProperty("controlHintsAvailable", bool(available))
+        self._tell_visualizer_controls(controlHintsAvailable=bool(available))
 
     def set_visualizer_control_hint_memory(self, mode_id: str, shown_modes: set[str]) -> None:
         """Project whether ``mode_id``'s control hint has played this session (plan 1D.12 C).
@@ -2955,11 +2951,9 @@ class QuickSceneController(QObject):
         self._project_visualizer_control_hint_shown()
 
     def _project_visualizer_control_hint_shown(self) -> None:
-        root = self._visualizer_surface.shell
-        if root is None:
-            return
         mode = self._visualizer_control_hint_mode
-        root.setProperty("controlHintShown", bool(mode) and mode in self._visualizer_control_hint_shown_modes)
+        self._tell_visualizer_controls(
+            controlHintShown=bool(mode) and mode in self._visualizer_control_hint_shown_modes)
 
     def _on_visualizer_control_hint_revealed(self) -> None:
         """The hint began to play in this display's mode: later visits in that mode stay quiet (plain method)."""
@@ -3073,88 +3067,66 @@ class QuickSceneController(QObject):
 
     def _on_visualizer_shell_changed(self, root: QQuickItem | None) -> None:
         """The surface's listener: the Visualizer's card was made, and stands here (or goes). All that is this display's
-        about it is laid on in the same turn, before the card is placed or drawn."""
+        about it is laid on in the same turn, before the card is placed or drawn: DisplayScene.qml makes the controls
+        over it the moment it hears of the card (and ends them with it), and here they are told what stands."""
 
         scene_root = self._scene_root
-        if scene_root is not None and _qobject_is_alive(scene_root):
+        alive = scene_root is not None and _qobject_is_alive(scene_root)
+        if alive:
             scene_root.setProperty("visualizerShell", root)
         if root is None:
+            self._visualizer_controls_item = None
             return
+        controls = scene_root.property("visualizerControls") if alive else None
+        if controls is None:
+            raise RuntimeError("DisplayScene.qml made no controls for the Visualizer's card")
+        self._visualizer_controls_item = controls
         self._window.watch_plain_orbit_card(root)
-        root.setProperty("cameraResetAvailable", self._visualizer_camera_reset_available)
-        root.setProperty("studioGlyphAvailable", self._visualizer_studio_glyph_available)
-        root.setProperty("contentRotateGlyphAvailable", self._visualizer_content_rotate_glyph_available)
-        root.setProperty("hoverEditHeld", self._hover_edit_held)
-        root.setProperty("displayTransferLeftAvailable", self._visualizer_display_transfer_available[0])
-        root.setProperty("displayTransferRightAvailable", self._visualizer_display_transfer_available[1])
-        root.setProperty("expandGlyphAvailable", self._visualizer_expand_glyph[0])
-        root.setProperty("expandedDisplay", self._visualizer_expand_glyph[1])
-        root.setProperty("expandLeftAvailable", self._visualizer_expand_sides[0])
-        root.setProperty("expandRightAvailable", self._visualizer_expand_sides[1])
-        root.setProperty("controlHintsAvailable", self._visualizer_control_hints_available)
+        self._tell_visualizer_controls(
+            cameraResetAvailable=self._visualizer_camera_reset_available,
+            studioGlyphAvailable=self._visualizer_studio_glyph_available,
+            contentRotateGlyphAvailable=self._visualizer_content_rotate_glyph_available,
+            hoverEditHeld=self._hover_edit_held,
+            displayTransferLeftAvailable=self._visualizer_display_transfer_available[0],
+            displayTransferRightAvailable=self._visualizer_display_transfer_available[1],
+            expandGlyphAvailable=self._visualizer_expand_glyph[0],
+            expandedDisplay=self._visualizer_expand_glyph[1],
+            expandLeftAvailable=self._visualizer_expand_sides[0],
+            expandRightAvailable=self._visualizer_expand_sides[1],
+            controlHintsAvailable=self._visualizer_control_hints_available,
+            expandedOverlayConfig=self._visualizer_overlay_config,
+            expandedOverlayPresetName=self._visualizer_overlay_preset[0],
+            expandedOverlayPresetSerial=self._visualizer_overlay_preset[1],
+            expandedOverlayMediaModel=self._visualizer_overlay_media_model,
+            expandedOverlayStatsModel=self._visualizer_overlay_stats_model,
+            expandedOverlaysDrawn=self._visualizer_overlays_drawn,
+            expandedOverlayEditing=self._visualizer_overlay_editing,
+            perfHudEnabled=self._perf_hud_enabled)
         self._project_visualizer_control_hint_shown()
-        hint_revealed = getattr(root, "controlHintRevealed", None)
-        if hint_revealed is not None and hasattr(hint_revealed, "connect"):
-            hint_revealed.connect(self._on_visualizer_control_hint_revealed)
-        root.setProperty("expandedOverlayConfig", self._visualizer_overlay_config)
-        root.setProperty("expandedOverlayPresetName", self._visualizer_overlay_preset[0])
-        root.setProperty("expandedOverlayPresetSerial", self._visualizer_overlay_preset[1])
-        root.setProperty("expandedOverlayMediaModel", self._visualizer_overlay_media_model)
-        root.setProperty("expandedOverlayStatsModel", self._visualizer_overlay_stats_model)
-        root.setProperty("expandedOverlaysDrawn", self._visualizer_overlays_drawn)
-        root.setProperty("expandedOverlayEditing", self._visualizer_overlay_editing)
         if self._input_state is not None:
             self._apply_visualizer_input_state(self._input_state)
-        hover_glyph = getattr(root, "hoverEditGlyphRequested", None)
-        if hover_glyph is not None and hasattr(hover_glyph, "connect"):
-            hover_glyph.connect(
-                lambda action: self._publish_hover_edit_glyph(
-                    str(action), "spotify_visualizer"
-                )
-            )
-        transfer_hover = getattr(root, "displayTransferHoverChanged", None)
-        if transfer_hover is not None and hasattr(transfer_hover, "connect"):
-            transfer_hover.connect(self._publish_visualizer_transfer_hover)
-        root.presetStepRequested.connect(self.visualizer_preset_step_requested.emit)
-        camera_reset = getattr(root, "cameraResetRequested", None)
-        if camera_reset is not None and hasattr(camera_reset, "connect"):
-            camera_reset.connect(self.visualizer_camera_reset_requested.emit)
-        expand_glyph = getattr(root, "expandGlyphRequested", None)
-        if expand_glyph is not None and hasattr(expand_glyph, "connect"):
-            expand_glyph.connect(self.visualizer_expand_requested.emit)
-        expand_to_side = getattr(root, "expandToSideRequested", None)
-        if expand_to_side is not None and hasattr(expand_to_side, "connect"):
-            expand_to_side.connect(self.visualizer_expand_to_side_requested.emit)
-        overlay_transport = getattr(root, "expandedOverlayTransportRequested", None)
-        if overlay_transport is not None and hasattr(overlay_transport, "connect"):
-            overlay_transport.connect(self.visualizer_overlay_transport_requested.emit)
-        overlay_seek = getattr(root, "expandedOverlaySeekRequested", None)
-        if overlay_seek is not None and hasattr(overlay_seek, "connect"):
-            overlay_seek.connect(self.visualizer_overlay_seek_requested.emit)
-        overlay_geometry = getattr(root, "expandedOverlayEditGeometryChanged", None)
-        if overlay_geometry is not None and hasattr(overlay_geometry, "connect"):
-            overlay_geometry.connect(self._on_expanded_overlay_edit_geometry_changed)
-        overlays_loader = root.findChild(QQuickItem, "visualizerExpandedOverlays")
-        if overlays_loader is not None:
-            # The overlays' stage appearing or going places the Volume OSD over the expanded card (or returns it).
-            QObject.connect(overlays_loader, SIGNAL("itemChanged()"), self._on_expanded_overlays_item_changed)
-        jedi_signal = getattr(root, "jediModeRequested", None)
-        if jedi_signal is not None and hasattr(jedi_signal, "connect"):
-            jedi_signal.connect(
-                lambda trigger: (
-                    self._publish_jedi_mode_event(trigger, "visualizer")
-                    if self._visualizer_surface.shell is not None
-                    and bool(self._visualizer_surface.shell.property("cardShellEnabled"))
-                    else None
-                )
-            )
-        root.setProperty("perfHudEnabled", self._perf_hud_enabled)
+        controls.controlHintRevealed.connect(self._on_visualizer_control_hint_revealed)
+        controls.hoverEditGlyphRequested.connect(
+            lambda action: self._publish_hover_edit_glyph(str(action), "spotify_visualizer"))
+        controls.displayTransferHoverChanged.connect(self._publish_visualizer_transfer_hover)
+        controls.presetStepRequested.connect(self.visualizer_preset_step_requested.emit)
+        controls.cameraResetRequested.connect(self.visualizer_camera_reset_requested.emit)
+        controls.expandGlyphRequested.connect(self.visualizer_expand_requested.emit)
+        controls.expandToSideRequested.connect(self.visualizer_expand_to_side_requested.emit)
+        controls.expandedOverlayTransportRequested.connect(self.visualizer_overlay_transport_requested.emit)
+        controls.expandedOverlaySeekRequested.connect(self.visualizer_overlay_seek_requested.emit)
+        controls.expandedOverlayEditGeometryChanged.connect(self._on_expanded_overlay_edit_geometry_changed)
+        controls.jediModeRequested.connect(self._on_visualizer_jedi_mode)
+        # The overlays' stage appearing or going places the Volume OSD over the expanded card (or returns it).
+        QObject.connect(controls.findChild(QQuickItem, "visualizerExpandedOverlays"), SIGNAL("itemChanged()"),
+                        self._on_expanded_overlays_item_changed)
         # A backdrop that stands is bound to this card too; one that its material wants is made by the demand.
         owner = self._surface_backdrop_owner
         if owner is not None and not owner.parked:
             self._visualizer_surface.set_backdrop(owner.item)
         self._sync_custom_layout_visualizer()
-        # An Edit bound before this root existed reads its envelope from it: the overlay re-reads it at this edge (1C.4).
+        # An Edit bound before this card existed reads its envelope from the controls over it: the overlay re-reads it
+        # at this edge (1C.4).
         overlay = self._custom_layout_overlay
         if overlay is not None and self._custom_layout_session is not None:
             overlay.refresh_content_envelope()
@@ -3285,9 +3257,7 @@ class QuickSceneController(QObject):
         root = self._scene_root
         if root is not None:
             root.setProperty("perfHudText", scene_text)
-        visualizer_root = self._visualizer_surface.shell
-        if visualizer_root is not None:
-            visualizer_root.setProperty("perfHudText", visualizer_text)
+        self._tell_visualizer_controls(perfHudText=visualizer_text)
 
     def _update_perf_hud_on_swap(self) -> None:
         if not self._perf_hud_enabled:

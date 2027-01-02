@@ -226,7 +226,7 @@ def test_fullscreen_hide_borders_draws_no_frame_pixel_on_any_edge(placement):
                 show(records[DISPLAY_STYLE_HIDE_BORDERS], overlays_drawn=True)
                 readings[f"entry{index}@{entry_shift}"] = _edge_reading(host.read(), display, dpr)
                 places.append((f"hide_borders_card@{entry_shift}", scene_origin(shell), (0.0, 0.0)))
-                overlay_layer = scene.visualizer_surface.shell.findChild(QQuickItem, "visualizerExpandedOverlays")
+                overlay_layer = scene._visualizer_controls.findChild(QQuickItem, "visualizerExpandedOverlays")
                 assert overlay_layer is not None
                 # The full-display overlays keep the shift (burn-in), the card does not.
                 places.append((f"overlays@{entry_shift}", scene_origin(overlay_layer), expected))

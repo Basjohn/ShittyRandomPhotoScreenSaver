@@ -3,7 +3,7 @@
 "The rotate glyph should be on the same line as the bottom right glyphs, heck let's put expansion there too to be
 neater and do the same thing for the normal visualizer."
 
-The card's controls of that corner are one row (``VisualizerPresentation.qml`` ``glyphRow``), on the ordinary and the
+The card's controls of that corner are one row (``VisualizerCardControls.qml`` ``glyphRow``), on the ordinary and the
 display-wide card alike; in Edit, Edit's own controls of that corner (the preset steps, Rotate Widget Content) continue
 it from the card's row geometry (``CustomLayoutOverlay.qml`` ``editGlyphRow``). Left to right: the preset steps, Rotate
 Widget Content (Edit), Reset Camera, expand / collapse at the far corner. A member is in the row while it is offered,
@@ -69,7 +69,7 @@ def _ordinary(display, *, mode: str = "spectrum", extent: tuple[float, float] | 
 
 def _offer(display, *, reset: bool, expand: bool, admitted: bool = True,
            studio: bool = False, rotate: bool = False) -> None:
-    root = display.scene.visualizer_surface.shell
+    root = display.scene._visualizer_controls
     for name, value in (("alwaysShowGlyphs", True), ("widgetGlowAdmitted", admitted),
                         ("cameraResetAvailable", reset), ("expandGlyphAvailable", expand),
                         ("studioGlyphAvailable", studio), ("contentRotateGlyphAvailable", rotate)):
@@ -92,7 +92,7 @@ def _named(display, name):
 
 
 def _card_rect(display) -> QRectF:
-    root = display.scene.visualizer_surface.shell
+    root = display.scene._visualizer_controls
     return _rect(root, display)
 
 
@@ -175,7 +175,7 @@ def test_the_side_glyphs_join_the_row_around_this_displays_glyph(display, card, 
         _ordinary(display, extent=(150.0, 70.0) if card == "narrow" else None)
     display.scene.set_visualizer_expand_glyph(True, card == "expanded", sides=(left, right))
     _offer(display, reset=True, expand=True, studio=studio, rotate=rotate)
-    root = display.scene.visualizer_surface.shell
+    root = display.scene._visualizer_controls
     _settle(display, lambda: (float(root.property("expandLeftPresence")), float(root.property("expandRightPresence")))
             == (float(left), float(right)))
     _run(display, 60)
@@ -209,7 +209,7 @@ def test_the_side_glyphs_join_the_row_around_this_displays_glyph(display, card, 
 def test_the_tips_sit_above_the_row_at_their_glyphs(display):
     _ordinary(display)
     _offer(display, reset=True, expand=True)
-    root = display.scene.visualizer_surface.shell
+    root = display.scene._visualizer_controls
     row = [rect for _name, rect in _row(display, CARD_ROW)]
     top = min(rect.top() for rect in row)
     expand = _rect(_named(display, "visualizerExpandGlyph"), display)
@@ -235,7 +235,7 @@ def test_the_tips_sit_above_the_row_at_their_glyphs(display):
 @pytest.mark.qt
 def test_the_upper_right_corner_keeps_only_the_3d_hint(display):
     _ordinary(display, mode="extruded_bubble")
-    root = display.scene.visualizer_surface.shell
+    root = display.scene._visualizer_controls
     root.setProperty("controlHintsAvailable", True)
     root.setProperty("show3DControlHints", True)
     _offer(display, reset=True, expand=True)

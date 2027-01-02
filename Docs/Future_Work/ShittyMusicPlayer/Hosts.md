@@ -519,9 +519,11 @@ production route in its own core-hosted Qt Quick window.
      material wanted): [what each is for](../../Architecture/Compositor_Architecture.md#70-the-surface-and-its-host). A
      bare item in a bare window carries it (`tests/test_visualizer_surface.py`). *Control:* the scene's opacity not
      handed on.
-  2. the same cut in QML: the shell, the content, the dim and the preparing line stay; the glyph row with its tips and
-     hints, the glow, the fullscreen overlays and the performance text become the display's own layer over it.
-     *Control:* that layer left out.
+  2. [~] built (2 January): the same cut in QML. The shell, the content, the dim and the preparing line stay; the glyph
+     row with its tips and hints, the glow, the fullscreen overlays and the performance text are the display's own layer
+     over it ([how](../../Architecture/Compositor_Architecture.md#70-the-surface-and-its-host),
+     `tests/test_visualizer_card_controls.py`). A card in a bare window shows none of it and its file has no word of
+     it. *Control:* that layer left out; that layer laid over the card in the bare window.
   3. the display's runtime answers those names through its surface; `give()` and `take()` take the place of
      `transfer_visualizer_to`, which only another display can receive.
 - [ ] **What makes a Visualizer knows a display, and is parted** (audit, 2 January): `VisualizerHostBinding` becomes the

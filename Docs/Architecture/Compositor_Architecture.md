@@ -147,7 +147,7 @@ display. Its host gives it an item to stand in, that item's window, the QML engi
 
 | Listener | Hears | What a display does then |
 | --- | --- | --- |
-| `shell_changed` | the card was made (before it is placed or drawn), or goes | lays on its glyphs, overlays and glow, its shadow and its pixel shift |
+| `shell_changed` | the card was made (before it is placed or drawn), or goes | makes its controls over it or ends them, gives it its shadow and its dim |
 | `placed` | the card stands by a record of its owner's | in Edit, lends it the working size and place over it |
 | `presented` | a frame is asked for, just before it is | the performance text and a running transition's count ride on it |
 | `material_wanted` | what the card needs a backdrop for may have changed | makes or frees the backdrop |
@@ -157,6 +157,16 @@ and nothing undressed is ever drawn. `quiesce` ends admission, `detach` takes th
 lets go of the host. In a display the host's item is `visualizerPlace` in `DisplayScene.qml`, as large as the display,
 and `QuickSceneController` is the host. The player's window is to be the next one ([Hosts
 8.5](../Future_Work/ShittyMusicPlayer/Hosts.md#85-one-visualizer-surface-many-hosts-operator-approved-13-dec)).
+
+**What a display lays over the card is not the card's.** The glyph row with its tips, the hover Edit glyphs, the 3D
+control hint, the glow, the fullscreen overlays and the performance text are `VisualizerCardControls.qml`. The card
+takes the wheel and nothing else of the pointer, so that it can stand in a window that wants none of these.
+`DisplayScene.qml` makes one set for a card the moment it hears of it and ends it with the card; a display without a
+Visualizer has none. The controls fill the card inside its upper layer (`overLayer`), so they have its coordinates and
+fade with it, over the frame, the quiet dim and the preparing line; only the glow lies under the frame. They read the
+card's state from `shell`. The display's facts reach them through `QuickSceneController._tell_visualizer_controls`
+alone, which keeps none of them: the controller's own fields do, and a new card's controls are told all at once. Edit is
+given the controls too, and asks their `shell` where the card is drawn.
 
 ### 7.1 Shell policy
 

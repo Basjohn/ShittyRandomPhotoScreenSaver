@@ -337,7 +337,7 @@ def test_scene_counts_visualizer_frames_into_the_gate_only_while_a_transition_ru
 
 
 def _hud_scene(item_updates: list):
-    """A scene controller's PERF HUD state on plain doubles: the scene and Visualizer roots record each text write
+    """A scene controller's PERF HUD state on plain doubles: the scene and the Visualizer's controls record each text write
     together with how many Visualizer update requests had been made at that moment."""
     from types import SimpleNamespace
 
@@ -372,7 +372,9 @@ def _hud_scene(item_updates: list):
         _frame_trace=None, _scene_root=_Root("scene"),
         _transition_frames_active=False, _transition_visualizer_frames=0)
     scene._visualizer_surface = surface_over(
-        _Root("visualizer"), _Item(), presented=lambda: QuickSceneController._on_visualizer_presented(scene))
+        item=_Item(), presented=lambda: QuickSceneController._on_visualizer_presented(scene))
+    controls = _Root("visualizer")
+    scene._tell_visualizer_controls = lambda **told: [controls.setProperty(*fact) for fact in told.items()]
     scene._write_perf_hud_text = lambda: QuickSceneController._write_perf_hud_text(scene)
     scene._perf_visualizer_window = lambda elapsed_s: QuickSceneController._perf_visualizer_window(scene, elapsed_s)
     scene._perf_gpu_window = lambda: QuickSceneController._perf_gpu_window(scene)
@@ -430,7 +432,7 @@ def _drawing_hud(monkeypatch, *, reading, surfaces):
     scene._visualizer_surface.item.native_route = SimpleNamespace(
         hud_reading=lambda: NativeHudReading("spectrum", composite, next(draws), 40, authored_now()))
     texts: list[str] = []
-    scene._visualizer_surface._shell = SimpleNamespace(setProperty=lambda key, value: texts.append(value))
+    scene._tell_visualizer_controls = lambda perfHudText: texts.append(perfHudText)
 
     def second() -> str:
         scene._perf_window_started_ns = 0
@@ -498,7 +500,7 @@ def test_perf_hud_reports_the_native_route_draws() -> None:
     # Through a whole HUD second (the window started at 0 ns, long past 1 s): the Visualizer text carries the native
     # mode, not the Python node's "-" (the old wiring's, and the [PERF_HUD] row's "none").
     texts: list[str] = []
-    scene._visualizer_surface._shell = SimpleNamespace(setProperty=lambda key, value: texts.append(value))
+    scene._tell_visualizer_controls = lambda perfHudText: texts.append(perfHudText)
     QuickSceneController._update_perf_hud_on_swap(scene)
     assert texts and texts[-1].startswith("extruded_bubble draw"), texts
 

@@ -75,7 +75,7 @@ def _facts(host) -> dict:
     from PySide6.QtQuick import QQuickItem
 
     scene = host.scene
-    root = scene.visualizer_surface.shell
+    root = scene._visualizer_controls
     stage = scene._expanded_overlay_stage()
     assert stage is not None, "the overlays did not load"
     slot = stage.findChild(QQuickItem, "expandedOverlayPreset")

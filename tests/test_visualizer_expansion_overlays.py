@@ -174,7 +174,7 @@ def _config(**overrides) -> dict:
 
 
 def _root(display):
-    return display.scene.visualizer_surface.shell
+    return display.scene._visualizer_controls
 
 
 def _layer(display):
@@ -1642,7 +1642,7 @@ def test_the_song_is_never_smaller_than_the_artist_and_the_block_stays_in_its_ha
         config = {**_config(now_playing={"always_show": True, "scale": scale}), "fontSize": font}
         _draw(display, media=media, config=config, gate_closed=False)
         _settle(display, lambda: _shown(display, "expandedOverlayNowPlaying"))
-        root = display.scene.visualizer_surface.shell
+        root = display.scene._visualizer_controls
         slot = _slot(display, "expandedOverlayNowPlaying")
         song, artist = (_slot(display, "expandedOverlay" + name) for name in ("Title", "Artist"))
         # What each line is drawn at: a halo is handed the fitted size.

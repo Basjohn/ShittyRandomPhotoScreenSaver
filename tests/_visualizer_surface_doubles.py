@@ -1,4 +1,5 @@
-"""A real ``VisualizerSurface`` over stand-ins for its card and item, for tests of its rules without a window."""
+"""A real ``VisualizerSurface`` over stand-ins for its card and item, for tests of its rules without a window; and the
+real card with a display's controls over it, for tests of these without a display."""
 
 from __future__ import annotations
 
@@ -30,6 +31,33 @@ class RecordingShell:
     def setY(self, value: float) -> None: self.place["y"] = value
     def setWidth(self, value: float) -> None: self.place["width"] = value
     def setHeight(self, value: float) -> None: self.place["height"] = value
+
+
+def card_with_controls(engine: Any, parent_item: Any = None, **values: Any):
+    """The card in ``parent_item`` and the controls a display lays over it, as DisplayScene.qml makes them, without the
+    display. Each of ``values`` goes to the card if it has that property, else to the controls. These are the card's:
+    they go with it."""
+
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlComponent
+    from PySide6.QtQuick import QQuickItem
+
+    from rendering.quick.bootstrap import quick_qml_root
+
+    made = []
+    for name, first in (("VisualizerPresentation.qml", {}), ("VisualizerCardControls.qml", None)):
+        component = QQmlComponent(engine, QUrl.fromLocalFile(str(quick_qml_root() / name)), engine)
+        item = component.createWithInitialProperties({"shell": made[0]} if first is None else first)
+        assert isinstance(item, QQuickItem), "\n".join(map(str, component.errors()))
+        made.append(item)
+    card, controls = made
+    controls.setParent(card)
+    if parent_item is not None:
+        card.setParentItem(parent_item)
+    for name, value in values.items():
+        owner = card if card.metaObject().indexOfProperty(name) >= 0 else controls
+        assert owner.setProperty(name, value), name
+    return card, controls
 
 
 def surface_over(shell: Any = None, item: Any = None, *, window: Any = None, **listeners: Any):

@@ -21,11 +21,11 @@ def test_default_on_glyph_option_is_independent_from_glow():
 
 def test_eligible_hover_and_fade_do_not_require_glow_enabled():
     ordinary = read('rendering/quick/qml/OverlayWidget.qml')
-    visualizer = read('rendering/quick/qml/VisualizerPresentation.qml')
+    visualizer = read('rendering/quick/qml/VisualizerCardControls.qml')
     assert 'overlayWidget.alwaysShowGlyphs\n' in ordinary
     assert '&& overlayWidget.widgetGlowAdmitted' in ordinary
     assert '&& overlayWidget.visible' in ordinary
-    assert 'visualizerPresentationRoot.alwaysShowGlyphs' in visualizer
+    assert 'controls.alwaysShowGlyphs' in visualizer
     assert 'cameraResetHover.hovered ? 700 : 1200' in visualizer
     assert 'duration: 200' not in visualizer[visualizer.index('id: cameraResetGlyph'):visualizer.index('id: visualizerPerfHud')]
     assert 'cameraResetHover.hovered && opacity > 0.05' in visualizer
@@ -33,7 +33,7 @@ def test_eligible_hover_and_fade_do_not_require_glow_enabled():
 
 def test_hide_controls_remains_edit_only_and_not_duplicated():
     ordinary = read('rendering/quick/qml/OverlayWidget.qml')
-    visualizer = read('rendering/quick/qml/VisualizerPresentation.qml')
+    visualizer = read('rendering/quick/qml/VisualizerCardControls.qml')
     assert 'parentGlyphControlsHidden' not in ordinary + visualizer
     edit = read('rendering/quick/qml/CustomLayoutOverlay.qml')
     assert 'parentGlyphControlsHidden' in edit

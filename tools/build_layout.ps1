@@ -900,6 +900,7 @@ function Get-SRPSSQuickPayloadRelativePaths {
     $requiredRelativePaths = @(
         'DisplayScene.qml',
         'VisualizerPresentation.qml',
+        'VisualizerCardControls.qml',
         'WidgetInteractionGlow.qml',
         'WidgetHoverEditGlyphs.qml',
         'MaterialSurface.qml',
@@ -948,6 +949,7 @@ function Assert-SRPSSSourceProductAssets {
         'rendering\quick\qml\FriendPulsePresentation.qml',
         'rendering\quick\qml\SystemStatsPresentation.qml',
         'rendering\quick\qml\VisualizerPresentation.qml',
+        'rendering\quick\qml\VisualizerCardControls.qml',
         'rendering\quick\qml\WidgetInteractionGlow.qml',
         'rendering\quick\qml\WidgetHoverEditGlyphs.qml',
         'rendering\quick\qml\MaterialSurface.qml',

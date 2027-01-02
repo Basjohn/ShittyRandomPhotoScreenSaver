@@ -582,7 +582,7 @@ def test_the_visualizer_bound_after_the_hold_takes_it_on_its_edit_glyphs_and_rot
     display.scene.set_hover_edit_held(True)                           # before the Visualizer binds: the bind stamps it
     _ordinary(display)
     _offer(display, reset=True, expand=True, studio=True, rotate=True)
-    assert display.scene.visualizer_surface.shell.property("hoverEditHeld") is True
+    assert display.scene._visualizer_controls.property("hoverEditHeld") is True
     assert _named(display, "visualizerRotateGlyph").property("held") is True
     assert _named(display, "visualizerStudioGlyph").property("held") is False
     assert _named(display, "visualizerHoverEditGlyphs").property("held") is True
@@ -590,7 +590,7 @@ def test_the_visualizer_bound_after_the_hold_takes_it_on_its_edit_glyphs_and_rot
     assert _named(display, "visualizerRotateGlyph").property("held") is False
     assert _named(display, "visualizerHoverEditGlyphs").property("held") is False
     # Rotate's click gate (its hover cannot be driven in the hidden host, so its binding is read).
-    qml = (QML_DIR / "VisualizerPresentation.qml").read_text(encoding="utf-8")
+    qml = (QML_DIR / "VisualizerCardControls.qml").read_text(encoding="utf-8")
     assert "&& cameraResetHover.hovered && !held && opacity > 0.05" in qml
     ordinary = (QML_DIR / "OverlayWidget.qml").read_text(encoding="utf-8")
     assert "held: overlayWidget.hoverEditHeld" in ordinary[ordinary.index('objectName: "ordinaryHoverEditGlyphs"'):][:300]

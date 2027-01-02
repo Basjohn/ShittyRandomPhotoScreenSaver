@@ -152,7 +152,7 @@ def render_mode(mode: str, *, logical: tuple[int, int], dpr: float, frames: int,
                     host.render()
                 settle_style(host)
                 rgba = host.read()
-                root = scene.visualizer_surface.shell
+                root = scene._visualizer_controls
                 stage = scene._expanded_overlay_stage()
                 results[style] = {
                     "image": rgba[..., :3].copy(),

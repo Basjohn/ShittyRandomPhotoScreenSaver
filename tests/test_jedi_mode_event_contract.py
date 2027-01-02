@@ -41,7 +41,7 @@ def test_jedi_mode_defaults_follow_canonical_authority_and_ui_is_glow_scoped() -
 def test_jedi_hover_reuses_existing_passive_hover_edges_without_timer() -> None:
     for relative in (
         "rendering/quick/qml/OverlayWidget.qml",
-        "rendering/quick/qml/VisualizerPresentation.qml",
+        "rendering/quick/qml/VisualizerCardControls.qml",
     ):
         source = _text(relative)
         assert "signal jediModeRequested(string trigger)" in source

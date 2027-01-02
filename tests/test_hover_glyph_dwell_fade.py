@@ -17,6 +17,7 @@ from PySide6.QtQml import QQmlComponent, QQmlEngine
 from PySide6.QtQuick import QQuickItem, QQuickRenderControl, QQuickWindow
 from PySide6.QtTest import QTest
 
+from tests._visualizer_surface_doubles import card_with_controls
 from ui.resources.registration import ensure_core_resources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,24 +35,27 @@ def _frame(window) -> None:
     window._render_control.polishItems()
 
 
-def _host(qt_app, qml: str, properties: dict, size=(640, 420)):
+def _ordinary_root(engine, properties: dict):
+    component = QQmlComponent(engine, QUrl.fromLocalFile(str(QML / "OverlayWidget.qml")), engine)
+    root = component.create()
+    assert isinstance(root, QQuickItem), "\n".join(map(str, component.errors()))
+    for key, value in properties.items():
+        root.setProperty(key, value)
+    return root
+
+
+def _host(qt_app, make, size=(640, 420)):
     ensure_core_resources()
     engine = QQmlEngine()
-    component = QQmlComponent(engine, QUrl.fromLocalFile(str(QML / qml)))
-    assert component.isReady(), "\n".join(map(str, component.errors()))
-    root = component.create()
-    assert isinstance(root, QQuickItem)
+    root = make(engine)
     control = QQuickRenderControl()
     window = QQuickWindow(control)          # bound to a render control and never shown
     window._render_control = control
-    window._component = component           # the created root lives as long as its component
     window.resize(700, 480)
     window.contentItem().setSize(QSizeF(700, 480))
     root.setParentItem(window.contentItem())
     root.setWidth(size[0])
     root.setHeight(size[1])
-    for key, value in properties.items():
-        root.setProperty(key, value)
     _frame(window)
     _move(window, OUTSIDE)
     QTest.qWait(50)
@@ -71,20 +75,25 @@ def _close(qt_app, engine, control, window, root) -> None:
 
 @pytest.fixture
 def visualizer(qt_app):
-    host = _host(qt_app, "VisualizerPresentation.qml", {
-        "presentationActive": True, "widgetGlowAdmitted": True, "alwaysShowGlyphs": True,
-        "cameraResetAvailable": True, "cardBackgroundColor": "#30445c"})
+    made = []
+
+    def card(engine):
+        made.extend(card_with_controls(engine, presentationActive=True, widgetGlowAdmitted=True, alwaysShowGlyphs=True,
+                                       cameraResetAvailable=True, cardBackgroundColor="#30445c"))
+        return made[0]
+
+    host = _host(qt_app, card)
     try:
-        yield host[2], host[3]
+        yield host[2], made[1]                        # the controls over the card
     finally:
         _close(qt_app, *host)
 
 
 @pytest.fixture
 def ordinary(qt_app):
-    host = _host(qt_app, "OverlayWidget.qml", {
+    host = _host(qt_app, lambda engine: _ordinary_root(engine, {
         "widgetGlowAdmitted": True, "alwaysShowGlyphs": True, "hoverEditEligible": True,
-        "hoverRestoreEligible": True, "authoredCardWidth": 400.0}, size=(400, 200))
+        "hoverRestoreEligible": True, "authoredCardWidth": 400.0}), size=(400, 200))
     try:
         yield host[2], host[3]
     finally:
