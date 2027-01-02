@@ -117,7 +117,7 @@ live plan's.
   None and the fixed grid (`core/waveform_ribbon_dynamics.py:979,1057,1441`). The driver, the Studio and the foundry
   set one; these do not: `tools/visualizer_replay/waveform_ribbon_motion_audit.py`, `waveform_ribbon_signal_audit.py`,
   `waveform_ribbon_breathing_probe.py`, `engine_worker_gate.py`,
-  `live_engine_gate.py`, `live_engine_cost.py`. Before item 2's reactivity work uses them again:
+  `live_engine_gate.py`, `live_engine_cost.py`. Before one of them is used again:
   - [ ] One helper beside `configure_offline_controller` sets the framed view of the card a host models
     (`resolve_framed_view`); each host above calls it (the worker gates send it as `VIS_SET_VIEW`).
   - [ ] Guard: a Waveform tick in each of those hosts has a view span (negative control: today's hosts have none).
@@ -212,8 +212,7 @@ it is deleted as old.
     retire before their QRhi); a failed cache-file commit is a reported skip ("some writer wins"), with the real-blob
     round trip once the job QRhi's first pipeline or the first raw `VkPipelineCache` exists; at each Qt upgrade recheck
     `QQuickRenderControlPrivate::resetRhi` against Qt source; the parent box's lazy creation, mode-switch release,
-    gradual warm-up and P2 working-set rerun stay open. OpenGL windows get no `qqpc_opengl` cache file either (R-268's
-    side finding; left for NF).
+    gradual warm-up and P2 working-set rerun stay open.
 
 #### Said once, not enough to start
 

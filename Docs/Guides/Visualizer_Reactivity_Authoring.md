@@ -220,8 +220,8 @@ always keep an eye on though as well as of course the waveform reaction trace to
 - **A suspicion to prove, not to act on** (2 Jan, the ten stored clips beside beat map revision 9): strong snare events
   lie on the pulse two to four times as often as chance, kick events (3.5 to 4.8 a second) hardly more often than
   chance. Perhaps every bass note counts as a kick. The maps were not checked by ear and no made song was run as a
-  control. Evidence: `.artifacts/evidence/visualizers/beat_yardstick/20270102_first_look/README.md`. The tool that settles
-  it: [beat and voice yardstick](../Tasks/Hygiene.md#beat-yardstick).
+  control. Evidence: `.artifacts/evidence/visualizers/beat_yardstick/20270102_first_look/README.md`. The tool that
+  settles it: [beat and voice yardstick](../Tasks/Hygiene.md#beat-yardstick).
 - **Author routing in the canonical routing matrix** (the Studio's response tuner, then Save To Preset), never as a
   hidden code lane: the change above is three routing values per curated preset, set through the Studio, nothing in
   code. Routing is preset content the operator owns and retunes.
@@ -665,7 +665,8 @@ moved, and the replacement of stored references, belong to `Docs/Guides/Visualiz
 - Plot curves before trusting medians: the first EB overlay showed the *input* was pinned, which no
   simulation metric revealed. Then render native pixels (sections 2 and 3 of `Docs/Guides/Visualizer_Proofs.md`;
   `extruded_bubble_forensics` captures no pixels) for the same window before and after.
-- Compare against the previous revision from a temporary `git worktree` with the current sidecar tools copied in.
+- Compare against the previous revision in a tree of that commit with the current sidecar tools copied in. The lead
+  makes the tree ([how](Visualizer_Proofs.md#3-before-against-after-a-preset-any-view-full-size)).
 - Tests should state Parity as a **relative** oracle (mode vs 2D on the same clip and window, e.g.
   `test_active_recorded_phrase_breathes_at_least_like_accepted_2d_in_each_class`), with a negative control on
   the old code. An absolute threshold tuned on a non-production feed (EB's old `> 1.8`) exceeded what accepted

@@ -126,7 +126,7 @@ def test_duplicate_phase_reports_count_once_and_write_failure_is_visible(tmp_pat
     assert session.exitstatus == 0
 
 
-@pytest.mark.parametrize("mode", ["balanced", "isolated", "split", "profile"])
+@pytest.mark.parametrize("mode", ["balanced", "isolated", "split"])
 def test_each_runner_path_reports_actual_skips_without_collection_double_counting(tmp_path, monkeypatch, capsys, mode):
     from tests import run_chunked as runner
     monkeypatch.setattr(runner, "LOG_DIR", tmp_path / "logs")
@@ -155,11 +155,8 @@ def test_absent(case): pytest.skip("the native core is not built in this checkou
                                       timeout_seconds=30, verbose=False)
     elif mode == "isolated":
         result = runner._run_isolated([target], jobs=1, extra=extra, timeout_seconds=30)
-    elif mode == "split":
-        result = runner._run_split(target, parts=2, jobs=1, extra=extra, timeout_seconds=30)
     else:
-        result = runner._run_profile(profile_name="test-owned", targets=[str(target)], chunks=1,
-                                     verbose=False, extra=extra, timeout_seconds=30, log=False)
+        result = runner._run_split(target, parts=2, jobs=1, extra=extra, timeout_seconds=30)
     assert result == 0
     assert "Native coverage: 2 tests skipped for missing native module" in capsys.readouterr().out
 

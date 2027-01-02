@@ -1,8 +1,8 @@
 """
 Audio capture utilities for system loopback audio.
 
-Captures Windows system output through PyAudioWPatch. The non-Windows platform
-boundary uses sounddevice; selected-backend failure never switches implementations.
+Windows: the system's output through PyAudioWPatch. Linux: the default sink's monitor
+(``audio_capture_pulse``). A failure never switches to another implementation.
 """
 from __future__ import annotations
 
@@ -467,225 +467,8 @@ class PyAudioWPatchBackend(AudioCaptureBackend):
         return self._channels
 
 
-class SounddeviceBackend(AudioCaptureBackend):
-    """Audio capture for the non-Windows sounddevice platform boundary."""
-    
-    def __init__(self, config: AudioCaptureConfig = None):
-        self._config = config or AudioCaptureConfig()
-        self._stream = None
-        self._sd = None
-        self._running = False
-        self._sample_rate = self._config.sample_rate
-        self._channels = self._config.channels
-        self._negotiated_block_size: int = 0
-        self._np = None
-        self._last_callback_ts: float = 0.0
-        self._callback: Optional[Callable[[Any], None]] = None
-
-    def _find_wasapi_loopback_device(self) -> Optional[dict]:
-        """Find WASAPI loopback device via sounddevice."""
-        if not platform.system().lower().startswith("win"):
-            return None
-
-        try:
-            hostapis = self._sd.query_hostapis()
-            wasapi_idx = None
-            for i, api in enumerate(hostapis):
-                if "wasapi" in api.get("name", "").lower():
-                    wasapi_idx = i
-                    break
-            
-            if wasapi_idx is None:
-                return None
-            
-            wasapi = hostapis[wasapi_idx]
-            
-            # Try host API's default output device
-            default_out_idx = wasapi.get("default_output_device")
-            if default_out_idx is not None and default_out_idx >= 0:
-                try:
-                    dev = self._sd.query_devices(default_out_idx)
-                    if dev.get("max_input_channels", 0) > 0:
-                        return dev
-                except Exception as e:
-                    logger.debug("[AUDIO] Exception suppressed: %s", e)
-            
-            # Fallback to global default output if it's WASAPI
-            try:
-                global_out = self._sd.query_devices(kind="output")
-                if global_out.get("hostapi") == wasapi_idx:
-                    if global_out.get("max_input_channels", 0) > 0:
-                        return global_out
-            except Exception as e:
-                logger.debug("[AUDIO] Exception suppressed: %s", e)
-                
-        except Exception as e:
-            logger.debug("[AUDIO] Exception suppressed: %s", e)
-        
-        return None
-    
-    def _find_any_input_device(self) -> Optional[dict]:
-        """Find any usable input device."""
-        try:
-            devices = self._sd.query_devices()
-            candidates = []
-            
-            for i, dev in enumerate(devices):
-                if dev.get("max_input_channels", 0) > 0:
-                    # Prefer devices with loopback-like names
-                    name = dev.get("name", "").lower()
-                    priority = 0
-                    if "loopback" in name or "stereo mix" in name or "what u hear" in name:
-                        priority = 2
-                    elif "output" in name:
-                        priority = 1
-                    candidates.append((priority, i, dev))
-            
-            if candidates:
-                candidates.sort(key=lambda x: -x[0])
-                return candidates[0][2]
-        except Exception as e:
-            logger.debug("[AUDIO] Exception suppressed: %s", e)
-        
-        return None
-    
-    def start(self, callback: Callable[[Any], None]) -> bool:
-        self._check_native_release_failure()
-        if self._running:
-            return True
-        started = self._start_stream(callback)
-        if not started:
-            self._note_capture_failed()
-        return started
-
-    def _start_stream(self, callback: Callable[[Any], None]) -> bool:
-        # Import numpy
-        try:
-            import numpy as np
-            self._np = np
-        except ImportError:
-            logger.debug("[AUDIO] numpy not available")
-            return False
-        
-        # Import sounddevice
-        try:
-            import sounddevice as sd
-            self._sd = sd
-        except ImportError:
-            logger.debug("[AUDIO] sounddevice not available")
-            return False
-        
-        # Try WASAPI loopback first
-        device = self._find_wasapi_loopback_device()
-        if device is None:
-            device = self._find_any_input_device()
-        
-        if device is None:
-            logger.debug("[AUDIO] No suitable input device found")
-            return False
-        
-        # Get device parameters
-        try:
-            self._channels = int(device["max_input_channels"])
-            rate = int(device["default_samplerate"])
-            if self._channels <= 0 or rate <= 0:
-                raise ValueError("native capture channels and sample rate must be positive")
-        except Exception:
-            logger.exception("[AUDIO] Invalid selected sounddevice metadata; capture start rejected")
-            return False
-        
-        # Create callback wrapper
-        self._callback = callback  # Store for restart
-        convert = self._to_analysis_rate(rate, callback)
-
-        def stream_callback(indata, frames, time_info, status):
-            try:
-                if (
-                    indata.ndim != 2 or indata.dtype != self._np.float32
-                    or frames <= 0 or indata.shape != (frames, self._channels)
-                ):
-                    raise ValueError("native float32 PCM packet does not match resolved frame/channel shape")
-                # Channel selection/mixing belongs to the shared audio worker.
-                if convert is None:
-                    callback(indata)
-                else:
-                    convert(indata)
-                self._note_capture_callback()
-                self._note_native_callback_recovered()
-            except Exception:
-                if convert is not None:
-                    convert.begin_anew()  # a packet is missing
-                self._report_native_callback_failure()
-        
-        # Open stream
-        try:
-            self._note_capture_starting()
-            device_idx = device.get("index") if isinstance(device, dict) else None
-            self._stream = self._sd.InputStream(
-                device=device_idx,
-                channels=self._channels,
-                samplerate=rate,
-                blocksize=self._config.block_size if convert is None else 0,
-                dtype="float32",
-                callback=stream_callback,
-            )
-            self._stream.start()
-            self._running = True
-            if self._last_callback_ts <= 0.0:
-                self._note_capture_starting()
-            self._negotiated_block_size = int(self._config.block_size or 0)
-            logger.info(
-                "[AUDIO] sounddevice started (device=%s, negotiated_block=%d, preferred=%d, rate=%dHz, channels=%d)",
-                device.get("name", "<unknown>") if isinstance(device, dict) else "<default>",
-                self._negotiated_block_size,
-                self._config.block_size,
-                rate,
-                self._channels,
-            )
-            return True
-        except Exception:
-            logger.exception("[AUDIO] sounddevice stream open failed")
-            self.stop()
-            return False
-    
-    def stop(self) -> None:
-        self._running = False
-        self._check_native_release_failure()
-        if self._stream is not None:
-            try:
-                self._stream.stop()
-                self._stream.close()
-            except Exception:
-                self._report_native_release_failure("stream close")
-                raise
-            self._stream = None
-        self._negotiated_block_size = 0
-        self._note_capture_stopped()
-    
-    def is_running(self) -> bool:
-        return self._running
-    
-    @property
-    def sample_rate(self) -> int:
-        return self._sample_rate
-    
-    @property
-    def channels(self) -> int:
-        return self._channels
-
-    def restart(self) -> bool:
-        """Restart the capture stream."""
-        self.stop()
-        if self._callback is not None:
-            return self.start(self._callback)
-        return False
-
-
 def create_audio_capture(config: AudioCaptureConfig = None) -> Optional[AudioCaptureBackend]:
-    """Create the best available audio capture backend.
-
-    Windows owns the PyAudioWPatch WASAPI loopback path.  Other platforms use
-    the sounddevice implementation selected by their platform boundary.
+    """The system's one way to hear what is playing. None: this system has none.
     
     Args:
         config: Optional capture configuration
@@ -699,9 +482,10 @@ def create_audio_capture(config: AudioCaptureConfig = None) -> Optional[AudioCap
         return backend
 
     if sys.platform.startswith("linux"):
-        # The default sink's monitor (what is playing), never PortAudio's microphone.
+        # The default sink's monitor (what is playing), never a microphone.
         from utils.audio_capture_pulse import create_pulse_monitor_backend
 
         return create_pulse_monitor_backend(config)
 
-    return SounddeviceBackend(config)
+    logger.warning("[AUDIO] No way to hear what is playing on %s", sys.platform)
+    return None

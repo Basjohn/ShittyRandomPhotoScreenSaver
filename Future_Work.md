@@ -122,9 +122,6 @@ Keep these deferred unless new evidence or an explicit request promotes them:
 
 - ImageWorker lean-spawn entry and residual memory-footprint follow-up;
 - `--usage` observer-cost refinement and residual handle-slope attribution;
-- remove `SounddeviceBackend`'s unreachable Windows WASAPI selection path after the factory's canonical PyAudioWPatch
-  Windows routing; its non-Windows input-device policy also needs an explicit source-selection contract rather than
-  silent first-device prioritization;
 - Widgets-tab stale position estimates and overfull authored-display planning cost;
 - Weather child-edit loading height and low-priority Settings FlowContainer polish;
 - surface-preference SSOT cleanup and narrowing broad Qt-test slot-miss suppression;

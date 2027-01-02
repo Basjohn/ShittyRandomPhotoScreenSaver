@@ -75,12 +75,12 @@ tool for each proof layer and its Display 1 timing control.
 
 ## 1. Targeted tests first
 
-The smallest set that can falsify the change, then the maintained profile (`tests/run_chunked.py --profile
-destination`), the whole suite only [before a full build](../TestSuite.md#whole-suite). Commands, the isolated and split forms, and why a run
-opens nothing on the user's desktop (`tools/window_watch.py <command>` shows any run's windows): TestSuite section 3. A
-red whole-tree run is no proof the active change failed until its log is read; a pytest summary followed by a process
-that never exits is a shutdown ownership fault, not a reason for a longer timeout. `tests/run_chunked.py` is the
-maintained test runner: no second runner facade, no bypass of its profile isolation.
+The smallest set that can falsify the change; the whole suite only [before a full build](../TestSuite.md#whole-suite).
+Commands, the isolated and split forms, and why a run opens nothing on the user's desktop
+(`tools/window_watch.py <command>` shows any run's windows): TestSuite section 3. A red whole-tree run is no proof the
+active change failed until its log is read; a pytest summary followed by a process that never exits is a shutdown
+ownership fault, not a reason for a longer timeout. `tests/run_chunked.py` is the maintained test runner: no second
+runner facade.
 
 ### GODZIP Foundry operator commands
 

@@ -22,8 +22,6 @@ folders and for how turned cards are judged.
   scrutiny.
 
 - [ ] Waveform follow-ups:
-  - [ ] One GL_INVALID_ENUM on the route's first 4x frame on OpenGL (none single-sampled; a debug context caught
-    no message); not the Group Wave squares (numeric overflow, fixed). Attribute with the next OpenGL route work.
   - [ ] The `stream_ring` recheck (`mesh_buffer_check.py --rounds stream_ring`, GPU state and clocks before and after,
   margins against 0.05 ms, the median margins and the D5.3 tail watch reviewed) with Waveform now drawing natively,
   under the operator's load and never waiting for a quiet GPU
@@ -34,8 +32,6 @@ folders and for how turned cards are judged.
   - [ ] Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`; kept out of the
     strict warm-unit test); run starts are ~11 ms for Membrane and Page Curl, ~9 ms for Crumble.
   - [ ] 16 startup GL program-cache entries match no core program (likely Qt Quick's own): attribute them.
-  - [ ] Burn's shipped media strip predates the current Burn transition: regenerate it with
-    `tools/native_transition_capture.py`.
 - [ ] Performance (every port has landed; now section 1's step 8). Inside a run, the saver's CPU on native Vulkan
   transitions is 28-36 % of a core (Beam 32.9 %, the four 3D scenes 28-36 %, Jigsaw highest; Jigsaw's GUI tick also
   about 1.25 ms against 0.5, its piece table packed every frame), while GPU render time halves against Python OpenGL.

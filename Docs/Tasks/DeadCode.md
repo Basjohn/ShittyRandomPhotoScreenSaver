@@ -72,9 +72,9 @@ fresh look at the whole repository (27 Dec) stands below.
   - `create_widget` of the cards' host (`rendering/quick/widgets/host.py`), a plain card that 18 test files make, with
     the factory's `create_overlay_widget` that 40 fixtures hand in: they make a card of a family instead.
   - Arrange's second way to an authored place (`_authored_placement` in `ui/onboarding/arrange_model.py`, behind
-    `if placement is None`): every widget has one form on each display, and a place is asked for only where the widget is
-    routed and nothing is stored, so the first way always has it (audit of 2 Jan). Prove it with the Arrange tests, then
-    take it out.
+    `if placement is None`): every widget has one form on each display, and a place is asked for only where the widget
+    is routed and nothing is stored, so the first way always has it (audit of 2 Jan). Prove it with the Arrange tests,
+    then take it out.
 - [ ] <a id="shape-lists"></a>**What the shape guards still list** (`LARGE` and `REACHES_UP` in
   `tests/test_product_shape.py`), each with the next real change to its file, never for the number's sake. Box 5 has the
   large owners. Of the 46 times that `core` asks something above it, 12 are `core/visualizer_engine`: it is the engine
@@ -87,8 +87,7 @@ fresh look at the whole repository (27 Dec) stands below.
   [Hygiene's list](Hygiene.md). The tools in the same sweep: which no page, build, test or workflow names, which cannot
   start any more, which do what another does. Each finding with its proof: what still catches the fault when the test is
   gone. The lead checks each and cuts in batches; a guard with a story behind it (`Docs/Historical_Bugs/`) stays.
-  Already suspected: `test_startup_desktop_qpixmap_exception_has_one_production_callsite`,
-  `test_runtime_is_a_narrow_qobject_owner_with_queued_window_retirement` (both read source text),
+  Already suspected: `test_startup_desktop_qpixmap_exception_has_one_production_callsite` (reads source text),
   `test_native_record_identity.py` (3.5 minutes alone), `tools/ordinary_widget_resize_capture.py`,
   `test_a_worker_paced_session_in_the_worker_process_for_every_mode` (28 Dec: two modes missed its pace beside other
   runs, none alone).

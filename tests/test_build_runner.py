@@ -349,7 +349,6 @@ def test_preflight_passes_a_complete_release_tree(
                 "PySide6_Essentials==6.11.2",
                 "shiboken6==6.11.2",
                 "PyAudioWPatch==0.2.12.7",
-                "sounddevice==0.5.3",
                 "winrt-Windows.Media.Control==3.2.1",
                 "winrt-Windows.Storage.Streams==3.2.1",
             )

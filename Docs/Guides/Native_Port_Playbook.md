@@ -97,12 +97,12 @@ each starting early enough to fill what the card remembers.
 
 ### 2.2 A transition
 
-Fidelity and performance, no takes and no response tools. `native/core/python/transition_route_check.py` draws the whole
-duration and judges Vulkan against the core's OpenGL picture; what a transition looks like is held by its keys
+Fidelity and performance, no takes and no response tools. For a transition that OpenGL draws too,
+`native/core/python/transition_route_check.py` draws the whole duration and judges Vulkan against the core's OpenGL
+picture. A new one is Vulkan only and gets no such picture. What a transition looks like is held by its keys
 (`tools/visualizer_replay/transition_keys.py`: a new transition or style adds its row and takes its key). Its tolerances
-have names, each with its reason and measured worst (`N52C_*`, `N52D_EDGE_FLIPS_B`, `BEAM_RULE_B`): they admit the
-flips two rasterisers make on moving edges, never a shifted piece, a patch, a colour shift or a streak across the
-motion.
+have names, each with its reason and measured worst (`N52C_*`, `N52D_EDGE_FLIPS_B`, `BEAM_RULE_B`): they admit the flips
+two rasterisers make on moving edges, never a shifted piece, a patch, a colour shift or a streak across the motion.
 
 - A pose that is degenerate in itself (a slat exactly edge-on) is checked beside it, never excused by a wider bound.
 - A vertex stage that writes its own clip depth ends with `native_clip_depth`'s line: Vulkan's depth is 0 to w, OpenGL's

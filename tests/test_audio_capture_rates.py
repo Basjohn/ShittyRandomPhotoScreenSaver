@@ -1,5 +1,5 @@
 """A sound device of any rate gives the analysis the same sound (``utils/audio_rate.py``, ``AudioCaptureBackend``'s one
-seam). The real backends run behind a stand-in for PortAudio; no device is opened and nothing sounds."""
+seam). The real backend runs behind a stand-in for PortAudio; no device is opened and nothing sounds."""
 from __future__ import annotations
 
 import sys
@@ -10,7 +10,7 @@ import pytest
 
 from tools.visualizer_replay import device_rate_gate as gate
 from utils import audio_capture, audio_rate
-from utils.audio_capture import AudioCaptureConfig, PyAudioWPatchBackend, SounddeviceBackend, mixed_to_mono
+from utils.audio_capture import AudioCaptureConfig, PyAudioWPatchBackend, mixed_to_mono
 
 RATE = 48000
 RATES = (16000, 32000, 44100, 88200, 96000, 176400, 192000)
@@ -19,42 +19,34 @@ RATES = (16000, 32000, 44100, 88200, 96000, 176400, 192000)
 class _Rig:
     """One real backend at a stand-in device whose rate can change, and all that it handed on."""
 
-    def __init__(self, monkeypatch, kind, rate: int, size: int = 512, channels: int = 2, hand_on=None) -> None:
-        self.rate, self.channels, self.now, self.opened, self.blocks, self.kind = rate, channels, 1000.0, [], [], kind
+    def __init__(self, monkeypatch, rate: int, size: int = 512, channels: int = 2, hand_on=None) -> None:
+        self.rate, self.channels, self.now, self.opened, self.blocks = rate, channels, 1000.0, [], []
         monkeypatch.setattr(audio_rate, "time", SimpleNamespace(monotonic=lambda: self.now))
-        stream = SimpleNamespace(**dict.fromkeys(("start_stream", "stop_stream", "start", "stop", "close"), lambda: None))
+        stream = SimpleNamespace(**dict.fromkeys(("start_stream", "stop_stream", "close"), lambda: None))
 
         def opens(**how):
             self.opened.append(how)
             return stream
 
-        self.backend = kind(AudioCaptureConfig(block_size=size))
-        if kind is PyAudioWPatchBackend:
-            monkeypatch.setitem(sys.modules, "pyaudiowpatch", SimpleNamespace(
-                PyAudio=lambda: SimpleNamespace(open=opens, terminate=lambda: None), paFloat32=1, paContinue=0, paInputOverflow=2))
-            monkeypatch.setattr(audio_capture.platform, "system", lambda: "Windows")
-            self.backend._find_loopback_device = lambda _pa: {
-                "maxInputChannels": self.channels, "defaultSampleRate": float(self.rate), "index": 1}
-        else:
-            monkeypatch.setitem(sys.modules, "sounddevice", SimpleNamespace(InputStream=opens))
-            self.backend._find_wasapi_loopback_device = lambda: {
-                "max_input_channels": self.channels, "default_samplerate": float(self.rate), "index": 1}
+        self.backend = PyAudioWPatchBackend(AudioCaptureConfig(block_size=size))
+        monkeypatch.setitem(sys.modules, "pyaudiowpatch", SimpleNamespace(
+            PyAudio=lambda: SimpleNamespace(open=opens, terminate=lambda: None), paFloat32=1, paContinue=0, paInputOverflow=2))
+        monkeypatch.setattr(audio_capture.platform, "system", lambda: "Windows")
+        self.backend._find_loopback_device = lambda _pa: {
+            "maxInputChannels": self.channels, "defaultSampleRate": float(self.rate), "index": 1}
         assert self.backend.start(hand_on or self.blocks.append)
 
     def give(self, packet: np.ndarray, *, overflow: bool = False, late: float = 0.0, took: float | None = None) -> list:
         """The device's callback with this packet, ``late`` seconds after its last frame was played."""
         self.now += (len(packet) / self.rate if took is None else took) + late
         had = len(self.blocks)
-        if self.kind is PyAudioWPatchBackend:
-            assert self.opened[-1]["stream_callback"](packet.tobytes(), len(packet), None, 2 if overflow else 0) == (None, 0)
-        else:
-            self.opened[-1]["callback"](packet, len(packet), None, SimpleNamespace(input_overflow=overflow))
+        assert self.opened[-1]["stream_callback"](packet.tobytes(), len(packet), None, 2 if overflow else 0) == (None, 0)
         return self.blocks[had:]
 
 
-@pytest.fixture(params=(PyAudioWPatchBackend, SounddeviceBackend))
-def rig(request, monkeypatch):
-    return lambda *args, **kwargs: _Rig(monkeypatch, request.param, *args, **kwargs)
+@pytest.fixture
+def rig(monkeypatch):
+    return lambda *args, **kwargs: _Rig(monkeypatch, *args, **kwargs)
 
 
 def _noise(frames: int, channels: int = 2, seed: int = 1) -> np.ndarray:
@@ -77,18 +69,16 @@ def _same(one: list, other: list) -> bool:
 @pytest.mark.parametrize("size", (0, 128, 256, 512, 1024))
 @pytest.mark.parametrize("channels", (1, 2, 6))
 def test_a_device_at_48_khz_is_handed_on_untouched(rig, monkeypatch, size, channels):
-    """Each packet at once, as the very memory that the device gave, and the converter is not even loaded."""
+    """Each packet at once, and the converter is not even loaded."""
     monkeypatch.setitem(sys.modules, "utils.audio_rate", None)
     here = rig(RATE, size, channels)
-    opened = here.opened[0]
-    assert opened.get("frames_per_buffer", opened.get("blocksize")) == size and here.backend._negotiated_block_size == size
+    assert here.opened[0]["frames_per_buffer"] == size and here.backend._negotiated_block_size == size
     for number, frames in enumerate((size or 480, size or 480, 1, 4096, size or 480)):
         packet = _noise(frames, channels, number)
         # Neither an overflow nor a pause is anything here: it stays as it was.
         got = here.give(packet, overflow=number == 2, late=60.0 if number == 3 else 0.0)
         assert len(got) == 1 and got[0].dtype == np.float32 and got[0].shape == packet.shape
         assert np.array_equal(got[0], packet)
-        assert here.kind is PyAudioWPatchBackend or got[0] is packet
     assert here.backend.sample_rate == RATE
 
 
@@ -126,7 +116,7 @@ def test_a_tone_stands_in_the_same_bar_at_every_rate(qt_app, monkeypatch, rate):
         return np.array(series[-1]["spectrum"])
 
     for pitch in (440.0, 1500.0, 5003.0):
-        here = _Rig(monkeypatch, PyAudioWPatchBackend, rate, 512)
+        here = _Rig(monkeypatch, rate, 512)
         at = np.arange(rate // 10) / rate
         for packet in np.split(np.repeat(0.2 * np.sin(2 * np.pi * pitch * at)[:, None], 2, 1).astype(np.float32), 10):
             here.give(packet)
@@ -190,7 +180,7 @@ def test_no_old_sound_comes_into_new(rig, rate, size, what):
     for packet in before:
         here.give(packet)
     if what == "a bad packet":
-        here.give(np.zeros(3, np.float32) if here.kind is PyAudioWPatchBackend else np.zeros((3, 5), np.float32))
+        here.give(np.zeros(3, np.float32))
         assert here.backend._native_callback_failures == 1
     elif what == "a failure behind it":
         convert, kept = _converter(here), None
@@ -249,7 +239,7 @@ def test_the_drawn_history_has_no_gap_when_one_packet_gives_two_blocks_or_none(m
     from core.threading.manager import ThreadManager
     from widgets.spotify_visualizer.audio_worker import SpotifyVisualizerAudioWorker
 
-    here = _Rig(monkeypatch, PyAudioWPatchBackend, 44100, 512)
+    here = _Rig(monkeypatch, 44100, 512)
     here.backend.stop()
     monkeypatch.setattr("widgets.spotify_visualizer.audio_worker.create_audio_capture", lambda _config: here.backend)
     manager = ThreadManager()
@@ -262,7 +252,7 @@ def test_the_drawn_history_has_no_gap_when_one_packet_gives_two_blocks_or_none(m
         worker.start()
         lane.call(lambda: None, timeout=5.0)
         sound, at = _noise(12000), 0
-        clean = _fresh(lambda *args: _Rig(monkeypatch, PyAudioWPatchBackend, *args), 44100, 512, [sound])
+        clean = _fresh(lambda *args: _Rig(monkeypatch, *args), 44100, 512, [sound])
         monkeypatch.setattr(audio_rate, "time", SimpleNamespace(monotonic=lambda: here.now))
         whole, counts, seen = np.concatenate(clean), set(), 0
         for long in (441, 200, 1300, 441, 90, 2000, 441, 441):

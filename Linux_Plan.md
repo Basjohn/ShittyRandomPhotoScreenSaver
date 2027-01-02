@@ -268,6 +268,4 @@ live/load and build holds apply; deferred physical proof is labelled, not silent
 
 ## Bounded packaging follow-ups
 
-- [ ] Investigate the nonfatal GitHub Screensaver cache-save failure on run `47136801008` at the next Runner maintenance
-  slice; the build and smoke succeeded. Do not rebuild for the annotation alone.
 - [ ] Sign the Linux release files (GPG signing is not configured; the images and DEBs proved so far are unsigned).

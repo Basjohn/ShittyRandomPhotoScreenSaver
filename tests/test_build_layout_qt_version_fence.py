@@ -107,7 +107,6 @@ for name in (
     "winrt.windows.media.control",
     "winrt.windows.storage.streams",
     "pyaudiowpatch",
-    "sounddevice",
     "pycaw",
     "comtypes",
     "psutil",

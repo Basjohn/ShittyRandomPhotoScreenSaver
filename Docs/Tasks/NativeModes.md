@@ -124,9 +124,9 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
     render time median/p90, swap gap, late %, hitches a minute, saver CPU % of a core, GPU ms per frame, RSS and private
     memory, first-2-seconds frames. Since 26 Dec each row also holds the core's work a frame (passes, draws,
     dispatches, bytes: `Host.work_counts()`), so two tables can say whether the same was drawn.
-  - [ ] Step 8 reruns only the rows of the mode being optimised, on Vulkan, as its optimisations
-    land, and reports the gain per row in `Docs/Reference/Benchmarks.md`. Loaded rows (game60 only with the operator's
-    yes on the day, 10 minutes at most, lead only) are taken for that mode alone.
+  - [ ] Step 8 reruns only the rows of the mode being optimised, on Vulkan, as its optimisations land, and reports the
+    gain per row in `Docs/Reference/Benchmarks.md`. Loaded rows (game60: lead only, 10 minutes at most) are taken for
+    that mode alone.
 - [ ] N5.2h The background family on OpenGL (D10 point 4; route cost at its owner): native in production, the Python
   route deleted. Left:
   - [ ] Particle gaps: 5 gaps to 66 ms on Vulkan (144.5 fps), over the 33 ms stability line (Display 1, 2160p,
@@ -138,8 +138,8 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
 
 - Reference: the backend setting is Settings -> Display -> Quality, "Graphics Backend" (Vulkan by default, OpenGL the
   fallback; pre-row profiles moved to Vulkan once). Saver runs (`d1_run`, the live check; the frozen settings set since
-  12 Dec) run Vulkan with no flag; pass `--app-arg=--graphics-backend=opengl` for an OpenGL run (`preflip_pack` pins
-  OpenGL where a row names none). A frozen build and live run only when the operator calls one.
+  12 Dec) run Vulkan with no flag; pass `--app-arg=--graphics-backend=opengl` for an OpenGL run (`preflip_pack` runs
+  Vulkan where a row names none). A frozen build and live run only when the operator calls one.
 
 **Open work**
 

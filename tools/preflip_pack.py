@@ -26,7 +26,7 @@ The matrix (``--list`` prints it and the time it needs, starting nothing):
   always takes its display's own resolution, so there is no 2560 x 1440 view of Display 1 without changing the product;
 * the Usu wallpaper folder and the ``anything_mixed2`` recording, ``--noupdates``;
 * two states: ``idle`` (default) and ``loaded`` (``--load game60``: the existing ``tools/gpu_load_generator.py``;
-  explicit only, lead only, after the operator's yes, never a default).
+  explicit only, lead only, never a default).
 
     python tools/preflip_pack.py --list
     python tools/preflip_pack.py --rows "visualizer/*"                              # one window, one slice
@@ -70,20 +70,20 @@ sys.path.insert(0, str(ROOT))
 from tools import artifact_paths  # noqa: E402
 
 BASELINES = ROOT / "tools" / "baselines" / "preflip"
-#: Tokens for the live check's ``--app-arg`` (``--app-arg`` here; set once by ``main``): a native Vulkan row passes
-#: ``--graphics-backend=vulkan``. Without a backend token the rows run OpenGL (:func:`pinned_backend_args`), as they
-#: did before the Graphics Backend setting existed, whatever the copied profile chose.
+#: Tokens for the live check's ``--app-arg`` (``--app-arg`` here; set once by ``main``): ``--graphics-backend=opengl`` asks
+#: for the fallback. Without a backend token the rows run Vulkan (:func:`pinned_backend_args`), whatever the copied
+#: profile chose. Files stored before 2 Jan 2027 ran OpenGL without one; their ``backend`` label says what they were.
 APP_ARGS: list[str] = []
 
 
 def pinned_backend_args(tokens: list[str]) -> list[str]:
-    """``tokens`` with ``--graphics-backend=opengl`` added when none names a backend: a baseline row never follows the
+    """``tokens`` with ``--graphics-backend=vulkan`` added when none names a backend: a baseline row never follows the
     copied profile's Graphics Backend setting."""
     from core.diagnostics.experiment_flags import GRAPHICS_BACKEND_FLAG, parse_experiment_flags
 
     if parse_experiment_flags(["preflip_pack", *tokens]).graphics_backend is not None:
         return list(tokens)
-    return [*tokens, f"{GRAPHICS_BACKEND_FLAG}=opengl"]
+    return [*tokens, f"{GRAPHICS_BACKEND_FLAG}=vulkan"]
 #: Persisted settings every row and session also writes, after its own (``--setting KEY=JSON``; set once by ``main``):
 #: a port's run with a look its defaults leave off (N5.2d: motion blur and trails, ``transitions.<section>.motion_blur``).
 EXTRA_SETTINGS: list[tuple[str, object]] = []
@@ -901,7 +901,7 @@ def build_parser() -> argparse.ArgumentParser:
                                                        "operator's yes, 10 minutes at most per run window)")
     parser.add_argument("--backend", help="a label stored with the baseline (e.g. python-vulkan, native-opengl)")
     parser.add_argument("--app-arg", action="append", default=[], metavar="=TOKEN",
-                        help="passed to the live check's --app-arg (an experiment_flags token, e.g. --app-arg=--graphics-backend=vulkan for a native Vulkan row); repeatable")
+                        help="passed to the live check's --app-arg (an experiment_flags token, e.g. --app-arg=--graphics-backend=opengl for the fallback); repeatable")
     parser.add_argument("--setting", action="append", default=[], metavar="KEY=JSON",
                         help="a persisted setting every row and session also writes after its own (e.g. "
                              "transitions.crumble.motion_blur=\"On\"); repeatable")

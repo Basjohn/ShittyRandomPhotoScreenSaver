@@ -94,7 +94,7 @@ class RecordedCaptureBackend(AudioCaptureBackend):
 
     def _negotiate(self) -> None:
         # What a device reports when it opens: the configured block, 0 on Auto (PortAudio's unspecified size, as
-        # pyaudiowpatch and sounddevice report it; checkpoint audit 3, A3-L2). A restart re-negotiates (the capture
+        # PyAudioWPatch reports it; checkpoint audit 3, A3-L2). A restart re-negotiates (the capture
         # lane sets the new block size on ``_config`` before ``restart``).
         self._negotiated_block_size = int(self._config.block_size)
         self._delivered_block_size = self._negotiated_block_size or self._rate // 100

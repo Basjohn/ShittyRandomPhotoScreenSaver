@@ -8,7 +8,7 @@ so its default input would be the microphone; this backend never falls back to i
 Sidecar: ``parec`` (``pulseaudio-utils``; PipeWire serves it through pipewire-pulse)
 streams raw float32 PCM from the monitor on stdout; a reader thread owned by the
 backend slices it into ``block_size`` frames and hands ``(frames, channels)`` float32
-arrays to the callback, exactly like the sounddevice backend. The sink is resolved
+arrays to the callback, exactly like the Windows backend. The sink is resolved
 with ``pactl get-default-sink`` at each (re)start, so a restart follows a changed
 output device. Missing tools make the factory return ``None`` with one loud
 ``[PLATFORM]`` warning naming the package.

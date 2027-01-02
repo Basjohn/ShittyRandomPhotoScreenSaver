@@ -1,4 +1,4 @@
-"""preflip_pack's --app-arg reaches the live check's command line (a native Vulkan row), and is absent by default."""
+"""preflip_pack's --app-arg reaches the live check's command line, and is absent by default."""
 from tools import preflip_pack
 
 
@@ -39,3 +39,9 @@ def test_a_setting_reaches_every_session_after_its_own_and_none_by_default(tmp_p
     for bad in ("=true", "transitions.beam.sparks", "transitions.beam.sparks=On"):
         with pytest.raises(ValueError):
             preflip_pack.parse_setting(bad)
+
+
+def test_a_row_is_measured_on_vulkan_unless_the_fallback_is_asked_for():
+    """What everybody runs is what a table compares; the copied profile's own choice never decides it."""
+    assert preflip_pack.pinned_backend_args([]) == ["--graphics-backend=vulkan"]
+    assert preflip_pack.pinned_backend_args(["--graphics-backend=opengl"]) == ["--graphics-backend=opengl"]

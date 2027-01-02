@@ -39,7 +39,7 @@ def main() -> int:
     modules = (
         "PySide6.QtCore", "PySide6.QtGui", "PySide6.QtQuick",
         "PySide6.QtQml", "shiboken6",
-        "numpy", "PIL", "OpenGL", "pyaudiowpatch", "sounddevice",
+        "numpy", "PIL", "OpenGL", "pyaudiowpatch",
         "winrt.windows.media.control", "winrt.windows.storage.streams",
         "pycaw", "comtypes", "win32api", "pythoncom", "psutil",
         "PyInstaller",

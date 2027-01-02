@@ -1039,7 +1039,7 @@ class DefocusStep:
     """N3.4 (D17 point 6): the defocus layer ``layer`` (a mipped target: premultiplied light, then the circle of
     confusion, both RGBA16F) spread onto the scene target ``onto``: its mips (QRhi's generateMips), the clip at the read
     level, the gather and the highlight sprites. Its block's ``u_defocus_radius``, ``u_defocus_highlight`` and
-    ``u_defocus_level`` (``defocus.py`` ``_read_size``: the read level for the radius) are settings or record fields;
+    ``u_defocus_level`` (the read level for the radius, worked out among the mode's values) are settings or record fields;
     the read level's texture and the sprite count are the core's."""
 
     name: str

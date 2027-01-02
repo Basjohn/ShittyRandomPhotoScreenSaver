@@ -30,7 +30,7 @@ def test_portable_windows_declarations_reach_linux_without_windows_payload() -> 
         "--include-data-dir=themes=themes",
         "--include-data-dir=rendering/quick/qml=rendering/quick/qml",
         "--include-data-files=ui/resources/assets.rcc=ui/resources/assets.rcc",
-        "--include-package=sounddevice",
+        "--include-package=rendering.quick",
         "--noinclude-default-mode=error",
     ):
         assert required in arguments
@@ -62,13 +62,13 @@ def test_comments_with_quotes_never_shift_the_extraction(tmp_path) -> None:
         "    \"-m\", \"nuitka\",\n"
         "    # Nuitka's one-time prompt: its default \"no\" (and a paren) is fatal\n"
         "    \"--include-data-dir=presets=presets\",  # trailing note, isn't it\n"
-        "    '--include-package=sounddevice',\n"
+        "    '--include-package=rendering.quick',\n"
         "    \"--include-data-files=a#b=a#b\"\n"
         ")\n",
         encoding="utf-8",
     )
     assert linux_build.portable_windows_arguments(script) == [
-        "--include-data-dir=presets=presets", "--include-package=sounddevice", "--include-data-files=a#b=a#b"]
+        "--include-data-dir=presets=presets", "--include-package=rendering.quick", "--include-data-files=a#b=a#b"]
 
 
 def test_powershell_escapes_and_here_strings_are_read_as_powershell_reads_them() -> None:

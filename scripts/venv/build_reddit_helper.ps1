@@ -319,7 +319,6 @@ $argsList = @(
     "--exclude-module", "numpy",
     "--exclude-module", "PIL",
     "--exclude-module", "Pillow",
-    "--exclude-module", "sounddevice",
     "--exclude-module", "pycaw",
     "--exclude-module", "pytest"
 )

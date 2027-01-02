@@ -17,7 +17,6 @@ def test_build_families_explicitly_carry_current_quick_runtime_dependencies() ->
         "--include-package=core.visualizer_engine",
         "--include-package=rendering.gl_programs",
         "--include-package=pyaudiowpatch",
-        "--include-package=sounddevice",
         "--include-data-files=SRPSS.ico=SRPSS.ico",
         "--include-qt-plugins=qml",
         "--include-module=PySide6.QtQuick",

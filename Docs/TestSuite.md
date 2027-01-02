@@ -157,12 +157,6 @@ For every test `conftest.py` makes `os.fsync` only check that the file is open (
 flush is the subject) and deletes the Settings dialogs a test built before the theme is reset; a module's own dialog
 stays.
 
-### 3.1 Maintained product gate
-
-```powershell
-python tests/run_chunked.py --profile destination --chunks 4 --timeout-seconds 900 --log
-```
-
 ### 3.2 Whole suite, balanced batches (default, Foundry "Run Chunked Suite")
 
 ```powershell

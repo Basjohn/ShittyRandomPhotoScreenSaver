@@ -10,7 +10,7 @@ import threading
 import weakref
 
 from core.threading.manager import ThreadManager
-from utils.audio_capture import AudioCaptureConfig, CaptureState, PyAudioWPatchBackend, SounddeviceBackend
+from utils.audio_capture import AudioCaptureConfig, CaptureState, PyAudioWPatchBackend
 from widgets.spotify_visualizer.audio_worker import SpotifyVisualizerAudioWorker
 from widgets.spotify_visualizer.beat_engine import BeatEngineRegistry
 
@@ -52,28 +52,22 @@ def _native_handles(backend, failure):
     stream = _Stream(failure)
     pa = _PyAudio(failure)
     backend._stream = stream
-    if isinstance(backend, PyAudioWPatchBackend):
-        backend._pa = pa
+    backend._pa = pa
     backend._running = True
     backend._negotiated_block_size = 512
     backend._note_capture_starting()
     return stream, pa
 
 
-@pytest.mark.parametrize("backend_type,failure", [
-    (PyAudioWPatchBackend, "stop"), (PyAudioWPatchBackend, "close"),
-    (PyAudioWPatchBackend, "terminate"),
-    (SounddeviceBackend, "stop"), (SounddeviceBackend, "close"),
-])
-def test_native_release_failure_is_loud_retains_handles_and_never_retries(backend_type, failure, caplog):
-    backend = backend_type(AudioCaptureConfig())
+@pytest.mark.parametrize("failure", ("stop", "close", "terminate"))
+def test_native_release_failure_is_loud_retains_handles_and_never_retries(failure, caplog):
+    backend = PyAudioWPatchBackend(AudioCaptureConfig())
     stream, pa = _native_handles(backend, failure)
     with pytest.raises(RuntimeError, match="injected native"):
         backend.stop()
     assert backend.capture_state() is CaptureState.FAILED
     assert backend._stream is (None if failure == "terminate" else stream)
-    if isinstance(backend, PyAudioWPatchBackend):
-        assert backend._pa is pa
+    assert backend._pa is pa
     assert any(record.levelname == "ERROR" and "handles are retained" in record.message for record in caplog.records)
     counts = stream.stop_calls, stream.close_calls, pa.terminate_calls
     for action in (backend.stop, backend.restart, lambda: backend.start(lambda _: None)):
@@ -82,18 +76,16 @@ def test_native_release_failure_is_loud_retains_handles_and_never_retries(backen
     assert (stream.stop_calls, stream.close_calls, pa.terminate_calls) == counts
 
 
-@pytest.mark.parametrize("backend_type", [PyAudioWPatchBackend, SounddeviceBackend])
-def test_successful_native_release_clears_handles_once(backend_type):
-    backend = backend_type(AudioCaptureConfig())
+def test_successful_native_release_clears_handles_once():
+    backend = PyAudioWPatchBackend(AudioCaptureConfig())
     stream, pa = _native_handles(backend, None)
     backend.stop()
     backend.stop()
     assert backend._stream is None
     assert stream.stop_calls == 1
     assert stream.close_calls == 1
-    if isinstance(backend, PyAudioWPatchBackend):
-        assert backend._pa is None
-        assert pa.terminate_calls == 1
+    assert backend._pa is None
+    assert pa.terminate_calls == 1
     assert backend.capture_state() is CaptureState.STOPPED
     assert backend._negotiated_block_size == 0
 
