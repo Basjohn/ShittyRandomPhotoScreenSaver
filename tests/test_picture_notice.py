@@ -243,7 +243,25 @@ def test_the_line_moves_with_the_pixel_shift_and_leaves_a_visualizer_that_is_the
     assert (moved.x(), moved.y()) == (3.0, -2.0)
     display.scene.visualizer_surface.attach()
     card = display.scene.visualizer_surface.shell
+    card.setProperty("presentationActive", True)
     card.setProperty("fillsItsPlace", True)
     _run(display, notice, lambda value: value <= 0.0)
     card.setProperty("fillsItsPlace", False)
+    _run(display, notice, lambda value: value >= 1.0)
+
+
+@pytest.mark.qt
+def test_the_line_comes_back_on_a_display_that_an_edge_to_edge_visualizer_has_left(display):
+    """Its empty card stays there for its return, with the last record still on it."""
+    notice = display.scene._scene_root.findChild(QQuickItem, "pictureNotice")
+    notice.setProperty("waitMs", 0)
+    surface = display.scene.visualizer_surface
+    surface.attach()
+    surface.shell.setProperty("fillsItsPlace", True)
+    surface.shell.setProperty("presentationActive", True)
+    display.scene.set_picture_notice(WAITING)
+    display.render()
+    assert notice.property("text") == ""
+    surface._let_go()                                   # what ``give`` does to the card when the Visualizer moves away
+    assert surface.shell.property("fillsItsPlace") is True
     _run(display, notice, lambda value: value >= 1.0)

@@ -14,8 +14,9 @@ Item {
     // A Visualizer card that is the display (a Fullscreen style whose card meets every display edge, 1D.13): pixel
     // shift could only move it off one edge and bare a strip of the wallpaper on the other, so the card holds its
     // ground (``visualizerPlace`` takes the shift back) and only its full-display overlays keep moving. The card says
-    // so itself, with each record.
+    // so itself, with each record; one that is not shown (its Visualizer has gone to another display) is nothing here.
     readonly property bool visualizerCardIsTheDisplay: visualizerShell !== null && visualizerShell.fillsItsPlace
+        && visualizerShell.presentationActive
     readonly property real visualizerHeldShiftX: visualizerCardIsTheDisplay ? pixelShiftPaintTranslation.x : 0.0
     readonly property real visualizerHeldShiftY: visualizerCardIsTheDisplay ? pixelShiftPaintTranslation.y : 0.0
     // The Visualizer's card while this display has one (``VisualizerPresentation.qml``, made and placed by its surface,
