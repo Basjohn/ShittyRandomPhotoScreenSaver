@@ -9,7 +9,7 @@ Every drawn frame must be the same pixels on the two paths, with scene targets s
 target does not repeat its own draw on this GPU: the tool's module notes), through play, a held orbit, a reflected
 photograph, a warm pause, a park and a mode switch through the owner's crossfade.
 
-Negative control (R-184): without the retained-frame drop in ``_activate_pending_mode_on_worker`` the worker path
+Negative control (R-184): without the retained-frame drop in ``VisualizerModeChange._send`` the worker path
 keeps drawing the outgoing mode's last consumed frame for the input at which its fade-out completes, whenever the
 switch changes layout profile (Voxel Sphere, Extruded Spectrum, Waveform Ribbon here): tens of thousands of pixels,
 up to 31 levels, logical digests equal.
@@ -138,27 +138,27 @@ def test_a_drawn_run_does_not_depend_on_the_wall_time_it_takes(qt_app, no_device
     script = parity.parity_script(parity_clip().frames, mode)
     settings = parity.section_settings(mode, "a")
     failures: list = []
-    signal = owner_module.QuickDisplayVisualizerOwner._signal_transition_failure
-    expired = owner_module.QuickDisplayVisualizerOwner._on_transition_deadline
+    change_class = owner_module.visualizer_mode_change.VisualizerModeChange
+    signal, expired = change_class.fail, change_class._on_deadline
     deadlines_reached: list = []
 
     def recording(self, reason):
         failures.append(str(reason))
         return signal(self, reason)
 
-    def reached(self, serial):
-        deadlines_reached.append(self._mode_transition_phase)
-        return expired(self, serial)
+    def reached(self):
+        deadlines_reached.append(self.phase)
+        return expired(self)
 
-    monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_signal_transition_failure", recording)
-    monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_on_transition_deadline", reached)
+    monkeypatch.setattr(change_class, "fail", recording)
+    monkeypatch.setattr(change_class, "_on_deadline", reached)
     with parity.single_sample_scene_targets():
         reference = parity.drawn_run(mode, script, worker=False, supervisor=None, namespace=None, settings=settings)
         assert failures == []
         # A window shorter than the target's hidden wait (its reveal is 1.5 s of the replay after a 0.25 s fade-out,
         # ~150 drawn frames, several seconds drawn here) and longer than the fade-out's 22 frames. The replay's hang
         # guard stands aside for this run: it raises every deadline armed inside it to 120 s, this window too.
-        monkeypatch.setattr(owner_module, "_ACTIVATION_TRANSACTION_DEADLINE_MS", 2500)
+        monkeypatch.setattr(owner_module.visualizer_mode_change, "ACTIVATION_DEADLINE_MS", 2500)
         monkeypatch.setattr(gate, "replay_hang_deadline", contextlib.nullcontext)
         deadlines_reached.clear()
         engine_worker_link.reset_run_state_for_testing()

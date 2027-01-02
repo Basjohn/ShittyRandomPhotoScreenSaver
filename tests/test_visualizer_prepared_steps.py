@@ -224,9 +224,9 @@ class _Owner:
     def __init__(self, mode: str) -> None:
         self.requests: list[dict] = []
         self.double = visualizer_owner_double(SimpleNamespace(mode_id=mode, settings_model=None),
-                                              request_preset_change=self.request_preset_change)
+                                              request_preset=self.request_preset)
 
-    def request_preset_change(self, target_mode, **kwargs):
+    def request_preset(self, target_mode, **kwargs):
         self.requests.append({"mode": target_mode, **kwargs})
         return True
 
@@ -414,8 +414,8 @@ def test_an_owner_tells_once_that_its_first_frame_is_shown(qt_app):
     from tests._display_manager_doubles import bare_visualizer_owner
 
     owner = bare_visualizer_owner()
-    owner._retired, owner._mode_transition_phase, owner._worker = False, "idle", None
-    owner._preparation_held = owner._first_preparation_held = False
+    owner._retired, owner.mode_change.phase, owner._worker = False, "idle", None
+    owner._first_preparation_held = False
     owner._sync = SimpleNamespace(sync_latest=lambda: came.pop(0))
     owner.when_first_shown(host.shown)
     came[:] = [False, True, True]

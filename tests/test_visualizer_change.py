@@ -22,11 +22,13 @@ class _Owner:
         self.controller = SimpleNamespace(mode_id=mode)
         self.asked: list[tuple[str, dict]] = []
 
-    def request_mode_change(self, target, **kwargs):
+    mode_change = property(lambda self: self)
+
+    def request_mode(self, target, **kwargs):
         self.asked.append((target, kwargs))
         return True
 
-    request_preset_change = request_mode_change
+    request_preset = request_mode
 
     def keep_awake(self, *_who) -> None:
         pass

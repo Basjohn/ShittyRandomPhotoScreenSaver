@@ -551,7 +551,7 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
         )
         assert preset_admission.handles_semantic_middle_click_at(object()) is True
         assert preset_admission.handles_semantic_middle_click_at(object()) is True
-        assert owner._mode_transition_phase == "fading_out"
+        assert owner.mode_change.phase == "fading_out"
         assert engine.begin_count == 0
         assert settings.get("widgets.spotify_visualizer.preset_bubble") == start_preset
         assert settings.save_calls == 0
@@ -559,7 +559,7 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
         preset_outgoing_runtime = owner_runtime
         transition_now[0] = 0.125
         assert owner.sync_present() is True
-        assert owner._mode_transition_fade == pytest.approx(0.5)
+        assert owner.mode_change.fade == pytest.approx(0.5)
         assert preset_outgoing_runtime.is_running() is True
         transition_now[0] = 0.25
         assert owner.sync_present() is True
@@ -576,13 +576,13 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
 
         owner.controller.logical_tick_state._waiting_for_fresh_engine_frame = False
         assert owner.sync_present() is True
-        assert owner._mode_transition_phase == "fading_in"
+        assert owner.mode_change.phase == "fading_in"
         transition_now[0] = 0.375
         assert owner.sync_present() is True
-        assert owner._mode_transition_fade == pytest.approx(0.5)
+        assert owner.mode_change.fade == pytest.approx(0.5)
         transition_now[0] = 0.5
         assert owner.sync_present() is True
-        assert owner._mode_transition_phase == "idle"
+        assert owner.mode_change.phase == "idle"
         assert owner.controller.mode_id == "bubble"
         assert settings.get("widgets.spotify_visualizer.preset_bubble") == next_preset
         assert settings.custom_presets["bubble"]["bubble_big_count"] == 7
@@ -609,12 +609,12 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
         admission._region_contains = lambda _position: True
         transition_now[0] = 1.0
         assert admission.handles_semantic_double_click_at(object()) is True
-        assert owner._mode_transition_phase == "fading_out"
+        assert owner.mode_change.phase == "fading_out"
 
         outgoing_runtime = owner.controller.logical_runtime
         transition_now[0] = 1.125
         assert owner.sync_present() is True
-        assert owner._mode_transition_fade == pytest.approx(0.5)
+        assert owner.mode_change.fade == pytest.approx(0.5)
         assert outgoing_runtime.is_running() is True
         transition_now[0] = 1.25
         assert owner.sync_present() is True
@@ -632,14 +632,14 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
 
         owner.controller.logical_tick_state._waiting_for_fresh_engine_frame = False
         assert owner.sync_present() is True
-        assert owner._mode_transition_phase == "fading_in"
+        assert owner.mode_change.phase == "fading_in"
         transition_now[0] = 1.375
         assert owner.sync_present() is True
-        assert owner._mode_transition_fade == pytest.approx(0.5)
-        assert owner._mode_transition_phase == "fading_in"
+        assert owner.mode_change.fade == pytest.approx(0.5)
+        assert owner.mode_change.phase == "fading_in"
         transition_now[0] = 1.5
         assert owner.sync_present() is True
-        assert owner._mode_transition_phase == "idle"
+        assert owner.mode_change.phase == "idle"
         assert settings.get("widgets.spotify_visualizer.mode") == "devcurve"
         assert settings.save_calls == 2
         visualizer_menu = next(

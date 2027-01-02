@@ -15,11 +15,13 @@ Source scans only: no Qt, no windows. Each allowlist entry carries its reason; a
    bound screen and the display manager's monitor list, and deleting a retired generation's display window kills
    the next generation's, which binds the same wrapper: 14 Dec). ``ui.widget_screen`` finds the screen by geometry;
    a display window's callers read its ``bound_screen``.
+5. ``getattr`` with a default on a private name of the Visualizer's owner (a rename would silently change its answer).
 """
 
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -199,3 +201,43 @@ def test_the_settings_live_checks_never_walk_with_find_children() -> None:
                  for attr in ("findChildren", "findChild") for call in _calls(_tree(ROOT / rel), attr)]
     assert not offenders, "a measuring walk must not re-parent wrappers (R-270); use qobject_descendants: " + ", ".join(
         offenders)
+
+
+# --- 5. a default for a private name of the Visualizer's owner -------------------------------------------------------
+# What it is asked for by another file it says by a name of its own (``is_settled``). A private one asked with a default
+# answers for ever with that default once it is renamed: Edit would have saved in the middle of a change of mode.
+#: These say ``owner`` and mean another one.
+ANOTHER_OWNER = {
+    "core/threading/manager.py": "whoever's delayed call it is: each may say which display generation it belongs to",
+    "rendering/widget_descriptors.py": "the Settings dialog whose section was read",
+    "tools/godzip_foundry.py": "its own window",
+    "widgets/spotify_visualizer/spectrum_solid_hysteresis.py": "the state of Spectrum's bars",
+}
+
+
+def _defaulted_private_names(tree: ast.AST):
+    """Each ``getattr(<the Visualizer's owner>, "_name"...)``."""
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and getattr(node.func, "id", "") == "getattr" and len(node.args) > 1):
+            continue
+        asked, name = node.args[0], getattr(node.args[1], "value", None)
+        who = getattr(asked, "attr", getattr(asked, "id", ""))
+        if (who in ("owner", "visualizer", "mode_change") and isinstance(name, str) and name.startswith("_")
+                and not name.startswith("__")):
+            yield node
+
+
+def test_nobody_asks_the_visualizers_owner_for_a_private_name_with_a_default() -> None:
+    asks = re.compile(rb"getattr\([^,]*\b(owner|visualizer|mode_change)\s*,\s*[\"']_")     # a glance before the whole tree
+    offenders = {f"{rel}:{node.lineno}" for path, rel in _screen_callers()
+                 if rel not in ANOTHER_OWNER and asks.search(path.read_bytes())
+                 for node in _defaulted_private_names(_tree(path))}
+    assert not offenders, "ask it by a public name, without a default: " + ", ".join(sorted(offenders))
+    assert all(any(_defaulted_private_names(_tree(ROOT / rel))) for rel in ANOTHER_OWNER), "one of them no longer asks"
+
+
+def test_a_private_name_with_a_default_is_seen() -> None:
+    """The control: what Edit asked until 2 Jan, and what it asks now."""
+    was = ast.parse('phase = getattr(owner, "_mode_transition_phase", "idle") if owner is not None else "idle"')
+    assert len(list(_defaulted_private_names(was))) == 1
+    assert not list(_defaulted_private_names(ast.parse("settled = owner is None or owner.is_settled")))

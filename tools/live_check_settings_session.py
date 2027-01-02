@@ -308,8 +308,8 @@ def display_identities(engine) -> list[dict]:
             row["presenter"] = _ident(getattr(unit, "_presenter", None))
             owner = getattr(unit, "_visualizer_owner", None)
             row["visualizer_owner"] = _ident(owner) if owner is not None else None
-            row["runtime_controller"] = _ident(getattr(owner, "_controller", None)) if owner is not None else None
-            link = getattr(owner, "_worker", None) if owner is not None else None
+            row["runtime_controller"] = _ident(owner.controller) if owner is not None else None
+            link = owner.link if owner is not None else None
             row["engine_worker_link"] = _ident(link) if link is not None else None
             identity = getattr(owner, "render_identity", None) if owner is not None else None
             row["render_identity"] = {key: getattr(identity, key, None) for key in
@@ -501,12 +501,12 @@ class SettingsSessionDriver:
     # -- installation ------------------------------------------------------------------------------------------------
 
     def install(self, *, engine_class=None, policy_class=None, barrier_class=None, scene_class=None,
-                manager_class=None, session_module=None, owner_class=None) -> None:
-        if owner_class is None:
+                manager_class=None, session_module=None, change_class=None) -> None:
+        if change_class is None:
             try:
-                from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner as owner_class
+                from widgets.spotify_visualizer.visualizer_mode_change import VisualizerModeChange as change_class
             except Exception:                                  # observation only: the cycle records that it is not observed
-                owner_class = None
+                change_class = None
         if session_module is None:
             from engine import settings_session as session_module
         if scene_class is None:
@@ -651,27 +651,24 @@ class SettingsSessionDriver:
         patches += [(RenewalFades, "start_fade_out", recorded_fade_out),
                     (RenewalFades, "_fade_out_finished", recorded_fade_out_done),
                     (RenewalFades, "start_reveal", recorded_reveal_start)]
-        if owner_class is not None:
-            preset_change = owner_class.request_preset_change
+        if change_class is not None:
+            preset_change, mode_change = change_class.request_preset, change_class.request_mode
 
-            def recorded_preset_change(owner, *args, **kwargs):
-                result = preset_change(owner, *args, **kwargs)
+            def recorded_preset_change(change, *args, **kwargs):
+                result = preset_change(change, *args, **kwargs)
                 driver._note("activation_calls", {"layer": "owner", "result": bool(result),
                                                   "mode": str(args[0] if args else kwargs.get("target_mode", ""))})
                 return result
 
-            patches.append((owner_class, "request_preset_change", recorded_preset_change))
-            self._owner_hooked = True
-            mode_change = getattr(owner_class, "request_mode_change", None)
-            if callable(mode_change):
-                def recorded_mode_change(owner, *args, **kwargs):
-                    result = mode_change(owner, *args, **kwargs)
-                    driver._note("activation_calls", {"layer": "owner", "kind": "mode", "result": bool(result),
-                                                      "mode": str(args[0] if args else kwargs.get("target_mode", ""))})
-                    return result
+            def recorded_mode_change(change, *args, **kwargs):
+                result = mode_change(change, *args, **kwargs)
+                driver._note("activation_calls", {"layer": "owner", "kind": "mode", "result": bool(result),
+                                                  "mode": str(args[0] if args else kwargs.get("target_mode", ""))})
+                return result
 
-                patches.append((owner_class, "request_mode_change", recorded_mode_change))
-                self._mode_owner_hooked = True
+            patches += [(change_class, "request_preset", recorded_preset_change),
+                        (change_class, "request_mode", recorded_mode_change)]
+            self._owner_hooked = self._mode_owner_hooked = True
         if callable(in_place):
             patches.append((session_module, "_apply_appearance_in_place", recorded_in_place))
         patches += [(session_module, "decide_close", recorded_decision),

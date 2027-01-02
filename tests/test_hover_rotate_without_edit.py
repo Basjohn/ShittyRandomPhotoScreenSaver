@@ -243,9 +243,9 @@ def test_a_turn_saved_in_fullscreen_edit_stays_when_the_mode_changes_and_comes_b
 
     def change_to(mode):
         assert manager.visualizer_change.request_mode(mode, through_takeover=False)
-        owner._mode_transition_fade = 0.0
-        owner._activate_pending_mode(10.0)
-        owner._mode_transition_phase, owner._pending_mode_activation = "idle", None
+        owner.mode_change.fade = 0.0
+        owner.mode_change._make(10.0)
+        owner.mode_change._stand()
 
     turn_and_save()
     manager.look.take_snapshots()                       # the next run starts with one turn stored

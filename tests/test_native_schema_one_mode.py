@@ -235,9 +235,9 @@ def test_a_mode_asked_for_is_told_to_the_engine_at_once_and_a_failure_costs_no_s
 
     owner = bare_visualizer_owner()
     owner._worker = link
-    owner._prepare_requested_mode("sphere", "sphere")
+    owner.mode_change._prepare("sphere", "sphere")
     assert sent == []                                        # the mode in use has all it needs
-    owner._prepare_requested_mode("sphere", "bubble")
+    owner.mode_change._prepare("sphere", "bubble")
     (message, payload, ways), = sent
     assert message == MessageType.VIS_PREPARE_MODE and payload == {"mode": "sphere"}
     ways["on_failed"](EngineWorkerFailure("not sent"))

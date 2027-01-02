@@ -2,7 +2,7 @@
 
 Production gives a reflecting mode (its descriptor's ``backdrop_setting`` above zero, on a 3D Detail tier with
 reflections) the photograph on screen, downsampled by ``widgets.spotify_visualizer.backdrop.make_visualizer_backdrop``
-into the presentation state's ``_backdrop`` (``QuickDisplayVisualizerOwner._refresh_backdrop``). The Studio has no
+into the presentation state's ``_backdrop`` (``QuickDisplayVisualizerOwner.refresh_backdrop``). The Studio has no
 photograph on screen, so it reflects one the saver would show: the first image of the saver's own folder sources
 (``sources.folders``, the folder source's supported formats, in a stable order). Only when no source image is
 available does it reflect a neutral generated sky (a soft vertical gradient), never nothing: a mirror preset
@@ -72,7 +72,7 @@ def environment_image(folders: Iterable[str]) -> Any:
 
 
 def refresh_backdrop(state, mode_id: str, image) -> None:
-    """Production's reflection rule on a presentation state (``_refresh_backdrop``): the backdrop of ``image`` while
+    """Production's reflection rule on a presentation state (``refresh_backdrop``): the backdrop of ``image`` while
     the mode reflects (its backdrop setting above zero on a tier with reflections), nothing otherwise."""
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
     from rendering.gl_programs.scene3d import scene3d_detail

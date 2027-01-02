@@ -110,9 +110,9 @@ class _Owner:
         self.accepts = True
         self._pending: list[tuple[str, object]] = []
         self.double = visualizer_owner_double(SimpleNamespace(mode_id=mode, settings_model=None),
-                                              request_preset_change=self.request_preset_change)
+                                              request_preset=self.request_preset)
 
-    def request_preset_change(self, target_mode, **kwargs):
+    def request_preset(self, target_mode, **kwargs):
         self.requests.append((target_mode, kwargs))
         if self.accepts:
             self._pending.append((target_mode, kwargs["on_complete"]))

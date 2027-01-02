@@ -224,20 +224,20 @@ def test_fullscreen_edit_envelopes_on_the_worker(qt_app, pcm, monkeypatch, pre_f
     # never updated after the first configure) give no Sphere envelope and a stale bar count.
     from core.visualizer_engine.packet_mailbox import PacketMailbox
     from rendering.quick.visualizer.edit_content_envelope import resolve_owner_edit_content_envelope
-    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
+    from widgets.spotify_visualizer.visualizer_mode_change import VisualizerModeChange
 
     stand_in, rig, owner = _stand_in_rig(pcm, "sphere", extra_modes=("extruded_spectrum",))
     try:
         _pump(rig, 0.6)
         if pre_fix:
-            committed = owner_module.QuickDisplayVisualizerOwner._on_worker_committed
+            committed = VisualizerModeChange._on_committed
 
-            def stale(self, commit, identity, *records):
-                count = self._controller.bar_count
-                committed(self, commit, identity, *records)
-                self._controller.bar_count = count
+            def stale(self, request, identity, *records):
+                count = owner.controller.bar_count
+                committed(self, request, identity, *records)
+                owner.controller.bar_count = count
 
-            monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_on_worker_committed", stale)
+            monkeypatch.setattr(VisualizerModeChange, "_on_committed", stale)
             with monkeypatch.context() as patch:
                 patch.setattr(PacketMailbox, "last_taken", property(lambda self: None))
                 envelope = resolve_owner_edit_content_envelope(owner, owner.place.resolve_ordinary_presentation())
@@ -245,9 +245,9 @@ def test_fullscreen_edit_envelopes_on_the_worker(qt_app, pcm, monkeypatch, pre_f
             envelope = resolve_owner_edit_content_envelope(owner, owner.place.resolve_ordinary_presentation())
         assert (envelope is None) is pre_fix
         before = owner.controller.bar_count = 7           # no session's count: the switch has to change it
-        assert owner.request_mode_change("extruded_spectrum",
+        assert owner.mode_change.request_mode("extruded_spectrum",
                                          **gate.activation_inputs(rig.widgets, "extruded_spectrum"))
-        _pump(rig, 3.0, until=lambda: owner._mode_transition_phase == "idle"
+        _pump(rig, 3.0, until=lambda: owner.mode_change.phase == "idle"
               and owner.controller.mode_id == "extruded_spectrum")
         session_count = stand_in.worker._session.bar_count
         assert session_count != before, before            # the switch changes it (else the check proves nothing)
@@ -265,9 +265,9 @@ def test_a_presets_auto_rotate_is_armed_once_by_the_session(qt_app, pcm, monkeyp
     # the start its commit gave it. Negative control (the pre-fix main side, arming again at the reply): two immediate
     # armings, and the main side's later record replaces the session's, stepping the turn back by the reply's latency.
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
     from widgets.spotify_visualizer import view_orbit
     from widgets.spotify_visualizer.config_applier import presentation_setting_range
+    from widgets.spotify_visualizer.visualizer_mode_change import VisualizerModeChange
 
     mode = "shockwave_grid"
     armed: list = []
@@ -281,17 +281,16 @@ def test_a_presets_auto_rotate_is_armed_once_by_the_session(qt_app, pcm, monkeyp
 
     monkeypatch.setattr(view_orbit, "arm_view_auto_rotate", recording)
     if pre_fix:
-        committed = owner_module.QuickDisplayVisualizerOwner._on_worker_committed
+        committed = VisualizerModeChange._on_committed
 
-        def arm_again_at_the_reply(self, commit, identity, *records):
-            committed(self, commit, identity, *records)
-            if commit["kind"] == "preset":
-                now = float(self._transition_clock())
-                view_orbit.rebase_view_orbit_motion(self._controller.presentation_state, now)
-                view_orbit.arm_view_auto_rotate(self._controller.presentation_state, commit["target"], now,
-                                                immediate=True)
+        def arm_again_at_the_reply(self, request, identity, *records):
+            committed(self, request, identity, *records)
+            if request.kind == "preset":
+                now, state = owner.now(), owner.controller.presentation_state
+                view_orbit.rebase_view_orbit_motion(state, now)
+                view_orbit.arm_view_auto_rotate(state, request.target, now, immediate=True)
 
-        monkeypatch.setattr(owner_module.QuickDisplayVisualizerOwner, "_on_worker_committed", arm_again_at_the_reply)
+        monkeypatch.setattr(VisualizerModeChange, "_on_committed", arm_again_at_the_reply)
     enable, after_key, speed_key = get_visualizer_mode_descriptor(mode).view_auto_rotate_settings
     stand_in, rig, owner = _stand_in_rig(pcm, mode)
     try:
@@ -304,8 +303,8 @@ def test_a_presets_auto_rotate_is_armed_once_by_the_session(qt_app, pcm, monkeyp
                 low, high = presentation_setting_range(key)
                 kwargs[key] = low + 0.5 * (high - low)
         inputs["presentation_kwargs"] = kwargs
-        assert owner.request_preset_change(mode, **inputs)
-        _pump(rig, 3.0, until=lambda: owner._mode_transition_phase == "idle" and not owner._worker.busy)
+        assert owner.mode_change.request_preset(mode, **inputs)
+        _pump(rig, 3.0, until=lambda: owner.mode_change.phase == "idle" and not owner._worker.busy)
         _pump(rig, 0.3)
         session = stand_in.worker._session._controller.presentation_state._view_orbit_auto_rotate
         main = owner.controller.presentation_state._view_orbit_auto_rotate
