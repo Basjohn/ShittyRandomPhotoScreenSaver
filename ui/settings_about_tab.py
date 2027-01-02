@@ -11,7 +11,7 @@ import weakref
 from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSpacerItem,
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
 )
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import QImage, QPainter, QPainterPath, QPen, QPixmap
@@ -29,6 +29,7 @@ from core.about_art_theme import themed_about_rgba
 from core.windows.secure_url_launcher import open_url
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
 from ui.settings_outside_effects import with_outside_effect_note
+from ui.layout_reading import LayoutReading, Member
 from ui.tabs.shared_styles import set_style_sheet
 from ui.widgets.continuous_border import stroke_rounded_border, theme_color
 from ui.widgets.material_relief import RaisedButton, lay_panel_relief, lay_raised
@@ -74,10 +75,15 @@ class _ContentCard(QWidget):
 
 #: The least room between the logo and Shoogle: clear of the logo's shadow.
 _ART_GAP = 24
+#: The header pictures are scaled again only when their joint width steps by this much, and a step down from the room
+#: there is, so that they always fit it.
+_ART_STEP = 12
 
 #: The keys' box is a surface of the card's links; how much of their outline its own line and the lines in it have.
 _KEYS_FILL, _KEYS_LINE = "about.link.surface", "about.link.border"
 _KEYS_EDGE, _KEYS_DIVIDER = .55, .4
+#: Where the theme draws no such line (Borderless), the lines between the sets stay: in the sets' title ink, this faint.
+_KEYS_QUIET = .4
 
 
 class _KeysBox(QWidget):
@@ -121,9 +127,11 @@ class _KeysBox(QWidget):
         path.addRoundedRect(body, radius, radius)
         painter.fillPath(path, fill)
         lay_raised(painter, self, body, radius, fill)
-        edge, divider = theme_color(_KEYS_LINE), theme_color(_KEYS_LINE)
+        edge, divider, share = theme_color(_KEYS_LINE), theme_color(_KEYS_LINE), _KEYS_DIVIDER
         edge.setAlphaF(edge.alphaF() * _KEYS_EDGE)
-        divider.setAlphaF(divider.alphaF() * _KEYS_DIVIDER)
+        if not divider.alpha():
+            divider, share = theme_color("about.link.text"), _KEYS_QUIET
+        divider.setAlphaF(divider.alphaF() * share)
         stroke_rounded_border(self, edge, 1.0, radius, painter)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)          # upright and one pixel wide: never a blur
         painter.setPen(QPen(divider, 1.0))
@@ -246,7 +254,7 @@ def _refresh_about_art_sources(dialog: "SettingsDialog") -> None:
         shoogle_mask = resource_path("branding/about/Shoogle300W_LiquidMask.png")
         dialog._about_logo_source = _theme_about_art_pixmap(logo_path, logo_mask)
         dialog._about_shoogle_source = _theme_about_art_pixmap(shoogle_path, shoogle_mask)
-        dialog._about_last_card_size = None
+        dialog._about_art_scaled = None
         dialog._about_art_liquid = liquid
     except Exception:
         logger.debug("[ABOUT] Failed to theme About artwork", exc_info=True)
@@ -281,7 +289,6 @@ class _AboutPage(QWidget):
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
-        self.window()._about_last_card_size = None          # the display it is shown on may have another scale
         update_about_header_images(self.window())
 
     def resizeEvent(self, event) -> None:  # noqa: N802
@@ -325,7 +332,7 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     dialog._about_shoogle_label = None
     dialog._about_logo_source = None
     dialog._about_shoogle_source = None
-    dialog._about_last_card_size = None
+    dialog._about_art_scaled = None
 
     logo_label = QLabel()
     logo_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
@@ -339,7 +346,8 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
     except Exception:
         logger.debug("[ABOUT] Failed to load Logo.png", exc_info=True)
     header_layout.addWidget(logo_label, 0, Qt.AlignmentFlag.AlignTop)
-    header_layout.addSpacerItem(QSpacerItem(_ART_GAP, 0, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum))
+    header_layout.addSpacing(_ART_GAP)
+    header_layout.addStretch(1)
 
     shoogle_label = QLabel()
     shoogle_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
@@ -499,21 +507,20 @@ def build_about_tab(dialog: "SettingsDialog") -> QWidget:
 def _header_room(dialog: "SettingsDialog", page: QWidget) -> int:
     """The height the header pictures can have on ``page`` with everything else at its own height."""
     card = dialog._about_content_card
-    inside = card.layout()
+    inside, outside, reading = card.layout(), page.layout(), LayoutReading()
     width = card.width() - inside.contentsMargins().left() - inside.contentsMargins().right()
 
-    def height(item) -> int:
-        if (words := item.widget()) is not None and words.hasHeightForWidth():
-            return words.heightForWidth(width)
-        return item.sizeHint().height()
+    def height(member: Member) -> int:
+        if isinstance(member, QWidget) and member.hasHeightForWidth():
+            return member.heightForWidth(width)
+        return member.sizeHint().height()
 
-    rows = [inside.itemAt(index) for index in range(inside.count())]
-    taken = sum(height(item) for item in rows if item.layout() is not dialog._about_header_layout)
+    rows = reading.members(inside)
+    taken = sum(height(row) for row in rows if row is not dialog._about_header_layout)
     taken += inside.spacing() * (len(rows) - 1) + inside.contentsMargins().top() + inside.contentsMargins().bottom()
-    outside = page.layout()
-    under = [outside.itemAt(index) for index in range(outside.count())]
-    under = [item for item in under if item.widget() is not card and not item.isEmpty()]
-    taken += sum(item.sizeHint().height() for item in under) + outside.spacing() * len(under)
+    # ``None`` is the page's stretch, which takes what is left.
+    under = [member for member in reading.members(outside) if member is not None and member is not card]
+    taken += sum(member.sizeHint().height() for member in under) + outside.spacing() * len(under)
     return page.height() - taken - outside.contentsMargins().top() - outside.contentsMargins().bottom()
 
 
@@ -550,11 +557,6 @@ def update_about_header_images(dialog: "SettingsDialog") -> None:
     if current_width <= 0:
         return
 
-    page = card.parentWidget()
-    if getattr(dialog, "_about_last_card_size", None) == (current_width, page.height()):
-        return
-    dialog._about_last_card_size = (current_width, page.height())
-
     inside = card.layout().contentsMargins()
     available = current_width - inside.left() - inside.right()
     if available <= 0:
@@ -568,9 +570,10 @@ def update_about_header_images(dialog: "SettingsDialog") -> None:
         scale = max(0.5, min(2.0, (available - _ART_GAP - 1) / float(total_w)))     # each picture may round up
     # Nor higher than leaves the words under it their place: squeezed, the page drew them up into the pictures.
     # The logo hangs ``logo_drop`` under the row's top.
-    tall = _header_room(dialog, page)
+    tall = _header_room(dialog, card.parentWidget())
     room = min((tall - logo_drop) / float(logo_src.height()), tall / float(shoogle_src.height()))
     scale = min(scale, max(0.4, room))
+    scale = max(0.4, int(scale * total_w) // _ART_STEP * _ART_STEP / float(total_w))
 
     try:
         dpr = float(dialog.devicePixelRatioF())
@@ -579,6 +582,9 @@ def update_about_header_images(dialog: "SettingsDialog") -> None:
         dpr = 1.0
     if dpr < 1.0:
         dpr = 1.0
+    if getattr(dialog, "_about_art_scaled", None) == (scale, dpr):
+        return
+    dialog._about_art_scaled = (scale, dpr)
 
     def _apply(src: QPixmap, label: QLabel, *, y_offset: int = 0) -> None:
         if src is None or src.isNull():

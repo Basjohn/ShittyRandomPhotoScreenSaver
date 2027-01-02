@@ -166,8 +166,55 @@ def test_the_keys_fit_the_smallest_settings_window(qt_app, settings_manager):
             logo, shoogle, below = (part.geometry() for part in (dialog._about_logo_label, dialog._about_shoogle_label, box))
             assert (logo.left(), shoogle.right()) == (below.left(), below.right()), wide
             assert shoogle.left() - logo.right() >= 24, wide
+        from ui.settings_theme_runtime import apply_settings_border_choice
+        from core.settings.surface_borders import BORDERLESS, stored_settings_border_choice
+        chosen = stored_settings_border_choice()
+        try:                                            # without borders the lines between the sets stay
+            apply_settings_border_choice(BORDERLESS)
+            for theme in themes:
+                set_active_settings_theme(theme, force_refresh=True)
+                qt_app.processEvents()
+                picture = box.grab().toImage()
+                at, half = round(box.dividers()[0] * picture.devicePixelRatio()), picture.height() // 2
+                beside = picture.pixelColor(at - 4, half).getRgb()
+                stands = [max(abs(one - two) for one, two in zip(picture.pixelColor(x, half).getRgb(), beside))
+                          for x in (at - 1, at, at + 1)]
+                assert max(stands) >= 40, (theme.name, stands)
+        finally:
+            apply_settings_border_choice(chosen)
     finally:
         set_active_settings_theme(before)
+        dialog.close()
+        dialog.deleteLater()
+        qt_app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_abouts_pictures_are_scaled_again_only_past_a_step(qt_app, settings_manager):
+    """Dragging the window's edge a pixel at a time makes them anew at most every dozen pixels, and they stay where they
+    were: the logo at the left, Shoogle at the right, clear of one another."""
+    from PySide6.QtCore import QEvent
+    from tests._invisible_windows import keep_off_screen
+    from ui.settings_dialog import SettingsDialog
+
+    settings_manager.set("sources.folders", ["C:/Wallpapers"])          # without a source closing asks
+    dialog = keep_off_screen(SettingsDialog(settings_manager))
+    try:
+        dialog.resize(dialog.minimumWidth(), 1200)                      # high enough for the width to bound them
+        dialog.show()
+        dialog._switch_tab(dialog._tab_index_for_key("about"))
+        for _ in range(5):
+            qt_app.processEvents()
+        logo, shoogle, box = dialog._about_logo_label, dialog._about_shoogle_label, dialog._about_keys_box
+        made, steps = [logo.pixmap().cacheKey()], 48
+        for wide in range(dialog.minimumWidth() + 1, dialog.minimumWidth() + 1 + steps):
+            dialog.resize(wide, 1200)
+            qt_app.processEvents()
+            assert (logo.geometry().left(), shoogle.geometry().right()) == (box.geometry().left(), box.geometry().right())
+            assert shoogle.geometry().left() - logo.geometry().right() >= 24, wide
+            if logo.pixmap().cacheKey() != made[-1]:
+                made.append(logo.pixmap().cacheKey())
+        assert 2 <= len(made) <= 1 + steps // 12 + 1, len(made)          # they grow, and not at every step
+    finally:
         dialog.close()
         dialog.deleteLater()
         qt_app.sendPostedEvents(None, QEvent.Type.DeferredDelete)

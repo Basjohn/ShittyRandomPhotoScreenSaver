@@ -105,6 +105,9 @@ def test_every_field_of_the_real_settings_says_what_it_is_called_and_every_fold_
     try:
         _build_every_page(dialog, qt_app, on_mode_body=look)
         look()
+        # About measures the room for its pictures only while it is shown: asked here, so that what it reads counts.
+        from ui.settings_about_tab import _header_room
+        _header_room(dialog, dialog._about_content_card.parentWidget())
         assert not nameless and not strays
         for fold in dialog.findChildren(BucketTreeBody):        # its rail reads its rows while it is drawn
             fold.grab()
