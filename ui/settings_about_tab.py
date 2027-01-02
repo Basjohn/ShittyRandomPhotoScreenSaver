@@ -287,6 +287,10 @@ def _apply_about_theme(dialog: "SettingsDialog") -> None:
 class _AboutPage(QWidget):
     """The page itself: its header pictures are sized to it, each time it is shown or changes size."""
 
+    def hasHeightForWidth(self) -> bool:  # noqa: N802
+        """Not for the window: asked for a width, Qt counted the pictures at the size they have and held it that high."""
+        return False
+
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
         update_about_header_images(self.window())

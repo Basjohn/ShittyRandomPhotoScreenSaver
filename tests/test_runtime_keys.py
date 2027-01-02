@@ -214,6 +214,13 @@ def test_abouts_pictures_are_scaled_again_only_past_a_step(qt_app, settings_mana
             if logo.pixmap().cacheKey() != made[-1]:
                 made.append(logo.pixmap().cacheKey())
         assert 2 <= len(made) <= 1 + steps // 12 + 1, len(made)          # they grow, and not at every step
+        small = (dialog.minimumWidth(), dialog.minimumHeight())
+        for size in (small, (2200, 1300), small):      # and grown, they do not hold the window up
+            dialog.resize(*size)
+            for _ in range(5):
+                qt_app.processEvents()
+            assert dialog.size().toTuple() == size
+            assert logo.size() == logo.sizeHint() and shoogle.size() == shoogle.sizeHint(), size     # nothing of them cut
     finally:
         dialog.close()
         dialog.deleteLater()

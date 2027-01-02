@@ -70,12 +70,11 @@ Check ownership in the rolling handoff before dispatch. Stagger competing measur
 
 - [ ] **Audio core and [beat maps](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-beat-map-per-song).**
   Start with [local confidence and phase changes](Docs/Audits/Beat_Map_2026-12-31.md#what-to-test-next).
-- [ ] **[Side defects](Docs/Tasks/SideDefects.md).** Start with [Settings
-      materials](Docs/Tasks/SideDefects.md#material-audit).
+- [ ] **[Side defects](Docs/Tasks/SideDefects.md).**
 - [ ] **[Dead code](Docs/Tasks/DeadCode.md#visualizer-owner).** Continue the Visualizer owner, The place and Alt
       controls.
-- [ ] **[Beat and voice yardstick](Docs/Tasks/Hygiene.md#beat-yardstick)** (operator, 2 Jan). Made songs first. It judges
-      no existing visualizer unasked and always states its confidence.
+- [ ] **[Beat and voice yardstick](Docs/Tasks/Hygiene.md#beat-yardstick)** (operator, 2 Jan). Made songs first. It
+      judges no existing visualizer unasked and always states its confidence.
 - [ ] **[Test improvement](Docs/Tasks/Hygiene.md#slow-tests), independent session.** Time and shorten the slow checks
       without losing coverage.
 - [ ] **[Concrete Rain Preset 3 · Neon Nights](Docs/Tasks/Design/Neon_Nights_and_Serenity.md#neon-nights)** now,
