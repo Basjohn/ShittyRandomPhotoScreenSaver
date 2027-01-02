@@ -159,3 +159,64 @@ def test_a_pill_has_room_for_its_chosen_name_and_the_dot_behind_it(qt_app, monke
     pill.grab()
     assert dots[-1] >= pill.width() / 2 + name / 2 - 1
     pill.deleteLater()
+
+
+def _check_pill_corners(pill, scale):
+    from math import pi
+
+    from PySide6.QtGui import QImage
+
+    image = QImage(pill.size() * scale, QImage.Format.Format_ARGB32_Premultiplied)
+    image.setDevicePixelRatio(scale)
+    image.fill(0)
+    pill.render(image)
+
+    def ink(x, y):
+        pixel = image.pixelColor(x, y)
+        return (pixel.red() - pixel.green()) * pixel.alphaF() / (200 if pill.isEnabled() else -180)
+
+    r = round(8 * scale)
+    area = pi / 4 * (r ** 2 - (r - scale) ** 2)
+    for x0, dx in ((0, 1), (image.width() - 1, -1)):
+        for y0, dy in ((0, 1), (image.height() - 1, -1)):
+            corner = [ink(x0 + x * dx, y0 + y * dy) for x in range(r) for y in range(r)]
+            assert sum(corner) == pytest.approx(area, rel=.04), (scale, x0, y0)
+            assert max(*corner, ink(x0 + r * dx, y0), ink(x0, y0 + r * dy)) <= 1.02
+
+
+def test_pill_outline_has_even_weight_around_every_corner(qt_app):
+    """Isolate each outline by colour. Check its quarter-ring area and the joins to both straight edges."""
+    from dataclasses import replace
+
+    from core.settings.surface_borders import stored_settings_border_choice
+    from ui.settings_theme_runtime import apply_settings_border_choice, get_active_settings_theme, set_active_settings_theme
+    from ui.settings_theme_spec import Rgba
+
+    previous, choice = get_active_settings_theme(), stored_settings_border_choice()
+    colors = dict(previous.colors)
+    for state in ("surface", "selected_surface", "hover_surface"):
+        colors[f"navigation.subtab.{state}"] = Rgba(0, 0, 0, 255)
+    colors["navigation.subtab.border"] = Rgba(255, 0, 0, 200)
+    colors["control.mode.disabled_border"] = Rgba(0, 255, 0, 180)
+    pill = NavPill()
+    try:
+        set_active_settings_theme(replace(previous, colors=colors, backdrop=replace(previous.backdrop, mode="off")))
+        apply_settings_border_choice("bordered")
+        pill.resize(160, 32)
+        pill.ensurePolished()
+        hint = pill.sizeHint()
+        for checked, enabled in ((False, True), (True, True), (True, False)):
+            pill.setChecked(checked)
+            pill.setEnabled(enabled)
+            for scale in (1, 1.25, 1.5, 1.75, 2):
+                _check_pill_corners(pill, scale)
+        apply_settings_border_choice("borderless")
+        assert pill.sizeHint() == hint
+        for enabled in (False, True):
+            pill.setEnabled(enabled)
+            edge = pill.grab().toImage().pixelColor(40, 0)
+            assert edge.red() == edge.green()
+    finally:
+        pill.deleteLater()
+        set_active_settings_theme(previous)
+        apply_settings_border_choice(choice)

@@ -201,8 +201,7 @@ What a user would feel most, first. Each line leads to its box.
   issue](https://github.com/ArthurHeitmann/arctic_shift/issues/99)). The lead's proposal for then: dead sources leave
   Settings and code, a stored choice becomes Arctic Shift, the card says how old its posts are and why in plain words,
   Guided Setup does not offer it without a source, and Feeds offers a few communities (Lemmy, Hacker News).
-- [ ] **One look for on and off** on every page: most switches are round dots that look like a choice of one. And a page
-  whose folders are all shut opens its first. Area: `ui/settings_theme_spec.py`, the buckets' start state.
+- [ ] **A page whose folders are all shut opens its first.** Area: the buckets' start state.
 - [ ] **A beat map per song** in our own player: [the audio core's
   design](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-beat-map-per-song), after the player's own process.
 - [ ] **Say why a build is needed, and how far a package is** (Build Foundry): a short reason beside each optional

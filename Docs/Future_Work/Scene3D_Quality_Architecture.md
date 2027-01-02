@@ -151,7 +151,7 @@ His verdict on the first page: unintuitive, worse than most game menus. So:
   GPU's recommended level marked with its reason; below it one compact card per 3D mode in a responsive grid. The 3D
   Transitions tab follows the same pattern.
 - **A card holds only what its mode admits:** its Quality (first entry "Same as All", the stored `Auto`), then its
-  features drawn by kind: a toggle switch, or a segmented method row with a choice the device cannot run disabled and
+  features drawn by kind: a circle tick, or a segmented method row with a choice the device cannot run disabled and
   its reason as the tooltip. A new feature is a registry entry; the card needs no code.
 - **No coupling and no hidden values.** A feature never changes the tier (`Custom` is retired; a stored `Custom` reads
   as `Auto`), and no stored value is rewritten.

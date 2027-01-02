@@ -553,6 +553,10 @@ def test_the_whole_dialog_guard_reaches_a_lazily_built_page(tmp_path):
         assert manager.flush(timeout=5.0)
 
 
+def _top(widget, host) -> int:
+    return widget.mapTo(host, QPoint(0, 0)).y()
+
+
 def _left(widget, host) -> int:
     return widget.mapTo(host, QPoint(0, 0)).x()
 
@@ -603,6 +607,32 @@ def test_the_second_halves_of_pairs_start_at_one_place_whatever_stands_before_th
         host.resize(1700, 420)
         _pump(qt_app)
         assert {_left(widget, host) for widget in (*seconds, boxes[1])} == starts
+    finally:
+        _close(host)
+
+
+def test_what_follows_a_colour_stands_close_behind_it_and_lines_up_from_row_to_row(qt_app):
+    """A swatch in a column cut for drop-downs lay alone in empty space (operator, 2 Jan 2027)."""
+    host = keep_off_screen(QWidget())
+    rows = QVBoxLayout(host)
+    followers = []
+    for first, second in (("Track Colour:", "Width:"), ("A Longer Colour:", "Width:")):
+        line, _label = shared_styles.add_aligned_row(rows, first)
+        swatch, field = ColorSwatchButton(), QSpinBox()
+        line.addWidget(swatch)
+        shared_styles.add_beside_swatch(line, second, field)
+        line.addStretch()
+        followers.append((swatch, field))
+    host.resize(1100, 200)
+    host.show()
+    _pump(qt_app)
+    try:
+        for swatch, field in followers:
+            words = next(label for label in host.findChildren(QLabel)
+                         if label.text() == "Width:" and abs(_top(label, host) - _top(field, host)) < field.height())
+            assert 0 < _left(words, host) - _left(swatch, host) - swatch.width() < swatch.width()
+            assert 0 < _left(field, host) - _left(words, host) - words.width() < swatch.width()
+        assert len({_left(field, host) for _swatch, field in followers}) == 1
     finally:
         _close(host)
 
