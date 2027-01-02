@@ -298,13 +298,13 @@ for wallpaper rotation, not a list of stories, acquiring through the same core. 
 
 ## Cache maintenance
 
-The Feeds cache is explicit under the canonical application cache root (`cache/feeds`). No control in Settings clears
-it: the Sources page's button clears the wallpaper pool alone. Whatever clears it leaves CUSTOM URLs/names and every
-setting and credential. Feed cache records are bounded by schema and file size. The `FeedArtworkCache` is invoked by the
-shared source-owner IO lane below `cache/feeds/artwork/`. A warm covers only the leading stories an active image-showing
-card can show (the largest item limit among that source's cards); later stories never show art, so they are never
-fetched, published or protected, and a card with a larger limit joining an already-warmed source gets one more warm.
-Protection is therefore bounded by the live cards' item limits
+The Feeds cache is explicit under the canonical application cache root (`cache/feeds`). Widgets → General → Cache
+Maintenance clears it ("Feed Widgets"); the Sources page's button clears the wallpaper pool alone. Whatever clears it
+leaves CUSTOM URLs/names and every setting and credential. Feed cache records are bounded by schema and file size. The
+`FeedArtworkCache` is invoked by the shared source-owner IO lane below `cache/feeds/artwork/`. A warm covers only the
+leading stories an active image-showing card can show (the largest item limit among that source's cards); later stories
+never show art, so they are never fetched, published or protected, and a card with a larger limit joining an
+already-warmed source gets one more warm. Protection is therefore bounded by the live cards' item limits
 (`tests/test_feed_live_artwork_f3.py::test_artwork_warms_only_rows_an_active_card_can_show`). It uses URL-hash local
 filenames, verified normalized PNGs, 256-file/128-MiB worker-write eviction and protection for published images of
 currently observed source generations. One warm may accept at most four newly network-owned story images and may try at

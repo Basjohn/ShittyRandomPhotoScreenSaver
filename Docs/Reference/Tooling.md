@@ -25,12 +25,12 @@ under `tools/`, `scripts/` or `native/core/python/` without a row is an incomple
   A tool that writes elsewhere says where.
 - Flags are copied from the tool's argparse. `[x]` optional, `x|y` choices, `x...` repeatable, `=D` default.
 - Rules that bind every row: builds only through GitHub (`tools/build_runner.py --mode github`); load runs (`game60`,
-  `tools/gpu_load_generator.py`, `--load`) only by the lead after the operator's yes, at most 10 minutes, never a
-  baseline; `tools/d1_run.py` visible runs only by the lead, on Display 1; Display 0 is rare (operator, 12 Nov: only for
-  a specific check nothing else can make, through `--allow-primary`, never in a test, recipe or automated run), agents
-  use `--hidden`; no live Reddit anywhere (stub DNS/transport); no environment-variable flags; evidence only through
-  `tools/artifact_paths.py`; no visible windows in probes and tests; presets are authored content (no tool lists, counts
-  or pins preset names or contents).
+  `tools/gpu_load_generator.py`, `--load`) only by the lead, as [Guardrails](../Guardrails.md) allows them: at most 10
+  minutes, never a baseline; `tools/d1_run.py` visible runs only by the lead, on Display 1; Display 0 is rare (operator,
+  12 Nov: only for a specific check nothing else can make, through `--allow-primary`, never in a test, recipe or
+  automated run), agents use `--hidden`; no live Reddit anywhere (stub DNS/transport); no environment-variable flags;
+  evidence only through `tools/artifact_paths.py`; no visible windows in probes and tests; presets are authored content
+  (no tool lists, counts or pins preset names or contents).
 
 ## 1. Workflow and evidence plumbing
 
@@ -93,7 +93,7 @@ under `tools/`, `scripts/` or `native/core/python/` without a row is an incomple
 | `tools/python314_probe.py` | Fail-fast Windows runtime/ABI probe for the Python 3.14 cutover. | ANY | stdout | `test_python314_migration_contract.py`; Docs/Guides/Python314_Cutover.md |
 | `scripts/venv/build_nuitka.ps1` | Canonical Screensaver Nuitka worker: `[-EntryPoint main.py] [-AppName SRPSS_Screensaver] [-Console] [-KeepExe] [-ReinstallVenvDeps] [-PrepareEnvironmentOnly] [-BuildTarget screensaver] [-DistributionName screensaver] [-LogStem build_nuitka] [-BuildWorkspace normal\|venv] [-OnefileCacheName onefile] [-ProductNameOverride S] [-DescriptionOverride S] [-DiagnosticArtifactName SRPSS_Screensaver_Diagnostic]`. | GH | `release/`, `logs/*_report_*.xml`, `*_footprint_*.json` | `test_build_layout.py`, `test_build_closeout_contract.py` |
 | `scripts/venv/build_nuitka_dashboard_onedir.ps1` | Canonical Dashboard one-dir worker: `[-EntryPoint main_dashboard.py] [-AppName SRPSS_Dashboard] [-Console] [-ReinstallVenvDeps] [-BuildWorkspace normal\|venv]`. | GH | as above | as above |
-| `scripts/venv/build_reddit_helper.ps1` | Reddit helper worker: `[-EntryPoint helpers/reddit_helper_worker.py] [-AppName SRPSS_RedditHelper] [-Console] [-ReinstallVenvDeps]`; output `release/reddit_helper/SRPSS_RedditHelper.exe`. | GH | `release/reddit_helper/` | `test_build_runner.py`, `test_reddit_helper_task_harness.py` |
+| `scripts/venv/build_reddit_helper.ps1` | Reddit helper worker: `[-EntryPoint helpers/reddit_helper_worker.py] [-AppName SRPSS_RedditHelper] [-Console] [-ReinstallVenvDeps]`; output `release/reddit_helper/SRPSS_RedditHelper.exe`. Built here, by the Build Runner, when it is stale. | LEAD | `release/reddit_helper/` | `test_build_runner.py`, `test_reddit_helper_task_harness.py` |
 | `scripts/build_nuitka.ps1`, `scripts/build_nuitka_dashboard_onedir.ps1`, `scripts/build_reddit_helper.ps1` | Compatibility entry points that forward to the `scripts/venv/` workers with `-BuildWorkspace normal` (same parameters). Do not reintroduce global-Python builds. | OP | as the workers | `test_build_closeout_contract.py` |
 | `scripts/build_qtquick_smoke.ps1` | Builds (and with `-Run` runs) the bounded Phase A render-node smoke: `[-Run] [-Windows 1\|2] [-PhaseDelayMs 400]`; output `build/a4_qtquick_smoke/` (ignored). | OP | `build/a4_qtquick_smoke/` | `test_qtquick_build_packaging.py` |
 | `scripts/SRPSS_Screensaver_Installer.iss`, `scripts/SRPSS_Dashboard_Installer.iss` | The canonical Inno Setup installers, compiled by the runner's Inno step from the downloaded payloads; the operator may compile them locally, the lead only through the GitHub-fed runner step. | LEAD | `release/` installers | `test_installer_contract.py`, `test_build_closeout_contract.py` |
@@ -131,7 +131,7 @@ All of these start `main.py` / `main_dashboard.py` from source. An agent runs th
 | `tools/live_check_settings_session.py` | Settings open/close cycles on the real Settings path behind `visualizer_live_check.py --settings-session`. | LIB (runs inside the live check) | json beside the run | `test_live_check_settings_session.py`; Visualizer_Change_Checklist |
 | `tools/live_check_settings_edits.py` | Edits during a Settings session: planners that derive one new value from the stored one and write it through the manager's normal `set`, `revert` through `revert_session`, and `analyse_edit_session`'s per-cycle `pass`/`fail`/`not_proven` gates. | LIB | json beside the run | `test_live_check_settings_edits.py` |
 | `tools/live_check_resume.py` | The L2 resume check: the Visualizer before and after Settings sessions that keep the display, from the run's own frame trace and usage samples, the stretches aligned to the recording's loop on the worker path. | LIB | json beside the run | `test_live_check_resume.py` |
-| `tools/run_matrix.py` | Sequential matrix of bounded RUN sessions. | LEAD | the dedicated output dir (must be new) | `test_run_matrix_harness.py`; Harness_Index §1B |
+| `tools/run_matrix.py` | Sequential matrix of bounded RUN sessions, on a desktop of its own unless `--visible` (the lead) is given. | ANY | the dedicated output dir (must be new) | `test_run_matrix_harness.py`; Harness_Index §1B |
 | `tools/eb_live_phases.py` | The real Dashboard saver with tool-only timers on Extruded Bubble's render stages and logical publish; medians/p90/p99 and drift-solver restarts at exit. Real windows and real load: operator-visible. | LEAD | `--out` | `test_visualizer_live_check.py` |
 
 ## 4. Performance, load and attribution
@@ -154,7 +154,7 @@ heavy-load acceptance.
 | `tools/visualizer_replay/identity_variant_probe.py` | The program variant `native_record_identity` records for Extruded Bubble variant b under a backend (Vulkan `[2, False, True]`, OpenGL `[2, False, False]`). | ANY | `--out` | `test_reactivity_response_integration.py` |
 | `tools/spectrum_studio_replay_budget.py` | GUI-thread cost of Spectrum Studio exact replays frame by frame. | ANY | `--out` | `test_spectrum_studio_replay_budget.py` |
 | `tools/spectrum_corner_probe.py` | Selected hidden native Spectrum curved-stroke pixels through the existing Spectrum stream/scene seam and canonical runtime QSB baker. | ANY (hidden GPU; serialize runs) | fresh artifact evidence directory: baked pack, four PNGs and report | `test_spectrum_corner_probe.py`, Harness_Index §13 |
-| `tools/gpu_load_generator.py` | **LEAD only, after the operator's yes, at most 10 minutes, end-of-chain worst case, never a baseline.** Game-like competing load in its own processes. Prints `ready` when calibrated. | LEAD | stdout | Agent_Worktree_Rules (forbidden for agents) |
+| `tools/gpu_load_generator.py` | **LEAD only, at most 10 minutes, end-of-chain worst case, never a baseline.** Game-like competing load in its own processes. Prints `ready` when calibrated. | LEAD | stdout | Agent_Worktree_Rules (forbidden for agents) |
 | `tools/perf_measure.py` | Read-only resource sampler of an SRPSS process. | ANY (`--pid` of a hidden run), LEAD (`--launch`) | `--output` | `test_tooling_ownership.py` |
 | `tools/frame_trace_report.py` | Summarises the binary `--frame-trace` (publication/draw timing, handoff median/p95, `late_overlapping_handoff`, the core's work a frame per window). | ANY | stdout | `test_frame_trace.py`; Performance_Optimization_Contract.md |
 | `tools/frame_trace_cadence.py` | Visualizer presentation cadence from the same trace: per-second publications/draws, publish/swap gap frequency, stall classes. | ANY | stdout | Harness_Index §1B; Visualizer_Proofs §10 |
@@ -405,8 +405,8 @@ live in `assets/production/studio_clips`). Pixels are evidence, not listening ac
 ## 8. Evidence and capture (widgets, surfaces, Guided Setup, product assets)
 
 Hidden-host captures render real pixels with no window (offscreen QPA, `QT_QPA_FONTDIR=C:/Windows/Fonts`, or the
-hidden product host that calls the product's Quick graphics configuration). Anything that opens one real Quick
-window is operator-only (probes never show visible windows).
+hidden product host that calls the product's Quick graphics configuration). Anything that opens a real Quick
+window never runs unasked; its row says who may (probes never show visible windows).
 
 | Path | What it does and how to run it | Who | Out | Tests / docs |
 |---|---|---|---|---|

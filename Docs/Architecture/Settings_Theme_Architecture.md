@@ -833,8 +833,9 @@ contract.
 The mode -> AccentPolicy mapping is one function, `core/windows/dwm_blur.py:apply_backdrop`, called by Settings'
 backdrop owner and by the Visualizer Studio's frameless window (`ui/studio/surface.py`), which carries the active
 theme's material the same way (applied once on first show; Normal makes no call). The Studio window is a Qt Quick
-(OpenGL, alpha surface) top-level rather than a layered QWidget HWND, so its composition is not covered by the physical
-validation of the Settings HWND: it awaits its own physical Default Dark / Acrylic / Glass smoke (the box is in
+top-level (the process's backend, Vulkan by default; alpha surface) rather than a layered QWidget HWND, so its
+composition is not covered by the physical validation of the Settings HWND: it awaits its own physical Default Dark /
+Acrylic / Glass smoke (the box is in
 [Materials](../Tasks/Materials.md#17c-the-studio-windows-material-on-a-real-desktop)). The forged edge painter is
 likewise shared (`ui/settings_window_edge.py`, below).
 

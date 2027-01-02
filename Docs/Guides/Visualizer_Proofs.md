@@ -61,6 +61,9 @@ python tools/visualizer_replay/same_pictures.py draw D:/Temp/Scratch/SRPSS/<labe
 python tools/visualizer_replay/same_pictures.py compare D:/Temp/Scratch/SRPSS/<label>/before D:/Temp/Scratch/SRPSS/<label>/after
 ```
 
+The lead makes that tree, a builder asks for it. Afterwards the lead takes it away with
+`tools/agent_handover.py --retire --nothing-to-merge D:/Temp/Scratch/SRPSS/<name>`.
+
 1. **Choose the passage in which your change can show**, and a loud one beside a calm one.
 2. **Open `sheet.jpg`** and see the thing you changed in it. SAME proves only what is in the pictures.
 3. **Turn the view by its settings**: `<mode>_turn` (-1 to 1), `_tilt`, `_camera_fov`, `_camera_position`. The automatic

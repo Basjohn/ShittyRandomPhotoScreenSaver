@@ -46,9 +46,7 @@ app-mixer volume child request.
 - Contract: plan 01 M3c (what stays overlay-specific, with its reason); the old artwork-factor bridge is in
   `Docs/Architecture/Persisted_Input_Compatibility.md`.
 
-- [ ] Evidence gap: no side-by-side render of the Media widget's own Edit beside Fullscreen Edit (it needs an
-  off-screen harness that drives ordinary Edit on a Media card); build it beside
-  `tools/expanded_visualizer_evidence.py`.
+- [ ] Look at the sheets of `tools/now_playing_edit_sheet.py`: the Media widget's own Edit beside Fullscreen Edit.
 - [ ] **Now Playing app-mixer volume child (operator, 18 Nov; new request supersedes only the old "no volume rail" HUD
   design, not the OSD):** add a separate, independently editable volume child inside fullscreen Now Playing using the
   Media widget's existing volume child presentation, application-mixer volume authority, semantic colours and material

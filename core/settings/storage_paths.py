@@ -6,11 +6,11 @@ of computing paths with ``tempfile.gettempdir()`` or ``%APPDATA%``.
 
 Storage rule (2026-10-24): settings are per profile; everything else is
 shared. ``core.settings.json_store.determine_storage_path`` owns the
-per-profile settings directory (``SRPSS`` or ``SRPSS_Dashboard``: ``settings_v3.json`` and its owner
-files, ``backups/``, ``banned_images/``, ``layout_slots/``: the slots' pictures). The profiles of all our
+per-profile settings directory (named in ``core.product``: ``SRPSS``, ``SRPSS_Dashboard``, ``SRPSS_SMP``;
+``settings_v3.json`` and its owner files, ``backups/``, ``banned_images/``, ``layout_slots/``: the slots' pictures). The profiles of all our
 products (``core.product``) resolve their data root here to the one shared ``SRPSS`` folder::
 
-    %APPDATA%/SRPSS/            (data root for Screensaver and Dashboard)
+    %APPDATA%/SRPSS/            (data root of all our products)
     ├── cache/
     │   ├── feeds/
     │   ├── reddit/

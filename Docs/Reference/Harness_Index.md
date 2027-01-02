@@ -111,6 +111,9 @@ python main_dashboard.py --exit-after 15 /s
 python main_dashboard.py --exit-after=60 /s
 ```
 
+**Started like this the saver stands on the user's screens.** So these lines are the lead's, where somebody has to see
+it. For every other run take `tools/run_matrix.py`, which works on a desktop of its own, or `tools/d1_run.py --hidden`.
+
 The value is seconds. The countdown starts only after `ScreensaverEngine.start()` succeeds. It is one single shot of the
 application kernel (`ApplicationKernel.run`), survives a rebuild of the displays, and asks the ordinary terminal
 authority with `engine.stop(reason="cli_exit_after")`, so retirement, worker shutdown, durable settings and
@@ -135,7 +138,8 @@ which every tool of ours does that starts one. A run from source has none unless
 test does (`tests/test_smp_no_sound_here.py`). A worker, and an app on one of our own hidden desktops (`SRPSS_…`), has
 none whatever is typed. The log says it once: `[APP_SOUNDS] on`, or `off` with the reason.
 
-For declarative sequential matrices over the same product-owned terminal path, use `tools/run_matrix.py`:
+For declarative sequential matrices over the same product-owned terminal path, use `tools/run_matrix.py`. It and every
+saver it starts run on a desktop that is not the user's; `--visible` puts them on the screens (the lead only):
 
 ```powershell
 python tools/run_matrix.py --matrix <matrix.json> --output-dir <new-evidence-directory>
@@ -176,8 +180,8 @@ A Dashboard run writes to its per-user settings and cache folders and to the rep
 those writes the child can stall before RUN and never reach its countdown (R-107): keep such a run as aborted evidence,
 not as a shutdown case.
 
-Ten-run startup and retirement acceptance is a blocking loop: run `main_dashboard.py --debug --frame-trace --fresh
---exit-after 15 /s` ten times, and stop at the first non-zero exit code or a fault line (`Windows fatal exception`,
+Ten-run startup and retirement acceptance is a matrix of ten equal cases (`--debug --frame-trace --fresh`, 15 s each).
+It fails at a non-zero exit code or a fault line (`Windows fatal exception`,
 `access violation`, `BufferError`, `memoryview has 1 exported buffer`) in `logs/native_faults.log` or
 `logs/screensaver.log`. Never replace the product's own exit with `Stop-Process`, a parent kill or a broadcast
 `WM_CLOSE`: they bypass runtime destruction and can end the Foundry host that launched the script.

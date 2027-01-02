@@ -296,16 +296,16 @@ Product details and maintenance: `Docs/Reference/Guided_Setup.md`.
 | read or write a settings or preset file from a dialog | `core/settings/disk_owner.py` (`run_file_action`) |
 | know what a write changed | `SettingsManager.observe_store_changes`; `sliced_roots.keys_of_changed_slices` |
 
-**Storage data root:** settings are per profile; everything else is shared.
-`json_store.determine_storage_path` owns each profile's settings folder (`SRPSS` or `SRPSS_Dashboard`: the `settings_v3`
-owner files, `backups/`, `banned_images/`). `core/settings/storage_paths` resolves the data root, the one `SRPSS` folder
-for all products' profiles: Steam/Gmail credentials, every cache (Feeds, RSS, imgur, Weather, Gmail, Steam incl. Friend
-Pulse pins, Settings dialog cache/indicators, Reddit under `cache/reddit`) and `state/`. A profile that is no product's
-keeps `SRPSS_profiles/<name>`. One sign-in serves both builds and provider fetches are not doubled. Because both builds
-may write the same files at once, data-root writers replace files atomically (`core/utils/atomic_files.py`; guard
-`tests/test_shared_data_root_writers.py`). The Dashboard settings path migrates the entire old `SRPSS_MC` directory when
-the new directory is absent; a conflict preserves both and selects Dashboard, and failures are logged and raised.
-Never choose a data path by the running product.
+**Storage data root:** settings are per profile; everything else is shared. `json_store.determine_storage_path` owns
+each profile's settings folder (`core/product.py` names it: `SRPSS`, `SRPSS_Dashboard`, `SRPSS_SMP`; in it the
+`settings_v3` owner files, `backups/`, `banned_images/`). `core/settings/storage_paths` resolves the data root, the one
+`SRPSS` folder for all products' profiles: Steam/Gmail credentials, every cache (Feeds, RSS, imgur, Weather, Gmail,
+Steam incl. Friend Pulse pins, Settings dialog cache/indicators, Reddit under `cache/reddit`) and `state/`. A profile
+that is no product's keeps `SRPSS_profiles/<name>`. One sign-in serves every product and provider fetches are not
+doubled. Because several may write the same files at once, data-root writers replace files atomically
+(`core/utils/atomic_files.py`; guard `tests/test_shared_data_root_writers.py`). The Dashboard settings path migrates the
+entire old `SRPSS_MC` directory when the new directory is absent; a conflict preserves both and selects Dashboard, and
+failures are logged and raised. Never choose a data path by the running product.
 
 **A settings publication means a change (AC-07, 7 Nov):** `SettingsManager` publishes (`settings_changed`, the per-key
 handlers, the engine's EventSystem bridge) only when the store's state moved: `set`, `set_section` / `set_widgets_map`,
@@ -522,17 +522,16 @@ Presentation destruction does not automatically mean backend destruction; shared
 the owner of its generation, all leases of an owner use one ThreadManager, and the last lease to leave retires it. A
 lease that asked while the owner could not start waits, and joins when the owner starts for any other; nothing polls. A
 service writes only its owner and its commands. Feeds and Games You Follow use only its registry of owners: their leases
-find the owner at the start, not when a card attaches. Bar: `tests/test_runtime_lease_contract.py`.
-Media's owner is the app's and belongs to no display generation (`per_generation = False`): while anyone leases it, the
-Visualizer alone for one, every display may be replaced and it goes on with its player, its observation and a question
-under way. So none of its work, its controller's or its lanes' carries a generation; its own counters refuse what is
-late, and the barrier that waits for a generation's work at a replacement does not wait for Media's: an owner that
-ends drains its lane itself, two seconds at most. A lease that joins never changes the player that runs: a card's own new choice does (`set_provider_runtime`), and
-a failover stands until then and is never stored. The last lease still retires it, so that nothing of it is left while
-nobody listens.
-`rendering/quick/widgets/card_scaffold.py` keeps the rule for every card on its display: the model goes with its item,
-a card that can suspend its work is told of cover and pause, and a CUSTOM payload gives back to Settings what it does
-not name. Bar: `tests/test_card_scaffold.py`.
+find the owner at the start, not when a card attaches. Bar: `tests/test_runtime_lease_contract.py`. Media's owner is the
+app's and belongs to no display generation (`per_generation = False`): while anyone leases it, the Visualizer alone for
+one, every display may be replaced and it goes on with its player, its observation and a question under way. So none of
+its work, its controller's or its lanes' carries a generation; its own counters refuse what is late, and the barrier
+that waits for a generation's work at a replacement does not wait for Media's: an owner that ends drains its lane
+itself, two seconds at most. A lease that joins never changes the player that runs: a card's own new choice does
+(`set_provider_runtime`), and a failover stands until then and is never stored. The last lease still retires it, so that
+nothing of it is left while nobody listens. `rendering/quick/widgets/card_scaffold.py` keeps the rule for every card on
+its display: the model goes with its item, a card that can suspend its work is told of cover and pause, and a CUSTOM
+payload gives back to Settings what it does not name. Bar: `tests/test_card_scaffold.py`.
 
 **Reddit candidate reservoir:** each Reddit member keeps one persisted reservoir per subreddit identity
 (`<data root>/cache/reddit/<member>__<subreddit>_posts.json`, schema 2, recording its case-folded subreddit).
@@ -855,12 +854,13 @@ product with `tests/_products.py`.
 start → its end, before the workers are waited for). Each app listens under a name of its own and holds one open local
 connection to each of the others; an open connection means "is running", and the system closes it when a process ends or
 is killed. No timer, no polling, no commands, the same user only. Apps with another data folder are strangers, so a test
-or a tool on a copied profile never meets the ones on the screen. **The Dashboard is paused exactly while a Screensaver
-runs** (`PAUSE_SAVER`; one Visualizer and one listener at a time, operator 23 Dec): only the saver's end clears it, it
-is heard in every engine state, a rebuild included, and it holds pictures, never music. Settings alone (`/c`) and
-Windows' small preview (`/p`) do not count: they start no engine; nor does a saver that failed to start
-(`main.run_screensaver`). A hung app holds nobody up: on Windows a name that would make the caller wait is passed over.
-If the link cannot be made, each app does what it did without it. Bars: `tests/test_running_apps.py`.
+or a tool on a copied profile never meets the ones on the screen. **A product that gives way to the Screensaver
+(`pauses_for_the_screensaver` in `core/product.py`: the Dashboard, and the player) is paused exactly while one runs**
+(`PAUSE_SAVER`; one Visualizer and one listener at a time, operator 23 Dec): only the saver's end clears it, it is heard
+in every engine state, a rebuild included, and it holds pictures, never music. Settings alone (`/c`) and Windows' small
+preview (`/p`) do not count: they start no engine; nor does a saver that failed to start (`main.run_screensaver`). A
+hung app holds nobody up: on Windows a name that would make the caller wait is passed over. If the link cannot be made,
+each app does what it did without it. Bars: `tests/test_running_apps.py`.
 
 **Application services** (state of the app that must outlive display generations; for the music player the client: the
 link to the music's process and what it last heard. Queue, playback and library are that process's own, [one per user

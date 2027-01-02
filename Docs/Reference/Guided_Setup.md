@@ -209,9 +209,9 @@ The Free placement checkbox derives from CUSTOM state. Reset removes the selecte
 authored position/monitor routing; other displays' child customizations remain intact. The global Reset Widget Layouts
 action uses the established reset owner and retains content settings, credentials and saved slots.
 
-Slots use `core/settings/layout_slots.py`: Load into editor changes only a draft, Save requires a committed layout,
-and occupied-slot replacement is confirmed. Existing runtime shortcuts remain 1–9/0 to load and Shift with those keys
-to save. Slots include layout fields such as fonts, monitors and Clock face choices, not sources or credentials.
+Slots use `core/settings/layout_slots.py`: Load into editor changes only a draft, Save requires a committed layout, and
+occupied-slot replacement is confirmed. In the running saver the number keys show a slot before they act (Spec, Geometry
+/ CUSTOM). Slots include layout fields such as fonts, monitors and Clock face choices, not sources or credentials.
 
 ## Dormancy and preview maintenance
 

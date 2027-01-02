@@ -3,6 +3,9 @@
 The product owns shutdown through ``--exit-after``. This coordinator launches
 only canonical source entrypoints, captures each completed run's canonical
 logs before the next run can rotate them, and never terminates a child itself.
+
+It works on a desktop that is not the user's (``tools/private_desktop.py``), and so does every saver it starts.
+``--visible`` puts them on the user's screens: the lead only, where somebody has to see it.
 """
 
 from __future__ import annotations
@@ -409,7 +412,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--matrix", type=Path, required=True, help="JSON matrix file")
     parser.add_argument("--output-dir", type=artifact_paths.evidence_arg, required=True, help="new dedicated evidence directory")
+    parser.add_argument("--visible", action="store_true", help="on the user's screens (the lead only)")
     args = parser.parse_args(argv)
+    if not args.visible and sys.platform == "win32":
+        from tools import private_desktop
+
+        if private_desktop.on_the_users_desktop():
+            return private_desktop.rerun_on_the_test_desktop()
     try:
         cases = load_matrix(args.matrix)
         report = run_matrix(cases, args.output_dir, matrix_path=args.matrix)

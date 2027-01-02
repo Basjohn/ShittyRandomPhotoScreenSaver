@@ -385,3 +385,19 @@ def test_dirty_preset_json_changes_source_digest_without_revision_change(tmp_pat
     assert before["dirty"] is False and after["dirty"] is True
     assert before["source_tree_sha256"] != after["source_tree_sha256"]
     assert after["source_file_count"] == 1
+
+
+@pytest.mark.parametrize("users, visible, elsewhere", ((True, False, True), (True, True, False), (False, False, False)))
+def test_no_saver_comes_up_on_the_users_screens_unless_it_is_asked_for(tmp_path, monkeypatch, users, visible, elsewhere):
+    """The whole command starts again on the desktop of the tests, before it reads or starts anything."""
+    pytest.importorskip("msvcrt")
+    matrix_path = tmp_path / "matrix.json"
+    _write_matrix(matrix_path, [_case("one")])
+    ran: list[str] = []
+    monkeypatch.setattr("tools.private_desktop.on_the_users_desktop", lambda: users)
+    monkeypatch.setattr("tools.private_desktop.rerun_on_the_test_desktop", lambda: ran.append("elsewhere") or 0)
+    monkeypatch.setattr(harness, "run_matrix", lambda *_a, **_k: ran.append("here") or {"status": "passed"})
+    monkeypatch.setattr(harness.artifact_paths, "evidence_arg", Path)
+    arguments = ["--matrix", str(matrix_path), "--output-dir", str(tmp_path / "out"), *(["--visible"] if visible else [])]
+    assert harness.main(arguments) == 0
+    assert ran == (["elsewhere"] if elsewhere else ["here"])

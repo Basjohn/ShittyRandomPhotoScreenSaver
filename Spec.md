@@ -521,9 +521,9 @@ synchronously executes detach/release on the affinity owner. This lane is Condit
 
 Media refresh queries (the Visualizer's play/pause truth) and transport commands run on a separate lane owned by the
 shared Media runtime owner: a ThreadManager-owned dedicated `media` worker (`create_affinity_lane(worker="media")`),
-created on first use, tagged with no display generation and stopped when the owner retires. They never run on the FIFO IO pool, where
-network work (unbounded DNS/connect stalls) could starve them, and never on the observation worker, whose teardown waits
-a bounded 2 s on that thread. The owner injects the lane into its controller (`set_work_executor`);
+created on first use, tagged with no display generation and stopped when the owner retires. They never run on the FIFO
+IO pool, where network work (unbounded DNS/connect stalls) could starve them, and never on the observation worker, whose
+teardown waits a bounded 2 s on that thread. The owner injects the lane into its controller (`set_work_executor`);
 one-in-flight/one-pending refresh, command de-duplication and event authority are unchanged, and there is no polling
 fallback.
 
@@ -643,15 +643,15 @@ classifier does not name, or a renewal that fails, takes the fenced runtime rebu
 Reset to authored and a Save that Edit cannot hand over live take the same way. Ordinary live Edit Save, including a
 successfully transferred cross-display Visualizer, renews nothing and must not gain teardown/reinit from this rule.
 
-Media docking is a declared placement policy in the layout descriptor vocabulary:
-`WidgetRuntimeDescriptor.docked_to` is `media` (the Visualizer) or `none` (every other widget). While authored placement
-applies, a `media`-docked Visualizer sits beside Media's unstacked card and follows it when Media moves, with both
-reserved as stacking obstacles and Media held fixed. Global CUSTOM and live Edit resolve undocked: a Visualizer with no
-stored place is put beside Media's place of now once, when a start, a change of mode (inside Edit too) or a renewal
-needs it, and then stays there when Media moves and reserves nothing. Edit's display arrow puts one that still stands so
-beside the other display's Media; one the user has placed keeps its relative place. Where a side has room for the card
-but not for the whole gap, the gap gives way before Media is covered. Without Media on that display, or declared `none`, it stands on
-Media's plain authored slot. The saver's binding and Settings Arrange resolve it through one function
+Media docking is a declared placement policy in the layout descriptor vocabulary: `WidgetRuntimeDescriptor.docked_to` is
+`media` (the Visualizer) or `none` (every other widget). While authored placement applies, a `media`-docked Visualizer
+sits beside Media's unstacked card and follows it when Media moves, with both reserved as stacking obstacles and Media
+held fixed. Global CUSTOM and live Edit resolve undocked: a Visualizer with no stored place is put beside Media's place
+of now once, when a start, a change of mode (inside Edit too) or a renewal needs it, and then stays there when Media
+moves and reserves nothing. Edit's display arrow puts one that still stands so beside the other display's Media; one the
+user has placed keeps its relative place. Where a side has room for the card but not for the whole gap, the gap gives
+way before Media is covered. Without Media on that display, or declared `none`, it stands on Media's plain authored
+slot. The saver's binding and Settings Arrange resolve it through one function
 (`rendering/visualizer_placement.py::resolve_visualizer_authored_placement`), so the canvas shows the Visualizer exactly
 where the saver puts it.
 
@@ -918,8 +918,9 @@ operator-authored JSON when enforcing path parity.
 ## Visualizer native route
 
 Every Visualizer mode has a native route (`rendering/quick/visualizer/native_route.py`): the mode's settings, program
-variant, resources, held history and overflow are registered there, and the native core draws it on OpenGL and Vulkan.
-Voxel Sphere (`sphere`) is on this route and registered on Vulkan. Its record schema is `sphere_native_schema`
+variant, resources, held history and overflow are registered there, and the native core draws it: on Vulkan, and on
+OpenGL where the mode's descriptor names it (`renderer_backends`; new modes do not). Voxel Sphere (`sphere`) is on this
+route and registered on Vulkan. Its record schema is `sphere_native_schema`
 (`core/visualizer_engine/sphere_native_schema.py`), its settings are `sphere_values`
 (`rendering/native/sphere_values.py`) and its program is `rendering/native/sphere_program.py`. Its shader packs are
 `widgets/spotify_visualizer/shaders/sphere/`, baked or checked by `tools/sphere_native_shaders.py` from the texts
@@ -932,12 +933,12 @@ Vulkan's differ only where the driver's codegen of the changed source moves an i
 C++ is Bubble-specific.
 
 No frosted or glass overlay is drawn on top of the live Visualizer: the Context Menu keeps its material and Now Playing
-stays Normal. Frosted and glass overlays that sample the desktop are for ShittyMusicPlayer (SMP).
-The planned [player drawer](Docs/Future_Work/ShittyMusicPlayer/Media.md#player-drawer) and
-[track data](Docs/Future_Work/ShittyMusicPlayer/Track_Data.md) are shared by SMP Mode and standalone SMP.
-For the planned player see [Full view](Docs/Future_Work/ShittyMusicPlayer/04_Full_Player_Mock_2026-11-11.md#4-full-view-design),
-[section sizing](Docs/Future_Work/ShittyMusicPlayer/Hosts.md#fitting-the-given-space)
-and [material hierarchy](Docs/Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md#material-hierarchy).
+stays Normal. Frosted and glass overlays that sample the desktop are for ShittyMusicPlayer (SMP). The planned [player
+drawer](Docs/Future_Work/ShittyMusicPlayer/Media.md#player-drawer) and [track
+data](Docs/Future_Work/ShittyMusicPlayer/Track_Data.md) are shared by SMP Mode and standalone SMP. For the planned
+player see [Full view](Docs/Future_Work/ShittyMusicPlayer/04_Full_Player_Mock_2026-11-11.md#4-full-view-design),
+[section sizing](Docs/Future_Work/ShittyMusicPlayer/Hosts.md#fitting-the-given-space) and [material
+hierarchy](Docs/Future_Work/ShittyMusicPlayer/05_Theme_Skin_Studio.md#material-hierarchy).
 
 ## Visualizer interactions
 

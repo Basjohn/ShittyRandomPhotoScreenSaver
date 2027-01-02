@@ -37,8 +37,12 @@ list](GitHub_Remote_Build.md#the-shader-list-before-a-release). It ships in the 
 ## 3. The build
 
 ```
-PY -u tools/build_runner.py --mode github --run --select screensaver dashboard screensaver_installer dashboard_installer linux_dashboard native_module > logs/lead/product_build.log 2>&1
+PY -u tools/build_runner.py --mode github --run > logs/lead/product_build.log 2>&1
 ```
+
+- **Without `--select`:** the runner's own choice is the whole release (both products and installers, the Linux
+  Dashboard, both native cores, the Reddit helper when it is stale). Its log lists it, and what it could not select and
+  why: read that line before leaving it alone.
 
 - About 40 minutes, in the background; its end is notice enough. GitHub builds the pushed `origin/main`; the log's first
   line names the commit. Write it down: step 7 needs it.

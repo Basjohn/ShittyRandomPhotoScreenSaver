@@ -8,9 +8,9 @@ own `Custom` copy.
 Settings is QWidget based. Its control shadows (`ui/widgets/control_shadow.py`) are Settings styling, apart from runtime
 widget shadow authority. Its visual values come from schema-v6 `SettingsThemeSpec` ([Settings Theme
 Architecture](../Architecture/Settings_Theme_Architecture.md)). The frameless translucent top-level is a layered HWND on
-Windows; Acrylic and Glass are **Settings-window** backdrop modes (untinted Accent blur plus the Qt window fill's tint
-once; Glass has none). Never compensate a QSS or palette defect with a native backdrop change. No `themes/dark.qss`,
-fallback stylesheet loader or other monolithic Settings QSS
+Windows; Acrylic, Glass, Frosted, Mica and Smoked are **Settings-window** backdrop modes (untinted Accent blur plus the
+Qt window fill's tint once; Glass has none). Never compensate a QSS or palette defect with a native backdrop change. No
+`themes/dark.qss`, fallback stylesheet loader or other monolithic Settings QSS
 ([why](../Architecture/Settings_Theme_Architecture.md#darkqss-status)).
 
 ## Theme selection

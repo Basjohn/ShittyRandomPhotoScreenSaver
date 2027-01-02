@@ -72,9 +72,11 @@ status.
   - [ ] *Voice:* measured on the 30 songs whose singer has a track of its own, against the rest of the band. Our own
     voice line is highly confident in 66% of long passages without a singer, so it is no reference. Should it become
     good enough, it is used too, with its confidence.
-  - [ ] *First use:* Concrete Rain's Preset 3, when its picture is accepted. The operator gets the figures in plain words.
-  - [ ] *Night Mode's gain* (operator, 2 Jan): does it pump with the beat, and do hits keep their punch? That is one part
-    of [showing that it helps](../Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#night-mode-shown).
+  - [ ] *First use:* Concrete Rain's Preset 3, when its picture is accepted. The operator gets the figures in plain
+        words.
+  - [ ] *Night Mode's gain* (operator, 2 Jan): does it pump with the beat, and do hits keep their punch? That is one
+    part of [showing that it
+    helps](../Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#night-mode-shown).
 
 #### Other hygiene
 
@@ -114,13 +116,8 @@ status.
   negative controls. Protect the
   operator's mutable files; no auto-repair, no pinning or replacement of curated presets. New Studio integrations must
   not introduce any such test.
-- [ ] **Two test files that fail only together** (found 1 Jan, on main as well):
-  `test_visualizer_still_on_a_changed_display.py` (its four sizes, 34 levels of difference where 2 are allowed) after any
-  one test of `test_settings_live_pixels_l2.py` in the same process; alone it passes. Not the shader note keeper, the
-  settings roots or the persistence controller, and not in one file: look at what happens between two files. Until it is
-  named nobody knows whether only the tests leak or the app's redraw after a Settings session does.
-- [ ] <a id="slow-tests"></a>**The slowest tests get faster:** 17 of 1,593 files are a third of a whole run (26 Dec), no check dropped. At work
-  since 27 Dec; the list with a proposal for each is part 4 of
+- [ ] <a id="slow-tests"></a>**The slowest tests get faster:** 17 of 1,593 files are a third of a whole run (26 Dec), no
+  check dropped. At work since 27 Dec; the list with a proposal for each is part 4 of
   `.artifacts/handover/audits_20261228/tests_and_tools/REPORT.md`. Done from it (29 Dec): the derivative scan (9 s in
   place of 80), and everything that bakes a shader pack to compare it (`tools/shader_bake_memory.py`).
 - [ ] The Reddit helper's third-party notices (side defect, 9 Dec): its PyInstaller build writes no Nuitka report, so it

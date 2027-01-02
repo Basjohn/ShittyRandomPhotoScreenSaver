@@ -327,7 +327,8 @@ on `main`:
 - **Measuring never waits for a quiet machine,** never refuses and never asks the operator to hold back load: a tool
   gives its figure and counts our own part ([Visualizer proofs](Visualizer_Proofs.md), 7).
 - **Builds** use GitHub via `tools/build_runner.py --mode github --run`. Only the lead starts builds. Build core and
-  audio modules as needed. Locally the Build Runner compiles only the two installers from returned products. Each
+  audio modules as needed. Locally the Build Runner compiles only the two installers from returned products, and the
+  Reddit helper when it is stale. Each
   product build needs the operator's approval except under the weekly rule in section 5. Run the full suite only when
   requested or justified by major architecture changes. See [Release draft](Release_Draft.md).
 - **Product builds and trials of built products wait for the stable point** (operator, 28 Dec): the version after which

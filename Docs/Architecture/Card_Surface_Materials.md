@@ -4,11 +4,10 @@ Built; the open proof is in `Docs/Tasks/Materials.md`. Captures, cadence and cos
 `.artifacts/evidence/widgets/surfaces/20261106_surfaces/` (local evidence); code:
 `rendering/quick/render/native_surface_backdrop.py`, `rendering/quick/surface_backdrop_owner.py`,
 `rendering/quick/widgets/surface_material.py`, `rendering/quick/qml/MaterialSurface.qml` and its shaders. This decision
-**supersedes** the 2 Sep 2026 rejection of runtime card materials (`Docs/Contracts.md` "Runtime card surfaces",
-`Spec.md` Widget Themes, `Docs/Guides/10_WIDGET_GUIDELINES.md`, `Docs/Guides/Custom_Style_Implementation.md`). The
-rejection record stays in git history
-(`a36fd32d:Docs/QtQuick_Migration/Rejected_Card_Material_Experiments_2026-09-02.md`); section 1 keeps its lessons, which
-bind this design.
+**supersedes** the 2 Sep 2026 rejection of runtime card materials (`Spec.md` Widget Themes,
+`Docs/Guides/10_WIDGET_GUIDELINES.md`, `Docs/Guides/Custom_Style_Implementation.md`). The rejection record stays in git
+history (`a36fd32d:Docs/QtQuick_Migration/Rejected_Card_Material_Experiments_2026-09-02.md`); section 1 keeps its
+lessons, which bind this design.
 
 Operator priorities, in order: (1) never risk damaging the compositor, (2) be as performance-neutral as possible,
 (3) prove every result with captures, including during transitions.
