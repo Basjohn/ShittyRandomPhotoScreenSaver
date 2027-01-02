@@ -6079,7 +6079,7 @@
     "name": "beats: a fast song whose beats are all struck alike is not sure",
     "file": "src/sound/beats.cpp",
     "code": "&& (everyOf(tempo) < 2 || leads(best, everyOf(tempo)));",
-    "without": "&& (everyOf(tempo) < 2 || best.beats.size() > 0);",
+    "without": "&& (everyOf(tempo) < 2 || leads(best, everyOf(tempo)) || best.beats.size() > 0);",
     "test": "a_fast_song_is_sure_only_where_something_says_which_of_two_beats_counts"
   },
   {
