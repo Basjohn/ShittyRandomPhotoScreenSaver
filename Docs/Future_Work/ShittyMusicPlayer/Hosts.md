@@ -48,8 +48,8 @@ Admitted 23 Dec 2026, waits for its
       and compact/full/immersive presentations.
 - [ ] Add SMP-only Pop Out as an independent **optional post-host** subgate; if renderer rehost cannot be proven, leave
       Pop Out disabled rather than fork renderer. Add safe active-display toasts only after host lifetime proven.
-- [ ] **Gate, step 9:** snaps, taskbar, focus, Alt+Tab, mixed DPI/hotplug, same audio/visualizer state across desktop
-      modes; no SRPSS wallpaper engine constructed and no extra rendered visualizer.
+- [ ] **Gate, step 9:** snaps, taskbar, focus, Alt+Tab, mixed DPI/hotplug, same audio, queue and Visualizer mode across
+      desktop modes; no SRPSS wallpaper engine constructed and no extra rendered visualizer.
 
 ### Implement in dependency order
 
@@ -91,7 +91,7 @@ the Dashboard sleeps behind it: what the player does not need is gone, and comes
 
 | Way | Display windows | Widgets, pictures, transitions | Visualizer |
 | --- | --- | --- | --- |
-| Dashboard to Full view, and back | retired; the player has [a window of its own](#a-normal-window) ([the same program](#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026)) | retired with them: no provider asks anything, no picture is fetched, read ahead or decoded. Built again behind the fade | engine, analysis and mode go on; its picture is built in the new window and takes its history along, as between two displays today (`move_display`) |
+| Dashboard to Full view, and back | retired; the player has [a window of its own](#a-normal-window) ([the same program](#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026)) | retired with them: no provider asks anything, no picture is fetched, read ahead or decoded. Built again behind the fade | [starts anew with its fade](#visualizer-starts-anew), same mode and preset |
 
 - [ ] **Nothing sleeps behind it.** Sleeping displays would hold their pictures, 3D scenes and card memory, and would
   have to be kept right through every changed setting, unplugged monitor and locked session without anyone seeing them.
@@ -122,13 +122,16 @@ changes with a mode. A *capability* says what is built in and may run: displays,
       `engine/application_kernel.py`. It starts, runs and ends without an engine and without a display
       ([Application_Kernel.md](../../Architecture/Application_Kernel.md)); the displays and the player's window give it
       what they show.
-- [ ] **Who knows that music plays goes along into Full view** (audit A3, second step). The Visualizer hears it itself,
-      without a Media card: its owner gets a lease from its host (`VisualizerHostServices.playback_lease`) and tells
-      everything else `set_playing`. What it leases, `_SharedMediaRuntimeOwner` in `widgets/media_runtime.py`, is the
-      app's since 2 January and belongs to no generation of displays ([Contracts](../../Contracts.md), "Presentation
-      destruction"): while the Visualizer holds its lease the displays may go and the player's window may come, and it
-      hears no pause. The heartbeat's hold and the wake from idle speak to that one owner. It is no application service
-      and has no resting state: with nobody listening it ends, as before, and making it anew costs 9 ms. Still open:
+- [ ] <a id="visualizer-starts-anew"></a>**The Visualizer starts anew on both ways** (operator, 2 January 2027: "The
+      visualizer can absolutely restart just like it does from our existing pauses, a graceful fade"). It fades out with
+      the displays and ends with them as it does today; in the player's window one begins with the same mode, preset and
+      settings, as after displays that were off: a fresh session that fades in once it has its first complete picture
+      ([Spec](../../../Spec.md), "Displays off"). So nothing has to carry a running Visualizer from one window to the
+      other, and its owner keeps the one life it has.
+- [ ] **Who knows that music plays** is the app's already (built, 2 January 2027): `_SharedMediaRuntimeOwner` in
+      `widgets/media_runtime.py` belongs to no generation of displays ([Contracts](../../Contracts.md), "Presentation
+      destruction"). The new Visualizer takes its lease from its host (`VisualizerHostServices.playback_lease`) and
+      knows at once. With nobody listening the owner ends, and making it anew costs 9 ms. Still open:
       1. *A choice made without a card.* Every end of Settings renews the Visualizer and its lease, so an owner that no
          card holds is made anew with the stored player. Once Settings can close without that (the player's own window),
          the owner must be told.
@@ -137,15 +140,6 @@ changes with a mode. A *capability* says what is built in and may run: displays,
          player's window and the Library card set `shows_artwork` as a Media card does, the Visualizer does not, and
          without a lease that shows the cover none is read. Which of the two the Visualizer follows is [Media's
          question](Media.md#42-source-and-media-provider-arbitration).
-      3. *Proof in the running app:* the displays go and the player's window comes while a song plays, and the
-         Visualizer that moves over hears no pause between them. With leases alone it is held by
-         `tests/test_media_runtime.py`.
-- [ ] **The Visualizer outlives the displays it came from** (audit of the display manager, 28 Dec). Today it cannot:
-      `QuickDisplayUnit.retire` ends it, `VisualizerHostBinding.transfer` takes only a display of the running
-      generation, the admission raises once its manager is gone, and the Visualizer has its generation's number from its
-      first host. Its record already stands outside the display manager (`engine/visualizer_admission.py`:
-      `visualizer`, `display`). What is missing: one hand-over in the binding lets go of the owner without ending it and
-      takes any `VisualizerHost`, and the kernel holds the owner between the two windows.
 
 ### One program on the screen, one for the music (lead, 23 Dec 2026)
 
@@ -187,10 +181,10 @@ How the switch goes:
       and retire. Qt draws only a window that shows, and our way to show one unseen is Windows'
       (`core/windows/dwm_cloak.py`): what stands in for it on Linux is named before this is built (plan audit, 27 Dec).
       If it cannot be built, they stay, and the app says why. The way back is the same.
-- [ ] The Visualizer goes along as it is: same mode, same preset, same history, no new start (`move_display`). A mode
-      whose kept scene does not move (Concrete Rain's street, `moves_with_display` False) is drawn anew: the player's
-      window shows only when its first complete picture stands. Then `keep_window_devices` lets the displays' resting
-      devices go ([native audit, 4](../../Audits/Code_Audit_Native_Core_2026-12-24.md#4-what-smp-needs-of-the-core)).
+- [ ] The Visualizer [starts anew with its fade](#visualizer-starts-anew). There is never more than one: the old one has
+      ended before the new one begins, and the player's window shows its first complete picture without waiting for it.
+      When the displays are gone, `keep_window_devices` lets their resting devices go ([native audit,
+      4](../../Audits/Code_Audit_Native_Core_2026-12-24.md#4-what-smp-needs-of-the-core)).
 - [ ] **The player's settings are one set, and the player opens it wherever it runs.** They lie in the SMP profile's
       folder, and the music's process alone reads and writes them; every window asks it ([one Settings window, one owner
       of the values](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)).

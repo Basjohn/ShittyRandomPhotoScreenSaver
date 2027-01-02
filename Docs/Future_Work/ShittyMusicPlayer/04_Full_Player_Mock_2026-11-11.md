@@ -378,10 +378,10 @@ order](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-a
 
 Operator: "It's a lot like Fullscreen Visualizer Edit but you can figure out the best contract route yourself."
 
-**8.1 Two presentations, one application state.** Small mode and Full mode are two presentations of the same
-live services (playback, queue, library, the one Visualizer owner). Switching between them is a retarget of live
-owners, never a teardown and rebuild: audio, queue position, the system media session and the Visualizer's clock
-and history carry across (see [host transfer](Hosts.md)).
+**8.1 Two presentations, one application state.** Small mode and Full mode are two presentations of the same live
+services (playback, queue, library, the one Visualizer owner). Switching between them never touches the audio, the
+queue, its place or the system's media session: they live in the music's process. The Visualizer may [start anew with
+its fade](Hosts.md#visualizer-starts-anew).
 
 **8.2 Small mode is the Media widget's own contract; the host differs by build (P8).** On the Dashboard build Small mode
 *is* the Media widget on the compositor, exactly as today, and never leaves it. On the SMP profile build the same
