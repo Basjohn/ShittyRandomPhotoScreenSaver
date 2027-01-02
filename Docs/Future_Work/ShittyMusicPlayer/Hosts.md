@@ -357,10 +357,10 @@ audit, 24 Dec):
       route waits a frame for the window's new picture (`_wait_for_framebuffer`), so the card would trail the edge by a
       frame for the whole drag.
       [Measured](../../Research/Player_Window_Probe_2027-01-02.md#2-a-step-of-the-windows-edge) in a bare window: it is
-      two frames at every step, and mended before step 8 builds on it. The displays' own resizing stays as it is. That
-      is: the window dragged, sized, snapped, maximised, put into full screen and back, taken to another monitor; Small
-      to Full and back in the SMP build, which is one window, where Small shows its strip; its section sized, swapped,
-      moved by a [layout slot](#full-slots).
+      one or two frames at every step, and mended before step 8 builds on it. The displays' own resizing stays as it is.
+      That is: the window dragged, sized, snapped, maximised, put into full screen and back, taken to another monitor;
+      Small to Full and back in the SMP build, which is one window, where Small shows its strip; its section sized,
+      swapped, moved by a [layout slot](#full-slots).
   - *The poison tests decide.* After each of these it runs as well as one started anew: even frames from the first two
     seconds on (`post_lifecycle_2s` of `tools/frame_trace_report.py`), no sound or picture from before the change
     ([R-290](../../Historical_Bugs/R-290_A_Pause_Kept_The_Visualizer_And_Its_Resume_Drew_Pre_Pause_Audio.md)), no size

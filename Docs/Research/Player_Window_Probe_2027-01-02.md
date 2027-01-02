@@ -50,10 +50,11 @@ themselves need an eye.
 
 ## 2. A step of the window's edge
 
-**The strip is real, and it is two frames, not one.** In each of 12 steps, in all three windows, with a light mode and
-with Extruded Bubble: no frame of the old size, then **two frames of the new size with the card at its old one**, a
-strip as wide as the step at the right and below (24 x 15 pixels), then the right picture to the last pixel. Read from
-the frames. Concrete Rain was not read: its street did not become whole 13 times within the run's 110 seconds.
+**The strip is real: two frames as a rule, never none.** (A second run of Extruded Bubble had one in 2 of its 12 steps.)
+In each of 12 steps, in all three windows, with a light mode and with Extruded Bubble: no frame of the old size, then
+**one or two frames of the new size with the card at its old one**, a strip as wide as the step at the right and below
+(24 x 15 pixels), then the right picture to the last pixel. Read from the frames. Concrete Rain was not read: its street
+did not become whole 13 times within the run's 110 seconds.
 
 *Where to mend it:* when only the size has changed, the route waits for a synchronisation to learn a number it could
 know: the new logical size times the same ratio (`_wait_for_framebuffer`; `composite.cpp` 934 to 947). Placing the card
