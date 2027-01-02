@@ -4,6 +4,8 @@ A thread that never came back from the graphics driver cannot be joined, and a p
 ends with an access violation. Such a process has to end itself, but only once everything else is done: the last
 settings write, the workers' end, the log. Python runs exit handlers last registered first, so this one is registered
 before all of ours: ``core.logging.logger`` imports this module above its own handler, and nothing here imports ours.
+But after Qt's, which destroys the application with its threads still at work: every start loads Qt before our logs
+(``engine/app_start.py``, ``_open_logs``).
 """
 from __future__ import annotations
 

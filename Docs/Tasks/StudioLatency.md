@@ -31,8 +31,8 @@ preview cadence measurement is on hold at the operator's request.
     after removing the second normalization (12 interleaved pairs, identical notices and revision counts,
     `.artifacts/evidence/studio/commit/20261212_prepared/`). Require live timing before claiming that gain.
   - [ ] **On hold by operator request.** Measure standalone Settings preview cadence only on resumption. Only RUN
-    requests 1 ms timer resolution in `main.py`. The Studio harness runs under `/s` and the drag profiler manually pumps
-    frames. Neither establishes whether standalone `/c` swaps fall to 15.6 ms ticks.
+    requests 1 ms timer resolution (`engine/app_start.py`, `smooth_timer`). The Studio harness runs under `/s` and the
+    drag profiler manually pumps frames. Neither establishes whether standalone `/c` swaps fall to 15.6 ms ticks.
     - [ ] Arm the real Settings dialog on CONFIG show in a fresh child with an isolated frozen profile.
       Use `tools/hidden_window_region.py` before show, focus suppression and the parent visibility
       watchdog. Reuse the OPEN STUDIO route and timestamp `frameSwapped` at emission during active preview

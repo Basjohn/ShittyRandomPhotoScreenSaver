@@ -11,30 +11,22 @@ own file says what it is, decides what it runs, and calls in this order (``tests
     code = start.end(code)                  the other way round, and the last line of the log
 
 This module loads no engine, no picture source and nothing of a screensaver: the player has none of it. Nor does
-importing it load Qt, so that ``before_qt`` can still come first.
+importing it load Qt, so that ``before_qt`` can still come first, or our logs. They bring the process's last act with
+them, and that has to be registered after Qt's own exit handler (``_open_logs``).
 """
 from __future__ import annotations
 
+import logging
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
 from core.build_profile import get_build_flavour, is_compiled_runtime
-from core.logging.logger import (
-    clear_logs_for_fresh_start,
-    flush_and_close_logging,
-    flush_logging,
-    get_log_dir,
-    get_logger,
-    resolve_logging_bootstrap_profile,
-    set_forced_log_dir,
-    setup_logging,
-)
 
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QApplication
 
-logger = get_logger(__name__)
+logger = logging.getLogger(__name__)
 
 
 def before_qt() -> None:
@@ -77,13 +69,20 @@ class AppStart:
         # the operator's own logs.
         from core.diagnostics.experiment_flags import parse_experiment_flags
 
-        folder = parse_experiment_flags(self.argv).log_dir or (get_log_dir() / log_folder if log_folder else None)
+        # Qt before our logs, in every program. Exit handlers run last registered first: ours, then the last act of
+        # ``core/process_end.py``, which comes with the logs, then Qt's, which destroys the application. A process that
+        # must not unload its libraries (compiles still in the driver, R-314) ends at the last act, before Qt's.
+        import PySide6.QtCore  # noqa: F401
+
+        from core.logging import logger as logs
+
+        folder = parse_experiment_flags(self.argv).log_dir or (logs.get_log_dir() / log_folder if log_folder else None)
         if folder:
-            set_forced_log_dir(folder)
-        fresh = clear_logs_for_fresh_start(diagnostic_build=diagnostic_build) if "--fresh" in self.argv else None
-        asked = resolve_logging_bootstrap_profile(self.argv[1:], diagnostic_build=diagnostic_build)
+            logs.set_forced_log_dir(folder)
+        fresh = logs.clear_logs_for_fresh_start(diagnostic_build=diagnostic_build) if "--fresh" in self.argv else None
+        asked = logs.resolve_logging_bootstrap_profile(self.argv[1:], diagnostic_build=diagnostic_build)
         self.logging_profile = asked
-        setup_logging(
+        logs.setup_logging(
             debug=asked.debug,
             verbose=asked.verbose,
             perf=asked.perf,
@@ -99,6 +98,7 @@ class AppStart:
             studio_trace=asked.studio_trace,
             diagnostic_build=diagnostic_build,
         )
+        self._log_dir = logs.get_log_dir()
         return fresh
 
     def _start_frame_trace(self, diagnostic_build: bool) -> None:
@@ -116,7 +116,7 @@ class AppStart:
         # because this is the Diagnostic build, and never log arbitrary arguments.
         native_argv = windows_native_command_line_args()
         admission = frame_trace_admission(self.argv[1:], native_argv)
-        self._frame_trace = trace = start_frame_trace(get_log_dir(), self.argv[1:], native_argv=native_argv)
+        self._frame_trace = trace = start_frame_trace(self._log_dir, self.argv[1:], native_argv=native_argv)
         if diagnostic_build or trace is not None:
             logger.info(
                 "[FRAME_TRACE] admission python_requested=%s native_requested=%s "
@@ -125,7 +125,7 @@ class AppStart:
                 admission["native_requested"],
                 trace is not None,
                 admission["stack_requested"],
-                get_log_dir(),
+                self._log_dir,
             )
         if trace is not None:
             logger.info("[FRAME_TRACE] binary path=%s writer_alive=%s", trace.path, trace.describe()["writer_alive"])
@@ -139,7 +139,7 @@ class AppStart:
         try:
             from core.logging.qt_message_capture import install_qt_message_capture
 
-            path = install_qt_message_capture(get_log_dir())
+            path = install_qt_message_capture(self._log_dir)
             logger.info("[QT_CAPTURE] QML/Qt message capture active at %s", path or "unavailable")
         except Exception:
             logger.debug("[QT_CAPTURE] Failed to install QML/Qt message capture", exc_info=True)
@@ -170,7 +170,7 @@ class AppStart:
         )
 
         self._close_crash_capture = close_diagnostic_crash_capture
-        path = enable_diagnostic_crash_capture(get_log_dir(), allow_runtime_capture=asked_for)
+        path = enable_diagnostic_crash_capture(self._log_dir, allow_runtime_capture=asked_for)
         logger.info("[NATIVE_FAULT_CAPTURE] active=%s path=%s", bool(path), path or "unavailable")
         if diagnostic_build:
             self._record = record_diagnostic_stage
@@ -310,7 +310,8 @@ class AppStart:
             logger.warning("[THREADS] Qt image pool not reachable; its threads keep the default 30 s expiry")
 
     def smooth_timer(self) -> None:
-        """Windows' timer at 1 ms until the end, for a run that draws (``core/windows/timer_resolution.py``)."""
+        """Windows' timer at 1 ms until the end, for a run that draws (``core/windows/timer_resolution.py``). A run that
+        never reaches ``end`` (``sys.exit``, Ctrl+C) needs no cure: Windows takes it back as the process goes."""
         from core.windows import timer_resolution
 
         if timer_resolution.hold():
@@ -430,6 +431,8 @@ class AppStart:
         # diagnostic/parser sees a complete terminal record. Production teardown
         # must never import or execute tools: parsers consume logs after the app
         # exits and therefore cannot change runtime/exit semantics.
+        from core.logging.logger import flush_and_close_logging, flush_logging
+
         if not flush_logging():
             self.record("ordinary_logging_pre_close_flush_timeout")
         closed = flush_and_close_logging()

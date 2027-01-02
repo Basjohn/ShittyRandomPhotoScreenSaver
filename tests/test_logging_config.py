@@ -423,6 +423,13 @@ def test_diagnostic_build_enables_every_family_beside_frozen_executable(
     )
 
 
+def test_a_diagnostic_run_told_its_log_folder_keeps_out_of_the_usual_one(tmp_path, monkeypatch):
+    """It cleared the checkout's own diagnostic logs: ``--fresh`` empties the folder that is found here."""
+    monkeypatch.setattr(logger_mod, "_ACTIVE_LOG_DIR", None)
+    monkeypatch.setattr(logger_mod, "_FORCED_LOG_DIR", tmp_path / "a harness")
+    assert logger_mod._resolve_runtime_log_dir(diagnostic_build=True) == tmp_path / "a harness"
+
+
 def test_diagnostic_log_dir_falls_back_localappdata_then_temp(tmp_path, monkeypatch, windows_platform):
     executable = tmp_path / "install" / "SRPSS_Screensaver_Diagnostic.scr"
     executable.parent.mkdir()
@@ -433,6 +440,7 @@ def test_diagnostic_log_dir_falls_back_localappdata_then_temp(tmp_path, monkeypa
     monkeypatch.setattr(logger_mod.tempfile, "gettempdir", lambda: str(temp_root))
     monkeypatch.setattr(logger_mod, "is_compiled_runtime", lambda: True)
     monkeypatch.setattr(logger_mod.sys, "executable", str(executable))
+    monkeypatch.setattr(logger_mod, "_FORCED_LOG_DIR", None)          # nobody asked for a folder (conftest.py does)
     monkeypatch.setattr(logger_mod, "_ACTIVE_LOG_DIR", None)
 
     real_try = logger_mod._try_writable_log_dir
@@ -471,6 +479,7 @@ def test_diagnostic_fresh_clear_and_get_use_exact_same_resolved_dir(
     (log_dir / "stale.log").write_text("old", encoding="utf-8")
     monkeypatch.setattr(logger_mod, "is_compiled_runtime", lambda: True)
     monkeypatch.setattr(logger_mod.sys, "executable", str(executable))
+    monkeypatch.setattr(logger_mod, "_FORCED_LOG_DIR", None)          # nobody asked for a folder (conftest.py does)
     monkeypatch.setattr(logger_mod, "_ACTIVE_LOG_DIR", None)
 
     resolved, deleted = logger_mod.clear_logs_for_fresh_start(diagnostic_build=True)

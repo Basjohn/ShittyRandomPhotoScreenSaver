@@ -188,6 +188,7 @@ def test_a_direct_diagnostic_launch_runs_without_overriding_an_explicit_mode(
 
 def test_source_diagnostic_reuses_normal_source_log_directory(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(logging_config, "_BASE_DIR", tmp_path)
+    monkeypatch.setattr(logging_config, "_FORCED_LOG_DIR", None)          # nobody asked for a folder (conftest.py does)
     monkeypatch.setattr(logging_config, "_ACTIVE_LOG_DIR", None)
 
     chosen = logging_config._select_diagnostic_log_dir(None)
@@ -198,6 +199,7 @@ def test_source_diagnostic_reuses_normal_source_log_directory(tmp_path, monkeypa
 def test_frozen_diagnostic_prefers_its_adjacent_log_directory(tmp_path, monkeypatch) -> None:
     exe = tmp_path / "diagnostic" / "SRPSS_Screensaver_Diagnostic.exe"
     exe.parent.mkdir(parents=True)
+    monkeypatch.setattr(logging_config, "_FORCED_LOG_DIR", None)          # nobody asked for a folder (conftest.py does)
     monkeypatch.setattr(logging_config, "_ACTIVE_LOG_DIR", None)
 
     chosen = logging_config._select_diagnostic_log_dir(exe)

@@ -130,7 +130,7 @@ def test_the_players_logs_have_a_folder_of_their_own(monkeypatch, tmp_path, told
     monkeypatch.undo()
     monkeypatch.setattr(logger, "_ACTIVE_LOG_DIR", None)
     monkeypatch.setattr(logger, "_FORCED_LOG_DIR", tmp_path)
-    monkeypatch.setattr(app_start, "setup_logging", lambda **_asked: None)
+    monkeypatch.setattr(logger, "setup_logging", lambda **_asked: None)
     (tmp_path / "the_screensavers.log").write_text("keep", "utf-8")
     start = app_start.AppStart.__new__(app_start.AppStart)
     start.argv = ["main_player.py", gate.SMP_FLAG, "--fresh"]

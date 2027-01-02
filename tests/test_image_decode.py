@@ -208,8 +208,8 @@ def test_the_cap_has_one_owner() -> None:
     """Only ``rendering/image_decode.py`` sets Qt's limit; every start calls it."""
     root = Path(__file__).resolve().parents[1]
     owners = []
-    for folder in ("core", "engine", "rendering", "ui", "widgets", "sources", "utils"):
-        for path in (root / folder).rglob("*.py"):
+    for folder in ("core", "engine", "rendering", "ui", "widgets", "sources", "utils", "smp"):
+        for path in [*(root / folder).rglob("*.py"), *(root.glob("main*.py") if folder == "core" else ())]:
             if "setAllocationLimit(" in path.read_text(encoding="utf-8", errors="ignore"):
                 owners.append(path.relative_to(root).as_posix())
     assert owners == ["rendering/image_decode.py"]

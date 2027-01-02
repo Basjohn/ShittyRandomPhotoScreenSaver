@@ -240,7 +240,7 @@ def test_a_start_captures_crashes_from_source_and_in_debug_but_never_in_a_plain_
     monkeypatch.setattr(crash_capture, "enable_diagnostic_crash_capture",
                         lambda _folder, *, allow_runtime_capture: seen.append(allow_runtime_capture))
     start = app_start.AppStart.__new__(app_start.AppStart)
-    start._record = start._close_crash_capture = None
+    start._record = start._close_crash_capture = start._log_dir = None
     start.logging_profile = SimpleNamespace(debug=debug, verbose=verbose)
     start._capture_crashes(diagnostic)
     assert seen == asked and (start._close_crash_capture is not None) == bool(asked)

@@ -1,12 +1,14 @@
 """One program of ours started and ended in a process of its own, and the order of its steps (``test_app_start.py``).
 
-``app_start_child.py <entry file> <argument> ...`` prints ``RESULT`` and ``{"code": ..., "steps": [...]}``. The owners
+``app_start_child.py <entry file> <argument> ...`` prints ``RESULT`` and ``{"code": ..., "steps": [...]}``, with whose
+exit handlers were registered before the process's last act (``core/process_end.py``) as ``before_last_act``. The owners
 of the steps are watched as they are called (``sys.setprofile``), never the file that calls them, so the same recorder
 reads the order before and after a step has moved to another file. Nothing is replaced but what would show something or
 needs a computer set up for it: the engine and its pictures, the tray icon, the displays' power, Settings.
 """
 from __future__ import annotations
 
+import atexit
 import ctypes
 import json
 import runpy
@@ -56,6 +58,15 @@ QT = {
 }
 
 steps: list[str] = []
+exit_handlers: list[str] = []
+
+
+def _watch_the_exit(register=atexit.register) -> None:
+    def watched(handler, *arguments, **named):
+        exit_handlers.append(getattr(handler, "__module__", "") or "")
+        return register(handler, *arguments, **named)
+
+    atexit.register = watched
 
 
 def _say(word: str) -> None:
@@ -145,9 +156,11 @@ def run(entry: str, arguments: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    _watch_the_exit()
     code = run(sys.argv[1], sys.argv[2:])
     from rendering.quick.bootstrap import active_quick_backend
 
     backend = active_quick_backend()
     print("RESULT " + json.dumps({"code": code, "steps": steps,
+                                  "before_last_act": exit_handlers[:exit_handlers.index("core.process_end")],
                                   "backend": [backend.requested, backend.requested_by]}), flush=True)

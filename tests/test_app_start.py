@@ -27,7 +27,9 @@ END = ["-network", "-settings", "-compiles", "-Qt's messages", "-log flushed", "
 SAVER = ["backend", "kernel", "last window", "-kernel"]
 STARTS = {
     "screensaver": (["main.py", "/s", "--exit-after=0.3"], ["timer", *SAVER, "-timer"]),
-    "dashboard": (["main_dashboard.py", "--exit-after=0.3"], ["timer", *SAVER, "-timer"]),
+    "dashboard": (["main_dashboard.py", "--exit-after=0.3", "--frame-trace"], ["timer", *SAVER, "-timer"]),
+    "diagnostic": (["main_diagnostic.py", "/s", "--exit-after=0.3"], ["timer", *SAVER, "-timer"]),
+    "refused": (["main.py", "/s", "--exit-after=0"], []),                                   # an argument nobody can follow
     "player": (["main_player.py", "--smp"], ["timer", "kernel", "-kernel", "-timer"]),      # no window: no backend
     "settings": (["main.py", "/c"], ["Settings"]),
     "preview": (["main.py", "/p", "0"], []),
@@ -61,15 +63,29 @@ def test_every_program_takes_the_same_steps_in_the_same_order(tmp_path, name):
     told = [word for word in steps if word not in ("numpy", "Qt")]
     if sys.platform != "win32":
         between = [word for word in between if word not in ("timer", "-timer")]
-    assert told == ["thread pools", "render loop", *LOGS, *APPLICATION, *between, *END]
-    assert result["code"] == 0
+    end = [END[0], "-frame trace", *END[1:]] if "--frame-trace" in command else END
+    assert told == ["thread pools", "render loop", *LOGS, *APPLICATION, *between, *end]
+    assert result["code"] == (2 if name == "refused" else 0)
+    # A process that must not unload its libraries ends itself at the last act: after all of ours, before Qt destroys
+    # the application under the driver's threads (``AppStart._open_logs``, R-314).
+    first = result["before_last_act"]
+    assert "PySide6.QtCore" in first and not [name for name in first if (ROOT / name.partition(".")[0]).is_dir()], first
     # A preview shows nothing: no setting, no record of a Vulkan start, no Vulkan for nothing.
     assert result["backend"] == (["opengl", "argument"] if name == "preview" else ["vulkan", "setting"])
 
 
+def test_nobody_listens_to_the_screens_before_they_are_followed():
+    """Whoever is told first of a change asks ``core/screen_labels.py`` whose monitor a screen is now."""
+    source = Path(app_start.__file__).read_text(encoding="utf-8")
+    between = source.split("app = QApplication(self.argv)", 1)[1].split("follow_screens(app)", 1)[0]
+    assert between.strip() == "from core.screen_labels import follow_screens"
+
+
 def test_it_loads_no_engine_no_source_and_no_qt():
-    """The player has nothing of a screensaver, and whoever imports this still has to fix the render loop before Qt."""
-    half = tuple(name for name in PICTURE_HALF if name != "rendering.quick") + ("rendering.quick.", "PySide6", "numpy")
+    """The player has nothing of a screensaver, and whoever imports this still has to fix the render loop before Qt.
+    Nor our logs, which have to come after Qt."""
+    half = tuple(name for name in PICTURE_HALF if name != "rendering.quick") + (
+        "rendering.quick.", "PySide6", "numpy", "core.logging", "core.process_end")
     assert _printed_by("import engine.app_start; print(loaded())", half=half) == "[]"
     assert _printed_by("import engine.app_start; engine.app_start.before_qt(); print(loaded())",
                        half=half) == "['rendering.quick.bootstrap']"
@@ -79,6 +95,7 @@ def test_it_loads_no_engine_no_source_and_no_qt():
     ("durable", 1, 0), ("recovered", 1, 0), ("failed", 1, 1), ("failed", None, 0)])
 def test_the_code_is_settled_before_the_process_may_end_itself_with_it(monkeypatch, state, unsaved_code, expected):
     """``leave_compiles_behind`` keeps the code it is told for an end of its own: a later change would reach nobody."""
+    from core.logging import logger
     from core.network import bounded_dns
     from core.settings import persistence
     from rendering.quick import bootstrap
@@ -88,8 +105,8 @@ def test_the_code_is_settled_before_the_process_may_end_itself_with_it(monkeypat
     monkeypatch.setattr(persistence, "flush_and_close_settings_persistence", lambda **_kw: {})
     monkeypatch.setattr(persistence, "terminal_settings_durability_state", lambda _metrics: state)
     monkeypatch.setattr(bootstrap, "leave_compiles_behind", told.append)
-    monkeypatch.setattr(app_start, "flush_logging", lambda: True)
-    monkeypatch.setattr(app_start, "flush_and_close_logging", dict)
+    monkeypatch.setattr(logger, "flush_logging", lambda: True)
+    monkeypatch.setattr(logger, "flush_and_close_logging", dict)
     start = app_start.AppStart.__new__(app_start.AppStart)
     start.name, start._frame_trace, start._record, start._close_crash_capture = "A test", None, None, None
     assert start.end(0, unsaved_code=unsaved_code) == expected and told == [expected]

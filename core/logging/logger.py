@@ -2656,6 +2656,7 @@ def _select_diagnostic_log_dir(exe_path: Path | None) -> Path:
 
     global _ACTIVE_LOG_DIR
     candidates = (
+        _FORCED_LOG_DIR,                     # ``--log-dir=``: a harness may neither write nor clear the usual folder
         exe_path.parent / "logs" if exe_path is not None else None,
         # Source Diagnostic is still a source run. Keep its logs beside every
         # other source-run log instead of inventing a third hidden location in

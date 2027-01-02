@@ -402,7 +402,7 @@ def main(argv: list[str]) -> int:
     from ui.font_registration import ensure_custom_fonts
 
     configure_qt_decode_cap()
-    ensure_custom_fonts()                                   # as the saver does (main.py), before anything measures text
+    ensure_custom_fonts()                                   # as every start does, before anything measures text
     host = _build_host(start)
     host.begin()
     return int(app.exec())
