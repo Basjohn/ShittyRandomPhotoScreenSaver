@@ -265,6 +265,9 @@ How the switch goes:
       separates settings and never these.
   - Resetting, importing or uninstalling one product leaves the library alone. Only the player's own "remove library"
     deletes it, after asking.
+  - Sign-ins are no part of it. They stay where the Screensaver and the Dashboard share them today, each in an encrypted
+    file of the [shared data root](../../Contracts.md), so SMP has them without asking again. The library is copied for
+    safety and may be moved, so no key or password is ever written into it.
   - Two products of different age share it under the [rules for versions](Track_Data.md#migrations-and-recovery): an
     older one that finds a newer library neither changes it nor starts an empty one. It says so.
   - Test, with the first store: a song added and measured while the Dashboard runs is there in SMP, with no second file
