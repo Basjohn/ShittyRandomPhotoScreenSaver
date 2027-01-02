@@ -44,7 +44,7 @@ from core.logging.logger import get_logger
 from core.smp import is_smp_enabled
 
 if TYPE_CHECKING:
-    from engine.application_kernel import ApplicationKernel
+    from core.running_apps import RunningApps
 
 logger = get_logger(__name__)
 
@@ -55,21 +55,21 @@ class ApplicationServiceDescriptor:
 
     ``available`` is the launch-time product gate (e.g. ``core.smp.is_smp_enabled``), checked once when the kernel
     registers its catalog. ``capability`` is the live gate checked when a lease would create the instance (e.g. the
-    owning family's activation). ``factory`` builds the instance from the kernel that owns the registry, and imports its
-    implementation inside the call.
+    owning family's activation). ``factory`` builds the instance, from what its kernel knows of our other apps, and
+    imports its implementation inside the call.
     """
 
     name: str
     available: Callable[[], bool]
-    factory: Callable[["ApplicationKernel"], object]
+    factory: Callable[["RunningApps | None"], object]
     capability: Callable[[], bool] | None = None
 
 
-def _music_client(kernel: "ApplicationKernel") -> object:
+def _music_client(running_apps: "RunningApps | None") -> object:
     from core.music_link.client import MusicClient
     from core.product import current_product
 
-    return MusicClient(current_product(), kernel.running_apps)
+    return MusicClient(current_product(), running_apps)
 
 
 #: The link to the music's process (``core/music_link``), behind the player's gate.
@@ -148,14 +148,15 @@ class ApplicationServices:
             self._factories[name] = (factory, capability)
         logger.info("[APP_SERVICES] Registered %s", name)
 
-    def register_catalog(self, catalog: tuple[ApplicationServiceDescriptor, ...], kernel: "ApplicationKernel") -> tuple[str, ...]:
+    def register_catalog(self, catalog: tuple[ApplicationServiceDescriptor, ...],
+                         running_apps: "RunningApps | None") -> tuple[str, ...]:
         """Register every descriptor whose product gate is open; return the names registered."""
 
         registered: list[str] = []
         for descriptor in catalog:
             if not bool(descriptor.available()):
                 continue
-            self.register(descriptor.name, partial(descriptor.factory, kernel), capability=descriptor.capability)
+            self.register(descriptor.name, partial(descriptor.factory, running_apps), capability=descriptor.capability)
             registered.append(descriptor.name)
         return tuple(registered)
 

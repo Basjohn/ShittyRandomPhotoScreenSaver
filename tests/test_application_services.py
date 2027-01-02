@@ -282,7 +282,7 @@ def test_a_declared_service_is_created_only_by_a_lease_while_its_capability_is_a
         ApplicationServiceDescriptor(
             name=STUB,
             available=lambda: True,
-            factory=lambda _kernel: built.append(_StubService(events)) or built[-1],
+            factory=lambda _apps: built.append(_StubService(events)) or built[-1],
             capability=lambda: active["on"],
         ),
     ), None)

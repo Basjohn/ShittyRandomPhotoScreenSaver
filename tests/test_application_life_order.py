@@ -185,7 +185,7 @@ class _Run:
         patch("core.sources.readiness.has_image_sources", lambda _settings: True)
         patch(logging_module, "_PERF_METRICS_ENABLED", True)
         patch(application_services, "APPLICATION_SERVICE_CATALOG", (
-            ApplicationServiceDescriptor(name=SERVICE, available=lambda: True, factory=lambda _kernel: _Service(order)),))
+            ApplicationServiceDescriptor(name=SERVICE, available=lambda: True, factory=lambda _apps: _Service(order)),))
 
         # made
         told(PauseOwner, "__init__", "pause owner")

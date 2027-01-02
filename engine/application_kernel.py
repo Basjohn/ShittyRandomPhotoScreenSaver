@@ -125,7 +125,7 @@ class ApplicationKernel:
     def _start_application_services(self) -> None:
         """Only the declared services whose product gate is open; the first lease creates one."""
         registry = application_services.ApplicationServices()
-        registry.register_catalog(application_services.APPLICATION_SERVICE_CATALOG, self)
+        registry.register_catalog(application_services.APPLICATION_SERVICE_CATALOG, self.running_apps)
         registry.admit_generation(application_services.APPLICATION_GENERATION)
         self.application_services = registry
 
