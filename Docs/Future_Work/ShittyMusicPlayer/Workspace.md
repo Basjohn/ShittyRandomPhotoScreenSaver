@@ -236,12 +236,12 @@ estimated fixture footprint and disk headroom, cap generated output, exclude pro
 precisely owned test-run directory after verification (retaining evidence when requested). If the D: root is unavailable
 or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real-user paths.
 
-- [ ] `LibraryRepository` lives in the media host and owns the database. Choose one **local-disk** shared non-settings
-      database root under SRPSS, with isolated `StorageRoot` for tests; the existing `%APPDATA%/SRPSS/` path is a
-      candidate to audit against local/roaming and WAL constraints before step 6. It is the roaming root
-      (`core/settings/storage_paths.py`); `core/platform_paths.py::user_local_root` names the local one. Do not put the
-      live WAL database on a network filesystem even when media files live there. Keep theme/layout/profile preferences
-      out of library tables.
+- [ ] <a id="where-the-library-stands"></a>`LibraryRepository` lives in the media host and owns the stores. **They stand
+      in one folder for all products** (decided, lead, 2 January 2027): `%LOCALAPPDATA%/SRPSS/library/` on Windows,
+      `$XDG_DATA_HOME/srpss/library/` on Linux, with an isolated `StorageRoot` for tests. Local and not roaming, where the
+      settings are: Windows may copy a roaming folder at sign-out, and a copied live WAL database is a damaged one. Do
+      not put it on a network filesystem even when media files live there. Keep theme/layout/profile preferences out of
+      library tables.
 - [ ] Before freezing the schema, establish the [typed section registry](Track_Data.md#design-before-the-first-schema)
       and pass its [expansion rehearsal](Track_Data.md#expansion-rehearsal). Keep SQL ownership in this repository.
 - [ ] Versioned normalized model: stable track ID independent of file path; separate source-file
@@ -294,7 +294,7 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
   The first page is 0.3 ms with an index on its order and 15 ms without. A search is under 0.4 ms, a heart or a counted
   play well under 0.1 ms and 4 to 8 KB written, a safe copy of the whole library 1.6 s.
 
-  - **Three stores, by what a loss would cost.** Apply the [track data contract](Track_Data.md#storage-contract)
+  - **Three stores, by what a loss would cost** (decided; the beat maps are in the second). Apply the [track data contract](Track_Data.md#storage-contract)
     at the first schema design, including separate tag inputs, measurements and authored lyrics.
     1. `library.db`: what the user made (hearts, groups, playlists, ratings, plays, own pictures and edits) and the
        facts a list needs. Small, so it is the only one that is copied for safety, before every change of its schema.

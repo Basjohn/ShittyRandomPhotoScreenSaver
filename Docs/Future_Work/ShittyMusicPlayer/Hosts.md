@@ -259,12 +259,16 @@ How the switch goes:
       the engine, whose module imports the display manager, picture queue and sources ([audit
       F3](../../Audits/SMP_Plan_Audit_2026-12-22.md)).
 - [ ] **One library for all products** (operator, 2 January 2027: the Dashboard and SMP never each make a library, a
-      database or beat maps of their own). Library, playlists, artwork, measurements and beat maps stand once, in [the
-      stores](Workspace.md#lean-library) of the shared data root. Only the music's process writes them, one for each
-      user ([2A](Reentry.md#2a-one-player-per-user-session)), and every product asks it. A profile separates settings
-      and never these, so none of their paths holds a product's name. Test, with the first store: a song added and
-      measured while the Dashboard runs is there in SMP, with no second file and no second measuring, and the other way
-      round.
+      database or beat maps of their own). Library, playlists, artwork, measurements and beat maps stand once, in [one
+      folder](Workspace.md#where-the-library-stands) outside every product's settings. Only the music's process writes
+      them, one for each user ([2A](Reentry.md#2a-one-player-per-user-session)), and every product asks it. A profile
+      separates settings and never these.
+  - Resetting, importing or uninstalling one product leaves the library alone. Only the player's own "remove library"
+    deletes it, after asking.
+  - Two products of different age share it under the [rules for versions](Track_Data.md#migrations-and-recovery): an
+    older one that finds a newer library neither changes it nor starts an empty one. It says so.
+  - Test, with the first store: a song added and measured while the Dashboard runs is there in SMP, with no second file
+    and no second measuring, and the other way round; and a reset of either leaves every byte of it.
 - [ ] The shared data root also contains the theme and preset stores that Dashboard and SMP have in
       common and write as whole files, atomically, as today. The SMP settings folder holds what belongs to the program
       with the window and is written by it: window position, display target, theme, Visualizers, accessibility. Output
