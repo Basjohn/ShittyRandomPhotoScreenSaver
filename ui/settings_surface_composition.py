@@ -156,9 +156,9 @@ def _switched_off_words(raw, colors, native):
 MAIN_BUTTON_FILL = "@popup.main.fill"
 _CHOSEN_PILL_FILL = "navigation.subtab.selected_surface"
 _POPUP_BODIES = ("popup.container.surface", "color_picker.window")
-# The material on that fill takes up to .19 from the words' 4.5:1 and .75 from the keyboard marker's 3:1 in the shipped
+# The material on that fill takes up to .19 from the words' 4.5:1 and .85 from the keyboard marker's 3:1 in the shipped
 # themes: both are held that much higher on the flat fill, so that they stand at the bar as drawn.
-MAIN_BUTTON_TEXT_FLOOR, MAIN_BUTTON_EDGE_FLOOR = 4.75, 3.8
+MAIN_BUTTON_TEXT_FLOOR, MAIN_BUTTON_EDGE_FLOOR = 4.75, 4.0
 
 
 def _main_button_ink(raw, colors):
