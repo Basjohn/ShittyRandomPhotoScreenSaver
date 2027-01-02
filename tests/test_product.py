@@ -96,7 +96,8 @@ def test_a_name_that_is_no_products_is_a_profile_of_its_own_and_the_log_says_so(
     path = json_store.determine_storage_path("Player", base_dir=tmp_path)
     assert path == (tmp_path / "SRPSS_profiles" / "Player" / "settings_v3.json").resolve()
     assert "'Player' is no product's profile" in caplog.text
-    assert resolve_app_data_dir("Player") != resolve_app_data_dir(SCREENSAVER.name) == resolve_app_data_dir(DASHBOARD.name)
+    assert resolve_app_data_dir("Player") != resolve_app_data_dir(SCREENSAVER.name)
+    assert len({resolve_app_data_dir(product.name) for product in PRODUCTS}) == 1     # what is no setting is there once
     assert defaults_profile("Player") == SCREENSAVER.name                       # said where the rule stands, once
     caplog.clear()
     for product in PRODUCTS:

@@ -258,13 +258,20 @@ How the switch goes:
       entrypoint makes an `ApplicationKernel` ([Application_Kernel.md](../../Architecture/Application_Kernel.md)), never
       the engine, whose module imports the display manager, picture queue and sources ([audit
       F3](../../Audits/SMP_Plan_Audit_2026-12-22.md)).
-- [ ] Shared non-settings data root contains the database and artwork, which [the media host alone
-      writes](Reentry.md#2a-one-player-per-user-session), and the theme and preset stores that Dashboard and SMP have in
+- [ ] **One library for all products** (operator, 2 January 2027: the Dashboard and SMP never each make a library, a
+      database or beat maps of their own). Library, playlists, artwork, measurements and beat maps stand once, in [the
+      stores](Workspace.md#lean-library) of the shared data root. Only the music's process writes them, one for each
+      user ([2A](Reentry.md#2a-one-player-per-user-session)), and every product asks it. A profile separates settings
+      and never these, so none of their paths holds a product's name. Test, with the first store: a song added and
+      measured while the Dashboard runs is there in SMP, with no second file and no second measuring, and the other way
+      round.
+- [ ] The shared data root also contains the theme and preset stores that Dashboard and SMP have in
       common and write as whole files, atomically, as today. The SMP settings folder holds what belongs to the program
       with the window and is written by it: window position, display target, theme, Visualizers, accessibility. Output
-      device, sound, library policy, source preference and the layout tree with its slots are the [player's own
-      store](Reentry.md#0a4-ssot-owners), written by the music's process alone. Keep Standard and Dashboard existing
-      paths and defaults untouched.
+      device, sound, library policy, source preference and the layout tree with its slots are in [a file of its own in
+      that folder](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026), which
+      the music's process alone writes, so the Dashboard's player has the same ones. Keep Standard and Dashboard
+      existing paths and defaults untouched.
 - [ ] Profile-aware defaults/repair/reset/export/import are explicit; test unseen/inactive settings retain values
       through other profiles. Isolated `StorageRoot` tests cannot open real user DB or credentials.
 - [ ] SMP runtime imports no image-saver source workers, wallpaper transitions, screen capture, monitor stagger,

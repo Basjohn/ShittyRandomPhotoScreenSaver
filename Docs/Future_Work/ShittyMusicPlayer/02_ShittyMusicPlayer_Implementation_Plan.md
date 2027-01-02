@@ -46,6 +46,8 @@ our visualizers make us especially unique."
 - **The three products keep apart.** Screensaver, Dashboard and SMP each keep their own settings and defaults, and none
   can leak into another. The player's own settings live in the SMP profile only, so it looks and sounds the same however
   it was entered.
+- **One library for all of them** (2 January 2027): one database, one set of playlists, artwork and beat maps. The
+  Dashboard and SMP [never each make their own](Hosts.md#81-profile--settingsstorage--packaging).
 - **The operator's sound is never touched while we work**
   ([rules](Verification.md#0a5a-the-operators-sound-and-drives)).
 - **No needless reading or writing**, in the product and while working ([same
