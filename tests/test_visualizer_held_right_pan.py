@@ -4,7 +4,7 @@ The platform's own convention (menu on button-up), scoped to the one place a dra
 pan-capable card (the held-left plain orbit's admission on a mode with ``scene_transform_settings``) a right press
 opens nothing and arms a pending pan; travel past the system drag distance turns it into the pan through the one
 capture owner; a release without that travel opens the retained menu at the release point through the same
-``context_menu_requested`` route. Everywhere else the menu opens on press exactly as before.
+``context_menu_requested`` route. In Edit the same holds. Everywhere else the menu opens on press exactly as before.
 
 The routing bars use the window and input owner with a recording capture and cursor (no desktop capture, no focus
 change; the plain-orbit tests' pattern); the end-to-end bars use the production card (an unshown runtime, never
@@ -19,7 +19,6 @@ from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QGuiApplication, QMouseEvent
 from PySide6.QtQml import QQmlComponent, QQmlEngine
 
-from engine.display_connections import pass_input
 from rendering.quick.input_controller import QuickInputController
 from rendering.quick.state import QuickWindowPolicy
 from rendering.quick.window import QuickDisplayWindow
@@ -82,13 +81,12 @@ Item { width: 300; height: 200; x: 20; y: 20
 
     cursor.begin_orbit_fade, cursor.end_orbit_fade = begin, end
     window.bind_cursor_controller(cursor)
-    menus, started, pans, finished, edits, moves = [], [], [], [], [], []
+    menus, started, pans, finished, edits = [], [], [], [], []
     controller.context_menu_requested.connect(lambda point: menus.append(QPoint(point)))
     controller.scene_pan_started.connect(lambda: started.append(1))
     controller.scene_pan_requested.connect(lambda offset: pans.append(QPoint(offset)))
     controller.scene_pan_finished.connect(lambda: finished.append(1))
     controller.custom_layout_edit_requested.connect(lambda: edits.append(1))
-    controller.visualizer_move_started.connect(lambda: moves.append(1))
 
     def send(kind, x, y, *, button=NONE, buttons=NONE, modifiers=NO_MODIFIER):
         position = QPointF(x, y)
@@ -98,7 +96,7 @@ Item { width: 300; height: 200; x: 20; y: 20
         return event
 
     data = SimpleNamespace(window=window, card=card, controller=controller, capture=capture, cursor=cursor,
-                           menus=menus, started=started, pans=pans, finished=finished, edits=edits, moves=moves,
+                           menus=menus, started=started, pans=pans, finished=finished, edits=edits,
                            send=send, drag=QGuiApplication.styleHints().startDragDistance())
     yield data
     import shiboken6
@@ -177,9 +175,8 @@ def test_everywhere_else_the_menu_opens_on_press_exactly_as_before(pan_card):
     _release(c)
     c.controller.set_context_menu_active(False)
     c.controller.set_scene_transform_enabled(True, mode_id="extruded_bubble")
-    c.controller.set_view_orbit_hit_test(lambda _p: True)
-    _press(c, modifiers=ALT)                                    # Alt-right keeps its own move/pan
-    assert c.moves == [1] and len(c.menus) == 2
+    _press(c, modifiers=ALT)                                    # with Alt it is a right press like any other
+    assert len(c.menus) == 3 and c.window._plain_orbit_pending is None
     _release(c)
 
 
@@ -211,8 +208,11 @@ def test_double_right_over_the_card_still_enters_edit(pan_card):
 
 @pytest.mark.qt
 @pytest.mark.parametrize("ending", ["focus", "mode", "exit", "display"])
-def test_a_pan_ended_by_focus_mode_exit_or_display_loss_releases_its_capture(pan_card, ending):
+@pytest.mark.parametrize("in_edit", [False, True], ids=["outside Edit", "in Edit"])
+def test_a_pan_ended_by_focus_mode_exit_or_display_loss_releases_its_capture(pan_card, ending, in_edit):
     c = pan_card
+    if in_edit:
+        _open_edit(c)
     _press(c)
     _move(c, 240, 150)
     assert c.started == [1]
@@ -230,13 +230,61 @@ def test_a_pan_ended_by_focus_mode_exit_or_display_loss_releases_its_capture(pan
     assert c.menus == [] and c.finished == [1]                  # the late release opens nothing, ends nothing
 
 
-@pytest.mark.qt
-def test_edit_keeps_the_menu_on_press(pan_card):
-    c = pan_card
+def _open_edit(c) -> None:
+    c.controller.set_interaction_mode_enabled(False)            # Edit takes input without interaction mode or Ctrl
     c.window.set_custom_layout_input_blocked(True)
+
+
+@pytest.mark.qt
+def test_in_edit_a_click_on_the_card_opens_the_menu_and_a_drag_pans_without_one(pan_card):
+    c = pan_card
+    _open_edit(c)
     _press(c)
-    assert c.menus == [_global(c, 200, 130)] and c.window._plain_orbit_pending is None
-    _release(c)
+    assert c.menus == []
+    _release(c, 203, 131)
+    assert c.menus == [_global(c, 203, 131)] and c.started == []
+    _press(c)
+    _move(c, 200 + c.drag + 5, 130)
+    _move(c, 260, 400)                                          # below the window
+    _release(c, 260, 400)
+    assert c.pans[-1] == QPoint(60, 270) and c.finished == [1] and len(c.menus) == 1
+    _move(c, 300, 150, buttons=NONE)
+    assert c.pans[-1] == QPoint(60, 270) and c.window._plain_orbit_card is None
+    c.window.set_custom_layout_input_blocked(False)
+
+
+@pytest.mark.qt
+def test_in_edit_the_menu_opens_on_press_off_the_card_and_in_a_mode_that_cannot_pan(pan_card):
+    c = pan_card
+    _open_edit(c)
+    _press(c, 360, 260)
+    assert c.menus == [_global(c, 360, 260)]
+    _release(c, 360, 260)
+    c.controller.set_scene_transform_enabled(False, mode_id="sphere")
+    _press(c)
+    assert len(c.menus) == 2 and c.window._plain_orbit_pending is None
+    _move(c, 260, 160)
+    _release(c, 260, 160)
+    assert len(c.menus) == 2 and c.started == []
+    c.window.set_custom_layout_input_blocked(False)
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("opens", [True, False], ids=["edit opens", "edit ends"])
+@pytest.mark.parametrize("dragging", [True, False], ids=["a drag", "a press"])
+def test_what_is_held_across_an_edge_of_edit_ends_there(pan_card, opens, dragging):
+    c = pan_card
+    c.window.set_custom_layout_input_blocked(not opens)
+    _press(c)
+    if dragging:
+        _move(c, 230, 145)
+        assert len(c.pans) == 1
+    c.window.set_custom_layout_input_blocked(opens)
+    assert c.finished == ([1] if dragging else []) and c.capture.releases == len(c.capture.acquisitions)
+    pans = list(c.pans)
+    _move(c, 280, 160)
+    _release(c, 280, 160)
+    assert c.pans == pans and c.menus == [] and c.window._plain_orbit_pending is None
     c.window.set_custom_layout_input_blocked(False)
 
 
@@ -269,22 +317,6 @@ def _right(card, kind, position, buttons):
 @pytest.fixture
 def live_card(production_card, monkeypatch):
     card = production_card
-    for signal, callback in (("scene_pan_started", card.manager.visualizer_view.start_pan),
-                             ("scene_pan_requested", card.manager.visualizer_view.pan),
-                             ("scene_pan_finished", card.manager.visualizer_view.finish)):
-        getattr(card.unit.runtime, signal).connect(
-            lambda *args, cb=callback: pass_input(card.manager, card.unit, cb, *args))
-
-    class Capture:
-        cleanup_pending = False
-
-        def acquire(self, _rect):
-            pass
-
-        def release(self):
-            pass
-
-    monkeypatch.setattr(card.window, "_new_plain_orbit_capture", Capture)
     cursor = card.window._cursor_controller
     monkeypatch.setattr(cursor, "begin_orbit_fade", lambda: True)
     monkeypatch.setattr(cursor, "end_orbit_fade", lambda: None)

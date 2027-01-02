@@ -12,7 +12,7 @@ from core.settings import framed_camera as fc
 from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 from core.settings.visualizer_mode_settings import require_mode_settings
-from tests.test_framed_scene_input import MODE as LAKE, card, mouse, point, release_alt  # noqa: F401  (card: fixture)
+from tests.test_framed_scene_input import MODE as LAKE, card, mouse, point  # noqa: F401  (card: fixture)
 from ui.studio.framed import presentation
 from widgets.spotify_visualizer import view_orbit
 from widgets.spotify_visualizer.presentation_geometry import framed_aperture_scale
@@ -104,7 +104,7 @@ def studio(mode, values, size, quarters=0):
 STEPS = (QPointF(9, 5), QPointF(26, 11), QPointF(40, -14), QPointF(-30, 18))
 
 
-@pytest.mark.parametrize("way", ("alt and right", "held right", "studio"))
+@pytest.mark.parametrize("way", ("held right", "studio"))
 def test_what_lies_under_the_pointer_stays_under_it_for_the_whole_drag(card, way):  # noqa: F811
     level(card)
     shown = card.scene.visualizer_item.presentation
@@ -128,16 +128,10 @@ def test_what_lies_under_the_pointer_stays_under_it_for_the_whole_drag(card, way
         drawn = lambda: lake(card)  # noqa: E731
         thing = met_land(live(card), drawn(), grabbed.x(), grabbed.y())
         at = grabbed + QPointF(left, top)
-        if way == "held right":
-            card.manager.visualizer_view.start_pan(card.window.mapToGlobal(at.toPoint()))
+        mouse(card, QEvent.Type.MouseButtonPress, at, RIGHT)
 
-            def go(to):
-                card.manager.visualizer_view.pan(to.toPoint())
-        else:
-            mouse(card, QEvent.Type.MouseButtonPress, at, RIGHT)
-
-            def go(to):
-                mouse(card, QEvent.Type.MouseMove, at + to, RIGHT)
+        def go(to):
+            mouse(card, QEvent.Type.MouseMove, at + to, RIGHT)
     for to in STEPS:
         go(to)
         assert drawn().place(thing) == pytest.approx((grabbed.x() + to.x(), grabbed.y() + to.y()), abs=1.6), (way, to)
@@ -206,7 +200,6 @@ def test_a_press_moves_nothing_and_a_view_stored_past_an_end_is_not_pulled_back(
     mouse(card, QEvent.Type.MouseMove, at, RIGHT)
     assert {key: value for key, value in live(card).items() if value != before[key]} == {}
     mouse(card, QEvent.Type.MouseButtonRelease, at, RIGHT)
-    release_alt(card)
     # The Studio shows a stored pan as it stands, also one the saver's ends would not let one reach.
     from widgets.spotify_visualizer.scene_pan import carried
     values = {**before, "shockwave_grid_scene_pan_x": 1.6, "shockwave_grid_scene_scale": 1.0}
@@ -298,21 +291,6 @@ def test_after_the_ground_stopped_the_eye_the_way_back_ends_where_it_began():
     assert math.dist(eye(), before) < 10.0 * hold.per_pixel * hold.distance     # the last step down was a part of one
     assert view_orbit.live_scene_values(host, LAKE, 0.0)["shockwave_grid_camera_position"] == pytest.approx(
         values["shockwave_grid_camera_position"], abs=1e-6)
-
-
-def test_the_wheel_in_a_drag_takes_hold_anew(card):  # noqa: F811
-    level(card)
-    view = card.manager.visualizer_view
-    at = point(card)
-    view.start_move(card.window.mapToGlobal(at.toPoint()))
-    view.move(QPoint(12, 6), QPoint())
-    view.scale(360)
-    left, top, *_size = card.scene.visualizer_item.presentation.outer_rect
-    here = (at.x() - left + 12, at.y() - top + 6)
-    thing = met_land(live(card), lake(card), *here)
-    view.move(QPoint(32, 1), QPoint())
-    assert lake(card).place(thing) == pytest.approx((here[0] + 20, here[1] - 5), abs=1.6)
-    view.finish()
 
 
 def test_a_mode_that_came_under_a_held_button_is_not_panned(card):  # noqa: F811

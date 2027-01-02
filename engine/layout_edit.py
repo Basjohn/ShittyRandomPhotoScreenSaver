@@ -161,9 +161,9 @@ class LayoutEdit:
             manager.expanded_overlays.publish()        # the committed value: what was saved, or what was before
 
     def close_for(self, what: str) -> None:
-        """A pause or the displays going off cancels an open Edit or direct session before the Visualizer parks (operator,
-        14 Dec: "the pause cancelling edit"): nothing is saved, Fullscreen Edit's draft included, also during a
-        Visualizer activation, which the park ends."""
+        """A pause or the displays going off cancels an open Edit or direct session before the Visualizer parks
+        (operator, 14 Dec: "the pause cancelling edit"): nothing is saved, Fullscreen Edit's draft included, also
+        during a Visualizer activation, which the park ends."""
         manager = self._manager_ref()
         if manager._retired or not manager._quick_custom_layout_owner.is_active:
             return

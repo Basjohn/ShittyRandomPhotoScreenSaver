@@ -159,9 +159,6 @@ def display(qt_app):
     controller.widget_glow_pressed.connect(lambda *_a: reached.append("glow"))
     controller.configure_widget_glow(on_hover=False, on_click=True, intensity=1.0, color=(255, 255, 255, 255))
     controller.set_view_orbit_enabled(True)
-    controller.set_view_orbit_hit_test(lambda _p: True)
-    controller.visualizer_move_started.connect(lambda: reached.append("alt move"))
-    controller.visualizer_scale_requested.connect(lambda _s: reached.append("alt wheel"))
     yield window, controller, reached
     window.deleteLater()
     controller.deleteLater()
@@ -177,14 +174,14 @@ def _mouse(window, kind, button, modifiers=NONE):
 def _everything(window):
     press, double = QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick
     for kind, button, modifiers in ((press, Qt.MouseButton.MiddleButton, NONE), (press, Qt.MouseButton.LeftButton, NONE),
-                                    (double, Qt.MouseButton.LeftButton, NONE), (press, Qt.MouseButton.RightButton, ALT)):
+                                    (double, Qt.MouseButton.LeftButton, NONE)):
         _mouse(window, kind, button, modifiers)
         _mouse(window, QEvent.Type.MouseButtonRelease, button, modifiers)
     QCoreApplication.sendEvent(window, QWheelEvent(QPointF(10, 10), QPointF(10, 10), QPoint(), QPoint(0, 120),
                                                    Qt.MouseButton.NoButton, ALT, Qt.ScrollPhase.NoScrollPhase, False))
 
 
-BENEATH = ["middle click", "glow", "double click", "next image", "alt move", "alt wheel"]
+BENEATH = ["middle click", "glow", "double click", "next image"]
 
 
 def test_while_paused_none_of_the_windows_own_gestures_reaches_what_is_beneath(display):

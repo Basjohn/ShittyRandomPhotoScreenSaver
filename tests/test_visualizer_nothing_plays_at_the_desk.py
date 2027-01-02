@@ -93,24 +93,6 @@ def desk(qt_app, rigs, tmp_path):  # noqa: F811
         one.edit.retire()
 
 
-def test_a_drag_that_rests_keeps_it_awake_until_it_is_let_go_and_is_saved(desk):
-    at = desk()
-    _fall_silent(at.rig, at.owner)
-    at.touch("start_move", QPoint(100, 100))                             # wakes it; the drag takes hold once it runs
-    assert at.owner.is_unparked and not at.edit.is_direct
-    _shown(at.rig, at.owner)
-    before = at.layout()[0]
-    at.touch("start_move", QPoint(100, 100))
-    at.touch("move", QPoint(30, 20), QPoint(130, 120))
-    assert at.edit.is_direct
-    at.rest()
-    assert at.owner.park_state is ParkState.RUNNING                      # held still, but still held
-    at.touch("finish")
-    assert not at.edit.is_active and at.layout()[0] not in (None, before)
-    _stands_still(at.rig, at.owner)
-    assert at.manager.layout_edit.start(at.unit) and at.edit.is_editing      # Edit opens as ever
-
-
 @pytest.mark.parametrize("ends", (PARK_REASON_PAUSED, PARK_REASON_DISPLAY_POWER, PARK_REASON_SETTINGS_SESSION))
 def test_what_waits_for_the_waking_is_given_up_when_another_reason_parks_it(desk, ends):
     at = desk()

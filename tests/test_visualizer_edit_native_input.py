@@ -18,7 +18,6 @@ from tests.test_qtquick_custom_layout_owner import _configure_visualizer, _LiveC
 from tests.test_qtquick_edit_pointer_delivery import _one
 from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
-ALT = Qt.KeyboardModifier.AltModifier
 
 
 @pytest.fixture
@@ -84,7 +83,7 @@ def edit_scene(qt_app, monkeypatch):
         assert unit.runtime.input_controller.input_state.admission_open
         assert 0 <= frame.x() and frame.x() + frame.width() <= window.width()
         assert 0 <= frame.y() and frame.y() + frame.height() <= window.height()
-        assert frame.property("altThreeDGestureAdmitted")
+        assert frame.property("orbitAdmitted")
         yield SimpleNamespace(
             unit=unit, window=window, visualizer=visualizer, layout=layout,
             settings=settings, scene=scene, frame=frame, item=item, qt_app=qt_app,
@@ -110,13 +109,13 @@ def _wheel(edit, x, y, *, inverted=False):
     point = _point(edit)
     event = QWheelEvent(
         point, QPointF(edit.window.mapToGlobal(point.toPoint())), QPoint(), QPoint(x, y),
-        Qt.MouseButton.NoButton, ALT, Qt.ScrollPhase.NoScrollPhase, inverted,
+        Qt.MouseButton.NoButton, Qt.NoModifier, Qt.ScrollPhase.NoScrollPhase, inverted,
     )
     QCoreApplication.sendEvent(edit.window, event)
     edit.qt_app.processEvents()
 
 
-def _mouse(edit, kind, point, button, buttons, modifiers=ALT):
+def _mouse(edit, kind, point, button, buttons, modifiers=Qt.KeyboardModifier.NoModifier):
     event = QMouseEvent(kind, point, QPointF(edit.window.mapToGlobal(point.toPoint())),
                         button, buttons, modifiers)
     QCoreApplication.sendEvent(edit.window, event)
@@ -126,7 +125,7 @@ def _mouse(edit, kind, point, button, buttons, modifiers=ALT):
 @pytest.mark.qt
 @pytest.mark.parametrize("horizontal", [False, True])
 @pytest.mark.parametrize("inverted", [False, True])
-def test_alt_wheel_is_signed_reversible_uniform_and_zero_is_noop(edit_scene, horizontal, inverted):
+def test_the_wheel_is_signed_reversible_uniform_and_zero_is_noop(edit_scene, horizontal, inverted):
     edit = edit_scene
     original = edit.item.current_global_rect
     original_extent = edit.item.current_viewport_extent
@@ -164,57 +163,19 @@ def test_alt_wheel_is_signed_reversible_uniform_and_zero_is_noop(edit_scene, hor
 
 
 @pytest.mark.qt
-def test_alt_left_orbits_through_native_quick_and_shared_resolver_without_moving_stage(edit_scene):
-    edit = edit_scene
+def test_a_right_drag_on_a_free_scene_opens_the_menu_and_moves_nothing(edit_scene):
     from widgets.spotify_visualizer.view_orbit import view_orbit_values
-    before = view_orbit_values(edit.visualizer.controller.presentation_state, "extruded_spectrum")
-    rect = edit.item.current_global_rect
-    point = _point(edit)
-    _mouse(edit, QEvent.Type.MouseButtonPress, point, Qt.LeftButton, Qt.LeftButton)
-    _mouse(edit, QEvent.Type.MouseMove, point + QPointF(24, 12), Qt.NoButton, Qt.LeftButton)
-    _mouse(edit, QEvent.Type.MouseButtonRelease, point + QPointF(24, 12), Qt.LeftButton, Qt.NoButton)
-    after = view_orbit_values(edit.visualizer.controller.presentation_state, "extruded_spectrum")
-    assert after != before
-    assert edit.item.current_global_rect == rect
-    assert edit.settings.save_calls == 0
-    assert not _one(edit.scene.scene_root, "customLayoutParentMoveArea-spotify_visualizer").property("altOrbitDragging")
 
-
-@pytest.mark.qt
-def test_alt_right_uses_edit_grab_and_releases_when_alt_lifts_first(edit_scene):
     edit = edit_scene
     menus = []
     edit.unit.runtime.input_controller.context_menu_requested.connect(menus.append)
-    before = edit.item.current_global_rect
+    state = edit.visualizer.controller.presentation_state
+    before, rect = view_orbit_values(state, "extruded_spectrum"), edit.item.current_global_rect
     point = _point(edit)
-    moves = []
-    model = edit.scene.custom_layout_overlay.model
-    resolve_move = model._geometry_resolver
-
-    def observed_move(item, proposed, cursor):
-        resolved = resolve_move(item, proposed, cursor)
-        moves.append((QRect(proposed), QRect(resolved)))
-        return resolved
-
-    model._geometry_resolver = observed_move
     _mouse(edit, QEvent.Type.MouseButtonPress, point, Qt.RightButton, Qt.RightButton)
+    assert len(menus) == 1
     _mouse(edit, QEvent.Type.MouseMove, point + QPointF(30, 20), Qt.NoButton, Qt.RightButton)
-    _mouse(edit, QEvent.Type.MouseButtonRelease, point + QPointF(30, 20), Qt.RightButton,
-           Qt.NoButton, Qt.KeyboardModifier.NoModifier)
-    assert menus == []
-    assert len(moves) == 1
-    assert moves[0][0].topLeft() == before.topLeft() + QPoint(30, 20)
-    assert edit.item.current_global_rect == moves[0][1]  # canonical Edit snap/clamp is retained
-    assert edit.item.current_global_rect.size() == before.size()
-    move = _one(edit.scene.scene_root, "customLayoutParentMoveArea-spotify_visualizer")
-    assert not move.property("altMoveDragging")
-    assert edit.window.mouseGrabberItem() is None
-    point = _point(edit)
-    _mouse(edit, QEvent.Type.MouseButtonPress, point, Qt.RightButton, Qt.RightButton, Qt.NoModifier)
-    _mouse(edit, QEvent.Type.MouseButtonRelease, point, Qt.RightButton, Qt.NoButton, Qt.NoModifier)
-    assert len(menus) == 1, (
-        edit.unit.runtime.input_controller.input_state,
-        edit.window._custom_layout_input_blocked,
-        edit.unit.is_retired,
-    )
+    _mouse(edit, QEvent.Type.MouseButtonRelease, point + QPointF(30, 20), Qt.RightButton, Qt.NoButton)
+    assert len(menus) == 1 and edit.window.mouseGrabberItem() is None
+    assert view_orbit_values(state, "extruded_spectrum") == before and edit.item.current_global_rect == rect
     assert edit.settings.save_calls == 0

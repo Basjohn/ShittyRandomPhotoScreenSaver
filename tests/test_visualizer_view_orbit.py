@@ -385,80 +385,64 @@ def test_canonical_defaults_are_never_handed_out_mutable():
     assert require_canonical_default(key) and require_canonical_default(key) is not first
 
 
-def _mouse(kind, x, y, *, button=Qt.MouseButton.LeftButton, alt=True):
+def _mouse(kind, x, y, *, button=Qt.MouseButton.LeftButton):
     from PySide6.QtCore import QPointF
     from PySide6.QtGui import QMouseEvent
 
-    modifiers = Qt.KeyboardModifier.AltModifier if alt else Qt.KeyboardModifier.NoModifier
     buttons = button if kind != QEvent.Type.MouseButtonRelease else Qt.MouseButton.NoButton
-    return QMouseEvent(kind, QPointF(x, y), QPointF(x, y), button, buttons, modifiers)
+    return QMouseEvent(kind, QPointF(x, y), QPointF(x, y), button, buttons, Qt.KeyboardModifier.NoModifier)
 
 
-def _quick_owner(*, interaction=True, on_visualizer=lambda point: point.x() < 500):
+def _quick_owner():
+    # A display's input owner in interaction mode, and what its view gestures say.
     from rendering.quick.input_controller import QuickInputController
     from rendering.runtime_input import clear_runtime_pointer_input_suppression
 
     clear_runtime_pointer_input_suppression()
-    owner = QuickInputController(screen_index=0, runtime_generation=1, interaction_mode_enabled=interaction)
+    owner = QuickInputController(screen_index=0, runtime_generation=1, interaction_mode_enabled=True)
     steps, finished, exits = [], [], []
     owner.view_orbit_requested.connect(lambda turn, tilt: steps.append((turn, tilt)))
     owner.view_orbit_finished.connect(lambda: finished.append(True))
     owner.exit_requested.connect(lambda: exits.append(True))
     owner.set_view_orbit_enabled(True)
-    owner.set_view_orbit_hit_test(on_visualizer)
     return owner, steps, finished, exits
 
 
-def test_alt_drag_on_the_visualizer_orbits_it_in_interaction_mode(qt_app):
+def test_a_held_left_drag_orbits_the_visualizer_in_interaction_mode(qt_app):
+    from PySide6.QtCore import QPointF
+
     owner, steps, finished, exits = _quick_owner()
-    assert owner.handle_mouse_press(_mouse(QEvent.Type.MouseButtonPress, 100, 100)) is True
+    assert owner.begin_plain_orbit(QPointF(100, 100))
     assert owner.passive_mouse_move_requires_routing                 # routed even in interaction mode
     owner.handle_mouse_move(_mouse(QEvent.Type.MouseMove, 108, 100))  # right: the scene turns toward it
     owner.handle_mouse_move(_mouse(QEvent.Type.MouseMove, 108, 96))   # up: the camera lowers
     step = owner.VIEW_ORBIT_DRAG_PIXELS_PER_STEP
     assert steps == [(8 / step, 0.0), (0.0, -4 / step)] and finished == []
-    assert owner.handle_mouse_release(_mouse(QEvent.Type.MouseButtonRelease, 108, 96)) is True
+    owner.finish_plain_orbit()
     assert finished == [True] and exits == []
     assert not owner.passive_mouse_move_requires_routing             # back to interaction routing
     owner.deleteLater()
 
 
-def test_alt_drag_needs_interaction_alt_and_the_visualizer_under_the_pointer(qt_app):
-    for kwargs, event in ((dict(), _mouse(QEvent.Type.MouseButtonPress, 700, 100)),        # off the Visualizer
-                          (dict(), _mouse(QEvent.Type.MouseButtonPress, 100, 100, alt=False)),
-                          (dict(), _mouse(QEvent.Type.MouseButtonPress, 100, 100,
-                                          button=Qt.MouseButton.RightButton))):
-        owner, steps, finished, exits = _quick_owner(**kwargs)
-        handled = owner.handle_mouse_press(event)
-        if event.button() == Qt.MouseButton.LeftButton:
-            assert handled is False                                 # the widgets get it as before
-        owner.handle_mouse_move(_mouse(QEvent.Type.MouseMove, 150, 120))
-        assert steps == [] and finished == []
-        owner.deleteLater()
-    # Outside interaction mode a click still exits, Alt or not.
-    owner, steps, _finished, exits = _quick_owner(interaction=False)
-    owner.handle_mouse_press(_mouse(QEvent.Type.MouseButtonPress, 100, 100))
-    assert steps == [] and exits == [True]
-    owner.deleteLater()
-
-
 def test_orbiting_finishes_once_after_both_keys_and_drag_end_and_retirement_drops_the_drag(qt_app):
+    from PySide6.QtCore import QPointF
+
     owner, steps, finished, _exits = _quick_owner()
     owner.handle_key_press(_key(QEvent.Type.KeyPress, Qt.Key.Key_W))
-    owner.handle_mouse_press(_mouse(QEvent.Type.MouseButtonPress, 100, 100))
+    owner.begin_plain_orbit(QPointF(100, 100))
     owner.handle_key_release(_key(QEvent.Type.KeyRelease, Qt.Key.Key_W))
     assert finished == []                                            # still dragging
-    owner.handle_mouse_release(_mouse(QEvent.Type.MouseButtonRelease, 100, 100))
+    owner.finish_plain_orbit()
     assert finished == [True]
-    owner.handle_mouse_press(_mouse(QEvent.Type.MouseButtonPress, 100, 100))
-    owner.set_view_orbit_hit_test(None)                              # the display's runtime retires
+    owner.begin_plain_orbit(QPointF(100, 100))
+    owner.close_input()                                              # the display's runtime retires
     assert not owner.passive_mouse_move_requires_routing
     owner.handle_mouse_move(_mouse(QEvent.Type.MouseMove, 140, 100))
     assert steps == []                                               # the drag is gone
     owner.deleteLater()
 
 
-def test_alt_drag_through_the_real_display_window_reaches_the_runtime_in_fractions(qt_app):
+def test_a_drag_through_the_real_display_window_reaches_the_runtime_in_fractions(qt_app):
     """The production seam: window events -> input owner -> QuickDisplayRuntime relay. A drag's
     steps are fractions of a step per mouse move; the relay must carry them (an int signature
     once truncated every one to zero, so dragging did nothing)."""
@@ -481,16 +465,12 @@ def test_alt_drag_through_the_real_display_window_reaches_the_runtime_in_fractio
     runtime.view_orbit_finished.connect(lambda: finished.append(True))
     controller = runtime.input_controller
     try:
-        # The runtime lends its own scene's Visualizer hit test (no Visualizer here: it says no).
-        assert controller._view_orbit_hit_test == runtime.scene_controller.visualizer_contains_scene_position
-        assert not controller._view_orbit_hit_test(QPointF(10.0, 10.0))
         controller.set_view_orbit_enabled(True)
-        controller.set_view_orbit_hit_test(lambda point: True)    # stand in for a shown Visualizer
         window = runtime.window
-        window.mousePressEvent(_mouse(QEvent.Type.MouseButtonPress, 100, 100))
+        assert controller.begin_plain_orbit(QPointF(100, 100))    # what the window does for a press on its card
         window.mouseMoveEvent(_mouse(QEvent.Type.MouseMove, 102, 101))
         window.mouseMoveEvent(_mouse(QEvent.Type.MouseMove, 103, 101))
-        window.mouseReleaseEvent(_mouse(QEvent.Type.MouseButtonRelease, 103, 101))
+        controller.finish_plain_orbit()
         step = controller.VIEW_ORBIT_DRAG_PIXELS_PER_STEP
         assert steps == [pytest.approx((2 / step, 1 / step)), pytest.approx((1 / step, 0.0))]
         assert finished == [True]
@@ -501,7 +481,6 @@ def test_alt_drag_through_the_real_display_window_reaches_the_runtime_in_fractio
         runtime.close_runtime()
         factory.deleteLater()
         qt_app.processEvents()
-    assert controller._view_orbit_hit_test is None                # retirement dropped the scene's test
 
 
 def test_sphere_drag_inertia_uses_existing_capture_clock_then_matches_saved_endpoint():

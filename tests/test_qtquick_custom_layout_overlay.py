@@ -108,7 +108,7 @@ def test_overlay_model_exposes_widget_scoped_child_collision_preference() -> Non
 
 
 @pytest.mark.qt
-def test_visualizer_edit_envelope_and_alt_orbit_are_read_only_session_edges(qt_app) -> None:
+def test_visualizer_edit_envelope_and_glyph_orbit_are_read_only_session_edges(qt_app) -> None:
     session = CustomLayoutSession()
     visualizer = _item(
         "spotify_visualizer",
@@ -201,7 +201,8 @@ def test_overlay_model_mutates_shared_session_items_without_copying_authority() 
 
 @pytest.mark.parametrize(
     ("variant", "selected", "enabled"),
-    (("planar", True, True), ("3d:extruded_spectrum", False, True), ("3d:extruded_spectrum", True, False)),
+    (("planar", False, True), ("3d:extruded_spectrum", False, True), ("planar", True, False),
+     ("3d:extruded_spectrum", True, False)),
 )
 def test_edit_orbit_rejects_unadmitted_python_rows(variant, selected, enabled):
     session = CustomLayoutSession()
