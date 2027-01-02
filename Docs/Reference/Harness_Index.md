@@ -286,7 +286,7 @@ rules for them: TestSuite 6.4 and Visualizer_Proofs section 10. `tools/music_rec
 | Ordinary widget pixels and resize geometry | `-m tools.ordinary_widget_resize_capture --output <scratch dir>` (a real window on the main screen: the lead only) |
 | Deterministic replay floors | `-m pytest tests/test_visualizer_replay.py`; `-m tools.visualizer_replay` |
 | Reactivity on real recordings, per mode | `-m tools.visualizer_replay.mode_audit`, `sphere_ramp`, `sphere_zones`, `light_flicker`, `mode_load` |
-| Whether a mode, or any line of movement, moves with the beat (a measurement with its chance level, no gate) | `-m tools.visualizer_replay.beat_yardstick` (`--help`; `measure`, `compare`, `bass`); proof `tests/test_beat_yardstick.py` |
+| Whether a mode, or any line of movement, moves with the beat (a measurement with its chance level, no gate) | `-m tools.visualizer_replay.beat_yardstick` (`--help`; `measure`, `compare`, `bass`); proof `tests/test_beat_yardstick.py`; how far it can be trusted: `beat_yardstick_odds` |
 | Every transition still draws the picture it drew | `tools/visualizer_replay/transition_keys.py check` (seconds) |
 | Every level of the backdrop pyramid still holds what it held | `tools/visualizer_replay/backdrop_keys.py check` (seconds) |
 | Two trees draw the same pictures of a preset from any view | `tools/visualizer_replay/same_pictures.py` (with `pixel_keys.py`) |
