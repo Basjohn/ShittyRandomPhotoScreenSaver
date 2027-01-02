@@ -382,7 +382,7 @@ TEST(mp3_a_song_that_begins_with_one_channel_is_stereo_from_its_first_frame)
 TEST(mp3_a_look_at_a_file_that_says_its_length_nowhere_is_near_it_and_what_plays_it_has_it)
 {
     const Bytes constant = encode(tenSeconds(), { .notes = false }), changing = encode(tenSeconds(), { .variable = true, .notes = false });
-    const auto spread = [](const Bytes &file) { // between its shortest and its longest frame
+    const auto range = [](const Bytes &file) { // between its shortest and its longest frame
         std::vector<size_t> frames = framesOf(file);
         frames.push_back(file.size());
         size_t shortest = file.size(), longest = 0;
@@ -390,7 +390,7 @@ TEST(mp3_a_look_at_a_file_that_says_its_length_nowhere_is_near_it_and_what_plays
             shortest = std::min(shortest, frames[i] - frames[i - 1]), longest = std::max(longest, frames[i] - frames[i - 1]);
         return longest - shortest;
     };
-    CHECK(spread(constant) <= 1 && spread(changing) > 100);
+    CHECK(range(constant) <= 1 && range(changing) > 100);
     proveGuess(constant, 0.005); // two frames of 384
     proveGuess(changing, 0.1);
     const Bytes single = encode(makeSound(44100, 1, 16, 10000, 5), { .kbps = 96, .notes = false });
@@ -407,16 +407,16 @@ TEST(mp3_a_look_at_a_file_that_says_its_length_nowhere_is_near_it_and_what_plays
 
 TEST(mp3_another_tag_changes_nothing_of_a_song_seen_from_outside)
 {
-    const Bytes small = id3Tag(4, { textFrame("TITLE=Another name") }), large = id3Tag(3, { { "PRIV", Bytes(150001, 'x') }, textFrame("TITLE=And another") });
-    const Bytes behind = Writer().bytes(apeTag({ "Title=A third" })).text("TAG").bytes(Bytes(125, ' ')).data;
+    const Bytes little = id3Tag(4, { textFrame("TITLE=Another name") }), much = id3Tag(3, { { "PRIV", Bytes(150001, 'x') }, textFrame("TITLE=And another") });
+    const Bytes last = Writer().bytes(apeTag({ "Title=A third" })).text("TAG").bytes(Bytes(125, ' ')).data;
     for (const bool variable : { false, true }) {
         const Case at(variable ? "at a changing rate" : "at a constant rate");
         const Bytes file = encode(tenSeconds(), { .variable = variable, .notes = false });
         const Probed plain = looked(file);
         CHECK(plain.guessed);
         CHECK_SAME(plain.packed, uint64_t(file.size()));
-        for (const Bytes &front : { Bytes(), small, large })
-            for (const Bytes &end : { Bytes(), behind }) {
+        for (const Bytes &front : { Bytes(), little, much })
+            for (const Bytes &end : { Bytes(), last }) {
                 const Probed is = looked(Writer().bytes(front).bytes(file).bytes(end).data);
                 CHECK(is.guessed);
                 CHECK_SAME(is.frames, plain.frames);
