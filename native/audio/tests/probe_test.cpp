@@ -67,6 +67,31 @@ Id3Frame picture(uint8_t shows, const std::string &file, const std::string &type
 // A tag of comments may hold a picture, written in letters.
 std::string written(const std::string &file, const std::string &kind) { return "METADATA_BLOCK_PICTURE=" + inLetters(pictureBlock(file, kind)); }
 
+// A note with a name of its own, in letters of 16 bits.
+Id3Frame wideNote(const std::string &frame, const std::u16string &called, const std::u16string &value)
+{
+    return wide(frame, called + u'\0' + u'\xFEFF' + value, true, false);
+}
+
+Id3Frame rated(const std::string &frame, int byte) // who says so, how much, and how often it was played
+{
+    return { frame, Writer().text("who@where").le(0, 1).le(uint64_t(byte), 1).le(0, 4).data };
+}
+
+Id3Frame numbered(const std::string &frame, const std::string &by, const std::string &number)
+{
+    return { frame, Writer().text(by).le(0, 1).text(number).data };
+}
+
+// A number as MusicBrainz gives them, of one digit only.
+std::string idOf(char digit)
+{
+    return std::string(8, digit) + "-" + std::string(4, digit) + "-" + std::string(4, digit) + "-" + std::string(4, digit) + "-" + std::string(12, digit);
+}
+
+const std::string kThai = "\xE0\xB9\x80\xE0\xB8\x9E\xE0\xB8\xA5\xE0\xB8\x87\xE0\xB8\x99\xE0\xB9\x89\xE0\xB8\xB3", kEmoji = "\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x9A\x80\xF0\x9F\x98\x80";
+const std::u16string kWideThai = u"\u0E40\u0E1E\u0E25\u0E07\u0E19\u0E49\u0E33", kWideEmoji = u"\U0001F469\u200D\U0001F680\U0001F600";
+
 // Wants every note, and at the first one nobody needs any of it any more.
 struct Satisfied final : TagListener {
     std::atomic<bool> stop { false };
@@ -318,6 +343,102 @@ TEST(what_a_song_is_sorted_by_and_when_it_came_out_first_is_told)
                                                            "ORIGINALYEAR=1999", "COMPILATION=1" })).texts), "a|b|c|d|e|1999-01|yes");
     CHECK_SAME(told(probed(kindOf("AAC").make(little(), { "sonm=a", "soar=b", "soal=c", "soaa=d", "soco=e", "cpil=1" })).texts), "a|b|c|d|e||yes");
     CHECK_SAME(told(probed(kindOf("AAC").make(little(), { "cpil=0" })).texts), "||||||no");
+}
+
+TEST(every_kind_of_tag_tells_what_hangs_on_a_song_beside_its_names)
+{
+    const std::string zero(1, '\0');
+    // The names that taggers give MusicBrainz' numbers in ID3 and in MP4, and those of all others. One song may have several artists.
+    const auto worded = [](const std::string &between) {
+        return Notes { "MusicBrainz Release Track Id=" + idOf('b'), "MusicBrainz Album Id=" + idOf('C'), "MusicBrainz Release Group Id=" + idOf('d'),
+                       "MusicBrainz Artist Id=" + idOf('e') + between + idOf('f'), "MusicBrainz Album Artist Id=" + idOf('e') };
+    };
+    const Notes others { "MUSICBRAINZ_TRACKID=" + idOf('A'), "MUSICBRAINZ_RELEASETRACKID=" + idOf('b'), "MUSICBRAINZ_ALBUMID=" + idOf('C'),
+                         "MUSICBRAINZ_RELEASEGROUPID=" + idOf('d'), "MUSICBRAINZ_ALBUMARTISTID=" + idOf('e') };
+    const auto both = [](Notes notes, const Notes &more) {
+        notes.insert(notes.end(), more.begin(), more.end());
+        return notes;
+    };
+    const auto tagged = [](int version, std::vector<Id3Frame> frames, const Notes &notes) {
+        for (const std::string &one : notes)
+            frames.push_back(textFrame(one, version == 2 ? "TXX" : "TXXX"));
+        return wavWith(id3Tag(version, frames));
+    };
+    const std::string by = "http://musicbrainz.org";
+    const Bytes wideWords = Writer().le(1, 1).text("eng").be(0xFFFE, 2).le(0, 2).be(0xFFFE, 2).le(0x0E01, 2).data;
+    const Notes comments = both({ "TITLE=" + kThai, "MOOD=" + kEmoji, "RATING=80", "LYRICS=la la", "MUSICBRAINZ_ARTISTID=" + idOf('e'),
+                                  "MUSICBRAINZ_ARTISTID=" + idOf('f') }, others);
+    const Notes ape = both({ "Title=" + kThai, "Mood=" + kEmoji, "FMPS_RATING=0.8", "Lyrics=la la", "MUSICBRAINZ_ARTISTID=" + idOf('e') + "; " + idOf('f') }, others);
+    const struct {
+        const char *name;
+        Bytes file;
+    } rows[] = {
+        { "ID3 2.2", tagged(2, { wide("TT2", kWideThai, true, false), wideNote("TXX", u"MOOD", kWideEmoji), rated("POP", 196),
+                                 { "ULT", Writer().text(zero + "eng" + zero + "la la").data }, numbered("UFI", by, idOf('A')) }, worded("/")) },
+        { "ID3 2.3", tagged(3, { wide("TIT2", kWideThai, true, false), wideNote("TXXX", u"MOOD", kWideEmoji), rated("POPM", 196), { "USLT", wideWords },
+                                 numbered("UFID", by, idOf('A')) }, worded("/")) },
+        { "ID3 2.4", tagged(4, { text("TIT2", kThai), text("TMOO", kEmoji), rated("POPM", 196),
+                                 { "SYLT", Writer().text(zero + "eng\x02\x01" + zero + "la" + zero).be(1000, 4).data }, numbered("UFID", by, idOf('A')) }, worded(zero)) },
+        { "MP4", kindOf("AAC").make(little(), both({ "\xA9nam=" + kThai, "MOOD=" + kEmoji, "rate=80", "\xA9lyr=la la", "MusicBrainz Track Id=" + idOf('A') }, worded("|"))) },
+        { "FLAC", kindOf("FLAC").make(little(), comments) },
+        { "Vorbis", kindOf("Vorbis").make(little(), comments) },
+        { "Opus", kindOf("Opus").make(little(), comments) },
+        { "Monkey's Audio", kindOf("Monkey's Audio").make(little(), ape) },
+        { "WavPack", kindOf("WavPack").make(little(), ape) },
+        { "MP3 with an APE tag", kindOf("MP3").make(little(), ape) },
+    };
+    for (const auto &row : rows) {
+        const Case at(row.name);
+        const SongTexts say = probed(row.file).texts;
+        CHECK_SAME(say.title, kThai);
+        CHECK_SAME(shown(say.moods), "[" + kEmoji + "]");
+        CHECK_SAME(say.rating, 80);
+        CHECK(say.hasLyrics);
+        CHECK_SAME(say.recordingId, idOf('a')); // in small letters, whoever wrote it
+        CHECK_SAME(say.releaseTrackId, idOf('b'));
+        CHECK_SAME(say.releaseId, idOf('c'));
+        CHECK_SAME(say.releaseGroupId, idOf('d'));
+        CHECK_SAME(shown(say.artistIds), "[" + idOf('e') + "][" + idOf('f') + "]");
+        CHECK_SAME(shown(say.albumArtistIds), "[" + idOf('e') + "]");
+    }
+
+    // Where nothing is written nothing is told: a frame for words that has none, somebody else's number, and what is no number.
+    const auto isBare = [](const SongTexts &say) {
+        return say.moods.empty() && say.rating == -1 && !say.hasLyrics && say.recordingId.empty() && say.releaseId.empty() && say.artistIds.empty();
+    };
+    CHECK(isBare(probed(wavWith({})).texts));
+    CHECK(isBare(probed(wavWith(id3Tag(3, { { "USLT", Writer().text(zero + "eng" + zero).data }, rated("POPM", 0), numbered("UFID", "http://elsewhere.org", idOf('a')),
+                                            textFrame("MusicBrainz Album Id=" + idOf('g')), textFrame("MusicBrainz Artist Id=somebody, whose name has more letters than it") }))).texts));
+}
+
+TEST(a_rating_is_told_on_one_scale_whoever_wrote_it)
+{
+    const auto inId3 = [](int byte) { return probed(wavWith(id3Tag(3, { rated("POPM", byte) }))).texts.rating; };
+    const struct {
+        int byte, rating;
+    } rows[] = {
+        { 0, -1 }, { 1, 20 }, { 31, 20 }, { 32, 40 }, { 95, 40 }, { 96, 60 }, { 159, 60 }, { 160, 80 }, { 223, 80 }, { 224, 100 }, { 255, 100 },
+        { 64, 40 }, { 128, 60 }, { 196, 80 }, { 252, 100 },                        // whole stars, as most players write them
+        { 13, 20 }, { 54, 40 }, { 118, 60 }, { 186, 80 }, { 242, 100 },            // and a half to four and a half of MusicBee's and MediaMonkey's
+    };
+    for (const auto &row : rows) {
+        const Case at("the byte " + std::to_string(row.byte));
+        CHECK_SAME(inId3(row.byte), row.rating);
+    }
+    CHECK_SAME(probed(wavWith(id3Tag(3, { { "POPM", Writer().text("who@where").data } }))).texts.rating, -1); // it ends before it says anything
+    const struct {
+        Notes notes;
+        int rating;
+    } words[] = {
+        { { "RATING=1" }, 20 }, { { "RATING=5" }, 100 }, { { "RATING=6" }, 6 }, { { "RATING=90" }, 90 }, { { "RATING=100" }, 100 },
+        { { "RATING=0" }, -1 }, { { "RATING=101" }, -1 }, { { "RATING=good" }, -1 },
+        { { "FMPS_RATING=0.9" }, 90 }, { { "FMPS_RATING=1" }, 100 }, { { "FMPS_RATING=0.0" }, -1 }, { { "FMPS_RATING=1.5" }, -1 },
+        { { "RATING=4", "FMPS_RATING=0.7" }, 70 }, { { "FMPS_RATING=0.7", "RATING=4" }, 70 }, // the finer one
+    };
+    for (const auto &row : words) {
+        const Case at(shown(row.notes));
+        CHECK_SAME(probed(kindOf("FLAC").make(little(), row.notes)).texts.rating, row.rating);
+    }
 }
 
 TEST(an_ape_tag_comes_first_where_the_format_has_no_other)

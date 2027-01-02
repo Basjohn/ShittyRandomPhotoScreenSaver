@@ -6508,5 +6508,117 @@
     "code": "while (held_ + count > kKept) {",
     "without": "while (held_ + count > 100 * kKept) {",
     "test": "a_look_at_a_file_costs_little_and_reading_on_comes_in_long_pieces"
+  },
+  {
+    "name": "length: what is played is never guessed",
+    "file": "src/containers/frame_file.cpp",
+    "code": "contents.mayGuess ? guess() : 0",
+    "without": "guess()",
+    "test": "mp3_a_look_at_a_file_that_says_its_length_nowhere_is_near_it_and_what_plays_it_has_it"
+  },
+  {
+    "name": "length: a look does not read the file through",
+    "file": "src/containers/frame_file.cpp",
+    "code": "contents.mayGuess ? guess() : 0",
+    "without": "contents.mayGuess ? 0 * guess() : 0",
+    "test": "mp3_a_look_at_a_file_that_says_its_length_nowhere_is_near_it_and_what_plays_it_has_it"
+  },
+  {
+    "name": "length: a guess knows of the second channel",
+    "file": "src/containers/frame_file.cpp",
+    "code": "            contents.guessed = true;\n            if (!shape_.aac && doubles_ > 1)\n",
+    "without": "            contents.guessed = true;\n            if (!shape_.aac && doubles_ > 1000000)\n",
+    "test": "mp3_a_look_at_a_file_that_says_its_length_nowhere_is_near_it_and_what_plays_it_has_it"
+  },
+  {
+    "name": "length: a guess counts from the first frame",
+    "file": "src/containers/frame_file.cpp",
+    "code": "std::llround(double(end_ - from) * double(count_)",
+    "without": "std::llround(double(end_) * double(count_)",
+    "test": "mp3_another_tag_changes_nothing_of_a_song_seen_from_outside"
+  },
+  {
+    "name": "length: a tag is no packed sound",
+    "file": "src/containers/frame_file.cpp",
+    "code": "contents.packed = end_ - std::min(first_, end_);",
+    "without": "contents.packed = end_;",
+    "test": "mp3_another_tag_changes_nothing_of_a_song_seen_from_outside"
+  },
+  {
+    "name": "length: HE-AAC counts the guessed ones and not the found",
+    "file": "src/containers/frame_file.cpp",
+    "code": "std::max<int64_t>(counted_ * shape_.samples",
+    "without": "std::max<int64_t>(int64_t(frames_.size()) * shape_.samples",
+    "test": "he_aac_a_look_at_a_file_of_its_own_counts_both_halves"
+  },
+  {
+    "name": "length: a guess goes by how long a frame is on the average",
+    "file": "src/containers/frame_file.cpp",
+    "code": "double(count_) / double(bytes_)",
+    "without": "double(2 * count_) / double(bytes_)",
+    "test": "aac_a_look_at_a_file_of_its_own_is_near_its_length_and_what_plays_it_has_it"
+  },
+  {
+    "name": "rating: each star has its stretch",
+    "file": "src/containers/song_notes.cpp",
+    "code": "byte < 96 ? 40",
+    "without": "byte < 64 ? 40",
+    "test": "a_rating_is_told_on_one_scale_whoever_wrote_it"
+  },
+  {
+    "name": "rating: a few are stars",
+    "file": "src/containers/song_notes.cpp",
+    "code": "rating <= 5 ? rating * 20 : rating",
+    "without": "rating",
+    "test": "a_rating_is_told_on_one_scale_whoever_wrote_it"
+  },
+  {
+    "name": "rating: the finer one counts",
+    "file": "src/containers/song_notes.cpp",
+    "code": "{ \"FMPS_RATING\", SongNotes::Rating, 1 }",
+    "without": "{ \"FMPS_RATING\", SongNotes::Rating, 4 }",
+    "test": "a_rating_is_told_on_one_scale_whoever_wrote_it"
+  },
+  {
+    "name": "mood: ID3 has a frame for it",
+    "file": "src/containers/song_notes.cpp",
+    "code": "{ \"TMOO\", SongNotes::Mood, 1 }",
+    "without": "{ \"TMOO\", SongNotes::Comment, 1 }",
+    "test": "every_kind_of_tag_tells_what_hangs_on_a_song_beside_its_names"
+  },
+  {
+    "name": "words: a frame without any has none",
+    "file": "src/containers/tags.cpp",
+    "code": "!texts.next().empty() : frame.size() > 8",
+    "without": "(texts.next(), true) : frame.size() > 8",
+    "test": "every_kind_of_tag_tells_what_hangs_on_a_song_beside_its_names"
+  },
+  {
+    "name": "numbers: somebody else's is not MusicBrainz'",
+    "file": "src/containers/song_notes.cpp",
+    "code": "text.substr(23) : std::string_view();",
+    "without": "text.substr(23) : text;",
+    "test": "every_kind_of_tag_tells_what_hangs_on_a_song_beside_its_names"
+  },
+  {
+    "name": "numbers: what is none is not handed on",
+    "file": "src/containers/song_notes.cpp",
+    "code": "            if (!isOne(one)) {\n",
+    "without": "            if (!isOne(one) && at > 0) {\n",
+    "test": "every_kind_of_tag_tells_what_hangs_on_a_song_beside_its_names"
+  },
+  {
+    "name": "numbers: they are written in small letters",
+    "file": "src/containers/song_notes.cpp",
+    "code": "char(c - 'A' + 'a') : c; });",
+    "without": "char(c + 0) : c; });",
+    "test": "every_kind_of_tag_tells_what_hangs_on_a_song_beside_its_names"
+  },
+  {
+    "name": "mp4: a name of their own may have several values",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "rest.begin = data.end) {\n                    if (data.size() < 9",
+    "without": "rest.begin = rest.end) {\n                    if (data.size() < 9",
+    "test": "every_kind_of_tag_tells_what_hangs_on_a_song_beside_its_names"
   }
 ]
