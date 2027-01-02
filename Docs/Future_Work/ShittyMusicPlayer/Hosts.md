@@ -690,7 +690,7 @@ filled, and each is measured again when it is.
 | 1 | `engine/app_start.py`: [built](../../Architecture/Application_Kernel.md#the-start-and-the-end-of-a-program) | |
 | 2 | The surface, its three steps | |
 | 3 | The binding parted, the card that fills its place | the owner's change of mode |
-| 4 | The player's window: its class and its life | 0, 1 |
+| 4 | The player's window: its class and its life: [built](../../Architecture/Player_Window.md), not yet looked at on a screen, and opened by nothing | 0, 1 |
 | 5 | The Visualizer in it, and the poison tests after each change that [goes on](#visualizer-goes-on) | 2, 3, 4 |
 | 6 | The edge mended: at each step the card trails by one or two frames, and a step holds the program for 16 ms (Spectrum) to 55 (Concrete Rain), because each is drawn two and a half times. The route can reckon the new size in place of waiting to be told it (`_wait_for_framebuffer`). The displays go the same way: their pictures are the control | 0 |
 | 7 | [`covered`](#nobody-sees-it) | 5 |

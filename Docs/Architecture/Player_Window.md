@@ -5,9 +5,67 @@ application's, with a title bar of our own. What it is for and what the operator
 "A visible window"](../Future_Work/ShittyMusicPlayer/Hosts.md#a-normal-window). Why it is built this way:
 [measured](../Research/Player_Window_Probe_2027-01-02.md).
 
-[~] Written so far: the frame (C++) and what Windows is asked and told (`smp/window/top_level.py`). The
-class itself, its life, its places and its title bar are [piece
-4](../Future_Work/ShittyMusicPlayer/Hosts.md#the-first-window-in-pieces).
+[~] Built, and opened by nothing yet: a plain window in the theme's surface colour with its bar. The Visualizer in it,
+its panels and its look are [the pieces after this
+one](../Future_Work/ShittyMusicPlayer/Hosts.md#the-first-window-in-pieces). The lead looks at it on a real screen with
+`tools/player_window_probe.py player`.
+
+| Part | Where |
+| --- | --- |
+| The window and its life | `smp/window/player_window.py`, its picture `smp/window/qml/PlayerShell.qml` |
+| Its states, asked of the system | `smp/window/windows_states.py` over `top_level.py`; `qt_states.py` on Linux |
+| Its places | `smp/window/place.py` |
+| Its frame | the native core, below |
+| How a window of ours comes up and ends | `ui/window_life.py`, shared with the Studio |
+| The QML in a window of its own, and its engine | `ui/quick_shell.py`, shared with the Studio |
+| Bar, buttons and edges | `ui/studio/qml/WindowFrame.qml`, shared with the Studio. It decides nothing: it draws what it is told and says what the hand asks for |
+
+Nothing of `smp/` is loaded by what the Studio shares with it.
+
+## It comes up once and whole
+
+Shown cloaked, put into its state (maximised the first time in Full), and uncloaked with the second frame after the
+first was drawn. If no frame comes for five seconds it is shown as it is: late, never invisible. Closed before that it
+is never seen, and where it stood unseen is not kept.
+
+## Its state is asked for, never remembered
+
+`state()` is `minimised`, `maximised`, `full screen` or `normal`, and Windows is asked each time. Minimised is among
+them because Qt goes on calling such a window exposed. What stands in it keeps its size then, while Windows has
+237 x 39 pixels left of the window, so whoever draws into it hears `stateChanged` and rests.
+
+**Full screen is an ordinary window on the displays' own rectangle** (`compat_native_rect`), never the monitor exactly
+([R-63](../Historical_Bugs/R-63_Display1_Black_Flash_Fullscreen_Flip_Promotion.md)), with its styles kept. Windows knows
+no such state, so the window is in it as long as it stands there. Each sign of a change asks for one look from the event
+loop, and where it does not stand there any more:
+
+| Why | What follows |
+| --- | --- |
+| Its monitor is another one, or has another size or scale | it covers that one |
+| Win+Up | maximised, and the way back from there is its old place: Windows would bring the cover back |
+| Win+Left, moved or sized from outside | an ordinary window where it was put, its edges size it again |
+| Win+Down | in the taskbar, and back in full screen |
+
+The maximise button and a double click on the bar lead from full screen to maximised. F11 goes in and out, Escape out.
+In full screen the bar does not move the window.
+
+## Its place
+
+`ui.player_window` in the app's own settings, one record each for Small and Full: the monitor by the name every saved
+layout uses (`get_screen_signature`), the rectangle from the corner of the work area in logical pixels, and the state.
+It is the rectangle beneath a maximised or full-screen window too. A monitor that is gone: where the mouse is, whole in
+the work area, as large as it was to the eye.
+
+It is written when the window is left for another, when its state changes, when Small and Full change places and at its
+end. Nothing tells us that a hand let go of the bar or an edge, and a clock of our own only for that is not worth it: a
+program that is killed loses the last move.
+
+## On Linux
+
+[~] Not run on a Linux desktop. Frameless there too, one look everywhere, since GNOME gives no decorations on Wayland:
+the bar asks the window manager to move it (`startSystemMove`), the edges to size it. The states are Qt's, each ordered
+by its own slot from the event loop. Nothing can be cloaked, so it is shown in its state at its first frame. Wayland
+tells nobody where a window stands, so there its size and state are kept and its place is the compositor's.
 
 ## The frame, answered in the core
 
@@ -44,10 +102,11 @@ was late then, each size is told once, and it costs 0.04 ms.
   forth.
 - In Windows' own loop of a drag none was late even without it: there Qt's queue comes before the next frame. It is our
   own changes that need it (full screen, back, a place restored) and whatever Python sizes.
-- A window without the hook has nothing of this: the Studio's, and the displays', which are never sized while they show.
+- A window without the hook has nothing of this: the Studio's, which has our own edges over no real styles, and the
+  displays', which are never sized while they show.
 
 **Pixels go with their ratio.** A card's place among the window's pixels is counted from what it read at its last
 synchronisation. Taken to a monitor of another scale a window can keep its logical size, so the core compares the ratio
 too (`CompositeItem::windowPixels`) and says nothing until the item has met the new pixels.
 
-Held by `tests/test_native_window_frame.py`.
+Held by `tests/test_native_window_frame.py`, the window itself by `tests/test_smp_desktop_hosts.py`.

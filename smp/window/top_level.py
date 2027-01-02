@@ -18,7 +18,7 @@ _STYLE, _WS_MAXIMIZE = -16, 0x01000000
 _NO_Z_NO_ACTIVATE, _NO_MOVE_NO_SIZE, _FRAME_CHANGED = 0x0004 | 0x0010, 0x0001 | 0x0002, 0x0020
 _WM_SYSCOMMAND = 0x0112
 MINIMISE, MAXIMISE, RESTORE = 0xF020, 0xF030, 0xF120
-_SHOW_MAXIMISED, _SHOW_WITHOUT_ACTIVATING = 3, 4
+_SHOW_MAXIMISED, _SHOW_WITHOUT_ACTIVATING, _RESTORES_TO_MAXIMISED = 3, 4, 0x0002
 _NEAREST = 2
 
 
@@ -46,6 +46,7 @@ def _library():
             ("SetWindowLongPtrW", ctypes.c_ssize_t, [hwnd, ctypes.c_int, ctypes.c_ssize_t]),
             ("SetWindowPos", wintypes.BOOL, [hwnd, hwnd, *[ctypes.c_int] * 4, wintypes.UINT]),
             ("PostMessageW", wintypes.BOOL, [hwnd, wintypes.UINT, ctypes.c_size_t, ctypes.c_ssize_t]),
+            ("SendMessageW", ctypes.c_ssize_t, [hwnd, wintypes.UINT, ctypes.c_size_t, ctypes.c_ssize_t]),
             ("GetWindowRect", wintypes.BOOL, [hwnd, rect]), ("IsZoomed", wintypes.BOOL, [hwnd]),
             ("IsIconic", wintypes.BOOL, [hwnd]), ("SetForegroundWindow", wintypes.BOOL, [hwnd]),
             ("GetWindowPlacement", wintypes.BOOL, [hwnd, ctypes.POINTER(_Placement)]),
@@ -104,9 +105,9 @@ def scale(hwnd: int) -> float:
     return (user32().GetDpiForWindow(hwnd) or 96) / 96.0
 
 
-def command(hwnd: int, what: int) -> None:
-    """``MINIMISE``, ``MAXIMISE`` or ``RESTORE``."""
-    user32().PostMessageW(hwnd, _WM_SYSCOMMAND, what, 0)
+def command(hwnd: int, what: int, *, now: bool = False) -> None:
+    """``MINIMISE``, ``MAXIMISE`` or ``RESTORE``. ``now``: done when this returns, for what has to come after it."""
+    (user32().SendMessageW if now else user32().PostMessageW)(hwnd, _WM_SYSCOMMAND, what, 0)
 
 
 def bring_forward(hwnd: int) -> None:
@@ -127,30 +128,39 @@ def desktop() -> Rect:
     return left, top, left + width, top + height
 
 
-class Placement:
-    """Where a window stands when it is neither maximised nor minimised, and whether it is maximised: Windows' own record
-    of it, which it keeps through both."""
+class Placement(NamedTuple):
+    """Where a window stands when it is neither maximised nor minimised, and whether it is maximised (or will be when it
+    is no longer minimised): Windows' own record of it, which it keeps through both."""
+    normal: Rect
+    maximised: bool
 
-    def __init__(self, hwnd: int) -> None:
-        self._held = _Placement(ctypes.sizeof(_Placement))
-        user32().GetWindowPlacement(hwnd, ctypes.byref(self._held))
 
-    @property
-    def maximised(self) -> bool:
-        return self._held.showCmd == _SHOW_MAXIMISED or bool(self._held.flags & 0x0002 and self._held.showCmd == 2)
+def _workspace(rect: Rect) -> tuple[int, int]:
+    """Windows counts the one rectangle of a placement from the corner of the work area, not of the monitor."""
+    monitor = monitor_at(rect)
+    return monitor.work[0] - monitor.whole[0], monitor.work[1] - monitor.whole[1]
 
-    def normal(self, hwnd: int) -> Rect:
-        """On the screen. Windows counts this one rectangle from the work area's corner of the main monitor."""
-        rect = _tuple(self._held.rcNormalPosition)
-        main = monitor_at((0, 0, 1, 1))
-        x, y = main.work[0] - main.whole[0], main.work[1] - main.whole[1]
-        return rect[0] + x, rect[1] + y, rect[2] + x, rect[3] + y
 
-    def put_back(self, hwnd: int) -> None:
-        """The same place and the same state again, in one step."""
-        if self._held.showCmd != _SHOW_MAXIMISED:
-            self._held.showCmd = _SHOW_WITHOUT_ACTIVATING
-        user32().SetWindowPlacement(hwnd, ctypes.byref(self._held))
+def placement(hwnd: int) -> Placement:
+    held = _Placement(ctypes.sizeof(_Placement))
+    user32().GetWindowPlacement(hwnd, ctypes.byref(held))
+    rect = _tuple(held.rcNormalPosition)
+    x, y = _workspace(rect)
+    maximised = held.showCmd == _SHOW_MAXIMISED or bool(is_minimised(hwnd) and held.flags & _RESTORES_TO_MAXIMISED)
+    return Placement((rect[0] + x, rect[1] + y, rect[2] + x, rect[3] + y), maximised)
+
+
+def put(hwnd: int, where: Placement) -> None:
+    """That place and that state in one step, from whatever state it is in. Maximising activates a window; the other does
+    not. A window that comes to a monitor of another scale is sized by Windows for that scale, so its size is set again."""
+    x, y = _workspace(where.normal)
+    left, top, right, bottom = where.normal
+    held = _Placement(ctypes.sizeof(_Placement), 0, _SHOW_MAXIMISED if where.maximised else _SHOW_WITHOUT_ACTIVATING,
+                      wintypes.POINT(-1, -1), wintypes.POINT(-1, -1),
+                      wintypes.RECT(left - x, top - y, right - x, bottom - y))
+    user32().SetWindowPlacement(hwnd, ctypes.byref(held))
+    if not where.maximised and window_rect(hwnd) != where.normal:
+        place(hwnd, where.normal)
 
 
 def no_longer_maximised(hwnd: int) -> None:
@@ -160,4 +170,4 @@ def no_longer_maximised(hwnd: int) -> None:
 
 __all__ = ["MAXIMISE", "MINIMISE", "Monitor", "Placement", "REAL_STYLES", "RESTORE", "Rect", "bring_forward", "command",
            "desktop", "give_real_styles", "is_maximised", "is_minimised", "monitor_at", "no_longer_maximised", "place",
-           "scale", "styles", "user32", "window_rect"]
+           "placement", "put", "scale", "styles", "user32", "window_rect"]

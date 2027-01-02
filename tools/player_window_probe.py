@@ -7,8 +7,9 @@
     python tools/player_window_probe.py loop   --way titled
     python tools/player_window_probe.py full   --way titled
     python tools/player_window_probe.py show   --way titled --display 1     THE LEAD ONLY: a window one sees
+    python tools/player_window_probe.py player --view small --display 1     THE LEAD ONLY: the built one (``smp/window``)
 
-Everything but ``show`` runs on the tests' own desktop (``private_desktop.py``), where nobody sees a window and nothing
+Everything but ``show`` and ``player`` runs on the tests' own desktop (``private_desktop.py``), where nobody sees a window and nothing
 is composited: what it says of styles, rectangles, hit tests, messages, the GUI thread's time and the frames themselves
 holds, and it says nothing of the pace on a screen, of the taskbar, or of a promotion to a direct flip.
 
@@ -44,6 +45,7 @@ if str(ROOT) not in sys.path:
 from tools import artifact_paths  # noqa: E402
 
 WAYS = ("titled", "expanded", "hooked", "tool")
+SEEN = ("show", "player")                # what opens a window before the user's eyes
 MODES = {"light": "spectrum", "extruded_bubble": "extruded_bubble", "concrete_rain": "concrete_rain"}
 SIZE = (1200, 750)                      # the client area in device pixels; the steps go out from it
 RATE = 90.0                             # the Visualizer's frames a second
@@ -744,6 +746,46 @@ def show(way: str, mode: str, display: int, seconds: float, full_screen: str) ->
     return {"seconds": said}
 
 
+def player(view: str, display: int, seconds: float) -> dict:
+    """THE LEAD ONLY. The player's own window on ``display``, never the main one, until its close button or the time ends
+    it. Its places are kept for this run alone."""
+    from PySide6.QtCore import QCoreApplication
+    from PySide6.QtGui import QGuiApplication
+
+    from smp.window import top_level
+    from smp.window.player_window import PlayerWindow
+
+    class Kept(dict):
+        def set(self, key, value) -> None:
+            self[key] = value
+
+        def save(self) -> None:
+            print("kept", dict(self), flush=True)
+
+    screens = QGuiApplication.screens()
+    if display >= len(screens) or screens[display] == QGuiApplication.primaryScreen():
+        raise SystemExit(f"display {display} is the main one or is not there")
+    kept, said, closed, swapped = Kept(), [], [], []
+    window = PlayerWindow(kept, view=view)
+    window.closeRequested.connect(lambda: closed.append(True))
+    window.stateChanged.connect(lambda state: print("state", state, flush=True))
+    window.window.frameSwapped.connect(lambda: swapped.append(time.perf_counter()))
+    window.open(screens[display].geometry().center())
+    hwnd, end = int(window.window.winId()), time.perf_counter() + seconds
+    while time.perf_counter() < end and not closed:
+        began = time.perf_counter()
+        while time.perf_counter() < began + 1.0 and not closed:
+            QCoreApplication.processEvents()
+        said.append({"second": len(said), "state": window.state(), "window": window_rect(hwnd), "client": client_rect(hwnd),
+                     "monitor": top_level.monitor_at(window_rect(hwnd)).whole,
+                     "arranged": bool(USER32.IsWindowArranged(wintypes.HWND(hwnd))),
+                     **_gaps(swapped, began, time.perf_counter())})
+        print(said[-1], flush=True)
+    window.end()
+    QCoreApplication.processEvents()
+    return {"seconds": said, "kept": dict(kept)}
+
+
 # -------------------------------------------------------------------------------------------------------- the runs
 
 def _one(args) -> dict:
@@ -762,9 +804,11 @@ def _one(args) -> dict:
     app = QApplication(sys.argv[:1])
     start_tool_backend()
     timer_resolution.hold()
-    if args.question != "show":
+    if args.question not in SEEN:
         faulthandler.dump_traceback_later(HUNG, exit=True)          # a window that hangs is a finding: say where
     try:
+        if args.question == "player":
+            return player(args.view, args.display, args.seconds)
         if args.question == "show":
             return show(args.way, args.mode, args.display, args.seconds, args.full_screen)
         return {"ask": ask, "step": step, "behind": behind, "loop": loop, "full": full}[args.question](args.way, args.mode)
@@ -785,21 +829,22 @@ def plan() -> list[tuple[str, str, str, int]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("question", choices=("all", "ask", "step", "behind", "loop", "full", "show"))
+    parser.add_argument("question", choices=("all", "ask", "step", "behind", "loop", "full", *SEEN))
     parser.add_argument("--way", choices=WAYS, default="titled")
     parser.add_argument("--mode", choices=tuple(MODES), default="light")
     parser.add_argument("--percent", type=int, choices=(100, 150), default=150,
                         help="150: the monitor's own scale, whatever it is; 100: a process that knows none")
     parser.add_argument("--out", type=artifact_paths.evidence_arg,
                         default=artifact_paths.default_evidence("display", "player_window", "probe"))
-    parser.add_argument("--display", type=int, default=1, help="show: the display, never the main one")
-    parser.add_argument("--seconds", type=float, default=30.0, help="show: for how long")
+    parser.add_argument("--display", type=int, default=1, help="show, player: the display, never the main one")
+    parser.add_argument("--seconds", type=float, default=30.0, help="show, player: for how long")
+    parser.add_argument("--view", choices=("small", "full"), default="full", help="player: which of its two")
     parser.add_argument("--full-screen", choices=("no", "compat", "exact"), default="no",
                         help="show: R-63's two rectangles. The exact one may FLASH BLACK: never before the operator")
     args = parser.parse_args(argv)
     from tools.private_desktop import on_the_users_desktop, rerun_on_the_test_desktop
 
-    if args.question != "show" and on_the_users_desktop():
+    if args.question not in SEEN and on_the_users_desktop():
         return rerun_on_the_test_desktop()
     out = artifact_paths.checked_output(args.out)
     out.mkdir(parents=True, exist_ok=True)
