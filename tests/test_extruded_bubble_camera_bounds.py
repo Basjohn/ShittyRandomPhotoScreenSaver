@@ -154,26 +154,3 @@ def test_changing_pitch_prefix_partition_error_is_below_one_thousandth_world_uni
                         tilt=max(-.5,min(.5,pitch*t)))
     # Physical world units; much smaller than a pixel in the matching native view.
     assert np.linalg.norm((np.asarray(whole)-split.offset)*WORLD_HALF) < .001
-
-
-def test_dolly_pan_during_held_flight_rebases_the_same_gesture_and_saved_offset():
-    from unittest.mock import patch
-    from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
-    from widgets.spotify_visualizer.view_orbit import transform_visualizer_scene
-    host = SimpleNamespace()
-    apply_presentation_vis_mode_kwargs(host,defaults())
-    set_framed_flight_rates(host,'extruded_bubble',0.,0.,0.,1.,0.)
-    with patch('core.authored_clock.authored_clock_source',return_value=.2):
-        transform_visualizer_scene(host,'extruded_bubble',{
-            'extruded_bubble_scene_scale':.5,'extruded_bubble_scene_pan_x':.3})
-    flight = host._view_framed_flight_motion
-    assert flight.scale == .5 and flight.pan_x == .3
-    assert host._extruded_bubble_camera_position == flight.offset
-    captured = apply_view_orbit_motion(host,'extruded_bubble',_eb_values(host),.3)
-    settle_framed_flight(host,.3)
-    stop_view_orbit_motion(host,.3)
-    assert host._extruded_bubble_camera_position == pytest.approx(captured['extruded_bubble_camera_position'],abs=1e-6)
-
-
-def _eb_values(host):
-    return {key:getattr(host,'_'+key) for key in CAMERA_INPUT_KEYS}

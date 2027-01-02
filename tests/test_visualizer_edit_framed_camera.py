@@ -233,12 +233,12 @@ def test_reset_camera_brings_a_changed_scene_scale_back(scene_of, mode):
     """Nothing in the saver sets the scale any more, so Reset Camera must be able to undo one that was changed."""
     from core.settings.framed_camera import home_view
     from core.settings.visualizer_presets import get_active_preset_index
-    from widgets.spotify_visualizer.view_orbit import transform_visualizer_scene
+    from tests._scene_pose import put_scene
 
     card = scene_of(mode)  # noqa: F811
     view, key = card.manager.visualizer_view, get_visualizer_mode_descriptor(mode).scene_transform_settings[0]
     home = home_view(mode, get_active_preset_index(card.settings, mode))[key]
-    transform_visualizer_scene(card.visualizer.controller.presentation_state, mode, {key: home * 1.1})
+    put_scene(card.visualizer.controller.presentation_state, mode, {key: home * 1.1})
     assert view.store(mode, _pose(card)) and _stored(card)[key] == pytest.approx(home * 1.1)
     view.reset()
     assert _pose(card)[key] == pytest.approx(home) and _stored(card)[key] == pytest.approx(home)

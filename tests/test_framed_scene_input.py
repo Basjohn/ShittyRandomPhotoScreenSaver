@@ -233,8 +233,8 @@ def test_stale_generation_or_mode_pan_cannot_write_or_move_geometry(card):
 def test_saved_view_survives_reload_import_and_stays_outside_presets(card):
     from core.settings.visualizer_presets import apply_preset_to_config, build_normalized_custom_snapshot, get_presets
     from core.settings.visualizer_settings_snapshot import normalize_visualizer_mode_payload
-    from widgets.spotify_visualizer.view_orbit import transform_visualizer_scene
-    transform_visualizer_scene(card.visualizer.controller.presentation_state, MODE, {'shockwave_grid_scene_scale': 1.3})
+    from tests._scene_pose import put_scene
+    put_scene(card.visualizer.controller.presentation_state, MODE, {'shockwave_grid_scene_scale': 1.3})
     drag(card, point(card), QPointF(40., 20.))
     live = pose(card)
     section = card.settings.get('widgets.spotify_visualizer')
@@ -313,16 +313,16 @@ def test_internal_transform_uses_spec_limits_without_changing_frame(card):
     expected = _envelope_limit(scale, 1e9, -1e9)
     assert pose(card)['shockwave_grid_scene_pan_x'] == pytest.approx(expected[0])
     assert expected[1] <= pose(card)['shockwave_grid_scene_pan_y'] < before
-    from widgets.spotify_visualizer.view_orbit import transform_visualizer_scene
-    transform_visualizer_scene(card.visualizer.controller.presentation_state, MODE, {'shockwave_grid_scene_scale': 1e6})
+    from tests._scene_pose import put_scene
+    put_scene(card.visualizer.controller.presentation_state, MODE, {'shockwave_grid_scene_scale': 1e6})
     assert pose(card)['shockwave_grid_scene_scale'] == presentation_setting_range('shockwave_grid_scene_scale')[1]
     assert card.scene.visualizer_item.presentation == presentation
 
 
 def test_native_pan_can_frame_sky_at_the_reported_zoom_and_persist_within_limits(card):
-    from widgets.spotify_visualizer.view_orbit import transform_visualizer_scene
+    from tests._scene_pose import put_scene
     host=card.visualizer.controller.presentation_state
-    transform_visualizer_scene(host,MODE,{'shockwave_grid_scene_scale':1.90333,
+    put_scene(host,MODE,{'shockwave_grid_scene_scale':1.90333,
                                          'shockwave_grid_scene_pan_y':.0774006})
     outer=card.scene.visualizer_item.presentation
     p=point(card)

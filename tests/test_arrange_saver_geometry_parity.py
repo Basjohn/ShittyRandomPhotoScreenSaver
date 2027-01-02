@@ -391,7 +391,7 @@ def test_a_reset_visualizer_shows_beside_media_where_media_stands_now() -> None:
     model.reset(items["spotify_visualizer"].source_key)
     media, card = items["media"].current_global_rect, items["spotify_visualizer"].current_global_rect
     gaps = (media.top() - card.bottom() - 1, card.top() - media.bottom() - 1)
-    assert card.x() == media.x() and VISUALIZER_MEDIA_GAP in [round(gap) for gap in gaps]
+    assert card.x() == media.x() and VISUALIZER_MEDIA_GAP in gaps
 
 
 def _clock_face_widgets() -> dict:
