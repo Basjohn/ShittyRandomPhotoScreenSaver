@@ -440,4 +440,7 @@ L0, L1 and L2 can begin side by side; L0 goes into one build with [the one befor
 store](Player_Settings_Store.md#the-core-build-before-b). L3 is audited before anything real is scanned. **The
 operator's own library is scanned for the first time when L4, the copies and the export stand,** into a store on D:
 ([when it may leave it](Workspace.md#from-d-to-c)), and how well rule 2 tells real songs apart is counted there, with
-their yes.
+their yes. Before that a copy of it on D: serves (operator, 2 January 2027: a copy "for experiments with
+destructive and changing writes/alterations/tags"; its place is in the local handoff): the scanner runs over some 3,700
+real songs as soon as it stands, and songs there are retagged, renamed, moved and spoilt on purpose. Their own folder is
+only read, to copy a part again.
