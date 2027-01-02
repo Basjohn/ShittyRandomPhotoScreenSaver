@@ -5,7 +5,7 @@ application's, with a title bar of our own. What it is for and what the operator
 "A visible window"](../Future_Work/ShittyMusicPlayer/Hosts.md#a-normal-window). Why it is built this way:
 [measured](../Research/Player_Window_Probe_2027-01-02.md).
 
-[~] Written so far: the frame (C++, not built yet) and what Windows is asked and told (`smp/window/top_level.py`). The
+[~] Written so far: the frame (C++) and what Windows is asked and told (`smp/window/top_level.py`). The
 class itself, its life, its places and its title bar are [piece
 4](../Future_Work/ShittyMusicPlayer/Hosts.md#the-first-window-in-pieces).
 

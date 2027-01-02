@@ -17,7 +17,6 @@ def main() -> int:
 
     from rendering.quick import bootstrap
     from smp.window import top_level
-    from tests._window_frame_standin import frame_core
     from tools.tool_backend import start_tool_backend
 
     bootstrap.configure_quick_graphics(backend="vulkan", reason="sizes-told")
@@ -27,7 +26,7 @@ def main() -> int:
     window.setFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
     bootstrap.host_quick_window(window)
     hwnd = int(window.winId())
-    frame_core().window_frame(window, grip=5, corner=14)
+    bootstrap.native_core().window_frame(window, grip=5, corner=14)
     top_level.give_real_styles(hwnd)
     top_level.place(hwnd, (100, 100, 700, 500))
     window.setProperty("_q_showWithoutActivating", True)

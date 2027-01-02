@@ -24,15 +24,16 @@ Rectangle {
     Item { objectName: "maximise"; x: 300; y: 10; width: 46; height: 30
            property bool over: false; property bool held: false; property int clicks: 0
            property int overs: 0; onOverChanged: if (over) overs += 1
+           property int helds: 0; onHeldChanged: if (held) helds += 1
            signal clicked(); onClicked: clicks += 1 }
 }"""
 
 
 @pytest.fixture(scope="module")
 def core(qapp):
-    from tests._window_frame_standin import frame_core
+    from rendering.quick import bootstrap
 
-    found = frame_core()
+    found = bootstrap.native_core()
     if found is None:
         pytest.skip("no native core in this checkout")
     return found
@@ -195,11 +196,14 @@ def test_the_maximise_button_is_told_what_windows_keeps_from_it(framed, qtbot):
     assert _send(hwnd, probe.WM_NCHITTEST, 0, there) == 1                     # nobody said yet which item it is
     assert frame.set_maximise_button(button)
     assert _send(hwnd, probe.WM_NCHITTEST, 0, there) == 9
+    # No pointer is on the tests' desktop, so Windows says that it left right behind each message that puts it on the
+    # button: what the item was told is counted, and a click is a press and a release with no turn of the loop between.
     _send(hwnd, 0x00A0, 9, there)
-    qtbot.waitUntil(lambda: button.property("overs") == 1, timeout=2000)      # no pointer is here: it leaves at once
+    qtbot.waitUntil(lambda: button.property("overs") == 1, timeout=2000)
     _send(hwnd, 0x00A1, 9, there)
-    qtbot.waitUntil(lambda: button.property("held"), timeout=2000)
+    qtbot.waitUntil(lambda: button.property("helds") == 1 and not button.property("held"), timeout=2000)
     assert button.property("clicks") == 0
+    _send(hwnd, 0x00A1, 9, there)
     _send(hwnd, 0x00A2, 9, there)
     qtbot.waitUntil(lambda: button.property("clicks") == 1, timeout=2000)
     assert not button.property("held") and not probe.USER32.IsZoomed(hwnd)    # the item decides what a click does
