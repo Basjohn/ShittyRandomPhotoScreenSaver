@@ -315,3 +315,11 @@ def test_a_great_queue_is_no_work_to_walk_through():
         queue.following()
         queue.go_on()
     assert not made
+    queue.choose(1)
+    queue._way.append(queue._in_order()[-1])                                     # on the last song, where the next round is made
+    queue._here += 1
+    made.clear()
+    for _ in range(20):
+        ahead = queue.following()
+    assert queue.go_on() and queue.current is ahead and queue.following()
+    assert len(made) <= 2                                                        # once, or twice if the same song would come again

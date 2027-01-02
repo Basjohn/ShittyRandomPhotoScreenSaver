@@ -36,8 +36,10 @@ PLAYER = "tools/smp_player.py"
 PLAYER_TEST = "tests/test_smp_player.py"
 #: The music's process: where its one press stands, and where its engine is made.
 PLAYBACK, SOUND = "smp/host/playback.py", "smp/host/sound.py"
+#: Who is heard by nobody: the music's process and the app's own sounds ask the same.
+PROCESS, ADMISSION = "smp/host/process.py", "core/audio/admission.py"
 CHECK = "native/audio/check.py"
-FILES = (CMAKE, WORKFLOW, PROGRAM, GUARD, CONTROLS, LISTING, LIST_GUARD, WASAPI, MODULE, PLAYER, PLAYER_TEST, CHECK)
+FILES = (CMAKE, WORKFLOW, PROGRAM, GUARD, CONTROLS, LISTING, LIST_GUARD, WASAPI, MODULE, PLAYER, PLAYER_TEST, CHECK, PROCESS, ADMISSION)
 
 
 def _naming(word: str, *where: str) -> set[str]:
@@ -337,7 +339,9 @@ def road_problems(sources: dict[str, str], scripts: dict[str, str]) -> list[str]
     if not re.search(r"    if silent:\n        core = load\(\)\n        return core\.module\.Engine\(rate=MEMORY_RATE\), core\.module\n"
                      r"    core = load\(name=loader\.LISTENER_NAME\)\n    return core\.module\.Engine\(listener=True\), core\.module\n",
                      scripts[SOUND]) or not re.search(r"if wish is False:\n        return .*\n    if is_our_hidden_desktop\(desktop\):\n        return ",
-                                                      scripts[SOUND]):
+                                                      sources[ADMISSION]) or not re.search(
+            r"why_silent = hushed\(desktop=desktop_name\(\), wish=wish\)\n    try:\n        engine, core = make_engine\(why_silent is not None\)",
+            sources[PROCESS]):
         found.append("a silent process gets the module that can open a device")
     if (player.count("listener=True") != 1
             or "core.module.Engine(rate=MEMORY_RATE) if args.memory else core.module.Engine(listener=True)" not in player):
@@ -395,9 +399,10 @@ ROAD_BROKEN = {
                                "        self._give(first=True)\n        self.send('play', press=True)\n"),
     "a press of the process's own": (PLAYBACK, "        if self.queue.current is not None:\n            self._give_current(entry_place, rate)\n",
                                      "        if self.queue.current is not None:\n            self._give_current(entry_place, rate)\n            self._press()\n"),
-    "a second press in the process": (PLAYBACK, 'self._played = self._send("play")', 'self._played = self._send("play", press=True)'),
+    "a second press in the process": (PLAYBACK, 'self._send("play")', 'self._send("play", press=True)'),
     "a silent process with a device": (SOUND, "    if silent:\n", "    if silent and load:\n"),
-    "a hidden desktop that is heard": (SOUND, "    if is_our_hidden_desktop(desktop):\n", "    if desktop == 'Winlogon':\n"),
+    "a hidden desktop that is heard": (ADMISSION, "    if is_our_hidden_desktop(desktop):\n", "    if desktop == 'Winlogon':\n"),
+    "a process that does not ask": (PROCESS, "make_engine(why_silent is not None)", "make_engine(False)"),
     "a device in spite of the memory": (PLAYER, "if args.memory else", "if args.memory and args.files else"),
     "a test with a device": (PLAYER_TEST, "Engine(rate=smp_player.MEMORY_RATE)", "Engine(listener=True)"),
     "a check that presses": (CHECK, '        engine.command(2, "play")\n        until =', '        engine.command(2, "play", press=True)\n        until ='),

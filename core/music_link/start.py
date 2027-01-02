@@ -7,10 +7,11 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from PySide6.QtCore import QObject
 
-from core.diagnostics.experiment_flags import APP_SOUNDS_FLAG
+from core.diagnostics.experiment_flags import APP_SOUNDS_FLAG, parse_experiment_flags
 from core.logging.logger import get_logger
 from core.music_link import words
 from core.smp import SMP_FLAG
@@ -19,13 +20,15 @@ logger = get_logger(__name__)
 
 WINDOWS = sys.platform == "win32"
 _ENTRY = Path(__file__).resolve().parents[2] / "main_player.py"
-#: What was said to the app counts for its music as well: that nobody is to hear this run, and what is logged, and where.
-_HANDED_ON = ("--debug", "-d", "--verbose", "-v", "--lifecycle", f"{APP_SOUNDS_FLAG}=off")
+#: What was said to the app counts for its music as well: what is logged, and where. And that nobody is to hear this run.
+_HANDED_ON = ("--debug", "-d", "--verbose", "-v", "--lifecycle")
 
 
 def command(product: str) -> list[str]:
     """The program and its arguments. From source it is the player's entry file, whichever app asks."""
     handed = [one for one in sys.argv[1:] if one in _HANDED_ON or one.startswith("--log-dir=")]
+    if parse_experiment_flags(sys.argv).app_sounds is False:             # what the app has understood, and not the word it was given
+        handed.append(f"{APP_SOUNDS_FLAG}=off")
     python = getattr(sys, "_base_executable", "") if WINDOWS else ""
     return [python or sys.executable, str(_ENTRY), SMP_FLAG, words.START_FLAG,
             f"{words.STARTER_FLAG}={product}", *handed]
@@ -75,6 +78,16 @@ class Started(QObject):
         """This app goes, and the process may stay."""
         self._notifier.setEnabled(False)
         self.process.returncode = self.process.returncode or 0       # Python would warn of a process nobody waits for
+
+
+def let_come_forward(state: dict[str, Any] | None, show: str) -> None:
+    """Windows lets a program come to the front only if the one in front has allowed it: this app, whose user has just asked for
+    that. The one the music's process will ask is the newest that can show it."""
+    others = [one["process"] for one in (state or {}).get("windows", ()) if show in one["shows"] and one["process"] != os.getpid()]
+    if WINDOWS and others:
+        import ctypes
+
+        ctypes.WinDLL("user32").AllowSetForegroundWindow(ctypes.c_uint32(others[-1]))
 
 
 def end_process(pid: int) -> bool:

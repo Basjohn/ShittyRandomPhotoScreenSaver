@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ctypes
-import json
 import subprocess
 import threading
 
@@ -31,7 +30,7 @@ def _playing(house, product=DASHBOARD, *songs: str):
 
 
 def _kept_place(house) -> float:
-    return json.loads((house.library / "place.json").read_text())["place"]
+    return house.kept("place.json").get("place", -1.0)
 
 
 # Windows asks ---------------------------------------------------------------------------------------------------------------
@@ -60,14 +59,14 @@ def test_the_session_ends_and_all_is_saved_before_windows_has_its_answer(house, 
     tell_window(window, END_SESSION, 0)                                      # somebody else has refused: the session goes on
     assert plays.ask("seek", place=8.0)["done"] and plays.state["playing"]
     tell_window(window, END_SESSION, 1)
-    there = (house.library / "place.json").is_file() and _kept_place(house) > 7.9
+    there = _kept_place(house) > 7.9
     for process in house.running():
         process.kill()
     if later:
         assert not there and until(lambda: plays.presence == "starting")     # and its window takes it for a crash
         assert until(lambda: plays.process)
         return
-    assert there and until(lambda: plays.presence == "none") and plays.reason == "" and not plays._wanted
+    assert there and until(lambda: plays.presence == "none") and plays.reason == "" and plays._at is client_module.At.AWAY
 
 
 @on_windows
@@ -146,19 +145,23 @@ def test_the_last_window_closes_while_it_is_busy(house, with_, waits):
         process.kill()
 
 
-def test_asleep_while_songs_are_looked_for_nothing_plays_when_they_are_found(house):
-    """A pause is for what was asked before it, too, whoever wishes it."""
+@pytest.mark.parametrize("player", (words.OURS, "Spotify"), ids=("asleep", "another player is chosen"))
+def test_nothing_plays_by_itself_when_the_songs_are_found_that_were_looked_for(house, player):
+    """A pause is for what was asked before it, too, whoever wishes it. Where our player is chosen here, its process is told that
+    the PC goes to sleep."""
     gate = house.folder / "found"
     house.change("import smp.host.files as files, smp.host.process as process, pathlib, time\nfind, begin = files.find, process.Music.start\n"
                  f"gate = pathlib.Path({str(gate)!r})\ndef slow(*how):\n    while not gate.exists(): time.sleep(0.01)\n    return find(*how)\n"
                  "files.find = slow\n"
                  "from PySide6.QtCore import QTimer\nasleep = pathlib.Path(str(gate) + '.sleep')\n"
                  "choose = process.PlaybackService.choose_player\n"
-                 "process.PlaybackService.choose_player = lambda self, name: (choose(self, name), process.music._on_sleep())\n"
+                 "process.PlaybackService.choose_player = lambda self, name: (choose(self, name), name == 'smp' and process.music._on_sleep())\n"
                  "process.Music.start = lambda self: (setattr(process, 'music', self), begin(self))[1]")
     window = house.window()
     window.ask("open", paths=[house.songs("1")], play=True)
-    window.ask("choose", player=words.OURS)                                  # where this process is told that the PC goes to sleep
+    assert window.sees(playing=True, phase="opening")                        # a face shows that Play was pressed
+    window.ask("choose", player=player)
+    assert window.sees(playing=False)
     gate.touch()
     assert until(lambda: window.state["song"]) and not window.state["playing"]
     let_pass(0.5)
@@ -213,7 +216,7 @@ def test_killed_in_the_middle_of_a_write_queue_and_place_are_there(house, when, 
     window.ask("next")
     assert until(lambda: window.title == "2") and window.ask("seek", place=9.0)["done"]
     window.ask("pause")
-    assert until(lambda: (house.library / "place.json").is_file() and 8.9 < _kept_place(house) < 10)
+    assert until(lambda: 8.9 < _kept_place(house) < 10)
     run = window.process["run"]
     trap.touch()
     house.songs("4", "5")
@@ -267,7 +270,7 @@ def test_on_a_slow_disk_the_next_process_waits_for_the_last_write_of_the_old_one
     first = _playing(house)
     first.ask("pause")
     first.ask("seek", place=5.0)
-    assert until(lambda: (house.library / "place.json").is_file() and _kept_place(house) == 5.0)
+    assert until(lambda: _kept_place(house) == 5.0)
     first.ask("seek", place=15.0)
     hold.touch()
     house.close(first)

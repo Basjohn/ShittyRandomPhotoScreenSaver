@@ -40,6 +40,10 @@ ALONE_AT_START_S = 10
 #: Windows that are gone without a word may come back: so long at most the music plays on for them.
 ALONE_S = 600
 SAVE_SOON_S, SAVE_PLACE_S = 2, 60
+#: What could not be written is tried again after this, and then after twice as long each time, up to an hour.
+OWES_S, OWES_MOST_S = 10, 3600
+#: One window waits for another one that is to come forward.
+ASK_S = 10.0
 #: The fade before the end, and the windows that are to hear of it, are not waited for any longer.
 FADE_MOST_S, LAST_WORD_S = 2.0, 0.5
 
@@ -68,17 +72,20 @@ class Music(QObject):
         self._number, self._told, self._is_dirty = 0, {}, False
         self._reader = Helper("music reads")
         self._readings: list[_Reading] = []
-        self._asks: dict[int, tuple[Window, int, Window]] = {}         # by our number: who wishes, its number, who is asked
+        self._asks: dict[int, tuple[Window, int, Window, float]] = {}  # by our number: who wishes, its number, who is asked, until when
         self._ask_number = self._shown_number = 0
         self._leaves = ""                                              # why it goes at the next pause or song
         self._ending, self._last_word = "", False
         self._awake = False
         self.service = PlaybackService(engine, core, silent=silent, changed=self._dirty, news=self._news, moved=self._on_moved,
-                                       later=lambda call, *values: self._later.emit(call, values))
+                                       later=lambda call, *values: self._later.emit(call, values),
+                                       doubts=lambda songs: lock.note(opening=songs))
         self._pipe = Pipe(hello=words.hello(product, run=self.run_name), state=lambda: self._told, came=self._on_came,
                           gone=self._on_gone, wished=self._on_wish, answered=self._on_answer)
         self._link = RunningApps(words.ROLE, parent=self)
         self._save = self._timer(self._on_save)
+        self._owes_s = OWES_S
+        self._asked = self._timer(self._on_asked_for_too_long)
         self._alone = self._timer(self._on_alone)
         self._patience = self._timer(self._on_patience)
         self._notifier = notifier(engine.event(), self.service.hear, self)
@@ -113,7 +120,8 @@ class Music(QObject):
                     logger.info("[MUSIC] the kept place belongs to another queue: this one begins at its beginning")
                 current = self.service.queue.current
                 here = fits and current is not None and current.number == entry
-                self.service.begin(at if here else 0.0, rate if here else 0)
+                killed = self._lock.left.get("opening")
+                self.service.begin(at if here else 0.0, rate if here else 0, killed if isinstance(killed, list) else [])
         self._unkept = self._kept.fault
         self._saved_mark = self.service.queue.mark
         self._saved_rest = self._rest()
@@ -145,6 +153,9 @@ class Music(QObject):
                              for window in self._pipe.known()],
                  "shown": shown and {"product": shown.product, "process": shown.process}}
         state["queue"]["reading"] = bool(self._readings)
+        if any(reading.play and reading.replaces for reading in self._readings):       # Play was pressed, and the songs are looked for
+            state["playing"] = True
+            state["phase"] = state["phase"] if state["phase"] == "playing" else "opening"
         if self._time is not None:
             self._time.run(service.wanted or service.output_open)
         self._keep_awake(state["phase"] == "playing")
@@ -153,7 +164,7 @@ class Music(QObject):
             self._told = {**state, "number": self._number}
             self._pipe.tell_state()
         self._plan_save()
-        if self._ending and not self._last_word and service.rests:
+        if self._ending and not self._last_word and service.rests and not (self._ending == "room" and self._readings):
             self._last_words()
 
     def _news(self, what: str, **more: Any) -> None:
@@ -179,8 +190,7 @@ class Music(QObject):
             return self._go_when_heard()
         self._asks = {n: ask for n, ask in self._asks.items() if ask[0] is not window}
         for n in [n for n, ask in self._asks.items() if ask[2] is window]:
-            asker, number, _ = self._asks.pop(n)
-            self._pipe.answer(asker, number, "The other window was closed meanwhile.")
+            self._refuse_ask(n, "The other window was closed meanwhile.")
         self._dirty()
         if not window.is_app or any(one.is_app for one in self._pipe.known()):
             return
@@ -194,6 +204,15 @@ class Music(QObject):
         self._end(self._leaves or "nobody_came")
 
     def _on_wish(self, window: Window, wish: dict[str, Any]) -> None:
+        """Whatever becomes of it, it has an answer: a face that hears nothing takes the player for hung."""
+        try:
+            self._do(window, wish)
+        except Exception:
+            logger.exception("[MUSIC] the wish '%s' of %s failed", wish["do"], window)
+            self._pipe.answer(window, wish["n"], "The player could not do this. Its log says why.")
+            self._dirty()
+
+    def _do(self, window: Window, wish: dict[str, Any]) -> None:
         do, n, service, refused = wish["do"], wish["n"], self.service, None
         if window.is_app and do not in ("close", "make_room"):
             self._take_back()
@@ -214,10 +233,12 @@ class Music(QObject):
         elif do == "mute":
             service.mute(wish["on"])
         elif do == "choose":
+            if wish["player"] != words.OURS:
+                self._nothing_plays_when_found()
             service.choose_player(wish["player"])
             self._rest_if_leaving()
         elif do == "song":
-            self._forget_readings()
+            self._forget_readings(only_new_queues=True)
             refused = service.choose_song(wish["song"], window)
         elif do == "repeat":
             service.set_repeat(wish["repeat"])
@@ -248,10 +269,14 @@ class Music(QObject):
         self._dirty()
 
     def _pause(self) -> None:
-        for reading in self._readings:                                 # and what is still looked for does not begin to play
-            reading.play = False
+        self._nothing_plays_when_found()
         self.service.pause()
         self._rest_if_leaving()
+
+    def _nothing_plays_when_found(self) -> None:
+        """Songs that are still looked for do not begin to play by themselves."""
+        for reading in self._readings:
+            reading.play = False
 
     def _pass_on(self, window: Window, n: int, show: str) -> None:
         """One window wishes that another brings this to the screen. The one that came last is asked first."""
@@ -262,8 +287,22 @@ class Music(QObject):
         if other is None:
             return self._pipe.answer(window, n, f"No other app that can show {what} is open.")
         self._ask_number += 1
-        self._asks[self._ask_number] = window, n, other
+        self._asks[self._ask_number] = window, n, other, time.monotonic() + ASK_S
+        if not self._asked.isActive():
+            self._asked.start(round(ASK_S * 1000) + 1)
         self._pipe.say(other, {"say": "ask", "n": self._ask_number, "do": "come_forward", "show": show})
+
+    def _refuse_ask(self, ask: int, reason: str) -> None:
+        asker, number, *_ = self._asks.pop(ask)
+        self._pipe.answer(asker, number, reason)
+
+    def _on_asked_for_too_long(self) -> None:
+        """The other window hangs, or takes its time. Whoever wished it is told, and not that the player hangs."""
+        now = time.monotonic()
+        for ask in [ask for ask, (*_, until) in self._asks.items() if until <= now]:
+            self._refuse_ask(ask, "The other app does not answer.")
+        if self._asks:
+            self._asked.start(round((min(until for *_, until in self._asks.values()) - now) * 1000) + 1)
 
     def _on_answer(self, window: Window, answer: dict[str, Any]) -> None:
         ask = self._asks.get(answer["n"])
@@ -297,13 +336,15 @@ class Music(QObject):
                 logger.exception("[MUSIC] looking for songs failed")
                 self._later.emit(self._on_found, (reading, files.Found(), (HAND, "")))
 
-        self._reader.submit(look)
+        self._reader.submit(reading, look)
         self._dirty()
 
-    def _forget_readings(self) -> None:
-        for reading in self._readings:
+    def _forget_readings(self, *, only_new_queues: bool = False) -> None:
+        """Nobody wants these any more. A folder that gives no answer keeps its thread, and the next one gets another."""
+        for reading in [one for one in self._readings if one.replaces or not only_new_queues]:
             reading.over = True
-        self._readings.clear()
+            self._readings.remove(reading)
+            self._reader.leave(reading)
 
     def _on_found(self, reading: _Reading, found: files.Found, source: tuple[str, str]) -> None:
         if reading.over:
@@ -335,6 +376,9 @@ class Music(QObject):
         if (self.service.queue.mark, self._rest()) != (self._saved_mark, self._saved_rest):
             if not self._save.isActive() or self._save.remainingTime() > SAVE_SOON_S * 1000:
                 self._save.start(SAVE_SOON_S * 1000)
+        elif self._kept.owes and not self._save.isActive():
+            self._save.start(self._owes_s * 1000)
+            self._owes_s = min(2 * self._owes_s, OWES_MOST_S)
         elif self.service.wanted and not self._save.isActive():
             self._save.start(SAVE_PLACE_S * 1000)
 
@@ -346,7 +390,7 @@ class Music(QObject):
         service = self.service
         at, rate = service.place()
         queue, current, mark = service.queue, service.queue.current, service.queue.mark
-        record = None if mark == self._saved_mark and not self._kept.fault else queue.record()
+        record = None if mark == self._saved_mark else queue.record()
         self._saved_mark, self._saved_rest = mark, self._rest()
         return record, {"queue": queue.name, "entry": current and current.number, "place": round(at, 3), "rate": rate,
                         "volume": service.volume, "muted": service.muted, "player": service.player}
@@ -354,7 +398,7 @@ class Music(QObject):
     def on_unkept(self, sentence: str) -> None:
         """From the writing thread: nothing can be written, or it can again."""
         def told() -> None:
-            self._unkept = sentence
+            self._unkept, self._owes_s = sentence, OWES_S
             self._dirty()
 
         self._later.emit(told, ())
@@ -488,14 +532,15 @@ def run(argv: list[str]) -> int:
 
 
 def _run(argv: list[str], product: str, lock: MusicLock, wish: bool | None, started: float) -> int:
+    from core.audio.admission import hushed
     from core.audio.core_module import AudioCoreUnavailable
     from core.settings.storage_paths import get_library_dir
     from core.windows.desktop_context import desktop_name
-    from smp.host.sound import make_engine, silence
+    from smp.host.sound import make_engine
     from smp.host.system import outlives_its_starter
 
     app = QCoreApplication(argv[:1])
-    why_silent = silence(desktop=desktop_name(), wish=wish)
+    why_silent = hushed(desktop=desktop_name(), wish=wish)
     try:
         engine, core = make_engine(why_silent is not None)
     except AudioCoreUnavailable as exc:

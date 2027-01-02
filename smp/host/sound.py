@@ -2,7 +2,7 @@
 
 **Silent:** it plays into memory and loads the module that no device can be reached from. So it is on a hidden desktop of ours,
 and when whoever started the app has said ``--app-sounds=off``, as every tool of ours does that starts one; the client hands
-that word on. Only otherwise does it load the listener's module, whose way to a device the first press on Play opens.
+on what the app has understood. The rule is the one of the app's own sounds (``core.audio.admission.hushed``). Only otherwise does it load the listener's module, whose way to a device the first press on Play opens.
 """
 from __future__ import annotations
 
@@ -12,22 +12,11 @@ from collections.abc import Callable
 from typing import Any
 
 from core.audio.core_module import AudioCore
-from core.diagnostics.experiment_flags import APP_SOUNDS_FLAG
-from core.windows.desktop_context import is_our_hidden_desktop
 from smp.audio import loader
 
 MEMORY_RATE = 48000
 #: How far the memory's time goes in one step.
 STEP_S = 0.02
-
-
-def silence(*, desktop: str, wish: bool | None) -> str | None:
-    """Why nobody is to hear this process; None: the listener may. ``wish``: what ``--app-sounds`` says, if it is there."""
-    if wish is False:
-        return f"it was started with {APP_SOUNDS_FLAG}=off"
-    if is_our_hidden_desktop(desktop):
-        return f"it runs on {desktop}, a desktop of our own that nobody sees"
-    return None
 
 
 def make_engine(silent: bool, load: Callable[..., AudioCore] = loader.load) -> tuple[Any, Any]:

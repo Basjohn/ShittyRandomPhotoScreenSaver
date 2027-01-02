@@ -35,8 +35,14 @@ class Kept:
         self._writer = ThreadPoolExecutor(1, "music writes")
         self._unwritable: set[str] = set()                  # of a newer version: never touched
         self._written: dict[str, bytes] = {}
+        self._owed: dict[str, Any] | None = None            # the newest queue that is not on the disk
         #: Why queue and place will not be there at the next start, or ''.
         self.fault = "" if works else NO_FOLDER
+
+    @property
+    def owes(self) -> bool:
+        """Something could not be written that can be one day."""
+        return self.fault == NO_FOLDER
 
     def read(self) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
         """The queue and the place as they were written. ``fault`` says what the listener has to know about them."""
@@ -90,7 +96,8 @@ class Kept:
                 self.fault = "The queue cannot be read. It was left as it is, and this one will not be kept."
 
     def write(self, queue: dict[str, Any] | None, place: dict[str, Any]) -> Future:
-        """The queue first, if it has changed: a place without its queue is of no use, a queue without its place is."""
+        """The queue first, if it has changed or could not be written before: a place without its queue is of no use, a queue
+        without its place is."""
         return self._writer.submit(self._write, queue, place)
 
     def close(self, queue: dict[str, Any] | None, place: dict[str, Any]) -> bool:
@@ -111,18 +118,21 @@ class Kept:
         if QUEUE in self._unwritable:                         # said at the start, and true until the end
             return False
         fault = ""
-        for name, record in ((QUEUE, queue), (PLACE, place)):
+        self._owed = queue or self._owed
+        for name, record in ((QUEUE, self._owed), (PLACE, place)):
             if record is None or name in self._unwritable:
                 continue
             data = json.dumps({"form": FORM, **record}, separators=(",", ":")).encode("ascii")
-            if self._written.get(name) == data:
-                continue
             try:
-                patiently(lambda: atomic_write_bytes(self._folder / name, data, durable=name == QUEUE))
-                self._written[name] = data
+                if self._written.get(name) != data:
+                    patiently(lambda: atomic_write_bytes(self._folder / name, data, durable=name == QUEUE))
+                    self._written[name] = data
             except OSError as exc:
                 fault = NO_FOLDER
                 logger.warning("[MUSIC] %s could not be written: %s", name, exc)
+                break                                         # the old queue and its old place still fit each other
+            if name == QUEUE:
+                self._owed = None
         if fault != self.fault:
             self.fault = fault
             self._told(fault)

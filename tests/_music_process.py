@@ -6,6 +6,7 @@ audio core."""
 from __future__ import annotations
 
 import array
+import json
 import math
 import sys
 import time
@@ -21,6 +22,7 @@ from core.music_link import start as start_module
 from core.product import DASHBOARD, Product
 from core.running_apps import RunningApps
 from core.settings import storage_paths
+from core.utils.atomic_files import patiently
 from smp.audio import loader
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -131,6 +133,14 @@ class House:
     def songs(self, *names: str, seconds: float = 30.0) -> str:
         """A folder with these songs, each a soft tone."""
         return write_songs(self.folder / "music", *names, seconds=seconds)
+
+    def kept(self, name: str) -> dict:
+        """What lies in this file of the library's folder just now, whole: Windows refuses it while it is being replaced. Nothing
+        where there is none."""
+        try:
+            return json.loads(patiently((self.library / name).read_bytes))
+        except FileNotFoundError:
+            return {}
 
     def log(self) -> str:
         files = sorted((self.folder / "logs" / "music").glob("*.log*"))

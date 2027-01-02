@@ -47,6 +47,8 @@ class MusicLock:
         self._file: int | None = None
         #: Why the library's folder could not be used, if it could not.
         self.fault: OSError | None = None
+        #: What the one before had said, if it died: whoever ends as it should takes its text away.
+        self.left: dict[str, Any] = {}
 
     def take(self, who: dict[str, Any]) -> bool:
         """Whether this process is the one now. Raises where neither file can be locked at all."""
@@ -73,9 +75,15 @@ class MusicLock:
         except OSError:
             os.close(handle)
             raise
-        self._file, self._writes = handle, writes
-        self._say(json.dumps({**who, "since": time.time()}).encode("ascii"))
+        self._file, self._writes, self.left = handle, writes, _said(file)
+        self._who = {**who, "since": time.time()}
+        self.note()
         return True
+
+    def note(self, **more: Any) -> None:
+        """This too is said there from now on. The system keeps it if this process dies the next moment."""
+        self._who.update(more)
+        self._say(json.dumps(self._who).encode("ascii"))
 
     def _say(self, text: bytes) -> None:
         if self._writes:
@@ -115,17 +123,22 @@ def _locked(handle: int) -> bool:
     return True
 
 
+def _said(file: Path) -> dict[str, Any]:
+    try:
+        said = json.loads(file.read_bytes() or b"{}")
+    except (OSError, ValueError):
+        return {}
+    return said if isinstance(said, dict) else {}
+
+
 def holder() -> dict[str, Any] | None:
     """Who holds the lock, by its text, if that process is there. One that died leaves its text, and its number may belong to
     another program by now: that one is younger than the text."""
     import psutil
 
     for file in lock_files():
-        try:
-            who = json.loads(file.read_bytes() or b"null")
-        except (OSError, ValueError):
-            continue
-        if isinstance(who, dict) and type(who.get("process")) is int and type(who.get("since")) is float:
+        who = _said(file)
+        if type(who.get("process")) is int and type(who.get("since")) is float:
             try:
                 if psutil.Process(who["process"]).create_time() <= who["since"] + _CLOCKS_S:
                     return who

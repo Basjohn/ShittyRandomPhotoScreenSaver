@@ -3,14 +3,22 @@ no process, no device. What its windows make of it stands in ``test_music_proces
 from __future__ import annotations
 
 import sys
+import array
+import json
+import os
+import threading
+import time
 from collections import deque
+from types import SimpleNamespace
 
 import pytest
 
 from core.audio.news import wait
 from core.smp import SMP_FLAG
+from core.utils import atomic_files
 from smp.audio import loader
-from smp.host import playback
+from smp.host import kept, playback
+from smp.host.helper import Helper
 from smp.host.queue import ALL, HAND, Song
 from tests._music_process import ROOT, write_songs
 
@@ -20,12 +28,12 @@ ME, ANOTHER = object(), object()
 
 
 class Player:
-    def __init__(self, folder, songs: str, seconds: float) -> None:
+    def __init__(self, folder, songs: str, seconds: float, **more) -> None:
         core = loader.load().module
         self.engine, self.news, self._calls = core.Engine(rate=RATE), [], deque()
         self.service = playback.PlaybackService(self.engine, core, silent=True, changed=lambda: None, moved=lambda: None,
                                                 news=lambda what, **more: self.news.append((what, more["title"])),
-                                                later=lambda *call: self._calls.append(call))
+                                                later=lambda *call: self._calls.append(call), **more)
         write_songs(folder, *songs, seconds=seconds)
         self.service.open([Song(str(folder / f"{name}.wav")) for name in songs], (HAND, ""), play=True, hand=ME)
         assert self.until(lambda: self.state["phase"] == "playing")
@@ -58,6 +66,11 @@ class Player:
         while wait(self.engine.event(), 0.2):
             self.service.hear()
 
+    def quiet_soon(self) -> None:
+        while self.service._on_the_way:
+            assert wait(self.engine.event(), 5)
+            self.service.hear()
+
     def plays(self, seconds: float) -> None:
         self.engine.advance(round(seconds * RATE))
         self.service.hear()
@@ -76,8 +89,8 @@ def player(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["a test", SMP_FLAG])
     made = []
 
-    def make(songs: str = "abcd", seconds: float = 30.0) -> Player:
-        made.append(Player(tmp_path, songs, seconds))
+    def make(songs: str = "abcd", seconds: float = 30.0, **more) -> Player:
+        made.append(Player(tmp_path, songs, seconds, **more))
         return made[-1]
 
     yield make
@@ -117,14 +130,17 @@ def test_no_answer_is_lost_however_much_is_wished_while_this_thread_is_held_up(p
 
 
 class _Counting:
+    """The engine, and what it was told."""
+
     def __init__(self, engine, sent: list[int]) -> None:
-        self._engine, self._sent = engine, sent
+        self._engine, self._sent, self.wishes = engine, sent, []
 
     def __getattr__(self, name: str):
         return getattr(self._engine, name)
 
     def command(self, number: int, kind: str, **wish) -> None:
         self._sent.append(number)
+        self.wishes.append({"kind": kind, **wish})
         self._engine.command(number, kind, **wish)
 
 
@@ -248,3 +264,218 @@ def test_taken_out_at_the_end_of_a_queue_that_repeats_the_first_one_plays(player
     player.quiet()
     assert player.service.remove([player.ids()["b"]], ME) is None
     assert player.until(lambda: player.title == "a" and player.state["phase"] == "playing")
+
+
+# one song behind the other --------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("given", (True, False), ids=("as it is", "control: the next one comes only when this one is over"))
+def test_no_gap_is_heard_between_two_songs(player, monkeypatch, given):
+    """Every frame of the sound is looked at, from the middle of one song to the middle of the next."""
+    if not given:
+        monkeypatch.setattr(playback.PlaybackService, "_give_next", lambda self: None)
+    player = player("ab", seconds=4)
+    player.quiet()
+    player.engine.advance(2 * RATE)
+    player.service.hear()
+    player.quiet()
+    sound = player.engine.advance(3 * RATE)
+    player.service.hear()
+    player.quiet()
+    sound += player.engine.advance(1 * RATE)
+    assert player.title == "b"
+    values = array.array("f", sound) if len(sound) == 4 * RATE * 8 else None
+    assert values is not None, len(sound)
+    silent, most = 0, 0
+    for at in range(0, len(values), 2):                                      # a tone is 0 for one frame, and never for long
+        silent = silent + 1 if abs(values[at]) < 1e-6 else 0
+        most = max(most, silent)
+    assert (most < 10) is given, most
+
+
+def test_a_song_that_was_measured_is_given_with_its_loudness_and_one_that_was_not_gets_it_later(player):
+    player, sent = player("ab"), []
+    spy = player.service._engine = _Counting(player.service._engine, sent)
+    assert player.until(lambda: len(player.service._files) == 2 and not player.service._asked)
+    later = [wish for wish in spy.wishes if wish["kind"] == "measured"]
+    assert later and all(wish["measured"]["loudness"] < 0 for wish in later)
+    player.press("next")
+    player.quiet()
+    assert player.title == "b"
+    player.press("previous")
+    player.quiet()
+    again = [wish for wish in spy.wishes if wish["kind"] in ("track", "next") and "path" in wish][-1]
+    assert again["measured"]["loudness"] < 0 and player.engine.state()["gain"]
+
+
+def test_a_library_whose_drive_is_gone_is_not_run_through(player, tmp_path, monkeypatch):
+    monkeypatch.setattr(playback, "FAILS_MOST", 5)
+    player = player("a")
+    player.service.open([Song(str(tmp_path / f"gone {number}.wav")) for number in range(30)], (HAND, ""), play=True, hand=ME)
+    assert player.until(lambda: not player.state["playing"])
+    assert [what for what, _ in player.news] == ["failed"] * 5 and player.title == "gone 4" and "last 5 songs" in player.state["trouble"]
+
+
+# the device -----------------------------------------------------------------------------------------------------------------
+def test_play_is_never_taken_back_while_the_device_is_still_being_opened(player):
+    """The core says "done" before it says "playing". Whoever looks between the two sees a player that stands."""
+    player, seen = player("a"), 0
+    player.service.pause()
+    player.quiet()
+    real = player.service._engine
+    player.service._engine = _Between(real)
+    assert player.service.play() is None
+    for _ in range(5):
+        player.service.hear()
+        assert player.state["playing"] and not player.state["trouble"]
+    player.service._engine = real
+    for _ in range(100):                                                     # and whatever the real one shows
+        player.service.pause()
+        player.quiet_soon()
+        assert player.service.play() is None
+        number = player.service._number
+        while True:
+            player.service.hear()
+            assert player.state["playing"] and not player.state["trouble"]
+            state = player.service._state
+            done = any(result["of"] == number for result in state["results"])
+            if state["phase"] == "playing":
+                break
+            seen += done
+    print(f"seen between the two: {seen} times")
+
+
+class _Between:
+    """The engine in the middle of that step."""
+
+    def __init__(self, engine) -> None:
+        self._engine = engine
+
+    def __getattr__(self, name: str):
+        return getattr(self._engine, name)
+
+    def state(self) -> dict:
+        return {**self._engine.state(), "phase": "paused"}
+
+
+def test_a_device_that_fails_is_told_and_the_face_shows_play(player):
+    """What the core reports of a device that is gone, refuses or goes over to another one. There is none here, so it is said for it."""
+    player = player("a")
+    real = player.service._engine
+
+    class Gone:
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+        def state(self):
+            state = real.state()
+            last = state["results"][-1]["serial"] + 1
+            return {**state, "phase": "paused", "results": [*state["results"], {"serial": last, "kind": "output_failed", "of": 1, "reason": "It is gone.",
+                                                                                "fault": "device"}]}
+
+    player.service._engine = Gone()
+    player.service.hear()
+    assert not player.state["playing"] and player.state["trouble"] == "It is gone." and player.state["phase"] == "paused"
+    player.service._engine = real
+    assert player.service.play() is None and player.state["trouble"] == "" and player.state["playing"]
+
+
+# songs that end the process -------------------------------------------------------------------------------------------------
+def test_what_is_opened_or_measured_is_said_before_and_taken_back_behind_it(player):
+    said: list[list[str]] = []
+    player = player("ab", doubts=said.append)
+    ids = player.ids()
+    assert said[0] == [ids["a"]] and player.until(lambda: said[-1] == []) and [ids["b"]] in [one[-1:] for one in said]
+
+
+def test_a_song_that_has_ended_the_process_is_passed_over_until_somebody_wants_it(player, tmp_path):
+    player = player("abcd", seconds=3)
+    queue, ids = player.service.queue, player.ids()
+    sent: list[int] = []
+
+    def restarted(*killed: str, at: str) -> _Counting:
+        player.service.pause()
+        queue.choose(queue.by_id(ids[at]).number)
+        spy = player.service._engine = _Counting(player.engine, sent)
+        player.service.begin(1.0, 8000, [ids[one] for one in killed])
+        player.quiet()
+        return spy
+
+    def opened(spy: _Counting) -> set[str]:
+        return {wish["path"][-5] for wish in spy.wishes if wish.get("path")}
+
+    spy = restarted("b", at="b")
+    assert player.title == "c" and "opening b." in player.state["trouble"]
+    assert player.place == 0.0 and "b" not in opened(spy)
+    spy = restarted("b", at="a")
+    assert player.title == "a" and player.state["trouble"] and player.place == 1.0
+    assert player.service.play() is None and player.state["trouble"] == ""
+    player.plays(4.0)
+    assert player.title == "c" and "b" not in opened(spy)                    # by itself from a to c
+    assert player.press("previous") is None and player.title == "a"          # and by hand over it, both ways
+    assert player.press("next") is None and player.title == "c" and "b" not in opened(spy)
+    assert player.service.choose_song(ids["b"], ME) is None and player.until(lambda: player.state["phase"] == "playing")
+    assert player.title == "b" and "b" in opened(spy)
+    spy = restarted("a", "b", "c", "d", at="d")
+    assert not player.state["playing"] and player.state["phase"] == "paused" and "Play tries it" in player.state["trouble"] and not opened(spy)
+    assert player.service.play() is None and player.until(lambda: player.state["phase"] == "playing")
+
+
+# the helpers ----------------------------------------------------------------------------------------------------------------
+def test_what_nobody_wants_any_more_keeps_nobody_waiting():
+    helper, gate, did = Helper("a test"), threading.Event(), []
+    begun = threading.Event()
+    try:
+        helper.submit("dead", lambda: (begun.set(), gate.wait(20), did.append("dead")))
+        helper.submit("dropped", lambda: did.append("dropped"))
+        helper.submit("good", lambda: did.append("good"))
+        assert begun.wait(5)
+        helper.leave("dropped")
+        assert did == []                                                     # one behind the other
+        helper.leave("dead")
+        _soon(lambda: did == ["good"])
+        gate.set()
+        _soon(lambda: did == ["good", "dead"])
+        helper.submit("more", lambda: did.append("more"))
+        _soon(lambda: did[-1] == "more")
+    finally:
+        gate.set()
+        helper.close()
+    _soon(lambda: not [thread for thread in threading.enumerate() if thread.name == "a test"])
+
+
+def _soon(condition) -> None:
+    end = time.monotonic() + 5
+    while not condition():
+        assert time.monotonic() < end
+        time.sleep(0.005)
+
+
+# what is kept ---------------------------------------------------------------------------------------------------------------
+def test_a_queue_that_could_not_be_written_is_written_with_the_next_try_and_nobody_is_told_before_that_all_is_well(tmp_path, monkeypatch):
+    told: list[str] = []
+    store, write, refuses = kept.Kept(tmp_path, told.append), kept.atomic_write_bytes, ["queue.json"]
+
+    def writes(file, data, **how) -> None:
+        if file.name in refuses:
+            raise OSError("somebody has it open")
+        write(file, data, **how)
+
+    monkeypatch.setattr(kept, "atomic_write_bytes", writes)
+    for step in range(3):                                                    # the first with the queue, the others with its place only
+        store.write({"name": "new"} if step == 0 else None, {"place": step}).result(5)
+        assert told == [kept.NO_FOLDER] and store.owes and not list(tmp_path.iterdir())
+    refuses.clear()
+    store.write(None, {"place": 3}).result(5)
+    assert told == [kept.NO_FOLDER, ""] and not store.owes
+    assert json.loads((tmp_path / "queue.json").read_text())["name"] == "new" and json.loads((tmp_path / "place.json").read_text())["place"] == 3
+    store.close(None, {"place": 3})
+
+
+def test_the_queue_is_flushed_to_the_disk_and_its_place_is_not(tmp_path, monkeypatch):
+    flushed: list[int] = []
+    monkeypatch.setattr(atomic_files, "os", SimpleNamespace(**{**vars(os), "fsync": flushed.append}))
+    store = kept.Kept(tmp_path, lambda _said: None)
+    store.write(None, {"place": 1}).result(5)
+    assert not flushed
+    store.write({"name": "new"}, {"place": 1}).result(5)
+    assert len(flushed) == 1
+    store.close(None, {"place": 1})

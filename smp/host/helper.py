@@ -4,27 +4,50 @@ is no ``ThreadPoolExecutor``: Python waits for the threads of one before it ends
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Callable
-from queue import SimpleQueue
-from threading import Thread
+from threading import Condition, Thread, current_thread
 
 
 class Helper:
-    def __init__(self, name: str) -> None:
-        self._work: SimpleQueue = SimpleQueue()
-        self._over = False
-        Thread(target=self._go, name=name, daemon=True).start()
+    """One piece of work after the other, each under a name of its own. ``call`` catches its own errors."""
 
-    def submit(self, call: Callable[..., None], *args: object) -> None:
-        """In its turn, one after the other. ``call`` catches its own errors."""
-        self._work.put((call, args))
+    def __init__(self, name: str) -> None:
+        self._name, self._news = name, Condition()
+        self._work: OrderedDict[object, Callable[[], None]] = OrderedDict()
+        self._begin()
+
+    def _begin(self) -> None:
+        self._at: object = None                              # what the thread that counts is busy with
+        self._thread = Thread(target=self._go, name=self._name, daemon=True)
+        self._thread.start()
+
+    def submit(self, which: object, call: Callable[[], None]) -> None:
+        with self._news:
+            self._work[which] = call
+            self._news.notify()
+
+    def leave(self, which: object) -> None:
+        """Nobody wants this any more. If it has begun, its thread is left to it, ends with it, and another one does the rest."""
+        with self._news:
+            self._work.pop(which, None)
+            if self._at is which:
+                self._begin()
 
     def close(self) -> None:
-        """What has not begun is not begun any more. Whoever can stop what runs does that beside this."""
-        self._over = True
-        self._work.put(None)
+        with self._news:
+            self._work.clear()
+            self._thread = None
+            self._news.notify()
 
     def _go(self) -> None:
-        while (work := self._work.get()) is not None and not self._over:
-            call, args = work
-            call(*args)
+        me = current_thread()
+        while True:
+            with self._news:
+                if self._thread is me:
+                    self._at = None
+                self._news.wait_for(lambda: self._work or self._thread is not me)
+                if self._thread is not me:
+                    return
+                self._at, call = self._work.popitem(last=False)
+            call()

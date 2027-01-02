@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import threading
 import time
 from types import SimpleNamespace
 
@@ -12,13 +13,13 @@ import pytest
 from PySide6.QtNetwork import QLocalSocket
 
 from core.music_link import words
-from core.music_link.frames import Reader, packed
+from core.music_link.frames import packed
 from core.music_link.start import Started, command
 from core.music_link.where import pipe_name
 from core.product import DASHBOARD, PLAYER, SCREENSAVER
 from smp.audio import loader
 from tests._music_process import (  # noqa: F401  (the fixtures and the mark are for pytest)
-    ROOT, WINDOWS, House, house, let_pass, plays, pytestmark, shown_by_windows, tell_window, until,
+    ROOT, WINDOWS, House, house, kill, let_pass, plays, pytestmark, shown_by_windows, tell_window, until,
 )
 
 
@@ -34,7 +35,7 @@ def test_two_that_start_together_are_one(house, without_lock):
         pair = [Started(client.command("Dashboard"), ended.append) for _ in range(2)]
         until(lambda: ended, 1.5 if without_lock else 15)
         window = house.window()
-        assert until(lambda: window.process is not None or window._try())
+        assert until(lambda: window.process is not None or window._call())
         assert ended == ([] if without_lock else [words.TAKEN]) and len(house.running()) == (2 if without_lock else 1)
         for process in house.running() if without_lock else ():
             process.kill()
@@ -134,9 +135,9 @@ def test_the_starter_is_killed_and_the_song_goes_on(house, forbids):
             "from PySide6.QtCore import QCoreApplication\napp = QCoreApplication([])\n"
             "from core.music_link.client import MusicClient\nfrom core.product import DASHBOARD\n"
             "sys.stdin.readline()\nclient = MusicClient(DASHBOARD, None)\nclient.send('open', paths=[folder], play=True)\n"
-            "client.changed.connect(lambda: client._try() if client.process is None else client.state and "
+            "client.changed.connect(lambda: client._call() if client.process is None else client.state and "
             "client.state['phase'] == 'playing' and print('plays', flush=True))\n"
-            "from PySide6.QtCore import QTimer\nlook = QTimer(interval=50)\nlook.timeout.connect(lambda: client._socket or client._try())\n"
+            "from PySide6.QtCore import QTimer\nlook = QTimer(interval=50)\nlook.timeout.connect(lambda: client._call())\n"
             "look.start()\napp.exec()")
     starter = subprocess.Popen([sys._base_executable, "-c", code, str(ROOT), folder, *sys.argv[1:]], stdin=subprocess.PIPE,
                                stdout=subprocess.PIPE, text=True, creationflags=subprocess.CREATE_NO_WINDOW,
@@ -249,7 +250,7 @@ def test_of_two_hands_on_one_song_one_steps(house, anybody):
         house.change("import smp.host.playback as playback; playback.PlaybackService._is_still = lambda *_: True")
     plays, other = house.window(), house.window(PLAYER)
     plays.send("open", paths=[house.songs("1", "2", "3")], play=True)
-    assert plays.sees(phase="playing") and until(lambda: other._try()) and other.sees(phase="playing")
+    assert plays.sees(phase="playing") and until(lambda: other._call()) and other.sees(phase="playing")
     seen = plays.state["song"]["id"]
     first, second = plays.ask("next", seen=seen), other.ask("next", seen=seen)
     if anybody:
@@ -279,6 +280,169 @@ def test_folders_and_files_are_played_and_what_cannot_be_is_told(house):
     assert [song["path"].rpartition(".")[0][-2:].strip("\\/") for song in songs] == ["1", "2", "10"]
     assert window.sees(playing=False) and until(lambda: window.state["song"]["length"] == 30)
     assert window.ask("song", song=songs[2]["id"])["done"] and window.sees(playing=True) and window.title == "10"
+
+
+SLOW = ("import smp.host.files as files, pathlib, time\nfind = files.find\n"
+        "def slow(paths, over):\n    while paths[0].endswith('slow') and not pathlib.Path({gate!r}).exists(): time.sleep(0.01)\n"
+        "    return find(paths, over)\nfiles.find = slow")
+
+
+def test_a_picked_song_drops_none_that_are_being_added(house, plays):
+    house.close(plays)
+    assert house.all_gone()
+    gate = house.folder / "gate"
+    house.change(SLOW.format(gate=str(gate)))
+    window = house.window()
+    window.need()
+    assert window.sees(phase="paused")
+    (house.folder / "slow").mkdir()
+    (house.folder / "music" / "3.wav").rename(house.folder / "slow" / "4.wav")
+    window.send("add", paths=[str(house.folder / "slow")])
+    songs = window.ask("queue", first=0, most=9)["songs"]
+    assert window.ask("song", song=songs[1]["id"])["done"] and until(lambda: window.title == "2")
+    gate.touch()
+    assert until(lambda: window.state["queue"]["count"] == 4) and window.title == "2"
+
+
+def test_a_folder_that_gives_no_answer_keeps_no_other_from_being_opened(house):
+    gate = house.folder / "gate"
+    house.change(SLOW.format(gate=str(gate)))
+    window = house.window()
+    window.ask("open", paths=[str(house.folder / "slow")], play=True)
+    assert window.ask("open", paths=[house.songs("1")], play=True)["done"]
+    assert window.sees(phase="playing") and window.title == "1" and not window.state["queue"]["reading"]
+    gate.touch()                                                            # and when it answers after all, nobody wants it any more
+    let_pass(0.3)
+    assert window.title == "1" and not window.told
+
+
+def test_a_wish_that_cannot_be_done_has_an_answer_and_so_has_the_one_behind_it(house, plays):
+    house.change("")
+    sent = [plays.send("seek", place=1e308), plays.send("volume", volume=0.3)]
+    assert until(lambda: all(n in plays.answers for n in sent))
+    assert not plays.answers[sent[0]]["done"] and plays.answers[sent[0]]["reason"] and plays.answers[sent[1]]["done"]
+    assert plays.sees(phase="playing", volume=0.3)
+
+
+@pytest.mark.parametrize("plays_on", (False, True), ids=("as it is", "control: the next song is given all the same"))
+def test_left_alone_it_ends_with_its_song_and_the_next_start_stands_on_the_one_behind(house, plays_on):
+    if plays_on:
+        house.change("import smp.host.playback as playback; playback.PlaybackService.end_with_this = lambda self, on: None; "
+                     "import smp.host.process as process; process.Music._on_moved = lambda self: None")
+    window = house.window()
+    window.send("open", paths=[house.songs("1", "2", "3", seconds=4)], play=True)
+    assert window.sees(phase="playing")
+    house.close(window, failed=True)                                        # killed, without "I close"
+    assert house.all_gone(8) is not plays_on
+    window = house.window()
+    window.need()
+    assert until(lambda: window.state) and (window.title != "1" and window.state["playing"] is plays_on)
+    assert plays_on or window.title == "2" and "left_alone" not in window.reason
+
+
+@pytest.mark.parametrize("noted", (True, False), ids=("as it is", "control: nobody has noted which song it was"))
+def test_a_song_that_ends_the_process_does_not_lock_the_listener_out(house, noted):
+    """Every process dies here when it gives the song "2" to the core, as a decoder would that crashes over a file."""
+    deadly = house.folder / "deadly"
+    house.change("import smp.host.playback as playback, os, pathlib\nsend = playback.PlaybackService._send\n"
+                 f"deadly = pathlib.Path({str(deadly)!r})\n"
+                 "def gives(self, kind, **wish):\n    if str(wish.get('path', '')).endswith('2.wav') and deadly.exists(): os._exit(3)\n"
+                 "    return send(self, kind, **wish)\nplayback.PlaybackService._send = gives\n"
+                 + ("" if noted else "import core.music_link.where as where; where.MusicLock.note = lambda self, **_more: self._say(b'{}')"))
+    window = house.window()
+    window.ask("open", paths=[house.songs("1", "2", "3")], play=False)
+    assert until(lambda: window.state and window.state["song"]) and window.ask("next")["done"]
+    assert until(lambda: window.title == "2") and until(lambda: house.kept("place.json").get("entry") == 2)
+    assert not noted or until(lambda: house.kept("music.lock").get("opening") == [])
+    deadly.touch()
+    kill(window)                                                            # and the next one comes up with that song
+    assert until(lambda: window.reason) and window.presence == "none" and not house.running()       # which dies before it is there
+    window.need()                                                           # its user tries once more
+    if not noted:
+        assert until(lambda: window.reason) and not house.running() and window.state is None
+        return
+    assert until(lambda: window.state) and window.title == "3" and "2" in window.state["trouble"] and not window.state["playing"]
+    assert window.ask("play")["done"] and window.sees(phase="playing", trouble="")
+    assert window.ask("open", paths=[str(house.folder / "music" / "1.wav")], play=True)["done"] and until(lambda: window.title == "1")
+    let_pass(0.5)
+    assert window.presence == "here" and len(house.running()) == 1
+
+
+def test_the_pc_is_kept_awake_while_it_plays_and_no_longer(house):
+    """What the process asks of the system, and that the system has heard it: of this thread, for it tells only its own."""
+    from smp.host.system import System
+
+    asked = house.folder / "awake"
+    house.change("import smp.host.system as system, smp.host.process as process, pathlib\nkeep = system.System.keep_awake\n"
+                 f"def note(self, on):\n    with open({str(asked)!r}, 'a') as file: file.write(str(int(on)))\n    keep(self, on)\n"
+                 "system.System.keep_awake = note")
+    window = house.window()
+    window.ask("open", paths=[house.songs("1")], play=False)
+    assert window.sees(phase="paused") and not asked.exists()
+    window.ask("play")
+    assert window.sees(phase="playing") and until(lambda: asked.exists() and asked.read_text() == "1")
+    window.ask("pause")
+    assert window.sees(phase="paused") and until(lambda: asked.read_text() == "10")
+    if not WINDOWS:
+        return
+    import ctypes
+
+    state = ctypes.WinDLL("kernel32").SetThreadExecutionState
+    state.argtypes, state.restype = (ctypes.c_uint32,), ctypes.c_uint32
+    system = System(lambda: None, lambda: None)
+    try:
+        for on in (True, False):
+            system.keep_awake(on)
+            assert bool(state(0x80000000) & 1) is on                        # it gives back what was asked before
+    finally:
+        system.close()
+
+
+@pytest.mark.parametrize("early", (False, True), ids=("as it is", "control: it signs off first"))
+def test_when_the_link_says_that_it_went_the_lock_is_free(house, early):
+    from core.music_link.where import MusicLock
+
+    if early:
+        house.change("import smp.host.process as process, time; close = process.Music.close\n"
+                     "process.Music.close = lambda self: (self._link.close(), time.sleep(0.5), close(self))")
+    window = house.window()
+    window.need()
+    assert window.sees(phase="empty") and until(lambda: window._link.is_running(words.ROLE))
+    free: list[bool] = []
+
+    def went(role: str) -> None:
+        if role == words.ROLE and not watcher.is_running(role):
+            lock = MusicLock()
+            free.append(lock.take({}))
+            lock.release()
+
+    from core.running_apps import RunningApps
+
+    watcher = RunningApps("Watcher")
+    assert watcher.start()
+    watcher.changed.connect(went)
+    try:
+        house.close(window)
+        assert until(lambda: free) and free == [not early]
+    finally:
+        watcher.close()
+
+
+def test_an_app_whose_process_dies_while_it_closes_is_gone_all_the_same(house):
+    """Qt's own wait for an answer never returned then (``Connection.say_goodbye``)."""
+    for turn in range(12):
+        window = house.window()
+        window.need()
+        assert window.sees(phase="empty")
+        process = psutil.Process(window.process["process"])
+        killer = threading.Timer(turn * 0.0005, process.kill)
+        process.suspend()                                                   # so the answer does not come before its end
+        killer.start()
+        begun = time.monotonic()
+        house.close(window)
+        assert time.monotonic() - begun < 0.9
+        killer.join()
+        assert house.all_gone()
 
 
 def test_a_song_that_is_gone_is_told_and_the_next_one_plays(house):
@@ -322,9 +486,25 @@ def test_one_window_brings_another_forward_and_everybody_knows_who_shows_the_pla
     saver = house.window(SCREENSAVER)
     assert until(lambda: saver.process) and not saver.ask("come_forward", show="player")["done"]
     assert plays.state["shown"] is None and other.ask("player_window", on=True)["done"]
+    assert not plays.ask("come_forward", show="displays")["done"]
     assert until(lambda: plays.state["shown"] and plays.state["shown"]["product"] == PLAYER.name)
     house.close(other, failed=True)                                         # as if it were killed
     assert plays.sees(shown=None)
+
+
+def test_another_window_that_does_not_answer_is_named_and_not_the_player(house):
+    house.change("import smp.host.process as process; process.ASK_S = 1.0")
+    plays, other = house.window(), house.window(PLAYER, shows=["player"])
+    plays.need()
+    assert until(lambda: plays.process) and until(lambda: other._call()) and until(
+        lambda: plays.state and any(one["shows"] == ["player"] for one in plays.state["windows"]))
+    asks: list[dict] = []
+    other.asked.connect(asks.append)                                        # heard, and not answered
+    n = plays.send("come_forward", show="player")
+    assert until(lambda: asks) and plays.ask("volume", volume=0.2)["done"] and n not in plays.answers
+    assert until(lambda: n in plays.answers) and plays.answers[n]["reason"] == "The other app does not answer." and plays.reason == ""
+    other.reply(asks[0], done=True)                                         # too late, and nobody minds
+    assert plays.ask("volume", volume=0.3)["done"]
 
 
 # who does not behave --------------------------------------------------------------------------------------------------------
@@ -361,16 +541,19 @@ def test_nonsense_ends_that_connection_only(house, plays, bytes_):
 
 # silence --------------------------------------------------------------------------------------------------------------------
 def test_who_is_silent_never_gets_a_module_that_can_open_a_device():
-    from smp.host.sound import make_engine, silence
+    from core.audio.admission import hushed
+    from smp.host.sound import make_engine
 
-    assert silence(desktop="Default", wish=None) is None
-    assert silence(desktop="Default", wish=False) and silence(desktop="SRPSS_Tests", wish=None)
+    assert hushed(desktop="Default", wish=None) is None
+    assert hushed(desktop="Default", wish=False) and hushed(desktop="SRPSS_Tests", wish=None)
     asked = []
     module = SimpleNamespace(Engine=lambda **how: how)
     load = lambda **which: asked.append(which) or SimpleNamespace(module=module)        # noqa: E731
     assert make_engine(True, load)[0] == {"rate": 48000} and asked == [{}]
     assert make_engine(False, load)[0] .keys() == {"listener"} and asked[1] == {"name": loader.LISTENER_NAME}
-    assert "--app-sounds=off" in _handed(["--app-sounds=off"]) and "--fresh" not in _handed(["--fresh"])
+    for word in ("off", "Off", "no", ""):                                   # what the app takes for silence, its music does, too
+        assert _handed([f"--app-sounds={word}"]).count("--app-sounds=off") == 1
+    assert _handed(["--fresh"]) == _handed([]) and "--verbose" in _handed(["--verbose"])
 
 
 def _handed(said: list[str]) -> list[str]:
@@ -381,6 +564,27 @@ def _handed(said: list[str]) -> list[str]:
         sys.argv = before
 
 
+NEVER_LOADED = {"PySide6.QtGui", "PySide6.QtQuick", "PySide6.QtWidgets", "numpy", "core.settings.settings_manager", "core.threading",
+                "engine.application_kernel"}
+
+
+@pytest.mark.parametrize("more", ("", "PySide6.QtGui"), ids=("as it is", "control: it loads something of the screen"))
+def test_after_all_its_work_the_running_process_has_nothing_of_the_screen(house, more):
+    """Asked of the process itself, when it ends: what is loaded late is found, too."""
+    there = house.folder / "modules"
+    house.change(f"import atexit, pathlib, sys\natexit.register(lambda: pathlib.Path({str(there)!r}).write_text(' '.join(sys.modules)))\n"
+                 + (f"import {more}" if more else ""))
+    window = house.window()
+    window.send("open", paths=[house.songs("1", "2")], play=True)
+    assert window.sees(phase="playing") and window.ask("next")["done"] and window.ask("shuffle", on=True)["done"]
+    window.ask("pause")
+    assert until((house.library / "queue.json").is_file)
+    house.close(window)
+    assert house.all_gone()
+    loaded = set(there.read_text().split())
+    assert NEVER_LOADED & loaded == ({more} if more else set()) and {"smp.host.process", "_srpss_audio_core"} <= loaded
+
+
 def test_it_loads_nothing_of_the_screen_and_an_app_without_the_gate_nothing_of_it():
     def loaded(code: str) -> set[str]:
         done = subprocess.run([sys.executable, "-c", f"import sys\n{code}\nprint(*sys.modules)", "--smp"], cwd=ROOT, text=True,
@@ -388,13 +592,10 @@ def test_it_loads_nothing_of_the_screen_and_an_app_without_the_gate_nothing_of_i
         assert done.returncode == 0, done.stderr
         return set(done.stdout.split())
 
-    never = {"PySide6.QtGui", "PySide6.QtQuick", "PySide6.QtWidgets", "numpy", "core.settings.settings_manager", "core.threading",
-             "engine.application_kernel"}
     process = loaded("import smp.host.process, smp.host.system; from smp.audio import loader; loader.load()")
-    assert not never & process and "PySide6.QtNetwork" in process
+    assert not NEVER_LOADED & process and "PySide6.QtNetwork" in process
     client = loaded("import core.music_link.client")
-    assert not [name for name in client if name == "smp" or name.startswith(("smp.", "_srpss"))] and not never & client
-    assert never & loaded("import engine.application_kernel")               # what the check looks for has these names
+    assert not [name for name in client if name == "smp" or name.startswith(("smp.", "_srpss"))] and not NEVER_LOADED & client
+    assert NEVER_LOADED & loaded("import engine.application_kernel")               # what the check looks for has these names
     assert "core.music_link.client" not in loaded("import core.application_services")
-    plain = Reader().feed(packed({"say": "x"}))
-    assert plain == [{"say": "x"}]
+

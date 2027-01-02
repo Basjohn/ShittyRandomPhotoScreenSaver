@@ -56,7 +56,7 @@ WHOLE = (_part(1, 1, '{"say":'), _part(1, 0, '"x"}'))
     b"\xa0\x86\1\0" + b"[" * 100_000, packed({"say": "x"})[:4] + b'{"say":1  }',
     WHOLE[0] + _part(2, 0, '"x"}'), WHOLE[0] + _part(1, 1, '"x"}'), WHOLE[0] + WHOLE[0], WHOLE[0] + packed({"say": "x"}),
     _part(1, -1, "x"), _part("1", 0, "x"), _part(True, 0, "x"), _part(1, 0.0, "x"), _part(1, 0, 7), _part(1, 0, '{"say":"x"'),
-    _part(1, 0, '{"say":"part","of":1,"rest":0,"text":""}')))
+    _part(1, 0, '{"say":"part","of":1,"rest":0,"text":""}')), ids=lambda data: ascii(data[4:60]))
 def test_what_is_no_message_or_a_broken_part_is_nonsense(data):
     assert Reader().feed(b"".join(WHOLE)) == [{"say": "x"}]                  # whole, the same parts are a message
     with pytest.raises(Nonsense):
@@ -109,7 +109,7 @@ def test_it_hangs_and_that_is_said_and_its_user_has_it_started_anew(house, plays
     monkeypatch.setattr(client_module, "ANSWER_S", 1.0)
     plays.ask("seek", place=9.0)
     plays.ask("pause")
-    assert until(lambda: (house.library / "place.json").is_file() and '"place":9.0' in (house.library / "place.json").read_text())
+    assert until(lambda: house.kept("place.json").get("place") == 9.0)
     process = psutil.Process(plays.process["process"])
     process.suspend()
     begun, n = time.monotonic(), plays.send("volume", volume=0.2)
@@ -117,6 +117,7 @@ def test_it_hangs_and_that_is_said_and_its_user_has_it_started_anew(house, plays
     assert plays.presence == "here" and plays.state is not None and process.is_running()      # nobody has killed it unasked
     process.resume()
     assert until(lambda: n in plays.answers) and plays.answers[n]["done"] and plays.reason == ""       # it was only slow
+    assert until(lambda: house.kept("place.json")["volume"] == 0.2)
     process.suspend()
     n = plays.send("volume", volume=0.3)
     assert until(lambda: plays.reason)
@@ -228,12 +229,14 @@ def test_a_window_that_comes_back_hears_what_it_has_missed_and_nothing_twice(hou
     house.change("" if keeps else "import smp.host.server as server; server.NEWS_KEPT = 0")
     away, other = house.window(), house.window(PLAYER)
     away.send("add", paths=[str(house.folder / "gone 1")])
-    assert until(lambda: away.told) and until(lambda: other.process or other._try())
-    away._drop()                                                             # its connection is lost, and it lives on
+    assert until(lambda: away.told) and until(lambda: other.process or other._call())
+    seek, away._seek = away._seek, lambda: None                              # its connection is lost, and it lives on
+    away._connection._socket.abort()
     for name in "23":
         other.ask("add", paths=[str(house.folder / f"gone {name}")])
     assert until(lambda: [news["names"][0][-1] for news in other.told][-2:] == ["2", "3"])
-    assert away._try() and until(lambda: away.state)
+    seek()
+    assert until(lambda: away.state)
     assert [news["names"][0][-1] for news in away.told] == (["1", "2", "3"] if keeps else ["1"])
     fresh = house.window()
     assert until(lambda: fresh.state) and not fresh.told                     # what was before its time is none for it

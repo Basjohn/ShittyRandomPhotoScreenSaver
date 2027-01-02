@@ -62,6 +62,7 @@ class QueueController:
     def __init__(self) -> None:
         self.repeat, self.shuffled = OFF, False
         self._round = Round(secrets.randbits(63))
+        self._coming: tuple[Round, int, Round, list[int]] | None = None      # the round after this one, once it was asked for
         self.open(())
 
     # what there is ---------------------------------------------------------------------------------------------------------
@@ -257,16 +258,22 @@ class QueueController:
             return None, self._round
         if not self.shuffled:
             return self._entries[order[0]], self._round
-        turn = Round(self._round.seed, self._round.number + 1)
-        ranks = self._ranks(turn)
-        if len(ranks) > 1 and min(ranks, key=ranks.__getitem__) == self._way[-1]:       # not the same one twice in a row
-            turn = replace(turn, start=(ranks[self._way[-1]] + 1) % _WHOLE)
+        last = self._way[-1]
+        if self._coming is None or self._coming[:2] != (self._round, last):      # made once, for it is work in a great queue
+            turn = Round(self._round.seed, self._round.number + 1)
             ranks = self._ranks(turn)
-        return self._entries[min(ranks, key=ranks.__getitem__)], turn
+            if len(ranks) > 1 and min(ranks, key=ranks.__getitem__) == last:     # not the same one twice in a row
+                turn = replace(turn, start=(ranks[last] + 1) % _WHOLE)
+                ranks = self._ranks(turn)
+            self._coming = self._round, last, turn, sorted(ranks, key=ranks.__getitem__)
+        *_, turn, order = self._coming
+        return self._entries[order[0]], turn
 
     def _in_order(self) -> list[int]:
         if self._sorted is None:
-            if self.shuffled:
+            if self.shuffled and self._coming and self._coming[2] is self._round:       # it was made before its turn
+                self._order, self._coming = self._coming[3], None
+            elif self.shuffled:
                 ranks = self._ranks(self._round)
                 self._order = sorted(ranks, key=ranks.__getitem__)
             else:
