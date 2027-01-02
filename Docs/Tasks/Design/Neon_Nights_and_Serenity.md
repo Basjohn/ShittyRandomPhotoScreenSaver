@@ -205,6 +205,11 @@ moving during builds, captures and review. All paths below start at the reposito
   distant lights and any new ribbon or floor illumination. Expose colour and strength for each independently
   authored source. Keep its spill, haze and reflection consistent when it changes. Check each source in
   isolation and with the others. Keep the previous presets' values and appearance.
+  For Neon Nights that is: the lamp on its post, the two far lamps, the cold window, the warm windows, the tube, the
+  sign, the tower's windows, crown and mast, the cars' lights, the haze and the rain's own colour (operator, 2 Jan:
+  "make sure it doesn't skimp on the studio additions"). It is a stage of its own with an audit of its own, after the
+  two halves are joined. A light without its row in the Studio is not finished. Each builder hands over the list of
+  lights and values it made.
 - [ ] For Neon Nights, make vocal waves just a little easier to see. Start with Studio's **Rain → Voice Bends**
   (`concrete_rain_voice_ripples`). Tune the sideways sway of lamp reflections on syllables. Preserve dark gaps,
   rain, drops, impact rings, splashes and the modest kick, snare and beat lighting. Keep Amber Night and
@@ -221,6 +226,25 @@ moving during builds, captures and review. All paths below start at the reposito
   critical Visual Auditor judges the picture cold. The builder has one extra agent for this and calls it itself, one at a
   time, two rounds for a stage at most; its brief says nothing of what the builder thinks of the picture. The lead then
   looks at the picture and at every finding. The builder compares with the goal at 3x after every step by itself.
+- [ ] <a id="named-faults"></a>**The named faults of Neon Nights are judged first, one by one** (operator, 2 Jan:
+  "be EXTREMELY critical when it comes to texture/geometry/rain quality, these are where it fails the most ... Most of
+  what I said is wrong now will still be wrong next time it shows you, this is a pattern I have experienced before with P1
+  and P2"). For each, the mock's crop, the last refused one and the new one stand side by side at 3x in loud rain, and
+  the auditor answers one question: **would the person who named it still say it?** "Better" is no answer, doubt means
+  yes, and one yes sends the stage back. Shape is judged in plain grey before any surface is looked at.
+
+  | Named | Still true? |
+  |---|---|
+  | The rain is milky; blacks are grey in loud rain; streaks hang before the lens | |
+  | Splashes and streaks differ from Preset 2's for no reason the mock gives | |
+  | Walls look rotten, not wet and aged | |
+  | Metal (shutters, sheets, boxes) looks burnt, not tarnished | |
+  | The lamp's shape: post, arm, elbow, brace, collar, shade, bulb | |
+  | The left pair of poles: surface and light | |
+  | The tube and the sign: shape | |
+  | Distant buildings: shape, windows, crown, mast | |
+  | Cars: shape, black body, light | |
+  | Sky: one flat tone | |
 - [ ] Give a fresh Visual Auditor the named goal, the best previous attempt and matched hidden captures.
   Judge the whole composition first, then compare at 3x by region. Score material, light placement, depth,
   detail, movement and resemblance separately. Identify specific misses and the next correction. Recheck
