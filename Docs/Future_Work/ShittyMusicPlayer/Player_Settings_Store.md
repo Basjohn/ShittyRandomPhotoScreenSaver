@@ -172,17 +172,21 @@ known. With no device at all these controls stand shut and say so.
 
 <a id="the-core-build-before-b"></a>
 
-**The core build before stage B** (one build; the list is the auditor's, its two questions decided by the lead):
+**The core build before stage B** (one build; the list is the auditor's, its two questions decided by the lead). All of
+it is written `[~]`, with its tests and controls, but for `smp/host/playback.py` in 12, which follows once stage A is on
+main. It counts once a build is green. How it works: [what holds for each
+device](06_Audio_Core_Design.md#what-holds-for-each-device).
 
 1. A command `devices` takes the whole table in place of the one before and is refused whole with its reason. A row:
    `device`, `volume` (0 to 1), `raw`, `alone`, `speakers`, `later` (-500 to 500 ms). One row `other` for a device in
    none, whose `volume` is the most it may begin with. At most 64. A row that changes for a device not in use interrupts
    nothing.
 2. `volume` takes `device`. The comparison is made where the command is taken, without waiting for the control thread.
-   Without `device` it is as today.
+   Without `device` it is for the one in use.
 3. `output` keeps `device` alone, and `sound` loses `speakers`: one place for each.
-4. One device from plan to stream. Today the core asks twice which device it is, once to plan the mix and once to open.
-   A stream that opens on another than planned is closed and planned anew, as is a change of device during a pause.
+4. One device from plan to stream. Before, the core asked twice which device it was, once to plan the mix and once to
+   open. A stream that opens on another than planned is closed and planned anew, as is a change of device during a
+   pause.
 5. The row's volume stands before the stream's first frame: down at once, up by the 20 dB a second that exist. Muted
    stays muted.
 6. `later` moves the clock that state and ring go by, and no sound.
@@ -251,7 +255,7 @@ stands beside the first. The reason is the second program: two that write one fi
   `spec_page.py`. Needs nothing of the music's process. *Proof:* every widget's page, its reading and what the close of
   Settings renews are the same (`test_widget_specs.py` and its neighbours); the new module loads neither Qt nor anything
   of a widget, and the control is an import put back.
-- [ ] **B-core. [The core build](#the-core-build-before-b).** Needs nothing either.
+- [~] **B-core. [The core build](#the-core-build-before-b).** Needs nothing either. Written; a green build is missing.
 - [ ] **B1. The store alone,** without a process: table, defaults, file, versions, devices. After B0. *Proof:* a write
   killed in the middle leaves the old or the new file; an unknown key, field and value survive a change of another key;
   a newer form is untouched to the byte; a broken file is put aside and not overwritten; a device by a name with dots,

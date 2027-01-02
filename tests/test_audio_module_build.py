@@ -251,7 +251,7 @@ def test_the_judge_of_a_songs_words_misses_none(judges):
 def test_the_judge_of_a_songs_words_holds_no_guessed_length_against_ffmpegs(judges, monkeypatch, tmp_path):
     notes = judges.judge_notes
     told = {"title": "x", "seconds": 2.0, "cover": False, "fault": "", "reason": "", "estimated": False}
-    monkeypatch.setattr(notes.subprocess, "run", lambda *_args, **_more: SimpleNamespace(returncode=0, stdout=json.dumps(told), stderr=""))
+    monkeypatch.setattr(notes.subprocess, "run", lambda *_args, **_more: types.SimpleNamespace(returncode=0, stdout=json.dumps(told), stderr=""))
     assert notes.ours(tmp_path / "program", tmp_path / "song.mp3", tmp_path / "scratch") == {"title": "x", "seconds": 2.0}
     told["estimated"] = True
     with pytest.raises(ValueError, match="estimates"):

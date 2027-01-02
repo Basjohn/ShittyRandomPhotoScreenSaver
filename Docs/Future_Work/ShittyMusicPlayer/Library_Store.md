@@ -369,7 +369,7 @@ temporary folder there, or the safety tests would never run on Linux.
 
 | Piece | What | After | Proof, and its control |
 | --- | --- | --- | --- |
-| L0 | The core build: packed bytes, the tags above, `read_by`, the small first piece, the estimated length | | bytes read by 200 made-up files under a ceiling; today's core fails it |
+| L0 `[~]` | The core build: packed bytes, the tags above, `read_by`, the small first piece, the estimated length ([what it tells](06_Audio_Core_Design.md#what-a-file-says-of-itself)). Written; a green build is missing | | bytes read by 200 made-up files of every format under a ceiling (`tests/test_smp_probe.py`): the core of ABI 20 takes twice as much; each kind of tag in `native/audio/tests/probe_test.cpp` |
 | L1 | The module of names: keys, sorting, search words, natural order, paths as bytes | | the cases of the [sorting lessons](Library_Sorting/Library_Sorting_Lessons.md), 夜空, Ævi, Straße, and the [table of every script](#4-artists-albums-and-words); a path that is no text comes back; SQLite's own folding and its own choice of signs fail the table |
 | L2 | The store: opening, forms, migrations, copies, giving back, threads 2 and 3, refusals, the [brake on writing](Workspace.md#write-brake) | | killed in the middle, full, held, newer, broken, on a network drive; a migration that loses one row is refused; a scan that writes in a circle is stopped and named, and a heart given meanwhile is kept |
 | L3 | The tables and the one function that makes SHOWN | L1, L2 | dropped and made again, it is the same; a rescan leaves an edit; joined and taken back; a field left out of the function is found |
