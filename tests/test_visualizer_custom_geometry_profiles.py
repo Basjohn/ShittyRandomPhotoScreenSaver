@@ -1091,6 +1091,8 @@ def test_failed_first_edit_profile_projection_does_not_leave_phantom_sibling():
     owner._bindings = {signature: binding}
     owner._descriptors = {original.source_key: get_widget_runtime_descriptor("spotify_visualizer")}
     owner._visualizer_pixels_per_world = {}
+    place = SimpleNamespace(planned_rect=lambda _host: (40.0, 40.0, 420.0, 280.0))
+    owner._visualizer_provider = lambda: (SimpleNamespace(place=place), unit)
     owner._undo_pending = None
     owner._undo_history = []
     owner._settings_manager = SimpleNamespace(
