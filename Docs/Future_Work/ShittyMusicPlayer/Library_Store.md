@@ -24,9 +24,10 @@ the library *can do* stands in [Library.md](Library.md), what its lists look lik
 
 Lead, 2 January 2027, from an audit of the plan against the code with trials of its own
 (`.artifacts/evidence/audits/player/20270102_library/`; the figures here are from there, made-up songs, mostly on a hard
-disk). Designed, not built. This page decides storage, identity, scanning and reading; where another page says
-otherwise, this one holds. [Where the library stands](Workspace.md#where-the-library-stands) and that it [stays
-lean](Workspace.md#lean-library) are the operator's words and stand there.
+disk). Designed; built so far: the module of names (L1, `[~]`). This page decides storage, identity, scanning and
+reading; where another page says otherwise, this one holds. [Where the library
+stands](Workspace.md#where-the-library-stands) and that it [stays lean](Workspace.md#lean-library) are the operator's
+words and stand there.
 
 ## 1. Two files, five threads
 
@@ -255,10 +256,32 @@ tags, rating, mood, MusicBrainz numbers, whether there are lyrics.
 
 ## 4. Artists, albums and words
 
-- **One module of ours makes every key and every text to sort or search by.** SQLite's own folding knows ASCII, or
-  misses. Accents and capitals do not count, Æ is ae and ß is ss, each Chinese or Japanese sign is a word of its own,
-  and Japanese voicing marks stay. So 夜空 is found in 星の夜空へ, which neither of SQLite's own ways does. The rule has a
-  number; a new one makes keys and search again in idle time.
+- **One module of ours makes every key and every text to sort or search by:** `smp/library/names.py`, built `[~]`.
+  SQLite's own folding knows ASCII, or misses. Each Chinese or Japanese sign is a word of its own, so 夜空 is found in
+  星の夜空へ, which neither of SQLite's own ways does. The rule has a number (`RULE`, kept as `names_by`; Unicode's own
+  number is part of it); a new one makes keys and search again in idle time.
+
+  | One name | Two names |
+  | --- | --- |
+  | Beyoncé, BEYONCE; RØRY, Rory; Ævi, Aevi; Straße, STRASSE | ガラス and カラス: a voicing mark makes another word |
+  | AC/DC, AC-DC, acdc; Jay-Z, Jay Z; t.A.T.u., Tatu | 4:44 and 444, 1.5 and 15, C# and C |
+  | The Beatles, Beatles, "Beatles, The" | A Perfect Circle and Perfect Circle: only "The" does not count |
+  | "&", "+", "and" between two words; A$AP, ASAP; P!nk, Pink | C++ and C; ❤ and 💔 |
+  | Ёлка, Елка | Й and И, Ї and І: letters of their own |
+  | Işın, IŞIN, isin: nobody can tell from a capital I which one it was | |
+  | Hiragana and katakana, wide and narrow | small and large kana; old and new Chinese signs (愛, 爱) |
+  | Arabic and Hebrew with and without vowel signs; أ ا, ي ی ى, ك ک, ة ه | پ and ب |
+  | Hindi ज़ and ज: the dot is left out as often as written | Bengali ড় and ড |
+
+  What L3 to L6 hold to: every word of a tag and every file name goes through `mended` first ("BeyoncÃ©" is right
+  again, and no text breaks the database); `words(name, reading)` keeps both; a column is asked with `title :
+  (question)`; an empty question means everything. The module does not part a credit ("feat.", a comma) and does not
+  take version words from a title: for that one has to know the library's other names, so it is L3's.
+- **The order:** signs, numbers by their value, Latin, Greek, Cyrillic, Armenian, Hebrew, Arabic, India, Thai and its
+  neighbours, Georgian, Ethiopic, Khmer, kana, Chinese, Korean. "The", "A" and "An" at the beginning do not count;
+  "Die", "La" and "Los" do, for they are words in other languages ("Die Another Day"). The file's sort tag decides where
+  there is one: without it a Japanese name stands by its first sign, a Chinese one by radical and strokes, never by its
+  sound.
 - **Every language and every sign works,** in tags, file names, search, sorting, groups, bookmarks, lists and exports
   (operator, 2 January 2027). Names are kept as they were written and only the keys are folded. Languages without spaces
   between words (Thai, Lao, Khmer, Burmese) are searched sign by sign like Chinese and Japanese; Korean by its
@@ -268,7 +291,7 @@ tags, rating, mood, MusicBrainz numbers, whether there are lyrics.
   `categories`): SQLite's own choice cut Hindi, Tamil, Bengali, Thai, Khmer and Burmese words at their vowel signs and
   found no emoji (tried on 30 names, `.artifacts/evidence/audits/player/20270102_library/trials/every_script.txt`).
   Before that the module brings every text into one form, so that é is one sign however it was written. One table of
-  names from twenty scripts, with emoji, goes through every door: tag, file name, pipe, search, sort, list, playlist
+  names from every script, with emoji (`tests/_names_of_every_script.py`), goes through every door: tag, file name, pipe, search, sort, list, playlist
   file, export.
 - **Artists and albums are rows that last:** pictures and hearts hang on them. Which spellings are one artist the module
   decides ([the rules](Library.md#52-artwork-and-metadata)), and the listener's "Join These Artists" and "These Are Two"
@@ -370,7 +393,7 @@ temporary folder there, or the safety tests would never run on Linux.
 | Piece | What | After | Proof, and its control |
 | --- | --- | --- | --- |
 | L0 | The core build: packed bytes, the tags above, `read_by`, the small first piece, the estimated length | | bytes read by 200 made-up files under a ceiling; today's core fails it |
-| L1 | The module of names: keys, sorting, search words, natural order, paths as bytes | | the cases of the [sorting lessons](Library_Sorting/Library_Sorting_Lessons.md), 夜空, Ævi, Straße, and the [table of every script](#4-artists-albums-and-words); a path that is no text comes back; SQLite's own folding and its own choice of signs fail the table |
+| L1 `[~]` | The module of names: keys, sorting, search words, natural order, paths as bytes | | the cases of the [sorting lessons](Library_Sorting/Library_Sorting_Lessons.md), 夜空, Ævi, Straße, and the [table of every script](#4-artists-albums-and-words); a path that is no text comes back; SQLite's own folding and its own choice of signs fail the table |
 | L2 | The store: opening, forms, migrations, copies, giving back, threads 2 and 3, refusals, the [brake on writing](Workspace.md#write-brake) | | killed in the middle, full, held, newer, broken, on a network drive; a migration that loses one row is refused; a scan that writes in a circle is stopped and named, and a heart given meanwhile is kept |
 | L3 | The tables and the one function that makes SHOWN | L1, L2 | dropped and made again, it is the same; a rescan leaves an edit; joined and taken back; a field left out of the function is found |
 | L4 | The scanner | L3; L0 for rule 2 | the table in [2](#2-a-song-and-how-it-is-known-again) row by row; a library folder gone, empty, on another volume marks nothing; the second scan writes 0 bytes |
