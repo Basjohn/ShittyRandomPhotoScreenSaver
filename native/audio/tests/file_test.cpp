@@ -752,4 +752,19 @@ TEST(a_look_at_a_file_costs_little_and_reading_on_comes_in_long_pieces)
     CHECK_SAME(reader->taken(), before);
     reader->read(0, part.data(), 1);
     CHECK_SAME(reader->taken(), before + kUnit);
+
+    // Who reads on comes to a piece that is there already: the longer piece ends before it.
+    const auto other = openFile(std::make_unique<MadeUp>(kSize, questions), "another song.wav", kNoStop, reason);
+    CHECK(other != nullptr);
+    other->read(6 * kUnit, part.data(), 1);
+    questions->asked.clear();
+    for (uint64_t at = 0; at < 12 * kUnit; at += kUnit)
+        other->read(at, part.data(), 1);
+    std::vector<bool> came(64);
+    came[6] = true;
+    for (const auto &[from, n] : questions->asked)
+        for (uint64_t unit = from / kUnit; unit < (from + n) / kUnit; ++unit) {
+            CHECK(unit < came.size() && !came[unit]);
+            came[unit] = true;
+        }
 }
