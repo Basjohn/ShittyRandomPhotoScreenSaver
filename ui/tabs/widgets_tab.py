@@ -7,7 +7,7 @@ Allows users to configure overlay widgets:
 - Media/Spotify widget
 - Reddit widget
 
-A widget with a spec (core/settings/widget_settings.py) has its page from it (spec_page.py); the others' pages, with
+A widget with a spec (core/settings/widget_settings.py) has its page from it (widget_page.py); the others' pages, with
 their load and save, are widgets_tab_<widget>.py.
 """
 import time

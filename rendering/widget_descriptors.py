@@ -21,8 +21,9 @@ from core.settings.widget_family_catalog import (
     get_widget_family_descriptor,
     get_widget_family_descriptors,  # noqa: F401 - compatibility re-export
 )
+from core.settings.feed_settings import FEEDS
 from core.settings.widget_settings import (
-    CLOCK, FEEDS, GMAIL, MEDIA, REDDIT, STEAM, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, WidgetSettings,
+    CLOCK, GMAIL, MEDIA, REDDIT, STEAM, SYSTEM_AUDIO_OSD, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, WidgetSettings,
 )
 from rendering.games_followed_child_roles import FOLLOWED_CHILD_ROLES
 from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM, FEED_CUSTOM_CHILD_ROLES
@@ -84,7 +85,7 @@ class WidgetSettingsSectionDescriptor:
         if self.method_name:
             return getattr(owner, self.method_name)
         if self.spec is not None:
-            return partial(import_module("ui.tabs.spec_page").build_spec_page, self.spec, owner)
+            return partial(import_module("ui.tabs.widget_page").build_widget_page, self.spec, owner)
         if self.builder_module and self.builder_name:
             module = import_module(self.builder_module)
             return getattr(module, self.builder_name)
@@ -93,7 +94,7 @@ class WidgetSettingsSectionDescriptor:
     def resolve_loader(self) -> Callable[..., Any] | None:
         """Return the concrete settings-loader callable for this section, if any."""
         if self.spec is not None:
-            return partial(import_module("ui.tabs.spec_page").load_spec_page, self.spec)
+            return partial(import_module("ui.tabs.widget_page").load_widget_page, self.spec)
         if self.loader_module and self.loader_name:
             module = import_module(self.loader_module)
             return getattr(module, self.loader_name)

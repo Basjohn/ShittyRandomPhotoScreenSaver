@@ -1,4 +1,4 @@
-"""The Feeds page's own rows (``Own`` in ``core/settings/widget_settings.py``): a feed's address and a category's publishers,
+"""The Feeds page's own rows (``Own`` in ``core/settings/section_spec.py``): a feed's address and a category's publishers,
 each with the button that tries them now.
 
 Only that button goes to the network: neither typing nor ticking does. It asks as the running card would, off the GUI
@@ -23,7 +23,7 @@ from ui.widgets.outlined_button import OutlinedButton
 
 if TYPE_CHECKING:
     from core.settings.controls import Text
-    from core.settings.widget_settings import Several
+    from core.settings.section_spec import Several
     from ui.tabs.spec_page import Field, SpecPage
 
 logger = get_logger(__name__)

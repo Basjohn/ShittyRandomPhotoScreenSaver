@@ -502,6 +502,8 @@ the destination profile; a new contract enters this table with its source change
 | System audio and Media services | `test_core_audio_callback_native_probe.py`, `test_audio_shared_source.py`, `test_audio_event_qt_bridge.py`, `test_audio_event_session.py`, `test_system_mute_runtime.py`, `test_media_generation_recreation.py` |
 | SMP (player, sound) | `test_smp_*.py`, `test_admin_drops.py` |
 | The player's process (music, queue, pipe, client) | `test_music_queue.py`, `test_music_playback.py`, `test_music_client.py`, `test_music_link.py`, `test_music_names.py`, `test_music_process.py`, `test_music_process_end.py`; Linux: `test_linux_music_process.py` |
+| The player's settings: table, store, file | `test_player_settings.py` (the audio core's limits, asked of the core), `test_player_settings_store.py` |
+| A settings section and its page, whoever owns them | `test_section_spec.py`; the widgets': `test_widget_specs.py` |
 | The app's own two sounds | `test_app_sounds.py`, `test_smp_no_sound_here.py`, `test_application_kernel.py` |
 | Pause, Auto-Pause, Auto-Resume, input | `test_pause_owner.py`, `test_auto_pause.py`, `test_auto_resume.py`, `test_display_power.py`, `test_waking_input.py`, `test_cursor_shapes_over_controls.py`, `test_paused_click_resume.py`, `test_accessibility_pause_section.py` |
 | FEEDS (news, cards) | `test_feed_core.py`, `test_feed_terminal_outcomes.py`, `test_feed_f2_contract.py`, `test_qtquick_feed_component_load.py`, `test_feed_custom_reflow_contract.py`, `test_feed_header_parity_contract.py`, `test_click_affordance_parity.py` |
