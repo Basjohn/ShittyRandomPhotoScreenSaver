@@ -380,8 +380,9 @@ Operator: "It's a lot like Fullscreen Visualizer Edit but you can figure out the
 
 **8.1 Two presentations, one application state.** Small mode and Full mode are two presentations of the same live
 services (playback, queue, library, the one Visualizer owner). Switching between them never touches the audio, the
-queue, its place or the system's media session: they live in the music's process. The Visualizer may [start anew with
-its fade](Hosts.md#visualizer-starts-anew).
+queue, its place or the system's media session: they live in the music's process. In the SMP build both are one window
+and the Visualizer [goes on](Hosts.md#visualizer-goes-on); in the Dashboard it [starts anew with its
+fade](Hosts.md#visualizer-starts-anew).
 
 **8.2 Small mode is the Media widget's own contract; the host differs by build (P8).** On the Dashboard build Small mode
 *is* the Media widget on the compositor, exactly as today, and never leaves it. On the SMP profile build the same

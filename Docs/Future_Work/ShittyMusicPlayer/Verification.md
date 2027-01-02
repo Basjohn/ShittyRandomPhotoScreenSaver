@@ -282,6 +282,7 @@ installer, audible playback or product changes.
 | `test_smp_full_mode_qml_native.py` | Source labels, control hitboxes/OSD priority, large/portrait/DPR geometry, no stale QML | 9 |
 | `test_smp_profile_defaults.py` | Explicit third-profile default/settings/data-root + test isolation, reset/import/export, no Normal/Dashboard corruption | 5 |
 | `test_smp_desktop_hosts.py` | [A normal window](Hosts.md#a-normal-window) in the SMP build, Small and Full, and for the Dashboard's full view; compact/full/immersive focus/snapping geometry model, separate panes, no screensaver engine; one native Visualizer host | 9 |
+| `test_smp_visualizer_goes_on.py` | One Visualizer through fifty moves, sizes, snaps, full screens and slots, then the [poison tests](Hosts.md#visualizer-goes-on); the control: one that keeps an old size or an old sound is found | 9 |
 | `test_smp_popout_transfer.py` | Separate QQuickWindow lifetime, context-local resource recreation, never two current renderers, clean re-dock/Alt+Tab/hotplug | with Pop Out |
 | `test_visualizer_surface_item.py` | The one surface item in every host; one live host per controller at every instant; the Studio's own instance unaffected; attach, quiesce and detach owned by the item | 9 (P3) |
 | `test_smp_environment_source.py` | Per-monitor wallpaper and fit; the change event re-reads with no polling; artwork crossfade; Theme fallback; Live Desktop offered only when windowed; no compositor or photo engine constructed | 9 |

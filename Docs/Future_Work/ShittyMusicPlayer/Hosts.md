@@ -323,6 +323,21 @@ audit, 24 Dec):
   - An ordinary `QQuickWindow` of its own, never the screensaver's compositor. *Proof:* `test_smp_desktop_hosts.py` asks
     Windows for its styles and its owner in each of the three cases (the build's Small and Full, the Dashboard's full
     view) (a tool window as the control), and the lead looks at taskbar and Alt+Tab on the built product.
+- [ ] <a id="visualizer-goes-on"></a>**Moved or resized, the Visualizer goes on** (operator, 2 January 2027: "Where
+      visualizer needs to not restart is when we adjust its sizing/window frame or position and even that is subject to
+      our poison tests"). That is: the window dragged, sized, snapped, maximised, put into full screen and back, taken
+      to another monitor; Small to Full and back in the SMP build, which is one window; its section sized, swapped,
+      moved by a [layout slot](#full-slots).
+  - *The poison tests decide.* After each of these it runs as well as one started anew: even frames from the first two
+    seconds on (`post_lifecycle_2s` of `tools/frame_trace_report.py`), no sound or picture from before the change
+    ([R-290](../../Historical_Bugs/R-290_A_Pause_Kept_The_Visualizer_And_Its_Resume_Drew_Pre_Pause_Audio.md)), no size
+    or place of a moment in between that is kept
+    ([U-09](../../Historical_Bugs/U-09_Visualizer_Custom_Runtime_Shape_Poison.md)), and no more memory after the
+    fiftieth time than after the first.
+  - *A change that fails them* is mended at its cause. Where that cannot be, that one change starts the Visualizer anew
+    with its fade once the hand has let go, and it is named here. The likeliest is another monitor with another graphics
+    card.
+  - *Minimised* nobody sees it: it ends and comes back with its fade, as after displays that were off.
 - [ ] Visual reference: recovered MusicBee-like charcoal/slate design with restrained accent, but **live canonical
       Visualizer takes the artist pane in the Library example**, artwork and details remain in lower-right Track
       Information, central music library and right queue/playlist with transport, seek and volume. These positions are
@@ -335,8 +350,8 @@ audit, 24 Dec):
       window; clip safely instead of placing a child offscreen.
 - [ ] **Compact player** is a normal desktop window using the existing Media widget semantic model/style; **Full
       desktop** is Library/Playlist/Visualizer composition; **Immersive** uses the admitted expanded visualizer/media
-      concepts within SMP's own host. Compact↔full↔immersive must not reset audio, queue, SMTC or visualizer logical
-      clock.
+      concepts within SMP's own host. Compact↔full↔immersive must not reset audio, queue or SMTC, and the Visualizer
+      [goes on](#visualizer-goes-on).
 - [ ] Theme and preset controls reuse canonical sources, and Settings is reorganized by the later presentation
       descriptor without hiding important visualizer detail. No second renderer or separate mode preset implementation.
 - [ ] **SMP Edit mode (full-player mock R3; operator's clarification of 11 Nov 2026, evening; contract route in
@@ -566,7 +581,8 @@ important to its value." This section stands above everything else in this chapt
   blurred picture of the whole window, of which every panel shows its part. No new blur per panel or per frame.
 - **Resizing lays out once per frame at most,** from the newest pointer position; older ones are dropped, never queued.
   Lists build only the rows one sees and use them again. Covers stretch what they have, and the sharper picture is
-  loaded after the hand rests. The Visualizer follows every frame, never black and never empty.
+  loaded after the hand rests. The Visualizer follows every frame, never black and never empty, and [goes
+  on](#visualizer-goes-on).
 - **Others glide to their new place** in about 150 ms and can be caught on the way.
 - **Nothing is written before the hand lets go:** then one record, one step of undo, outside Edit too. Esc during a drag
   brings back what was there.
