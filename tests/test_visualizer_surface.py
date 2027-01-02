@@ -332,10 +332,12 @@ def test_a_display_passes_nothing_on_to_its_surface():
     """Who wants something of the surface asks it. A method of the scene's controller that only hands a call on would be
     a second name for one thing, and only a display would have it."""
     tree = ast.parse((ROOT / "rendering/quick/scene_controller.py").read_text(encoding="utf-8"))
-    controller = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "QuickSceneController")
+    controller = next(node for node in tree.body
+                      if isinstance(node, ast.ClassDef) and node.name == "QuickSceneController")
 
     def passes_on(method: ast.FunctionDef) -> bool:
-        body = [step for step in method.body if not (isinstance(step, ast.Expr) and isinstance(step.value, ast.Constant))]
+        body = [step for step in method.body
+                if not (isinstance(step, ast.Expr) and isinstance(step.value, ast.Constant))]
         if len(body) != 1 or not isinstance(body[0], (ast.Expr, ast.Return)) or body[0].value is None:
             return False
         said = body[0].value

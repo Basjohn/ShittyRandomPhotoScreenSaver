@@ -96,7 +96,7 @@ class VisualizerSurface:
         its own controls over it in the same turn), and None when it goes. ``placed`` hears each record of the owner's
         once the card stands by it. ``presented`` hears that a frame is asked for, just before it is: what the host
         wants to send along goes then. ``material_wanted`` hears that ``materials`` may have changed. ``left`` hears
-        that the Visualizer went from here, moved or dropped, while the host lives on: what it kept of the records goes."""
+        that the Visualizer went from here, moved or dropped, and the host lives on: what it kept of it goes."""
 
         self._window = window
         self._parent_item = parent_item

@@ -388,8 +388,8 @@ def test_a_display_that_has_gone_begins_nothing_answers_no_and_lets_every_end_pa
 
 @pytest.mark.parametrize("gone_by", ["dropped", "moved"])
 def test_edit_lends_no_size_by_the_record_of_a_visualizer_that_went(display, qt_app, gone_by):
-    """In Edit the display keeps the last record of its Visualizer, to lend the card another size by it. It goes with the
-    Visualizer, whoever takes it: a card of the next one is not laid out by the last one's record."""
+    """In Edit the display keeps the last record of its Visualizer, to lend the card another size by it. It goes with
+    the Visualizer, whoever takes it: a card of the next one is not laid out by the last one's record."""
     from rendering.custom_layout_session import CustomLayoutSession
     from tests._visualizer_presentation import resolve_presentation
     from tests._visualizer_surface_doubles import RecordingShell, surface_over
@@ -399,7 +399,8 @@ def test_edit_lends_no_size_by_the_record_of_a_visualizer_that_went(display, qt_
 
     scene, surface = display.scene_controller, display.scene_controller.visualizer_surface
     bridge = VisualizerSnapshotBridge()
-    identity = bridge.begin_activation(runtime_generation=1310, engine_generation=0, activation_id=0, mode_id="spectrum")
+    identity = bridge.begin_activation(runtime_generation=1310, engine_generation=0, activation_id=0,
+                                       mode_id="spectrum")
     surface.bind_source(bridge, identity)
     surface.apply_presentation(resolve_presentation(
         policy=get_visualizer_presentation_policy("spectrum"), display_size=(1280.0, 720.0),
