@@ -45,7 +45,7 @@ class _Place:
     def ordinary_host(self):
         return self._owner_ref().host
 
-    def resolved_outer_size(self):
+    def resolved_outer_size(self, _host=None):
         return (420.0, 280.0)
 
     def set_authored_outer_origin(self, x, y) -> bool:

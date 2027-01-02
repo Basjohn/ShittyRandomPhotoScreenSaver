@@ -147,6 +147,9 @@ def test_adjacency_prefers_the_roomier_vertical_side() -> None:
     assert resolve_visualizer_media_origin((30, 800, 400, 250), (400, 250), (1920, 1080))[:2] == (30, 530)
     x, y, overfull = resolve_visualizer_media_origin((30, 30, 400, 1000), (400, 900), (1920, 1080))
     assert (x, overfull) == (450, False)  # horizontal fallback
+    # Room for the card but not for the whole gap: the gap gives way, never Media.
+    assert resolve_visualizer_media_origin((380, 240, 900, 460), (420, 262), (1707, 960)) == (1287, 240, False)
+    assert resolve_visualizer_media_origin((100, 270, 400, 540), (400, 260), (820, 1080)) == (100, 820, False)
     assert resolve_visualizer_media_origin((0, 0, 1920, 1000), (1900, 900), (1920, 1080))[2] is True
 
 

@@ -1020,7 +1020,6 @@
  "test_visualizer_control_hints.py": 18.85,
  "test_visualizer_custom_geometry_profiles.py": 0.84,
  "test_visualizer_custom_route_contract.py": 4.14,
- "test_visualizer_direct_gestures.py": 5.06,
  "test_visualizer_display_move_retarget.py": 3.31,
  "test_visualizer_edit_content_envelope.py": 2.55,
  "test_visualizer_edit_footprint.py": 0.58,

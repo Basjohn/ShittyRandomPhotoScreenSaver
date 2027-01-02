@@ -45,17 +45,16 @@ def test_orbit_glyph_delivers_native_drag_from_fixed_restore_adjacent_slot(edit_
     before = view_orbit_values(edit.visualizer.controller.presentation_state, "extruded_spectrum")
     stage = edit.item.current_global_rect
     _mouse(edit, QEvent.MouseButtonPress, point, Qt.LeftButton, Qt.LeftButton, Qt.NoModifier)
-    frozen = (glyph.x(), glyph.y(), edit.frame.property("orbitRect"))
+    fixed = (glyph.x(), glyph.y())
     before_paint = (primary.x(), primary.y(), primary.width(), primary.height())
     edit.scene.set_visualizer_edit_content_envelope({
         "admitted": True, "orbit_admitted": True, "mode": "extruded_spectrum", "left": -60., "top": 5.,
         "right": 200., "bottom": 60., "pivot_x": 80., "pivot_y": 30.,
     })
     edit.qt_app.processEvents()
-    assert (glyph.x(), glyph.y(), edit.frame.property("orbitRect")) == frozen
+    assert (glyph.x(), glyph.y()) == fixed
     # The fixed parent glyph stays beside Restore while the derived graphite
-    # frame follows the new projected item. Restoring orbitRect as paint geometry
-    # fails this native bar.
+    # frame follows the new projected item.
     assert (primary.x(), primary.y(), primary.width(), primary.height()) != before_paint
     live = edit.frame.property("liveOrbitRect")
     paint = edit.frame.property("contentEnvelopePaintRect")
@@ -73,46 +72,6 @@ def test_orbit_glyph_delivers_native_drag_from_fixed_restore_adjacent_slot(edit_
     assert not edit.frame.property("contentOrbitDragging")
     assert edit.window.mouseGrabberItem() is None
     assert edit.settings.save_calls == 0
-
-
-@pytest.mark.qt
-def test_alt_left_over_overflow_content_orbits_without_stage_move(edit_scene):
-    from widgets.spotify_visualizer.view_orbit import view_orbit_values
-
-    edit = edit_scene
-    edit.scene.set_visualizer_edit_content_envelope({
-        "admitted": True, "orbit_admitted": True, "mode": "extruded_spectrum", "left": -80., "top": 20.,
-        "right": 400., "bottom": 220., "pivot_x": 160., "pivot_y": 100.,
-    })
-    edit.qt_app.processEvents()
-    point = edit.frame.mapToItem(edit.window.contentItem(), -40., 130.)
-    before = view_orbit_values(edit.visualizer.controller.presentation_state, "extruded_spectrum")
-    stage = edit.item.current_global_rect
-    _mouse(edit, QEvent.MouseButtonPress, point, Qt.LeftButton, Qt.LeftButton)
-    _mouse(edit, QEvent.MouseMove, point + QPointF(24, 12), Qt.NoButton, Qt.LeftButton)
-    _mouse(edit, QEvent.MouseButtonRelease, point + QPointF(24, 12), Qt.LeftButton, Qt.NoButton)
-    assert view_orbit_values(edit.visualizer.controller.presentation_state, "extruded_spectrum") != before
-    assert edit.item.current_global_rect == stage
-    assert not edit.frame.property("contentOrbitDragging")
-    assert edit.window.mouseGrabberItem() is None
-
-
-@pytest.mark.qt
-def test_stage_alt_drag_freezes_overflow_hit_rect_while_fixed_orbit_glyph_stays_put(edit_scene):
-    edit = edit_scene
-    glyph = _one(edit.scene.scene_root, "customLayoutOrbit-spotify_visualizer")
-    point = edit.frame.mapToItem(edit.window.contentItem(), 180.0, 130.0)
-    before = (glyph.x(), glyph.y(), edit.frame.property("orbitRect"))
-    _mouse(edit, QEvent.MouseButtonPress, point, Qt.LeftButton, Qt.LeftButton)
-    assert edit.frame.property("orbitHitFrozen")
-    edit.scene.set_visualizer_edit_content_envelope({
-        "admitted": True, "orbit_admitted": True, "mode": "extruded_spectrum", "left": 30., "top": 5.,
-        "right": 250., "bottom": 80., "pivot_x": 80., "pivot_y": 30.,
-    })
-    edit.qt_app.processEvents()
-    assert (glyph.x(), glyph.y(), edit.frame.property("orbitRect")) == before
-    _mouse(edit, QEvent.MouseButtonRelease, point, Qt.LeftButton, Qt.NoButton)
-    assert not edit.frame.property("orbitHitFrozen")
 
 
 @pytest.mark.qt

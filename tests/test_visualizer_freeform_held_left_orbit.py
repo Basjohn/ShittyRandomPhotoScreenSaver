@@ -29,7 +29,6 @@ FREEFORM = ('sphere', 'extruded_spectrum')
 LEFT = Qt.MouseButton.LeftButton
 NONE = Qt.KeyboardModifier.NoModifier
 CTRL = Qt.KeyboardModifier.ControlModifier
-ALT = Qt.KeyboardModifier.AltModifier
 
 
 @pytest.fixture
@@ -147,14 +146,12 @@ def test_held_left_drag_orbits_a_freeform_stage_and_saves_once(stage, modifiers)
 
 @pytest.mark.qt
 @pytest.mark.parametrize('stage', FREEFORM, indirect=True)
-def test_alt_left_drag_still_orbits_and_a_click_does_not(stage):
+def test_a_click_does_not_orbit(stage):
     before = _pose(stage)
     p = _centre(stage)
     _send(stage, QEvent.Type.MouseButtonPress, p, LEFT, LEFT, NONE)
     _send(stage, QEvent.Type.MouseButtonRelease, p, LEFT, Qt.MouseButton.NoButton, NONE)
     assert _pose(stage) == before and stage.writes == []
-    _drag(stage, ALT)
-    assert _pose(stage) != before and len(stage.writes) == 1
 
 
 @pytest.mark.qt

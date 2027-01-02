@@ -926,7 +926,7 @@ _SHOCKWAVE_GRID = ModeSettings(
                tooltip="Set how fast the camera pans across the middle of its sweep, in degrees per second; it "
                        "slows to a stop at each end before turning back."),
         # The shared framed camera (core.settings.framed_camera), moved live: W/A/S/D flight, Q/E yaw,
-        # Shift+W/S pitch, held-left orbit, Alt+right pan, Alt+wheel dolly and R home. Tilt 0 is a level
+        # Shift+W/S pitch, held-left orbit, held-right pan and R home. Tilt 0 is a level
         # horizon; the eye itself never enters the land or water.
         Slider("shockwave_grid_tilt", "", NEON_TILT_RANGE[0], NEON_TILT_RANGE[1], bucket=""),
         Slider("shockwave_grid_turn", "", NEON_TURN_RANGE[0], NEON_TURN_RANGE[1], bucket=""),

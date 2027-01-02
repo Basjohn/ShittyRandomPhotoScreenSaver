@@ -381,6 +381,19 @@ def test_a_reset_widget_stays_authored_and_shows_where_the_saver_puts_it() -> No
     assert committed["reddit"]["position"] == authored_position
 
 
+def test_a_reset_visualizer_shows_beside_media_where_media_stands_now() -> None:
+    widgets, display = _reported_layout()
+    model = ArrangeModel(widgets, (display,))
+    media = next(item for item in model.session.items() if item.model_identity == "media")
+    model.move(media.source_key, media.current_global_rect.translated(260, 180), snap=False)
+    model = ArrangeModel(model.apply(), (display,))
+    items = {item.model_identity: item for item in model.session.items()}
+    model.reset(items["spotify_visualizer"].source_key)
+    media, card = items["media"].current_global_rect, items["spotify_visualizer"].current_global_rect
+    gaps = (media.top() - card.bottom() - 1, card.top() - media.bottom() - 1)
+    assert card.x() == media.x() and VISUALIZER_MEDIA_GAP in gaps
+
+
 def _clock_face_widgets() -> dict:
     """TEST INPUT: the base Clock's analogue face, a secondary clock that inherits it."""
 

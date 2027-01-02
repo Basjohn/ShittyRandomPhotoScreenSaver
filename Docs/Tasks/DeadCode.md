@@ -65,21 +65,16 @@ fresh look at the whole repository (27 Dec) stands below.
      | The change of mode | one request from the click to the last frame of its fade, its deadline, what is prepared for it | `_mode_transition_*`, `_pending_mode_activation`, `_worker_commit`, `_preparing_*`, `_transition_*` | the clicks, Settings |
      | The engine's process | the link, its identity, recovery, falling back | `_worker*`, `_recovery_*`, `_activation_inputs`, `_frame_completion`, `_renewing` | the owner, the pause |
      | What stays | the host, the controller, the sync, start and end | `_host`, `_controller`, `_sync`, `_publication_wake`, `_render_identity`, `_started`, `_retired` | everybody |
-- [ ] <a id="alt-controls"></a>**The Alt controls of the 3D Visualizers go** (operator, 28 Dec: they may go as long as
-  holding the left and the right button stays; no priority of its own). They did not go with the owner's part "The
-  place", which left them as they were: they are the next step after it, a task of its own before "The change of mode"
-  ([plan](../../Current_Plan.md#1-order-of-work-strict)): Alt and left drag, right drag and wheel in
-  `rendering/runtime_input.py`, the direct move and resize they start (`custom_layout_owner.py`,
-  `engine/visualizer_view.py`, `scene_controller.py`), their half of `CustomLayoutOverlay.qml`, and the pages. Holding
-  left (turn) and right (pan) stay as they are. Two things only Alt does today: *in Edit* the left drag moves the card,
-  so the view is turned there by dragging with the right button; *zoom*, which the framed scenes have on W and S, and
-  the others by their size in Edit.
 - [ ] <a id="only-tests"></a>**What only tests ask for, left after the cut of 28 Dec:**
   - The numbers in `RibbonSparks` (`core/ribbon_style.py`): made every frame and carried to the drawing, which only asks
     whether they are there. A yes or no does it; with the frame codec's next new schema, whose list of types is never
     renumbered.
   - `create_widget` of the cards' host (`rendering/quick/widgets/host.py`), a plain card that 18 test files make, with
     the factory's `create_overlay_widget` that 40 fixtures hand in: they make a card of a family instead.
+  - Arrange's second way to an authored place (`_authored_placement` in `ui/onboarding/arrange_model.py`, behind
+    `if placement is None`): every widget has one form on each display, and a place is asked for only where the widget is
+    routed and nothing is stored, so the first way always has it (audit of 2 Jan). Prove it with the Arrange tests, then
+    take it out.
 - [ ] <a id="shape-lists"></a>**What the shape guards still list** (`LARGE` and `REACHES_UP` in
   `tests/test_product_shape.py`), each with the next real change to its file, never for the number's sake. Box 5 has the
   large owners. Of the 46 times that `core` asks something above it, 12 are `core/visualizer_engine`: it is the engine

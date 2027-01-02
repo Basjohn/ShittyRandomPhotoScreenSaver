@@ -1,4 +1,4 @@
-"""Framed 3D pose changes through real Quick window input and canonical Settings."""
+"""Framed 3D pose changes through real Quick window input and canonical Settings, in Edit as outside it."""
 from copy import deepcopy
 from types import SimpleNamespace
 
@@ -22,7 +22,6 @@ from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDispl
 from widgets.spotify_visualizer.view_orbit import view_pose_values
 
 MODE = 'shockwave_grid'
-ALT = Qt.KeyboardModifier.AltModifier
 NONE = Qt.KeyboardModifier.NoModifier
 
 
@@ -61,14 +60,23 @@ def card(qt_app, tmp_path, monkeypatch):
     for signal, callback in [('view_orbit_requested', manager.visualizer_view.orbit),
         ('view_orbit_rates_changed', manager.visualizer_view.set_orbit_rates),
         ('view_orbit_finished', manager.visualizer_view.save),
-        ('visualizer_move_started', manager.visualizer_view.start_move),
-        ('visualizer_move_requested', manager.visualizer_view.move),
-        ('visualizer_scale_requested', manager.visualizer_view.scale),
-        ('visualizer_gesture_finished', manager.visualizer_view.finish)]:
+        ('scene_pan_started', manager.visualizer_view.start_pan),
+        ('scene_pan_requested', manager.visualizer_view.pan),
+        ('scene_pan_finished', manager.visualizer_view.finish)]:
         getattr(unit.runtime, signal).connect(lambda *args, cb=callback: pass_input(manager, unit, cb, *args))
     unit.runtime.input_controller.set_interaction_mode_enabled(True)
     unit.runtime.input_controller.set_view_orbit_enabled(True)
     unit.runtime.input_controller.set_scene_transform_enabled(True, mode_id=MODE)
+
+    class Capture:  # never confine the real desktop pointer
+        cleanup_pending = False
+
+        def acquire(self, rect):
+            pass
+
+        def release(self):
+            pass
+    monkeypatch.setattr(unit.runtime.window, '_new_plain_orbit_capture', Capture)
     writes = []
     original = settings.write_visualizer_view
     def save(mode, values):
@@ -103,29 +111,28 @@ def polish_glyph_row(card):
     return row
 
 
-def mouse(card, kind, position, button, modifiers=ALT):
+def mouse(card, kind, position, button, modifiers=NONE):
     global_position = QPointF(card.window.mapToGlobal(position.toPoint()))
     buttons = Qt.MouseButton.NoButton if kind == QEvent.Type.MouseButtonRelease else button
-    event = QMouseEvent(kind, position, global_position, button, buttons, modifiers)
+    # A move names no button, as Windows' own: one that does is taken for a press by what lies under the pointer.
+    named = Qt.MouseButton.NoButton if kind == QEvent.Type.MouseMove else button
+    event = QMouseEvent(kind, position, global_position, named, buttons, modifiers)
     QCoreApplication.sendEvent(card.window, event)
-
-
-def wheel(card, position, delta=120):
-    event = QWheelEvent(position, QPointF(card.window.mapToGlobal(position.toPoint())), QPoint(), QPoint(0, delta),
-                        Qt.MouseButton.NoButton, ALT, Qt.ScrollPhase.NoScrollPhase, False)
-    QCoreApplication.sendEvent(card.window, event)
-
-
-def release_alt(card):
-    QCoreApplication.sendEvent(card.window, QKeyEvent(QEvent.Type.KeyRelease, Qt.Key.Key_Alt, NONE))
 
 
 def pose(card):
     return view_pose_values(card.visualizer.controller.presentation_state, MODE)
 
 
+def drag(card, start, *ways, button=Qt.MouseButton.RightButton):
+    mouse(card, QEvent.Type.MouseButtonPress, start, button)
+    for way in ways:
+        mouse(card, QEvent.Type.MouseMove, start + way, button)
+    mouse(card, QEvent.Type.MouseButtonRelease, start + ways[-1], button)
+
+
 @pytest.mark.parametrize('editing', [False, True])
-def test_native_pan_zoom_and_orbit_never_change_card_layout(card, editing):
+def test_a_native_pan_never_changes_card_layout(card, editing):
     if editing:
         assert card.layout.start()
     baseline = deepcopy(card.settings.get_widgets_map())
@@ -148,14 +155,10 @@ def test_native_pan_zoom_and_orbit_never_change_card_layout(card, editing):
     assert panned['shockwave_grid_scene_pan_x'] > before['shockwave_grid_scene_pan_x']
     assert panned['shockwave_grid_scene_pan_y'] > before['shockwave_grid_scene_pan_y']
     assert card.writes == []
-    wheel(card, p + delta)
-    assert pose(card)['shockwave_grid_scene_scale'] > before['shockwave_grid_scene_scale']
-    # Pan goes on from where it stands, zoomed or not.
     mouse(card, QEvent.Type.MouseMove, p + delta + QPointF(10., 5.), Qt.MouseButton.RightButton)
     assert pose(card)['shockwave_grid_scene_pan_x'] > panned['shockwave_grid_scene_pan_x']
+    assert card.writes == []
     mouse(card, QEvent.Type.MouseButtonRelease, p + delta, Qt.MouseButton.RightButton)
-    assert card.writes == []  # wheel still owns the same gesture until Alt release
-    release_alt(card)
     assert len(card.writes) == 1
     live = pose(card)
     assert {key: card.settings.get('widgets.spotify_visualizer')[key] for key in live} == pytest.approx(live)
@@ -185,64 +188,54 @@ def test_native_pan_zoom_and_orbit_never_change_card_layout(card, editing):
             assert list(stored[key]) == pytest.approx(list(admitted), abs=1e-6), key
             continue
         assert stored[key] == value
-    # Next native press captures the current pan after zoom, not an old baseline.
-    mouse(card, QEvent.Type.MouseButtonPress, p, Qt.MouseButton.RightButton)
-    mouse(card, QEvent.Type.MouseMove, p + QPointF(5., 0.), Qt.MouseButton.RightButton)
-    mouse(card, QEvent.Type.MouseButtonRelease, p, Qt.MouseButton.RightButton)
+    # Next native press captures the current pan, not an old baseline.
+    drag(card, p, QPointF(12., 0.))
     assert 0. < pose(card)['shockwave_grid_scene_pan_x'] - live['shockwave_grid_scene_pan_x'] < .1
     assert len(card.writes) == 2
-    # Alt-left retains orbit, and its settlement keeps all transform keys.
-    pan_scale = {key: value for key, value in pose(card).items() if 'scene_' in key}
-    mouse(card, QEvent.Type.MouseButtonPress, p, Qt.MouseButton.LeftButton)
-    mouse(card, QEvent.Type.MouseMove, p + QPointF(8., 4.), Qt.MouseButton.LeftButton)
-    mouse(card, QEvent.Type.MouseButtonRelease, p, Qt.MouseButton.LeftButton)
-    assert {key: pose(card)[key] for key in pan_scale} == pan_scale
     assert card.scene.visualizer_item.presentation == presentation
-    assert len(card.writes) == 3
 
 
 def test_hit_test_and_closed_input_reject_scene_changes(card):
     before = pose(card)
     outside = QPointF(20., 20.)
-    mouse(card, QEvent.Type.MouseButtonPress, outside, Qt.MouseButton.RightButton)
-    wheel(card, outside)
+    drag(card, outside, QPointF(40., 20.))
     assert pose(card) == before and card.writes == []
+    card.unit.runtime.input_controller.set_context_menu_active(False)
     card.unit.runtime.input_controller.set_view_orbit_enabled(False)
-    wheel(card, point(card))
+    drag(card, point(card), QPointF(40., 20.))
     assert pose(card) == before
     card.unit.runtime.input_controller.close_input()
-    card.unit.runtime.visualizer_scale_requested.emit(120)
+    card.unit.runtime.scene_pan_started.emit(QPoint(300, 300))
+    card.unit.runtime.scene_pan_requested.emit(QPoint(40, 20))
     assert pose(card) == before and card.writes == []
 
 
 def test_stale_generation_or_mode_pan_cannot_write_or_move_geometry(card):
     p = point(card)
     before = pose(card)
-    mouse(card, QEvent.Type.MouseButtonPress, p, Qt.MouseButton.RightButton)
     card.manager._runtime_generation += 1
-    mouse(card, QEvent.Type.MouseMove, p + QPointF(20., 10.), Qt.MouseButton.RightButton)
-    mouse(card, QEvent.Type.MouseButtonRelease, p, Qt.MouseButton.RightButton)
+    drag(card, p, QPointF(20., 10.))
     assert pose(card) == before and card.writes == []
     card.manager._runtime_generation = 617
     card.manager.visualizer_view.forget()
     mouse(card, QEvent.Type.MouseButtonPress, p, Qt.MouseButton.RightButton)
-    card.visualizer.controller._mode_id = 'extruded_spectrum'
-    card.manager.layout_edit.begin_gesture = lambda: pytest.fail('stale scene gesture entered CUSTOM')
     mouse(card, QEvent.Type.MouseMove, p + QPointF(20., 10.), Qt.MouseButton.RightButton)
+    begun = pose(card)
+    assert begun != before
+    card.visualizer.controller._mode_id = 'extruded_spectrum'
+    mouse(card, QEvent.Type.MouseMove, p + QPointF(40., 20.), Qt.MouseButton.RightButton)
     mouse(card, QEvent.Type.MouseButtonRelease, p, Qt.MouseButton.RightButton)
     assert card.writes == []
     card.visualizer.controller._mode_id = MODE
+    assert pose(card) == begun
 
 
 def test_saved_view_survives_reload_import_and_stays_outside_presets(card):
     from core.settings.visualizer_presets import apply_preset_to_config, build_normalized_custom_snapshot, get_presets
     from core.settings.visualizer_settings_snapshot import normalize_visualizer_mode_payload
-    p = point(card)
-    wheel(card, p)
-    release_alt(card)
-    mouse(card, QEvent.Type.MouseButtonPress, p, Qt.MouseButton.RightButton)
-    mouse(card, QEvent.Type.MouseMove, p + QPointF(40., 20.), Qt.MouseButton.RightButton)
-    mouse(card, QEvent.Type.MouseButtonRelease, p, Qt.MouseButton.RightButton)
+    from tests._scene_pose import put_scene
+    put_scene(card.visualizer.controller.presentation_state, MODE, {'shockwave_grid_scene_scale': 1.3})
+    drag(card, point(card), QPointF(40., 20.))
     live = pose(card)
     section = card.settings.get('widgets.spotify_visualizer')
     snapshot = build_normalized_custom_snapshot(MODE, section)
@@ -264,9 +257,7 @@ def test_saved_view_survives_reload_import_and_stays_outside_presets(card):
 
 
 def test_plain_edit_wheel_retains_outer_geometry_authoring(card):
-    assert not card.window._framed_scene_filter_installed
     assert card.layout.start()
-    assert card.window._framed_scene_filter_installed
     item = card.layout.session.items()[0]
     original_scale = item.resize_scale
     original_pose = pose(card)
@@ -277,7 +268,6 @@ def test_plain_edit_wheel_retains_outer_geometry_authoring(card):
     assert item.resize_scale > original_scale
     assert pose(card) == original_pose and card.writes == []
     assert card.layout.cancel()
-    assert not card.window._framed_scene_filter_installed
 
 
 def test_scene_gesture_settlement_does_not_stop_held_wasd(card, monkeypatch):
@@ -288,17 +278,16 @@ def test_scene_gesture_settlement_does_not_stop_held_wasd(card, monkeypatch):
     host = card.visualizer.controller.presentation_state
     assert host._view_orbit_motion is not None
     clock[0] = 100.5
-    wheel(card, point(card))
-    release_alt(card)
+    drag(card, point(card), QPointF(40., 20.))
     assert len(card.writes) == 1
     assert host._view_orbit_motion is not None and host._view_orbit_motion.turn_rate != 0
     live_orbit = view_orbit_values(host, MODE, clock[0])
     assert {key: card.writes[-1][key] for key in live_orbit} == pytest.approx(live_orbit)
-    scale = pose(card)['shockwave_grid_scene_scale']
+    panned = pose(card)['shockwave_grid_scene_pan_x']
     clock[0] = 101.
     QCoreApplication.sendEvent(card.window, QKeyEvent(QEvent.Type.KeyRelease, Qt.Key.Key_A, NONE))
     assert host._view_orbit_motion is None and len(card.writes) == 2
-    assert pose(card)['shockwave_grid_scene_scale'] == scale
+    assert pose(card)['shockwave_grid_scene_pan_x'] == panned
 
 
 def _envelope_limit(scale, pan_x, pan_y):
@@ -324,16 +313,16 @@ def test_internal_transform_uses_spec_limits_without_changing_frame(card):
     expected = _envelope_limit(scale, 1e9, -1e9)
     assert pose(card)['shockwave_grid_scene_pan_x'] == pytest.approx(expected[0])
     assert expected[1] <= pose(card)['shockwave_grid_scene_pan_y'] < before
-    wheel(card, p, 12000)
-    release_alt(card)
+    from tests._scene_pose import put_scene
+    put_scene(card.visualizer.controller.presentation_state, MODE, {'shockwave_grid_scene_scale': 1e6})
     assert pose(card)['shockwave_grid_scene_scale'] == presentation_setting_range('shockwave_grid_scene_scale')[1]
     assert card.scene.visualizer_item.presentation == presentation
 
 
 def test_native_pan_can_frame_sky_at_the_reported_zoom_and_persist_within_limits(card):
-    from widgets.spotify_visualizer.view_orbit import transform_visualizer_scene
+    from tests._scene_pose import put_scene
     host=card.visualizer.controller.presentation_state
-    transform_visualizer_scene(host,MODE,{'shockwave_grid_scene_scale':1.90333,
+    put_scene(host,MODE,{'shockwave_grid_scene_scale':1.90333,
                                          'shockwave_grid_scene_pan_y':.0774006})
     outer=card.scene.visualizer_item.presentation
     p=point(card)

@@ -74,6 +74,9 @@ class _Unit:
 
 
 class _Rig:
+    #: Where a card with nothing stored would stand. The rig's own stands at 100, 100, so here somebody has placed it.
+    planned = (40., 40.)
+
     def __init__(self, qt_app, target_rect: QRect, *, mode: str = "spectrum"):
         widgets = _clock_widgets()
         widgets["clock"]["enabled"] = False
@@ -89,7 +92,7 @@ class _Rig:
         self.owner = QuickDisplayVisualizerOwner(
             self.units[0].runtime, initial_mode=mode, bar_count=24,
             engine_factory=lambda _count: _LiveCommitEngine(), card_shadow_kwargs=SHADOW,
-            transition_clock=lambda: self.clock[0])
+            transition_clock=lambda: self.clock[0], planned_origin_resolver=lambda _owner, _host=None: self.planned)
         self.units[0].attach_visualizer_owner(self.owner)
         self.current = {"unit": self.units[0]}
         self.reloads: list[str] = []
@@ -192,6 +195,20 @@ def test_the_arrows_move_keeps_the_live_owner_both_ways_and_rebuilds_nothing(qt_
         _arrow_move_and_save(rig, "left")
         assert rig.reloads == [] and rig.current["unit"] is rig.units[0] and rig.identity() == before
         assert rig.publish() and rig.revision() > revision
+    finally:
+        rig.close()
+
+
+def test_a_card_nobody_placed_goes_where_such_a_card_stands_on_the_other_display(qt_app, quiet_ticks):
+    """At the same relative place it could lie on that display's Media card, which it stands beside."""
+    rig = _Rig(qt_app, QRect(1280, 0, 1920, 1080))
+    rig.planned = (100., 100.)
+    try:
+        assert rig.publish(2.0)
+        _arrow_move_and_save(rig, "right")
+        assert rig.current["unit"] is rig.units[1]
+        projected = rig.units[1].runtime.scene_controller.visualizer_item.presentation.outer_rect
+        assert projected == (100.0, 100.0, 420.0, 280.0)
     finally:
         rig.close()
 

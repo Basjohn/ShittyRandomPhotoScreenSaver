@@ -88,6 +88,10 @@ class Shown:
             available_geometry=(0, 0, *display.logical), device_pixel_ratio=ratio))
 
     def picture(self) -> np.ndarray:
+        # A first frame that came late, on a busy machine, fades in: compared is what stands afterwards.
+        composite = self.runtime.visualizer_item.native_route._content.composite
+        _pump(self.rig, 5.0, until=lambda: self.native.frames(1) or not composite.state()["fading"])
+        assert not composite.state()["fading"]
         for _ in range(12):
             _pump(self.rig, 0.02)
             self.native.frames(1)

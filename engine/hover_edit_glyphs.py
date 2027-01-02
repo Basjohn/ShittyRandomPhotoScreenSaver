@@ -152,9 +152,8 @@ class HoverEditGlyphs:
 
     # Rotate -----------------------------------------------------------------------------------------------------------
     def _turn(self, source: Any, widget_id: str) -> bool:
-        """The Visualizer's card, outside Edit: a direct session (Alt drag's: the Visualizer alone, with no overlay,
-        guides or input block) runs Edit's own turn and saves it as it closes, with no rebuild. A direct gesture that is
-        still held is saved on its own first."""
+        """The Visualizer's card, outside Edit: a direct session (the Visualizer alone, with no overlay, guides
+        or input block) runs Edit's own turn and saves it as it closes, with no rebuild."""
         manager = self._manager_ref()
         visualizer = None
         if manager is not None and widget_id == _VISUALIZER:
@@ -166,8 +165,6 @@ class HoverEditGlyphs:
             return True
         if not layout.visualizer_activation_idle:
             return False
-        if layout.is_direct:
-            manager.layout_edit.finish_gesture()
         if not manager.layout_edit.begin_gesture():
             return False
         turned = False

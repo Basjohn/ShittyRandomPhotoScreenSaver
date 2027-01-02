@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import replace
 
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt, Signal
+from PySide6.QtCore import QObject, QPoint, Qt, Signal
 from PySide6.QtGui import QKeyEvent, QMouseEvent
 
 from rendering.runtime_input import RuntimeInputOwner
@@ -17,7 +17,6 @@ class QuickInputController(RuntimeInputOwner):
     """Apply shared product input policy without hot-path Settings/provider reads."""
 
     input_state_changed = Signal(object)
-    scene_transform_admission_changed = Signal(bool)
     widget_glow_pressed = Signal(object, object)
     admitted_pointer_pressed = Signal(object, object)
     custom_layout_edit_requested = Signal()
@@ -28,7 +27,7 @@ class QuickInputController(RuntimeInputOwner):
     diagnostic_capture_requested = Signal()
     screen_capture_requested = Signal()        # Ctrl+\: the whole display, uncropped
     plain_orbit_cancel_requested = Signal(str)
-    # Held-right pan over a pan-capable card (plan 1B.13): its start (the global press point), each move
+    # Held-right pan over a pan-capable card, in Edit too (plan 1B.13): its start (the global press point), each move
     # (the pointer's global offset since the press) and its end (the live view pose's own save).
     scene_pan_started = Signal(QPoint)
     scene_pan_requested = Signal(QPoint)
@@ -66,6 +65,7 @@ class QuickInputController(RuntimeInputOwner):
         self._scene_transform_mode = ""
         self._projected_mode = ""           # the mode the last capability projection was for (framed or freeform)
         self._scene_pan_origin: QPoint | None = None   # held-right pan: the global press point while it pans
+        self._in_edit = False               # Edit has this display's pointer (told by its window)
 
     def set_scene_transform_enabled(self, enabled: bool, *, mode_id: str = "") -> None:
         """Event-published descriptor capability, with no passive Settings reads. ``mode_id`` is the mode the
@@ -76,30 +76,28 @@ class QuickInputController(RuntimeInputOwner):
         mode_switched = bool(self._projected_mode) and projected != self._projected_mode
         self._projected_mode = projected
         mode_id = projected if enabled else ""
-        changed = self._scene_transform_enabled != enabled or self._scene_transform_mode != mode_id
         if mode_switched or (self._scene_transform_enabled and (not enabled or self._scene_transform_mode != mode_id)):
             self.plain_orbit_cancel_requested.emit('mode')
-            self._end_visualizer_gesture()
             if self._view_orbit_drag is not None:
                 self._view_orbit_drag = None
                 self._finish_view_orbit_if_idle()
         self._scene_transform_enabled = enabled
         self._scene_transform_mode = str(mode_id) if enabled else ""
-        if changed:
-            self.scene_transform_admission_changed.emit(enabled)
 
-    @property
-    def scene_transform_enabled(self) -> bool:
-        return self._scene_transform_enabled
+    def set_in_edit(self, in_edit: bool) -> None:
+        """Edit takes or returns this display's pointer. Its left button is Edit's; the held right button still pans."""
+        self._in_edit = bool(in_edit)
+
+    def _takes_camera_drags(self) -> bool:
+        state = self._state
+        return bool(state.admission_open and not state.exiting and not state.context_menu_active
+                    and self._view_orbit_enabled)
 
     @property
     def plain_orbit_admitted(self) -> bool:
         # Every orbiting 3D mode (framed or freeform: the descriptor's view_orbit_settings, published as
         # view-orbit admission) takes held-left orbit; the framed scene transform is a separate capability.
-        state = self._state
-        return bool(state.admission_open and not state.exiting and not state.context_menu_active
-                    and self._view_orbit_enabled
-                    and (state.interaction_mode_enabled or state.ctrl_held))
+        return bool(self._takes_camera_drags() and self.clicks_reach_scene())
 
     def begin_plain_orbit(self, position) -> bool:
         """Promote a retained-UI-declined press into the single orbit owner."""
@@ -117,9 +115,10 @@ class QuickInputController(RuntimeInputOwner):
 
     @property
     def plain_pan_admitted(self) -> bool:
-        """Held-right pan (plan 1B.13): the held-left orbit's admission (not in Edit, not exiting, no menu open,
-        interaction or Ctrl mode) on a mode whose scene pans (its descriptor's ``scene_transform_settings``)."""
-        return bool(self.plain_orbit_admitted and self._scene_transform_enabled)
+        """Held-right pan (plan 1B.13), on a mode whose scene pans (its descriptor's ``scene_transform_settings``):
+        not exiting, no menu open, and in interaction or Ctrl mode or in Edit, which takes input without either."""
+        return bool(self._scene_transform_enabled and self._takes_camera_drags()
+                    and (self._in_edit or self.clicks_reach_scene()))
 
     def begin_plain_pan(self, global_origin: QPoint) -> bool:
         """Promote a held right press past the drag distance into the scene pan (the window owns capture)."""
@@ -133,12 +132,6 @@ class QuickInputController(RuntimeInputOwner):
         if self._scene_pan_origin is not None:
             self._scene_pan_origin = None
             self.scene_pan_finished.emit()
-
-    def finish_pointer_gestures(self) -> None:
-        """Settle held pointer gestures at an input ownership or window lifecycle edge."""
-        self.finish_plain_orbit()
-        self.finish_plain_pan()
-        self._end_visualizer_gesture()
 
     def request_context_menu_at(self, global_point: QPoint) -> bool:
         """A held-right press over a pan-capable card released without a pan: the retained menu opens at the
@@ -157,41 +150,6 @@ class QuickInputController(RuntimeInputOwner):
             self.plain_orbit_cancel_requested.emit('admission')
         super().set_view_orbit_enabled(enabled)
 
-    def eventFilter(self, watched, event) -> bool:
-        # Installed only while Edit is active on a framed scene. Qt Quick's
-        # retained wheel delivery precedes wheelEvent, so intercept that narrow
-        # Alt pose gesture before QML can also resize its outer card.
-        kind = event.type()
-        if kind == QEvent.Type.Wheel:
-            return self.handle_framed_scene_wheel(event)
-        if kind == QEvent.Type.MouseButtonPress:
-            return self.handle_framed_scene_press(event)
-        if self.framed_scene_gesture_active:
-            if kind == QEvent.Type.MouseMove:
-                return self.handle_mouse_move(event)
-            if kind == QEvent.Type.MouseButtonRelease:
-                return self.handle_mouse_release(event)
-        return False
-
-    @property
-    def framed_scene_gesture_active(self) -> bool:
-        return bool(self._state.admission_open and self._scene_transform_enabled
-                    and (self._view_orbit_drag is not None or self._visualizer_drag_origin is not None))
-
-    def handle_framed_scene_press(self, event: QMouseEvent) -> bool:
-        """Edit retains geometry handles; Alt over a framed scene owns its pose."""
-        if not (self._state.admission_open and self._scene_transform_enabled
-                and event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton)
-                and self._alt_gesture_on_visualizer(event.modifiers(), event.position(), True)):
-            return False
-        return super().handle_mouse_press(event, global_ctrl_held=True)
-
-    def handle_framed_scene_wheel(self, event) -> bool:
-        if not (self._state.admission_open and self._scene_transform_enabled
-                and self._alt_gesture_on_visualizer(event.modifiers(), event.position(), True)):
-            return False
-        return super().handle_wheel(event, global_ctrl_held=True)
-
     @property
     def screen_index(self) -> int:
         return self._state.screen_index
@@ -209,10 +167,8 @@ class QuickInputController(RuntimeInputOwner):
         """Whether pointer motion can still trigger the non-interaction exit gesture."""
 
         state = self._state
-        if state.admission_open and (self._view_orbit_drag is not None
-                                     or self._visualizer_drag_origin is not None
-                                     or self._scene_pan_origin is not None):
-            return True                       # an orbit, move or pan follows the pointer in any mode
+        if state.admission_open and (self._view_orbit_drag is not None or self._scene_pan_origin is not None):
+            return True                       # an orbit or pan follows the pointer in any mode
         return bool(
             state.admission_open
             and not state.exiting
@@ -406,10 +362,7 @@ class QuickInputController(RuntimeInputOwner):
         # opaque to callers and must be consumable without dereferencing them.
         if self._should_suppress_runtime_pointer_input("mouseDoubleClickEvent"):
             return True
-        if (
-            event.button() == Qt.MouseButton.RightButton
-            and not event.modifiers() & Qt.KeyboardModifier.AltModifier
-        ):
+        if event.button() == Qt.MouseButton.RightButton:
             # The first right press may have opened the retained context menu.
             # Double-right is an explicit editor shortcut, so bypass the neutral
             # next-image double-click fallback and let the product owner dismiss
@@ -417,11 +370,6 @@ class QuickInputController(RuntimeInputOwner):
             self.custom_layout_edit_requested.emit()
             return True
         return super().handle_mouse_double_click(event)
-
-    def handle_wheel(self, event, global_ctrl_held: bool = False) -> bool:
-        if not self._state.admission_open:
-            return False
-        return super().handle_wheel(event, global_ctrl_held)
 
     def close_input(self) -> bool:
         """Close admission before scene/window retirement begins."""

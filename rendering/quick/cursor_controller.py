@@ -103,6 +103,7 @@ class QuickCursorController(QObject):
         else:
             self._orbit_fade = 'held'
             self._fade_step = _CURSOR_FADE_STEPS
+            self._apply_cursor(force=True)        # no Halo to fade (Edit): a card's hand hides now and is back at the end
         return True
 
     def end_orbit_fade(self) -> None:

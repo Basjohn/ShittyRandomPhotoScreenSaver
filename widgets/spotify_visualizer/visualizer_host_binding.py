@@ -214,7 +214,7 @@ class VisualizerHostBinding:
             authored_layout_enabled = bool(chosen.presenter.authored_layout_enabled)
         bounds = chosen.display_bounds()
         try:
-            visualizer_size = owner.place.resolved_outer_size()
+            visualizer_size = owner.place.resolved_outer_size(chosen.runtime)
         except Exception:
             logger.warning(
                 "[SPOTIFY_VIS] Failed to resolve authored visualizer size",
@@ -250,9 +250,11 @@ class VisualizerHostBinding:
             )
         return placement
 
-    def planned_origin(self, owner: Any) -> tuple[float, float] | None:
-        """Where the admitted ``owner``'s card stands on its home display now, with nothing stored for it."""
-        unit = self._ordinary_unit(owner)
+    def planned_origin(self, owner: Any, host: Any = None) -> tuple[float, float] | None:
+        """Where the admitted ``owner``'s card stands with nothing stored for it now, on its home display or on
+        ``host``'s."""
+        unit = (self._ordinary_unit(owner) if host is None
+                else next((unit for unit in self._services.live_units() if unit.runtime is host), None))
         placement = None if unit is None else self.resolve_placement(unit, owner)
         return None if placement is None else (placement.x, placement.y)
 

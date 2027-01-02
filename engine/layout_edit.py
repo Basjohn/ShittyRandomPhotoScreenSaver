@@ -1,4 +1,4 @@
-"""Edit as a ``DisplayManager`` runs it: its opening, Save and Cancel, the direct gestures on the Visualizer, and the
+"""Edit as a ``DisplayManager`` runs it: its opening, Save and Cancel, the direct session on the Visualizer, and the
 authored placement that rests while any of them is open.
 
 What is edited and stored is ``QuickCustomLayoutOwner``'s, which holds the one session; what the expanded view makes of
@@ -37,7 +37,7 @@ class LayoutEdit:
 
     @property
     def refused(self) -> bool:
-        """No Edit and no direct gesture while paused, for any reason, or with the displays off (operator, 14 Dec;
+        """No Edit and no direct session while paused, for any reason, or with the displays off (operator, 14 Dec;
         Pause_Controls_and_Hidden_Work.md, decision 2). The menus offer no Edit row then."""
         return self._manager_ref().pause.work_held
 
@@ -71,7 +71,7 @@ class LayoutEdit:
             return False
         layout = manager._quick_custom_layout_owner
         if layout.is_direct:
-            manager.visualizer_view.finish()
+            self.finish_gesture()
             if layout.is_direct:
                 return False                    # its Save is refused (a mode is on its way): there is no Edit to show
         if layout.is_active:
@@ -161,9 +161,9 @@ class LayoutEdit:
             manager.expanded_overlays.publish()        # the committed value: what was saved, or what was before
 
     def close_for(self, what: str) -> None:
-        """A pause or the displays going off cancels an open Edit or gesture before the Visualizer parks (operator,
-        14 Dec: "the pause cancelling edit"): nothing is saved, Fullscreen Edit's draft included, also during a
-        Visualizer activation, which the park ends."""
+        """A pause or the displays going off cancels an open Edit or direct session before the Visualizer parks
+        (operator, 14 Dec: "the pause cancelling edit"): nothing is saved, Fullscreen Edit's draft included, also
+        during a Visualizer activation, which the park ends."""
         manager = self._manager_ref()
         if manager._retired or not manager._quick_custom_layout_owner.is_active:
             return
@@ -191,9 +191,9 @@ class LayoutEdit:
             logger.warning("[EXPANDED_VIS] Fullscreen Edit cancelled with its view (the mode is no longer capable)")
             self.cancel()
 
-    # Direct gestures on the Visualizer --------------------------------------------------------------------------------
+    # The direct session on the Visualizer (Rotate outside Edit) -------------------------------------------------------
     def begin_gesture(self) -> bool:
-        """Open, or go on with, a direct gesture's session: never inside Edit, and with the authored placement at rest."""
+        """Open, or go on with, the direct session: never inside Edit, and with the authored placement at rest."""
         manager = self._manager_ref()
         layout = manager._quick_custom_layout_owner
         if layout.is_direct:
@@ -203,7 +203,7 @@ class LayoutEdit:
             return False
         visualizer = manager.visualizer_admission.visualizer
         if visualizer is not None and visualizer.returning:
-            return False                        # just woken (nothing played): the gesture's next step tries again
+            return False                        # just woken (nothing played): the glyph asks again once it runs
         self.rest_authored_layout()
         began = False
         try:
@@ -216,7 +216,7 @@ class LayoutEdit:
         return began
 
     def finish_gesture(self) -> None:
-        """Save and release the direct session (a gesture's, or Rotate's outside Edit)."""
+        """Save and release the direct session."""
         manager = self._manager_ref()
         layout = manager._quick_custom_layout_owner
         if not layout.is_direct:

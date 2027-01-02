@@ -20,3 +20,8 @@ once Media was stored put it at (30, 30), over Media or far from it. Now its pla
 (`VisualizerPlace.activate_committed_layout_profile`, `VisualizerHostBinding.planned_origin`) and beside Media wherever
 Media is shown. Guard: `test_a_card_never_placed_stands_beside_media_however_it_came_there`, which also asks Settings
 Arrange.
+
+An audit the same day found two ways left: a change of mode inside Edit put it in the middle of the display, over Media,
+and Edit's arrow carried it to the same relative place, where the other display's Media may stand. Both plan it now
+(`VisualizerPlace.planned_rect`). Guard: `test_a_change_of_mode_inside_edit_puts_the_card_beside_media_too`,
+`test_the_arrow_puts_a_card_never_placed_beside_the_media_of_the_next_display`.

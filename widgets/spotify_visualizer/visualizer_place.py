@@ -28,7 +28,7 @@ Extent = tuple[float, float]
 StoredPlace = Callable[[str], "tuple[Rect, Extent | None, object] | None"]
 #: Where the owner's card stands on its home display while nothing is stored for it (``VisualizerHostBinding``): its
 #: origin, planned at the moment it is asked. None: it cannot be told.
-PlannedOrigin = Callable[[Any], "tuple[float, float] | None"]
+PlannedOrigin = Callable[..., "tuple[float, float] | None"]     # (owner, host=None: the home display)
 
 
 class VisualizerPlace:
@@ -101,12 +101,18 @@ class VisualizerPlace:
             owner.full_display.reapply(request_present=True)
         return True
 
-    def resolved_outer_size(self) -> tuple[float, float]:
-        """The outer size layout planning places: that of a card with nothing stored, which neither its mode nor its
-        frame changes. A stored rectangle takes no part in it."""
+    def resolved_outer_size(self, host: Any = None) -> tuple[float, float]:
+        """The outer size layout planning places, on the home display or on ``host``'s: that of a card with nothing
+        stored, which neither its mode nor its frame changes. A stored rectangle takes no part in it."""
         from rendering.visualizer_placement import resolve_authored_visualizer_outer_size
 
-        return resolve_authored_visualizer_outer_size(self.ordinary_host.visualizer_area)
+        return resolve_authored_visualizer_outer_size((host or self.ordinary_host).visualizer_area)
+
+    def planned_rect(self, host: Any) -> Rect | None:
+        """Where a card with nothing stored stands on ``host``'s display now, beside Media as it stands there. None:
+        nobody plans here (a Visualizer without a display manager)."""
+        planned = None if self._planned_origin is None else self._planned_origin(self._owner_ref(), host)
+        return None if planned is None else (*planned, *self.resolved_outer_size(host))
 
     # What is stored ---------------------------------------------------------------------------------------------------
     def configure_committed_layout(

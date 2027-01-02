@@ -18,7 +18,7 @@ class _Owner:
     is_retired = False
 
     def __init__(self, mode="spectrum") -> None:
-        self.place = SimpleNamespace(older_entry=None)
+        self.place = SimpleNamespace(older_entry=None, ordinary_host=None)
         self.controller = SimpleNamespace(mode_id=mode)
         self.asked: list[tuple[str, dict]] = []
 
@@ -27,6 +27,9 @@ class _Owner:
         return True
 
     request_preset_change = request_mode_change
+
+    def keep_awake(self, *_who) -> None:
+        pass
 
 
 class _Settings(WidgetsStore):
@@ -89,9 +92,9 @@ def test_a_direct_move_that_does_not_end_keeps_the_mode(rig, monkeypatch):
     import core.settings.visualizer_mode_registry as registry
 
     monkeypatch.setattr(registry, "get_visualizer_layout_profile", str)
-    edit = SimpleNamespace(is_direct=True, is_active=True)
+    edit = SimpleNamespace(is_direct=True, is_active=True, finish_direct_visualizer_gesture=lambda: rig.told.append("direct move ended"))
     rig.manager._quick_custom_layout_owner = edit
-    assert rig.change.request_mode("bubble") is False and rig.owner.asked == [] and rig.told == ["finish"]
+    assert rig.change.request_mode("bubble") is False and rig.owner.asked == [] and rig.told == ["direct move ended"]
     edit.is_active = False
     assert rig.change.request_mode("bubble") is True
 

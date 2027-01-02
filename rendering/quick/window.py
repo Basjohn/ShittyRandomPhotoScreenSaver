@@ -100,11 +100,9 @@ class QuickDisplayWindow(QQuickWindow):
         self._plain_orbit_releasing = False
         self._plain_orbit_acquiring = False
         self._plain_orbit_acquire_cancel = None
-        self._pointer_handover_pending = False
         # The held gesture's kind (plan 1B.13): 'orbit' (held left) or 'pan' (held right over a pan-capable card).
         # One pending -> capture machine, one capture owner, one cursor fade, one cancel for both.
         self._plain_orbit_kind = 'orbit'
-        self._framed_scene_filter_installed = False
         self._desired_visible = False
         self._close_queued = False
         # Set on the first real show: only a window that was on screen can have given Windows a cursor.
@@ -232,10 +230,9 @@ class QuickDisplayWindow(QQuickWindow):
         ):
             raise ValueError("Quick input identity does not match its display window")
         self._input_controller = controller
-        controller.scene_transform_admission_changed.connect(self._refresh_framed_scene_input_filter)
         controller.plain_orbit_cancel_requested.connect(self.cancel_plain_orbit)
         controller.input_state_changed.connect(self._cancel_orbit_on_input_state)
-        self._refresh_framed_scene_input_filter()
+        controller.set_in_edit(self._custom_layout_input_blocked)
 
     def _validate_scene_graph_opengl(self) -> None:
         """Enforce the one graphics contract at actual scene-graph startup."""
@@ -261,10 +258,12 @@ class QuickDisplayWindow(QQuickWindow):
 
     def set_paused_shield(self, up: bool) -> None:
         """While the saver is paused this window's own gestures stand down (a link's middle click, the camera's drag and
-        pan, the Alt gestures, the click glow, the double click's next image) and Qt Quick alone has the event: its
-        stacking order gives it to the context menu, the corner glyphs, PAUSED or the shield under it
+        pan, the click glow, the double click's next image) and Qt Quick alone has the event: its stacking order gives
+        it to the context menu, the corner glyphs, PAUSED or the shield under it
         (``DisplayScene.qml`` ``pausedShield``). A plain right click still opens the context menu."""
         self._paused_shield = bool(up)
+        if up:
+            self.cancel_plain_orbit()             # one that is held ends here, its view kept
 
     def _paused_shield_takes(self) -> bool:
         """The shield is up and a click would reach the scene: one that exits the saver is never taken."""
@@ -294,15 +293,17 @@ class QuickDisplayWindow(QQuickWindow):
         editor overlay can drag/resize normally. While blocked, native runtime
         semantics (next-image double click, visualizer middle click, exit
         gestures) are deliberately bypassed. Right-click remains routed to the
-        editor/global context-menu authority rather than leaking into family QML.
+        editor/global context-menu authority rather than leaking into family QML,
+        and a held right button pans a pan-capable card as it does outside Edit.
+        A drag held across either edge ends there.
         """
 
-        if blocked:
-            self._finish_pointer_handover()
-            if self.orbit_cleanup_pending:
-                raise RuntimeError('cannot enter Custom Layout while native orbit cleanup is pending')
+        self.cancel_plain_orbit()
+        if blocked and self.orbit_cleanup_pending:
+            raise RuntimeError('cannot enter Custom Layout while native orbit cleanup is pending')
         self._custom_layout_input_blocked = bool(blocked)
-        self._refresh_framed_scene_input_filter()
+        if self._input_controller is not None:
+            self._input_controller.set_in_edit(blocked)
 
     def bind_plain_orbit_target(self, target, *, grabber_blocks=None) -> None:
         """Retained scene supplies actual card ownership, not a second hit map."""
@@ -328,26 +329,12 @@ class QuickDisplayWindow(QQuickWindow):
             self.cancel_plain_orbit()
 
     def _cancel_orbit_on_input_state(self, _state) -> None:
-        if not self._input_controller.plain_orbit_admitted:
+        if not self._plain_gesture_admitted():
             self.cancel_plain_orbit()
 
     def _cancel_orbit_on_deactivation(self) -> None:
         if not self.isActive():
-            self._finish_pointer_handover()
-
-    def _finish_pointer_handover(self, *reason) -> None:
-        busy = self._plain_orbit_releasing or self._plain_orbit_acquiring
-        if busy and reason != ('UngrabMouse',):
-            self._pointer_handover_pending = True
-        self.cancel_plain_orbit(*reason)
-        if not busy and self._input_controller is not None:
-            self._input_controller.finish_pointer_gestures()
-
-    def _flush_pointer_handover(self) -> None:
-        if self._pointer_handover_pending and not (self._plain_orbit_acquiring or self._plain_orbit_releasing):
-            self._pointer_handover_pending = False
-            if self._input_controller is not None:
-                self._input_controller.finish_pointer_gestures()
+            self.cancel_plain_orbit()
 
     def cancel_plain_orbit(self, *_args) -> None:
         """One idempotent unwind for pending press, native resources and orbit."""
@@ -387,9 +374,14 @@ class QuickDisplayWindow(QQuickWindow):
                         self._input_controller.finish_plain_orbit(settle=not (_args and _args[0] == 'reset'))
             if self._plain_orbit_capture is None:
                 self._plain_orbit_kind = 'orbit'
-            self._flush_pointer_handover()
         if self._plain_orbit_capture is None and not active:
             self.orbit_cleanup_completed.emit()
+
+    def _plain_gesture_admitted(self) -> bool:
+        controller = self._input_controller
+        if controller is None:
+            return False
+        return controller.plain_pan_admitted if self._plain_orbit_kind == 'pan' else controller.plain_orbit_admitted
 
     def _plain_gesture_button(self):
         return Qt.MouseButton.RightButton if self._plain_orbit_kind == 'pan' else Qt.MouseButton.LeftButton
@@ -444,12 +436,10 @@ class QuickDisplayWindow(QQuickWindow):
         controller = self._input_controller
         target = self._plain_orbit_target
         pan = self._plain_orbit_kind == 'pan'
-        admitted = controller is not None and (controller.plain_pan_admitted if pan
-                                               else controller.plain_orbit_admitted)
         # An existing exclusive grab declines orbit wherever it sits in the
         # stack: promotion clears passive grabs only, so taking the gesture
         # would consume that control's release and leave it pressed.
-        if (not admitted or target is None
+        if (not self._plain_gesture_admitted() or target is None
                 or self.mouseGrabberItem() is not None
                 or event.exclusiveGrabber(event.point(0)) is not None
                 or target(origin) is not card):
@@ -495,7 +485,6 @@ class QuickDisplayWindow(QQuickWindow):
             if capture is None or not capture.cleanup_pending:
                 self._plain_orbit_capture = None
                 self._plain_orbit_kind = 'orbit'
-            self._flush_pointer_handover()
             cursor.end_orbit_fade()
             return False
         return True
@@ -540,11 +529,7 @@ class QuickDisplayWindow(QQuickWindow):
                             QEvent.Type.Hide, QEvent.Type.Close, QEvent.Type.DeferredDelete,
                             QEvent.Type.PlatformSurface):
             if hasattr(self, '_plain_orbit_pending'):
-                if kind in (QEvent.Type.UngrabMouse, QEvent.Type.WindowDeactivate, QEvent.Type.Hide, QEvent.Type.Close,
-                            QEvent.Type.DeferredDelete, QEvent.Type.PlatformSurface):
-                    self._finish_pointer_handover(kind.name)
-                else:
-                    self.cancel_plain_orbit(kind.name)
+                self.cancel_plain_orbit(kind.name)
         return False
 
     def nativeEvent(self, event_type, message):
@@ -560,18 +545,6 @@ class QuickDisplayWindow(QQuickWindow):
         # the protected PySide wrapper rejects otherwise-valid MSG pointers on
         # the current binding; no native default work is needed here.
         return False, 0
-
-    def _refresh_framed_scene_input_filter(self, _enabled=None) -> None:
-        controller = self._input_controller
-        admitted = bool(self._custom_layout_input_blocked and controller is not None
-                        and controller.scene_transform_enabled)
-        if admitted == self._framed_scene_filter_installed:
-            return
-        if admitted:
-            self.installEventFilter(controller)
-        elif controller is not None:
-            self.removeEventFilter(controller)
-        self._framed_scene_filter_installed = admitted
 
     def show_on_screen(self) -> None:
         """Commit exact physical-screen placement before making the window visible."""
@@ -604,14 +577,14 @@ class QuickDisplayWindow(QQuickWindow):
     def queue_hide(self) -> None:
         """Hide through Qt's event loop so Python never waits on the render thread."""
 
-        self._finish_pointer_handover()
+        self.cancel_plain_orbit()
         self._desired_visible = False
         self._queue_meta_call("hide")
 
     def queue_close(self) -> None:
         """Queue render-safe scene invalidation and native-window retirement once."""
 
-        self._finish_pointer_handover()
+        self.cancel_plain_orbit()
         if self._close_queued:
             return
         self._close_queued = True
@@ -748,9 +721,8 @@ class QuickDisplayWindow(QQuickWindow):
             controller = self._input_controller
             if (
                 event.button() == Qt.MouseButton.RightButton
-                and not event.modifiers() & Qt.KeyboardModifier.AltModifier
                 and controller is not None
-                and controller.handle_custom_layout_context_press(event)
+                and (self._arm_held_right_pan(event) or controller.handle_custom_layout_context_press(event))
             ):
                 event.accept()
                 return
@@ -760,8 +732,7 @@ class QuickDisplayWindow(QQuickWindow):
             event.accept()
             return
         shielded = self._paused_shield_takes()
-        if shielded and (event.button() != Qt.MouseButton.RightButton
-                         or event.modifiers() & Qt.KeyboardModifier.AltModifier):
+        if shielded and event.button() != Qt.MouseButton.RightButton:
             super().mousePressEvent(event)
             event.accept()
             return
@@ -771,23 +742,12 @@ class QuickDisplayWindow(QQuickWindow):
                 event.accept()
                 return
         controller = self._input_controller
-        plain = (not shielded
-                 and self._plain_orbit_capture is None and controller is not None and self._plain_orbit_target is not None
-                 and event.modifiers() in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ControlModifier))
-        if plain and event.button() == Qt.MouseButton.RightButton and controller.plain_pan_admitted:
-            # Held-right pan (plan 1B.13), the platform's convention scoped to the one place a drag means something
-            # else: over a pan-capable card a right press opens nothing and arms a pending pan; the release opens
-            # the menu when it did not travel. Everywhere else the menu opens on press, below, exactly as before.
-            card = self._plain_orbit_target(event.position())
-            if card is not None:
-                self._plain_orbit_kind = 'pan'
-                self._plain_orbit_pending = (QPointF(event.position()), card,
-                                             QGuiApplication.styleHints().startDragDistance(),
-                                             QPointF(event.globalPosition()))
-                event.accept()
-                return
+        if not shielded and event.button() == Qt.MouseButton.RightButton and self._arm_held_right_pan(event):
+            event.accept()
+            return
         candidate = None
-        if (plain and controller.plain_orbit_admitted and event.button() == Qt.MouseButton.LeftButton):
+        if (not shielded and event.button() == Qt.MouseButton.LeftButton and self._takes_plain_gesture(event)
+                and controller.plain_orbit_admitted):
             candidate = self._plain_orbit_target(event.position())
         if controller is not None and controller.handle_mouse_press(event):
             event.accept()
@@ -803,6 +763,26 @@ class QuickDisplayWindow(QQuickWindow):
             self._plain_orbit_press_device = event.pointingDevice()
             self._plain_orbit_press_device.grabChanged.connect(self._plain_orbit_retained_grab)
 
+    def _takes_plain_gesture(self, event: QMouseEvent) -> bool:
+        return (self._plain_orbit_capture is None and self._input_controller is not None
+                and self._plain_orbit_target is not None
+                and event.modifiers() in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ControlModifier))
+
+    def _arm_held_right_pan(self, event: QMouseEvent) -> bool:
+        """Held-right pan (plan 1B.13), the platform's convention scoped to the one place a drag means something else:
+        over a pan-capable card, in Edit too, a right press opens nothing and arms a pending pan; the release opens the
+        menu when it did not travel. False everywhere else: there the menu opens on press."""
+        if not self._takes_plain_gesture(event) or not self._input_controller.plain_pan_admitted:
+            return False
+        card = self._plain_orbit_target(event.position())
+        if card is None:
+            return False
+        self._plain_orbit_kind = 'pan'
+        self._plain_orbit_pending = (QPointF(event.position()), card,
+                                     QGuiApplication.styleHints().startDragDistance(),
+                                     QPointF(event.globalPosition()))
+        return True
+
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self._plain_orbit_card is not None and not event.buttons() & self._plain_gesture_button():
             self.cancel_plain_orbit()
@@ -813,7 +793,7 @@ class QuickDisplayWindow(QQuickWindow):
         if cursor is not None and cursor.tracks_pointer_motion:
             cursor.note_pointer_motion()
 
-        if self._custom_layout_input_blocked:
+        if self._custom_layout_input_blocked and self._plain_orbit_card is None:
             super().mouseMoveEvent(event)
             return
 
@@ -835,15 +815,6 @@ class QuickDisplayWindow(QQuickWindow):
                 event.accept()
                 return
         if self._custom_layout_input_blocked:
-            # Ordinary right-click opened the retained context menu. Alt-right
-            # may instead be grabbed by Edit's move area; finish that same QML
-            # grab even when Alt was released before the mouse button.
-            if (
-                event.button() == Qt.MouseButton.RightButton
-                and self.mouseGrabberItem() is None
-            ):
-                event.accept()
-                return
             super().mouseReleaseEvent(event)
             return
         if self._runtime_discrete_pointer_event_is_suppressed("mouseReleaseEvent"):
@@ -856,16 +827,9 @@ class QuickDisplayWindow(QQuickWindow):
         super().mouseReleaseEvent(event)
 
     def wheelEvent(self, event) -> None:
-        # Alt + wheel over a shown 3D Visualizer resizes it outside Edit; the input owner
-        # declines every other wheel, which goes on to QML (volume and Edit wheels) unchanged.
-        if not self._custom_layout_input_blocked:
-            if self._waking_pointer_event("wheelEvent"):
-                event.accept()
-                return
-            controller = self._input_controller
-            if controller is not None and not self._paused_shield_takes() and controller.handle_wheel(event):
-                event.accept()
-                return
+        if not self._custom_layout_input_blocked and self._waking_pointer_event("wheelEvent"):
+            event.accept()
+            return
         super().wheelEvent(event)
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
@@ -879,7 +843,6 @@ class QuickDisplayWindow(QQuickWindow):
         controller = self._input_controller
         if (
             event.button() == Qt.MouseButton.RightButton
-            and not event.modifiers() & Qt.KeyboardModifier.AltModifier
             and controller is not None
             and controller.handle_mouse_double_click(event)
         ):

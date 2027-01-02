@@ -35,6 +35,9 @@ class _Owner:
         self.request_calls.append((target, kwargs))
         return True
 
+    def keep_awake(self, *_who) -> None:
+        pass
+
 
 class _SectionSettings:
     """The stored Visualizer section, read per key, and its uncached activation (SettingsManager's seam)."""
@@ -184,7 +187,7 @@ def test_cross_profile_request_finishes_direct_save_before_target_activation(mon
         boundaries.append("save_original_profile")
         layout.is_direct = layout.is_active = False
         return True
-    mgr.visualizer_view.finish = finish
+    layout.finish_direct_visualizer_gesture = finish
     class _ReachedActivation(RuntimeError):
         pass
     def resolve(_section):

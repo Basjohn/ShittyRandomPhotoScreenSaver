@@ -1369,12 +1369,12 @@ class QuickSceneController(QObject):
         display_identity: str,
         display_origin: QPoint | None = None,
     ) -> None:
-        """Bind a direct Visualizer gesture's session (Alt + drag / wheel outside Edit).
+        """Bind a direct Visualizer session (the hover glyph's Rotate, outside Edit).
 
         The working rectangle reaches the retained pixels exactly as in Edit (the
         same presentation authority and viewport config sink), but nothing of Edit
         shows or blocks: no overlay model, no guides, native and ordinary-widget input
-        stay with their owners, so the gesture's own pointer events keep arriving.
+        stay with their owners.
         ``clear_custom_layout_session`` ends it like any session.
         """
 
@@ -1614,7 +1614,10 @@ class QuickSceneController(QObject):
             child_alignment_flip_handler=child_alignment_flip_handler,
             child_semantic_anchor_handler=child_semantic_anchor_handler,
         )
+        self.custom_layout_overlay.item.setProperty("dragTurnsView", True)
         model.save_requested.connect(self.custom_layout_save_requested.emit)
+        model.visualizer_edit_orbit_requested.connect(self.custom_layout_visualizer_orbit_requested.emit)
+        model.visualizer_edit_orbit_finished.connect(self.custom_layout_visualizer_orbit_finished.emit)
         model.selection_changed.connect(self.custom_layout_selection_changed.emit)
         return model
 
@@ -1911,7 +1914,7 @@ class QuickSceneController(QObject):
                 self._visualizer_item = None
         session = self._custom_layout_session
         if session is not None:
-            # A direct gesture's binding listens itself (Edit's listens through its overlay).
+            # A direct session's binding listens itself (Edit's listens through its overlay).
             session.unsubscribe_changes(self._apply_custom_layout_item)
         self._custom_layout_session = None
         self._custom_layout_display_identity = ""
@@ -2545,7 +2548,7 @@ class QuickSceneController(QObject):
         """Discrete press ownership from live retained items, never saved rectangles."""
         root = self._visualizer_root
         # A freeform (frameless) 3D stage orbits too: the stage rectangle, not a card shell, owns the press.
-        if (self._custom_layout_session is not None or root is None or not root.isEnabled()
+        if (root is None or not root.isEnabled()
                 or not self.visualizer_contains_scene_position(scene_position)):
             return None
         host = self._ordinary_widget_host

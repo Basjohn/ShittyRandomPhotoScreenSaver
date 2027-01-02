@@ -103,7 +103,7 @@ class ExpandedDisplayServices:
     persist_requested: Callable[[bool], None]
     #: ``resolve_expanded_display_capable`` for this mode under the current mode activation.
     mode_capable: Callable[[str], bool]
-    #: Any CUSTOM session (Edit or a direct Alt gesture) is active.
+    #: Any CUSTOM session (Edit or a direct one) is active.
     edit_active: Callable[[], bool]
     #: Project the glyph on one unit: (unit, available, expanded).
     publish_glyph: Callable[[Any, bool, bool], None]
@@ -342,7 +342,7 @@ class ExpandedDisplayCoordinator:
             self._transfer_done = False
 
     def edit_entered(self, *, on_view_display: bool = True) -> None:
-        """Before an Edit session (or a direct Alt gesture) starts. A resting expanded view stays expanded: Edit
+        """Before an Edit session (or a direct one) starts. A resting expanded view stays expanded: Edit
         entered on its display becomes Fullscreen Edit (``fullscreen_edit``), Edit entered on another display an
         ordinary Edit of the other displays (``edit_elsewhere``). A view still entering or moving collapses at its
         commit edge, as before (an ordinary Edit)."""

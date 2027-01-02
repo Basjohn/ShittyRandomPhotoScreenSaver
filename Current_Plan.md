@@ -74,8 +74,7 @@ Check ownership in the rolling handoff before dispatch. Stagger competing measur
   process](Docs/Future_Work/ShittyMusicPlayer/Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026). It
   stays behind `--smp`, so the stable point does not wait for it.
 - [ ] **[Side defects](Docs/Tasks/SideDefects.md).**
-- [ ] **[Dead code](Docs/Tasks/DeadCode.md#visualizer-owner).** Continue the Visualizer owner, The place and Alt
-      controls.
+- [ ] **[Dead code](Docs/Tasks/DeadCode.md#visualizer-owner).** Continue the Visualizer owner: the change of mode.
 - [ ] **[Beat and voice yardstick](Docs/Tasks/Hygiene.md#beat-yardstick)** (operator, 2 Jan). Made songs first. It
       judges no existing visualizer unasked and always states its confidence.
 - [ ] **[Test improvement](Docs/Tasks/Hygiene.md#slow-tests), independent session.** Time and shorten the slow checks

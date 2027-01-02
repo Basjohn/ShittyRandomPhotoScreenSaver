@@ -706,8 +706,6 @@ def test_retained_ordinary_overlap_uses_actual_parent_stacking(orbit_card):
     assert hit() is None  # Later sibling wins equal Z.
     card.stackAfter(other)
     assert hit() is card
-    scene._custom_layout_session = object()
-    assert hit() is None
 
 
 @pytest.mark.qt
@@ -779,37 +777,6 @@ def test_freeform_held_orbit_handover_to_custom(mode, edge, request, monkeypatch
 
 @pytest.mark.qt
 @pytest.mark.parametrize('mode', ['extruded_spectrum', 'sphere'])
-def test_freeform_alt_orbit_release_during_custom_handover(mode, request, monkeypatch):
-    from tests import test_framed_scene_input as fixture
-    from rendering import runtime_input
-    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-    original_suppress = runtime_input.suppress_runtime_pointer_input
-    runtime_input.clear_runtime_pointer_input_suppression()
-    monkeypatch.setattr(fixture, 'MODE', mode)
-    card = request.getfixturevalue('production_card')
-    monkeypatch.setattr(runtime_input, 'suppress_runtime_pointer_input', original_suppress)
-    descriptor = get_visualizer_mode_descriptor(mode)
-    card.unit.runtime.input_controller.set_view_orbit_enabled(bool(descriptor.view_orbit_settings))
-    card.unit.runtime.input_controller.set_scene_transform_enabled(bool(descriptor.scene_transform_settings), mode_id=mode)
-    p = fixture.point(card)
-    controller = card.unit.runtime.input_controller
-    fixture.mouse(card, QEvent.Type.MouseButtonPress, p, Qt.MouseButton.LeftButton, fixture.ALT)
-    fixture.mouse(card, QEvent.Type.MouseMove, p + QPointF(30, 15), Qt.MouseButton.LeftButton, fixture.ALT)
-    assert controller._view_orbit_drag is not None
-    assert card.layout.start()
-    fixture.mouse(card, QEvent.Type.MouseButtonRelease, p + QPointF(30, 15), Qt.MouseButton.LeftButton, fixture.NONE)
-    assert card.layout.cancel()
-    assert runtime_input.runtime_pointer_input_is_suppressed('test')
-    runtime_input.clear_runtime_pointer_input_suppression()
-    motion = QMouseEvent(QEvent.Type.MouseMove, p + QPointF(60, 30), p + QPointF(60, 30),
-                         Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, fixture.NONE)
-    QCoreApplication.sendEvent(card.window, motion)
-    assert controller._view_orbit_drag is None
-    assert card.window.mouseGrabberItem() is None
-
-
-@pytest.mark.qt
-@pytest.mark.parametrize('mode', ['extruded_spectrum', 'sphere'])
 def test_freeform_failed_native_release_blocks_custom_handover(mode, request, monkeypatch):
     from tests import test_framed_scene_input as fixture
     monkeypatch.setattr(fixture, 'MODE', mode)
@@ -873,50 +840,6 @@ def test_freeform_custom_parent_move_retirement(mode, edge, request, monkeypatch
 
 
 @pytest.mark.qt
-@pytest.mark.parametrize('mode', ['extruded_spectrum', 'sphere'])
-@pytest.mark.parametrize('gesture', ['move', 'wheel'])
-def test_freeform_direct_adjustment_settles_once_at_custom_handover(mode, gesture, request, monkeypatch):
-    from tests import test_framed_scene_input as fixture
-    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-    monkeypatch.setattr(fixture, 'MODE', mode)
-    card = request.getfixturevalue('production_card')
-    controller = card.unit.runtime.input_controller
-    descriptor = get_visualizer_mode_descriptor(mode)
-    controller.set_scene_transform_enabled(bool(descriptor.scene_transform_settings), mode_id=mode)
-    p = fixture.point(card)
-    finishes = []
-    controller.visualizer_gesture_finished.connect(lambda: finishes.append(1))
-    if gesture == 'move':
-        fixture.mouse(card, QEvent.Type.MouseButtonPress, p, Qt.MouseButton.RightButton, fixture.ALT)
-        fixture.mouse(card, QEvent.Type.MouseMove, p + QPointF(20, 10), Qt.MouseButton.RightButton, fixture.ALT)
-        assert controller._visualizer_drag_origin is not None
-    else:
-        fixture.wheel(card, p)
-        assert controller._visualizer_wheeling
-    assert card.layout.start()
-    assert finishes == [1] and not controller._visualizer_gesture_active()
-    assert card.layout.cancel()
-    assert finishes == [1]
-
-
-@pytest.mark.qt
-@pytest.mark.parametrize('mode', ['extruded_spectrum', 'sphere'])
-def test_freeform_alt_orbit_ends_on_ungrab(mode, request, monkeypatch):
-    from tests import test_framed_scene_input as fixture
-    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-    monkeypatch.setattr(fixture, 'MODE', mode)
-    card = request.getfixturevalue('production_card')
-    controller = card.unit.runtime.input_controller
-    descriptor = get_visualizer_mode_descriptor(mode)
-    controller.set_scene_transform_enabled(bool(descriptor.scene_transform_settings), mode_id=mode)
-    p = fixture.point(card)
-    fixture.mouse(card, QEvent.Type.MouseButtonPress, p, Qt.MouseButton.LeftButton, fixture.ALT)
-    assert controller._view_orbit_drag is not None
-    QCoreApplication.sendEvent(card.window, QEvent(QEvent.Type.UngrabMouse))
-    assert controller._view_orbit_drag is None
-
-
-@pytest.mark.qt
 def test_reset_during_nested_ungrab_does_not_save_old_pose(orbit_card, monkeypatch):
     card = orbit_card
     class Capture:
@@ -931,28 +854,6 @@ def test_reset_during_nested_ungrab_does_not_save_old_pose(orbit_card, monkeypat
     card.controller.cancel_view_orbit_for_camera_reset()
     assert card.controller._view_orbit_drag is None
     assert card.finishes == [] and card.window._plain_orbit_capture is None
-
-
-@pytest.mark.qt
-@pytest.mark.parametrize('edge', ['acquire', 'release'])
-def test_deactivation_during_capture_settles_active_wheel(orbit_card, monkeypatch, edge):
-    card = orbit_card
-    finishes = []
-    card.controller.visualizer_gesture_finished.connect(lambda: finishes.append(1))
-    class Capture:
-        def acquire(self, rect):
-            if edge == 'acquire':
-                QCoreApplication.sendEvent(card.window, QEvent(QEvent.Type.WindowDeactivate))
-        def release(self):
-            if edge == 'release':
-                QCoreApplication.sendEvent(card.window, QEvent(QEvent.Type.WindowDeactivate))
-    monkeypatch.setattr(card.window, '_new_plain_orbit_capture', Capture)
-    card.controller._visualizer_wheeling = True
-    _press(card)
-    _move(card)
-    if edge == 'release':
-        card.window.cancel_plain_orbit()
-    assert not card.controller._visualizer_wheeling and finishes == [1]
 
 
 @pytest.mark.qt

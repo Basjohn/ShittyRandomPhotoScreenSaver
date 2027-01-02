@@ -123,16 +123,16 @@ def test_neon_lake_landscape_turn_tilt_are_bounded_for_drag_and_held_keys():
 
 
 def test_neon_lake_pan_bound_reapplies_on_zoom_and_configuration_reload():
-    from widgets.spotify_visualizer.view_orbit import transform_visualizer_scene
+    from tests._scene_pose import put_scene
     from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
     host = _host()
     mode = "shockwave_grid"
-    pose = transform_visualizer_scene(host, mode, {
+    pose = put_scene(host, mode, {
         "shockwave_grid_scene_scale": 1.,
         "shockwave_grid_scene_pan_x": 2.0, "shockwave_grid_scene_pan_y": 2.0})
     expected = _neon_pan_limit(1., 2., 2.)
     assert (pose["shockwave_grid_scene_pan_x"], pose["shockwave_grid_scene_pan_y"]) == pytest.approx(expected)
-    pose = transform_visualizer_scene(host, mode, {"shockwave_grid_scene_scale": 4.0})
+    pose = put_scene(host, mode, {"shockwave_grid_scene_scale": 4.0})
     assert pose["shockwave_grid_scene_pan_y"] == pytest.approx(_neon_pan_limit(4., 0., expected[1])[1])
     apply_presentation_vis_mode_kwargs(host, {"shockwave_grid_scene_scale": 4.0,
                                              "shockwave_grid_scene_pan_y": -2.0})
@@ -141,27 +141,27 @@ def test_neon_lake_pan_bound_reapplies_on_zoom_and_configuration_reload():
 
 @pytest.mark.parametrize('scale',[.25,.65,1.,1.90333,4.])
 def test_neon_sky_framing_is_reachable_but_pan_and_orbit_remain_bounded(scale):
-    from widgets.spotify_visualizer.view_orbit import transform_visualizer_scene
+    from tests._scene_pose import put_scene
     host=_host()
-    sky=transform_visualizer_scene(host,'shockwave_grid',{
+    sky=put_scene(host,'shockwave_grid',{
         'shockwave_grid_scene_scale':scale,'shockwave_grid_scene_pan_x':100.,
         'shockwave_grid_scene_pan_y':100.})
     assert (sky['shockwave_grid_scene_pan_x'],sky['shockwave_grid_scene_pan_y'])==pytest.approx(
         _neon_pan_limit(scale,100.,100.))
-    ground=transform_visualizer_scene(host,'shockwave_grid',{'shockwave_grid_scene_pan_y':-100.})
+    ground=put_scene(host,'shockwave_grid',{'shockwave_grid_scene_pan_y':-100.})
     assert ground['shockwave_grid_scene_pan_y']==pytest.approx(_neon_pan_limit(scale,0.,-100.)[1])
     # Raising the eye (sky) and lowering it (ground) both remain reachable and bounded.
     assert ground['shockwave_grid_scene_pan_y'] < 0. < sky['shockwave_grid_scene_pan_y']
 
 
 def test_neon_run_tail_camera_can_pan_higher_without_changing_rotation_or_zoom():
-    from widgets.spotify_visualizer.view_orbit import transform_visualizer_scene
+    from tests._scene_pose import put_scene
     host=_host()
     initial={'shockwave_grid_scene_scale':1.90333,'shockwave_grid_scene_pan_x':-.0114366764,
              'shockwave_grid_scene_pan_y':.0774006}
-    transform_visualizer_scene(host,'shockwave_grid',initial)
+    put_scene(host,'shockwave_grid',initial)
     original=view_pose_values(host,'shockwave_grid')
-    moved=transform_visualizer_scene(host,'shockwave_grid',{'shockwave_grid_scene_pan_y':.65})
+    moved=put_scene(host,'shockwave_grid',{'shockwave_grid_scene_pan_y':.65})
     assert moved['shockwave_grid_scene_pan_y']==pytest.approx(.65)
     for key,value in original.items():
         if key!='shockwave_grid_scene_pan_y':
@@ -385,80 +385,64 @@ def test_canonical_defaults_are_never_handed_out_mutable():
     assert require_canonical_default(key) and require_canonical_default(key) is not first
 
 
-def _mouse(kind, x, y, *, button=Qt.MouseButton.LeftButton, alt=True):
+def _mouse(kind, x, y, *, button=Qt.MouseButton.LeftButton):
     from PySide6.QtCore import QPointF
     from PySide6.QtGui import QMouseEvent
 
-    modifiers = Qt.KeyboardModifier.AltModifier if alt else Qt.KeyboardModifier.NoModifier
     buttons = button if kind != QEvent.Type.MouseButtonRelease else Qt.MouseButton.NoButton
-    return QMouseEvent(kind, QPointF(x, y), QPointF(x, y), button, buttons, modifiers)
+    return QMouseEvent(kind, QPointF(x, y), QPointF(x, y), button, buttons, Qt.KeyboardModifier.NoModifier)
 
 
-def _quick_owner(*, interaction=True, on_visualizer=lambda point: point.x() < 500):
+def _quick_owner():
+    # A display's input owner in interaction mode, and what its view gestures say.
     from rendering.quick.input_controller import QuickInputController
     from rendering.runtime_input import clear_runtime_pointer_input_suppression
 
     clear_runtime_pointer_input_suppression()
-    owner = QuickInputController(screen_index=0, runtime_generation=1, interaction_mode_enabled=interaction)
+    owner = QuickInputController(screen_index=0, runtime_generation=1, interaction_mode_enabled=True)
     steps, finished, exits = [], [], []
     owner.view_orbit_requested.connect(lambda turn, tilt: steps.append((turn, tilt)))
     owner.view_orbit_finished.connect(lambda: finished.append(True))
     owner.exit_requested.connect(lambda: exits.append(True))
     owner.set_view_orbit_enabled(True)
-    owner.set_view_orbit_hit_test(on_visualizer)
     return owner, steps, finished, exits
 
 
-def test_alt_drag_on_the_visualizer_orbits_it_in_interaction_mode(qt_app):
+def test_a_held_left_drag_orbits_the_visualizer_in_interaction_mode(qt_app):
+    from PySide6.QtCore import QPointF
+
     owner, steps, finished, exits = _quick_owner()
-    assert owner.handle_mouse_press(_mouse(QEvent.Type.MouseButtonPress, 100, 100)) is True
+    assert owner.begin_plain_orbit(QPointF(100, 100))
     assert owner.passive_mouse_move_requires_routing                 # routed even in interaction mode
     owner.handle_mouse_move(_mouse(QEvent.Type.MouseMove, 108, 100))  # right: the scene turns toward it
     owner.handle_mouse_move(_mouse(QEvent.Type.MouseMove, 108, 96))   # up: the camera lowers
     step = owner.VIEW_ORBIT_DRAG_PIXELS_PER_STEP
     assert steps == [(8 / step, 0.0), (0.0, -4 / step)] and finished == []
-    assert owner.handle_mouse_release(_mouse(QEvent.Type.MouseButtonRelease, 108, 96)) is True
+    owner.finish_plain_orbit()
     assert finished == [True] and exits == []
     assert not owner.passive_mouse_move_requires_routing             # back to interaction routing
     owner.deleteLater()
 
 
-def test_alt_drag_needs_interaction_alt_and_the_visualizer_under_the_pointer(qt_app):
-    for kwargs, event in ((dict(), _mouse(QEvent.Type.MouseButtonPress, 700, 100)),        # off the Visualizer
-                          (dict(), _mouse(QEvent.Type.MouseButtonPress, 100, 100, alt=False)),
-                          (dict(), _mouse(QEvent.Type.MouseButtonPress, 100, 100,
-                                          button=Qt.MouseButton.RightButton))):
-        owner, steps, finished, exits = _quick_owner(**kwargs)
-        handled = owner.handle_mouse_press(event)
-        if event.button() == Qt.MouseButton.LeftButton:
-            assert handled is False                                 # the widgets get it as before
-        owner.handle_mouse_move(_mouse(QEvent.Type.MouseMove, 150, 120))
-        assert steps == [] and finished == []
-        owner.deleteLater()
-    # Outside interaction mode a click still exits, Alt or not.
-    owner, steps, _finished, exits = _quick_owner(interaction=False)
-    owner.handle_mouse_press(_mouse(QEvent.Type.MouseButtonPress, 100, 100))
-    assert steps == [] and exits == [True]
-    owner.deleteLater()
-
-
 def test_orbiting_finishes_once_after_both_keys_and_drag_end_and_retirement_drops_the_drag(qt_app):
+    from PySide6.QtCore import QPointF
+
     owner, steps, finished, _exits = _quick_owner()
     owner.handle_key_press(_key(QEvent.Type.KeyPress, Qt.Key.Key_W))
-    owner.handle_mouse_press(_mouse(QEvent.Type.MouseButtonPress, 100, 100))
+    owner.begin_plain_orbit(QPointF(100, 100))
     owner.handle_key_release(_key(QEvent.Type.KeyRelease, Qt.Key.Key_W))
     assert finished == []                                            # still dragging
-    owner.handle_mouse_release(_mouse(QEvent.Type.MouseButtonRelease, 100, 100))
+    owner.finish_plain_orbit()
     assert finished == [True]
-    owner.handle_mouse_press(_mouse(QEvent.Type.MouseButtonPress, 100, 100))
-    owner.set_view_orbit_hit_test(None)                              # the display's runtime retires
+    owner.begin_plain_orbit(QPointF(100, 100))
+    owner.close_input()                                              # the display's runtime retires
     assert not owner.passive_mouse_move_requires_routing
     owner.handle_mouse_move(_mouse(QEvent.Type.MouseMove, 140, 100))
     assert steps == []                                               # the drag is gone
     owner.deleteLater()
 
 
-def test_alt_drag_through_the_real_display_window_reaches_the_runtime_in_fractions(qt_app):
+def test_a_drag_through_the_real_display_window_reaches_the_runtime_in_fractions(qt_app):
     """The production seam: window events -> input owner -> QuickDisplayRuntime relay. A drag's
     steps are fractions of a step per mouse move; the relay must carry them (an int signature
     once truncated every one to zero, so dragging did nothing)."""
@@ -481,16 +465,12 @@ def test_alt_drag_through_the_real_display_window_reaches_the_runtime_in_fractio
     runtime.view_orbit_finished.connect(lambda: finished.append(True))
     controller = runtime.input_controller
     try:
-        # The runtime lends its own scene's Visualizer hit test (no Visualizer here: it says no).
-        assert controller._view_orbit_hit_test == runtime.scene_controller.visualizer_contains_scene_position
-        assert not controller._view_orbit_hit_test(QPointF(10.0, 10.0))
         controller.set_view_orbit_enabled(True)
-        controller.set_view_orbit_hit_test(lambda point: True)    # stand in for a shown Visualizer
         window = runtime.window
-        window.mousePressEvent(_mouse(QEvent.Type.MouseButtonPress, 100, 100))
+        assert controller.begin_plain_orbit(QPointF(100, 100))    # what the window does for a press on its card
         window.mouseMoveEvent(_mouse(QEvent.Type.MouseMove, 102, 101))
         window.mouseMoveEvent(_mouse(QEvent.Type.MouseMove, 103, 101))
-        window.mouseReleaseEvent(_mouse(QEvent.Type.MouseButtonRelease, 103, 101))
+        controller.finish_plain_orbit()
         step = controller.VIEW_ORBIT_DRAG_PIXELS_PER_STEP
         assert steps == [pytest.approx((2 / step, 1 / step)), pytest.approx((1 / step, 0.0))]
         assert finished == [True]
@@ -501,7 +481,6 @@ def test_alt_drag_through_the_real_display_window_reaches_the_runtime_in_fractio
         runtime.close_runtime()
         factory.deleteLater()
         qt_app.processEvents()
-    assert controller._view_orbit_hit_test is None                # retirement dropped the scene's test
 
 
 def test_sphere_drag_inertia_uses_existing_capture_clock_then_matches_saved_endpoint():
@@ -555,12 +534,12 @@ def test_sphere_inertia_cleared_when_preset_rebases_without_held_keys():
 
 
 def test_framed_orbit_settlement_preserves_the_complete_internal_pose():
-    from widgets.spotify_visualizer.view_orbit import transform_visualizer_scene
+    from tests._scene_pose import put_scene
     from core.settings.visualizer_mode_registry import get_visualizer_view_pose_keys
     mode = 'shockwave_grid'
     section = {**deepcopy(_DEFAULTS), 'mode': mode}
     manager = _manager(section, mode)
-    transform_visualizer_scene(manager.visualizer_admission.visualizer.controller.presentation_state, mode, {
+    put_scene(manager.visualizer_admission.visualizer.controller.presentation_state, mode, {
         'shockwave_grid_scene_scale': 1.7, 'shockwave_grid_scene_pan_x': .4, 'shockwave_grid_scene_pan_y': -.3,
     })
     manager.visualizer_view.orbit(1., .5)

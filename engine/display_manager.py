@@ -484,7 +484,7 @@ class DisplayManager(QObject):
                 window_policy=self._quick_window_policy(),
                 ctrl_coordinator=self._quick_ctrl_coordinator,
                 interaction_mode_enabled=self.look.is_interactive(),
-                # Edit's own keys (undo, lock, Save, Cancel) belong to Edit, never to a direct gesture.
+                # Edit's own keys (undo, lock, Save, Cancel) belong to Edit, never to a direct session.
                 custom_layout_active_provider=lambda: self._quick_custom_layout_owner.is_editing,
                 adapters=family_adapters(self),
             )

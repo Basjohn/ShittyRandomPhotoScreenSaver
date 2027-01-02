@@ -29,6 +29,12 @@ def _is_selected(session: Any) -> bool:
                 and item.source_key.widget_id == "spotify_visualizer" and item.geometry_kind == "freeform_3d")
 
 
+def _turning(mode_id: str) -> dict[str, Any]:
+    """Whether Edit offers to turn this mode's view: its Orbit glyph."""
+    descriptor = get_visualizer_mode_descriptor(mode_id)
+    return {"mode": descriptor.mode_id, "orbit_admitted": bool(descriptor.view_orbit_settings)}
+
+
 def _shown_input(owner: Any, item: Any) -> Any | None:
     """The input of the picture that is shown, or of the one accepted before its first drawing. None: neither is this
     Visualizer's, or it may not be drawn."""
@@ -72,10 +78,12 @@ class VisualizerEditFrame:
             return                                  # sound without a picture: the first picture is still to come
         controller, scene = owner.controller, unit.runtime.scene_controller
         mode_id = controller.mode_id
-        if not edit_holds_visualizer(manager) or get_visualizer_geometry_kind(mode_id) != "freeform_3d":
+        is_held = edit_holds_visualizer(manager)
+        if not is_held or get_visualizer_geometry_kind(mode_id) != "freeform_3d":
             owner.set_edit_orbit_publication_callback(None)
             self._last = None
-            scene.set_visualizer_edit_content_envelope(None)
+            # A scene inside its card is framed by the card: only that its view can be turned is said.
+            scene.set_visualizer_edit_content_envelope({"admitted": False, **_turning(mode_id)} if is_held else None)
             return
         if presentation is None:
             try:
@@ -123,11 +131,9 @@ class VisualizerEditFrame:
             frame = resolve_edit_content_envelope(mode_id, presentation, values, logical=logical)
         else:
             frame = resolve_owner_edit_content_envelope(owner, presentation, logical=logical)
-        descriptor = get_visualizer_mode_descriptor(owner.controller.mode_id)
         # An empty picture has no frame, never an invented one; that its view can be turned is said all the same.
         scene.set_visualizer_edit_content_envelope({
-            **({"admitted": False} if frame is None else frame),
-            "mode": descriptor.mode_id, "orbit_admitted": bool(descriptor.view_orbit_settings)})
+            **({"admitted": False} if frame is None else frame), **_turning(owner.controller.mode_id)})
 
     @staticmethod
     def _made_of(mode_id: str, values: dict[str, Any], presentation: Any, logical: Any) -> tuple[object, ...]:

@@ -1,6 +1,6 @@
 """The one way a framed 3D Visualizer is panned: the picture follows the pointer (operator, 29 Dec 2026).
 
-The held right button, Alt and the right button (``engine/visualizer_view.py``) and the Studio's viewport
+The held right button, in Edit too (``engine/visualizer_view.py``), and the Studio's viewport
 (``ui/studio/controller.py``) take hold of a place when the button goes down (``take_hold``) and carry it with every
 step of the pointer (``carried``); ``scene_pan_delta`` is the rule between them. How far away the thing under the pointer
 is, is worked out once, at the press, from the scene's own geometry where its camera's spec can say (``sight_hook``), else

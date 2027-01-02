@@ -1,5 +1,5 @@
 """Live 3D view control: freeform WASD orbit, framed-camera Q/E yaw and camera-facing WASD flight,
-plus shared Alt + left drag. No second camera, clock, or FOV manipulation.
+plus the shared held-left drag. No second camera, clock, or FOV manipulation.
 
 A mode opts in through its descriptor's ``view_orbit_settings`` (its turn and tilt
 presentation settings; turn's range is a full circle and wraps, tilt clamps to its
@@ -524,24 +524,6 @@ def view_pose_values(host: Any, mode_id: str, now: float | None = None) -> Dict[
     descriptor = get_visualizer_mode_descriptor(mode_id)
     return {**view_orbit_values(host, mode_id, now),
             **{key: float(getattr(host, f"_{key}")) for key in descriptor.scene_transform_settings}}
-
-
-def transform_visualizer_scene(host: Any, mode_id: str, values: Mapping[str, float]) -> Dict[str, float]:
-    """Apply an admitted internal pose through the canonical presentation spec."""
-    descriptor = get_visualizer_mode_descriptor(mode_id)
-    keys = frozenset(descriptor.scene_transform_settings)
-    if not keys or not set(values) <= keys:
-        return {}
-    from widgets.spotify_visualizer.config_applier import apply_presentation_vis_mode_kwargs
-    from core.authored_clock import authored_now
-    now = authored_now()
-    if _spec(mode_id) is not None:
-        rebase_framed_flight_on_drag(host, now)
-    _take_auto_rotation(host, mode_id, now)
-    apply_presentation_vis_mode_kwargs(host, {key: _clamped(key, float(value)) for key, value in values.items()})
-    if _spec(mode_id) is not None:
-        rebase_framed_flight_on_drag(host, now)
-    return view_pose_values(host, mode_id)
 
 
 def live_scene_values(host: Any, mode_id: str, now: float) -> Dict[str, object]:
