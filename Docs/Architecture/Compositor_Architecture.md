@@ -153,6 +153,10 @@ display. Its host gives it an item to stand in, that item's window, the QML engi
 | `material_wanted` | what the card needs a backdrop for may have changed | makes or frees the backdrop |
 | `left` | the Visualizer went from here, moved or dropped | forgets the record by which Edit lent the card its size |
 
+**The host's item outlives the surface.** Who ends or folds away a part of a window moves the Visualizer out of it first
+(`give` and `take`, or both as one, `hand_to`), or ends the surface. Where that is broken, the surface refuses to begin
+or to show and says why; asked, it answers "no".
+
 The card is made at the first source or record, whole and in that one call: a host without a Visualizer pays nothing,
 and nothing undressed is ever drawn. `quiesce` ends admission, `detach` takes the card out while the window lives and
 lets go of the host. In a display the host's item is `visualizerPlace` in `DisplayScene.qml`, as large as the display,

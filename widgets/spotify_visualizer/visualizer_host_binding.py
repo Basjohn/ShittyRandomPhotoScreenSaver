@@ -139,8 +139,8 @@ def install_visualizer_input_admissions(
 ) -> None:
     """Admit double-click (next mode), middle-click (next preset) and wheel (volume).
 
-    The admissions travel with the retained scene on a cross-display transfer
-    (``VisualizerSceneTransfer``). In-card controls consume their own presses
+    The admissions travel with the Visualizer when it moves to another display
+    (``VisualizerHandover``). In-card controls consume their own presses
     before any of these see them (``QuickDisplayWindow``).
     """
 

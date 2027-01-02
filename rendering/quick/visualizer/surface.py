@@ -1,10 +1,12 @@
 """One Visualizer's surface: the card's shell, the item that draws in it, and all that is the same wherever it stands.
 
 A host gives it a place and nothing more: an item to stand in, the window that item is in, the QML engine, and five
-listeners. It places its own shell inside that item, by the records its Visualizer's owner sends. It knows no display,
-no monitor, no Media card and no Edit; what needs one of those is the host's, which lays it over the shell or answers it
-in a listener. A display is the one host today (``rendering.quick.scene_controller``); the player's window is to be the
-next (``Docs/Future_Work/ShittyMusicPlayer/Hosts.md``, 8.5: what it has to give).
+listeners. That item outlives the surface: who ends a part of a window moves the Visualizer out of it first
+(``hand_to``) or ends the surface. The surface places its own shell inside that item, by the records its Visualizer's
+owner sends. It knows no display, no monitor, no Media card and no Edit; what needs one of those is the host's, which
+lays it over the shell or answers it in a listener. A display is the one host today
+(``rendering.quick.scene_controller``); the player's window is to be the next
+(``Docs/Future_Work/ShittyMusicPlayer/Hosts.md``, 8.5: what it has to give).
 
 Its life has three edges. ``attach`` makes the shell and the item, at once, at the first source or record: a host that
 never shows a Visualizer pays nothing. ``quiesce`` ends admission: from then on it refuses to begin or to show, answers
@@ -40,6 +42,9 @@ if TYPE_CHECKING:
     from widgets.spotify_visualizer.render_state import VisualizerRenderSnapshot
 
 logger = get_logger(__name__)
+
+_HOST_ITEM_GONE = ("the host's item ended before the Visualizer's surface that stands in it: move the Visualizer out "
+                   "of it first (hand_to), or end the surface (detach)")
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,10 +141,11 @@ class VisualizerSurface:
         """Make the shell and the item, once. Everything happens in this call, so that nothing can be drawn of a shell
         that is not dressed yet."""
 
+        self._require_open()
         if self._item is not None:
             return self._item
-        if self._closed:
-            raise RuntimeError("Visualizer surface is closed")
+        if not isValid(self._parent_item):
+            raise RuntimeError(_HOST_ITEM_GONE)
         shell = make_visualizer_shell(self._engine, self._parent_item)
         content_host = shell.findChild(QQuickItem, "visualizerContentHost")
         if content_host is None:
@@ -194,6 +200,7 @@ class VisualizerSurface:
                 shell.setParent(None)
                 shell.deleteLater()
         self._shell = self._item = None
+        self._window = self._parent_item = self._engine = None
         self._shell_changed = self._placed = self._presented = self._material_wanted = self._left = _nobody
 
     def forget_dead(self) -> tuple[str, ...]:
@@ -235,7 +242,8 @@ class VisualizerSurface:
     @property
     def active(self) -> bool:
         """Whether the record says that the card is shown."""
-        return bool(self._shell is not None and self._shell.property("presentationActive"))
+        shell = self.shell
+        return bool(shell is not None and shell.property("presentationActive"))
 
     @property
     def native_route(self) -> Any | None:
@@ -357,7 +365,7 @@ class VisualizerSurface:
         """
 
         item = self._item
-        if item is None:
+        if item is None or not isValid(item):
             return False
         self._presented()
         item.update()
@@ -531,7 +539,6 @@ class VisualizerSurface:
         """The source, its input and the sight of it go; the shell stays."""
 
         if self._shell is not None:
-            self._shell.setProperty("customLayoutWorkingVisible", False)
             self._shell.setProperty("presentationActive", False)
             self._shell.setProperty("preparing", False)     # where it goes, its owner says it anew
         if self._item is not None:
@@ -580,7 +587,7 @@ class VisualizerSurface:
     def contains_scene_position(self, scene_position: Any) -> bool:
         """Whether the card, as it is shown now, owns this point of the window's scene."""
 
-        shell = self._shell
+        shell = self.shell
         if shell is None:
             return False
         # A prepared move's target is transparent to input (``prepareOnly``: the shell is disabled).
@@ -716,6 +723,8 @@ class VisualizerSurface:
     def _require_open(self) -> None:
         if self._closed:
             raise RuntimeError("Visualizer surface is closed")
+        if self._shell is not None and not isValid(self._shell):
+            raise RuntimeError(_HOST_ITEM_GONE)
 
 
 def _nobody(*_args: object) -> None:

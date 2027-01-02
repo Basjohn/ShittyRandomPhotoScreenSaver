@@ -461,8 +461,8 @@ def test_an_arrow_hop_is_one_fade_through_that_carries_the_gpu_history(qt_app, q
     takes the history before the clear and hands it to the target's item before its bind), in on the target at the
     rect the hop projected; Save then commits the target display. Control (the hop at full opacity, the old path): the
     card moves at once and no capture is ever asked, so the target's drift starts afresh."""
-    from rendering.quick.scene_controller import QuickSceneController
     from rendering.quick.visualizer.item import VisualizerRenderItem
+    from rendering.quick.visualizer.surface import VisualizerSurface
 
     asked: list = []
     checks = {"n": 0}
@@ -471,9 +471,8 @@ def test_an_arrow_hop_is_one_fade_through_that_carries_the_gpu_history(qt_app, q
         checks["n"] += 1
         return checks["n"] > 2
 
-    monkeypatch.setattr(QuickSceneController, "capture_visualizer_history",
-                        lambda self: asked.append(self) or True)
-    monkeypatch.setattr(QuickSceneController, "visualizer_history_captured", captured)
+    monkeypatch.setattr(VisualizerSurface, "capture_history", lambda self: asked.append(self) or True)
+    monkeypatch.setattr(VisualizerSurface, "history_captured", captured)
     events: list = []
     clear, bind = VisualizerRenderItem.clear_render_source, VisualizerRenderItem.bind_render_source
     monkeypatch.setattr(VisualizerRenderItem, "take_held_history",
@@ -506,7 +505,7 @@ def test_an_arrow_hop_is_one_fade_through_that_carries_the_gpu_history(qt_app, q
         assert rig.current["unit"] is rig.units[0] and events == []
         _publish_until_moved(rig)
         assert rig.current["unit"] is rig.units[1] and rig.reloads == [] and rig.owner.render_identity == identity
-        assert asked == [source_scene]                                          # once, on the source
+        assert asked == [source_scene.visualizer_surface]                                          # once, on the source
         assert events[:4] == [("take", 1), ("clear",), ("carry", ("history", identity)), ("bind", identity)], events
         on_source = [fade for index, fade, _wide in commits if index == 0]
         on_target = [fade for index, fade, _wide in commits if index == 1]
@@ -524,7 +523,7 @@ def test_an_arrow_hop_is_one_fade_through_that_carries_the_gpu_history(qt_app, q
         checks["n"] = 0
         _arrow_move_and_save(rig, "left")
         assert rig.current["unit"] is rig.units[0] and rig.reloads == [] and rig.owner.render_identity == identity
-        assert asked == [source_scene, rig.units[1].runtime.scene_controller]
+        assert asked == [unit.runtime.scene_controller.visualizer_surface for unit in rig.units]
         assert events[:4] == [("take", 2), ("clear",), ("carry", ("history", identity)), ("bind", identity)], events
     finally:
         rig.close()
@@ -771,11 +770,11 @@ def test_cancel_over_a_card_that_is_gone_closes_edit_and_asks_for_one_rebuild(qt
         baseline = session.restore_baseline
         with monkeypatch.context() as patch:
             if found == "by-the-baseline":
-                patch.setattr(scene, "apply_visualizer_presentation", gone)
+                patch.setattr(scene.visualizer_surface, "apply_presentation", gone)
                 patch.setattr(session, "restore_baseline", gone)
             else:
                 patch.setattr(session, "restore_baseline",
-                              lambda: (baseline(), patch.setattr(scene, "apply_visualizer_presentation", gone)))
+                              lambda: (baseline(), patch.setattr(scene.visualizer_surface, "apply_presentation", gone)))
             assert rig.layout.cancel() is True
         assert not rig.layout.is_active and rig.reloads == ["cancel_corrupt_retained_runtime"]
     finally:
@@ -1023,7 +1022,7 @@ def test_a_move_captures_the_gpu_history_as_the_fade_out_begins_and_holds_the_so
     follows the landing; a capture that never lands holds it no longer than ``_HISTORY_CAPTURE_DEADLINE_S`` and the
     move completes (the target starts its history afresh). Control: a mode with no GPU history holds nothing."""
     from core.expanded_visualizer_takeover import Phase
-    from rendering.quick.scene_controller import QuickSceneController
+    from rendering.quick.visualizer.surface import VisualizerSurface
     from widgets.spotify_visualizer import visualizer_full_display as part
 
     rig = _Rig(qt_app, QRect(1280, 0, 1920, 1080))
@@ -1038,8 +1037,8 @@ def test_a_move_captures_the_gpu_history_as_the_fade_out_begins_and_holds_the_so
         checks["n"] += 1
         return lands_after is not None and checks["n"] > lands_after
 
-    monkeypatch.setattr(QuickSceneController, "capture_visualizer_history", capture)
-    monkeypatch.setattr(QuickSceneController, "visualizer_history_captured", captured)
+    monkeypatch.setattr(VisualizerSurface, "capture_history", capture)
+    monkeypatch.setattr(VisualizerSurface, "history_captured", captured)
     try:
         assert rig.publish(2.0)
         coordinator = _coordinator(rig, [], [])
@@ -1051,7 +1050,7 @@ def test_a_move_captures_the_gpu_history_as_the_fade_out_begins_and_holds_the_so
             if coordinator.phase is not Phase.TRANSFER_PENDING:
                 break
         assert coordinator.phase is Phase.EXPANDED and rig.current["unit"] is target
-        assert asked == [source.runtime.scene_controller]             # once, on the source
+        assert asked == [source.runtime.scene_controller.visualizer_surface]   # once, on the source
         on_source = [fade for index, fade, _wide in commits if index == 0]
         held = [fade for fade in on_source if fade == round(part._PREWARM_SCENE_FADE, 4)]
         assert held                                                   # the source held, still drawn
@@ -1065,11 +1064,11 @@ def test_a_move_captures_the_gpu_history_as_the_fade_out_begins_and_holds_the_so
 
 def test_control_a_move_with_no_gpu_history_holds_nothing(qt_app, quiet_ticks, monkeypatch):
     from core.expanded_visualizer_takeover import Phase
-    from rendering.quick.scene_controller import QuickSceneController
+    from rendering.quick.visualizer.surface import VisualizerSurface
     from widgets.spotify_visualizer import visualizer_full_display as part
 
-    monkeypatch.setattr(QuickSceneController, "capture_visualizer_history", lambda self: False)
-    monkeypatch.setattr(QuickSceneController, "visualizer_history_captured", lambda self: False)
+    monkeypatch.setattr(VisualizerSurface, "capture_history", lambda self: False)
+    monkeypatch.setattr(VisualizerSurface, "history_captured", lambda self: False)
     rig = _Rig(qt_app, QRect(1280, 0, 1920, 1080))
     try:
         assert rig.publish(2.0)

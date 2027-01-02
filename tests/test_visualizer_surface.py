@@ -144,7 +144,7 @@ def _playing(host, record: list):
     host.surface.bind_source(controller.render_bridge, controller.begin_render_activation(
         engine_generation=engine.get_generation_id(), activation_id=engine.get_activation_id()))
     sync = QuickVisualizerPresentationSync(
-        controller, resolve_presentation=lambda: record[0], request_present=host.surface.request_present,
+        controller, resolve_presentation=lambda: record[0], request_present=lambda: host.surface.request_present(),
         commit_presentation=lambda shown: host.surface.apply_presentation(shown, active=True))
     frames = iter(shipped_clip(4.0).frames)
 
@@ -217,8 +217,77 @@ def test_a_bare_item_in_a_bare_window_carries_it_is_sized_rests_and_ends(bare):
         controller.close_render_admission()
 
 
+@pytest.mark.qt
+def test_a_visualizer_that_went_and_came_back_is_seen_again(bare):
+    """Docked, popped out, docked again: three moves between two bare hosts, and after each it is where it should be and
+    nowhere else. A host's own switch that the giving surface turned off would stay off here (audit, 2 January)."""
+    from PySide6.QtQuick import QQuickItem
+
+    from rendering.quick.visualizer.surface import VisualizerSurface
+    from widgets.spotify_visualizer.feature_replay import deterministic_clock
+
+    place = QQuickItem(bare.window.contentItem())
+    place.setSize(bare.window.size().toSizeF())
+    nobody = dict.fromkeys(("shell_changed", "placed", "presented", "material_wanted", "left"), lambda *_told: None)
+    there = VisualizerSurface(window=bare.window, parent_item=place, engine=bare.engine, **nobody)
+    here, record = bare.surface, [_record(300.0, 200.0)]
+    try:
+        with deterministic_clock() as clock:
+            controller, play = _playing(bare, record)
+            play(clock, 60)
+            bare.drawn()
+            for source, target in ((here, there), (there, here), (here, there)):
+                source.hand_to(target)
+                bare.surface = target                                    # where its owner goes on from now
+                play(clock, 20)
+                bare.drawn()
+                assert target.shell.isVisible() and not source.shell.isVisible()
+                assert target.contains_scene_position(_middle(target)) and not source.contains_scene_position(
+                    _middle(target))
+                assert bare.picture()[20:200, 20:300].any()
+            controller.close_render_admission()
+    finally:
+        bare.surface = here
+        there.detach()
+        place.setParentItem(None)
+        place.deleteLater()
+
+
+def _middle(surface):
+    from PySide6.QtCore import QPointF
+
+    return surface.shell.mapToScene(QPointF(surface.shell.width() / 2, surface.shell.height() / 2))
+
+
+@pytest.mark.qt
+def test_a_surface_whose_place_ended_first_says_so(bare):
+    """The host's item outlives the surface. A section that ends with the card still in it gets a plain refusal, not
+    Qt's "already deleted" from somewhere inside, and its end still passes."""
+    from PySide6.QtCore import QCoreApplication, QEvent, QPointF
+    from PySide6.QtQuick import QQuickItem
+
+    from rendering.quick.visualizer.surface import VisualizerSurface
+
+    nobody = dict.fromkeys(("shell_changed", "placed", "presented", "material_wanted", "left"), lambda *_told: None)
+    for card_was_made in (True, False):
+        place = QQuickItem(bare.window.contentItem())
+        surface = VisualizerSurface(window=bare.window, parent_item=place, engine=bare.engine, **nobody)
+        if card_was_made:
+            surface.apply_presentation(_record(300.0, 200.0))
+            surface.native_route.close()
+        place.setParentItem(None)
+        place.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        with pytest.raises(RuntimeError, match="host's item ended"):
+            surface.apply_presentation(_record(300.0, 200.0))
+        assert (surface.shell, surface.active, surface.request_present()) == (None, False, False)
+        assert surface.contains_scene_position(QPointF(20.0, 20.0)) is False
+        surface.detach()
+
+
 def test_an_ended_surface_holds_none_of_its_host(qt_app):
-    """A host's listeners are its own methods: one kept after the end would keep the whole host."""
+    """A host's listeners are its own methods, and its window, its item and its engine hang together with it: one kept
+    after the end would keep the whole host."""
     from tests._visualizer_surface_doubles import surface_over
 
     class Host:
@@ -230,6 +299,7 @@ def test_an_ended_surface_holds_none_of_its_host(qt_app):
                            material_wanted=host.hears, left=host.hears)
     surface.admit_input(double_click=host, middle_click=host, volume_wheel=host.hears)
     surface.bind_view(framed_view_sink=host.hears, motion_span_sink=host.hears)
+    surface._window = surface._parent_item = surface._engine = host
     gone = weakref.ref(host)
     surface.detach()
     del host
@@ -345,3 +415,27 @@ def test_a_display_passes_nothing_on_to_its_surface():
         return isinstance(target, ast.Attribute) and ast.unparse(target.value) == "self._visualizer_surface"
 
     assert [node.name for node in controller.body if isinstance(node, ast.FunctionDef) and passes_on(node)] == []
+
+
+def test_a_frame_that_a_record_takes_away_or_brings_back_is_asked_for_its_backdrop(qt_app):
+    """A frame's material wants a backdrop only while there is a frame: each record may change it."""
+    from rendering.quick.visualizer.item import VisualizerRenderItem
+    from tests._visualizer_surface_doubles import RecordingShell, surface_over
+
+    wanted: list[frozenset[str]] = []
+    surface = surface_over(RecordingShell(), VisualizerRenderItem(),
+                           material_wanted=lambda: wanted.append(surface.materials))
+    surface.set_material("normal", border_mode="glass")
+    for width, materials in ((4.0, {"glass"}), (0.0, set()), (2.0, {"glass"})):
+        surface.apply_presentation(_record(300.0, 200.0, border_width=width))
+        assert wanted[-1] == materials
+
+
+def test_the_line_about_preparing_goes_with_the_visualizer(qt_app):
+    from rendering.quick.visualizer.item import VisualizerRenderItem
+    from tests._visualizer_surface_doubles import RecordingShell, surface_over
+
+    one, _identity = _given_to(None)
+    one.show_preparation("Spectrum", 0.5)
+    one.hand_to(surface_over(RecordingShell(), VisualizerRenderItem()))
+    assert one.shell.values["preparing"] is False

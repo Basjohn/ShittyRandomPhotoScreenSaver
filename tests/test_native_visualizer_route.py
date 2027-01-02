@@ -543,8 +543,8 @@ def test_the_perf_hud_reads_the_cores_draw_count_and_the_last_published_revision
 
 
 def test_the_native_item_lies_on_whole_window_pixels_in_the_drawn_card_host(route_world):
-    """R-217: the scene puts the content host at the drawn card (``resolve_card_drawn_rect``, the loader's place in
-    ``QuickSceneController._apply_visualizer_presentation_items``), so the item's rect is relative to that origin and
+    """R-217: the surface puts the content host at the drawn card (``resolve_card_drawn_rect``,
+    ``VisualizerSurface.place``), so the item's rect is relative to that origin and
     lands on whole window pixels even when the record's outer origin is half a device pixel off them (803 x 1.5 here).
     Before the fix the rect was relative to the outer origin: the item sat half a pixel off and the composite's quad
     broke the bars along its diagonal."""
