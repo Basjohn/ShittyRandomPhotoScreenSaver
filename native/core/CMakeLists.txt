@@ -129,6 +129,7 @@ set(_sources
     src/program_blocks.cpp
     src/packet_reader.cpp
     src/targets.cpp
+    src/window_frame.cpp
     src/gl_sampler_state.cpp
     src/gl_warm.cpp
     src/conventions.cpp

@@ -46,11 +46,12 @@ from rendering.native.packet_reader import (
 from rendering.native.mode import NativeMode, mode_blocks, program_json, schema_table_entry
 from rendering.native.pipelines import Pipelines
 from rendering.native.spectrum import NativeSpectrum, spectrum_block
+from rendering.native.window_frame import WindowFrame
 
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 103  # Vulkan composite resume_mix.
+EXPECTED_ABI = 104  # the frame of a window with a title bar of our own.
 HOST_KINDS = ("window", "hidden")
 
 
@@ -100,6 +101,14 @@ class NativeCore:
         if not isinstance(window, QQuickWindow) or not shiboken6.isValid(window):
             raise TypeError(f"a host hands over a live QQuickWindow, not {type(window).__name__}")
         return WindowHost(self.module, self.module.host_attach(kind, shiboken6.getCppPointer(window)[0]))
+
+    def window_frame(self, window: Any, *, grip: float, corner: float) -> WindowFrame:
+        """The frame of a window with a title bar of our own (``native/core/src/window_frame.h``): once its native window
+        exists and before its first show. Windows alone; refused elsewhere."""
+        import shiboken6
+
+        return WindowFrame(self.module, self.module.window_frame_attach(shiboken6.getCppPointer(window)[0], float(grip),
+                                                                        float(corner)))
 
     def hidden_host(self, width: int, height: int, *, threaded: bool = True, dpr: float = 1.0,
                     timestamps: bool = False) -> HiddenHost:
