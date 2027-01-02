@@ -1124,9 +1124,12 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         presentation rather than engine ticks, so while playback is idle its reveal
         must not wait for a fresh engine frame (which only arrives on playback).
         Playing targets, and modes whose idle is engine-driven, are unaffected.
+
+        Until the engine worker has answered a change, the mode here is still the old one, and so are the frames
+        that arrive: none of them is the target's resting scene.
         """
         controller = self._controller
-        if controller.playing:
+        if controller.playing or self._worker_commit is not None:
             return False
         from widgets.spotify_visualizer import mode_capabilities
 
