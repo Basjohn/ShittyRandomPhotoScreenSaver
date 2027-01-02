@@ -170,7 +170,7 @@ def owner_replay(clip: Any, mode: str, *, preset: int = 0, settings: Any = None,
             configure_offline_controller(controller, mode, preset, None, settings)
             if committed is not None:
                 # A saved CUSTOM rect and world, hydrated exactly as the host binding does before start.
-                owner.configure_committed_layout(local_rect=committed[0], viewport_extent=committed[1])
+                owner.place.configure_committed_layout(local_rect=committed[0], viewport_extent=committed[1])
             owner.bind(engine_generation=engine.get_generation_id(), activation_id=engine.get_activation_id())
             item = runtime.scene_controller
             for index, feature in enumerate(clip.frames):
@@ -183,7 +183,7 @@ def owner_replay(clip: Any, mode: str, *, preset: int = 0, settings: Any = None,
                 if reanalysis is not None:
                     reanalysis.accept(engine, feature)
                 if index == expand_at:
-                    ordinary_records["before"] = owner.resolve_ordinary_presentation()
+                    ordinary_records["before"] = owner.place.resolve_ordinary_presentation()
                     ordinary_records["before_extent"] = controller.committed_viewport_extent
                     owner.full_display.set_expanded_display(True, animate=animate,
                                                on_complete=lambda: events.append((current[0], "entered")))
@@ -205,7 +205,7 @@ def owner_replay(clip: Any, mode: str, *, preset: int = 0, settings: Any = None,
                     frames.append(logical)
                     presentations.append(presentation)
             if collapse_at is not None:
-                ordinary_records["after"] = owner.resolve_ordinary_presentation()
+                ordinary_records["after"] = owner.place.resolve_ordinary_presentation()
                 ordinary_records["after_extent"] = controller.committed_viewport_extent
                 ordinary_records["after_drawn"] = item.visualizer_item.presentation
             display = tuple(runtime.display_identity.geometry)

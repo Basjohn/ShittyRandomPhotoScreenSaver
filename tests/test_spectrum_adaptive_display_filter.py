@@ -218,7 +218,7 @@ def test_real_owner_prepares_geometry_before_any_logical_input_and_restores_tran
         owner.configure(playing=False)
         owner.bind(engine_generation=1,activation_id=1)
         original=owner.controller.display_motion_span_px
-        assert original == resolve_spectrum_motion_span_px(owner.resolve_ordinary_presentation())
+        assert original == resolve_spectrum_motion_span_px(owner.place.resolve_ordinary_presentation())
         assert owner.controller.logical_mailbox.peek() is None
         # Binding a new unpresented scene explicitly clears the old fact, then
         # the owner resolves its exact new record before producer work resumes.
@@ -259,7 +259,7 @@ def test_hidden_worker_activation_uses_target_geometry_on_actual_route_and_resto
         source=object()
         full=owner.full_display
         full._wide,full._style,full._ordinary=expanded,'hide_borders',source
-        owner._committed_layout_profile_resolver=lambda _mode: ((30.,40.,630.,315.),(630.,315.),{'spectrum':1})
+        owner.place._stored_place=lambda _mode: ((30.,40.,630.,315.),(630.,315.),{'spectrum':1})
         owner.controller.commit_content_rotation_map({'spectrum':1})
         sent=[]
         link=SimpleNamespace(send_view=lambda **_:sent.append(('view',owner.controller.display_motion_span_px)),
@@ -272,7 +272,7 @@ def test_hidden_worker_activation_uses_target_geometry_on_actual_route_and_resto
         assert sent[-2:] == [('view',expected),('mode',expected)]
         assert expected != 123.
         if expanded:
-            ordinary=resolve_spectrum_motion_span_px(owner.resolve_ordinary_presentation(mode_id='spectrum'))
+            ordinary=resolve_spectrum_motion_span_px(owner.place.resolve_ordinary_presentation(mode_id='spectrum'))
             assert expected > ordinary
             assert full.ordinary_record is source  # prospective resolve is not a route publication
         else:
@@ -322,11 +322,11 @@ def test_prospective_custom_same_extent_does_not_reuse_outgoing_shell_policy(qt_
         owner.configure(playing=False)
         owner.bind(engine_generation=1,activation_id=1)
         owner.controller.set_custom_viewport_override((600.,360.))
-        working=owner.resolve_ordinary_presentation()
+        working=owner.place.resolve_ordinary_presentation()
         runtime.scene_controller.apply_visualizer_presentation(working,active=True)
         owner.controller.set_custom_viewport_override((600.,360.))
-        assert owner.resolve_ordinary_presentation().shell_policy == working.shell_policy
-        target=owner.resolve_ordinary_presentation(mode_id='spectrum')
+        assert owner.place.resolve_ordinary_presentation().shell_policy == working.shell_policy
+        target=owner.place.resolve_ordinary_presentation(mode_id='spectrum')
         assert target.viewport_extent == working.viewport_extent
         assert target.content_rotation_quarters == working.content_rotation_quarters
         assert target.shell_policy == get_visualizer_presentation_policy('spectrum').shell_policy

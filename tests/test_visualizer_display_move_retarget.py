@@ -99,9 +99,9 @@ class _Rig:
             visualizer_provider=lambda: (self.owner, self.current["unit"]), reload_request=self.reloads.append,
             visualizer_unit_transfer=self._transfer, live_config_commit=lambda: None)
         _configure_visualizer(self.owner, playing=True)
-        self.owner.set_authored_outer_origin(100., 100.)
+        self.owner.place.set_authored_outer_origin(100., 100.)
         self.owner.bind(engine_generation=3, activation_id=5)
-        self.owner.apply_presentation(self.owner.resolve_ordinary_presentation())
+        self.owner.place.apply_presentation(self.owner.place.resolve_ordinary_presentation())
         self.owner.start(interval_s=10.)
         state = self.owner.controller.logical_tick_state
         state._mode_teardown_block_until_ready = False
@@ -111,6 +111,7 @@ class _Rig:
         state._display_bars_source_activation = 5
 
     refuse_transfer = False
+    admission = None                 # the real ``VisualizerAdmission`` a test placed it with: it follows a transfer
 
     def _transfer(self, target) -> bool:
         """``VisualizerHostBinding.transfer``'s owner edge (``refuse_transfer``: the host binding refuses)."""
@@ -121,6 +122,8 @@ class _Rig:
         source.detach_visualizer_owner(self.owner)
         target.attach_visualizer_owner(self.owner)
         self.current["unit"] = target
+        if self.admission is not None:
+            self.admission._admitted = self.admission._admitted._replace(display=target)
         return True
 
     def publish(self, seconds: float = 1.0 / 60.0) -> bool:
@@ -548,6 +551,25 @@ def test_an_arrow_hop_that_no_longer_stands_at_zero_opacity_fades_back_where_it_
         rig.close()
 
 
+def _switch_mode(rig: _Rig, mode: str) -> None:
+    """A change of mode from the click to the last frame of its fade."""
+    from widgets.spotify_visualizer.feature_replay import offline_activation_request
+
+    owner = rig.owner
+    assert owner.request_mode_change(mode, **offline_activation_request(mode))
+    for _ in range(400):
+        if owner._mode_transition_phase == "waiting_target":
+            # The in-process stand-in engine's first frame of the target activation (as the rig's own start).
+            identity, state = owner._render_identity, owner.controller.logical_tick_state
+            state._waiting_for_fresh_engine_frame = False
+            state._display_bars_source_generation = identity.engine_generation
+            state._display_bars_source_activation = identity.activation_id
+        rig.publish()
+        if owner._mode_transition_phase == "idle":
+            break
+    assert owner._mode_transition_phase == "idle"
+
+
 @pytest.mark.parametrize("moved", [True, False], ids=["after-an-arrow-move", "same-display"])
 def test_an_edit_mode_switch_to_a_framed_3d_profile_publishes_with_the_targets_shell(qt_app, quiet_ticks, moved):
     """Inside Edit (the hover arrow opens it), a mode switch from a planar card to a framed 3D mode exchanges Edit's
@@ -558,8 +580,6 @@ def test_an_edit_mode_switch_to_a_framed_3d_profile_publishes_with_the_targets_s
     log: after an arrow move, Extruded Spectrum in Edit). Now the target publishes, completes, and lands on Edit's
     working rect for the new profile, frameless. Negative control (checked on the pre-fix owner): every one of the
     target's snapshots refused, the activation held in ``waiting_target``; the same switch outside Edit completed."""
-    from widgets.spotify_visualizer.feature_replay import offline_activation_request
-
     rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
     try:
         owner = rig.owner
@@ -582,18 +602,8 @@ def test_an_edit_mode_switch_to_a_framed_3d_profile_publishes_with_the_targets_s
         monkey = (lambda logical, presentation, **kwargs:
                   publish(logical, presentation, **kwargs) or refused.append(presentation.shell_policy) or False)
         owner.controller.publish_render_snapshot = monkey
-        assert owner.request_mode_change("extruded_spectrum", **offline_activation_request("extruded_spectrum"))
-        for _ in range(400):
-            if owner._mode_transition_phase == "waiting_target":
-                # The in-process stand-in engine's first frame of the target activation (as the rig's own start).
-                identity, state = owner._render_identity, owner.controller.logical_tick_state
-                state._waiting_for_fresh_engine_frame = False
-                state._display_bars_source_generation = identity.engine_generation
-                state._display_bars_source_activation = identity.activation_id
-            rig.publish()
-            if owner._mode_transition_phase == "idle":
-                break
-        assert owner._mode_transition_phase == "idle" and refused == [] and rig.reloads == []
+        _switch_mode(rig, "extruded_spectrum")
+        assert refused == [] and rig.reloads == []
         record = scene.visualizer_item.presentation
         draft = next(entry for entry in rig.layout.session.items() if entry.model_identity == "spotify_visualizer"
                      and not entry.profile_parked and not entry.removed)
@@ -604,6 +614,156 @@ def test_an_edit_mode_switch_to_a_framed_3d_profile_publishes_with_the_targets_s
         rect = draft.current_global_rect
         assert record.outer_rect == pytest.approx((rect.x() - x, rect.y() - y, rect.width(), rect.height()))
         rig.layout.cancel()
+    finally:
+        rig.close()
+
+
+class _Manager:
+    """What ``VisualizerAdmission.layout_profile`` asks its manager for."""
+
+    def __init__(self, rig: _Rig) -> None:
+        self._rig, self._quick_custom_layout_owner = rig, rig.layout
+
+    @property
+    def look(self):
+        return SimpleNamespace(widgets=self._rig.settings.get_widgets_map())
+
+
+def _admit(rig: _Rig) -> None:
+    """The product's answers about what is stored and drafted for a mode, over the rig's own settings and Edit."""
+    from engine.visualizer_admission import VisualizerAdmission, _Admitted
+
+    rig.manager = _Manager(rig)                  # the admission holds it weakly
+    rig.admission = VisualizerAdmission(rig.manager)
+    rig.admission._admitted = _Admitted(rig.owner, rig.units[0])
+    rig.owner.place._stored_place = rig.admission.layout_profile
+    rig.owner._edit_layout_profile_activator = (
+        lambda target: not rig.layout.is_editing or rig.layout.activate_edit_visualizer_profile(target))
+    assert rig.publish(2.0)
+
+
+def _drag_card(rig: _Rig, dx: int, dy: int) -> None:
+    item = next(entry for entry in rig.layout.session.active_items() if entry.model_identity == "spotify_visualizer")
+    item.set_geometry(item.current_global_rect.translated(dx, dy))
+    rig.layout.session.notify_item_changed(item)
+    rig.publish()
+
+
+def _store_place(rig: _Rig) -> None:
+    assert rig.layout.start() is True
+    _drag_card(rig, 40, 30)
+    assert rig.layout.save() is True
+    rig.publish()
+
+
+@pytest.mark.parametrize("stored", [True, False], ids=["a-stored-place", "the-authored-place"])
+@pytest.mark.parametrize("modes, hopped", [
+    (("extruded_spectrum", "spectrum"), False), (("extruded_spectrum",), False),
+    (("extruded_spectrum", "spectrum"), True)], ids=["and-back", "stays", "and-back-on-the-other-display"])
+def test_cancel_after_a_mode_switch_inside_edit_leaves_no_place_of_the_cancelled_one(
+        qt_app, quiet_ticks, stored, modes, hopped):
+    """Inside Edit the card is moved and the mode changes to another layout profile; then Cancel. The card stands where
+    the same changes of mode without that Edit put it, and the authored place is heard again where nothing is stored.
+    Before, the change of profile left the cancelled Edit's place behind as the stored one: every case failed."""
+    def run(edited: bool):
+        rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
+        try:
+            _admit(rig)
+            if stored:
+                _store_place(rig)
+            if edited:
+                assert rig.layout.start() is True
+                _drag_card(rig, 90, 60)
+                if hopped:
+                    scene = rig.units[0].runtime.scene_controller
+                    assert scene.custom_layout_overlay.model.transferItem(_visualizer_row(scene), "right") is True
+                    _publish_until_moved(rig)
+                    assert rig.current["unit"] is rig.units[1]
+            for mode in modes:
+                _switch_mode(rig, mode)
+                if edited:
+                    _drag_card(rig, 15, 10)
+            if edited:
+                assert rig.layout.cancel() is True
+            for _ in range(3):
+                rig.publish()
+            assert rig.reloads == [] and rig.current["unit"] is rig.units[0]
+            heard = rig.owner.place.set_authored_outer_origin(120., 130.)
+            rig.publish()
+            record = rig.owner.host.scene_controller.visualizer_item.presentation
+            return heard, record.outer_rect, record.viewport_extent, record.content_rotation_quarters
+        finally:
+            rig.close()
+
+    plain, cancelled = run(False), run(True)
+    assert cancelled[0] is plain[0]
+    assert cancelled[1] == pytest.approx(plain[1]) and cancelled[2:] == plain[2:]
+
+
+@pytest.mark.parametrize("found", ["by-the-baseline", "by-the-stored-place"])
+def test_cancel_over_a_card_that_is_gone_closes_edit_and_asks_for_one_rebuild(qt_app, quiet_ticks, monkeypatch, found):
+    """The layout profile changed inside Edit and the retained item is gone by then, before the session's baseline is
+    drawn or after it. Going back to the stored place raised through Cancel, and nobody asked for the rebuild."""
+    rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
+    try:
+        _admit(rig)
+        assert rig.layout.start() is True
+        _switch_mode(rig, "extruded_spectrum")
+        scene, session = rig.units[0].runtime.scene_controller, rig.layout.session
+
+        def gone(*_args, **_kwargs):
+            raise RuntimeError("Internal C++ object already deleted.")
+
+        baseline = session.restore_baseline
+        with monkeypatch.context() as patch:
+            if found == "by-the-baseline":
+                patch.setattr(scene, "apply_visualizer_presentation", gone)
+                patch.setattr(session, "restore_baseline", gone)
+            else:
+                patch.setattr(session, "restore_baseline",
+                              lambda: (baseline(), patch.setattr(scene, "apply_visualizer_presentation", gone)))
+            assert rig.layout.cancel() is True
+        assert not rig.layout.is_active and rig.reloads == ["cancel_corrupt_retained_runtime"]
+    finally:
+        rig.close()
+
+
+@pytest.mark.parametrize("wide", [False, True], ids=["ordinary", "display-wide"])
+def test_a_refused_first_snapshot_costs_a_stored_place_nothing_of_its_world(qt_app, quiet_ticks, monkeypatch, wide):
+    """A change to a mode with a stored world of its own, whose first snapshot the render bridge refuses. Over the whole
+    display that snapshot's world is the display's: it was committed before the bridge was asked, and the stored
+    300 x 300 became 534.6 x 300 for good."""
+    from copy import deepcopy
+
+    rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
+    try:
+        _admit(rig)
+        _store_place(rig)
+        widgets = deepcopy(dict(rig.settings.get_widgets_map()))
+        for layouts in widgets["custom_layout"]["displays"].values():
+            entry = deepcopy(layouts["spotify_visualizer"]["planar"])
+            entry["size_payload"]["viewport_extent"] = [300., 300.]
+            layouts["spotify_visualizer"]["3d:extruded_spectrum"] = entry
+        rig.settings.set_widgets_map(widgets)
+        if wide:
+            rig.owner.full_display.set_expanded_display(True, animate=False)
+            rig.publish()
+        bridge, refused = type(rig.owner.controller.render_bridge), []
+        publish = bridge.publish
+
+        def refusing(asked, snapshot):
+            if snapshot.logical.mode_id == "extruded_spectrum" and not refused:
+                refused.append(snapshot.presentation.viewport_extent)
+                return False
+            return publish(asked, snapshot)
+
+        monkeypatch.setattr(bridge, "publish", refusing)
+        _switch_mode(rig, "extruded_spectrum")
+        assert len(refused) == 1 and (refused[0] != (300., 300.)) is wide
+        rig.owner.full_display.set_expanded_display(False, animate=False)
+        rig.publish()
+        assert rig.owner.host.visualizer_item.presentation.viewport_extent == (300., 300.)
+        assert rig.owner.controller.committed_viewport_extent == (300., 300.)
     finally:
         rig.close()
 
@@ -882,7 +1042,7 @@ def test_fullscreen_excursion_returns_to_the_ordinary_card(qt_app, quiet_ticks, 
     rig = _Rig(qt_app, QRect(1280, 60, 900, 580))
     try:
         assert rig.publish(2.0)
-        assert rig.owner.set_authored_outer_origin(793., 363.)
+        assert rig.owner.place.set_authored_outer_origin(793., 363.)
         source, target = rig.units
         source_scene = source.runtime.scene_controller
         before = source_scene.visualizer_item.presentation.outer_rect
@@ -971,7 +1131,7 @@ def test_a_fullscreen_excursion_comes_back_on_its_display_after_a_settings_retur
     rig = _Rig(qt_app, QRect(1280, 60, 900, 580))
     try:
         assert rig.publish(2.0)
-        assert rig.owner.set_authored_outer_origin(793., 363.)
+        assert rig.owner.place.set_authored_outer_origin(793., 363.)
         source, target = rig.units
         before = source.runtime.scene_controller.visualizer_item.presentation.outer_rect
         covers, writes = [], []
@@ -1028,7 +1188,7 @@ def test_3d_fullscreen_return_hop_preserves_ordinary_display_geometry(qt_app, qu
         d0, d1 = rig.units
         _arrow_move_and_save(rig, "right")
         assert rig.publish()
-        ordinary = rig.owner.ordinary_presentation
+        ordinary = rig.owner.place.ordinary_presentation
         rect = ordinary.outer_rect
         extent = ordinary.viewport_extent
         widgets = rig.settings.get_widgets_map()
@@ -1075,14 +1235,14 @@ def test_3d_fullscreen_return_hop_preserves_ordinary_display_geometry(qt_app, qu
             assert coordinator.expand_on_display(source, target)
             finish(Phase.EXPANDED)
             assert rig.current["unit"] is target
-            assert rig.owner.ordinary_presentation.outer_rect == rect
-            assert rig.owner.ordinary_presentation.viewport_extent == extent
+            assert rig.owner.place.ordinary_presentation.outer_rect == rect
+            assert rig.owner.place.ordinary_presentation.viewport_extent == extent
             assert rig.settings.get_widgets_map()["custom_layout"] == before_settings["custom_layout"]
         assert coordinator.glyph_pressed(d1, False)
         finish(Phase.ORDINARY)
         assert rig.current["unit"] is d1
         assert d1.runtime.scene_controller.visualizer_item.presentation.outer_rect == rect
-        assert rig.owner.ordinary_presentation.viewport_extent == extent
+        assert rig.owner.place.ordinary_presentation.viewport_extent == extent
         assert rig.settings.get_widgets_map() == before_settings | {"spotify_visualizer": {
             **before_settings["spotify_visualizer"], "expanded_display_requested": False}}
         assert tuple(getattr(params, key) for key in orbit_keys) == orbit

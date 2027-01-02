@@ -238,14 +238,14 @@ def _request(rig, owner, kind: str, target: str, done: list) -> bool:
 def _record_drawn(owner) -> list:
     """(what the eye sees of the card's opacity, whether it is display-wide) of every record drawn from now on."""
     drawn: list = []
-    commit = owner.apply_presentation
+    commit = owner.place.apply_presentation
 
     def recording(ordinary, *, wide=None):
         presentation = ordinary if wide is None else wide
         drawn.append((float(presentation.scene_fade) * float(presentation.content_fade), wide is not None))
         commit(ordinary, wide=wide)
 
-    owner.apply_presentation = recording
+    owner.place.apply_presentation = recording
     owner._sync.set_presentation_route(*owner.full_display.route())
     return drawn
 
@@ -468,14 +468,14 @@ def test_its_quiet_dim_does_not_add_to_paused_and_stays_on_the_held_frame(qt_app
         light = (1.0 - shade()) * (1.0 - paused * strength)
         assert light == pytest.approx(1.0 - strength)
     fades = []
-    present = owner.apply_presentation
+    present = owner.place.apply_presentation
 
     def recording(presentation):
         fades.append((float(presentation.content_fade), bool(root.property("quiet"))))
         present(presentation)
 
-    owner.apply_presentation = recording
-    owner._sync.set_presentation_route(owner.resolve_ordinary_presentation, recording)
+    owner.place.apply_presentation = recording
+    owner._sync.set_presentation_route(owner.place.resolve_ordinary_presentation, recording)
     owner.set_playing(True)
     assert root.property("quiet") is True                                     # nothing new to show yet: still dim
     _pump(rig, 10.0, until=lambda: len(fades) >= 2)

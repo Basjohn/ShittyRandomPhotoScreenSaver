@@ -234,7 +234,7 @@ def test_a_turn_saved_in_fullscreen_edit_stays_when_the_mode_changes_and_comes_b
         VISUALIZER_MODE_IDS, build_visualizer_mode_activation, get_visualizer_layout_profile)
 
     owner, manager = stack.owner, stack.manager
-    owner._committed_layout_profile_resolver = manager.visualizer_admission.layout_profile
+    owner.place._stored_place = manager.visualizer_admission.layout_profile
     stack.settings.set("widgets.spotify_visualizer.mode_activation",
                        build_visualizer_mode_activation(VISUALIZER_MODE_IDS))
 

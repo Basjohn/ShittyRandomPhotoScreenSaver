@@ -496,10 +496,10 @@ def card_placement(name: str):
         raise ValueError(f"unknown placement {name!r} (the placements are "
                          f"{', '.join(PLACEMENTS + EXTRA_PLACEMENTS)})")
     from core.settings.visualizer_mode_registry import iter_visualizer_mode_descriptors
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
     from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
+    from widgets.spotify_visualizer.visualizer_place import VisualizerPlace
 
-    authored = QuickDisplayVisualizerOwner.set_authored_outer_origin
+    authored = VisualizerPlace.set_authored_outer_origin
     built = VisualizerRuntimeController.__init__
     quarters = placement_quarters(name)
     rotations = {descriptor.mode_id: quarters for descriptor in iter_visualizer_mode_descriptors()
@@ -517,13 +517,13 @@ def card_placement(name: str):
 
     _PLACED["name"] = name
     if name in ("overscan", "odd"):
-        QuickDisplayVisualizerOwner.set_authored_outer_origin = placed
+        VisualizerPlace.set_authored_outer_origin = placed
     if name in EXTRA_PLACEMENTS:
         VisualizerRuntimeController.__init__ = committed
     try:
         yield
     finally:
-        QuickDisplayVisualizerOwner.set_authored_outer_origin = authored
+        VisualizerPlace.set_authored_outer_origin = authored
         VisualizerRuntimeController.__init__ = built
         _PLACED["name"] = "display"
 

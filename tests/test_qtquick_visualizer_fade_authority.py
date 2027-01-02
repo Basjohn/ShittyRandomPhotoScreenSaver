@@ -126,41 +126,26 @@ def test_owner_scene_fade_eases_from_zero_on_activation():
     so no pre-start metrics resolve can hide the scene.
     """
 
-    from dataclasses import dataclass, replace as _replace  # noqa: F401
-    from types import SimpleNamespace
-
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import (
-        QuickDisplayVisualizerOwner,
-        ACTIVATION_SCENE_FADE_DURATION_S,
-    )
-
-    @dataclass(frozen=True)
-    class _StubPresentation:
-        scene_fade: float = 1.0
-        content_fade: float = 1.0
-        resume_mix: float = 1.0
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import ACTIVATION_SCENE_FADE_DURATION_S
 
     clock = {"now": 100.0}
     from tests._display_manager_doubles import bare_visualizer_owner
 
     owner = bare_visualizer_owner()
-    # The mode id is read first, whichever path resolves the presentation.
-    owner._controller = SimpleNamespace(mode_id="spectrum")
-    owner._presentation_resolver = lambda: _StubPresentation()
     owner._mode_transition_fade = 1.0
     owner._activation_fade_started_at = None
     owner._transition_clock = lambda: clock["now"]
 
     # Not yet armed -> fully opaque (never hidden by the fade before start).
-    assert owner.resolve_ordinary_presentation().scene_fade == 1.0
+    assert owner.place.resolve_ordinary_presentation().scene_fade == 1.0
 
     # Armed -> starts hidden, eases up, lands exactly on 1.0 and stays there.
     owner._activation_fade_started_at = 100.0
-    assert owner.resolve_ordinary_presentation().scene_fade == 0.0
+    assert owner.place.resolve_ordinary_presentation().scene_fade == 0.0
     clock["now"] = 100.0 + ACTIVATION_SCENE_FADE_DURATION_S / 2.0
-    midway = owner.resolve_ordinary_presentation().scene_fade
+    midway = owner.place.resolve_ordinary_presentation().scene_fade
     assert 0.0 < midway < 1.0
     clock["now"] = 100.0 + ACTIVATION_SCENE_FADE_DURATION_S + 5.0
-    assert owner.resolve_ordinary_presentation().scene_fade == 1.0
+    assert owner.place.resolve_ordinary_presentation().scene_fade == 1.0
     # content_fade stays the mode-transition layer, untouched by the scene fade.
-    assert owner.resolve_ordinary_presentation().content_fade == 1.0
+    assert owner.place.resolve_ordinary_presentation().content_fade == 1.0

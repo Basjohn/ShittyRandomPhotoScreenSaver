@@ -21,11 +21,6 @@ from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
 from PySide6.QtGui import QColor, QImage, QMouseEvent
 from PySide6.QtQuick import QQuickItem
 
-from core.settings.visualizer_mode_registry import (
-    VisualizerClipPolicy,
-    VisualizerShellPolicy,
-    get_visualizer_presentation_policy,
-)
 from engine.display_manager import DisplayManager
 from rendering.quick.context_menu import build_quick_context_menu_entries
 from rendering.quick.display_image_route import presentation_image_from_processed_qimage
@@ -45,7 +40,6 @@ from tests._visualizer_presentation import make_visualizer_owner as _make_owner
 from tests._invisible_windows import keep_off_screen, keep_on_own_screen
 
 from widgets.spotify_visualizer.render_state import (
-    ResolvedVisualizerPresentation,
     SpectrumFrame,
     VisualizerCommonState,
     VisualizerLogicalFrame,
@@ -92,25 +86,6 @@ def _logical_frame(
     )
 
 
-def _visualizer_presentation() -> ResolvedVisualizerPresentation:
-    policy = get_visualizer_presentation_policy("spectrum")
-    assert policy.shell_policy is VisualizerShellPolicy.CARD
-    assert policy.clip_policy is VisualizerClipPolicy.CARD_INTERIOR
-    # Resolve through the production resolver so the shell_style carries the full
-    # card contract (background/border/shadow) that sync composition consumes.
-    # A 4 px border at 1.0 scale yields the same (40,60,420,280) outer /
-    # (44,64,412,272) content geometry this test previously hand-authored.
-    from tests._visualizer_presentation import resolve_presentation
-
-    return resolve_presentation(
-        policy=policy,
-        display_size=(1920.0, 1080.0),
-        outer_origin=(40.0, 60.0),
-        border_width=4.0,
-        corner_radius=8.0,
-    )
-
-
 @pytest.mark.qt
 def test_successive_visualizer_revisions_reach_retained_sync_item(
     qt_app,
@@ -137,7 +112,6 @@ def test_successive_visualizer_revisions_reach_retained_sync_item(
         bar_count=2,
         initial_mode="spectrum",
         engine_factory=lambda _count: object(),
-        presentation_resolver=_visualizer_presentation,
     )
     try:
         # The native core does not host this test's window, so the item would have no route; the route is the seam its sync

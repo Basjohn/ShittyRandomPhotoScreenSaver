@@ -51,7 +51,7 @@ def test_visualizer_adjacency_requires_global_authored_layout_admission() -> Non
 def test_global_custom_visualizer_uses_plain_authored_anchor_not_zero_origin() -> None:
     source = _function_source("widgets/spotify_visualizer/visualizer_host_binding.py", "construct")
     resolve_at = source.index("self.resolve_placement(chosen, owner)")
-    origin_at = source.index("owner.set_authored_outer_origin(placement.x, placement.y)")
+    origin_at = source.index("owner.place.set_authored_outer_origin(placement.x, placement.y)")
     assert resolve_at < origin_at < source.index("owner.start()")
     placement = _function_source("rendering/visualizer_placement.py", "resolve_visualizer_authored_placement")
     assert 'resolve_overlay_geometry_policy("media", widgets_config)' in placement

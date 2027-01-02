@@ -142,9 +142,9 @@ def test_first_edit_entry_preserves_visible_visualizer_origin(qt_app):
         # TEST INPUT, NOT A DEFAULT GOLDEN: stay inside the offscreen QPA's
         # smaller screen too, so this tests Edit admission rather than clamping.
         authored_origin = (100., 100.)
-        visualizer.set_authored_outer_origin(*authored_origin)
+        visualizer.place.set_authored_outer_origin(*authored_origin)
         visualizer.bind(engine_generation=3, activation_id=5)
-        visualizer.apply_presentation(visualizer.resolve_ordinary_presentation())
+        visualizer.place.apply_presentation(visualizer.place.resolve_ordinary_presentation())
         visualizer.start(interval_s=10.)
         before = unit.runtime.scene_controller.visualizer_item.presentation.outer_rect
         assert before[:2] == authored_origin
@@ -1198,12 +1198,12 @@ def test_live_visualizer_session_save_preserves_visible_projection_and_identity(
         _configure_visualizer(visualizer, playing=True)
         # Fractional extent forces the same independent-QRect rounding envelope
         # used in production; old 1e-4 equality rejects this legitimate save.
-        visualizer.configure_committed_layout(
+        visualizer.place.configure_committed_layout(
             local_rect=initial_rect,
             viewport_extent=initial_extent,
         )
         identity = visualizer.bind(engine_generation=3, activation_id=5)
-        visualizer.apply_presentation(visualizer.resolve_ordinary_presentation())
+        visualizer.place.apply_presentation(visualizer.place.resolve_ordinary_presentation())
         visualizer.start(interval_s=10.0)
         state = visualizer.controller.logical_tick_state
         state._mode_teardown_block_until_ready = False

@@ -12,7 +12,7 @@ from PySide6.QtQuick import QQuickItem
 from ui.studio.registry import create_adapter, studio_modes
 from tests.test_studio_header_layout import Store
 from tests.test_studio_preset_row_and_save_to_preset import (
-    real_dialog, offscreen_launch, preset_copy, popups,
+    real_dialog, offscreen_launch, owned_catalogue, preset_copy, popups,
 )
 
 pytestmark = pytest.mark.usefixtures("native_core")

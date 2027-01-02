@@ -69,7 +69,7 @@ class DisplaysRenewal:
             apply_quick_committed_payloads(unit, widgets, reset_missing=unit.presenter.custom_widget_ids)
             unit.presenter.refresh_live_geometry(widgets)
         if (visualizer := manager.visualizer_admission.visualizer) is not None:
-            visualizer.refresh_stored_layout()
+            visualizer.place.refresh_stored_layout()
         manager.layout_edit.resume_authored_layout()
 
     def finish(self, has_visualizer: bool) -> None:
