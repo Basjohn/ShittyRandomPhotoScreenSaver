@@ -187,9 +187,13 @@ jobs:
       # Their headers: the library itself is opened when the player first needs it.
       - name: Get what the sound server's client is compiled against
         if: ${{ inputs.target == 'audio_module_linux' }}
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libpulse-dev
+        timeout-minutes: 12
+        run: | # a mirror that did not answer held one of these machines for its whole hour (2 January 2027)
+          for try in 1 2 3; do
+            timeout 200 sudo apt-get update -q && timeout 200 sudo apt-get install -y -q --no-install-recommends libpulse-dev && exit 0
+            echo "try $try did not get it"
+          done
+          exit 1
 
       - name: Prove that the tests can fail
         if: ${{ matrix.part != 'build' }}
