@@ -21,13 +21,11 @@ the rounded interior stencil. Every rendered pose remains clipped, including Edi
 | Existing 3D input | Framed scene result |
 | --- | --- |
 | WASD | Flight of the framed camera on the existing logical capture clock (Q/E and Shift+A/D yaw, Shift+W/S pitch; [below](#landscape-camera-clipping-and-terrain-skyline)) |
-| Alt+left-drag | Internal turn/tilt |
-| Alt+right-drag, held right | Internal pan: the land or water under the pointer goes with it |
-| Alt+scroll, on either Qt wheel axis | Internal scale about the interior centre |
+| Held left; in Edit the Orbit glyph | Internal turn/tilt |
+| Held right, in Edit too | Internal pan: the land or water under the pointer goes with it |
 
 These operations never move or resize the card or change its viewport. Plain CUSTOM geometry controls retain their
-ordinary Edit behavior. Native Alt input during framed Edit is intercepted before QML wheel delivery; the filter exists
-only while that capability and Edit are active. Descriptor admission and runtime generation fence all gestures.
+ordinary Edit behavior. Descriptor admission and runtime generation fence all gestures.
 
 The descriptor's `view_orbit_settings` and optional `scene_transform_settings` supply the complete five-key view pose.
 The existing view owner settles and persists it once through canonical Settings, independently from curated art presets,

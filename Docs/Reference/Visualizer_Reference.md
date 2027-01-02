@@ -276,18 +276,12 @@ lost eligibility retires their tooltip, and fading chrome cannot accept late cli
 
 ### Direct 3D interaction geometry
 
-For unframed 3D modes, Alt+right starts a native press-scoped origin in the current display's direct CUSTOM transaction.
-An Alt+wheel resize may keep that transaction open; a later Alt+right press must rebase the move origin to the
-**current** rectangle before applying the new pointer delta, otherwise stale unscaled positions teleport the stage.
-Freeform 3D whole-stage wheel scaling preserves the stage **centre** (subject to display-edge clamp), while
-planar/ordinary widgets retain their own established anchor rule. These whole-stage paths may not create a timer or
-borrow geometry from a sibling layout profile. These gestures work outside Edit too: one completed gesture commits
-through the existing Save boundary, and during Edit they use the active `CustomLayoutSession`, never a second direct
-session. Orbit settles through its separate view-settings owner. Native product-input blocking stays binding, descriptor
-admission routes only the selected mode's supported gestures, and without Alt, outside the admitted Visualizer or
-outside interaction/Ctrl/Edit admission, pointer behaviour is unchanged. Framed 3D modes route admitted Alt pan/scale
-inputs to the shared internal camera instead, with no CUSTOM geometry transaction; see [Neon Lake](Neon_Lake_Basin.md)
-and [Extruded Bubble](Extruded_Bubble/Target.md).
+A 3D Visualizer's card is moved and sized in Edit alone. Freeform 3D whole-stage wheel scaling preserves the stage
+**centre** (subject to display-edge clamp), while planar/ordinary widgets retain their own established anchor rule.
+These whole-stage paths may not create a timer or borrow geometry from a sibling layout profile. In Edit the frame's
+Orbit glyph turns the view of every orbiting mode, and a held right button pans a framed one as it does outside Edit,
+fullscreen too; both settle through the view-settings owner, with no CUSTOM geometry transaction. Native product-input
+blocking stays binding; see [Neon Lake](Neon_Lake_Basin.md) and [Extruded Bubble](Extruded_Bubble/Target.md).
 
 Every orbiting 3D mode (framed, and freeform Sphere and Extruded Spectrum: operator, 7 Nov, "both it and sphere are
 supposed to") also admits ordinary held-left orbit after Qt's drag threshold in interaction/Ctrl mode;
@@ -880,14 +874,14 @@ and its resources") apply to modes as well.
 Camera Field of View and bounded eye admission; `widgets/spotify_visualizer/view_orbit.py` owns held-key flight on the
 capture clock, and `widgets/spotify_visualizer/scene_pan.py` every pan: the picture follows the pointer. A mode opts in
 with `framed_camera="module:SPEC"` on its descriptor and gets W/A/S/D flight, Q/E yaw, Shift+W/S pitch, held-left orbit,
-Alt+right pan, Alt+wheel dolly, R home and the control hint. Its renderer resolves the eye through the same functions
-(bounded by its floor hook over the exact card) and projects with that eye; Neon Lake's `BasinView` is the raster
-example, EB's ray-traced scene the volume example. Specs: `core/settings/extruded_bubble_camera.py`,
-`core/settings/neon_lake_camera.py`, `core/waveform_ribbon_scene.py`, `core/settings/concrete_rain_camera.py`. The
-camera is edited by flying it in the Studio; Settings keeps only its persistence
-(`ui/tabs/media/framed_camera_editor.py`). **Lens.** Camera Field of View is the vertical angle at the canonical card;
-edge resizing scales it by the card's aperture (`framed_aperture_scale`: viewport extent height over the canonical 280).
-`viewport_tangents` is the one lens every consumer projects with, and it caps the horizontal view at
+held-right pan, R home and the control hint. Scene Scale is set by a preset and in the Studio; R brings its home back.
+Its renderer resolves the eye through the same functions (bounded by its floor hook over the exact card) and projects
+with that eye; Neon Lake's `BasinView` is the raster example, EB's ray-traced scene the volume example. Specs:
+`core/settings/extruded_bubble_camera.py`, `core/settings/neon_lake_camera.py`, `core/waveform_ribbon_scene.py`,
+`core/settings/concrete_rain_camera.py`. The camera is edited by flying it in the Studio; Settings keeps only its
+persistence (`ui/tabs/media/framed_camera_editor.py`). **Lens.** Camera Field of View is the vertical angle at the
+canonical card; edge resizing scales it by the card's aperture (`framed_aperture_scale`: viewport extent height over the
+canonical 280). `viewport_tangents` is the one lens every consumer projects with, and it caps the horizontal view at
 `FRAMED_MAX_HORIZONTAL_FOV_DEG` (90°, operator 8 Nov 2026): a card whose aspect and aperture would show more has its
 vertical view reduced until the horizontal view is exactly 90°; below the cap nothing changes.
 `effective_aperture_scale` is the aperture that lens really has (EB's near-field blur reference height uses it). Scene
@@ -922,9 +916,9 @@ their ordinary physical-flight policy. Perspective is the only projection; every
 
 - **Live view pose:** every orbiting mode (the table below) declares turn/tilt through `view_orbit_settings`. W/A/S/D
   holds one immutable `ViewOrbitMotion`; the logical capture evaluates it at its own timestamp, independent of OS key
-  repeat. Held-left and Alt+left drags use the same orbit owner. The GUI owner settles the reached view once through
-  canonical Settings when the gesture finishes or the owner retires; ordinary frames write nothing. These are
-  mode-specific live view settings, excluded from curated artwork and Custom art snapshots. Ordinary art hydration
+  repeat. The held-left drag and Edit's Orbit glyph use the same orbit owner. The GUI owner settles the reached view
+  once through canonical Settings when the gesture finishes or the owner retires; ordinary frames write nothing. These
+  are mode-specific live view settings, excluded from curated artwork and Custom art snapshots. Ordinary art hydration
   cannot reset the view or switch an orbit edit to Custom. The active CUSTOM `layout_profile` remains stage geometry,
   with no camera authority; framed modes share `planar` rather than owning mode-specific layout positions.
 - **Framed camera policy is declared, never keyed on a mode id (FC, 2026-10-18):** descriptor fields
@@ -980,10 +974,10 @@ their ordinary physical-flight policy. Perspective is the only projection; every
   free-orbit policy. `Docs/Reference/Scene3D_Resources.md` owns shared depth/transparency/shadow primitives;
   `Current_Plan.md` owns only currently admitted implementation work.
 - **Framed scene exception:** the framed modes additionally declare `scene_transform_settings` for scene scale and pan
-  X/Y. The complete five-key view pose persists independently of art and layout Save/Cancel. WASD flies and Alt+left
-  orbits inside the card; Alt+right pans inside it; Alt+wheel scales about the interior centre, using either Qt wheel
-  axis. They never move/resize the card or alter its viewport, in ordinary interaction or Edit. See [Neon
-  Lake](Neon_Lake_Basin.md) for admission, persistence and clipping.
+  X/Y. The complete five-key view pose persists independently of art and layout Save/Cancel. WASD flies and the
+  held-left drag orbits inside the card (in Edit the Orbit glyph); held-right pans inside it. They never move/resize the
+  card or alter its viewport, in ordinary interaction or Edit. See [Neon Lake](Neon_Lake_Basin.md) for admission,
+  persistence and clipping.
 - **Framed preset starting views:** optional top-level `starting_view` JSON metadata contains exactly the mode's
   descriptor-declared pose keys. `core/settings/visualizer_view_orbit.py` validates complete finite numeric values
   against the same typed controls; malformed, foreign, missing or out-of-range leaves reject the record loudly.

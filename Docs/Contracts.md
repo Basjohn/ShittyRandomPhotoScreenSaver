@@ -153,7 +153,7 @@ a user-facing control reports its effective result without rewriting the stored 
 
 **Pointer handover:** entering Custom Layout and retiring, hiding or deactivating a window finish its held Visualizer
 pointer gestures through the existing input and capture owners. Custom admission refuses when native orbit cleanup has
-failed and remains pending; the retained cleanup may be retried. Ordinary wheel events retain their gesture lifetime.
+failed and remains pending; the retained cleanup may be retried.
 
 **Taking an event from the scene:** accepting a press or wheel in a `QuickDisplayWindow` handler does not keep it from
 the scene; Qt delivers it there next either way (R-299). Only the scene's stacking order does: the window raises
@@ -1344,7 +1344,7 @@ viewport_extent          # left/right width; top/bottom height
 
 A card's content scale (pixels per world unit: card pixels over `viewport_extent`; the canonical card draws its world
 1:1) has one **absolute** minimum, the shared 40% floor times that canonical 1.0 (`VISUALIZER_MIN_PIXELS_PER_WORLD`).
-Runtime Edit, Alt direct gestures and Settings Arrange apply it through the one uniform rule (`uniform_scale_geometry`);
+Runtime Edit and Settings Arrange apply it through the one uniform rule (`uniform_scale_geometry`);
 it never restarts from a session's starting card, since the Visualizer payload stores no scale scalar. Settings load
 (`validate_and_repair`) lifts any stored planar/legacy-`default` card entry below it, keeping the card and shrinking the
 world uniformly (R-181).
@@ -1504,43 +1504,43 @@ north/far-face marker. The cage and `N` are paint only. They never persist, snap
 projection/geometry authority. Extruded derives its cage from the same production projection/fit used by its renderer;
 Shockwave mirrors its production camera projection; Sphere uses its renderer's stage/perspective convention.
 Conservative renderer reach remains allocation/visibility evidence only. Descriptor-owned orbit admission is separate
-from footprint visibility, so empty scenes may expose Orbit without fabricated content geometry. CUSTOM's native pointer
-block remains binding. Orbit/Alt-left uses the existing view resolver. For unframed 3D modes, Alt-right move and
-Alt-wheel resize use the current `CustomLayoutSession`. Framed 3D modes instead route admitted Alt-right/Alt-wheel
-gestures to their shared internal-camera pan/scale capability: their card rectangle, viewport and CUSTOM geometry never
-change from those inputs. **The picture follows the pointer (operator, 29 Dec 2026: "Drag right, the picture goes right;
-same for Alt and the Studio").** Alt+right, held-right and the Studio viewport pan through one owner,
-`widgets/spotify_visualizer/scene_pan.py`: at the press `take_hold` works out how far away the thing under the pointer
-is, and each step (`carried`, by `scene_pan_delta`) moves the view so that it stays under the pointer, 300 pixels for
-300 in width and height alike, in every card and however the content is turned. The distance is the scene's own where
-its camera's spec can say (`sight_hook`: Neon Lake's land and water, Extruded Bubble's water surface and shelf as far as
-the water lets one see them, Concrete Rain's road), else that of the point one turns about, and is held within bounds.
-In a scene that goes on (`open_world`: Extruded Bubble) the drag moves the stored Camera Position, which only the eye's
-own bounds end; Pan X and Y keep what is stored. Neon Lake and Concrete Rain move Pan X and Y inside their ends.
-Waveform Ribbon's camera keeps looking at the middle, so there a drag is a share of the card. Every step starts from
-where the view stands: at an end the way back answers at once, and what the ground stopped is not counted. **Its ends:**
-Extruded Bubble's eye may stand 15 to each side and 5 up and down of the world's middle (`bound_eye`, never through the
-ground); at zoom 1 Neon Lake's Pan goes 1.0 of the card to each side, or until the eye meets the ground, Concrete Rain's
-0.1 (`concrete_rain_camera.PAN_LIMIT`), Waveform Ribbon's 0.35 (`scene_pan_envelope`); Sphere, Extruded Spectrum and the
-flat modes have no pan. **Held-right pan.** Outside Edit, over a pan-capable card (the held-left plain
-orbit's admission: interaction or Ctrl mode, not exiting, no menu open, view orbit admitted, and the mode declares
-`scene_transform_settings`; the expanded card is the whole display), a plain right press opens nothing and arms a
-pending pan in `QuickDisplayWindow`'s one pending -> capture machine (its gesture kind `'pan'`). Travel past the system
-drag distance while held promotes it through the same capture owner and cursor fade as the orbit, takes hold of what lay
-under the press (`VisualizerView.start_pan`, `engine/visualizer_view.py`) and pans by the one pan rule above; its
-release, focus loss, mode edge, input close or display loss ends it through the live view pose's existing save. A
-release without that travel opens the retained menu at the release point through the one `context_menu_requested` route,
-so `context_menu_active` never becomes true for a pan. Every other right press (another widget, the wallpaper, Edit,
-Alt-right, a mode that cannot pan, outside interaction/Ctrl) takes the unchanged press path (measured: press-to-menu on
-that path 300-308 us without the pan, 311-314 us with it, run-to-run noise 300-426). No timer or hold delay. Plain
-CUSTOM geometry controls retain their ordinary behavior. Its fixed card rectangle owns selection; the projected internal
-guide is clipped derivative paint. See [Neon Lake](Reference/Neon_Lake_Basin.md). Wheel input preserves signed movement
-on either Qt axis; zero movement is a no-op. Geometry/settings/orbit edges refresh framing; ordinary audio and
-closed/deselected Edit add no continuing projection work. Gesture hit regions remain frozen while derivative paint
-follows the projection; persisted stage handle paint stays secondary until hovered or dragged. Healthy Edit Save
-transfers ordinary family/binding/service retirement records to that target without reconstruction, reinjection or
-provider restart. Clock variant/action context follows the receiving display owner. A geometry display crossing alone
-never requires generation replacement; the proven-corruption repair boundary remains explicit.
+from footprint visibility, so empty scenes and framed modes, whose card is their frame, expose the Orbit glyph without
+fabricated content geometry (`engine/visualizer_edit_frame.py`). CUSTOM's native pointer block remains binding. The
+glyph's drag uses the existing view resolver; the card rectangle, viewport and CUSTOM geometry never change from it or
+from a pan. What either moves is a view and no layout: it is stored when the button is let go, and Edit's Cancel and
+undo leave it (`tests/test_visualizer_edit_framed_camera.py`). **The picture follows the pointer (operator, 29 Dec 2026:
+"Drag right, the picture goes right; same for Alt and the Studio"; Alt's own gestures went on 2 Jan 2027).** Held-right
+and the Studio viewport pan through one owner, `widgets/spotify_visualizer/scene_pan.py`: at the press `take_hold` works
+out how far away the thing under the pointer is, and each step (`carried`, by `scene_pan_delta`) moves the view so that
+it stays under the pointer, 300 pixels for 300 in width and height alike, in every card and however the content is
+turned. The distance is the scene's own where its camera's spec can say (`sight_hook`: Neon Lake's land and water,
+Extruded Bubble's water surface and shelf as far as the water lets one see them, Concrete Rain's road), else that of the
+point one turns about, and is held within bounds. In a scene that goes on (`open_world`: Extruded Bubble) the drag moves
+the stored Camera Position, which only the eye's own bounds end; Pan X and Y keep what is stored. Neon Lake and Concrete
+Rain move Pan X and Y inside their ends. Waveform Ribbon's camera keeps looking at the middle, so there a drag is a
+share of the card. Every step starts from where the view stands: at an end the way back answers at once, and what the
+ground stopped is not counted. **Its ends:** Extruded Bubble's eye may stand 15 to each side and 5 up and down of the
+world's middle (`bound_eye`, never through the ground); at zoom 1 Neon Lake's Pan goes 1.0 of the card to each side, or
+until the eye meets the ground, Concrete Rain's 0.1 (`concrete_rain_camera.PAN_LIMIT`), Waveform Ribbon's 0.35
+(`scene_pan_envelope`); Sphere, Extruded Spectrum and the flat modes have no pan. **Held-right pan.** Over a pan-capable
+card (interaction or Ctrl mode, or Edit, which takes input without either; not exiting, no menu open, view orbit
+admitted, and the mode declares `scene_transform_settings`; the expanded card is the whole display), a plain right press
+opens nothing and arms a pending pan in `QuickDisplayWindow`'s one pending -> capture machine (its gesture kind
+`'pan'`). Travel past the system drag distance while held promotes it through the same capture owner and cursor fade as
+the orbit, takes hold of what lay under the press (`VisualizerView.start_pan`, `engine/visualizer_view.py`) and pans by
+the one pan rule above; its release, focus loss, mode edge, input close, display loss, or Edit's opening or end ends it
+through the live view pose's existing save. A release without that travel opens the retained menu at the release point
+through the one `context_menu_requested` route, so `context_menu_active` never becomes true for a pan. Every other right
+press (another widget, the wallpaper, with Alt or Shift held, a mode that cannot pan, outside interaction/Ctrl and Edit)
+takes the unchanged press path (measured: press-to-menu on that path 300-308 us without the pan, 311-314 us with it,
+run-to-run noise 300-426). No timer or hold delay. Plain CUSTOM geometry controls retain their ordinary behavior. Its
+fixed card rectangle owns selection; the projected internal guide is clipped derivative paint. See [Neon
+Lake](Reference/Neon_Lake_Basin.md). Wheel input preserves signed movement on either Qt axis; zero movement is a no-op.
+Geometry/settings/orbit edges refresh framing; ordinary audio and closed/deselected Edit add no continuing projection
+work. Persisted stage handle paint stays secondary until hovered or dragged. Healthy Edit Save transfers ordinary
+family/binding/service retirement records to that target without reconstruction, reinjection or provider restart. Clock
+variant/action context follows the receiving display owner. A geometry display crossing alone never requires generation
+replacement; the proven-corruption repair boundary remains explicit.
 
 CUSTOM layout admission is global. As soon as any effective family route is `Custom`, or the live Edit Layout
 transaction starts, generic authored stacking and the stronger ordinary Media/Visualizer adjacency owner are dormant for

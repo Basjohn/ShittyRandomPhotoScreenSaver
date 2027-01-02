@@ -234,7 +234,7 @@ When a mode change may select another CUSTOM layout profile:
       clipping and visibility at every extreme. Sphere and Extruded Spectrum keep their own orbit and profiles.
 - [ ] Same profile: the committed rectangle stays exactly. Another profile: apply its rectangle only while the target is
       hidden during the activation transaction; a missing one starts from the authored baseline, never the outgoing one.
-- [ ] Edit, Arrange and Alt move or resize write only the active profile. A profile switch never retargets a gesture in
+- [ ] Edit and Arrange write only the active profile. A profile switch never retargets a gesture in
       flight. Turn, tilt, orbit, camera and material are mode state, never layout; a saved view pose is apart from mode
       presets and the card never rotates or scales with its scene.
 - [ ] Layout slots keep the whole variant map and restore the mode before geometry chooses a profile. Legacy `default`

@@ -315,7 +315,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
     - **Nothing passes through (16 Dec, C5; operator: clicks pass through PAUSED).** While paused, for any reason, the
       dim takes every left and middle click, double click and wheel meant for a widget beneath. What lies above it keeps
       working: the PAUSED box, the corner glyphs and the context menu (a right click still opens it). The window's own
-      gestures stand down too: middle click on a link, the camera drag and pan, the Alt gestures, the click glow, the
+      gestures stand down too: middle click on a link, the camera drag and pan, the click glow, the
       double click's next image. Hover stops there too (16 Dec, seen in a real run: a card under PAUSED lit up and
       offered glyphs that took no click): the shield's `pausedShieldHover` blocks every hover beneath it, so no card
       glows, reveals glyphs or changes the cursor. It ends with the pause itself, not with the dim's fade. Exit on Click
@@ -472,8 +472,7 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       freezes. Another mode or preset while it stands frozen: the request is kept, shown with the renewal's own fade,
       and it freezes again. A touch of the picture (camera, gesture, fullscreen, Edit, a move to another display) wakes
       it, and the two seconds run from the last one. A changed setting comes with the Settings close, as always. A song
-      starting in the middle of any of these wins. A held camera key, an open Edit and a direct gesture (Alt and drag or
-      wheel) keep it awake until they end.
+      starting in the middle of any of these wins. A held camera key and an open Edit keep it awake until they end.
     - **What waits for the waking** (about a second: a Rotate, a transfer, a move to another display, Save, Cancel) has
       one way in, `when_awake`, and two ways out: done, in the order asked, once the picture is fully shown, or given up
       with its asker told when a pause, Settings or dark displays park it, or it retires. A click is judged when it is

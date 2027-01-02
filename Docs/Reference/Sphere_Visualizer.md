@@ -334,7 +334,7 @@ reflections with the transition that brings it (2 s without one), never a one-fr
 ## Camera and the drag's momentum
 
 The mode's shared Scene3D view (turn and tilt) comes from the presentation's pose, not from the shell's continuous spin.
-A held-left (or Alt+left) drag steps that view directly. Release samples the last admitted drag velocity, adds one
+A held-left drag steps that view directly. Release samples the last admitted drag velocity, adds one
 finite cubic ease-out tail on the **existing** logical capture clock, and writes the final camera pose once to the
 canonical mode-owned view-settings authority. A new drag, held-key motion or preset rebase cancels the stale tail
 without a snapback or extra resource owner. Accepted by the operator; reopen only on a concrete drag or momentum

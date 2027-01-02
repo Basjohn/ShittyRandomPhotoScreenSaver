@@ -713,23 +713,23 @@ not the card. Applicable 3D geometry/layout-profile contracts still apply, but n
 interior clip. Neon Lake (`shockwave_grid`) uses this presentation contract; `Docs/Reference/Neon_Lake_Basin.md` owns
 its terrain and lifecycle detail.
 
-Free-form 3D (Extruded Spectrum (`extruded_spectrum`) and Voxel Sphere (`sphere`)) retains WASD orbit and Alt+left drag.
-A mode with the framed physical camera (`framed_camera` on its descriptor: Neon Lake, Extruded Bubble, Waveform Ribbon
-and Concrete Rain) instead uses **plain WASD for physical camera-relative travel**, **Shift+W/S for pitch and Shift+A/D
-for yaw**, plus Q/E as alternative yaw keys, and Alt+left drag for orbit; Alt+right pan and Alt+scroll card scaling
-retain their established meanings. Waveform's W/S changes its distance and A/D goes round the scene. Travel does not
-alter scene zoom or lens FOV. A held right-drag over a pan-capable card (a mode with a scene pan, interaction or Ctrl
-mode, outside Edit) pans the scene as the Studios do; a right click there opens the context menu on release, at the
-release point; every other right press opens the menu on press as before (plan 1B.13; routing in `Docs/Contracts.md`).
-For framed 3D modes these operations affect internal scene turn/tilt/pan/scale only; they never change the outer card's
-geometry or viewport. The canonical view-pose owner persists them separately from art presets and CUSTOM geometry. Save
-Preset As can capture the settled pose as optional `starting_view` metadata, outside its artwork snapshot; it is an
-activation input, never a second persistent live camera or renderer override. Studio's explicit Save writes the selected
-preset/Custom slot; Save Camera writes the evaluated starting camera without unrelated draft artwork. Camera-capable
-descriptors share the metadata schema through the existing view owner. Ordinary hydration preserves the live framed
-Camera Position, while explicit preset activation seeds it. Frozen saves use the canonical ProgramData preset tree
-(installed with ordinary-user Modify on that data tree) and report read-only failures without an alternate root.
-`Docs/Reference/Visualizer_Studio.md` owns save/draft details.
+Free-form 3D (Extruded Spectrum (`extruded_spectrum`) and Voxel Sphere (`sphere`)) retains WASD orbit and the held-left
+drag. A mode with the framed physical camera (`framed_camera` on its descriptor: Neon Lake, Extruded Bubble, Waveform
+Ribbon and Concrete Rain) instead uses **plain WASD for physical camera-relative travel**, **Shift+W/S for pitch and
+Shift+A/D for yaw**, plus Q/E as alternative yaw keys, and the held-left drag for orbit. Waveform's W/S changes its
+distance and A/D goes round the scene. Travel does not alter scene zoom or lens FOV. A held right-drag over a
+pan-capable card (a mode with a scene pan; in interaction or Ctrl mode, and in Edit, fullscreen too) pans the scene as
+the Studios do; a right click there opens the context menu on release, at the release point; every other right press
+opens the menu on press as before (plan 1B.13; routing in `Docs/Contracts.md`). In Edit the left drag moves the card, so
+the view is turned by the frame's Orbit glyph. For framed 3D modes these operations affect internal scene turn/tilt/pan
+only; they never change the outer card's geometry or viewport. The canonical view-pose owner persists them separately
+from art presets and CUSTOM geometry. Save Preset As can capture the settled pose as optional `starting_view` metadata,
+outside its artwork snapshot; it is an activation input, never a second persistent live camera or renderer override.
+Studio's explicit Save writes the selected preset/Custom slot; Save Camera writes the evaluated starting camera without
+unrelated draft artwork. Camera-capable descriptors share the metadata schema through the existing view owner. Ordinary
+hydration preserves the live framed Camera Position, while explicit preset activation seeds it. Frozen saves use the
+canonical ProgramData preset tree (installed with ordinary-user Modify on that data tree) and report read-only failures
+without an alternate root. `Docs/Reference/Visualizer_Studio.md` owns save/draft details.
 
 Every registered descriptor declares how it supports the two CUSTOM operations:
 
@@ -1104,7 +1104,7 @@ What each place in the documents is for: [Documentation Maintenance](Docs/Guides
 
 ### Voxel Sphere orbit, authored alpha and Extruded shadow
 
-An Alt+left-drag release on Voxel Sphere adds a finite momentum tail on the logical capture clock; only the resolved
+A held-left drag's release on Voxel Sphere adds a finite momentum tail on the logical capture clock; only the resolved
 endpoint persists, and a re-grab, held-key orbit or preset activation cancels it (R132). Extruded bodies take the fill
 swatch's alpha and their edge lines the border swatch's. Extruded Spectrum's **cast shadow** is an option: a flat
 strip on the floor behind each bar (operator, 22 Dec; `[~]`;

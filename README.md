@@ -208,7 +208,6 @@ Bloom Reveal, Liquid Lens, Membrane Turnover, Particle, Surface Tension Merge, V
 #### Beam
 <img width="480" height="270" alt="transition_beam_default" src="https://github.com/user-attachments/assets/15ed14df-a2ac-4466-b0a4-6c1826c495e1" />
 
-
 </details>
 
 <details>
@@ -321,9 +320,8 @@ with widgets of your choice. Your image will change reducing any burn worries aa
 | Double left-click empty space (in Edit Mode) | Save and leave Edit Mode |
 | Double-click the visualizer | Next visualizer mode |
 | Middle-click the visualizer | Next preset |
-| `Alt` + left-drag on a 3D visualizer | Orbit the applicable 3D view, including Voxel Sphere |
-| `Alt` + right-drag on a 3D visualizer | Move its stage without entering Edit Mode (Interaction Mode); in the framed ones it pans the view |
-| `Alt` + mouse wheel on a 3D visualizer | Resize its stage without entering Edit Mode (Interaction Mode); in the framed ones it zooms the view |
+| Left-drag on a 3D visualizer | Orbit the applicable 3D view, including Voxel Sphere; in Edit Mode its orbit glyph does |
+| Right-drag on a framed 3D visualizer | Pan the view, in Edit Mode too |
 
 Right Click while holding Ctrl and a glorious context menu is born.
 

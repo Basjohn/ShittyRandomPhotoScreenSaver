@@ -72,21 +72,12 @@ fresh look at the whole repository (27 Dec) stands below.
   - a change of mode puts it where it was planned when the layout was still authored, beside Media: (30, 360);
   - after a hop to another display it keeps the place planned for the first one: Center at (430, 220) for (330, 820).
 
-  Decided (lead, 2 Jan), because a card that covers Media is the worst of the three: wherever Media is shown, such a card
-  stands beside it, at Media's place of now on that display (`resolve_visualizer_media_origin`); without Media, on
+  Decided (lead, 2 Jan), because a card that covers Media is the worst of the three: wherever Media is shown, such a
+  card stands beside it, at Media's place of now on that display (`resolve_visualizer_media_origin`); without Media, on
   Media's slot as today. It is planned when it is needed (`activate_committed_layout_profile`, for `ordinary_host`), so
   the three agree. It still follows nobody and reserves nothing in Custom, and a place that is stored is never touched.
   Settings Arrange shows the same through the one function (`rendering/visualizer_placement.py`), and `Spec.md`'s two
   sentences on Media's plain slot change with it. Probes: `.artifacts/evidence/visualizers/place_audit_2/`.
-- [ ] <a id="alt-controls"></a>**The Alt controls of the 3D Visualizers go** (operator, 28 Dec: they may go as long as
-  holding the left and the right button stays; no priority of its own). They did not go with the owner's part "The
-  place", which left them as they were: they are the next step after it, a task of its own before "The change of mode"
-  ([plan](../../Current_Plan.md#1-order-of-work-strict)): Alt and left drag, right drag and wheel in
-  `rendering/runtime_input.py`, the direct move and resize they start (`custom_layout_owner.py`,
-  `engine/visualizer_view.py`, `scene_controller.py`), their half of `CustomLayoutOverlay.qml`, and the pages. Holding
-  left (turn) and right (pan) stay as they are. Two things only Alt does today: *in Edit* the left drag moves the card,
-  so the view is turned there by dragging with the right button; *zoom*, which the framed scenes have on W and S, and
-  the others by their size in Edit.
 - [ ] <a id="only-tests"></a>**What only tests ask for, left after the cut of 28 Dec:**
   - The numbers in `RibbonSparks` (`core/ribbon_style.py`): made every frame and carried to the drawing, which only asks
     whether they are there. A yes or no does it; with the frame codec's next new schema, whose list of types is never
