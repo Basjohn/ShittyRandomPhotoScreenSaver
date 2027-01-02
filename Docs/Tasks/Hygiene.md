@@ -61,14 +61,20 @@ status.
     alone would give; where nobody knows it says so and gives no figure. *Its uses:* new work, such as Concrete Rain's
     Preset 3, and regressions, where a mode is compared with its own earlier self. It is no gate: no test fails on its
     score, no threshold, no list of presets. It never changes reactivity; that stays the operator's.
-  - [ ] *Made songs first:* kicks, snares, a bass line and a voice at known places. The tool finds what was put there,
+  - [~] *Made songs first:* kicks, snares, a bass line and a voice at known places. The tool finds what was put there,
     its delay too, and tells the same song moved by half a beat or shuffled from the real one. Nothing it says of real
     music counts before that. It settles whether bass notes count as kicks
     ([the suspicion](../Guides/Visualizer_Reactivity_Authoring.md)).
+    `tools/visualizer_replay/beat_yardstick.py`, `beat_songs.py`; proof `tests/test_beat_yardstick.py`. On the made
+    songs bass notes do draw kick events: which kind they get depends on the mode's audio settings and on how loud the
+    bass is. Audited and corrected 2 Jan (`.artifacts/evidence/visualizers/shared/beat_yardstick/20270102_corrected/`).
   - [ ] *A map for each stored clip,* checked by ear or marks, kept with the local recordings, with its confidence.
     Only stretches that the song bears out are scored; a clip without a beat stays as the test that none is invented.
+    Until the tool can score single stretches it refuses a map with a hole in it: that comes with the maps.
     New clips for what is missing: played by hand, 3/4, a tempo change.
-  - [ ] *Beat:* the share of beats with a visible answer, how late it comes, how much moves between beats.
+  - [~] *Beat:* the share of beats with a visible answer, how late it comes, how much moves between beats.
+    Measured, with its chance level and interval, on made songs only (`tests/test_beat_yardstick.py`); how often the
+    intervals hold and how small a change is found is counted by `tools/visualizer_replay/beat_yardstick_odds.py`.
   - [ ] *Voice:* measured on the 30 songs whose singer has a track of its own, against the rest of the band. Our own
     voice line is highly confident in 66% of long passages without a singer, so it is no reference. Should it become
     good enough, it is used too, with its confidence.
