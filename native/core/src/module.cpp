@@ -43,6 +43,7 @@
 #include "surfaces.h"
 #include "upscalers.h"
 #include "vulkan_context.h"
+#include "window_frame.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QHash>
@@ -55,6 +56,7 @@
 #include <QtCore/QStringList>
 #include <QtCore/QtGlobal>
 #include <QtQuick/QQuickItem>
+#include <QtGui/QWindow>
 
 #include <cmath>
 #include <cstring>
@@ -2058,6 +2060,57 @@ PyObject *backdrop_destroy(PyObject *, PyObject *args)
     return PyBool_FromLong(deleted ? 1 : 0);
 }
 
+// ------------------------------------------------- a title bar of our own over Windows' real styles (window_frame.h)
+
+PyObject *window_frame_attach(PyObject *, PyObject *args)
+{
+    unsigned long long address = 0;
+    double grip = 0.0;
+    double corner = 0.0;
+    if (!PyArg_ParseTuple(args, "Kdd", &address, &grip, &corner))
+        return nullptr;
+    auto *window = qobject_cast<QWindow *>(reinterpret_cast<QObject *>(static_cast<quintptr>(address)));
+    if (!window) {
+        PyErr_SetString(PyExc_TypeError, "a frame is put on a QWindow");
+        return nullptr;
+    }
+    QString error;
+    const qint64 handle = srpss_core::attachWindowFrame(window, grip, corner, &error);
+    return handle ? PyLong_FromLongLong(handle) : runtimeError(error);
+}
+
+PyObject *window_frame_button(PyObject *, PyObject *args)
+{
+    long long handle = 0;
+    unsigned long long address = 0;
+    if (!PyArg_ParseTuple(args, "LK", &handle, &address))
+        return nullptr;
+    auto *button = address
+        ? qobject_cast<QQuickItem *>(reinterpret_cast<QObject *>(static_cast<quintptr>(address))) : nullptr;
+    if (address && !button) {
+        PyErr_SetString(PyExc_TypeError, "the maximise button is a QQuickItem");
+        return nullptr;
+    }
+    return PyBool_FromLong(srpss_core::setWindowFrameButton(handle, button));
+}
+
+PyObject *window_frame_sizable(PyObject *, PyObject *args)
+{
+    long long handle = 0;
+    int sizable = 1;
+    if (!PyArg_ParseTuple(args, "Lp", &handle, &sizable))
+        return nullptr;
+    return PyBool_FromLong(srpss_core::setWindowFrameSizable(handle, sizable != 0));
+}
+
+PyObject *window_frame_detach(PyObject *, PyObject *args)
+{
+    long long handle = 0;
+    if (!PyArg_ParseTuple(args, "L", &handle))
+        return nullptr;
+    return PyBool_FromLong(srpss_core::detachWindowFrame(handle));
+}
+
 PyMethodDef methods[] = {
     { "runtime_info", runtime_info, METH_NOARGS,
       "() -> dict: version, ABI, the compiled and running Qt, the compiler, the loaded Qt and MSVC runtime DLLs." },
@@ -2308,6 +2361,16 @@ PyMethodDef methods[] = {
       "(handle) -> JSON str: parked, dimming, the node's last sync and the pyramid (builds, clears, reason, sizes)." },
     { "backdrop_destroy", backdrop_destroy, METH_VARARGS,
       "(handle) -> bool: deletes the item (its node and pyramid go on the render thread)." },
+    { "window_frame_attach", window_frame_attach, METH_VARARGS,
+      "(window_address, grip, corner) -> int handle: the hook that lets a window with Windows' real styles draw its own "
+      "title bar (window_frame.h); its native window exists and was not shown; grip and corner are logical pixels." },
+    { "window_frame_button", window_frame_button, METH_VARARGS,
+      "(handle, item_address | 0) -> bool: the item that is its maximise button: told by its properties over and held "
+      "and its signal clicked. False when the window is gone." },
+    { "window_frame_sizable", window_frame_sizable, METH_VARARGS,
+      "(handle, bool) -> bool: whether its edges size it. False when the window is gone." },
+    { "window_frame_detach", window_frame_detach, METH_VARARGS,
+      "(handle) -> bool: takes the hook off. False when the window is gone." },
     { nullptr, nullptr, 0, nullptr }
 };
 

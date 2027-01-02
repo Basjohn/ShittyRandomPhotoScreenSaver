@@ -125,7 +125,7 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
   - Python faces: `rendering/native/mode.py` (`NativeMode`), `rendering/native/spectrum.py`; a composite item hides
     and shows by a fade (`fade_ms`) and reports its window's framebuffer from Qt's own swapchain or redirect target
     (`window_pixels`), as its own synchronisation read it on the render thread: nothing before it, nothing while the
-    window has been resized since (the route waits on the window's `afterSynchronizing`).
+    window has been resized or has another ratio since (the route waits on the window's `afterSynchronizing`).
   - `vulkan_context.*`: D6, the process's Vulkan instance and one device per window, given to Qt Quick; since N3.8 the
     device's second queue of Qt's graphics family and its job service, stopped first by the device's destruction.
     In the product (`vulkan_keep_window_devices`, called by `rendering/quick/bootstrap.py`) a closed window's device
@@ -183,6 +183,10 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     `gl_sampler_state.*`: the one way pipelines and resources are bound, round a fault of Qt's OpenGL backend with
     multisampled textures.
   - `phase_stamps.*`: the render thread's phases stamped in C++ for a frame trace, before any Python slot runs.
+  - `window_frame.*` (ABI 104): a title bar of our own over Windows' real styles. A hook on one window answers what its
+    client area is and what lies under the pointer, tells our maximise button what Windows keeps from it, and hands on
+    the sizes waiting in Qt's queue after `WM_SIZE`. It calls no Python ([why, and what was
+    measured](../../Docs/Architecture/Player_Window.md)). On Linux the entries exist and refuse.
   - `item_notifier.*` (N3.8): how the render and job threads reach an item on the GUI thread (a queued `update()`, the
     owner's lost-texture edge) without ever touching a deleted item.
   - `backdrop.*` (N5.7b, D7 points 2 to 6 "As built (N5.7b)"): the card-material backdrop pyramid, its owner

@@ -579,4 +579,9 @@
 //    excused only where Qt6Gui made the call (validation_message(id, text) says one in our name). A window's registry
 //    entry leaves with the registry: composite_live's "window_registries". Backward compatible for a program.
 // 103: composite_set resume_mix, a Vulkan composite's one frozen picture during private playback resume.
-#define SRPSS_NATIVE_CORE_ABI 103
+// 104 (Docs/Architecture/Player_Window.md, 2 Jan 2027): window_frame_attach(window, grip, corner) puts the hook on a
+//    window that draws its own title bar over Windows' real styles (window_frame.h); window_frame_button,
+//    window_frame_sizable, window_frame_detach. A composite gives its window's pixels only while the window's ratio is
+//    still the one they were read at. Harness only: window_frames_live, window_frame_client, window_frame_hit. Backward
+//    compatible for a program.
+#define SRPSS_NATIVE_CORE_ABI 104

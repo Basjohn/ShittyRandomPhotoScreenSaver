@@ -33,6 +33,7 @@ not.
 | Who owns what in the code; our products and how one is told from another | [Contracts](Docs/Contracts.md); `core/product.py` |
 | What may never be broken; accepted looks | [Guardrails](Docs/Guardrails.md) |
 | What a run makes once and ends once, in which order | [Application Kernel](Docs/Architecture/Application_Kernel.md) |
+| The player's window: its frame, its states, its places, its end | [Player Window](Docs/Architecture/Player_Window.md) |
 | How a picture reaches the screen | [Runtime Presentation Architecture](Docs/Architecture/Compositor_Architecture.md) |
 | Changing cadence, presentation or a render host | [Presentation Change Preflight](Docs/Guardrails/Presentation_Change_Preflight.md) |
 | What a performance change must prove | [Performance Optimization Contract](Docs/Guardrails/Performance_Optimization_Contract.md); reading results: [Benchmarks](Docs/Reference/Benchmarks.md) |

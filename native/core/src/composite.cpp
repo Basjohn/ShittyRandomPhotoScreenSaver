@@ -934,15 +934,18 @@ int CompositeItem::liveItems()
 QSize CompositeItem::windowPixels() const
 {
     // GUI thread. Only what the render thread read at the item's last sync (audit N29 round 2, L1: Qt's renderer
-    // interface is never queried from here), and only while it is the window's as it is now (M3): a window resized since
-    // that sync, or a framebuffer that is not the logical size times the device pixel ratio (to the pixel Qt rounds
-    // or the platform's extent differs by), is stale and reads invalid until the item's next sync.
+    // interface is never queried from here), and only while it is the window's as it is now (M3): a window resized or of
+    // another ratio since that sync (taken to a monitor of another scale it can keep its logical size), or a framebuffer
+    // that is not the logical size times the device pixel ratio (to the pixel Qt rounds or the platform's extent differs
+    // by), is stale and reads invalid until the item's next sync.
     QQuickWindow *w = window();
     QMutexLocker lock(&m_stats->mutex);
     const QSize pixels = m_stats->windowPixels;
     if (!w || !pixels.isValid() || pixels.isEmpty() || m_stats->windowLogical != w->size())
         return QSize();
     const double dpr = m_stats->windowDpr;
+    if (!qFuzzyCompare(dpr, double(w->effectiveDevicePixelRatio())))
+        return QSize();
     if (!(dpr > 0.0) || std::abs(pixels.width() - m_stats->windowLogical.width() * dpr) > kFramebufferSlack
         || std::abs(pixels.height() - m_stats->windowLogical.height() * dpr) > kFramebufferSlack)
         return QSize();
