@@ -59,7 +59,7 @@ class MusicClient(QObject):
         """``shows``: what this app can bring to the screen (``words.SHOWS``). ``link``: what the app's kernel knows of our
         other apps. Without it nobody tells when to try again."""
         super().__init__(parent)
-        self._product, self._link, self._shows = product, link, list(shows)
+        self._product, self._link, self._shows, self._full = product, link, list(shows), words.FULL
         self.state: dict[str, Any] | None = None
         #: The process as it has introduced itself. None: there is no connection.
         self.process: dict[str, Any] | None = None
@@ -109,7 +109,7 @@ class MusicClient(QObject):
         if "paths" in wish:
             wish["paths"] = [os.path.abspath(path) for path in wish["paths"]]       # its folder is another one
         ready = self.process is not None and self._ended is None
-        if ready and (kind.basic or self.process["full"] == words.FULL):
+        if ready and (kind.basic or self.process["full"] == self._full):
             self._write(wish)
         elif ready and self.presence == NEWER:
             return self._refuse(wish, f"{self._product.name} is older than the player and needs an update for this.")
@@ -143,6 +143,8 @@ class MusicClient(QObject):
     # the process is found, or started ---------------------------------------------------------------------------------------
     def _try(self) -> bool:
         """Once. Whether somebody is there."""
+        if self._socket is not None:
+            return True
         try:
             name = pipe_name()
         except (OSError, RuntimeError) as exc:
@@ -159,7 +161,7 @@ class MusicClient(QObject):
         self._room.stop()
         socket.readyRead.connect(self._on_bytes)
         socket.disconnected.connect(self._on_lost)
-        socket.write(packed(words.hello(self._product.name, shows=self._shows, heard=[self._run, self._news])))
+        socket.write(packed(words.hello(self._product.name, full=self._full, shows=self._shows, heard=[self._run, self._news])))
         self._wait_from_now()
         return True
 
@@ -209,6 +211,8 @@ class MusicClient(QObject):
 
     # what it says -----------------------------------------------------------------------------------------------------------
     def _on_bytes(self) -> None:
+        if self._socket is None:
+            return
         try:
             for message in self._reader.feed(self._socket.readAll().data()):
                 self._take(message)
@@ -247,17 +251,19 @@ class MusicClient(QObject):
         self.process, self._met, self._wanted = hello, hello["process"], False
         if hello["run"] != self._run:
             self._run, self._news = hello["run"], hello.get("news", 0)
+        if self._over:
+            return
         full = hello["full"]
         logger.info("[MUSIC_LINK] connected to the music's process (pid %d, version %s, language %d)", hello["process"],
                     hello["version"], full)
         held, self._held = self._held, []
-        if full < words.FULL and self._product.starts_the_music:
+        if full < self._full and self._product.starts_the_music:
             # This app is newer and may start its own: the older one makes room, and what it does not know waits for that.
             self._held = [wish for wish in held if not words.WISHES[wish["do"]].basic]
             self._ask_for_room(now=bool(self._held))
             self._tell(OLDER)
-        elif full != words.FULL:
-            self._tell(NEWER if full > words.FULL else OLDER)
+        elif full != self._full:
+            self._tell(NEWER if full > self._full else OLDER)
         else:
             self._tell(HERE if hello["session"] == words.this_session() else ELSEWHERE)
         if self._goes_on:
@@ -266,7 +272,7 @@ class MusicClient(QObject):
                 self.send("play")                             # the listener's press is handed on with the song
         for wish in held:
             if wish not in self._held:
-                self._write(wish) if full == words.FULL or words.WISHES[wish["do"]].basic else self._refuse(
+                self._write(wish) if full == self._full or words.WISHES[wish["do"]].basic else self._refuse(
                     wish, f"{self._product.name} is older than the player and needs an update for this.")
 
     def _ask_for_room(self, *, now: bool) -> None:
@@ -371,7 +377,7 @@ class MusicClient(QObject):
         self._over = True
         if self._link is not None:
             self._link.changed.disconnect(self._on_link)
-        if self.process is not None and self._ended is None and not failed:
+        if self._socket is not None and not failed:
             self._say_goodbye()
         self._drop()
         if self._started is not None:

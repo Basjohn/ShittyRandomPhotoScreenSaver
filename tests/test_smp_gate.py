@@ -58,7 +58,7 @@ def test_nothing_outside_the_player_imports_it():
 
     product = [*audit._SOURCE_ROOTS, *(name for name in audit._ROOT_SOURCES if name.endswith(".py"))]
     assert "smp" not in audit._SOURCE_ROOTS and importers(*product) == []
-    assert importers(*product, named=r"[\"']smp(\.|[\"'])") == ["core/smp.py"]
+    assert importers(*product, named=r"[\"']smp(\.|[\"'])") == ["core/music_link/words.py", "core/smp.py"]     # the first is the chosen player's name
     assert "smp/audio/loader.py" in importers("smp")
 
 

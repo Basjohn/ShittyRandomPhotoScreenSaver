@@ -44,6 +44,8 @@ _REQUIRED_MODULES = frozenset({
 #: entry in ``core.product``; the app's own sounds have a module of their own (``SOUND_*``), which every product must
 #: contain.
 PLAYER_ROOTS = ("smp", "main_player")
+#: And the link to its process, which will ship with the player and not before.
+PLAYER_PACKAGES = ("core.music_link",)
 PLAYER_MODULES = ("_srpss_audio_core", "_srpss_audio_listener")
 
 #: The one authority for the native core's bytes is the validated staging copy; the ignored build-tree copy Nuitka
@@ -189,7 +191,7 @@ def included_modules(report: Path) -> set[str]:
 
 def _is_player_path(path: str) -> bool:
     parts = path.replace("\\", "/").removeprefix("${cwd}/").lower().split("/")
-    return parts[0].partition(".")[0] in PLAYER_ROOTS or any(part.startswith(PLAYER_MODULES) for part in parts)
+    return parts[0].partition(".")[0] in PLAYER_ROOTS or tuple(parts[:2]) in [tuple(name.split(".")) for name in PLAYER_PACKAGES] or any(part.startswith(PLAYER_MODULES) for part in parts)
 
 
 def player_contents(report: Path) -> list[str]:
@@ -201,7 +203,7 @@ def player_contents(report: Path) -> list[str]:
             name = element.get("name") or ""
             if element.tag == "module":
                 parts = name.split(".")
-                if parts[0] in PLAYER_ROOTS or parts[-1].startswith(PLAYER_MODULES):
+                if parts[0] in PLAYER_ROOTS or ".".join(parts[:2]) in PLAYER_PACKAGES or parts[-1].startswith(PLAYER_MODULES):
                     found.add(name)
             elif element.tag not in ("data_file", "included_dll", "included_extension"):
                 continue

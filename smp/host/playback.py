@@ -62,6 +62,7 @@ class PlaybackService:
         self._hushed = False
         self._fails = 0
         self._at_open: tuple[float, int] | None = None       # a place for a song whose rate is not known yet, or only thought to be
+        self._sought: tuple[float, int] | None = None        # a place the engine was sent to and has not reached, and the command
         self._played = 0                                     # the last command that was to start the sound
         self._hands: deque[tuple[str, object]] = deque(maxlen=64)       # which song became the current one, and by whose hand
         self._files: dict[str, dict[str, Any]] = {}          # by path: mark, said, measured
@@ -162,7 +163,9 @@ class PlaybackService:
         if form is None:
             self._at_open = place, 0
             return None
-        self._send("seek", track=self._now[0], frame=self._frame(place, form["rate"]))
+        frame = self._frame(place, form["rate"])
+        self._sought = frame / form["rate"], self._send("seek", track=self._now[0], frame=frame)
+        self._changed()
         return None
 
     def set_volume(self, volume: float) -> None:
@@ -228,7 +231,7 @@ class PlaybackService:
 
     def _give_current(self, place: float = 0.0, rate: int = 0) -> None:
         entry, ready = self.queue.current, self._next
-        self._broken, self._next, self._at_open = False, None, (place, rate) if place else None
+        self._broken, self._next, self._at_open, self._sought = False, None, (place, rate) if place else None, None
         self._was_next = ready is not None and ready[1] is entry and not place
         if self._was_next:                                    # a jump to what is unpacked already
             self._now = ready[0], entry, self._send("track", track=ready[0])
@@ -284,6 +287,10 @@ class PlaybackService:
                 break
         form = self._format()
         if form is not None:
+            if self._sought and not self._sought[1]:
+                newest, _ = self._segment(*state["at"])
+                if newest and abs(newest[2] / form["rate"] - self._sought[0]) < NEAR_S:
+                    self._sought = None
             if self._at_open:
                 (place, rate), self._at_open = self._at_open, None
                 if rate != form["rate"]:
@@ -310,6 +317,8 @@ class PlaybackService:
         else:
             if of == self._played:
                 self._played = 0
+            if self._sought and of == self._sought[1]:        # done is not there yet: the piece it begins with comes later
+                self._sought = None if kind == "refused" else (self._sought[0], 0)
             if kind == "refused":
                 logger.info("[MUSIC] the core refused command %d: %s", of, result["reason"])
                 if self._next and of == self._next[2]:        # the song before it was over just then
@@ -349,7 +358,7 @@ class PlaybackService:
             self._moved()
             return False
         if follows and goes_on:                               # the engine has gone on by itself
-            self._now, self._next, self._was_next, self._at_open = follows, None, True, None
+            self._now, self._next, self._was_next, self._at_open, self._sought = follows, None, True, None, None
             self._ask_about(follows[1])
         else:
             if not goes_on:
@@ -452,6 +461,8 @@ class PlaybackService:
         """Where the song is, for everyone who computes on from it. The same one again as long as that is right."""
         now, state = self._as_of, self._state
         at, moment, speed = (self._at_open[0] if self._at_open else 0.0), now, 0.0
+        if form is not None and self._sought:                # shown where it was sent, and not once more where it was
+            return self._place_at(self._sought[0], time.perf_counter_ns(), 0.0)
         if form is not None and not self._at_open:
             track, frame = state["at"]
             runs = state["phase"] == "playing" and state["clock"]["pace"] > 0
@@ -463,6 +474,9 @@ class PlaybackService:
                 moment = now + round(still * 1e9)
                 if still <= 0 and track == state["track"]:
                     at, moment = frame / form["rate"], now
+        return self._place_at(at, moment, speed)
+
+    def _place_at(self, at: float, moment: int, speed: float) -> dict[str, Any]:
         before = self._place
         if before["speed"] == speed and abs(before["at"] + (moment - before["moment"]) * 1e-9 * speed - at) < NEAR_S:
             return before
