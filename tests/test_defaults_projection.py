@@ -7,6 +7,7 @@ from typing import Any, Mapping
 
 import pytest
 
+from core.product import PRODUCTS
 from core.settings.defaults import DASHBOARD_PROFILE, NORMAL_PROFILE
 from core.settings.default_profile_overrides import PROFILE_DEFAULT_OVERRIDES
 from core.settings.defaults_snapshot_builder import (
@@ -46,7 +47,7 @@ def _normalize_runtime_representations(snapshot: Mapping[str, Any]) -> dict[str,
     return normalized
 
 
-_PROFILES = (NORMAL_PROFILE, DASHBOARD_PROFILE)
+_PROFILES = tuple(product.name for product in PRODUCTS)
 
 
 def _load_outputs() -> dict[str, dict[str, Any]]:
@@ -100,7 +101,7 @@ def test_sst_projection_never_opens_or_rewrites_installed_settings(
     assert installed_settings.read_bytes() == sentinel
 
 
-@pytest.mark.parametrize("application", [NORMAL_PROFILE, DASHBOARD_PROFILE])
+@pytest.mark.parametrize("application", _PROFILES)
 @pytest.mark.parametrize("selection", [None, [2]], ids=["canonical", "numbered"])
 def test_sst_projection_import_matches_fresh_profile_reset(
     application: str,
@@ -188,7 +189,7 @@ def test_defaults_check_rejects_private_credential_fields(monkeypatch) -> None:
     assert check_defaults_authority.private_field_issues() == []
     monkeypatch.setattr(builder, "build_sst_defaults_snapshot", _defaults_with_secret)
     issues = check_defaults_authority.private_field_issues()
-    assert len(issues) == 2 and all("private/credential fields" in issue for issue in issues)
+    assert len(issues) == len(_PROFILES) and all("private/credential fields" in issue for issue in issues)
 
 
 def test_retired_derived_defaults_copies_stay_retired() -> None:

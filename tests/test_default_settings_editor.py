@@ -90,14 +90,13 @@ def test_editor_model_discovers_new_settings_and_compacts_profile_differences(tm
     assert ("widgets", "new_card", "levels") in paths
     assert models[NORMAL_PROFILE]["widgets"]["new_card"]["enabled"] is True
     assert models[DASHBOARD_PROFILE]["display"]["mode"] == "fit"
-    assert build_profile_overrides(base, models) == {
-        NORMAL_PROFILE: {},
+    assert {name: own for name, own in build_profile_overrides(base, models).items() if own} == {
         DASHBOARD_PROFILE: {"display": {"mode": "fit"}},
     }
 
     path = tmp_path / "default_profile_overrides.py"
     path.write_text(render_profile_overrides_module(overrides), encoding="utf-8")
-    assert load_profile_overrides(path) == overrides
+    assert {name: own for name, own in load_profile_overrides(path).items() if own} == overrides
     assert "Controls whether" in setting_tooltip(
         ("widgets", "new_card", "enabled"),
         True,
