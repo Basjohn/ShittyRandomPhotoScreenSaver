@@ -134,7 +134,7 @@ player):
 
 | What | On the Dashboard | In the player's own app |
 | --- | --- | --- |
-| Small player | a widget: today's Media card, in Edit, slots and Arrange like every other | the same card in a small window on the real desktop. It snaps to edges, can be sized at any time, and its parts are arranged behind the lock. There is no compositor there, so it is in no slot and no Arrange of the widgets |
+| Small player | a widget: today's Media card, in Edit, slots and Arrange like every other | the same card in a small [normal window](Hosts.md#a-normal-window) on the real desktop. It snaps to edges, can be sized at any time, and its parts are arranged behind the lock. There is no compositor there, so it is in no slot and no Arrange of the widgets |
 | Library and Playlist | one widget with two panes, each moved and sized by itself (step 7) | two sections of the full player |
 | Full player | not a widget: a view that fills one display, as the full-display Visualizer does, with [a layout of its own](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal) (sections that share the space, with no gap and no overlap) | the same view in a window, with the same layout |
 

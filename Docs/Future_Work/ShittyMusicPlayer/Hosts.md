@@ -200,7 +200,7 @@ How the switch goes:
   no visible window of its own (Task Manager groups helpers by the program that started them since 2017). Looked at on
   the first built product.
 - [ ] **Taskbar.** The music has no window that shows, so it has no button. The displays have none today and keep none.
-  SMP Mode's window gets one button, with the app's name and icon: a window that can be minimised needs a way back.
+  The player's window, in SMP Mode as in the SMP build, is [a normal one](#a-normal-window) and has its button.
 - [ ] **Volume mixer and media keys.** Windows gives a sound the icon of the window it belongs to, and this process has
   none. It sets name, icon and grouping itself (`IAudioSessionControl`), and one application ID is shared by all our
   processes, so mixer and media overlay say SRPSS and nothing else. The core can be given a name since step 2b, but only
@@ -306,9 +306,19 @@ audit, 24 Dec):
 
 ### 8.2 Real desktop UI and pane geometry
 
-- [ ] Normal Windows focusable, taskbar-capable, snappable, resizable/minimizable/maximizable desktop top-level host;
-      choose an ordinary native `QQuickWindow`-based presentation boundary and audit platform/window flags. Not the
-      existing screensaver's topmost multi-display compositor.
+- [ ] <a id="a-normal-window"></a>**A visible window like any normal application's** (operator, 2 January 2027: "SMP
+      Builds and SMP Mode switch must have a visible window like a normal application"). It holds for the SMP build and
+      for SMP Mode in the Dashboard, in Small and in Full:
+  - one button in the taskbar with the app's name and icon, a place in Alt+Tab, and the focus when it opens;
+  - it is moved, sized, minimised and closed as usual, and it snaps as Windows snaps; Full is maximised too. Full screen
+    is a state of the same window, with its button in the taskbar;
+  - it stands among the other windows, never above them unless the listener asks for that, and is never a tool window as
+    the Dashboard's displays are (`has_tool_windows`). The tray icon is an addition, never the only way to reach it;
+  - no state without it: a start opens it, the switch to SMP Mode ends with it on the screen, and closing it ends the
+    player. Only the music's process, which is no app to the user, has none.
+  - An ordinary `QQuickWindow` of its own, never the screensaver's compositor. *Proof:* `test_smp_desktop_hosts.py` asks
+    Windows for its styles and its owner in each of the four cases (a tool window as the control), and the lead looks at
+    taskbar and Alt+Tab on the built product.
 - [ ] Visual reference: recovered MusicBee-like charcoal/slate design with restrained accent, but **live canonical
       Visualizer takes the artist pane in the Library example**, artwork and details remain in lower-right Track
       Information, central music library and right queue/playlist with transport, seek and volume. These positions are
@@ -343,11 +353,12 @@ audit, 24 Dec):
   it is today and Full mode is a display-wide presentation on one display, as the fullscreen Visualizer is (document 04
   sections 8.2, 8.3 and 8.7: one implementation, two hosts).
 - [ ] **Mini player (SMP profile; operator-approved, 13 Dec):** Small mode is one Media card component in two hosts, the
-  card in the compositor builds and a frameless desktop window here, with `images/SMP.ico` as its provider glyph when
-  SMP is selected ([Library §15](Library.md#15-smp-icon-and-artwork-rules)). The window snaps to screen edges and the
-  taskbar and has an always-on-top toggle, an optional idle fade, a tray icon and the DWM backdrop material. It may hold
-  the Visualizer as a thin strip (§8.5). It never pauses: no pause reason dims, stops or blocks it (decision 14 of the
-  [pause owner](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec)).
+  card in the compositor builds and here [a normal window](#a-normal-window) that draws its own frame, with
+  `images/SMP.ico` as its provider glyph when SMP is selected ([Library §15](Library.md#15-smp-icon-and-artwork-rules)).
+  The window snaps to screen edges and the taskbar and has an always-on-top toggle, an optional idle fade, a tray icon
+  and the DWM backdrop material. It may hold the Visualizer as a thin strip (§8.5). It never pauses: no pause reason
+  dims, stops or blocks it (decision 14 of the [pause
+  owner](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec)).
 - [ ] **Arrange's SMP section (operator, 11 Nov 2026):** Arrange gains a section for SMP in which the Full mode
   section tree is rearranged with Arrange's precision; it is the main section of Arrange on the SMP profile build.
   It edits the same record through the same owner as SMP Edit, under the Edit / Arrange parity rule (document 04
