@@ -72,7 +72,7 @@ Bytes wav(uint32_t rate, uint32_t channels, const Numbers &sound)
 std::vector<uint8_t> lineOf(uint32_t rate, uint32_t channels, const Numbers &sound, uint64_t seed = 1, double begins = 0.0)
 {
     Random random(seed);
-    VoiceFinder finder;
+    VoiceFinder finder(kNoStop);
     finder.begin(of(rate, channels), begins);
     const auto all = int64_t(sound.size() / channels);
     for (int64_t at = 0; at < all;) {
@@ -80,7 +80,7 @@ std::vector<uint8_t> lineOf(uint32_t rate, uint32_t channels, const Numbers &sou
         finder.feed(sound.data() + at * channels, part);
         at += part;
     }
-    finder.finish({}, {}, kNoStop);
+    finder.finish({}, {});
     return finder.line();
 }
 
@@ -306,10 +306,10 @@ Playing band(double seconds)
 
 std::vector<uint8_t> lineOf(const Playing &band, bool beats, const std::atomic<bool> &stop = kNoStop)
 {
-    VoiceFinder finder;
+    VoiceFinder finder(stop);
     finder.begin(of(48000, 2), 0.0);
     finder.feed(band.sound.data(), int64_t(band.sound.size() / 2));
-    beats ? finder.finish(band.onsets, band.map, stop) : finder.finish({}, {}, stop);
+    beats ? finder.finish(band.onsets, band.map) : finder.finish({}, {});
     return finder.line();
 }
 
@@ -440,12 +440,12 @@ TEST(a_song_longer_than_what_is_open_has_a_line_to_its_end)
 {
     // Thirteen minutes, at a low rate, and the same half minute again and again.
     const Numbers part = made(8000, 1, 30.0 * kNote);
-    VoiceFinder finder;
+    VoiceFinder finder(kNoStop);
     finder.begin(of(8000, 1), 0.0);
     constexpr int kTimes = 44;
     for (int i = 0; i < kTimes; ++i)
         finder.feed(part.data(), int64_t(part.size()));
-    finder.finish({}, {}, kNoStop);
+    finder.finish({}, {});
     const VoiceLine line(finder.line());
     CHECK_SAME(finder.line().size(), size_t(2 * kTimes * 18 * 50));
     for (const double later : { 0.0, 39.0 * 18.0, 43.0 * 18.0 }) {
@@ -454,15 +454,31 @@ TEST(a_song_longer_than_what_is_open_has_a_line_to_its_end)
     }
 }
 
+TEST(a_long_song_that_is_stopped_is_not_decided_first)
+{
+    // What is open is decided while the song still comes in, every twelve minutes. Nobody may have to wait for that.
+    const Numbers part = made(8000, 1, 30.0 * kNote);
+    const auto lengthOf = [&](bool stopped) {
+        const std::atomic<bool> stop { stopped };
+        VoiceFinder finder(stop);
+        finder.begin(of(8000, 1), 0.0);
+        for (int i = 0; i < 41; ++i)
+            finder.feed(part.data(), int64_t(part.size()));
+        return finder.line().size();
+    };
+    CHECK_SAME(lengthOf(false), size_t(2 * 12 * 60 * 50));
+    CHECK_SAME(lengthOf(true), size_t(0));
+}
+
 TEST(a_song_whose_parts_have_two_rates_has_one_line)
 {
     const Numbers one = made(44100, 2, 12.0), two = made(48000, 2, 12.0);
-    VoiceFinder finder;
+    VoiceFinder finder(kNoStop);
     finder.begin(of(44100, 2), 0.0);
     finder.feed(one.data(), int64_t(one.size() / 2));
     finder.begin(of(48000, 2), 12.0);
     finder.feed(two.data(), int64_t(two.size() / 2));
-    finder.finish({}, {}, kNoStop);
+    finder.finish({}, {});
     const VoiceLine line(finder.line());
     CHECK_SAME(finder.line().size(), size_t(2 * 24 * 50));
     CHECK(right(line, 12.0) > 95.0 && right(line, 12.0, 12.0) > 95.0);

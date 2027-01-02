@@ -56,14 +56,15 @@ private:
 // leads instead.
 class VoiceFinder {
 public:
-    VoiceFinder();
+    // Once `stop` is set it ends soon, whatever it is at, and nobody may ask for what it found.
+    explicit VoiceFinder(const std::atomic<bool> &stop);
     ~VoiceFinder();
 
     // What comes now has this format and begins at this second of the song.
     void begin(const Format &format, double second);
     void feed(const double *frames, int64_t count);
-    // Nothing comes any more, and the song's beats are known. Now the line is too, unless `stop` was set.
-    void finish(const Onsets &onsets, const BeatMap &beats, const std::atomic<bool> &stop);
+    // Nothing comes any more, and the song's beats are known. Now the line is too.
+    void finish(const Onsets &onsets, const BeatMap &beats);
     std::vector<uint8_t> line() const;
 
 private:
@@ -73,8 +74,9 @@ private:
     void end();
     void place(int64_t next);
     void hear(int64_t of);
-    void decide(const Alike *alike, const std::atomic<bool> &stop);
+    void decide(const Alike *alike);
 
+    const std::atomic<bool> &stop_;
     std::unique_ptr<Ear> ear_;
     Format format_;
     int left_ = -1, right_ = -1, centre_ = -1; // of the channels

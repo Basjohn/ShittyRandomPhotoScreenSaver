@@ -5994,8 +5994,8 @@
   {
     "name": "beats: what is not clear is not sure",
     "file": "src/sound/beats.cpp",
-    "code": "map.sure = middle >= 5.5 && (best.clock || heard >= 0.75) && other <= 1.0 && partOf(borne, [](bool one) { return one; }) >= 0.5;",
-    "without": "map.sure = middle >= 0.0 && (best.clock || heard >= 0.0) && other <= 1e300;",
+    "code": "map.sure = middle >= 5.5 && (best.clock || heard >= 0.75) && other <= 1.0 && partOf(borne, [](bool one) { return one; }) >= 0.5",
+    "without": "map.sure = middle >= 0.0 && (best.clock || heard >= 0.0) && other <= 1e300",
     "test": "what_has_no_beat_gets_none_or_says_that_it_is_not_sure"
   },
   {
@@ -6076,6 +6076,20 @@
     "test": "the_pulse_is_the_same_whether_a_song_is_counted_slow_or_fast"
   },
   {
+    "name": "beats: a fast song whose beats are all struck alike is not sure",
+    "file": "src/sound/beats.cpp",
+    "code": "&& (everyOf(tempo) < 2 || leads(best, everyOf(tempo)));",
+    "without": "&& (everyOf(tempo) < 2 || best.beats.size() > 0);",
+    "test": "a_fast_song_is_sure_only_where_something_says_which_of_two_beats_counts"
+  },
+  {
+    "name": "beats: the chords may say which of two beats counts",
+    "file": "src/sound/beats.cpp",
+    "code": "for (const size_t range : { size_t(0), size_t(1) }) {",
+    "without": "for (const size_t range : { size_t(0) }) {",
+    "test": "a_fast_song_is_sure_only_where_something_says_which_of_two_beats_counts"
+  },
+  {
     "name": "beats: a slow song pulses between its beats too",
     "file": "src/sound/beats.cpp",
     "code": "if (every == 0 && i + 1 < count",
@@ -6125,6 +6139,27 @@
     "test": "behind_an_edit_the_beats_are_where_the_song_goes_on"
   },
   {
+    "name": "beats: a first or last part on a quarter of the beat is no edit",
+    "file": "src/sound/beats.cpp",
+    "code": "goesOn || liesOn(4) ||",
+    "without": "goesOn ||",
+    "test": "a_first_or_last_part_on_a_division_of_the_beat_is_silent"
+  },
+  {
+    "name": "beats: nor one on a third, where the song swings",
+    "file": "src/sound/beats.cpp",
+    "code": "(thirds && liesOn(3)) ?",
+    "without": "(thirds && liesOn(1)) ?",
+    "test": "a_first_or_last_part_on_a_division_of_the_beat_is_silent"
+  },
+  {
+    "name": "beats: a third is a place of its own only where the song swings",
+    "file": "src/sound/beats.cpp",
+    "code": "(thirds && liesOn(3)) ?",
+    "without": "((thirds || one.later > 0) && liesOn(3)) ?",
+    "test": "behind_an_edit_the_beats_are_where_the_song_goes_on"
+  },
+  {
     "name": "beats: an edit may lie at any beat of a silence",
     "file": "src/sound/beats.cpp",
     "code": "stays[size_t(to)] = std::clamp(std::abs(off) - 1.0, 0.0, 1.0);",
@@ -6162,8 +6197,8 @@
   {
     "name": "voice: the song is decided with its beats",
     "file": "src/sound/voice.cpp",
-    "code": "decide(heights_.empty() ? &alike : nullptr, stop);",
-    "without": "decide(nullptr, stop);",
+    "code": "decide(heights_.empty() ? &alike : nullptr);",
+    "without": "decide(nullptr);",
     "test": "a_voice_is_found_under_a_louder_melody_that_comes_again_in_every_bar"
   },
   {
@@ -6190,14 +6225,21 @@
   {
     "name": "voice: a long song is decided piece by piece",
     "file": "src/sound/voice.cpp",
-    "code": "    if (levels_.size() >= kOpen * row)\n        decide(nullptr, std::atomic<bool> { false });",
+    "code": "    if (levels_.size() >= kOpen * row)\n        decide(nullptr);",
     "without": "    if (levels_.size() >= kOpen * row)\n        levels_.clear();",
     "test": "a_song_longer_than_what_is_open_has_a_line_to_its_end"
   },
   {
+    "name": "voice: what is stopped is not decided first",
+    "file": "src/sound/voice.cpp",
+    "code": "    if (stop_.load()) {\n        levels_.clear();\n        return;\n    }\n",
+    "without": "",
+    "test": "a_long_song_that_is_stopped_is_not_decided_first"
+  },
+  {
     "name": "voice: another rate begins another piece",
     "file": "src/sound/voice.cpp",
-    "code": "        if (ear_)\n            decide(nullptr, std::atomic<bool> { false });",
+    "code": "        if (ear_)\n            decide(nullptr);",
     "without": "        levels_.clear();",
     "test": "a_song_whose_parts_have_two_rates_has_one_line"
   },

@@ -505,6 +505,12 @@ TEST(no_beat_is_told_where_the_rhythm_lies_aside_and_nothing_is_left_of_it)
                     CHECK(is.there.met == 0 && is.there.beside == 0 && is.there.clear == 0);
                     CHECK(is.before.met >= 56 && is.behind.met >= 56 && is.before.beside + is.behind.beside == 0);
                 }
+    // Between the divisions of the beat too, where the finder does not go along with it by itself.
+    for (const double quiet : { 0.0, 0.12 }) {
+        const Moved is = aside(false, 96.0, 0.4, quiet);
+        CHECK(is.there.met == 0 && is.there.beside == 0 && is.there.clear == 0);
+        CHECK(is.before.met >= 56 && is.behind.met >= 56);
+    }
 }
 
 TEST(a_beat_that_is_still_heard_goes_on_under_a_louder_rhythm)
