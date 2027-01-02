@@ -101,6 +101,7 @@ not.
 | A mode's record and shader packs | `core/visualizer_engine/*_native_schema.py`, `tools/regen_qrc.py --shaders` |
 | The Visualizer's own process | [Engine design](Docs/Future_Work/Native_Core_P2_Engine_Design.md) |
 | Facts about Qt and Vulkan | [Our device under Qt](Docs/Future_Work/Native_Core_N06_N07_Qt_Facts.md), [QRhi](Docs/Future_Work/Native_Core_QRhi_Research_N3.md), [swap chain read-back](Docs/Research/QRhi_Swapchain_Readback_2026-11-14.md), [Vulkan performance](Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md), [Qt 6.12](Docs/Future_Work/Qt_6_12_Gains.md) |
+| The player's window before it is built: ways, edge, system loop, full screen | `Docs/Research/Player_Window_Probe_2027-01-02.md` |
 
 ## ShittyMusicPlayer
 

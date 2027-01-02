@@ -331,7 +331,9 @@ audit, 24 Dec):
     it does stands in [8.0](#like-an-smp-build). Only the music's process, which is no app to the user, has none.
   - it draws its own title bar and begins a move only once the hand moves (`startSystemMove`, as the Studio and Settings
     do): at a press on Windows' own bar the system first waits to see whether it becomes a drag, and hands out nothing
-    meanwhile, so the Visualizer would stand still (known from elsewhere, to be measured);
+    meanwhile: half a second without a frame
+    ([measured](../../Research/Player_Window_Probe_2027-01-02.md#3-windows-own-loop)). `startSystemMove` showed the same
+    half second under posted messages; whether a real hand ends it is looked at first;
   - it lays itself out on its own client size, also where it hangs over the edge of the desktop (the displays cut theirs
     to what lies on it), and takes the scale of the window, not of the monitor. Python never asks it for `screen()`
     ([R-278](../../Historical_Bugs/R-278_A_Screen_Call_Gave_The_Shared_QScreen_Wrapper_To_A_Short_Lived_Owner.md)) and
@@ -341,10 +343,14 @@ audit, 24 Dec):
     it puts itself back in its place, raises itself when it is shown, and takes the monitor's size for its own. What
     both need, hosting on the native core and a close that does not wait for the render thread, is in functions both can
     call. The class is the real one from the first day, or step 9 builds it twice.
-  - **Snapping under a title bar of our own is decided in the first hour,** by asking Windows for the styles, the snap
-    and the state of a maximise while Vulkan draws in it: Qt's flag for a client area under the title bar
-    (`ExpandedClientAreaHint`), which keeps a real frame, or a frameless look over the real styles. The Studio's
-    pretended maximise is not copied: for Windows that window is not maximised.
+  - **A frameless Qt window over Windows' real styles** (lead, 2 January, after [the
+    measurement](../../Research/Player_Window_Probe_2027-01-02.md#what-to-build)): caption, menu, thick frame and both
+    buttons are set before its first show, so Windows snaps, maximises and lists it like any other. What its client area
+    is and what lies under the pointer (an edge, our maximise button, which brings Windows' snap choices) the native
+    core answers, in C++: in Python every message of the window would go through the interpreter. Qt's own flag for that
+    (`ExpandedClientAreaHint`) is out: at 100 % the Visualizer is never drawn with it. The Studio's pretended maximise
+    is not copied: for Windows that window is not maximised. It asks Windows whether it is minimised, because Qt calls
+    it exposed all the same and the Visualizer went on into 237 x 39 pixels.
   - An ordinary `QQuickWindow` of its own, never the screensaver's compositor. *Proof:* `test_smp_desktop_hosts.py` asks
     Windows for its styles and its owner in each of the three cases (the build's Small and Full, the Dashboard's full
     view) (a tool window as the control), and the lead looks at taskbar and Alt+Tab on the built product.
@@ -353,10 +359,12 @@ audit, 24 Dec):
       our poison tests"). This holds in the Dashboard's Full view and in the SMP build. Today a card changes its size
       inside a display window that never does, and goes on. A *window* that is sized is a new case: at each step the
       route waits a frame for the window's new picture (`_wait_for_framebuffer`), so the card would trail the edge by a
-      frame for the whole drag. It is measured in a bare window before step 8 builds on it, and mended there if it
-      shows. The displays' own resizing stays as it is. That is: the window dragged, sized, snapped, maximised, put into
-      full screen and back, taken to another monitor; Small to Full and back in the SMP build, which is one window,
-      where Small shows its strip; its section sized, swapped, moved by a [layout slot](#full-slots).
+      frame for the whole drag.
+      [Measured](../../Research/Player_Window_Probe_2027-01-02.md#2-a-step-of-the-windows-edge) in a bare window: it is
+      one or two frames at every step, and mended before step 8 builds on it. The displays' own resizing stays as it is.
+      That is: the window dragged, sized, snapped, maximised, put into full screen and back, taken to another monitor;
+      Small to Full and back in the SMP build, which is one window, where Small shows its strip; its section sized,
+      swapped, moved by a [layout slot](#full-slots).
   - *The poison tests decide.* After each of these it runs as well as one started anew: even frames from the first two
     seconds on (`post_lifecycle_2s` of `tools/frame_trace_report.py`), no sound or picture from before the change
     ([R-290](../../Historical_Bugs/R-290_A_Pause_Kept_The_Visualizer_And_Its_Resume_Drew_Pre_Pause_Audio.md)), no size
@@ -679,13 +687,13 @@ filled, and each is measured again when it is.
 
 | | Piece | After |
 | --- | --- | --- |
-| 0 | The probe: a hosted window with one mode in it and nothing else, on the test desktop. Styles and snap of the two ways; how long a step of its edge holds the program; by how many frames the card trails; whether the picture goes on during the drag and at the press. Then once visibly, by the lead, on two monitors: full screen against R-63 | |
-| 1 | `engine/app_start.py` (built) | |
+| 0 | [Measured on the test desktop](../../Research/Player_Window_Probe_2027-01-02.md). Open: the lead's look on a real screen, never the main one: taskbar, Alt+Tab, snapping by hand, shadow, a real hand on the bar, full screen against R-63 | |
+| 1 | `engine/app_start.py`: [built](../../Architecture/Application_Kernel.md#the-start-and-the-end-of-a-program) | |
 | 2 | The surface, its three steps | |
 | 3 | The binding parted, the card that fills its place | the owner's change of mode |
 | 4 | The player's window: its class and its life | 0, 1 |
 | 5 | The Visualizer in it, and the poison tests after each change that [goes on](#visualizer-goes-on) | 2, 3, 4 |
-| 6 | The edge mended, if 0 or 5 shows the strip | 5 |
+| 6 | The edge mended: at each step the card trails by one or two frames, and a step holds the program for 16 ms (Spectrum) to 55 (Concrete Rain), because each is drawn two and a half times. The route can reckon the new size in place of waiting to be told it (`_wait_for_framebuffer`). The displays go the same way: their pictures are the control | 0 |
 | 7 | [`covered`](#nobody-sees-it) | 5 |
 | 8 | [The part that moves things](05_Theme_Skin_Studio.md#motion): its roles, a slide that can be caught and turned round, the give at a list's end, and no movement at all where the system asks for that; shown with plain panels and a made-up list, before any real panel is drawn. At rest it asks for no frame | 4 |
 
