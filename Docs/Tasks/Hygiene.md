@@ -61,18 +61,22 @@ status.
     alone would give; where nobody knows it says so and gives no figure. *Its uses:* new work, such as Concrete Rain's
     Preset 3, and regressions, where a mode is compared with its own earlier self. It is no gate: no test fails on its
     score, no threshold, no list of presets. It never changes reactivity; that stays the operator's.
-  - [ ] *Made songs first:* kicks, snares, a bass line and a voice at known places. The tool finds what was put there,
+  - [~] *Made songs first:* kicks, snares, a bass line and a voice at known places. The tool finds what was put there,
     its delay too, and tells the same song moved by half a beat or shuffled from the real one. Nothing it says of real
     music counts before that. It settles whether bass notes count as kicks
     ([the suspicion](../Guides/Visualizer_Reactivity_Authoring.md)).
+    `tools/visualizer_replay/beat_yardstick.py`, `beat_songs.py`; proof `tests/test_beat_yardstick.py`. On the made
+    songs bass notes do draw kick events: which kind they get depends on the mode's audio settings.
   - [ ] *A map for each stored clip,* checked by ear or marks, kept with the local recordings, with its confidence.
     Only stretches that the song bears out are scored; a clip without a beat stays as the test that none is invented.
     New clips for what is missing: played by hand, 3/4, a tempo change.
-  - [ ] *Beat:* the share of beats with a visible answer, how late it comes, how much moves between beats.
+  - [~] *Beat:* the share of beats with a visible answer, how late it comes, how much moves between beats.
+    Measured, with its chance level and interval, on made songs only (`tests/test_beat_yardstick.py`).
   - [ ] *Voice:* measured on the 30 songs whose singer has a track of its own, against the rest of the band. Our own
     voice line is highly confident in 66% of long passages without a singer, so it is no reference. Should it become
     good enough, it is used too, with its confidence.
-  - [ ] *First use:* Concrete Rain's Preset 3, when its picture is accepted. The operator gets the figures in plain words.
+  - [ ] *First use:* Concrete Rain's Preset 3, when its picture is accepted. The operator gets the figures in plain
+        words.
 
 #### Other hygiene
 
@@ -117,8 +121,8 @@ status.
   one test of `test_settings_live_pixels_l2.py` in the same process; alone it passes. Not the shader note keeper, the
   settings roots or the persistence controller, and not in one file: look at what happens between two files. Until it is
   named nobody knows whether only the tests leak or the app's redraw after a Settings session does.
-- [ ] <a id="slow-tests"></a>**The slowest tests get faster:** 17 of 1,593 files are a third of a whole run (26 Dec), no check dropped. At work
-  since 27 Dec; the list with a proposal for each is part 4 of
+- [ ] <a id="slow-tests"></a>**The slowest tests get faster:** 17 of 1,593 files are a third of a whole run (26 Dec), no
+  check dropped. At work since 27 Dec; the list with a proposal for each is part 4 of
   `.artifacts/handover/audits_20261228/tests_and_tools/REPORT.md`. Done from it (29 Dec): the derivative scan (9 s in
   place of 80), and everything that bakes a shader pack to compare it (`tools/shader_bake_memory.py`).
 - [ ] The Reddit helper's third-party notices (side defect, 9 Dec): its PyInstaller build writes no Nuitka report, so it
