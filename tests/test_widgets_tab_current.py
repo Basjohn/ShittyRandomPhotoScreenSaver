@@ -1420,7 +1420,7 @@ def test_widget_bucket_toggles_follow_canonical_bucket_state(qt_app, settings_ma
             (tab.weather_page.widget, "Location & Layout", "weather:source_layout"),
             (tab.media_page.widget, "Provider & Layout", "media:provider_layout"),
             (tab.reddit_page._rows, "Reddit 1", "reddit:reddit1"),
-            (tab.reddit_page._rows, "Link Behavior", "reddit:interaction"),
+            (tab.reddit_page._rows, "Link Behaviour", "reddit:interaction"),
             (tab.reddit_page._rows, "Shared Layout", "reddit:shared_layout"),
             (tab.reddit_page._rows, "Shared Appearance", "reddit:shared_appearance"),
         )

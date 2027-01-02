@@ -91,6 +91,8 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   - [ ] About's button with the three dots is hardly seen beside its neighbours: it has colours of its own
     (`about.more.*`). It becomes one of them, and its roles leave with the others below.
   - [ ] A faint relief for popups, value fields, slider handles. None for lists, text fields, menus and tooltips.
+- [ ] **Clocks 2 and 3 store a margin of their own that no page shows.** They share Clock 1's style, so they should take
+      its margin too, or the page should say theirs.
 - [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in `ui/studio/appearance/parts.py`. In
       Settings: the size grip, disabled helper text, group title text, the slider's recommended mark, the ghost action's
       own colours, the check box's four edge colours twice, the popup's own container, button and input colours, two

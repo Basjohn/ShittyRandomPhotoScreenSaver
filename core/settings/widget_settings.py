@@ -740,7 +740,7 @@ REDDIT = WidgetSettings(
             Note("Reddit 2 Inherits Typography and Appearance from Reddit 1.", "aside"),
             REDDIT2,
         ), while_on=()),
-        Folded("interaction", "Link Behavior", (
+        Folded("interaction", "Link Behaviour", (
             Note("Links open in your browser and only respond while Ctrl-held or Interaction Mode interaction modes are "
                  "active.", wraps=True),
             Toggle("exit_on_click", "", "Exit Screensaver When Reddit Links Are Opened",
