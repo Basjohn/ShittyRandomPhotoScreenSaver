@@ -44,6 +44,7 @@ from ui.widgets.styled_combo_box import StyledComboBox
 
 FIRST_DB, LEAST_DB = -10, -60          # no start is as loud as the file; below the least there is silence
 TICK_MS = 50
+AGAIN_SECONDS = 5.0                     # after which a question is asked again that the system had no thread or memory for
 MEMORY_RATE = 48000
 FILTER = "Music (*.wav *.aif *.aiff *.aifc *.flac *.oga *.ogg *.opus *.mp3 *.m4a *.m4b *.mp4 *.aac *.wv *.ape);;All files (*)"
 MUSIC = {word[1:] for word in FILTER.split(";;")[0].strip("Music ()").split()}
@@ -103,7 +104,9 @@ class Songs:
         self.measured: dict[int, dict[str, Any]] = {}
         self._kept: dict[tuple[Path, int, int], dict[str, Any]] = {}  # what was measured, by the file as it was then
         self._asked: set[int] = set()              # the tracks whose files are read beside the playing, or were
-        self._jobs: list[tuple[int, Any, Future, Callable[[int, dict[str, Any]], None]]] = []
+        self._unasked: dict[int, Path] = {}        # those that are still to be asked, and from when on
+        self._ask_from = 0.0
+        self._jobs: list[tuple[int, Path, Any, Future, Callable[[int, dict[str, Any]], None]]] = []
         self._helper = ThreadPoolExecutor(1, "asking")
         self.trouble = ""                          # what is wrong with the device
         self.playing = False                       # what the listener wants
@@ -135,7 +138,7 @@ class Songs:
             self.send("pause")                     # they wait for the next press on Play
         self.files = list(files)
         self.stop_asking()
-        for of_the_old in (self._waiting, self.names, self.said, self.damage, self.ends, self.measured, self._asked):
+        for of_the_old in (self._waiting, self.names, self.said, self.damage, self.ends, self.measured, self._asked, self._unasked):
             of_the_old.clear()
         self.trouble = ""
         self.finished = False
@@ -157,14 +160,25 @@ class Songs:
             number = self.send("next", **wish, after=self.state["track"])
         self._given, self._answered = (number, track, file), False
         if track not in self._asked:
+            self._unasked[track] = file
+        self._ask()
+
+    def _ask(self) -> None:
+        """What each of these files says of itself and how loud it is, as far as that is not known."""
+        if time.monotonic() < self._ask_from:
+            return
+        for track, file in [one for one in self._unasked.items() if all(one[0] != job[0] for job in self._jobs)]:
+            del self._unasked[track]
             self._asked.add(track)
             mark = self._mark(file)
-            questions: list[tuple[Any, Callable[[int, dict[str, Any]], None]]] = [(self._core.Probe, self.said.__setitem__)]
-            if not known:
-                questions.append((self._core.Measure, lambda of, found: self._tell_measured(of, found, mark)))
+            questions: list[tuple[Any, Callable[[int, dict[str, Any]], None]]] = []
+            if track not in self.said:
+                questions.append((self._core.Probe, self.said.__setitem__))
+            if track not in self.measured:
+                questions.append((self._core.Measure, lambda of, found, mark=mark: self._tell_measured(of, found, mark)))
             for question, answer in questions:
                 job = question(str(file))
-                self._jobs.append((track, job, self._helper.submit(job.run), answer))
+                self._jobs.append((track, file, job, self._helper.submit(job.run), answer))
 
     @staticmethod
     def _mark(file: Path) -> tuple[Path, int, int]:
@@ -180,7 +194,7 @@ class Songs:
         return {key: found[key] for key in ("loudness", "peak", "mixture", "line", "voice")}
 
     def stop_asking(self) -> None:
-        for _, job, _, _ in self._jobs:
+        for _, _, job, _, _ in self._jobs:
             job.stop()
         self._jobs.clear()
 
@@ -189,10 +203,18 @@ class Songs:
         self._helper.shutdown()
 
     def _take_answers(self) -> None:
-        for one in [one for one in self._jobs if one[2].done()]:
+        for one in [one for one in self._jobs if one[3].done()]:
             self._jobs.remove(one)
-            track, _, done, answer = one
-            answer(track, done.result())
+            track, file, _, done, answer = one
+            try:
+                found = done.result()
+            except RuntimeError:                   # no thread or no memory for it just now: the song plays on, and it is asked again
+                self._asked.discard(track)
+                self._unasked[track] = file
+                self._ask_from = time.monotonic() + AGAIN_SECONDS
+            else:
+                answer(track, found)
+        self._ask()
 
     def _tell_measured(self, track: int, found: dict[str, Any], mark: tuple[Path, int, int]) -> None:
         """The engine gets the numbers as soon as they are there. What counts now and what later is its own rule."""
