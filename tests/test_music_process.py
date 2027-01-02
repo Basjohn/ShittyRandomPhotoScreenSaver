@@ -212,7 +212,10 @@ def test_sleep_is_a_pause_and_waking_starts_nothing(house, plays):
     deaf = MessageOnlyWindow("SRPSS_Deaf", lambda *_heard: None, label="a test")
     assert deaf.open()
     try:
-        assert not user32.FindWindowW(deaf._class_name, None)
+        told: list[int] = []
+        each = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(lambda one, _: told.append(one) or True)
+        user32.EnumWindows(each, None)                                      # everybody Windows would tell
+        assert window in told and deaf.hwnd not in told
     finally:
         deaf.close()
 

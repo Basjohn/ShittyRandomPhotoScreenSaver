@@ -873,8 +873,14 @@ before they are built and **lease** services; the generation's teardown edge (`t
 again. Instances are created by the first lease while their capability is active (descriptors in
 `APPLICATION_SERVICE_CATALOG`, filtered by a launch-time product gate; Standard SRPSS declares none). A
 Settings-teardown failure retires live services, then exits (Spec.md → Lifecycle). Never a module-global service, a
-service owned by a `DisplayManager` or widget runtime, or a service tagging its delayed work with a generation. Bars:
-`tests/test_application_services.py`.
+service owned by a `DisplayManager` or widget runtime, or a service tagging its delayed work with a generation. The app
+itself is one generation more (`APPLICATION_GENERATION`), for what belongs to no display. `retire(failed=)` says whether
+somebody closed the app or it breaks off. Bars: `tests/test_application_services.py`.
+
+**The link to the music's process** (`core/music_link/`; behind `--smp`, in no build yet): one client for each app, a
+service of its kernel. `words.py` holds every message as data; its basic set may grow and nothing of it changes or goes.
+Only `smp/host/playback.py::_press` presses Play for the listener, and a silent process never loads the module that can
+open a device. Bars: `tests/test_music_process.py`, `tests/test_smp_no_sound_here.py`.
 
 A replacement generation has exactly one first-image admission owner. A monitor-topology rebuild replays the current
 image through the ordinary image-change owner, and `start(show_first_image=False)` schedules no parallel startup retry.

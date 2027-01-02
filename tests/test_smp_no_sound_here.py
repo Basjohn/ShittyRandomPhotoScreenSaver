@@ -409,8 +409,9 @@ ROAD_BROKEN = {
 def test_another_way_to_the_listeners_device_is_found(how):
     name, code, instead = ROAD_BROKEN[how]
     sources, scripts = _sources(), _scripts()
-    assert sources[name].count(code) == 1
-    broken = sources[name].replace(code, instead)
+    text = {**scripts, **sources}[name]
+    assert text.count(code) == 1
+    broken = text.replace(code, instead)
     assert road_problems({**sources, name: broken}, {**scripts, **({name: broken} if name in scripts else {})})
 
 
