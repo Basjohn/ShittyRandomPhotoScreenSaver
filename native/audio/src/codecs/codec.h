@@ -49,6 +49,9 @@ struct Contents {
     int64_t delay = 0;   // frames at the start of the coded sound that are not part of it
     int64_t frames = -1; // the finished sound's length, -1: unknown until its end
     uint64_t packed = 0; // bytes that the sound takes in the file
+    // Whoever opens the file is content with a length that is near enough, where the exact one takes reading it through. And
+    // whether `frames` is such a one: only what is asked so is answered so, for what is played has to be exact.
+    bool mayGuess = false, guessed = false;
     Reason missing;      // what the file does not have or what of it is not played, told once all of the above was
     Loudness loudness {}; // by its tags
     // Where in the file the song goes on with sound that needs another codec or another format: another rate, other channels,

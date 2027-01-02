@@ -124,11 +124,8 @@ PyObject *wishesOf(const Wishes &wishes)
 
 PyObject *gainOf(const Gain &gain)
 {
-    static constexpr const char *kSources[] = { "", "measured", "lame", "sound_check", "loudness_box", "broadcast", "volume_frame",
-                                                "replaygain", "r128" };
-    static_assert(std::size(kSources) == size_t(Loudness::Source::R128) + 1);
     static constexpr const char *kLimits[] = { "", "peak", "unknown_peak", "speakers", "most" };
-    return Py_BuildValue("{s:s,s:N,s:d,s:d,s:s}", "source", kSources[size_t(gain.source)], "album", flag(gain.album), "asked",
+    return Py_BuildValue("{s:s,s:N,s:d,s:d,s:s}", "source", sourceName(gain.source), "album", flag(gain.album), "asked",
                          gain.asked, "given", gain.given, "limit", kLimits[size_t(gain.limit)]);
 }
 

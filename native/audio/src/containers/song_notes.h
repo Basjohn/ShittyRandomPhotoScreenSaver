@@ -21,7 +21,14 @@ struct SongTexts {
     std::string originalDate;                                  // when the song came out first
     std::string titleSort, artistSort, albumSort, albumArtistSort, composerSort; // as they stand in a list: "Beatles, The"
     std::vector<std::string> artists, albumArtists, genres, composers; // the single names
+    std::vector<std::string> moods;
+    // The numbers that MusicBrainz has given the recording, its place on the release, the release and all its editions
+    // together; then its artists and the release's.
+    std::string recordingId, releaseTrackId, releaseId, releaseGroupId;
+    std::vector<std::string> artistIds, albumArtistIds;
     bool isCompilation = false;
+    bool hasLyrics = false;
+    int rating = -1; // 1 to 100
     int year = -1, track = -1, tracks = -1, disc = -1, discs = -1;
 };
 
@@ -48,7 +55,8 @@ public:
     std::optional<Cover> cover; // the best one: the front, else one that says nothing of what it shows, else any
 
     enum Field : uint8_t { Title, Artist, AlbumArtist, Album, Track, Tracks, Disc, Discs, Date, DayAndMonth, Genre, Composer, Comment,
-                           Artists, AlbumArtists, TitleSort, ArtistSort, AlbumSort, AlbumArtistSort, ComposerSort, Original, Compilation, kFields };
+                           Artists, AlbumArtists, TitleSort, ArtistSort, AlbumSort, AlbumArtistSort, ComposerSort, Original, Compilation,
+                           Mood, Rating, Lyrics, RecordingId, ReleaseTrackId, ReleaseId, ReleaseGroupId, ArtistIds, AlbumArtistIds, kFields };
 
 private:
     struct Said {
