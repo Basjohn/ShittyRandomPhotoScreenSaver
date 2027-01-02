@@ -53,12 +53,13 @@ def windows_backend_policy(monkeypatch):
 
 
 def _records(state_dir: Path) -> list[dict]:
+    """Every record there is, whichever product's."""
     folder = state_dir / bootstrap.START_RECORD_FOLDER
-    return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(folder.glob("*.json"))]
+    return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(folder.rglob("*.json"))]
 
 
-def _write(state_dir: Path, name: str, record: dict) -> Path:
-    folder = state_dir / bootstrap.START_RECORD_FOLDER
+def _write(state_dir: Path, name: str, record: dict, product: str = "") -> Path:
+    folder = state_dir / bootstrap.START_RECORD_FOLDER / product
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{bootstrap.START_RECORD_PREFIX}{name}.json"
     path.write_text(json.dumps(record), encoding="utf-8")
@@ -186,14 +187,36 @@ def _product_state(tmp_path: Path, monkeypatch) -> Path:
 
 
 @pytest.mark.usefixtures("windows_backend_policy")
+def test_a_start_that_died_sends_only_its_own_product_to_opengl(tmp_path, monkeypatch):
+    from core import product as products
+
+    state = _product_state(tmp_path, monkeypatch)
+    runs = [products.DASHBOARD]
+    monkeypatch.setattr(products, "current_product", lambda: runs[0])
+    bootstrap._choose_quick_backend("vulkan", None, product_start=True)
+    record, bootstrap._owner.record = bootstrap._owner.record, None
+    assert record.parent == state / bootstrap.START_RECORD_FOLDER / "Dashboard"
+    died = json.loads(record.read_text(encoding="utf-8"))
+    record.write_text(json.dumps({**died, "process_created": 1.0}), encoding="utf-8")       # as after a crash
+    for product in (products.SCREENSAVER, products.PLAYER):
+        runs[0] = product
+        assert bootstrap._choose_quick_backend("vulkan", None, product_start=True).api == "vulkan", product.name
+        assert bootstrap._drop_start_record()
+    runs[0] = products.DASHBOARD
+    assert bootstrap._choose_quick_backend("vulkan", None, product_start=True).api == "opengl"
+    assert bootstrap._choose_quick_backend("vulkan", None, product_start=True).api == "vulkan"       # once
+    assert bootstrap._drop_start_record()
+
+
+@pytest.mark.usefixtures("windows_backend_policy")
 def test_a_caller_other_than_the_product_start_reads_and_keeps_no_product_record(tmp_path, monkeypatch):
     # 29 Nov: a tool run on Vulkan wrote a pending record into the operator's folder (and could eat a real one).
     product = _product_state(tmp_path, monkeypatch)
     crash = _write(product, "1", {"backend": "vulkan", "state": "failed", "pid": 1,
-                                  "started": "2026-11-29T00:00:00+00:00", "reason": "TEST INPUT"})
+                                  "started": "2026-11-29T00:00:00+00:00", "reason": "TEST INPUT"}, "Screensaver")
     chosen = bootstrap._choose_quick_backend("vulkan", None)
     assert (chosen.api, chosen.fell_back) == ("vulkan", False)          # no fallback: a tool's failure is its own
-    assert sorted(p.name for p in (product / bootstrap.START_RECORD_FOLDER).iterdir()) == [crash.name]
+    assert sorted((product / bootstrap.START_RECORD_FOLDER).rglob("*.json")) == [crash]
     assert _records(product)[0]["reason"] == "TEST INPUT"               # the product's crash record is not consumed
     assert bootstrap._owner.record is None
     # The product start still reads it (and is sent to OpenGL once).
@@ -806,7 +829,7 @@ def _end_before_quit(tmp_path: Path, step: str) -> tuple[subprocess.CompletedPro
     product = appdata / "SRPSS" / "state"
     if step == "tool":
         _write(product, "1", {"backend": "vulkan", "state": "failed", "pid": 1,
-                              "started": "2026-11-29T00:00:00+00:00", "reason": "TEST INPUT"})
+                              "started": "2026-11-29T00:00:00+00:00", "reason": "TEST INPUT"}, "Screensaver")
     ended = subprocess.run([sys.executable, "-c", _ENDS_BEFORE_QUIT, step], cwd=ROOT, env=env, text=True,
                            capture_output=True, check=False, timeout=90)
     return ended, product

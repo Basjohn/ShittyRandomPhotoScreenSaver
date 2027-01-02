@@ -505,12 +505,12 @@ One window has one backend and a Vulkan window cannot host a Python OpenGL node,
 
 **Start-up fallback (D6 point 5).** A module or instance failure sets OpenGL before any window and logs why. Each
 product Vulkan start (`main.py` RUN and CONFIG, not PREVIEW) writes
-`<data root>/state/graphics_backend/vulkan_start_<pid>.json` before the module loads; the first presented frame, a
-clean quit, and a module or instance failure remove it (that process runs OpenGL, the next asks for Vulkan again:
-operator, 26 Dec, OpenGL is the last resort). A window that could not be hosted marks it "failed". The next start reads
-failed, unreadable or orphaned-pending records, removes them, runs OpenGL with the reason logged, and the start after
-tries Vulkan. Tools, tests and checks keep no record and are never sent to OpenGL by one.
-`tests/test_quick_backend_owner.py` holds it.
+`<data root>/state/graphics_backend/<product>/vulkan_start_<pid>.json` before the module loads (a folder for each
+product since 2 January 2027: one's crash says nothing about another's start); the first presented frame, a clean quit,
+and a module or instance failure remove it (that process runs OpenGL, the next asks for Vulkan again: operator, 26 Dec,
+OpenGL is the last resort). A window that could not be hosted marks it "failed". The next start reads failed, unreadable
+or orphaned-pending records, removes them, runs OpenGL with the reason logged, and the start after tries Vulkan. Tools,
+tests and checks keep no record and are never sent to OpenGL by one. `tests/test_quick_backend_owner.py` holds it.
 
 **Hosting.** `QuickDisplayWindow` gives itself to the module in its constructor; a window that cannot be hosted quits.
 `native_hidden_host` creates the process's one hidden host, keeps it and refuses another size; only the

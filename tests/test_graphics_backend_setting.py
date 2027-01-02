@@ -191,11 +191,11 @@ def test_the_live_check_resolves_a_runs_backend_as_its_saver_does(tmp_path):
     assert run_backend_request([f"{ef.GRAPHICS_BACKEND_FLAG}=opengl"], tmp_path) == "opengl"
 
 
-def test_preflip_rows_without_a_backend_token_stay_on_opengl():
+def test_preflip_rows_without_a_backend_token_run_vulkan_whatever_the_profile_chose():
     from tools.preflip_pack import pinned_backend_args
 
     pinned = pinned_backend_args([])
-    assert ef.parse_experiment_flags(["x", *pinned]).graphics_backend == "opengl"
+    assert ef.parse_experiment_flags(["x", *pinned]).graphics_backend == "vulkan"
     for tokens in ([f"{ef.GRAPHICS_BACKEND_FLAG}=opengl"], [f"{ef.GRAPHICS_BACKEND_FLAG}=vulkan", "--viz-in-process"]):
         assert pinned_backend_args(list(tokens)) == list(tokens)
 

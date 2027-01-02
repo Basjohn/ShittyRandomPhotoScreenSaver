@@ -23,8 +23,8 @@ graphics backend once, and every answer about it comes from here (:func:`active_
   costs it nothing (operator, 26 Dec: OpenGL is the last resort). Only a Vulkan start that could show no picture (a
   window the core could not host, or a process that died before its first frame, as a driver crashing at device
   creation would leave it) is remembered in one owned place, a small record per start in the state folder beside the
-  settings (``<data root>/state/graphics_backend/``): the next start runs on OpenGL and says why, and the one after
-  tries Vulkan again. The Graphics Backend setting is never written by any of this. There is never a teardown from
+  settings (``<data root>/state/graphics_backend/<product>/``): that product's next start runs on OpenGL and says why,
+  and the one after tries Vulkan again. The Graphics Backend setting is never written by any of this. There is never a teardown from
   Vulkan to OpenGL in a running process. Every fallback is loud: the failed start logs CRITICAL, a start sent to
   OpenGL by an earlier failure logs ERROR (operator, 29 Nov).
   Only the product start reads and writes those records (a caller naming its own ``start_state_dir`` keeps its own);
@@ -706,11 +706,15 @@ def _logger():
 
 
 def _start_record_folder(state_dir: Path | None) -> Path:
+    """Where the starts of this product are remembered: the products share one state folder, and the crash of one says
+    nothing about the next start of another (2 Jan 2027: a Dashboard that died sent the Screensaver to OpenGL)."""
     if state_dir is None:
+        from core.product import current_product
         from core.settings.storage_paths import get_state_dir
 
-        state_dir = get_state_dir()
-    folder = Path(state_dir) / START_RECORD_FOLDER
+        folder = get_state_dir() / START_RECORD_FOLDER / current_product().name
+    else:
+        folder = Path(state_dir) / START_RECORD_FOLDER
     folder.mkdir(parents=True, exist_ok=True)
     return folder
 
