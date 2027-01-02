@@ -280,8 +280,8 @@ milliseconds on a saturated CPU), so a scene that owns the state of its whole fr
 
 The core runs a mode's compute entries under declared triggers; bindings, barriers and caps are `native/core/README.md`
 and the [Native Port Playbook](../Guides/Native_Port_Playbook.md#pb-e10). A compute text has no loose uniforms: its
-values are one std140 block at `COMPUTE_BLOCK_BINDING`, and samplers, images, storage and blocks share one namespace of
-binding numbers. A scalar half-float storage image is `r16f`.
+values are one std140 block at `SCENE3D_COMPUTE_BLOCK_BINDING`, and samplers, images, storage and blocks share one
+namespace of binding numbers. A scalar half-float storage image is `r16f`.
 
 **Motion blur's tile maximum** is the one drawing stage compute won for the 3D transitions (particles, piece compaction,
 Exploding Tiles' body colour and bloom were measured and gained nothing). One dispatch, one workgroup per K x K tile,

@@ -85,6 +85,17 @@ def test_stale_detection_includes_clip_parameters_source_and_artifact_bytes(tmp_
     assert not is_current(entry, digest, output)
 
 
+def test_captures_go_only_to_the_ignored_folders_that_are_for_them(tmp_path: Path) -> None:
+    from tools.release_media import ROOT, TRANSITION_OUTPUT, VISUALIZER_OUTPUT, output_allowed
+
+    for good in (TRANSITION_OUTPUT, VISUALIZER_OUTPUT, ROOT / ".artifacts" / "webp" / "look",
+                 ROOT / "logs" / "release_media" / "9.9.9", tmp_path):
+        assert output_allowed(good), good
+    for bad in (ROOT, ROOT / "logs", ROOT / "logs" / "anything", ROOT / ".artifacts", ROOT / "assets" / "webp",
+                ROOT / "core"):
+        assert not output_allowed(bad), bad
+
+
 def test_release_recording_admission_rejects_fixture_and_archived_take(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="canonical recording"):
         load_recording(tmp_path / "fixture.jsonl", start_seconds=0, duration_seconds=1)

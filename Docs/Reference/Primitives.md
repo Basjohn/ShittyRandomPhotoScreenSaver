@@ -701,8 +701,8 @@ state ([Proofs](../Guides/Visualizer_Proofs.md), 7).
   sized by a continuous count fades its edge across a band of members and is a rate-capped follower, never a beat
   follower (Lessons).
 - **Reality vs lab**: offline speed is not live speed; the logical tick's GIL-held Python stalled the render thread.
-  Judge a mode under `tools/visualizer_live_check.py --load game60` (lead only, ten minutes at most, only after the
-  operator's yes). Viz hitches come from single GIL-holding C calls.
+  Judge a mode under `tools/visualizer_live_check.py --load game60` (lead only, ten minutes at most). Viz hitches come
+  from single GIL-holding C calls.
 - **Directions**: a direction label names where motion starts and the way it travels;
   `test_transition_direction_labels.py` renders every labelled direction (Lessons).
 - **Shadows**: the swept Extruded cast shadows stay rejected; do not reuse a translated top cap as a cast

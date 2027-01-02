@@ -61,7 +61,7 @@ live plan's.
   is not attributed: read GPU allocations around the first draw.
 - [ ] A frame larger than the engine worker's slot that cannot be given a larger one (`required_slot_bytes`, the
   high-water mark) keeps the last good frame, and the worker path does not change without a word. No test shows it. The
-  part under load only after the operator's yes.
+  part under load is the lead's.
 - [ ] The engine worker's leases and holds are released exactly once across Settings, mode switches, worker death, a
   failed reload and a Visualizer-off run; one worker and mapping at most, no worker cost while disabled. A sweep over
   these, as a test, is owed.

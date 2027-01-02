@@ -218,7 +218,7 @@ def copy_kept(root: Path, worktree: Path, keep: list[str] | None = None
               ) -> tuple[int, int, list[str], list[str], list[str]]:
     """Copy the worktree's evidence, WebPs and handover files into ``root``'s artifacts; paths of any length.
     With ``keep`` (paths relative to ``.artifacts``) only those paths, each a file or a folder, are copied, plus
-    the handover journal. Returns (copied, already present, differing, failed with the reason, links not entered).
+    the handover journal and every page (``*.md``) that lies in ``.artifacts`` itself. Returns (copied, already present, differing, failed with the reason, links not entered).
     A file that exists there is never overwritten."""
     copied, kept, differing, failed, links = 0, 0, [], [], []
     if keep is None:
@@ -226,7 +226,10 @@ def copy_kept(root: Path, worktree: Path, keep: list[str] | None = None
                 for name in KEPT_NAMES]
     else:
         jobs = [(worktree / ARTIFACTS_NAME / name, root / ARTIFACTS_NAME / name, True) for name in keep]
-    jobs.append((worktree / JOURNAL.parent, root / JOURNAL.parent / "retired" / worktree.name, False))
+    gone = root / JOURNAL.parent / "retired" / worktree.name
+    jobs.append((worktree / JOURNAL.parent, gone, False))
+    # A report left beside the folders is the agent's work too (2 Jan 2027: an audit's went with its worktree).
+    jobs += [(page, gone / page.name, True) for page in sorted((worktree / ARTIFACTS_NAME).glob("*.md"))]
     for source, target, compare in jobs:
         single = os.path.isfile(_long(str(source))) and not _is_link(_long(str(source)))
         if not single and not os.path.isdir(_long(str(source))):

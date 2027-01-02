@@ -169,6 +169,19 @@ def test_retire_copies_the_keep_group_through_junctions_then_the_drive_targets_c
     assert (outside / "precious.txt").read_text() == "never touched"            # no other link was followed
 
 
+@pytest.mark.parametrize("keep", (None, []))
+def test_a_report_left_beside_the_folders_is_kept_with_the_journal(tmp_path, keep):
+    main, worktree, _drive = _fake_worktree(tmp_path)
+    (worktree / ".artifacts" / "handover").mkdir(parents=True)
+    (worktree / ".artifacts" / "handover" / "JOURNAL.md").write_text("journal")
+    (worktree / ".artifacts" / "some_audit.md").write_text("findings")
+    (worktree / ".artifacts" / "trial.log").write_text("scratch")
+    copied, _kept, differing, failed, _links = agent_handover.copy_kept(main, worktree, keep)
+    gone = main / ".artifacts" / "handover" / "retired" / worktree.name
+    assert (copied, differing, failed) == (2, [], []) and (gone / "some_audit.md").read_text() == "findings"
+    assert sorted(page.name for page in gone.iterdir()) == ["JOURNAL.md", "some_audit.md"]
+
+
 def test_retire_names_no_junction_target_outside_the_worktrees_own_drive_folder(tmp_path):
     main, worktree, drive = _fake_worktree(tmp_path)
     foreign = drive / "worktrees" / "other_agent" / "evidence"

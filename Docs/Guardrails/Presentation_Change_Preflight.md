@@ -27,7 +27,7 @@ stale harnesses.
 - catch-up replay;
 - source/event decimation;
 - per-frame generic Future/task submission for Visualizer audio analysis;
-- separate visualizer presentation surface;
+- a second live visualizer surface (the player's window is another *host* of the one, never a second one);
 - GUI recurring timer as visualizer simulation owner;
 - per-mode visualizer logical clocks;
 - `QQuickWidget` runtime presenter;
@@ -48,7 +48,7 @@ Ask:
 
 1. Is the defect renderer cost, scheduling, logical cadence, geometry or resource ownership?
 2. Is the current Quick primitive measured as the limiting factor?
-3. Can the change remain inside the one `QQuickWindow`?
+3. Can the change remain inside the window it is in?
 4. Does it preserve authored fidelity?
 5. Does it preserve one logical clock and latest-state semantics?
 6. Are you accidentally preserving an old pixel owner that is caller-dead?
@@ -68,18 +68,16 @@ one is found.
 
 ## What the music player will need from presentation code (operator, 11 and 23 Nov 2026)
 
-SMP is step 15 of the live plan: its audio core is built now, its panels and windows after the other steps. Until then
-these bind every change to presentation code as interfaces only; none asks for a player
-service, a library, a skin system, a second host or a profile switch today.
-
-The player ([plan 02](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)) will run in two
-hosts: inside the compositor on the screensaver and Dashboard builds, and in desktop windows on an SMP profile build
-that has no compositor. A change to presentation code must not close that off:
+The player ([plan 02](../Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md)) is being built and
+runs in two hosts: the Media card on a display, and [a window of its
+own](../Future_Work/ShittyMusicPlayer/Hosts.md#a-normal-window), in the SMP build and in the Dashboard's Full view,
+where no display and no compositor exists. A change to presentation code must not close that off:
 
 1. The Media widget, Now Playing and the seek bar stay host-agnostic: no reach into the display compositor, the
    image presenter or transition state from inside those components.
-2. The Visualizer stays one owner that can be retargeted between hosts and surfaces without a teardown and
-   rebuild, and renders correctly at any aspect, thin wide strips included, never outside its border.
+2. There is one Visualizer. To and from the player's window it [starts anew with its
+   fade](../Future_Work/ShittyMusicPlayer/Hosts.md#visualizer-starts-anew); moved or resized there, it goes on. It
+   renders correctly at any aspect, thin wide strips included, never outside its border.
 3. Edit's handles, guides, snapping, lock glyph and commit / cancel transaction stay reusable components and
    helpers, not code welded to the widget layout owner; a new edit mode is a new owner over its own record that
    uses them, never a flag inside an existing Edit owner ([the hand and the
@@ -90,7 +88,7 @@ that has no compositor. A change to presentation code must not close that off:
 ## Retarget before rebuild (operator, 11 Nov 2026; R-194)
 
 "We do not want teardowns and rebuilds unless absolutely needed. They are a last resort." A change that moves or
-re-admits something live (the Visualizer between displays, a widget between hosts, a later SMP surface) answers, before
+re-admits something live (the Visualizer between displays, a widget between hosts) answers, before
 any code:
 
 1. **Which owner survives?** The logical owner and its state (controller, session, simulation, history, adaptive
@@ -108,8 +106,8 @@ any code:
    and is never counted as success; its caller does not report a move that was a rebuild. Never stub the commit a move
    test is about (R-194 hid behind a stubbed `commit_live_custom_layout`).
 
-A teardown remains only where the owning context itself is replaced (a topology change, Settings, classified
-corruption), and the change names that case and why.
+A teardown remains only where the owning context itself is replaced (a topology change, a Settings close that has to
+rebuild, the player's Full view, classified corruption), and the change names that case and why.
 
 ## Acceptance
 
@@ -144,7 +142,7 @@ Stop and reassess when:
 - valid generation 0 is lost or stale generation/request can publish/reveal;
 - resource ownership cannot be explained;
 - fallback silently changes presenter/renderer/capability/authored behavior;
-- a second accelerated runtime surface appears or `QQuickWidget` is introduced as a presentation shortcut;
+- a second live Visualizer surface appears or `QQuickWidget` is introduced as a presentation shortcut;
 - common Quick imports eagerly resolve inactive family backend/runtime trees;
 - family port duplicates provider/controller/timer/cache/action authority;
 - architecture cleanup casually redesigns working family interaction/visual behavior without product intent.

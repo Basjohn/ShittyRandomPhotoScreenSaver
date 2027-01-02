@@ -112,6 +112,7 @@ the lead. Keep unrelated work moving during builds, captures and review. All pat
   | Lit rain in the water | Alley's `litRain`: a shaft under each lamp, lit windows, a post's wet edge, all seen in the water | Empty. These are the mock's faint upright lines in the dark |
   | Thin wet lines | Alley's `softAt`: they climb without steps | 0 everywhere |
   | Drops on steel | Corner's `beads`, alley's `beads_`, `drops_`, `beadsAlong` | Its own `wetted`; compare |
+  | How light falls on things | `TRACE_GLSL`: matter has colour, roughness and relief, and every lamp's light is traced to it and on by two more hops | Painted on by formula: [out](#light-is-traced) |
   | Wet walls | Corner's `stonework`, `spalls`, `pits`, soaked runs; alley's bricks | Its own render, accepted near by; compare the right-hand house |
   | Lit window | `concrete_window`: beat, figure, glow on wall and water, never white | In use at the lower right window |
   | Lamps and sparks, long waves, moving view, VRS on dry edges | Shared passes with their rulings | In use; waves come back with the water |
@@ -179,7 +180,27 @@ the lead. Keep unrelated work moving during builds, captures and review. All pat
   - *Floor:* reflections are straight columns of hard level glints, with cores nearly white. Ours snake and are soft
     inside.
   - *All upright things:* ours share one even, matte, bumpy surface; the mock's are black and wet, with runs, strings of
-    beads and glints. One wet material for all of them comes before any single part.
+    beads and glints.
+
+  <a id="light-is-traced"></a>**Of the third stage** (operator, the same day: "The entire right wall of the neon night is
+  still terrible quality, the windows, the neon light, the wall texture and the METAL SHUTTERS. Like I said, it will
+  keep giving the same failures"). The lead's pictures, mock on the left, lie in `third/` of the folder named above.
+  **The cause is the method.** Preset 1 and 2 give a wall its colour, roughness and relief, and the tracer
+  (`TRACE_GLSL`) lets the lamps' light fall on it and bounce. Neon's walls are nearly black and have their light
+  *painted* on by formula (`s.glow` from `lightsAt`, `wetWall`, `laths`): blobs placed by hand, noise for a glint. A
+  painting of light is wrong in a new way each time. It was done because the tracer knows a lamp only as a ball, and a
+  ball can neither be a tube nor a window. So:
+
+  1. **The tracer learns two shapes of light,** a tube and a lit pane, beside the ball. Preset 1 and 2 keep theirs and
+     their pictures, to the pixel.
+  2. **Nothing upright shines by itself** but what is a light: tube, bulb, panes, signs, tail lights, the tower's
+     windows. Every other `s.glow` goes, with `lightsAt`, `laths` and the blobs. Where the mock has light that no lamp
+     there explains, an unseen lamp of a real size is put there, and the tracer does the rest. A test refuses a glow on
+     walls, laths, pipes, boxes and frames.
+  3. **Form first, then light, then matter, then water,** each judged by the lead before the next begins: the wall in
+     plain grey under its true lights; then render and metal, dry; then wet, with drops that are small lenses in the
+     relief. A fault is found in the stage that makes it and is never covered by the next.
+  4. The right wall comes alone and first. What it teaches goes to the left side, the lamp and the far end.
 
   Each part takes the other two presets' way first ([the list](#done-before)) and is then brought to the mock. A part is
   done when its 3x crop stands beside the mock's without an excuse, in all three rainfalls and both modest turns.

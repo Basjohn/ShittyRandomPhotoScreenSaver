@@ -6,12 +6,13 @@ for (a primitive's or a transition's look); the rest of this page is how it draw
 
 `tools/release_media.py` owns animated WebP generation. Output never enters product QRCs, persisted Settings, the normal
 GODZIP, or runtime asset trees. Without `--output-dir` it goes to ignored folders: `assets/webp/trans/` for transitions,
-`assets/webp/viz/` for Visualizers. Another folder is an ignored one under `logs/`, or outside the repository.
+`assets/webp/viz/` for Visualizers. Another folder lies under `.artifacts/`, in a release's own folder
+(`logs/release_media/`), or outside the repository.
 
 ```powershell
 python tools/release_media.py --list
 python tools/release_media.py --kind transition --id jigsaw      # -> assets/webp/trans
-python tools/release_media.py --kind visualizer --clip logs/visualizer_recordings/dontyouseemetrying_mixed.jsonl --start-seconds 5 --output-dir logs/release_media
+python tools/release_media.py --kind visualizer --clip logs/visualizer_recordings/dontyouseemetrying_mixed.jsonl --start-seconds 5 --output-dir .artifacts/webp/one_look
 ```
 
 Filter deliberately with `--kind`, `--id` and `--variant` using values returned by `--list`. `--duration-seconds`

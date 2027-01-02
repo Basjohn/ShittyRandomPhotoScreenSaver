@@ -92,6 +92,13 @@ the Dashboard sleeps behind it: what the player does not need is gone, and comes
 - [ ] **Shrunk or closed, the Dashboard is back,** with its displays and the small player on them, and the song goes on.
   The arrow in the title bar and the window's own close do the same there. In the SMP build the arrow leads to Small,
   and closing ends the player.
+- [ ] **What the displays leave is collected on this way too.** The policy of Python's memory
+      ([contract](../../Guardrails/Performance_Optimization_Contract.md)) collects a retired display generation before
+      the next one is made and freezes at a display's reveal. Here neither comes, so the switch has to ask for the
+      collection itself, once, unseen
+      ([R-175](../../Historical_Bugs/R-175_Settings_Round_Trip_Retired_Generation_Cycles_Never_Collected.md)). The
+      window of silence for warnings about stalls, which only a display's reveal closes, ends with the player's first
+      picture.
 - [ ] *Proof:* the same ten minutes are counted in the SMP build and in the Dashboard's Full view: requests to the
   network, files read, pictures decoded, timers, wake-ups, threads, graphics devices, passes drawn. They are equal but
   for what the kernel keeps, and each difference has a name. The control: one widget's provider left running is found.
@@ -173,7 +180,9 @@ How the switch goes:
 - [ ] The player's window is built unseen while the displays still stand. With its first complete picture they fade out
       and retire. Qt draws only a window that shows, and our way to show one unseen is Windows'
       (`core/windows/dwm_cloak.py`): what stands in for it on Linux is named before this is built (plan audit, 27 Dec).
-      If it cannot be built, they stay, and the app says why. The way back is the same.
+      If it cannot be built, they stay, and the app says why: the Dashboard hosts this window with `host_quick_window`,
+      which only raises, never with the displays' own `host_or_quit_quick_window`, which ends the whole app. *Proof:* a
+      host that refuses, and the displays still stand (the control: the quitting one). The way back is the same.
 - [ ] The Visualizer [starts anew with its fade](#visualizer-starts-anew). There is never more than one: the old one has
       ended before the new one begins, and the player's window shows its first complete picture without waiting for it.
       When the displays are gone, `keep_window_devices` lets their resting devices go ([native audit,
@@ -247,12 +256,17 @@ audit, 24 Dec):
     paths and recognition are the same to the byte.
   - No program name and no mark in the entry before the player has a build: a Screensaver somebody renamed would pass
     for it. They come with step 11.
-- [ ] **With the first window, step 8,** what `main()` of `main.py` sets up for every product that draws (graphics,
-      icon, fonts, screens, timer, exit) moves into a module both main files call, in a commit of its own. `main.py`
-      itself cannot be imported by the player: its module level loads the screensaver engine.
-- [ ] Before the player draws: the Vulkan start records (`rendering/quick/bootstrap.py`) lie in the shared data root,
-      so a player that fails at a Vulkan start would put the next Screensaver start on OpenGL. Each product gets its
-      own.
+- [ ] **Before the first window,** what `main()` of `main.py` sets up for every product that draws moves into
+      `engine/app_start.py`, which both main files call, in a commit of its own: before the application (render loop,
+      scale rounding, graphics), the application (screens followed first, names, icon, decode limit, picture threads,
+      fonts), the run (the 1 ms timer, the backend, no quit with the last window) and the end (timer, network, settings,
+      compiles left behind, logs). It loads neither engine nor sources, which one line of `main.py` does today, so the
+      player cannot import that file. Two traps: the application's two *names* decide where compiled pipelines are kept,
+      so the player uses the same; and an end without `leave_compiles_behind` waits for the driver. *Proof:* the order
+      of the steps is recorded for both, and no engine is loaded (the control: one import of it).
+- **Each product remembers its own Vulkan starts** (built, 2 January 2027: `state/graphics_backend/<product>/`), so a
+  player that dies at its start never puts the Screensaver on OpenGL. A player started minimised draws nothing, so its
+  record stays open until it is shown or quits.
 - [ ] Before the player changes a default: about 145 reads of a default name no product and get the Screensaver's
       value. The ones the player's own differences touch name it then.
 - [ ] Settings profile, runtime host and frozen build flavour are three independent axes. The entrypoint calls shared
@@ -307,21 +321,42 @@ audit, 24 Dec):
     later as and where it was left, and if that monitor is gone, where the mouse is (lead, after the word above; on 11
     November Full was to begin in full screen);
   - it is moved, sized, minimised and closed as usual, and it snaps as Windows snaps; Full is maximised too. Full screen
-    is a state of the same window, with its button in the taskbar;
+    is a state of the same window, with its button in the taskbar. It never covers its monitor exactly, which Windows
+    answers with black flashes ([R-63](../../Historical_Bugs/R-63_Display1_Black_Flash_Fullscreen_Flip_Promotion.md)):
+    it takes the displays' own rectangle (`device_geometry.compat_native_rect`) and keeps its frame style for the way
+    back. Maximised over a taskbar that hides itself is the same case and is tried with it;
   - it stands among the other windows, never above them unless the listener asks for that, and is never a tool window as
     the Dashboard's displays are (`has_tool_windows`). The tray icon is an addition, never the only way to reach it;
   - no state without it: the SMP build opens with it, the switch to full view ends with it on the screen. What closing
     it does stands in [8.0](#like-an-smp-build). Only the music's process, which is no app to the user, has none.
+  - it draws its own title bar and begins a move only once the hand moves (`startSystemMove`, as the Studio and Settings
+    do): at a press on Windows' own bar the system first waits to see whether it becomes a drag, and hands out nothing
+    meanwhile, so the Visualizer would stand still (known from elsewhere, to be measured);
+  - it lays itself out on its own client size, also where it hangs over the edge of the desktop (the displays cut theirs
+    to what lies on it), and takes the scale of the window, not of the monitor. Python never asks it for `screen()`
+    ([R-278](../../Historical_Bugs/R-278_A_Screen_Call_Gave_The_Shared_QScreen_Wrapper_To_A_Short_Lived_Owner.md)) and
+    never calls its `hide()` or `close()`.
+  - **A window class of its own, no role of the displays' class** (audit, 2 January). `QuickDisplayWindow` is a
+    borderless window bound to one monitor for life: taken to another, it hides itself and gives up its input for good;
+    it puts itself back in its place, raises itself when it is shown, and takes the monitor's size for its own. What
+    both need, hosting on the native core and a close that does not wait for the render thread, is in functions both can
+    call. The class is the real one from the first day, or step 9 builds it twice.
+  - **Snapping under a title bar of our own is decided in the first hour,** by asking Windows for the styles, the snap
+    and the state of a maximise while Vulkan draws in it: Qt's flag for a client area under the title bar
+    (`ExpandedClientAreaHint`), which keeps a real frame, or a frameless look over the real styles. The Studio's
+    pretended maximise is not copied: for Windows that window is not maximised.
   - An ordinary `QQuickWindow` of its own, never the screensaver's compositor. *Proof:* `test_smp_desktop_hosts.py` asks
     Windows for its styles and its owner in each of the three cases (the build's Small and Full, the Dashboard's full
     view) (a tool window as the control), and the lead looks at taskbar and Alt+Tab on the built product.
 - [ ] <a id="visualizer-goes-on"></a>**Moved or resized, the Visualizer goes on** (operator, 2 January 2027: "Where
       visualizer needs to not restart is when we adjust its sizing/window frame or position and even that is subject to
-      our poison tests"). It is what the app does today when a size changes, kept in the player's window: in the
-      Dashboard's Full view and in the SMP build. The displays' own resizing stays as it is. That is: the window
-      dragged, sized, snapped, maximised, put into full screen and back, taken to another monitor; Small to Full and
-      back in the SMP build, which is one window, where Small shows its strip; its section sized, swapped, moved by a
-      [layout slot](#full-slots).
+      our poison tests"). This holds in the Dashboard's Full view and in the SMP build. Today a card changes its size
+      inside a display window that never does, and goes on. A *window* that is sized is a new case: at each step the
+      route waits a frame for the window's new picture (`_wait_for_framebuffer`), so the card would trail the edge by a
+      frame for the whole drag. It is measured in a bare window before step 8 builds on it, and mended there if it
+      shows. The displays' own resizing stays as it is. That is: the window dragged, sized, snapped, maximised, put into
+      full screen and back, taken to another monitor; Small to Full and back in the SMP build, which is one window,
+      where Small shows its strip; its section sized, swapped, moved by a [layout slot](#full-slots).
   - *The poison tests decide.* After each of these it runs as well as one started anew: even frames from the first two
     seconds on (`post_lifecycle_2s` of `tools/frame_trace_report.py`), no sound or picture from before the change
     ([R-290](../../Historical_Bugs/R-290_A_Pause_Kept_The_Visualizer_And_Its_Resume_Drew_Pre_Pause_Audio.md)), no size
@@ -329,8 +364,9 @@ audit, 24 Dec):
     ([U-09](../../Historical_Bugs/U-09_Visualizer_Custom_Runtime_Shape_Poison.md)), and no more memory after the
     fiftieth time than after the first.
   - *A change that fails them* is mended at its cause. Where that cannot be, that one change starts the Visualizer anew
-    with its fade once the hand has let go, and it is named here. The likeliest is another monitor with another graphics
-    card.
+    with its fade once the hand has let go, and it is named here. On Windows another monitor is none of these: every
+    window draws on the one card the core chose, wherever it stands. On Linux the choice follows the window and is
+    looked at.
 - [ ] <a id="nobody-sees-it"></a>**Where nobody sees the Visualizer, it rests** (operator, 2 January 2027: "When
       Minimized or not visible on any display (under windows) the visualizer should ideally use our dimming and paused
       feature we built just for the visualizer"). That feature stands (decision 22 of the [pause
@@ -342,6 +378,12 @@ audit, 24 Dec):
     behind another tab of its section; in Small without its strip. After two seconds on end, as with silence, so Alt+Tab
     past it does nothing. Coming back is acted on at once. A window one can see through covers nothing, and a strip that
     is still seen is seen.
+  - *What the word lacks today* (audit, 2 January): `covered` has to be among the reasons that end the session, or the
+    helper process and the listening go on; the dimming, which only silence has, becomes its own too; and so do the two
+    seconds of waiting.
+  - *A resting picture follows its place,* as it does today. One that is made over many frames (Concrete Rain's street)
+    is finished at its new size, which today only the capture tool and the Studio do.
+  - *Minimised, the window keeps its scene:* it is never hidden for it, so coming back costs nothing.
   - *How it knows.* Minimised, hidden and another virtual desktop the system says (the window's state, and DWM's cloak).
     That others lie over it, it does not say as far as we know: DWM goes on composing a covered window without a word,
     and "occluded" is an answer of DXGI to those who present through it, and we present through Vulkan. So the window
@@ -458,12 +500,34 @@ Without the compositor the Visualizer still draws through the production native 
 to host it. The precedent exists: the Studio's `NativeStudioViewport` (`ui/studio/native_viewport.py`) draws the
 production route in its own core-hosted Qt Quick window.
 
-- [ ] First, one record describes a mode (`NativeModeDescription`, made in the mode's own module) in place of nine
-  tables and the forwarding functions in `native_route.py` ([finding
-  10](../../Audits/Code_Audit_Native_Core_2026-12-24.md)): a host then reads the route and no mode.
-- [ ] One host-neutral Visualizer surface item carries the native route, its packet reader and the viewport. Every
-  host places that item: the display scene, Expanded, the Studio (its own instance, as today), SMP docked, SMP
-  immersive, Pop Out and the mini player's strip. The item, not the host, owns attach, quiesce and detach.
+- [ ] **The surface** (`VisualizerSurface`, `rendering/quick/visualizer/surface.py`) carries the native route, its
+      packet reader and the viewport, and owns attach, quiesce and detach. Two hosts place it: a display's scene, where
+      the fullscreen Visualizer is the same item with another record, and the player's window, docked, immersive, popped
+      out or as Small's strip. The Studio stays on the route alone: it has no owner, no session and no fade to share. 20
+      of the 28 names a host answers today are the same for every host and live in the display's scene controller; they
+      move, in three steps, each merged by itself and without a changed pixel:
+  1. the item, its shell, the source, the framed view, the quiet dim, the preparing line, the scene's opacity, the move
+     and the hit test leave the controller. The surface is given its parent item, its window and three listeners
+     (placed, presented, card material wanted). *Control:* the scene's opacity not handed on.
+  2. the same cut in QML: the shell, the content, the dim and the preparing line stay; the glyph row with its tips and
+     hints, the glow, the fullscreen overlays and the performance text become the display's own layer over it.
+     *Control:* that layer left out.
+  3. the display's runtime answers those names through its surface; `give()` and `take()` take the place of
+     `transfer_visualizer_to`, which only another display can receive.
+- [ ] **What makes a Visualizer knows a display, and is parted** (audit, 2 January): `VisualizerHostBinding` becomes the
+      half that makes the owner (mode, model, services) and the half that lays a card out on a display (Media's side,
+      stacking, the stored rectangle). The player uses the first. `VisualizerPlace` gets a second kind of card, one that
+      *fills* what its host gives it, by the record the fullscreen Visualizer has
+      (`resolve_expanded_visualizer_presentation`). That record's `expanded_display` means "fills its place" at every
+      size of Full (lead): three modes draw more bars or other sizes by it, and a picture that changed them in the
+      middle of a resize would jump. Comes after the change of mode is out of the owner. *Proof:* the displays
+      unchanged; a filled card in a bare item, thin, tall and wide (the control: a stored widget rectangle, which must
+      not be taken).
+- [ ] **A host without room rests the Visualizer first.** A folded section, a splitter at its end and a window without a
+      size yet are no place of size 0: the presentation refuses that, inside the owner.
+- [ ] Apart from all this and in any order: one record describes a mode (`NativeModeDescription`, made in the mode's own
+      module) in place of the tables and forwarding functions in `native_route.py` ([finding
+      10](../../Audits/Code_Audit_Native_Core_2026-12-24.md)). No host reads a mode today; it pays with the next mode.
 - [ ] One live host at a time: the old one has ended before the next begins. The Studio keeps its separate instance.
   Hosts differ only in rectangle, environment source (§8.6) and input. No host adds drawing, a DSP or a clock.
 - [ ] This item is P3's deliverable ([Reentry 0A.1](Reentry.md#prerequisites)), closed before step 8.
@@ -593,15 +657,37 @@ important to its value." This section stands above everything else in this chapt
 
 **The bar, measured in motion:** with a library of 10,000 songs, a song playing and a Visualizer drawing, on two
 displays of different scale, a drag of ten seconds loses no frame the player at rest would not lose, the window program
-spends at most 4 ms on one step (99 of 100), and the sound counts no gap. Films of it go through `tools/motion_look.py`
-before anyone calls it smooth.
+spends at most 4 ms on one step (99 of 100), and the sound counts no gap. That is for sections. At the *window's* own
+edge Qt holds the program until the frame is drawn (as far as we know; measured first), so there the bar is: never
+black, no strip beside the Visualizer, which is at most one frame behind, and no gap in the sound. Until step 5 can play
+it, the song is recorded music through the capture. Concrete Rain misses the bar today (23 to 31 ms at each new size):
+[what a new size costs](../../Tasks/Design/Concrete_Rain_Handover.md) comes first. Films of it go through
+`tools/motion_look.py` before anyone calls it smooth.
 
 **Order.** Step 8 is the hand, before any content: today's editor is separated into the hand (handles, guides, snapping,
 keyboard, lock, undo, Save and Cancel) and the record it edits, without a visible change ([audit,
 P1](../../Audits/SMP_Plan_Audit_2026-12-22.md#provisional-themes-settings-text-and-live-panel-layout), adopted). Then
-the section tree with real but nearly empty panels, in a bare window that step 9 goes on with, has to meet the bar
-above, the list still a plain one of 10,000 made-up rows. Only then, in step 9, is a panel filled, and each is measured
-again when it is.
+the section tree with real but nearly empty panels, in the window of the pieces below, nearly bare, that step 9 goes on
+with, has to meet the bar above, the list still a plain one of 10,000 made-up rows. Only then, in step 9, is a panel
+filled, and each is measured again when it is.
+
+<a id="the-first-window-in-pieces"></a>
+
+**The first window, in pieces** (audit of 2 January against the code; each is merged by itself):
+
+| | Piece | After |
+| --- | --- | --- |
+| 0 | The probe: a hosted window with one mode in it and nothing else, on the test desktop. Styles and snap of the two ways; how long a step of its edge holds the program; by how many frames the card trails; whether the picture goes on during the drag and at the press. Then once visibly, by the lead, on two monitors: full screen against R-63 | |
+| 1 | `engine/app_start.py` | |
+| 2 | The surface, its three steps | |
+| 3 | The binding parted, the card that fills its place | the owner's change of mode |
+| 4 | The player's window: its class and its life | 0, 1 |
+| 5 | The Visualizer in it, and the poison tests after each change that [goes on](#visualizer-goes-on) | 2, 3, 4 |
+| 6 | The edge mended, if 0 or 5 shows the strip | 5 |
+| 7 | [`covered`](#nobody-sees-it) | 5 |
+
+Beside them: today's editor parted into hand and record, Concrete Rain's cost of a new size, and one record for each
+mode.
 
 ### 16A. SMP fullscreen arrangement (operator, 7 Nov 2026; lead's design proposal)
 

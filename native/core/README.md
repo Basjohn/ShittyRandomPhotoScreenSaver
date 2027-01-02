@@ -333,8 +333,8 @@ worked example (harness-only); a product mode does the same in the product's pla
    buffer with a `layout`) or `indirect` (a buffer with `indirect=True`), and an image through a sampler (`sampler3D`
    for a 3D one). A stateful shader reads `u_srpss_compute` (a `uvec4`: trigger, last trigger, fresh, dispatches) and
    restarts its history when fresh; the owner hears of a lost state through `NativeMode.on_state_lost`. Images follow
-   their surface through `NativeMode.image_size`. Nothing is read back in the product (the drift's pair self-check is
-   the one named exception, D16 choice G).
+   their surface through `NativeMode.image_size`. No mode and no stage of the core reads back (the drift's pair
+   self-check is the one named exception, D16 choice G).
 4f. **Its transparency and post-processing** (N3.4, decision D17, when it draws order-independent transparency, glow,
    an HDR tone map or a defocused near layer): stages in the program, each absent unless declared. A
    `TransparencyTarget(name, of, borrow)` over a surface-sized scene target with depth; its passes write
