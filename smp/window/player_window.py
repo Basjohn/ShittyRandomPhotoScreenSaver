@@ -118,6 +118,8 @@ class PlayerWindow(QObject):
     lost = Signal()                     # the window is gone without ``end``
     failed = Signal(str)
 
+    #: So long it stands still before its place is written: a hand that drags it writes once.
+    AT_REST_MS = 1000
     #: How long a first frame may take. After it the window stands there as it is: late, never invisible.
     REVEAL_CEILING_MS = 5000
 
@@ -133,6 +135,8 @@ class PlayerWindow(QObject):
         self._places = Places(settings)
         self._state: str | None = None
         self._presented = self._revealed = self._ended = self._looking = False
+        self._at_rest = QTimer(self, singleShot=True, interval=self.AT_REST_MS)
+        self._at_rest.timeout.connect(self._remember)
         self.window = window = _Window()
         window.setTitle(TITLE)
         apply_application_icon(window)
@@ -187,6 +191,8 @@ class PlayerWindow(QObject):
         links += [(signal, self._look_soon) for signal in (
             window.xChanged, window.yChanged, window.widthChanged, window.heightChanged, window.windowStateChanged,
             window.screenChanged)]
+        links += [(signal, self._moved) for signal in (
+            window.xChanged, window.yChanged, window.widthChanged, window.heightChanged)]
         for signal, slot, *kind in links:
             signal.connect(slot, *kind)
             self._links.append((signal, slot))
@@ -319,13 +325,18 @@ class PlayerWindow(QObject):
                     self._links.append((signal, self._look_soon))
         self._look_soon()
 
+    def _moved(self, *_what) -> None:
+        """Its place is written when it has come to rest, whoever moved it: a hand, a key of the system's, a monitor that
+        went. And at once when its state changes, when it is left for another window and at its end."""
+        if self._revealed and not self._ended:
+            self._at_rest.start()
+
     def _on_active(self) -> None:
-        """Nothing says when a hand lets go of the bar or an edge: Windows keeps that to itself. So its place is written
-        when it is left for another window, when its state changes and at its end."""
         if self._revealed and not self._ended and not self.window.isActive():
             self._remember()
 
     def _remember(self) -> None:
+        self._at_rest.stop()
         rect, state, seen = self._states.standing()
         grounds = self._states.grounds()
         ground, on = ground_under(rect, grounds), ground_under(seen, grounds)
@@ -344,6 +355,7 @@ class PlayerWindow(QObject):
 
     def _let_go(self) -> None:
         self._ended = True
+        self._at_rest.stop()
         self._first_show.give_up()
         self._unsubscribe()
         links, self._links = self._links, []

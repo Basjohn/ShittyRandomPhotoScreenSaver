@@ -56,9 +56,10 @@ layout uses (`get_screen_signature`), the rectangle from the corner of the work 
 It is the rectangle beneath a maximised or full-screen window too. A monitor that is gone: where the mouse is, whole in
 the work area, as large as it was to the eye.
 
-It is written when the window is left for another, when its state changes, when Small and Full change places and at its
-end. Nothing tells us that a hand let go of the bar or an edge, and a clock of our own only for that is not worth it: a
-program that is killed loses the last move.
+It is written once the window has stood still for a second, whoever moved it: a hand, Windows' own keys, a monitor that
+went. And at once when it is left for another window, when its state changes, when Small and Full change places and at
+its end.
+
 
 ## On Linux
 

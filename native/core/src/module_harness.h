@@ -13,5 +13,6 @@ namespace srpss_module {
 extern PyMethodDef kHarnessMethods[];       // module_harness.cpp
 extern PyMethodDef kHarnessReaderMethods[]; // module_harness_reader.cpp
 extern PyMethodDef kHarnessSwitchMethods[]; // module_harness_switches.cpp
+extern PyMethodDef kHarnessWindowMethods[]; // module_harness_window.cpp
 
 } // namespace srpss_module

@@ -144,6 +144,7 @@ set(_sources
     src/module_harness.cpp
     src/module_harness_reader.cpp
     src/module_harness_switches.cpp
+    src/module_harness_window.cpp
     src/harness_switches.cpp
     src/frame_driver_harness.cpp
     src/probe_pass_harness.cpp

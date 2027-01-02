@@ -2404,7 +2404,8 @@ PyMODINIT_FUNC PyInit__srpss_native_core(void)
     // The checks' entries: the module holds them all (module_harness.h).
     if (PyModule_AddFunctions(module, srpss_module::kHarnessMethods) < 0
         || PyModule_AddFunctions(module, srpss_module::kHarnessReaderMethods) < 0
-        || PyModule_AddFunctions(module, srpss_module::kHarnessSwitchMethods) < 0) {
+        || PyModule_AddFunctions(module, srpss_module::kHarnessSwitchMethods) < 0
+        || PyModule_AddFunctions(module, srpss_module::kHarnessWindowMethods) < 0) {
         Py_DECREF(module);
         return nullptr;
     }

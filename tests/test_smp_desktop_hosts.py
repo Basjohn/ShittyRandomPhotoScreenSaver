@@ -549,8 +549,11 @@ def test_small_and_full_each_have_their_own_place(opened):
 
 
 @windows_only
-def test_it_writes_its_place_when_it_is_left_and_not_while_it_moves(opened):
+def test_it_writes_its_place_once_when_it_has_come_to_rest_or_is_left_and_not_while_it_moves(opened, monkeypatch, qtbot):
     from smp.window import top_level
+    from smp.window.player_window import PlayerWindow
+
+    monkeypatch.setattr(PlayerWindow, "AT_REST_MS", 400)
 
     store = Store(small=_small())
     window = opened(store, view="small")
@@ -562,9 +565,15 @@ def test_it_writes_its_place_when_it_is_left_and_not_while_it_moves(opened):
         _turn(0)
     _turn()
     assert store.saves == before
+    qtbot.waitUntil(lambda: store.saves > before, timeout=5000)
+    _turn(0.6)
+    assert store.saves == before + 1 and not window._at_rest.isActive()
+    kept = store.view("small")
+    top_level.place(hwnd, (work[0] + 20, work[1] + 50, work[0] + 1020, work[1] + 650))
+    _turn()
     window.window.isActive = lambda: False
     window._on_active()
-    assert store.saves == before + 1
+    assert store.saves == before + 2 and store.view("small") != kept and not window._at_rest.isActive()
 
 
 # ------------------------------------------------------------------------------------------------------- its end
