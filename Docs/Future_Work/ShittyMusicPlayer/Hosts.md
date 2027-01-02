@@ -214,7 +214,8 @@ How the switch goes:
   the song that is heard, after ten minutes at the latest, and at once if it was paused; queue and place are saved
   (lead, 2 January 2027).
 
-**What the music's process adds around the core** (step 5; the last three from the audio audit, 24 Dec):
+**What the music's process adds around the core** ([its design](Music_Process.md); step 5; the last three from the audio
+audit, 24 Dec):
 
 - [ ] <a id="files-before-a-library"></a>**It plays files and folders before there is a library.** The pipe takes "open
       these", "add these to the queue" with paths of files and folders; the host goes through a folder in the order of

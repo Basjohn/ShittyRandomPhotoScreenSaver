@@ -251,7 +251,7 @@ explicitly, for a real consumer; loose process-global singletons that survive sh
 
 ### 2A. One player per user session (operator-approved, 13 Dec 2026)
 
-- [ ] The owner is a small process of its own, the media host (operator, 23 Dec 2026; [audit
+- [ ] The owner is a small process of its own, the media host ([design](Music_Process.md); operator, 23 Dec 2026; [audit
   F1](../../Audits/SMP_Plan_Audit_2026-12-22.md)), started by the first program that [asks something of
   it](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026). It is the one home
   of the music: `PlaybackService`, the queue, the saved state, the media keys, the device and the library's database

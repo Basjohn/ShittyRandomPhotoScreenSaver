@@ -2,10 +2,10 @@
 
 ## Summary
 
-Build two presets for existing modes alongside the other [priority work](../../../Current_Plan.md#parallel-start).
-Start Concrete Rain Preset 3 **Neon Nights** first, then Waveform Ribbon **Serenity**. A builder subagent
-can own each. An independent, critical Visual Auditor judges each result with the lead. Keep unrelated work
-moving during builds, captures and review. All paths below start at the repository root.
+Build two presets for existing modes alongside the other [priority work](../../../Current_Plan.md#parallel-start). Start
+Concrete Rain Preset 3 **Neon Nights** first, then Waveform Ribbon **Serenity**. One builder owns a picture at a time,
+never a half of it, with a visual auditor of its own. An independent, critical Visual Auditor judges each result with
+the lead. Keep unrelated work moving during builds, captures and review. All paths below start at the repository root.
 
 ## Index
 
@@ -81,24 +81,24 @@ moving during builds, captures and review. All paths below start at the reposito
   - *Proof:* film a slow turn from end to end through home and look at neighbouring frames at 3x, then at both ends at
     rest. A finished still hides these faults, and so does the home view.
 
-- [ ] <a id="ripples"></a>**A ripple is a slope of the water and never a drawn line** (operator, 2 Jan: the worst part of
-  the near water in the first composition). Each ring is one clean round curve in the road's perspective that turns fully
-  at both sides, without corners, flat fronts or cuts by another wave. It shows only where its slope turns a light to the
-  eye, in that light's colour, with a dark trough beside each crest. Hairlines, closer towards the middle, the outermost
-  faint. So at every age from the hit to the last trace, for large and small ones, in motion and in a turned view. When a
-  ring begins and how the music moves it stay as they are.
+- [ ] <a id="ripples"></a>**A ripple is a slope of the water and never a drawn line** (operator, 2 Jan: the worst part
+  of the near water in the first composition). Each ring is one clean round curve in the road's perspective that turns
+  fully at both sides, without corners, flat fronts or cuts by another wave. It shows only where its slope turns a light
+  to the eye, in that light's colour, with a dark trough beside each crest. Hairlines, closer towards the middle, the
+  outermost faint. So at every age from the hit to the last trace, for large and small ones, in motion and in a turned
+  view. When a ring begins and how the music moves it stay as they are.
 
 - [ ] <a id="shared-water"></a>**The floor is built on the accepted water** (operator, 2 Jan: why is the builder not
   "using any of the proven methods for other presets with things like water?"). `concrete_water.py` sums every wave's
   slope and lights it once; the corner's thin film and the alley's deep water (`STANDING`) are both tried untouched
   first, beside the mock. Own terms only where neither reaches it: columns as wide as their window with its bars, the
-  kerb's beads. No second water. The same goes for walls, glass, lamps and rain: the other two places' way first. A floor
-  of its own was tried and refused on 2 Jan (rings like wire, beads like confetti).
+  kerb's beads. No second water. The same goes for walls, glass, lamps and rain: the other two places' way first. A
+  floor of its own was tried and refused on 2 Jan (rings like wire, beads like confetti).
 
-- [ ] <a id="done-before"></a>**Nothing solved for Preset 1 and 2 is solved a second time** (operator, 2 Jan: "make sure we
-  are not ignoring hard work done in other areas of Preset 1 and 2 either. We've done this work before"). Read from the
-  builders' texts that day; a row goes when its part is accepted. The rulings behind them are in
-  [Concrete Rain](Concrete_Rain.md).
+- [ ] <a id="done-before"></a>**Nothing solved for Preset 1 and 2 is solved a second time** (operator, 2 Jan: "make sure
+  we are not ignoring hard work done in other areas of Preset 1 and 2 either. We've done this work before"). Read from
+  the builders' texts that day; a row goes when its part is accepted. The rulings behind them are in [Concrete
+  Rain](Concrete_Rain.md).
 
   | Part | What stands there already | Neon on 2 Jan |
   |---|---|---|
@@ -116,18 +116,18 @@ moving during builds, captures and review. All paths below start at the reposito
   | Lit window | `concrete_window`: beat, figure, glow on wall and water, never white | In use at the lower right window |
   | Lamps and sparks, long waves, moving view, VRS on dry edges | Shared passes with their rulings | In use; waves come back with the water |
 
-- [ ] <a id="one-code"></a>**Before the merge Neon is a place with values, as the alley is**
-  ([the rule](README.md#how-a-primitives-gains-reach-the-other-presets)). The alley changes no shared pass. On 2 Jan Neon
+- [ ] <a id="one-code"></a>**Before the merge Neon is a place with values, as the alley is** ([the
+  rule](README.md#how-a-primitives-gains-reach-the-other-presets)). The alley changes no shared pass. On 2 Jan Neon
   rewrote some 50 pieces of shared text (`TONES`, `FLOOR`, `LANDMARKS`). Each one left at the end becomes a named value
   that every street sets, or something the place itself answers (as `perch`, `litRain`), or it goes. The corner's own
   landmarks leave the shared text the same way. Preset 1 and 2 keep their pictures to the pixel. A test then holds every
   street's shared text to be the same but for its place, lamps and values.
 
-- [ ] <a id="trails-off"></a>**A light in the water trails off, it is never cut** (operator, 2 Jan, of the columns' straight
-  edges, worst on the right; "I'm wondering if the mock has this as a mistake as well given how lights trail off in water
-  in the other presets"). Brightest along its middle, each column frays to both sides and at both ends into dashes, then
-  beads. The mock's one straight edge, at the upper window's column, is not copied. Only the kerb's dark face breaks a
-  column. Checked across each large column beside Preset 1's lamp and Preset 2's door.
+- [ ] <a id="trails-off"></a>**A light in the water trails off, it is never cut** (operator, 2 Jan, of the columns'
+  straight edges, worst on the right; "I'm wondering if the mock has this as a mistake as well given how lights trail
+  off in water in the other presets"). Brightest along its middle, each column frays to both sides and at both ends into
+  dashes, then beads. The mock's one straight edge, at the upper window's column, is not copied. Only the kerb's dark
+  face breaks a column. Checked across each large column beside Preset 1's lamp and Preset 2's door.
 
 - [ ] <a id="above-the-floor"></a>**Everything above the floor is a bar below the mock** (operator, 2 Jan, of the joined
   picture: "The wall textures, the metal pipe textures, lighting and dripping, the lamp dripping, the distant buildings
@@ -223,12 +223,12 @@ moving during builds, captures and review. All paths below start at the reposito
 ## Critical visual review
 
 - [ ] **At the end of every stage, not only of the whole** (operator, 2 Jan): once the builder is confident, a fresh
-  critical Visual Auditor judges the picture cold. The builder has one extra agent for this and calls it itself, one at a
-  time, two rounds for a stage at most; its brief says nothing of what the builder thinks of the picture. The lead then
-  looks at the picture and at every finding. The builder compares with the goal at 3x after every step by itself.
-- [ ] <a id="named-faults"></a>**The named faults of Neon Nights are judged first, one by one** (operator, 2 Jan:
-  "be EXTREMELY critical when it comes to texture/geometry/rain quality, these are where it fails the most ... Most of
-  what I said is wrong now will still be wrong next time it shows you, this is a pattern I have experienced before with P1
+  critical Visual Auditor judges the picture cold. The builder has one extra agent for this and calls it itself, one at
+  a time, two rounds for a stage at most; its brief says nothing of what the builder thinks of the picture. The lead
+  then looks at the picture and at every finding. The builder compares with the goal at 3x after every step by itself.
+- [ ] <a id="named-faults"></a>**The named faults of Neon Nights are judged first, one by one** (operator, 2 Jan: "be
+  EXTREMELY critical when it comes to texture/geometry/rain quality, these are where it fails the most ... Most of what
+  I said is wrong now will still be wrong next time it shows you, this is a pattern I have experienced before with P1
   and P2"). For each, the mock's crop, the last refused one and the new one stand side by side at 3x in loud rain, and
   the auditor answers one question: **would the person who named it still say it?** "Better" is no answer, doubt means
   yes, and one yes sends the stage back. Shape is judged in plain grey before any surface is looked at.
