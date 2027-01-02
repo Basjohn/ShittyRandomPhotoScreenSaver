@@ -228,6 +228,12 @@ the lead. Keep unrelated work moving during builds, captures and review. All pat
 
   - The right wall becomes as wet and as good as the left. **From then on the mock is no longer the measure:** Neon is
     its own quality bar, held to its own best parts.
+  - **Wet is not black** (14:55: past the poles the wall "becomes very bad", and a black wall beside a light "ends up
+    looking burned/charred", a mistake made again and again). Wetting took half of the plaster's light and gave none
+    back: between the poles and the low window its median went from 36, 38, 61 to 20, 17, 31, where the left wall has
+    40, 33, 48. Water darkens a wall and pays it back as mirrored light: the windows and the tube spill along the wall
+    beside them in soft areas with lanes in them, and seen so flatly the film mirrors the far lamps, the left wall's
+    cold light and the sky, drawn out downwards. A wall within reach of a light is never black, over its whole length.
   - The lamp drips 30 % less busily: fewer drops and strings at a time, not fainter ones. It gets a Studio slider of its
     own (Rain), and today's amount less 30 % is where it starts.
   - The gaps of the distant city between the two main buildings are filled with geometry of its own, lower and farther,
