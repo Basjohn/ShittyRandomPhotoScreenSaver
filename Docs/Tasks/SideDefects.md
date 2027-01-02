@@ -80,6 +80,8 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
 - [ ] <a id="material-audit"></a>**Borderless Settings has no relief on value fields** (the rest of the material asked
       for on 28 Dec stands): the relief is a lit and shaded outline, and a gradient fill instead makes Qt measure spin
       boxes 32 px narrow. Owner: Settings/theme.
+- [ ] **Clocks 2 and 3 store a margin of their own that no page shows.** They share Clock 1's style, so they should take
+      its margin too, or the page should say theirs.
 - [ ] **Roles a theme can hold and nothing draws.** The list is `WITHOUT_EFFECT` in `ui/studio/appearance/parts.py`. In
       Settings: the size grip, disabled helper text, group title text, the slider's recommended mark, the ghost action's
       own colours, the check box's four edge colours twice, the popup's own container, button and input colours, two

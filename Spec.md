@@ -646,10 +646,12 @@ successfully transferred cross-display Visualizer, renews nothing and must not g
 Media docking is a declared placement policy in the layout descriptor vocabulary:
 `WidgetRuntimeDescriptor.docked_to` is `media` (the Visualizer) or `none` (every other widget). While authored placement
 applies, a `media`-docked Visualizer sits beside Media's unstacked card and follows it when Media moves, with both
-reserved as stacking obstacles and Media held fixed; `none`, global CUSTOM and live Edit resolve undocked, on Media's
-plain authored slot, and moving Media leaves it in place. The saver's binding and Settings Arrange resolve it through
-one function (`rendering/visualizer_placement.py::resolve_visualizer_authored_placement`), so the canvas shows the
-Visualizer exactly where the saver puts it.
+reserved as stacking obstacles and Media held fixed. Global CUSTOM and live Edit resolve undocked: a Visualizer with no
+stored place is put beside Media's place of now once, when a start, a change of mode or a renewal needs it, and then
+stays there when Media moves and reserves nothing. Without Media on that display, or declared `none`, it stands on
+Media's plain authored slot. The saver's binding and Settings Arrange resolve it through one function
+(`rendering/visualizer_placement.py::resolve_visualizer_authored_placement`), so the canvas shows the Visualizer exactly
+where the saver puts it.
 
 CUSTOM is a **global layout mode**. If any effective widget route is `Custom`, ordinary authored stacking and the
 non-CUSTOM Media/Visualizer adjacency projection are disabled for the entire retained layout, not selectively per

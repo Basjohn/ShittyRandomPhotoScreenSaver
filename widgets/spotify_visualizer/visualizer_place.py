@@ -26,16 +26,21 @@ Extent = tuple[float, float]
 #: What is stored for a mode's layout profile on the home display: the rectangle there, the view's extent (None: an entry
 #: from before it was stored) and the turned content. None: nothing is stored.
 StoredPlace = Callable[[str], "tuple[Rect, Extent | None, object] | None"]
+#: Where the owner's card stands on its home display while nothing is stored for it (``VisualizerHostBinding``): its
+#: origin, planned at the moment it is asked. None: it cannot be told.
+PlannedOrigin = Callable[[Any], "tuple[float, float] | None"]
 
 
 class VisualizerPlace:
     """One Visualizer's ordinary place. It holds its owner weakly: a retired owner is freed by its references alone."""
 
-    def __init__(self, owner: Any, card_shadow_kwargs: Mapping[str, object], stored_place: StoredPlace | None) -> None:
+    def __init__(self, owner: Any, card_shadow_kwargs: Mapping[str, object], stored_place: StoredPlace | None,
+                 planned_origin: PlannedOrigin | None = None) -> None:
         self._owner_ref = weakref.ref(owner)
         #: Asked where a hidden activation changes the layout profile, where the stored layout was written anew, and
         #: where Edit is cancelled after such a change.
         self._stored_place = stored_place
+        self._planned_origin = planned_origin                 # asked where the first finds nothing stored
         self._card = dict(card_shadow_kwargs)
         self._rect: Rect | None = None
         #: A place stored before each layout profile had its own: (the profile it is claimed for, the variant it is stored
@@ -45,7 +50,7 @@ class VisualizerPlace:
         self._home: VisualizerHost | None = None              # while the view is shown on another display
 
     def retire(self) -> None:
-        self._home = self._stored_place = None
+        self._home = self._stored_place = self._planned_origin = None
 
     # Its display ------------------------------------------------------------------------------------------------------
     @property
@@ -97,14 +102,11 @@ class VisualizerPlace:
         return True
 
     def resolved_outer_size(self) -> tuple[float, float]:
-        """The outer size ordinary layout planning places (the ordinary rect, also while expanded). A stored rectangle
-        takes no part in it: the place planned beside one is for a card that has none."""
-        if self._rect is not None:
-            from rendering.visualizer_placement import resolve_authored_visualizer_outer_size
+        """The outer size layout planning places: that of a card with nothing stored, which neither its mode nor its
+        frame changes. A stored rectangle takes no part in it."""
+        from rendering.visualizer_placement import resolve_authored_visualizer_outer_size
 
-            return resolve_authored_visualizer_outer_size(self.ordinary_host.visualizer_area)
-        presentation = self.resolve_ordinary_presentation()
-        return (float(presentation.outer_rect[2]), float(presentation.outer_rect[3]))
+        return resolve_authored_visualizer_outer_size(self.ordinary_host.visualizer_area)
 
     # What is stored ---------------------------------------------------------------------------------------------------
     def configure_committed_layout(
@@ -142,8 +144,13 @@ class VisualizerPlace:
         # its normal fitted baseline.  Do not copy the outgoing family
         # rectangle: it is exactly the malformed 2D/3D coupling this seam
         # removes.  The next normal CUSTOM Save writes the named profile.
+        owner = self._owner_ref()
         self._rect = None
-        self._owner_ref().controller.hydrate_committed_layout_metrics(CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE, {})
+        owner.controller.hydrate_committed_layout_metrics(CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE, {})
+        # Its place is planned now, as a start would: Media may have moved, and the card may be on another display.
+        planned = None if self._planned_origin is None else self._planned_origin(owner)
+        if planned is not None:
+            self._origin = planned
 
     def _take(self, local_rect: Rect, viewport_extent: Extent | None, rotations: object) -> None:
         """A stored rectangle, its view's extent and its turned content are this Visualizer's from here on, before

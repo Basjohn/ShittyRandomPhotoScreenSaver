@@ -14,9 +14,10 @@ pure functions the runtime uses, with the runtime's inputs:
   (Media docking is its declared ``docked_to`` policy): beside Media's unstacked
   rectangle with both reserved and Media held fixed, or on Media's plain slot.
 
-Global CUSTOM (any effective ``Custom`` route) keeps stacking and adjacency
-dormant, as the Spec requires: widgets sit on their plain anchors and an
-uncommitted Visualizer on Media's plain slot. Coordinates are display-local.
+Global CUSTOM (any effective ``Custom`` route) keeps stacking and docking
+dormant, as the Spec requires: widgets sit on their plain anchors, and an
+uncommitted Visualizer is put beside Media where Media is, without following it
+or reserving anything. Coordinates are display-local.
 """
 
 from __future__ import annotations
@@ -61,13 +62,16 @@ def project_authored_display_layout(
     display_size: tuple[int, int],
     ordinary: Sequence[tuple[str, tuple[float, float]]],
     visualizer_size: tuple[float, float] | None = None,
+    committed_media: tuple[float, float, float, float] | None = None,
 ) -> dict[str, ProjectedPlacement]:
     """Resolve the saver's authored placement for one display.
 
     ``ordinary`` lists the uncommitted ordinary widgets on this display with
     their measured preferred sizes, in the saver's build order (which is its
     stacking order). ``visualizer_size`` is the uncommitted Visualizer's outer
-    size when it presents on this display.
+    size when it presents on this display. ``committed_media`` is the rectangle
+    global CUSTOM keeps for a Media card shown here, which is then not among
+    ``ordinary``.
     """
 
     width, height = int(display_size[0]), int(display_size[1])
@@ -90,12 +94,15 @@ def project_authored_display_layout(
     fixed: frozenset[str] = frozenset()
     if visualizer_size is not None:
         media = base.get("media")
+        media_rect = None if media is None else (media.x, media.y, media.width, media.height)
+        if media_rect is None and not authored_enabled:
+            media_rect = committed_media
         # The saver's own placement function and docking policy.
         visualizer = visualizer_placement.resolve_visualizer_authored_placement(
             widgets_config,
             display_size=(float(width), float(height)),
             visualizer_size=visualizer_size,
-            media_rect=None if media is None else (media.x, media.y, media.width, media.height),
+            media_rect=media_rect,
         )
         placements[VISUALIZER_ID] = ProjectedPlacement(
             visualizer.x, visualizer.y, visualizer.width, visualizer.height

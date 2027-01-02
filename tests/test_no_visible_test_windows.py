@@ -161,3 +161,17 @@ def test_tests_started_on_the_users_desktop_run_on_the_test_desktop(tmp_path, mo
     if "run_chunked" in command[0]:
         shutil.rmtree(re.search(r"Evidence: (.+)", said).group(1).strip())
         assert pytest_processes == (2 if sys.prefix != sys.base_prefix else 1)          # a venv's launcher and Python
+
+
+def test_a_window_kept_off_screen_on_the_users_desktop_cannot_fade_itself_in(qt_app, monkeypatch):
+    """A script started by hand showed Settings twice: its opening motion ends at full opacity."""
+    from PySide6.QtWidgets import QWidget
+
+    from tests._invisible_windows import keep_off_screen
+    from tools import private_desktop
+
+    for users, reached in ((True, 0.0), (False, 1.0)):
+        monkeypatch.setattr(private_desktop, "on_the_users_desktop", lambda users=users: users)
+        window = keep_off_screen(QWidget())
+        window.setWindowOpacity(1.0)
+        assert window.windowOpacity() == reached

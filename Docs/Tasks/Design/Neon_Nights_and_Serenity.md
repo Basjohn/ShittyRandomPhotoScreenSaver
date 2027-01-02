@@ -129,6 +129,34 @@ moving during builds, captures and review. All paths below start at the reposito
   beads. The mock's one straight edge, at the upper window's column, is not copied. Only the kerb's dark face breaks a
   column. Checked across each large column beside Preset 1's lamp and Preset 2's door.
 
+- [ ] <a id="above-the-floor"></a>**Everything above the floor is a bar below the mock** (operator, 2 Jan, of the joined
+  picture: "The wall textures, the metal pipe textures, lighting and dripping, the lamp dripping, the distant buildings
+  of ours are low quality in comparison, our cars are weak and a bit too close, our sky is awful and generally the
+  quality is a bar below on almost everything"). Beside each other at 2x:
+  `.artifacts/evidence/visualizers/concrete_rain/20270102_beside_mock_loud/`.
+  **The mock shows heavy rain.** It is compared with a loud passage only; rest and ordinary music are judged by what
+  Preset 1 and 2 do in them (operator, the same day: "we have idle, slow and heavy rainfall like preset 1 and 2 already
+  establish").
+  **Floor and rain are the good part** ("the floor/rain is the only good one and that's because it came from preset 2").
+  They stay as they are but for the floor's own boxes here, and they show the way: what Preset 1 and 2 already do well
+  comes first.
+
+  | Part | The mock | Ours on 2 Jan |
+  |---|---|---|
+  | Walls | Old render: pits, chips, cracks and stains that run down. Light from the side catches each one; single drops hang and run | Upright smears and even speckle. Flat pink and blue washes with no surface in them; the right pillar is noise |
+  | Pipes | Round dark steel: one thin sharp highlight on the lit side, a fainter one on the other, flanged brackets with depth, a real bend, drops along it | A black strip with one painted line; brackets are two hairlines, the bend has corners |
+  | Lamp ("also poor geometrically, light wise and texture wise") | Thick enamel shade, dark outside, bright inside, a bulb in it, arm and neck readable. Its light falls down in a cone, over the wall and into the rain. Water falls off its rim in lit strings | A flat pale disc with a white oval; the arm is lost, the light is an even haze, nothing drips |
+  | Tube | In a fitting with an end cap. Drops hang along it; it lights the wall close by and that fades soon | A flat pink stick in a blotchy pink field |
+  | Boxes, cables | Steel edges, rust, cables below | Blurred slabs |
+  | Windows | Deep frames, six panes, runs of water, a room behind | Four blurred panes, flat colour |
+  | Shutter | Round slats, each with a lit upper edge that breaks into drops, strong near the light | Loose dashes on black |
+  | Far buildings | A tower with a body: floors, windows in groups, glow at its crown, a thin mast, its foot in haze. A second one behind, roofs, trees and masts on both sides | Windows in the air, a crooked crown, a sign in large pixels; the second is a red block |
+  | Sky | Nearly black blue above, lit haze low in the street, violet to the right | One grey blue |
+  | Cars | Small and far. Rounded roof, rear window, boot, mirrors, number plate, tyres, shaped lights, spray and light under them | Boxes one can see through, too near |
+
+  Each part takes the other two presets' way first ([the list](#done-before)) and is then brought to the mock. A part is
+  done when its 3x crop stands beside the mock's without an excuse, in all three rainfalls and both modest turns.
+
 ### Spend the render budget where it shows
 
 - [ ] Retain the [split compile and coarse later hops](Concrete_Rain_Handover.md#2-the-first-compile).

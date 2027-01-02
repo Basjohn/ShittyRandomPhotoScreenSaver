@@ -253,7 +253,7 @@ def test_arrange_projection_is_the_saver_presenters_stacked_placement(qt_app) ->
         qt_app.processEvents()
 
 
-def test_visualizer_docks_under_media_and_global_custom_keeps_it_on_medias_slot() -> None:
+def test_visualizer_docks_under_media_and_global_custom_still_puts_it_beside_media() -> None:
     # TEST INPUT sizes/positions; the placement rules are the saver's.
     widgets = {
         "media": {"position": "Top Left", "margin": 20},
@@ -269,14 +269,18 @@ def test_visualizer_docks_under_media_and_global_custom_keeps_it_on_medias_slot(
     rects = [QRect(round(p.x), round(p.y), round(p.width), round(p.height)) for p in (media, visualizer, weather)]
     assert not any(_intersects(a, b) for i, a in enumerate(rects) for b in rects[i + 1:])
 
-    # One effective Custom route makes CUSTOM global: no docking, Media's plain slot.
+    # One effective Custom route makes CUSTOM global: no docking, yet it never covers Media, be Media stored or not.
     widgets["weather"]["position"] = "Custom"
     placed = project_authored_display_layout(
         widgets, display_size=(1920, 1080), ordinary=ordinary, visualizer_size=(420.0, 280.0)
     )
-    assert (placed["spotify_visualizer"].x, placed["spotify_visualizer"].y) == (
-        placed["media"].x, placed["media"].y
+    media, visualizer = placed["media"], placed["spotify_visualizer"]
+    assert (visualizer.x, visualizer.y) == (media.x, media.y + media.height + VISUALIZER_MEDIA_GAP)
+    placed = project_authored_display_layout(
+        widgets, display_size=(1920, 1080), ordinary=ordinary[:1], visualizer_size=(420.0, 280.0),
+        committed_media=(900.0, 700.0, 600.0, 310.0),
     )
+    assert (placed["spotify_visualizer"].x, placed["spotify_visualizer"].y) == (900.0, 400.0)
 
 
 def _reported_layout() -> tuple[dict, ArrangeDisplay]:
