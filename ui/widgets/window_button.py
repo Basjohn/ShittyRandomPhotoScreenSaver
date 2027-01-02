@@ -1,5 +1,5 @@
-"""Minimise, maximise and close of a Settings or Studio window, and Settings' magnifier beside them: strokes on the bare glass, a box of the theme's material only under
-the pointer.
+"""Minimise, maximise and close of a window of ours, Settings' magnifier and the player's full screen beside them:
+strokes on the bare glass, a box of the theme's material only under the pointer.
 
 The strokes are drawn, not written: a font sets "−", "□" and "×" each at its own height, so none stood in the middle.
 The box is drawn too, on whole device pixels: a style sheet's began on half a pixel at 150 % and bled past its corners.
@@ -61,6 +61,15 @@ def glyph_path(kind: str, box: QRectF, *, restores: bool = False, step: float = 
         path.lineTo(box.right(), box.bottom() - step)
     elif kind == "maximize":
         path.addRect(box)
+    elif kind == "fullscreen":
+        # Four corners: outward to fill the screen, turned inward to leave it.
+        arm = box.width() * (.28 if restores else .36)          # inward the corners stand back to back
+        for x, across in ((box.left(), arm), (box.right(), -arm)):
+            for y, down in ((box.top(), arm), (box.bottom(), -arm)):
+                bend = QPointF(x + across, y + down) if restores else QPointF(x, y)
+                path.moveTo(x if restores else x + across, bend.y())
+                path.lineTo(bend)
+                path.lineTo(bend.x(), y if restores else y + down)
     elif kind == "find":
         glass = QRectF(box.topLeft(), box.size() * .74)
         path.addEllipse(glass)

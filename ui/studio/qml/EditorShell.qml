@@ -74,10 +74,7 @@ Rectangle {
     // Card and section borders: one painted path (StudioFrame) or one Quick ring, never QSS-like segments.
     readonly property real cardBorder: 1.5
     readonly property bool maximized: studio.windowMaximized === true
-    // Full-window fills keep their corners inside the rounded window border (ui/settings_window_edge.py: the
-    // border's path is inset 0.5 with radius 6.5, so a radius-7 corner lies under its 4 px stroke), leaving the
-    // corners outside the border see-through. Maximised, the window is a plain rectangle.
-    readonly property real windowFillRadius: maximized ? 0 : 7
+    readonly property real windowFillRadius: windowFrame.fillRadius
 
     color: "transparent"
 
@@ -196,76 +193,26 @@ Rectangle {
 
     // ---------------------------------------------------------------- title bar
     // Settings' custom title bar (ui/settings_dialog.py CustomTitleBar): the window title and minimise / maximise /
-    // close, on the theme's title bar roles. Dragging moves the window through the system (Windows snap and
-    // Aero snap included); double-click maximises; the window edges resize it.
-    Rectangle {
-        id: titleBar
+    // close, on the theme's title bar roles, and the window's edges. Dragging moves the window through the system
+    // (Windows snap and Aero snap included); double-click maximises; the window edges resize it.
+    WindowFrame {
+        id: windowFrame
         objectName: "studioTitleBar"
-        width: parent.width; height: shell.titleBarHeight
-        topLeftRadius: shell.windowFillRadius
-        topRightRadius: shell.windowFillRadius
+        height: shell.titleBarHeight
         color: shell.cTitlebar
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton
-            // Only once the hand moves: a click alone would bring a maximised window down to its size, and the second
-            // click of two would then maximise it again.
-            property point grip
-            property bool gripped: false
-            onPressed: mouse => { grip = Qt.point(mouse.x, mouse.y); gripped = true }
-            onPositionChanged: mouse => {
-                if (gripped && Math.max(Math.abs(mouse.x - grip.x), Math.abs(mouse.y - grip.y)) >= Application.styleHints.startDragDistance) {
-                    gripped = false
-                    studio.startWindowMove()
-                }
-            }
-            onReleased: gripped = false
-            onCanceled: gripped = false
-            onDoubleClicked: { gripped = false; studio.toggleMaximize() }
-        }
-        Row {
-            anchors.left: parent.left; anchors.leftMargin: 14
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 10
-            StudioIcon { name: shell.titleIcon; width: 24; height: 24; stroke: 2.2; color: shell.cAccent
-                         anchors.verticalCenter: parent.verticalCenter }
-            Text { objectName: "titleBarLabel"; text: shell.titleText; color: shell.cTitleText
-                   font.family: "Jost"; font.pixelSize: 19; font.bold: true; font.letterSpacing: 0.5
-                   anchors.verticalCenter: parent.verticalCenter }
-        }
-        Row {
-            anchors.right: parent.right; anchors.rightMargin: 14
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 10
-            Repeater {
-                model: [{"id": "minimize", "tip": "Minimise"},
-                        {"id": "maximize", "tip": shell.maximized ? "Restore" : "Maximise"},
-                        {"id": "close", "tip": "Close the Studio and return to Settings"}]
-                delegate: StudioWindowButton {
-                    objectName: "titleBarButton"
-                    action: modelData.id
-                    width: 40; height: 30
-                    hovered: buttonMouse.containsMouse; pressed: buttonMouse.pressed
-                    restores: shell.maximized && action === "maximize"
-                    themeColours: shell.t
-                    Accessible.role: Accessible.Button
-                    Accessible.name: modelData.tip
-                    MouseArea {
-                        id: buttonMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: {
-                            if (parent.action === "minimize") studio.minimizeWindow()
-                            else if (parent.action === "maximize") studio.toggleMaximize()
-                            else Qt.callLater(studio.requestCloseFrom, "title bar close")
-                        }
-                    }
-                    C.ToolTip.visible: buttonMouse.containsMouse
-                    C.ToolTip.text: modelData.tip
-                    C.ToolTip.delay: 600
-                }
-            }
-        }
+        themeColours: shell.t
+        titleText: shell.titleText
+        titleIcon: shell.titleIcon
+        titleColor: shell.cTitleText
+        iconColor: shell.cAccent
+        edgeColor: shell.tc("outerBorder", shell.cOutline)
+        maximized: shell.maximized
+        closeTip: "Close the Studio and return to Settings"
+        onMoveAsked: studio.startWindowMove()
+        onResizeAsked: edges => studio.startWindowResize(edges)
+        onMinimiseAsked: studio.minimizeWindow()
+        onMaximiseAsked: studio.toggleMaximize()
+        onCloseAsked: Qt.callLater(studio.requestCloseFrom, "title bar close")
     }
 
     Item { id: body; anchors.fill: parent; enabled: !studio.waiting }
@@ -275,44 +222,5 @@ Rectangle {
     Connections {
         target: studio
         function onQuestionChanged() { if (studio.waiting && C.ToolTip.toolTip) C.ToolTip.toolTip.close() }
-    }
-
-    // The rounded window edge, painted by Settings' own painter over everything: the rounded border is the
-    // silhouette and the corners outside it stay see-through (the window's full-window fills are rounded to
-    // shell.windowFillRadius beneath it), then the resize edges a frameless window needs.
-    StudioWindowEdge {
-        objectName: "studioWindowEdge"
-        anchors.fill: parent
-        z: 1000
-        maximized: shell.maximized
-        outerBorder: shell.tc("outerBorder", shell.cOutline)
-    }
-    Repeater {
-        // Every side and corner: the Qt edges it resizes (through the system) and its cursor.
-        model: shell.maximized ? [] : [
-            {"edges": Qt.LeftEdge, "cursor": Qt.SizeHorCursor}, {"edges": Qt.RightEdge, "cursor": Qt.SizeHorCursor},
-            {"edges": Qt.TopEdge, "cursor": Qt.SizeVerCursor}, {"edges": Qt.BottomEdge, "cursor": Qt.SizeVerCursor},
-            {"edges": Qt.TopEdge | Qt.LeftEdge, "cursor": Qt.SizeFDiagCursor},
-            {"edges": Qt.BottomEdge | Qt.RightEdge, "cursor": Qt.SizeFDiagCursor},
-            {"edges": Qt.TopEdge | Qt.RightEdge, "cursor": Qt.SizeBDiagCursor},
-            {"edges": Qt.BottomEdge | Qt.LeftEdge, "cursor": Qt.SizeBDiagCursor}]
-        delegate: MouseArea {
-            objectName: "resizeEdge"
-            readonly property int grip: 5
-            readonly property int corner: 14
-            readonly property bool onLeft: (modelData.edges & Qt.LeftEdge) !== 0
-            readonly property bool onRight: (modelData.edges & Qt.RightEdge) !== 0
-            readonly property bool onTop: (modelData.edges & Qt.TopEdge) !== 0
-            readonly property bool onBottom: (modelData.edges & Qt.BottomEdge) !== 0
-            readonly property bool isCorner: (onLeft || onRight) && (onTop || onBottom)
-            z: 1001
-            x: onRight ? shell.width - (isCorner ? corner : grip) : (onLeft ? 0 : corner)
-            y: onBottom ? shell.height - (isCorner ? corner : grip) : (onTop ? 0 : corner)
-            width: isCorner ? corner : (onLeft || onRight ? grip : shell.width - 2 * corner)
-            height: isCorner ? corner : (onTop || onBottom ? grip : shell.height - 2 * corner)
-            cursorShape: modelData.cursor
-            acceptedButtons: Qt.LeftButton
-            onPressed: studio.startWindowResize(modelData.edges)
-        }
     }
 }

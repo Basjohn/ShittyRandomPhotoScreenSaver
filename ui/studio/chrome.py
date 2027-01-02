@@ -169,7 +169,7 @@ class StudioWindowEdge(_PaintedChrome):
 
 
 class StudioWindowButton(_PaintedChrome):
-    """Minimise, maximise or close, painted by Settings' own painter: strokes on the glass, a box of the theme's material
+    """Minimise, maximise, full screen or close, painted by Settings' own painter: strokes on the glass, a box of the theme's material
     under the pointer. The painter asks the active theme; ``themeColours`` is bound so that a change of theme repaints."""
 
     def __init__(self, parent=None) -> None:

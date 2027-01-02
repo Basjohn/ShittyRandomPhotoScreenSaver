@@ -73,7 +73,7 @@ def _shot(kind, dots=1.0, **state):
     return image
 
 
-KINDS = ("find", "minimize", "maximize", "close")
+KINDS = ("find", "minimize", "maximize", "close", "fullscreen")
 
 
 @pytest.fixture
@@ -174,6 +174,29 @@ def test_the_strokes_stand_in_the_middle_of_their_button(qt_app, in_theme, dots)
         assert right - left >= 10 * dots
 
 
+@pytest.mark.parametrize("dots", [1.0, 1.5, 2.0])
+def test_into_and_out_of_full_screen_are_four_corners_that_stand_apart(qt_app, in_theme, dots):
+    """Turned inward they ran into one blot. Control: the square of the maximise button is one piece."""
+    in_theme(_clear_and_solid()[1])
+
+    def pieces(kind: str, **state) -> int:
+        image = _shot(kind, dots, on_glass=False, **state)
+        left = {(x, y) for x in range(image.width()) for y in range(image.height())
+                if image.pixelColor(x, y).alpha() > 127 and image.pixelColor(x, y).lightness() > 127}
+        count = 0
+        while left:
+            count, found = count + 1, [left.pop()]
+            while found:
+                x, y = found.pop()
+                for at in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if at in left:
+                        left.remove(at)
+                        found.append(at)
+        return count
+
+    assert pieces("fullscreen") == pieces("fullscreen", restores=True) == 4 and pieces("maximize") == 1
+
+
 @pytest.mark.parametrize("clear", [True, False])
 def test_a_tight_shadow_carries_the_strokes_only_where_the_glass_is_clear(qt_app, in_theme, clear):
     in_theme(_clear_and_solid()[0 if clear else 1])
@@ -222,7 +245,7 @@ def test_the_buttons_answer_the_pointer_the_keyboard_and_a_screen_reader(qt_app,
         bar.resize(600, 40)
         buttons = (bar.minimize_btn, bar.maximize_btn, bar.close_btn)
         assert [button.accessibleName() for button in buttons] == ["Minimise", "Maximise", "Close"]
-        for button, kind in zip(buttons, KINDS[1:]):
+        for button, kind in zip(buttons, KINDS[1:4]):
             assert not button.text() and not button.focusPolicy() & Qt.FocusPolicy.ClickFocus   # a click leaves no edge
             QCoreApplication.sendEvent(button, QEnterEvent(QPointF(5, 5), QPointF(5, 5), QPointF(5, 5)))
             button.grab()
