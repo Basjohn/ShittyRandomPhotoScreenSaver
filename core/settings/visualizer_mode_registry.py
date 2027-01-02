@@ -197,7 +197,6 @@ class VisualizerModeDescriptor:
     # capabilities target the scene inside the card, never CUSTOM geometry.
     # Canonical presentation specs own the numeric ranges and defaults.
     scene_transform_settings: tuple[str, ...] = ()
-    scene_scale_step: float = 1.1
     # The renderer offers ``prepare_step``: a mode or preset reveal stays hidden while it
     # compiles and allocates on the hidden frames (one spaced unit each), so first use never
     # costs a visible frame (``quick_display_visualizer_owner``, the native route).

@@ -294,11 +294,9 @@ class QuickCustomLayoutOwner:
         self._undo_history: list[_EditUndoSnapshot] = []
         self._undo_pending: tuple[str, _EditUndoSnapshot] | None = None
         self._active = False
-        # A direct Visualizer gesture (outside Edit): the session holds only the Visualizer, its
-        # display is bound without edit chrome, and the rectangle it started from.
+        # A direct session (outside Edit: the hover glyph's Rotate) holds only the Visualizer, its
+        # display bound without edit chrome.
         self._direct = False
-        self._direct_origin: QRect | None = None
-        self._direct_offset = QPoint()
         # Fullscreen Edit (M3c): the overlays' part of the session while it is open (None otherwise), and who hears
         # its unsaved-draft state flip (the display manager's menus).
         self._fullscreen: FullscreenOverlayEdit | None = None
@@ -310,12 +308,12 @@ class QuickCustomLayoutOwner:
 
     @property
     def is_editing(self) -> bool:
-        """Edit (CUSTOM with its chrome) is open; a direct Visualizer gesture is not Edit."""
+        """Edit (CUSTOM with its chrome) is open; a direct session is not Edit."""
         return self._active and not self._direct
 
     @property
     def is_direct(self) -> bool:
-        """A direct Visualizer gesture (Alt + right drag / Alt + wheel) holds the session."""
+        """A direct session (``begin_direct_visualizer_gesture``) is open."""
         return self._active and self._direct
 
     @property
@@ -763,7 +761,7 @@ class QuickCustomLayoutOwner:
         self._selected_child_edit_item = selected
 
     def cancel(self, *, closing: bool = False) -> bool:
-        """Restore the saved baseline and close the session (Edit's, or a direct gesture's): nothing is saved.
+        """Restore the saved baseline and close the session (Edit's, or a direct one): nothing is saved.
 
         ``closing``: a pause or the displays going off closes the session whatever the Visualizer is doing
         (Pause_Controls_and_Hidden_Work.md decision 2), as the terminal ``retire`` does. The Visualizer's session ends
@@ -1082,7 +1080,7 @@ class QuickCustomLayoutOwner:
     def _persist_fullscreen_orientation(self, rotations: Mapping[str, int]) -> tuple[Any, tuple, tuple] | None:
         """Write the expanded card's draft orientation into the Visualizer's CUSTOM entry (not yet saved to disk).
 
-        The entry is the one ordinary Edit and the direct Visualizer gesture write, through the same commit: the
+        The entry is the one ordinary Edit and the direct session write, through the same commit: the
         Visualizer item admitted from the ordinary card's record (``ordinary_presentation``; the scene draws the
         display-wide one), so its rect and world are exactly the card's, with the draft orientation map. Returns
         (Visualizer owner, local rect, world) for the live promotion, or None when nothing could be admitted: with the
@@ -1117,14 +1115,12 @@ class QuickCustomLayoutOwner:
                  float(rect.width()), float(rect.height()))
         return owner, local, tuple(item.current_viewport_extent)
 
-    # ---- Direct Visualizer gestures (outside Edit) ------------------------------------
+    # ---- The direct session (outside Edit) --------------------------------------------
     #
-    # Alt + right drag moves and Alt + wheel resizes a shown 3D Visualizer without Edit's chrome.
-    # It is the same session machinery as Edit, holding only the Visualizer: moves resolve through
-    # ``resolve_move`` (clamped to its display, never transferred, no peer guides), the wheel
-    # through ``resize_wheel``, and the gesture's end commits through ``save`` (one persistence,
-    # the same live promotion; nothing is written when nothing changed). Nothing is held between
-    # gestures.
+    # The hover glyph's Rotate turns a shown Visualizer without Edit's chrome. It is the same
+    # session machinery as Edit, holding only the Visualizer: the turn is Edit's own and the end
+    # commits through ``save`` (one persistence, the same live promotion; nothing is written when
+    # nothing changed). Nothing is held afterwards.
 
     def begin_direct_visualizer_gesture(self) -> bool:
         if self._retired or self._settings_manager is None:
@@ -1153,10 +1149,8 @@ class QuickCustomLayoutOwner:
         self._session = session
         self._coordinator = None
         self._direct = True
-        self._direct_origin = QRect(item.current_global_rect)
-        self._direct_offset = QPoint()
         self._active = True
-        logger.info("[CUSTOM_LAYOUT] Direct Visualizer gesture began display=%s", binding.identity)
+        logger.info("[CUSTOM_LAYOUT] Direct Visualizer session began display=%s", binding.identity)
         return True
 
     def _direct_item(self) -> CustomLayoutSessionItem | None:
@@ -1173,56 +1167,8 @@ class QuickCustomLayoutOwner:
             or item.current_viewport_extent != item.baseline_viewport_extent
         )
 
-    def rebase_direct_visualizer_drag(self) -> None:
-        """Rebase at each native pointer press, never at a sampled move.
-
-        Alt+wheel keeps its existing direct Edit transaction open. Another
-        Alt+right drag has a new offset origin: applying it to the old rectangle
-        teleported the stage, even when the new offset was only one pixel.
-        """
-        item = self._direct_item()
-        if item is None:
-            return
-        self._direct_origin = QRect(item.current_global_rect)
-        self._direct_offset = QPoint()
-
-    def move_direct_visualizer(self, offset: QPoint, cursor: QPoint) -> bool:
-        """Move the Visualizer by the pointer's global ``offset`` since the gesture began."""
-        item, origin = self._direct_item(), self._direct_origin
-        if item is None or origin is None:
-            return False
-        self._direct_offset = QPoint(offset)
-        del cursor   # the move stays on its display (no transfer), so only the offset matters
-        # Follow the pointer exactly within the display: Edit's magnetic snapping without its
-        # guides would move the Visualizer for no visible reason.
-        display = self._bindings[item.current_display_identity].geometry
-        proposed = origin.translated(QPoint(offset))
-        local = clamp_local_rect_to_bounds(
-            QRect(proposed.x() - display.x(), proposed.y() - display.y(), proposed.width(), proposed.height()),
-            display.size(),
-            min_size=quick_custom_minimum_size(item),
-        )
-        resolved = local.translated(display.topLeft())
-        if resolved == item.current_global_rect:
-            return False
-        item.set_geometry(resolved)
-        self._session.notify_item_changed(item)
-        return True
-
-    def scale_direct_visualizer(self, angle_delta_y: int) -> bool:
-        """One wheel step of uniform resize, as Edit's wheel over the Visualizer."""
-        item = self._direct_item()
-        if item is None or not angle_delta_y:
-            return False
-        changed = self.resize_wheel(item, int(angle_delta_y))
-        if changed:
-            self._session.notify_item_changed(item)   # as Edit's overlay does after its wheel
-            # A drag in the same gesture carries on from the resized rectangle, without a jump.
-            self._direct_origin = QRect(item.current_global_rect).translated(-self._direct_offset)
-        return changed
-
     def finish_direct_visualizer_gesture(self) -> bool:
-        """Commit the gesture (when it changed anything) and release the session."""
+        """Commit the session (when it changed anything) and release it."""
         if not self._direct:
             return False
         self.clear_move_guides()

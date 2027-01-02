@@ -77,14 +77,10 @@ class QuickDisplayRuntime(QObject):
     view_orbit_finished = Signal()
     view_camera_reset_requested = Signal()
     view_auto_rotate_toggle_requested = Signal()
-    visualizer_move_started = Signal(QPoint)
     # Held-right pan over a pan-capable card (plan 1B.13): the global press, the offset since the press, end.
     scene_pan_started = Signal(QPoint)
     scene_pan_requested = Signal(QPoint)
     scene_pan_finished = Signal()
-    visualizer_move_requested = Signal(QPoint, QPoint)
-    visualizer_scale_requested = Signal(int)
-    visualizer_gesture_finished = Signal()
     custom_layout_edit_requested = Signal()
     custom_layout_save_requested = Signal()
     custom_layout_cancel_requested = Signal()
@@ -174,7 +170,6 @@ class QuickDisplayRuntime(QObject):
         self._layout_slot_preview: LayoutSlotPreviewModel | None = LayoutSlotPreviewModel(
             screen_index=self._screen_index, runtime_generation=self._runtime_generation, parent=self)
         self._scene.bind_layout_slot_preview_model(self._layout_slot_preview)
-        self._input.set_view_orbit_hit_test(self._scene.visualizer_contains_scene_position)
         self._pacer: QuickFramePacer | None = QuickFramePacer(
             self._window,
             refresh_rate,
@@ -306,10 +301,6 @@ class QuickDisplayRuntime(QObject):
         self._input.view_camera_reset_requested.connect(self.view_camera_reset_requested.emit)
         self._input.view_auto_rotate_toggle_requested.connect(self.view_auto_rotate_toggle_requested.emit)
         self._scene.visualizer_camera_reset_requested.connect(self.view_camera_reset_requested.emit)
-        self._input.visualizer_move_started.connect(self.visualizer_move_started.emit)
-        self._input.visualizer_move_requested.connect(self.visualizer_move_requested.emit)
-        self._input.visualizer_scale_requested.connect(self.visualizer_scale_requested.emit)
-        self._input.visualizer_gesture_finished.connect(self.visualizer_gesture_finished.emit)
         self._input.scene_pan_started.connect(self.scene_pan_started.emit)
         self._input.scene_pan_requested.connect(self.scene_pan_requested.emit)
         self._input.scene_pan_finished.connect(self.scene_pan_finished.emit)

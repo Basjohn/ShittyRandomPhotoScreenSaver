@@ -10,7 +10,7 @@ strength, rays, water, glass, particles and lens, each mapped as section 9's tab
 (never the raw passage level, which holds at 1 through loud music).
 
 **Camera.** A 45-degree default vertical field of view, now authorable 35–62 degrees.
-The product uses ``physical_camera`` for separate orbit (existing Alt+left drag),
+The product uses ``physical_camera`` for separate orbit (the held-left drag),
 real lateral/up camera translation (Scene Pan), and dolly distance (Scene Scale).
 The sensor is centred, and the visible FOV is not changed by pan or zoom.
 Native appearance, peripheral perspective and gesture parity require visual acceptance.
@@ -278,7 +278,7 @@ def physical_camera(turn: float, tilt: float, aspect: float, scale: float = 1.0,
 def parameter_camera(parameters: Mapping[str, object], aspect: float, aperture_scale: float):
     """``physical_camera`` for a frame's parameters, at the card's pixel ``aspect`` and its ``aperture_scale``
     (``framed_aperture_scale(presentation)``): the one assembly of the renderer's camera, which the logical side
-    builds too (``widgets.spotify_visualizer.framed_view_camera``, N0.4). Orbit = Alt+left drag; Scene Pan = physical
+    builds too (``widgets.spotify_visualizer.framed_view_camera``, N0.4). Orbit = held-left drag; Scene Pan = physical
     lateral/up translation; Scene Scale = physical dolly. None of these change the centred lens. The eye is bound
     below the surface for a surface light (``scene_knobs``' mode)."""
     return physical_camera(

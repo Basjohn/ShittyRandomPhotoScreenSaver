@@ -1,5 +1,5 @@
 """Live 3D view control: freeform WASD orbit, framed-camera Q/E yaw and camera-facing WASD flight,
-plus shared Alt + left drag. No second camera, clock, or FOV manipulation.
+plus the shared held-left drag. No second camera, clock, or FOV manipulation.
 
 A mode opts in through its descriptor's ``view_orbit_settings`` (its turn and tilt
 presentation settings; turn's range is a full circle and wraps, tilt clamps to its

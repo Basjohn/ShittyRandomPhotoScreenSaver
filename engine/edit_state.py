@@ -65,7 +65,7 @@ def edit_holds_visualizer(manager: Any) -> bool:
 
 # The Visualizer under it ----------------------------------------------------------------------------------------------
 def keep_visualizer_awake_for_edit(manager: Any) -> None:
-    """An open Edit, or a direct gesture's session, works on a running Visualizer, whatever plays
+    """An open Edit, or a direct session, works on a running Visualizer, whatever plays
     (``VisualizerPark.keep_awake``)."""
     owner = manager.visualizer_admission.visualizer
     if owner is not None and not owner.is_retired:

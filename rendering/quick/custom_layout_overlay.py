@@ -474,7 +474,7 @@ class CustomLayoutOverlayModel(QAbstractListModel):
 
     @Slot(int, float, float, result=bool)
     def orbitVisualizerInEdit(self, row: int, delta_x: float, delta_y: float) -> bool:
-        """Forward an admitted Alt-left delta to the canonical view-orbit owner.
+        """Forward a drag on the Orbit glyph to the canonical view-orbit owner (a mode without a view ignores it).
 
         QML supplies only physical pointer deltas.  The shared input/orbit seam
         converts them to authored steps, so Edit never grows a second camera
@@ -489,7 +489,6 @@ class CustomLayoutOverlayModel(QAbstractListModel):
             session is None
             or session.selected_item() is not item
             or item.model_identity != "spotify_visualizer"
-            or item.geometry_kind != "freeform_3d"
             or not item.current_enabled
             or item.removed
         ):
@@ -503,7 +502,7 @@ class CustomLayoutOverlayModel(QAbstractListModel):
 
     @Slot(int)
     def finishVisualizerOrbitInEdit(self, row: int) -> None:
-        """Settle the existing mode/preset orbit transaction after Alt-left."""
+        """Settle the existing mode/preset orbit transaction after a drag on the glyph."""
 
         if not 0 <= int(row) < len(self._items):
             return

@@ -298,7 +298,7 @@ Item {
                 return contentEnvelopeItem.mapToItem(
                     editFrame, Number(point.x), Number(point.y))
             }
-            readonly property bool altThreeDGestureAdmitted:
+            readonly property bool orbitAdmitted:
                 widgetId === "spotify_visualizer" && Boolean(contentEnvelope.orbit_admitted)
             required property int childStateRevision
             required property bool childCollisionEnabled
@@ -422,7 +422,6 @@ Item {
             // bars, not the full-height render-target allocation. Sampled only
             // at Edit edges, it never chases audio or changes saved geometry.
             property bool contentOrbitDragging: false
-            property rect frozenOrbitRect: Qt.rect(0, 0, 0, 0)
             readonly property rect liveOrbitRect: Qt.rect(
                 contentEnvelopeTopLeft.x, contentEnvelopeTopLeft.y,
                 Math.max(0, contentEnvelopeBottomRight.x - contentEnvelopeTopLeft.x),
@@ -457,18 +456,7 @@ Item {
                                         contentCageRect.y + contentCageRect.height)
                 return Qt.rect(left, top, Math.max(0, right - left), Math.max(0, bottom - top))
             }
-            readonly property bool orbitHitFrozen: contentOrbitDragging || moveArea.altOrbitDragging
-            readonly property rect orbitRect: orbitHitFrozen ? frozenOrbitRect : liveOrbitRect
-            Connections {
-                target: moveArea
-                function onAltOrbitDraggingChanged() {
-                    if (moveArea.altOrbitDragging) {
-                        editFrame.frozenOrbitRect = editFrame.liveOrbitRect
-                    }
-                }
-            }
             function beginContentOrbit() {
-                frozenOrbitRect = liveOrbitRect
                 contentOrbitDragging = true
                 customLayoutOverlay.sessionModel.selectItem(index)
             }
@@ -578,40 +566,16 @@ Item {
             }
 
             MouseArea {
-                id: contentOverflowOrbit
-                objectName: "customLayoutOverflowOrbit-" + editFrame.widgetId
+                // The part of the picture that stands outside the card takes Edit's wheel as the card does.
+                id: contentOverflowWheel
+                objectName: "customLayoutOverflowWheel-" + editFrame.widgetId
                 visible: editFrame.hasContentEnvelope
-                x: editFrame.orbitRect.x
-                y: editFrame.orbitRect.y
-                width: editFrame.orbitRect.width
-                height: editFrame.orbitRect.height
+                x: editFrame.liveOrbitRect.x
+                y: editFrame.liveOrbitRect.y
+                width: editFrame.liveOrbitRect.width
+                height: editFrame.liveOrbitRect.height
                 z: -1
-                acceptedButtons: Qt.LeftButton
-                property point lastPoint: Qt.point(0, 0)
-                onPressed: function(mouse) {
-                    const point = mapToItem(editFrame, mouse.x, mouse.y)
-                    if (!(mouse.modifiers & Qt.AltModifier)
-                            || (point.x >= 0 && point.y >= 0
-                                && point.x <= editFrame.width && point.y <= editFrame.height)) {
-                        mouse.accepted = false
-                        return
-                    }
-                    lastPoint = mapToItem(customLayoutOverlay, mouse.x, mouse.y)
-                    editFrame.beginContentOrbit()
-                    mouse.accepted = true
-                }
-                onPositionChanged: function(mouse) {
-                    if (!pressed || !editFrame.contentOrbitDragging) return
-                    const point = mapToItem(customLayoutOverlay, mouse.x, mouse.y)
-                    customLayoutOverlay.sessionModel.orbitVisualizerInEdit(
-                        editFrame.index, point.x - lastPoint.x, point.y - lastPoint.y)
-                    lastPoint = point
-                }
-                onReleased: function(mouse) {
-                    if (editFrame.contentOrbitDragging) editFrame.finishContentOrbit()
-                    mouse.accepted = true
-                }
-                onCanceled: if (editFrame.contentOrbitDragging) editFrame.finishContentOrbit()
+                acceptedButtons: Qt.NoButton
                 onWheel: function(wheel) {
                     wheel.accepted = editFrame.resizeParentByWheel(wheel.angleDelta.x, wheel.angleDelta.y)
                 }
@@ -620,7 +584,7 @@ Item {
             Rectangle {
                 id: contentOrbitControl
                 objectName: "customLayoutOrbit-" + editFrame.widgetId
-                visible: editFrame.altThreeDGestureAdmitted && editFrame.selectedForChildEdit
+                visible: editFrame.orbitAdmitted && editFrame.selectedForChildEdit
                 width: 22
                 height: 22
                 radius: width / 2
@@ -1196,39 +1160,12 @@ Item {
                 // Chrome owns its own higher z; do not remove an entire row of
                 // parent hit area to protect one top-right close button.
                 cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                acceptedButtons: Qt.LeftButton
                 property real pressOffsetX: 0
                 property real pressOffsetY: 0
-                property bool altOrbitDragging: false
-                property bool altMoveDragging: false
-                property point lastOrbitPoint: Qt.point(0, 0)
 
                 onPressed: function(mouse) {
-                    const altThreeD = editFrame.altThreeDGestureAdmitted
-                        && Boolean(mouse.modifiers & Qt.AltModifier)
                     const point = moveArea.mapToItem(customLayoutOverlay, mouse.x, mouse.y)
-                    if (altThreeD && mouse.button === Qt.LeftButton) {
-                        customLayoutOverlay.sessionModel.selectItem(editFrame.index)
-                        altOrbitDragging = true
-                        lastOrbitPoint = point
-                        mouse.accepted = true
-                        return
-                    }
-                    if (altThreeD && mouse.button === Qt.RightButton) {
-                        // This is the normal parent move operation inside the
-                        // existing session, not a direct-gesture transaction.
-                        customLayoutOverlay.sessionModel.selectItem(editFrame.index)
-                        customLayoutOverlay.sessionModel.finishMove()
-                        altMoveDragging = true
-                        pressOffsetX = point.x - editFrame.geometryX
-                        pressOffsetY = point.y - editFrame.geometryY
-                        mouse.accepted = true
-                        return
-                    }
-                    if (mouse.button !== Qt.LeftButton) {
-                        mouse.accepted = false
-                        return
-                    }
                     customLayoutOverlay.sessionModel.selectItem(editFrame.index)
                     customLayoutOverlay.sessionModel.finishMove()
                     // The session's geometry, not the frame's drawn position (the Visualizer's frame follows its
@@ -1240,25 +1177,6 @@ Item {
                     if (!pressed)
                         return
                     const point = moveArea.mapToItem(customLayoutOverlay, mouse.x, mouse.y)
-                    if (altOrbitDragging) {
-                        customLayoutOverlay.sessionModel.orbitVisualizerInEdit(
-                            editFrame.index,
-                            point.x - lastOrbitPoint.x,
-                            point.y - lastOrbitPoint.y
-                        )
-                        lastOrbitPoint = point
-                        return
-                    }
-                    if (altMoveDragging) {
-                        customLayoutOverlay.sessionModel.moveItem(
-                            editFrame.index,
-                            point.x - pressOffsetX,
-                            point.y - pressOffsetY,
-                            point.x,
-                            point.y
-                        )
-                        return
-                    }
                     customLayoutOverlay.sessionModel.moveItem(
                         editFrame.index,
                         point.x - pressOffsetX,
@@ -1268,30 +1186,11 @@ Item {
                     )
                 }
                 onReleased: function(mouse) {
-                    if (altOrbitDragging) {
-                        altOrbitDragging = false
-                        customLayoutOverlay.sessionModel.finishVisualizerOrbitInEdit(editFrame.index)
-                    } else if (altMoveDragging) {
-                        altMoveDragging = false
-                        customLayoutOverlay.sessionModel.finishMove()
-                    } else {
-                        customLayoutOverlay.sessionModel.finishMove()
-                    }
+                    customLayoutOverlay.sessionModel.finishMove()
                     mouse.accepted = true
                 }
-                onCanceled: function() {
-                    if (altOrbitDragging) {
-                        altOrbitDragging = false
-                        customLayoutOverlay.sessionModel.finishVisualizerOrbitInEdit(editFrame.index)
-                    }
-                    if (altMoveDragging)
-                        altMoveDragging = false
-                    customLayoutOverlay.sessionModel.finishMove()
-                }
+                onCanceled: customLayoutOverlay.sessionModel.finishMove()
                 onWheel: function(wheel) {
-                    // Alt-wheel has the same uniform session resize operation
-                    // as the ordinary Edit wheel. It only becomes a 3D gesture
-                    // when the existing renderer-derived framing admits it.
                     wheel.accepted = editFrame.resizeParentByWheel(wheel.angleDelta.x, wheel.angleDelta.y)
                 }
             }

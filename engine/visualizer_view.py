@@ -1,12 +1,12 @@
-"""Where the shown 3D Visualizer is seen from: turned, flown, moved and scaled by keys and mouse, reset, saved.
+"""Where the shown 3D Visualizer is seen from: turned, flown and moved by keys and mouse, reset, saved.
 
 An input moves the live view at once (``view_orbit``, on the mode's presentation state) and stores nothing. When it
 ends, ``save`` settles the motion and stores that view once. A view belongs to the Visualizer and the mode it was moved
 in, so one that has changed meanwhile stores nothing.
 
-A mode whose picture has a place of its own inside the card (``scene_transform_settings``) is moved and scaled there.
-For every other mode the same gestures move and scale the card, by Edit's own session without its chrome
-(``LayoutEdit.begin_gesture``).
+A mode whose picture has a place of its own inside the card (``scene_transform_settings``) is moved there by the held
+right button, in Edit as outside it. The card itself is Edit's alone. What is moved here is a view and no layout: it is
+stored when the gesture ends, so Edit's Cancel and its undo leave it.
 
 ``DisplayManager`` holds the owner, one for its display generation. GUI thread only."""
 from __future__ import annotations
@@ -45,13 +45,12 @@ def _rules():
 
 
 class _Press(NamedTuple):
-    """What a gesture began on: the Visualizer, its mode, what the pointer has hold of, how far it has carried it and
-    where it went down (of the desktop). ``hold`` is None for a scaling alone."""
+    """What a pan began on: the Visualizer, its mode, what the pointer has hold of (None: nothing is drawn yet) and how
+    far it has carried it."""
     owner: Any
     mode_id: str
-    hold: Hold | None = None
+    hold: Hold | None
     at: QPoint = QPoint()
-    down: QPoint = QPoint()
 
 
 class VisualizerView:
@@ -163,7 +162,7 @@ class VisualizerView:
                 owner.controller.presentation_state, mode_id, turn_steps, tilt_steps, authored_now()))
 
     def orbit_by_edit_drag(self, delta_x: float, delta_y: float) -> None:
-        """Edit's Alt and left drag, in pixels, at the scale every other drag has."""
+        """A drag on Edit's Orbit glyph, in pixels, at the scale every other drag has."""
         self.orbit(*RuntimeInputOwner.view_orbit_drag_steps(delta_x, delta_y))
 
     def toggle_auto_rotate(self) -> None:
@@ -271,7 +270,7 @@ class VisualizerView:
             return None
         return stored or None
 
-    # Moving and scaling -----------------------------------------------------------------------------------------------
+    # Moving the picture in its card -----------------------------------------------------------------------------------
     def _framed(self) -> tuple[Any, Any] | None:
         """The Visualizer and its mode's descriptor where the picture has a place of its own inside the card."""
         owner = self._owner()
@@ -289,7 +288,7 @@ class VisualizerView:
         if framed is None:
             return
         owner, mode_id = framed[0], framed[1].mode_id
-        self._press = _Press(owner, mode_id, self._hold_at(owner, mode_id, pointer), down=QPoint(pointer))
+        self._press = _Press(owner, mode_id, self._hold_at(owner, mode_id, pointer))
 
     @staticmethod
     def _hold_at(owner: Any, mode_id: str, pointer: QPoint) -> Hold | None:
@@ -315,49 +314,10 @@ class VisualizerView:
         self._moved(press.owner, press.mode_id, _rules().pan_visualizer_scene(
             press.owner.controller.presentation_state, press.hold, way.x(), way.y()))
 
-    def start_move(self, pointer: QPoint) -> None:
-        """Alt and the right button went down: the picture in its card, or the card."""
-        self.start_pan(pointer)
-        if self._framed() is None:
-            manager = self._manager_ref()
-            if manager.layout_edit.begin_gesture():
-                manager._quick_custom_layout_owner.rebase_direct_visualizer_drag()
-
-    def move(self, offset: QPoint, cursor: QPoint) -> None:
-        if self._framed() is not None:
-            self.pan(offset)
-        elif self._press is None:                   # else the mode changed under it: a pan never becomes a move
-            manager = self._manager_ref()
-            if manager.layout_edit.begin_gesture():
-                manager._quick_custom_layout_owner.move_direct_visualizer(offset, cursor)
-
-    def scale(self, angle_delta_y: int) -> None:
-        """Alt and the wheel."""
-        framed = self._framed()
-        if framed is not None:
-            owner, descriptor = framed
-            if self._press is None:
-                self._press = _Press(owner, descriptor.mode_id)
-            if self._holds(owner, descriptor):
-                key = descriptor.scene_transform_settings[0]
-                now = float(getattr(owner.controller.presentation_state, f"_{key}"))
-                notches = max(-100.0, min(100.0, float(angle_delta_y) / 120.0))
-                self._moved(owner, descriptor.mode_id, _rules().transform_visualizer_scene(
-                    owner.controller.presentation_state, descriptor.mode_id,
-                    {key: now * descriptor.scene_scale_step ** notches}))
-                press = self._press
-                if press.hold is not None:          # a drag goes on: what lies under the pointer now is what it holds
-                    self._press = press._replace(hold=self._hold_at(owner, press.mode_id, press.down + press.at))
-        elif self._press is None:
-            manager = self._manager_ref()
-            if manager.layout_edit.begin_gesture():
-                manager._quick_custom_layout_owner.scale_direct_visualizer(angle_delta_y)
-
     def finish(self) -> None:
-        """The button or Alt is up: the picture's place is saved, or the card's by Edit's own Save."""
+        """The button is up: the picture's place is saved."""
         press, self._press = self._press, None
         if press is None:
-            self._manager_ref().layout_edit.finish_gesture()
             return
         owner = self._owner()
         if owner is press.owner and str(owner.controller.mode_id) == press.mode_id:
