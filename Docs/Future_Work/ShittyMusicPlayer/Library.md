@@ -151,6 +151,13 @@ January 2027, right after the scanner: [L4a](Library_Store.md#9-order-each-with-
       most one MusicBrainz API call per second with identifying User-Agent, finite retries/cache and source provenance.
       Present match confidence/alternatives and require confirmation before writing tags or replacing authoritative
       local art. Offline mode must work fully.
+  - How others do it with little upkeep (looked up 2 January 2027): the knowledge lies with the services, not in the
+    program. MusicBee asks MusicBrainz and Last.fm (genres), Discogs through a plugin, and as an option names a song by
+    its sound: a fingerprint of a short piece, asked of AcoustID, which leads to MusicBrainz. By default it only fills
+    empty fields.
+  - A song without usable tags is therefore ours to name by its sound as well. To settle first: AcoustID is free for
+    non-commercial programs that register, its limit for each second is unchecked; its library Chromaprint is MIT with
+    LGPL parts from FFmpeg, so whether ours makes the fingerprint itself from sound it has decoded already is open.
 - [ ] Personal groups live in the library and travel with its [export](Library_Store.md#7-versions-copies-failures).
       They are never written into tags unasked, and a renamed group rewrites no file.
 - [ ] **What the core finds out about a song's sound is kept once,** in the store that may be deleted ([lean
