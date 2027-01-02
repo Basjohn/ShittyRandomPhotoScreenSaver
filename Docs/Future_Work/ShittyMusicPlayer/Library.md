@@ -27,8 +27,8 @@ Admitted 23 Dec 2026, waits for its
 
 Start from the [library's storage](Workspace.md). [Mock R2 and R7–R11](04_Full_Player_Mock_2026-11-11.md) supplies the
 visual requirements. The library lives in [the music's process](Reentry.md#2a-one-player-per-user-session), its only
-writer; a window asks for each change named here. Scanner, tags, playlists and search come with step 6, groups,
-favourites and artwork with step 7, tag writing and online lookup later ([the
+writer; a window asks for each change named here. Scanner, tag writing, saved artwork, playlists and search come with
+step 6, their panels with step 7, online lookup later ([the
 order](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-and-exit-gates)).
 
 [Sorting lessons and tools](Library_Sorting/Library_Sorting_Lessons.md) hold what the operator's own library taught
@@ -117,7 +117,8 @@ decides](06_Audio_Core_Design.md#what-a-file-says-of-itself), built `[~]`), on w
 playback. A file that stores its length nowhere gets an [estimated one](Library_Store.md#6-scanning) until it is played.
 The core gives the artist as credited and the single names beside it; whether "feat." or a comma in a credit without
 such a list parts two of them is the library's to decide, never the core's. There is no Python tag parser (Mutagen is
-dropped, 13 Dec) and no Qt Multimedia. If tag writing is admitted, TagLib is the writer, linked into the same core.
+dropped, 13 Dec) and no Qt Multimedia. TagLib is the writer, linked into the same core (tag writing was admitted on 2
+January 2027, right after the scanner: [L4a](Library_Store.md#9-order-each-with-its-proof)).
 
 - [ ] **Convention is the bar, and better than it** (operator, 29 Dec: "Parity PLUS"): tags follow what taggers and
       players agree on (the formats' own rules, MusicBrainz Picard's names, what Mp3tag and foobar2000 write), never the
@@ -223,7 +224,7 @@ dropped, 13 Dec) and no Qt Multimedia. If tag writing is admitted, TagLib is the
 ### 5.4 Shuffle By
 
 From the operator, 24 December. A late feature: ordinary shuffle comes with the queue (step 5), then tags and genres
-(step 6), groups (step 7), tag writing, [moods](#55-moods), and then this. What can be settled now is written down;
+(step 6, with tag writing), groups (step 7), [moods](#55-moods), and then this. What can be settled now is written down;
 the rest is listed as open. The operator's words:
 
 > When Shuffle's icon is clicked once it turns on when clicked twice in a row quickly it pops up small styled round
@@ -363,9 +364,9 @@ measures have been tried).
 
   | Choice | What is written | With |
   | --- | --- | --- |
-  | **Store With Library** (default) | one file in the library's picture folder; the music folders stay untouched | step 7 |
-  | **Store With Songs** | `cover.jpg`, for an artist `artist.jpg` (further ones `artist 2.jpg`), in the album's or artist's own folder, so that other players see it | step 7 |
-  | **Embed In File** | the picture inside every song of that album, by the ordinary [tag write](#52-artwork-and-metadata) with its check, backup and undo | tag writing |
+  | **Store With Library** (default) | one file in the library's picture folder; the music folders stay untouched | L4b |
+  | **Store With Songs** | `cover.jpg`, for an artist `artist.jpg` (further ones `artist 2.jpg`), in the album's or artist's own folder, so that other players see it | L4b |
+  | **Embed In File** | the picture inside every song of that album, by the ordinary [tag write](#52-artwork-and-metadata) with its check, backup and undo | L4a, L4b |
 
   - It is a picture the user set, so it comes first in the order above, wherever it is stored. The library remembers
     where it is and where it came from, and keeps no second copy. No note of ours goes into a music folder.

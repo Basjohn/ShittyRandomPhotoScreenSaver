@@ -112,13 +112,13 @@ The third column has the older names, for older notes.
 | 3. The whole engine `[~]` | Gapless, ReplayGain, equalizer, fades, crossfade, [speakers, upmixing and headphones](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones), and loudness for songs without tags: [built](06_Audio_Core_Design.md#scope-and-status); [Voice Boost](06_Audio_Core_Design.md#voice-boost) too | M3, [playback](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md) |
 | 4. Visualizers hear it | The ring with its lead over the sound, and the switch between it and the system's sound: [built](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`. Who tells the Visualizers that the player plays comes with the music's process, step 5 | M3 |
 | 5. The player without a new face | First [the product's entry](Hosts.md#81-profile--settingsstorage--packaging) with its settings folder `[~]` (2 Jan 2027). Then [the music's process](Music_Process.md), queue, saved state, media keys, today's Media card as its face. It [plays files and folders](Hosts.md#files-before-a-library) before there is a library | M3, M5, [media](Media.md) |
-| 6. Library | [The library's store, in ten pieces](Library_Store.md#9-order-each-with-its-proof): tables, identity, scanner, tags, playlists, search | M2, [workspace](Workspace.md) and [library](Library.md) |
+| 6. Library | [The library's store, in twelve pieces](Library_Store.md#9-order-each-with-its-proof): tables, identity, scanner, then tag writing and saving artwork (operator, 2 January 2027: "after the scanner"), search, playlists | M2, [workspace](Workspace.md) and [library](Library.md) |
 | 7. Panels on the Dashboard | The Library and Playlist widget: two panes, groups, favourites, artwork | M1, M4 |
 | 8. The hand | [Panels that move and resize live](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live), before any content, to the bar: first today's editor parted into the hand and the record it edits, without a visible change. Then the section tree with nearly empty panels in the player's window, [built in pieces](Hosts.md#the-first-window-in-pieces) | M6, [mock](04_Full_Player_Mock_2026-11-11.md) |
 | 9. The window | [A normal desktop window](Hosts.md#a-normal-window), the only host of Full mode and the SMP build's Small. Full follows the [Full design](04_Full_Player_Mock_2026-11-11.md#4-full-view-design) and [visual checks](Verification.md#full-view-visual-checks): artwork, track, transport and Visualizer, then library and queue. One instance | M6, M7, [hosts](Hosts.md) |
 | 10. Full view in the Dashboard | Inside the running app: the displays retire and the player's window is built, and the way back; the Visualizer [starts anew with its fade](Hosts.md#visualizer-starts-anew) ([how the switch goes](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026), [as quiet as the SMP build](Hosts.md#like-an-smp-build)) | new |
 | 11. The SMP product | Installer, file types; the gate opens on the operator's word | M9, [release](Verification.md#release) |
-| Later | Tag writing, online lookup, [lyrics](Track_Data.md#lyrics-sources), audiobooks, sleep timer, A-B repeat, Pop Out; after tag writing [moods](Library.md#55-moods), and then [Shuffle By](Library.md#54-shuffle-by) genre, group or mood | M10, [library](Library.md) |
+| Later | Online lookup, [lyrics](Track_Data.md#lyrics-sources), audiobooks, sleep timer, A-B repeat, Pop Out, [moods](Library.md#55-moods), and then [Shuffle By](Library.md#54-shuffle-by) genre, group or mood | M10, [library](Library.md) |
 | Last | Radio and podcasts (operator, 23 Dec: "last in that plan, or second last if we count skins") | new, [library](Library.md) |
 | Deferred | Skins, until the operator says otherwise (28 Dec) | M10, [skins](05_Theme_Skin_Studio.md) |
 
@@ -172,7 +172,8 @@ state](Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-
   learn to offer a host. The audit (plan 14b) cuts them first.
 - [ ] **The wall in the other direction:** a short list names what `smp/` may import of the app; a test refuses the
   rest. It comes with step 5's first code.
-- [ ] **The listener's songs are read only** until tag writing has its own step with undo and backups. Before that the
+- [ ] **The listener's songs are read only** until [tag writing](Library_Store.md#9-order-each-with-its-proof) (L4a)
+  stands with its undo and backups. Before that the
   player writes nothing into a music folder but a new picture file, and only when the listener chose [Store With
   Songs](Library.md#save-artwork). A test proves it.
 - [ ] **What could be dropped without hurting the player,** should it ever have to be: Pop Out, online lookup,
