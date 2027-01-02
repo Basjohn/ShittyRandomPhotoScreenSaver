@@ -76,12 +76,13 @@ def test_studio_action_rejected_for_wrong_identity_or_closed_admission(monkeypat
 
 def test_glyph_capabilities_are_retained_until_qml_root_creation():
     scene = SimpleNamespace(_visualizer_studio_glyph_available=False,
-                            _visualizer_content_rotate_glyph_available=False, _visualizer_root=None)
+                            _visualizer_content_rotate_glyph_available=False,
+                            _visualizer_surface=SimpleNamespace(shell=None))
     QuickSceneController.set_visualizer_studio_rotate_glyphs(scene, True, True)
     assert scene._visualizer_studio_glyph_available
     assert scene._visualizer_content_rotate_glyph_available
     calls = []
-    scene._visualizer_root = SimpleNamespace(setProperty=lambda *args: calls.append(args))
+    scene._visualizer_surface.shell = SimpleNamespace(setProperty=lambda *args: calls.append(args))
     QuickSceneController.set_visualizer_studio_rotate_glyphs(scene, True, True)
     assert not calls
     QuickSceneController.set_visualizer_studio_rotate_glyphs(scene, False, True)

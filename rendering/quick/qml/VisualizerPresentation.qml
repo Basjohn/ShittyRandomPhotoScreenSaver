@@ -12,10 +12,11 @@ Item {
     // The retained renderer/CPU reach authority supplies it; it never changes
     // this stage's saved rectangle, snapping or input ownership.
     property var editContentEnvelope: ({ admitted: false })
-    // Where the card is drawn (``resolve_card_drawn_rect``, in the loader's parent coordinates: display-local),
-    // published by the scene with the loader's geometry so Edit's outline and handles sit on the drawn card. Empty
-    // while no record places the card.
+    // Where the card is drawn (``resolve_card_drawn_rect``, in its place's coordinates), published by the surface with
+    // the card's own geometry so Edit's outline and handles sit on the drawn card. Empty while no record places it.
     property rect drawnCardRect: Qt.rect(0, 0, 0, 0)
+    // The record makes the card as large as all it may fill, edge to edge, so it cannot be moved about there.
+    property bool fillsItsPlace: false
     signal appVolumeStepRequested(int direction)
     property bool cameraResetAvailable: false
     property bool studioGlyphAvailable: false

@@ -554,17 +554,12 @@ class QuickDisplayRuntime(QObject):
 
     def admit_visualizer_input(self, *, double_click: Any, middle_click: Any,
                                volume_wheel: Callable[[int], bool]) -> None:
-        scene = self.scene_controller
-        scene.set_visualizer_double_click_admission(double_click)
-        scene.set_visualizer_middle_click_admission(middle_click)
-        scene.set_visualizer_volume_wheel_handler(volume_wheel)
+        self.scene_controller.admit_visualizer_input(double_click=double_click, middle_click=middle_click,
+                                                     volume_wheel=volume_wheel)
 
     def clear_visualizer_input(self) -> None:
-        scene = self._scene
-        if scene is not None:
-            scene.set_visualizer_double_click_admission(None)
-            scene.set_visualizer_middle_click_admission(None)
-            scene.set_visualizer_volume_wheel_handler(None)
+        if self._scene is not None:
+            self._scene.admit_visualizer_input(double_click=None, middle_click=None, volume_wheel=None)
 
     def visualizer_contains_scene_position(self, scene_position: Any) -> bool:
         scene = self._scene
@@ -646,8 +641,8 @@ class QuickDisplayRuntime(QObject):
             if not callable(sink):
                 raise TypeError(f"visualizer {name} must be callable")
         scene = self.scene_controller
-        scene.set_visualizer_viewport_config_sink(
-            override_sink, framed_view_sink=framed_view_sink, motion_span_sink=motion_span_sink)
+        scene.set_visualizer_viewport_config_sink(override_sink)
+        scene.visualizer_surface.bind_view(framed_view_sink=framed_view_sink, motion_span_sink=motion_span_sink)
         scene.set_presentation_image_listener(environment_listener)
         self._visualizer_place_listener = place_listener
 
@@ -656,6 +651,7 @@ class QuickDisplayRuntime(QObject):
         scene = self._scene
         if scene is not None:
             scene.set_visualizer_viewport_config_sink(None)
+            scene.visualizer_surface.release_view()
             scene.set_presentation_image_listener(None)
 
     def get_target_size(self) -> QSize:

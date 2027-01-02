@@ -54,11 +54,12 @@ def test_hint_option_canonical_model_and_cached_scene_projection(qt_app, tmp_pat
         def property(self, name): return self.values.get(name)
         def setProperty(self, name, value): self.values[name] = value
     root = Root()
+    scene = SimpleNamespace(_visualizer_surface=SimpleNamespace(shell=root))
     state = QuickInputState(0, 1, interaction_mode_enabled=True, show_3d_control_hints=False)
-    QuickSceneController._apply_visualizer_input_state(SimpleNamespace(_visualizer_root=root), state)
+    QuickSceneController._apply_visualizer_input_state(scene, state)
     assert root.values["show3DControlHints"] is False
     assert root.values["widgetGlowAdmitted"] is True
-    QuickSceneController._apply_visualizer_input_state(SimpleNamespace(_visualizer_root=root),
+    QuickSceneController._apply_visualizer_input_state(scene,
         replace(state, context_menu_active=True, show_3d_control_hints=True))
     assert root.values["show3DControlHints"] is True
     assert root.values["widgetGlowAdmitted"] is False
@@ -271,12 +272,12 @@ def test_lazy_visualizer_root_retains_initial_hint_capability(qt_app):
     host = HiddenDisplayHost(640, 400, dpr=1.0)
     try:
         scene = host.scene
-        assert scene._visualizer_root is None
+        assert scene.visualizer_surface.shell is None
         scene.set_visualizer_control_hints_available(True)
-        scene._ensure_visualizer_items()
-        assert scene._visualizer_root.property("controlHintsAvailable") is True
+        scene.visualizer_surface.attach()
+        assert scene.visualizer_surface.shell.property("controlHintsAvailable") is True
         scene.set_visualizer_control_hints_available(False)
-        assert scene._visualizer_root.property("controlHintsAvailable") is False
+        assert scene.visualizer_surface.shell.property("controlHintsAvailable") is False
     finally:
         host.close()
 

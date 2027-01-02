@@ -88,7 +88,8 @@ def test_expanded_style_diagnostic_replaces_canonical_fact_before_input(monkeypa
     class Host:
         def __init__(self,*_,**__):
             self.scene=SimpleNamespace(
-                _visualizer_root=SimpleNamespace(property=lambda _:0.),_expanded_overlay_stage=lambda:None,
+                visualizer_surface=SimpleNamespace(shell=SimpleNamespace(property=lambda _:0.)),
+                _expanded_overlay_stage=lambda:None,
                 set_visualizer_render_source=lambda *_:None,set_visualizer_expanded_overlay_config=lambda *_:None,
                 announce_visualizer_preset=lambda *_,**__:None,set_visualizer_expanded_overlays_drawn=lambda *_:None,
                 apply_visualizer_presentation=lambda *_,**__:None,request_visualizer_present=lambda:None)

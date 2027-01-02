@@ -241,7 +241,9 @@ def test_the_line_moves_with_the_pixel_shift_and_leaves_a_visualizer_that_is_the
     root.setProperty("pixelShiftY", -2.0)
     moved = card.mapToScene(card.boundingRect().topLeft()) - before
     assert (moved.x(), moved.y()) == (3.0, -2.0)
-    root.setProperty("visualizerCardIsTheDisplay", True)
+    display.scene.visualizer_surface.attach()
+    card = display.scene.visualizer_surface.shell
+    card.setProperty("fillsItsPlace", True)
     _run(display, notice, lambda value: value <= 0.0)
-    root.setProperty("visualizerCardIsTheDisplay", False)
+    card.setProperty("fillsItsPlace", False)
     _run(display, notice, lambda value: value >= 1.0)

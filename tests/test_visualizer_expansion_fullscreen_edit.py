@@ -644,7 +644,7 @@ def test_entering_edit_on_the_expanded_view_opens_fullscreen_edit_without_a_coll
     # (the Visualizer is not a session item, so CUSTOM never hides or re-places it).
     _expanded_card(display)
     _run(display, 60)
-    root = display.scene._visualizer_root
+    root = display.scene.visualizer_surface.shell
     assert root.property("customLayoutWorkingVisible") is True and root.isVisible()
 
     # The context menu's Save is the one Save route: the takeover hears that Edit ended.

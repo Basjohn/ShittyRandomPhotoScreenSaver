@@ -12,6 +12,7 @@ import pytest
 
 from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
 from tests._visualizer_presentation import resolve_presentation
+from tests._visualizer_surface_doubles import RecordingShell, surface_over
 
 
 class _Bridge:
@@ -50,69 +51,6 @@ class _Route:
         pass
 
 
-class _Shell:
-    """The presentation root / loader: plain properties, ``sceneOpacity`` the QML binding (scene fade x reveal gate)."""
-
-    def __init__(self) -> None:
-        self.props = {"authoredSceneOpacity": 1.0}
-        self.geometry = [0.0, 0.0, 0.0, 0.0]
-
-    def property(self, name):
-        if name == "sceneOpacity":
-            return float(self.props["authoredSceneOpacity"])
-        return self.props.get(name)
-
-    def setProperty(self, name, value) -> None:
-        self.props[name] = value
-
-    def x(self):
-        return self.geometry[0]
-
-    def y(self):
-        return self.geometry[1]
-
-    def width(self):
-        return self.geometry[2]
-
-    def height(self):
-        return self.geometry[3]
-
-    def setX(self, v):
-        self.geometry[0] = v
-
-    def setY(self, v):
-        self.geometry[1] = v
-
-    def setWidth(self, v):
-        self.geometry[2] = v
-
-    def setHeight(self, v):
-        self.geometry[3] = v
-
-
-def _scene(item):
-    from rendering.quick.scene_controller import QuickSceneController
-
-    class _Scene:
-        pass
-
-    scene = _Scene()
-    scene._visualizer_item = item
-    scene._visualizer_loader = _Shell()
-    scene._visualizer_root = _Shell()
-    scene._scene_root = None
-    scene._ensure_visualizer_items = lambda: item
-    scene._project_visualizer_scene_opacity = (
-        lambda: QuickSceneController._project_visualizer_scene_opacity(scene))
-    scene.resolve_visualizer_framed_view = lambda presentation: None
-    scene._color_from_style = lambda value: value
-    scene._project_visualizer_normal_surface = lambda: None
-    scene._on_surface_demand_changed = lambda: None
-    scene.apply = lambda presentation: QuickSceneController._apply_visualizer_presentation_items(
-        scene, presentation, active=True)
-    return scene
-
-
 @pytest.mark.qt
 def test_a_scene_fade_publication_is_one_native_sync_and_no_geometry_mismatch(qt_app):
     from rendering.quick.visualizer.item import VisualizerRenderItem
@@ -127,13 +65,13 @@ def test_a_scene_fade_publication_is_one_native_sync_and_no_geometry_mismatch(qt
     bridge = _Bridge()
     item.attach_native_route(route)
     item._bridge = bridge
-    scene = _scene(item)
-    scene.apply(steady)
+    surface = surface_over(RecordingShell(), item)
+    surface.apply_presentation(steady)
     route.syncs.clear()
 
     # A fade-through publication: the snapshot is published for the faded record, then the record is committed.
     bridge.pending = faded
-    scene.apply(faded)
+    surface.apply_presentation(faded)
     assert route.syncs == [(faded, 0.5)]
     assert bridge.mismatches == 0
     assert bridge.pending is None                      # taken at once, not held to a later sync

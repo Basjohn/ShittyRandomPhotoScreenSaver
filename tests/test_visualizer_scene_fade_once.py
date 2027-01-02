@@ -112,8 +112,8 @@ def test_the_content_host_carries_no_scene_opacity_and_the_item_is_handed_it(qt_
                                         display_size=(1920.0, 1080.0), outer_origin=(207.0, 310.0),
                                         uniform_visual_scale=1.5, scene_fade=0.75)
     controller.apply_visualizer_presentation(presentation)
-    root = controller._visualizer_root
-    item = controller._visualizer_item
+    root = controller.visualizer_surface.shell
+    item = controller.visualizer_surface.item
     host = root.findChild(QQuickItem, "visualizerContentHost")
     assert item.parentItem() is host
     scene = float(root.property("sceneOpacity"))

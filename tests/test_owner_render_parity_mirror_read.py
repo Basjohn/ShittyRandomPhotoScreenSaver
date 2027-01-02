@@ -19,7 +19,7 @@ class _Host:
 
     def __init__(self) -> None:
         self.reads = 0
-        self.scene = SimpleNamespace(_visualizer_item=None)
+        self.scene = SimpleNamespace(visualizer_surface=SimpleNamespace(render_identity=None))
 
     def render(self) -> None:
         pass

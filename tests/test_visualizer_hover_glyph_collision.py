@@ -29,7 +29,7 @@ COMMON = ("hoverEditGlyph-restore", "hoverEditGlyph-close", "hoverEditGlyph-tran
 
 
 def _hover_all(display) -> None:
-    root = display.scene._visualizer_root
+    root = display.scene.visualizer_surface.shell
     root.setProperty("displayTransferLeftAvailable", True)
     root.setProperty("displayTransferRightAvailable", True)
     display.scene.set_visualizer_expand_glyph(True, False, sides=(True, True))

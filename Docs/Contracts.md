@@ -365,9 +365,10 @@ QuickDisplayRuntime
 -> retained family item(s)
 ```
 
-`QuickSceneController` is sole runtime Quick-item creator/destructor for that display. Shared `QQmlEngine` is
-component/cache infrastructure, not runtime-generation owner. Do not run old and Quick production runtime managers in
-parallel.
+`QuickSceneController` is sole runtime Quick-item creator/destructor for that display; the Visualizer's are its
+`VisualizerSurface`'s (`Docs/Architecture/Compositor_Architecture.md`, 7.0), which it makes and ends. Shared
+`QQmlEngine` is component/cache infrastructure, not runtime-generation owner. Do not run old and Quick production
+runtime managers in parallel.
 
 Engine image processing consumes ordered immutable `DisplayProcessingDescriptor` values from `DisplayManager` and
 publishes GUI-materialized results back through a screen-identity-keyed manager/display-unit operation. It does not

@@ -124,6 +124,21 @@ class NativeHiddenScene:
         self.app.processEvents()
         self.native.frames(1)
 
+    def visualizer_card(self, x: float, y: float, width: float, height: float):
+        """The Visualizer's bare card, standing where a picture wants it on this display (made once). No Visualizer
+        draws in it, and its material's backdrop is the caller's."""
+        from rendering.quick.visualizer.surface import make_visualizer_shell
+
+        card = self.root.property("visualizerShell")
+        if card is None:
+            card = make_visualizer_shell(self.qml_context.engine(), self.find("visualizerPlace"))
+            self.root.setProperty("visualizerShell", card)      # the display draws its shadow, as in the product
+        card.setX(x)
+        card.setY(y)
+        card.setWidth(width)
+        card.setHeight(height)
+        return card
+
     def settle(self, *, minimum_ms: int, until, timeout_ms: int = 8000) -> None:
         """Render until ``until`` holds and the minimum settle time has passed."""
         from PySide6.QtCore import QElapsedTimer

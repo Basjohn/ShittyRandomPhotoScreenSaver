@@ -157,11 +157,12 @@ def test_display_scene_is_real_packaged_qml_loaded_by_the_runtime_smoke():
 
     assert "import QtQuick" in source
     assert 'objectName: "displaySceneRoot"' in source
-    assert 'source: "VisualizerPresentation.qml"' in source
-    assert "active: false" in source
+    assert 'objectName: "visualizerPlace"' in source
     assert "import QtQuick.Effects" in visualizer_source
     assert 'objectName: "visualizerPresentationRoot"' in visualizer_source
     assert 'objectName: "visualizerContentHost"' in visualizer_source
+    surface = (ROOT / "rendering" / "quick" / "visualizer" / "surface.py").read_text(encoding="utf-8")
+    assert '"VisualizerPresentation.qml"' in surface and "quick_qml_root()" in surface
     assert "QuickSceneFactory(self)" in smoke
     assert "QQmlEngine" in scene_owner
     assert "QQmlComponent" in scene_owner

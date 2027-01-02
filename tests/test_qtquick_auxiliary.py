@@ -143,15 +143,15 @@ def test_scene_projects_matching_auxiliary_state_without_item_recreation(qt_app)
         layer = root.findChild(QQuickItem, "pixelShiftLayer")
         dimming = root.findChild(QQuickItem, "backgroundDimming")
         ordinary_host_item = root.findChild(QQuickItem, "ordinaryWidgetHost")
-        visualizer_loader = root.findChild(QQuickItem, "visualizerPresentationLoader")
+        visualizer_place = root.findChild(QQuickItem, "visualizerPlace")
         assert layer is not None
         assert dimming is not None
         assert ordinary_host_item is not None
-        assert visualizer_loader is not None
+        assert visualizer_place is not None
         # R-64: Halo is native QCursor presentation; it must not return to the scene.
         assert root.findChild(QQuickItem, "cursorHalo") is None
         assert ordinary_host_item.parentItem() is layer
-        assert visualizer_loader.parentItem() is layer
+        assert visualizer_place.parentItem() is layer
 
         retained = controller.ordinary_widget_host.create_widget(
             geometry=OverlayWidgetGeometry(10.0, 12.0, 100.0, 60.0)

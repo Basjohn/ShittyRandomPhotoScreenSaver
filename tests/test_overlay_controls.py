@@ -582,7 +582,7 @@ def test_the_visualizer_bound_after_the_hold_takes_it_on_its_edit_glyphs_and_rot
     display.scene.set_hover_edit_held(True)                           # before the Visualizer binds: the bind stamps it
     _ordinary(display)
     _offer(display, reset=True, expand=True, studio=True, rotate=True)
-    assert display.scene._visualizer_root.property("hoverEditHeld") is True
+    assert display.scene.visualizer_surface.shell.property("hoverEditHeld") is True
     assert _named(display, "visualizerRotateGlyph").property("held") is True
     assert _named(display, "visualizerStudioGlyph").property("held") is False
     assert _named(display, "visualizerHoverEditGlyphs").property("held") is True

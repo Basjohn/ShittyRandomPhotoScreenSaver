@@ -125,12 +125,7 @@ def test_visualizer_card_binds_the_material_and_normal_adds_nothing(material_sce
 
     scene = material_scene
     scene.set_wallpaper(_flat(900, 520, (205, 205, 205, 255), "grey"))
-    loader = scene.scene.find("visualizerPresentationLoader")
-    loader.setProperty("active", True)
-    root = loader.property("item")
-    assert isinstance(root, QQuickItem)
-    loader.setX(100.0); loader.setY(80.0); loader.setWidth(500.0); loader.setHeight(240.0)
-    root.setWidth(500.0); root.setHeight(240.0)
+    root = scene.scene.visualizer_card(100.0, 80.0, 500.0, 240.0)
     root.setProperty("cardShellEnabled", True)
     root.setProperty("cardBackgroundColor", QColor(35, 35, 35, 76))
     root.setProperty("presentationActive", True)
@@ -159,18 +154,21 @@ def test_visualizer_card_binds_the_material_and_normal_adds_nothing(material_sce
     scene.render(4)
     assert surface.property("item") is None and background.isVisible()
     assert numpy.array_equal(numpy.asarray(scene.read(), numpy.int16), normal)
-    loader.setProperty("active", False)
+    root.setProperty("presentationActive", False)
 
 
 def test_visualizer_material_is_backdrop_demand_only_while_its_root_exists() -> None:
     from rendering.quick.scene_controller import QuickSceneController
+    from tests._visualizer_surface_doubles import RecordingShell, surface_over
 
+    surface = surface_over()
+    surface.set_material("glass")
     controller = SimpleNamespace(_ordinary_widget_host=None, _context_menu_surface_material="normal",
-                                 _visualizer_surface_material="glass", _visualizer_root=None)
+                                 _visualizer_surface=surface)
     assert QuickSceneController._surface_materials_in_use(controller) == frozenset()
-    controller._visualizer_root = object()
+    surface._shell = RecordingShell()
     assert QuickSceneController._surface_materials_in_use(controller) == frozenset({"glass"})
-    controller._visualizer_surface_material = "normal"
+    surface.set_material("normal")
     assert QuickSceneController._surface_materials_in_use(controller) == frozenset()
 
 

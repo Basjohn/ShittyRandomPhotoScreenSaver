@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, replace
 from types import SimpleNamespace
 from typing import Any
 import math
@@ -18,8 +18,6 @@ from PySide6.QtQuick import QQuickItem
 
 from core.performance.frame_trace import FrameTraceEvent, current_frame_trace
 from core.logging.logger import get_logger, is_perf_metrics_enabled
-from core.settings.surface_borders import borderless_corner_radius
-from core.settings.visualizer_mode_registry import VisualizerShellPolicy
 from core.threading.manager import ThreadManager
 from rendering.custom_layout_session import (
     CustomLayoutSession,
@@ -31,9 +29,7 @@ from widgets.spotify_visualizer.render_bridge import (
 )
 from widgets.spotify_visualizer.render_state import ResolvedVisualizerPresentation, VisualizerRenderSnapshot
 from widgets.spotify_visualizer.presentation_geometry import (
-    card_is_the_display,
     resize_visualizer_presentation,
-    resolve_card_drawn_rect,
     snap_to_device_pixels,
 )
 
@@ -75,6 +71,7 @@ from .state import QuickInputState, QuickSceneReadiness
 from .surface_backdrop_owner import SurfaceBackdropOwner, backdrop_available
 from .transitions.state import TransitionRun
 from .visualizer.item import VisualizerRenderItem
+from .visualizer.surface import VisualizerSurface
 from .widgets.host import OrdinaryWidgetPresentationHost, OverlayWidgetGeometry, _qobject_is_alive
 from .widgets.registry import (
     ORDINARY_WIDGET_FAMILY_COMPONENTS,
@@ -165,22 +162,6 @@ def _custom_visualizer_relative_scale(
         )
         raise RuntimeError("CUSTOM visualizer working geometry is not uniformly scaled")
     return ((lower + upper) * 0.5) / float(baseline.uniform_visual_scale)
-
-
-@dataclass(frozen=True, slots=True)
-class VisualizerSceneTransfer:
-    """Detached logical/render admission used for one-window-at-a-time handoff."""
-
-    bridge: VisualizerSnapshotBridge
-    identity: VisualizerRenderIdentity
-    presentation: ResolvedVisualizerPresentation
-    active: bool
-    double_click_admission: Any | None
-    middle_click_admission: Any | None
-    volume_wheel_handler: Any | None
-    # The activation's held history, moved out of the source's native route (Mirror Faces', Mirror Cubes'): a move
-    # keeps it (7 Dec, the operator); None when there is none.
-    held_history: Any | None = None
 
 
 class QuickSceneFactory(QObject):
@@ -532,17 +513,8 @@ class QuickSceneController(QObject):
         self._visualizer_viewport_config_sink: (
             Callable[[tuple[float, float] | None, object], None] | None
         ) = None
-        # The drawn card's framed view (``core.framed_view``, N0.4), resolved at each geometry edge of the record the
-        # Visualizer item draws, and its sink (bound with the viewport config sink: the runtime controller's
-        # ``set_framed_view``). Plain floats only cross it.
-        self._visualizer_framed_view_sink: Callable[[object], None] | None = None
-        self._visualizer_framed_view_key: tuple | None = None
-        self._visualizer_framed_view: object = None
-        self._visualizer_motion_span_sink: Callable[[float | None], None] | None = None
-        self._visualizer_motion_span_px: float | None = None
-        self._visualizer_loader: QQuickItem | None = None
-        self._visualizer_root: QQuickItem | None = None
-        self._visualizer_startup_reveal_opacity = 1.0
+        # The Visualizer's own surface in this scene: the card, its item and source (made with the scene root).
+        self._visualizer_surface: VisualizerSurface | None = None
         self._visualizer_camera_reset_available = False
         self._visualizer_studio_glyph_available = False
         self._visualizer_content_rotate_glyph_available = False
@@ -560,13 +532,11 @@ class QuickSceneController(QObject):
         self._visualizer_overlay_stats_model: QObject | None = None
         self._visualizer_overlay_stats_reading: QObject | None = None
         self._visualizer_overlay_editing = False
-        self._visualizer_quiet = False
         self._visualizer_control_hints_available = False
         # Plan 1D.12 C: the modes whose control hint has played this saver session (DisplayManager hands every
         # display the session's one set) and this display's current mode.
         self._visualizer_control_hint_mode = ""
         self._visualizer_control_hint_shown_modes: set[str] = set()
-        self._visualizer_item: VisualizerRenderItem | None = None
         self._presentation_image_listener: Callable[[], None] | None = None
         # While this display's transition frame driver runs, each Visualizer frame request is
         # counted into DisplayScene.qml so the transition rides those frames (see its gate).
@@ -575,10 +545,6 @@ class QuickSceneController(QObject):
         # The photograph a running transition is bringing in, and its duration (seconds), from the
         # transition's start until the scene adopts it.
         self._incoming_image: tuple[PresentationImage, float] | None = None
-        self._visualizer_bridge: VisualizerSnapshotBridge | None = None
-        self._visualizer_double_click_admission: Any | None = None
-        self._visualizer_middle_click_admission: Any | None = None
-        self._visualizer_volume_wheel_handler: Any | None = None
         # Last admitted immutable input snapshot. Ordinary families cache the same
         # value in their host; retaining it here lets a lazily created/transferred
         # Visualizer inherit current event-driven glow policy without polling.
@@ -622,12 +588,6 @@ class QuickSceneController(QObject):
         # backdrop owner exists only while a card or the Context Menu is not Normal.
         self._surface_backdrop_owner: SurfaceBackdropOwner | None = None
         self._context_menu_surface_material = "normal"
-        # The Visualizer card follows the Widget Theme baseline too (3.4); it adds demand
-        # only while its presentation root exists on this display.
-        self._visualizer_surface_material = "normal"
-        self._visualizer_surface_opacity_adjust = 0.0
-        self._visualizer_border_surface_mode = "inherit"
-        self._visualizer_border_surface_opacity_adjust = 0.0
         self._readiness = QuickSceneReadiness(
             screen_index=window.screen_index,
             runtime_generation=window.runtime_generation,
@@ -652,12 +612,13 @@ class QuickSceneController(QObject):
             control_clicked.connect(self.overlay_control_clicked.emit)
         if self._input_state is not None:              # an input state admitted before the root was bound
             self._apply_paused_input_state(self._input_state)
-        self._visualizer_loader = root.findChild(
-            QQuickItem,
-            "visualizerPresentationLoader",
-        )
-        if self._visualizer_loader is None:
-            raise RuntimeError("DisplayScene.qml has no visualizer presentation loader")
+        visualizer_place = root.findChild(QQuickItem, "visualizerPlace")
+        if visualizer_place is None:
+            raise RuntimeError("DisplayScene.qml has no place for the Visualizer")
+        self._visualizer_surface = VisualizerSurface(
+            window=window, parent_item=visualizer_place, engine=context.engine(),
+            shell_changed=self._on_visualizer_shell_changed, placed=self._on_visualizer_placed,
+            presented=self._on_visualizer_presented, material_wanted=self._on_surface_demand_changed)
         ordinary_widget_host_item = root.findChild(
             QQuickItem,
             "ordinaryWidgetHost",
@@ -876,7 +837,7 @@ class QuickSceneController(QObject):
     def _apply_visualizer_input_state(self, input_state: QuickInputState) -> bool:
         """Project one cached input snapshot onto the optional retained Visualizer."""
 
-        root = self._visualizer_root
+        root = self._visualizer_surface.shell
         if root is None:
             return False
         admitted = bool(
@@ -1040,7 +1001,7 @@ class QuickSceneController(QObject):
             or state.screen_index != self._window.screen_index
         ):
             return False
-        root = self._visualizer_root
+        root = self._visualizer_surface.shell
         visualizer_target = bool(
             root is not None
             and bool(root.property("cardShellEnabled"))
@@ -1194,53 +1155,13 @@ class QuickSceneController(QObject):
         self, material: str, opacity_adjust: float = 0.0,
         border_mode: str = "inherit", border_opacity_adjust: float = 0.0,
     ) -> bool:
-        """Project the Visualizer face and independently chosen frame material."""
-
-        from core.settings.surface_materials import normalize_surface_material
+        """The Visualizer card's face and its independently chosen frame material (it follows the Widget Theme baseline
+        too, 3.4)."""
 
         if self._scene_root is None or not self._readiness.admission_open:
             return False
-        resolved = normalize_surface_material(material) or "normal"
-        border = normalize_surface_material(border_mode, allow_inherit=True) or "inherit"
-        if (resolved == self._visualizer_surface_material
-                and opacity_adjust == self._visualizer_surface_opacity_adjust
-                and border == self._visualizer_border_surface_mode
-                and border_opacity_adjust == self._visualizer_border_surface_opacity_adjust):
-            return True
-        self._visualizer_surface_material = resolved
-        self._visualizer_surface_opacity_adjust = opacity_adjust
-        self._visualizer_border_surface_mode = border
-        self._visualizer_border_surface_opacity_adjust = border_opacity_adjust
-        self._project_visualizer_surface_material()
-        self._on_surface_demand_changed()
+        self._visualizer_surface.set_material(material, opacity_adjust, border_mode, border_opacity_adjust)
         return True
-
-    def _project_visualizer_surface_material(self) -> None:
-        from .widgets.surface_material import surface_text_color
-
-        root = self._visualizer_root
-        if root is None or not _qobject_is_alive(root):
-            return
-        material = self._visualizer_surface_material
-        root.setProperty("cardSurfaceOpacityAdjust", self._visualizer_surface_opacity_adjust)
-        root.setProperty("cardBorderSurfaceMode", self._visualizer_border_surface_mode)
-        root.setProperty("cardBorderSurfaceOpacityAdjust", self._visualizer_border_surface_opacity_adjust)
-        self._project_visualizer_normal_surface()
-        if material != "normal":
-            root.setProperty("cardSurfaceTextColor", surface_text_color())
-        if root.property("cardSurfaceMaterial") != material:
-            if not root.setProperty("cardSurfaceMaterial", material):
-                raise RuntimeError("VisualizerPresentation.qml rejected its surface material")
-
-    def _project_visualizer_normal_surface(self) -> None:
-        from core.settings.surface_opacity import adjusted_surface_density
-
-        root = self._visualizer_root
-        if root is None or not _qobject_is_alive(root):
-            return
-        color = QColor(root.property("cardBackgroundColor"))
-        color.setAlphaF(adjusted_surface_density(color.alphaF(), self._visualizer_surface_opacity_adjust))
-        root.setProperty("cardNormalSurfaceColor", color)
 
     @property
     def surface_backdrop_owner(self) -> SurfaceBackdropOwner | None:
@@ -1251,18 +1172,7 @@ class QuickSceneController(QObject):
         materials = set(host.surface_materials) if host is not None and not host.is_retired else set()
         if self._context_menu_surface_material != "normal":
             materials.add(self._context_menu_surface_material)
-        if self._visualizer_root is not None:
-            if self._visualizer_surface_material != "normal":
-                materials.add(self._visualizer_surface_material)
-            # Unlike the face, the explicit border may demand the backdrop when
-            # the Visualizer's own card face is Normal. No demand for a hidden or
-            # zero-width border; it remains dormant in those states.
-            border_mode = getattr(self, "_visualizer_border_surface_mode", "inherit")
-            visualizer = self._visualizer_root
-            if (border_mode not in {"normal", "inherit"}
-                    and bool(visualizer.property("cardShellEnabled"))
-                    and float(visualizer.property("cardBorderWidth") or 0.0) > 0.0):
-                materials.add(border_mode)
+        materials |= self._visualizer_surface.materials
         return frozenset(materials)
 
     def _on_surface_demand_changed(self) -> None:
@@ -1300,9 +1210,7 @@ class QuickSceneController(QObject):
         root = self._scene_root
         if root is not None and _qobject_is_alive(root):
             root.setProperty("contextMenuSurfaceBackdrop", item)
-        visualizer = self._visualizer_root
-        if visualizer is not None and _qobject_is_alive(visualizer):
-            visualizer.setProperty("cardSurfaceBackdrop", item)
+        self._visualizer_surface.set_backdrop(item)
 
     def _retire_surface_backdrop(self) -> None:
         """Scene retirement: GL went with the scene graph; the item goes with the root."""
@@ -1384,13 +1292,9 @@ class QuickSceneController(QObject):
         self._custom_layout_display_identity = identity
         self._custom_layout_display_origin = QPoint(display_origin or QPoint())
         self._custom_layout_session = session
-        if self._visualizer_root is not None:
-            self._visualizer_root.setProperty("volumeWheelEnabled", False)
-        self._custom_layout_visualizer_baseline = (
-            None if self._visualizer_item is None else self._visualizer_item.presentation
-        )
-        if self._visualizer_item is not None:
-            self._visualizer_item.set_custom_layout_presentation_authority(True)
+        self._visualizer_surface.set_wheel_enabled(False)
+        self._visualizer_surface.set_geometry_authority(True)
+        self._custom_layout_visualizer_baseline = self._visualizer_surface.presentation
         session.subscribe_changes(self._apply_custom_layout_item)
         for item in session.items():
             self._apply_custom_layout_item(item)
@@ -1444,14 +1348,9 @@ class QuickSceneController(QObject):
         media_overlay = self.ordinary_widget_host.presentation_for_model_identity("media")
         if media_overlay is not None:
             media_overlay.item.setProperty("volumeWheelEnabled", False)
-        if self._visualizer_root is not None:
-            self._visualizer_root.setProperty("volumeWheelEnabled", False)
-        current_visualizer = (
-            None if self._visualizer_item is None else self._visualizer_item.presentation
-        )
-        self._custom_layout_visualizer_baseline = current_visualizer
-        if self._visualizer_item is not None:
-            self._visualizer_item.set_custom_layout_presentation_authority(True)
+        self._visualizer_surface.set_wheel_enabled(False)
+        self._visualizer_surface.set_geometry_authority(True)
+        self._custom_layout_visualizer_baseline = self._visualizer_surface.presentation
         model = self.custom_layout_overlay.bind_session(
             session,
             display_identity=identity,
@@ -1531,8 +1430,7 @@ class QuickSceneController(QObject):
 
         if item.model_identity not in ("spotify_visualizer", FULLSCREEN_CARD_EDIT_ID):
             return None
-        root = self._visualizer_root
-        return root if _qobject_is_alive(root) else None
+        return self._visualizer_surface.shell
 
     def bind_fullscreen_overlay_edit_session(
         self,
@@ -1584,9 +1482,8 @@ class QuickSceneController(QObject):
         self._suspend_pixel_shift(True)               # the overlays' frames sit on the unshifted card (1C.4)
         self._window.set_custom_layout_input_blocked(True)
         self.ordinary_widget_host.set_custom_layout_input_blocked(True)
-        if self._visualizer_root is not None:
-            # Edit's wheel resizes the frame under it; the card's app-volume wheel (and its controls) wait.
-            self._visualizer_root.setProperty("volumeWheelEnabled", False)
+        # Edit's wheel resizes the frame under it; the card's app-volume wheel (and its controls) wait.
+        self._visualizer_surface.set_wheel_enabled(False)
         self._overlay_edit_geometry_listener = geometry_listener
         self._set_visualizer_overlay_editing(True)
         model = self.custom_layout_overlay.bind_session(
@@ -1630,7 +1527,7 @@ class QuickSceneController(QObject):
 
         if not item.child_geometry_capable:
             return None
-        root = self._visualizer_root
+        root = self._visualizer_surface.shell
         if root is None or not _qobject_is_alive(root):
             return None
         # Found from the retained root (whose wrapper the controller holds): a wrapper reached through a temporary
@@ -1655,7 +1552,7 @@ class QuickSceneController(QObject):
         overlays are not drawn.
         """
 
-        root = self._visualizer_root
+        root = self._visualizer_surface.shell
         overlay = self._custom_layout_overlay
         if root is None or overlay is None or not _qobject_is_alive(root):
             return None
@@ -1877,14 +1774,9 @@ class QuickSceneController(QObject):
             except (RuntimeError, TypeError):
                 corrupt.append("ordinary:media")
                 host.retire_widget(media_overlay)
-        root = self._visualizer_root
-        if root is not None:
-            if _qobject_is_alive(root):
-                root.setProperty("customLayoutWorkingVisible", True)
-                root.setProperty("volumeWheelEnabled", True)
-            else:
-                corrupt.append("visualizer_root")
-                self._visualizer_root = None
+        corrupt.extend(self._visualizer_surface.forget_dead())
+        self._visualizer_surface.set_working_visible(True)
+        self._visualizer_surface.set_wheel_enabled(True)
         underlay = self._custom_layout_guide_underlay
         if underlay is not None and _qobject_is_alive(underlay):
             underlay.setProperty("verticalCenterGuides", [])
@@ -1905,13 +1797,7 @@ class QuickSceneController(QObject):
         # Restore native runtime pointer semantics only after both the retained
         # edit overlay and ordinary-family blocker have been retired.
         self._window.set_custom_layout_input_blocked(False)
-        item = self._visualizer_item
-        if item is not None:
-            if _qobject_is_alive(item):
-                item.set_custom_layout_presentation_authority(False)
-            else:
-                corrupt.append("visualizer_item")
-                self._visualizer_item = None
+        self._visualizer_surface.set_geometry_authority(False)
         session = self._custom_layout_session
         if session is not None:
             # A direct session's binding listens itself (Edit's listens through its overlay).
@@ -1990,9 +1876,6 @@ class QuickSceneController(QObject):
     def set_visualizer_viewport_config_sink(
         self,
         sink: Callable[[tuple[float, float] | None, object], None] | None,
-        *,
-        framed_view_sink: Callable[[object], None] | None = None,
-        motion_span_sink: Callable[[float | None], None] | None = None,
     ) -> None:
         """Bind the CUSTOM viewport/orientation config seam.
 
@@ -2003,43 +1886,14 @@ class QuickSceneController(QObject):
         CUSTOM visualizer item) retires that override and the runtime falls back
         to committed layout truth. Binding immediately republishes the current
         pair so the sink starts from truth.
-
-        ``framed_view_sink`` (the runtime controller's ``set_framed_view``, N0.4)
-        receives the drawn card's framed view at every geometry edge of the
-        record the Visualizer item draws, and the current one at binding (when a
-        card is drawn). Unbinding (``sink`` None) unbinds it too.
         """
 
         self._visualizer_viewport_config_sink = sink
-        self._visualizer_framed_view_sink = framed_view_sink if sink is not None else None
-        self._visualizer_motion_span_sink = motion_span_sink if sink is not None else None
         if sink is not None:
             self._publish_visualizer_viewport_config()
-            self._publish_visualizer_framed_view()
-
-    def _publish_visualizer_framed_view(self) -> None:
-        """Push the drawn card's framed view to its sink (nothing before a card is drawn)."""
-
-        sink = self._visualizer_framed_view_sink
-        view = self._visualizer_framed_view
-        if sink is not None and view is not None:
-            sink(view)
-        if self._visualizer_motion_span_sink is not None:
-            self._visualizer_motion_span_sink(self._visualizer_motion_span_px)
 
     def resolve_visualizer_framed_view(self, presentation: ResolvedVisualizerPresentation) -> None:
-        """At a record the item draws: a geometry edge (not a fade) resolves the framed view once and publishes it."""
-
-        from rendering.quick.visualizer.framed_view import (
-            framed_view_geometry_key, resolve_framed_view, resolve_spectrum_motion_span_px)
-
-        key = framed_view_geometry_key(presentation)
-        if key == self._visualizer_framed_view_key:
-            return
-        self._visualizer_framed_view_key = key
-        self._visualizer_framed_view = resolve_framed_view(presentation)
-        self._visualizer_motion_span_px = resolve_spectrum_motion_span_px(presentation)
-        self._publish_visualizer_framed_view()
+        self._visualizer_surface.resolve_framed_view(presentation)
 
     def _publish_visualizer_viewport_config(self) -> None:
         """Push the current CUSTOM physical extent + orientation to the sink."""
@@ -2083,16 +1937,16 @@ class QuickSceneController(QObject):
         # visualizer item yet: the extent is spatial config for the logical step,
         # independent of render-item existence.
         self._publish_visualizer_viewport_config()
-        root = self._visualizer_root
-        loader = self._visualizer_loader
-        if root is None or loader is None:
+        surface = self._visualizer_surface
+        shell = surface.shell
+        if shell is None:
             return
         if self._custom_layout_session is None or self._custom_layout_fullscreen:
             # No Edit, or Fullscreen Edit: the Visualizer is not a session item (the expanded card stays as drawn).
-            root.setProperty("customLayoutWorkingVisible", True)
+            surface.set_working_visible(True)
             return
         active_item = self._active_custom_layout_item("spotify_visualizer")
-        root.setProperty("customLayoutWorkingVisible", active_item is not None)
+        surface.set_working_visible(active_item is not None)
         if active_item is None:
             return
         rect = active_item.current_global_rect
@@ -2103,10 +1957,10 @@ class QuickSceneController(QObject):
         )
         baseline = self._custom_layout_visualizer_baseline
         if baseline is None:
-            loader.setX(local_origin[0])
-            loader.setY(local_origin[1])
+            shell.setX(local_origin[0])
+            shell.setY(local_origin[1])
             # No record places the card: Edit's frame keeps the session geometry.
-            root.setProperty("drawnCardRect", QRectF())
+            shell.setProperty("drawnCardRect", QRectF())
             return
         # A hidden mode activation parks the outgoing profile before its new
         # render identity/presentation has been committed. The outgoing shell
@@ -2116,8 +1970,7 @@ class QuickSceneController(QObject):
         from core.settings.visualizer_mode_registry import (
             get_visualizer_layout_profile, get_visualizer_presentation_policy,
         )
-        retained = self._visualizer_item
-        retained_identity = None if retained is None else retained.render_identity
+        retained_identity = surface.render_identity
         if retained_identity is not None:
             active_profile = active_item.source_key.geometry_variant
             retained_mode = retained_identity.mode_id
@@ -2173,10 +2026,7 @@ class QuickSceneController(QObject):
             CONTENT_ROTATION_QUARTERS_PAYLOAD_KEY,
             resolve_content_rotation_for_mode,
         )
-        mode_id = ""
-        render_item = self._visualizer_item
-        if render_item is not None and render_item.render_identity is not None:
-            mode_id = str(render_item.render_identity.mode_id)
+        mode_id = "" if retained_identity is None else str(retained_identity.mode_id)
         rotations = active_item.current_size_payload.get(
             CONTENT_ROTATION_BY_MODE_PAYLOAD_KEY, {}
         )
@@ -2197,10 +2047,7 @@ class QuickSceneController(QObject):
             committed_outer_size=(float(rect.width()), float(rect.height())) if freeform_3d else None,
             content_rotation_quarters=rotation_quarters,
         )
-        self._apply_visualizer_presentation_items(
-            resized,
-            active=bool(root.property("presentationActive")),
-        )
+        surface.place(resized, active=surface.active)
         # The record stays presentation-only: this is an edge notification for
         # derived Edit framing after the one geometry authority changed.  Fades
         # and ordinary logical/audio publications are deliberately excluded.
@@ -2226,8 +2073,8 @@ class QuickSceneController(QObject):
         collision or persistence.
         """
 
-        root = self._visualizer_root
-        if not _qobject_is_alive(root):
+        root = self._visualizer_surface.shell
+        if root is None:
             return False
         projected = dict(envelope) if isinstance(envelope, Mapping) else {"admitted": False}
         # PySide's dynamic QML property conversion does not consistently expose
@@ -2248,16 +2095,17 @@ class QuickSceneController(QObject):
         return True
 
     @property
+    def visualizer_surface(self) -> VisualizerSurface:
+        """The Visualizer's surface in this scene; it stays, closed, when the scene has ended."""
+        return self._visualizer_surface
+
+    @property
     def visualizer_item(self) -> VisualizerRenderItem:
-        item = self._visualizer_item
-        if item is None:
-            raise RuntimeError("visualizer presentation has not been activated")
-        return item
+        return self._visualizer_surface.item
 
     @property
     def visualizer_render_identity(self) -> VisualizerRenderIdentity | None:
-        item = self._visualizer_item
-        return None if item is None else item.render_identity
+        return self._visualizer_surface.render_identity
 
     @property
     def readiness(self) -> QuickSceneReadiness:
@@ -2421,11 +2269,7 @@ class QuickSceneController(QObject):
     ) -> None:
         """Bind one exact controller-owned activation to the Quick sync item."""
 
-        if not self._readiness.admission_open:
-            raise RuntimeError("Quick scene admission is closed")
-        self._ensure_visualizer_items().bind_render_source(bridge, identity)
-        self._visualizer_bridge = bridge
-        self._set_visualizer_prepare_only(False)      # a prepared display move's target is admitted: input returns
+        self._visualizer_surface.bind_source(bridge, identity)
 
     def _semantic_double_click_hit_test(self, scene_position: Any) -> bool:
         """Retained double-click admission: ordinary families, then visualizer.
@@ -2439,55 +2283,19 @@ class QuickSceneController(QObject):
             return True
         if self._ordinary_widget_host.handles_semantic_double_click_at(scene_position):
             return True
-        admission = self._visualizer_double_click_admission
-        if admission is not None and admission.handles_semantic_double_click_at(
-            scene_position
-        ):
-            return True
-        return False
-
-    def set_visualizer_double_click_admission(self, admission: Any | None) -> None:
-        """Register (or clear) the retained visualizer double-click mode-cycle.
-
-        The admission owns its own region/active/cycle authority; the composed
-        hit test above consults it after ordinary families and before fallback.
-        """
-
-        self._visualizer_double_click_admission = admission
+        return self._visualizer_surface.takes_double_click_at(scene_position)
 
     def _semantic_middle_click_hit_test(self, scene_position: Any) -> bool:
         """Admit the Visualizer-only middle-click preset gesture."""
 
         if self._custom_layout_session is not None:
             return True
-        admission = self._visualizer_middle_click_admission
-        if admission is None:
-            return False
-        return bool(
-            admission.handles_semantic_middle_click_at(scene_position)
-        )
+        return self._visualizer_surface.takes_middle_click_at(scene_position)
 
-    def set_visualizer_middle_click_admission(self, admission: Any | None) -> None:
-        """Register or clear the retained Visualizer preset-cycle admission."""
-
-        self._visualizer_middle_click_admission = admission
-
-    def set_visualizer_volume_wheel_handler(self, handler: Any | None) -> None:
-        """Register one event-bound app-volume route for the retained Visualizer."""
-
-        if handler is not None and not callable(handler):
-            raise TypeError("visualizer volume wheel handler must be callable or None")
-        self._visualizer_volume_wheel_handler = handler
-
-    def _handle_visualizer_app_volume_step(self, direction: int) -> bool:
-        handler = self._visualizer_volume_wheel_handler
-        if handler is None or self._custom_layout_session is not None:
-            return False
-        try:
-            return bool(handler(int(direction)))
-        except Exception:
-            logger.exception("[VISUALIZER_INPUT] App-volume wheel route failed")
-            return False
+    def admit_visualizer_input(self, *, double_click: Any | None, middle_click: Any | None,
+                               volume_wheel: Callable[[int], bool] | None) -> None:
+        self._visualizer_surface.admit_input(double_click=double_click, middle_click=middle_click,
+                                             volume_wheel=volume_wheel)
 
     def diagnostic_capture_target_at(
         self, scene_position: Any
@@ -2516,7 +2324,7 @@ class QuickSceneController(QObject):
             if found is not None:
                 return (found.model_identity, screen_rect(found.item))
         if self.visualizer_contains_scene_position(scene_position):
-            return ("visualizer", screen_rect(self._visualizer_root))
+            return ("visualizer", screen_rect(self._visualizer_surface.shell))
         return None
 
     def card_at(self, scene_position: Any) -> str:
@@ -2525,28 +2333,17 @@ class QuickSceneController(QObject):
         host = self._ordinary_widget_host
         found = host.diagnostic_widget_at(scene_position) if host is not None else None
         if self.visualizer_contains_scene_position(scene_position) and (
-                found is None or not self._plain_orbit_item_blocks(found.item, self._visualizer_root)):
+                found is None or not self._plain_orbit_item_blocks(found.item, self._visualizer_surface.shell)):
             return "spotify_visualizer"
         return found.model_identity or "" if found is not None else ""
 
     def visualizer_contains_scene_position(self, scene_position: Any) -> bool:
-        """Return whether the live retained visualizer owns this scene point."""
-
-        root = self._visualizer_root
-        if root is None:
-            return False
-        # A prepared display move's target is transparent to input (``prepareOnly``: the shell is disabled).
-        if not bool(root.property("presentationActive")) or not root.isVisible() or not root.isEnabled():
-            return False
-        try:
-            local = root.mapFromScene(scene_position)
-            return bool(root.contains(local))
-        except (TypeError, RuntimeError):
-            return False
+        """Whether the live retained Visualizer owns this scene point."""
+        return self._visualizer_surface.contains_scene_position(scene_position)
 
     def _plain_orbit_target_at(self, scene_position):
         """Discrete press ownership from live retained items, never saved rectangles."""
-        root = self._visualizer_root
+        root = self._visualizer_surface.shell
         # A freeform (frameless) 3D stage orbits too: the stage rectangle, not a card shell, owns the press.
         if (root is None or not root.isEnabled()
                 or not self.visualizer_contains_scene_position(scene_position)):
@@ -2601,24 +2398,10 @@ class QuickSceneController(QObject):
         logical runtime, BeatEngine, cadence, or owner.
         """
 
-        item = self._visualizer_item
-        identity = None if item is None else item.render_identity
-        if identity is None:
-            return None
-        root = self._visualizer_root
-        if root is not None:
-            root.setProperty("customLayoutWorkingVisible", False)
-            root.setProperty("presentationActive", False)
-            root.setProperty("preparing", False)
-        item.clear_render_source()
-        self._visualizer_bridge = None
-        self._visualizer_double_click_admission = None
-        self._visualizer_middle_click_admission = None
-        self._visualizer_volume_wheel_handler = None
-        self._visualizer_viewport_config_sink = None
-        self._visualizer_framed_view_sink = None
-        self._visualizer_motion_span_sink = None
-        self._custom_layout_visualizer_baseline = None
+        identity = self._visualizer_surface.discard()
+        if identity is not None:
+            self._visualizer_viewport_config_sink = None
+            self._custom_layout_visualizer_baseline = None
         return identity
 
     def begin_visualizer_prewarm(
@@ -2626,66 +2409,22 @@ class QuickSceneController(QObject):
         identity: VisualizerRenderIdentity,
         presentation: ResolvedVisualizerPresentation,
     ) -> bool:
-        """A display move's target, before the swap (1C.2): prepare ``identity``'s renderer here while the source
-        keeps drawing. ``presentation`` is the record the view will arrive in, at a sub-visible ``scene_fade``
-        (below one 8-bit level; Qt Quick skips a subtree whose opacity is below 0.001, so the card must be rendered
-        to prepare). Its content draws at zero opacity, so only the render host's preparation units run, on this
-        window's own render thread and context. Nothing is admitted: no render source, no input. False (nothing
-        done) when this display already owns an admission or its scene is closed."""
-
-        if not self._readiness.admission_open:
-            return False
-        current = self._visualizer_item
-        if current is not None and current.render_identity is not None:
-            return False
-        item = self._ensure_visualizer_items()
-        # Transparent to input and drawn whatever Edit shows here, from before its first frame (1C.2).
-        self._set_visualizer_prepare_only(True)
-        self._apply_visualizer_presentation_items(presentation, active=True)
-        item.begin_prewarm(identity)
-        return True
-
-    def _set_visualizer_prepare_only(self, prepare_only: bool) -> None:
-        """The one owner of the prepared card's input transparency (``prepareOnly`` disables the shell's handlers;
-        ``visualizer_contains_scene_position`` reads the root's enabled state)."""
-
-        root = self._visualizer_root
-        if root is not None and bool(root.property("prepareOnly")) != bool(prepare_only):
-            root.setProperty("prepareOnly", bool(prepare_only))
+        return self._visualizer_surface.begin_prewarm(identity, presentation)
 
     def feed_visualizer_prewarm(self, snapshot: VisualizerRenderSnapshot | None) -> None:
-        item = self._visualizer_item
-        if item is not None:
-            item.feed_prewarm(snapshot)
+        self._visualizer_surface.feed_prewarm(snapshot)
 
     def visualizer_prewarm_prepared(self, identity: VisualizerRenderIdentity) -> bool:
-        item = self._visualizer_item
-        return item is not None and item.renderer_prepared(identity.mode_id, identity.activation_id)
+        return self._visualizer_surface.prewarm_prepared(identity)
 
     def end_visualizer_prewarm(self) -> None:
-        """The move did not land here: hide the sub-visible shell and release what was prepared (an edge)."""
-
-        item = self._visualizer_item
-        if item is None or not item.prewarming:
-            return
-        item.end_prewarm()
-        root = self._visualizer_root
-        if root is not None and item.render_identity is None:
-            root.setProperty("presentationActive", False)
-        self._set_visualizer_prepare_only(False)
+        self._visualizer_surface.end_prewarm()
 
     def capture_visualizer_history(self) -> bool:
-        """N3.9, a display move's source as its fade-out begins: the Visualizer's GPU-held history captured at its
-        native item's next record (the transfer carries it). False when nothing was asked."""
-
-        item = self._visualizer_item
-        return item is not None and item.capture_held_history()
+        return self._visualizer_surface.capture_history()
 
     def visualizer_history_captured(self) -> bool:
-        """N3.9: whether the capture asked for has landed (or has nothing to land)."""
-
-        item = self._visualizer_item
-        return item is None or item.held_history_captured()
+        return self._visualizer_surface.history_captured()
 
     def transfer_visualizer_to(
         self,
@@ -2693,90 +2432,20 @@ class QuickSceneController(QObject):
     ) -> VisualizerRenderIdentity:
         """Move Visualizer presentation admission without moving logical ownership."""
 
+        surface = self._visualizer_surface
         if target is self:
-            item = self.visualizer_item
-            identity = item.render_identity
+            identity = surface.render_identity
             if identity is None:
                 raise RuntimeError("visualizer has no active render identity")
             return identity
-        transfer = self._release_visualizer_for_transfer()
-        try:
-            target._adopt_visualizer_transfer(transfer)
-        except Exception:
-            self._adopt_visualizer_transfer(transfer)
-            raise
-        return transfer.identity
-
-    def _release_visualizer_for_transfer(self) -> VisualizerSceneTransfer:
-        item = self._visualizer_item
-        root = self._visualizer_root
-        loader = self._visualizer_loader
-        bridge = self._visualizer_bridge
-        if item is None or root is None or loader is None or bridge is None:
-            raise RuntimeError("visualizer transfer source is incomplete")
-        identity = item.render_identity
-        presentation = item.presentation
-        if identity is None or presentation is None:
-            raise RuntimeError("visualizer transfer source is not admitting")
-        transfer = VisualizerSceneTransfer(
-            bridge=bridge,
-            identity=identity,
-            presentation=presentation,
-            active=bool(root.property("presentationActive")),
-            double_click_admission=self._visualizer_double_click_admission,
-            middle_click_admission=self._visualizer_middle_click_admission,
-            volume_wheel_handler=self._visualizer_volume_wheel_handler,
-            held_history=item.take_held_history(),        # before the clear, which forgets what the item holds
-        )
-        root.setProperty("customLayoutWorkingVisible", False)
-        root.setProperty("presentationActive", False)
-        root.setProperty("preparing", False)         # the source's; where it goes, its owner says it anew
-        item.clear_render_source()
-        # Admission moves; the display-local shell/render item lives until its
-        # scene retires. Deleting this Python-created child mid-generation can
-        # invalidate unrelated Shiboken wrappers in the attached display tree
-        # (including its Edit overlay and QScreen) on a return hop. Clearing the
-        # source above releases render resources through its existing event path;
-        # a later hop reuses this one inactive shell, never another logical owner.
-        self._visualizer_bridge = None
-        self._visualizer_double_click_admission = None
-        self._visualizer_middle_click_admission = None
-        self._visualizer_volume_wheel_handler = None
+        given = surface.give()
         self._custom_layout_visualizer_baseline = None
-        return transfer
-
-    def _adopt_visualizer_transfer(
-        self,
-        transfer: VisualizerSceneTransfer,
-    ) -> None:
-        if not isinstance(transfer, VisualizerSceneTransfer):
-            raise TypeError("invalid visualizer scene transfer")
-        current = self._visualizer_item
-        if current is not None and current.render_identity is not None:
-            raise RuntimeError("target display already owns a visualizer admission")
-        presentation = replace(
-            transfer.presentation,
-            dpr=self._display_device_pixel_ratio(),
-        )
-        # The held history first: the route draws on it when it binds this activation (a refused hop's return to the
-        # source carries it back the same way).
-        self._ensure_visualizer_items().carry_held_history(transfer.held_history)
-        self.set_visualizer_render_source(transfer.bridge, transfer.identity)
-        self.apply_visualizer_presentation(
-            presentation,
-            active=transfer.active,
-        )
-        self.set_visualizer_double_click_admission(
-            transfer.double_click_admission
-        )
-        self.set_visualizer_middle_click_admission(
-            transfer.middle_click_admission
-        )
-        self.set_visualizer_volume_wheel_handler(transfer.volume_wheel_handler)
-
-    def _display_device_pixel_ratio(self) -> float:
-        ratio = float(self._window.devicePixelRatio())
-        return ratio if math.isfinite(ratio) and ratio > 0.0 else 1.0
+        try:
+            target._visualizer_surface.take(given)
+        except Exception:
+            surface.take(given)
+            raise
+        return given.identity
 
     def apply_visualizer_presentation(
         self,
@@ -2784,151 +2453,22 @@ class QuickSceneController(QObject):
         *,
         active: bool = True,
     ) -> None:
-        """Apply one immutable geometry/style record to shell, clip, and GL."""
+        self._visualizer_surface.apply_presentation(presentation, active=active)
 
-        if not self._readiness.admission_open:
-            raise RuntimeError("Quick scene admission is closed")
-        if not isinstance(presentation, ResolvedVisualizerPresentation):
-            raise TypeError("visualizer presentation must already be resolved")
+    def _on_visualizer_placed(self, presentation: ResolvedVisualizerPresentation) -> None:
+        """The surface's listener: a record of the owner's stands. In Edit it is the truth for style, fade and content
+        metrics, and Edit lends the card its working size and place over it."""
+
         if self._custom_layout_session is not None and not self._custom_layout_fullscreen:
-            # Runtime publications remain truth for style/fade/content metrics;
-            # CUSTOM contributes only its relative working size and position.
             self._custom_layout_visualizer_baseline = presentation
-        self._apply_visualizer_presentation_items(presentation, active=active)
         self._sync_custom_layout_visualizer()
-
-    def _apply_visualizer_presentation_items(
-        self,
-        presentation: ResolvedVisualizerPresentation,
-        *,
-        active: bool,
-    ) -> None:
-        """Project one resolved record without recursively resyncing CUSTOM state."""
-
-        item = self._ensure_visualizer_items()
-        loader = self._visualizer_loader
-        root = self._visualizer_root
-        if loader is None or root is None:
-            raise RuntimeError("visualizer presentation ownership is incomplete")
-
-        # The card is drawn on whole device pixels (1C.4): its frame then has no edge pixel that is part frame, part
-        # content. The record stays exact; the content moves rigidly with the drawn card (at most half a pixel).
-        outer_x, outer_y, outer_width, outer_height = resolve_card_drawn_rect(presentation)
-        drawn_rect = QRectF(outer_x, outer_y, outer_width, outer_height)
-        # Steady publications (~90 Hz) usually carry an equal record. The
-        # retained item's record plus the live shell geometry/visibility are the
-        # only "already applied" truth (no parallel cache): CUSTOM sync can move
-        # the loader and retire/transfer paths can clear presentationActive
-        # without changing the record, so both are read back, not assumed.
-        if (
-            item.presentation == presentation
-            and bool(root.property("presentationActive")) == bool(active)
-            and loader.x() == outer_x
-            and loader.y() == outer_y
-            and loader.width() == outer_width
-            and loader.height() == outer_height
-            and root.x() == 0.0
-            and root.y() == 0.0
-            and root.width() == outer_width
-            and root.height() == outer_height
-            and root.property("drawnCardRect") == drawn_rect
-        ):
-            return
-        root.setProperty("pixelRatio", float(presentation.dpr))
-        loader.setX(outer_x)
-        loader.setY(outer_y)
-        loader.setWidth(outer_width)
-        loader.setHeight(outer_height)
-        root.setX(0.0)
-        root.setY(0.0)
-        root.setWidth(outer_width)
-        root.setHeight(outer_height)
-        # Edit's outline and handles sit on the drawn card, from this one resolution (1C.4).
-        root.setProperty("drawnCardRect", drawn_rect)
-        # A card that is the display holds its place under pixel shift (1D.13): set with the record, before the
-        # item takes it, so the card is never drawn shifted off the display's edges.
-        scene_root = self._scene_root
-        held = card_is_the_display(presentation)
-        if scene_root is not None and bool(scene_root.property("visualizerCardIsTheDisplay")) != held:
-            scene_root.setProperty("visualizerCardIsTheDisplay", held)
-        # The scene fade reaches the item with the record, in one sync: the item's sync (the native route's, at once)
-        # draws the record under the scene opacity it comes with, never the new opacity against the old record.
-        root.setProperty("authoredSceneOpacity", presentation.scene_fade)
-        scene_opacity = root.property("sceneOpacity")
-        item.set_presentation(presentation, scene_opacity=1.0 if scene_opacity is None else float(scene_opacity))
-        self.resolve_visualizer_framed_view(presentation)
-
-        style = presentation.shell_style
-        root.setProperty(
-            "cardShellEnabled",
-            presentation.shell_policy is VisualizerShellPolicy.CARD,
-        )
-        root.setProperty(
-            "cardBackgroundColor",
-            self._color_from_style(style["background_color"]),
-        )
-        self._project_visualizer_normal_surface()
-        root.setProperty(
-            "cardBorderColor",
-            self._color_from_style(style["border_color"]),
-        )
-        root.setProperty("cardBorderWidth", presentation.border_width)
-        # Visibility/width can change independently of the style override.
-        self._on_surface_demand_changed()
-        root.setProperty(
-            "cardCornerRadius",
-            float(style["corner_radius"]),
-        )
-        root.setProperty(
-            "cardShadowEnabled",
-            bool(style["shadow_enabled"]),
-        )
-        root.setProperty(
-            "cardShadowColor",
-            self._color_from_style(style["shadow_color"]),
-        )
-        root.setProperty(
-            "cardShadowBlur",
-            float(style["shadow_blur"]),
-        )
-        shadow_offset = style["shadow_offset"]
-        root.setProperty("cardShadowOffsetX", float(shadow_offset[0]))
-        root.setProperty("cardShadowOffsetY", float(shadow_offset[1]))
-        root.setProperty(
-            "cardShadowSpread",
-            float(style["shadow_spread"]),
-        )
-        shadow_extensions = style["shadow_extensions"]
-        root.setProperty("cardShadowExtendLeft", float(shadow_extensions[0]))
-        root.setProperty("cardShadowExtendTop", float(shadow_extensions[1]))
-        root.setProperty("cardShadowExtendRight", float(shadow_extensions[2]))
-        root.setProperty("cardShadowExtendBottom", float(shadow_extensions[3]))
-        # The full-display overlays' own cards (1D.2): the widget cards' chrome, which a display style may have kept
-        # out of the frame (``overlay_chrome``); otherwise the frame's own, exactly as before.
-        chrome = presentation.overlay_chrome
-        overlay_border_width = float(chrome.get("border_width", presentation.border_width))
-        root.setProperty("overlayCardBorderWidth", overlay_border_width)
-        # An overlay card that draws no border (Widget Themes' Borderless) is rounder, as Settings is under Borderless
-        # Settings: one source, ``borderless_corner_radius``. The card's own frame keeps its corner.
-        # Whether the card has a border is the widget theme's colour (carried as the record's chrome), never the
-        # frame's: a frame under Hide Borders is not the card the overlays draw.
-        overlay_border_color = self._color_from_style(chrome.get("border_color", style["border_color"]))
-        root.setProperty("overlayCardBorderColor", overlay_border_color)   # drawn with the colour it is judged by
-        overlay_borderless = overlay_border_width <= 0.0 or overlay_border_color.alpha() == 0
-        root.setProperty("overlayCardCornerRadius", borderless_corner_radius(
-            float(chrome.get("corner_radius", style["corner_radius"])), overlay_borderless))
-        root.setProperty("overlayCardShadowEnabled", bool(chrome.get("shadow_enabled", style["shadow_enabled"])))
-        root.setProperty("overlayCardShadowBlur", float(chrome.get("shadow_blur", style["shadow_blur"])))
-        overlay_offset = chrome.get("shadow_offset", shadow_offset)
-        root.setProperty("overlayCardShadowOffsetX", float(overlay_offset[0]))
-        root.setProperty("overlayCardShadowOffsetY", float(overlay_offset[1]))
-        root.setProperty("presentationActive", bool(active))
 
     def set_visualizer_camera_reset_available(self, available: bool) -> None:
         """Mode-admission edge, retained even before lazy Visualizer creation."""
         self._visualizer_camera_reset_available = bool(available)
-        if self._visualizer_root is not None:
-            self._visualizer_root.setProperty("cameraResetAvailable", bool(available))
+        root = self._visualizer_surface.shell
+        if root is not None:
+            root.setProperty("cameraResetAvailable", bool(available))
 
     def set_visualizer_studio_rotate_glyphs(self, studio: bool, rotate: bool) -> None:
         """Mode-edge capabilities for the ordinary and expanded card's single control row."""
@@ -2937,7 +2477,7 @@ class QuickSceneController(QObject):
                 self._visualizer_content_rotate_glyph_available) == next_values:
             return
         self._visualizer_studio_glyph_available, self._visualizer_content_rotate_glyph_available = next_values
-        root = self._visualizer_root
+        root = self._visualizer_surface.shell
         if root is not None:
             root.setProperty("studioGlyphAvailable", next_values[0])
             root.setProperty("contentRotateGlyphAvailable", next_values[1])
@@ -2947,9 +2487,10 @@ class QuickSceneController(QObject):
         if value == self._visualizer_display_transfer_available:
             return
         self._visualizer_display_transfer_available = value
-        if self._visualizer_root is not None:
-            self._visualizer_root.setProperty("displayTransferLeftAvailable", value[0])
-            self._visualizer_root.setProperty("displayTransferRightAvailable", value[1])
+        root = self._visualizer_surface.shell
+        if root is not None:
+            root.setProperty("displayTransferLeftAvailable", value[0])
+            root.setProperty("displayTransferRightAvailable", value[1])
 
     def set_visualizer_expand_glyph(self, available: bool, expanded: bool, *,
                                     sides: tuple[bool, bool] = (False, False)) -> None:
@@ -2967,11 +2508,12 @@ class QuickSceneController(QObject):
             return
         self._visualizer_expand_glyph = value
         self._visualizer_expand_sides = offered
-        if self._visualizer_root is not None:
-            self._visualizer_root.setProperty("expandGlyphAvailable", value[0])
-            self._visualizer_root.setProperty("expandedDisplay", value[1])
-            self._visualizer_root.setProperty("expandLeftAvailable", offered[0])
-            self._visualizer_root.setProperty("expandRightAvailable", offered[1])
+        root = self._visualizer_surface.shell
+        if root is not None:
+            root.setProperty("expandGlyphAvailable", value[0])
+            root.setProperty("expandedDisplay", value[1])
+            root.setProperty("expandLeftAvailable", offered[0])
+            root.setProperty("expandRightAvailable", offered[1])
 
     @property
     def visualizer_expand_glyph(self) -> tuple[bool, bool]:
@@ -3040,7 +2582,7 @@ class QuickSceneController(QObject):
         host = self._ordinary_widget_host
         if host is not None:
             host.set_hover_edit_held(held)
-        root = self._visualizer_root
+        root = self._visualizer_surface.shell
         if root is not None and _qobject_is_alive(root):
             root.setProperty("hoverEditHeld", held)
         return True
@@ -3217,7 +2759,7 @@ class QuickSceneController(QObject):
     # ------------------------------------------------- Expanded Visualizer overlays (plan 01 §G, M3b)
 
     def _project_visualizer_root_property(self, name: str, value: object) -> None:
-        root = self._visualizer_root
+        root = self._visualizer_surface.shell
         if root is not None and _qobject_is_alive(root):
             root.setProperty(name, value)
 
@@ -3237,15 +2779,7 @@ class QuickSceneController(QObject):
         self._sync_overlay_stats_reading()
 
     def set_visualizer_quiet(self, quiet: bool, fade_s: float) -> None:
-        """The quiet paused state (Pause_Controls_and_Hidden_Work.md decisions 14 and 22): the Visualizer alone dims, as
-        strong as PAUSED does, over ``fade_s`` seconds, or comes back. The card draws it (``quietShade``)."""
-
-        quiet = bool(quiet)
-        if quiet == self._visualizer_quiet:
-            return
-        self._visualizer_quiet = quiet
-        self._project_visualizer_root_property("quietFadeMs", round(max(0.0, float(fade_s)) * 1000.0))
-        self._project_visualizer_root_property("quiet", quiet)
+        self._visualizer_surface.set_quiet(quiet, fade_s)
 
     @property
     def visualizer_expanded_overlays_drawn(self) -> bool:
@@ -3265,7 +2799,7 @@ class QuickSceneController(QObject):
     VOLUME_OSD_IDENTITY = "system_audio_osd"
 
     def _expanded_overlay_stage(self) -> QQuickItem | None:
-        root = self._visualizer_root
+        root = self._visualizer_surface.shell
         if root is None or not _qobject_is_alive(root):
             return None
         # Found from the retained root, never through the Loader's ``item`` property: a wrapper reached through that
@@ -3349,7 +2883,7 @@ class QuickSceneController(QObject):
         if value == self._visualizer_overlay_preset:
             return
         self._visualizer_overlay_preset = value
-        root = self._visualizer_root
+        root = self._visualizer_surface.shell
         if root is not None and _qobject_is_alive(root):
             root.setProperty("expandedOverlayPresetName", value[0])
             root.setProperty("expandedOverlayPresetSerial", value[1])
@@ -3406,8 +2940,9 @@ class QuickSceneController(QObject):
     def set_visualizer_control_hints_available(self, available: bool) -> None:
         """Project framed-camera capability at mode admission, including lazy roots."""
         self._visualizer_control_hints_available = bool(available)
-        if self._visualizer_root is not None:
-            self._visualizer_root.setProperty("controlHintsAvailable", bool(available))
+        root = self._visualizer_surface.shell
+        if root is not None:
+            root.setProperty("controlHintsAvailable", bool(available))
 
     def set_visualizer_control_hint_memory(self, mode_id: str, shown_modes: set[str]) -> None:
         """Project whether ``mode_id``'s control hint has played this session (plan 1D.12 C).
@@ -3420,7 +2955,7 @@ class QuickSceneController(QObject):
         self._project_visualizer_control_hint_shown()
 
     def _project_visualizer_control_hint_shown(self) -> None:
-        root = self._visualizer_root
+        root = self._visualizer_surface.shell
         if root is None:
             return
         mode = self._visualizer_control_hint_mode
@@ -3435,56 +2970,27 @@ class QuickSceneController(QObject):
         self._project_visualizer_control_hint_shown()
 
     def show_visualizer_preparation(self, name: str, share: float) -> None:
-        """The card's line and bar while its Visualizer cannot be drawn yet; no name: they fade out as they stand."""
-        if name:
-            from .widgets.surface_material import surface_text_color
-
-            self._project_visualizer_root_property("preparingTextColor", surface_text_color())
-            self._project_visualizer_root_property("preparingName", name)
-            self._project_visualizer_root_property("preparingShare", float(share))
-        self._project_visualizer_root_property("preparing", bool(name))
+        self._visualizer_surface.show_preparation(name, share)
 
     def request_visualizer_present(self) -> bool:
-        """Mark the retained visualizer item dirty for one retained sync.
+        return self._visualizer_surface.request_present()
 
-        The GUI-side presentation request from ``QuickVisualizerPresentationSync``
-        after a NEW logical revision is published to the bridge. ``set_presentation``
-        alone only dirties the item when geometry/style change, so successive
-        logical revisions at unchanged presentation would never re-run
-        ``updatePaintNode`` and the retained node would sync once and then freeze.
-        This requests exactly one retained sync opportunity when there is genuinely
-        newer state to consume; it owns no clock, cadence, timer or queue. While a
-        transition runs on this display the frame is counted into the QML gate, so
-        the transition rides it instead of adding unaligned frames of its own.
-        """
+    def _on_visualizer_presented(self) -> None:
+        """The surface's listener: a frame of the Visualizer is asked for, and two things ride on it instead of asking
+        for frames of their own: the performance text, and a transition that runs on this display (its QML gate counts
+        the Visualizer's frames)."""
 
-        item = self._visualizer_item
-        if item is None:
-            return False
         if self._perf_hud_enabled:
-            # The PERF HUD's held texts ride this request (one Qt update timer for both, never a frame of their own).
             self._perf_hud_visualizer_presenting = True
             self._write_perf_hud_text()
-        item.update()
         if self._transition_frames_active:
             root = self._scene_root
             if root is not None and _qobject_is_alive(root):
                 self._transition_visualizer_frames += 1
                 root.setProperty("transitionVisualizerFrames", float(self._transition_visualizer_frames))
-        return True
 
-    def drop_visualizer_retained_frame(self) -> bool:
-        """Stop drawing the retained visualizer frame at the next sync, keeping its source bound.
-
-        An edge, from the owner of a hidden activation whose target identity is bound later (the engine worker's
-        commit reply): the outgoing frame must not stay drawn meanwhile. No clock, cadence, timer or queue.
-        """
-
-        item = self._visualizer_item
-        if item is None:
-            return False
-        item.drop_retained_frame()
-        return True
+    def drop_visualizer_retained_frame(self) -> None:
+        self._visualizer_surface.drop_retained_frame()
 
     def quiesce_for_retirement(self) -> None:
         """Close state admission; item deletion waits for legal invalidation."""
@@ -3495,32 +3001,8 @@ class QuickSceneController(QObject):
         self._window.bind_semantic_middle_click_hit_test(None)
         self._window.bind_taken_input_shield(None)
         self._window.bind_plain_orbit_target(None)
-        self._visualizer_double_click_admission = None
-        self._visualizer_middle_click_admission = None
         self._publish_readiness(admission_open=False)
-        item = self._visualizer_item
-        if item is not None:
-            if _qobject_is_alive(item):
-                item.clear_render_source()
-            else:
-                logger.error(
-                    "[QUICK_LIFECYCLE] Visualizer item was already deleted "
-                    "before retirement screen=%s",
-                    self._window.screen_index,
-                )
-                self._visualizer_item = None
-        self._visualizer_bridge = None
-        root = self._visualizer_root
-        if root is not None:
-            if _qobject_is_alive(root):
-                root.setProperty("presentationActive", False)
-            else:
-                logger.error(
-                    "[QUICK_LIFECYCLE] Visualizer root was already deleted "
-                    "before retirement screen=%s",
-                    self._window.screen_index,
-                )
-                self._visualizer_root = None
+        self._visualizer_surface.quiesce()
         if (
             not self._window.isVisible()
             and not self._window.isSceneGraphInitialized()
@@ -3544,6 +3026,7 @@ class QuickSceneController(QObject):
                 if key not in ("composite", "mode")}
 
     def describe_scene_state(self) -> dict[str, object]:
+        identity = self._visualizer_surface.render_identity if self._visualizer_surface.shell is not None else None
         return {
             "readiness": self._readiness.as_dict(),
             "qml_url": self._factory.qml_url.toLocalFile(),
@@ -3579,84 +3062,25 @@ class QuickSceneController(QObject):
             ),
             "last_transition_run_id": self._last_transition_run_id,
             "visualizer": {
-                "instantiated": _qobject_is_alive(self._visualizer_item),
-                "render_identity": (
-                    None
-                    if not _qobject_is_alive(self._visualizer_item)
-                    or self._visualizer_item.render_identity is None
-                    else {
-                        "runtime_generation": (
-                            self._visualizer_item.render_identity.runtime_generation
-                        ),
-                        "engine_generation": (
-                            self._visualizer_item.render_identity.engine_generation
-                        ),
-                        "activation_id": (
-                            self._visualizer_item.render_identity.activation_id
-                        ),
-                        "mode_id": self._visualizer_item.render_identity.mode_id,
-                    }
-                ),
+                "instantiated": self._visualizer_surface.shell is not None,
+                "render_identity": None if identity is None else asdict(identity),
             },
         }
 
     def set_visualizer_startup_reveal_opacity(self, opacity: float) -> bool:
-        """Project the generation startup gate without touching authored fade."""
+        """The generation's startup gate over the authored fade."""
+        return self._visualizer_surface.set_startup_reveal_opacity(opacity)
 
-        clamped = max(0.0, min(1.0, float(opacity)))
-        self._visualizer_startup_reveal_opacity = clamped
-        root = self._visualizer_root
+    def _on_visualizer_shell_changed(self, root: QQuickItem | None) -> None:
+        """The surface's listener: the Visualizer's card was made, and stands here (or goes). All that is this display's
+        about it is laid on in the same turn, before the card is placed or drawn."""
+
+        scene_root = self._scene_root
+        if scene_root is not None and _qobject_is_alive(scene_root):
+            scene_root.setProperty("visualizerShell", root)
         if root is None:
-            return False
-        root.setProperty("startupRevealOpacity", clamped)
-        self._project_visualizer_scene_opacity()
-        return True
-
-    def _project_visualizer_scene_opacity(self) -> None:
-        """Hand the Visualizer item the scene opacity its presentation root resolves (``sceneOpacity``: the authored
-        scene fade times the startup reveal gate). The root's chrome fades with it in its own layers; the content host
-        carries none of it, so this is how it reaches the content: both drawing paths fold it into the drawn content
-        fade (``VisualizerRenderItem.set_scene_opacity``)."""
-        root = self._visualizer_root
-        item = self._visualizer_item
-        if root is None or item is None:
             return
-        value = root.property("sceneOpacity")
-        item.set_scene_opacity(1.0 if value is None else float(value))
-
-    def _ensure_visualizer_items(self) -> VisualizerRenderItem:
-        if self._visualizer_item is not None:
-            return self._visualizer_item
-        loader = self._visualizer_loader
-        if loader is None:
-            raise RuntimeError("visualizer loader has retired")
-        loader.setProperty("active", True)
-        root = loader.property("item")
-        if not isinstance(root, QQuickItem):
-            raise RuntimeError("VisualizerPresentation.qml did not create a QQuickItem")
-        QQmlEngine.setObjectOwnership(
-            root,
-            QQmlEngine.ObjectOwnership.CppOwnership,
-        )
-        content_host = root.findChild(QQuickItem, "visualizerContentHost")
-        if content_host is None:
-            raise RuntimeError("visualizer presentation has no content host")
-        item = VisualizerRenderItem(content_host)
-        item.set_custom_layout_presentation_authority(
-            self._custom_layout_session is not None
-        )
-        # D10 point 4 (N2.5, NF): the native core's item draws the Visualizer's frames in this content host, on either
-        # API. A window the core did not host (the degraded display) gets no route and draws no Visualizer.
-        from rendering.quick.visualizer.native_route import attach_native_route
-
-        attach_native_route(item, content_host)
-        self._visualizer_root = root
         self._window.watch_plain_orbit_card(root)
-        root.setProperty(
-            "startupRevealOpacity",
-            self._visualizer_startup_reveal_opacity,
-        )
-        root.setProperty("volumeWheelEnabled", self._custom_layout_session is None)
         root.setProperty("cameraResetAvailable", self._visualizer_camera_reset_available)
         root.setProperty("studioGlyphAvailable", self._visualizer_studio_glyph_available)
         root.setProperty("contentRotateGlyphAvailable", self._visualizer_content_rotate_glyph_available)
@@ -3679,7 +3103,6 @@ class QuickSceneController(QObject):
         root.setProperty("expandedOverlayStatsModel", self._visualizer_overlay_stats_model)
         root.setProperty("expandedOverlaysDrawn", self._visualizer_overlays_drawn)
         root.setProperty("expandedOverlayEditing", self._visualizer_overlay_editing)
-        root.setProperty("quiet", self._visualizer_quiet)
         if self._input_state is not None:
             self._apply_visualizer_input_state(self._input_state)
         hover_glyph = getattr(root, "hoverEditGlyphRequested", None)
@@ -3715,46 +3138,26 @@ class QuickSceneController(QObject):
         if overlays_loader is not None:
             # The overlays' stage appearing or going places the Volume OSD over the expanded card (or returns it).
             QObject.connect(overlays_loader, SIGNAL("itemChanged()"), self._on_expanded_overlays_item_changed)
-        volume_step_signal = getattr(root, "appVolumeStepRequested", None)
-        if volume_step_signal is not None and hasattr(volume_step_signal, "connect"):
-            volume_step_signal.connect(self._handle_visualizer_app_volume_step)
         jedi_signal = getattr(root, "jediModeRequested", None)
         if jedi_signal is not None and hasattr(jedi_signal, "connect"):
             jedi_signal.connect(
                 lambda trigger: (
                     self._publish_jedi_mode_event(trigger, "visualizer")
-                    if self._visualizer_root is not None
-                    and bool(self._visualizer_root.property("cardShellEnabled"))
+                    if self._visualizer_surface.shell is not None
+                    and bool(self._visualizer_surface.shell.property("cardShellEnabled"))
                     else None
                 )
             )
-        self._visualizer_item = item
-        self._project_visualizer_scene_opacity()
         root.setProperty("perfHudEnabled", self._perf_hud_enabled)
-        # Its card material: projected here, then demand (a woken or created backdrop binds
-        # it; an existing one is bound directly).
-        self._project_visualizer_surface_material()
+        # A backdrop that stands is bound to this card too; one that its material wants is made by the demand.
         owner = self._surface_backdrop_owner
         if owner is not None and not owner.parked:
-            root.setProperty("cardSurfaceBackdrop", owner.item)
-        self._on_surface_demand_changed()
+            self._visualizer_surface.set_backdrop(owner.item)
         self._sync_custom_layout_visualizer()
         # An Edit bound before this root existed reads its envelope from it: the overlay re-reads it at this edge (1C.4).
         overlay = self._custom_layout_overlay
         if overlay is not None and self._custom_layout_session is not None:
             overlay.refresh_content_envelope()
-        return item
-
-    @staticmethod
-    def _color_from_style(value: object) -> QColor:
-        try:
-            red, green, blue, alpha = value
-            color = QColor(int(red), int(green), int(blue), int(alpha))
-        except (TypeError, ValueError):
-            color = QColor(value)
-        if not color.isValid():
-            raise ValueError(f"invalid visualizer shell color: {value!r}")
-        return color
 
     def visible_display_size(self) -> tuple[float, float] | None:
         """The display's exact logical size as the scene is laid out on it: the window's on-desktop rect (R-63 /
@@ -3882,7 +3285,7 @@ class QuickSceneController(QObject):
         root = self._scene_root
         if root is not None:
             root.setProperty("perfHudText", scene_text)
-        visualizer_root = self._visualizer_root
+        visualizer_root = self._visualizer_surface.shell
         if visualizer_root is not None:
             visualizer_root.setProperty("perfHudText", visualizer_text)
 
@@ -3962,11 +3365,7 @@ class QuickSceneController(QObject):
         age_ms = -1.0
         if logical_timestamp > 0.0:
             age_ms = max(0.0, (authored_now() - logical_timestamp) * 1000.0)
-        mismatch_count = (
-            0
-            if self._visualizer_bridge is None
-            else self._visualizer_bridge.presentation_mismatch_count
-        )
+        mismatch_count = self._visualizer_surface.presentation_mismatches
         age_text = "n/a" if age_ms < 0.0 else f"{age_ms:.0f}ms"
         gpu_ms, gpu_reading = self._perf_gpu_window() if draw_fps > 0.0 else (None, None)
         gpu_text = _perf_gpu_text(gpu_ms, gpu_reading)
@@ -4030,8 +3429,7 @@ class QuickSceneController(QObject):
         core's draw count of the bound composite and the route's last published revision. The baseline moves every
         second, so a new composite never reads a stale delta."""
         native = None
-        item = self._visualizer_item
-        route = None if item is None else item.native_route
+        route = self._visualizer_surface.native_route
         if route is not None:
             try:
                 native = route.hud_reading()
@@ -4113,8 +3511,7 @@ class QuickSceneController(QObject):
         )
 
     def _trace_native_composite(self) -> Any:
-        item = self._visualizer_item
-        route = item.native_route if item is not None else None
+        route = self._visualizer_surface.native_route
         return route.trace_composite if route is not None else None
 
     def _trace_capture_native_baseline(self) -> None:
@@ -4136,8 +3533,7 @@ class QuickSceneController(QObject):
             self._frame_trace_native_draw_cycle = self._frame_trace_render_cycle_sequence
             stamp = time.perf_counter_ns()
             self._trace_render_cycle_boundary(FrameTraceEvent.NATIVE_VISUALIZER_DRAW, timestamp_ns=stamp)
-            item = self._visualizer_item
-            route = item.native_route if item is not None else None
+            route = self._visualizer_surface.native_route
             drawn = composite.trace_identity() if route is not None and status.draws == before + 1 else None
             identity = (route.trace_draw_identity(composite, drawn)
                         if drawn is not None and drawn.draws == status.draws else None)
@@ -4222,10 +3618,7 @@ class QuickSceneController(QObject):
         self._custom_layout_display_origin = QPoint()
         self._custom_layout_session = None
         self._custom_layout_visualizer_baseline = None
-        visualizer_item = self._visualizer_item
-        if visualizer_item is not None and _qobject_is_alive(visualizer_item):
-            # The native route's stream retires and its item goes while the content host and window still live.
-            visualizer_item.close_native_route()
+        self._visualizer_surface.detach()
         background_item = self._background_item
         if background_item is not None and _qobject_is_alive(background_item):
             # N5.7a: the native background layer's item goes while its window still lives (a no-op where no layer was made: the degraded display).
@@ -4256,13 +3649,8 @@ class QuickSceneController(QObject):
         self._ordinary_widget_host = None
         self._custom_layout_overlay = None
         self._custom_layout_guide_underlay = None
-        self._visualizer_item = None
-        self._visualizer_bridge = None
-        self._visualizer_root = None
-        self._visualizer_loader = None
         # The full-display overlays' retained inputs die with the scene (never pin another generation's Media model).
         self._visualizer_overlays_drawn = False
-        self._visualizer_quiet = False
         self._visualizer_overlay_media_model = None
         self._visualizer_overlay_stats_model = None
         self._sync_overlay_stats_reading()
