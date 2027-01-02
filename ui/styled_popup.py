@@ -530,9 +530,8 @@ class _ColorPickerDialog(QDialog):
         if button_box is not None:
             button_box.button(QDialogButtonBox.StandardButton.Ok).setObjectName("mainButton")    # before a sheet reads it
             button_box.setStyleSheet("QDialogButtonBox { button-layout: 1; margin: 0; padding: 0; }")
-            button_box.setCenterButtons(True)           # as every popup's row stands, with room for the first one's shadow
-            button_box.layout().setSpacing(12)
-            button_box.setContentsMargins(room, 0, room, below)
+            button_box.layout().setSpacing(12)                                                   # the first one's shadow
+            button_box.setContentsMargins(0, 0, room, below)
         whole = self._color_dialog.layout()
         whole.setContentsMargins(0, 0, 0, 0)                                # the body has the margins
         # The colours and the fields: their own box keeps some of that room already.

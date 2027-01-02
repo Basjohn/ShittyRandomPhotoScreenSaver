@@ -414,8 +414,9 @@ def test_a_popups_buttons_catch_the_light_of_glass_at_any_size(qt_app, monkeypat
         popup.deleteLater()
 
 
-def test_the_colour_dialogs_buttons_stand_as_a_popups_do_with_their_whole_shadow(qt_app):
-    from PySide6.QtWidgets import QDialogButtonBox
+def test_the_colour_dialogs_buttons_have_their_whole_shadow_and_end_with_its_fields(qt_app):
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QDialogButtonBox, QSpinBox
     from ui.styled_popup import _ColorPickerDialog
     from tests._invisible_windows import keep_off_screen
     from ui.settings_theme_runtime import get_active_settings_theme
@@ -428,8 +429,11 @@ def test_the_colour_dialogs_buttons_stand_as_a_popups_do_with_their_whole_shadow
     ok, cancel = (box.button(getattr(QDialogButtonBox.StandardButton, name)) for name in ("Ok", "Cancel"))
     shadow = get_active_settings_theme().shadow("button.pill")
     try:
-        assert box.centerButtons() and box.height() - max(ok.geometry().bottom(), cancel.geometry().bottom()) > shadow.offset_y
+        assert box.height() - max(ok.geometry().bottom(), cancel.geometry().bottom()) > shadow.offset_y
         first, second = sorted((ok.geometry(), cancel.geometry()), key=lambda place: place.left())
         assert second.left() - first.right() > shadow.offset_x
+        ends = {max(thing.mapTo(dialog, QPoint(thing.width(), 0)).x() for thing in things)
+                for things in ((ok, cancel), dialog.findChildren(QSpinBox))}
+        assert len(ends) == 1, ends
     finally:
         dialog.deleteLater()
