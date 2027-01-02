@@ -112,7 +112,8 @@ architecture](../Architecture/Settings_Architecture.md)'s, read before a setting
 Rows that one control hides or greys stand together in `Rows` (`when`, `enabled_when`; `or_when` shows them all the
 same); one control that another one greys says so itself (`enabled_when`), and Edit's own greying of a size is never
 undone by it. `Strength` is a colour and its percent on one row, `Margin` the distance from the edge, two controls in
-brackets stand side by side. `Text` is a line the user writes, `Note` words that stand on the page (`look`: `info`,
+brackets stand side by side. What is in brackets behind a colour follows its swatch at once, up to three colours on a
+row, and a colour behind a switch stands beside it: a swatch is too small for the columns of the drop-downs. `Text` is a line the user writes, `Note` words that stand on the page (`look`: `info`,
 `good`, `aside`; `wraps`), and `Explained` a control with its words behind it. A `Text` can fill its row (`wide`) and
 end at so many letters (`longest`), and `Several` is any number of names out of a list. `Place` takes the tooltips of
 its two boxes. A heading (`Folded`) stands while the page's own section is on; on a page of several sections `while_on`

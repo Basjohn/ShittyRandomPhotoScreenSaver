@@ -29,7 +29,7 @@ from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL, get_widget_position_option_labels, get_widget_runtime_descriptor,
 )
 from ui.tabs.shared_styles import (
-    BUCKET_HEADER_SPACING, FIELD_SHADOW_ROOM, STATUS_LABEL_STYLE, NoWheelSlider, add_aligned_row, add_check_columns, add_colour_strength_row, add_font_row, add_pair_row, add_row_note, apply_shared_label_style,
+    BUCKET_HEADER_SPACING, FIELD_SHADOW_ROOM, STATUS_LABEL_STYLE, NoWheelSlider, add_aligned_row, add_beside_swatch, add_check_columns, add_colour_strength_row, add_font_row, add_pair_row, add_row_note, add_switch_row, apply_shared_label_style,
     bind_shared_styles, build_bucket_toggle, create_inline_label, end_with_column, finalize_bucket_body, fit_group_layout, fit_nested_rows, mark_label_annotation, style_group_box,
 )
 from ui.settings_reading_order import goes_by
@@ -389,6 +389,21 @@ class SpecPage:
             self._add_half(rows, row)
         elif isinstance(row[0], FontFamily):
             add_font_row(rows, *(self._add(control.key, self.make(control)) for control in row))
+        elif isinstance(row[0], Colour):
+            line, _label = add_aligned_row(rows, row[0].label)
+            line.addWidget(self._add(row[0].key, self.make(row[0])))
+            thing = row[0].label.partition(" ")[0] + " "
+            for control in row[1:]:                          # the row names its thing once: "Boundary Colour", "Thickness"
+                widget = self._add(control.key, self.make(control))
+                widget.setAccessibleName(control.label.rstrip(":"))
+                add_beside_swatch(line, control.label.removeprefix(thing), widget)
+            line.addStretch()
+        elif isinstance(row[0], Toggle) and isinstance(row[1], Colour):
+            line = add_switch_row(rows, self._add(row[0].key, self.make(row[0])))       # the switch names its colour too
+            swatch = self._add(row[1].key, self.make(row[1]))
+            swatch.setAccessibleName(row[1].label.rstrip(":"))
+            line.addWidget(swatch)
+            line.addStretch()
         else:
             for half, control in zip(add_pair_row(rows), row, strict=True):
                 self._add_half(half, control)

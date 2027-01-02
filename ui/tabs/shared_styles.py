@@ -229,6 +229,8 @@ PAIR_FIRST_WIDTH = 400
 PAIR_SPACING = 12
 #: What a box needs free to its right for the shadow it casts there; the edge of its row cuts the rest.
 FIELD_SHADOW_ROOM = 6
+#: Between a colour and the words of what follows it on its row (``add_beside_swatch``), on top of the row's own spacing.
+SWATCH_GAP = 16
 #: What is left for a field, and its shadow, behind a label in the first half.
 PAIR_FIELD_WIDTH = PAIR_FIRST_WIDTH - LABEL_WIDTH - 12 - FIELD_SHADOW_ROOM
 #: One of three columns of check boxes (``add_check_columns``) in the same space.
@@ -638,6 +640,14 @@ def add_pair_row(parent_layout: QVBoxLayout) -> tuple[QVBoxLayout, QVBoxLayout]:
         pair.addLayout(half, 0, column)
         halves.append(half)
     return halves[0], halves[1]
+
+
+def add_beside_swatch(row: QHBoxLayout, label_text: str, control: QWidget) -> None:
+    """What follows a colour on its row, close behind it. A swatch is small, and the halves of a pair are cut for
+    drop-downs: there it lay alone in empty space (operator, 2 Jan 2027)."""
+    row.addSpacing(SWATCH_GAP)
+    row.addWidget(create_inline_label(label_text))
+    row.addWidget(control)
 
 
 def add_check_columns(parent_layout: QVBoxLayout, columns: int = 2, *, mark_width: int = 0) -> QGridLayout:

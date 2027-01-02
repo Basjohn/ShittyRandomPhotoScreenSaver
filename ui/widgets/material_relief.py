@@ -10,7 +10,7 @@ from math import ceil, cos, pi, sin
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF, QRadialGradient, QTransform
 from PySide6.QtWidgets import (
-    QAbstractScrollArea, QPushButton, QStyle, QStyleOptionButton, QStylePainter, QWidget,
+    QAbstractScrollArea, QDialog, QPushButton, QStyle, QStyleOptionButton, QStylePainter, QWidget,
 )
 
 
@@ -317,11 +317,11 @@ def _page_place(owner: QWidget) -> QPointF:
 _A_POPUPS_ROW = QPointF(160.0, 226.0)          # the middle of a popup's foot on the sheet: its lights cross there
 
 
-def _sheet_place(owner: QWidget) -> QPointF:
-    """Where ``owner`` lies on the sheet. A popup is smaller than the dark between two lights, so its sheet is measured
-    from its foot, where its buttons stand, and they catch one at any size."""
+def _sheet_place(owner: QWidget, raised: Raised) -> QPointF:
+    """Where ``owner`` lies on the sheet. A popup is smaller than the dark between two lights of Glass, so there its sheet
+    is measured from its foot, where its buttons stand, and they catch one at any size."""
     place, window = _page_place(owner), owner.window()
-    if window.height() >= 480:
+    if not raised.radius or not isinstance(window, QDialog) or window.height() >= 480:
         return place
     return place + _A_POPUPS_ROW - QPointF(window.width() // 2, window.height())
 
@@ -400,7 +400,7 @@ def lay_raised(painter: QPainter, owner: QWidget, rect: QRectF, radius: float, f
     if mode in RAISED and owner.isEnabled():
         # The cut begins where 100, 125, 150 and 175 % all have a whole pixel, or its grain would blur.
         corner = QPointF(rect.left() // 4 * 4, rect.top() // 4 * 4)
-        place = _sheet_place(owner) + corner
+        place = _sheet_place(owner, RAISED[mode]) + corner
         painter.drawImage(corner, _cut_of_the_sheet(
             mode, fill.getRgb(), (round(place.x()), round(place.y())),
             (ceil(rect.right() - corner.x()), ceil(rect.bottom() - corner.y())), rect.translated(-corner).getRect(),
