@@ -1804,7 +1804,8 @@ class DeduplicatingRotatingFileHandler(RotatingFileHandler):
     """
     
     def __init__(self, *args, keep_first: bool = False, **kwargs):
-        super().__init__(*args, **kwargs)
+        # A file's name need be no proper text on either system. Its line is written with the odd sign spelled out, not lost.
+        super().__init__(*args, **{"errors": "backslashreplace", **kwargs})
         self._lock = threading.Lock()
         self._last_message: str | None = None
         self._suppress_count: int = 0

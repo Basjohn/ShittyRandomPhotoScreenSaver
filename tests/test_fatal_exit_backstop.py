@@ -25,7 +25,7 @@ class _Service:
     def __init__(self, events: list) -> None:
         self.events = events
 
-    def retire(self) -> None:
+    def retire(self, *, failed: bool) -> None:
         self.events.append("service_retire")
 
 

@@ -50,7 +50,7 @@ the running programs.
 | 4 | theme | before the first window |
 | 5 | settings bridge | from here a changed setting is an event; its slot reads the event system late |
 | 6 | worker processes' supervisor | starts none yet |
-| 7 | display power, running apps, services | after the supervisor; a service is created by its first lease |
+| 7 | display power, running apps, services | after the supervisor; a service is created by its first lease. The app itself is a generation (`APPLICATION_GENERATION`), admitted here and retired with the services: what belongs to no display leases on it |
 | 8 | image bans, picture sources, displays, image workers | the engine's own |
 | 9 | event-loop recorder (`--perf`), telemetry (`--usage`), tray icon (Interaction Mode) | the kernel's, asked for by `main` once the displays have started |
 | 10 | link helper (`main`); memory policy and `--exit-after` (`run()`) | last before the event loop |
@@ -68,7 +68,7 @@ fades, its engine is closed on one of the threads, and no new one is taken (`cor
 | Exit with Settings open | the session is given up without its closing work, then the same |
 | Windows ends the session, or the loop is left in any other way | the event loop, then the end (the backstop) |
 | The displays cannot be rebuilt | the event loop, then the end; code 1 when an old display could not be proven gone |
-| Settings could not take the displays down | the services at once, the event loop with code 1, then the rest of the end |
+| Settings could not take the displays down | the services at once and told that the app breaks off (`retire(failed=True)`: the music plays on), the event loop with code 1, then the rest of the end |
 | Failed start | the sign that a Screensaver runs, so that a waiting Dashboard goes on; then Settings alone opens. The rest goes with the process |
 
 After the event loop and the end: memory policy, event-loop recorder. The settings bridge, AUTO-PAUSE and the resources

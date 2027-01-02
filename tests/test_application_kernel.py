@@ -75,7 +75,7 @@ kernel.settings_manager.set("input.interaction_mode", True)
 assert heard == ["input.interaction_mode"], heard
 
 class Player:
-    def retire(self):
+    def retire(self, *, failed):
         told.append("retired")
 
     def apply_pause_state(self, state, previous):
@@ -85,6 +85,11 @@ class Player:
 services = kernel.application_services
 services.register("player", Player)
 services.admit_generation("window")
+services.register("media", Player)
+from core.application_services import APPLICATION_GENERATION
+assert services.lease("media", generation=APPLICATION_GENERATION) is not None      # the app itself is a generation
+services.retire("media")
+del told[:]
 player = services.lease("player", generation="window").service
 kernel.pause_owner.bind(player)
 kernel.pause_owner.set_reason("user", True)

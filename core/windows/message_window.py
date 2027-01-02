@@ -1,10 +1,14 @@
-"""One message-only window with a Python window procedure (Windows).
+"""A window with a Python window procedure that nobody sees (Windows): one that hears messages and nothing else, and one that
+hears what Windows tells every program.
 
 Windows delivers some notices only to a window: the console display's state (``display_power_notifier``), input anywhere
 on the PC (``input_activity``). A message-only window (``HWND_MESSAGE``) has no pixels, takes no input of its own, sits
 on no desktop and depends on no display runtime, so it lives exactly as long as its owner. Its messages arrive on the
 thread that opened it, through that thread's ordinary message pump (Qt's GUI event loop): no polling, no waiting, no
 timer.
+
+It hears nothing that Windows tells all programs: that the session ends, that the PC goes to sleep, that an installer wants the
+program closed. For those a window has to stand among the others: ``HiddenTopLevelWindow`` does and is never shown.
 
 Windows-only; it still imports elsewhere, since the ctypes symbols are resolved only at ``open``.
 """
@@ -65,6 +69,8 @@ class MessageOnlyWindow:
     which Windows' own procedure then handles. ``user32`` is the owner's to declare further calls on (while open).
     Never ``close`` it from inside ``on_message``: the window's procedure is still running."""
 
+    _PARENT, _STYLE = HWND_MESSAGE, 0
+
     def __init__(self, class_prefix: str, on_message: Callable[[int, int, int], int | None], *, label: str) -> None:
         self._on_message = on_message
         self._label = label
@@ -94,8 +100,8 @@ class MessageOnlyWindow:
             logger.warning("%s RegisterClassW failed error=%s", self._label, ctypes.get_last_error())
             self._wndproc = self.user32 = None
             return False
-        hwnd = user32.CreateWindowExW(0, self._class_name, self._class_name, 0, 0, 0, 0, 0,
-                                      wintypes.HWND(HWND_MESSAGE), None, self._instance, None)
+        hwnd = user32.CreateWindowExW(0, self._class_name, self._class_name, self._STYLE, 0, 0, 0, 0,
+                                      wintypes.HWND(self._PARENT), None, self._instance, None)
         if not hwnd:
             logger.warning("%s Message window creation failed error=%s", self._label, ctypes.get_last_error())
             user32.UnregisterClassW(self._class_name, self._instance)
@@ -123,4 +129,11 @@ class MessageOnlyWindow:
         return self.user32.DefWindowProcW(hwnd, message, wparam, lparam)
 
 
-__all__ = ["HWND_MESSAGE", "MessageOnlyWindow"]
+class HiddenTopLevelWindow(MessageOnlyWindow):
+    """The same among the other programs' windows, without size and never shown: no taskbar button, no place in Alt+Tab. Windows
+    tells it what it tells every program."""
+
+    _PARENT, _STYLE = 0, 0x80000000          # WS_POPUP: no frame either
+
+
+__all__ = ["HWND_MESSAGE", "HiddenTopLevelWindow", "MessageOnlyWindow"]
