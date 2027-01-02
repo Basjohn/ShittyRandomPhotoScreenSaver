@@ -155,9 +155,14 @@ January 2027, right after the scanner: [L4a](Library_Store.md#9-order-each-with-
     program. MusicBee asks MusicBrainz and Last.fm (genres), Discogs through a plugin, and as an option names a song by
     its sound: a fingerprint of a short piece, asked of AcoustID, which leads to MusicBrainz. By default it only fills
     empty fields.
-  - A song without usable tags is therefore ours to name by its sound as well. To settle first: AcoustID is free for
-    non-commercial programs that register, its limit for each second is unchecked; its library Chromaprint is MIT with
-    LGPL parts from FFmpeg, so whether ours makes the fingerprint itself from sound it has decoded already is open.
+  - A song without usable tags is therefore ours to name by its sound as well, through
+    [AcoustID](https://acoustid.org/webservice) (its page read on 2 January 2027): free for non-commercial and open
+    source programs, at most 3 questions a second for each user, and a program that expects many users tells them
+    first. Every question carries the *application's* key, which is registered once and shipped with the program, so it
+    is no secret, and it stays out of Git all the same. A *user's* own key is for sending fingerprints in, belongs to
+    that user and is never in our code.
+  - Still open: Chromaprint, which makes the fingerprint, is MIT with LGPL parts from FFmpeg, so whether ours is made
+    by it or by the audio core itself, from sound it has decoded already.
 - [ ] Personal groups live in the library and travel with its [export](Library_Store.md#7-versions-copies-failures).
       They are never written into tags unasked, and a renamed group rewrites no file.
 - [ ] **What the core finds out about a song's sound is kept once,** in the store that may be deleted ([lean
