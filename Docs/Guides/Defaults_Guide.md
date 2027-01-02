@@ -9,7 +9,8 @@ Canonical defaults: `core/settings/default_settings.py`; what a product has othe
 profile store is `JsonSettingsStore` through `SettingsManager`. `core/settings/default_contract.py` is the lightweight
 read seam for code that must resolve a product default without importing Settings UI/runtime owners;
 `core/settings/structured_roots.py` owns structured-root repair membership; `core/settings/defaults_authority_audit.py`
-is the permanent anti-fragmentation audit.
+is the permanent anti-fragmentation audit. The music player in development keeps its own, by the same rules, in
+`smp/settings/defaults.py`: the app has [no key of the player's](../Architecture/Settings_Architecture.md#the-rules).
 
 No generated copy of the defaults is checked in; `defaults_snapshot_builder.py` projects one in memory. How values are
 stored, migrated and changed: [Settings architecture](../Architecture/Settings_Architecture.md). The base is the

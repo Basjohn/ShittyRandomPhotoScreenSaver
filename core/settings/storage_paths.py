@@ -36,7 +36,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
 
-from core.product import SCREENSAVER, product_named
+from core.product import SCREENSAVER, Product, product_named
 
 
 @dataclass(frozen=True)
@@ -104,6 +104,12 @@ def get_app_data_dir(profile: ProfileRef = None) -> Path:
     _resolved_base = result
     _resolved_profile = profile
     return result
+
+
+def resolve_settings_dir(product: Product) -> Path:
+    """The folder of a product's own settings, by ``core.product`` alone: for who keeps something there beside the app's
+    settings store and has no use for that one (the music's process). Touches no disk."""
+    return (_appdata_root() / product.settings_folder).resolve()
 
 
 def get_cache_dir(profile: ProfileRef = None) -> Path:

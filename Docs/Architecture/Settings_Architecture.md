@@ -83,6 +83,9 @@ The number is the one code comments cite ("settings proposal 3"). 7 was withdraw
 - **A setting of a widget** (`core/settings/widget_settings.py`; the Feed cards: `feed_settings.py`): its canonical
   default, plus one control in the spec. The page, what the card reads and what the close of Settings renews come from
   it. Every widget has one ([its parts](../Guides/10_WIDGET_GUIDELINES.md#its-settings-declared-once)).
+- **A setting of the music player** (`smp/settings/table.py`): its default in `smp/settings/defaults.py`, plus one
+  control in its section, of the same kinds as everybody's. None of it is a key of the app's ([its
+  store](../Future_Work/ShittyMusicPlayer/Player_Settings_Store.md)).
 - **A setting of a transition** (`rendering/transition_settings.py`): its canonical default, plus one control in its
   spec, of the same kinds as everybody's ([the checklist](../Guides/Transition_Change_Checklist.md)).
 - **A page of several stored sections** (Clock, Reddit): one spec for each section, and the further ones stand as rows
