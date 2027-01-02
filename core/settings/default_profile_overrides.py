@@ -21,4 +21,5 @@ PROFILE_DEFAULT_OVERRIDES = {'Dashboard': {'dashboard': {'always_on_top': True},
                            'reddit2': {'monitor': 2},
                            'spotify_visualizer': {'monitor': 'ALL'},
                            'steam_progress': {'monitor': 'ALL'}}},
+ 'SMP': {},
  'Screensaver': {}}

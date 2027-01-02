@@ -10,7 +10,7 @@ import sys
 import pytest
 
 from core import product as products
-from core.product import DASHBOARD, PRODUCTS, SCREENSAVER, Product, UnknownProduct, current_product, product_named
+from core.product import DASHBOARD, PLAYER, PRODUCTS, SCREENSAVER, Product, UnknownProduct, current_product, product_named
 from core.settings import json_store
 from core.settings.default_contract import defaults_profile, get_canonical_default
 from core.settings.default_profile_overrides import PROFILE_DEFAULT_OVERRIDES
@@ -49,6 +49,9 @@ def _started(monkeypatch, program: str, main_file: str | None) -> Product:
     ("/home/u/.local/opt/srpss-dashboard/srpss-dashboard", "/srv/runtime/app", DASHBOARD),
     (r"C:\renamed.exe", r"C:\dist\main_dashboard.pyc", DASHBOARD),
     (r"C:\renamed.exe", "main_dashboard", DASHBOARD),       # once the Dashboard's windows on the Screensaver's settings
+    (r"F:\repo\main_player.py", r"F:\repo\main_player.py", PLAYER),
+    (r"C:\Users\u\srpss_player_backup.scr", r"C:\dist\main.py", SCREENSAVER),    # a renamed saver is no player
+    (r"C:\smp\SRPSS_Dashboard.exe", r"C:\dist\main_dashboard.py", DASHBOARD),
     ("", "", SCREENSAVER),
 ])
 def test_a_product_is_known_by_its_program_and_its_main_file(monkeypatch, program, main_file, product) -> None:
@@ -62,11 +65,11 @@ def test_a_process_without_arguments_or_a_main_module_is_no_error(monkeypatch) -
 
 
 @pytest.mark.parametrize("program, main_file", [
-    (r"F:\repo\main_player.py", r"F:\repo\main_player.py"), (r"C:\SRPSS_Player.exe", r"C:\dist\main_player.py"),
-    ("main_player.py", None),
+    (r"F:\repo\main_kiosk.py", r"F:\repo\main_kiosk.py"), (r"C:\SRPSS_Kiosk.exe", r"C:\dist\main_kiosk.py"),
+    ("main_kiosk.py", None),
 ])
 def test_an_entry_point_no_product_lists_does_not_pass_for_the_screensaver(monkeypatch, program, main_file) -> None:
-    with pytest.raises(UnknownProduct, match="main_player.py"):
+    with pytest.raises(UnknownProduct, match="main_kiosk.py"):
         _started(monkeypatch, program, main_file)
 
 
