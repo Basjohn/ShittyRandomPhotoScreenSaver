@@ -339,8 +339,7 @@ class Store:
         self._tries += 1
         edition = self._opened.edition if self._opened else ""
         with self._reader_rests():
-            self._let_go()
-            self._unlock()
+            self._is_open = False
             try:
                 self._open()
             except Refused:
@@ -465,11 +464,15 @@ class Store:
                         self._is_open = False
                     return self._look_into() if kind == "broken" else None
 
-    def _open(self) -> Opened:
+    def _open(self, locked: bool = False) -> Opened:
+        """``locked``: the lock was taken a moment ago and stays. Else it is taken anew: one from before may have lain on a drive
+        that is gone, and then it keeps nobody out."""
         if self._is_open:
             return self._opened
         with self._reader_rests():
             self._let_go()
+            if not locked:
+                self._unlock()
             try:
                 files.refuse_a_real_place(self._folder)             # asked each time: a junction may have come between
                 files.check_place(self._folder, self._known)
@@ -556,22 +559,25 @@ class Store:
     def _exchange(self, event: str, change: Callable[[Callable[[int], None]], None]) -> Opened:
         """Reader and writer let go of the files, ``change`` puts another in the place of one, and all is opened again: the new
         one, or the old one if there was no change. If it is held just then, that is waited for: nobody else would open it."""
-        refused = None
+        refused, locked = None, False
         with self._reader_rests():
             try:
+                self._let_go()
+                self._unlock()
                 files.refuse_a_real_place(self._folder)             # asked each time: a junction may have come between
                 files.check_place(self._folder, self._known)
                 self._take_the_lock()
-                self._let_go()
+                locked = True
                 change(partial(self._charge, event))
             except Exception as error:
                 refused = error
             self._tries = 0
             while True:
                 try:
-                    opened = self._open()
+                    opened = self._open(locked)
                     break
                 except Refused:
+                    locked = False
                     if refused is not None or self._fault.kind not in PASSING or self._writer.ending:
                         break
                     if self._tries >= 4:
@@ -605,7 +611,7 @@ class Store:
                 self._journals.pop("derived").shut(self._writing.pop("derived"))
                 files.anew_if_broken(Refused("broken"), self._folder, derived, self._opened.edition, self._app)
                 self._is_open = False
-                self._open()
+                self._open(locked=True)
             library = self._paths["library"]
             mark, bad = files.damage(library), files.bad_tables(library)
             if bad and "library" in self._writing and files.made_again(self._writing["library"], self._library, bad):

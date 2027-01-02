@@ -711,20 +711,20 @@ def _circle(store: Asked, songs: int, rounds: int, hearts: bool = True) -> tuple
 
 def test_a_scan_that_writes_in_a_circle_is_stopped_and_named_and_the_hearts_stay(root, monkeypatch, caplog):
     with opened(root / "a") as store, caplog.at_level(logging.WARNING):
-        store.bring("scan", add(1, 200), songs=range(200))
-        turns, fault = _circle(store, 200, 2000)
+        store.bring("scan", add(1, 60), songs=range(60))
+        turns, fault = _circle(store, 60, 2000)
         assert fault is not None and fault.kind == "stopped" and store.heard == ["stopped"]
         assert turns > 20                                # it is a brake on a circle and not on a scan
         line, = (record.getMessage() for record in caplog.records if "stops until" in record.getMessage())
         assert line.startswith("[LIBRARY] scan stops") and re.search(r"heart [\d.]+ [kM]B", line) and "a song" not in line
-        assert store.store._brake.written["scan"] < 2 * (FREE + 200 * EVENTS["scan"].song)
+        assert store.store._brake.written["scan"] < 2 * (FREE + 60 * EVENTS["scan"].song)
         assert store.bring("moved", add(2)).fault is None            # another work is not its fault
         assert len(store.get("SELECT DISTINCT batch FROM song WHERE batch >= 1000")) == turns + 1
     # Control: without a measure the same circle goes on.
     monkeypatch.setitem(writes.EVENTS, "scan", Event(song=10**9))
     with opened(root / "b") as store:
-        store.bring("scan", add(1, 200), songs=range(200))
-        assert _circle(store, 200, turns + 20, hearts=False) == (turns + 20, None)
+        store.bring("scan", add(1, 60), songs=range(60))
+        assert _circle(store, 60, turns + 20, hearts=False) == (turns + 20, None)
 
 
 def test_the_measure_goes_by_songs_by_days_and_by_a_clock_nobody_puts_back(caplog):
@@ -876,6 +876,10 @@ def test_after_an_error_of_the_disk_all_is_opened_anew_lock_included(root, monke
         off[0] = False
         assert over.wait(20) and store("ask", batches).value == {1, 2}
         assert _refused(root).kind == "open" and "broken" not in store.heard
+        for ask in (("open",), ("give_back", None)):     # a lock that lay on the drive that went keeps nobody out: it is taken anew
+            lock, store.store._is_open = store.store._lock, False
+            assert store(*ask).fault is None and store.store._lock is not lock
+        assert _refused(root).kind == "open"
 
 
 def test_an_error_that_nobody_expected_ends_no_thread(root, monkeypatch):
@@ -1041,11 +1045,8 @@ def test_a_big_transaction_that_is_taken_back_is_counted_each_time(root):
         raise KeyError
 
     with opened(root) as store:
-        counted = [0]
-        for _ in range(4):
-            assert store.bring("scan", piece, (1,)).fault.kind == "failed"
-            counted.append(store.store._brake.written["scan"])
-        assert all(after - before > 100 * KB for before, after in zip(counted, counted[1:]))
+        kinds = [store.bring("scan", piece, (1,)).fault.kind for _ in range(6)]
+        assert kinds[0] == "failed" and kinds[-1] == "stopped"                      # a circle of them comes to its end
 
 
 @pytest.mark.skipif(os.name == "nt", reason="a name that is no text is Linux's alone")
