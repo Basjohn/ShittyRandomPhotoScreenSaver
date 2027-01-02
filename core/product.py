@@ -1,4 +1,4 @@
-"""Our products, each described once: the Screensaver, the Dashboard, later the player.
+"""Our products, each described once: the Screensaver, the Dashboard, and the music player in development.
 
 A product is a program of ours with settings of its own. Nobody asks for its name to decide something: who needs to know
 what it does asks for that (``current_product().stays_after_link``), and a new product answers every question in its one
@@ -64,7 +64,16 @@ DASHBOARD = Product(
     interaction_mode_forced=True, stays_after_link=True, needs_link_helper=False, has_tool_windows=True,
     pauses_for_the_screensaver=True,
 )
-PRODUCTS = (SCREENSAVER, DASHBOARD)
+#: In development: ``main_player.py`` starts from source with ``--smp`` only (``core/smp.py``), and no build of the other
+#: two contains it. No mark and no program name until the player has a build of its own: they are looked for in the whole
+#: path, and a Screensaver somebody renamed would pass for the player.
+PLAYER = Product(
+    name="SMP", settings_folder="SRPSS_SMP", earlier_names=(), earlier_settings_folders=(),
+    main_files=("main_player",), program_marks=(), program_names=(),
+    interaction_mode_forced=True, stays_after_link=True, needs_link_helper=False, has_tool_windows=False,
+    pauses_for_the_screensaver=True,
+)
+PRODUCTS = (SCREENSAVER, DASHBOARD, PLAYER)
 
 _BY_NAME = {product.name: product for product in PRODUCTS}
 
@@ -99,7 +108,7 @@ def effective_interaction_mode(stored: object) -> bool:
 @lru_cache(maxsize=64)
 def _started_by(program: str, main_file: str) -> Product:
     """What names no product is the Screensaver: Windows starts a saver by its short name (``SRPSS_~1.SCR``), anyone may
-    rename one, and a test or a tool is none. But a main file made like ours (``main_player.py``) is a product somebody
+    rename one, and a test or a tool is none. But a main file made like ours (``main_kiosk.py``) is a product somebody
     forgot to describe, and that is refused rather than run on the Screensaver's settings."""
     for product in PRODUCTS:
         if product is not SCREENSAVER and _names(product, program, main_file):
@@ -112,9 +121,11 @@ def _started_by(program: str, main_file: str) -> Product:
 
 
 def _names(product: Product, program: str, main_file: str) -> bool:
+    """A program counts as a main file only while it is one: anyone may call a built Screensaver ``main_player.scr``."""
+    main_files = (main_file, program) if program.endswith(".py") else (main_file,)
     return (Path(program).name in product.program_names
             or any(mark in program or mark in main_file for mark in product.program_marks)
-            or any(_stem(path) in product.main_files for path in (main_file, program)))
+            or any(_stem(path) in product.main_files for path in main_files))
 
 
 def _stem(path: str) -> str:
@@ -122,5 +133,5 @@ def _stem(path: str) -> str:
     return re.split(r"[\\/]", path)[-1].partition(".")[0]
 
 
-__all__ = ["DASHBOARD", "PRODUCTS", "Product", "SCREENSAVER", "UnknownProduct", "current_product",
+__all__ = ["DASHBOARD", "PLAYER", "PRODUCTS", "Product", "SCREENSAVER", "UnknownProduct", "current_product",
            "effective_interaction_mode", "product_named", "running_profile"]

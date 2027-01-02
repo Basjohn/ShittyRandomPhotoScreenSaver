@@ -1,9 +1,9 @@
 """Profile-specific canonical default overrides.
 
 This small data module is written by ``tools/default_settings_editor.py``.
-Normal defaults live directly in ``default_settings.py``. Only Dashboard differences
-apply on top for the ``Dashboard`` profile. Stable profile names keep
-exports and runtime reset behavior on the same source.
+Normal defaults live directly in ``default_settings.py``. What another product changes
+of them stands here under its name and applies on top for its profile. Stable profile
+names keep exports and runtime reset behavior on the same source.
 """
 from __future__ import annotations
 
@@ -21,4 +21,5 @@ PROFILE_DEFAULT_OVERRIDES = {'Dashboard': {'dashboard': {'always_on_top': True},
                            'reddit2': {'monitor': 2},
                            'spotify_visualizer': {'monitor': 'ALL'},
                            'steam_progress': {'monitor': 'ALL'}}},
+ 'SMP': {},
  'Screensaver': {}}

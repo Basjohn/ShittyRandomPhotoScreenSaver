@@ -131,7 +131,7 @@ the writer, linked into the same core.
 - [ ] **Tag writes are explicit user transactions** through TagLib (above) with before/after validation, format
       capability matrix, backup/recovery and tested interruption behaviour, unknown-tag preservation, bulk-edit field
       review, read-only/missing/corrupt-file errors, and DB rescan after successful write. Never rewrite audio on
-      scanning, changing a group or selecting artwork.
+      scanning, changing a group or selecting artwork, unless the listener chose [Embed In File](#save-artwork).
 - [ ] Optional online metadata/art: user opt-in, MusicBrainz verified identity matching and Cover Art Archive art, at
       most one MusicBrainz API call per second with identifying User-Agent, finite retries/cache and source provenance.
       Present match confidence/alternatives and require confirmation before writing tags or replacing authoritative
@@ -314,6 +314,9 @@ measures have been tried).
      `artist.*`, then one named after the artist;
   3. a file named after the artist in one folder of artist pictures the user may choose in the `Artwork` settings;
   4. the collage of that artist's own covers (§5.1), or the plain initial where there is none.
+  - **An artist can have several pictures, and all are kept** (operator, 2 January 2027: "artist images are valuable").
+    One is the artist's own, by the order above; the others stand beside it on the artist's page, each can be made the
+    first, and none is thrown away because a new one came. They are what [the collages](#collages) are made of.
   - **Names are matched with sense:** capitals, accents, punctuation, spaces and underscores do not count, "The
     Beatles", "Beatles, The" and "beatles.png" are one, `AC-DC` is AC/DC, and a tag with "feat." means its first artist.
     Two artists that fit one file equally well both go without, and the picture's own page says which file it was. The
@@ -328,13 +331,40 @@ measures have been tried).
     first source to try is the picture Wikidata names for the MusicBrainz artist, from Wikimedia Commons (free licences,
     no key). Services that want a key of ours come after that, if at all. Terms, licence notes and how many artists are
     really found are checked first, with the operator's own library as the measure.
-  - The chosen picture is kept in SMP's own data. An option, off by default, also writes it as `artist.jpg` or
-    `cover.jpg` into the music folder, never over a file that is there, with a note of its source
-    (`artist.jpg.srpss.json`), and never into an audio file. Read-only folders are respected.
+  - Where the chosen picture goes is the listener's choice: [Save Artwork](#save-artwork).
   - Only names go out, only at that click, at most one question a second; without a network the chooser says so and the
     file way still works.
   - Kept simple: one resolver, one chooser for artists and albums, no search over the whole library in the background.
     What is stored, and when, follows the table of the [lean library](Workspace.md#lean-library).
+- [ ] <a id="collages"></a>**Later: collages for the pages of moods, artists and genres** (operator, 2 January 2027). A
+  mood or a genre has no picture of its own; its page shows a collage of pictures of the artists in it, an artist's page
+  one of that artist's. Distinct artists first, then distinct pictures of one; a cover only where there is no artist's
+  picture. They follow the rules of the [Artist Collage](04_Full_Player_Mock_2026-11-11.md) pane and [smart
+  fill](#smart-fill-and-track-details): subjects stay whole, no picture twice, one good picture before many poor ones.
+  The same members give the same collage until they change. Made once, off the interface, and kept as a derived picture.
+- [ ] <a id="save-artwork"></a>**Save Artwork: the listener chooses where a picture goes** (operator, 2 January 2027).
+  One setting on the Artwork page, for every picture they set or pick in the chooser. The chooser names the place before
+  the click and can change it for that one picture.
+
+  | Choice | What is written | With |
+  | --- | --- | --- |
+  | **Store With Library** (default) | one file in the library's picture folder; the music folders stay untouched | step 7 |
+  | **Store With Songs** | `cover.jpg`, for an artist `artist.jpg` (further ones `artist 2.jpg`), in the album's or artist's own folder, so that other players see it | step 7 |
+  | **Embed In File** | the picture inside every song of that album, by the ordinary [tag write](#52-artwork-and-metadata) with its check, backup and undo | tag writing |
+
+  - It is a picture the user set, so it comes first in the order above, wherever it is stored. The library remembers
+    where it is and where it came from, and keeps no second copy. No note of ours goes into a music folder.
+  - **Store With Songs never writes over a file:** if that name is taken, the next free one is used (`cover 2.jpg`). In a
+    folder with songs of several albums one picture would pass for all of them, so there it goes to the library.
+  - **Embed In File says first** how many songs it changes and how much they grow. The sound is not touched, so beat
+    maps and measurements stay. An artist's picture is not embedded, and neither is one for a format that holds none:
+    they go to the library.
+  - Where a place cannot be written (read only, full, drive away) the picture goes to the library, and the chooser says
+    so. Nothing is lost and nothing is tried again behind the listener's back.
+  - A changed setting holds from then on. Pictures already stored stay where they are, and so does all artwork that came
+    with the music.
+  - Test: each choice against an album, a mixed folder, a taken name, a read-only folder and a file in use; the other two
+    places stay the same to the byte.
 - [ ] **Gate:** step 5 for the Media glyph; step 7 for precedence and cache; step 11 for the exe icon.
 
 ### Smart fill and track details

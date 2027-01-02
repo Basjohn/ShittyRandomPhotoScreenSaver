@@ -1,8 +1,9 @@
-"""Standalone GUI for editing canonical Normal and Dashboard default settings.
+"""Standalone GUI for editing the canonical default settings of every product.
 
 The tree is generated recursively from the canonical base literal, so new
 settings appear automatically. Normal saves become the authoritative base;
-only Dashboard differences remain in the compact profile overlay. After a save the
+only what another product (``core.product``) changes of them stands in the compact
+profile overlay. After a save the
 defaults authority check runs in a fresh Python process, so it validates the
 sources just written; a failure restores them. Nothing else is generated.
 """
@@ -54,7 +55,6 @@ if str(REPO_ROOT) not in sys.path:
 
 from core.product import PRODUCTS  # noqa: E402
 from core.settings.defaults import (  # noqa: E402
-    DASHBOARD_PROFILE,
     NORMAL_PROFILE,
     PRESERVE_ON_RESET,
     merge_default_overrides,
@@ -89,10 +89,14 @@ from tools.godzip_foundry_theme import render_foundry_stylesheet  # noqa: E402
 DEFAULT_SETTINGS_PATH = REPO_ROOT / "core" / "settings" / "default_settings.py"
 PROFILE_OVERRIDES_PATH = REPO_ROOT / "core" / "settings" / "default_profile_overrides.py"
 DEFAULTS_CHECK_SCRIPT = REPO_ROOT / "tools" / "check_defaults_authority.py"
-PROFILE_LABELS = {
-    NORMAL_PROFILE: "Normal / Screensaver",
-    DASHBOARD_PROFILE: "Dashboard",
-}
+def profile_names() -> tuple[str, ...]:
+    """Every product's profile, Normal first: each other one is what it changes of Normal."""
+    return (NORMAL_PROFILE, *(product.name for product in PRODUCTS if product.name != NORMAL_PROFILE))
+
+
+def profile_label(profile: str) -> str:
+    return "Normal / Screensaver" if profile == NORMAL_PROFILE else profile
+
 
 PATH_ROLE = int(Qt.ItemDataRole.UserRole) + 1
 VALUE_ROLE = int(Qt.ItemDataRole.UserRole) + 2
@@ -111,9 +115,9 @@ _NO_DEFAULT = object()
 _PROFILE_MODULE_HEADER = '''"""Profile-specific canonical default overrides.
 
 This small data module is written by ``tools/default_settings_editor.py``.
-Normal defaults live directly in ``default_settings.py``. Only Dashboard differences
-apply on top for the ``Dashboard`` profile. Stable profile names keep
-exports and runtime reset behavior on the same source.
+Normal defaults live directly in ``default_settings.py``. What another product changes
+of them stands here under its name and applies on top for its profile. Stable profile
+names keep exports and runtime reset behavior on the same source.
 """
 from __future__ import annotations
 
@@ -448,8 +452,8 @@ def build_profile_models(
     overrides: Mapping[str, Any],
 ) -> dict[str, dict[str, Any]]:
     normal = merge_default_overrides(base, overrides.get(NORMAL_PROFILE, {}))
-    dashboard = merge_default_overrides(normal, overrides.get(DASHBOARD_PROFILE, {}))
-    return {NORMAL_PROFILE: normal, DASHBOARD_PROFILE: dashboard}
+    return {profile: normal if profile == NORMAL_PROFILE else merge_default_overrides(normal, overrides.get(profile, {}))
+            for profile in profile_names()}
 
 
 def build_profile_overrides(
@@ -457,11 +461,7 @@ def build_profile_overrides(
     models: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, dict[str, Any]]:
     normal = dict(models[NORMAL_PROFILE])
-    dashboard = dict(models[DASHBOARD_PROFILE])
-    return {
-        NORMAL_PROFILE: {},
-        DASHBOARD_PROFILE: deep_difference(normal, dashboard),
-    }
+    return {profile: {} if profile == NORMAL_PROFILE else deep_difference(normal, models[profile]) for profile in profile_names()}
 
 
 @dataclass(frozen=True)
@@ -660,40 +660,31 @@ def leaf_paths(mapping: Mapping[str, Any]) -> set[tuple[str, ...]]:
     return {path for path, _value in iter_leaf_settings(mapping)}
 
 
+#: For each product but Normal: the settings that have a value of their own there, and do not follow Normal.
+OwnPaths = dict[str, set[tuple[str, ...]]]
+
+
 def merge_imported_profile(
     models: Mapping[str, Mapping[str, Any]],
     profile: str,
     imported: Mapping[str, Any],
-    dashboard_explicit_paths: set[tuple[str, ...]],
-) -> tuple[dict[str, dict[str, Any]], set[tuple[str, ...]]]:
-    """Merge imported settings while preserving Dashboard's explicit inheritance breaks."""
-    merged_models = {
-        NORMAL_PROFILE: deepcopy(dict(models[NORMAL_PROFILE])),
-        DASHBOARD_PROFILE: deepcopy(dict(models[DASHBOARD_PROFILE])),
-    }
-    explicit_paths = set(dashboard_explicit_paths)
-
-    if profile == DASHBOARD_PROFILE:
-        merged_models[DASHBOARD_PROFILE] = merge_default_overrides(
-            merged_models[DASHBOARD_PROFILE],
-            imported,
-        )
-        explicit_paths.update(leaf_paths(imported))
-        return merged_models, explicit_paths
-
-    old_dashboard = merged_models[DASHBOARD_PROFILE]
-    explicit_values = {
-        path: deepcopy(get_path(old_dashboard, path))
-        for path in explicit_paths
-        if get_path(old_dashboard, path, _MISSING) is not _MISSING
-    }
-    new_normal = merge_default_overrides(merged_models[NORMAL_PROFILE], imported)
-    new_dashboard = deepcopy(new_normal)
-    for path, value in explicit_values.items():
-        set_path(new_dashboard, path, value)
-    merged_models[NORMAL_PROFILE] = new_normal
-    merged_models[DASHBOARD_PROFILE] = new_dashboard
-    return merged_models, explicit_paths
+    own_paths: Mapping[str, set[tuple[str, ...]]],
+) -> tuple[dict[str, dict[str, Any]], OwnPaths]:
+    """Merge imported settings into one profile. What another product has of its own stays when Normal is imported."""
+    merged = {name: deepcopy(dict(model)) for name, model in models.items()}
+    own = {name: set(paths) for name, paths in own_paths.items()}
+    merged[profile] = merge_default_overrides(merged[profile], imported)
+    if profile != NORMAL_PROFILE:
+        own[profile] |= leaf_paths(imported)
+        return merged, own
+    for name, paths in own.items():
+        followed = deepcopy(merged[NORMAL_PROFILE])
+        for path in paths:
+            value = get_path(merged[name], path, _MISSING)
+            if value is not _MISSING:
+                set_path(followed, path, value)
+        merged[name] = followed
+    return merged, own
 
 
 def format_value(value: Any) -> str:
@@ -796,7 +787,7 @@ def setting_tooltip(path: tuple[str, ...], value: Any, profile: str) -> str:
         explanation = f"Sets the default path used by {owner} for {label.lower()}."
     else:
         explanation = f"Sets {label.lower()} for {owner} within {section}."
-    profile_text = PROFILE_LABELS.get(profile, profile)
+    profile_text = profile_label(profile)
     text_hint = f"{_valid_text_hint(path)}\n\n" if isinstance(value, str) else ""
     return (
         f"{explanation}\n\n"
@@ -1110,7 +1101,7 @@ class DefaultSettingsEditor(QMainWindow):
         self._overrides: dict[str, dict[str, Any]] = {}
         self._models: dict[str, dict[str, Any]] = {}
         self._initial_models: dict[str, dict[str, Any]] = {}
-        self._dashboard_explicit_paths: set[tuple[str, ...]] = set()
+        self._own_paths: OwnPaths = {}
         self._reload_sources_from_disk()
         self._profile = NORMAL_PROFILE
         self._view = VIEW_ALL
@@ -1167,7 +1158,7 @@ class DefaultSettingsEditor(QMainWindow):
         )
         layout.addWidget(self.title_bar)
         subtitle = QLabel(
-            "Edit every canonical fresh-install/reset value. Normal writes the authoritative base; Dashboard stores only its differences. Current user profiles are not modified."
+            "Edit every canonical fresh-install/reset value. Normal writes the authoritative base; every other product stores only its differences. Current user profiles are not modified."
         )
         subtitle.setObjectName("defaultsFoundrySubtitle")
         subtitle.setWordWrap(True)
@@ -1180,14 +1171,14 @@ class DefaultSettingsEditor(QMainWindow):
         controls = QHBoxLayout()
         layout.addLayout(controls)
         controls.setSpacing(10)
-        profile_label = QLabel("Build Profile")
-        controls.addWidget(profile_label)
+        profile_caption = QLabel("Build Profile")
+        controls.addWidget(profile_caption)
         self.profile_combo = QComboBox()
-        for profile in (NORMAL_PROFILE, DASHBOARD_PROFILE):
-            self.profile_combo.addItem(PROFILE_LABELS[profile], profile)
+        for profile in profile_names():
+            self.profile_combo.addItem(profile_label(profile), profile)
         self.profile_combo.setMinimumWidth(210)
         self.profile_combo.setToolTip(
-            "Normal changes rewrite the canonical base. Dashboard changes are stored only when they differ from the resolved Normal value."
+            "Normal changes rewrite the canonical base. Another product's changes are stored only when they differ from the resolved Normal value."
         )
         self.profile_combo.currentIndexChanged.connect(self._on_profile_changed)
         controls.addWidget(self.profile_combo)
@@ -1224,7 +1215,7 @@ class DefaultSettingsEditor(QMainWindow):
         controls.addWidget(self.search_edit, stretch=1)
         self.changed_only_check = QCheckBox("Changed Only")
         self.changed_only_check.setToolTip(
-            "Show only unsaved edits; in the Dashboard view, also every value Dashboard changes from Normal."
+            "Show only unsaved edits; for a product other than Normal, also every value it changes from Normal."
         )
         self.changed_only_check.toggled.connect(self._on_changed_only_toggled)
         controls.addWidget(self.changed_only_check)
@@ -1333,7 +1324,10 @@ class DefaultSettingsEditor(QMainWindow):
         current = get_path(self._models[self._profile], path, _MISSING)
         if current != get_path(self._initial_models[self._profile], path, _MISSING):
             return True
-        return self._profile == DASHBOARD_PROFILE and self._origin_for(path) == "Dashboard override"
+        return self._profile != NORMAL_PROFILE and self._differs_from_normal(path)
+
+    def _differs_from_normal(self, path: tuple[str, ...]) -> bool:
+        return get_path(self._models[NORMAL_PROFILE], path, _MISSING) != get_path(self._models[self._profile], path)
 
     def _origin_for(self, path: tuple[str, ...]) -> str:
         if self._profile == NORMAL_PROFILE:
@@ -1343,18 +1337,19 @@ class DefaultSettingsEditor(QMainWindow):
                 != get_path(self._models[NORMAL_PROFILE], path, _MISSING)
                 else "Canonical Base"
             )
-        return "Dashboard override" if get_path(self._models[NORMAL_PROFILE], path, _MISSING) != get_path(self._models[DASHBOARD_PROFILE], path) else "Inherited"
+        return f"{profile_label(self._profile)} override" if self._differs_from_normal(path) else "Inherited"
 
     def _read_sources(self) -> tuple[str, str]:
         return self._base_path.read_text(encoding="utf-8"), self._overrides_path.read_text(encoding="utf-8")
 
     def _pending_edits(self) -> tuple[tuple[str, tuple[str, ...], Any], ...]:
-        """Every unsaved edit as (profile, path, value), Normal first: Dashboard's own differences go on top of it."""
+        """Every unsaved edit as (profile, path, value), Normal first: a product's own differences go on top of it."""
         edits = [(NORMAL_PROFILE, path, value) for path, value in iter_leaf_settings(self._models[NORMAL_PROFILE])
                  if value != get_path(self._initial_models[NORMAL_PROFILE], path, _MISSING)]
-        dashboard, initial = self._models[DASHBOARD_PROFILE], self._initial_models[DASHBOARD_PROFILE]
-        edits += [(DASHBOARD_PROFILE, path, get_path(dashboard, path)) for path in sorted(self._dashboard_explicit_paths)
-                  if get_path(dashboard, path, _MISSING) not in (_MISSING, get_path(initial, path, _MISSING))]
+        for profile, own in self._own_paths.items():
+            model, initial = self._models[profile], self._initial_models[profile]
+            edits += [(profile, path, get_path(model, path)) for path in sorted(own)
+                      if get_path(model, path, _MISSING) not in (_MISSING, get_path(initial, path, _MISSING))]
         return tuple(edits)
 
     def _reload_keeping_edits(self) -> list[str]:
@@ -1374,16 +1369,16 @@ class DefaultSettingsEditor(QMainWindow):
         return disputed
 
     def _set_value(self, profile: str, path: tuple[str, ...], value: Any) -> None:
-        """One edit. Dashboard follows Normal wherever it has no value of its own."""
-        if profile == DASHBOARD_PROFILE:
-            set_path(self._models[DASHBOARD_PROFILE], path, value)
-            self._dashboard_explicit_paths.add(path)
+        """One edit. Every other product follows Normal wherever it has no value of its own."""
+        if profile != NORMAL_PROFILE:
+            set_path(self._models[profile], path, value)
+            self._own_paths[profile].add(path)
             return
         old_normal = get_path(self._models[NORMAL_PROFILE], path)
         set_path(self._models[NORMAL_PROFILE], path, value)
-        if (path not in self._dashboard_explicit_paths
-                and get_path(self._models[DASHBOARD_PROFILE], path, _MISSING) == old_normal):
-            set_path(self._models[DASHBOARD_PROFILE], path, value)
+        for other, own in self._own_paths.items():
+            if path not in own and get_path(self._models[other], path, _MISSING) == old_normal:
+                set_path(self._models[other], path, deepcopy(value))
 
     def _reload_sources_from_disk(self) -> None:
         sources = self._read_sources()
@@ -1395,7 +1390,8 @@ class DefaultSettingsEditor(QMainWindow):
         self._overrides = overrides
         self._models = build_profile_models(self._base, self._overrides)
         self._initial_models = deepcopy(self._models)
-        self._dashboard_explicit_paths = leaf_paths(self._overrides.get(DASHBOARD_PROFILE, {}))
+        self._own_paths = {profile: leaf_paths(self._overrides.get(profile, {}))
+                           for profile in profile_names() if profile != NORMAL_PROFILE}
 
     def _reload_tree(self) -> None:
         self._building_tree = True
@@ -1414,7 +1410,7 @@ class DefaultSettingsEditor(QMainWindow):
         self._building_tree = False
         self.count_label.setText(f"{len(self._leaf_items)} settings")
         self._apply_filter(self.search_edit.text())
-        self._set_status(f"Viewing {PROFILE_LABELS[self._profile]} defaults.")
+        self._set_status(f"Viewing {profile_label(self._profile)} defaults.")
 
     def _add_section(self, container, label: str, tooltip: str) -> QTreeWidgetItem:
         item = QTreeWidgetItem(container, [label, "", "", ""])
@@ -1653,7 +1649,7 @@ class DefaultSettingsEditor(QMainWindow):
     def _import_snapshot(self) -> None:
         selected_path, _selected_filter = QFileDialog.getOpenFileName(
             self,
-            f"Import Defaults Into {PROFILE_LABELS[self._profile]}",
+            f"Import Defaults Into {profile_label(self._profile)}",
             "",
             "Settings snapshots (*.sst *.json);;All files (*)",
         )
@@ -1677,11 +1673,11 @@ class DefaultSettingsEditor(QMainWindow):
                     sorted(set(imported.skipped_paths) | set(schema_filtered.skipped_paths))
                 ),
             )
-            self._models, self._dashboard_explicit_paths = merge_imported_profile(
+            self._models, self._own_paths = merge_imported_profile(
                 self._models,
                 self._profile,
                 imported.settings,
-                self._dashboard_explicit_paths,
+                self._own_paths,
             )
         except Exception as exc:
             QMessageBox.critical(self, "Defaults Import Failed", str(exc))
@@ -1691,19 +1687,18 @@ class DefaultSettingsEditor(QMainWindow):
         imported_count = len(leaf_paths(imported.settings))
         skipped_count = len(imported.skipped_paths)
         self._set_status(
-            f"Imported {imported_count} settings into {PROFILE_LABELS[self._profile]} "
+            f"Imported {imported_count} settings into {profile_label(self._profile)} "
             f"({imported.removed_secret_fields} secret and {skipped_count} private/profile/schema fields excluded). "
             "Review, then Save Defaults."
         )
 
     def _preflight_models(self) -> None:
-        validate_model_schema_unchanged(self._base, self._models[NORMAL_PROFILE])
-        validate_model_schema_unchanged(self._initial_models[DASHBOARD_PROFILE], self._models[DASHBOARD_PROFILE])
-        validate_no_private_fields(self._models[NORMAL_PROFILE], label="Normal defaults")
-        validate_no_private_fields(self._models[DASHBOARD_PROFILE], label="Dashboard defaults")
-        validate_no_absolute_machine_paths(self._base, self._models[NORMAL_PROFILE])
-        validate_no_absolute_machine_paths(self._initial_models[DASHBOARD_PROFILE], self._models[DASHBOARD_PROFILE])
-        for profile in (NORMAL_PROFILE, DASHBOARD_PROFILE):
+        for profile in profile_names():
+            before = self._base if profile == NORMAL_PROFILE else self._initial_models[profile]
+            validate_model_schema_unchanged(before, self._models[profile])
+            validate_no_private_fields(self._models[profile], label=f"{profile_label(profile)} defaults")
+            validate_no_absolute_machine_paths(before, self._models[profile])
+        for profile in profile_names():
             widgets = self._models[profile].get("widgets")
             if not isinstance(widgets, Mapping):
                 continue
@@ -1718,12 +1713,12 @@ class DefaultSettingsEditor(QMainWindow):
             )
             fault = visualizer_defaults_fault(self._models[profile])
             if fault:
-                raise ValueError(f"{PROFILE_LABELS[profile]}: {fault}")
+                raise ValueError(f"{profile_label(profile)}: {fault}")
             for key in ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS:
                 visualizer[key] = normalized[key]
             if dict(visualizer) != normalized:
                 raise ValueError(
-                    f"{PROFILE_LABELS[profile]} visualizer defaults are not schema-v5 canonical; "
+                    f"{profile_label(profile)} visualizer defaults are not schema-v5 canonical; "
                     "Foundry refuses to save a payload runtime would rewrite."
                 )
 
@@ -1812,7 +1807,7 @@ class DefaultSettingsEditor(QMainWindow):
                 message += f"\n\nThe restored sources also fail validation: {rollback_error}"
             QMessageBox.critical(self, "Defaults Not Saved", message)
             self._set_status(
-                "Save failed; canonical base, Dashboard overrides, and undo were restored."
+                "Save failed; canonical base, profile overrides, and undo were restored."
                 if rollback_error is None
                 else "Save failed; source files were restored, but they also fail validation."
             )
@@ -1822,7 +1817,7 @@ class DefaultSettingsEditor(QMainWindow):
             self._set_status(
                 output.splitlines()[-1]
                 if output
-                else "Canonical Normal defaults and Dashboard differences saved and validated."
+                else "Canonical Normal defaults and every other product's differences saved and validated."
             )
         finally:
             QApplication.restoreOverrideCursor()
@@ -1866,7 +1861,7 @@ class DefaultSettingsEditor(QMainWindow):
                 message += f"\n\nThe restored sources also fail validation: {rollback_error}"
             QMessageBox.critical(self, "Undo Failed", message)
             self._set_status(
-                "Undo failed; current canonical base and Dashboard overrides were restored."
+                "Undo failed; current canonical base and profile overrides were restored."
                 if rollback_error is None
                 else "Undo failed; current sources were restored, but they also fail validation."
             )

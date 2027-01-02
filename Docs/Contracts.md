@@ -837,11 +837,13 @@ cannot skip the blend. Settings exit replaces the owner behind closed gates (see
 through `set_visualizer_quiet` ([decision 22](Future_Work/Pause_Controls_and_Hidden_Work.md)). Bars:
 `tests/test_visualizer_nothing_plays.py` and `tests/test_visualizer_pause_session_renewal.py`.
 
-**Products** (the Screensaver, the Dashboard, later the player) are described once, in `core/product.py`: a product's
+**Products** (the Screensaver, the Dashboard, and the music player in development) are described once, in
+`core/product.py`: a product's
 name, settings folder, earlier names, the ways it is started, and one answer for each thing it does (keeps Interaction
 Mode on, stays after a link, needs the link helper, has tool windows, pauses for the Screensaver). Code asks
 `current_product()` for the thing it means, never for a name: a test refuses a comparison, or a table, with a product's
-name anywhere else. A new product is one entry, its main file, and its entry in the generated profile defaults; a new
+name anywhere else in the app (a tool that runs or copies a product still has a list of its own). A new product is one
+entry, its main file, and its entry in the generated profile defaults, which the Foundry keeps for every product; a new
 question is a new field, answered by all. Nothing passes for the Screensaver unsaid: a `main_*.py` no product lists is
 refused, and a settings profile whose name is no product's (a test's, the theme preview's) is one of its own under
 `SRPSS_profiles` with the Screensaver's defaults, which the log says. `SettingsManager()` opens the running product's
