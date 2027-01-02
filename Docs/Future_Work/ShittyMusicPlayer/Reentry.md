@@ -114,8 +114,8 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
       [02](02_ShittyMusicPlayer_Implementation_Plan.md) for order.
 
 - [ ] Before DB work verify [§3.3 test isolation and FTS5](Workspace.md#33-persistence-layout-and-initial-db). Read the
-  [library extension contract](Track_Data.md#design-before-the-first-schema) before choosing the first schema.
-  Confirm [current theme](05_Theme_Skin_Studio.md) acceptance separately. Use neutral fake services and test-owned settings.
+  [library extension contract](Track_Data.md#design-before-the-first-schema) before choosing the first schema. Confirm
+  [current theme](05_Theme_Skin_Studio.md) acceptance separately. Use neutral fake services and test-owned settings.
   Record baseline process counts, presentation ownership and [budgets](Verification.md) with the same inputs.
 - [ ] Recheck [mock §6](04_Full_Player_Mock_2026-11-11.md) only when an unresolved choice affects the next slice. Build
   the long-term named-player comparison at admission. No unverified parity or codec claims.
@@ -124,7 +124,8 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 
 - [~] **The mechanism (23 Dec 2026):** `core/smp.py::is_smp_enabled()` answers True for a run from source started with
   `--smp`; `main.py` knows the flag. In a compiled product the flag does nothing. The SMP product's own entry point,
-  `main_player.py`, asks it before anything else and ends when it is shut. No environment variable, no settings key: the gate is a launch decision.
+  `main_player.py`, asks it before anything else and ends when it is shut. No environment variable, no settings key: the
+  gate is a launch decision.
 - [~] **Ordinary builds stay shippable all the way (operator, 23 Dec 2026):** "gate the development (to the smp profile)
   so that builds can continue to be produced until this is production ready". So the gate starts with the audio core,
   not with the first panel: `_srpss_audio_core` and its decoder files are a build target of their own, in no Screensaver
@@ -251,7 +252,8 @@ explicitly, for a real consumer; loose process-global singletons that survive sh
 ### 2A. One player per user session (operator-approved, 13 Dec 2026)
 
 - [ ] The owner is a small process of its own, the media host (operator, 23 Dec 2026; [audit
-  F1](../../Audits/SMP_Plan_Audit_2026-12-22.md)), started by the first program that activates SMP. It is the one home
+  F1](../../Audits/SMP_Plan_Audit_2026-12-22.md)), started by the first program that [asks something of
+  it](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026). It is the one home
   of the music: `PlaybackService`, the queue, the saved state, the media keys, the device and the library's database
   with its scanner ([§0A.6](Verification.md#0a6-lifecycle-contracts)).
 - [ ] Every other process with the player in it is a client. It sends commands over a versioned local pipe, and its own
@@ -262,8 +264,10 @@ explicitly, for a real consumer; loose process-global singletons that survive sh
   core plays at once").** The music's process locks a file in the library's folder before it opens anything, on both
   systems: one lock for each data folder, so also for one user with two Windows sessions, and the system lets it go when
   the process dies. Where the lock is held in another session, the player says that it runs there, since its sound's
-  memory cannot be reached from here. The pipe, the record and the shared memory carry the realm of the data
-  folder in their names, as the link between our apps does (`running_apps.shared_realm`): a test's player on a folder of
+  memory cannot be reached from here. The lock file stays in the library's standard folder when the library itself
+  is [moved elsewhere](Workspace.md#where-the-library-stands), or two processes would lock two places. The pipe
+  carries the realm of the data folder in its name, as the link between our apps does (`running_apps.shared_realm`); the
+  shared memory's name is random and told over the pipe alone: a test's player on a folder of
   its own must never find, steer or hear the user's (plan audit, 27 Dec). Test: two realms side by side see nothing of
   each other. A second one finds it taken and ends, and its app joins the first. The link between our apps
   ([`core/running_apps.py`](../../../core/running_apps.py)) only tells who is there: two that start at the same moment
@@ -278,8 +282,17 @@ explicitly, for a real consumer; loose process-global singletons that survive sh
       not notice.
 - [ ] The screensaver build is never the owner and never starts one; it is a remote control
       ([2B](#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)).
-- [ ] When the last SRPSS window closes, playback fades out, the queue and position are saved and the media host ends.
-  The next activation starts it again and restores them without auto-play.
+- [ ] **Two products of different age** (lead, 2 January 2027). Each product is installed and updated by itself, so the
+  process may be older or newer than a window. It is the program file of whichever app started it.
+  - *The window is newer:* it asks the process to make room. That one saves queue and place, ends at the next pause or
+    change of song, and the newer one starts and goes on from there. Nobody hears more than the gap between two songs.
+  - *The window is older:* it has the [basic set](#2c-three-of-our-programs-open-at-once-lead-26-dec-2026) and says
+    which of our apps needs an update for the rest. Alone, it starts a process of its own age, which plays files and its
+    queue, [leaves the newer library untouched](Track_Data.md#migrations-and-recovery) and says so.
+  - Settled with the pipe's first version, because only what the first version can already say works later. Test: each
+    of two made-up versions first and second, with a song playing.
+- [ ] When the last window of the Dashboard or the player closes, playback fades out, the queue and position are saved
+  and the media host ends. The next start restores them without auto-play.
 
 ### 2B. The Screensaver: a remote control, never a player (lead, 23 Dec 2026)
 
@@ -337,7 +350,8 @@ started last shows the Visualizer and the other pauses its own: the same rule, o
   player, and needs proof that a process without a window may use it at all. Then the Screensaver needs no exception of
   its own ("reads our own session"), and Linux gets the same without a second way.
 - [ ] **A basic set that never changes its meaning:** what plays (title, artist, cover, length, place), the chosen
-  player, play, pause, next, previous, seek, volume. Every version understands it, so an old Screensaver beside a new
+  player, play, pause, next, previous, seek, volume, where the Visualizers' sound lies, the sender's version, "make
+  room" and "I close". Every version understands it, so an old Screensaver beside a new
   player still works. The Screensaver gets this set and no more. Everything else (queue, library, equalizer) is for a
   window of the same version.
 - [ ] **All windows show the same,** because none keeps a state of its own. The process sends what changed, once, to
@@ -347,7 +361,8 @@ started last shows the Visualizer and the other pauses its own: the same rule, o
 - [ ] **Windows send what they want, never "the other way round".** "Play" and "pause", with the number of the state
   they saw. Two hands at once, or a late command, then cannot undo each other.
 - [ ] **An open connection says who is there,** as in `core/running_apps.py`. No music's process: one attempt at the
-  start of a lease and none after; that link's news says when to try again. The Screensaver never starts it.
+  start of a lease and none after; that link's news says when to try again, so the music's process says there, too, that
+  it runs. The Screensaver never starts it.
 - [ ] The client stands outside `smp/` and imports nothing of it (no codec, no database, no audio core): the test over
   the Screensaver's import list allows this one module.
 

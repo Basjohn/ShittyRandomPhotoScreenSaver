@@ -2,10 +2,10 @@
 
 ## Summary
 
-The plan for ShittyMusicPlayer (SMP), readmitted by the operator on 23 December 2026. The native audio core is built
-now, beside the other work; the rest follows the quality of life round and the plan's other open steps. Everything stays
-behind the SMP gate until the operator calls it production ready, so ordinary builds go on unchanged. This page holds
-the operator's decisions and the build order and routes each topic to its linked chapter.
+The plan for ShittyMusicPlayer (SMP), readmitted by the operator on 23 December 2026. The native audio core and step 5
+are built now, beside the other work; the rest follows the quality of life round and the plan's other open steps.
+Everything stays behind the SMP gate until the operator calls it production ready, so ordinary builds go on unchanged.
+This page holds the operator's decisions and the build order and routes each topic to its linked chapter.
 
 ## Index
 
@@ -21,7 +21,8 @@ the operator's decisions and the build order and routes each topic to its linked
 ## Scope and status
 
 **Admitted (operator, 23 Dec 2026).** Step 15 of the [live plan](../../../Current_Plan.md) owns when each part starts:
-the audio core now, by a builder of its own; the player after the quality of life round and the other open steps. This
+the audio core, and since January 2027 step 5 behind its gate, now; what a user sees of the player after the quality of
+life round and the other open steps. This
 file owns the order inside SMP. Linked chapters own technical detail and retain the original section numbers.
 
 **How to work.** Read the decisions below, then only the chapter of the step in hand and its [verification
@@ -41,8 +42,9 @@ our visualizers make us especially unique."
   included. They carry the audio core for [the app's own two sounds](08_FFmpeg_Leaves.md) and for nothing else ([the
   gate](Reentry.md#0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---smp-until-production-ready-and-feature-rich)).
 - **The thin client stays.** Showing and controlling Spotify and other players, with the Visualizers on the system's
-  sound, works without loading local playback in the thin client. The [player drawer](Media.md#player-drawer) also works in standalone SMP and Dashboard SMP Mode.
-  Playing a library item selects SMP. Changing the host or showing a library never starts playback.
+  sound, works without loading local playback in the thin client. The [player drawer](Media.md#player-drawer) also works
+  in standalone SMP and Dashboard SMP Mode. Playing a library item selects SMP. Changing the host or showing a library
+  never starts playback.
 - **The three products keep apart.** Screensaver, Dashboard and SMP each keep their own settings and defaults, and none
   can leak into another. The player's own settings live in the SMP profile only, so it looks and sounds the same however
   it was entered.
@@ -71,7 +73,8 @@ our visualizers make us especially unique."
   toast, optional, on the active display.
 - **The music runs in a small process of its own.** Closing the last window still fades out and saves.
 - **Starting the SMP app while the Dashboard runs** switches the Dashboard over; nothing exists twice.
-- **One sound setup** (device, equalizer, volume) for all products. Layouts stay per product.
+- **One sound setup** (device, equalizer, volume) for all products. The widgets' layouts stay per product; the layout of
+  the player's Full view is [the player's own](Hosts.md#full-slots), the same wherever it is opened.
 - **The player's volume does not calm the Visualizers**; ReplayGain and equalizer do count.
 - **Unplugged headphones pause** and keep the place, also on "system default". A default the user changes is followed
   without a pause.

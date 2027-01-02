@@ -46,6 +46,7 @@ nothing is ported later.
 | `recorded_capture.py` feeds PCM into the worker, and `SpotifyVisualizerAudioWorker.set_sound_source` changes the source while it runs; the player's ring is one source ([what the Visualizers hear](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`). | Nothing in a product offers the player's sound yet. |
 | `widgets/spotify_visualizer/bar_computation.py` maps bars to fixed bins of the newest 2048 samples and takes them for 48 kHz; its gains fit loopback peaks of 0.14 to 0.30. | Another rate or level changes every mode's reaction, so the ring's reader hands over 48 kHz at one fixed level, and the capture brings a device of another rate to 48 kHz. |
 | `core/application_services.py` gives generation-fenced leases; `core/visualizer_engine/packet_mailbox.py` carries frames to the native reader. | The frame mailbox must never serve as the audio output queue. |
+
 Recheck these paths at re-entry with [P2–P4](Reentry.md). Do not widen the frame ABI now; identify the exact consumer
 for any extra source identity or timing field before changing a versioned protocol.
 

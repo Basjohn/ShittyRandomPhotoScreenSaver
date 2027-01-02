@@ -149,7 +149,7 @@ process name in task manager etc) and fluid to use".
 | Program | What it is | When it runs |
 | --- | --- | --- |
 | **The app** | everything with a window: displays, widgets, Visualizers, SMP Mini, SMP Full and SMP Mode. Started as Dashboard or as SMP; it is the same code, and the profile says what it opens with | as today |
-| **The music** (media host) | queue, library, sound device. No window, no graphics | from the first song until the last window closes |
+| **The music** (media host) | queue, library, the player's settings, sound device. No window, no graphics | from the first thing asked of it (a song, the library, a page of the player's settings) until the last window of the Dashboard or the player closes |
 
 **SMP Mode is a switch inside the running app:** the displays retire, the player's window is built, and the reverse on
 the way back. This is the audit's advice. For one evening the lead had replaced it by a second program that takes the
@@ -203,12 +203,16 @@ How the switch goes:
   SMP Mode's window gets one button, with the app's name and icon: a window that can be minimised needs a way back.
 - [ ] **Volume mixer and media keys.** Windows gives a sound the icon of the window it belongs to, and this process has
   none. It sets name, icon and grouping itself (`IAudioSessionControl`), and one application ID is shared by all our
-  processes, so mixer and media overlay say SRPSS and nothing else. The core sets none of it today, and on Linux two
-  fixed words: both are to come from the process when it makes the engine ([audio audit,
+  processes, so mixer and media overlay say SRPSS and nothing else. The core can be given a name since step 2b, but only
+  for the app's own sounds, and sets nothing on Windows: name and icon are to come from the process when it makes the
+  engine ([audio audit,
   D5](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d5-the-volume-mixer-shows-no-name)).
 - [ ] **Tray:** one icon, the app's.
-- [ ] **Its end.** The music ends with the app's last window. Only after a crash does it play on alone; the next start
-  finds it and takes it over, and if none comes it fades out and ends by itself.
+- [ ] **Its end.** The music ends with the last window of the Dashboard or the player; a Screensaver that is connected
+  does not hold it. A program that closes says so over the pipe. A connection that ends without that word is a crash,
+  and only then does the music play on alone: the next start finds it and takes it over. If none comes, it ends with
+  the song that is heard, after ten minutes at the latest, and at once if it was paused; queue and place are saved
+  (lead, 2 January 2027).
 
 **What the music's process adds around the core** (step 5; the last three from the audio audit, 24 Dec):
 
@@ -220,10 +224,15 @@ How the switch goes:
       verbs and drag and drop](#87-power-single-instance-and-files) later. Such a song has no row in the library until
       step 6; the saved queue names it by its path until then.
 
-- [ ] **Where the sound lies.** One small record of a fixed name per user session and data folder, written by this
-      process alone: who it is, a format number, the name of the ring with the Visualizers' sound, playing or not. The
-      Screensaver finds the music by it, and the lock that keeps the music's process the only one is the same thing
-      ([D2](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d2-nobody-can-be-told-where-the-sound-lies)).
+- [ ] **Where the sound lies is said over the pipe** (lead, 2 January 2027): the ring's name and its format number
+      belong to the [basic set](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026), so the Screensaver's
+      Visualizer hears it too. The record of its own that the [audio
+      audit](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d2-nobody-can-be-told-where-the-sound-lies) wanted is not
+      made: it came from before the Screensaver had a connection, and a connection also tells at once that the music's
+      process is gone. The [lock](Reentry.md#2a-one-player-per-user-session) is a file of its own.
+- [ ] **The saved queue and place** are `PlaybackService`'s own record in the library's folder, from this step on and
+      also later: never a setting and never in `library.db`, so that a library which cannot be opened costs no song that
+      plays. The place is written at most once a minute, the queue only when it has changed.
 - [ ] **It alone numbers the core's commands.** The core refuses a number that is not higher than the last one, so two
       windows would refuse each other. The process keeps each sender's own number beside it for the answer, and gives
       each window what is new since that window last heard from it ([what the pipe
@@ -299,8 +308,9 @@ How the switch goes:
       choose an ordinary native `QQuickWindow`-based presentation boundary and audit platform/window flags. Not the
       existing screensaver's topmost multi-display compositor.
 - [ ] Visual reference: recovered MusicBee-like charcoal/slate design with restrained accent, but **live canonical
-      Visualizer takes the artist pane in the Library example**, artwork and details remain in lower-right Track Information,
-      central music library and right queue/playlist with transport, seek and volume. These positions are examples only.
+      Visualizer takes the artist pane in the Library example**, artwork and details remain in lower-right Track
+      Information, central music library and right queue/playlist with transport, seek and volume. These positions are
+      examples only.
 - [ ] The two Dashboard music-workspace pane identities become independent sections of the split tree, still under **one
       logical Library & Playlists feature**. Desktop user manipulates normal resizable splitter and section controls,
       not global SRPSS CUSTOM Edit, while preserving shared pane models/theme colours and profile-local placement.
@@ -331,11 +341,11 @@ How the switch goes:
   it is today and Full mode is a display-wide presentation on one display, as the fullscreen Visualizer is (document 04
   sections 8.2, 8.3 and 8.7: one implementation, two hosts).
 - [ ] **Mini player (SMP profile; operator-approved, 13 Dec):** Small mode is one Media card component in two hosts, the
-  card in the compositor builds and a frameless desktop window here, with `images/SMP.ico` as its provider glyph when SMP is selected
-  ([Library §15](Library.md#15-smp-icon-and-artwork-rules)). The window snaps to screen edges and the taskbar and has an
-  always-on-top toggle, an optional idle fade, a tray icon and the DWM backdrop material. It may hold the Visualizer as
-  a thin strip (§8.5). It never pauses: no pause reason dims, stops or blocks it (decision 14 of the [pause
-  owner](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec)).
+  card in the compositor builds and a frameless desktop window here, with `images/SMP.ico` as its provider glyph when
+  SMP is selected ([Library §15](Library.md#15-smp-icon-and-artwork-rules)). The window snaps to screen edges and the
+  taskbar and has an always-on-top toggle, an optional idle fade, a tray icon and the DWM backdrop material. It may hold
+  the Visualizer as a thin strip (§8.5). It never pauses: no pause reason dims, stops or blocks it (decision 14 of the
+  [pause owner](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec)).
 - [ ] **Arrange's SMP section (operator, 11 Nov 2026):** Arrange gains a section for SMP in which the Full mode
   section tree is rearranged with Arrange's precision; it is the main section of Arrange on the SMP profile build.
   It edits the same record through the same owner as SMP Edit, under the Edit / Arrange parity rule (document 04
@@ -358,11 +368,11 @@ The appearance portions of this host contract live in [§8.2A–B](05_Theme_Skin
 
 ### 8.3 Visualizer Pop Out: SMP-only product feature
 
-- [ ] **The movable pane shows Visualizer, Lyrics or Artist Collage (full-player mock R5, R6, long-range):** the
-  section wherever placed presents one of the three. As Visualizer it is the real Visualizer card with its real glyph
-  row (glyph parity, including the Pop Out glyph below), not a second renderer; Lyrics and Artist Collage are further
-  presentations of the same pane. Follow the [later presentations](04_Full_Player_Mock_2026-11-11.md#lyrics-and-artist-imagery)
-  and keep lyrics local first.
+- [ ] **The movable pane shows Visualizer, Lyrics or Artist Collage (full-player mock R5, R6, long-range):** the section
+  wherever placed presents one of the three. As Visualizer it is the real Visualizer card with its real glyph row (glyph
+  parity, including the Pop Out glyph below), not a second renderer; Lyrics and Artist Collage are further presentations
+  of the same pane. Follow the [later presentations](04_Full_Player_Mock_2026-11-11.md#lyrics-and-artist-imagery) and
+  keep lyrics local first.
 - [ ] The glyph is a **square outline containing outward diagonal arrow** (not the ↗ Expand glyph), with tooltip
       `POP OUT VISUALIZER`. It moves the *one* visualizer into a separate **always-on-top** desktop window. Dashboard
       does not need it for product acceptance; a focused Dashboard test shell is allowed only if it proves a difficult
@@ -440,10 +450,11 @@ compositor or photo engine to supply it. The screensaver and Dashboard builds ke
 
 ### 8.7 Power, single instance and files (SMP profile; operator-approved, 13 Dec)
 
-- [ ] **Power.** Playing keeps the system awake (`ES_SYSTEM_REQUIRED`), not the display. The immersive fullscreen
-  Visualizer while playing also keeps the display on (`ES_DISPLAY_REQUIRED`). The mini player alone never blocks the
-  screensaver. Requests are set and cleared on playback and host events, never re-armed by a timer. Linux: a logind
-  sleep inhibitor while playing and an `org.freedesktop.ScreenSaver` inhibit for the immersive case.
+- [ ] **Power.** Playing keeps the system awake (`ES_SYSTEM_REQUIRED`), not the display; the music's process asks for
+  it, since it plays for the Dashboard as well. The immersive fullscreen Visualizer while playing also keeps the display
+  on (`ES_DISPLAY_REQUIRED`), which its window asks for. The mini player alone never blocks the screensaver. Requests
+  are set and cleared on playback and host events, never re-armed by a timer. Linux: a logind sleep inhibitor while
+  playing and an `org.freedesktop.ScreenSaver` inhibit for the immersive case.
 - [ ] **Single instance.** A second launch forwards its files to the running instance and exits.
 - [ ] **Files.** Explorer verbs "Play with SMP" and "Add to SMP queue", registered by the installer; drag and drop onto
   the queue; M3U8, PLS and XSPF import and export; a one-time MusicBee import of play counts and ratings.
@@ -584,8 +595,8 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
 3. **Resize:** drag a shared edge to change that one split's ratio.
    - Snap stops at 1/4, 1/3, 1/2, 2/3 and 3/4 of the split.
    - Snap to neighbouring parallel edges, so rows and columns line up across the screen; Shift drags freely.
-   - Per-content minimums clamp the drag (e.g. Transport height, readable Library and Queue widths, usable artwork target);
-     a split never yields a section below its minimum.
+   - Per-content minimums clamp the drag (e.g. Transport height, readable Library and Queue widths, usable artwork
+     target); a split never yields a section below its minimum.
 4. **Split / remove:** split a section to add a content (only contents not yet shown are offered). Removing a
    section gives its whole space to its sibling, so space never becomes dead.
 
@@ -612,8 +623,8 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
   second accidental inset panel (Card_Surface_Materials.md); a chosen theme may intentionally differentiate
   roles. The tiling tree still has no empty leaves; visual gutters are not layout gaps.
 - **Reflow:** each content reflows to its rect instead of scaling. Library switches between grid and list by width,
-  Transport compresses to icons, Artwork uses [smart fill](Library.md#smart-fill-and-track-details), and the Visualizer fills its section through plan 01's
-  viewport owner.
+  Transport compresses to icons, Artwork uses [smart fill](Library.md#smart-fill-and-track-details), and the Visualizer
+  fills its section through plan 01's viewport owner.
 - **What lays out what** (lead, 26 Dec, on the operator's question whether panels should be Flow containers):
   - *The panels:* the tree above, by its own ratios. A Flow would leave holes and cannot be dragged by an edge.
   - *Inside a panel:* Qt's row, column and grid layouts. There every part has a smallest, a wanted and a largest width,
@@ -669,9 +680,11 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
     `engine/layout_slot_previews.py`). First it is parted into the system (keys, preview, second press, pictures, the
     same layout found again) and what a slot holds, without a visible change; the player is its second user, not a copy.
 - **Persisted in the SMP profile** (the player's one store, [kept by the music's
-  process](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)): whether SMP is
-  fullscreen (restored at start), the active layout tree, and the slots. Per-aspect-class variants (16:9, 21:9,
-  portrait) are optional later; normalised ratios cover most cases.
+  process](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)): the active
+  layout tree and the slots, so Full looks the same however it was opened. Whether Full is shown, on which display or
+  in which window, belongs to the program on the screen and is restored by it, in the Dashboard and in SMP each for
+  itself ([8.1](#81-profile--settingsstorage--packaging)). Per-aspect-class variants (16:9, 21:9, portrait) are optional
+  later; normalised ratios cover most cases.
 
 **Settings → Layout gets a third section, SMP,** beside today's Widget Layout and Context Menu
 (`ui/onboarding/layout_page.py`).

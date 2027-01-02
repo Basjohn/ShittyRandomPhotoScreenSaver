@@ -111,12 +111,13 @@ already have in the plans for what to hide when running an SMP only build and ho
   facts, including the real processing order and any conversion. Distinguish requested settings from the
   device in use. Omit inactive stages, state unknowns honestly and refresh on changes without a polling loop.
   Fold the path vertically on a narrow panel. Leave it closed for listeners who never ask.
-- [ ] Use the [NM and VB lamps](04_Full_Player_Mock_2026-11-11.md#2-the-operators-annotations-as-requirements).
-  Keep the switch distinct from Voice Boost strength. Off bypasses lift and compensation entirely. Preserve
-  the chosen strength for next time. On at zero has no lift. Follow the [strength design](../../Audits/Voice_Boost_2026-12-31.md#a-later-settings-control).
-  Reflect a switch request immediately. Use a steady partial ring and accessible “On · preparing” while
-  waiting for measurement, a filled lamp when operating, and a clear reason if unavailable. Never blink,
-  animate with syllables or claim the effect is operating without data. The sound still follows its own ramp.
+- [ ] Use the [NM and VB lamps](04_Full_Player_Mock_2026-11-11.md#2-the-operators-annotations-as-requirements). Keep the
+  switch distinct from Voice Boost strength. Off bypasses lift and compensation entirely. Preserve the chosen strength
+  for next time. On at zero has no lift. Follow the [strength
+  design](../../Audits/Voice_Boost_2026-12-31.md#a-later-settings-control). Reflect a switch request immediately. Use a
+  steady partial ring and accessible “On · preparing” while waiting for measurement, a filled lamp when operating, and a
+  clear reason if unavailable. Never blink, animate with syllables or claim the effect is operating without data. The
+  sound still follows its own ramp.
 
 ### 14.0 One Settings window, the same pages, one owner of the values (lead, 23 Dec 2026)
 
@@ -217,9 +218,9 @@ key of its own, and the first one's was gone.
 **5. A control is declared once and drawn twice.** Key, kind, range, step, unit, default, name and help text stand in
 one table beside the feature. The Settings page and the panel are both built from it, so a range or a word can never
 differ between them; a test compares the two. It is the table of the [widgets' settings
-spec](../../Guides/10_WIDGET_GUIDELINES.md#its-settings-declared-once), its kinds of control included, and not a second one: without Qt in it, so
-that the music's process reads it too. If Settings itself moves to Qt Quick one day, these pages come along for the
-price of one builder.
+spec](../../Guides/10_WIDGET_GUIDELINES.md#its-settings-declared-once), its kinds of control included, and not a second
+one: without Qt in it, so that the music's process reads it too. If Settings itself moves to Qt Quick one day, these
+pages come along for the price of one builder.
 
 **The Screensaver has none of this:** no player's side, no store, no page
 ([2B](Reentry.md#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)).
@@ -230,22 +231,25 @@ of what is built by then (Playback, Sound). Until then the control program and t
 brings its own rows. The panels come with steps 7 and 8, the standalone player's Settings with step 11.
 
 - [ ] **Declaration:** one `SettingsTabDescriptor` (P1 / AC-01) for each tab of the player's side, with a lazy builder,
-      `pill_of(view_state)` where it has pills, and `available(product) = is_smp_enabled() and music_workspace family
-      activated` (the family's activation in `capability_activation`, not a pane's visibility). A tab is absent, not
-      hidden, when unavailable, and the remembered tab is found by key, so an absent tab never shifts another.
+      `pill_of(view_state)` where it has pills, and `available(product)`: the gate is open, and the product is the
+      player itself or has its `music_workspace` family activated (in `capability_activation`, not a pane's visibility).
+      A tab is absent, not hidden, when unavailable, and the remembered tab is found by key, so an absent tab never
+      shifts another.
 - [ ] **What the tabs hold** (one open editing path; buckets closed by default, one open per level): `Playback` (device,
       mode, buffers, fades, crossfade, resume); `Sound` (ReplayGain, EQ, Night Mode and Voice Boost [once they have
-      earned it](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#night-mode-shown), dither, resampler, the
-      audio-path readout; Night Mode and Voice Boost say here whether they are [offered as a
+      earned it](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#night-mode-shown), dither, resampler, the audio-path
+      readout; Night Mode and Voice Boost say here whether they are [offered as a
       lamp](04_Full_Player_Mock_2026-11-11.md#2-the-operators-annotations-as-requirements) by the controls); `Library`
       (roots, scan policy, identity and rescan rules, missing files, duplicates); `Advanced` (database location, backup,
-      restore, export, diagnostics). Artwork (precedence of §15, cache size, the opt-in fetch and [Save Artwork](Library.md#save-artwork)) and
-      integrations (Media provider for SMP, outbound SMTC, media keys, toasts in the SMP profile) have their controls in
-      `Library`, `Online` and `Player`; which goes where is settled when the first is built.
+      restore, export, diagnostics). Artwork (precedence of §15, cache size, the opt-in fetch and [Save
+      Artwork](Library.md#save-artwork)) and integrations (Media provider for SMP, outbound SMTC, media keys, toasts in
+      the SMP profile) have their controls in `Library`, `Online` and `Player`; which goes where is settled when the
+      first is built.
 - [ ] **UX rules (existing patterns, `Docs/Architecture/Settings_Theme_Architecture.md`):** one-sentence intros and
-  tooltips for the rest; Title Case controls, ALL CAPS short tags; the theme's material and connector rails; no
-  hidden value-owner widgets (values in the section-lazy cache, AC-01); no backend, COM, SQLite or device touched by
-  opening the tab (lazy body admission, §9); every control a canonical default and a Reset per bucket.
+  tooltips for the rest; Title Case controls, ALL CAPS short tags; the theme's material and connector rails; no hidden
+  value-owner widgets (values in the section-lazy cache, AC-01); opening a tab may start the music's process, which
+  alone knows the values (4 above), and nothing in it: no COM, SQLite, scan or device (lazy body admission, §9); every
+  control a canonical default and a Reset per bucket.
 - [ ] **SMP-only build: what is hidden and how.** Declarative, by `available(product)` on each descriptor and family
   availability in the catalog, never `QWidget.hide()` or a build-time file prune:
   - tabs present: the player's tabs, then `Visualizers` (unchanged bodies and Studios), `3D Quality` (`scene3d`),

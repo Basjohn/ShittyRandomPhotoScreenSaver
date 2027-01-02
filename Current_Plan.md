@@ -3,8 +3,8 @@
 ## Summary
 
 Advance audio core and beat maps, side defects, dead code and Neon Nights in parallel where possible. Test improvement
-has a separate owner. Serenity follows Neon Nights in the visual work. Existing reactivity stays closed. The full player
-still follows the stable point.
+has a separate owner. Serenity follows Neon Nights in the visual work. Existing reactivity stays closed. What a user
+sees of the player still follows the stable point.
 
 ## Index
 
@@ -70,6 +70,9 @@ Check ownership in the rolling handoff before dispatch. Stagger competing measur
 
 - [ ] **Audio core and [beat maps](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-beat-map-per-song).**
   Start with [local confidence and phase changes](Docs/Audits/Beat_Map_2026-12-31.md#what-to-test-next).
+- [ ] **The player's step 5, as far as nobody sees it:** the entry is built; next [the music's
+  process](Docs/Future_Work/ShittyMusicPlayer/Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026). It
+  stays behind `--smp`, so the stable point does not wait for it.
 - [ ] **[Side defects](Docs/Tasks/SideDefects.md).**
 - [ ] **[Dead code](Docs/Tasks/DeadCode.md#visualizer-owner).** Continue the Visualizer owner, The place and Alt
       controls.
@@ -88,7 +91,7 @@ Check ownership in the rolling handoff before dispatch. Stagger competing measur
 2. What a user meets: side defects first, then the top of QoL, and every `[~]` judged.
 3. **The stable point:** the hidden runs of [Validation](Docs/Tasks/Validation.md) from source, the list of shaders,
    then the build and its trial.
-4. The player from its step 5 on, with quality of life beside it.
+4. The player from its step 6 on, with quality of life beside it.
 
 Not seen in any built product yet: a resize
 with DLSS or FSR, the Visualizer without a Media card, the Steam switch, the Theme Studio's window, the installers, the
@@ -166,7 +169,7 @@ The steps keep their numbers, because other pages name them.
   core](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md); what is open stands in [Dead code](Docs/Tasks/DeadCode.md),
   the lead's first own work, and in their boxes. What the player needs of the app first: [Hosts
   8.0](Docs/Future_Work/ShittyMusicPlayer/Hosts.md). That page holds the rules for what is deleted.
-- [ ] **15: the music player (SMP),** after the steps above; its audio core now. [Decisions and
+- [ ] **15: the music player (SMP),** after the steps above; its audio core and its step 5 now. [Decisions and
   order](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#decided-by-the-operator-23-december-2026)
   own its steps. Nothing of it is in a Screensaver or Dashboard build until the operator calls it production ready.
   - [~] Sound (steps 2 and 3) and what the Visualizers hear (step 4) are in main, proven in memory and [on a real

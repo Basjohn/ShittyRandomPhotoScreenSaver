@@ -42,7 +42,10 @@ record in the handoff:
   the family absent from the catalog's available set.
 - gate on but family OFF: the catalog row exists; no client, and no music's process, so no library, no DB open, no scan
   thread and no `PlaybackService`, until a real consumer leases the client; the player's side of Settings is absent when
-  the family is inactive. Once activated, its tabs build lazily and opening it alone never leases a backend.
+  the family is inactive. Once activated, its tabs build lazily; opening one starts the music's process for its values
+  ([14.0, 4](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)), which then
+  opens no library, scans nothing and asks no device. Until the family exists (step 7), `--smp` alone makes the player
+  available.
 - panes hidden, no playback: per-display views released; the media host's library rests and closes its connections; no
   polling, no filesystem watcher (scans are user actions or one opt-in change worker).
 - displays off: playback continues (audio is not presentation); SMP presentation parks like any display content, and the
@@ -69,9 +72,10 @@ and features must be very gentle on SSDs but still get the job done."
 - [ ] A run with consent is **soft**: a limiter behind everything holds it at -40 dBFS peak or less, it starts from
   silence with a fade, and the system's and other programs' volume are never changed.
 - [ ] Exclusive output takes the device from everything else, so it needs a yes of its own that says so.
-- [ ] Before step 5 it is decided how the operator hears their music in a run from source. Proposed: the development
-  entry loads the test player's own module ([06, section 11](06_Audio_Core_Design.md)), and their press on Play is the
-  consent; tests and builders keep the memory output.
+- [ ] **How the operator hears their music in a run from source** (step 5; settled by the lead, 2 January 2027): the
+  development entry loads the test player's own module ([06, section 11](06_Audio_Core_Design.md#11-both-systems)), and
+  their press on Play is the consent. Tests, tools and builders keep the memory output. `test_smp_no_sound_here.py`
+  knows one place that may send a press today; it learns the second one with its control, and no third.
 - [ ] WSL is no way round it: WSLg's sound server plays on the Windows speakers. Linux tests start a server of their own
   with a null output, or use the memory output.
 
@@ -97,8 +101,8 @@ and features must be very gentle on SSDs but still get the job done."
 
 ### 0A.6 Lifecycle contracts
 
-- The music's process ([Reentry §2A](Reentry.md#2a-one-player-per-user-session)): started by the first program that
-  activates SMP, ended with the last window ([its
+- The music's process ([Reentry §2A](Reentry.md#2a-one-player-per-user-session)): started by the first thing asked of
+  it, ended with the last window of the Dashboard or the player ([when it runs, and its
   end](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026)). A window that hangs or is killed does
   not stop the song.
 - The client, the app's link to it (P2): created on the first lease, retired at terminal `cleanup`; display generations
@@ -177,15 +181,14 @@ scope cannot release the other's hold. What comes back is a new session in both 
 - [ ] Update `Spec.md`, focused Docs/Reference and Docs/Contracts for actually accepted new owners, plus
       `Docs/TestSuite.md` and user-facing README. Do not keep stale parallel proposal assertions as destination
       authority.
-- [ ] **Switch player** ([contract](Media.md#player-drawer), steps 5, 8–11). Exercise Spotify, SMP,
-      two sessions of one app, an unfamiliar app and a session vanishing under the pointer. Verify the
-      exact command recipient, no auto-play on focus, no self-session, no stale art or lyric line, one
-      analysis owner and no external library entries. Include denied pause, local open failure and rapid
-      switches. Capture opening, selection, interruption and closing in each presentation. Check logo identity,
-      stable button positions, no duplicate click and no stale image. Hide and restore the part in swapped,
-      narrow, vertical and tiny layouts. Check high DPI, reduced motion, keyboard and menu.
-      Run both Small and Full in Dashboard SMP Mode and the installed standalone build with an empty library.
-      Start on Spotify, add local fixtures, browse without switching, play a playlist item, return to Spotify and verify retained
+- [ ] **Switch player** ([contract](Media.md#player-drawer), steps 5, 8–11). Exercise Spotify, SMP, two sessions of one
+      app, an unfamiliar app and a session vanishing under the pointer. Verify the exact command recipient, no auto-play
+      on focus, no self-session, no stale art or lyric line, one analysis owner and no external library entries. Include
+      denied pause, local open failure and rapid switches. Capture opening, selection, interruption and closing in each
+      presentation. Check logo identity, stable button positions, no duplicate click and no stale image. Hide and
+      restore the part in swapped, narrow, vertical and tiny layouts. Check high DPI, reduced motion, keyboard and menu.
+      Run both Small and Full in Dashboard SMP Mode and the installed standalone build with an empty library. Start on
+      Spotify, add local fixtures, browse without switching, play a playlist item, return to Spotify and verify retained
       queue and position. Check [track data proofs](Track_Data.md#acceptance) at their respective steps.
 - [ ] **Gate, step 11:** usable standalone player, no screensaver/Dashboard contracts weakened, no two visualizer
       implementations, zero unverified performance/codec claims.
@@ -234,12 +237,12 @@ failure cases by layout, theme, scale and content. These are planned checks, dis
   pointer and a single settled destination. Inspect the title bar junction with rails on both sides.
   Exercise hover reveals and required handover fades without stacking transitions. Repeat with reduced
   motion and motion off.
-- [ ] **Motion.** Browse across a join. Rapidly skip white, black, red, cyan, similar and missing covers.
-  Test accent and environment separately and together. Pause, resume, minimise, restore, change scale,
-  switch Small/Full and move between displays. Measure frame luminance and stale images alongside audible
-  identity, cadence, input latency, queue depth and audio continuity. Compare against the same workload at
-  rest and after repeated changes. Include motion disabled. No catch-up burst, extra steady passes or stale
-  resources when settled. Apply the [live drag budget](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live).
+- [ ] **Motion.** Browse across a join. Rapidly skip white, black, red, cyan, similar and missing covers. Test accent
+  and environment separately and together. Pause, resume, minimise, restore, change scale, switch Small/Full and move
+  between displays. Measure frame luminance and stale images alongside audible identity, cadence, input latency, queue
+  depth and audio continuity. Compare against the same workload at rest and after repeated changes. Include motion
+  disabled. No catch-up burst, extra steady passes or stale resources when settled. Apply the [live drag
+  budget](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live).
 - [ ] **Editing.** Repeatedly cross the same folding threshold while searching, dragging, seeking and navigating
   by keyboard. Try a refused split, a swap, a child resize, a full flip, undo, cancel, save and slot restore, and
   outside Edit a move, a swap and a size in [both cases](Hosts.md#live-geometry).

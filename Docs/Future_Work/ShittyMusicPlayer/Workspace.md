@@ -241,8 +241,10 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
       `library` in `get_app_data_dir()` (`%APPDATA%/SRPSS/library/`, on Linux `~/.config/SRPSS/library/`), with an
       isolated `StorageRoot` for tests. One root, one rule for what is shared. Only a company's roaming profile copies
       that folder at sign-out; for that, and for a library too big for the system's drive, its place can be moved as a
-      whole. If that place is a network drive, the player says so and refuses it: a live WAL database does not work
-      there. Media files may lie anywhere. Keep theme/layout/profile preferences out of library tables.
+      whole. Where it went stands in the standard folder, with [the lock](Reentry.md#2a-one-player-per-user-session),
+      never in one product's settings. If that place is a network drive, the player says so and refuses it: a live WAL
+      database does not work there. Media files may lie anywhere. Keep theme/layout/profile preferences out of library
+      tables.
 - [ ] Before freezing the schema, establish the [typed section registry](Track_Data.md#design-before-the-first-schema)
       and pass its [expansion rehearsal](Track_Data.md#expansion-rehearsal). Keep SQL ownership in this repository.
 - [ ] Versioned normalized model: stable track ID independent of file path; separate source-file
@@ -251,8 +253,8 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
       formats and user ratings/play counts/last-played, favourites, playlists with stable ordered entries, groups,
       artwork references and later audiobook bookmarks/chapters through linked records. Preserve unknown tags, multiple
       performers, differing editions and missing files without conflating track identities.
-- [ ] Use the [query field declarations](Track_Data.md#query-fields-and-saved-filters) for search, filters,
-      sort and dynamic playlists. Keep [analysis payload access](Track_Data.md#analysis-payload-access) outside browsing.
+- [ ] Use the [query field declarations](Track_Data.md#query-fields-and-saved-filters) for search, filters, sort and
+      dynamic playlists. Keep [analysis payload access](Track_Data.md#analysis-payload-access) outside browsing.
 - [ ] **Mandatory FTS5:** verify the shipped SQLite's FTS5 before step 6, with one maintained index over searchable
       title/artist/album and selected metadata. Define case/accent/Unicode and prefix search behaviour. Incrementally
       maintain/rebuild it on ingest, edit, delete, restore and migration; FTS is derived, not canonical metadata. Add
@@ -295,8 +297,9 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
   The first page is 0.3 ms with an index on its order and 15 ms without. A search is under 0.4 ms, a heart or a counted
   play well under 0.1 ms and 4 to 8 KB written, a safe copy of the whole library 1.6 s.
 
-  - **Three stores, by what a loss would cost** (decided; the beat maps are in the second). Apply the [track data contract](Track_Data.md#storage-contract)
-    at the first schema design, including separate tag inputs, measurements and authored lyrics.
+  - **Three stores, by what a loss would cost** (decided; the beat maps are in the second). Apply the [track data
+    contract](Track_Data.md#storage-contract) at the first schema design, including separate tag inputs, measurements
+    and authored lyrics.
     1. `library.db`: what the user made (hearts, groups, playlists, ratings, plays, own pictures and edits) and the
        facts a list needs. Small, so it is the only one that is copied for safety, before every change of its schema.
     2. `derived.db`: rebuildable analysis and permitted lookup caches. Refill on demand or by requested
@@ -317,7 +320,7 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
     | File gone, or its drive | one mark for the folder or the drive | one write a song; deleting anything |
     | Heart, rating, group, playlist entry | one row in one step | rewrite the list: entries have spaced places, so a move is one row |
     | A song played | one count and the time, once, at its end or when left | write while it plays |
-    | Queue and position | one small row, on pause, close and once a minute at most | go with every tick of the seek bar |
+    | Queue and position | [a record of their own](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026), not in `library.db`: the place on pause, close and once a minute at most, the queue when it has changed | go with every tick of the seek bar |
     | Picture set | one reference, one file, [where the listener wants it](Library.md#save-artwork) | copy a file that lies in the music folder already |
     | Lookup | permitted results in `derived.db`, definitive misses up to 30 days within provider limits | ask again at every look |
     | Artwork found by the order | the chosen source and the folder's date | search the folder again while its date is the same |
@@ -335,14 +338,14 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
     deleting `derived.db` loses nothing the user made; the table's numbers at 100,000 songs, first page under 50 ms on
     the hard disk.
 - [ ] <a id="song-identity"></a>**A song's identity.** A song has a track ID of its own; its path is only where it lies.
-      A full measurement supplies the [sound hash](06_Audio_Core_Design.md#measuring-a-song) for reuse and
-      move confirmation. It never replaces the track ID or merges distinct copies' user data. A song that was never read whole is found again by size, length
-      and tags, if exactly one new file fits. A moved song that has its hash is found the same way, because its new file
-      is unread; the hash confirms it at its next play. If several fit or none does, the file is a new song, and the old
-      one is kept as missing, never deleted, with what the user gave it (hearts, groups). No pass reads the whole
-      library for it. Two recordings are never made one because title and length are the same, and a rescan writes over
-      a song's fields only after it is known to be that song. Proved on real files: moved, renamed, retagged, two that
-      fit, none that fits.
+      A full measurement supplies the [sound hash](06_Audio_Core_Design.md#measuring-a-song) for reuse and move
+      confirmation. It never replaces the track ID or merges distinct copies' user data. A song that was never read
+      whole is found again by size, length and tags, if exactly one new file fits. A moved song that has its hash is
+      found the same way, because its new file is unread; the hash confirms it at its next play. If several fit or none
+      does, the file is a new song, and the old one is kept as missing, never deleted, with what the user gave it
+      (hearts, groups). No pass reads the whole library for it. Two recordings are never made one because title and
+      length are the same, and a rescan writes over a song's fields only after it is known to be that song. Proved on
+      real files: moved, renamed, retagged, two that fit, none that fits.
 - [ ] **Bounded scanning:** journal scan progress and failures, batch inserts/index updates, honour cancellation, yield
       to interactive reads and writes; explicit roots, no surprise whole-drive scans, symlink cycles or unbounded
       directory walks.

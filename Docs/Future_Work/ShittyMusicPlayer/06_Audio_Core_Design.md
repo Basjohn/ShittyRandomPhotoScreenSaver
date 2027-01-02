@@ -86,7 +86,7 @@ that are worked in.
 
 **What is built, and what it was seen to do** (29 December, played into memory but for the devices; the judges are
 formulas and decoders that are not ours; scripts and figures in `.artifacts/evidence/media/core_examination/20261228/`).
-`[~]` until the operator accepts it. **[26 of its 30 parts](#the-count) are built.**
+`[~]` until the operator accepts it. **[28 of its 30 parts](#the-count) are built.**
 
 | What | Built | Seen |
 | --- | --- | --- |
@@ -1263,8 +1263,9 @@ The user has one of two wishes: "follow the system" or "this device".
   more, which only the build of the player's package compiles in, with a CMake switch of its own, and the module that
   has it carries another name and lies in that package alone. Whatever a test, a tool, a script or a checkout can load
   knows the consent record and nothing else. In the package's module the road opens at one moment: the media host
-  hands on a play command marked as the listener's own press. A start, a restored queue, a restart after a crash and
-  anything that comes from elsewhere carry no mark and come up paused, and until the first press the core reads the
+  hands on a play command marked as the listener's own press. The host sets the mark where a person's act arrives: Play
+  in any window of ours, a media key or Windows' own media controls, a song or file they open. A start, a restored
+  queue and a restart after a crash carry no mark and come up paused, and until the first press the core reads the
   names of the devices and opens none. From then on the next track, a pause and another device need no new press. A
   consent's ceiling is not there, the listener's volume is, and every sound still begins out of silence. When we run
   the packaged player ourselves, for a smoke test or a picture, its start argument gives it the memory output, and
