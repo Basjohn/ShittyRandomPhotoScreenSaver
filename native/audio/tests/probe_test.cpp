@@ -197,7 +197,12 @@ TEST(a_long_cover_in_an_ogg_file_is_stepped_over_however_its_pages_are_made)
     const std::string front = png(500, 400, 900000);
     for (const char *const name : { "Opus", "Vorbis" }) {
         const Bytes plain = unpacked(kindOf(name).make(little(), {}));
-        const Bytes file = kindOf(name).make(little(), { "TITLE=x", kCover + ("=" + front), "GENRE=behind it", "REPLAYGAIN_TRACK_GAIN=-7.25 dB" });
+        // Words behind the cover are looked at, so they notice a page that is not where it was reckoned to be. Behind a cover
+        // that is the last note of all only the packet's own end does.
+        Notes notes { "TITLE=x", kCover + ("=" + front), "GENRE=behind it", "REPLAYGAIN_TRACK_GAIN=-7.25 dB" };
+        const Bytes between = kindOf(name).make(little(), notes);
+        std::rotate(notes.begin() + 1, notes.begin() + 2, notes.end());
+        const Bytes atTheEnd = kindOf(name).make(little(), notes);
         const struct {
             const char *what;
             size_t pieces, room, odd; // of a page, behind the words, and of the ninth page
@@ -206,9 +211,10 @@ TEST(a_long_cover_in_an_ogg_file_is_stepped_over_however_its_pages_are_made)
             { "as libogg makes them", 255, 0, 255, true }, { "as mutagen makes them", 16, 0, 16, true }, { "with room behind the words", 16, 20000, 16, true },
             { "of one piece", 1, 0, 1, true }, { "one of them shorter", 255, 0, 100, false },
         };
-        for (const auto &way : ways) {
-            const Case at(std::string(name) + ", " + way.what);
-            const Bytes made = repaged(file, [&way](size_t number) { return number == 9 ? way.odd : way.pieces; }, way.room);
+        for (size_t one = 0; one < 2 * std::size(ways); ++one) {
+            const auto &way = ways[one / 2];
+            const Case at(std::string(name) + ", " + way.what + (one % 2 ? ", the cover last" : ""));
+            const Bytes made = repaged(one % 2 ? atTheEnd : between, [&way](size_t number) { return number == 9 ? way.odd : way.pieces; }, way.room);
             const auto check = [&](const Bytes &what, bool wants) {
                 size_t count = 0;
                 CountedReader reader(what, count);
