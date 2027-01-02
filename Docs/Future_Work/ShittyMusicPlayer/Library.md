@@ -140,14 +140,16 @@ the writer, linked into the same core.
       tags/sidecar where supported; never reinterpret standard `GENRE`/`COMMENT`/`GROUPING` by default, and never
       rewrite thousands of files upon group rename. A comments fallback requires deliberate warning/choice.
 - [ ] **What the core finds out about a song's sound is kept once,** with size and time of the file, in the store that
-  may be deleted ([lean library](Workspace.md#lean-library)); follow the [track data contract](Track_Data.md#storage-contract) for the hash, tag inputs and cache keys.
+  may be deleted ([lean library](Workspace.md#lean-library)); follow the [track data
+  contract](Track_Data.md#storage-contract) for the hash, tag inputs and cache keys.
   [`Measure`](06_Audio_Core_Design.md#measuring-a-song) gives loudness, highest value, height on two speakers, the seek
   bar's waveform (2 bytes a place), how loud every half second is and how high it goes (two bytes each; [Night Mode's
   plan](06_Audio_Core_Design.md#night-mode-planned-ahead) is made from it), the histogram for an album's loudness (4000
   bytes, nearly all zeros, so it packs to a few hundred) and the hash of the sound's packets. Since 30 Dec it also gives
-  the leading voice's line and the beat map. A [confirmed move](Workspace.md#song-identity) preserves groups and plays by track ID.
-  Copies with identical sound can share measurements. Another encoding of the same song has another hash. With the numbers
-  stands the number of the way they were measured, which the core gives: a song that has an older one is measured again.
+  the leading voice's line and the beat map. A [confirmed move](Workspace.md#song-identity) preserves groups and plays
+  by track ID. Copies with identical sound can share measurements. Another encoding of the same song has another hash.
+  With the numbers stands the number of the way they were measured, which the core gives: a song that has an older one
+  is measured again.
 - [ ] **Preparing the music is known and optional** (operator, 30 Dec: "We'd make all this known and optional but
   suggested to the user in the onboarding wizard's smp part or smp build"). It means the waveform, the loudness, the
   beat map and the voice's line of every song.
@@ -155,10 +157,10 @@ the writer, linked into the same core.
     ([Voice Boost](06_Audio_Core_Design.md#voice-boost), Night Mode, the seek bar, the [beat
     map](06_Audio_Core_Design.md#a-beat-map-per-song)), how far it is and what it takes up. It can be stopped, goes on
     where it was, and stands back behind everything else. Without it a song is measured when it is first played.
-  - Prioritize accuracy and reliable playback over scan speed (operator, 31 Dec). Measure off the playback and
-    UI threads at low priority. Give the current and next tracks precedence over bulk work. Start with one job
-    during playback. Increase concurrency only with demonstrated headroom. Keep the full analysis at every speed.
-    Test rapid track changes, cancellation and playback under load against the [timing audit](../../Audits/Beat_Map_2026-12-31.md).
+  - Prioritize accuracy and reliable playback over scan speed (operator, 31 Dec). Measure off the playback and UI
+    threads at low priority. Give the current and next tracks precedence over bulk work. Start with one job during
+    playback. Increase concurrency only with demonstrated headroom. Keep the full analysis at every speed. Test rapid
+    track changes, cancellation and playback under load against the [timing audit](../../Audits/Beat_Map_2026-12-31.md).
   - *Kept in `derived.db`,* one place, by the hash of the sound: a renamed or moved song keeps its data, no music folder
     gets a file, and folders that cannot be written to work the same.
   - *Proposed by the lead, for the operator to decide:* a second choice, off, "Keep a copy with my music": one file in
@@ -233,6 +235,8 @@ the rest is listed as open. The operator's words:
   shuffled order is a starting number and a place in it, not a list of 50,000 songs: each song's place follows from that
   number and the song's identity. So a restart goes on in the same order, nearly nothing is written, and a song that is
   added or gone moves no other.
+- [ ] **Nothing built by hand is lost** (step 5). Playing from a list makes the queue from that list as it is shown,
+  beginning with the song that was clicked. The queue that was there before is kept, once, and one step brings it back.
 - [ ] **One shuffle, one owner** (step 5): `QueueController`. Every song of the source once before any comes again,
   Previous goes back the way it came, a song added meanwhile comes in this round or the next. "Shuffle By" only names
   another source. It brings no second way to choose songs and none in the panel.
@@ -246,7 +250,6 @@ the rest is listed as open. The operator's words:
   starts one. Groups are the personal groups of [5.1](#51-first-class-favorites-groups-and-browse-modes), not the file's
   `GROUPING` tag. A group that grows while it plays is asked again at the end of the round. With this alone "Play group"
   and "Play genre" can already come from the Library pane.
-- [ ] **Nothing built by hand is lost.** The queue that was there before is kept, once, and one step brings it back.
 - [ ] **The names.** Those with the most songs first, so a name keeps its place and is found again. Counts come from the
   index, no song is read for it. A box with nothing behind it is not there: no groups made yet, no GROUP.
 - [ ] **The panel.** One Qt Quick component for the Full player, the Small player and, if it gets a shuffle glyph, the
@@ -291,11 +294,11 @@ measures have been tried).
 
 ## 15. SMP icon and artwork rules
 
-- [ ] **Icon:** Use the [approved recessed-note artwork](../../Reference/SMP/SMP.png) for Player Source.
-  Its multi-size `images/SMP.ico` becomes `ShittyMusicPlayer.exe`'s icon in the build definition (step
-  11; follow the authorised build route) and the artwork supplies the Media card's provider glyph when the selected source is `smp` (step 5),
-  in the existing glyph style and sizes, from the Qt resource pack like the other icons (regenerated by
-  `tools/regen_qrc.py`; no runtime file read).
+- [ ] **Icon:** Use the [approved recessed-note artwork](../../Reference/SMP/SMP.png) for Player Source. Its multi-size
+  `images/SMP.ico` becomes `ShittyMusicPlayer.exe`'s icon in the build definition (step 11; follow the authorised build
+  route) and the artwork supplies the Media card's provider glyph when the selected source is `smp` (step 5), in the
+  existing glyph style and sizes, from the Qt resource pack like the other icons (regenerated by `tools/regen_qrc.py`;
+  no runtime file read).
 - [ ] **Artwork precedence (operator's order, 25 Dec):**
   1. the picture the user set; 2. the cover embedded in the file; 3. `folder.jpg|png` in the track's folder;
   4. `album.jpg|png`; 5. `artist.jpg|png`, the dependable last resort by name; 6. any other image in the same folder
@@ -354,8 +357,8 @@ measures have been tried).
 
   - It is a picture the user set, so it comes first in the order above, wherever it is stored. The library remembers
     where it is and where it came from, and keeps no second copy. No note of ours goes into a music folder.
-  - **Store With Songs never writes over a file:** if that name is taken, the next free one is used (`cover 2.jpg`). In a
-    folder with songs of several albums one picture would pass for all of them, so there it goes to the library.
+  - **Store With Songs never writes over a file:** if that name is taken, the next free one is used (`cover 2.jpg`). In
+    a folder with songs of several albums one picture would pass for all of them, so there it goes to the library.
   - **Embed In File says first** how many songs it changes and how much they grow. The sound is not touched, so beat
     maps and measurements stay. An artist's picture is not embedded, and neither is one for a format that holds none:
     they go to the library.
@@ -363,8 +366,8 @@ measures have been tried).
     so. Nothing is lost and nothing is tried again behind the listener's back.
   - A changed setting holds from then on. Pictures already stored stay where they are, and so does all artwork that came
     with the music.
-  - Test: each choice against an album, a mixed folder, a taken name, a read-only folder and a file in use; the other two
-    places stay the same to the byte.
+  - Test: each choice against an album, a mixed folder, a taken name, a read-only folder and a file in use; the other
+    two places stay the same to the byte.
 - [ ] **Gate:** step 5 for the Media glyph; step 7 for precedence and cache; step 11 for the exe icon.
 
 ### Smart fill and track details

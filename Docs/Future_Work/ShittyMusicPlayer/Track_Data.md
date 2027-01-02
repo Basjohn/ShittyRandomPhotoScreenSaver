@@ -153,10 +153,9 @@ new decoder, account, scanner or background network service.
 
 ## Migrations and recovery
 
-- [ ] Keep store schema, payload format, analysis algorithm and client protocol versions independent.
-  A parser upgrade cannot force a schema migration. A new optional field cannot require every window to
-  upgrade at once. Negotiate capabilities on connection. An older client edits only named fields and
-  preserves unknown data. Reject unsupported commands with their reason.
+- [ ] Keep store schema, payload format, analysis algorithm and client protocol versions independent. A parser upgrade
+  cannot force a schema migration. What two programs of different age can say to each other is [the pipe's
+  rule](Music_Process.md#3-the-pipe): the same number, everything; another one, the basic set.
 - [ ] Use one ordered migration ledger per store. Create fresh and upgraded databases through the same
   versioned definitions. Prefer additive changes. For large transformations introduce the destination first,
   backfill in bounded, resumable batches with a durable cursor, verify counts and references, then cut over

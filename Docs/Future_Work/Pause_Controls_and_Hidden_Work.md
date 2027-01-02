@@ -57,13 +57,13 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
      activation id, so no frame carries audio from before the pause, through the session renewal its worker recovery
      uses, shown gently (operator: "either a crossfade or a fade out and fade in. But gentle"): the same-view Vulkan
      blend in `Docs/Contracts.md` (Resuming the same view), otherwise a fade through hidden. The Settings pause parks
-     the owner warm and its close rebuilds it "with everything else" (the presentation renewal replaces the owner on the kept helper). Rejected (R-290, built and
-     withdrawn 14 Dec): releasing the owner behind a grabbed still; the grab copied a frame the core already held
-     (operator: "The whole grab was a waste of time and architecture"), each resume rebuilt every native item, and
-     closing the routes freed about 3 MB. The native content stays loaded while paused (operator, 16 Dec): measured
-     against a saver with the Visualizer off, Spectrum and Oscilloscope hold 6 to 17 MB more private memory and no VRAM,
-     Waveform Ribbon 254 and 152 MB, the other 3D modes 253 to 270 and about 190 MB; releasing could free at most about
-     58 MB for a native `held` state and a mode rebuild at every resume.
+     the owner warm and its close rebuilds it "with everything else" (the presentation renewal replaces the owner on the
+     kept helper). Rejected (R-290, built and withdrawn 14 Dec): releasing the owner behind a grabbed still; the grab
+     copied a frame the core already held (operator: "The whole grab was a waste of time and architecture"), each resume
+     rebuilt every native item, and closing the routes freed about 3 MB. The native content stays loaded while paused
+     (operator, 16 Dec): measured against a saver with the Visualizer off, Spectrum and Oscilloscope hold 6 to 17 MB
+     more private memory and no VRAM, Waveform Ribbon 254 and 152 MB, the other 3D modes 253 to 270 and about 190 MB;
+     releasing could free at most about 58 MB for a native `held` state and a mode rebuild at every resume.
    - **A paused Visualizer with nothing on screen draws first** (16 Dec, C2): a rebuild under a pause, the displays'
      return under one, and a pause within the first 1.3 s fade in. It runs until its first frame is fully shown and,
      while music plays, carries 1.2 s of analysed sound (at most 4 s for a silent source), then parks for the reasons it
@@ -262,8 +262,10 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
     - Media playback is never an effect of the pause owner, in any build and for any reason: a pause stops
       presentation work, never music. Play/Pause stays the media control (Space while unpaused, the Media card,
       media keys).
-    - In the SMP profile, which has no compositor, every reason parks only the Visualizer. The player window and the
-      mini player never pause, dim or stop taking input. The Visualizer's section shows a quiet paused state in its own
+    - In the SMP profile, and in the Dashboard while Full view stands, there is no display to pause: every reason parks
+      only the Visualizer. Going to Full view ends the user's pause and every automatic one, since PAUSED and its glyph
+      go with the displays; there P, or a click on the quiet Visualizer, resumes it. The player window and the mini
+      player never pause, dim or stop taking input. The Visualizer's section shows a quiet paused state in its own
       rectangle instead of the PAUSED overlay, and Settings there is non-modal ([SMP Settings
       §14](ShittyMusicPlayer/Settings.md#14-the-players-settings)).
     - In the screensaver and Dashboard builds with SMP available, the overlay's Pause glyph is named "Pause Display",
@@ -456,6 +458,9 @@ The glyphs' optional remainder is a box in `Docs/Tasks/QoL.md`; Minimize is park
       (`widgets/spotify_visualizer/visualizer_park.py`): the last frame stays, the session ends, and the last reason's
       end goes through `_renew_session`, as after a pause. The pause owner (`engine/pause_owner.py`) hears nothing of
       it: the slideshow, the widgets, Space, the menu and AUTO-PAUSE go on.
+    - **Nobody sees it** is to be one more such reason in the player's window ([what it does and how it
+      knows](ShittyMusicPlayer/Hosts.md#nobody-sees-it)): `covered`, which ends the session then as `nothing_plays`
+      does.
     - **Who sets it.** Media stays the one owner of "plays" (`MediaPlaybackLease` to `set_playing`). Two seconds of
       silence (`NOTHING_PLAYS_HOLD_MS`) add the reason and playing takes it away at once; one single-shot runs during
       those two seconds and nothing else. Measured in 41 logs: of 111 changes of song none reported a silence between

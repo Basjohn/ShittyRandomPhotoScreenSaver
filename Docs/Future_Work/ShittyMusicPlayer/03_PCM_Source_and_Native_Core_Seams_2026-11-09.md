@@ -83,8 +83,8 @@ first line. The module and its threads are built; their contract is in [06](06_A
       ([threads](06_Audio_Core_Design.md#6-threads)). What only a real device can show was [seen
       there](06_Audio_Core_Design.md#on-a-real-device-seen-once) on 28 and 29 Dec, and is not done again. No second
       Visualizer DSP or SMP-specific rendering engine.
-- [ ] Player continues through pane close, retained Settings and display teardown/recreation, EB mode switching and
-      source/monitor routing. External WASAPI unaffected.
+- [ ] Player continues through pane close, retained Settings and display teardown/recreation and source/monitor routing.
+      External WASAPI unaffected.
 - [ ] **Gate, step 5:** real local codecs/seek and source timing measured; no double DSP, playback restart, orphan
       worker/device or stale callback.
 

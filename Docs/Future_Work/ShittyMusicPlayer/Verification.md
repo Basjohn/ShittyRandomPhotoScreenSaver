@@ -112,8 +112,7 @@ and features must be very gentle on SSDs but still get the job done."
 - The core writes the sound once into the ring, with the clock that says when each block is heard, and the Visualizers'
   existing analysis lane reads it ([built](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`); source selection
   is explicit (§4.2); never both decoded PCM and WASAPI loopback of the same audible track.
-- Pop Out / dock: mutually exclusive render hosts of the one owner; host-local GPU resources rebuild on the
-  destination after the source root is fenced and destroyed; no interval with two live renderers.
+- Pop Out / dock: [the Visualizer begins anew](Hosts.md#visualizer-starts-anew); never two at once.
 - DB: the media host is the only writer ([rules](Workspace.md#33-persistence-layout-and-initial-db)),
   worker-thread-owned connections, bounded busy timeout, backups before migrations; a second host that must not start
   and a host killed in the middle of a write are tested in step 6.
@@ -167,7 +166,7 @@ scope cannot release the other's hold. What comes back is a new session in both 
 | The player's settings bloat Settings or copy the hidden-owner pattern | medium | medium | P1 registry; §14 pills; no hidden QWidgets |
 | artwork writes into the user's music folders | medium | high (user data) | [Save Artwork](Library.md#save-artwork): only by choice, never over a file, its source kept in the library |
 | third pane identity creeps in (queue, now-playing) | medium | medium | §3.2: queue is a view inside the playlists pane; a third top-level identity needs the operator |
-| SMTC WinRT availability in the frozen build | medium | medium | probe before promising; playback never depends on it |
+| Windows' media controls in the frozen build | low | medium | `ctypes` only, no package; seen in the first built product; playback never depends on it |
 
 <a id="release"></a>
 **Step 11 | Release/product acceptance**
@@ -268,8 +267,8 @@ installer, audible playback or product changes.
 | `test_music_library_scanner.py` | Bounded scan, duplicate roots/symlink/permissions, cancellation/generation, missing/rename identity (one that fits, several, none), no whole file read, no song writes | 6 |
 | `test_music_playlists.py` | Create/rename/reorder/delete, stable IDs and ordering, queue vs playlist independent, missing entries and restart | 6 |
 | `test_music_playback_service.py` | The media host's ownership, exactly one service, play/pause/seek/device/shutdown, files and folders over the pipe, lifecycle and event revisions | 5 |
-| `test_smp_single_player.py` | Two programs with a window, one media host: it holds service, queue and DB writer, both are clients over the versioned pipe with shared-memory PCM; the screensaver build never starts it; its end fades, saves queue and position, and the next start restores them without auto-play; never two outputs | 5, 9 |
-| `test_pause_never_pauses_playback.py` | Every pause reason in every build leaves playback, queue and position untouched; SMP profile: only the Visualizer parks, its quiet state replaces the PAUSED overlay, Settings is non-modal | 5, 7 |
+| `test_smp_single_player.py` | Two programs with a window, one media host: it holds service, queue and DB writer, both are clients over the versioned pipe with shared-memory PCM; the screensaver build never starts it; its end fades, saves queue and position, and the next start restores them without auto-play; never two outputs | 5, 10 |
+| `test_pause_never_pauses_playback.py` | Every pause reason in every build leaves playback, queue and position untouched; SMP profile and the Dashboard's Full view: only the Visualizer parks, its quiet state replaces the PAUSED overlay, Settings is non-modal | 5, 7, 9, 10 |
 | `test_smp_visualizer_sound.py`, `test_visualizer_sound_source.py`, `tools/visualizer_replay/player_sound_gate.py` (all built) | Single source/PCM timestamp/epoch, source switch, no double loopback, latest-state and inherited reactivity numerical parity | 4 |
 | `tools/music_backend_native_smoke.py` | Supported Windows codec matrix, seeks/duration/output device, visual latency, audible continuity across UI destruction | 3, 5 |
 | `test_music_groups_and_favorites.py` | Track identity, three-group maximum incl simultaneous fourth, rename, bulk edit, favorite preservation | 7 |
@@ -281,13 +280,14 @@ installer, audible playback or product changes.
 | `test_dashboard_full_view.py` | ↗ and the way back under a song; displays, widgets, providers, pictures and transitions are gone, and [no more is done than in the SMP build](Hosts.md#like-an-smp-build); close and shrink both bring the Dashboard back | 10 |
 | `test_smp_full_mode_qml_native.py` | Source labels, control hitboxes/OSD priority, large/portrait/DPR geometry, no stale QML | 9 |
 | `test_smp_profile_defaults.py` | Explicit third-profile default/settings/data-root + test isolation, reset/import/export, no Normal/Dashboard corruption | 5 |
-| `test_smp_desktop_hosts.py` | [A normal window](Hosts.md#a-normal-window) in the SMP build, Small and Full, and for the Dashboard's full view; compact/full/immersive focus/snapping geometry model, separate panes, no screensaver engine; one native Visualizer host | 9 |
-| `test_smp_visualizer_goes_on.py` | One Visualizer through fifty moves, sizes, snaps, full screens and slots, then the [poison tests](Hosts.md#visualizer-goes-on); the control: one that keeps an old size or an old sound is found | 9 |
-| `test_smp_popout_transfer.py` | Separate QQuickWindow lifetime, context-local resource recreation, never two current renderers, clean re-dock/Alt+Tab/hotplug | with Pop Out |
-| `test_visualizer_surface_item.py` | The one surface item in every host; one live host per controller at every instant; the Studio's own instance unaffected; attach, quiesce and detach owned by the item | 9 (P3) |
+| `test_smp_desktop_hosts.py` | [A normal window](Hosts.md#a-normal-window) in the SMP build, Small and Full, and for the Dashboard's full view; compact/full/immersive focus/snapping geometry model, separate panes, no screensaver engine; one native Visualizer host | 9, 10 |
+| `test_smp_visualizer_rests_unseen.py` | [Nobody sees it](Hosts.md#nobody-sees-it): minimised, cloaked, covered, its tab behind; not for a strip that is left; back within a second and a half; no look while nothing plays or the window is in front | 9 |
+| `test_smp_visualizer_goes_on.py` | One Visualizer through fifty moves, sizes, snaps, full screens and slots, then the [poison tests](Hosts.md#visualizer-goes-on); the control: one that keeps an old size or an old sound is found | 8, 9 |
+| `test_smp_popout_transfer.py` | Separate QQuickWindow lifetime, one Visualizer at every moment, begun anew on both ways, back where it was if the window cannot be made; Alt+Tab/hotplug | with Pop Out |
+| `test_visualizer_surface_item.py` | The one surface item in every host; one live host per controller at every instant; the Studio's own instance unaffected; attach, quiesce and detach owned by the item | 8 (P3) |
 | `test_smp_environment_source.py` | Per-monitor wallpaper and fit; the change event re-reads with no polling; artwork crossfade; Theme fallback; Live Desktop offered only when windowed; no compositor or photo engine constructed | 9 |
 | `test_smp_mini_player.py` | The Media card body, edge and taskbar snapping, always-on-top toggle, idle fade, tray; no pause reason dims or stops it | 9 |
-| `test_smp_power_requests.py` | System-required only while playing; display-required only for immersive fullscreen while playing; the mini player alone never blocks the screensaver; cleared on stop and exit; Linux inhibitors match | 11 |
+| `test_smp_power_requests.py` | System-required only while playing; display-required only for immersive fullscreen while playing; the mini player alone never blocks the screensaver; cleared on stop and exit; Linux inhibitors match | 5 (system), 9 (display) |
 | `test_smp_desktop_files.py` | Single instance forwards files; Explorer verbs; drag and drop; resume without auto-play; M3U8/PLS/XSPF round trip; MusicBee import | 11 |
 | `test_smp_live_settings.py` | Preview/Cancel/Apply side-effects, no hidden tab instantiation, continued music, resource fence, scoped rollback | 7 |
 | `test_smp_cross_product_dormancy.py` | Fresh Standard/Dashboard import startup: zero SMP backend/DB/audio SMTC work; repeated generations/resources bounded | Every step |
@@ -296,7 +296,7 @@ installer, audible playback or product changes.
 | Additional planned proof | Required assertions | Step |
 | --- | --- | --- |
 | Scoped skin loader | Invalid ZIP or asset rejected atomically, opted-out targets unchanged, no action or geometry changes | deferred, with [skins](05_Theme_Skin_Studio.md) |
-| Full mode layout | Generated edits tile without overlap or duplication, parity with Arrange and reversible folding | 9 |
+| Full mode layout | Generated edits tile without overlap or duplication, parity with Arrange and reversible folding | 8, 9 |
 | Studio exchange | Gesture history, preview isolation, deterministic export and clean production reimport | after the release |
 
 **Operator-only physical items, minimized:** a small number of *irreducible* Windows outcomes: visually approving real
@@ -333,8 +333,6 @@ exploratory manual tests.
 
 - **Full mode's layout:** should be responsive scene layout using existing Media data; naive uniform scale is
   explicitly insufficient for a large readable transport UI.
-- **Pop Out:** context-bound visualizer resource migration is difficult and optional for initial SMP unless tested
-  cleanly; it is **not** a reason to ship second active renderers.
 - **Live Settings.** Reuse accepted session policy. Admit only demonstrably reversible previews. Keep
   controlled and deferred work with the actual resource owner.
 - **Rendering.** Use the existing native QRhi backend policy. Temporal upscaling and frame generation need

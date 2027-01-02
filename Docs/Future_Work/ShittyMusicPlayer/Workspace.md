@@ -97,9 +97,11 @@ canonical mapping once and test it through both schema and retained Quick projec
 - [ ] Each pane can be independently moved, resized, hidden/closed/restored. Dragging the library does not move
       playlist; resizing playlist does not reflow library except through intentionally selected global automatic stack
       policy. Preset/click/edit semantics remain coherent across separate displays.
-- [ ] When a pane is hidden, release only its per-display view/adapters and what they lease. Master family OFF retires
-      both panes; music that plays then fades out in [the music's process](Reentry.md#2a-one-player-per-user-session),
-      and the queue and position are saved for the next start (operator-approved, 13 Dec).
+- [ ] When a pane is hidden, release only its per-display view/adapters and what they lease. Ordinary OFF, by a layout
+      slot too, retires both panes and nothing else: the player stays and music plays on. Only turning the feature off
+      in SETUP ends it: music that plays then fades out in [the music's
+      process](Reentry.md#2a-one-player-per-user-session), and the queue and position are saved for the next start
+      (operator-approved, 13 Dec). In Full view the displays come back first, as when it is closed.
 - [ ] When both panes hidden and no playback/library background jobs are authorized, the media host closes or rests its
       library connections; avoid persistent IO threads solely for a toolbar label.
 - [ ] In SMP desktop host these same pane IDs are separate dockable/splittable regions, not SRPSS CUSTOM editor

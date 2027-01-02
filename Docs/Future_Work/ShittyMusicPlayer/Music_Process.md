@@ -87,8 +87,9 @@ Pictures never go over it: a cover is named by its file in the cache, the Visual
 | --- | --- |
 | Hello, from both | the basic set's number (1, for ever), the number of the full language, the app's version, product, process, session; from the music's process also **the name of this run**, made up at random. Every number below counts only together with it, so a new process is never taken for a late old one |
 | A wish | `n`, the sender's own rising number; `do`; its values; `seen`, where it needs one |
+| "Come forward", a wish | with what shall be shown, the player or the displays. The process passes it to the other window that can show it, which its hello says, and brings back that window's answer, done or refused with the reason; with none there it is refused. The Screensaver may not ask. The asker lets that program take the foreground (`AllowSetForegroundWindow`), so it is told its process number |
 | Its answer | the same `n`, done or refused, and the reason in a sentence a user can read |
-| The state | whole, numbered, newest wins; sent when something changed, never while a song simply plays |
+| The state | whole, numbered, newest wins; also who shows the player's window now (product and process number), or nobody: that window says so itself, and the end of its connection takes it back. So the one that gives way hears that the other stands; sent when something changed, never while a song simply plays |
 | News that must not be lost | numbered apart: a song ended, failed, was left out. A window says the last number it has, and gets what followed |
 | "I close", a window's wish | with an answer. The app waits for it when it ends, one second at most. An app that fails leaves without the word, and then the music plays on |
 | "I end", from the music's process | with its reason: the last window went, it makes room, the session ends, it was asked to. Only an end without that word is a crash |
@@ -150,8 +151,8 @@ Pictures never go over it: a cover is named by its file in the cache, the Visual
   cards and Settings. It outlives the displays and has no queue, no playing state and no library of its own.
 - **Who leases on what.** A lease ends with the generation that took it, and today only displays and Settings visits are
   generations. Media's owner belongs to neither: on a display's lease the card and the Visualizer would be dead after
-  the first rebuild. So the kernel admits one generation for the app itself, retired at its end, and Media and the small
-  player's window lease on that.
+  the first rebuild. So the kernel admits one generation for the app itself, retired at its end, and Media and the
+  player's window, Small and Full, lease on that.
 - **Settings opened by itself** (`/c`, and before the first picture source) has no kernel today, so no client. Before
   the player's rows come (step 7) it gets a small one. It counts as a window of its app.
 - It offers the newest state, `send(wish)` with its answer, and a signal for each. Without a process it says so in one
@@ -208,6 +209,8 @@ one.
   window with sleep, sign-out, installer and staying awake, files and folders, play, pause, next, previous, seek,
   volume, queue and place kept, its log, its end. *Proof, each with its control:*
   - twenty pairs started together leave one process and one engine; without the lock there are two;
+  - a made-up second window asks the first to come forward and hears that it did; asked with nobody there, or by the
+    Screensaver, it is refused; the window that shows the player is killed, and the state says nobody;
   - the starter is killed and the song goes on; in a job that forbids leaving it, the log says so; a starter that dies
     before its hello leaves nobody behind;
   - the last window closes and it ends, also while it is busy; a window that comes during the end is served;

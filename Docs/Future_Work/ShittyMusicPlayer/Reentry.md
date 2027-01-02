@@ -55,8 +55,8 @@ This is the sole home for future-player follow-up. Before each step:
 ### 0A.1 Prerequisites by consumer
 
 Assess these phases at re-entry. Close actual gaps before their first consumer: P4 before step 4 (built), P2 before step
-5 (the client's link), P1 and P5 before step 7 (the player's side of Settings), P3 before step 9 (the window). No item
-is a current assignment. P3's named deliverable is the host-neutral Visualizer surface item ([Hosts
+5 (the client's link), P1 and P5 before step 7 (the player's side of Settings), P3 before step 8 (the first window). No
+item is a current assignment. P3's named deliverable is the host-neutral Visualizer surface item ([Hosts
 §8.5](Hosts.md#85-one-visualizer-surface-many-hosts)). What outlives the displays already has an owner of its own, the
 application kernel ([Hosts §8.0](Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-2026)).
 
@@ -71,11 +71,11 @@ Classify each dependency as satisfied, superseded or still needed. Preserve unre
 | --- | --- | --- |
 | P1 / AC-01 · `ui/settings_tabs.py` declares lazy builders that import their own tab, `available(product)` and `pill_of`. | Prove CONFIG helper ownership and no hidden Studio value owners. The future profile must avoid importing unavailable tabs. A hidden button proves neither. | `test_settings_tab_registry_real_dialog.py` |
 | P2 / AC-03 · `engine/screensaver_engine.py` registers `core/application_services.py`'s empty catalogue and admits runtime generations. `engine/engine_lifecycle.py` retires leases and terminal services. | Its first player entry is the client: the link to the music's process and what it last heard. Trace how panes and Settings lease it. Exercise first use, a music process that is not there, stale requests and terminal refusal before adding its descriptor. A registered type alone has no active consumer. | `test_application_services.py` |
-| P3 / AC-02 · `widgets/spotify_visualizer/visualizer_host_binding.py`, `rendering/quick/visualizer/native_route.py` and `native/core/src/host_adapter.cpp` separate host and drawing. | Partly built on 22 Dec: the binding is host-neutral, and `native_route.py::CarriedHistory` moves a mode's drawn history between hosts. Missing: a normal desktop window role (`rendering/quick/state.py::QuickWindowRole`). Full view needs no hand-over from window to window: the Visualizer [starts anew](Hosts.md#visualizer-starts-anew), and the old one has ended before. Only Pop Out needs one: prove there that the first host is quiet before the second draws. | `test_visualizer_host_binding.py`, `test_visualizer_engine_worker_lifetime.py` |
+| P3 / AC-02 · `widgets/spotify_visualizer/visualizer_host_binding.py`, `rendering/quick/visualizer/native_route.py` and `native/core/src/host_adapter.cpp` separate host and drawing. | Partly built on 22 Dec: the binding is host-neutral, and `native_route.py::CarriedHistory` moves a mode's drawn history between hosts. Missing: a normal desktop window role (`rendering/quick/state.py::QuickWindowRole`). Full view needs no hand-over from window to window: the Visualizer [starts anew](Hosts.md#visualizer-starts-anew), and the old one has ended before. Nor does Pop Out. | `test_visualizer_host_binding.py`, `test_visualizer_engine_worker_lifetime.py` |
 | P4 / AC-05 · `core/visualizer_engine/engine_worker.py::EngineSession` drives the production beat engine. `core/media/audio_shared_source.py` shares endpoint volume and mute events. | The endpoint owner supplies no PCM. One source at a time, the change between two and the refusal of stale sound are [built](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`. Left: who says that the player plays (step 5), and the timing on a real device. | `test_beat_engine_single_authority.py`, `test_audio_shared_source.py`, `test_visualizer_engine_paced.py` |
 | P5 / AC-07 · `core/settings/settings_manager.py` suppresses unchanged publications. Reset and import have distinct semantics. `engine/engine_handlers.py` routes eligible opens through `engine/settings_session.py::use_session_route`. | Check both retained and retiring routes. Every run with a display generation takes the live session, on any desktop (R-291); a run without one (CONFIG, and the player's own window) is what is new. Affected-resource classification and rollback matter. Reuse the accepted [shared session](../Live_Settings_Transactional_Runtime_2026-11-23.md). | `test_settings_unchanged_writes_do_not_publish.py`, `test_settings_session_state_machine.py` |
 | Family · `core/settings/widget_family_catalog.py` and `rendering/widget_descriptors.py` describe membership. `rendering/widget_runtime_manager.py` and `rendering/quick/widgets/family_binder.py` admit retained presentations. | Trace capability, ordinary enable, visibility, display routing and Edit geometry independently. Exercise two IDs, one capability and a moving member. | `test_widget_family_catalog.py`, `test_qtquick_family_binder.py`, `test_qtquick_custom_layout_owner.py` |
-| Profiles · `core/product.py` describes each product once; `core/build_profile.py` holds the flavour. `core/settings/default_contract.py::defaults_profile` says whose defaults a profile has. | The player is one entry in `core/product.py`. A name without one is a profile of its own, with the Screensaver's defaults and its own data root, and the log says so; its main file is refused. The entry comes [at the start of step 5](Hosts.md#81-profile--settingsstorage--packaging), its window with step 9. | `test_product.py`, `test_storage_paths.py` |
+| Profiles · `core/product.py` describes each product once; `core/build_profile.py` holds the flavour. `core/settings/default_contract.py::defaults_profile` says whose defaults a profile has. | The player is one entry in `core/product.py`. A name without one is a profile of its own, with the Screensaver's defaults and its own data root, and the log says so; its main file is refused. The entry [is built](Hosts.md#81-profile--settingsstorage--packaging); its window comes with steps 8 and 9. | `test_product.py`, `test_storage_paths.py` |
 | Media · `widgets/media_runtime.py`, `core/media/provider_registry.py` and `media_controller.py` support external session identity and commands. | [Step 5](Media.md) needs typed commands to the music's process and a separately fenced outbound publisher. Inspect Linux MPRIS independently where applicable. | `test_media_provider_registry.py`, `test_media_runtime.py` |
 
 ### Read only the relevant sections
@@ -102,13 +102,11 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
       representative two-pane fake-family integration tests first; confirm no hidden second capability.
 - [ ] Before step 6: design DB isolation, backup, identity and what [its one
       writer](Workspace.md#33-persistence-layout-and-initial-db) needs, pin SQLite/FTS5 capability and realistic query
-      shapes. Before step 5: how the client's link outlives a display generation. Define the versioned semantic SMP
+      shapes. Define the versioned semantic SMP
       appearance and motion roles (section 8.2A) before pane QML is authored. Baseline Standard+Dashboard idle
       import/service/thread/widget counts and existing external Media/Visualizer replay.
-- [ ] Design the [§2A](#2a-one-player-per-user-session) owner and client protocol (owner discovery, the versioned
-      command pipe, shared-memory PCM for a client's Visualizer worker, owner exit) and the [environment
-      source](Hosts.md#86-environment-source-for-backgrounds-and-reflections) read path on Windows and Linux. Recheck
-      the first against the live code before step 5, the second before step 8.
+- [ ] Before step 9: design how the [environment source](Hosts.md#86-environment-source-for-backgrounds-and-reflections)
+      is read on Windows and Linux.
 - [ ] **Gate:** no undocumented changes to shared physical/lifecycle contract. Follow
       [02](02_ShittyMusicPlayer_Implementation_Plan.md) for order.
 
@@ -228,7 +226,7 @@ The app: Dashboard or SMP entry point (profile + host selection)
   +-- ExpandedPresentation policy, reused semantics
         +-- Expanded Visualizer in SRPSS/Dashboard (Plan 01)
         +-- Expanded Media, the layout of Full mode (the player's window)
-        +-- SMP immersive music display (its own desktop host)
+        +-- immersive: the player's window in full screen, the Visualizer alone
 
         versioned local pipe (commands, state)   ^        shared memory (the ring)   ^
                                                  v                                   |
@@ -271,14 +269,16 @@ explicitly, for a real consumer; loose process-global singletons that survive sh
   each other. A second one finds it taken and ends, and its app joins the first. The link between our apps
   ([`core/running_apps.py`](../../../core/running_apps.py)) only tells who is there: two that start at the same moment
   would each see nobody. Test: twenty pairs started together leave one process and one device open.
-- [ ] **Never two layers of signal.** A Visualizer has one source: the music process's memory while SMP plays, Windows'
-  output otherwise, never both.
+- [ ] **Never two layers of signal.** A Visualizer has one source: the music process's memory while SMP is the chosen
+      player, paused or not, Windows' output otherwise, never both.
 - [ ] **Never two players on the screen.** The standalone player, started while a Dashboard has SMP on, hands its files
       over the music's pipe, brings the Dashboard into Full view and ends (lead's proposal). The other way round: a
-      Dashboard started while the standalone player is open brings up its displays with the small player on them, and
-      when its first picture stands the player's own window fades out and its program ends. The Dashboard is the one
-      that stays both times, because it can show the player and the player's profile cannot show displays. The song does
-      not notice.
+      Dashboard that has SMP on, started while the standalone player is open, brings up its displays with the small
+      player on them, and when its first picture stands the player's own window fades out and its program ends. The
+      Dashboard is the one that stays both times, because it can show the player and the player's profile cannot show
+      displays. The song does not notice. A Dashboard without SMP leaves the player alone, and of their two Visualizers
+      the one started last shows ([2C](#2c-three-of-our-programs-open-at-once-lead-26-dec-2026)). Each asks the other
+      [over the pipe](Music_Process.md#3-the-pipe) ("come forward").
 - [ ] The screensaver build is never the owner and never starts one; it is a remote control
       ([2B](#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)).
 - [ ] **Two products of different age** (lead, 2 January 2027). Each product is installed and updated by itself, so the
@@ -310,10 +310,10 @@ job of Windows' own, which ends everything the saver started when the PC is unlo
 - [ ] Its Media card shows and controls SMP through [our own small
       connection](#2c-three-of-our-programs-open-at-once-lead-26-dec-2026), with the basic set and nothing more.
 - [ ] Its Visualizer hears SMP with the same worker the Dashboard uses. The worker reads the music process's shared
-  memory when SMP is what plays, and listens to Windows' output otherwise. The same if it cannot read that memory,
-  because one of the two apps is older: a reader refuses a version it does not know, and today the Visualizer would then
-  stand still (plan audit, 27 Dec). Reading opens no device and starts nothing. It is also the only way while SMP has
-  the device to itself, because then Windows' output has nothing to listen to.
+  memory while SMP is the chosen player, and listens to Windows' output otherwise. The same if it cannot read that
+  memory, because one of the two apps is older: a reader refuses a version it does not know, and today the Visualizer
+  would then stand still (plan audit, 27 Dec). Reading opens no device and starts nothing. It is also the only way while
+  SMP has the device to itself, because then Windows' output has nothing to listen to.
 - [ ] Settings of the player are neither read nor changed there.
 
 **Pausing the Dashboard never touches the music.** The pause holds pictures (decision 14 of the [pause
@@ -337,7 +337,8 @@ is none of the three:** the music's process ([2A](#2a-one-player-per-user-sessio
 | --- | --- | --- |
 | Sound, queue, library, Windows' media session | the music's process | the music's process |
 | Pictures, Visualizer, listening to the sound | the Screensaver | the Dashboard, or the player's own window |
-| The Dashboard or the player's window | paused, as built (`PAUSE_SAVER`); keeps its connection only | at work |
+| The Dashboard's displays | paused, as built (`PAUSE_SAVER`); their connection stays | at work |
+| The player's window, in the Dashboard's Full view too | only its Visualizer is parked (decision 14 of the [pause owner](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec)) | at work |
 
 So at most three processes stand, one of them asleep. Player and Dashboard are never both there for long
 ([2A](#2a-one-player-per-user-session)). If they are, because two versions are installed that cannot hand over, the one
@@ -348,14 +349,14 @@ started last shows the Visualizer and the other pauses its own: the same rule, o
 
 - [ ] **Our player through our connection, everybody else's through Windows.** Windows' media session is made for
   programs that do not know each other. It tells a place now and then and not exactly, knows no queue and no chosen
-  player, and needs proof that a process without a window may use it at all. Then the Screensaver needs no exception of
-  its own ("reads our own session"), and Linux gets the same without a second way.
+  player. Then the Screensaver needs no exception of its own ("reads our own session"), and Linux gets the same without
+  a second way.
 - [ ] **A basic set that never changes its meaning:** what plays (title, artist, cover, length, place), the chosen
   player, play, pause, next, previous, seek, volume, where the Visualizers' sound lies, the sender's version, the name
-  of this run of the music's process, "make room", "I close" and "I end" with its reason ([each
-  one](Music_Process.md#3-the-pipe)). Every version understands it, so an old Screensaver beside a new player still
-  works. The Screensaver gets this set and no more. Everything else (queue, library, equalizer) is for a window of the
-  same version.
+  of this run of the music's process, "make room", "come forward", who shows the player's window, "I close" and "I end"
+  with its reason ([each one](Music_Process.md#3-the-pipe)). Every version understands it, so an old Screensaver beside
+  a new player still works. The Screensaver gets this set and no more. Everything else (queue, library, equalizer) is
+  for a window of the same version.
 - [ ] **All windows show the same,** because none keeps a state of its own. The process sends what changed, once, to
   whoever is connected; a window works out the running place from (place, moment, speed). Nobody asks on a timer.
 - [ ] **The chosen player is one choice for all of them.** Whoever picks Spotify in the player sees Spotify on the

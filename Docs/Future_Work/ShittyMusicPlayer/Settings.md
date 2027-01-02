@@ -230,7 +230,7 @@ pages come along for the price of one builder.
 **When:** every step brings its settings' keys, defaults and tests; the store and its clients come with step 5. The rows
 a user sees come with step 7: the player's side with its first tab, with Setup and the Library page, and with the rows
 of what is built by then (Playback, Sound). Until then the control program and tests set the keys. From step 7 on a step
-brings its own rows. The panels come with steps 7 and 9, the standalone player's Settings with step 11.
+brings its own rows. The panels come with steps 7 and 9, the standalone player's Settings with step 9.
 
 - [ ] **Declaration:** one `SettingsTabDescriptor` (P1 / AC-01) for each tab of the player's side, with a lazy builder,
       `pill_of(view_state)` where it has pills, and `available(product)`: the gate is open, and the product is the
@@ -258,15 +258,16 @@ brings its own rows. The panels come with steps 7 and 9, the standalone player's
     `Themes`, `Accessibility`, `About` (operator-approved);
   - tabs absent: `Sources`, `Display` (the SMP host places its own window under `Playback` or `Advanced`),
     `Transitions`, `Widgets`, `Layout` and `Quick Start`. What of them matters to the player is two pills of the
-    `Player` tab that exist only in this profile: `Mini Player` (the Widgets tab's Media body, the same builder) and
-    `Layout` (SMP's Arrange, [Hosts
+    `Player` tab: `Mini Player`, in this profile only (the Widgets tab's Media body, the same builder), and `Layout`, in
+    both products (SMP's Arrange; the Dashboard's Layout tab has a second door to it, [Hosts
     §16A](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)). Unavailable families keep
     their values, inert;
-  - first run is Guided Setup's SMP flow ([Guided Setup](../../Reference/Guided_Setup.md)), opened when no library root
-    exists, with its manual rerun in the `Library` tab in place of Quick Start;
+  - first run is Guided Setup's SMP flow ([Guided Setup](../../Reference/Guided_Setup.md)), opened once, at the first
+    start without a library root, with its manual rerun in the `Library` tab in place of Quick Start;
   - Accessibility's PAUSE text says in this profile that pausing parks the Visualizer (decision 14 of the [pause
     owner](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec));
-  - the Settings dialog is the live-policy dialog of §9 over the running host, and non-modal: the player stays usable;
+  - the Settings dialog is the live-policy dialog of §9 over the running host, and non-modal, in the Dashboard's Full
+    view too: the player stays usable;
   - **Regression bar:** AC-01's registry test with `profile=smp`: the hidden tabs are absent from the button row and the
     stack, the remembered tab survives, and opening Settings imports no saver module (import scan).
 - [ ] **In the Dashboard** the player's side follows the family live: its name appears when the music workspace family

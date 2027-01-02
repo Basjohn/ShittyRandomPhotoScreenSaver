@@ -26,11 +26,10 @@ Admitted 23 Dec 2026, waits for its
 
 - [ ] Add an explicit `smp` Media provider that speaks to the music's process through the client; external providers
       remain available, one provider receives transport commands. Analysis has its own single owner. Outbound SMTC
-      belongs to the music's process, so it lives through every window that comes and goes; proved first, because that
-      process has no visible window. Own session filtered from external GSMTC reading in every program of ours: all of
-      them, the Screensaver too, know our player through [our own
-      connection](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026), which also says who gets a media
-      key.
+      belongs to the music's process, so it lives through every window that comes and goes. Own session filtered from
+      external GSMTC reading in every program of ours: all of them, the Screensaver too, know our player through [our
+      own connection](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026), which also says who gets a
+      media key.
 - [ ] **Gate, step 5:** both ways of the [switch](#42-source-and-media-provider-arbitration), library commands target
       SMP, Windows key handler has exactly one recipient, no feedback loops/stale sessions.
 
@@ -136,8 +135,8 @@ always a [toast](Hosts.md#84-smp-only-toasts). It works with external providers 
   Full view inside a display; they are one thing now.
   - Drawn as a vector in the card's own glyph style, never a Unicode sign; tooltip, hover fade, a hitbox of its own and
     the keyboard; it follows theme and card size.
-  - It is there only while the player is available (the gate is open, and its Library and Playlist widget is on).
-    Otherwise there is no gap, no greyed glyph and no cost, so today's card stays as it is.
+  - It is there only while the player is available (the gate is open, and its Library & Playlists feature is turned on
+    in SETUP). Otherwise there is no gap, no greyed glyph and no cost, so today's card stays as it is.
   - The Visualizer's future **Pop Out** is a square with a diagonal arrow and something else.
 - [ ] **Swapping arrow in the SMP title bar (full-player mock R1):** the full-player window's title bar carries the
   same swapping-arrow family: a down-left diagonal arrow that enters the Mini / Normal Media presentation (the compact
@@ -146,9 +145,9 @@ always a [toast](Hosts.md#84-smp-only-toasts). It works with external providers 
 - [ ] It uses the Media truth there is (track, artwork, transport, seek, volume, state, whose they are) and **reflows**
       it, in place of scaling the small card.
 - [ ] If Visualizers is not enabled, expanded Media still works as a media interface. If it is enabled, optional
-      existing visualizer presentation may occupy a defined area, but it is still the **one** visualizer owner/render
-      pipeline, not an independently running second visualizer. No product requirement to force Visualizers capability
-      ON.
+      existing visualizer presentation may occupy a defined area (where it is off, that section shows the cover, and the
+      stored layout does not change), but it is still the **one** visualizer owner/render pipeline, not an independently
+      running second visualizer. No product requirement to force Visualizers capability ON.
 - [ ] Distinguish selected Media provider from the audio service. When it shows another player, SMP is
       paused and keeps its queue and its place ([one switch](#42-source-and-media-provider-arbitration)); no implicit
       switch, queue reset or ownership transfer. The currently active source is labelled.

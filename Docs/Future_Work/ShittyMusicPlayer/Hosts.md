@@ -42,12 +42,9 @@ Admitted 23 Dec 2026, waits for its
 
 **Steps 5 to 9 | Explicit SMP settings profile, then the native desktop host**
 
-- [ ] At the start of step 5 the player's entry stands in all canonical profile/default/storage selectors
-      ([8.1](#81-profile--settingsstorage--packaging)), preserving existing Standard+Dashboard. In step 9 construct the
-      native desktop `QQuickWindow`, independent Library+Playlist panes, movable Visualizer and artwork,
-      and compact/full/immersive presentations.
-- [ ] Add SMP-only Pop Out as an independent **optional post-host** subgate; if renderer rehost cannot be proven, leave
-      Pop Out disabled rather than fork renderer. Add safe active-display toasts only after host lifetime proven.
+- [ ] In step 9 construct the native desktop `QQuickWindow`, independent Library+Playlist panes, movable Visualizer and
+      artwork, and compact/full/immersive presentations.
+- [ ] Pop Out comes later, as a step of its own. Add safe active-display toasts only after host lifetime proven.
 - [ ] **Gate, step 9:** snaps, taskbar, focus, Alt+Tab, mixed DPI/hotplug, same audio, queue and Visualizer mode across
       desktop modes; no SRPSS wallpaper engine constructed and no extra rendered visualizer.
 
@@ -63,10 +60,6 @@ Admitted 23 Dec 2026, waits for its
 - [ ] Test tree edits and cancellation without a live device, then compare real Edit and Arrange output,
   geometry, keyboard focus and playback continuity. Use asynchronous display removal and delayed callbacks
   as failure cases. Keep ordinary CUSTOM, fullscreen Visualizer and SMP records independent.
-- [ ] Admit optional Pop Out only after a single-host trace passes. Quiesce the departing reader, fence its
-  resources, transfer logical intent and attach the next host. Force attachment failure and verify the
-  original host can be restored without a second acknowledger or interrupted playback.
-
 ## 8. Standalone SMP product: native host, not a renamed screensaver
 
 - [ ] **Standalone SMP also works as a thin controller.** Ship the [player drawer](Media.md#player-drawer)
@@ -194,13 +187,10 @@ How the switch goes:
 
 **One app for the user, whatever runs behind it:**
 
-- [ ] **Task Manager.** The music's process is the app's own program file, started by the app. **Not in the way today's
-  helpers are started** (plan audit, 27 Dec): those end with whoever started them, by design
-  (`core/process/worker_lifetime.py`: a Windows job, a death signal on Linux). The music outlives its starter, so it
-  stands outside the job and without the signal. Test: the starter closes, and is killed, while a second window listens;
-  the song goes on both times. So it carries the app's name and icon, and Windows lists it under the app, because it has
-  no visible window of its own (Task Manager groups helpers by the program that started them since 2017). Looked at on
-  the first built product.
+- [ ] **Task Manager.** The music's process is the app's own program file, started by the app, so it carries the app's
+  name and icon, and Windows lists it under the app, because it has no visible window of its own (Task Manager groups
+  helpers by the program that started them since 2017). Looked at on the first built product. It outlives its starter
+  ([how it starts](Music_Process.md#2-starting-and-never-two)).
 - [ ] **Taskbar.** The music has no window that shows, so it has no button. The displays have none today and keep none.
   The player's window, in the Dashboard's full view as in the SMP build, is [a normal one](#a-normal-window) and has its
   button.
@@ -212,10 +202,10 @@ How the switch goes:
   D5](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d5-the-volume-mixer-shows-no-name)).
 - [ ] **Tray:** one icon, the app's.
 - [ ] **Its end.** The music ends with the last window of the Dashboard or the player; a Screensaver that is connected
-  does not hold it. A program that closes says so over the pipe and waits for the answer. A connection that ends without
-  that word is a crash, and only then does the music play on alone: the next start finds it and takes it over. If none
-  comes, it ends with the song that is heard, after ten minutes at the latest, and at once if it was paused; queue and
-  place are saved (lead, 2 January 2027).
+  does not hold it. A program that closes [says so and waits for the answer](Music_Process.md#3-the-pipe). A connection
+  that ends without that word is a crash, and only then does the music play on alone: the next start finds it and takes
+  it over. If none comes, it ends with the song that is heard, after ten minutes at the latest, and at once if it was
+  paused; queue and place are saved (lead, 2 January 2027).
 
 **What the music's process adds around the core** ([its design](Music_Process.md); step 5; the last three from the audio
 audit, 24 Dec):
@@ -240,8 +230,7 @@ audit, 24 Dec):
 - [ ] **It alone numbers the core's commands.** The core refuses a number that is not higher than the last one, so two
       windows would refuse each other. The process keeps each sender's own number beside it for the answer, and gives
       each window what is new since that window last heard from it ([what the pipe
-      carries](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026)). To be settled before the pipe is
-      designed ([D4](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d4-one-host-only)).
+      carries](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026)). 
 - [ ] **Sleep pauses, and the place is kept** (lead, 24 Dec). The process gets the system's message, [for which it needs
       a window nobody sees](Music_Process.md#4-inside-the-process), and sends an ordinary pause; waking starts nothing.
       Today a song goes on by itself after the night
@@ -258,9 +247,9 @@ audit, 24 Dec):
     paths and recognition are the same to the byte.
   - No program name and no mark in the entry before the player has a build: a Screensaver somebody renamed would pass
     for it. They come with step 11.
-- [ ] **With the window, step 9,** what `main()` of `main.py` sets up for every product that draws (graphics, icon,
-      fonts, screens, timer, exit) moves into a module both main files call, in a commit of its own. `main.py` itself
-      cannot be imported by the player: its module level loads the screensaver engine.
+- [ ] **With the first window, step 8,** what `main()` of `main.py` sets up for every product that draws (graphics,
+      icon, fonts, screens, timer, exit) moves into a module both main files call, in a commit of its own. `main.py`
+      itself cannot be imported by the player: its module level loads the screensaver engine.
 - [ ] Before the player draws: the Vulkan start records (`rendering/quick/bootstrap.py`) lie in the shared data root,
       so a player that fails at a Vulkan start would put the next Screensaver start on OpenGL. Each product gets its
       own.
@@ -314,6 +303,9 @@ audit, 24 Dec):
       full view", "And SMP build at all times"). The SMP build has it always, in Small and in Full. In the Dashboard the
       switch to full view opens it; Small there is the Media card on a display:
   - one button in the taskbar with the app's name and icon, a place in Alt+Tab, and the focus when it opens;
+  - the first time it opens maximised, with its title bar and the taskbar, on the monitor of the card that was clicked;
+    later as and where it was left, and if that monitor is gone, where the mouse is (lead, after the word above; on 11
+    November Full was to begin in full screen);
   - it is moved, sized, minimised and closed as usual, and it snaps as Windows snaps; Full is maximised too. Full screen
     is a state of the same window, with its button in the taskbar;
   - it stands among the other windows, never above them unless the listener asks for that, and is never a tool window as
@@ -328,7 +320,8 @@ audit, 24 Dec):
       our poison tests"). It is what the app does today when a size changes, kept in the player's window: in the
       Dashboard's Full view and in the SMP build. The displays' own resizing stays as it is. That is: the window
       dragged, sized, snapped, maximised, put into full screen and back, taken to another monitor; Small to Full and
-      back in the SMP build, which is one window; its section sized, swapped, moved by a [layout slot](#full-slots).
+      back in the SMP build, which is one window, where Small shows its strip; its section sized, swapped, moved by a
+      [layout slot](#full-slots).
   - *The poison tests decide.* After each of these it runs as well as one started anew: even frames from the first two
     seconds on (`post_lifecycle_2s` of `tools/frame_trace_report.py`), no sound or picture from before the change
     ([R-290](../../Historical_Bugs/R-290_A_Pause_Kept_The_Visualizer_And_Its_Resume_Drew_Pre_Pause_Audio.md)), no size
@@ -338,7 +331,32 @@ audit, 24 Dec):
   - *A change that fails them* is mended at its cause. Where that cannot be, that one change starts the Visualizer anew
     with its fade once the hand has let go, and it is named here. The likeliest is another monitor with another graphics
     card.
-  - *Minimised* nobody sees it: it ends and comes back with its fade, as after displays that were off.
+- [ ] <a id="nobody-sees-it"></a>**Where nobody sees the Visualizer, it rests** (operator, 2 January 2027: "When
+      Minimized or not visible on any display (under windows) the visualizer should ideally use our dimming and paused
+      feature we built just for the visualizer"). That feature stands (decision 22 of the [pause
+      owner](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec)) and gets one more reason, `covered`, which
+      `visualizer_park.py` has named since December and nothing sets yet. The last picture stays, dimmed; its session
+      ends, so it hears, reckons and draws nothing. Seen again, it begins anew with its fade: the first moving frame
+      after about 1.3 s, as after silence. The song, the window and its other sections go on.
+  - *When:* minimised; on another virtual desktop; its section outside every monitor, or wholly under other windows;
+    behind another tab of its section; in Small without its strip. After two seconds on end, as with silence, so Alt+Tab
+    past it does nothing. Coming back is acted on at once. A window one can see through covers nothing, and a strip that
+    is still seen is seen.
+  - *How it knows.* Minimised, hidden and another virtual desktop the system says (the window's state, and DWM's cloak).
+    That others lie over it, it does not say as far as we know: DWM goes on composing a covered window without a word,
+    and "occluded" is an answer of DXGI to those who present through it, and we present through Vulkan. So the window
+    looks for itself: a walk over the windows above it, once a second and at each change of the window in front, and
+    only while the Visualizer is wanted and another window is in front. Measured on 2 January on the operator's desktop:
+    0.3 ms for 156 windows, in Python. Being told of every move instead costs more than it saves: those reports come
+    with every step of the pointer and blink of the caret, some 300 a minute on a desktop at rest. If DXGI or Vulkan
+    turns out to tell, the look goes.
+  - *Who mirrors the window,* in a live thumbnail or a recording of that window, would see a still picture. So it has a
+    switch on the Player tab, on from the start (lead): Rest When Hidden.
+  - *Linux:* minimised, the window's state says. Under Wayland the compositor tells a window that it is not shown
+    (`suspended`), if the Qt we ship passes it on: to be looked at. Where nothing says it, the Visualizer goes on.
+  - *Proof:* three seconds wholly covered: no step, no frame, no helper process, and the look's own cost counted;
+    covered but for a strip, it goes on (the control); uncovered, it moves within a second and a half, and passes the
+    poison tests.
 - [ ] Visual reference: recovered MusicBee-like charcoal/slate design with restrained accent, but **live canonical
       Visualizer takes the artist pane in the Library example**, artwork and details remain in lower-right Track
       Information, central music library and right queue/playlist with transport, seek and volume. These positions are
@@ -350,9 +368,9 @@ audit, 24 Dec):
       than only last pixel rectangle. Handle 125/150/200% DPR, maximized/compact modes, missing monitor and small
       window; clip safely instead of placing a child offscreen.
 - [ ] **Compact player** is a normal desktop window using the existing Media widget semantic model/style; **Full
-      desktop** is Library/Playlist/Visualizer composition; **Immersive** uses the admitted expanded visualizer/media
-      concepts within SMP's own host. Compact↔full↔immersive must not reset audio, queue or SMTC, and the Visualizer
-      [goes on](#visualizer-goes-on).
+      desktop** is Library/Playlist/Visualizer composition; **Immersive** is no third mode: it is Full in full screen,
+      in the Minimal layout. Compact↔full↔immersive must not reset audio, queue or SMTC, and the Visualizer [goes
+      on](#visualizer-goes-on).
 - [ ] Theme and preset controls reuse canonical sources, and Settings is reorganized by the later presentation
       descriptor without hiding important visualizer detail. No second renderer or separate mode preset implementation.
 - [ ] **SMP Edit mode (full-player mock R3; operator's clarification of 11 Nov 2026, evening; contract route in
@@ -366,15 +384,16 @@ audit, 24 Dec):
 - [ ] **Small mode and Full mode (operator, 11 Nov 2026):** Small mode is the Media widget as it is now; on the SMP
   profile build it sits on the live desktop, with proper snapping, its outer geometry adjustable at all times and its
   children adjustable behind the lock glyph (the "Compact player" above). Its Up arrow switches to Full mode, the mock's
-  layout (the "Full desktop" above). Full mode defaults to full screen but can be adjusted like a normal window, and its
-  sections scale their spacing and sizing with it: §16A's section tree is the layout at every window size, not only in
-  full screen. On the Dashboard build Small mode is the Media widget where it is today, and Full mode is [the same
-  window as in the SMP build](#like-an-smp-build): one implementation, one host.
+  layout (the "Full desktop" above). Full mode [opens maximised](#a-normal-window) the first time and is adjusted like
+  any window, full screen included, and its sections scale their spacing and sizing with it: §16A's section tree is the
+  layout at every window size, not only in full screen. On the Dashboard build Small mode is the Media widget where it
+  is today, and Full mode is [the same window as in the SMP build](#like-an-smp-build): one implementation, one host.
 - [ ] **Mini player (SMP profile; operator-approved, 13 Dec):** Small mode is one Media card component in two hosts, the
   card in the compositor builds and here [a normal window](#a-normal-window) that draws its own frame, with
   `images/SMP.ico` as its provider glyph when SMP is selected ([Library §15](Library.md#15-smp-icon-and-artwork-rules)).
   The window snaps to screen edges and the taskbar and has an always-on-top toggle, an optional idle fade, a tray icon
-  and the DWM backdrop material. It may hold the Visualizer as a thin strip (§8.5). It never pauses: no pause reason
+  and the DWM backdrop material. It may hold the Visualizer as a thin strip (§8.5). Small and Full each remember their
+  own place and size; always on top and the idle fade are Small's and end with it. It never pauses: no pause reason
   dims, stops or blocks it (decision 14 of the [pause
   owner](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec)).
 - [ ] **Arrange's SMP section (operator, 11 Nov 2026):** Arrange gains a section for SMP in which the Full mode
@@ -405,20 +424,15 @@ The appearance portions of this host contract live in [§8.2A–B](05_Theme_Skin
   of the same pane. Follow the [later presentations](04_Full_Player_Mock_2026-11-11.md#lyrics-and-artist-imagery) and
   keep lyrics local first.
 - [ ] The glyph is a **square outline containing outward diagonal arrow** (not the ↗ Expand glyph), with tooltip
-      `POP OUT VISUALIZER`. It moves the *one* visualizer into a separate **always-on-top** desktop window. Dashboard
-      does not need it for product acceptance; a focused Dashboard test shell is allowed only if it proves a difficult
-      window-transfer contract and is not shipped as a new feature.
-- [ ] Exactly one live logical controller/DSP source and one currently active native visualizer renderer. Desktop dock
-      and popout are **mutually exclusive rendering hosts**. Rehosting between separate `QQuickWindow` graphics contexts
-      can require releasing/recreating *context-local GPU resources*; don't assume reparenting a QSGRenderNode or
-      QQuickItem across contexts is free/safe. Fence old root destruction, then construct/attach destination with
-      current immutable presentation/source state. No double active renderer interval.
-- [ ] Preserve selected mode, preset, camera semantic view, the environment source (§8.6) where applicable,
-      activation epoch/source freshness and authored state; renderer-only context objects may rebuild without restarting
-      playback or analysis.
+      `POP OUT VISUALIZER`. It moves the *one* visualizer into a separate **always-on-top** desktop window. The
+      Dashboard has it while Full view stands, never on its displays; shrinking or closing Full view closes it too.
+- [ ] Exactly one Visualizer, at every moment. Popping out and docking [start it anew](#visualizer-starts-anew) like
+      Full view, with the same mode, preset and camera (lead, after the operator's word on that): fade out, end, begin
+      in the other window, fade in. If that window cannot be made, it begins again where it was. The song notices
+      nothing.
 - [ ] Pop-out always-on-top is user-toggleable and must behave sanely when an unrelated game enters fullscreen, when
-      Alt+Tab/taskbar focus changes and when target monitor is unplugged. Closing should re-dock to exactly the saved
-      slot or safe fallback if parent layout was removed.
+      Alt+Tab/taskbar focus changes and when target monitor is unplugged. Closing brings the Visualizer back into its
+      section, or the nearest place if the layout has changed.
 - [ ] Pop-out and immersive expansion are distinct. User can pop out from full library or collapse/re-dock; transition
       to/from immersive has one selected host at each instant. No second media HUD/SMTC/OSD instance.
 
@@ -450,10 +464,9 @@ production route in its own core-hosted Qt Quick window.
 - [ ] One host-neutral Visualizer surface item carries the native route, its packet reader and the viewport. Every
   host places that item: the display scene, Expanded, the Studio (its own instance, as today), SMP docked, SMP
   immersive, Pop Out and the mini player's strip. The item, not the host, owns attach, quiesce and detach.
-- [ ] One live host at a time for the one controller, by §8.3's transfer rules; the Studio keeps its separate
-  instance. Hosts differ only in rectangle, environment source (§8.6) and input. No host adds drawing, a DSP or a
-  clock.
-- [ ] This item is P3's deliverable ([Reentry 0A.1](Reentry.md#prerequisites)), closed before step 9.
+- [ ] One live host at a time: the old one has ended before the next begins. The Studio keeps its separate instance.
+  Hosts differ only in rectangle, environment source (§8.6) and input. No host adds drawing, a DSP or a clock.
+- [ ] This item is P3's deliverable ([Reentry 0A.1](Reentry.md#prerequisites)), closed before step 8.
 
 <a id="86-environment-source-for-backgrounds-and-reflections"></a>
 
@@ -487,7 +500,9 @@ source. In the Dashboard's Full view there is none, and it reads the sources bel
   on (`ES_DISPLAY_REQUIRED`), which its window asks for. The mini player alone never blocks the screensaver. Requests
   are set and cleared on playback and host events, never re-armed by a timer. Linux: a logind sleep inhibitor while
   playing and an `org.freedesktop.ScreenSaver` inhibit for the immersive case.
-- [ ] **Single instance.** A second launch forwards its files to the running instance and exits.
+- [ ] **Single instance.** A second launch forwards its files to the running instance and exits. A Dashboard started
+      while one stands in Full view asks that one to come back to its displays, and ends: whoever clicks its icon then
+      is looking for them.
 - [ ] **Files.** Explorer verbs "Play with SMP" and "Add to SMP queue", registered by the installer; drag and drop onto
   the queue; M3U8, PLS and XSPF import and export; a one-time MusicBee import of play counts and ratings.
 - [ ] **Resume.** The last queue and position are restored from the player state at start, never auto-playing.
@@ -512,29 +527,15 @@ Use the later section-tree direction below for Full mode at every window size.
 - [ ] **In Dashboard:** the two workspace panes are ordinary CUSTOM widgets (step 7): move, resize, per-display route,
   saved layout slots, Arrange, Edit-only keyboard controls, reset, exactly like every other family.
 
-**Earlier wider dock proposal, held under mock §6.** Keep this for a future decision only. The later operator
-clarification below governs. No floating panels, tabbed stacks or extra detached hosts are a condition of acceptance.
-
-- **Earlier desktop idea:** one dock/split layout model with semantic slots (left/centre/right/bottom, nested
-  splitters, tabbed stacks), drag-to-dock with a live preview, detach to a floating panel, hide/restore from a
-  View menu, per-monitor placement, DPI-aware restore by semantic slot and normalised geometry (never last pixel
-  rect alone), compact/full/immersive presets that are themselves saved layouts, and import/export of them. Its
-  [slots](#full-slots) are settled since.
-- **Beyond MusicBee:** any panel can float on another monitor; the Visualizer can be docked into any slot or
-  popped out always-on-top; panels remember a per-layout size and a per-monitor position; a layout can hide the
-  transport and run from media keys; a layout switch never resets audio, queue, SMTC or the visualizer clock
-  (§8.2); Edit-style keyboard nudging for floating panels; theme-aware chrome on every panel.
-
 - [ ] **SMP Edit over the tree (full-player mock R3, R4, R11; settled 11 Nov 2026):** the operator left the contract
   route to the lead (`04_Full_Player_Mock_2026-11-11.md` section 8). Full mode's layout is §16A's section tree at every
   window size, edited by [8.2's SMP Edit](#82-real-desktop-ui-and-pane-geometry); §16A's four operations gain "move to
   an edge" (re-split at the top, bottom, left or right, which is how the controls go on top or at the side and the
   Visualizer becomes a thin wide strip along the bottom) and XY resize at a corner where two splits meet; each content
   declares its minimums, the orientations it supports and its fold priority in one registry, and presents itself from
-  the rectangle it is given. The dock model of the earlier desktop idea above (tabbed stacks, floating panels) is wider
-  than the operator's description needs and stays unadmitted unless asked for; nothing floats in Full mode except the
-  Visualizer's Pop Out (§8.3). The lead's remaining proposals for the mock are in document 04 section 4 and are not
-  part of this plan until accepted.
+  the rectangle it is given. The earlier, wider dock idea (tabbed stacks, floating panels) is not admitted; nothing
+  floats in Full mode except the Visualizer's Pop Out (§8.3). The lead's remaining proposals for the mock are in
+  document 04 section 4 and are not part of this plan until accepted.
 - [ ] **Persistence boundary.** Share content identities. Dashboard's ordinary placements remain with
   CUSTOM. Full section layouts belong to the profile-scoped SMP tree, edited by SMP Edit and its Arrange
   section. Neither record writes the other.
@@ -575,6 +576,8 @@ important to its value." This section stands above everything else in this chapt
   - *Behind the child lock, and only that:* the parts inside a section (place, size, shown or hidden). A click on its
     lock opens them, without Edit as well; Mini has one lock.
   - *SMP Edit is never needed for any of it.* It shows all handles at once and works on a draft with Save and Cancel.
+    Leaving Full view with a changed draft keeps it as the layout, as one step of undo: nothing is asked and nothing is
+    lost.
   - *A drag inside the content stays the content's* (lead): rows, songs dragged to the queue, the seek bar, turning the
     Visualizer's view. A section is taken wherever its content does not use the pointer, and always by a grip that
     comes with the pointer at its upper edge, beside the tabs.
@@ -597,7 +600,8 @@ before anyone calls it smooth.
 keyboard, lock, undo, Save and Cancel) and the record it edits, without a visible change ([audit,
 P1](../../Audits/SMP_Plan_Audit_2026-12-22.md#provisional-themes-settings-text-and-live-panel-layout), adopted). Then
 the section tree with real but nearly empty panels, in a bare window that step 9 goes on with, has to meet the bar
-above. Only then, in step 9, is a panel filled, and each is measured again when it is.
+above, the list still a plain one of 10,000 made-up rows. Only then, in step 9, is a panel filled, and each is measured
+again when it is.
 
 ### 16A. SMP fullscreen arrangement (operator, 7 Nov 2026; lead's design proposal)
 
@@ -617,8 +621,7 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
   - Every leaf has content, so there are no empty sections.
   - Each content appears at most once; the Visualizer stays one owner.
 - **Never pixel rects:** the layout is persisted as the small tree with ratios. It restores on any monitor, DPI or
-  aspect ratio without reauthoring. Full mode has no floating panels; the deferred §16 floating/detach proposal concerns
-  the windowed host, and Pop Out (§8.3) is a separate window.
+  aspect ratio without reauthoring. Full mode has no floating panels; Pop Out (§8.3) is a separate window.
 
 **Base edit vocabulary, extended by move-to-edge and XY resize in document 04 §8.5:**
 1. **Choose:** a section's picker sets its content. Choosing a content already shown elsewhere swaps the two, so no
@@ -705,7 +708,8 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
     Neither set reads or writes the other. A slot holds the sections and their parts
     ([A12](04_Full_Player_Mock_2026-11-11.md#a12)), never the songs, the volume or the Visualizer's mode.
   - *Whose the keys are* (lead): while Full view stands the digits are the player's, after it the widgets' again. In SMP
-    as an app of its own they are always the player's.
+    as an app of its own they are always the player's. In a text field, and in a list where letters jump, a digit is
+    text. Loading a slot is one step of undo.
   - *Loading one* keeps the window, the sound, the queue, the visible rows and the Visualizer's history. The sections
     glide to their new places.
   - Today's slot code knows the widgets' layout only (`core/settings/layout_slots.py`,

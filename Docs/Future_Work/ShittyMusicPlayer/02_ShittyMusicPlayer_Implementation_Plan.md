@@ -46,8 +46,8 @@ our visualizers make us especially unique."
   in standalone SMP and in the Dashboard's Full view. Playing a library item selects SMP. Changing the host or showing a
   library never starts playback.
 - **The three products keep apart.** Screensaver, Dashboard and SMP each keep their own settings and defaults, and none
-  can leak into another. The player's own settings live in the SMP profile only, so it looks and sounds the same however
-  it was entered.
+  can leak into another. The player's own settings live in the SMP profile only, so its sound and its layout are the
+  same however it was entered. Theme and Visualizers are those of the program it stands in.
 - **One library for all of them** (2 January 2027): one database, one set of playlists, artwork and beat maps. The
   Dashboard and SMP [never each make their own](Hosts.md#81-profile--settingsstorage--packaging).
 - **The operator's sound is never touched while we work**
@@ -67,8 +67,9 @@ our visualizers make us especially unique."
   normal window. Until it is shrunk or closed the Dashboard [is an SMP build](Hosts.md#like-an-smp-build) (operator, 2
   January 2027; before that a full view inside one display was to stay beside it). The app remembers which it was in.
 - **The Library and Playlist widget is the door.** It has to be on for SMP to be available on the Dashboard. A double
-  click on a song in it plays that song and switches to SMP, in the mode SMP was last in: the Full view, or the small
-  player, which on the Dashboard is the Media card and needs no switch.
+  click on a song in it plays that song. Whether it also leads to Full view is asked (2 January 2027): "in the mode SMP
+  was last in" (23 December) has lost its meaning, since there are displays to click on only after Full view was left.
+  The lead's proposal: the displays stay, and ↗ leads to Full view.
 - **Expanded Media is an environment of its own: it is the layout of SMP's Full mode.** There is no other full media
   view.
 - **Now Playing is always a toast.** Outside SMP it is the toast on the full-display Visualizer. With SMP on it is a
@@ -115,10 +116,10 @@ The third column has the older names, for older notes.
 | 6. Library | Database, [section contracts and expansion proofs](Track_Data.md#design-before-the-first-schema), scanner, tags, identity, playlists, search | M2, [workspace](Workspace.md) and [library](Library.md) |
 | 7. Panels on the Dashboard | The Library and Playlist widget: two panes, groups, favourites, artwork | M1, M4 |
 | 8. The hand | [Panels that move and resize live](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live), before any content, to the bar: first today's editor parted into the hand and the record it edits, without a visible change. Then the section tree with nearly empty panels in a bare window | M6, [mock](04_Full_Player_Mock_2026-11-11.md) |
-| 9. The window | [A normal desktop window](Hosts.md#a-normal-window), the only host of Full mode and the SMP build's Small. Full follows the [Full design](04_Full_Player_Mock_2026-11-11.md#4-full-view-design) and [visual checks](Verification.md#full-view-visual-checks): artwork, track, transport and Visualizer, then library and queue | M6, M7, [hosts](Hosts.md) |
+| 9. The window | [A normal desktop window](Hosts.md#a-normal-window), the only host of Full mode and the SMP build's Small. Full follows the [Full design](04_Full_Player_Mock_2026-11-11.md#4-full-view-design) and [visual checks](Verification.md#full-view-visual-checks): artwork, track, transport and Visualizer, then library and queue. One instance | M6, M7, [hosts](Hosts.md) |
 | 10. Full view in the Dashboard | Inside the running app: the displays retire and the player's window is built, and the way back; the Visualizer [starts anew with its fade](Hosts.md#visualizer-starts-anew) ([how the switch goes](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026), [as quiet as the SMP build](Hosts.md#like-an-smp-build)) | new |
-| 11. The SMP product | Installer, file types, one instance, power, tray; the gate opens on the operator's word | M9, [release](Verification.md#release) |
-| Later | Tag writing, online lookup, [lyrics](Track_Data.md#lyrics-sources), audiobooks, Pop Out; after tag writing [moods](Library.md#55-moods), and then [Shuffle By](Library.md#54-shuffle-by) genre, group or mood | M10, [library](Library.md) |
+| 11. The SMP product | Installer, file types; the gate opens on the operator's word | M9, [release](Verification.md#release) |
+| Later | Tag writing, online lookup, [lyrics](Track_Data.md#lyrics-sources), audiobooks, sleep timer, A-B repeat, Pop Out; after tag writing [moods](Library.md#55-moods), and then [Shuffle By](Library.md#54-shuffle-by) genre, group or mood | M10, [library](Library.md) |
 | Last | Radio and podcasts (operator, 23 Dec: "last in that plan, or second last if we count skins") | new, [library](Library.md) |
 | Deferred | Skins, until the operator says otherwise (28 Dec) | M10, [skins](05_Theme_Skin_Studio.md) |
 

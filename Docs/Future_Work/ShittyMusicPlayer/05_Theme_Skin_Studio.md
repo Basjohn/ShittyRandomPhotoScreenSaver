@@ -25,7 +25,8 @@ looking as good as possible). Their design is kept here and nothing is built, te
 ## Scope and status
 
 [02 · Admission and milestones](02_ShittyMusicPlayer_Implementation_Plan.md) · [Proof and budgets](Verification.md) ·
-Admitted 23 Dec 2026: sections 1 and 8.2A with the player's panels (step 7). Deferred: sections 3 to 5 and 8.2B
+Admitted 23 Dec 2026: sections 1 and 8.2A with the player's panels (step 7). Deferred: sections 3 to 5, but for the
+artwork accent, and 8.2B
 
 The [Appearance Theme](../../Architecture/Settings_Theme_Architecture.md) with its Settings and widget halves, its one
 file format, its converter and the Theme Studio (**Settings → Themes → OPEN STUDIO**) is in main since 23 Dec. The
@@ -150,9 +151,9 @@ Skin application is an explicit appearance context, NOT the name of the current 
 follows the base theme unless the manifest explicitly supports `ordinary_media` AND the user turns it on for that
 profile. Profile-specific choices cannot mutate the user's selected global theme or another profile's skin settings.
 
-**Optional artwork accent (operator-approved, 13 Dec).** An opt-in accent colour taken from the current track's
-artwork, computed once per track off the GUI thread and applied through the semantic theme roles, never as a
-hard-coded colour. Off, the theme's own accent applies. It never mutates the selected theme.
+**Optional artwork accent (operator-approved, 13 Dec; not deferred: step 9).** An opt-in accent colour taken from the
+current track's artwork, computed once per track off the GUI thread and applied through the semantic theme roles, never
+as a hard-coded colour. Off, the theme's own accent applies. It never mutates the selected theme.
 
 - [ ] Prefer a characteristic hue with enough separation from the material and readable active ink. The most
   common pixel may be an unhelpful neutral. Check alternatives against this theme's actual states. A neutral

@@ -331,7 +331,8 @@ Use the [card material contract](../../Architecture/Card_Surface_Materials.md) t
   is hidden or minimised.
 - What the material shows: chosen per host, the wallpaper by default, album artwork, the theme or the live desktop
   behind a window ([Hosts §8.6](Hosts.md#86-environment-source-for-backgrounds-and-reflections), operator, 13 Dec; newer
-  than the 12 Nov words "Material is meant to show what is behind"). In the Dashboard it is the picture on display.
+  than the 12 Nov words "Material is meant to show what is behind"). On the Dashboard's displays it is the picture
+  shown; in Full view it is as in the SMP build.
 
 ## 6. Navigation and scope
 
@@ -358,11 +359,11 @@ order](02_ShittyMusicPlayer_Implementation_Plan.md#0a3-phase-ladder-with-entry-a
   geometry adjustable at all times, and its children adjustable behind the lock glyph.
 - P3. **The Up arrow switches Small mode to Full mode**, which is what the mock shows. (The mock's down-left arrow,
   R1, is the way back.)
-- P4. **Full mode defaults to full screen but can be adjusted like a normal window**; the sections inside scale
-  their spacing and sizing with it. Full mode's edit, SMP Edit, rearranges as much as possible, "especially with
-  swaps and x/y adjustments": the controls on top or at the side, the Visualizer as a thin wide strip along the
-  bottom, the artwork and artist information top left. "Every 'child' should be intelligently moveable as an
-  adjustable 'section'."
+- P4. **Full mode defaults to full screen but can be adjusted like a normal window** (the first time it now [opens
+  maximised](Hosts.md#a-normal-window), since 2 January 2027); the sections inside scale their spacing and sizing with
+  it. Full mode's edit, SMP Edit, rearranges as much as possible, "especially with swaps and x/y adjustments": the
+  controls on top or at the side, the Visualizer as a thin wide strip along the bottom, the artwork and artist
+  information top left. "Every 'child' should be intelligently moveable as an adjustable 'section'."
 - P5. **Existing Edit modes must not break**, and in the Dashboard build SMP Edit comes beside them, in a window of its
   own.
 - P7. **SMP has its own section in Arrange**, "where this can be more easily carried out"; on SMP builds it is
@@ -395,9 +396,9 @@ is open, so an ordinary drag can never disturb them.
 dead/empty sections and sections must connect", 7 Nov) is the layout model for Full mode whether the window is full
 screen, maximised or dragged to any size: an internal node is a horizontal or vertical split with a normalised ratio; a
 leaf is a section holding one content. Because the tree stores ratios and never pixels, resizing the window scales every
-section's size and spacing with no reauthoring (P4). Full screen is the default window state and is remembered; it is a
-state of the window, not a different layout system. It has one host, the player's window, on the Dashboard build as well
-(P8).
+section's size and spacing with no reauthoring (P4). The first time it [opens maximised](Hosts.md#a-normal-window),
+later as it was left; full screen is a state of the window, not a different layout system. It has one host, the player's
+window, on the Dashboard build as well (P8).
 
 **8.4 A section is the unit, and it adapts to its shape.** Every "child" of Full mode is a section: Navigation,
 Library (Tracks), Queue (Playing Tracks), Track Information, Artwork, Visualizer (or Lyrics or Artist Collage in
@@ -470,7 +471,7 @@ So Full mode is written for one host, the window; only the Media card has two.
 **What must not be closed off before SMP starts** (rules for work done now):
 
 - Media widget, Now Playing and seek bar components stay host-agnostic (no reach into the display compositor).
-- The Visualizer stays one owner that can be retargeted between hosts and rendered at any aspect, strips included
+- The Visualizer stays one owner that any host can begin and end, rendered at any aspect, strips included
   with the same viewport and border rules.
 - Edit handles, guides and snapping stay reusable components, not code welded to the widget layout owner.
 - The native core ([native host contract](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md)) renders the Visualizer
