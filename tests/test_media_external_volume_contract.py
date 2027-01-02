@@ -72,7 +72,8 @@ def test_visualizer_volume_wheel_is_event_only_and_custom_gated() -> None:
 
 
 def test_media_settings_expose_collapsed_appearance_seek_and_volume_buckets() -> None:
-    from core.settings.widget_settings import MEDIA, Folded
+    from core.settings.section_spec import Folded
+    from core.settings.widget_settings import MEDIA
 
     # Bucket identity is the contract; that each one's state is kept: ``test_widget_specs.py``. Human-facing captions are
     # editable copy and must not become source-string oracles.

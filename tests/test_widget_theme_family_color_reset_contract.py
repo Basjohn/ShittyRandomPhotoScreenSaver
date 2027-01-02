@@ -14,7 +14,8 @@ def _text(relative: str) -> str:
 
 
 def test_media_show_header_returns_to_normal_appearance_bucket() -> None:
-    from core.settings.widget_settings import MEDIA, Checks, Folded
+    from core.settings.section_spec import Checks, Folded
+    from core.settings.widget_settings import MEDIA
 
     folds = {row.key: row for row in MEDIA.rows if isinstance(row, Folded)}
     assert "header_appearance" not in folds

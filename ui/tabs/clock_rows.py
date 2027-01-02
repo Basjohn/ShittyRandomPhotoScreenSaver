@@ -1,4 +1,4 @@
-"""The Clock page's own rows (``Own`` in ``core/settings/widget_settings.py``): the first clock's timezone with its button
+"""The Clock page's own rows (``Own`` in ``core/settings/section_spec.py``): the first clock's timezone with its button
 that finds this computer's, and the face, which is one of two words and stands on the page as a tick."""
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from widgets.timezone_utils import get_local_timezone
 
 if TYPE_CHECKING:
     from core.settings.controls import Choice
-    from core.settings.widget_settings import Kept
+    from core.settings.section_spec import Kept
     from ui.tabs.spec_page import Field, SpecPage
 
 

@@ -28,9 +28,8 @@ from core.settings.visualizer_mode_registry import (
     is_mode_active, iter_all_visualizer_mode_descriptors, mode_unmet_reason, resolve_effective_enabled_modes,
 )
 from core.settings.widget_family_catalog import get_widget_family_descriptors
-from core.settings.widget_settings import (
-    Checks, Explained, Folded, Line, Margin, Note, Own, Place, Rows, Several, Strength, WidgetSettings,
-)
+from core.settings.section_spec import Checks, Explained, Folded, Note, Own, Rows, Several, Strength
+from core.settings.widget_settings import Line, Margin, Place, WidgetSettings
 from rendering.widget_descriptors import CUSTOM_POSITION_OPTION_LABEL, get_widgets_tab_settings_section_descriptors
 from ui.settings_reading_order import fold_header, governor_of, stops_of
 from ui.settings_tabs import settings_tab_descriptor

@@ -34,7 +34,7 @@ the place with its mute, are [no settings](Music_Process.md#6-what-is-kept).
 
 | Part | Where | What it is |
 | --- | --- | --- |
-| The general half of a settings table | `core/settings/section_spec.py` | The kinds of rows and a base class `Section`, out of `widget_settings.py`, which keeps the widgets and their places. A section is *given* its stored values and its defaults; it looks nothing up. Today that module takes 0.3 s to load, with the feeds and the graphics reader: too much for the music's process. Without a visible change |
+| The general half of a settings table | `core/settings/section_spec.py` | The kinds of rows and a base class `Section`, out of `widget_settings.py`, which keeps the widgets and their places. A section is *given* its stored values and its defaults; it looks nothing up. `widget_settings.py` takes 0.3 s to load, with the graphics reader: too much for the music's process |
 | The player's table | `smp/settings/table.py`, its defaults in `smp/settings/defaults.py` | One section for each subject (Playback, Sound, Library, Player, Online), one control for each key, one canonical default for each. No Qt. Read by the process (what may a value be) and by the pages and panels (what it is called, how far it goes) |
 | The store | `smp/host/settings_store.py` | The one owner, on the process's [one thread](Music_Process.md#4-inside-the-process). Plain Python: its tests need no process. Its files are kept by the class that keeps queue and place (`smp/host/kept.py`), which already reads, puts aside, refuses a newer form and writes whole |
 | What a value does | `smp/host/settings_applied.py` | For each section the one place that hands it to the core, the library or the queue, and the only one that sends `sound`, `devices` and `output`: each of these is a whole record, so two senders would undo each other. A test refuses a key that nobody takes |
@@ -45,10 +45,12 @@ The defaults are the operator's, as all defaults are. They stand in the player's
 `default_settings.py`: the app gets [no key of the player's](../../Architecture/Settings_Architecture.md#the-rules).
 Which headings of a page are open is the window's own, under one key of the app's that names no heading.
 
-**What a page asks of its store** is one small interface, so that `spec_page.py` need not know whose page it is:
-`values()` (heard, stored or nothing, revision), `default(key)`, `tried`, `done(key, before, after)`, `left(key)`,
-`heading_open`, `set_heading`, a signal `changed(keys)`, and `shut` with its reason. For a widget, `done` is today's
-coalesced save and `tried` does nothing.
+**What a page asks of its store** is one small interface, so that `spec_page.py` need not know whose page it is
+(`PageStore`): `values(section)`, `defaults(section)`, `done(section, key, before, after)`, `heading_open` and
+`set_heading`. A section and its keys are always told apart, so a name with a dot is never read as a path. For a widget,
+`done` is the tab's coalesced save (`ui/tabs/widget_page.py`, which also has what only cards have). With the first
+control of the player (B4) come what no widget needs: what is heard beside what is stored, `tried`, `left(key)`, a
+signal `changed(keys)` that leads to the page's `show()`, and `shut` with its reason.
 
 **Kinds of controls the player needs beside today's:** a list that the process offers and that changes while one looks
 (devices, a row greyed with its reason); the equalizer and the speakers, each *one* value as the core takes it, never
@@ -247,7 +249,7 @@ stands beside the first. The reason is the second program: two that write one fi
 
 ## 9. Order, each with its proof
 
-- [ ] **B0. The general half of the table** leaves `widget_settings.py`, with the page's small interface in
+- [~] **B0. The general half of the table** leaves `widget_settings.py`, with the page's small interface in
   `spec_page.py`. Needs nothing of the music's process. *Proof:* every widget's page, its reading and what the close of
   Settings renews are the same (`test_widget_specs.py` and its neighbours); the new module loads neither Qt nor anything
   of a widget, and the control is an import put back.

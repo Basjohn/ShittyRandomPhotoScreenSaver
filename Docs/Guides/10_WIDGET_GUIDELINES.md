@@ -95,13 +95,15 @@ No extra accelerated widget window. No `QQuickWidget`.
 
 ### Its settings: declared once
 
-A widget's stored settings are one `WidgetSettings` in `core/settings/widget_settings.py`, with one control for each
-key, beside one canonical default for each in `core/settings/default_settings.py`. The rules behind it are the [Settings
+A widget's stored settings are one `WidgetSettings` in `core/settings/widget_settings.py` (the Feed cards:
+`feed_settings.py`), with one control for each key, beside one canonical default for each in
+`core/settings/default_settings.py`. The rules behind it are the [Settings
 architecture](../Architecture/Settings_Architecture.md)'s, read before a setting is touched. Out of the spec come:
 
-- **the page** (`ui/tabs/spec_page.py`): its rows, headings that fold, tooltips, what is greyed and why, and the write
-  of the one key a control stands for. A new widget gets no page file. A kind of row the page lacks is added there, for
-  every widget;
+- **the page** (`ui/tabs/widget_page.py`): its rows, headings that fold, tooltips, what is greyed and why, and the write
+  of the one key a control stands for. A new widget gets no page file. A kind of row the page lacks is added for
+  everybody, in `core/settings/section_spec.py` and `ui/tabs/spec_page.py`, which know no widget; one that only cards
+  can have, beside `Place`;
 - **what the card and its service read:** `SPEC.read(widgets)`, every value admitted, the default where one is missing
   or damaged. Neither reads the stored section by itself. Where a card has always taken more than the page's box offers,
   the control says so (`reads`);

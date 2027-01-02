@@ -7,7 +7,8 @@ import pytest
 from PySide6.QtWidgets import QCheckBox, QLabel, QPushButton
 
 from core.feeds.news import NEWS_CATEGORIES
-from core.settings.widget_settings import NEWS_FEEDS, OWN_FEEDS, Several
+from core.settings.feed_settings import NEWS_FEEDS, OWN_FEEDS
+from core.settings.section_spec import Several
 
 
 @pytest.fixture

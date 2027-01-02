@@ -1,12 +1,13 @@
 """What a Feed card is made of, headless: its source, and what of its settings the source needs.
 
-The settings themselves are ``FEEDS`` in ``core/settings/widget_settings.py``; the news publishers are in ``news.py``."""
+The settings themselves are ``FEEDS`` in ``core/settings/feed_settings.py``; the news publishers are in ``news.py``."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Mapping
 
-from core.settings.widget_settings import NEWS_FEEDS, OWN_FEEDS, WIDGET_SETTINGS
+from core.settings.feed_settings import NEWS_FEEDS, OWN_FEEDS
+from core.settings.widget_settings import WIDGET_SETTINGS
 
 from .models import FeedSourceSpec, FeedViewMode
 from .news import NewsProvider, news_category, news_providers_for

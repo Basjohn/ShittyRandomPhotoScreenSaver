@@ -1,4 +1,4 @@
-"""The Gmail page's account (``Own`` in ``core/settings/widget_settings.py``): which way the widget signs in, the two ways'
+"""The Gmail page's account (``Own`` in ``core/settings/section_spec.py``): which way the widget signs in, the two ways'
 own fields, and whether it is connected.
 
 None of it is a setting. The one ``GmailBackend`` of the process keeps the way and the credentials; this shows them and
@@ -28,7 +28,7 @@ from ui.widgets import StyledComboBox
 from ui.widgets.outlined_button import OutlinedButton
 
 if TYPE_CHECKING:
-    from ui.tabs.spec_page import SpecPage
+    from ui.tabs.widget_page import WidgetPage
 
 logger = get_logger(__name__)
 
@@ -496,7 +496,7 @@ class GmailAccount(QWidget):
             StyledPopup.show_warning(self, "Gmail IMAP", "Could not start IMAP connection test.")
 
 
-def add_account(page: "SpecPage", rows: QVBoxLayout, _control: None) -> Callable[[], None]:
+def add_account(page: "WidgetPage", rows: QVBoxLayout, _control: None) -> Callable[[], None]:
     account = GmailAccount(page._tab)
     rows.addWidget(account)
     page._tab.gmail_authorize_btn = account.authorize       # where a click on a card without an account leads

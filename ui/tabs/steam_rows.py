@@ -1,4 +1,4 @@
-"""The Steam page's own rows (``Own`` in ``core/settings/widget_settings.py``): the games by name, the ones never to show, and
+"""The Steam page's own rows (``Own`` in ``core/settings/section_spec.py``): the games by name, the ones never to show, and
 the button that asks Steam for the library now.
 
 The names come from what the cards have cached, read by a worker; only the button goes to the network. Both outlive the page
@@ -23,7 +23,8 @@ if TYPE_CHECKING:
     from core.settings.controls import Choice
     from core.settings.storage_paths import ProfileRef
     from core.settings.widget_settings import Game
-    from ui.tabs.spec_page import Field, SpecPage
+    from ui.tabs.spec_page import Field
+    from ui.tabs.widget_page import WidgetPage
 
 logger = get_logger(__name__)
 
@@ -137,7 +138,7 @@ def games_of(tab: QWidget) -> SteamGames:
     return games
 
 
-def add_recent_games(page: "SpecPage", rows: QVBoxLayout, control: "Choice") -> "Field":
+def add_recent_games(page: "WidgetPage", rows: QVBoxLayout, control: "Choice") -> "Field":
     """Which game, and behind each of the last ones its title."""
     choice, games = page.make(control), games_of(page._tab)
     page.add_labelled(rows, control.label, control.key, choice)
@@ -151,7 +152,7 @@ def add_recent_games(page: "SpecPage", rows: QVBoxLayout, control: "Choice") -> 
     return choice
 
 
-def add_pinned_game(page: "SpecPage", rows: QVBoxLayout, control: "Game") -> "Field":
+def add_pinned_game(page: "WidgetPage", rows: QVBoxLayout, control: "Game") -> "Field":
     """The account's games by title, found by any part of it; one that is not among them stands there by its number."""
     from ui.tabs.spec_page import Field
 
@@ -206,7 +207,7 @@ class _GameNumbers(QLineEdit):
         return list(self._games)
 
 
-def add_never_shown(page: "SpecPage", rows: QVBoxLayout, control: "Game") -> "Field":
+def add_never_shown(page: "WidgetPage", rows: QVBoxLayout, control: "Game") -> "Field":
     from ui.tabs.spec_page import Field
 
     line = _GameNumbers()
@@ -232,7 +233,7 @@ def _selection(said: dict[str, Any]) -> AbandonmentSelection:
     )
 
 
-def add_library_refresh(page: "SpecPage", rows: QVBoxLayout, _control: None) -> Callable[[], None]:
+def add_library_refresh(page: "WidgetPage", rows: QVBoxLayout, _control: None) -> Callable[[], None]:
     games, status = games_of(page._tab), QLabel("")
     button = OutlinedButton("Refresh Steam Library", role="standard")
     button.setToolTip("Explicitly refresh owned and recent games through the shared Steam request policy.")
