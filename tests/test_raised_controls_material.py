@@ -172,7 +172,10 @@ def test_two_buttons_show_two_parts_of_one_sheet_which_scrolls_with_them(qt_app,
         # Where the second begins, the first one's sheet goes on: a wider first button shows it.
         first.resize(408, 32)
         row, wide = _laid(second), _laid(first)
-        assert all(abs(row.pixelColor(x, 16).alpha() - wide.pixelColor(208 + x, 16).alpha()) <= 4 for x in range(20, 180))
+        # Check above and below the words too. A reflection starting afresh on each
+        # control can leave the middle of the row unchanged.
+        assert all(abs(row.pixelColor(x, y).alpha() - wide.pixelColor(208 + x, y).alpha()) <= 4
+                   for y in (4, 10, 16, 24, 27) for x in range(20, 180))
     finally:
         scroll.deleteLater()
 

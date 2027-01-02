@@ -100,9 +100,15 @@ an ordinary style sheet is a `RaisedButton`; the test of every page's buttons fi
 **Candidate for comparison.** Keep a still material sheet per page. Mica uses overlapping mineral planes
 with light only along exposed facets. Acrylic has a fine satin grain and a broad cast. Smoked uses dark,
 layered absorption with a restrained rim. Share the direction of light and let the theme supply the hue.
-Glass and Frosted retain their established treatments. Anchor Frosted's fine grain to the same page
-origin as its broad shading so adjoining controls continue through a resize. Decorative borders remain independent of the material.
-A coloured fill of middling lightness, such as the chosen tab's, gets the material's body in its own
+Keep Glass flat and raised by its offset shadows. A broad reflected light crosses the sheet,
+continuing between neighbouring controls. No bevel, bottom glow or gloss that restarts on each control.
+A panel can catch a quieter reflection over its upper left. Leave room for words. Compare
+with borders both ways. Frosted keeps neutral fine grain even on strong colours, with diffuse light
+anchored to the page so adjoining controls continue through a resize. Decorative borders remain independent
+of the material. On navigation pills the style sheet reserves the edge and sizes the label. Draw the themed
+outline as one antialiased contour, including on disabled pills, so the corners meet the sides at full weight.
+The borderless theme projection hides the same outline without changing layout.
+For Mica, Acrylic and Smoked a coloured fill of middling lightness, such as the chosen tab's, gets the material's body in its own
 colour over a slightly deeper ground (`coloured`, `deeper_under`): white light would take away the colour it is told by.
 Panels have that body under their fill at about half the strength (`lay_panel_relief`). The words stay at 4.4 to 1 at
 the lightest and darkest place, or keep 97 % (on panels 96 %) of what they had where that was less, in every shipped

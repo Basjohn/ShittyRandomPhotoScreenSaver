@@ -8,7 +8,7 @@ from functools import lru_cache
 from math import ceil, cos, pi, sin
 
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
-from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF, QTransform
+from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF, QRadialGradient, QTransform
 from PySide6.QtWidgets import (
     QAbstractScrollArea, QPushButton, QStyle, QStyleOptionButton, QStylePainter, QWidget,
 )
@@ -26,6 +26,7 @@ class Relief:
     haze: float = 0.0           # toward white
     smoke: float = 0.0          # toward black
     grain: float = 0.0
+    gloss: float = 0.0          # a reflection across the flat glass pane
 
 
 #: As strong as a button of 40 by 30 pixels needs to show it.
@@ -40,9 +41,9 @@ BUTTON_RELIEF = {
 #: A panel's lies under its fill, which lets a third to a half of it through. So the words lose nothing by it: over a
 #: bright desktop only the shade shows and over a dark one only the light, never past the desktop the fill reckons with.
 PANEL_RELIEF = {
-    "glass": Relief(edge=.80, sheen=.17, shade=.34),
+    "glass": Relief(edge=.80, shade=.34, gloss=.17),
     "acrylic": Relief(edge=.55, sheen=.12, shade=.26, grain=.055),
-    "frosted": Relief(edge=.55, sheen=.08, shade=.20, haze=.06, grain=.06),
+    "frosted": Relief(edge=.55, sheen=.08, shade=.20, haze=.04),
     "mica": Relief(edge=.40, sheen=.08, shade=.24),
     "smoked": Relief(edge=.45, sheen=.10, shade=.32, grain=.04),
     "off": Relief(edge=0.0),
@@ -142,7 +143,7 @@ def _plates() -> QImage:
 
 
 #: What lies in a material, as a tile of device pixels.
-_BODIES = {"grain": _cast, "plates": _plates, "smoke": _smoke}
+_BODIES = {"frost": _grain, "grain": _cast, "plates": _plates, "smoke": _smoke}
 
 
 @lru_cache(maxsize=None)
@@ -163,7 +164,8 @@ def _body_in(name: str, fill: tuple[int, int, int, int], own: float) -> QImage:
 
 def body_of(raised: Raised, fill: QColor) -> QImage:
     """The tile that lies in ``fill``."""
-    own = round(coloured(fill), 2)
+    # The specks in ground glass scatter white light even over a strong colour.
+    own = 0.0 if raised.body == "frost" else round(coloured(fill), 2)
     return _body_in(raised.body, fill.getRgb(), own) if own else _body(raised.body)
 
 
@@ -201,8 +203,20 @@ def _light_to_shade(rect: QRectF, relief: Relief) -> QLinearGradient:
     return across
 
 
+def _glass_gloss(rect: QRectF, light: float, shade: float) -> QBrush:
+    """The panel catches a single broad reflection from above the upper left corner."""
+    glow = QRadialGradient(-.12, -.61, 1.65)
+    for at, strength in ((.37, 1.0), (.45, .72), (.56, .32), (.67, .21), (.693, .4)):
+        glow.setColorAt(at, _light(strength * light))
+    for at, strength in ((.696, .31), (.77, .48), (1.0, 1.0)):
+        glow.setColorAt(at, _shade(strength * shade))
+    brush = QBrush(glow)
+    brush.setTransform(QTransform.fromTranslate(rect.left(), rect.top()).scale(rect.width(), min(640., rect.height())))
+    return brush
+
+
 def lay_relief(painter: QPainter, rect: QRectF, radius: float, relief: Relief, *, line: float, dots: float = 1.0,
-               pressed: bool = False, grain_origin: QPointF | None = None) -> None:
+               pressed: bool = False) -> None:
     """``relief`` over the rounded ``rect``; ``line``: how wide its lit edge is.
     ``dots``: device pixels to one of the painter's units, so that a grain is one device pixel. Pressed, the light comes
     from below, as from a surface pushed in."""
@@ -212,7 +226,9 @@ def lay_relief(painter: QPainter, rect: QRectF, radius: float, relief: Relief, *
         painter.fillPath(body, _shade(relief.smoke))
     if relief.haze:
         painter.fillPath(body, _light(relief.haze))
-    if relief.shade:
+    if relief.gloss:
+        painter.fillPath(body, _glass_gloss(rect, relief.gloss, relief.shade))
+    elif relief.shade:
         painter.fillPath(body, _light_to_shade(rect, relief))
     elif relief.sheen:
         across, down = rect.width() * .7, rect.height()
@@ -223,10 +239,7 @@ def lay_relief(painter: QPainter, rect: QRectF, radius: float, relief: Relief, *
         painter.fillPath(body, light)
     if relief.grain:
         grain = QBrush(_grain())
-        transform = QTransform.fromScale(1 / dots, 1 / dots)
-        if grain_origin is not None:
-            transform *= QTransform.fromTranslate(grain_origin.x(), grain_origin.y())
-        grain.setTransform(transform)
+        grain.setTransform(QTransform.fromScale(1 / dots, 1 / dots))
         painter.setOpacity(relief.grain)
         painter.fillPath(body, grain)
         painter.setOpacity(1.0)
@@ -246,14 +259,14 @@ def lay_relief(painter: QPainter, rect: QRectF, radius: float, relief: Relief, *
 @dataclass(frozen=True, slots=True)
 class Raised:
     """A raised control's material: how light and how deep its page's sheet gets, its rim, and what makes it that material
-    and no other: the ``sheet``'s lights and depths along its ``slant``, from full light (1) to full depth (-1), and the
-    ``body`` in it (``_BODIES``), as strong as ``much``."""
+    and no other: the ``sheet``'s lights and depths from full light (1) to full depth (-1), and its ``body`` (``_BODIES``),
+    as strong as ``much``. Light runs along ``slant``, or out from it when the reflection has a radius."""
     light: float
     deep: float
     rim: float
     sheet: tuple[tuple[float, float], ...]
     slant: tuple[float, float] = (470.0, 215.0)
-    grain: float = 0.0
+    radius: float = 0.0
     body: str = ""
     much: float = 0.0
     on_colour: float = 0.0                  # how much of it a coloured fill gets, in its own colour (``coloured``)
@@ -265,18 +278,20 @@ class Raised:
 #: stands on, so no two are alike. A light of its own on every one of them is gloss and looks cheap (operator, 28 Dec).
 #: And each material is told by its own body, not by how strong one common sheet is (operator, 29 Dec: "always frosted").
 RAISED = {
-    # Clear: nothing in it, only broad reflections with a firm edge that lie across the page.
-    "glass": Raised(light=.17, deep=.34, rim=.30, slant=(360.0, 250.0), sheet=(
-        (0.0, -.85), (.12, -1.0), (.135, .75), (.24, 1.0), (.255, -.15), (.29, -.25), (.305, .5), (.34, .55), (.355, -.55),
-        (.60, -1.0), (.615, .35), (.70, .6), (.715, -.35), (1.0, -.85))),
+    # A window reflected on one flat pane. Its bright edge crosses the gaps between controls.
+    "glass": Raised(light=.17, deep=.34, rim=.30, slant=(-86.0, -195.0), radius=600.0, sheet=(
+        (0.0, -.74), (.11, -1.0), (.17, -.95), (.174, .93), (.195, .68), (.25, .4),
+        (.36, .15), (.372, .36), (.38, -.47), (.40, -.48), (.404, .64), (.411, .6), (.414, -.53),
+        (.56, -.88), (.62, -.9), (.66, -.25), (.67, .77), (.77, .42), (.79, 1.0), (.795, -.6), (1.0, -.74))),
     # A cast plate: even, with a fine dense grain.
     "acrylic": Raised(light=.115, deep=.23, rim=.23, slant=(530.0, 240.0), body="grain", much=.072,
                       on_colour=.22, under=.085, on_pale=.7,
                       sheet=((0.0, -.35), (.19, .8), (.31, .48), (.54, -.70), (.77, -.98), (1.0, -.35))),
-    # Dense and grained, in broad uneven light (operator, 29 Dec: better than a pale cloudy milk).
-    "frosted": Raised(light=.10, deep=.16, rim=.18, grain=.06, sheet=(
-        (0.0, -.2), (.09, .55), (.17, 1.0), (.24, .25), (.33, -.7), (.42, -.1), (.50, .45), (.58, -.45), (.70, -1.0),
-        (.80, -.3), (.88, .3), (1.0, -.2))),
+    # Ground glass: diffuse light beneath fine frost, with the same grain carried into the panels.
+    "frosted": Raised(light=.10, deep=.19, rim=.24, slant=(365.0, 315.0), body="frost", much=.076,
+                      on_colour=.073, under=.05, on_pale=.86, sheet=(
+        (0.0, -.35), (.11, .52), (.20, 1.0), (.285, .64), (.44, -.80), (.50, -.94),
+        (.64, -.28), (.74, .55), (.80, .63), (.91, -.12), (1.0, -.35))),
     # A dull mineral that splits into thin flat plates.
     "mica": Raised(light=.05, deep=.20, rim=.19, slant=(800.0, 300.0), body="plates", much=.175,
                    on_colour=.60, under=.16, on_pale=.45,
@@ -351,7 +366,8 @@ def _cut_of_the_sheet(mode: str, fill: tuple[int, int, int, int], place: tuple[i
     light, deep = sheet_shares(raised, QColor(*fill))
     body, start = QPainterPath(), -QPointF(*place)
     body.addRoundedRect(where, radius, radius)
-    sheet = QLinearGradient(start, start + QPointF(*raised.slant))
+    end = start + QPointF(*raised.slant)
+    sheet = QRadialGradient(end, raised.radius) if raised.radius else QLinearGradient(start, end)
     sheet.setSpread(QLinearGradient.Spread.RepeatSpread)
     for at, turn in raised.sheet:
         sheet.setColorAt(at, _light(light * turn) if turn > 0 else _shade(-deep * turn))
@@ -359,8 +375,7 @@ def _cut_of_the_sheet(mode: str, fill: tuple[int, int, int, int], place: tuple[i
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.fillPath(body, sheet)
     _lay_body(painter, body, raised, QColor(*fill), start, dots)
-    lay_relief(painter, where, radius, Relief(edge=raised.rim, grain=raised.grain), line=1.0, dots=dots,
-               grain_origin=start)
+    lay_relief(painter, where, radius, Relief(edge=raised.rim), line=1.0, dots=dots)
     painter.end()
     return image
 
