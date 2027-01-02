@@ -60,7 +60,6 @@ def test_queue_skips_bans_across_selection_and_preview_after_reindex(tmp_path):
     store.ban(images[2])
     queue.set_image_ban_predicate(store.is_banned)
     assert queue.peek().image_id == 'two.png'
-    assert [meta.image_id for meta in queue.peek_many(3)] == ['two.png']
     assert queue.next().image_id == 'two.png'
     assert all(meta.image_id == 'two.png' for meta in queue.preview_upcoming(5))
     store.ban(images[1])
@@ -103,7 +102,6 @@ def test_ban_heavy_library_has_no_selection_predicate_or_retry_cost(tmp_path):
     counted[0] = 0
     assert queue.size() == 1
     assert queue.peek() is images[-1]
-    assert queue.peek_many(3) == [images[-1]]
     assert [x.image_id for x in queue.preview_upcoming(5)] == [images[-1].image_id] * 5
     for _ in range(20):
         assert queue.next() is images[-1]
@@ -132,11 +130,11 @@ def test_incremental_ban_keeps_existing_queue_and_clear_restores_without_source_
     assert queue.next() is images[4]
     assert all(x not in queue.preview_upcoming(12) for x in (images[1], images[3]))
     queue.add_images([images[1], images[5]])  # rediscovery must not readmit banned identity
-    assert all(x is not images[1] for x in queue.peek_many(20))
+    assert images[1] not in queue.preview_upcoming(20)
     store.clear_all()
     queue.set_image_ban_predicate(None)
-    assert images[1] in queue.peek_many(100)
-    assert images[3] in queue.peek_many(100)
+    upcoming = queue.preview_upcoming(100)
+    assert images[1] in upcoming and images[3] in upcoming
 
 
 def test_all_banned_zero_retry_even_after_source_add(tmp_path):

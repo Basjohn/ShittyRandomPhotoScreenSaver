@@ -1,7 +1,7 @@
 """
 Tests for Spotify Visualizer visualization modes.
 
-These tests verify the permanent audio-worker enum without collapsing isolated Sphere into it.
+These tests hold the modes' registry to the defaults.
 """
 # ruff: noqa: E402
 from __future__ import annotations
@@ -16,37 +16,8 @@ sys.path.insert(0, BASE_DIR)
 import pytest
 
 
-class TestVisualizerModeEnum:
-    """Tests for the VisualizerMode enum."""
-
-    def test_visualizer_mode_enum_exists(self):
-        """Verify VisualizerMode enum can be imported."""
-        from widgets.spotify_visualizer.audio_worker import VisualizerMode
-        assert VisualizerMode is not None
-
-    def test_visualizer_mode_has_spectrum(self):
-        """Verify SPECTRUM mode exists."""
-        from widgets.spotify_visualizer.audio_worker import VisualizerMode
-        assert hasattr(VisualizerMode, "SPECTRUM")
-        assert VisualizerMode.SPECTRUM.value == 1
-
-    def test_visualizer_mode_count(self):
-        """Verify the current visualizer mode set exists."""
-        from widgets.spotify_visualizer.audio_worker import VisualizerMode
-        from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
-        modes = list(VisualizerMode)
-        # This enum is the original audio-worker protocol, *not* the extensible
-        # product catalogue: newer Scene3D modes are registered with separate
-        # frame runtimes without adding legacy worker enum members.
-        worker_ids = tuple(mode.name.lower() for mode in modes)
-        # EXACT-VALUE INVARIANT: frozen audio-worker protocol, not the extensible
-        # Visualizer catalogue (Scene3D modes do not join it; Sine retired 2026-11-05).
-        assert worker_ids == (
-            "spectrum", "oscilloscope", "bubble", "devcurve"
-        )
-        assert all(mode_id in VISUALIZER_MODE_IDS for mode_id in worker_ids)
-        assert modes[0] == VisualizerMode.SPECTRUM
-        assert tuple(mode.value for mode in modes) == tuple(range(1, len(modes) + 1))
+class TestVisualizerModes:
+    """What every mode has to say of itself."""
 
     def test_registry_default_mode_id_matches_canonical_default(self):
         """Verify the shared default-mode helper stays aligned with product defaults."""

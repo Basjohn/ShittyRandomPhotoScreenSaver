@@ -12,14 +12,10 @@ from widgets.spotify_visualizer.beat_engine import (
     get_shared_spotify_beat_engine,
     _SpotifyBeatEngine,
 )
-from widgets.spotify_visualizer.audio_worker import (
-    SpotifyVisualizerAudioWorker,
-    VisualizerMode,
-)
+from widgets.spotify_visualizer.audio_worker import SpotifyVisualizerAudioWorker
 
 __all__ = [
     "get_shared_spotify_beat_engine",
     "_SpotifyBeatEngine",
     "SpotifyVisualizerAudioWorker",
-    "VisualizerMode",
 ]

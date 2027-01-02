@@ -8,7 +8,6 @@ import random
 import threading
 from typing import List, Optional
 from collections import deque
-from itertools import islice
 from urllib.parse import urlparse
 from sources.base_provider import ImageMetadata, ImageSourceType
 from core.logging.logger import get_logger
@@ -569,25 +568,6 @@ class ImageQueue:
             # A shuffle rebuild's first candidate is intentionally unknowable.
         return None
     
-    def peek_many(self, count: int = 1) -> List[ImageMetadata]:
-        """
-        Peek at the next N images without removing them from the queue.
-        
-        Args:
-            count: Number of items to peek
-        
-        Returns:
-            List of up to N ImageMetadata entries
-        """
-        if count <= 0:
-            return []
-        with self._lock:
-            if not self._queue:
-                return []
-            # Deque slicing by materialising the whole catalogue turns a tiny
-            # prefetch peek into O(library size) work. Consume only requested items.
-            return list(islice(self._queue, count))
-
     def preview_upcoming(self, count: int = 1) -> List[ImageMetadata]:
         """Preview the next N images using the same mixed-source contract as next()."""
         if count <= 0:

@@ -2191,13 +2191,7 @@ def schedule_prefetch(engine: ScreensaverEngine) -> None:
             if is_verbose_logging():
                 logger.debug("Prefetch deferred: transition still active or pending")
             return
-        preview_many = getattr(engine.image_queue, "preview_upcoming", None)
-        if callable(preview_many):
-            upcoming = preview_many(engine._prefetch_ahead)
-            preview_source = "preview_upcoming"
-        else:
-            upcoming = engine.image_queue.peek_many(engine._prefetch_ahead)
-            preview_source = "peek_many"
+        upcoming = engine.image_queue.preview_upcoming(engine._prefetch_ahead)
 
         paths: List[str] = []
         seen_paths: set[str] = set()
@@ -2238,9 +2232,8 @@ def schedule_prefetch(engine: ScreensaverEngine) -> None:
             max(0, len(paths) - len(source_paths)),
         )
         _cache_trace(
-            "Prefetch preview source=%s path_count=%d source_batches=%d "
+            "Prefetch preview path_count=%d source_batches=%d "
             "display_ready_skips=%d paths=%s",
-            preview_source,
             len(paths),
             len(source_paths),
             max(0, len(paths) - len(source_paths)),
@@ -2257,21 +2250,19 @@ def schedule_prefetch(engine: ScreensaverEngine) -> None:
         queued_count = engine._prefetcher.register_scaled_requests(scaled_requests)
         if scaled_requests or queued_count:
             _cache_trace(
-                "Queued scaled warmup request_count=%d prepared=%d preview_source=%s",
+                "Queued scaled warmup request_count=%d prepared=%d",
                 queued_count,
                 len(scaled_requests),
-                preview_source,
             )
 
         if is_perf_metrics_enabled():
             logger.info(
                 "[PERF] [PREFETCH] scheduled preview_paths=%d source_batches=%d "
-                "scaled_requests=%d protected_immediate=%d source=%s",
+                "scaled_requests=%d protected_immediate=%d",
                 len(paths),
                 len(source_paths),
                 len(scaled_requests),
                 len(protected_keys),
-                preview_source,
             )
         elif is_verbose_logging():
             logger.debug("Prefetch scheduled for %d upcoming images", len(paths))

@@ -1581,14 +1581,6 @@ def test_bubble_shader_radial_modes_keep_center_out_as_primary_mode():
     assert 'grad_t = (gradient_mode == 2.0) ? radial_t : (1.0 - radial_t);' in shader
 
 
-class TestVisualizerModeEnum:
-    """Verify BUBBLE is registered in the VisualizerMode enum."""
-
-    def test_bubble_in_enum(self):
-        from widgets.spotify_visualizer.audio_worker import VisualizerMode
-        assert hasattr(VisualizerMode, "BUBBLE")
-
-
 # ==========================================================================
 # 11. Preset repair sanitization + migrations
 # ==========================================================================

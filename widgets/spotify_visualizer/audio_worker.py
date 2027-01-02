@@ -10,7 +10,6 @@ from __future__ import annotations
 import copy
 from contextlib import nullcontext
 from dataclasses import dataclass
-from enum import Enum, auto
 from types import SimpleNamespace
 from typing import List, Optional
 import threading
@@ -150,13 +149,6 @@ _COMPUTE_SNAPSHOT_ATTRS = (
     "_last_raw_fft_bins",
     "_prev_raw_bass",
 )
-
-class VisualizerMode(Enum):
-    """Visualization display modes for the Spotify visualizer."""
-    SPECTRUM = auto()       # Classic segmented bar analyzer
-    OSCILLOSCOPE = auto()   # Audio waveform spline with glow
-    BUBBLE = auto()         # Sound-reactive bubble/water tank flow
-    DEVCURVE = auto()            # Reactive liquid pool (dev-gated)
 
 
 # Contiguous capture history kept while a mode draws the audio itself (Oscilloscope): the newest
