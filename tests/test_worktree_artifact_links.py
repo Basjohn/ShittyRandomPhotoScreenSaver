@@ -178,7 +178,7 @@ def test_a_report_left_beside_the_folders_is_kept_with_the_journal(tmp_path, kee
     (worktree / ".artifacts" / "trial.log").write_text("scratch")
     copied, _kept, differing, failed, _links = agent_handover.copy_kept(main, worktree, keep)
     gone = main / ".artifacts" / "handover" / "retired" / worktree.name
-    assert (copied, differing, failed) == (2, [], []) and (gone / "some_audit.md").read_text() == "findings"
+    assert (copied, differing, failed) == (2, [], []) and (gone / "some_audit.md").read_bytes() == b"findings"
     assert sorted(page.name for page in gone.iterdir()) == ["JOURNAL.md", "some_audit.md"]
 
 
