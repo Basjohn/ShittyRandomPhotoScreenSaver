@@ -195,10 +195,16 @@ different source" safe. The app changes these values and the music's process wor
 one file, and each writes its settings file whole. Tried on 23 December with two programs on one test folder: each set a
 key of its own, and the first one's was gone.
 
-- [ ] One store for the player's settings, in the music's process, in files of its own in the SMP profile's folder. It is the only writer. **[The whole design](Player_Settings_Store.md)** (lead, 2 January 2027): what is stored, a change from the hand to the ear, trying while a slider moves, Undo, Revert, Reset, what is remembered for each device, versions, failures. Not `JsonSettingsStore`, which cuts keys at their dots, and not `SettingsManager`, which brings the Visualizers' models (tried by the audit of 2 January).
+- [ ] One store for the player's settings, in the music's process, in files of its own in the SMP profile's folder. It
+      is the only writer. **[The whole design](Player_Settings_Store.md)** (lead, 2 January 2027): what is stored, a
+      change from the hand to the ear, trying while a slider moves, Undo, Revert, Reset, what is remembered for each
+      device, versions, failures. Not `JsonSettingsStore`, which cuts keys at their dots, and not `SettingsManager`,
+      which brings the Visualizers' models (tried by the audit of 2 January).
 - [ ] So the panel, the Settings page and a second window show the same value at once, and no window writes a file.
-- [ ] A page that needs the process starts it (0.3 s, no device opened). If it cannot start, the page says so and keeps its controls shut.
-- [ ] Closing Settings renews nothing for these keys: they are not in the app's store, so `settings_live_apply` never sees them. A Reset, export or import of the Dashboard leaves the player alone; Advanced has the player's own.
+- [ ] A page that needs the process starts it (0.3 s, no device opened). If it cannot start, the page says so and keeps
+      its controls shut.
+- [ ] Closing Settings renews nothing for these keys: they are not in the app's store, so `settings_live_apply` never
+      sees them. A Reset, export or import of the Dashboard leaves the player alone; Advanced has the player's own.
 - [ ] What belongs to the program on the screen stays in its own profile: Visualizers, theme, 3D Quality, windows,
   widgets, and where the two panes of the Library widget stand.
 

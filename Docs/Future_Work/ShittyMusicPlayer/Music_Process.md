@@ -223,8 +223,11 @@ one.
   - asked to close by Windows, it ends at once and has saved; a window that only hears messages never hears it;
   - two data folders see nothing of each other; a hidden run that presses Play opens no device;
   - one wake-up a minute while it plays, the save, and none while it is paused.
-- [ ] **Before B, one build of the audio core** that takes the table of devices ([what stands in it for each](Player_Settings_Store.md#5-what-is-remembered-for-each-device), and what one nobody has seen before gets: it sounds before anybody could answer) and the sound's name and icon for the volume mixer.
-- [ ] **B. The player's settings store** ([design](Player_Settings_Store.md), in four pieces with their proofs): the sound's setup, and what is remembered for each device.
+- [ ] **Before B, one build of the audio core** that takes the table of devices ([what stands in it for
+      each](Player_Settings_Store.md#5-what-is-remembered-for-each-device), and what one nobody has seen before gets: it
+      sounds before anybody could answer) and the sound's name and icon for the volume mixer.
+- [ ] **B. The player's settings store** ([design](Player_Settings_Store.md), in four pieces with their proofs): the
+      sound's setup, and what is remembered for each device.
 - [ ] **C. The system's media controls** ([9](#9-to-be-shown-first)), MPRIS on Linux. *Proof:* one press is one command,
   also with three of our programs open; none while another player is followed.
 - [ ] **D. The Media card, [Player Source](Media.md#player-drawer) and the Visualizer** hear the player, with [what

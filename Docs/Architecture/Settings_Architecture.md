@@ -71,8 +71,9 @@ The number is the one code comments cite ("settings proposal 3"). 7 was withdraw
   `test_a_start_with_nothing_new_opens_no_theme_file` in the same file. What was read is recorded in
   `state/older_themes.json`, which is not a setting.
 - **The mechanisms name no consumer.** `sliced_roots`, `stored_values` and the store know no mode and no Visualizer. The
-  music player's settings are no root here: its process has [a store of its own](../Future_Work/ShittyMusicPlayer/Player_Settings_Store.md), for a reason given there rule by rule,
-  and the app gets no key, stub or placeholder for it before.
+  music player's settings are no root here: its process has [a store of its
+  own](../Future_Work/ShittyMusicPlayer/Player_Settings_Store.md), for a reason given there rule by rule, and the app
+  gets no key, stub or placeholder for it before.
 
 ## Adding or changing something
 

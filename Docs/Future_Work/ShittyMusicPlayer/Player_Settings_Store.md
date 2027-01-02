@@ -59,7 +59,8 @@ folder.
 - Written whole and replaced, on the process's writing helper, flushed to the disk (`atomic_write_bytes`,
   `durable=True`). The newest waiting one replaces an older one that was not written yet. Nothing is written at rest or
   while a song plays.
-- No password, no key and no sign-in ever stands here: those have [their own place](Hosts.md#81-profile--settingsstorage--packaging).
+- No password, no key and no sign-in ever stands here: those have [their own
+  place](Hosts.md#81-profile--settingsstorage--packaging).
 
 ## 3. A change, from the hand to the ear
 
@@ -110,16 +111,16 @@ its store steps.
 
 Volume, whether [Windows' effects are skipped](06_Audio_Core_Design.md#past-the-pcs-sound-effects), which speakers stand
 there ([one record](06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring)), exclusive or shared, and its
-correction in milliseconds. In the table such a control is marked as the device's own. On the page one changes it for the
-device that is heard, and the page names it.
+correction in milliseconds. In the table such a control is marked as the device's own. On the page one changes it for
+the device that is heard, and the page names it.
 
 - A device is known by the system's own name for it, which survives a restart, and has a name one can read. The 32
   devices used last are kept.
-- **One nobody has seen before** takes the general values, and as its volume the lower of the one in use and the default:
-  headphones that are plugged in never start louder than what was playing.
+- **One nobody has seen before** takes the general values, and as its volume the lower of the one in use and the
+  default: headphones that are plugged in never start louder than what was playing.
 - **The core has the whole table before it needs it.** A new device sounds before the process could answer, so the store
-  hands the core the table at the start and after every change, with a last row for a device that is in none. That needs [the one build before stage
-  B](Music_Process.md#8-order-each-with-its-proof).
+  hands the core the table at the start and after every change, with a last row for a device that is in none. That needs
+  [the one build before stage B](Music_Process.md#8-order-each-with-its-proof).
 
 ## 6. Versions
 
@@ -167,14 +168,14 @@ stands beside the first. The reason is the second program: two that write one fi
   what the close of Settings renews are the same (`test_widget_specs.py` and its neighbours); the new module loads
   neither Qt nor anything of a widget, and the control is an import put back.
 - [ ] **B1. The store alone,** without a process: table, defaults, file, versions, devices. *Proof:* a write killed in
-  the middle leaves the old or the new file; an unknown key and an unknown value survive a change of another key; a newer
-  form is untouched to the byte; a broken file is put aside and not overwritten; a device by a name with dots, quotes
-  and letters of every language comes back as it was.
+  the middle leaves the old or the new file; an unknown key and an unknown value survive a change of another key; a
+  newer form is untouched to the byte; a broken file is put aside and not overwritten; a device by a name with dots,
+  quotes and letters of every language comes back as it was.
 - [ ] **B2. Its words and the window's copy.** *Proof:* two windows, one drags and the other sees it move; the one that
   drags is killed, and the stored value is heard again; fifty steps make one write; an Undo after another hand's change
   is refused and changes nothing; a value out of range is refused and nothing of that wish is done.
-- [ ] **B3. What the values do:** the sound's setup, and the table of devices to the core. *Proof:* into memory, each key
-  changes what comes out or what the core says of itself, and the one left unconnected on purpose is found; a device that
-  was never there starts at the lower volume.
+- [ ] **B3. What the values do:** the sound's setup, and the table of devices to the core. *Proof:* into memory, each
+  key changes what comes out or what the core says of itself, and the one left unconnected on purpose is found; a device
+  that was never there starts at the lower volume.
 - [ ] **B4. The pages,** with step 7: the Settings dialog reads this table as it reads a widget's, search included, and
   Undo and Revert take its steps.
