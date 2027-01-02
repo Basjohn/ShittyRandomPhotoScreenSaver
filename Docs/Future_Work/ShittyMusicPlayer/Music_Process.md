@@ -126,6 +126,7 @@ Pictures never go over it: a cover is named by its file in the cache, the Visual
   of the session say the same.
   - *Session ends, installer asks:* save, say "I end", go.
   - *Sleep:* an ordinary pause. Waking starts nothing.
+  - *Media controls* (stage C) hang on the same window ([tried](#9-to-be-shown-first)).
   - *While it plays* it keeps the PC awake ([Hosts 8.7](Hosts.md#87-power-single-instance-and-files)).
 - **`PlaybackService`** alone numbers the core's commands and keeps each sender's own number for the answer.
 - **`QueueController`:** the queue has a name made up at random, and each entry a number that never comes again in it,
@@ -236,11 +237,12 @@ Until D a small control program stands in for the face: `tools/`, text only, thr
 
 ## 9. To be shown first
 
-- [ ] **Windows accepts media controls from a process that shows no window,** and gives it the keys: before A, since it
-  decides what the hidden window must be. Other programs are known to do it with a hidden window of their own; here it
-  has to be seen with Python. The packages in `requirements.txt` only read other programs' sessions
-  (`winrt-Windows.Media.Control`). If it cannot be done in Python, a few lines of C++ in the audio module are the better
-  way than a visible window.
+- [x] **Windows accepts media controls from a process that shows no window** (tried 2 January 2027): with a hidden
+  top-level window our session stands in Windows' list with its title, and Play and Next pressed there arrive, on a
+  thread of Windows' own, so they are handed on to the one thread that decides. A window that only hears messages is
+  refused, and so is none at all. Python does it with `ctypes` alone, no new package. Trial:
+  `.artifacts/evidence/media/media_controls/20270102_hidden_window/`. Not tried, because the operator's own player had
+  the keys: a real key, and a session that says "playing".
 - [ ] **The press that opens the device** ([rule](06_Audio_Core_Design.md#11-both-systems)): the process knows one place
   where a person's act arrives, and `tests/test_smp_no_sound_here.py` learns it in the same change, with [who is
   silent](#silent).

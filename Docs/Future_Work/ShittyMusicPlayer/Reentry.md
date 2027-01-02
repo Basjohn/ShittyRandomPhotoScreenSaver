@@ -386,8 +386,8 @@ started last shows the Visualizer and the other pauses its own: the same rule, o
 | Spotify | Spotify |
 | Only thin programs of ours are open | as today: they take no part |
 
-- [ ] **To be proved first in step 5,** since the rest leans on it: that Windows accepts the session of a process that
-  shows no window, and gives it the keys. If not, the program with a window that holds the oldest connection publishes
-  it in the process's name; the rules above stay. On Linux the desktop does the same over MPRIS.
+- [x] **Windows accepts the session of a process that shows no window,** and a press reaches it ([tried on 2 January
+  2027](Music_Process.md#9-to-be-shown-first)), so the music's process publishes it itself. On Linux it does the same
+  over MPRIS.
 - [ ] **Proof of the whole:** the three started in all six orders over pretended sound, and each killed in turn. Always
   one open device, one writer of the library, one media session, one Visualizer at work; one press is one command.
