@@ -500,6 +500,17 @@ class CustomLayoutOverlayModel(QAbstractListModel):
         self.visualizer_edit_orbit_requested.emit(float(delta_x), float(delta_y))
         return True
 
+    @Slot(float, float)
+    def turnExpandedView(self, delta_x: float, delta_y: float) -> None:
+        """Fullscreen Edit: a held left drag on the expanded view, which is no item here, turns it as it does outside
+        Edit."""
+        if self._session is not None and math.isfinite(delta_x) and math.isfinite(delta_y) and (delta_x or delta_y):
+            self.visualizer_edit_orbit_requested.emit(float(delta_x), float(delta_y))
+
+    @Slot()
+    def finishExpandedViewTurn(self) -> None:
+        self.visualizer_edit_orbit_finished.emit()
+
     @Slot(int)
     def finishVisualizerOrbitInEdit(self, row: int) -> None:
         """Settle the existing mode/preset orbit transaction after a drag on the glyph."""
@@ -1152,6 +1163,7 @@ class RetainedCustomLayoutOverlay:
                 item_alive = False
         if item_alive:
             item.setProperty("editActive", False)
+            item.setProperty("dragTurnsView", False)
             item.setProperty("sessionModel", None)
             item.setProperty("verticalGuides", [])
             item.setProperty("horizontalGuides", [])

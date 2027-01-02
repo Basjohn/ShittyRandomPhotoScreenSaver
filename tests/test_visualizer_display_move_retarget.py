@@ -89,7 +89,7 @@ class _Rig:
         self.owner = QuickDisplayVisualizerOwner(
             self.units[0].runtime, initial_mode=mode, bar_count=24,
             engine_factory=lambda _count: _LiveCommitEngine(), card_shadow_kwargs=SHADOW,
-            transition_clock=lambda: self.clock[0])
+            transition_clock=lambda: self.clock[0], planned_origin_resolver=lambda _owner, _host=None: (100., 100.))
         self.units[0].attach_visualizer_owner(self.owner)
         self.current = {"unit": self.units[0]}
         self.reloads: list[str] = []

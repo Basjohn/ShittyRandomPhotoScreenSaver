@@ -533,8 +533,6 @@ class QuickCustomLayoutOwner:
         """
         if self._retired:
             return False
-        if self._direct:
-            self.finish_direct_visualizer_gesture()
         if self._active:
             return True
         widgets = self._settings_manager.get_widgets_map()
@@ -648,8 +646,6 @@ class QuickCustomLayoutOwner:
 
         if self._retired or self._settings_manager is None:
             return False
-        if self._direct:
-            self.finish_direct_visualizer_gesture()
         if self._active:
             return self.is_fullscreen
         binding = next((entry for entry in self._live_display_bindings().values() if entry.unit is unit), None)
@@ -1169,10 +1165,7 @@ class QuickCustomLayoutOwner:
 
     def finish_direct_visualizer_gesture(self) -> bool:
         """Commit the session (when it changed anything) and release it."""
-        if not self._direct:
-            return False
-        self.clear_move_guides()
-        return self.save()
+        return self._direct and self.save()
 
     def take_deferred_topology_reconciliation(self) -> str | None:
         """Consume one layout-slot topology replacement reason after persistence."""
@@ -1252,8 +1245,7 @@ class QuickCustomLayoutOwner:
                         for entry in self._bindings.values()
                         if entry.screen is candidate
                     )
-        if (not transfer_latched and target is binding and item.model_identity == "spotify_visualizer"
-                and not self._direct):
+        if not transfer_latched and target is binding and item.model_identity == "spotify_visualizer":
             self._prepare_visualizer_near_seam(item, binding, proposed)
         frame = self._edit_frame(item, target)
         local = QRect(
@@ -1506,10 +1498,15 @@ class QuickCustomLayoutOwner:
     def _hop_display(self, item: CustomLayoutSessionItem, source: _DisplayBinding, target: _DisplayBinding,
                      direction: str) -> bool:
         """Edit's display hop: the working rect projected onto ``target`` (the caller's session notification moves the
-        retained scene)."""
+        retained scene). A Visualizer that stands where one with nothing stored would, beside Media, stands so there
+        too: at the same relative place it could cover the Media card of that display."""
 
         before_undo = self._capture_undo(item)
-        projected = self._project_onto_display(item, source, target)
+        projected = None
+        if item.model_identity == "spotify_visualizer" and self._stands_as_planned(item, source):
+            projected = self._planned_visualizer_rect(target)
+        if projected is None:
+            projected = self._project_onto_display(item, source, target)
         self._visualizer_move_transfer_latch.clear()
         item.set_current_display(target.identity, monitor_route=target.monitor_route)
         item.set_geometry(projected)
@@ -1522,6 +1519,19 @@ class QuickCustomLayoutOwner:
             projected.getRect(),
         )
         return True
+
+    def _planned_visualizer_rect(self, binding: _DisplayBinding) -> QRect | None:
+        """Where a Visualizer with nothing stored stands on ``binding``'s display now, beside Media as Edit shows it."""
+        owner, _unit = self._visualizer_provider()
+        planned = None if owner is None else owner.place.planned_rect(binding.unit.runtime)
+        if planned is None:
+            return None
+        return QRect(*(int(round(value)) for value in planned)).translated(binding.geometry.topLeft())
+
+    def _stands_as_planned(self, item: CustomLayoutSessionItem, binding: _DisplayBinding) -> bool:
+        planned = self._planned_visualizer_rect(binding)
+        return planned is not None and all(
+            abs(has - would) <= 1 for has, would in zip(item.current_global_rect.getRect(), planned.getRect()))
 
     def transfer_visualizer_presentation_to(self, target: Any) -> bool:
         """Retarget the retained fullscreen presentation without opening an ordinary layout session."""
@@ -2724,16 +2734,14 @@ class QuickCustomLayoutOwner:
                     )
                 payload = deepcopy(saved.size_payload)
             else:
-                # A brand-new profile starts at its authored baseline, never
-                # inherits the outgoing 3D mode's potentially absurd pose.
+                # A brand-new profile starts where it would outside Edit, beside
+                # Media, and never inherits the outgoing 3D mode's potentially
+                # absurd pose.
                 world_w, world_h = CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
-                width = min(int(world_w), binding.geometry.width())
-                height = min(int(world_h), binding.geometry.height())
-                rect = QRect(
-                    binding.geometry.x() + (binding.geometry.width() - width) // 2,
-                    binding.geometry.y() + (binding.geometry.height() - height) // 2,
-                    width, height,
-                )
+                rect = self._planned_visualizer_rect(binding)
+                if rect is None:
+                    logger.warning("[CUSTOM_LAYOUT] No place planned for mode=%s; Edit keeps its card", target_mode)
+                    return False
                 extent = (float(world_w), float(world_h))
                 payload = {"viewport_extent": list(extent)}
             payload.update(width=rect.width(), height=rect.height())

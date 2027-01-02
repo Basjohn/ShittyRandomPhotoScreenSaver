@@ -289,6 +289,56 @@ def test_what_is_held_across_an_edge_of_edit_ends_there(pan_card, opens, draggin
 
 
 @pytest.mark.qt
+def test_in_edit_ctrl_and_interaction_mode_end_no_pan_and_the_paused_shield_does(pan_card):
+    """What Edit admits does not hang on either; the shield of a pause ends whatever is held, in Edit or not."""
+    c = pan_card
+    _open_edit(c)
+    _press(c)
+    _move(c, 230, 145)
+    c.controller.set_interaction_mode_enabled(True)
+    c.controller.set_interaction_mode_enabled(False)
+    _move(c, 260, 160)
+    assert c.finished == [] and c.pans[-1] == QPoint(60, 30)
+    c.window.set_paused_shield(True)
+    assert c.finished == [1] and c.capture.releases == 1
+    _move(c, 300, 200)
+    assert c.pans[-1] == QPoint(60, 30)
+    c.window.set_custom_layout_input_blocked(False)
+
+
+@pytest.mark.qt
+def test_a_window_that_gets_its_keys_while_edit_is_open_tells_them(qt_app):
+    window = QuickDisplayWindow(screen_index=0, runtime_generation=1113, screen=qt_app.primaryScreen(),
+                                policy=QuickWindowPolicy(always_on_top=False))
+    controller = QuickInputController(screen_index=0, runtime_generation=1113, interaction_mode_enabled=False)
+    controller.set_view_orbit_enabled(True)
+    controller.set_scene_transform_enabled(True, mode_id="extruded_bubble")
+    window.set_custom_layout_input_blocked(True)
+    try:
+        assert not controller.plain_pan_admitted
+        window.bind_input_controller(controller)
+        assert controller.plain_pan_admitted
+    finally:
+        controller.close_input()
+        window.deleteLater()
+        controller.deleteLater()
+
+
+@pytest.mark.qt
+def test_in_edit_a_held_left_button_is_edits_and_turns_nothing(pan_card):
+    c = pan_card
+    _open_edit(c)
+    c.controller.set_interaction_mode_enabled(True)             # outside Edit this drag turns the view
+    for blocked in (True, False):
+        c.window.set_custom_layout_input_blocked(blocked)
+        c.send(QEvent.Type.MouseButtonPress, 200, 130, button=LEFT, buttons=LEFT)
+        assert (c.window._plain_orbit_pending is None) is blocked
+        _move(c, 260, 160, buttons=LEFT)
+        assert (c.window._plain_orbit_card is None) is blocked and c.cursor.starts == (0 if blocked else 1)
+        c.send(QEvent.Type.MouseButtonRelease, 260, 160, button=LEFT)
+
+
+@pytest.mark.qt
 def test_media_center_forces_interaction_so_the_card_follows_the_same_rule(pan_card, monkeypatch):
     from core.product import effective_interaction_mode
 

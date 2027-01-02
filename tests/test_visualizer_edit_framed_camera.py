@@ -11,6 +11,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtQuick import QQuickItem
 
 from core.settings.visualizer_mode_registry import (
+    build_visualizer_mode_activation,
     get_visualizer_mode_descriptor,
     get_visualizer_view_pose_keys,
     iter_visualizer_mode_descriptors,
@@ -157,6 +158,74 @@ def test_fullscreen_edit_moves_the_picture_by_the_held_right_button(scene_of, qt
     assert menus == [] and len(card.writes) == 1
     drag(card, point(card), QPointF(1.0, 0.0))                       # no drag: a click
     assert len(menus) == 1 and len(card.writes) == 1
+
+
+def test_fullscreen_edit_turns_the_picture_by_the_held_left_button(scene_of, qt_app):
+    """There is no frame and no glyph there; outside Edit the same drag turns it."""
+    from core.settings.fullscreen_overlays import canonical_fullscreen_overlays
+
+    card = scene_of()  # noqa: F811
+    assert card.visualizer.full_display.set_expanded_display(True)
+    card.visualizer.full_display.reapply()
+    assert card.layout.start_fullscreen(card.unit, canonical_fullscreen_overlays())
+    keep_off_screen(card.window)
+    card.window.show()
+    qt_app.processEvents()
+    saves = []
+    card.scene.custom_layout_save_requested.connect(lambda: saves.append(1))
+    before = _pose(card)
+    drag(card, point(card), QPointF(1.0, 0.0), button=LEFT)          # no drag: a click
+    assert _pose(card) == before and card.writes == []
+    drag(card, point(card), WAY, button=LEFT)
+    after = _pose(card)
+    assert {key for key in after if after[key] != before[key]} == set(
+        get_visualizer_mode_descriptor(framed.MODE).view_orbit_settings)
+    assert len(card.writes) == 1 and _stored(card) == pytest.approx(after) and saves == []
+    assert card.layout.cancel() and not card.scene.custom_layout_overlay.item.property("dragTurnsView")
+
+
+@pytest.mark.parametrize("interaction", (False, True), ids=("no Halo", "a Halo"))
+def test_the_pointer_hides_while_it_pans_in_edit_and_the_cards_hand_is_back_after(scene_of, qt_app, interaction):
+    """Let go, it stayed blank over the card until the next press."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+
+    card = scene_of()  # noqa: F811
+    _edit(card, qt_app)
+    card.unit.runtime._auxiliary.resume()
+    card.unit.runtime.input_controller.set_interaction_mode_enabled(interaction)
+    at, window = point(card).toPoint(), card.window
+
+    def shape():
+        qt_app.processEvents()
+        return window.cursor().shape()
+
+    def becomes(wanted) -> bool:
+        """The Halo fades to it in steps of its own timer."""
+        return any(shape() is wanted or QTest.qWait(20) for _ in range(100))
+
+    QTest.mouseMove(window, at)
+    hand = shape()
+    assert hand is Qt.CursorShape.OpenHandCursor
+    QTest.mousePress(window, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, at)
+    QTest.mouseMove(window, at + QPoint(20, 5))
+    QTest.mouseMove(window, at + QPoint(40, 10))
+    assert becomes(Qt.CursorShape.BlankCursor)
+    QTest.mouseRelease(window, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, at + QPoint(40, 10))
+    QTest.mouseMove(window, at + QPoint(45, 12))
+    assert becomes(hand)
+
+
+def test_edit_and_a_change_of_kind_end_a_direct_session_by_its_save(scene_of):
+    """It is open beyond its one call only where its Save was refused (a mode was on its way)."""
+    card = scene_of()  # noqa: F811
+    card.settings.set("widgets.spotify_visualizer.mode_activation", build_visualizer_mode_activation(("sphere", framed.MODE)))
+    edit = card.manager.layout_edit
+    assert edit.begin_gesture() and card.layout.is_direct
+    assert edit.start(card.unit) and card.layout.is_editing and card.layout.cancel()
+    assert edit.begin_gesture() and card.layout.is_direct
+    card.manager.visualizer_change.request_mode("sphere")
+    assert not card.layout.is_active
 
 
 @pytest.mark.parametrize("mode", FRAMED)

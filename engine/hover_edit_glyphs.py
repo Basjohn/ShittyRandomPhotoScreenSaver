@@ -165,8 +165,6 @@ class HoverEditGlyphs:
             return True
         if not layout.visualizer_activation_idle:
             return False
-        if layout.is_direct:
-            manager.layout_edit.finish_gesture()
         if not manager.layout_edit.begin_gesture():
             return False
         turned = False

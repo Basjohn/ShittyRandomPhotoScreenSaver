@@ -66,7 +66,7 @@ class VisualizerChange:
                 and manager._quick_custom_layout_owner.is_direct):
             # Edit exchanges its drafts at the hidden activation edge, and its Save and Cancel span all modes. Moving the
             # card without Edit's chrome has the same session: it ends by its one Save before the profile changes.
-            manager.visualizer_view.finish()
+            manager.layout_edit.finish_gesture()
             if manager._quick_custom_layout_owner.is_active:
                 return False
         # Resolved once per set of inputs by the Settings authority; without a stored section it resolves none.

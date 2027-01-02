@@ -262,6 +262,8 @@ class QuickDisplayWindow(QQuickWindow):
         it to the context menu, the corner glyphs, PAUSED or the shield under it
         (``DisplayScene.qml`` ``pausedShield``). A plain right click still opens the context menu."""
         self._paused_shield = bool(up)
+        if up:
+            self.cancel_plain_orbit()             # one that is held ends here, its view kept
 
     def _paused_shield_takes(self) -> bool:
         """The shield is up and a click would reach the scene: one that exits the saver is never taken."""
@@ -813,9 +815,6 @@ class QuickDisplayWindow(QQuickWindow):
                 event.accept()
                 return
         if self._custom_layout_input_blocked:
-            if event.button() == Qt.MouseButton.RightButton:      # its press opened the menu; Edit's QML never had it
-                event.accept()
-                return
             super().mouseReleaseEvent(event)
             return
         if self._runtime_discrete_pointer_event_is_suppressed("mouseReleaseEvent"):

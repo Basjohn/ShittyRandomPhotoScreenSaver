@@ -5,7 +5,7 @@ from copy import deepcopy
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QRect
+from PySide6.QtCore import QPoint, QRect
 
 from rendering.custom_layout_commit import commit_custom_session
 from rendering.custom_layout_contract import get_screen_signature, load_custom_layout_map
@@ -575,81 +575,169 @@ def test_a_change_to_a_kind_never_stored_puts_the_card_where_a_start_in_it_does(
     assert started[:2] != (0., 0.) and changed == started
 
 
-@pytest.mark.qt
-@pytest.mark.parametrize("media_on", (True, False), ids=("media", "no media"))
-@pytest.mark.parametrize("position", ("Top Left", "Bottom Right"))
-def test_a_card_never_placed_stands_beside_media_however_it_came_there(
-        qt_app, monkeypatch, visualizer_in_process, position, media_on):
-    """Edit's Save stores Media's place too, and its authored slot is only the default corner then: a start put Sphere
-    at (30, 30), over Media or far from it, a change of mode beside Media, and a hop where the first display had it."""
+@pytest.fixture
+def opened(qt_app, monkeypatch, visualizer_in_process):
+    """The real display manager on the monitors there are, unshown, with one Media card for each and a Visualizer."""
     from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
     from engine.display_manager import DisplayManager
-    from rendering.custom_layout_contract import get_screen_signature_aliases
     from rendering.quick.display_unit import QuickDisplayUnit
     from tests.test_onboarding_arrange_model import _only_default_widget
     from tests.test_qtquick_custom_layout_owner import _Settings
     from tests.test_qtquick_h_cutover import _ManagerVisualizerEngine
-    from ui.onboarding.arrange_model import ArrangeDisplay, ArrangeModel
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
-    engine = _ManagerVisualizerEngine()
+    engine, live = _ManagerVisualizerEngine(), []
     monkeypatch.setattr("widgets.spotify_visualizer.beat_engine.get_shared_spotify_beat_engine", lambda _count: engine)
     monkeypatch.setattr(QuickDisplayVisualizerOwner, "_start_logical_runtime", lambda self, **_kwargs: None)
     monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
 
-    def opened(widgets):
+    def open_on(widgets=None, *, position="Top Left", media_on=True):
+        while live:
+            live[-1].cleanup(); live.pop().retire_runtime(); qt_app.processEvents()
+        if widgets is None:
+            widgets = _only_default_widget("spotify_visualizer")
+            widgets["media"].update(enabled=media_on, position=position, monitor="ALL")
+            widgets["spotify_visualizer"].update(enabled=True, monitor="1", mode="spectrum",
+                                                 mode_activation=build_visualizer_mode_activation(("spectrum", "sphere")))
         settings = _Settings(widgets); settings.get_application_name = lambda: "Screensaver"
         manager = DisplayManager(settings_manager=settings, runtime_generation=967)
+        live.append(manager)
         assert manager.initialize_displays() == len(qt_app.screens())
+        place = manager.visualizer_admission.visualizer.place
+        place.apply_presentation(place.resolve_ordinary_presentation())
         return manager, settings
 
-    def sphere(manager):
-        owner = manager.visualizer_admission.visualizer
-        owner.place.activate_committed_layout_profile("sphere"); owner.controller.set_mode("sphere")
-        return owner.place.resolve_ordinary_presentation().outer_rect
+    yield open_on
+    while live:
+        live[-1].cleanup(); live.pop().retire_runtime(); qt_app.processEvents()
+
+
+def _sphere(manager):
+    owner = manager.visualizer_admission.visualizer
+    owner.place.activate_committed_layout_profile("sphere"); owner.controller.set_mode("sphere")
+    return owner.place.resolve_ordinary_presentation().outer_rect
+
+
+def _is_beside_media(unit, card) -> bool:
+    media = unit.presenter.geometry_for("media")
+    assert media is not None
+    near = lambda value: abs(value) <= 1.                                       # Edit's rectangles are whole pixels
+    return near(card[0] - media.x) and any(
+        near(gap - 20.) for gap in (media.y - card[1] - card[3], card[1] - media.y - media.height))
+
+
+def _edited(manager, widget_id, unit):
+    """Edit's item of a card on ``unit``'s display, and that display's corner."""
+    layout = manager._quick_custom_layout_owner
+    item = next(item for item in layout.session.items() if item.model_identity == widget_id and not item.profile_parked
+                and layout._bindings[item.current_display_identity].unit is unit)
+    return item, layout._bindings[item.current_display_identity].geometry.topLeft()
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("media_on", (True, False), ids=("media", "no media"))
+@pytest.mark.parametrize("position", ("Top Left", "Bottom Right"))
+def test_a_card_never_placed_stands_beside_media_however_it_came_there(qt_app, opened, position, media_on):
+    """Edit's Save stores Media's place too, and its authored slot is only the default corner then: a start put Sphere
+    at (30, 30), over Media or far from it, a change of mode beside Media, and a hop where the first display had it."""
+    from rendering.custom_layout_contract import get_screen_signature_aliases
+    from ui.onboarding.arrange_model import ArrangeDisplay, ArrangeModel
 
     def beside(unit, card):
-        media = unit.presenter.geometry_for("media")
-        assert (media is not None) is media_on
-        if media is None:
-            return True
-        assert card[0] == media.x
-        return 20. in (media.y - card[1] - card[3], card[1] - media.y - media.height)
+        assert (unit.presenter.geometry_for("media") is not None) is media_on
+        return not media_on or _is_beside_media(unit, card)
 
-    widgets = _only_default_widget("spotify_visualizer")
-    widgets["media"].update(enabled=media_on, position=position, monitor="ALL")
-    widgets["spotify_visualizer"].update(enabled=True, monitor="1", mode="spectrum",
-                                         mode_activation=build_visualizer_mode_activation(("spectrum", "sphere")))
-    manager, settings = opened(widgets)
-    try:
-        admission = manager.visualizer_admission
-        place = admission.visualizer.place
-        place.apply_presentation(place.resolve_ordinary_presentation())
-        assert manager.layout_edit.start(admission.display) and manager.layout_edit.save()
-        changed = sphere(manager)
-        assert beside(admission.display, changed)
-        other = next((unit for unit in manager.displays if unit is not admission.display), None)
-        if other is not None:                       # the suite's own screens are two
-            assert admission.move_to(other)
-            hopped = sphere(manager)
-            assert beside(other, hopped)
-            assert position == "Top Left" or hopped[:2] != changed[:2]      # the displays differ in size
-        stored = deepcopy(dict(settings.get_widgets_map()))
-    finally:
-        manager.cleanup(); manager.retire_runtime(); qt_app.processEvents()
+    manager, settings = opened(position=position, media_on=media_on)
+    admission = manager.visualizer_admission
+    assert manager.layout_edit.start(admission.display) and manager.layout_edit.save()
+    changed = _sphere(manager)
+    assert beside(admission.display, changed)
+    other = next((unit for unit in manager.displays if unit is not admission.display), None)
+    if other is not None:                       # the suite's own screens are two
+        assert admission.move_to(other)
+        hopped = _sphere(manager)
+        assert beside(other, hopped)
+        assert position == "Top Left" or hopped[:2] != changed[:2]      # the displays differ in size
+    stored = deepcopy(dict(settings.get_widgets_map()))
 
     stored["spotify_visualizer"]["mode"] = "sphere"
     manager, _settings = opened(stored)
-    try:
-        started = manager.visualizer_admission.visualizer.place.resolve_ordinary_presentation().outer_rect
-    finally:
-        manager.cleanup(); manager.retire_runtime(); qt_app.processEvents()
+    started = manager.visualizer_admission.visualizer.place.resolve_ordinary_presentation().outer_rect
     screen = qt_app.screens()[0]
     shown = ArrangeModel(stored, (ArrangeDisplay(get_screen_signature(screen), get_screen_signature_aliases(screen),
                                                  screen.geometry(), "1"),))
     arranged = next(item.current_global_rect.translated(-screen.geometry().topLeft())
                     for item in shown.session.items() if item.model_identity == "spotify_visualizer")
     assert started == changed == tuple(float(value) for value in arranged.getRect())
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("moved", (False, True), ids=("media as it was", "media moved in this Edit"))
+@pytest.mark.parametrize("position", ("Center", "Bottom Right"))
+def test_a_change_of_mode_inside_edit_puts_the_card_beside_media_too(opened, position, moved):
+    """It stood in the middle of the display, over Media, and Save stored that."""
+    manager, _settings = opened(position=position)
+    unit, layout = manager.visualizer_admission.display, manager._quick_custom_layout_owner
+    assert manager.layout_edit.start(unit)
+    if moved:
+        media, _corner = _edited(manager, "media", unit)
+        media.set_geometry(media.current_global_rect.translated(-90, -140))
+        layout.session.notify_item_changed(media)
+    assert layout.activate_edit_visualizer_profile("sphere")
+    item, corner = _edited(manager, "spotify_visualizer", unit)
+    assert _is_beside_media(unit, item.current_global_rect.translated(-corner).getRect())
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("carried", (False, True), ids=("never placed", "moved in this Edit"))
+def test_the_arrow_puts_a_card_never_placed_beside_the_media_of_the_next_display(opened, carried):
+    """At the same relative place it covered a Media that stands elsewhere there. One the user has moved keeps it."""
+    manager, settings = opened()
+    layout, unit = manager._quick_custom_layout_owner, manager.visualizer_admission.display
+    other = next((entry for entry in manager.displays if entry is not unit), None)
+    if other is None:
+        pytest.skip("one monitor")
+    assert manager.layout_edit.start(unit)
+    media, corner = _edited(manager, "media", other)
+    media.set_geometry(QRect(corner + QPoint(100, 420), media.current_global_rect.size()))
+    layout.session.notify_item_changed(media)
+    assert manager.layout_edit.save()
+    stored = deepcopy(dict(settings.get_widgets_map()))
+    stored["spotify_visualizer"]["mode"] = "sphere"
+    manager, _settings = opened(stored)
+    layout, unit = manager._quick_custom_layout_owner, manager.visualizer_admission.display
+    other = next(entry for entry in manager.displays if entry is not unit)
+    assert manager.layout_edit.start(unit)
+    item, _corner = _edited(manager, "spotify_visualizer", unit)
+    if carried:
+        item.set_geometry(item.current_global_rect.translated(300, 40))
+    source = layout._bindings[item.current_display_identity]
+    side = next(side for side in ("left", "right") if layout._adjacent_display_binding(item, side) is not None)
+    target = layout._adjacent_display_binding(item, side)
+    relative = layout._project_onto_display(item, source, target)
+    assert layout._hop_display(item, source, target, side)
+    landed = item.current_global_rect
+    if carried:
+        assert landed == relative
+    else:
+        assert landed != relative
+        assert _is_beside_media(target.unit, landed.translated(-target.geometry.topLeft()).getRect())
+
+
+@pytest.mark.qt
+def test_a_card_shown_on_another_display_for_a_while_is_planned_for_its_own(opened):
+    """The expanded view may be shown elsewhere; the card's place is asked for on the display it goes back to."""
+    manager, _settings = opened(position="Bottom Right")
+    admission, unit = manager.visualizer_admission, manager.visualizer_admission.display
+    other = next((entry for entry in manager.displays if entry is not unit), None)
+    if other is None:
+        pytest.skip("one monitor")
+    binding, owner = admission.binding, admission.visualizer
+    at_home = binding.planned_origin(owner)
+    assert binding.planned_origin(owner, other.runtime) != at_home           # the displays differ in size
+    assert admission.move_to(other)
+    owner.place.set_ordinary_host(unit.runtime)
+    assert binding.planned_origin(owner) == at_home
 
 
 @pytest.mark.parametrize("mode,legacy_source", (("spectrum", "default"), ("extruded_spectrum", "freeform_3d")))

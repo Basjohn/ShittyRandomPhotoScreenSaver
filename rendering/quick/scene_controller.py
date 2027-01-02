@@ -1614,7 +1614,10 @@ class QuickSceneController(QObject):
             child_alignment_flip_handler=child_alignment_flip_handler,
             child_semantic_anchor_handler=child_semantic_anchor_handler,
         )
+        self.custom_layout_overlay.item.setProperty("dragTurnsView", True)
         model.save_requested.connect(self.custom_layout_save_requested.emit)
+        model.visualizer_edit_orbit_requested.connect(self.custom_layout_visualizer_orbit_requested.emit)
+        model.visualizer_edit_orbit_finished.connect(self.custom_layout_visualizer_orbit_finished.emit)
         model.selection_changed.connect(self.custom_layout_selection_changed.emit)
         return model
 

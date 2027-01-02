@@ -71,7 +71,7 @@ class LayoutEdit:
             return False
         layout = manager._quick_custom_layout_owner
         if layout.is_direct:
-            manager.visualizer_view.finish()
+            self.finish_gesture()
             if layout.is_direct:
                 return False                    # its Save is refused (a mode is on its way): there is no Edit to show
         if layout.is_active:

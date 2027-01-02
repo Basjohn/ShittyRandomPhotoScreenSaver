@@ -11,6 +11,8 @@ Item {
     property var sessionModel: null
     property var verticalGuides: []
     property var horizontalGuides: []
+    // Fullscreen Edit: a held left drag beside the overlays turns the expanded view, as it does outside Edit.
+    property bool dragTurnsView: false
 
     // Only the outer handles change the parent's size. Child gestures are
     // clamped to the retained family's declared paint surface, never published
@@ -117,6 +119,27 @@ Item {
         z: 0
         acceptedButtons: Qt.LeftButton
         propagateComposedEvents: false
+        property point turnFrom: Qt.point(0, 0)
+        property bool turning: false
+        onPressed: function(mouse) { turnFrom = Qt.point(mouse.x, mouse.y) }
+        onPositionChanged: function(mouse) {
+            if (!pressed || !customLayoutOverlay.dragTurnsView || !customLayoutOverlay.sessionModel)
+                return
+            const byX = mouse.x - turnFrom.x
+            const byY = mouse.y - turnFrom.y
+            if (!turning && Math.abs(byX) + Math.abs(byY) < Application.styleHints.startDragDistance)
+                return
+            turning = true
+            turnFrom = Qt.point(mouse.x, mouse.y)
+            customLayoutOverlay.sessionModel.turnExpandedView(byX, byY)
+        }
+        function endTurn() {
+            if (turning && customLayoutOverlay.sessionModel)
+                customLayoutOverlay.sessionModel.finishExpandedViewTurn()
+            turning = false
+        }
+        onReleased: endTurn()
+        onCanceled: endTurn()
         onDoubleClicked: function(mouse) {
             mouse.accepted = true
             if (customLayoutOverlay.sessionModel)
