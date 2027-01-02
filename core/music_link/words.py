@@ -95,6 +95,9 @@ WISHES: dict[str, Wish] = {
     "open": Wish({"paths": _texts, "play": _flag}, starts=True),     # files and folders in place of the queue
     "add": Wish({"paths": _texts}, starts=True),                     # and behind it
     "song": Wish({"song": _text}),                                   # play this one of the queue
+    # Out of the queue, and to another place in it: before that one, or behind all others for "".
+    "remove": Wish({"songs": _texts}),
+    "move": Wish({"songs": _texts, "before": lambda value: isinstance(value, str)}),
     "repeat": Wish({"repeat": lambda value: value in ("off", "all", "one")}),
     "shuffle": Wish({"on": _flag}),
     "queue": Wish({"first": _count, "most": _count}),                # its answer has ``songs``, in the order of the queue

@@ -13,12 +13,12 @@ import os
 import time
 from collections import deque
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from core.logging.logger import get_logger
 from core.music_link.words import OURS
 from smp.audio.ring_layout import RING_ABI
+from smp.host.helper import Helper
 from smp.host.queue import REPEATS, Entry, QueueController
 
 logger = get_logger(__name__)
@@ -29,6 +29,13 @@ FIRST_VOLUME, LEAST_DB = 5 / 6, -60.0       # -10 dB, as the operator asked for 
 NEAR_S = 0.05
 #: After so many songs in a row that cannot be played it stops, instead of running through a library whose drive is gone.
 FAILS_MOST = 20
+#: The core keeps its last 64 answers. So many commands are on the way at most, and what else it has to tell finds room beside
+#: them: two songs that are over, a device that failed. So none is lost, however long this thread is held up.
+ON_THE_WAY_MOST = 32
+#: Of these the last one counts. One that waits is replaced by the next, so a slider never runs behind the hand.
+_LAST_COUNTS = ("volume", "mute")
+#: Previous goes back to the song's own beginning when more of it than this was heard.
+HEARD_S = 3.0
 #: So many files are remembered with what they say and what was measured of them, until the library keeps that.
 KNOWN_MOST = 500
 _MEASURED = ("loudness", "peak", "mixture", "line", "voice")
@@ -53,6 +60,8 @@ class PlaybackService:
         self._engine, self._core, self._silent = engine, core, silent
         self._changed, self._news, self._moved, self._later = changed, news, moved, later
         self._number = self._track = self._seen = 0
+        self._on_the_way = 0                                 # commands without an answer
+        self._waiting: deque[tuple[int, str, dict[str, Any]]] = deque()       # and those that wait for their turn
         # The tracks the engine has, each with the command that gave it: the one that plays, and the one behind it.
         self._now: tuple[int, Entry, int] | None = None
         self._next: tuple[int, Entry, int] | None = None
@@ -67,7 +76,7 @@ class PlaybackService:
         self._hands: deque[tuple[str, object]] = deque(maxlen=64)       # which song became the current one, and by whose hand
         self._files: dict[str, dict[str, Any]] = {}          # by path: mark, said, measured
         self._asked: dict[str, list[Any]] = {}               # what is being found out about a file now
-        self._asker = ThreadPoolExecutor(1, "music asks")
+        self._asker = Helper("music asks")
         self._place = {"at": 0.0, "moment": time.perf_counter_ns(), "speed": 0.0}
         self._send("sound", gain="track")
         self._send("ring", on=True)
@@ -89,9 +98,11 @@ class PlaybackService:
         return None
 
     def _press(self) -> None:
-        """The listener's own act, and the only place in this program that tells the core of one."""
-        self.wanted, self._hushed = True, False
-        self._played = self._send("play", press=True)
+        """The listener's own act, and the only place in this program that tells the core of one. During the end it is only
+        noted: the next process begins with it, or ``unhush`` does."""
+        self.wanted = True
+        if not self._hushed:
+            self._played = self._send("play", press=True)
         self._changed()
 
     def pause(self) -> None:
@@ -121,9 +132,12 @@ class PlaybackService:
         return self._state["open"]
 
     def step(self, do: str, seen: str, hand: object) -> str | None:
-        """One song on or back, from the one that is ``seen``."""
+        """One song on or back, from the one that is ``seen``. Back is its own beginning first, if more than a moment of it was
+        heard: so three quick presses from the middle of a song are its beginning and two songs back."""
         if not self._is_still(seen, hand):
             return "The song had changed already."
+        if do == "previous" and not self._broken and self.place()[0] > HEARD_S:
+            return self._go_to(0.0)
         entry = self.queue.next() if do == "next" else self.queue.previous()
         if entry is None:
             if do == "next" or self.queue.current is None:
@@ -214,6 +228,34 @@ class PlaybackService:
             self._give_next()
             self._changed()
 
+    def remove(self, names: list[str], hand: object) -> str | None:
+        """These go out of the queue. If the current one is among them, what comes behind it is the current one now."""
+        numbers = [entry.number for name in names if (entry := self.queue.by_id(name))]
+        if not numbers:
+            return "This song is not in the queue any more."
+        current = self.queue.current
+        goes_on = self.queue.remove(numbers)
+        if self.queue.current is current:
+            self._give_next()
+            self._changed()
+            return None
+        if not goes_on and self.wanted:
+            self.wanted = False
+            self._send("pause")
+        self.trouble, self._fails = "", 0
+        self._jumped(hand)
+        return None
+
+    def move(self, names: list[str], before: str) -> str | None:
+        """These stand before that one now, or behind all others for ``''``. What plays goes on."""
+        numbers, there = [entry.number for name in names if (entry := self.queue.by_id(name))], self.queue.by_id(before)
+        if not numbers or before and there is None:
+            return "This song is not in the queue any more."
+        self.queue.move(numbers, there and there.number)
+        self._give_next()
+        self._changed()
+        return None
+
     # the engine gets its songs ------------------------------------------------------------------------------------------------
     def begin(self, entry_place: float, rate: int) -> None:
         """What was kept is there: its song at its place, paused."""
@@ -232,6 +274,10 @@ class PlaybackService:
     def _give_current(self, place: float = 0.0, rate: int = 0) -> None:
         entry, ready = self.queue.current, self._next
         self._broken, self._next, self._at_open, self._sought = False, None, (place, rate) if place else None, None
+        if entry is None:                                     # the last one was taken out of the queue
+            self._now, self._was_next = None, False
+            self._send("stop")
+            return
         self._was_next = ready is not None and ready[1] is entry and not place
         if self._was_next:                                    # a jump to what is unpacked already
             self._now = ready[0], entry, self._send("track", track=ready[0])
@@ -268,9 +314,22 @@ class PlaybackService:
         self._give_next()
 
     def _send(self, kind: str, **wish: Any) -> int:
+        """Its number. The order stays; only what the last one of counts may take the place of one that still waits."""
+        if kind in _LAST_COUNTS:
+            for number, waits, before in self._waiting:
+                if waits == kind:
+                    before.update(wish)
+                    return number
         self._number += 1
-        self._engine.command(self._number, kind, **wish)
+        self._waiting.append((self._number, kind, wish))
+        self._send_on()
         return self._number
+
+    def _send_on(self) -> None:
+        while self._waiting and self._on_the_way < ON_THE_WAY_MOST:
+            number, kind, wish = self._waiting.popleft()
+            self._on_the_way += 1
+            self._engine.command(number, kind, **wish)
 
     # what the engine tells ----------------------------------------------------------------------------------------------------
     def hear(self) -> None:
@@ -282,6 +341,7 @@ class PlaybackService:
             if result["serial"] > self._seen:
                 self._seen = result["serial"]
                 self._take(result, over)
+        self._send_on()
         while self._now and self._now[0] in over:
             if not self._song_is_over(over[self._now[0]]):
                 break
@@ -315,6 +375,7 @@ class PlaybackService:
             self.wanted, self.trouble = False, result["reason"]
             logger.warning("[MUSIC] the sound device failed: %s", result["reason"])
         else:
+            self._on_the_way -= 1
             if of == self._played:
                 self._played = 0
             if self._sought and of == self._sought[1]:        # done is not there yet: the piece it begins with comes later
@@ -508,9 +569,9 @@ class PlaybackService:
         return (min(at, self._state["frames"] / form["rate"]) if self._state["frames"] >= 0 else at), form["rate"]
 
     def close(self) -> None:
-        """Every thread of the engine ends here."""
+        """Every thread of the engine ends here. A file that gives no answer is not waited for."""
         for jobs in self._asked.values():
             for job in jobs:
                 job.stop()
-        self._asker.shutdown(wait=True, cancel_futures=True)
+        self._asker.close()
         self._engine.close()

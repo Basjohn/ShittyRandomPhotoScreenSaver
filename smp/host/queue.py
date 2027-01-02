@@ -37,6 +37,9 @@ class Song:
 class Entry:
     number: int
     song: Song
+    #: Which one of this song it is, counted from 1. It never changes, so none that is moved or taken out moves another one's
+    #: place in the shuffled order.
+    twin: int = 1
 
 
 @dataclass(frozen=True)
@@ -48,6 +51,11 @@ class Round:
     number: int = 0
     start: int = 0
     late: tuple[int, ...] = ()
+
+
+def _identity(song: Song) -> str:
+    """What makes it the same song: where the library has a number for it, a file that was moved stays what it was."""
+    return song.library or song.path
 
 
 class QueueController:
@@ -84,7 +92,8 @@ class QueueController:
         """These in place of all others. Repeat and shuffle stay as they are."""
         self.name, self.source = secrets.token_hex(8), source
         self._entries: dict[int, Entry] = {}
-        self._last = 0
+        self._last = self._edits = 0
+        self._twins: dict[str, int] = {}                     # by song: how many of it there have been
         self._way: list[int] = []
         self._here = 0
         self._round = Round(secrets.randbits(63))
@@ -110,10 +119,57 @@ class QueueController:
         added = []
         for song in songs:
             self._last += 1
-            self._entries[self._last] = Entry(self._last, song)
+            twin = self._twins[_identity(song)] = self._twins.get(_identity(song), 0) + 1
+            self._entries[self._last] = Entry(self._last, song, twin)
             added.append(self._last)
         self._sorted = None
         return added
+
+    # changed ----------------------------------------------------------------------------------------------------------------
+    def remove(self, numbers: Iterable[int]) -> bool:
+        """These go. If the current one is among them, the one behind it is the current one now. False: there was none, and the
+        queue stands at its beginning, or is empty."""
+        gone = self._entries.keys() & set(numbers)
+        if not gone:
+            return True
+        here, behind = self._way[self._here], None
+        if here in gone:                                      # found before the order is another one
+            order = self._in_order()
+            behind = next((number for number in order[self._sorted[self._way[-1]] + 1:] if number not in gone), None)
+        before = sum(number not in gone for number in self._way[:self._here])
+        self._way = [number for number in self._way if number not in gone]
+        for number in gone:
+            del self._entries[number]
+        self._set_round(replace(self._round, late=tuple(number for number in self._round.late if number not in gone)))
+        self._edits += 1
+        self._here = before
+        if here not in gone or before < len(self._way):       # it is still there, or the way leads on
+            return True
+        if not self._entries:
+            return False
+        goes_on = behind is not None or self.repeat == ALL
+        if behind is None:
+            if self.shuffled:
+                self._set_round(Round(self._round.seed, self._round.number + 1))
+            behind = self._in_order()[0]
+        self._way.append(behind)
+        return goes_on
+
+    def move(self, numbers: Iterable[int], before: int | None) -> None:
+        """These stand together before that one now, in the order in which they are named; ``None``: behind all others. In a
+        queue that is not shuffled the next one is what now stands behind the current one. A shuffled order stays as it is."""
+        moved = [number for number in dict.fromkeys(numbers) if number in self._entries]
+        taken, order = set(moved), list(self._entries)
+        until = order.index(before) if before is not None else len(order)
+        ahead = [number for number in order[:until] if number not in taken]
+        new = [*ahead, *moved, *(number for number in order[until:] if number not in taken)]
+        if new == order:
+            return
+        self._entries = {number: self._entries[number] for number in new}
+        self._sorted = None
+        self._edits += 1
+        if not self.shuffled:
+            del self._way[self._here + 1:]
 
     # where it goes ----------------------------------------------------------------------------------------------------------
     def following(self) -> Entry | None:
@@ -220,14 +276,11 @@ class QueueController:
 
     def _ranks(self, turn: Round) -> dict[int, int]:
         """Where each entry stands in this round. A song that is there twice has two places, by which of the two it is."""
-        seen: dict[str, int] = {}
         ranks, late = {}, {number: place for place, number in enumerate(turn.late, _WHOLE)}
         begin = hashlib.blake2b(f"{turn.seed}.{turn.number}.".encode("ascii"), digest_size=8)
         for entry in self._entries.values():
-            identity = entry.song.library or entry.song.path
-            which = seen[identity] = seen.get(identity, 0) + 1
             own = begin.copy()
-            own.update(f"{which}.{identity}".encode("utf-8", "surrogatepass"))
+            own.update(f"{entry.twin}.{_identity(entry.song)}".encode("utf-8", "surrogatepass"))
             ranks[entry.number] = late.get(entry.number, (int.from_bytes(own.digest(), "big") - turn.start) % _WHOLE)
         return ranks
 
@@ -244,7 +297,7 @@ class QueueController:
     @property
     def mark(self) -> tuple:
         """Another one when anything has changed that ``record`` tells."""
-        return self.name, self._last, self.repeat, self.shuffled, self._round
+        return self.name, self._last, self._edits, self.repeat, self.shuffled, self._round
 
     # kept -------------------------------------------------------------------------------------------------------------------
     def record(self) -> dict[str, Any]:
@@ -253,24 +306,25 @@ class QueueController:
         return {
             "name": self.name, "source": list(self.source), "last": self._last, "repeat": self.repeat, "shuffled": self.shuffled,
             "round": [turn.seed, turn.number, turn.start, list(turn.late)],
-            "entries": [[entry.number, entry.song.path, entry.song.library] for entry in self._entries.values()],
+            "entries": [[entry.number, entry.song.path, entry.song.library, entry.twin] for entry in self._entries.values()],
         }
 
     def restore(self, record: dict[str, Any], current: int | None) -> None:
         """What ``record`` gave, and the entry that was the current one then. Raises for anything else, and changes nothing."""
-        entries = {}
-        for number, path, library in record["entries"]:
+        entries, twins = {}, {}
+        for number, path, library, twin in record["entries"]:
             if not (type(number) is int and 0 < number <= record["last"] and number not in entries and isinstance(path, str)
-                    and isinstance(library, str | None)):
+                    and isinstance(library, str | None) and type(twin) is int and twin > 0):
                 raise ValueError(f"no entry of a queue: {number!r}")
-            entries[number] = Entry(number, Song(path, library))
+            entry = entries[number] = Entry(number, Song(path, library), twin)
+            twins[_identity(entry.song)] = max(twin, twins.get(_identity(entry.song), 0))
         name, (kind, value), repeat = record["name"], record["source"], record["repeat"]
         seed, number, start, late = record["round"]
         if not (isinstance(name, str) and name and isinstance(kind, str) and isinstance(value, str) and repeat in REPEATS
                 and all(type(one) is int for one in (seed, number, start, *late))):
             raise ValueError("no queue")
         self.name, self.source, self.repeat, self.shuffled = name, (kind, value), repeat, bool(record["shuffled"])
-        self._entries, self._last = entries, record["last"]
+        self._entries, self._last, self._twins, self._edits = entries, record["last"], twins, 0
         self._set_round(Round(seed, number, start, tuple(late)))
         self._way, self._here = [], 0
         if entries:

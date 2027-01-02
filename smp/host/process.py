@@ -13,7 +13,6 @@ import os
 import sys
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from secrets import token_hex
 from typing import Any
@@ -26,6 +25,7 @@ from core.music_link import words
 from core.music_link.where import MusicLock, pipe_name
 from core.running_apps import RunningApps
 from smp.host import files
+from smp.host.helper import Helper
 from smp.host.kept import QUEUE, Kept
 from smp.host.playback import PlaybackService
 from smp.host.queue import FOLDER, HAND
@@ -58,15 +58,15 @@ class _Reading:
 class Music(QObject):
     _later = Signal(object, object)
 
-    def __init__(self, engine: Any, core: Any, *, silent: bool, kept: Kept, unkept: str, lock: MusicLock, product: str) -> None:
+    def __init__(self, engine: Any, core: Any, *, silent: bool, kept: Kept, lock: MusicLock, product: str) -> None:
         super().__init__()
         self._later.connect(lambda call, values: call(*values), Qt.ConnectionType.QueuedConnection)
         self.run_name = token_hex(8)
-        self._lock, self._kept, self._unkept = lock, kept, unkept
+        self._lock, self._kept = lock, kept
         self._engine = engine
         self._time = MemoryTime(engine) if silent else None
         self._number, self._told, self._is_dirty = 0, {}, False
-        self._reader = ThreadPoolExecutor(1, "music reads")
+        self._reader = Helper("music reads")
         self._readings: list[_Reading] = []
         self._asks: dict[int, tuple[Window, int, Window]] = {}         # by our number: who wishes, its number, who is asked
         self._ask_number = self._shown_number = 0
@@ -91,8 +91,7 @@ class Music(QObject):
         return timer
 
     def _restore(self) -> None:
-        queue, place, said = self._kept.read()
-        self._unkept = self._unkept or said
+        queue, place = self._kept.read()
         place = place or {}
         try:
             if "volume" in place:
@@ -115,6 +114,7 @@ class Music(QObject):
                 current = self.service.queue.current
                 here = fits and current is not None and current.number == entry
                 self.service.begin(at if here else 0.0, rate if here else 0)
+        self._unkept = self._kept.fault
         self._saved_mark = self.service.queue.mark
         self._saved_rest = self._rest()
 
@@ -204,10 +204,7 @@ class Music(QObject):
             else:
                 refused = service.play()
         elif do == "pause":
-            for reading in self._readings:
-                reading.play = False
-            service.pause()
-            self._rest_if_leaving()
+            self._pause()
         elif do in ("next", "previous"):
             refused = service.step(do, wish["seen"], window)
         elif do == "seek":
@@ -226,6 +223,10 @@ class Music(QObject):
             service.set_repeat(wish["repeat"])
         elif do == "shuffle":
             service.shuffle(wish["on"])
+        elif do == "remove":
+            refused = service.remove(wish["songs"], window)
+        elif do == "move":
+            refused = service.move(wish["songs"], wish["before"])
         elif do in ("open", "add"):
             self._read(window, wish["paths"], replaces=do == "open", play=wish.get("play", False))
         elif do == "queue":
@@ -245,6 +246,12 @@ class Music(QObject):
         if do == "make_room" and refused is None:
             self._end("room") if wish["now"] else self._leave("room")
         self._dirty()
+
+    def _pause(self) -> None:
+        for reading in self._readings:                                 # and what is still looked for does not begin to play
+            reading.play = False
+        self.service.pause()
+        self._rest_if_leaving()
 
     def _pass_on(self, window: Window, n: int, show: str) -> None:
         """One window wishes that another brings this to the screen. The one that came last is asked first."""
@@ -312,6 +319,7 @@ class Music(QObject):
                 f"{found.left} could not be added: the player cannot play them, or they are not there." if found.left > 1 else \
                 "One could not be added: the player cannot play it, or it is not there."
             self._news("left_out", count=found.left, names=found.names, reason=reason)
+        self._rest_if_leaving()
         self._dirty()
 
     # what is kept -----------------------------------------------------------------------------------------------------------
@@ -338,7 +346,7 @@ class Music(QObject):
         service = self.service
         at, rate = service.place()
         queue, current, mark = service.queue, service.queue.current, service.queue.mark
-        record = None if mark == self._saved_mark else queue.record()
+        record = None if mark == self._saved_mark and not self._kept.fault else queue.record()
         self._saved_mark, self._saved_rest = mark, self._rest()
         return record, {"queue": queue.name, "entry": current and current.number, "place": round(at, 3), "rate": rate,
                         "volume": service.volume, "muted": service.muted, "player": service.player}
@@ -347,8 +355,6 @@ class Music(QObject):
         """From the writing thread: nothing can be written, or it can again."""
         def told() -> None:
             self._unkept = sentence
-            if sentence:
-                self._saved_mark = None                            # the queue is still to be written
             self._dirty()
 
         self._later.emit(told, ())
@@ -356,8 +362,7 @@ class Music(QObject):
     # the system -------------------------------------------------------------------------------------------------------------
     def _on_sleep(self) -> None:
         logger.info("[MUSIC] the PC goes to sleep: paused")
-        self.service.pause()
-        self._rest_if_leaving()
+        self._pause()
         self._on_save()
 
     def _on_session_end(self) -> None:
@@ -369,14 +374,14 @@ class Music(QObject):
 
     # its end ----------------------------------------------------------------------------------------------------------------
     def _leave(self, why: str) -> None:
-        """At the next pause or change of song, and at once when nothing plays."""
+        """At the next pause or change of song, and at once when nothing plays and no songs are being looked for."""
         self._leaves = why
         logger.info("[MUSIC] it ends with this song: %s", words.ENDS[why])
         self.service.end_with_this(True)
         self._rest_if_leaving()
 
     def _rest_if_leaving(self) -> None:
-        if self._leaves and not self.service.wanted:
+        if self._leaves and not self.service.wanted and not self._readings:
             self._end(self._leaves)
 
     def _on_moved(self) -> None:
@@ -430,16 +435,18 @@ class Music(QObject):
             self._last_words()
 
     def close(self) -> None:
-        """Behind the event loop: the engine first, then the lock, and only then is it gone for our apps, so that whoever
-        waits for that finds the way free."""
+        """Behind the event loop: the engine first, then the last write, however long the disk takes, for what the next process
+        writes must not be overwritten by it. Then the lock, and only then is it gone for our apps, so that whoever waits for
+        that finds the way free."""
         self._notifier.setEnabled(False)
         self._notifier.deleteLater()
         if self._time is not None:
             self._time.close()
-        self._reader.shutdown(wait=False, cancel_futures=True)
+        self._reader.close()
         self.service.close()
         if self._system is not None:
             self._system.close()
+        self._kept.wait()
         self._lock.release()
         self._link.close()
 
@@ -502,9 +509,8 @@ def _run(argv: list[str], product: str, lock: MusicLock, wish: bool | None, star
     if lock.fault is not None:
         logger.warning("[MUSIC] the library's folder cannot be used: %s", lock.fault)
     music: Music | None = None
-    kept = Kept(get_library_dir(), lambda sentence: music and music.on_unkept(sentence))
-    music = Music(engine, core, silent=why_silent is not None, kept=kept, lock=lock, product=product,
-                  unkept="Queue and place cannot be saved: their folder cannot be written to." if lock.fault is not None else "")
+    kept = Kept(get_library_dir(), lambda sentence: music and music.on_unkept(sentence), works=lock.fault is None)
+    music = Music(engine, core, silent=why_silent is not None, kept=kept, lock=lock, product=product)
     try:
         if problem := music.start():
             logger.error("[MUSIC] nobody can reach it: %s", problem)

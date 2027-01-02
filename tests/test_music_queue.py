@@ -186,14 +186,122 @@ def test_the_librarys_number_is_the_songs_identity_where_there_is_one():
     assert order("here") == order("there") != sorted(order("here"))
 
 
-@pytest.mark.parametrize("fault", ({"entries": [[1, 2, None]]}, {"entries": [[9, "a", None]]}, {"round": [1, 2]}, {"repeat": "no"},
-                                   {"name": ""}, {"entries": [[1, "a", None], [1, "b", None]]}, {"last": None}))
+@pytest.mark.parametrize("fault", ({"entries": [[1, 2, None, 1]]}, {"entries": [[9, "a", None, 1]]}, {"entries": [[1, "a", None, 0]]}, {"round": [1, 2]}, {"repeat": "no"},
+                                   {"name": ""}, {"entries": [[1, "a", None, 1], [1, "b", None, 1]]}, {"last": None}))
 def test_what_is_no_queue_is_refused_and_changes_nothing(fault):
     queue = _queue("abc")
     before = queue.record()
     with pytest.raises((ValueError, TypeError)):
         queue.restore({**before, **fault}, 1)
     assert queue.record() == before and _now(queue) == "a"
+
+
+def _page(queue: QueueController) -> str:
+    return "".join(entry.song.path for entry in queue.page(0, 99))
+
+
+def _numbers(queue: QueueController, songs: str) -> list[int]:
+    return [entry.number for song in songs for entry in queue.page(0, 99) if entry.song.path == song]
+
+
+def test_what_is_taken_out_is_gone_and_every_other_entry_keeps_its_number():
+    queue = _queue("abcde")
+    numbers = {entry.song.path: entry.number for entry in queue.page(0, 9)}
+    queue.next()
+    before = queue.mark
+    assert queue.remove(_numbers(queue, "ad")) and _now(queue) == "b" and _page(queue) == "bce" and queue.mark != before
+    assert {entry.song.path: entry.number for entry in queue.page(0, 9)} == {song: numbers[song] for song in "bce"}
+    assert queue.previous() is None                                             # the way back is without it, too
+    queue.add([Song("f")])
+    assert _numbers(queue, "f") == [6] and _round(queue) == "bcef"
+    before = queue.mark
+    assert queue.remove([1, 77]) and queue.mark == before and _again(queue).record() == queue.record()
+
+
+def test_the_current_song_is_taken_out_and_what_was_behind_it_is_the_current_one():
+    queue = _queue("abcdef")
+    queue.next()
+    assert queue.remove(_numbers(queue, "bc")) and _now(queue) == "d"
+    assert queue.previous().song.path == "a" and queue.next().song.path == "d"
+    queue.previous()
+    assert queue.remove(_numbers(queue, "a")) and _now(queue) == "d"            # the way led on to it
+    queue.choose(_numbers(queue, "f")[0])
+    assert not queue.remove(_numbers(queue, "f")) and _now(queue) == "d"        # there was none behind it: at the beginning
+    queue.repeat = ALL
+    queue.choose(_numbers(queue, "e")[0])
+    assert queue.remove(_numbers(queue, "e")) and _now(queue) == "d"
+    assert not queue.remove(_numbers(queue, "d")) and queue.current is None and len(queue) == 0
+    queue.add([Song("x")])
+    assert _now(queue) == "x"
+
+
+def test_taken_out_of_a_shuffled_queue_the_others_stay_where_they_are():
+    for _ in range(40):
+        queue = _queue("abcdefgha", shuffled=True)                              # one song twice, and the first of the two goes
+        order = [entry.number for entry in (queue._entries[number] for number in queue._in_order())]
+        for _ in range(3):
+            queue.go_on()
+        queue.add([Song("x")])
+        gone, here = {1, order[4], order[3]}, order[3]
+        assert queue.current.number == here
+        heard = [queue.current.number] if queue.remove(gone) else []
+        while queue.go_on():
+            heard.append(queue.current.number)
+        assert [number for number in heard if number != 10] == [number for number in order[4:] if number not in gone]
+        assert heard.count(10) == 1
+
+
+def test_taken_out_as_the_last_of_a_shuffled_round_another_round_begins():
+    queue = _queue("abcd", shuffled=True, repeat=ALL)
+    for _ in range(3):
+        queue.go_on()
+    last = queue.current.number
+    assert queue.remove([last]) and queue.current.number != last
+    heard = {_now(queue)}
+    for _ in range(2):
+        queue.go_on()
+        heard.add(_now(queue))
+    assert len(heard) == 3
+
+
+def test_moved_entries_stand_where_they_were_put_and_are_heard_there():
+    queue = _queue("abcdef")
+    queue.next()
+    before = queue.mark
+    queue.move(_numbers(queue, "fd"), _numbers(queue, "c")[0])
+    assert _page(queue) == "abfdce" and _now(queue) == "b" and queue.mark != before and _round(_again(queue)) == "bfdce"
+    assert queue.previous().song.path == "a"
+    queue.move(_numbers(queue, "a"), None)                                      # the current one goes to the end
+    assert _page(queue) == "bfdcea" and _now(queue) == "a" and queue.following() is None
+    queue.move(_numbers(queue, "fd"), _numbers(queue, "d")[0])                  # before one that is moved itself: it stays
+    assert _page(queue) == "bfdcea" and _again(queue).record() == queue.record()
+    before = queue.mark
+    queue.move([77], None)
+    queue.move(_numbers(queue, "a"), None)
+    assert queue.mark == before
+
+
+def test_a_song_moved_behind_the_current_one_is_the_next_also_after_going_back():
+    queue = _queue("abcd")
+    queue.next()
+    queue.previous()
+    assert queue.following().song.path == "b"
+    queue.move(_numbers(queue, "d"), _numbers(queue, "b")[0])
+    assert queue.following().song.path == "d" and _round(queue) == "adbc"
+
+
+def test_moved_in_a_shuffled_queue_nothing_changes_of_what_is_heard():
+    queue = _queue("abcdea", shuffled=True)
+    queue.go_on()
+    order = [entry.number for entry in queue.page(0, 9)]
+    plain = _again(queue)
+    queue.move([6, order[2]], order[0])                                         # one song twice, and the two change places
+    heard = [[], []]
+    for which, one in enumerate((queue, plain)):
+        for _ in range(4):
+            one.go_on()
+            heard[which].append(one.current.number)
+    assert heard[0] == heard[1]
 
 
 def test_a_great_queue_is_no_work_to_walk_through():

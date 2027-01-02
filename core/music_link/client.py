@@ -33,6 +33,8 @@ logger = get_logger(__name__)
 
 #: So long an answer may take before a face says that the player does not answer.
 ANSWER_S = 5.0
+#: And so long a start may take, on a slow disk with a cold cache: its own, or that of another app's.
+START_S = 15.0
 #: The app waits so long for the answer to its "I close".
 CLOSE_S = 1.0
 #: After a second death within this time the process stays down.
@@ -41,7 +43,7 @@ DEATHS_S = 60.0
 ROOM_S = 10.0
 
 NONE, STARTING, HERE, ELSEWHERE, OLDER, NEWER = "none", "starting", "here", "elsewhere", "older", "newer"
-SILENT = "The player does not answer."
+SILENT, NOBODY = "The player does not answer.", "The player is not running."
 
 
 class MusicClient(QObject):
@@ -113,15 +115,17 @@ class MusicClient(QObject):
             self._write(wish)
         elif ready and self.presence == NEWER:
             return self._refuse(wish, f"{self._product.name} is older than the player and needs an update for this.")
-        elif not self._product.starts_the_music:
-            return self._refuse(wish, "The player is not running." if not ready else "Only the Dashboard and the player can do this.")
+        elif ready and not self._product.starts_the_music:
+            return self._refuse(wish, "Only the Dashboard and the player can do this.")
+        elif self._socket is not None and self._ended is None and not ready:        # it has not said hello yet, and will at once
+            self._held.append(wish)
         elif kind.starts or ready or self._held:
             self._held.append(wish)
             if ready:                                         # an older process does not know this wish: now, not after the song
                 self._ask_for_room(now=True)
             self.need()
         else:
-            return self._refuse(wish, "The player is not running.")
+            return self._refuse(wish, NOBODY)
         return self._number
 
     def reply(self, ask: dict[str, Any], *, done: bool, reason: str = "") -> None:
@@ -130,11 +134,12 @@ class MusicClient(QObject):
             self._socket.write(packed({"say": "answer", "n": ask["n"], "done": done, "reason": reason}))
 
     def restart(self) -> None:
-        """Its user has said so: the process that does not answer is ended and another one started, paused at its place."""
-        who = self.process or (holder() if self._waits_since is not None else None)
-        if who is None or not end_process(who["process"]):
-            self._tell(NONE, "The player that does not answer could not be ended.")
-            return
+        """Its user has said so: the process that does not answer is ended and another one started, paused at its place. It is
+        the one that is connected, or the one that has the lock, or one of ours that has come to neither."""
+        who = self.process or holder()
+        pid = who["process"] if who else self._started.process.pid if self._started else None
+        if pid is not None and not end_process(pid):
+            return self._tell(self.presence, "The player that does not answer could not be ended.")
         self._died = -DEATHS_S
         self._drop()
         self._tell(NONE)
@@ -162,14 +167,14 @@ class MusicClient(QObject):
         socket.readyRead.connect(self._on_bytes)
         socket.disconnected.connect(self._on_lost)
         socket.write(packed(words.hello(self._product.name, full=self._full, shows=self._shows, heard=[self._run, self._news])))
-        self._wait_from_now()
+        self._wait_from_now(ANSWER_S)
         return True
 
     def _start(self) -> None:
         if self._over:
             return
         if not self._product.starts_the_music:
-            return self._give_up("The player is not running.")
+            return self._give_up(NOBODY)
         self._way_is_free = self._started is not None
         if self._way_is_free:                                 # once that one has ended
             return
@@ -179,6 +184,7 @@ class MusicClient(QObject):
             logger.warning("[MUSIC_LINK] the music's process could not be started: %s", exc)
             return self._give_up(words.BROKEN)
         self._tell(STARTING)
+        self._wait_from_now(START_S)
 
     def _on_exit(self, code: int) -> None:
         pid, self._started = self._started.process.pid, None
@@ -188,7 +194,7 @@ class MusicClient(QObject):
             self._start()
         elif code == words.TAKEN:                             # another one is starting, or ends, or has stopped answering
             if not self._try():
-                self._wait_from_now()
+                self._wait_from_now(START_S)
         else:
             self._give_up(words.EXITS.get(code, words.BROKEN))
 
@@ -204,8 +210,11 @@ class MusicClient(QObject):
     def _give_up(self, reason: str) -> None:
         """Nobody is there and nobody will come."""
         self._wanted, self._goes_on, self._waits_since = False, False, None
-        held, self._held = self._held, []
         self._tell(NONE, reason)
+        self._refuse_held(reason)
+
+    def _refuse_held(self, reason: str) -> None:
+        held, self._held = self._held, []
         for wish in held:
             self._refuse(wish, reason)
 
@@ -256,10 +265,17 @@ class MusicClient(QObject):
         full = hello["full"]
         logger.info("[MUSIC_LINK] connected to the music's process (pid %d, version %s, language %d)", hello["process"],
                     hello["version"], full)
+        # An older process makes room for this app's own, if it may start one. What the old one does not know waits for that.
+        makes_room = full < self._full and self._product.starts_the_music
         held, self._held = self._held, []
-        if full < self._full and self._product.starts_the_music:
-            # This app is newer and may start its own: the older one makes room, and what it does not know waits for that.
-            self._held = [wish for wish in held if not words.WISHES[wish["do"]].basic]
+        for wish in held:                                     # before any wish of this moment: the numbers only rise
+            if full == self._full or words.WISHES[wish["do"]].basic:
+                self._write(wish)
+            elif makes_room:
+                self._held.append(wish)
+            else:
+                self._refuse(wish, f"{self._product.name} is older than the player and needs an update for this.")
+        if makes_room:
             self._ask_for_room(now=bool(self._held))
             self._tell(OLDER)
         elif full != self._full:
@@ -270,10 +286,6 @@ class MusicClient(QObject):
             self._goes_on = False
             if not any(wish["do"] in ("open", "song", "pause") for wish in held):
                 self.send("play")                             # the listener's press is handed on with the song
-        for wish in held:
-            if wish not in self._held:
-                self._write(wish) if full == self._full or words.WISHES[wish["do"]].basic else self._refuse(
-                    wish, f"{self._product.name} is older than the player and needs an update for this.")
 
     def _ask_for_room(self, *, now: bool) -> None:
         if not self._asked_room or now:
@@ -294,7 +306,11 @@ class MusicClient(QObject):
         for n in unanswered:
             self.answered.emit(n, {"say": "answer", "n": n, "done": False, "reason": "The player has stopped."})
         if not met:                                           # it was just going
-            return self._start_when_free() if self._wanted else self._tell(NONE)
+            if self._wanted or any(words.WISHES[wish["do"]].starts for wish in self._held):
+                self._wanted = True
+                return self._start_when_free()
+            self._tell(NONE)
+            return self._refuse_held(NOBODY)
         if ended is None:
             return self._on_death()
         logger.info("[MUSIC_LINK] the music's process has ended: %s", ended.get("why"))
@@ -348,8 +364,10 @@ class MusicClient(QObject):
         QTimer.singleShot(0, self, lambda: self.answered.emit(answer["n"], answer))
         return wish["n"]
 
-    def _wait_from_now(self) -> None:
-        self._waits_since = time.monotonic()
+    def _wait_from_now(self, seconds: float) -> None:
+        """For a process that says nothing yet."""
+        self._waits_since = time.monotonic() + seconds - ANSWER_S
+        self._watch.stop()
         self._look_again()
 
     def _look_again(self) -> None:

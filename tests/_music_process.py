@@ -1,5 +1,8 @@
 """The music's process for a test: real, silent, in a data folder of the test's own, and gone when the test is over, whatever
-became of it. ``House`` has windows (``MusicClient``) in this process, as many as a test wants."""
+became of it. ``House`` has windows (``MusicClient``) in this process, as many as a test wants.
+
+A test that wants the process imports ``house``, and ``plays`` if a song is to play in it, and ``pytestmark`` for where there is no
+audio core."""
 from __future__ import annotations
 
 import array
@@ -10,6 +13,7 @@ import wave
 from pathlib import Path
 
 import psutil
+import pytest
 from PySide6.QtCore import QCoreApplication, QEventLoop
 
 from core.music_link import client as client_module
@@ -17,10 +21,13 @@ from core.music_link import start as start_module
 from core.product import DASHBOARD, Product
 from core.running_apps import RunningApps
 from core.settings import storage_paths
+from smp.audio import loader
 
 ROOT = Path(__file__).resolve().parents[1]
+WINDOWS = sys.platform == "win32"
+pytestmark = pytest.mark.skipif(not (ROOT / loader.FOLDERS[loader.MODULE_NAME]).is_dir(), reason="this checkout has no audio core")
 #: Runs the player's entry with something changed first: another version, a rule taken out.
-_CHANGED = "import runpy, sys; sys.path.insert(0, {root!r}); {change}; sys.argv = [{entry!r}, *sys.argv[1:]]; " \
+_CHANGED = "import runpy, sys; sys.path.insert(0, {root!r}); exec({change!r}, {{}}); sys.argv = [{entry!r}, *sys.argv[1:]]; " \
            "runpy.run_path({entry!r}, run_name='__main__')"
 
 
@@ -47,6 +54,18 @@ def processes(folder: Path) -> list[psutil.Process]:
         except psutil.Error:
             continue
     return found
+
+
+def write_songs(folder: Path, *names: str, seconds: float) -> str:
+    folder.mkdir(exist_ok=True)
+    tone = array.array("h", (round(800 * math.sin(at * 0.05)) for at in range(8000))) * max(1, round(seconds))
+    for name in names:
+        with wave.open(str(folder / f"{name}.wav"), "wb") as file:
+            file.setnchannels(1)
+            file.setsampwidth(2)
+            file.setframerate(8000)
+            file.writeframes(tone.tobytes())
+    return str(folder)
 
 
 class Window(client_module.MusicClient):
@@ -87,7 +106,7 @@ class House:
         return storage_paths.get_library_dir()
 
     def change(self, change: str = "") -> None:
-        """The next process begins with this. ``''``: as it is."""
+        """Every process from now on begins with this, some lines of Python. ``''``: as it is."""
         real = start_module.command
 
         def command(product: str) -> list[str]:
@@ -111,16 +130,7 @@ class House:
 
     def songs(self, *names: str, seconds: float = 30.0) -> str:
         """A folder with these songs, each a soft tone."""
-        folder = self.folder / "music"
-        folder.mkdir(exist_ok=True)
-        tone = array.array("h", (round(800 * math.sin(at * 0.05)) for at in range(8000))) * max(1, round(seconds))
-        for name in names:
-            with wave.open(str(folder / f"{name}.wav"), "wb") as file:
-                file.setnchannels(1)
-                file.setsampwidth(2)
-                file.setframerate(8000)
-                file.writeframes(tone.tobytes())
-        return str(folder)
+        return write_songs(self.folder / "music", *names, seconds=seconds)
 
     def log(self) -> str:
         files = sorted((self.folder / "logs" / "music").glob("*.log*"))
@@ -146,3 +156,46 @@ class House:
         psutil.wait_procs(left, timeout=10)
         storage_paths.reset_module_cache()
         return [process.pid for process in left]
+
+
+@pytest.fixture
+def house(qt_app, tmp_path, monkeypatch):
+    house = House(tmp_path, monkeypatch)
+    yield house
+    left = house.tidy()
+    assert not left, f"these had to be killed: {left}\n{house.log()[-3000:]}"
+
+
+@pytest.fixture
+def plays(house):
+    """A window of the Dashboard, and three songs of which the first plays."""
+    window = house.window()
+    window.send("open", paths=[house.songs("1", "2", "3")], play=True)
+    assert window.sees(phase="playing", playing=True) and window.title == "1"
+    return window
+
+
+def kill(window: Window) -> int:
+    """The process this window is connected to dies, without a word."""
+    process = psutil.Process(window.process["process"])
+    process.kill()
+    process.wait(10)
+    return process.pid
+
+
+def shown_by_windows(window: Window) -> int:
+    """The process's own window that is never shown, as Windows knows it."""
+    import ctypes
+
+    find = ctypes.WinDLL("user32").FindWindowW
+    find.restype, find.argtypes = ctypes.c_void_p, (ctypes.c_wchar_p, ctypes.c_wchar_p)
+    return find(f"SRPSS_Music_{window.process['process']}_1", None) or 0
+
+
+def tell_window(hwnd: int, message: int, wparam: int = 0, lparam: int = 0) -> int:
+    """As Windows does it: this returns when the window has answered."""
+    import ctypes
+
+    send = ctypes.WinDLL("user32").SendMessageW
+    send.argtypes, send.restype = (ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t), ctypes.c_ssize_t
+    return send(hwnd, message, wparam, lparam)

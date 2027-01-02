@@ -26,7 +26,8 @@ _HANDED_ON = ("--debug", "-d", "--verbose", "-v", "--lifecycle", f"{APP_SOUNDS_F
 def command(product: str) -> list[str]:
     """The program and its arguments. From source it is the player's entry file, whichever app asks."""
     handed = [one for one in sys.argv[1:] if one in _HANDED_ON or one.startswith("--log-dir=")]
-    return [getattr(sys, "_base_executable", "") or sys.executable, str(_ENTRY), SMP_FLAG, words.START_FLAG,
+    python = getattr(sys, "_base_executable", "") if WINDOWS else ""
+    return [python or sys.executable, str(_ENTRY), SMP_FLAG, words.START_FLAG,
             f"{words.STARTER_FLAG}={product}", *handed]
 
 

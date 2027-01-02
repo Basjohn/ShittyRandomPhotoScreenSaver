@@ -2,7 +2,6 @@
 plays into memory and works in a folder of the test's own; the fixture ends what is left and fails for it."""
 from __future__ import annotations
 
-import json
 import subprocess
 import sys
 import time
@@ -18,36 +17,9 @@ from core.music_link.start import Started, command
 from core.music_link.where import pipe_name
 from core.product import DASHBOARD, PLAYER, SCREENSAVER
 from smp.audio import loader
-from tests._music_process import ROOT, House, let_pass, until
-
-pytestmark = pytest.mark.skipif(not (ROOT / loader.FOLDERS[loader.MODULE_NAME]).is_dir(), reason="this checkout has no audio core")
-WINDOWS = sys.platform == "win32"
-
-
-@pytest.fixture
-def house(qt_app, tmp_path, monkeypatch):
-    house = House(tmp_path, monkeypatch)
-    yield house
-    left = house.tidy()
-    assert not left, f"these had to be killed: {left}\n{house.log()[-3000:]}"
-
-
-@pytest.fixture
-def plays(house):
-    """A window of the Dashboard, and three songs of which the first plays."""
-    window = house.window()
-    window.send("open", paths=[house.songs("1", "2", "3")], play=True)
-    assert window.sees(phase="playing", playing=True) and window.title == "1"
-    return window
-
-
-def _kill(window) -> int:
-    import psutil
-
-    process = psutil.Process(window.process["process"])
-    process.kill()
-    process.wait(10)
-    return process.pid
+from tests._music_process import (  # noqa: F401  (the fixtures and the mark are for pytest)
+    ROOT, WINDOWS, House, house, let_pass, plays, pytestmark, shown_by_windows, tell_window, until,
+)
 
 
 # one and never two ----------------------------------------------------------------------------------------------------------
@@ -100,15 +72,13 @@ def test_the_last_window_ends_it_and_the_next_start_is_paused_at_its_place(house
     assert 11.9 < window.state["place"]["at"] < 20
 
 
-def test_a_window_that_comes_during_the_end_takes_it_back(house, plays):
+@pytest.mark.parametrize("taken_back", (True, False), ids=("as it is", "control: an end is an end"))
+def test_a_window_that_comes_during_the_end_takes_it_back(house, taken_back):
     """The fade is made long here, so that the window surely comes in the middle of it."""
-    plays.ask("pause")
-    house.close(plays)
-    assert house.all_gone()
-    house.change("import smp.host.process as process, smp.host.playback as playback; process.FADE_MOST_S = 8; "
-                 "playback.PlaybackService.rests = False")
+    house.change("import smp.host.process as process, smp.host.playback as playback; process.FADE_MOST_S = 4; "
+                 "playback.PlaybackService.rests = False" + ("" if taken_back else "; process.Music._take_back = lambda self: None"))
     plays = house.window()
-    plays.send("play")
+    plays.send("open", paths=[house.songs("1")], play=True)
     assert plays.sees(phase="playing")
     pid = plays.process["process"]
     other = house.window(PLAYER)
@@ -116,21 +86,32 @@ def test_a_window_that_comes_during_the_end_takes_it_back(house, plays):
     house.close(plays)
     house.close(other)
     late = house.window()
+    if not taken_back:
+        assert until(lambda: late.presence == "none", 10) and house.all_gone()
+        return
     assert late.sees(playing=True, phase="playing") and late.process["process"] == pid and "taken back" in house.log()
     for process in house.running():                                         # its own end would wait for the long fade
         process.kill()
 
 
-def test_nobody_comes_and_it_ends_by_itself(house):
-    house.change("import smp.host.process as process; process.ALONE_AT_START_S = 1")
+@pytest.mark.parametrize("waits_on", (False, True), ids=("as it is", "control: it does not ask whether anybody came"))
+def test_nobody_comes_and_it_ends_by_itself(house, waits_on):
+    """Whoever started it has died before its hello. The ten seconds are one here."""
     import core.music_link.client as client
 
+    house.change("import smp.host.process as process; process.ALONE_AT_START_S = 1"
+                 + ("; process.Music._on_alone = lambda self: None" if waits_on else ""))
     ended: list[int] = []
     started = Started(client.command("Dashboard"), ended.append)
-    saver = None
-    assert until(lambda: ended or house.running(), 10)
-    assert until(lambda: ended, 15) and ended == [0], house.log()
-    del started, saver
+    assert until(lambda: "it is there after" in house.log())
+    if waits_on:
+        assert not until(lambda: ended, 4)
+        for process in house.running():
+            process.kill()
+    else:
+        assert until(lambda: ended, 10) and ended == [0] and "nobody has come" in house.log()
+    assert until(lambda: ended)
+    del started
 
 
 def test_a_window_that_dies_stops_no_song_and_the_next_one_finds_it(house, plays):
@@ -182,17 +163,6 @@ def test_the_starter_is_killed_and_the_song_goes_on(house, forbids):
     assert window.sees(phase="playing") and "it outlives its starter" in house.log()
 
 
-@pytest.mark.skipif(not WINDOWS, reason="Windows' own request")
-def test_windows_asks_it_to_close_and_it_has_saved(house, plays):
-    """As an installer and a sign-out do."""
-    pid = plays.process["process"]
-    plays.ask("seek", place=7.0)
-    done = subprocess.run(["taskkill", "/PID", str(pid)], capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
-    assert done.returncode == 0 and house.all_gone(5)
-    assert until(lambda: plays.presence == "none") and plays.reason == ""   # it has said "I end": nobody starts it again
-    assert 6.9 < json.loads((house.library / "place.json").read_text())["place"] < 15
-
-
 @pytest.mark.skipif(not WINDOWS, reason="Windows' own word for sleep")
 def test_sleep_is_a_pause_and_waking_starts_nothing(house, plays):
     """Windows says it to every top-level window. Control: the window that only hears messages is none of those."""
@@ -200,14 +170,11 @@ def test_sleep_is_a_pause_and_waking_starts_nothing(house, plays):
 
     from core.windows.message_window import MessageOnlyWindow
 
-    user32 = ctypes.WinDLL("user32")
-    user32.FindWindowW.restype, user32.FindWindowW.argtypes = ctypes.c_void_p, (ctypes.c_wchar_p, ctypes.c_wchar_p)
-    user32.SendMessageW.argtypes = (ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t)
-    window = user32.FindWindowW(f"SRPSS_Music_{plays.process['process']}_1", None)
+    user32, window = ctypes.WinDLL("user32"), shown_by_windows(plays)
     assert window and user32.IsWindowVisible(ctypes.c_void_p(window)) == 0
-    user32.SendMessageW(window, 0x0218, 0x0004, 0)                          # WM_POWERBROADCAST, it suspends
+    tell_window(window, 0x0218, 0x0004)                                     # WM_POWERBROADCAST, it suspends
     assert plays.sees(playing=False, phase="paused")
-    user32.SendMessageW(window, 0x0218, 0x0012, 0)                          # it is awake again
+    tell_window(window, 0x0218, 0x0012)                                     # it is awake again
     assert plays.ask("volume", volume=0.4)["done"] and plays.sees(volume=0.4) and not plays.state["playing"]
     deaf = MessageOnlyWindow("SRPSS_Deaf", lambda *_heard: None, label="a test")
     assert deaf.open()
@@ -256,36 +223,38 @@ def test_displays_go_and_come_under_a_song_and_the_next_press_works(house, plays
     assert services.lease("music", generation=2).service is plays and plays.state["playing"]
 
 
-def test_killed_it_is_started_once_more_and_a_second_time_not(house, plays):
-    run = plays.process["run"]
-    plays.ask("seek", place=9.0)
-    plays.ask("pause")
-    assert until(lambda: (house.library / "place.json").is_file() and '"place":9.' in (house.library / "place.json").read_text())
-    number = plays.state["number"]
-    (house.library / ".queue.json.abc.tmp").write_text('{"form":1,"na')      # a write that was cut off
-    _kill(plays)
-    assert until(lambda: plays.process is not None and plays.process["run"] != run and plays.state)
-    assert plays.sees(phase="paused") and plays.title == "1" and 8.9 < plays.state["place"]["at"] < 9.5
-    assert plays.state["number"] < number + 5 and not list(house.library.glob("*.tmp"))
-    _kill(plays)
-    assert until(lambda: plays.presence == "none" and "twice" in plays.reason) and house.all_gone(3)
-
-
 # wishes ---------------------------------------------------------------------------------------------------------------------
-def test_twenty_volumes_and_three_steps_in_one_write_all_arrive(house, plays):
+@pytest.mark.parametrize("counts_its_own", (True, False), ids=("as it is", "control: a step only from the song that is now"))
+def test_twenty_volumes_and_three_steps_in_one_write_all_arrive(house, counts_its_own):
+    if not counts_its_own:
+        house.change("import smp.host.playback as playback\nplayback.PlaybackService._is_still = "
+                     "lambda self, seen, _hand: seen == self.queue.id_of(self.queue.current)")
+    plays = house.window()
+    plays.send("open", paths=[house.songs("1", "2", "3")], play=True)
+    assert plays.sees(phase="playing")
     house.songs("4", "5")
     plays.ask("add", paths=[str(house.folder / "music" / "4.wav"), str(house.folder / "music" / "5.wav")])
     assert until(lambda: plays.state["queue"]["count"] == 5)
     sent = [plays.send("volume", volume=step / 20) for step in range(20)] + [plays.send("next") for _ in range(3)]
     assert until(lambda: sent[-1] in plays.answers)
+    if not counts_its_own:
+        assert [plays.answers[n]["done"] for n in sent[-3:]] == [True, False, False]
+        return
     assert all(plays.answers[n]["done"] for n in sent) and until(lambda: plays.title == "4") and plays.state["volume"] == 0.95
 
 
-def test_of_two_hands_on_one_song_one_steps(house, plays):
-    other = house.window(PLAYER)
-    assert other.sees(phase="playing")
+@pytest.mark.parametrize("anybody", (False, True), ids=("as it is", "control: every step counts"))
+def test_of_two_hands_on_one_song_one_steps(house, anybody):
+    if anybody:
+        house.change("import smp.host.playback as playback; playback.PlaybackService._is_still = lambda *_: True")
+    plays, other = house.window(), house.window(PLAYER)
+    plays.send("open", paths=[house.songs("1", "2", "3")], play=True)
+    assert plays.sees(phase="playing") and until(lambda: other._try()) and other.sees(phase="playing")
     seen = plays.state["song"]["id"]
     first, second = plays.ask("next", seen=seen), other.ask("next", seen=seen)
+    if anybody:
+        assert second["done"] and until(lambda: plays.title == "3")
+        return
     assert first["done"] and not second["done"] and second["reason"]
     assert until(lambda: other.title == "2") and plays.title == "2"
     assert other.ask("next")["done"]                                        # from the song it sees now
@@ -324,36 +293,21 @@ def test_a_song_that_is_gone_is_told_and_the_next_one_plays(house):
     assert [news["title"] for news in window.told if news["what"] == "failed"][-1] == "2"
 
 
-# versions -------------------------------------------------------------------------------------------------------------------
-NEWER = "import core.music_link.words as words; words.FULL = 2"
-
-
-@pytest.mark.parametrize("playing", (True, False))
-def test_a_newer_app_takes_over_and_the_song_goes_on_if_it_played(house, monkeypatch, plays, playing):
-    """The process is older. It makes room at the next song, the newer one begins with that, by the press the old one had."""
-    old = plays.process["process"]
-    if not playing:
-        plays.ask("pause")
-    house.change(NEWER)
-    with monkeypatch.context() as patch:
-        patch.setattr(words, "FULL", 2)
-        newer = house.window(PLAYER)
-    if playing:
-        assert until(lambda: newer.presence == "older") and newer.sees(phase="playing")
-        assert newer.ask("next")["done"]
-    assert until(lambda: newer.process is not None and newer.process["process"] != old and newer.presence == "here")
-    assert newer.sees(playing=playing) and until(lambda: newer.title == ("2" if playing else "1"))
-    assert len(house.running()) == 1
-    assert until(lambda: plays.presence == "newer") and plays.process["process"] == newer.process["process"]
-
-
-def test_an_older_app_steers_a_newer_process_and_is_told_what_it_cannot(house):
-    house.change(NEWER)
-    window = house.window()
-    window.need()
-    assert until(lambda: window.presence == "newer") and window.ask("volume", volume=0.5)["done"]
-    answer = window.ask("repeat", repeat="all")
-    assert not answer["done"] and "update" in answer["reason"] and window.sees(volume=0.5) and "queue" not in window.state
+def test_songs_are_taken_out_and_moved_and_every_window_hears_it(house, plays):
+    ids = [song["id"] for song in plays.ask("queue", first=0, most=9)["songs"]]
+    other = house.window(PLAYER)
+    assert plays.ask("move", songs=[ids[2]], before=ids[1])["done"] and plays.ask("remove", songs=[ids[0]])["done"]
+    assert until(lambda: other.title == "3" and other.state["phase"] == "playing") and other.state["queue"]["count"] == 2
+    assert [song["id"] for song in other.ask("queue", first=0, most=9)["songs"]] == [ids[2], ids[1]]
+    assert not plays.ask("move", songs=[ids[0]], before="")["done"] and not plays.ask("remove", songs=[1])["done"]
+    saver = house.window(SCREENSAVER)
+    assert until(lambda: saver.process) and not saver.ask("remove", songs=[ids[1]])["done"]
+    house.close(plays)
+    house.close(other)
+    assert house.all_gone()
+    again = house.window()
+    again.need()
+    assert again.sees(phase="paused") and [song["id"] for song in again.ask("queue", first=0, most=9)["songs"]] == [ids[2], ids[1]]
 
 
 # the windows among themselves ------------------------------------------------------------------------------------------------

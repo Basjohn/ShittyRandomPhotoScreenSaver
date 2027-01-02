@@ -12,6 +12,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,8 @@ from core.running_apps import shared_realm, socket_folder
 WINDOWS = sys.platform == "win32"
 #: The byte that is locked. A lock on the text itself would keep others from reading it.
 _LOCKED_AT = 1 << 30
+#: The system's word for when a process began, and the clock, may differ by this.
+_CLOCKS_S = 5.0
 
 
 def pipe_name(realm: str | None = None) -> str:
@@ -71,7 +74,7 @@ class MusicLock:
             os.close(handle)
             raise
         self._file, self._writes = handle, writes
-        self._say(json.dumps(who).encode("ascii"))
+        self._say(json.dumps({**who, "since": time.time()}).encode("ascii"))
         return True
 
     def _say(self, text: bytes) -> None:
@@ -113,14 +116,21 @@ def _locked(handle: int) -> bool:
 
 
 def holder() -> dict[str, Any] | None:
-    """Who holds the lock, by its text. Only of use while it is known to be held: a process that died leaves its text."""
+    """Who holds the lock, by its text, if that process is there. One that died leaves its text, and its number may belong to
+    another program by now: that one is younger than the text."""
+    import psutil
+
     for file in lock_files():
         try:
             who = json.loads(file.read_bytes() or b"null")
         except (OSError, ValueError):
             continue
-        if isinstance(who, dict) and type(who.get("process")) is int:
-            return who
+        if isinstance(who, dict) and type(who.get("process")) is int and type(who.get("since")) is float:
+            try:
+                if psutil.Process(who["process"]).create_time() <= who["since"] + _CLOCKS_S:
+                    return who
+            except (psutil.Error, ValueError, OverflowError):
+                continue
     return None
 
 
