@@ -56,8 +56,9 @@ Never read a file of more than about 600 lines whole: ask `tools/code_lookup.py`
   urgent. `--alone` only for the part that measures time: everybody waits meanwhile. Never two of yours at once.
 - **Wait once, for the whole run.** Waiting costs nothing; every wake reads a whole context again: yours after each
   look, the lead's larger one each time you end your turn. So do first what needs no run. Then, in one message, call
-  `tools/run_turn.py --until "<the run's --what>"` (timeout 600000) three to six times, enough for its whole length.
-  They go one after another and return as soon as it is over. No `sleep`, no polling loop, no ending your turn to wait.
+  `<python> tools/run_turn.py --until "<the run's --what>"` (timeout 600000) three to six times, enough for its whole
+  length. They go one after another and return as soon as it is over. No `sleep`, no polling loop, no ending your turn
+  to wait.
 - **The operator is using this machine,** and that load is the condition the product must handle. Measure under it, say
   it beside the figures, never wait for a quiet machine and never discard a result for it
   ([measuring](../Guides/Visualizer_Proofs.md), 7). At most 6 worker processes, one saver or preview at a time; a wide

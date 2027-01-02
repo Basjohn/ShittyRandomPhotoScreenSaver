@@ -453,6 +453,9 @@ class MediaPresentationSnapshot:
 class MediaPresentationModel(CustomChildren, QObject):
     """Stable coherent snapshot consumer for one retained Media card."""
 
+    #: Music goes on when a display is off or paused, and so does what the card knows of it.
+    set_presentation_covered = None
+
     stateChanged = Signal()
     customGeometryChanged = Signal()
     customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)

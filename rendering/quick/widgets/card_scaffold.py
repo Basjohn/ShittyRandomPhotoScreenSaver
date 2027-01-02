@@ -107,8 +107,9 @@ class RetainedCard(Generic[ModelT]):
             card_style=card_style,
         )
         self._retained.add_retirement_callback(model.retire)
-        # A display that is covered (Expanded Visualizer) or paused stops the work of a card that can; nothing retires.
-        suspend = getattr(model, "set_presentation_covered", None)
+        # A display that is covered (Expanded Visualizer), off or paused stops the card's work; nothing retires. Every
+        # model answers, a card without work of its own with None: one that forgot would go on unseen and unnoticed.
+        suspend = model.set_presentation_covered
         if suspend is not None:
             self._retained.set_cover_handler(suspend)
         self._retained.set_custom_layout_size_payload_handler(self._apply_custom_layout_size_payload)

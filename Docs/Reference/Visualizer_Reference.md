@@ -280,8 +280,9 @@ A 3D Visualizer's card is moved and sized in Edit alone. Freeform 3D whole-stage
 **centre** (subject to display-edge clamp), while planar/ordinary widgets retain their own established anchor rule.
 These whole-stage paths may not create a timer or borrow geometry from a sibling layout profile. In Edit the frame's
 Orbit glyph turns the view of every orbiting mode, and a held right button pans a framed one as it does outside Edit,
-fullscreen too, where a held left drag beside the overlays turns the view; all settle through the view-settings owner, with no CUSTOM geometry transaction. Native product-input
-blocking stays binding; see [Neon Lake](Neon_Lake_Basin.md) and [Extruded Bubble](Extruded_Bubble/Target.md).
+fullscreen too, where a held left drag beside the overlays turns the view; all settle through the view-settings owner,
+with no CUSTOM geometry transaction. Native product-input blocking stays binding; see [Neon Lake](Neon_Lake_Basin.md)
+and [Extruded Bubble](Extruded_Bubble/Target.md).
 
 Every orbiting 3D mode (framed, and freeform Sphere and Extruded Spectrum: operator, 7 Nov, "both it and sphere are
 supposed to") also admits ordinary held-left orbit after Qt's drag threshold in interaction/Ctrl mode;
@@ -331,6 +332,11 @@ Primary owner:
 `VisualizerLogicalRuntime`
 
 Supporting logical/source modules remain Python.
+
+**By default all of this, up to the logical frame, and the lanes below run in a process of their own,** the engine
+worker; the main process only presents ([Contracts](../Contracts.md), "Process path"). A mode that reads something of
+the main process, or hands it over from there, works only in the in-process fallback. Where a mode's work belongs:
+[Transitions, 3D foundation lessons](Transitions.md#3d-foundation-lessons-binding).
 
 Durable accepted flow:
 
@@ -433,6 +439,9 @@ success. Restart reports admission; failure is logged by the owner. Stop immedia
 buffer identity at final callback publication. Failed close retains native ownership in the backend and the affinity
 lane's `resource_held` observation; a joined worker alone does not close the lifecycle barrier. The Windows selector is
 the canonical PyAudioWPatch WASAPI path; it is not an environment-variable switch to another backend.
+A device that gives nothing for 180 steps while Media plays is opened again once, as the system's default output of now:
+so the Visualizer follows a changed or unplugged output. The engine worker's session watches for it
+(`_watch_device_delivery`); in the in-process fallback only Media's next play edge does.
 Capture opens the authored block once: positive values are exact and Auto uses the native driver's unspecified value
 `0`. A device that does not run at 48 kHz is opened with `0`; its sound is brought to 48 kHz and cut into the authored
 blocks before anything else hears it ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md)).
@@ -1165,9 +1174,9 @@ the native core draws it, from the layout and values in `rendering/quick/visuali
   The reveal waits for the program (`prepared_reveal`). CUSTOM quarter turns: everything is laid out in the rotated
   content (the logical content rect) and only each vertex turns into the item's physical space, a rigid quarter turn, so
   widths and anti-aliasing stay exact.
-- **Owned analysis controls:** Voxel Sphere's subset (bar count, block size, sensitivity, floors, input gain,
-  transient clamp), since the onsets and loudness it reacts to come from that analysis. It owns no Rainbow or shared bar
-  colours. Keys of the mode before this one are retired (`core/settings/visualizer_retired_modes.py`).
+- **Owned analysis controls:** Extruded Bubble's set (bar count, block size, sensitivity, floors, input gain), since the
+  onsets and loudness it reacts to come from that analysis. It owns no Rainbow or shared bar colours. Keys of the mode
+  before this one are retired (`core/settings/visualizer_retired_modes.py`).
 - **Regression reference (accepted, not an open gate):** the look and the presets on real music on both displays (card
   and wallpaper behind it), trigger steadiness on sustained notes, afterglow pace, flare and loudness-glow feel through
   quiet and loud passages, and cost against the other modes (`tools/visualizer_replay/native_stream_cost.py`).

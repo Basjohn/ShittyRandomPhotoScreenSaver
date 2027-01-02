@@ -4,23 +4,22 @@ Canonical guidance for defaults, reset behavior, snapshots, import safety and ru
 
 ## Sources of truth
 
-Canonical defaults: `core/settings/default_settings.py`; Dashboard differences:
-`core/settings/default_profile_overrides.py`; normalization/preserve-on-reset: `core/settings/defaults.py`;
-persistent profile store is `JsonSettingsStore` through
-`SettingsManager`. `core/settings/default_contract.py` is the lightweight read seam for code that must
-resolve a product default without importing Settings UI/runtime owners; `core/settings/structured_roots.py`
-owns structured-root repair membership; `core/settings/defaults_authority_audit.py` is the permanent
-anti-fragmentation audit.
+Canonical defaults: `core/settings/default_settings.py`; what a product has otherwise:
+`core/settings/default_profile_overrides.py`; normalization/preserve-on-reset: `core/settings/defaults.py`; persistent
+profile store is `JsonSettingsStore` through `SettingsManager`. `core/settings/default_contract.py` is the lightweight
+read seam for code that must resolve a product default without importing Settings UI/runtime owners;
+`core/settings/structured_roots.py` owns structured-root repair membership; `core/settings/defaults_authority_audit.py`
+is the permanent anti-fragmentation audit.
 
 No generated copy of the defaults is checked in; `defaults_snapshot_builder.py` projects one in memory. How values are
-stored, migrated and changed: [Settings architecture](../Architecture/Settings_Architecture.md). Normal/Screensaver
-defaults are base authority; Dashboard is base plus compact differences.
+stored, migrated and changed: [Settings architecture](../Architecture/Settings_Architecture.md). The base is the
+authority; each product of `core/product.py` is the base plus its own entry there.
 
 ## Canonical-default authority rules
 
-A user-facing product default exists in exactly one place: `core/settings/default_settings.py` (plus the
-small Dashboard differential where behavior truly differs). UI builders, previews, registries, runtime recovery,
-tools and tests may **project or validate** that authority; they do not own a second literal.
+A user-facing product default exists in exactly one place: `core/settings/default_settings.py` (plus a product's small
+difference where behavior truly differs). UI builders, previews, registries, runtime recovery, tools and tests may
+**project or validate** that authority; they do not own a second literal.
 
 Forbidden patterns include:
 

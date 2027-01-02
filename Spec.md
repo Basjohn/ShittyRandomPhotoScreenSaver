@@ -660,9 +660,8 @@ non-CUSTOM Media/Visualizer adjacency projection are disabled for the entire ret
 widget. The same subsystem switch is asserted before live Edit Layout captures geometry; a layout load derives it from
 the slot, with every place, once the old cards have faded out. Live Edit preserves the currently visible
 stacked/adjacent rectangles when capturing its initial session: disabling Follow Media or stacking changes authority
-without moving or resizing the cards. A newly constructed uncommitted Visualizer in global CUSTOM uses Media's plain
-authored slot. Cancel restores authored packing only when no effective route remains `Custom`. This boundary is
-event-driven and owns no cadence.
+without moving or resizing the cards. Cancel restores authored packing only when no effective route remains `Custom`.
+This boundary is event-driven and owns no cadence.
 
 **Edit edits the display it was entered on** (operator, 11 Nov 2026). Every entry (context menu, double-right shortcut,
 hover glyph) names its display. With no Expanded Visualizer the one Edit session binds every display, from whichever

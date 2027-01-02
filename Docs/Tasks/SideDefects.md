@@ -75,6 +75,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   counterexample ([history](../Historical_Work/Spectrum_Filter_Reproduction.md)). It is reactivity: it goes with 8.19
   ([Performance](Performance.md#conditional-and-side-investigations)), on the operator's word.
 
+- [ ] **The in-process fallback does not follow a changed output** (doc sweep, 2 Jan). Only the engine worker's session
+  notices that the device gives nothing and opens the new default one (`engine_worker.py`, `_watch_device_delivery`).
+  The watch belongs to the capture's owner, the BeatEngine, where both ways would have it, with today's tests moved.
+
 ## Settings, themes and widgets
 
 - [ ] <a id="material-audit"></a>**Borderless Settings has no relief on value fields** (the rest of the material asked

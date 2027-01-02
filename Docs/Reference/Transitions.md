@@ -435,8 +435,8 @@ replacement returns transition-specific resources to the expected parked floor.
   `native_scene`, `scene_values`) and shader texts, baked by `tools/regen_qrc.py`.
 - The mesh effects draw the destination (departure effects) or source (accretion) beneath the pieces. Exact full-image
   endpoint draws are supplemented by near-endpoint continuity tests so endpoint branches cannot hide pops.
-- New Settings pages follow the same lazy build, hydrate, save and retirement owner. Canonical defaults and generated
-  snapshots remain under the existing Settings authority.
+- New Settings pages follow the same lazy build, hydrate, save and retirement owner. Canonical defaults remain under the
+  existing Settings authority.
 - Crumble's weighting menu names the actual release order: Top Weighted, Bottom Weighted, Random Weighted, Random Choice
   and Age Weighted. A stored `Bias Old Image` or `Bias New Image` reads as Top Weighted (`crumble_weighting`).
 

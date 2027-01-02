@@ -1549,7 +1549,7 @@ transaction starts, generic authored stacking and the stronger ordinary Media/Vi
 the whole retained layout. A layout slot's load derives the mode from the slot while the old cards are faded out
 (`engine/layout_load.py`). No CUSTOM family participates as a movable card *or* obstacle because the planner is not
 invoked at all in that mode. Live Edit captures existing visible rectangles without resetting their stacked/adjacent
-positions. A newly constructed uncommitted Visualizer uses Media's plain authored anchor; adjacency is restored only
+positions. Adjacency is restored only
 after returning to a globally non-CUSTOM generation/session. This switch is event-bound and must never gain a recurring
 timer, polling loop, render callback, or worker.
 

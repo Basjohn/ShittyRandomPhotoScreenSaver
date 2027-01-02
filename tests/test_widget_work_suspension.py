@@ -140,6 +140,27 @@ def test_negative_control_without_the_suspension_the_cadence_fetches_while_nobod
     assert feeds.source.refresh_calls == 1
 
 
+class _Host:
+    """Of a display's widget host only the one call a card makes."""
+
+    def __init__(self) -> None:
+        self.covers: list = []
+
+    def create_family_widget(self, _component, **_what):
+        return SimpleNamespace(add_retirement_callback=lambda _done: None, set_cover_handler=self.covers.append,
+                               set_custom_layout_size_payload_handler=lambda _apply: None)
+
+
+@pytest.mark.parametrize("answer, bound", ((lambda _covered: True, 1), (None, 0)))
+def test_a_card_says_whether_it_has_work_that_stops_when_nobody_can_see_it(answer, bound):
+    host, model = _Host(), SimpleNamespace(retire=lambda: None, set_presentation_covered=answer)
+    RetainedCard()._place(host, model, "Card.qml", qml_property="model", widget_id="card", geometry=None, card_style=None)
+    assert len(host.covers) == bound
+    with pytest.raises(AttributeError, match="set_presentation_covered"):        # one that says nothing is no card
+        RetainedCard()._place(host, SimpleNamespace(retire=lambda: None), "Card.qml", qml_property="model", widget_id="card",
+                              geometry=None, card_style=None)
+
+
 def _retained_card_and_model(family):
     """The family's one retained presentation and the model it is declared for."""
     module = importlib.import_module(f"rendering.quick.widgets.{family}")

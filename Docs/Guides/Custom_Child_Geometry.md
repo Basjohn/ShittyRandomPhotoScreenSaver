@@ -100,8 +100,8 @@ the blue theme accents, and may fade in once with a short event-triggered opacit
 
 - A session-local HIDE / SHOW wedge hides the parent glyphs with a short finite fade; controls start visible on a newly
   selected widget. Child handles and guides stay active. No automatic fade, delayed return, timer or persisted flag.
-- Freeform-3D Orbit is an arrows-only 22 px glyph at a fixed place in the bottom-left glyph row beside Restore, never
-  following the projected envelope.
+- The Visualizer's Orbit, on every mode that can be turned, is an arrows-only 22 px glyph at a fixed place in the
+  bottom-left glyph row beside Restore, never following the projected envelope.
 - Edit-only QML blockers stop normal family actions under editable cards; the Quick display window suppresses runtime
   pointer actions while still delivering pointer events to the editor. A runtime-recreation guard must not preempt
   `CUSTOM` pointer ownership.

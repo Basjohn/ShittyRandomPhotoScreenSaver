@@ -93,6 +93,9 @@ class SystemAudioOSDConfig:
 
 
 class SystemAudioOSDPresentationModel(QObject):
+    #: Nothing to stop: it asks nobody, it is told when somebody turns the volume.
+    set_presentation_covered = None
+
     stateChanged = Signal()
     revealedChanged = Signal()
     contentExtentChanged = Signal()
