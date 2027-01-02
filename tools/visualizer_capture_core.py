@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:                    # the GUI runs as a script of tools/
     sys.path.insert(0, str(ROOT))
 
-from tools import foundry_local_state, usu_scenes  # noqa: E402
+from tools import artifact_paths, foundry_local_state, usu_scenes  # noqa: E402
 
 RELEASE_MEDIA = ROOT / "tools" / "release_media.py"
 RECORDINGS = ROOT / "logs" / "visualizer_recordings"
@@ -298,8 +298,10 @@ def capture_webp(options: CaptureOptions, *, notify: Callable[[str], None] | Non
     cancelled = cancelled or (lambda: False)
     if cancelled():
         raise CaptureCancelled("Cancelled before capture started.")
-    (ROOT / "logs").mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".viz_capture_", dir=ROOT / "logs") as scratch:
+    # Where the renderer lets a capture go (``release_media.output_allowed``): any other folder of ours it refuses.
+    workspace = artifact_paths.scratch_root("viz-capture")
+    workspace.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="capture_", dir=workspace) as scratch:
         scratch_path = Path(scratch)
         render_dir = scratch_path / "render"
         command = [
