@@ -128,7 +128,7 @@ playbook](../../Docs/Guides/Native_Port_Playbook.md)'s traps.
     the window's `afterSynchronizing`), nothing while the window has been resized since. For that the route asks at
     the edge of the coming frame (Qt's polish, `rendering/quick/visualizer/frame_edge.py`) which pixels it will have
     (`composite.coming_window_pixels`: Windows' client area; elsewhere Qt's size times its ratio, up to a pixel off),
-    so the first frame of the new size has its card; what the item then reads wins.
+    so the first frame of the new size has its card; what the item then reads wins (`Spec.md`, Visualizer native route).
   - `vulkan_context.*`: D6, the process's Vulkan instance and one device per window, given to Qt Quick; since N3.8 the
     device's second queue of Qt's graphics family and its job service, stopped first by the device's destruction.
     In the product (`vulkan_keep_window_devices`, called by `rendering/quick/bootstrap.py`) a closed window's device

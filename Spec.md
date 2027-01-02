@@ -931,6 +931,17 @@ every loop rejects there, so the cull changes no pixel: OpenGL frames are byte-i
 Vulkan's differ only where the driver's codegen of the changed source moves an isolated rounding tie by one level. No
 C++ is Bubble-specific.
 
+**A window that changes its size** shows its Visualizer at the new size in the first frame that has it `[~]`. The route
+does not wait for a frame to tell it the new pixels: right before that frame (Qt's polish,
+`rendering/quick/visualizer/frame_edge.py`), when everything in the window stands, it asks which pixels the frame will
+have (`composite.coming_window_pixels`: Windows' client area; elsewhere Qt's size times its ratio, up to a pixel off).
+What the native item then reads wins. Windows sizes a window at once and Qt tells its scene from the event queue, where
+a frame asked for before comes first, so the same edge also tells the scene its size. Somebody has to ask for the edge
+in time. The route does whenever it runs; a window that a hand can size does it by itself at `WM_SIZE`, as both Studios'
+does (`_StudioQuickWindow`, `ui/studio/surface.py`). The displays, the Studios and the player's window all go this one
+way. Which framebuffer is a window's own is one rule too (`composite.is_windows_framebuffer`, the core's). Guard:
+`tests/test_window_frame_edge.py`.
+
 No frosted or glass overlay is drawn on top of the live Visualizer: the Context Menu keeps its material and Now Playing
 stays Normal. Frosted and glass overlays that sample the desktop are for ShittyMusicPlayer (SMP). The planned [player
 drawer](Docs/Future_Work/ShittyMusicPlayer/Media.md#player-drawer) and [track
