@@ -1184,6 +1184,8 @@ def _style_one_widget(
             panel=True,
             reserve_layout=True,
         )
+    elif name == "aboutKeysBox":                # a slight lift: a folding heading's, not a panel's
+        attach_cast_shadow(widget, BUCKET_CLOSED_SHADOW, radius=_corner(8.0))
 
 
 def _style_scope(

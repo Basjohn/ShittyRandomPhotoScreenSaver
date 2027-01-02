@@ -103,7 +103,9 @@ def test_a_label_built_while_two_styles_look_alike_still_follows_the_next_theme(
 
     before, page = get_active_settings_theme(), QWidget()
     opaque = replace(before, backdrop=replace(before.backdrop, mode="off"))
-    alike = replace(opaque, colors={**opaque.colors, "text.disabled": opaque.colors["text.primary"]})
+    # Live words in the ink switched-off words are held to: the one way left for the two to look alike.
+    ink = opaque.color("text.disabled")
+    alike = replace(opaque, colors={**opaque.colors, "text.primary": ink, "text.disabled": ink})
     try:
         set_active_settings_theme(alike)
         assert shared_styles.FORM_ROW_LABEL_STYLE == shared_styles.FORM_ROW_LABEL_STYLE_DISABLED

@@ -120,3 +120,20 @@ def test_ui_records_cancels_and_disables_duplicate_name_without_idle_timer(recor
         assert not window.start_button.isEnabled()
     finally:
         window.close()
+
+
+def test_a_switched_off_buttons_words_stand_apart_from_a_live_ones_in_every_shipped_theme(recording):
+    from PySide6.QtWidgets import QPushButton
+
+    from tests._tool_words import words_apart
+    from tools.music_recorder import MusicRecorder
+
+    window = MusicRecorder()
+    try:
+        live = next(button for button in window.findChildren(QPushButton)
+                    if button not in (window.start_button, window.cancel_button) and button.isEnabled())
+        assert not window.cancel_button.isEnabled()
+        words_apart(window, live, window.cancel_button, "control.input.surface")
+    finally:
+        window.close()
+        window.deleteLater()

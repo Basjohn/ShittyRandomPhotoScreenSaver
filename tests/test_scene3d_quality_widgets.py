@@ -1,4 +1,4 @@
-"""The shared Settings switch and segmented choice (Q-page): their value belongs to the user's edge, not to a reload."""
+"""The shared Settings segmented choice (Q-page): its value belongs to the user's edge, not to a reload."""
 from __future__ import annotations
 
 import pytest
@@ -6,24 +6,8 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 
 from ui.widgets.segmented_choice import SegmentedChoice
-from ui.widgets.toggle_switch import ToggleSwitch
 
 pytestmark = pytest.mark.qt
-
-
-def test_the_switch_reports_only_the_users_change(qt_app):
-    switch = ToggleSwitch("Variable Rate Shading")
-    seen = []
-    switch.changed.connect(seen.append)
-    switch.set_on(True)
-    assert switch.is_on() and seen == []            # a reload moves it without an edge
-    QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
-    assert not switch.is_on() and seen == [False]
-    QTest.keyClick(switch, Qt.Key.Key_Space)
-    assert switch.is_on() and seen == [False, True]
-    switch.setEnabled(False)
-    QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
-    assert switch.is_on() and seen == [False, True]
 
 
 def test_the_segmented_choice_chooses_one_visible_option(qt_app):
@@ -74,12 +58,41 @@ def test_a_screen_reader_is_told_which_option_is_chosen(qt_app):
     assert choice.accessibleDescription() == "Native, 1 of 3"
 
 
-def test_both_controls_paint_their_outline_and_leave_the_corners_clear(qt_app):
-    for widget in (ToggleSwitch(), SegmentedChoice([("a", "A"), ("b", "B")])):
-        widget.resize(widget.sizeHint())
-        image = widget.grab().toImage()
-        assert not image.isNull()
-        assert image.pixelColor(widget.width() // 2, widget.height() // 2).alpha() > 0
+def test_in_a_tight_row_the_long_label_gets_its_room_and_nothing_is_cut(qt_app, monkeypatch):
+    from PySide6.QtCore import QPoint
+    from PySide6.QtGui import QFontMetrics
+
+    names = [("General", "Same as General"), *((name, name) for name in ("High", "Balanced", "Performance", "KAK"))]
+    choice = SegmentedChoice(names)
+    choice.set_marker("High")
+    shown, elided = [], QFontMetrics.elidedText
+    monkeypatch.setattr(QFontMetrics, "elidedText", lambda *args: shown.append(elided(*args)) or shown[-1])
+
+    def drawn(width):
+        choice.resize(width, 32)
+        shown.clear()
+        choice.grab()
+        return shown[-5:]
+
+    labels, roomy = [label for _, label in names], choice.sizeHint().width()
+    assert drawn(roomy) == labels
+    assert len({round(one.width(), 3) for one in choice._segments()}) == 1         # with room every segment is as wide
+    longest = QFontMetrics(choice._bold()).horizontalAdvance(labels[0])
+    tight = int(5 * (longest + 10))                         # a fifth of it is less than the long label and its padding
+    assert drawn(tight) == labels
+    segments = choice._segments()
+    assert segments[0].width() > segments[1].width() == segments[4].width()
+    assert segments[0].left() == pytest.approx(1.5) and segments[-1].right() == pytest.approx(tight - 1.5)
+    QTest.mouseClick(choice, Qt.MouseButton.LeftButton, pos=QPoint(int(segments[1].left()) + 3, 16))
+    assert choice.value() == "High"                         # a click goes by the segments that are drawn
+
+
+def test_the_segmented_choice_paints_its_body(qt_app):
+    widget = SegmentedChoice([("a", "A"), ("b", "B")])
+    widget.resize(widget.sizeHint())
+    image = widget.grab().toImage()
+    assert not image.isNull()
+    assert image.pixelColor(widget.width() // 2, widget.height() // 2).alpha() > 0
 
 
 def test_the_rows_own_tooltip_shows_where_no_option_has_one(qt_app, monkeypatch):
@@ -105,7 +118,7 @@ def test_the_rows_own_tooltip_shows_where_no_option_has_one(qt_app, monkeypatch)
     assert shown[-1] == "Needs an NVIDIA RTX graphics card."
 
 
-def test_painted_controls_take_weights_and_knobs_from_the_theme_owners(qt_app):
+def test_painted_controls_take_weights_from_the_theme_owners(qt_app):
     from PySide6.QtGui import QFont
 
     from ui.theme_typography import emphasized_font, selected_tab_font

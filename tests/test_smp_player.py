@@ -12,6 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from PySide6.QtWidgets import QPushButton
 
 from core import smp as gate
 from smp.audio import loader
@@ -487,3 +488,12 @@ def test_with_a_device_it_does_not_even_load_where_nobody_sits(monkeypatch):
     assert asked == [] and gate.SMP_FLAG not in sys.argv
     monkeypatch.setattr(sys, "argv", ["smp_player.py", "--memory"])
     assert smp_player.main() == 1 and asked == [loader.LISTENER_NAME]
+
+
+def test_a_switched_off_buttons_words_stand_apart_from_a_live_ones_in_every_shipped_theme(player, qt_app):
+    from tests._tool_words import words_apart
+
+    window = player.window
+    window.play_button.setEnabled(False)
+    live = next(button for button in window.findChildren(QPushButton) if button is not window.play_button)
+    words_apart(window, live, window.play_button, "bucket.closed.surface")

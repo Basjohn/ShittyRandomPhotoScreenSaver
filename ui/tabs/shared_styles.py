@@ -34,7 +34,7 @@ from ui.settings_theme_runtime import (
     get_active_settings_theme,
     subscribe_settings_theme,
 )
-from ui.settings_theme_spec import SettingsThemeSpec
+from ui.settings_theme_spec import Rgba, SettingsThemeSpec
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
 from ui.settings_unseen import is_left, restyle_when_shown
 
@@ -49,7 +49,7 @@ _LIVE_BUCKET_TOGGLES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 _SETTINGS_THEME = get_active_settings_theme()
 
 _THEME_QSS_TOKEN_RE = re.compile(
-    r"@@(?P<mode>fieldradius|solid|color|rgba|rgba255|gradient|radius):(?P<token>[a-zA-Z0-9_.:-]+)@@"
+    r"@@(?P<mode>fieldradius|solid|color|rgba|rgba255|gradient|relieved|derived|radius):(?P<token>[a-zA-Z0-9_.:-]+)@@"
 )
 
 
@@ -132,6 +132,16 @@ def _theme_gradient(token: str, theme: SettingsThemeSpec | None = None) -> str:
     return ",\n        ".join(parts)
 
 
+def _theme_relieved_gradient(token: str, theme: SettingsThemeSpec | None = None) -> str:
+    """``token``'s stops with the first one lit and the last one shaded: a slider's handle."""
+    stops = (theme or _SETTINGS_THEME).gradient(token).stops
+    ends = {0: (255, HANDLE_LIT), len(stops) - 1: (0, HANDLE_SHADE)}
+    return ",\n        ".join(
+        f"stop:{stop.position:g} "
+        f"{render_qss_rgba255(_relieved(stop.color, *ends[index]) if index in ends else stop.color)}"
+        for index, stop in enumerate(stops))
+
+
 # The corner radius each field style sheet draws, by kind. The cast shadow of a field is cut to the same number
 # (``field_radius_px``), so a field and its cast always have the same corners. They were written twice before
 # (literals here, "fields are pills" in the cast), and the cast's corners disagreed with the field's (5 Dec).
@@ -155,12 +165,22 @@ def field_radius_px(widget) -> float | None:
     return None
 
 
+#: How much lighter the top of a slider's handle is than its fill, and darker its foot: a faint relief.
+HANDLE_LIT, HANDLE_SHADE = .12, .16
+
+
+def _relieved(color: Rgba, toward: int, share: float) -> Rgba:
+    return Rgba(*(round(c + (toward - c) * share) for c in color.as_tuple()[:3]), color.a)
+
+
 def _theme_qss(template: str, *, theme: SettingsThemeSpec | None = None) -> str:
     """Resolve semantic colour placeholders while leaving QSS structure untouched."""
 
     def replace(match: re.Match[str]) -> str:
         mode = match.group("mode")
         token = match.group("token")
+        if mode == "derived":         # a colour the composition derives and no theme holds (``@@derived:field.lit@@``)
+            return render_qss_rgba255((theme or _SETTINGS_THEME).derived_color(token))
         if mode == "color":
             return render_qss_color(theme.color(token)) if theme is not None else _theme_qss_color(token)
         if mode == "rgba":
@@ -177,6 +197,8 @@ def _theme_qss(template: str, *, theme: SettingsThemeSpec | None = None) -> str:
             return f"rgb({value.r}, {value.g}, {value.b})"
         if mode == "gradient":
             return _theme_gradient(token, theme)
+        if mode == "relieved":
+            return _theme_relieved_gradient(token, theme)
         if mode == "radius":          # ``@@radius:14@@`` or ``@@radius:8:14@@`` (radius, then its cap)
             radius, _, cap = token.partition(":")
             return _corner(float(radius), float(cap) if cap else None)
@@ -207,6 +229,8 @@ PAIR_FIRST_WIDTH = 400
 PAIR_SPACING = 12
 #: What a box needs free to its right for the shadow it casts there; the edge of its row cuts the rest.
 FIELD_SHADOW_ROOM = 6
+#: Between a colour and the words of what follows it on its row (``add_beside_swatch``), on top of the row's own spacing.
+SWATCH_GAP = 16
 #: What is left for a field, and its shadow, behind a label in the first half.
 PAIR_FIELD_WIDTH = PAIR_FIRST_WIDTH - LABEL_WIDTH - 12 - FIELD_SHADOW_ROOM
 #: One of three columns of check boxes (``add_check_columns``) in the same space.
@@ -618,6 +642,14 @@ def add_pair_row(parent_layout: QVBoxLayout) -> tuple[QVBoxLayout, QVBoxLayout]:
     return halves[0], halves[1]
 
 
+def add_beside_swatch(row: QHBoxLayout, label_text: str, control: QWidget) -> None:
+    """What follows a colour on its row, close behind it. A swatch is small, and the halves of a pair are cut for
+    drop-downs: there it lay alone in empty space (operator, 2 Jan 2027)."""
+    row.addSpacing(SWATCH_GAP)
+    row.addWidget(create_inline_label(label_text))
+    row.addWidget(control)
+
+
 def add_check_columns(parent_layout: QVBoxLayout, columns: int = 2, *, mark_width: int = 0) -> QGridLayout:
     """A list of check boxes in columns, filled row by row with plain ``addWidget``.
 
@@ -871,8 +903,10 @@ def _build_spinbox_style(theme: SettingsThemeSpec | None = None) -> str:
         font-family: 'Jost';
         font-weight: 600;
         background-color: @@color:control.input.surface@@;
-        border: 2px solid @@color:control.input.border@@;
+        border: 2px solid @@derived:field.edge@@;
         border-radius: @@fieldradius:spin@@;
+        border-top-color: @@derived:field.lit@@;
+        border-bottom-color: @@derived:field.shade@@;
     }
 
     /* Standalone line edits share the rounded input skin (the right padding
@@ -911,11 +945,11 @@ def _build_spinbox_style(theme: SettingsThemeSpec | None = None) -> str:
         padding-right: 16px;
     }
     
-    QSpinBox:hover, QDoubleSpinBox:hover, QLineEdit:hover, QAbstractSpinBox:hover {
+    QLineEdit:hover {
         border-color: @@color:control.input.border@@;
     }
     
-    QSpinBox:focus, QDoubleSpinBox:focus, QLineEdit:focus, QAbstractSpinBox:focus {
+    QLineEdit:focus {
         border-color: @@color:control.input.border@@;
     }
     
@@ -1020,6 +1054,9 @@ def _circle_indicator_urls(theme: SettingsThemeSpec | None = None) -> dict[str, 
         return resources
 
 
+CIRCLE_RING_PX = 22      # the circle tick's ring, across
+
+
 def _build_circle_checkbox_style(theme: SettingsThemeSpec | None = None) -> str:
     urls = _circle_indicator_urls(theme)
     style = """
@@ -1043,8 +1080,8 @@ QCheckBox[circleIndicator='true'][tightSpacing='true'] {
 }
 
 QCheckBox[circleIndicator='true']::indicator {
-    width: 22px;
-    height: 22px;
+    width: @@ring@@px;
+    height: @@ring@@px;
     border-radius: 11px;
     margin: 6px 12px 6px 0px;
     border: none;
@@ -1082,7 +1119,7 @@ QCheckBox[circleIndicator='true']::indicator:disabled:checked {
 """
     for name, url in urls.items():
         style = style.replace("@@" + name + "@@", url)
-    return style
+    return style.replace("@@ring@@", str(CIRCLE_RING_PX))
 
 
 CIRCLE_CHECKBOX_STYLE = _build_circle_checkbox_style()
@@ -1103,8 +1140,10 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
         font-size: 10.5pt;
         letter-spacing: 0.4px;
         color: @@color:control.input.text@@;
-        border: 2px solid @@color:control.input.border@@;
+        border: 2px solid @@derived:field.edge@@;
         border-radius: @@fieldradius:combo@@;
+        border-top-color: @@derived:field.lit@@;
+        border-bottom-color: @@derived:field.shade@@;
         background-color: @@color:control.input.surface@@;
         /* Always the list popup (what the Windows styles use): menu-style popups (Fusion on
            Linux) add opaque scroller strips outside the rounded popup view. */
@@ -1118,7 +1157,6 @@ def _build_combobox_style(theme: SettingsThemeSpec | None = None) -> str:
     QComboBox[customCombo='true']:focus,
     QComboBox[customCombo='true']:on {
         background-color: @@color:control.input.focus_surface@@;
-        border-color: @@color:control.input.border@@;
         outline: none;
     }
     
@@ -1391,19 +1429,20 @@ def _build_nav_pill_style() -> str:
         f" background-color: {_theme_rgba255('navigation.subtab.surface')};"
         f" color: {_theme_qss_color('navigation.subtab.text')};"
         f" border-radius: {_corner(8, 15)}; padding: 6px 18px; min-width: 70px;"
-        f" border: 1px solid {_theme_qss_color('navigation.subtab.border')};"
+        " border: 1px solid transparent;"
         " }"
         "QPushButton:hover {"
+        " border-color: transparent;"
         f" background-color: {_theme_rgba255('navigation.subtab.hover_surface')};"
         " }"
         "QPushButton:checked {"
         f" {NAV_TAB_FONT_STYLE_ACTIVE}"
         f" background-color: {_theme_rgba255('navigation.subtab.selected_surface')};"
-        f" border: 1px solid {_theme_qss_color('navigation.subtab.border')};"
+        " border-color: transparent;"
         " }"
         "QPushButton:disabled {"
         f" color: {_theme_qss_color('control.mode.disabled_text')};"
-        f" border-color: {_theme_qss_color('control.mode.disabled_border')};"
+        " border-color: transparent;"
         " }"
     )
 
@@ -1824,21 +1863,21 @@ def _build_slider_style(theme: SettingsThemeSpec | None = None) -> str:
         margin: -4px 0;
         border-radius: 5px;
         background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-            @@gradient:slider.handle.surface@@);
+            @@relieved:slider.handle.surface@@);
         border: 1px solid @@color:slider.handle.border@@;
         
     }
     
     QSlider::handle:horizontal:hover {
         background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-            @@gradient:slider.handle.hover_surface@@);
+            @@relieved:slider.handle.hover_surface@@);
         border: 1px solid @@color:slider.handle.hover_border@@;
         
     }
     
     QSlider::handle:horizontal:pressed {
         background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-            @@gradient:slider.handle.pressed_surface@@);
+            @@relieved:slider.handle.pressed_surface@@);
         border: 1px solid @@color:slider.handle.pressed_border@@;
     }
     
@@ -1876,7 +1915,7 @@ def _build_slider_style(theme: SettingsThemeSpec | None = None) -> str:
         border-radius: 5px;
         border: 1.5px solid @@color:slider.handle.active_border@@;
         background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-            @@gradient:slider.handle.active_surface@@);
+            @@relieved:slider.handle.active_surface@@);
     }
     """, theme=theme)
 

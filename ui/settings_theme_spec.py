@@ -465,9 +465,9 @@ _DEFAULT_DARK_COLORS: dict[str, Rgba] = {
     # historical legacy base stylesheet visuals while moving palette authority into ThemeSpec.
     "bucket.closed.surface": Rgba(50, 50, 50, 255),
     "bucket.closed.text": Rgba(220, 220, 220, 255),
-    "bucket.closed.border": Rgba(80, 80, 80, 153),
+    "bucket.closed.border": Rgba(118, 118, 118, 204),
     "bucket.closed.hover_surface": Rgba(60, 60, 60, 255),
-    "bucket.closed.hover_border": Rgba(100, 100, 100, 204),
+    "bucket.closed.hover_border": Rgba(148, 148, 148, 220),
     "bucket.open.surface": Rgba(20, 20, 20, 255),
     "bucket.open.text": WHITE,
     "bucket.open.border": Rgba(100, 100, 100, 204),

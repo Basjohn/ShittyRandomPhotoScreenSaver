@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
 )
 
 from tools.admin_drops import let_files_in
+from ui.settings_theme_qss import render_qss_color
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.tabs.shared_styles import bind_shared_styles
 from ui.widgets.styled_combo_box import StyledComboBox
@@ -364,7 +365,10 @@ class PlayerWindow(QWidget):
         theme = get_active_settings_theme()
 
         def css(token: str) -> str:
-            return QColor(*theme.color(token).as_tuple()).name()
+            return QColor(*theme.color(token).as_tuple()).name()       # solid: nothing lies under this window's fills
+
+        # A switched-off button's words, as Settings draws them; much of their dimness is their alpha.
+        off = render_qss_color(theme.color("control.ghost_action.disabled_text"))
 
         self.setStyleSheet(f"""
             QWidget {{ background: {css('bucket.open.surface')}; color: {css('text.primary')}; }}
@@ -374,7 +378,7 @@ class PlayerWindow(QWidget):
                 border-radius: 8px; padding: 8px 16px; }}
             QPushButton:hover {{ background: {css('bucket.closed.hover_surface')}; }}
             QPushButton#primary {{ background: {css('text.primary')}; color: {css('bucket.open.surface')}; font-weight: 600; }}
-            QPushButton#primary:disabled {{ background: {css('bucket.closed.surface')}; color: {css('text.disabled')}; }}
+            QPushButton#primary:disabled {{ background: {css('bucket.closed.surface')}; color: {off}; }}
             QSlider::groove:horizontal {{ height: 6px; border-radius: 3px; background: {css('control.input.surface')}; }}
             QSlider::sub-page:horizontal {{ border-radius: 3px; background: {css('text.secondary')}; }}
             QSlider::handle:horizontal {{ width: 16px; margin: -5px 0; border-radius: 8px; background: {css('text.primary')}; }}

@@ -149,7 +149,7 @@ def _drawn_in_the_studio(mode: str, manager):
 @pytest.mark.parametrize("drawn", (_drawn_live, _drawn_in_the_studio))
 @pytest.mark.parametrize("mode, method", [(mode, method) for mode, feature in _members() if feature == "vrs" for method in _methods(mode)])
 def test_a_mode_that_declares_vrs_draws_with_it_whatever_its_render_method_is(qt_app, tmp_path, monkeypatch, mode, method, drawn):
-    """From the stored switch to the program that is drawn, on the display and in the Studio. Concrete Rain offered the switch
+    """From the stored tick to the program that is drawn, on the display and in the Studio. Concrete Rain offered the switch
     and never drew with it: its captures left it behind, and its program dropped it under DLSS and FSR."""
     from core.settings import graphics_abilities
     from engine import visualizer_change
@@ -238,14 +238,13 @@ def _close(dialog):
 
 
 def _texts(root) -> list[str]:
-    """Every text the page draws: labels, a switch's label and each segmented row's segments."""
-    from PySide6.QtWidgets import QLabel
+    """Every text the page draws: labels, a tick's words and each segmented row's segments."""
+    from PySide6.QtWidgets import QCheckBox, QLabel
 
     from ui.widgets.segmented_choice import SegmentedChoice
-    from ui.widgets.toggle_switch import ToggleSwitch
 
     texts = [label.text() for label in root.findChildren(QLabel)]
-    texts += [switch.text() for switch in root.findChildren(ToggleSwitch)]
+    texts += [switch.text() for switch in root.findChildren(QCheckBox)]
     for row in root.findChildren(SegmentedChoice):
         texts += list(row.labels())
     return [text for text in texts if text]
@@ -262,24 +261,24 @@ def test_the_vrs_switch_shows_its_own_value_and_never_touches_the_tier(qt_app, t
         card = tab.mode_card("extruded_bubble")
         card.tier_choice._choose(card.tier_choice.values().index("Balanced"))
         switch = card._feature_controls[key]
-        assert switch.is_on() is True                       # the registry's default, from a stored Auto
+        assert switch.isChecked() is True                       # the registry's default, from a stored Auto
         shown_before, stored_before = card.tier_choice.value(), manager.get("scene3d.extruded_bubble_detail")
         family_before = tab._cards[2].tier_choice.value()
         for choice, on in (("Off", False), ("On", True)):
             switch.click()
-            assert manager.get(f"scene3d.{key}") == choice and switch.is_on() is on
+            assert manager.get(f"scene3d.{key}") == choice and switch.isChecked() is on
             # The old page relabelled the tier Custom while a choice departed from Auto: neither the displayed tier
             # nor the stored one may move now, and no text on the page says Custom.
             assert card.tier_choice.value() == shown_before == "Balanced"
             assert manager.get("scene3d.extruded_bubble_detail") == stored_before == "Balanced"
             assert tab._cards[2].tier_choice.value() == family_before
             assert not [t for t in _texts(tab) if "Custom" in t or "Now:" in t]
-        assert "Balanced" in _texts(card) and "Variable Rate Shading:" in _texts(card)
+        assert "Balanced" in _texts(card) and "Variable Rate Shading" in _texts(card)
         # A reload from the store moves the switch without a write.
         manager.set(f"scene3d.{key}", "Off")
-        assert switch.is_on() is False
+        assert switch.isChecked() is False
         manager.set(f"scene3d.{key}", "Auto")
-        assert switch.is_on() is True
+        assert switch.isChecked() is True
         # Negative control: no combobox draws the feature or any tier on the page.
         assert not tab.findChildren(QComboBox)
         # Waveform Ribbon has no quality of its own: its card is the switch alone.
@@ -300,7 +299,7 @@ def test_an_old_stores_custom_and_auto_read_back_unchanged(qt_app, tmp_path):
         tab = dialog._get_tab_instance("scene3d")
         tab.load_from_settings()
         card = tab.mode_card("extruded_bubble")
-        assert card.tier_choice.value() == "Auto" and card._feature_controls[key].is_on() is True
+        assert card.tier_choice.value() == "Auto" and card._feature_controls[key].isChecked() is True
         assert tab._cards[0].tier_choice.value() == "Auto"            # General reads Custom as Auto
         assert tab._cards[2].tier_choice.value() == "General"         # the visualizers family reads it as General
         assert {k: manager.get(k) for k in old} == old                # nothing rewritten by reading

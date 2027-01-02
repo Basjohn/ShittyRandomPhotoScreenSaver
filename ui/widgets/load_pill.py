@@ -2,8 +2,8 @@
 
 One component for Guided Setup and Settings. Its value is ``scene3d_quality_features.estimated_system_load``: what the mode
 was measured at (``Docs/Reference/Benchmarks.md``, "What each Visualizer costs"), one capsule less for each saving that is
-on for it. It is drawn like the Settings switch
-(``ui/widgets/toggle_switch.py``): the mode controls' surface and border, a filled capsule in the switch's On colour, an
+on for it. It is drawn in the mode
+controls' roles: their surface and border, a filled capsule in their chosen outline's colour, an
 empty one hollow, so the count reads by shape without any colour. The words are its tooltip and what a screen reader
 says.
 """

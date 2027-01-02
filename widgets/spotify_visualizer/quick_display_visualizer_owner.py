@@ -47,7 +47,7 @@ from widgets.spotify_visualizer.visualizer_full_display import VisualizerFullDis
 from widgets.spotify_visualizer.visualizer_host import VisualizerHost
 from widgets.spotify_visualizer.visualizer_park import (
     PARK_REASON_DISPLAY_POWER, PARK_REASON_NOTHING_PLAYS, OwedFrame, VisualizerPark)
-from widgets.spotify_visualizer.visualizer_place import StoredPlace, VisualizerPlace
+from widgets.spotify_visualizer.visualizer_place import PlannedOrigin, StoredPlace, VisualizerPlace
 
 logger = get_logger(__name__)
 
@@ -123,6 +123,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         initial_mode: str,
         engine_factory: Callable[[int], Any] | None = None,
         committed_layout_profile_resolver: StoredPlace | None = None,
+        planned_origin_resolver: PlannedOrigin | None = None,
         edit_layout_profile_activator: Callable[[str], bool] | None = None,
         card_shadow_kwargs: Mapping[str, object],
         transition_failure_callback: Callable[[str], None] | None = None,
@@ -145,7 +146,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._controller.logical_mailbox.set_trace_screen_index(
             int(host.screen_index)
         )
-        self._place = VisualizerPlace(self, card_shadow_kwargs, committed_layout_profile_resolver)
+        self._place = VisualizerPlace(self, card_shadow_kwargs, committed_layout_profile_resolver, planned_origin_resolver)
         self._edit_layout_profile_activator = edit_layout_profile_activator
         self._transition_clock = transition_clock or time.perf_counter
         self._place_followed = False                  # ``_redraw_at_place`` is on its way

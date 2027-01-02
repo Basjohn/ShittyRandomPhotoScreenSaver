@@ -7,7 +7,7 @@ Transitions" (a family), and one per active 3D Visualizer mode; each mode's Visu
 A card holds its **Quality** (a segmented row: the first entry is the level it inherits, the stored ``Auto`` /
 ``General`` relabelled "Same as All" / "Same as General", then High, Balanced, Performance and KAK, the level this
 graphics card is recommended marked) and, for a mode, **each feature its descriptor admits, drawn by the feature's
-kind** from ``core/settings/scene3d_quality_features.py``: an on/off feature is a switch, a method a segmented row.
+kind** from ``core/settings/scene3d_quality_features.py``: an on/off feature is a tick, a method a segmented row.
 Adding a feature is a registry entry with its kind; the card needs no new code.
 
 A feature never changes the tier, a feature's control shows its own value (a stored ``Auto`` reads as the feature's
@@ -20,7 +20,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QGroupBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QGroupBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from core.logging.logger import get_logger
 from core.settings.scene3d_quality import (
@@ -42,7 +42,6 @@ from core.settings.settings_manager import SettingsManager
 from rendering.gl_programs.scene3d import SCENE3D_DETAIL_NAMES
 from ui.tabs import shared_styles
 from ui.widgets.segmented_choice import SegmentedChoice
-from ui.widgets.toggle_switch import ToggleSwitch
 
 logger = get_logger(__name__)
 
@@ -74,7 +73,7 @@ class Scene3DQualityCard(QGroupBox):
         self._show_reason = show_reason
         self._loading = True
         self._features = tuple(features)
-        self._feature_controls: dict[str, QWidget] = {}       # scene3d key -> its switch / segmented row
+        self._feature_controls: dict[str, QWidget] = {}       # scene3d key -> its tick / segmented row
         self._feature_notes: dict[str, QLabel] = {}
         shared_styles.style_group_box(self)
         layout = shared_styles.fit_group_layout(QVBoxLayout(self), spacing=shared_styles.BUCKET_ROW_SPACING)
@@ -133,9 +132,9 @@ class Scene3DQualityCard(QGroupBox):
             control.value_changed.connect(lambda value, k=key: self._write(k, value))
             self._add_row(layout, feature.label, control)
         else:
-            control = ToggleSwitch(f"{feature.label}:", label_width=_COLUMN)
-            control.setAccessibleName(feature.label)
-            control.changed.connect(lambda on, k=key: self._write(k, "On" if on else "Off"))
+            control = QCheckBox(feature.label, self)
+            control.setProperty("circleIndicator", True)
+            control.clicked.connect(lambda on, k=key: self._write(k, "On" if on else "Off"))
             layout.addWidget(control, 0, Qt.AlignmentFlag.AlignLeft)
         control.setToolTip(tip)
         control.setObjectName(f"scene3d_feature_{key}")
@@ -196,7 +195,7 @@ class Scene3DQualityCard(QGroupBox):
                 note.setVisible(bool(lacking))
                 continue
             on = resolve_quality_feature(section, mode, feature_id)
-            control.set_on(on)
+            control.setChecked(on)
             unavailable = bool(on and feature.backend and feature.note and quick_backend_api() != feature.backend)
             note.setText(feature.note if unavailable else "")
             note.setVisible(unavailable)

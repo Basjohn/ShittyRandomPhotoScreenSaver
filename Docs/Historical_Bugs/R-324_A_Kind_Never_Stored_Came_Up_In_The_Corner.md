@@ -15,5 +15,8 @@ at the right would otherwise stand off by half or all of the difference.
 (`tests/test_visualizer_custom_geometry_profiles.py`), with the real display manager, at the top left, the centre and
 the bottom right. Either half of the cure taken back fails it.
 
-**Left:** after a hop to another display, and at a start once Media is stored, the place is another one
-([plan](../Tasks/DeadCode.md#never-placed)).
+**The rest of it, 2 Jan:** after a hop to another display the card still stood where the first one had it, and a start
+once Media was stored put it at (30, 30), over Media or far from it. Now its place is planned at the moment it is needed
+(`VisualizerPlace.activate_committed_layout_profile`, `VisualizerHostBinding.planned_origin`) and beside Media wherever
+Media is shown. Guard: `test_a_card_never_placed_stands_beside_media_however_it_came_there`, which also asks Settings
+Arrange.

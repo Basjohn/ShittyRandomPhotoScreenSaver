@@ -155,6 +155,7 @@ class VisualizerPresetSlider(QWidget):
         self._value_label = QLabel(self._preset_names[0])
         self._value_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self._value_label.setMinimumWidth(140)
+        self._value_label.setContentsMargins(0, 0, 12, 0)     # a long name stays clear of the slider's handle
         apply_section_heading_style(self._value_label)
         self._value_label.setMinimumHeight(FORM_LABEL_HEIGHT)
         row.addWidget(self._value_label)

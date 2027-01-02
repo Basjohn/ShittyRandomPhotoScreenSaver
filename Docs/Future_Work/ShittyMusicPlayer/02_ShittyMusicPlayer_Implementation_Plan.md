@@ -118,11 +118,12 @@ The third column has the older names, for older notes.
 **What of the app has to stand first** (operator, 28 Dec: the widgets' spec lands before the library and the full
 player):
 - **Before step 5,** whose face is today's Media card: the [widgets' settings
-  spec](../../Tasks/DeadCode.md#widget-specs) itself, proven on one small widget, and the Media page moved onto it.
+  spec](../../Guides/10_WIDGET_GUIDELINES.md#its-settings-declared-once) and the Media page on it. Done, accepted on 2
+  January 2027.
 - **Before step 6:** the same table of controls serves the player's own settings (key, kind, range, default, words), so
   that the library's keys are declared once from the start ([Settings, point
   5](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)).
-- **Before step 7,** which adds the Library & Playlists widget: every other widget's page.
+- **Before step 7,** which adds the Library & Playlists widget: every other widget's page. Done with them.
 
 <a id="what-is-a-widget"></a>**What is a widget, and what is not:**
 

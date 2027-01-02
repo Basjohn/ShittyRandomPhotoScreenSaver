@@ -556,10 +556,10 @@ MEDIA = WidgetSettings(
             Rows((
                 (Colour("playback_progress_track_color", "Track Colour:", "Choose Media Seek Track Colour"),
                  Colour("playback_progress_fill_color", "Fill Colour:", "Choose Media Playback Progress Fill Colour")),
-                (Toggle("playback_progress_shadow_enabled", "", "Progress Bar Shadow"),
+                (Toggle("playback_progress_shadow_enabled", "", "Bar Shadow"),
                  Colour("playback_progress_shadow_color", "Shadow Colour:", "Choose Media Seek Shadow Colour",
                         enabled_when=(_BAR_ON, ("playback_progress_shadow_enabled", True)))),
-                (Toggle("playback_progress_glow_enabled", "", "Progress Bar Glow"),
+                (Toggle("playback_progress_glow_enabled", "", "Bar Glow"),
                  Colour("playback_progress_glow_color", "Glow Colour:", "Choose Media Playback Progress Glow Colour",
                         enabled_when=(_BAR_ON, ("playback_progress_glow_enabled", True)))),
             ), enabled_when=_BAR_ON),
@@ -567,10 +567,9 @@ MEDIA = WidgetSettings(
         Folded("volume_control", "Volume Control", (
             Toggle("spotify_volume_enabled", "", "Enable App Volume Slider"),
             (Colour("spotify_volume_track_color", "Track Colour:", "Choose App Volume Track Colour"),
-             Colour("spotify_volume_fill_color", "Fill Colour:", "Choose Spotify Volume Fill Colour")),
-            (Colour("spotify_volume_border_color", "Outline Colour:", "Choose Spotify Volume Outline Colour"),
-             Slider("spotify_volume_border_width_px", "Outline Width:", 0.0, 8.0, scale=10, decimals=1, suffix=" px",
-                    step=5)),
+             Colour("spotify_volume_fill_color", "Fill Colour:", "Choose Spotify Volume Fill Colour"),
+             Colour("spotify_volume_border_color", "Outline Colour:", "Choose Spotify Volume Outline Colour")),
+            Slider("spotify_volume_border_width_px", "Outline Width:", 0.0, 8.0, scale=10, decimals=1, suffix=" px", step=5),
         )),
     ),
     offpage=tuple(control for control in _CARD_COLOURS if control.key.startswith("header_")),
@@ -740,7 +739,7 @@ REDDIT = WidgetSettings(
             Note("Reddit 2 Inherits Typography and Appearance from Reddit 1.", "aside"),
             REDDIT2,
         ), while_on=()),
-        Folded("interaction", "Link Behavior", (
+        Folded("interaction", "Link Behaviour", (
             Note("Links open in your browser and only respond while Ctrl-held or Interaction Mode interaction modes are "
                  "active.", wraps=True),
             Toggle("exit_on_click", "", "Exit Screensaver When Reddit Links Are Opened",
