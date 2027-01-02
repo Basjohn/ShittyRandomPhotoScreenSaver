@@ -377,6 +377,22 @@ def test_a_visualizer_that_is_refused_is_where_it_was(qt_app, refuses):
         assert told == ["left"]
 
 
+def test_a_target_that_refuses_when_it_has_it_already_keeps_nothing_of_it(qt_app):
+    from rendering.quick.visualizer.item import VisualizerRenderItem
+    from tests._visualizer_surface_doubles import RecordingShell, surface_over
+
+    def refuses(_record):
+        raise RuntimeError("its host cannot place it")
+
+    other = surface_over(RecordingShell(), VisualizerRenderItem(), placed=refuses)
+    one, identity = _given_to(other)
+    record = one.presentation
+    with pytest.raises(RuntimeError, match="cannot place"):
+        one.hand_to(other)
+    assert (one.render_identity, one.presentation, one.active, one._double_click) == (identity, record, True, other)
+    assert (other.render_identity, other.active, other._double_click) == (None, False, None)
+
+
 def test_one_that_nobody_owns_goes_once_and_its_host_hears_of_it(qt_app):
     told: list[str] = []
     one, identity = _given_to(None, left=lambda: told.append("left"))

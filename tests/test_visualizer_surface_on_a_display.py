@@ -87,3 +87,32 @@ def test_a_new_card_is_given_what_already_stands_on_its_display(host):
     assert shell.property("quietDim") == pytest.approx(0.3)
     scene.scene_root.setProperty("pausedDimOpacity", 0.6)
     assert shell.property("quietDim") == pytest.approx(0.6)
+
+
+def test_edit_opens_without_a_visualizer_that_has_no_record_and_says_so(monkeypatch):
+    from types import SimpleNamespace
+
+    from rendering.quick import custom_layout_owner as edit
+
+    said = []
+    monkeypatch.setattr(edit.logger, "warning", said.append)
+    surface = SimpleNamespace(presentation=None)
+    unit = SimpleNamespace(runtime=SimpleNamespace(scene_controller=SimpleNamespace(visualizer_surface=surface)))
+    owner = SimpleNamespace(_visualizer_provider=lambda: (object(), unit))
+    session = object()                                          # nothing is asked of it: it gets no item
+    edit.QuickCustomLayoutOwner._admit_visualizer_item(owner, session, {}, {"one": SimpleNamespace(unit=unit)}, {})
+    assert len(said) == 1 and "without the Visualizer" in said[0]
+
+
+@pytest.mark.parametrize("material", ("glass", "normal"))
+def test_the_look_of_a_display_gives_its_visualizer_the_cards_material(qt_app, material):
+    from dataclasses import asdict
+    from unittest.mock import Mock
+
+    from core.settings.models import ShadowSettings
+    from rendering.quick.display_look import apply_card_chrome
+
+    scene = Mock()
+    apply_card_chrome(scene, {"global": {"surface_material": material}}, asdict(ShadowSettings()))
+    scene.visualizer_surface.set_material.assert_called_once()
+    assert scene.visualizer_surface.set_material.call_args.args[0] == material

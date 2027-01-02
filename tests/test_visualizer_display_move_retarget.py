@@ -1025,7 +1025,6 @@ def test_a_move_captures_the_gpu_history_as_the_fade_out_begins_and_holds_the_so
     from rendering.quick.visualizer.surface import VisualizerSurface
     from widgets.spotify_visualizer import visualizer_full_display as part
 
-    rig = _Rig(qt_app, QRect(1280, 0, 1920, 1080))
     asked: list = []
     checks = {"n": 0}
 
@@ -1039,6 +1038,7 @@ def test_a_move_captures_the_gpu_history_as_the_fade_out_begins_and_holds_the_so
 
     monkeypatch.setattr(VisualizerSurface, "capture_history", capture)
     monkeypatch.setattr(VisualizerSurface, "history_captured", captured)
+    rig = _Rig(qt_app, QRect(1280, 0, 1920, 1080))      # last: its threads end with the try alone
     try:
         assert rig.publish(2.0)
         coordinator = _coordinator(rig, [], [])

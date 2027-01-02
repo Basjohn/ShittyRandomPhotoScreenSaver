@@ -2600,6 +2600,7 @@ class QuickCustomLayoutOwner:
         if presentation is None:
             presentation = unit.runtime.scene_controller.visualizer_surface.presentation
         if presentation is None:
+            logger.warning("[CUSTOM_LAYOUT] Edit opens without the Visualizer: its card has no record")
             return
         x, y, width, height = presentation.outer_rect
         global_rect = QRect(

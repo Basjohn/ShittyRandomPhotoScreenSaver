@@ -32,7 +32,7 @@ the draft (``ui/studio/appearance/draft.py``'s keys) and ``--save`` is Save As N
 (``theme``), and the saver's own pictures before Settings and after it come from ``--step AT:grab:LABEL``.
 
 ``PY tools/studio_harness.py --hidden [--display 1] [--mode spectrum] [--switch-to sphere] [--profile DIR]
-[--clip PATH|none] [--settings-at 8] [--dwell 0.8] [--out DIR] [--label L]``. Output: layout ``studio/harness``.
+[--clip PATH|silence] [--settings-at 8] [--dwell 0.8] [--out DIR] [--label L]``. Output: layout ``studio/harness``.
 
 A Studio opens paused, where an edit shows at once and is then replayed exactly (about 1 s for Waveform at 4K).
 ``--play`` before ``--commit`` presses Play, so the edit plays on: use it to time an edit while playing.
@@ -704,7 +704,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--switch-to", default="sphere", help="the mode the Studio switches to (default sphere)")
     parser.add_argument("--profile", type=Path, help="a profile folder (copied, never edited; default d1_run's frozen set, tests/fixtures/"
                              "saver_frozen_profile; %%APPDATA%% only to reproduce the operator's own setup)")
-    parser.add_argument("--clip", default="none", help="recorded-music JSONL, or none (default)")
+    parser.add_argument("--clip", default="silence", help="recorded-music JSONL, or silence (default)")
     parser.add_argument("--theme-studio", action="store_true", help="the Themes page's Studio instead of a Visualizer's")
     parser.add_argument("--step", action="append", default=[], metavar="AT:KIND:ARG", help="passed to d1_run (repeatable)")
     parser.add_argument("--settings-at", type=float, default=8.0, help="seconds after the saver's reveal (default 8)")

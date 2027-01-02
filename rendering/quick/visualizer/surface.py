@@ -492,7 +492,11 @@ class VisualizerSurface:
         try:
             target.take(given)
         except Exception:
-            self.take(given)
+            try:
+                if target.render_identity == given.identity:    # it refused when it had it already: never in both places
+                    target._let_go()
+            finally:
+                self.take(given)
             raise
         return given.identity
 
