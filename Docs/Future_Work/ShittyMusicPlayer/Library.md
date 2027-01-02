@@ -314,6 +314,9 @@ measures have been tried).
      `artist.*`, then one named after the artist;
   3. a file named after the artist in one folder of artist pictures the user may choose in the `Artwork` settings;
   4. the collage of that artist's own covers (§5.1), or the plain initial where there is none.
+  - **An artist can have several pictures, and all are kept** (operator, 2 January 2027: "artist images are valuable").
+    One is the artist's own, by the order above; the others stand beside it on the artist's page, each can be made the
+    first, and none is thrown away because a new one came. They are what [the collages](#collages) are made of.
   - **Names are matched with sense:** capitals, accents, punctuation, spaces and underscores do not count, "The
     Beatles", "Beatles, The" and "beatles.png" are one, `AC-DC` is AC/DC, and a tag with "feat." means its first artist.
     Two artists that fit one file equally well both go without, and the picture's own page says which file it was. The
@@ -333,6 +336,12 @@ measures have been tried).
     file way still works.
   - Kept simple: one resolver, one chooser for artists and albums, no search over the whole library in the background.
     What is stored, and when, follows the table of the [lean library](Workspace.md#lean-library).
+- [ ] <a id="collages"></a>**Later: collages for the pages of moods, artists and genres** (operator, 2 January 2027). A
+  mood or a genre has no picture of its own; its page shows a collage of pictures of the artists in it, an artist's page
+  one of that artist's. Distinct artists first, then distinct pictures of one; a cover only where there is no artist's
+  picture. They follow the rules of the [Artist Collage](04_Full_Player_Mock_2026-11-11.md) pane and [smart
+  fill](#smart-fill-and-track-details): subjects stay whole, no picture twice, one good picture before many poor ones.
+  The same members give the same collage until they change. Made once, off the interface, and kept as a derived picture.
 - [ ] <a id="save-artwork"></a>**Save Artwork: the listener chooses where a picture goes** (operator, 2 January 2027).
   One setting on the Artwork page, for every picture they set or pick in the chooser. The chooser names the place before
   the click and can change it for that one picture.
@@ -340,7 +349,7 @@ measures have been tried).
   | Choice | What is written | With |
   | --- | --- | --- |
   | **Store With Library** (default) | one file in the library's picture folder; the music folders stay untouched | step 7 |
-  | **Store With Songs** | `cover.jpg`, for an artist `artist.jpg`, in the album's or artist's own folder, so that other players see it | step 7 |
+  | **Store With Songs** | `cover.jpg`, for an artist `artist.jpg` (further ones `artist 2.jpg`), in the album's or artist's own folder, so that other players see it | step 7 |
   | **Embed In File** | the picture inside every song of that album, by the ordinary [tag write](#52-artwork-and-metadata) with its check, backup and undo | tag writing |
 
   - It is a picture the user set, so it comes first in the order above, wherever it is stored. The library remembers

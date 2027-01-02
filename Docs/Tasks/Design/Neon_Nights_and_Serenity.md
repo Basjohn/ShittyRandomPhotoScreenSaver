@@ -154,6 +154,14 @@ moving during builds, captures and review. All paths below start at the reposito
   | Sky | Nearly black blue above, lit haze low in the street, violet to the right | One grey blue |
   | Cars | Small and far. Rounded roof, rear window, boot, mirrors, number plate, tyres, shaped lights, spray and light under them | Boxes one can see through, too near |
 
+  **Of the first stage** (operator, the same day): "That neon light/sign geometry is bad but the light is decent. Our
+  wall texture looks rotten compared to the mock instead of wet and aged, the metal sheet pan also looks rotten and
+  burnt instead of just tarnished. Distant geometry and cars are still very poor. Our light bulb lamp is still pretty
+  bad geometry and our left pair of poles have bad textures/lighting on them." The rain "looks milky". "Overall it is a
+  big improvement but it must not be let to deliver a below par result." So: render is firm, grey and wet, with pits,
+  cracks and runs, never mouldy; metal is whole and tarnished, never burnt. The rain is Preset 2's with its values
+  (short strokes, none before the lens), and only its colour is this street's: the lamps'.
+
   Each part takes the other two presets' way first ([the list](#done-before)) and is then brought to the mock. A part is
   done when its 3x crop stands beside the mock's without an excuse, in all three rainfalls and both modest turns.
 
