@@ -429,6 +429,7 @@ def test_qml_prune_arguments_keep_authored_qtquick_effects_and_drop_unused_famil
     assert "--nofollow-import-to=tzdata" in prune
     assert "--noinclude-data-files=tzdata/**" in prune
     assert "--nofollow-import-to=smp" in prune
+    assert "--nofollow-import-to=core.music_link" in prune
     assert "PySide6/qml/QtQuick/Effects/**" not in prune
     assert "PySide6/qml/QtQuick/**" not in prune
 

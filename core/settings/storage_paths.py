@@ -16,6 +16,7 @@ products (``core.product``) resolve their data root here to the one shared ``SRP
     │   ├── reddit/
     │   ├── rss/
     │   └── weather.json
+    ├── library/                (the music's queue and place, its lock, later the library)
     ├── preset_recovery/        (before-images of a failed preset-replacement rollback)
     ├── themes/                 (the user's own Appearance Themes)
     ├── state/
@@ -153,6 +154,12 @@ def get_user_themes_dir(profile: ProfileRef = None) -> Path:
     """Return ``<app_data>/themes/`` without touching disk: the user's own Appearance Themes, shared by the saver and
     the Dashboard. No installer writes or empties it."""
     return resolve_app_data_dir(profile) / "themes"
+
+
+def get_library_dir(profile: ProfileRef = None) -> Path:
+    """Return ``<app_data>/library/`` without touching disk: the standard folder of the player's music. Queue, place and the
+    lock of the music's process stay here also when the library itself is moved to another drive, which may be off."""
+    return resolve_app_data_dir(profile) / "library"
 
 
 def get_steam_dir(profile: ProfileRef = None) -> Path:

@@ -125,7 +125,8 @@ class ApplicationKernel:
     def _start_application_services(self) -> None:
         """Only the declared services whose product gate is open; the first lease creates one."""
         registry = application_services.ApplicationServices()
-        registry.register_catalog(application_services.APPLICATION_SERVICE_CATALOG)
+        registry.register_catalog(application_services.APPLICATION_SERVICE_CATALOG, self.running_apps)
+        registry.admit_generation(application_services.APPLICATION_GENERATION)
         self.application_services = registry
 
     # heard ------------------------------------------------------------------------------------------------------------
@@ -378,10 +379,11 @@ class ApplicationKernel:
             except Exception:
                 logger.warning("Retiring the running-apps sign failed", exc_info=True)
 
-    def retire_application_services(self, *, reason: str) -> None:
-        """Every service, once, newest first. A display's or a Settings visit's end only revokes its own leases."""
+    def retire_application_services(self, *, reason: str, failed: bool = False) -> None:
+        """Every service, once, newest first. A display's or a Settings visit's end only revokes its own leases. ``failed``:
+        the app cannot go on, and what a service holds elsewhere may go on without it."""
         if self.application_services is not None:
             try:
-                self.application_services.retire_all(reason=reason)
+                self.application_services.retire_all(reason=reason, failed=failed)
             except Exception:
                 logger.warning("Application service retirement failed", exc_info=True)

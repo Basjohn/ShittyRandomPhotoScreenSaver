@@ -1029,6 +1029,8 @@ def _report(folder: Path, *elements: str) -> Path:
 PLANTED = {
     "package": '<module name="smp" source_path="${cwd}/smp/__init__.py" />',
     "loader": '<module name="smp.audio.loader" source_path="${cwd}/smp/audio/loader.py" />',
+    "link": '<module name="core.music_link.client" source_path="${cwd}/core/music_link/client.py" />',
+    "link's package": '<module name="core.music_link" source_path="${cwd}/core/music_link/__init__.py" />',
     "entry point": '<module name="main_player" source_path="${cwd}/main_player.py" />',
     "module": '<module name="_srpss_audio_core" source_path="${cwd}/release/audio_module/_srpss_audio_core.pyd" />',
     "extension": '<included_extension name="x" dest_path="_srpss_audio_core.pyd" source_path="${cwd}/x" />',

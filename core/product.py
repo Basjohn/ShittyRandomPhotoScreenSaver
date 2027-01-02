@@ -48,13 +48,16 @@ class Product:
     has_tool_windows: bool
     #: It pauses while the Screensaver runs: one Visualizer and one listener at a time.
     pauses_for_the_screensaver: bool
+    #: It may start the music's process and keeps it while one of its windows is there. The others only steer what plays
+    #: (``core.music_link``).
+    starts_the_music: bool
 
 
 SCREENSAVER = Product(
     name="Screensaver", settings_folder="SRPSS", earlier_names=(), earlier_settings_folders=(),
     main_files=("main", "main_diagnostic"), program_marks=(), program_names=(),
     interaction_mode_forced=False, stays_after_link=False, needs_link_helper=True, has_tool_windows=False,
-    pauses_for_the_screensaver=False,
+    pauses_for_the_screensaver=False, starts_the_music=False,
 )
 DASHBOARD = Product(
     name="Dashboard", settings_folder="SRPSS_Dashboard",
@@ -62,7 +65,7 @@ DASHBOARD = Product(
     main_files=("main_dashboard",), program_marks=("srpss_dashboard",),
     program_names=("srpss-dashboard", "srpss-dashboard.exe"),
     interaction_mode_forced=True, stays_after_link=True, needs_link_helper=False, has_tool_windows=True,
-    pauses_for_the_screensaver=True,
+    pauses_for_the_screensaver=True, starts_the_music=True,
 )
 #: In development: ``main_player.py`` starts from source with ``--smp`` only (``core/smp.py``), and no build of the other
 #: two contains it. No mark and no program name until the player has a build of its own: they are looked for in the whole
@@ -71,7 +74,7 @@ PLAYER = Product(
     name="SMP", settings_folder="SRPSS_SMP", earlier_names=(), earlier_settings_folders=(),
     main_files=("main_player",), program_marks=(), program_names=(),
     interaction_mode_forced=True, stays_after_link=True, needs_link_helper=False, has_tool_windows=False,
-    pauses_for_the_screensaver=True,
+    pauses_for_the_screensaver=True, starts_the_music=True,
 )
 PRODUCTS = (SCREENSAVER, DASHBOARD, PLAYER)
 

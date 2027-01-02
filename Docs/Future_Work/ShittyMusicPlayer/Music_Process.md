@@ -23,9 +23,10 @@ stand in [Hosts](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-de
 
 ## Scope and status
 
-Lead, 2 January 2027. Designed, not built. An auditor of complex work set the design against today's code the same day,
-with trials: the shape held, and what the first version must be able to say was completed here
-(`.artifacts/evidence/audits/player/20270102_plan_against_code/`). Everything of it stays behind `--smp` ([the
+Lead, 2 January 2027. Stage A is built `[~]` (`smp/host/`, `core/music_link/`), the rest is designed. An auditor of
+complex work set the design against today's code the same day, with trials: the shape held, and what the first version
+must be able to say was completed here (`.artifacts/evidence/audits/player/20270102_plan_against_code/`). Everything of
+it stays behind `--smp` ([the
 gate](Reentry.md#0a2-the---smp-gate-operator-gate-smplibraryplaylist-behind---smp-until-production-ready-and-feature-rich)).
 
 ## 1. The parts
@@ -205,7 +206,7 @@ Each stage is merged by itself, after its own audit. All proofs play into memory
 the desktop of the tests. The words of the pipe are complete in stage A: a later version cannot teach them to an earlier
 one.
 
-- [ ] **A. The process and its pipe.** Lock, pipe with the whole basic set, client, the app's own generation, the hidden
+- [~] **A. The process and its pipe.** Lock, pipe with the whole basic set, client, the app's own generation, the hidden
   window with sleep, sign-out, installer and staying awake, files and folders, play, pause, next, previous, seek,
   volume, queue and place kept, its log, its end. *Proof, each with its control:*
   - twenty pairs started together leave one process and one engine; without the lock there are two;

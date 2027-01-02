@@ -30,7 +30,8 @@ class _StubService:
         self._events = events
         self.retire_calls = 0
 
-    def retire(self) -> None:
+    def retire(self, *, failed: bool) -> None:
+        self.failed = failed
         self.retire_calls += 1
         self._events.append("service_retire")
 
@@ -281,10 +282,10 @@ def test_a_declared_service_is_created_only_by_a_lease_while_its_capability_is_a
         ApplicationServiceDescriptor(
             name=STUB,
             available=lambda: True,
-            factory=lambda: built.append(_StubService(events)) or built[-1],
+            factory=lambda _apps: built.append(_StubService(events)) or built[-1],
             capability=lambda: active["on"],
         ),
-    ))
+    ), None)
     services.admit_generation(3)
 
     assert services.registered_names() == (STUB,)
@@ -347,5 +348,5 @@ def test_settings_teardown_failure_retires_live_services_before_the_process_exit
 
     engine_handlers.on_settings_requested(engine)
 
-    assert events == ["service_retire", ("exit", 1)]
+    assert events == ["service_retire", ("exit", 1)] and service.failed
     assert service.retire_calls == 1 and services.is_retired

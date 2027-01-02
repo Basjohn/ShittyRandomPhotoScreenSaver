@@ -80,6 +80,20 @@ def _limit_information():
     return info
 
 
+def job_ends_with_its_owner() -> bool:
+    """Whether the job this process is in ends it when whoever made the job is gone (Windows). Of jobs within jobs Windows
+    shows the innermost."""
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32, info = _kernel32(), _limit_information()
+    kernel32.QueryInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p)
+    if not kernel32.QueryInformationJobObject(None, _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION, ctypes.byref(info), ctypes.sizeof(info),
+                                              None):
+        raise OSError(ctypes.get_last_error(), "QueryInformationJobObject failed")
+    return bool(info.BasicLimitInformation.LimitFlags & _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
+
+
 def _descendants(kernel32, root: int) -> list[int]:
     """Every process below ``root`` right now (one toolhelp snapshot)."""
     import ctypes
@@ -201,4 +215,4 @@ def die_with_parent() -> bool:
     return True
 
 
-__all__ = ["WorkerTree", "die_with_parent"]
+__all__ = ["WorkerTree", "die_with_parent", "job_ends_with_its_owner"]

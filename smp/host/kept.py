@@ -1,0 +1,114 @@
+"""What is kept of the music over its end: ``queue.json`` and ``place.json`` in the library's standard folder, never a setting.
+
+They are written whole and replaced, one after the other on a thread of their own, so that a slow disk holds up no command.
+The queue is flushed to the disk: it can be long work of the listener's. What a killed write left behind goes at the start.
+Each says the number of its form. A newer form than this version knows stays as it is, and so does nothing that could not be
+read: that file is put aside.
+"""
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
+
+from core.logging.logger import get_logger
+from core.utils.atomic_files import atomic_write_bytes, patiently
+
+logger = get_logger(__name__)
+
+FORM = 1
+QUEUE, PLACE = "queue.json", "place.json"
+#: The end waits no longer for a disk.
+LAST_WRITE_S = 3.0
+
+
+class Kept:
+    """``told(sentence)`` hears, on the writing thread, why nothing can be kept any more, and '' when it can again."""
+
+    def __init__(self, folder: Path, told: Callable[[str], None]) -> None:
+        self._folder, self._told = folder, told
+        self._writer = ThreadPoolExecutor(1, "music writes")
+        self._unwritable: set[str] = set()                  # of a newer version: never touched
+        self._written: dict[str, bytes] = {}
+        self._fault = ""
+
+    def read(self) -> tuple[dict[str, Any] | None, dict[str, Any] | None, str]:
+        """The queue and the place as they were written, and what the listener has to know about them."""
+        for name in (QUEUE, PLACE):
+            for left in self._folder.glob(f".{name}.*.tmp"):
+                try:
+                    left.unlink()
+                except OSError:
+                    logger.warning("[MUSIC] %s, left by a write that was cut off, cannot be removed", left.name)
+        queue, said = self._read(QUEUE)
+        place, _ = self._read(PLACE)
+        return queue, place, said
+
+    def _read(self, name: str) -> tuple[dict[str, Any] | None, str]:
+        file = self._folder / name
+        try:
+            data = patiently(file.read_bytes)
+        except FileNotFoundError:
+            return None, ""
+        except OSError as exc:
+            self._unwritable.add(name)
+            logger.warning("[MUSIC] %s cannot be read and stays as it is: %s", name, exc)
+            return None, "The queue could not be read just now. It was left as it is, and this one will not be kept."
+        try:
+            record = json.loads(data)
+            form = record["form"]
+            if type(form) is not int:
+                raise ValueError("no form")
+        except (ValueError, KeyError, TypeError, RecursionError) as exc:
+            self.put_aside(name, exc)
+            return None, ""
+        if form > FORM:
+            self._unwritable.add(name)
+            logger.warning("[MUSIC] %s has the form %d and this version knows %d: it stays as it is", name, form, FORM)
+            return None, "The queue was saved by a newer version. It was left as it is, and this one will not be kept."
+        return record, ""
+
+    def put_aside(self, name: str, why: object) -> None:
+        aside = self._folder / f"{name}.unreadable-{time.strftime('%Y%m%d-%H%M%S')}"
+        try:
+            patiently(lambda: (self._folder / name).replace(aside))
+            logger.warning("[MUSIC] %s cannot be used and lies now in %s: %s", name, aside.name, why)
+        except OSError as exc:
+            self._unwritable.add(name)
+            logger.warning("[MUSIC] %s can neither be used nor put aside: %s; %s", name, why, exc)
+
+    def write(self, queue: dict[str, Any] | None, place: dict[str, Any]) -> Future:
+        """The queue first, if it has changed: a place without its queue is of no use, a queue without its place is."""
+        return self._writer.submit(self._write, queue, place)
+
+    def close(self, queue: dict[str, Any] | None, place: dict[str, Any]) -> bool:
+        """The last write. Whether it is on the disk."""
+        last = self.write(queue, place)
+        self._writer.shutdown(wait=False)
+        try:
+            return last.result(LAST_WRITE_S)
+        except TimeoutError:
+            logger.warning("[MUSIC] the disk has not taken queue and place within %.0f s", LAST_WRITE_S)
+            return False
+
+    def _write(self, queue: dict[str, Any] | None, place: dict[str, Any]) -> bool:
+        fault = ""
+        for name, record in ((QUEUE, queue), (PLACE, place)):
+            if record is None or name in self._unwritable:
+                continue
+            data = json.dumps({"form": FORM, **record}, separators=(",", ":")).encode("ascii")
+            if self._written.get(name) == data:
+                continue
+            try:
+                patiently(lambda: atomic_write_bytes(self._folder / name, data, durable=name == QUEUE))
+                self._written[name] = data
+            except OSError as exc:
+                fault = "Queue and place cannot be saved: their folder cannot be written to."
+                logger.warning("[MUSIC] %s could not be written: %s", name, exc)
+        if fault != self._fault:
+            self._fault = fault
+            self._told(fault)
+        return not fault
