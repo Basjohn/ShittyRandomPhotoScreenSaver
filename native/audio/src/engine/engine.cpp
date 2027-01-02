@@ -24,8 +24,8 @@ auto shown(const State &state)
 {
     const OutputState &output = state.output;
     return std::tie(state.phase, state.track, state.codec, state.narrow, state.format, state.frames, state.waiting, state.open, state.given,
-                    output.device, output.name, output.alone, output.raw, output.effects, output.naming, state.known, state.later, output.ready, output.trouble.text,
-                    output.devices, state.volume, state.muted, state.wishes, state.gain, state.equalized, state.highest, state.pregain, state.there,
+                    output.device, output.name, output.alone, output.raw, output.effects, output.naming, output.ready, output.trouble.text,
+                    output.devices, state.volume, state.known, state.later, state.muted, state.wishes, state.gain, state.equalized, state.highest, state.pregain, state.there,
                     state.staged, state.quieter, state.next, state.ring, state.pure, state.gaps);
 }
 
@@ -256,11 +256,9 @@ bool Engine::pass()
             output_.listen(&bell_);
             listens_ = true;
         }
-        output_.look();
-        if (!open_)
-            adopt(output_.device());
+        look();
         reconcile();
-        output_.look(); // it may have become another one just now
+        look(); // it may have become another one just now
         if (deck_ && deck_->stage() == Deck::Stage::Open)
             gain_ = gainFor(*deck_, mapOf(*deck_));
     });
@@ -438,6 +436,15 @@ void Engine::adopt(const std::string &device)
     ++turns_;
     loud(level);
     render_.later(int64_t(table_->of(ears_).later) * 1000000);
+}
+
+// What the output says of the devices, and how loud it is where the sound would go now: nobody is told of one device with the
+// volume of another.
+void Engine::look()
+{
+    output_.look();
+    if (!open_)
+        adopt(output_.device());
 }
 
 // A new table. The device in use takes from it what is another number than before, and nothing of what was said since.
@@ -876,9 +883,10 @@ void Engine::reconcile()
         }
         return;
     }
-    // While it was let go, the output has become another one, or the sound is to go to another device. And what is mixed for a device of our own is not for one that
-    // others use as well: a plan of its own, because a change would fade over from it where it is heard already.
-    if (!planDue_ && !open_ && !atEnd_ && (exact() != through_.exact || output_.device() != wanted_ || (playing_ && isElsewhere()))) {
+    // While it was let go, the output has become another one, or the sound is to go to another device. And what is mixed for a
+    // device of our own is not for one that others use as well: a plan of its own, because a change would fade over from it where it
+    // is heard already.
+    if (!planDue_ && !open_ && !atEnd_ && (exact() != through_.exact || output_.device() != device_ || (playing_ && isElsewhere()))) {
         from_ = place();
         planDue_ = true;
         if (turn()) {
@@ -899,7 +907,6 @@ void Engine::reconcile()
                 share(true);
         }
         device_ = std::move(stream.device);
-        wanted_ = output_.device();
         const int64_t frames = deck_->frames();
         const int64_t from = std::clamp<int64_t>(deck_->song()->toPart(deck_->part(), from_), 0, frames < 0 ? kNever : frames);
         row_ = row();

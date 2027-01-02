@@ -414,9 +414,9 @@ TEST(every_song_is_seen_at_one_loudness_whatever_the_ear_gets)
     Wishing leveled;
     leveled.leveling = Leveling::Track;
     for (const Way &way : { Way { "nobody knows it", nullptr, {}, {}, 0, 0, 0 },
-                            Way { "nobody knows it, and it was to be levelled", nullptr, {}, { Leveling::Track, -5.0 }, 0, 0, 0 },
+                            Way { "nobody knows it, and it was to be levelled", nullptr, {}, { { Leveling::Track, -5.0 } }, 0, 0, 0 },
                             Way { "a tag", "REPLAYGAIN_TRACK_GAIN=-9 dB", {}, {}, -9, 0, -9 },
-                            Way { "a tag, and all of it softer", "REPLAYGAIN_TRACK_GAIN=-9 dB", {}, { Leveling::Track, -3.0 }, -9, -12, -9 },
+                            Way { "a tag, and all of it softer", "REPLAYGAIN_TRACK_GAIN=-9 dB", {}, { { Leveling::Track, -3.0 } }, -9, -12, -9 },
                             Way { "a tag for its album", "REPLAYGAIN_ALBUM_GAIN=-4 dB", {}, {}, -4, 0, -14 },
                             Way { "measured", nullptr, measuredAs(-8), {}, -10, 0, -8 },
                             Way { "measured and levelled", nullptr, measuredAs(-8), leveled, -10, -10, -8 },

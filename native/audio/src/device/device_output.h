@@ -74,7 +74,7 @@ private:
 
     // The control thread's.
     std::string chosen_;   // where the user wants the sound to go. Empty: wherever the system plays
-    std::string aim_;      // the device of the stream, or of the next one, as of the last look()
+    std::string aim_;      // the device of the stream, or of the next one, as of the last look() or likely()
     std::shared_ptr<const DeviceTable> table_ = std::make_shared<const DeviceTable>(); // what holds for each
     std::string used_;     // the device of the newest stream
     bool worn_ = false;    // and whether only its wearer hears it

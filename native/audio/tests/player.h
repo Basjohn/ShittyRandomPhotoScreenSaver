@@ -3,6 +3,7 @@
 #include <chrono>
 #include <memory>
 #include <thread>
+#include <type_traits>
 #include <utility>
 
 #include "../src/engine/engine.h"
@@ -74,7 +75,10 @@ struct PlayerOf {
         next(reading(file), id, after, together, measured);
     }
     void sound(const srpss_audio::Wishes &wishes) { engine.command({ ++number, Kind::Sound, 0, 0, nullptr, 1.0, false, {}, 0, wishes }); }
-    void sound(const Wishing &wishes)
+    // A template, so that a list in braces always means the song's wishes alone.
+    template <typename Both>
+        requires std::is_same_v<Both, Wishing>
+    void sound(const Both &wishes)
     {
         sound(static_cast<const srpss_audio::Wishes &>(wishes));
         srpss_audio::DeviceTable table;

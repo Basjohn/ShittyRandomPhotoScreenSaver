@@ -24,7 +24,6 @@ Answer pick(const std::vector<Setup> &offered, const std::function<Answer(const 
 struct Route {
     std::string device; // empty: wherever the system plays
     bool alone = false; // as in DeviceRow
-    bool raw = false;
 };
 
 // What is known when something has happened to the devices or to the stream.

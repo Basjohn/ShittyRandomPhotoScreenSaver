@@ -160,6 +160,7 @@ private:
     const Room &room() const { return table_->of(device_).speakers; }
     Reason admit(Command &command);
     void adopt(const std::string &device);
+    void look();
     void loud(double level);
     bool exact() { return output_.alone() && render_.full(); } // as Treatment says
     int64_t place();
@@ -211,7 +212,6 @@ private:
     Wishes wishes_;
     Format format_, given_; // the stream the sound is mixed for, and what the output said when it was opened
     std::string device_;    // the device of that stream
-    std::string wanted_;    // and the one the output named then, which may already have been another
     std::shared_ptr<const DeviceTable> table_ = std::make_shared<const DeviceTable>();
     bool isTold_ = false;   // somebody has sent one
     bool isSaid_ = false;   // somebody has said how loud it is to be, if only by the row of a device

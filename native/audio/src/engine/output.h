@@ -99,7 +99,7 @@ public:
     // What holds for each device, in place of all that was said before. It opens nothing, and interrupts only what changes for the
     // device in use.
     virtual void devices(std::shared_ptr<const DeviceTable> table) = 0;
-    virtual std::string device() = 0; // the one in use, or the one that would be used, as of the last look()
+    virtual std::string device() = 0; // the one in use, or the one that would be used, as of the last look() or likely()
     virtual OutputState state() = 0;
 };
 

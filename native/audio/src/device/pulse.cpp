@@ -87,7 +87,8 @@ public:
             named_ = false;
         if (!program.group.empty() && pulse.proplist_sets(ours, PA_PROP_APPLICATION_ID, program.group.c_str()) < 0)
             named_ = false;
-        context_ = pulse.context_new_with_proplist(pulse.mainloop_get_api(loop_), program.name.c_str(), ours);
+        const char *const name = program.name.empty() ? nullptr : program.name.c_str(); // none: the library takes the process's
+        context_ = pulse.context_new_with_proplist(pulse.mainloop_get_api(loop_), name, ours);
         pulse.proplist_free(ours);
     }
     ~Link()

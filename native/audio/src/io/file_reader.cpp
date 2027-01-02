@@ -2,7 +2,9 @@
 #include "file_thread.h"
 #include "reader.h"
 
+#include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <optional>
 

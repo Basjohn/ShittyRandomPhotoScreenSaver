@@ -151,7 +151,11 @@ Answer DeviceOutput::reach(const std::string &device, const Format &track, Setup
 Planned DeviceOutput::likely(const Format &track)
 {
     Setup setup;
-    std::string device = wanted();
+    // While a stream is open it is about that one: whether the sound belongs elsewhere by now is for next() to say. Else the system
+    // is asked now, and device() goes along, so that nobody hears of another one than was planned for.
+    if (!stream_)
+        aim_ = wanted();
+    std::string device = stream_ ? used_ : aim_;
     if (device.empty() || barred(device).failed() || choose(device, track, !stream_, setup) != Answer::Done)
         return { std::move(device), track }; // open() will say why
     return { std::move(device), setup.format };
@@ -347,7 +351,7 @@ Output::Step DeviceOutput::next(Reason &why)
     if (used_.empty() || (trouble == Answer::Done && changes == seen_ && !wished_))
         return Step::Stay;
     const DeviceRow &row = table_->of(used_);
-    Situation now { { chosen_, row.alone, row.raw }, used_, setup_.alone, devices_->present(used_), devices_->standard(), trouble, false, false };
+    Situation now { { chosen_, row.alone }, used_, setup_.alone, devices_->present(used_), devices_->standard(), trouble, false, false };
     if (now.present) {
         const bool worn = devices_->worn(used_);
         now.bared = worn_ && !worn;
