@@ -734,7 +734,7 @@ SYSTEM_HEADERS = {"windows.h", "sddl.h", "dirent.h", "fcntl.h", "sys/eventfd.h",
                   "dlfcn.h", "Python.h", "emmintrin.h"}
 #: What reaches a sound device, each in the one file that may.
 DEVICE_HEADERS = {
-    "device/wasapi.cpp": {"mmreg.h", "objbase.h", "propidl.h", "audioclient.h", "avrt.h", "mmdeviceapi.h", "propsys.h"},
+    "device/wasapi.cpp": {"mmreg.h", "objbase.h", "propidl.h", "audioclient.h", "audiopolicy.h", "avrt.h", "mmdeviceapi.h", "propsys.h"},
     "io/behind.cpp": {"pthread.h", "sched.h"},
     "device/pulse.cpp": {"pthread.h", "sched.h", "sys/time.h", "pulse/pulseaudio.h"},
 }

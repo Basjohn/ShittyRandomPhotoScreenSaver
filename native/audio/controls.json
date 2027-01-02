@@ -240,7 +240,7 @@
   {
     "name": "engine: another format gets another stream",
     "file": "src/engine/engine.cpp",
-    "code": "const bool renew = renews_ || !sounding_ || stream != format_;",
+    "code": "const bool renew = renews_ || !sounding_ || stream.format != format_;",
     "without": "const bool renew = renews_ || !sounding_;",
     "test": "a_track_of_another_format_gets_a_new_stream_and_is_exact"
   },
@@ -1003,8 +1003,8 @@
   {
     "name": "mp3: notes that count something else are not believed",
     "file": "src/containers/frame_file.cpp",
-    "code": "        if (!isTrue(notes)) {\n",
-    "without": "        if (!isTrue(notes) && (!notes.frames || notes.bytes != end_ - first_)) {\n",
+    "code": "} else if (!isTrue(notes)) {\n",
+    "without": "} else if (!isTrue(notes) && (!notes.frames || notes.bytes != end_ - first_)) {\n",
     "test": "mp3_notes_that_miscount_are_not_believed"
   },
   {
@@ -1367,8 +1367,8 @@
   {
     "name": "mp3: one channel at first and two later are stereo from the first frame on",
     "file": "src/containers/frame_file.cpp",
-    "code": "if (!shape_.aac && doubles_ > 1)",
-    "without": "if (!shape_.aac && doubles_ > ~uint64_t(0) - 1)",
+    "code": "if (!shape_.aac && doubles_ > 1)\n                shape_.channels = 2; // some",
+    "without": "if (!shape_.aac && doubles_ > ~uint64_t(0) - 1)\n                shape_.channels = 2; // some",
     "test": "mp3_a_song_that_begins_with_one_channel_is_stereo_from_its_first_frame"
   },
   {
@@ -2094,7 +2094,7 @@
   },
   {
     "name": "volume: what is no volume is refused",
-    "file": "src/engine/engine.cpp",
+    "file": "src/engine/device_table.h",
     "code": "return level >= 0.0 && level <= 1.0;",
     "without": "return level <= 1e9;",
     "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
@@ -2109,15 +2109,15 @@
   {
     "name": "engine: volume does not wait for the control thread",
     "file": "src/engine/engine.cpp",
-    "code": "    if (command.kind == Command::Kind::Volume && isVolume(command.level))\n        render_.volume(command.level);\n    else if",
-    "without": "    if",
+    "code": "            render_.volume(command.level);\n",
+    "without": "",
     "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
   },
   {
     "name": "engine: what is no volume does not get there either",
     "file": "src/engine/engine.cpp",
-    "code": "command.kind == Command::Kind::Volume && isVolume(command.level)",
-    "without": "command.kind == Command::Kind::Volume",
+    "code": "isVolume(command.level) && (command.device.empty()",
+    "without": "(command.device.empty()",
     "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
   },
   {
@@ -2186,8 +2186,8 @@
   {
     "name": "engine: the output says what its stream is",
     "file": "src/engine/engine.cpp",
-    "code": "const Format stream = output_.likely(deck_->format());",
-    "without": "const Format stream = deck_->format();",
+    "code": "Planned stream = output_.likely(deck_->format());",
+    "without": "Planned stream { output_.device(), deck_->format() };",
     "test": "a_running_stream_takes_songs_of_every_rate_and_number_of_channels"
   },
   {
@@ -2277,15 +2277,15 @@
   {
     "name": "consent: it is asked for before anything else",
     "file": "src/device/device_output.cpp",
-    "code": "    if (Reason reason = barred(); reason.failed())\n        return failed(std::move(reason));\n",
+    "code": "    if (Reason reason = barred(device); reason.failed())\n        return failed(std::move(reason));\n",
     "without": "",
     "test": "nobody_hears_anything_without_a_consent"
   },
   {
     "name": "consent: a device alone needs its own",
     "file": "src/device/device_output.cpp",
-    "code": "if (route_.alone && !consent_->alone)",
-    "without": "if (route_.alone && !consent_->alone && consent_->seconds == 0)",
+    "code": "if (isAlone && !consent_->alone)",
+    "without": "if (isAlone && !consent_->alone && consent_->seconds == 0)",
     "test": "nobody_hears_anything_without_a_consent"
   },
   {
@@ -2347,21 +2347,21 @@
   {
     "name": "listener: before the press none is opened",
     "file": "src/device/door.h",
-    "code": "return shut() || setup.alone ? Answer::Barred : behind_->open(setup, stream);",
-    "without": "return setup.alone ? Answer::Barred : behind_->open(setup, stream);",
+    "code": "return shut() || (setup.alone && !alone_) ? Answer::Barred : behind_->open(setup, stream);",
+    "without": "return setup.alone && !alone_ ? Answer::Barred : behind_->open(setup, stream);",
     "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
   },
   {
     "name": "listener: none is opened alone",
     "file": "src/device/door.h",
-    "code": "return shut() || setup.alone ? Answer::Barred : behind_->open(setup, stream);",
+    "code": "return shut() || (setup.alone && !alone_) ? Answer::Barred : behind_->open(setup, stream);",
     "without": "return shut() ? Answer::Barred : behind_->open(setup, stream);",
     "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
   },
   {
     "name": "listener: none is asked what it takes alone",
     "file": "src/device/door.h",
-    "code": "return shut() || setup.alone ? Answer::Barred : behind_->takes(setup);",
+    "code": "return shut() || (setup.alone && !alone_) ? Answer::Barred : behind_->takes(setup);",
     "without": "return shut() ? Answer::Barred : behind_->takes(setup);",
     "test": "the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alone"
   },
@@ -2389,7 +2389,7 @@
   {
     "name": "an app's sound: never alone",
     "file": "src/device/door.h",
-    "code": "return shut() || setup.alone ? Answer::Barred : behind_->open(setup, stream);",
+    "code": "return shut() || (setup.alone && !alone_) ? Answer::Barred : behind_->open(setup, stream);",
     "without": "return shut() ? Answer::Barred : behind_->open(setup, stream);",
     "test": "an_apps_sound_is_heard_at_its_own_volume_from_the_first_frame_and_never_alone"
   },
@@ -2438,7 +2438,7 @@
   {
     "name": "raw: only if the user wants it",
     "file": "src/device/device_output.cpp",
-    "code": "route_.raw && device != refused_",
+    "code": "table_->of(device).raw && device != refused_",
     "without": "device != refused_",
     "test": "the_song_goes_past_the_systems_effects_and_back_and_no_frame_is_missing"
   },
@@ -2620,8 +2620,8 @@
   {
     "name": "engine: it is mixed again for what the device really takes",
     "file": "src/engine/engine.cpp",
-    "code": "if (!reason.failed() && !fits(given_)) {",
-    "without": "if (!reason.failed() && !fits(given_) && surprises_ > 0) {",
+    "code": "(!fits(given_) || given.device != device_)",
+    "without": "(!fits(given_) || given.device != device_) && surprises_ > 0",
     "test": "a_format_that_changes_at_the_last_moment_is_mixed_for_again"
   },
   {
@@ -3494,9 +3494,9 @@
   },
   {
     "name": "engine: a refused room changes nothing",
-    "file": "src/engine/engine.cpp",
-    "code": "refusal(wishes.room)",
-    "without": "refusal(wishes_.room)",
+    "file": "src/engine/device_table.h",
+    "code": "return refusal(row.speakers);",
+    "without": "return {};",
     "test": "what_no_room_can_be_is_refused_in_a_sentence"
   },
   {
@@ -3523,7 +3523,7 @@
   {
     "name": "engine: another room is worked out anew",
     "file": "src/engine/engine.cpp",
-    "code": "staging_->room != wishes_.room || ",
+    "code": "staging_->room != room() || ",
     "without": "",
     "test": "a_room_that_is_changed_on_the_way_sounds_as_if_it_had_always_been_so"
   },
@@ -4958,7 +4958,7 @@
   {
     "name": "reader: and as many again once something was read",
     "file": "src/io/file_reader.cpp",
-    "code": "            tries_ = 0;\n",
+    "code": "        tries_ = 0;\n",
     "without": "",
     "test": "a_file_that_is_there_again_is_read_on_and_another_one_in_its_place_is_not"
   },
@@ -5280,14 +5280,14 @@
   {
     "name": "exact: a song that waits for another device is mixed anew",
     "file": "src/engine/engine.cpp",
-    "code": "(exact() != through_.exact || (",
-    "without": "(false || (",
+    "code": "(exact() != through_.exact || ",
+    "without": "(",
     "test": "a_song_that_waits_is_mixed_anew_when_its_device_becomes_ours_or_does_not"
   },
   {
     "name": "exact: it is the device that is there",
     "file": "src/device/device_output.h",
-    "code": "return stream_ ? setup_.alone : route_.alone;",
+    "code": "return stream_ ? setup_.alone : table_->of(aim_).alone;",
     "without": "return stream_ ? setup_.alone : false;",
     "test": "a_song_that_waits_is_mixed_anew_when_its_device_becomes_ours_or_does_not"
   },
