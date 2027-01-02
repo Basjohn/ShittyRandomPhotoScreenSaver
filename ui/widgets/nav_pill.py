@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, QSize, Qt
-from PySide6.QtGui import QFontMetrics
+from PySide6.QtGui import QFontMetrics, QPainterPath
 from PySide6.QtWidgets import QPushButton, QWidget
 
 from core.settings.surface_borders import settings_corner_radius
@@ -53,7 +53,17 @@ class NavPill(QPushButton):
         words = selected_tab_font(self.font()) if self.isChecked() else self.font()
         # A style sheet cannot make a light theme's font bolder (``font_at_weight``), so there the chosen pill writes its name.
         own = self.isChecked() and bool(words.variableAxisTags())
-        painter = raised_button(self, f"navigation.subtab.{state}", settings_corner_radius(8.0, 15.0), 1.0, worded=not own)
+        radius = settings_corner_radius(8.0, 15.0)
+        painter = raised_button(self, f"navigation.subtab.{state}", radius, 1.0, worded=not own)
+        outline = theme_color("navigation.subtab.border" if self.isEnabled() else "control.mode.disabled_border")
+        if outline.alpha():
+            # Qt's one-pixel pen loses coverage around diagonals. Fill both contours in
+            # one odd-even pass so neither the corners nor the joins get a second coat.
+            ring = QPainterPath()
+            bounds = QRectF(self.rect())
+            ring.addRoundedRect(bounds, radius, radius)
+            ring.addRoundedRect(bounds.adjusted(1, 1, -1, -1), radius - 1, radius - 1)
+            painter.fillPath(ring, outline)
         if own:
             painter.setFont(words)
             painter.setPen(theme_color("navigation.subtab.text" if self.isEnabled() else "control.mode.disabled_text"))
