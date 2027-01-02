@@ -524,6 +524,16 @@ def test_worker_failure_logs_loudly_retires_slot_and_continues_queue(qt_app, cap
     assert cache.contains("next")
 
 
+def test_a_batch_whose_runtime_ended_first_is_no_error(qt_app, caplog) -> None:
+    from core.task_control import ExpectedTaskCancellation
+    cache, derive = _Cache(), _AsyncDerive()
+    prefetcher = _prefetcher(cache, derive)
+    prefetcher.register_scaled_requests([_request(r"C:\wall\one.jpg", "one")])
+    with caplog.at_level(logging.WARNING):
+        derive.deliver(0, {}, ExpectedTaskCancellation("its runtime retired"))
+    assert not caplog.text and prefetcher._active_batch is None and not cache.contains("one")
+
+
 def test_submission_failure_logs_loudly_retires_slot_and_allows_later_admission(qt_app, caplog) -> None:
     cache, derive = _Cache(), _AsyncDerive()
     derive.raise_submit = RuntimeError("supervisor unavailable")
