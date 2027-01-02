@@ -84,14 +84,16 @@ _PRESENCE = {At.AWAY: NONE, At.ROOM: STARTING, At.STARTING: STARTING, At.WAITING
 
 
 class MusicClient(QObject):
+    # The messages go as ``object``: what Qt knows as a ``dict`` comes out with every name mended that is no proper text.
+
     #: The state, the presence or its reason is another one.
     changed = Signal()
     #: What became of a wish: its number, and the answer (``done``, ``reason``, and what was asked for).
-    answered = Signal(int, dict)
+    answered = Signal(int, object)
     #: What must not be lost (``words``, ``news``).
-    news = Signal(dict)
+    news = Signal(object)
     #: Another window wishes that this one shows something: the wish. ``reply`` answers it, and it has to be answered.
-    asked = Signal(dict)
+    asked = Signal(object)
 
     def __init__(self, product: Product, link: RunningApps | None, *, shows: Sequence[str] = (),
                  parent: QObject | None = None) -> None:

@@ -16,7 +16,7 @@ from collections.abc import Callable
 from typing import Any
 
 from core.logging.logger import get_logger
-from core.music_link.words import OURS
+from core.music_link.words import OURS, readable
 from smp.audio.ring_layout import RING_ABI
 from smp.host.helper import Helper
 from smp.host.queue import REPEATS, Entry, QueueController
@@ -536,7 +536,7 @@ class PlaybackService:
 
     def _title(self, entry: Entry) -> str:
         said = self._files.get(entry.song.path, {}).get("said")
-        return said["title"] if said and said["title"] else os.path.splitext(os.path.basename(entry.song.path))[0]
+        return readable(said["title"] if said and said["title"] else os.path.splitext(os.path.basename(entry.song.path))[0])
 
     # what a window sees -------------------------------------------------------------------------------------------------------
     def state(self) -> dict[str, Any]:

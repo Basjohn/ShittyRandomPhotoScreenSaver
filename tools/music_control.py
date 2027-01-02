@@ -23,7 +23,7 @@ if str(ROOT) not in sys.path:
 from PySide6.QtCore import QCoreApplication, QObject, Qt, Signal
 
 from core.music_link.client import MusicClient
-from core.music_link.words import PAGE_MOST, place_now
+from core.music_link.words import PAGE_MOST, place_now, readable
 from core.product import PLAYER
 from core.running_apps import RunningApps
 
@@ -104,7 +104,7 @@ class Control(QObject):
         if "songs" in answer:
             self._queue = [song["id"] for song in answer["songs"]]
             for number, song in enumerate(answer["songs"], 1):
-                print(f"  {number}. {song['path']}", flush=True)
+                print(f"  {number}. {readable(song['path'])}", flush=True)
 
     def _show(self) -> None:
         state, client = self.client.state, self.client
@@ -129,7 +129,8 @@ def main() -> int:
     parser.add_argument("--log-dir", help="where the process it starts writes its log, in place of the usual folder")
     parser.add_argument("paths", nargs="*", help="files and folders, opened but not played before you type play")
     args = parser.parse_args()
-    sys.stdout.reconfigure(line_buffering=True)              # also where the answers are read by another program
+    # Also where the answers are read by another program, and a name may be in any writing, or be no text at all.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     heard = not args.memory and sys.stdin is not None and sys.stdin.isatty()
     if heard and sys.platform == "win32":
         from tools.private_desktop import on_the_users_desktop

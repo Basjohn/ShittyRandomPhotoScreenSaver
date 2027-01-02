@@ -5,11 +5,7 @@ from __future__ import annotations
 import json
 import os
 import random
-import subprocess
-import sys
-import threading
 import time
-from queue import Empty, SimpleQueue
 
 import psutil
 import pytest
@@ -19,7 +15,7 @@ from core.music_link import frames, words
 from core.music_link.frames import MOST, Nonsense, Reader, packed
 from core.music_link.where import MusicLock, holder, lock_files
 from core.product import PLAYER
-from tests._music_process import ROOT, WINDOWS, house, kill, plays, processes, pytestmark as needs_the_core, until  # noqa: F401
+from tests._music_process import ControlProgram, house, plays, pytestmark as needs_the_core, until  # noqa: F401
 
 
 # how a message lies on the pipe ---------------------------------------------------------------------------------------------
@@ -245,43 +241,25 @@ def test_a_window_that_comes_back_hears_what_it_has_missed_and_nothing_twice(hou
 # the control program --------------------------------------------------------------------------------------------------------
 @needs_the_core
 def test_the_control_program_steers_a_process_that_plays_into_memory(house):
-    said: SimpleQueue = SimpleQueue()
-    tool = subprocess.Popen([sys.executable, str(ROOT / "tools" / "music_control.py"), "--memory", f"--log-dir={house.folder / 'logs'}",
-                             house.songs("1", "2", "3")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    threading.Thread(target=lambda: [said.put(line) for line in tool.stdout], daemon=True).start()
-    heard: list[str] = []
-
-    def says(*what: str) -> bool:
-        try:
-            while not all(one in (heard[-1] if heard else "") for one in what):
-                heard.append(said.get(timeout=20))
-        except Empty:
-            return False
-        return True
-
-    def types(line: str) -> None:
-        tool.stdin.write(line + "\n")
-        tool.stdin.flush()
-
+    tool = ControlProgram(house, house.songs("1", "2", "3"))
+    says, types = tool.says, tool.types
     try:
-        assert says("paused 1", "silent"), heard
+        assert says("paused 1", "silent"), tool.heard
         types("play")
-        assert says("playing 1"), heard
+        assert says("playing 1"), tool.heard
         types("next")
-        assert says("playing 2"), heard
+        assert says("playing 2"), tool.heard
         types("volume 0.25")
-        assert says("volume 0.25"), heard
+        assert says("volume 0.25"), tool.heard
         types("queue")
-        assert says("3.wav"), heard
+        assert says("3.wav"), tool.heard
         types("song 3")
-        assert says("playing 3"), heard
+        assert says("playing 3"), tool.heard
         types("volume loud")
-        assert says("is no number"), heard
+        assert says("is no number"), tool.heard
         types("dance")
-        assert says("play, pause"), heard
+        assert says("play, pause"), tool.heard
         types("quit")
-        assert tool.wait(20) == 0 and house.all_gone()
+        assert tool.process.wait(20) == 0 and house.all_gone()
     finally:
-        tool.kill()
-        tool.wait()
+        tool.end()

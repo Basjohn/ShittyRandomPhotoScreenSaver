@@ -18,7 +18,7 @@ logger = get_logger(__name__)
 
 class Connection(QObject):
     #: A message. An answer's ``n`` is the sender's own number for the wish, and ``None`` for one that is nobody's.
-    said = Signal(dict)
+    said = Signal(object)
     #: It is over, and nothing is heard any more: why, where the other side spoke nonsense.
     lost = Signal(str)
 

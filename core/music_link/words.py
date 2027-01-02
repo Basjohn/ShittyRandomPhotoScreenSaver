@@ -177,6 +177,12 @@ EXITS: dict[int, str] = {
 BROKEN = "The player could not be started. Its log says why."
 
 
+def readable(text: str) -> str:
+    """For a face, the system's media controls and a log: a name of a file need be no proper text on either system. What is none
+    stands as a sign that says so. The path itself stays what it was."""
+    return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
+
+
 # who speaks -----------------------------------------------------------------------------------------------------------------
 def hello(product: str, **more: Any) -> dict[str, Any]:
     from versioning import APP_VERSION

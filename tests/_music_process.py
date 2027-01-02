@@ -8,10 +8,13 @@ from __future__ import annotations
 import array
 import json
 import math
+import subprocess
 import sys
+import threading
 import time
 import wave
 from pathlib import Path
+from queue import Empty, SimpleQueue
 
 import psutil
 import pytest
@@ -166,6 +169,36 @@ class House:
         psutil.wait_procs(left, timeout=10)
         storage_paths.reset_module_cache()
         return [process.pid for process in left]
+
+
+class ControlProgram:
+    """``tools/music_control.py`` as somebody uses it: what it says is waited for, and then the next word is typed."""
+
+    def __init__(self, house: House, *paths: str) -> None:
+        self.process = subprocess.Popen(
+            [sys.executable, str(ROOT / "tools" / "music_control.py"), "--memory", f"--log-dir={house.folder / 'logs'}", *paths],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.heard: list[str] = []
+        self._said: SimpleQueue = SimpleQueue()
+        threading.Thread(target=lambda: [self._said.put(line) for line in self.process.stdout], daemon=True).start()
+
+    def says(self, *what: str) -> bool:
+        """Whether a line with all of this comes, or was the last one."""
+        try:
+            while not all(one in (self.heard[-1] if self.heard else "") for one in what):
+                self.heard.append(self._said.get(timeout=20))
+        except Empty:
+            return False
+        return True
+
+    def types(self, line: str) -> None:
+        self.process.stdin.write(line + "\n")
+        self.process.stdin.flush()
+
+    def end(self) -> None:
+        self.process.kill()
+        self.process.wait()
 
 
 @pytest.fixture
