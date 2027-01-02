@@ -112,6 +112,7 @@ the lead. Keep unrelated work moving during builds, captures and review. All pat
   | Lit rain in the water | Alley's `litRain`: a shaft under each lamp, lit windows, a post's wet edge, all seen in the water | Empty. These are the mock's faint upright lines in the dark |
   | Thin wet lines | Alley's `softAt`: they climb without steps | 0 everywhere |
   | Drops on steel | Corner's `beads`, alley's `beads_`, `drops_`, `beadsAlong` | Its own `wetted`; compare |
+  | How light falls on things | `TRACE_GLSL`: matter has colour, roughness and relief, and every lamp's light is traced to it and on by two more hops | Painted on by formula: [out](#light-is-traced) |
   | Wet walls | Corner's `stonework`, `spalls`, `pits`, soaked runs; alley's bricks | Its own render, accepted near by; compare the right-hand house |
   | Lit window | `concrete_window`: beat, figure, glow on wall and water, never white | In use at the lower right window |
   | Lamps and sparks, long waves, moving view, VRS on dry edges | Shared passes with their rulings | In use; waves come back with the water |
@@ -183,13 +184,12 @@ the lead. Keep unrelated work moving during builds, captures and review. All pat
 
   <a id="light-is-traced"></a>**Of the third stage** (operator, the same day: "The entire right wall of the neon night is
   still terrible quality, the windows, the neon light, the wall texture and the METAL SHUTTERS. Like I said, it will
-  keep giving the same failures"). The lead's pictures, mock on the left: `third/` in
-  `.artifacts/evidence/visualizers/concrete_rain/street/20270102_neon_lead_judgement/`. **The cause is the
-  method.** Preset 1 and 2 give a wall its colour, roughness and relief, and the tracer (`TRACE_GLSL`) lets the lamps'
-  light fall on it and bounce. Neon's walls are nearly black and have their light *painted* on by formula (`s.glow` from
-  `lightsAt`, `wetWall`, `laths`): blobs placed by hand, noise for a glint. A painting of light is wrong in a new way
-  each time. It was done because the tracer knows a lamp only as a ball, and a ball can neither be a tube nor a window.
-  So:
+  keep giving the same failures"). The lead's pictures, mock on the left, lie in `third/` of the folder named above.
+  **The cause is the method.** Preset 1 and 2 give a wall its colour, roughness and relief, and the tracer
+  (`TRACE_GLSL`) lets the lamps' light fall on it and bounce. Neon's walls are nearly black and have their light
+  *painted* on by formula (`s.glow` from `lightsAt`, `wetWall`, `laths`): blobs placed by hand, noise for a glint. A
+  painting of light is wrong in a new way each time. It was done because the tracer knows a lamp only as a ball, and a
+  ball can neither be a tube nor a window. So:
 
   1. **The tracer learns two shapes of light,** a tube and a lit pane, beside the ball. Preset 1 and 2 keep theirs and
      their pictures, to the pixel.
