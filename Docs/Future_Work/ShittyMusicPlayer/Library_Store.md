@@ -371,7 +371,7 @@ temporary folder there, or the safety tests would never run on Linux.
 | --- | --- | --- | --- |
 | L0 | The core build: packed bytes, the tags above, `read_by`, the small first piece, the estimated length | | bytes read by 200 made-up files under a ceiling; today's core fails it |
 | L1 | The module of names: keys, sorting, search words, natural order, paths as bytes | | the cases of the [sorting lessons](Library_Sorting/Library_Sorting_Lessons.md), 夜空, Ævi, Straße, and the [table of every script](#4-artists-albums-and-words); a path that is no text comes back; SQLite's own folding and its own choice of signs fail the table |
-| L2 | The store: opening, forms, migrations, copies, giving back, threads 2 and 3, refusals | | killed in the middle, full, held, newer, broken, on a network drive; a migration that loses one row is refused |
+| L2 | The store: opening, forms, migrations, copies, giving back, threads 2 and 3, refusals, the [brake on writing](Workspace.md#write-brake) | | killed in the middle, full, held, newer, broken, on a network drive; a migration that loses one row is refused; a scan that writes in a circle is stopped and named, and a heart given meanwhile is kept |
 | L3 | The tables and the one function that makes SHOWN | L1, L2 | dropped and made again, it is the same; a rescan leaves an edit; joined and taken back; a field left out of the function is found |
 | L4 | The scanner | L3; L0 for rule 2 | the table in [2](#2-a-song-and-how-it-is-known-again) row by row; a library folder gone, empty, on another volume marks nothing; the second scan writes 0 bytes |
 | L5 | Views and search | L3 | the [bar](#5-reading-a-list); the same row stays under the eye after a change; `OFFSET` fails it |
@@ -382,5 +382,6 @@ temporary folder there, or the safety tests would never run on Linux.
 
 L0, L1 and L2 can begin side by side; L0 goes into one build with [the one before the settings
 store](Player_Settings_Store.md#the-core-build-before-b). L3 is audited before anything real is scanned. **The
-operator's own library is scanned for the first time when L4, the copies and the export stand,** and how well rule 2
-tells real songs apart is counted there, with their yes.
+operator's own library is scanned for the first time when L4, the copies and the export stand,** into a store on D:
+([when it may leave it](Workspace.md#from-d-to-c)), and how well rule 2 tells real songs apart is counted there, with
+their yes.

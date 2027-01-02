@@ -279,6 +279,17 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
   - **Upkeep without churn:** freed pages are used again; a full rewrite of the file happens only when a quarter of it
     is empty, idle, at most once a month. What nothing refers to any more (a picture, a measurement) goes in the same
     pass. Songs missing stay until the user clears them.
+    - <a id="write-brake"></a>**It cannot run away** (operator, 2 January 2027: "be careful of waste/churn, especially
+      on I/O ...
+    after we're confident it won't go rogue with churn/writes"). The thread that writes counts its bytes, journal
+    included. Work nobody waits for (a scan, measuring, upkeep) has a ceiling for each hour and for each song it is
+    about; above it that work stops until the next start, and the log says which event wrote how much. What the listener
+    does is never held back.
+  - <a id="from-d-to-c"></a>**From D: to its real place, once and on proof.** While it is built, the library of *every*
+    run from source lies on the D: root as well, not only that of the tests. It moves to the shared folder when a
+    made-up year and a real week of use hold the table above, counted by what the system says the process wrote
+    (`GetProcessIoCounters`, `/proc/self/io`), not by our own count. Speed is judged on D: too: what is quick on a hard
+    disk is quick everywhere.
   - **Growing later costs little:** a new idea names its event, its writes and its ceiling in the table above before it
     is built.
   - **Held by tests:** a second rescan writes 0 bytes; a year of made-up use (20,000 plays, 5000 hearts, 200 list edits,
