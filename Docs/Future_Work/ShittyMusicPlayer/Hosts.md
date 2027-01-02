@@ -325,9 +325,10 @@ audit, 24 Dec):
     view) (a tool window as the control), and the lead looks at taskbar and Alt+Tab on the built product.
 - [ ] <a id="visualizer-goes-on"></a>**Moved or resized, the Visualizer goes on** (operator, 2 January 2027: "Where
       visualizer needs to not restart is when we adjust its sizing/window frame or position and even that is subject to
-      our poison tests"). That is: the window dragged, sized, snapped, maximised, put into full screen and back, taken
-      to another monitor; Small to Full and back in the SMP build, which is one window; its section sized, swapped,
-      moved by a [layout slot](#full-slots).
+      our poison tests"). It is what the app does today when a size changes, kept in the player's window: in the
+      Dashboard's Full view and in the SMP build. The displays' own resizing stays as it is. That is: the window
+      dragged, sized, snapped, maximised, put into full screen and back, taken to another monitor; Small to Full and
+      back in the SMP build, which is one window; its section sized, swapped, moved by a [layout slot](#full-slots).
   - *The poison tests decide.* After each of these it runs as well as one started anew: even frames from the first two
     seconds on (`post_lifecycle_2s` of `tools/frame_trace_report.py`), no sound or picture from before the change
     ([R-290](../../Historical_Bugs/R-290_A_Pause_Kept_The_Visualizer_And_Its_Resume_Drew_Pre_Pause_Audio.md)), no size
