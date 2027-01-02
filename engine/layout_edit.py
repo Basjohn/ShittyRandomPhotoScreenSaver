@@ -244,7 +244,7 @@ class LayoutEdit:
             return
         manager = self._manager_ref()
         owner = manager.visualizer_admission.visualizer
-        host = None if owner is None else owner.ordinary_host
+        host = None if owner is None else owner.place.ordinary_host
         visualizer_unit = manager.visualizer_admission.display if host is None else next(
             (unit for unit in manager._live_quick_units() if unit.runtime is host), None)
         for unit in tuple(manager.displays):

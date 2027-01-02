@@ -296,7 +296,7 @@ class VisualizerFullDisplay:
         """Begin preparing the view on ``host``'s display, in the record it arrives in, at a sub-visible opacity. A
         display that cannot prepare is moved to all the same, without it."""
         owner = self._owner_ref()
-        record = owner.resolve_ordinary_presentation()
+        record = owner.place.resolve_ordinary_presentation()
         if record is None:
             return False
         record = (self._wide_record(record, host, self._style) if wide
@@ -437,7 +437,7 @@ class VisualizerFullDisplay:
         if self._wide:
             return self._resolve_wide, self._commit_wide
         owner = self._owner_ref()
-        return owner.resolve_ordinary_presentation, owner.apply_presentation
+        return owner.place.resolve_ordinary_presentation, owner.place.apply_presentation
 
     def reapply(self, *, request_present: bool = False) -> None:
         """Resolve and show the record drawn now once, at an event edge (not a cadence)."""
@@ -455,7 +455,7 @@ class VisualizerFullDisplay:
         owner = self._owner_ref()
         shown = owner.host.visualizer_item.presentation
         record = None if shown is None else (
-            self._resolve_wide() if self.drawn else owner.resolve_ordinary_presentation())
+            self._resolve_wide() if self.drawn else owner.place.resolve_ordinary_presentation())
         if record is None:
             return
         record = replace(record, scene_fade=shown.scene_fade, content_fade=shown.content_fade)
@@ -465,11 +465,11 @@ class VisualizerFullDisplay:
         if self.drawn:
             self._commit_wide(record)
         else:
-            owner.apply_presentation(record)
+            owner.place.apply_presentation(record)
 
     def resolve_motion(self, mode_id: str) -> Any:
         """The record ``mode_id`` would be drawn in now; nothing is shown and nothing recorded."""
-        ordinary = self._owner_ref().resolve_ordinary_presentation(mode_id=mode_id)
+        ordinary = self._owner_ref().place.resolve_ordinary_presentation(mode_id=mode_id)
         if ordinary is None or not self.drawn:
             return ordinary
         return self._wide_record(ordinary, self._owner_ref().host, self._drawn_style())
@@ -489,19 +489,19 @@ class VisualizerFullDisplay:
 
     def _resolve_wide(self) -> Any:
         owner = self._owner_ref()
-        ordinary = owner.resolve_ordinary_presentation()
+        ordinary = owner.place.resolve_ordinary_presentation()
         if ordinary is None:
             return None
         self._ordinary = ordinary
         return self._wide_record(ordinary, owner.host, self._drawn_style())
 
     def _commit_wide(self, presentation: Any) -> None:
-        self._owner_ref().apply_presentation(self._ordinary, wide=presentation)
+        self._owner_ref().place.apply_presentation(self._ordinary, wide=presentation)
 
     def _resolve_fade(self) -> Any:
         fade = self._fade
         opacity = self._sample(fade)
-        record = self._resolve_wide() if fade.drawn_wide else self._owner_ref().resolve_ordinary_presentation()
+        record = self._resolve_wide() if fade.drawn_wide else self._owner_ref().place.resolve_ordinary_presentation()
         return None if record is None else replace(record, scene_fade=float(record.scene_fade) * opacity)
 
     def _sample(self, fade: _Fade) -> float:
@@ -554,7 +554,7 @@ class VisualizerFullDisplay:
         if fade.drawn_wide:
             self._commit_wide(presentation)
         else:
-            owner.apply_presentation(presentation)
+            owner.place.apply_presentation(presentation)
         self.project_overlays()                       # they change at the midpoint
         move = fade.move
         if move is not None and self._fade is fade:

@@ -56,6 +56,9 @@ def _authored_cameras(mode):
     return cameras
 
 
+_SAVED: list = []              # the preset files a test meant to change (``_save_into_preset``)
+
+
 @pytest.fixture
 def preset_root(tmp_path, monkeypatch, mode):
     from core.settings import visualizer_preset_indices as indices
@@ -80,9 +83,10 @@ def preset_root(tmp_path, monkeypatch, mode):
         monkeypatch.setattr(vp, name, {selected: type(value)() for selected, value in getattr(vp, name).items()})
     monkeypatch.setattr(indices, '_REPORTED', set())
     yield root
+    saved, _SAVED[:] = {path.relative_to(root) for path in _SAVED}, []
     after = {path.relative_to(root): path.read_bytes() for path in root.rglob('*.json')}
     assert after.keys() == before.keys()
-    assert {path for path in before if before[path] != after[path]} <= {root.joinpath(mode, 'preset_1_near.json').relative_to(root)}
+    assert {path for path in before if before[path] != after[path]} <= saved
 
 
 @pytest.fixture
@@ -179,6 +183,7 @@ def _moved_camera(mode: str, home: dict) -> dict:
 
 def _save_into_preset(mode: str, index: int, camera: dict) -> None:
     """The Studio's Save To Preset write (``SettingsLink._write_preset``): lens as settings, pose as starting_view."""
+    _SAVED.append(vp.get_preset_file_path(mode, index))
     pose_keys = set(get_visualizer_view_pose_keys(mode))
     changes = {key: value for key, value in camera.items() if key not in pose_keys}
     preset_file.save_changes_to_preset(mode, index, changes,

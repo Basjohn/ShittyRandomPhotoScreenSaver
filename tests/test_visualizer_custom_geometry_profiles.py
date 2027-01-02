@@ -293,8 +293,7 @@ def test_mode_completion_promotes_only_the_authored_legacy_claim_and_preserves_s
 
     settings.set = set_mode
     owner = SimpleNamespace(
-        _legacy_layout_profile=EXTRUDED,
-        _legacy_layout_source_variant="freeform_3d",
+        place=SimpleNamespace(older_entry=(EXTRUDED, "freeform_3d")),
     )
     from tests._display_manager_doubles import bare_display_manager
     manager = bare_display_manager(
@@ -314,8 +313,7 @@ def test_mode_completion_promotes_only_the_authored_legacy_claim_and_preserves_s
     assert variants[SPHERE] == sibling
     assert PLANAR not in variants
     assert settings.widgets["spotify_visualizer"]["mode"] == "shockwave_grid"
-    assert owner._legacy_layout_profile is None
-    assert owner._legacy_layout_source_variant is None
+    assert owner.place.older_entry is None
     assert settings.save_calls == 1
 
 
@@ -367,12 +365,10 @@ def test_missing_profile_selects_baseline_instead_of_copying_outgoing_3d_pose():
 
     owner = bare_visualizer_owner()
     owner._controller = _Controller()
-    owner._committed_layout_rect = (40.0, 50.0, 700.0, 160.0)
-    owner._committed_layout_extent = (700.0, 160.0)
-    owner._committed_layout_profile_resolver = lambda _mode: None
-    owner._activate_committed_layout_profile("shockwave_grid")
-    assert owner._committed_layout_rect is None
-    assert owner._committed_layout_extent is None
+    owner.place._rect = (40.0, 50.0, 700.0, 160.0)
+    owner.place._stored_place = lambda _mode: None
+    owner.place.activate_committed_layout_profile("shockwave_grid")
+    assert owner.place._rect is None
     assert owner._controller.hydrated == (CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE, {})
 
 
@@ -460,7 +456,7 @@ def test_transferred_manager_resolves_target_profile_on_current_display():
 
     class _Owner:
         is_retired = False
-        ordinary_host = property(lambda self: self.host)
+        place = property(lambda self: SimpleNamespace(older_entry=None, ordinary_host=self.host))
         def set_host(self, host): self.host = host
 
     a, b = _Screen(), _Screen("other-screen", 1200)
@@ -522,12 +518,61 @@ def test_production_manager_startup_hydrates_exact_named_profile_before_first_re
         assert manager.initialize_displays() == len(qt_app.screens())
         owner = manager.visualizer_admission.visualizer; profile = MODE_PROFILE[mode]
         assert owner is not None and owner.controller.mode_id == mode
-        assert owner._committed_layout_rect == rects[profile]
-        presentation = owner.resolve_ordinary_presentation()
+        assert owner.place._rect == rects[profile]
+        presentation = owner.place.resolve_ordinary_presentation()
         assert presentation.outer_rect == rects[profile]
         assert presentation.viewport_extent == extents[profile]
     finally:
         manager.cleanup(); manager.retire_runtime(); qt_app.processEvents()
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("position", ("Top Left", "Center", "Bottom Right"))
+def test_a_change_to_a_kind_never_stored_puts_the_card_where_a_start_in_it_does(
+        qt_app, monkeypatch, visualizer_in_process, position):
+    """Custom, with a stored place for the framed modes alone. The authored place was refused while a rectangle was
+    stored, so a change to Sphere put its card in the corner of the display, at (0, 0)."""
+    from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
+    from engine.display_manager import DisplayManager
+    from rendering.quick.display_unit import QuickDisplayUnit
+    from tests.test_onboarding_arrange_model import _only_default_widget
+    from tests.test_qtquick_custom_layout_owner import _Settings
+    from tests.test_qtquick_h_cutover import _ManagerVisualizerEngine
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+
+    screen = qt_app.primaryScreen(); geometry = screen.geometry()
+    engine = _ManagerVisualizerEngine()
+    monkeypatch.setattr("widgets.spotify_visualizer.beat_engine.get_shared_spotify_beat_engine", lambda _count: engine)
+    monkeypatch.setattr(QuickDisplayVisualizerOwner, "_start_logical_runtime", lambda self, **_kwargs: None)
+    monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
+    stored = {"rect": {"x": 70 / geometry.width(), "y": 90 / geometry.height(), "width": 480 / geometry.width(),
+                       "height": 160 / geometry.height()},
+              "size_payload": {"viewport_extent": [960., 320.]}, "resize_mode": "visualizer_rect"}
+
+    def sphere_card(started_in):
+        widgets = _only_default_widget("spotify_visualizer")
+        widgets["media"].update(enabled=False, position=position)
+        widgets["spotify_visualizer"].update(
+            enabled=True, position="Custom", monitor="1", mode=started_in,
+            mode_activation=build_visualizer_mode_activation(("spectrum", "sphere")))
+        widgets["custom_layout"] = {"version": 2, "displays": {
+            get_screen_signature(screen): {"spotify_visualizer": {PLANAR: deepcopy(stored)}}}}
+        settings = _Settings(widgets); settings.get_application_name = lambda: "Screensaver"
+        manager = DisplayManager(settings_manager=settings, runtime_generation=966)
+        try:
+            assert manager.initialize_displays() == len(qt_app.screens())
+            owner = manager.visualizer_admission.visualizer
+            first = owner.place.resolve_ordinary_presentation().outer_rect
+            if started_in != "sphere":
+                assert first == (70., 90., 480., 160.)              # the stored one is not touched by the authored
+                owner.place.activate_committed_layout_profile("sphere")
+                owner.controller.set_mode("sphere")
+            return owner.place.resolve_ordinary_presentation().outer_rect
+        finally:
+            manager.cleanup(); manager.retire_runtime(); qt_app.processEvents()
+
+    started, changed = sphere_card("sphere"), sphere_card("spectrum")
+    assert started[:2] != (0., 0.) and changed == started
 
 
 @pytest.mark.parametrize("mode,legacy_source", (("spectrum", "default"), ("extruded_spectrum", "freeform_3d")))
@@ -598,12 +643,12 @@ def test_runtime_edit_save_touches_only_active_profile_and_preserves_all_sibling
         _configure_visualizer(owner)
         active = resolve_visualizer_custom_entry(widgets, screen, mode); assert active is not None
         geom = screen.geometry(); r = active.rect
-        owner.configure_committed_layout(
+        owner.place.configure_committed_layout(
             local_rect=(r.x * geom.width(), r.y * geom.height(), r.width * geom.width(), r.height * geom.height()),
             viewport_extent=tuple(active.size_payload["viewport_extent"]),
         )
         identity = owner.bind(engine_generation=3, activation_id=5)
-        owner.apply_presentation(owner.resolve_ordinary_presentation()); owner.start()
+        owner.place.apply_presentation(owner.place.resolve_ordinary_presentation()); owner.start()
         assert layout.start()
         item = next(entry for entry in layout.session.items() if entry.model_identity == "spotify_visualizer")
         assert item.source_key.geometry_variant == profile
@@ -681,12 +726,12 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
         committed_layout_profile_resolver=manager.visualizer_admission.layout_profile)
     admit_double(manager, owner, manager.visualizer_admission.display); unit.attach_visualizer_owner(owner)
     monkeypatch.setattr(owner, "_start_logical_runtime", lambda **_kwargs: None)
-    lookups = []; real_resolver = owner._committed_layout_profile_resolver
-    owner._committed_layout_profile_resolver = lambda mode: lookups.append((mode, owner._mode_transition_fade)) or real_resolver(mode)
+    lookups = []; real_resolver = owner.place._stored_place
+    owner.place._stored_place = lambda mode: lookups.append((mode, owner._mode_transition_fade)) or real_resolver(mode)
     try:
         _configure_visualizer(owner)
-        owner.configure_committed_layout(local_rect=poses[PLANAR][0], viewport_extent=poses[PLANAR][1])
-        owner.bind(engine_generation=17, activation_id=23); owner.apply_presentation(owner.resolve_ordinary_presentation()); owner.start()
+        owner.place.configure_committed_layout(local_rect=poses[PLANAR][0], viewport_extent=poses[PLANAR][1])
+        owner.bind(engine_generation=17, activation_id=23); owner.place.apply_presentation(owner.place.resolve_ordinary_presentation()); owner.start()
         retained_item = unit.runtime.scene_controller.visualizer_item; current_profile = PLANAR
         before_settings = deepcopy(manager.look.widgets); profile_scale = {}
         for mode in mode_cycle:
@@ -698,9 +743,9 @@ def test_hidden_mode_cycles_restore_each_independent_profile_on_one_retained_own
             assert unit.runtime.scene_controller.visualizer_item is retained_item
             expected_lookup = 0 if target_profile == current_profile else 1
             assert len(lookups) == previous_lookups + expected_lookup
-            assert owner._committed_layout_rect == poses[target_profile][0]
+            assert owner.place._rect == poses[target_profile][0]
             assert owner.controller.committed_viewport_extent == poses[target_profile][1]
-            presentation = owner.resolve_ordinary_presentation(); owner.apply_presentation(presentation)
+            presentation = owner.place.resolve_ordinary_presentation(); owner.place.apply_presentation(presentation)
             assert presentation.outer_rect == pytest.approx(poses[target_profile][0], abs=.001)
             assert presentation.viewport_extent == poses[target_profile][1]
             if target_profile in profile_scale:
@@ -948,8 +993,8 @@ def test_stalled_outgoing_fade_cancels_uncommitted_switch_without_reconstruction
         "core.threading.manager.ThreadManager.single_shot",
         staticmethod(lambda ms, func, *args: scheduled.append(lambda: func(*args))),
     )
-    owner.resolve_ordinary_presentation = lambda: "outgoing_stage"
-    owner.apply_presentation = presented.append
+    owner.place.resolve_ordinary_presentation = lambda: "outgoing_stage"
+    owner.place.apply_presentation = presented.append
     owner._request_retained_present = lambda: presented.append("request")
     owner._arm_transition_deadline()
     scheduled[0]()

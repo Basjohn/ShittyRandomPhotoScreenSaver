@@ -210,7 +210,7 @@ def test_event_driven_quick_lifecycle_keeps_pause_resume_and_retirement_edges() 
     # The visualizer's separate publication edge follows presentation transfer
     # and is detached before retirement. It must not sneak back into the pacer.
     transfer = owner.split("def set_host", 1)[1].split(
-        "def set_authored_outer_origin", 1
+        "def _activation_scene_fade", 1
     )[0]
     assert "logical_mailbox.peek()" in transfer
     assert "wake.request()" in transfer

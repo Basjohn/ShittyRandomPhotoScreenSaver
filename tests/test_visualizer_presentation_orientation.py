@@ -142,9 +142,7 @@ def test_per_mode_rotation_roundtrip_stays_on_existing_custom_layout_owner() -> 
     custom_owner = (root / "rendering/quick/custom_layout_owner.py").read_text(encoding="utf-8")
     scene = (root / "rendering/quick/scene_controller.py").read_text(encoding="utf-8")
     admission = (root / "engine/visualizer_admission.py").read_text(encoding="utf-8")
-    quick_owner = (
-        root / "widgets/spotify_visualizer/quick_display_visualizer_owner.py"
-    ).read_text(encoding="utf-8")
+    place = (root / "widgets/spotify_visualizer/visualizer_place.py").read_text(encoding="utf-8")
 
     assert "CONTENT_ROTATION_BY_MODE_PAYLOAD_KEY" in custom_owner
     assert "owner.controller.committed_content_rotations" in custom_owner
@@ -154,4 +152,4 @@ def test_per_mode_rotation_roundtrip_stays_on_existing_custom_layout_owner() -> 
     binding = (root / "widgets/spotify_visualizer/visualizer_host_binding.py").read_text(encoding="utf-8")
     assert "CONTENT_ROTATION_BY_MODE_PAYLOAD_KEY" in admission
     assert "content_rotation_by_mode=custom_entry.size_payload.get(" in binding
-    assert "commit_content_rotation_map(content_rotation_by_mode)" in quick_owner
+    assert "commit_content_rotation_map(content_rotation_by_mode)" in place

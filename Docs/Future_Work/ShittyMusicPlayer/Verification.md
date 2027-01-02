@@ -241,7 +241,8 @@ failure cases by layout, theme, scale and content. These are planned checks, dis
   rest and after repeated changes. Include motion disabled. No catch-up burst, extra steady passes or stale
   resources when settled. Apply the [live drag budget](Hosts.md#qt-quick-and-the-native-core-only-and-a-drag-that-feels-live).
 - [ ] **Editing.** Repeatedly cross the same folding threshold while searching, dragging, seeking and navigating
-  by keyboard. Try a refused split, a swap, a child resize, a full flip, undo, cancel, save and slot restore.
+  by keyboard. Try a refused split, a swap, a child resize, a full flip, undo, cancel, save and slot restore, and
+  outside Edit a move, a swap and a size in [both cases](Hosts.md#live-geometry).
   Compare visible item, scroll offset, focus, metadata alignment, target bounds and saved proportions.
   Confirm that unrelated settings, the audio clock and the Visualizer's private state survive.
 

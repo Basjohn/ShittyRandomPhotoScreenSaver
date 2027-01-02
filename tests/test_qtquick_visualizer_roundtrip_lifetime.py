@@ -6,6 +6,7 @@ from rendering.quick.state import QuickWindowPolicy
 from rendering.quick.widgets.host import OverlayWidgetGeometry
 from widgets.spotify_visualizer.presentation_geometry import resolve_visualizer_presentation
 from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+from widgets.spotify_visualizer.render_state import BubbleFrame, VisualizerCommonState, VisualizerLogicalFrame
 from tests.test_qtquick_custom_layout_owner import _configure_visualizer, _LiveCommitEngine
 
 
@@ -48,26 +49,27 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
     )
     try:
         _configure_visualizer(owner)
-        owner.configure_committed_layout(
+        owner.place.configure_committed_layout(
             local_rect=(120.0, 80.0, 630.0, 280.0),
             viewport_extent=(630.0, 280.0),
         )
-        # Recreation regression: if an intermediate construction publication
-        # temporarily commits canonical metrics, the persisted CUSTOM extent must
-        # still hydrate the first retained presentation. A cold app restart was
+        # Recreation regression: an intermediate construction publication in canonical
+        # metrics is refused (nothing is bound yet), and the persisted CUSTOM extent
+        # still hydrates the first retained presentation. A cold app restart was
         # masking this by rebuilding directly from persisted truth.
-        owner.controller.commit_presentation_metrics(
-            resolve_visualizer_presentation(
-                policy=owner.controller.presentation_policy,
-                display_size=(1920.0, 1080.0),
-                viewport_extent=(420.0, 280.0),
-                **owner._card_shadow_kwargs,
-            )
-        )
+        early = VisualizerLogicalFrame(
+            runtime_generation=814, engine_generation=3, activation_id=5, source_generation=-1,
+            source_activation_id=-1, mode_id="bubble", playing=False, logical_timestamp=1., source_timestamp=None,
+            changed=True, present_frame=True, mode_reveal_ready=False,
+            common=VisualizerCommonState(bars=(0., 0.), bar_count=2), mode_state=BubbleFrame(), protected_edges=())
+        canonical = resolve_visualizer_presentation(
+            policy=owner.controller.presentation_policy, display_size=(1920.0, 1080.0),
+            viewport_extent=(420.0, 280.0), **owner.place._card)
+        assert owner.controller.publish_render_snapshot(early, canonical, logical_revision=1) is False
         owner.bind(engine_generation=3, activation_id=5)
-        first = owner.resolve_ordinary_presentation()
+        first = owner.place.resolve_ordinary_presentation()
         assert first.viewport_extent == (630.0, 280.0)
-        owner.apply_presentation(first)
+        owner.place.apply_presentation(first)
         admission = object()
         middle_admission = object()
         source.scene_controller.set_visualizer_double_click_admission(admission)
@@ -83,9 +85,9 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
             display_size=(1920.0, 1080.0),
             outer_origin=(260.0, 190.0),
             viewport_extent=(630.0, 280.0),
-            **owner._card_shadow_kwargs,
+            **owner.place._card,
         )
-        owner.apply_presentation(second)
+        owner.place.apply_presentation(second)
 
         assert source.scene_controller._visualizer_item.render_identity is None
         assert target.scene_controller.visualizer_item is not None
@@ -120,7 +122,7 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
         for destination in (source, target, source, target):
             current.scene_controller.transfer_visualizer_to(destination.scene_controller)
             assert owner.set_host(destination)
-            owner.apply_presentation(second)
+            owner.place.apply_presentation(second)
             assert all(isValid(obj) for obj in protected), "transfer"
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
             assert all(isValid(obj) for obj in protected), "deferred deletion"

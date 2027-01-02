@@ -157,19 +157,6 @@ def _request(mode: str, preset: int) -> dict:
     return offline_activation_request(mode, preset)
 
 
-@dataclass(frozen=True)
-class _MotionPresentation:
-    """The fields the owner reads of a resolved presentation record for Spectrum's motion span and its fades."""
-
-    content_rect: tuple = (0.0, 0.0, 420.0, 280.0)
-    content_rotation_quarters: int = 0
-    uniform_visual_scale: float = 1.0
-    dpr: float = 1.0
-    scene_fade: float = 1.0
-    content_fade: float = 1.0
-    resume_mix: float = 1.0
-
-
 class _OwnerHost:
     """The production owner's methods on a recording controller (its scene, bind and backdrop stubbed and logged as
     ``owner.*``), constructed by the host binding's own ``construct`` (A6-L4: never a hand copy of it)."""
@@ -186,14 +173,12 @@ class _OwnerHost:
         owner._transition_clock = lambda: 0.0
         owner._refresh_backdrop = lambda: log.append(("owner.refresh_backdrop", (), {}))
         owner._edit_layout_profile_activator = None
-        owner._activate_committed_layout_profile = (
+        owner.place.activate_committed_layout_profile = (
             lambda target: log.append(("owner.activate_committed_layout_profile", (target,), {})))
         owner._pending_mode_activation = None
         # What the real owner carries since the Spectrum motion span (685fd21fd) and the native route (8bf041325):
-        # ``start`` resolves the prospective drawn record through ``full_display.resolve_motion`` (the ordinary
-        # route's resolver, here a fixed record), and ``_sync`` is the presentation sync the host binding's own
+        # ``start`` resolves the prospective drawn record through ``full_display.resolve_motion``, and ``_sync`` is the presentation sync the host binding's own
         # ``construct`` asks (unset until the owner binds a scene; the owner's guards read it as absent).
-        owner._presentation_resolver = lambda: _MotionPresentation()
         owner._activation_fade_started_at = None
         owner._mode_transition_fade = 1.0
         owner._sync = None
@@ -214,8 +199,8 @@ class _OwnerHost:
             return owner._render_identity
 
         owner.bind = bind
-        owner.resolved_outer_size = lambda: (420.0, 280.0)
-        owner.set_authored_outer_origin = lambda x, y: log.append(("owner.set_authored_outer_origin", (), {})) or True
+        owner.place.resolved_outer_size = lambda: (420.0, 280.0)
+        owner.place.set_authored_outer_origin = lambda x, y: log.append(("owner.set_authored_outer_origin", (), {})) or True
         self.owner = owner
 
     def construct(self, mode: str, preset: int, playing: bool, display_on: bool) -> None:
@@ -512,8 +497,8 @@ def test_the_owner_names_each_failed_activation_step_and_restores_the_outgoing_m
         host.construct("spectrum", 0, True, True)
         if failing.startswith("owner."):
             name = failing.split(".", 1)[1]
-            target = host.controller.render_bridge if name == "discard_pending" else host.owner
-            attribute = "discard_pending" if name == "discard_pending" else "_activate_committed_layout_profile"
+            target = host.controller.render_bridge if name == "discard_pending" else host.owner.place
+            attribute = "discard_pending" if name == "discard_pending" else "activate_committed_layout_profile"
 
             def fail(*_args, _name=failing):
                 host.log.append((_name, (), {}))

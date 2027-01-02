@@ -445,8 +445,8 @@ clarification below governs. No floating panels, tabbed stacks or extra detached
 - **Earlier desktop idea:** one dock/split layout model with semantic slots (left/centre/right/bottom, nested
   splitters, tabbed stacks), drag-to-dock with a live preview, detach to a floating panel, hide/restore from a
   View menu, per-monitor placement, DPI-aware restore by semantic slot and normalised geometry (never last pixel
-  rect alone), compact/full/immersive presets that are themselves saved layouts. The user's layout slots are the
-  saver's own (`core/settings/layout_slots.py`, ten of them) plus a default, with import/export.
+  rect alone), compact/full/immersive presets that are themselves saved layouts, and import/export of them. Its
+  [slots](#full-slots) are settled since.
 - **Beyond MusicBee:** any panel can float on another monitor; the Visualizer can be docked into any slot or
   popped out always-on-top; panels remember a per-layout size and a per-monitor position; a layout can hide the
   transport and run from media keys; a layout switch never resets audio, queue, SMTC or the visualizer clock
@@ -493,15 +493,26 @@ important to its value." This section stands above everything else in this chapt
 
 - **The real panel moves, never an outline or a picture of it.** It lies under the pointer in the very next frame. The
   others make room while it is dragged, so what is seen before letting go is what one gets.
-- **The edges between panels are always live,** as in any desktop program, without Edit. Moving, swapping and removing
-  panels needs the lock open, so no ordinary click can disturb a layout.
+- <a id="live-geometry"></a>**Sections are live without Edit, all of it** (operator, 2 January 2027: "Clicking a tabs
+  name for example over visualizer should change it to what you clicked. Dragging and swapping sections needs to be live
+  as well"). Two cases: wherever Full mode is shown, on the Dashboard as well, and in both modes when SMP runs as an app
+  of its own. Mini on the Dashboard is a widget like the others and keeps to Edit.
+  - *Live at any time:* dragging, swapping and sizing sections; what a section shows, by a click on its tab or in its
+    picker; splitting and removing one; in Mini the window's place and size.
+  - *Behind the child lock, and only that:* the parts inside a section (place, size, shown or hidden). A click on its
+    lock opens them, without Edit as well; Mini has one lock.
+  - *SMP Edit is never needed for any of it.* It shows all handles at once and works on a draft with Save and Cancel.
+  - *A drag inside the content stays the content's* (lead): rows, songs dragged to the queue, the seek bar, turning the
+    Visualizer's view. A section is taken wherever its content does not use the pointer, and always by a grip that
+    comes with the pointer at its upper edge, beside the tabs.
 - **Moving costs a transform.** A dragged panel is not laid out again, and its picture of the backdrop comes from one
   blurred picture of the whole window, of which every panel shows its part. No new blur per panel or per frame.
 - **Resizing lays out once per frame at most,** from the newest pointer position; older ones are dropped, never queued.
   Lists build only the rows one sees and use them again. Covers stretch what they have, and the sharper picture is
   loaded after the hand rests. The Visualizer follows every frame, never black and never empty.
 - **Others glide to their new place** in about 150 ms and can be caught on the way.
-- **Nothing is written before the hand lets go:** then one record, one step of undo. Esc brings back what was there.
+- **Nothing is written before the hand lets go:** then one record, one step of undo, outside Edit too. Esc during a drag
+  brings back what was there.
 
 **The bar, measured in motion:** with a library of 10,000 songs, a song playing and a Visualizer drawing, on two
 displays of different scale, a drag of ten seconds loses no frame the player at rest would not lose, the window program
@@ -611,7 +622,21 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
 - **Arrange:** SMP fullscreen gets its own Arrange: section outlines and labels, edge handles, drag-to-swap, and a
   per-section menu (change content, split horizontally/vertically, remove). Like Dashboard Edit, it edits a draft; Save
   commits and Esc/Cancel restores the saved tree.
-- **Slots:** ten, with the same store, keys, preview and second press as the saver's Layout Slots.
+- <a id="full-slots"></a>**Slots: ten of its own on the keys 1 to 0** (operator, 2 January 2027: "its own set of
+  layouts stored for the 1-0 system but can use the same nice saving and preview system").
+  - *Shared with the saver's Layout Slots:* the way they work and the code of it. The digit slides the preview in, the
+    same digit again loads; Shift and the digit saves, and over a used slot first shows what would be lost; "Same as
+    slot 5"; the picture of each slot; Select Layout Slot in the menu.
+  - *Its own:* the ten layouts, in the player's store, and their pictures, in a folder beside it that they never leave.
+    Neither set reads or writes the other. A slot holds the sections and their parts
+    ([A12](04_Full_Player_Mock_2026-11-11.md#a12)), never the songs, the volume or the Visualizer's mode.
+  - *Whose the keys are* (lead): where Full is shown, the digits are the player's; on the Dashboard's other displays and
+    after leaving Full they are the widgets' again. In SMP as an app of its own they are always the player's.
+  - *Loading one* keeps the window, the sound, the queue, the visible rows and the Visualizer's history. The sections
+    glide to their new places.
+  - Today's slot code knows the widgets' layout only (`core/settings/layout_slots.py`,
+    `engine/layout_slot_previews.py`). First it is parted into the system (keys, preview, second press, pictures, the
+    same layout found again) and what a slot holds, without a visible change; the player is its second user, not a copy.
 - **Persisted in the SMP profile** (the player's one store, [kept by the music's
   process](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)): whether SMP is
   fullscreen (restored at start), the active layout tree, and the slots. Per-aspect-class variants (16:9, 21:9,
@@ -632,3 +657,7 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
 - The stored tree round-trips to the byte through save and restore across resolutions and DPR.
 - Folding at small sizes is deterministic and reversible.
 - Swaps never restart audio, the queue or the visualizer clock.
+- Without Edit a section moves, swaps, sizes, splits, goes and changes what it shows by its tab; a drag that belongs to
+  its content never moves it, and no part moves while its lock is closed.
+- Saving, previewing and loading the player's slots leaves the widgets' ten to the byte as they were, and the other way
+  round.

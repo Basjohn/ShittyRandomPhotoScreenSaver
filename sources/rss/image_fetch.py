@@ -11,10 +11,13 @@ display decodes a fraction of its pixels instead of paying for them each time.
 The image streams through the shared public image path
 (``core.feeds.artwork_transport.iter_public_image``: bounded DNS, a pinned
 public address, validated redirects, byte and time caps) straight into a
-temporary file. Its real pixel size is read from the header as it arrives, at a
-few growing checkpoints, so an image that is too small costs a few kilobytes
-instead of a whole download. Nothing here schedules work or owns a thread; the
-caller's worker job and cancellation fence bound it.
+temporary file. Its real pixel size is read from that file's header as it
+arrives, at a few growing checkpoints, so an image that is too small costs a few
+kilobytes instead of a whole download. Nothing here schedules work or owns a
+thread; the caller's worker job and cancellation fence bound it.
+
+Qt reads the file by its name, never through a device made in Python: that
+deadlocks with the GUI thread (``Docs/Guardrails.md``, "Pictures on a worker").
 """
 from __future__ import annotations
 
@@ -56,29 +59,11 @@ def fills_displays(width: int, height: int, required: tuple[int, int]) -> bool:
     return width >= required[0] and height >= required[1]
 
 
-def _reader(source):
+def image_size_of_file(path: Path) -> tuple[tuple[int, int], bytes] | None:
+    """``((width, height), format)`` from the header of a file, whole or still arriving, or ``None``."""
     from PySide6.QtGui import QImageReader
 
-    return QImageReader(source)
-
-
-def image_size_from_prefix(data: bytes) -> tuple[tuple[int, int], bytes] | None:
-    """``((width, height), format)`` read from an image's first bytes, or ``None``."""
-    from PySide6.QtCore import QBuffer, QByteArray, QIODevice
-
-    buffer = QBuffer()
-    buffer.setData(QByteArray(bytes(data)))
-    if not buffer.open(QIODevice.OpenModeFlag.ReadOnly):
-        return None
-    reader = _reader(buffer)
-    size = reader.size()
-    if not size.isValid() or size.width() <= 0 or size.height() <= 0:
-        return None
-    return (size.width(), size.height()), bytes(reader.format()).lower()
-
-
-def image_size_of_file(path: Path) -> tuple[tuple[int, int], bytes] | None:
-    reader = _reader(str(path))
+    reader = QImageReader(str(path))
     size = reader.size()
     if not size.isValid() or size.width() <= 0 or size.height() <= 0:
         return None
@@ -148,7 +133,6 @@ def fetch_wallpaper(
 
     directory.mkdir(parents=True, exist_ok=True)
     temp = directory / f".tmp.{file_stem}.{uuid.uuid4().hex[:8]}"
-    probe = bytearray()
     known: tuple[tuple[int, int], bytes] | None = None
     checkpoints = list(_PROBE_POINTS)
     received = 0
@@ -168,17 +152,13 @@ def fetch_wallpaper(
                 handle.write(chunk)
                 received += len(chunk)
                 if known is None and checkpoints:
-                    probe.extend(chunk)
                     if received >= checkpoints[0]:
                         while checkpoints and received >= checkpoints[0]:
                             checkpoints.pop(0)
-                        known = image_size_from_prefix(bytes(probe))
-                        if known is not None:
-                            probe = bytearray()
-                            if not fills_displays(*known[0], required):
-                                raise WallpaperRejected("too small", known[0])
-                        elif not checkpoints:
-                            probe = bytearray()
+                        handle.flush()
+                        known = image_size_of_file(temp)
+                        if known is not None and not fills_displays(*known[0], required):
+                            raise WallpaperRejected("too small", known[0])
         if known is None:
             known = image_size_of_file(temp)
         if known is None:
@@ -214,6 +194,5 @@ __all__ = [
     "WallpaperRejected",
     "fetch_wallpaper",
     "fills_displays",
-    "image_size_from_prefix",
     "image_size_of_file",
 ]

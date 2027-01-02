@@ -198,8 +198,8 @@ class VisualizerHostBinding:
         (:func:`rendering.visualizer_placement.resolve_visualizer_authored_placement`).
         ``authored_layout_enabled`` defaults to the host presenter's switch;
         global CUSTOM always resolves undocked, on Media's plain authored slot.
-        A committed Visualizer CUSTOM rect remains authoritative inside the owner
-        and rejects any authored origin. Returns ``None`` only when the owner
+        A committed Visualizer CUSTOM rect remains authoritative inside the owner,
+        which only keeps the origin then. Returns ``None`` only when the owner
         cannot report its size. No timer/poller/cadence owner is involved.
         """
 
@@ -214,7 +214,7 @@ class VisualizerHostBinding:
             authored_layout_enabled = bool(chosen.presenter.authored_layout_enabled)
         bounds = chosen.display_bounds()
         try:
-            visualizer_size = owner.resolved_outer_size()
+            visualizer_size = owner.place.resolved_outer_size()
         except Exception:
             logger.warning(
                 "[SPOTIFY_VIS] Failed to resolve authored visualizer size",
@@ -253,7 +253,7 @@ class VisualizerHostBinding:
     def _ordinary_unit(self, owner: Any) -> Any:
         services = self._services
         chosen = services.admitted_unit()
-        host = None if owner is None else owner.ordinary_host
+        host = None if owner is None else owner.place.ordinary_host
         if host is None or (chosen is not None and chosen.runtime is host):
             return chosen
         return next((unit for unit in services.live_units() if unit.runtime is host), None)
@@ -280,7 +280,7 @@ class VisualizerHostBinding:
         )
         if placement is None or not placement.authored:
             return False
-        owner.set_authored_outer_origin(placement.x, placement.y)
+        owner.place.set_authored_outer_origin(placement.x, placement.y)
         obstacles, fixed_widget_ids = placement.stack_obstacles()
         if fixed_widget_ids:
             chosen.presenter.set_external_stack_obstacles(
@@ -453,13 +453,14 @@ class VisualizerHostBinding:
             # Authored placement is resolved before start so the first retained
             # Visualizer presentation never appears at the old (0, 0) default.
             # Global CUSTOM disables docking, not authored anchoring: an
-            # uncommitted Visualizer then sits on Media's plain authored slot (a
-            # committed CUSTOM rect rejects the origin inside the owner).
+            # uncommitted Visualizer then sits on Media's plain authored slot. A
+            # committed CUSTOM rect keeps the card where it is; the origin waits
+            # for a mode of a kind that has nothing stored.
             # Stacking reservation/observer are installed only after successful
             # single-owner admission below.
             placement = self.resolve_placement(chosen, owner)
             if placement is not None:
-                owner.set_authored_outer_origin(placement.x, placement.y)
+                owner.place.set_authored_outer_origin(placement.x, placement.y)
 
             # The owner's engine identity: its controller's engine in process, the configured session's on the
             # engine worker (which keeps no engine in this process; native core P2b slice 5.2).
@@ -595,13 +596,7 @@ class VisualizerHostBinding:
         from core.settings.visualizer_mode_registry import (
             get_visualizer_layout_profile,
         )
-        legacy_source_variant = (
-            custom_entry.geometry_variant
-            if custom_entry.geometry_variant in {"default", "freeform_3d"}
-            else None
-        )
-
-        owner.configure_committed_layout(
+        owner.place.configure_committed_layout(
             local_rect=(
                 float(local_rect.x()),
                 float(local_rect.y()),
@@ -617,11 +612,10 @@ class VisualizerHostBinding:
                     CONTENT_ROTATION_QUARTERS_PAYLOAD_KEY, 0
                 ),
             ),
-            legacy_layout_profile=(
-                get_visualizer_layout_profile(mode)
-                if legacy_source_variant is not None else None
+            older_entry=(
+                (get_visualizer_layout_profile(mode), custom_entry.geometry_variant)
+                if custom_entry.geometry_variant in {"default", "freeform_3d"} else None
             ),
-            legacy_source_variant=legacy_source_variant,
         )
 
     # --------------------------------------------------------------- transfer

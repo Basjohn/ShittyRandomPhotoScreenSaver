@@ -224,8 +224,8 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
     from tests._visualizer_presentation import make_visualizer_owner
     from tests.test_qtquick_custom_layout_owner import _configure_visualizer, _LiveCommitEngine
     from ui.onboarding.arrange import ArrangePage
-    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
     from widgets.spotify_visualizer.visualizer_park import PARK_REASON_PAUSED
+    from widgets.spotify_visualizer.visualizer_place import VisualizerPlace
 
     m = frig
     physical = list(QGuiApplication.screens())[:1]
@@ -243,18 +243,19 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
                                   committed_layout_profile_resolver=m.manager.visualizer_admission.layout_profile)
     _configure_visualizer(owner)
     owner.bind(engine_generation=3, activation_id=5)
-    owner.apply_presentation(owner.resolve_ordinary_presentation())
+    owner.place.apply_presentation(owner.place.resolve_ordinary_presentation())
     owner.start(interval_s=1000.)
     unit.attach_visualizer_owner(owner)
     admit_double(m.manager, owner, unit)
-    placed, refresh = [], QuickDisplayVisualizerOwner.refresh_stored_layout
+    placed, refresh = [], VisualizerPlace.refresh_stored_layout
 
-    def refreshing(asked):
+    def refreshing(place):
+        asked = place._owner_ref()
         shown = asked.host.visualizer_item.retained_snapshot(asked.controller.render_identity)
         placed.append((asked, shown, asked.is_unparked))
-        refresh(asked)
+        refresh(place)
 
-    m.monkeypatch.setattr(QuickDisplayVisualizerOwner, "refresh_stored_layout", refreshing)
+    m.monkeypatch.setattr(VisualizerPlace, "refresh_stored_layout", refreshing)
     if paused:
         owner.set_park_reason(PARK_REASON_PAUSED, True)
     live_displays = ArrangePage._live_displays
@@ -286,7 +287,7 @@ def test_arrange_updates_the_visualizer_rect_through_the_renewed_owner_without_r
         try:
             _configure_visualizer(fresh)
             VisualizerHostBinding._configure_committed_layout(unit, fresh, settings.get_widgets_map(), "spectrum")
-            expected = fresh.resolve_ordinary_presentation()
+            expected = fresh.place.resolve_ordinary_presentation()
             assert actual.outer_rect == expected.outer_rect
             assert actual.viewport_extent == expected.viewport_extent
         finally:

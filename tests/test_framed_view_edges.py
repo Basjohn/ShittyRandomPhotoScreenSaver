@@ -55,7 +55,7 @@ def test_the_framed_view_is_sent_once_per_edge_and_never_across_steady_frames(qt
                 assert owner.full_display.set_expanded_display(edge.startswith("expand"), animate=edge.endswith("faded"))
             elif edge == "origin":
                 x, y, _w, _h = _drawn(owner).outer_rect
-                assert owner.set_authored_outer_origin(x + 17.0, y + 9.0)
+                assert owner.place.set_authored_outer_origin(x + 17.0, y + 9.0)
             _pump(rig, fade if edge.endswith("faded") else 0.6)
             rig.settle()
             assert len(rig.published) > published + 10, edge          # frames were presented meanwhile

@@ -68,10 +68,6 @@ def vrig(real_rig, monkeypatch):  # noqa: F811
         def set_edit_orbit_publication_callback(self, _callback):
             return None
 
-        def refresh_stored_layout(self):
-            """The real owner's stored-layout refresh (retained geometry runs it on the renewal's fresh owner)."""
-            return None
-
         def retire(self):
             """The real owner's rule: a second retirement answers False (``QuickDisplayUnit.retire`` then blocks)."""
             if self.is_retired:
