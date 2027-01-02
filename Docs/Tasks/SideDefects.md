@@ -75,6 +75,10 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
   counterexample ([history](../Historical_Work/Spectrum_Filter_Reproduction.md)). It is reactivity: it goes with 8.19
   ([Performance](Performance.md#conditional-and-side-investigations)), on the operator's word.
 
+- [ ] **A paused display that is resized leaves Concrete Rain's street unfinished until the music goes on** (audit, 2
+  Jan; `NativeVisualizerRoute.records_short` stays at 1607). Cure: what the Studio has (`_finish_kept_picture`,
+  `ui/studio/native_viewport.py`), for the displays too. Owner: whoever builds ["A resting picture follows its
+  place"](../Future_Work/ShittyMusicPlayer/Hosts.md#nobody-sees-it).
 - [ ] **The in-process fallback does not follow a changed output** (doc sweep, 2 Jan). Only the engine worker's session
   notices that the device gives nothing and opens the new default one (`engine_worker.py`, `_watch_device_delivery`).
   The watch belongs to the capture's owner, the BeatEngine, where both ways would have it, with today's tests moved.

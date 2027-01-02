@@ -25,9 +25,14 @@ the core's: a content build that failed or a run of refused frames, read from th
 when it draws again; an activation whose first frame comes late (after a failure or a wait for the window) fades in.
 An activation's end is the owner's to fade (its scene and content fades): the unbind hides the item at that edge, as
 the Python item stops drawing there (rule (a)). The route waits on the window's own edges, never a
-timer: ``afterSynchronizing`` once the native item has read the window's framebuffer (before the first frame, after a
-resize), ``afterRendering`` once the core has recorded what the route just changed (so a failed build is seen with no
-new frame). Each is armed for one firing and re-runs the item's update.
+timer: ``afterSynchronizing`` once the native item has read the window's framebuffer (before the first frame),
+``afterRendering`` once the core has recorded what the route just changed (so a failed build is seen with no new
+frame). Each is armed for one firing and re-runs the item's update, which asks for a frame only if it finds
+something new.
+
+A window that changed its size is carded for the new one in the first frame that has it: at that frame's own edge
+(``frame_edge``) the size is known although nothing has been drawn at it yet, and everything a host moves in several
+calls stands. What the native item reads in that frame is compared and wins.
 """
 from __future__ import annotations
 
@@ -1458,6 +1463,9 @@ class NativeVisualizerRoute:
         self._reach_held: tuple | None = None    # the sync's overflow answer, for its card (``_overflow``)
         self._request_update: Callable[[], Any] | None = None
         self._edges: dict[str, _WindowEdge] = {}
+        self._frame_edge: Any = None  # made at the first resize: a window that never changes has none
+        self._at_frame = False        # inside that edge: the coming frame's pixels may be asked for
+        self._told: Any = None        # the composite that has read its window's framebuffer before
         self._frame_trace = current_frame_trace()   # --frame-trace only (None otherwise): the route's update requests
         self._trace_publications = _NativeTracePublications() if self._frame_trace is not None else None
         self.failures = 0
@@ -1812,6 +1820,9 @@ class NativeVisualizerRoute:
         self._lent = []
         for edge in self._edges.values():
             self._guarded(edge.close)
+        frame_edge, self._frame_edge, self._told = self._frame_edge, None, None
+        if frame_edge is not None:
+            self._guarded(frame_edge.deleteLater)
         contents, self._contents = list(self._contents.values()), {}
         for content in contents:
             getattr(content, "release_hold", lambda: None)()
@@ -1845,7 +1856,7 @@ class NativeVisualizerRoute:
         window's map) when one of its inputs changes (the identity, the window's size or framebuffer, the record's
         placement); a failure of a frame (the admission, the take, its card, settings or publish: round 2, M1) at the
         next update. A window that is not there yet is an ordinary state, logged at debug; a window whose framebuffer
-        the native item has not read yet (before its first frame, after a resize) is waited for on its own edge (M3).
+        the native item has not read yet (before its first frame, after a resize) is waited for on its own edges (M3).
         The core's own failures (round 2, M4, M5) fade the item out too, and it fades back in once the core draws."""
         if self.closed:
             return False
@@ -1879,6 +1890,8 @@ class NativeVisualizerRoute:
             return self._wait_for_framebuffer(identity, exc)
         except Exception as exc:  # no window yet, or none any more
             return self._fail((identity, None, None), exc, stage="setup")
+        if self._at_frame:
+            self._arm("afterRendering")                 # these pixels were foreseen: compared with what it then read
         inputs = (identity, metrics, _placement_key(presentation))
         if self._failure is not None:
             failed_inputs, stage = self._failure
@@ -1896,10 +1909,15 @@ class NativeVisualizerRoute:
         return published
 
     def _window_metrics(self, presentation: Any, mode_id: str = "spectrum") -> tuple:
-        """The window's metrics as ``mode_id``'s native item read them at its own synchronisation."""
+        """The window's metrics as ``mode_id``'s native item read them at its own synchronisation; at the edge of a
+        resized window's frame, those that frame will have (only for an item that has read its window before: one
+        whose size Qt never told rightly is not drawn on a guess)."""
         from rendering.native.spectrum import window_metrics
 
-        return window_metrics(self._content_host, self._content_of(_content_kind(mode_id)).composite)
+        composite = self._content_of(_content_kind(mode_id)).composite
+        metrics = window_metrics(self._content_host, composite, coming=self._at_frame and composite is self._told)
+        self._told = composite
+        return metrics
 
     def _content_of(self, kind: str) -> Any:
         """``kind``'s native item, made on first use, hidden until its first frame is placed: a placement that fades in
@@ -1939,19 +1957,40 @@ class NativeVisualizerRoute:
 
     def _wait_for_framebuffer(self, identity: Any, exc: BaseException) -> bool:
         """The native item has not read its window's framebuffer as it is now (M3): the item keeps what it shows (a
-        resize does not fade it), asks Qt for its synchronisation, and the window's next ``afterSynchronizing`` re-runs
-        the update, which then cards the frame for the framebuffer as it is (the retained one when no new frame comes).
-        An unshown identity's first frame fades in (M2)."""
-        if not self._edges.get("afterSynchronizing"):
-            self.waits += 1
-            logger.debug("[VISUALIZER][NATIVE] The native route waits for its window's framebuffer: %s", exc)
-        if self._placed is None:
-            self._late = identity
-        self._arm("afterSynchronizing")
+        resize does not fade it) and the update runs again, which then cards the frame (the retained one when no new
+        one comes). After a resize that is at the edge of the very next frame (``_frame_begins``), so none shows the
+        card at its old size. Before the window's first frame, and where the coming size cannot be known (minimised),
+        Qt is asked for the item's synchronisation and the window's ``afterSynchronizing`` re-runs it; an unshown
+        identity's first frame then fades in (M2)."""
         content = self._contents.get(_content_kind(str(identity.mode_id)))
-        if content is not None:
-            self._guarded(content.composite.update)
+        composite = None if content is None else content.composite
+        if composite is not None and composite is self._told and not self._at_frame and self._request_update is not None:
+            self._guarded(self._ask_at_next_frame)
+        else:
+            if not self._edges.get("afterSynchronizing"):
+                self.waits += 1
+                logger.debug("[VISUALIZER][NATIVE] The native route waits for its window's framebuffer: %s", exc)
+            if self._placed is None:
+                self._late = identity
+            self._arm("afterSynchronizing")
+        if composite is not None:
+            self._guarded(composite.update)
         return False
+
+    def _ask_at_next_frame(self) -> None:
+        if self._frame_edge is None:
+            from rendering.quick.visualizer.frame_edge import FrameEdge
+
+            self._frame_edge = FrameEdge(self._content_host, self._frame_begins)
+        self._frame_edge.polish()
+
+    def _frame_begins(self) -> None:
+        """GUI thread, right before a frame of a window that was resized: the update, for the pixels it will have."""
+        self._at_frame = True
+        try:
+            self._edge_fired()
+        finally:
+            self._at_frame = False
 
     @property
     def failed(self) -> bool:
@@ -2127,6 +2166,8 @@ class NativeVisualizerRoute:
             self._failure = None                          # shown again: the next failure is logged again
             sent = True
             sent_bits |= 8
+        if snapshot is None and not sent:
+            return False                                  # an edge's second look that found nothing: no frame for it
         if published_now:
             self._snapshot = snapshot
             self.published += 1

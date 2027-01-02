@@ -45,7 +45,7 @@ targets and are unchanged.
   - the passes into non-exact targets are exactly `PLACED`;
   - each placed text clips and discards, and no other text does;
   - the clip arithmetic puts the scene's corners on the bucket's first 630 x 420 pixels.
-  Its controls are the texts with nothing placed, and the unplaced arithmetic reaching the bucket's corner.
+    Its controls are the texts with nothing placed, and the unplaced arithmetic reaching the bucket's corner.
 - On the whole 6 s human_heavy1 rule (a) smoke (594 frames), the differing pixels fell from 99.8M to 8.1M in total.
   Per frame they are now p50 6.7k and p99 17.5k, almost all one level apart
   (`.artifacts/evidence/native_core/n5_6/20261128_rule_a_placed/`). What remains is outside this bug and is followed

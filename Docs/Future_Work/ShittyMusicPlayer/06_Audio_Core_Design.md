@@ -1931,8 +1931,8 @@ minute. The hand that is gone is there to compare. Evidence: `.artifacts/evidenc
 - **The follower's first listening** (27 Dec, 80 s of one song): "it went randomly soft a few times", "it adjusted
   softer on its own over time". Something of the PC's own levelled the sound a second time then, also with Night Mode
   off; [the way past it](#past-the-pcs-sound-effects) is built since.
-- **A place that only slid** stood in song 3 until 27 December: up by 12.6 dB in 4 s, 2 s at that level, down again by
-  5. Now it has the level of the quiet ending behind it. None of the 360 other songs has such a place. In one of them
+- **A place that only slid** stood in song 3 until 27 December: up by 12.6 dB in 4 s, 2 s at that level, down again
+  by 5. Now it has the level of the quiet ending behind it. None of the 360 other songs has such a place. In one of them
   silence at its end is no longer counted to the loud part before it, which nobody can hear.
 - **Judged by** the lead, from the loudness line of each pair (27 Dec: nothing waits for the operator's ear; they may
   listen whenever they like). Three pairs of 40 s lie there, without and

@@ -14,6 +14,16 @@ def test_an_over_long_list_item_is_refilled_at_its_continuation_indent_with_ever
     assert all(len(line) <= LIMIT for line in lines)
 
 
+def test_a_dash_or_a_number_never_begins_a_line_where_it_would_be_an_item():
+    """`(1 - t)` and "down by 5." had become items of a list on two pages (2 January 2027)."""
+    for mark in ("-", "5.", "*"):
+        for wide in range(1, 16):           # one of them breaks exactly before the mark
+            text = f"- {' '.join(['word'] * 20)} {'x' * wide} last {mark} then {LONG}\n"
+            fixed, over = process(text, fix=True)
+            assert over == [] and fixed.split() == text.split()
+            assert not any(line.lstrip().startswith(mark + " ") for line in fixed.split("\n")[1:]), (mark, wide)
+
+
 def test_a_block_within_the_limit_is_left_byte_for_byte():
     text = "- short item\n   oddly indented continuation\n"
     assert process(text, fix=True)[0] == text
