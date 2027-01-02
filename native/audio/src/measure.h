@@ -15,8 +15,9 @@ namespace srpss_audio {
 // measured in it: numbers that were kept with an older one are no longer true, and their song is measured again.
 // 1: HE-AAC v2 played as one channel. 2: it has two sides. 3: MP3's checksums are read. 4: the leading
 // voice's line. 5: that is right more often, and as sure of a whole phrase. 6: the beats. 7: the line is decided once they
-// are known, and is steadier. 8: a sustained phase slip can share the main beat period.
-constexpr int kMeasuredBy = 8;
+// are known, and is steadier. 8: a sustained phase slip can share the main beat period. 9: the beats go on behind an edit,
+// and the pulse is silent where the song does not bear it out.
+constexpr int kMeasuredBy = 9;
 
 // What one pass over a song has found out about its sound: all that the library and the player want to know of it, so that
 // no file is unpacked twice.

@@ -126,6 +126,285 @@ bool kin(const Rival &one, const Rival &two)
     return std::abs(octaves - std::round(octaves)) < 0.03;
 }
 
+// Judges beats by other signs than the search that found them: by blows, which are where one range gets louder at once, as it
+// is and not lifted, and which are known before any beat is. In every song they fall into a pattern within the beat. Where the
+// map has left the beat, or the song has left the map, the same pattern lies later or earlier. The best way through all beats
+// from place to place says where that is, and every change of place has its price.
+class Witness {
+public:
+    static constexpr int kCells = 24; // places in a beat
+
+    Witness(const Onsets &onsets, const std::atomic<bool> &stop);
+
+    struct Stretch {
+        size_t from = 0, to = 0; // beats
+        int later = 0;           // so many places the pattern lies behind where the map has it
+        enum class Kind { Edit, Beside, Unknown } kind = Kind::Unknown;
+    };
+    struct Word {
+        // Of each beat, how far the best way that is on the beat there is before every other one, in changes of place: 2 in a
+        // silence that lies between two parts on the same clock, 1 in one before or behind them, and less where something speaks
+        // for another place.
+        Numbers firm;
+        Numbers here;                // the same for the sound around it alone: under 0 that speaks for another place
+        std::vector<Stretch> aside;  // where the song leaves a map whose tempo is steady
+        double half = 1.0, quarter = 1.0; // how hard it is struck half a beat behind the beats, and a quarter to either side, against on them
+    };
+    Word hear(const Numbers &beats);
+    static constexpr double kFirm = 0.5;    // from here on a beat is borne out: half a change more against it, and it would not be
+
+private:
+    static constexpr int kOn = 2;           // so many places aside it is still on the beat: a twelfth of it, 40 ms at 120 a minute
+    static constexpr int64_t kBeside = 2;   // beats to either side that are heard with each
+    static constexpr double kLeft = 0.125;  // of a pattern that is still on its old places so much is no chance,
+    static constexpr double kTells = 1.0 / 3.0; // if it explains so much of what the moved one leaves open
+    using Cells = std::array<double, 3 * kCells>;
+    struct Blow {
+        double at = 0.0, height = 0.0;
+    };
+
+    void look(const Numbers &beats);
+    void learn(const std::vector<int> &later);
+    double alike(const Cells &one, const Cells &pattern, int later) const;
+    static double driftOf(const Numbers &beats);
+    void walk(const std::vector<std::array<double, kCells>> &signs, const Numbers &beats, double drift, Numbers &firm, std::vector<int> &later) const;
+    Stretch::Kind kindOf(const Stretch &one, const std::vector<int> &later) const;
+
+    const std::atomic<bool> &stop_;
+    std::array<std::vector<Blow>, 3> blows_;
+    std::vector<Cells> around_; // of each beat, what is struck in which place around it
+    std::vector<bool> silent_;  // whether nothing is, from it to the next
+    Cells pattern_ {};
+};
+
+Witness::Witness(const Onsets &onsets, const std::atomic<bool> &stop) : stop_(stop)
+{
+    constexpr int64_t kRise = 4, kApart = 8; // places
+    constexpr double kLouder = 1.41;         // 3 dB
+    for (size_t r = 0; r < blows_.size() && !stop_.load(); ++r) {
+        const std::vector<float> &loud = onsets.loud[r];
+        const auto count = int64_t(loud.size());
+        const double least = 1e-3 * std::sqrt(std::inner_product(loud.begin(), loud.end(), loud.begin(), 0.0) / double(std::max<int64_t>(count, 1))) + 1e-12;
+        Numbers rise(loud.size(), 0.0);
+        for (int64_t i = 1; i < count; ++i)
+            if (const double is = loud[size_t(i)], was = loud[size_t(std::max<int64_t>(i - kRise, 0))]; is + least >= kLouder * (was + least))
+                rise[size_t(i)] = is - was;
+        for (int64_t i = 1; i < count; ++i) {
+            const double is = rise[size_t(i)];
+            const auto from = rise.begin() + std::max<int64_t>(i - kApart, 0), here = rise.begin() + i, to = rise.begin() + std::min(i + kApart + 1, count);
+            if (is > 0.0 && std::all_of(from, here, [is](double one) { return one < is; }) && std::all_of(here, to, [is](double one) { return one <= is; }))
+                blows_[r].push_back({ double(i) - double(kRise) / 2.0, is });
+        }
+    }
+}
+
+// What is struck around each beat, every range by how much of it there is in the song, and a thin stretch for less than a full one.
+void Witness::look(const Numbers &beats)
+{
+    const size_t count = beats.size();
+    std::vector<Cells> own(count);
+    for (size_t r = 0; r < blows_.size(); ++r) {
+        double all = 1e-12;
+        size_t i = 0;
+        for (const Blow &blow : blows_[r]) {
+            while (i + 1 < count && beats[i + 1] <= blow.at)
+                ++i;
+            if (blow.at < beats[i] || i + 1 >= count)
+                continue;
+            const auto cell = int(std::lround((blow.at - beats[i]) / std::max(beats[i + 1] - beats[i], 1.0) * kCells));
+            own[i + size_t(cell / kCells)][r * kCells + size_t(cell % kCells)] += blow.height;
+            all += blow.height;
+        }
+        for (Cells &one : own)
+            for (size_t c = r * kCells; c < (r + 1) * kCells; ++c)
+                one[c] *= double(count) / all;
+    }
+    around_.assign(count, {});
+    Numbers strength(count), struck(count);
+    for (size_t i = 0; i < count; ++i) {
+        Cells &sum = around_[i];
+        for (int64_t k = -kBeside; k <= kBeside; ++k) {
+            const int64_t at = int64_t(i) + k;
+            const double weight = 0.5 + 0.5 * std::cos(kPi * double(k) / double(kBeside + 1));
+            for (size_t c = 0; at >= 0 && at < int64_t(count) && c < sum.size(); ++c) {
+                const size_t first = c - c % kCells;
+                sum[c] += weight * (own[size_t(at)][c] + own[size_t(at)][first + (c + 1) % kCells] + own[size_t(at)][first + (c + kCells - 1) % kCells]);
+            }
+        }
+        for (auto range = sum.begin(); range != sum.end(); range += kCells) {
+            const double mean = std::accumulate(range, range + kCells, 0.0) / kCells;
+            std::for_each(range, range + kCells, [mean](double &one) { one -= mean; });
+        }
+        strength[i] = std::sqrt(std::inner_product(sum.begin(), sum.end(), sum.begin(), 0.0));
+        struck[i] = std::accumulate(own[i].begin(), own[i].end(), 0.0);
+    }
+    const double least = 0.1 * middleOf(struck);
+    silent_.clear();
+    for (const double one : struck)
+        silent_.push_back(one <= least);
+    const double full = 0.5 * middleOf(strength) + 1e-12;
+    for (size_t i = 0; i < count; ++i)
+        for (double &one : around_[i])
+            one /= std::max(strength[i], full);
+}
+
+double Witness::alike(const Cells &one, const Cells &pattern, int later) const
+{
+    double sum = 0.0;
+    for (int first = 0; first < int(one.size()); first += kCells)
+        for (int c = 0; c < kCells; ++c)
+            sum += one[size_t(first + c)] * pattern[size_t(first + (c - later + kCells) % kCells)];
+    return sum;
+}
+
+// The song's pattern, when around each beat it lies so many places later.
+void Witness::learn(const std::vector<int> &later)
+{
+    pattern_ = {};
+    for (size_t i = 0; i < around_.size(); ++i)
+        for (size_t c = 0; c < pattern_.size(); ++c)
+            pattern_[c] += around_[i][c - c % kCells + (c + size_t(later[i])) % kCells];
+    const double length = std::sqrt(std::inner_product(pattern_.begin(), pattern_.end(), pattern_.begin(), 0.0)) + 1e-12;
+    for (double &one : pattern_)
+        one /= length;
+}
+
+// What it costs to go to the next place within the beat, which a player may from beat to beat. One whose tempo changes by a
+// hundredth within four bars is an eighth of a beat aside when nobody has heard him for twelve beats, and can be anywhere for
+// half a change. The steadier the tempo is the more it costs; a clock never moves, unless it is cut.
+double Witness::driftOf(const Numbers &beats)
+{
+    constexpr double kFree = 0.01, kLeast = kFirm / double(2 * (kOn + 1));
+    const size_t many = std::min((beats.size() - 1) / 2, size_t(16));
+    Numbers off;
+    for (size_t i = 0; i + 2 * many < beats.size(); ++i)
+        off.push_back(std::abs((beats[i + 2 * many] - beats[i + many]) / (beats[i + many] - beats[i]) - 1.0));
+    return kLeast * std::max(1.0, kFree / (middleOf(off) + 1e-9));
+}
+
+// The best way through the places in which the pattern may lie, and how far it is before all others that are not on the beat there.
+void Witness::walk(const std::vector<std::array<double, kCells>> &signs, const Numbers &beats, double drift, Numbers &firm, std::vector<int> &later) const
+{
+    using Row = std::array<double, kCells>;
+    const auto count = int64_t(beats.size());
+    // Any change of place costs 1. Where a single step of the map, or those of a silence together, are longer or shorter than the
+    // ones around them by a twelfth of a beat, the map has an edit or a stop there. To believe it costs as much; and that the
+    // song goes on as it did, past that place, costs nothing. So in a silence nobody can say at which beat it was.
+    const Numbers steps = stepsOf(beats);
+    std::vector<int> jump(beats.size(), 0); // so many places the map goes on later
+    Numbers stays(beats.size(), 0.0);
+    for (int64_t i = 1, to = 1; i < count; i = to + 1) {
+        for (to = i; to + 1 < count && silent_[size_t(to)]; ++to) { }
+        if (silent_[size_t(to)])
+            break; // to the end: it has no other side
+        Numbers beside;
+        for (int64_t k = 0; k < 4; ++k) {
+            if (i - 2 - k >= 0)
+                beside.push_back(steps[size_t(i - 2 - k)]);
+            if (to + k < int64_t(steps.size()))
+                beside.push_back(steps[size_t(to + k)]);
+        }
+        const double off = kCells * ((beats[size_t(to)] - beats[size_t(i - 1)]) / std::max(middleOf(beside), 1.0) - double(to - i + 1));
+        jump[size_t(to)] = (int(std::lround(off)) % kCells + kCells) % kCells;
+        stays[size_t(to)] = std::clamp(std::abs(off) - 1.0, 0.0, 1.0);
+    }
+    const auto on = [&](const Row &from, const Row &sign, int goesOn, double stay) {
+        const double top = *std::max_element(from.begin(), from.end()) - 1.0;
+        Row to;
+        for (size_t c = 0; c < to.size(); ++c) {
+            const size_t was = (c + size_t(goesOn)) % kCells;
+            to[c] = sign[c] + std::max({ top, from[c] - stay, from[was], from[(was + 1) % kCells] - drift, from[(was + kCells - 1) % kCells] - drift });
+        }
+        return to;
+    };
+    std::vector<Row> before(beats.size()), behind(beats.size());
+    before.front() = signs.front(), behind.back() = signs.back();
+    for (size_t i = 1; i < beats.size(); ++i)
+        before[i] = on(before[i - 1], signs[i], jump[i], stays[i]);
+    for (size_t i = beats.size() - 1; i-- > 0;)
+        behind[i] = on(behind[i + 1], signs[i], (kCells - jump[i + 1]) % kCells, stays[i + 1]);
+    for (size_t i = 0; i < beats.size(); ++i) {
+        double here = -1e300, other = -1e300, top = -1e300;
+        for (int c = 0; c < kCells; ++c) {
+            const double is = before[i][size_t(c)] + behind[i][size_t(c)] - signs[i][size_t(c)];
+            (std::min(c, kCells - c) <= kOn ? here : other) = std::max(std::min(c, kCells - c) <= kOn ? here : other, is);
+            if (is > top)
+                top = is, later[i] = c;
+        }
+        firm[i] = here - other;
+    }
+}
+
+// What has happened where the pattern lies aside. After an edit all of it does, nothing is left where it was, and it does not
+// come back. A rhythm that is put beside a beat which goes on leaves something of the pattern there, or at least comes
+// back to the very same clock. Then nobody can say where the beat was meanwhile, unless it was still heard.
+Witness::Stretch::Kind Witness::kindOf(const Stretch &one, const std::vector<int> &later) const
+{
+    if (one.to - one.from < kStretch)
+        return Stretch::Kind::Unknown;
+    Cells all {};
+    for (size_t i = one.from + size_t(kBeside); i + size_t(kBeside) < one.to; ++i)
+        for (size_t c = 0; c < all.size(); ++c)
+            all[c] += around_[i][c];
+    // So much of the pattern on its old places and so much on the new ones come nearest to what is heard.
+    Cells there;
+    for (size_t c = 0; c < there.size(); ++c)
+        there[c] = pattern_[c - c % kCells + (c % kCells + size_t(kCells - one.later)) % kCells];
+    const double both = alike(there, pattern_, 0), length = alike(all, all, 0) + 1e-12;
+    const double old = alike(all, pattern_, 0), fresh = alike(all, pattern_, one.later);
+    const double left = std::max(old - both * fresh, 0.0), moved = std::max(fresh - both * old, 0.0);
+    const double open = 1.0 - fresh * fresh / length, explained = (left * old + moved * fresh) / (1.0 - both * both + 1e-12) / length - (1.0 - open);
+    const bool goesOn = left >= kLeft * (left + moved) && explained >= kTells * open;
+    const auto apart = [](int a, int b) { const int is = std::abs(a - b); return std::min(is, kCells - is); };
+    if (one.from > 0 && one.to < later.size() && apart(later[one.from - 1], later[one.to]) <= kOn)
+        return goesOn ? Stretch::Kind::Beside : Stretch::Kind::Unknown;
+    return goesOn ? Stretch::Kind::Unknown : Stretch::Kind::Edit;
+}
+
+Witness::Word Witness::hear(const Numbers &beats)
+{
+    const size_t count = beats.size();
+    Word word;
+    word.firm.assign(count, 0.0), word.here.assign(count, 0.0);
+    look(beats);
+    const double drift = driftOf(beats);
+    std::vector<int> later(count, 0);
+    std::vector<std::array<double, kCells>> signs(count);
+    for (int again = 0; again < 3; ++again) {
+        learn(later);
+        for (size_t i = 0; i < count; ++i) {
+            if (stop_.load())
+                return word;
+            for (int c = 0; c < kCells; ++c)
+                signs[i][size_t(c)] = alike(around_[i], pattern_, c) / double(kBeside + 1); // beats that lie within what is heard with each
+        }
+        walk(signs, beats, drift, word.firm, later);
+    }
+    for (size_t i = 0; i < count; ++i) {
+        double here = -1e300, other = -1e300;
+        for (int c = 0; c < kCells; ++c)
+            (std::min(c, kCells - c) <= kOn ? here : other) = std::max(std::min(c, kCells - c) <= kOn ? here : other, signs[i][size_t(c)]);
+        word.here[i] = (here - other) * double(kBeside + 1);
+    }
+    for (size_t i = 0; drift >= 1.0 && i < count;) {
+        Stretch one { i, i + 1, later[i] };
+        while (one.to < count && later[one.to] == later[i])
+            ++one.to;
+        if (std::min(one.later, kCells - one.later) > kOn)
+            one.kind = kindOf(one, later), word.aside.push_back(one);
+        i = one.to;
+    }
+    std::array<double, kCells> struck {};
+    for (auto range = pattern_.begin(); range != pattern_.end(); range += kCells) {
+        const double least = *std::min_element(range, range + kCells);
+        for (size_t c = 0; c < struck.size(); ++c)
+            struck[c] += range[ptrdiff_t(c)] - least;
+    }
+    word.half = struck[kCells / 2] / (struck[0] + 1e-12);
+    word.quarter = std::max(struck[kCells / 4], struck[3 * kCells / 4]) / (struck[0] + 1e-12);
+    return word;
+}
+
 // One song.
 class Search {
 public:
@@ -153,6 +432,8 @@ public:
     BeatMap find();
 
 private:
+    // Asked at every place, it looks at every 4,096th: twenty seconds of the song.
+    bool isStopped(size_t at) const { return at % 4096 == 0 && stop_.load(); }
     double hit(double at) const { return hits_[size_t(std::clamp<int64_t>(std::llround(at), 0, int64_t(count_) - 1))]; }
     double near(size_t range, double at) const;
     double loudest(double at) const { return near(0, at) + near(1, at) + near(2, at); }
@@ -175,6 +456,7 @@ private:
     void weigh(Rival &rival) const;
     void bars(Rival &rival) const;
     bool patch(Rival &best, const std::vector<Rival> &all) const;
+    bool edited(Rival &best, const std::vector<Witness::Stretch> &aside) const;
 
     const Onsets &onsets_;
     const std::atomic<bool> &stop_;
@@ -259,7 +541,7 @@ std::vector<double> Search::tempi(Numbers &all, Numbers &heard) const
     }
     Numbers best(kTempi);
     std::vector<Came> before;
-    for (size_t s = 0; s < seconds; ++s) {
+    for (size_t s = 0; s < seconds && !stop_.load(); ++s) {
         Numbers now(kTempi);
         Came from(kTempi, 0);
         for (size_t t = 0; t < kTempi; ++t) {
@@ -302,6 +584,8 @@ Numbers Search::loose(const std::vector<double> &tempi, double times) const
     double step = 0.0;
     int64_t least = 0, most = 0;
     for (int64_t t = 0; t < int64_t(count_); ++t) {
+        if (isStopped(size_t(t)))
+            return {};
         if (const double is = kMinute / (tempi[std::min(size_t(double(t) / kPlaces), tempi.size() - 1)] * times); is != step) {
             step = is, least = int64_t(std::ceil(0.7 * step)), most = int64_t(1.35 * step);
             costs.assign(size_t(most) + 1, 0.0);
@@ -341,6 +625,8 @@ Numbers Search::walk(double tempo) const
                 costs[size_t(k * (2 * kFar + 1) + d + kFar)] = float(kStiff * std::pow(std::log(double(shortest + k) / double(shortest + k + d)), 2.0));
     std::vector<float> before(size_t(states), 0.0f);
     for (size_t t = 0; t < count_; ++t) {
+        if (isStopped(t))
+            return {};
         float *const now = score.data() + t % ring * size_t(states);
         const auto hit = float(hits_[t]);
         if (t < size_t(longest)) {
@@ -853,6 +1139,43 @@ bool Search::patch(Rival &best, const std::vector<Rival> &all) const
     return true;
 }
 
+// The beats moved to where the song goes on behind an edit, or came from before it.
+bool Search::edited(Rival &best, const std::vector<Witness::Stretch> &aside) const
+{
+    const double step = middleOf(stepsOf(best.beats));
+    Numbers beats = best.beats;
+    bool any = false;
+    for (const Witness::Stretch &one : aside) {
+        if (one.kind != Witness::Stretch::Kind::Edit)
+            continue;
+        // Where two parts meet a step is longer, never shorter.
+        const double by = step * double(one.from > 0 ? one.later : one.later - Witness::kCells) / Witness::kCells;
+        double most = -1e300, finer = 0.0;
+        for (int d = -12; d <= 12; ++d) {
+            double sum = -1e-6 * std::abs(d);
+            for (size_t i = one.from; i < one.to; ++i)
+                sum += between(hits_, std::clamp(beats[i] + by + 0.5 * d, 0.0, double(count_ - 1)));
+            if (sum > most)
+                most = sum, finer = 0.5 * d;
+        }
+        for (size_t i = one.from; i < one.to; ++i)
+            beats[i] += by + finer;
+        any = true;
+    }
+    if (!any)
+        return false;
+    Numbers kept;
+    for (const double at : beats)
+        if (kept.empty() || at - kept.back() > 0.6 * step)
+            kept.push_back(at);
+    Rival after;
+    after.beats = filled(std::move(kept));
+    weigh(after), bars(after); // a bar may begin anew where two parts meet
+    after.clock = best.clock;
+    best = std::move(after);
+    return true;
+}
+
 BeatMap Search::find()
 {
     Numbers likely;
@@ -952,23 +1275,50 @@ BeatMap Search::find()
         best = std::move(repaired);
     }
 
-    const Numbers is = clear(best.beats);
-    const double middle = middleOf(is), sure = double(std::count_if(is.begin(), is.end(), [](double one) { return one >= BeatMap::kClear; })) / double(is.size());
+    Witness witness(onsets_, stop_);
+    Witness::Word word = witness.hear(best.beats);
+    if (!stop_.load() && edited(best, word.aside))
+        word = witness.hear(best.beats);
+    Numbers is = clear(best.beats);
+    const double middle = middleOf(is);
     BeatMap map;
     if (stop_.load() || middle < 3.0) // nothing that anybody would tap to
         return map;
+    const size_t count = is.size();
+    const auto partOf = [count](const auto &all, auto &&what) { return double(std::count_if(all.begin(), all.end(), what)) / double(count); };
+    const double heard = partOf(is, [](double one) { return one >= BeatMap::kClear; });
+    std::vector<bool> borne(count);
+    for (size_t i = 0; i < count; ++i) {
+        borne[i] = word.firm[i] > Witness::kFirm;
+        // No beat is sure where another place has as much for it.
+        if (!borne[i] || word.here[i] <= 0.0)
+            is[i] = std::min(is[i], BeatMap::kClear * std::clamp(1.0 + std::min(word.here[i], word.firm[i] - 1.0), 0.0, 0.99));
+    }
+    for (const Witness::Stretch &one : word.aside)
+        if (one.kind == Witness::Stretch::Kind::Beside)
+            std::fill(borne.begin() + ptrdiff_t(one.from), borne.begin() + ptrdiff_t(one.to), true);
     map.bar = best.bar;
-    map.sure = middle >= 5.5 && (best.clock || sure >= 0.75);
+    const double tempo = BeatMap::pulseTempo(tempoOf(best.beats), best.clock ? (best.beats.back() - best.beats.front()) / kPlaces : 0.0);
+    // Most of it has to be borne out, and no other place in the beat may be struck harder than the beats are. Where the pulse goes
+    // twice as fast as they do, half a beat behind them is one of its own.
+    const double other = tempo < BeatMap::kCalmest ? word.quarter : std::max(word.quarter, word.half);
+    map.sure = middle >= 5.5 && (best.clock || heard >= 0.75) && other <= 1.0 && partOf(borne, [](bool one) { return one; }) >= 0.5;
     map.speed = std::clamp(1.0 - next, 0.0, 1.0);
-    for (size_t i = 0; i < best.beats.size(); ++i)
+    for (size_t i = 0; i < count; ++i)
         map.beats.push_back({ best.beats[i] / kPlaces + 0.004, is[i], best.places[i] }); // a hit is seen 4 ms before it is heard
-    const double span = best.clock ? (best.beats.back() - best.beats.front()) / kPlaces : 0.0;
-    const double tempo = BeatMap::pulseTempo(tempoOf(best.beats), span);
-    const int every = tempo < 2.0 * BeatMap::kCalmest ? 1 : map.bar == 3 ? 3 : 2;
-    for (size_t i = 0; i < map.beats.size(); ++i) {
-        if (map.beats[i].place % every == 0)
+
+    // Every so many beats one pulse; 0: two for each.
+    const auto everyOf = [&](double tempo) { return tempo < BeatMap::kCalmest ? 0 : tempo < 2.0 * BeatMap::kCalmest ? 1 : map.bar == 3 ? 3 : 2; };
+    const double slowest = tempo < BeatMap::kCalmest ? 0.0 : tempo < 2.0 * BeatMap::kCalmest ? BeatMap::kCalmest : 2.0 * BeatMap::kCalmest;
+    const double fastest = tempo < BeatMap::kCalmest ? BeatMap::kCalmest : tempo < 2.0 * BeatMap::kCalmest ? 2.0 * BeatMap::kCalmest : 1e300;
+    for (size_t i = 0; i < count; ++i) {
+        // The song's, and a part's own only where that part is a tenth beyond it: no player's freedom changes it.
+        const auto from = best.beats.begin() + ptrdiff_t(i > 8 ? i - 8 : 0), to = best.beats.begin() + ptrdiff_t(std::min(i + 9, count));
+        const double here = tempoOf(Numbers(from, to));
+        const int every = here * 1.1 < slowest || here > 1.1 * fastest ? everyOf(here) : everyOf(tempo);
+        if (borne[i] && (every == 0 || map.beats[i].place % every == 0))
             map.pulse.push_back(map.beats[i].second);
-        if (tempo < BeatMap::kCalmest && i + 1 < map.beats.size())
+        if (every == 0 && i + 1 < count && borne[i] && borne[i + 1])
             map.pulse.push_back((map.beats[i].second + map.beats[i + 1].second) / 2.0);
     }
     return map;

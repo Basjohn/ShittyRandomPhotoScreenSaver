@@ -404,9 +404,13 @@ The reason is then "stopped", never "damaged", and nobody hears it. It costs a t
 here, and under a microsecond for each piece of 256 KB. A jump still waits for a read that hangs, and the state does not
 say `waiting` before the system has given up.
 
-A drive that stays away may keep such a thread for good, so there is a limit for the whole program
-(`FileThread::kMostLeft`): once eight are left behind, every further file is told at once as one that cannot be read
-now, until one of them has ended. That holds for a file on a good drive too, for nobody can tell before it is asked.
+A drive that stays away may keep such a thread for good, so there is a limit for each drive (`FileDrive::kMostLeft`,
+`io/drive.h`): once eight are left behind on one, every further file there is told at once as one that cannot be read
+now, until one of them has ended. All other drives go on `[~]` (2 Jan; before, the limit was the whole program's, and a
+music folder on a network drive that had gone away would have silenced the good ones too). Which drive a file lies on is
+told from its name, for one that is gone would not answer that either: on Windows the computer of a network path, else
+the letter; on Linux the place where the disk is mounted, and each network folder a desktop has opened by itself. A link
+to another drive counts where the link lies.
 
 **No search goes on for ever** (24 Dec 2026 `[~]`). A made file could be searched nearly without an end: 512 KB of false
 FLAC heads took more than 75 s, and the list waited for that song. `Stoppable` counts the bytes that one search is
@@ -591,7 +595,9 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
 Built `[~]` (`native/audio/src/measure.cpp`, `src/sound/meter.cpp`, `weighing.cpp`). `Measure(path, places).run()` goes
 through a song once and gives everything there is to know of its sound. It runs without Python's lock, without an engine
 or a device, and `stop()` ends it at once, whatever it is at. Whoever calls it waits; the work itself stands back behind
-all other threads.
+all other threads. `behind` says whether it could: where the system does not allow it, whoever has more songs waits until
+nothing plays. With no thread left for it nothing is measured and that is raised; it is never done by the caller, in
+front of the others `[~]` (2 Jan).
 
 | It gives | How |
 | --- | --- |
@@ -712,9 +718,10 @@ only.
 
 ### A beat map per song
 
-**Next in the whole plan** (operator, 30 Dec). Improve the finder first. The [beat map audit](../../Audits/Beat_Map_2026-12-31.md)
-records the working set, failures and test methods. A map may already help Voice Boost. **Keep it out of visualizers
-until the independent check passes.** External sound such as a browser or Spotify always stays live.
+**Next in the whole plan** (operator, 30 Dec). Improve the finder first. The [beat map
+audit](../../Audits/Beat_Map_2026-12-31.md) records the working set, failures and test methods. A map may already help
+Voice Boost. **Keep it out of visualizers until the independent check passes.** External sound such as a browser or
+Spotify always stays live.
 
 **How it works.** One measurement pass returns beats, bar positions, clarity, speed confidence and a pulse.
 `OnsetFinder` samples changes in three frequency bands at 200 Hz and notes at 50 Hz. `findBeats` weighs tempos,
@@ -724,11 +731,14 @@ the principal phase and 85% on its quarter subdivisions. A clock can carry a qui
 enough evidence gets no grid. [Voice Boost](#voice-boost) compares up to 15 similar places using the beat timings.
 Those matches give no verse or refrain labels.
 
-**Which timing counts.** Use the delivered `pulse`. Below 72 BPM insert midpoints. From 144 BPM take alternate
-beats, or the first of each three-beat bar. A fixed clock within one 5 ms onset sample of either boundary over its
-whole span takes the boundary value. Half and double counts agree only when phase and meter agree. Neither the
-global `sure` flag nor `speed` certifies a stretch. Never ask listeners to correct a map. Keep all timing relative to the sound being heard, including
-the player's half-second lead. See [Visualizer reactivity](../../Guides/Visualizer_Reactivity_Authoring.md), section 2B.
+**Which timing counts.** Use the delivered `pulse`. Below 72 BPM insert midpoints. From 144 BPM take alternate beats, or
+the first of each three-beat bar. A fixed clock within one 5 ms onset sample of either boundary over its whole span
+takes the boundary value. Half and double counts agree only when phase and meter agree. From revision 9 on `pulse` is
+silent where the song does not bear the beats out, an edit is followed, and a part in another tempo has its own density
+([why](../../Audits/Beat_Map_2026-12-31.md#revision-9-each-stretch-has-to-be-borne-out)). Neither `sure` alone nor
+`speed` certifies a stretch. Never ask listeners to correct a map. Keep all timing relative to the sound being heard,
+including the player's half-second lead. See [Visualizer reactivity](../../Guides/Visualizer_Reactivity_Authoring.md),
+section 2B.
 
 **Remaining checks**
 
@@ -744,7 +754,6 @@ the player's half-second lead. See [Visualizer reactivity](../../Guides/Visualiz
   Include coverage and wrong accepted stretches. Keep the reviewed work sets out of this decision.
 - [ ] Measure the added cost against 0.5 seconds per four minutes and a few kB per song. Test cancellation during
   the period search and extend the short 90 Hz load checks to long songs and rapid track changes.
-  Inject thread creation and priority failures in `io/behind.cpp` and make degraded scheduling observable.
   Check that late map delivery never stalls a frame or changes the sound abruptly.
 
 **Visualizer Feed (SMP player only, operator 31 Dec).** Direct uses live sound and stays the default. Direct with
@@ -1881,9 +1890,9 @@ minute. The hand that is gone is there to compare. Evidence: `.artifacts/evidenc
 
 ### Voice Boost
 
-Built and [audited](../../Audits/Voice_Boost_2026-12-31.md) (`native/audio/src/sound/voice.cpp` finds the voice, `lift.cpp` raises it). Off by default: `voice=True` in
-the `sound` command, one strength. Off bypasses both the lift and the level cut. The future Settings slider controls power only
-while the switch is on.
+Built and [audited](../../Audits/Voice_Boost_2026-12-31.md) (`native/audio/src/sound/voice.cpp` finds the voice,
+`lift.cpp` raises it). Off by default: `voice=True` in the `sound` command, one strength. Off bypasses both the lift and
+the level cut. The future Settings slider controls power only while the switch is on.
 
 - **The leading voice's pitch is found when the song is [measured](#measuring-a-song),** in one pass and never while it
   is heard (operator, 27 Dec: what follows the music as it plays always fails). In each fiftieth of a second every
@@ -1910,9 +1919,9 @@ while the switch is on.
   second memory of the equalizer (`Finish::curve`). `Lift` changes nothing itself: it says what is to be added to a
   frame, out of the reel's kept sound and the line. So a step back, another row and a cut anywhere give the same
   numbers. Behind a jump its blocks lie elsewhere; what it adds is off by -30 dB of that.
-- **Earlier measurements at the original 9 dB lift and 3.8 dB cut**, on 20 songs with a made voice laid into passages nobody sings in: 3.9 dB in the middle, one song
-  in ten 1.7 or less; at 6 dB it would be 2.7. In 21 of 24 songs it does more where the song's own singer sings than
-  where nobody does. Tried and dropped: [page
+- **Earlier measurements at the original 9 dB lift and 3.8 dB cut**, on 20 songs with a made voice laid into passages
+  nobody sings in: 3.9 dB in the middle, one song in ten 1.7 or less; at 6 dB it would be 2.7. In 21 of 24 songs it does
+  more where the song's own singer sings than where nobody does. Tried and dropped: [page
   03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones).
 - **Where it must miss:** where nobody sings the leading instrument is raised, about 2 dB. A gain that moves with the
   pitch leaves something in the music, 13 dB below it, where the voice is and some 15 dB softer than the voice.
@@ -1929,8 +1938,8 @@ while the switch is on.
     worse for a sung one, twice the time), more or fewer overtones (nothing).
 
   Figures: `steady.py`, `grid.py` and `final.py` in the evidence folder.
-- **Earlier results on real singers** (30 Dec; whole songs whose singer has a track of his own; 30 to work with, 30 kept aside and
-  looked at once):
+- **Earlier results on real singers** (30 Dec; whole songs whose singer has a track of his own; 30 to work with, 30 kept
+  aside and looked at once):
   - *The wrong height is taken* in 27 % of the sung places of the songs kept aside, before in 35; better in 27 of the
     30. On the songs it was made with 21 %, before 31. The aim, one in five, is not reached on songs it does not know.
   - *It is much steadier:* the lift moves by 0.13 dB within a second, before by 1.06, and never sags. The operator's
@@ -1939,8 +1948,8 @@ while the switch is on.
     ones that hold back best where nobody sings sag while somebody does, so the steadiest was taken.
   - *What repeats* brings nothing by itself on real singers, where a made voice had promised 5 to 8 points; with the
     better choice it brings 3, in 23 to 25 of 30 songs.
-  - *Still open:* leading instruments can be raised between phrases. The [listening comparison](../../Audits/Voice_Boost_2026-12-31.md)
-    covers the new balance and the remaining risk.
+  - *Still open:* leading instruments can be raised between phrases. The [listening
+    comparison](../../Audits/Voice_Boost_2026-12-31.md) covers the new balance and the remaining risk.
 - **The switch is quick, and what has only been measured comes gently** (operator, 30 Dec: "VB should only kick in
   quickly if it is toggled while a song is playing. If it is enabled in general and its data changes it should gently
   get there").

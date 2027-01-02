@@ -16,6 +16,7 @@
 
 #include "../src/base/watch.h"
 #include "../src/engine/deck.h"
+#include "../src/io/drive.h"
 #include "../src/io/file_thread.h"
 #include "../src/measure.h"
 #include "support.h"
@@ -354,38 +355,94 @@ TEST(whoever_stops_does_not_wait_for_a_drive_that_never_answers)
         }
 }
 
-TEST(a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_a_file_says_so_at_once)
+TEST(a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_its_files_say_so_at_once_and_no_others)
 {
     const RealFile real("on a good drive.bin", noise(1000));
+    const std::string good = utf8(std::filesystem::absolute(real.path)), gone = "a song.wav"; // without a drive in its name
     const auto drive = std::make_shared<DeadDrive>(true);
     const auto open = [&](Hangs hangs, Reason &reason) {
-        return openFile(std::make_unique<DeadFile>(drive, Bytes(1000, 1), hangs), "a song.wav", kNoStop, reason);
+        return openFile(std::make_unique<DeadFile>(drive, Bytes(1000, 1), hangs), gone, kNoStop, reason);
     };
-    for (int i = 0; i < FileThread::kMostLeft; ++i) {
+    const auto known = FileDrive::of(gone); // somebody has another file on it: its count outlives the threads
+    CHECK(FileDrive::of(good) != known);
+    for (int i = 0; i < FileDrive::kMostLeft; ++i) {
         const Case at("file " + std::to_string(i));
         Reason reason;
-        CHECK(openFile(utf8(real.path), kNoStop, reason) != nullptr);
         CHECK(open(Hangs::Closing, reason) != nullptr); // and it is let go of
     }
-    CHECK_SAME(drive->asked.load(), FileThread::kMostLeft);
-    for (const bool isReal : { false, true }) {
-        const Case at(isReal ? "a file on a good drive" : "one more on this one");
-        Reason reason;
-        CHECK((isReal ? openFile(utf8(real.path), kNoStop, reason) : open(Hangs::Reading, reason)) == nullptr);
-        CHECK(reason.fault == Fault::CannotRead && !reason.text.empty());
-    }
-    CHECK_SAME(drive->asked.load(), FileThread::kMostLeft); // nobody has asked it for that
+    CHECK_SAME(drive->asked.load(), FileDrive::kMostLeft);
+    Reason reason;
+    CHECK(open(Hangs::Reading, reason) == nullptr);
+    CHECK(reason.fault == Fault::CannotRead && !reason.text.empty());
+    CHECK_SAME(drive->asked.load(), FileDrive::kMostLeft); // nobody has asked it for that
+    for (int i = 0; i < 2 * FileDrive::kMostLeft; ++i)
+        CHECK(openFile(good, kNoStop, reason) != nullptr); // on a drive that answers, as often as anybody likes
     drive->comeBack();
-    CHECK(waitFor([&] {
-        Reason reason;
-        return openFile(utf8(real.path), kNoStop, reason) != nullptr;
-    }));
-    CHECK(waitFor([&] { return drive->closed.load() == FileThread::kMostLeft + 1; })); // the refused one too
+    CHECK(waitFor([&] { return open(Hangs::Opening, reason) != nullptr; }));
+    CHECK(waitFor([&] { return known->left.load() == 0; }));
+}
+
+TEST(files_that_fail_together_are_known_by_their_names)
+{
+    const struct {
+        const char *path, *drive;
+    } windows[] = {
+        { "D:\\Music\\a.flac", "d:" },
+        { "d:/Music/a.flac", "d:" },
+        { "\\\\?\\D:\\Music\\a.flac", "d:" },
+        { "\\\\NAS\\music\\a.flac", "\\\\nas" },
+        { "//nas/other/a.flac", "\\\\nas" }, // the computer goes, and all it shares with it
+        { "\\\\?\\UNC\\nas\\music\\a.flac", "\\\\nas" },
+        { "\\\\other\\music\\a.flac", "\\\\other" },
+        { "\\\\nas", "\\\\nas" },
+        { "\\\\?\\Volume{12-ab}\\a.flac", "volume{12-ab}" },
+        { "a.flac", "" },
+        { "", "" },
+    };
+    for (const auto &one : windows) {
+        const Case at(one.path);
+        CHECK_SAME(driveOnWindows(one.path), std::string(one.drive));
+    }
+    const std::string table = "22 28 0:21 / /proc rw - proc proc rw\n"
+                              "28 1 8:2 / / rw,relatime shared:1 - ext4 /dev/sda2 rw\n"
+                              "31 28 0:40 / /mnt/nas rw - nfs4 nas:/music rw\n"
+                              "32 28 8:17 / /media/me/My\\040Disk rw - ext4 /dev/sdb1 rw\n"
+                              "33 28 0:50 / /run/user/1000/gvfs rw - fuse.gvfsd-fuse gvfsd-fuse rw\n"
+                              "34 31 0:41 / /mnt/nas/deep rw - nfs4 other:/deep rw\n"
+                              "a line that says nothing\n";
+    const struct {
+        const char *path, *drive;
+    } linux_[] = {
+        { "/home/me/a.flac", "/" },
+        { "/mnt/nas/a.flac", "/mnt/nas" },
+        { "/mnt/nas", "/mnt/nas" },
+        { "/mnt/nas2/a.flac", "/" }, // not within it
+        { "/mnt/nas/deep/a.flac", "/mnt/nas/deep" },
+        { "/media/me/My Disk/a.flac", "/media/me/My Disk" },
+        { "/run/user/1000/gvfs/smb-share:server=nas,share=a/b/c.flac", "/run/user/1000/gvfs/smb-share:server=nas,share=a" },
+        { "/run/user/1000/gvfs", "/run/user/1000/gvfs" },
+        { "a.flac", "" },
+        { "", "" },
+    };
+    for (const auto &one : linux_) {
+        const Case at(one.path);
+        CHECK_SAME(driveOnLinux(one.path, table), std::string(one.drive));
+        CHECK_SAME(driveOnLinux(one.path, ""), std::string()); // no table: they all share one count
+    }
+}
+
+TEST(each_drive_is_kept_as_long_as_somebody_knows_it)
+{
+    const auto one = FileDrive::of("a song.wav"), same_ = FileDrive::of("another.wav");
+    CHECK(one == same_);
+    one->left = 3;
+    CHECK_SAME(FileDrive::of("a third.wav")->left.load(), 3);
+    one->left = 0;
 }
 
 TEST(a_question_that_finds_no_memory_is_answered_and_so_is_the_next_one)
 {
-    FileThread thread(std::make_unique<DeadFile>(std::make_shared<DeadDrive>(), Bytes(1000, 1), Hangs::Reading), kNoStop);
+    FileThread thread(std::make_unique<DeadFile>(std::make_shared<DeadDrive>(), Bytes(1000, 1), Hangs::Reading), FileDrive::of("a song.wav"), kNoStop);
     CHECK(!thread.ask([](SystemFile &) -> bool { throw std::bad_alloc(); }));
     CHECK(thread.ask([](SystemFile &file) { return file.size() == 1000; }));
 }

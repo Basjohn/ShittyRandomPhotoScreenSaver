@@ -64,9 +64,10 @@ PyObject *run(PyObject *self, PyObject *)
 {
     Pass &pass = held<Pass>(self);
     std::optional<Measurement> found;
+    bool isBehind = false;
     try {
         const Unlocked unlocked;
-        behind([&] {
+        isBehind = behind([&] {
             Reason reason;
             if (const std::unique_ptr<Reader> reader = openFile(pass.path, pass.stop, reason)) {
                 found = measure(*reader, pass.places, pass.stop);
@@ -83,14 +84,15 @@ PyObject *run(PyObject *self, PyObject *)
         Py_RETURN_NONE;
     const Measurement &is = *found;
     static_assert(sizeof(LoudnessCounts) == 4000);
-    return Py_BuildValue("{s:N,s:d,s:d,s:N,s:N,s:N,s:N,s:N,s:N,s:L,s:N,s:s,s:s,s:N,s:s,s:s,s:i}", "loudness", numberOrNone(is.loudness), "peak", is.peak,
+    return Py_BuildValue("{s:N,s:d,s:d,s:N,s:N,s:N,s:N,s:N,s:N,s:L,s:N,s:s,s:s,s:N,s:s,s:s,s:i,s:N}", "loudness", numberOrNone(is.loudness), "peak", is.peak,
                          "mixture", is.mixture, "blocks", bytesOf(is.counts.data(), sizeof(is.counts)), "waveform",
                          bytesOf(is.waveform.data(), is.waveform.size()), "line",
                          bytesOf(is.line.data(), is.line.size()), "voice",
                          bytesOf(is.voice.data(), is.voice.size()), "beats", beatsOf(is.beats), "hash", hexOf(is.packets), "frames",
                          static_cast<long long>(is.frames), "format", formatOf(is.format), "codec",
                          is.format.rate ? codecName(is.codec) : "", "not_played", notPlayed(is.narrow), "gaps", listOf(is.gaps, gapOf), "fault",
-                         faultName(is.trouble.fault), "reason", is.trouble.text.c_str(), "measured_by", kMeasuredBy);
+                         faultName(is.trouble.fault), "reason", is.trouble.text.c_str(), "measured_by", kMeasuredBy, "behind",
+                         PyBool_FromLong(isBehind));
 }
 
 PyObject *stop(PyObject *self, PyObject *)
@@ -119,7 +121,8 @@ PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
 PyMethodDef methods[] = {
     { "run", run, METH_NOARGS,
       "run() -> dict or None: goes through the song and waits for that without Python's lock. The work stands back\n"
-      "behind all other threads, so that no sound and no picture waits for it. None: it was stopped.\n"
+      "behind all other threads, so that no sound and no picture waits for it. None: it was stopped. RuntimeError: the\n"
+      "system has no memory or no thread for it now, and another time may be better.\n"
       "- loudness: of the whole song in LUFS (EBU R 128). None: no part of it is loud enough to have one;\n"
       "- peak: its highest value, between the samples too, full scale being 1; mixture: the same when it is played on two\n"
       "  speakers. command() takes these three, the line and the voice as `measured`;\n"
@@ -132,12 +135,14 @@ PyMethodDef methods[] = {
       "  90 Hz on, and how surely somebody does. 0 is nobody. Voice Boost goes by it;\n"
       "- beats: None: it has none that anybody would tap to, or lasts an hour and more. Else times: when each beat is, four\n"
       "  bytes, in ten-thousandths of a second; places: where it is in its bar, from 0 on, a byte; clear: how far it stands\n"
-      "  out from what is between the beats, a byte, sure from 128 on; bar: beats in one; sure: all in all; speed: 0 to 1,\n"
-      "  how far half or double the speed is from being as likely, which is no sure sign; pulse: like\n"
-      "  times, but never slower than 72 a minute nor as fast as 144: the same at half and at double the speed;\n"
+      "  out from what is between the beats, a byte, sure from 128 on; bar: beats in one; speed: 0 to 1, how far half or\n"
+      "  double the speed is from being as likely, which is no sure sign; pulse: like times, but never slower than 72 a\n"
+      "  minute nor as fast as 144: the same at half and at double the speed. Where the song does not bear the beats out\n"
+      "  it has none, and a gap says that nobody knows; sure: whether the pulse is to be relied on wherever there is one;\n"
       "- hash: of its packets, 32 letters. Another name or other tags change nothing of it;\n"
       "- frames, format, codec, not_played, gaps: as state() of an engine has them;\n"
       "- measured_by: a number to be kept with the others. When runtime_info() has a higher one the song is measured again;\n"
+      "- behind: whether it did stand back. False: the system did not allow it, so more of it waits until nothing plays;\n"
       "- fault and reason: why this is not all of the song, or, with a rate of 0, nothing of it. Else both are ''." },
     { "stop", stop, METH_NOARGS, "stop(): run() ends with None at once, or as soon as it begins. For any thread." },
     { nullptr, nullptr, 0, nullptr }
