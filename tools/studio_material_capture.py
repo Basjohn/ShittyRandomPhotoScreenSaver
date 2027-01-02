@@ -67,7 +67,7 @@ def main() -> int:
     from ui.studio.controller import StudioBridge, StudioController
     from ui.studio.registry import create_adapter
     from ui.studio.session import StudioEditSession
-    from ui.studio.surface import QML_DIR
+    from ui.quick_shell import CHROME_QML_DIR
     from ui.theme_semantics import settings_theme_is_light
     if args.theme_module:
         spec = importlib.util.spec_from_file_location("studio_theme_alt", args.theme_module)
@@ -94,7 +94,7 @@ def main() -> int:
         window = QQuickWindow()
         window.resize(1280, 760)
         engine = QQmlEngine()
-        engine.addImportPath(str(QML_DIR))
+        engine.addImportPath(str(CHROME_QML_DIR))
         backdrop = QQmlComponent(engine)
         backdrop.setData(BACKDROP_QML.encode(), QUrl())
         back = backdrop.create()
@@ -103,7 +103,7 @@ def main() -> int:
         back.setWidth(window.width())
         back.setHeight(window.height())
         engine.rootContext().setContextProperty("studio", controller.bridge)
-        component = QQmlComponent(engine, QUrl.fromLocalFile(str(QML_DIR / "StudioShell.qml")))
+        component = QQmlComponent(engine, QUrl.fromLocalFile(str(CHROME_QML_DIR / "StudioShell.qml")))
         root = component.create(engine.rootContext())
         assert isinstance(root, QQuickItem), [e.toString() for e in component.errors()]
         root.setParentItem(window.contentItem())

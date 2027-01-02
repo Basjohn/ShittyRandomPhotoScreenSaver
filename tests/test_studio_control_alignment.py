@@ -23,7 +23,7 @@ def studio_root(qt_app):
     from PySide6.QtCore import QUrl
     from PySide6.QtQml import QQmlComponent, QQmlEngine
     from ui.studio.chrome import register_chrome_types
-    from ui.studio.surface import QML_DIR
+    from ui.quick_shell import CHROME_QML_DIR
     built = []
 
     def build(mode, titles=None, values=None):
@@ -41,9 +41,9 @@ def studio_root(qt_app):
         # The shell as the host loads it, without the native viewport (a worktree has no native core).
         register_chrome_types()
         engine = QQmlEngine()
-        engine.addImportPath(str(QML_DIR))
+        engine.addImportPath(str(CHROME_QML_DIR))
         engine.rootContext().setContextProperty("studio", controller.bridge)
-        component = QQmlComponent(engine, QUrl.fromLocalFile(str(QML_DIR / "StudioShell.qml")))
+        component = QQmlComponent(engine, QUrl.fromLocalFile(str(CHROME_QML_DIR / "StudioShell.qml")))
         root = component.create(engine.rootContext())
         assert isinstance(root, QQuickItem), [e.toString() for e in component.errors()]
         root.setParentItem(window.contentItem())
