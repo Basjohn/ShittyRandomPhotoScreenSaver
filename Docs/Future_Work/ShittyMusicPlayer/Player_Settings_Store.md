@@ -209,15 +209,18 @@ leave (`smp/host/sound.py`); it sends no table yet, that comes with the store. A
 <a id="after-the-audit-of-the-core"></a>
 
 **One more build before B3** (audit, 2 January; file and line in
-`.artifacts/evidence/audits/player/20270102_audio_core/`). None of it is heard today, because nobody sends a table yet:
+`.artifacts/evidence/audits/player/20270102_audio_core/`). None of it is heard today, because nobody sends a table yet.
+The first five are written and wait for their build; where a box names a test, its control stands in `controls.json`:
 
-- [ ] A volume turned down in the moment an unknown device comes in counts for that one too: it begins at the newest.
-- [ ] `volume` always names its device; one without a name is for the device that was heard when it was said, never for
-      the next.
-- [ ] `alone` in the row `other` is refused: it would take every device nobody knows for us alone.
-- [ ] The state shows a new device only together with its own volume; without a device it has neither volume nor
+- [~] A volume turned down in the moment an unknown device comes in counts for that one too: it begins at the newest.
+      One test says a volume at each question the engine asks during a change, one after the other.
+- [~] `volume` always names its device; one without a name is for the device the state showed when it was said, never
+      for the next. Where nobody has sent a table or named a device (an app's own sounds, and the player until B3) there
+      is one volume for all, so that no old one comes back that its slider does not show.
+- [~] `alone` in the row `other` is refused: it would take every device nobody knows for us alone.
+- [~] The state shows a new device only together with its own volume; without a device it has neither volume nor
       `known`.
-- [ ] Taking mute off is never heard at an older level, not for one period.
+- [~] Taking mute off is never heard at an older level, not for one period, also where a softer table was sent before.
 - [ ] An MP3 without its length: 260 seconds were told as 2429. A guess looks at more than one place of the file.
 - [ ] Ratings of Picard in FLAC, Ogg and Opus; half stars come out the same from MP3 and FLAC.
 - [ ] An Ogg file with a cover of 20 MB is read whole for a look at it; the cover is skipped unless it is asked for.

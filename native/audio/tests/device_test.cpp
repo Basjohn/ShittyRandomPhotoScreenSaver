@@ -1680,6 +1680,253 @@ TEST(a_volume_is_for_the_device_it_names_however_late_the_engine_hears_of_it)
     player.clean();
 }
 
+TEST(a_volume_said_at_any_moment_of_a_change_of_device_is_for_the_one_the_state_shows)
+{
+    // The second device comes in. At one of the questions the engine asks meanwhile somebody reads the state and says a volume, each
+    // time at the next question, until there is none any more.
+    const Sound song = makeLoud(48000, 2, 16, 6 * kSecond);
+    const Numbers whole = numbersOf(song);
+    enum class For { Shown, Nobody, Second }; // whom the volume names
+    struct Way {
+        const char *what;
+        For who;
+        double level;
+        bool isKnown; // the second device has a row, which says 0.1. Else it may begin with 0.3
+    };
+    for (const Way &way : { Way { "the one before is turned down, and the next is unknown", For::Shown, 0.02, false },
+                            Way { "a louder one without a name, and the next has its own", For::Nobody, 0.7, true },
+                            Way { "one for the next, named before it is there", For::Second, 0.05, true } })
+        for (const bool plays : { true, false }) { // it plays, or it is paused and the first device was let go
+            int at = 0;
+            for (bool isSaid = true; isSaid; ++at) {
+                const Case here(std::string(way.what) + (plays ? "" : ", paused") + ", at question " + std::to_string(at));
+                CHECK(at < 200);
+                DevicePlayer player(computer());
+                DeviceTable table;
+                table.rows = { rowOf("a", 0.5) };
+                if (way.isKnown)
+                    table.rows.push_back(rowOf("b", 0.1));
+                table.other.volume = 0.3;
+                player.devices(table);
+                player.track(makeWav(song), 1);
+                player.send(Kind::Play);
+                player.run(50);
+                if (!plays) {
+                    player.send(Kind::Pause);
+                    player.run(400);
+                    CHECK(!player.state().open);
+                }
+                isSaid = false;
+                int asked = 0;
+                bool isEarly = false; // nothing was opened on the second one yet
+                State seen;
+                player.world->asking = [&] {
+                    if (asked++ != at)
+                        return;
+                    seen = player.state();
+                    isEarly = player.unit("b").opened == 0;
+                    player.volume(way.level, way.who == For::Shown ? seen.output.device : way.who == For::Second ? "b" : "");
+                    isSaid = true;
+                };
+                player.world->prefer("b");
+                player.run(20);
+                if (!plays)
+                    player.send(Kind::Play);
+                player.run(80);
+                player.world->asking = nullptr;
+                if (!isSaid)
+                    break;
+                const bool isFirst = seen.output.device == "a";
+                CHECK(isFirst || seen.output.device == "b");
+                CHECK(seen.volume == (isFirst ? 0.5 : way.isKnown ? 0.1 : 0.3) && seen.known == (isFirst || way.isKnown));
+
+                const bool isSecond = way.who == For::Second || !isFirst; // it was for that one
+                const double level = isSecond || !way.isKnown ? way.level : 0.1;
+                const State state = player.state();
+                CHECK(state.output.device == "b" && state.volume == level && state.known == (isSecond || way.isKnown));
+                // What lies in the device already is heard as it was, and the volume takes a moment.
+                const int64_t behind = isEarly ? 0 : kSecond / 5, joint = state.segments.back().frame;
+                Numbers got = heardFrom(player.unit("b"));
+                CHECK(got.size() > size_t(behind) * 2);
+                got.erase(got.begin(), got.begin() + ptrdiff_t(behind) * 2);
+                checkSofter(got, whole, joint + behind, kSecond / 4, level, "the second device");
+
+                player.world->prefer("a");
+                player.run(50);
+                CHECK(player.state().known && player.state().volume == (isSecond ? 0.5 : way.level));
+                player.clean();
+            }
+            CHECK(at > 5); // there are that many questions at least
+        }
+}
+
+TEST(as_long_as_nobody_tells_the_devices_apart_there_is_one_volume)
+{
+    const Sound song = makeLoud(48000, 2, 16, 8 * kSecond);
+    const Numbers whole = numbersOf(song);
+    DevicePlayer player(computer());
+    player.volume(0.3);
+    player.track(makeWav(song), 1);
+    player.send(Kind::Play);
+    player.run(50);
+    player.world->prefer("b");
+    player.run(50);
+    player.volume(0.1);
+    player.run(20);
+    CHECK(player.state().volume == 0.1 && !player.state().known);
+    player.world->prefer("a");
+    player.run(50);
+    const State state = player.state();
+    CHECK(state.output.device == "a" && state.volume == 0.1 && !state.known);
+    checkSofter(heardFrom(player.unit("a")), whole, state.segments.back().frame, kSecond / 4, 0.1, "the first device again");
+    player.clean();
+}
+
+TEST(where_there_is_no_device_there_is_no_volume)
+{
+    DevicePlayer player(computer());
+    DeviceTable table;
+    table.rows = { rowOf("a", 0.5) };
+    table.rows[0].later = 40;
+    player.devices(table);
+    player.settle();
+    CHECK(player.state().known && player.state().volume == 0.5 && player.state().later == 40);
+    player.world->serve(false);
+    player.settle();
+    const State state = player.state();
+    CHECK(state.output.device.empty() && !state.known && state.volume == 0.0 && state.later == 0);
+    player.volume(0.2); // for the one that was heard last
+    player.settle();
+    CHECK(!player.state().known && player.state().volume == 0.0);
+    player.world->serve(true);
+    player.settle();
+    CHECK(player.state().known && player.state().volume == 0.2 && player.state().later == 40);
+    player.clean();
+}
+
+TEST(a_mute_is_taken_off_only_once_the_softer_table_before_it_holds)
+{
+    const Bytes file = makeWav(Sound { 48000, 2, 16, std::vector<int32_t>(size_t(20 * kSecond), 16384) }); // half of full scale
+    DevicePlayer player(computer());
+    player.track(file, 1);
+    player.send(Kind::Play);
+    player.run(50);
+    const auto loudest = [&player](size_t from) {
+        const Numbers got = heardFrom(player.unit("a"));
+        CHECK(got.size() > from);
+        return *std::max_element(got.begin() + ptrdiff_t(from), got.end());
+    };
+    const auto played = [&player] { return heardFrom(player.unit("a")).size(); };
+    player.mute(true);
+    player.run(30);
+    size_t from = played();
+    for (const bool again : { false, true }) { // and somebody mutes it once more before the engine hears of any of it
+        const Case at(again ? "muted again" : "not muted");
+        DeviceTable table;
+        table.rows = { rowOf("a", again ? 0.01 : 0.02) };
+        player.world->hesitate(true); // the engine stands in the question which devices there are
+        while (!player.world->asked())
+            std::this_thread::yield();
+        player.devices(table);
+        player.mute(false);
+        if (again)
+            player.mute(true);
+        for (int i = 0; i < 30; ++i) {
+            while (!(player.world->calm() && player.engine.settled(true, false) && player.world->calm()))
+                std::this_thread::yield();
+            player.world->tick();
+        }
+        player.world->hesitate(false);
+        player.run(40);
+        CHECK(loudest(from) <= 0.01 + kClose);
+        from = played() - 960;
+        CHECK_SAME(loudest(from) > 0.0, !again);
+        player.mute(true);
+        player.run(30);
+        from = played();
+    }
+    player.clean();
+}
+
+namespace {
+
+// Memory in which somebody else gets a word in while the render thread asks how loud it may be at most.
+class Interrupted final : public Output {
+public:
+    Planned likely(const Format &wish) override { return inner.likely(wish); }
+    Reason open(const Format &wish, Planned &given) override { return inner.open(wish, given); }
+    void start() override { inner.start(); }
+    void stop() override { inner.stop(); }
+    void close() override { inner.close(); }
+    uint32_t wait() override { return inner.wait(); }
+    void give(const void *frames, uint32_t count) override { inner.give(frames, count); }
+    Moment heard(int64_t given) override { return inner.heard(given); }
+    void wake() override { inner.wake(); }
+    int64_t now() override { return inner.now(); }
+    Reason route(const std::string &device) override { return inner.route(device); }
+    void devices(std::shared_ptr<const DeviceTable> table) override { inner.devices(std::move(table)); }
+    std::string device() override { return inner.device(); }
+    OutputState state() override { return inner.state(); }
+    double loudest() override
+    {
+        if (watch::role == watch::Role::Render && left.load() > 0 && left.fetch_sub(1) == 1) {
+            stands.store(true);
+            while (stands.load())
+                std::this_thread::yield();
+        }
+        return 1.0;
+    }
+
+    MemoryOutput inner { Format { 48000, 2, 3, SampleType::F32, 32, false } };
+    std::atomic<int> left { 0 };         // the question in which it stands until the other one has spoken
+    std::atomic<bool> stands { false };
+};
+
+} // namespace
+
+TEST(whoever_makes_it_softer_and_takes_the_mute_off_is_never_heard_at_the_level_before)
+{
+    const Bytes file = makeWav(Sound { 48000, 2, 16, std::vector<int32_t>(size_t(10 * kSecond), 16384) }); // half of full scale
+    for (int at = 1; at <= 6; ++at) {
+        const Case here("at question " + std::to_string(at));
+        PlayerOf<Interrupted> player;
+        const auto run = [&player](int periods) {
+            for (int i = 0; i < periods; ++i) {
+                while (!player.still())
+                    std::this_thread::yield();
+                player.output.inner.advance(480);
+            }
+        };
+        player.track(file, 1);
+        player.send(Kind::Play);
+        run(20);
+        player.mute(true);
+        run(30);
+        player.output.inner.taken();
+        std::atomic<bool> isOver { false };
+        player.output.left.store(at);
+        std::thread somebody([&] {
+            while (!player.output.stands.load() && !isOver.load())
+                std::this_thread::yield();
+            if (isOver.load())
+                return;
+            player.volume(0.01);
+            player.mute(false);
+            player.output.stands.store(false);
+        });
+        run(40);
+        isOver.store(true);
+        somebody.join();
+        CHECK_SAME(player.output.left.load(), 0);
+        const Bytes got = player.output.inner.taken();
+        double most = 0.0;
+        for (size_t i = 0; i < got.size() / 4; ++i)
+            most = std::max(most, std::abs(valueAt(got, SampleType::F32, i)));
+        CHECK(most <= 0.005 + kClose && std::abs(valueAt(got, SampleType::F32, got.size() / 4 - 1) - 0.005) <= kClose);
+        CHECK_SAME(player.state().breaches, uint64_t(0));
+    }
+}
+
 TEST(a_stream_on_another_device_than_was_planned_is_mixed_for_that_one)
 {
     // The system changes its mind after any number of questions, and tells it only later. Each side of the second device plays the
@@ -1762,6 +2009,7 @@ TEST(a_table_that_changes_other_rows_only_touches_nothing)
     table.rows.push_back(other);
     table.other = other;
     table.other.device.clear();
+    table.other.alone = false; // of devices nobody knows it cannot be said
     player.devices(table);
     player.run(50);
     const Unit &a = player.unit("a");
@@ -1778,7 +2026,7 @@ TEST(a_table_with_one_thing_wrong_is_refused_whole)
     good.rows = { rowOf("a", 0.5) };
     good.rows[0].later = 40;
     player.devices(good);
-    std::vector<DeviceTable> wrong(8, good);
+    std::vector<DeviceTable> wrong(9, good);
     for (DeviceTable &table : wrong)
         table.rows[0].volume = 0.9, table.rows[0].later = 10;
     wrong[0].rows.push_back(rowOf("b", 1.01));
@@ -1790,6 +2038,7 @@ TEST(a_table_with_one_thing_wrong_is_refused_whole)
     wrong[6].other.speakers.balance = 2.0;
     for (int i = 0; i < 64; ++i)
         wrong[7].rows.push_back(rowOf("device " + std::to_string(i), 1.0));
+    wrong[8].other.alone = true; // every device that comes along would be taken from all other programs
     for (size_t i = 0; i < wrong.size(); ++i) {
         const Case at("table " + std::to_string(i));
         player.devices(wrong[i]);

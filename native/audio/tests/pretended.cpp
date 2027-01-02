@@ -146,6 +146,7 @@ public:
     bool needsConsent() const override { return world_->real; }
     Answer list(std::vector<Endpoint> &all) override
     {
+        ask();
         std::unique_lock lock(world_->mutex_);
         world_->asked_ = true;
         world_->changed_.wait(lock, [this] { return !world_->hesitates_; });
@@ -158,6 +159,7 @@ public:
     }
     std::string standard() override
     {
+        ask();
         std::lock_guard lock(world_->mutex_);
         if (world_->late > 0) {
             --world_->late;
@@ -167,17 +169,20 @@ public:
     }
     bool present(const std::string &device) override
     {
+        ask();
         std::lock_guard lock(world_->mutex_);
         return there(device) != nullptr;
     }
     Answer bypasses(const std::string &device) override
     {
+        ask();
         std::lock_guard lock(world_->mutex_);
         const Unit *unit = there(device);
         return unit ? unit->offers : Answer::Unfit;
     }
     Answer mix(const std::string &device, bool raw, Format &format) override
     {
+        ask();
         std::lock_guard lock(world_->mutex_);
         Unit *unit = there(device);
         if (!unit)
@@ -193,12 +198,14 @@ public:
     }
     bool worn(const std::string &device) override
     {
+        ask();
         std::lock_guard lock(world_->mutex_);
         const Unit *unit = there(device);
         return unit && unit->worn;
     }
     Answer takes(const Setup &setup) override
     {
+        ask();
         std::lock_guard lock(world_->mutex_);
         Unit *unit = there(setup.device);
         if (!unit)
@@ -211,6 +218,7 @@ public:
     }
     Answer open(const Setup &setup, std::unique_ptr<Stream> &stream) override
     {
+        ask();
         std::lock_guard lock(world_->mutex_);
         Unit *unit = there(setup.device);
         if (!unit)
@@ -261,6 +269,11 @@ public:
     }
 
 private:
+    void ask() const
+    {
+        if (world_->asking)
+            world_->asking();
+    }
     Unit *there(const std::string &device)
     {
         const auto found = world_->units.find(device);

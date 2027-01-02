@@ -2101,10 +2101,17 @@
   },
   {
     "name": "mute: nothing is heard",
-    "file": "src/engine/engine.cpp",
-    "code": "render_.mute(command.on);",
-    "without": "static_cast<void>(command.on);",
+    "file": "src/engine/render.h",
+    "code": "void mute(bool on) { muted_.store(on); }",
+    "without": "void mute(bool on) { muted_.store(on && quit_.load()); }",
     "test": "muted_whole_numbers_are_digital_silence"
+  },
+  {
+    "name": "mute: it does not wait for the control thread",
+    "file": "src/engine/engine.cpp",
+    "code": "        if (command.on || !tableDue_) // else the sound would come back at the level from before that table\n            render_.mute(command.on);\n",
+    "without": "",
+    "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
   },
   {
     "name": "engine: volume does not wait for the control thread",
@@ -2116,8 +2123,8 @@
   {
     "name": "engine: what is no volume does not get there either",
     "file": "src/engine/engine.cpp",
-    "code": "isVolume(command.level) && (command.device.empty()",
-    "without": "(command.device.empty()",
+    "code": "        if (!isVolume(command.level))\n            return;\n",
+    "without": "",
     "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
   },
   {
@@ -2396,8 +2403,8 @@
   {
     "name": "listener: the engine begins at the output's volume",
     "file": "src/engine/engine.cpp",
-    "code": "    volume_ = state_.volume = output.firstVolume();\n",
-    "without": "    volume_ = state_.volume = std::max(output.firstVolume(), 1.0);\n",
+    "code": "    volume_ = output.firstVolume();\n",
+    "without": "    volume_ = std::max(output.firstVolume(), 1.0);\n",
     "test": "the_listeners_own_press_on_play_opens_a_device_and_nothing_else_does"
   },
   {
@@ -6351,44 +6358,114 @@
   {
     "name": "devices: an unknown one is no louder than what was heard",
     "file": "src/engine/engine.cpp",
-    "code": "row ? row->volume : isSaid_ ? std::min(volume_, most) : most;",
-    "without": "row ? row->volume : most;",
+    "code": "row ? row->volume : isSaid ? std::min(heard, most) : most;",
+    "without": "row ? row->volume : isSaid && most > heard + 2.0 ? heard : most;",
     "test": "a_device_nobody_knows_is_never_louder_than_what_was_heard_nor_than_it_may_begin"
   },
   {
     "name": "devices: an unknown one begins no louder than it may",
     "file": "src/engine/engine.cpp",
-    "code": "row ? row->volume : isSaid_ ? std::min(volume_, most) : most;",
-    "without": "row ? row->volume : isSaid_ ? volume_ : most;",
+    "code": "row ? row->volume : isSaid ? std::min(heard, most) : most;",
+    "without": "row ? row->volume : isSaid ? heard : most;",
     "test": "a_device_nobody_knows_is_never_louder_than_what_was_heard_nor_than_it_may_begin"
   },
   {
     "name": "devices: each has its own volume",
     "file": "src/engine/engine.cpp",
-    "code": "    ++turns_;\n    loud(level);",
-    "without": "    ++turns_;\n    volume_ = level;",
+    "code": "    volume_ = level;\n    render_.volume(level);\n",
+    "without": "    volume_ = level;\n",
     "test": "a_louder_device_rises_and_a_softer_one_never_starts_louder"
   },
   {
     "name": "devices: a volume for another one is not heard at once",
     "file": "src/engine/engine.cpp",
-    "code": "isVolume(command.level) && (command.device.empty() || command.device == ears_)",
-    "without": "isVolume(command.level)",
+    "code": "const bool isHere = command.device.empty() || command.device == ears_;",
+    "without": "const bool isHere = command.device.size() < 1000;",
     "test": "a_volume_is_for_the_device_it_names_however_late_the_engine_hears_of_it"
   },
   {
     "name": "devices: nor when it is carried out",
     "file": "src/engine/engine.cpp",
-    "code": "        if (command.device.empty() || command.device == ears_) {\n            isSaid_",
-    "without": "        {\n            isSaid_",
+    "code": "if (spoken_ == command.number) {",
+    "without": "if (spoken_ <= command.number) {",
     "test": "a_volume_is_for_the_device_it_names_however_late_the_engine_hears_of_it"
   },
   {
     "name": "devices: a volume that was heard at once stays with its device",
     "file": "src/engine/engine.cpp",
-    "code": "spoken_.number <= last_ || spoken_.turn != turns_",
-    "without": "spoken_.number <= last_",
-    "test": "a_volume_is_for_the_device_it_names_however_late_the_engine_hears_of_it"
+    "code": "    spoken_ = 0; // that was for the device before\n",
+    "without": "",
+    "test": "a_volume_said_at_any_moment_of_a_change_of_device_is_for_the_one_the_state_shows"
+  },
+  {
+    "name": "devices: what was said and not carried out yet was heard",
+    "file": "src/engine/engine.cpp",
+    "code": "const double heard = render_.volume(),",
+    "without": "const double heard = volume_,",
+    "test": "a_volume_said_at_any_moment_of_a_change_of_device_is_for_the_one_the_state_shows"
+  },
+  {
+    "name": "devices: turned down in the moment an unknown one comes in",
+    "file": "src/engine/engine.cpp",
+    "code": "(isStranger_ && command.device",
+    "without": "(isStranger_ && command.level < 0.0 && command.device",
+    "test": "a_volume_said_at_any_moment_of_a_change_of_device_is_for_the_one_the_state_shows"
+  },
+  {
+    "name": "devices: a volume without a name is for the one the state shows",
+    "file": "src/engine/engine.cpp",
+    "code": "command.device = state_.output.device.empty() ? ears_ : state_.output.device;",
+    "without": "command.device = ears_;",
+    "test": "a_volume_said_at_any_moment_of_a_change_of_device_is_for_the_one_the_state_shows"
+  },
+  {
+    "name": "devices: one that is named before it comes in begins with that",
+    "file": "src/engine/engine.cpp",
+    "code": "        level = one.level;\n",
+    "without": "",
+    "test": "a_volume_said_at_any_moment_of_a_change_of_device_is_for_the_one_the_state_shows"
+  },
+  {
+    "name": "devices: the state never shows one with the volume of another",
+    "file": "src/engine/engine.cpp",
+    "code": "now.device == state.output.device)",
+    "without": "now.ready)",
+    "test": "a_volume_said_at_any_moment_of_a_change_of_device_is_for_the_one_the_state_shows"
+  },
+  {
+    "name": "devices: one volume for all where nobody tells them apart",
+    "file": "src/engine/engine.cpp",
+    "code": "Command::Kind::Volume && apart_)",
+    "without": "Command::Kind::Volume)",
+    "test": "as_long_as_nobody_tells_the_devices_apart_there_is_one_volume"
+  },
+  {
+    "name": "devices: no volume without one",
+    "file": "src/engine/engine.cpp",
+    "code": "        state_.volume = 0.0;\n        state_.known = false;\n",
+    "without": "",
+    "test": "where_there_is_no_device_there_is_no_volume"
+  },
+  {
+    "name": "devices: one nobody knows is never taken alone",
+    "file": "src/engine/device_table.h",
+    "code": "if (table.other.alone)",
+    "without": "if (table.other.alone && table.rows.empty())",
+    "test": "a_table_with_one_thing_wrong_is_refused_whole"
+  },
+  {
+    "name": "mute: a softer table before it holds first",
+    "file": "src/engine/engine.cpp",
+    "code": "if (command.on || !tableDue_)",
+    "without": "if (command.on || tableDue_)",
+    "test": "a_mute_is_taken_off_only_once_the_softer_table_before_it_holds"
+  },
+  {
+    "name": "mute: read before the volume",
+    "file": "src/engine/render.cpp",
+    "code": "    const bool muted = muted_.load(); // first: whoever makes it softer and then takes the mute off is never heard at the level before\n    const double loudest = output_.loudest(), volume = volume_.load() * loudest;\n",
+    "without": "    const double before = volume_.load(), loudest = output_.loudest(), volume = before * loudest;\n    const bool muted = muted_.load();\n",
+    "test": "whoever_makes_it_softer_and_takes_the_mute_off_is_never_heard_at_the_level_before"
   },
   {
     "name": "devices: a stream on another than was planned is mixed anew",

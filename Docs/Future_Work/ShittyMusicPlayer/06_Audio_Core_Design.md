@@ -1152,7 +1152,8 @@ the reel joins it. Built `[~]`.
   it is a Python dict, over the pipe the host sends the same dict as JSON. There is no second way in.
 - **First commands:** track, next, play, pause, stop, seek, volume, mute, sound (the whole equalizer, ReplayGain and
   fade setup as one record), output (the device alone), devices ([what holds for each](#what-holds-for-each-device)),
-  ring on or off, measured, close. `volume` may name the device it is meant for. `track` and `next` take what was
+  ring on or off, measured, close. `volume` names [the device it is meant
+  for](#what-holds-for-each-device). `track` and `next` take what was
   [measured](#measuring-a-song) of the song, `measured` says it later. `next` names the track it follows, and what
   followed that one before is forgotten; it is refused once that track is over. So one that comes too late changes
   nothing, and `track` with the number of a next one jumps to it with what is unpacked already. `seek` may name the
@@ -1236,15 +1237,26 @@ The user has one of two wishes: "follow the system" or "this device".
 
 ### What holds for each device
 
-Written `[~]` (`engine/device_table.h`, `device/device_output.cpp`): built on 2 January 2027 (ABI 21). The host
+Written `[~]` (`engine/device_table.h`, `device/device_output.cpp`): built on 2 January 2027 (ABI 21), and mended after
+[its audit](Player_Settings_Store.md#after-the-audit-of-the-core) (ABI 22, not built yet). The host
 sends the whole table with `devices`, and it takes the place of the one before.
 
 - **A row** has `device`, `volume` (0 to 1, and never left out), `raw`, `alone`, `speakers` and `later`. At most 64, one
-  for each device. `other` is the row of every device that has none. One thing wrong, and all of it is refused with its
-  reason.
+  for each device. `other` is the row of every device that has none, and never says `alone`: that would take every
+  device that comes along from all other programs. One thing wrong, and all of it is refused with its reason.
 - **The volume stands before the first frame** on a device. A louder one is reached by 20 dB a second, a softer one at
   once. A device in no row begins with the volume of `other` or with the one in use, whichever is lower. Muted stays
   muted.
+- **What was said up to that moment counts,** whether the engine has carried it out yet or not. A hand that turns down
+  the device the state still shows, while the sound has just gone to one nobody knows, turns that one down too. One that
+  has a row keeps its own.
+- **A volume without a name** is for the device the state shows at that moment, never for the next one. Only as long as
+  nobody has sent a table or named a device there is one volume for all of them, as an app's own sounds need it, and no
+  device gets a row by it.
+- **The state shows a new device only together with its own volume.** Without a device it has neither volume (`None`)
+  nor `known`.
+- **Taking mute off** is never heard at the level before: whoever makes it softer first, by a volume or by a table, is
+  heard softer. For a table the sound waits until that has been carried out.
 - **Only what changes for the device in use is heard:** its volume, its speakers within 30 ms. `raw` and `alone` open it
   anew. A row for another device interrupts nothing, and a table before the first press opens nothing.
 - **One device from the plan to the stream.** Which one it is and what it takes are said together (`Planned`). A stream

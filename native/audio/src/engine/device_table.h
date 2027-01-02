@@ -28,7 +28,7 @@ struct DeviceTable {
     static constexpr int kLatest = 500; // milliseconds, either way
 
     std::vector<DeviceRow> rows; // the one that was changed last stands last
-    DeviceRow other {};          // for a device in none of them. Its volume is the most that one begins with
+    DeviceRow other {};          // for a device in none of them. Its volume is the most that one begins with, and `alone` is never said there
 
     const DeviceRow *find(const std::string &device) const
     {
@@ -75,6 +75,8 @@ inline Reason refusal(const DeviceTable &table)
         if (Reason reason = wrong(row); reason.failed())
             return reason;
     }
+    if (table.other.alone)
+        return unsupported("Only a device with a row of its own can be wished for alone: this would take every other one as well.");
     return wrong(table.other);
 }
 

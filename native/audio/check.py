@@ -545,12 +545,19 @@ def nowhere_else(core) -> bool:
         engine.command(2, "devices", devices=[row, dict(device="another", volume=0.5)], other=dict(volume=1.0))
         engine.command(3, "devices", devices=[row, row], other=dict(volume=1.0))
         engine.command(4, "volume", level=0.75, device="another")
+        engine.command(5, "devices", devices=[row], other=dict(volume=1.0, alone=True))
+        engine.advance(480)
+        before = engine.state()
+        engine.command(6, "volume", level=0.5)  # for the device that is heard, and so its row has it too
+        engine.command(7, "devices", devices=[dict(row, volume=0.5)], other=dict(volume=0.1))
         engine.advance(480)
         state = engine.state()
     finally:
         engine.close()
-    return ([answer["kind"] for answer in state["results"]] == ["refused", "done", "refused", "done"]
-            and (state["volume"], state["device"]["known"], state["device"]["later"]) == (0.25, True, 12))
+    return ([answer["kind"] for answer in state["results"]] == ["refused", "done", "refused", "done", "refused",
+                                                                         "done", "done"]
+            and [(one["volume"], one["device"]["known"], one["device"]["later"]) for one in (before, state)]
+            == [(0.25, True, 12), (0.5, True, 12)])
 
 
 def hosted() -> bool:
@@ -566,13 +573,17 @@ def silence(file: Path) -> None:
         song.writeframes(bytes(2 * 48000))
 
 
+def soft(state: dict, most: float) -> bool:
+    """A volume belongs to a device: on a machine that has none there is none."""
+    return state["volume"] is None and not state["device"]["known"] if not state["device"]["id"] else 0 < state["volume"] <= most
+
+
 def shut(core, folder: Path) -> bool:
     """The listener's engine on this computer's own devices: soft, and as nobody has pressed Play, it opens none."""
     file = folder / "audio_check_shut.wav"
     silence(file)
     engine = core.module.Engine(listener=True)
     try:
-        first = engine.state()["volume"]
         engine.command(1, "track", track=3, path=str(file))
         engine.command(2, "play")
         until = time.monotonic() + 10
@@ -582,7 +593,7 @@ def shut(core, folder: Path) -> bool:
         engine.close()
         file.unlink()
     last = state["results"][-1]
-    return (0 < first <= 0.01 and (last["kind"], last["of"], last["fault"]) == ("output_failed", 3, "device")
+    return (soft(state, 0.01) and (last["kind"], last["of"], last["fault"]) == ("output_failed", 3, "device")
             and last["reason"].startswith("No device is opened") and not state["open"] and state["phase"] == "paused")
 
 
@@ -600,7 +611,8 @@ def only_read(core, folder: Path) -> bool:
     finally:
         engine.close()
         file.unlink()
-    return (state["volume"], state["codec"], state["phase"], state["open"]) == (0.25, "pcm", "paused", False)
+    return (soft(state, 0.25) and (state["volume"] or 0.25, state["codec"], state["phase"], state["open"])
+            == (0.25, "pcm", "paused", False))
 
 
 #: The ways to a device that ask for no consent, and the module that has each.

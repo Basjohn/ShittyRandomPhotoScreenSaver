@@ -198,8 +198,9 @@ void Render::period()
     claim(position);
     aim(want_.load() == Want::Play && !paused_.load() ? 1.0 : 0.0, position);
 
+    const bool muted = muted_.load(); // first: whoever makes it softer and then takes the mute off is never heard at the level before
     const double loudest = output_.loudest(), volume = volume_.load() * loudest;
-    const bool muted = muted_.load(), silent = muted || loudest < 1.0; // where care is asked for, it always starts from silence
+    const bool silent = muted || loudest < 1.0; // where care is asked for, it always starts from silence
     if (standing_)
         level_.rest(volume, 0.0, silent); // nobody hears it
     uint32_t done = 0;

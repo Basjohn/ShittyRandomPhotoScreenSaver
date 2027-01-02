@@ -93,6 +93,7 @@ public:
 
     // Anyone's. The next period begins to follow them.
     void volume(double level); // 1 is full. Upwards it takes its time (Volume)
+    double volume() const { return volume_.load(); }
     bool full() const { return volume_.load() * output_.loudest() == 1.0; } // the volume changes nothing
     // What is given is heard so many nanoseconds later than the output says. Only the clock goes by it, and no sound does.
     void later(int64_t by) { later_.store(by); }

@@ -59,6 +59,7 @@ public:
     int late = 0;
     bool real = false;
     bool off = false; // the system's sound service is not running: nobody tells of any device
+    std::function<void()> asking {}; // at the top of every question, in the thread that asks it. Set while all is settled
 
     // A hundredth of a second passes.
     void tick();
@@ -119,18 +120,25 @@ struct DevicePlayer : PlayerOf<srpss_audio::DeviceOutput> {
     std::function<void()> press;
     srpss_audio::DeviceTable table; // what to() has said of the devices
 
+    std::map<std::string, std::pair<bool, bool>> wishes; // each device's alone and raw, and under "" what was said of all of them
+
+    // Without a name every device there is gets a row: nobody can wish for one alone that has none.
     void to(const std::string &device, bool alone = false, bool raw = false)
     {
-        srpss_audio::DeviceRow *row = &table.other;
-        if (!device.empty()) {
-            if (!table.find(device)) {
-                table.rows.push_back({});
-                table.rows.back().device = device;
+        if (auto &wish = wishes[device]; wish != std::pair(alone, raw)) {
+            wish = { alone, raw };
+            for (const auto &[id, unit] : world->units) {
+                if (!device.empty() && id != device)
+                    continue;
+                if (!table.find(id)) {
+                    table.rows.push_back({});
+                    table.rows.back().device = id;
+                }
+                wishes[id] = { alone, raw };
+                for (srpss_audio::DeviceRow &row : table.rows)
+                    if (row.device == id)
+                        row.alone = alone, row.raw = raw;
             }
-            row = &*std::find_if(table.rows.begin(), table.rows.end(), [&](const auto &one) { return one.device == device; });
-        }
-        if (row->alone != alone || row->raw != raw) {
-            row->alone = alone, row->raw = raw;
             devices(table);
         }
         engine.command({ ++number, Kind::Output, 0, 0, nullptr, 1.0, false, device });

@@ -353,12 +353,13 @@ PyObject *state(PyObject *self, PyObject *)
         const State now = player.engine.state();
         const Segment here = now.where(now.clock.at(player.output->now()));
         return Py_BuildValue(
-            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:s,s:(KL),s:{s:N,s:d,s:d},s:{s:N,s:N,s:d},s:s}", "phase",
+            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:s,s:(KL),s:{s:N,s:d,s:d},s:{s:N,s:N,s:d},s:s}", "phase",
             kPhases[size_t(now.phase)], "track", static_cast<unsigned long long>(now.track), "format", formatOf(now.format),
             "frames", static_cast<long long>(now.frames), "waiting", flag(now.waiting), "open", flag(now.open), "output",
             formatOf(now.given),
             "device", deviceOf(now), "volume",
-            now.volume, "muted", flag(now.muted), "sound", wishesOf(now.wishes), "gain", gainOf(now.gain), "next",
+            now.output.device.empty() ? Py_NewRef(Py_None) : PyFloat_FromDouble(now.volume), "muted", flag(now.muted),
+            "sound", wishesOf(now.wishes), "gain", gainOf(now.gain), "next",
             static_cast<unsigned long long>(now.next), "pure", flag(now.pure), "clock", clockOf(now.clock), "segments",
             listOf(now.segments, segmentOf), "results", listOf(now.results, resultOf), "gaps", listOf(now.gaps, gapOf),
             "stalls", static_cast<unsigned long long>(now.stalls), "stalled", static_cast<unsigned long long>(now.stalled), "late",
@@ -527,7 +528,9 @@ PyMethodDef methods[] = {
       "  over to it;\n"
       "- seek (frame, and track if no other one is meant);\n"
       "- volume (level, 0 to 1, what every number is multiplied by; it grows louder by 20 dB a second at most, whoever asks\n"
-      "  for it; device: the one it is meant for. If that is not in use, only its row changes, and nothing of what is heard),\n"
+      "  for it; device: the one it is meant for. If that is not in use, only its row changes, and nothing of what is heard.\n"
+      "  Without it: the one the state shows at that moment, or, as long as nobody has sent a table or named a device here,\n"
+      "  every device),\n"
       "  mute (on);\n"
       "- devices (devices, a list of rows, and other, a row for a device in none of them): what holds for each, in place of all\n"
       "  that held before. A row: dict(device=, volume=, raw=False, alone=False, speakers=None, later=0). At most 64; one thing\n"
@@ -537,7 +540,8 @@ PyMethodDef methods[] = {
       "  raw: the sound goes past the system's effects, as an equalizer or a leveling of the loudness. It stays shared, and\n"
       "  what the device itself does stays. The state's device says in raw whether it does, in effects why it cannot, and in\n"
       "  all for each device, as the third entry, whether it offers that. One that does not plays as ever.\n"
-      "  alone: it is ours alone, if the engine was made with that leave. later: milliseconds, -500 to 500, by which the sound\n"
+      "  alone: it is ours alone, if the engine was made with that leave. In other it is refused.\n"
+      "  later: milliseconds, -500 to 500, by which the sound\n"
       "  reaches the ear later than the device says: the clock goes by them, and no sound does.\n"
       "  speakers: None or dict(kind='', places={}, crossover=0, boosted=False, upmix='off', balance=0, crossfeed=0,\n"
       "  mono=False, swapped=False). The kind is headphones, stereo, 2.1, 4.0, 5.1, 7.1, or\n"
@@ -563,7 +567,8 @@ PyMethodDef methods[] = {
       "The number only rises; the answer comes with the state's results. press: this play is the listener's own press on Play,\n"
       "which opens a listener's engine's way to a device. To every other engine it means nothing." },
     { "state", state, METH_NOARGS,
-      "state() -> dict: everything about the engine at this moment. volume: that of the device in use. Of the device known\n"
+      "state() -> dict: everything about the engine at this moment. volume: that of the device in use, None without one.\n"
+      "Of the device known\n"
       "says whether it has a row of its own, later its correction, which the clock has in it, and naming why the system does not\n"
       "show the engine's name. not_played: what of the track is there and is not played, known\n"
       "as soon as it is open: 'width' where only the places of its sounds are heard and not how wide they are (HE-AAC v2), else ''. It is no fault, and no\n"

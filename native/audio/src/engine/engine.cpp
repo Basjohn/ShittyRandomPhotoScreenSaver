@@ -80,8 +80,10 @@ Engine::Engine(Output &output, std::chrono::milliseconds patience)
     : output_(output), patience_(patience), render_(output, mixerBell_, bell_), mixer_(render_, mixerBell_, bell_)
 {
     state_.results.reserve(kResults + 1); // so that an answer needs no memory
-    volume_ = state_.volume = output.firstVolume();
+    volume_ = output.firstVolume();
     render_.first(volume_);
+    state_.output = output.state();
+    state_.volume = state_.output.device.empty() ? 0.0 : volume_;
     thread_ = std::thread([this] { run(); });
 }
 
@@ -109,6 +111,12 @@ void Engine::command(Command command)
 {
     {
         std::lock_guard lock(mutex_);
+        // Once somebody tells the devices apart, a volume that names none is for the one its speaker hears: the one the state
+        // shows. Where nobody does there is one volume, wherever the sound goes, and no device gets a row by it.
+        if (command.kind == Command::Kind::Devices || (command.kind == Command::Kind::Volume && !command.device.empty()))
+            apart_ = true;
+        else if (command.kind == Command::Kind::Volume && apart_)
+            command.device = state_.output.device.empty() ? ears_ : state_.output.device;
         commands_.push_back(std::move(command));
         atOnce(commands_.back());
     }
@@ -123,14 +131,23 @@ void Engine::atOnce(const Command &command)
         return; // carryOut() will refuse it
     sent_ = command.number;
     if (command.kind == Command::Kind::Volume) {
-        // A hand that turns down the loudspeakers while the headphones are in use never changes those.
-        if (isVolume(command.level) && (command.device.empty() || command.device == ears_)) {
+        if (!isVolume(command.level))
+            return;
+        // A hand that turns down the loudspeakers while the headphones are in use never changes those. But if the sound has just
+        // gone to a device nobody knows, and nobody is told of that yet, whoever turns down the one before it means what is heard.
+        const bool isHere = command.device.empty() || command.device == ears_;
+        if (isHere || (isStranger_ && command.device == state_.output.device && command.level < render_.volume())) {
             render_.volume(command.level);
-            spoken_ = { command.number, turns_ };
+            spoken_ = command.number;
+            isStranger_ = isStranger_ && !isHere;
         }
-    } else if (command.kind == Command::Kind::Mute)
-        render_.mute(command.on);
-    else if (command.kind == Command::Kind::Pause || command.kind == Command::Kind::Play)
+    } else if (command.kind == Command::Kind::Devices) {
+        tableDue_ = command.number;
+    } else if (command.kind == Command::Kind::Mute) {
+        muteSaid_ = command.number;
+        if (command.on || !tableDue_) // else the sound would come back at the level from before that table
+            render_.mute(command.on);
+    } else if (command.kind == Command::Kind::Pause || command.kind == Command::Kind::Play)
         render_.pause(command.kind == Command::Kind::Pause);
 }
 
@@ -188,7 +205,9 @@ State Engine::newest()
     state.refused = mixer_.refused();
     state.limited = mixer_.limited();
     state.breaches = watch::breaches.load();
-    state.output = output_.state();
+    // What the output says is newer than the rest. Of another device it is told only together with that one's volume (publish).
+    if (OutputState now = output_.state(); now.device == state.output.device)
+        state.output = std::move(now);
     state.wakes = bell_.wakes() + mixerBell_.wakes() + render_.wakes();
     std::lock_guard lock(decksMutex_);
     for (const auto &deck : decks_) {
@@ -241,7 +260,7 @@ void Engine::run()
 // the next one can begin there. False: it is to be tried once more after a moment.
 bool Engine::pass()
 {
-    bool done = true;
+    bool done = true, isSeen = false;
     const auto attempt = [&done](const auto &step) {
         try {
             step();
@@ -251,7 +270,7 @@ bool Engine::pass()
     };
     attempt([this] { arrive(mixer_.heard()); }); // first, because the user speaks of the track that is heard
     obey();
-    attempt([this] {
+    attempt([this, &isSeen] {
         if (!listens_) {
             output_.listen(&bell_);
             listens_ = true;
@@ -261,13 +280,15 @@ bool Engine::pass()
         look(); // it may have become another one just now
         if (deck_ && deck_->stage() == Deck::Stage::Open)
             gain_ = gainFor(*deck_, mapOf(*deck_));
+        seen_ = output_.state();
+        isSeen = true;
     });
     if (!done && !mayTry()) {
         lack();
         done = true;
     }
     reap();
-    publish();
+    publish(isSeen);
     tell();
     return done;
 }
@@ -312,6 +333,11 @@ void Engine::obey()
         } catch (const std::exception &) {
             reason = noMemory(Fault::Device);
         }
+        if (command.kind == Command::Kind::Devices) {
+            std::lock_guard lock(mutex_);
+            if (tableDue_ == command.number)
+                tableDue_ = 0;
+        }
         report(reason.failed() ? Result::Kind::Refused : Result::Kind::Done, command.number, std::move(reason));
     }
 }
@@ -328,18 +354,25 @@ Reason Engine::carryOut(Command &command)
         if (command.kind == Kind::Volume && !isVolume(command.level))
             return unsupported("A volume lies between 0 and 1.");
         if (command.kind == Kind::Mute) {
-            muted_ = command.on; // the sound follows it already
+            muted_ = command.on;
+            std::lock_guard lock(mutex_);
+            if (muteSaid_ == command.number) // the sound follows it already, unless it waited for a table
+                render_.mute(command.on);
             return {};
+        }
+        {
+            // First, because the sound follows it already if it is for the device in use, and the state says what is heard even if
+            // there is no memory for the row. Of several only the newest counts, and adopt() has counted one from before it.
+            std::lock_guard lock(mutex_);
+            if (spoken_ == command.number) {
+                volume_ = command.level;
+                isSaid_ = true;
+            }
         }
         if (!command.device.empty()) {
             auto table = std::make_shared<DeviceTable>(*table_);
             table->turn(command.device, command.level, ears_);
             table_ = std::move(table);
-        }
-        if (command.device.empty() || command.device == ears_) {
-            isSaid_ = true;
-            std::lock_guard lock(mutex_);
-            loud(command.level);
         }
     } else if (command.kind == Kind::Output) {
         return output_.route(command.device);
@@ -411,30 +444,37 @@ Reason Engine::carryOut(Command &command)
     return {};
 }
 
-// The volume of the device in use, from now on. Whoever calls it has the lock: the sound may already follow a newer command for
-// this device, and then it stays with that one.
-void Engine::loud(double level)
-{
-    volume_ = level;
-    if (spoken_.number <= last_ || spoken_.turn != turns_)
-        render_.volume(level);
-}
-
 // The sound belongs to this device now: how loud it is there and how late. That stands before its stream's first frame. One that
-// nobody has said anything of is never louder than what was heard before it, nor than the table allows such a one.
+// nobody has said anything of is never louder than what was heard before it, nor than the table allows such a one. Whatever was
+// said up to this moment counts, carried out or not.
 void Engine::adopt(const std::string &device)
 {
     if (device.empty() || device == ears_)
         return;
     std::string name = device; // before anything is changed: there may be no memory for it
     const DeviceRow *const row = table_->find(device);
-    const double most = isTold_ ? table_->other.volume : volume_;
-    const double level = row ? row->volume : isSaid_ ? std::min(volume_, most) : most;
-    isSaid_ = isSaid_ || row || isTold_;
     std::lock_guard lock(mutex_);
+    const double heard = render_.volume(), most = isTold_ ? table_->other.volume : heard;
+    const bool isSaid = isSaid_ || spoken_ > last_;
+    double level = row ? row->volume : isSaid ? std::min(heard, most) : most;
+    isSaid_ = isSaid || row || isTold_;
     ears_.swap(name);
-    ++turns_;
-    loud(level);
+    spoken_ = 0; // that was for the device before
+    isStranger_ = !row;
+    uint64_t newest = last_; // one that does not rise above it will be refused
+    for (const Command &one : commands_) {
+        if (one.number <= newest)
+            continue;
+        newest = one.number;
+        if (one.kind != Command::Kind::Volume || one.device != ears_ || !isVolume(one.level))
+            continue;
+        level = one.level;
+        spoken_ = one.number;
+        isSaid_ = true;
+        isStranger_ = false;
+    }
+    volume_ = level;
+    render_.volume(level);
     render_.later(int64_t(table_->of(ears_).later) * 1000000);
 }
 
@@ -467,8 +507,12 @@ Reason Engine::admit(Command &command)
         level = isSaid_ ? std::min(volume_, table_->other.volume) : table_->other.volume;
     isSaid_ = true;
     std::lock_guard lock(mutex_);
-    if (level != volume_)
-        loud(level);
+    isStranger_ = isStranger_ && !is;
+    if (level != volume_) {
+        volume_ = level;
+        if (spoken_ <= last_) // else the sound follows a newer word for this device already
+            render_.volume(level);
+    }
     render_.later(int64_t(table_->of(ears_).later) * 1000000);
     return {};
 }
@@ -972,7 +1016,9 @@ void Engine::report(Result::Kind kind, uint64_t of, Reason reason)
         state_.results.erase(state_.results.begin());
 }
 
-void Engine::publish()
+// Nobody is told of one device with the volume of another, nor of a volume where there is no device. `isSeen`: what the output
+// says was asked in this pass. If there was no memory for that, the device from before stays, with what was its own.
+void Engine::publish(bool isSeen)
 {
     State::Phase phase = State::Phase::Empty;
     CodecId codec = CodecId::Pcm;
@@ -1002,9 +1048,17 @@ void Engine::publish()
     state_.waiting = deck_ && deck_->tries();
     state_.open = open_;
     state_.given = given_;
-    state_.volume = volume_;
-    state_.known = table_->find(ears_) != nullptr;
-    state_.later = table_->of(ears_).later;
+    if (isSeen)
+        std::swap(state_.output, seen_);
+    if (const std::string &device = state_.output.device; device.empty()) {
+        state_.volume = 0.0;
+        state_.known = false;
+        state_.later = 0;
+    } else if (device == ears_) {
+        state_.volume = volume_;
+        state_.known = table_->find(ears_) != nullptr;
+        state_.later = table_->of(ears_).later;
+    }
     state_.muted = muted_;
     state_.equalized = !curve_.flat();
     state_.highest = curve_.highest();

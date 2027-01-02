@@ -44,7 +44,8 @@ struct Command {
     double level = 1.0; // Volume: what every number is multiplied by, 0 to 1
     bool on = false;    // Mute, Ring. Next: the music goes on from the one before, so they are joined without a gap
     std::string device {}; // Output: where the sound goes from now on; empty: wherever the system plays. Volume: the device it is
-                        // meant for, and if that is not in use only its row changes; empty: whichever is
+                        // meant for, and if that is not in use only its row changes. Empty: the one the state shows, or, if nobody
+                        // has named a device so far, every one
     uint64_t after = 0; // Next: the track it follows. Whatever followed that before is forgotten
     Wishes wishes {};   // Sound
     // Track, Next: what somebody has measured of the song (measure.h), as far as it is known already. It counts where a tag
@@ -80,7 +81,7 @@ struct State {
     bool open = false;   // the output is in use
     Format given;        // the output's format, or the last one it had. Where it is not the track's, the sound is converted
     OutputState output;
-    double volume = 1.0; // the device's that is in use. These five outlive every track
+    double volume = 1.0; // the device's that is in use, 0 where there is none. These five outlive every track
     bool known = false;  // that device has a row of its own. Else its volume is nobody's choice yet
     int later = 0;       // milliseconds by which it is heard later than it says: the clock has them in it
     bool muted = false;
@@ -161,7 +162,6 @@ private:
     Reason admit(Command &command);
     void adopt(const std::string &device);
     void look();
-    void loud(double level);
     bool exact() { return output_.alone() && render_.full(); } // as Treatment says
     int64_t place();
     void openOutput();
@@ -181,7 +181,7 @@ private:
     Treatment treatment();
     void reap();
     void report(Result::Kind kind, uint64_t of, Reason reason = {});
-    void publish();
+    void publish(bool isSeen);
     State newest();
     bool hasNews();
     void tell();
@@ -228,6 +228,7 @@ private:
     bool moving_ = false; // the stream ends for the output's own reasons, not for the user's
     bool renews_ = false; // the next plan is for another stream
     bool listens_ = false; // to the output's devices
+    OutputState seen_;     // what the output said of itself last, for publish()
     uint32_t tries_ = 0;  // of what there was no memory for, and when that was last
     std::chrono::steady_clock::time_point lacked_ {};
 
@@ -238,11 +239,11 @@ private:
     std::vector<Command> commands_;
     uint64_t sent_ = 0; // the newest one's number
     std::string ears_;  // the device whose volume the sound has. Changed only by the control thread. Empty: none so far
-    uint32_t turns_ = 0; // how often that has become another
-    struct {
-        uint64_t number = 0;
-        uint32_t turn = 0;
-    } spoken_; // the last volume that the sound follows although its command may not have been carried out, and for which of them
+    bool isStranger_ = false; // it has no row, and nobody has said how loud it is to be
+    bool apart_ = false; // somebody tells the devices apart: has sent a table, or a volume with a name
+    uint64_t spoken_ = 0; // the last volume that this device's sound follows although it may not have been carried out yet
+    uint64_t tableDue_ = 0; // the newest table that waits to be carried out. 0: none
+    uint64_t muteSaid_ = 0; // the newest command that mutes, or takes that back
     State state_;
     uint64_t serial_ = 0;
 
