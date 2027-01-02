@@ -22,11 +22,11 @@ folders and for how turned cards are judged.
   scrutiny.
 
 - [ ] Waveform follow-ups:
-- [ ] The `stream_ring` recheck (`mesh_buffer_check.py --rounds stream_ring`, GPU state and clocks before and after,
-  margins against 0.05 ms, the median margins and the D5.3 tail watch reviewed) with Waveform now drawing natively,
-  under the operator's load and never waiting for a quiet GPU
-  ([measuring](../Guides/Visualizer_Proofs.md#7-smoothness-and-cost)). Awaiting Validation before a Waveform consumer:
-  the available-GPU proof validates the harness, not performance admission.
+  - [ ] The `stream_ring` recheck (`mesh_buffer_check.py --rounds stream_ring`, GPU state and clocks before and after,
+    margins against 0.05 ms, the median margins and the D5.3 tail watch reviewed) with Waveform now drawing natively,
+    under the operator's load and never waiting for a quiet GPU
+    ([measuring](../Guides/Visualizer_Proofs.md#7-smoothness-and-cost)). Awaiting Validation before a Waveform consumer:
+    the available-GPU proof validates the harness, not performance admission.
 
 - [ ] Transition warm-up side defects (N5.2h fix 7):
   - [ ] Capillary Bloom builds 2 shader texts at run start (`native_fields` / `propagation_recipe`; kept out of the
