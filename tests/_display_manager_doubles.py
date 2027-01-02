@@ -321,7 +321,7 @@ def visualizer_owner_double(controller: Any, *, started: bool = True, retired: b
     wide = {name: members.pop(name) for name in tuple(members) if hasattr(VisualizerFullDisplay, name)}
     placed = {name: members.pop(name) for name in tuple(members) if hasattr(VisualizerPlace, name)}
     surface = {"controller": controller, "is_started": bool(started), "is_retired": bool(retired),
-               "stir": lambda: None, "keep_awake": lambda _who, _on: None, "returning": False,
+               "stir": lambda: None, "keep_awake": lambda _who, _on: None, "returning": False, "is_settled": True,
                "when_awake": lambda _callback: False, "full_display": SimpleNamespace(**wide),
                "place": SimpleNamespace(older_entry=None, **placed), **members}
     unknown = sorted(name for name in surface if not hasattr(QuickDisplayVisualizerOwner, name))

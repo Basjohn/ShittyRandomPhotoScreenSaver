@@ -190,7 +190,7 @@ class Saver:
         self.settings_manager = SimpleNamespace(set=self.settings.__setitem__, get=self.settings.__getitem__)
         self.display_manager = SimpleNamespace(
             visualizer_change=SimpleNamespace(request_preset=self._choose), has_running_transition=lambda: self.left > 0,
-            visualizer_admission=SimpleNamespace(visualizer=SimpleNamespace(_mode_transition_phase="idle")))
+            visualizer_admission=SimpleNamespace(visualizer=SimpleNamespace(is_settled=True)))
         self.stopped = 0
 
     def _choose(self, *, index: int) -> bool:

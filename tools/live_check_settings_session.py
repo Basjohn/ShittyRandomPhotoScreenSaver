@@ -308,8 +308,8 @@ def display_identities(engine) -> list[dict]:
             row["presenter"] = _ident(getattr(unit, "_presenter", None))
             owner = getattr(unit, "_visualizer_owner", None)
             row["visualizer_owner"] = _ident(owner) if owner is not None else None
-            row["runtime_controller"] = _ident(getattr(owner, "_controller", None)) if owner is not None else None
-            link = getattr(owner, "_worker", None) if owner is not None else None
+            row["runtime_controller"] = _ident(owner.controller) if owner is not None else None
+            link = owner._worker if owner is not None else None
             row["engine_worker_link"] = _ident(link) if link is not None else None
             identity = getattr(owner, "render_identity", None) if owner is not None else None
             row["render_identity"] = {key: getattr(identity, key, None) for key in

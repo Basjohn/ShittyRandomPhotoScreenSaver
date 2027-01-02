@@ -137,7 +137,7 @@ class ShaderSession:
         if compiles:
             return True
         owner = manager.visualizer_admission.visualizer
-        return owner is None or owner._mode_transition_phase != "idle"
+        return owner is None or not owner.is_settled
 
     # -- Settings while the app compiles ahead -----------------------------------------------------------------------
 

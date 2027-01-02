@@ -964,7 +964,7 @@ def test_edit_save_refuses_inflight_or_failed_visualizer_activation_before_persi
     session.add_item(_session_item(screen, EXTRUDED, geometry_kind="freeform_3d"))
     calls = []
     owner = SimpleNamespace(
-        _mode_transition_phase="fading_out",
+        _mode_transition_phase="fading_out", is_settled=False, returning=False,
         controller=SimpleNamespace(mode_id="extruded_spectrum"),
     )
     layout = QuickCustomLayoutOwner.__new__(QuickCustomLayoutOwner)
@@ -983,7 +983,7 @@ def test_edit_save_refuses_inflight_or_failed_visualizer_activation_before_persi
     owner._mode_transition_phase = "failed"
     assert layout.save() is False
     assert calls == []
-    owner._mode_transition_phase = "idle"
+    owner.is_settled = True
     session_item = next(iter(session.active_items()))
     session_item.current_viewport_extent = None
     assert layout.save() is False

@@ -87,7 +87,7 @@ class _View:
         self.expanded_display = False
         self.fading = False
         self.fade_half_s = 0.25
-        self._mode_transition_phase = "idle"
+        self.is_settled = True
         self.calls: list[tuple[bool, bool]] = []
         self.kept_awake: list[tuple[str, bool]] = []
 

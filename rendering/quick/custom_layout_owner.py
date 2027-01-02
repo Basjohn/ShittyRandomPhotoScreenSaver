@@ -325,7 +325,7 @@ class QuickCustomLayoutOwner:
         """No Visualizer mode activation is under way. During one Save and Cancel refuse, but while the Visualizer only
         wakes (``returning``)."""
         owner, _unit = self._visualizer_provider()
-        return (getattr(owner, "_mode_transition_phase", "idle") if owner is not None else "idle") == "idle"
+        return owner is None or owner.is_settled
 
     @property
     def is_fullscreen(self) -> bool:
@@ -769,11 +769,10 @@ class QuickCustomLayoutOwner:
         # hidden target activation is not yet coherent either. Keep the Edit
         # session in place until the existing activation completion edge.
         owner, _unit = self._visualizer_provider()
-        phase = getattr(owner, "_mode_transition_phase", "idle") if owner is not None else "idle"
-        if phase != "idle" and not closing and not getattr(owner, "returning", False):
+        if owner is not None and not (owner.is_settled or closing or owner.returning):
             logger.warning(
                 "[CUSTOM_LAYOUT] Refused Cancel during Visualizer activation "
-                "phase=%s; session remains active", phase,
+                "phase=%s; session remains active", owner._mode_transition_phase,
             )
             return False
         restore_error: Exception | None = None
@@ -889,11 +888,10 @@ class QuickCustomLayoutOwner:
         # retained-runtime coherence check below remains unchanged.
         # A Visualizer that only wakes (``returning``) is the same one in the same place: its record is what is saved.
         owner, _visualizer_unit = self._visualizer_provider()
-        phase = getattr(owner, "_mode_transition_phase", "idle") if owner is not None else "idle"
-        if phase != "idle" and not getattr(owner, "returning", False):
+        if owner is not None and not (owner.is_settled or owner.returning):
             logger.warning(
                 "[CUSTOM_LAYOUT] Refused Save during Visualizer activation "
-                "phase=%s; Edit session and Settings remain intact", phase,
+                "phase=%s; Edit session and Settings remain intact", owner._mode_transition_phase,
             )
             return False
         live_visualizer = next(
