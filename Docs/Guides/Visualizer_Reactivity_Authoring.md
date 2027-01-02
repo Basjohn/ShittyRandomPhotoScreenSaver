@@ -214,9 +214,11 @@ always keep an eye on though as well as of course the waveform reaction trace to
 - **Why bass drowns the rest, measured there too:** 30 to 150 Hz follows the bass (+0.86) far more than the drums
   (+0.57). A kick is a sudden rise in it, never its level. Evidence:
   `.artifacts/evidence/visualizers/voice_yardstick/20261230/README.md`.
-- **What the beat map can and cannot give** (30 Dec, nothing reads it yet): its `pulse` is right in 67 of 77 songs, the
-  first beat of a bar in about 8 of 10, and people themselves disagree about half and double speed. So nothing may be
-  built on "the" tempo; and whatever takes the pulse has to look right without it, because some songs have none.
+- **What the beat map can and cannot give** (revision 9, 2 Jan; nothing reads it yet): of 33 fresh songs it called sure,
+  2 were wrong, and by the harsher judging from spectrograms about one in six. The mark is one in fifty, so [no map
+  reaches a Visualizer](../Audits/Beat_Map_2026-12-31.md#the-audit-of-2-january). Its `pulse` is silent where the song
+  does not bear the beats out, `clear` does not say how right a beat is, and people themselves disagree about half and
+  double speed. So nothing may be built on "the" tempo; and whatever takes the pulse has to look right without it.
 - **A suspicion to prove, not to act on** (2 Jan, the ten stored clips beside beat map revision 9): strong snare events
   lie on the pulse two to four times as often as chance, kick events (3.5 to 4.8 a second) hardly more often than
   chance. Perhaps every bass note counts as a kick. The maps were not checked by ear. Evidence:

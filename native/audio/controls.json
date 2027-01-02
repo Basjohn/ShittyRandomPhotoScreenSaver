@@ -5721,7 +5721,7 @@
   {
     "name": "mp3 sum: a measurement made without them is not true any more",
     "file": "src/measure.h",
-    "code": "constexpr int kMeasuredBy = 8;",
+    "code": "constexpr int kMeasuredBy = 9;",
     "without": "constexpr int kMeasuredBy = 2;",
     "test": "mp3_a_wrong_checksum_says_nothing_of_the_first_and_the_last_frame_nor_among_others"
   },
@@ -5734,17 +5734,31 @@
   },
   {
     "name": "hang: a handful of threads is left behind and no more",
-    "file": "src/io/file_thread.cpp",
+    "file": "src/io/drive.h",
     "code": "return left.load() >= kMostLeft;",
     "without": "return left.load() < 0;",
-    "test": "a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_a_file_says_so_at_once"
+    "test": "a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_its_files_say_so_at_once_and_no_others"
+  },
+  {
+    "name": "hang: each drive has a count of its own",
+    "file": "src/io/drive.cpp",
+    "code": "const std::string name = driveOnLinux(path, mounted());",
+    "without": "const std::string name = driveOnLinux(path.substr(path.size()), mounted());",
+    "test": "a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_its_files_say_so_at_once_and_no_others"
+  },
+  {
+    "name": "hang: a folder whose name only begins like a drive's is not on it",
+    "file": "src/io/drive.cpp",
+    "code": "(path.size() == place.size() || path[place.size()] == '/')",
+    "without": "path.size() >= place.size()",
+    "test": "files_that_fail_together_are_known_by_their_names"
   },
   {
     "name": "hang: they count until their drive has answered",
     "file": "src/io/file_thread.cpp",
-    "code": "    left -= desk->isLeft;\n",
+    "code": "    desk->drive->left -= desk->isLeft;\n",
     "without": "",
-    "test": "a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_a_file_says_so_at_once"
+    "test": "a_drive_that_stays_away_keeps_a_handful_of_threads_and_then_its_files_say_so_at_once_and_no_others"
   },
   {
     "name": "hang: a question that finds no memory ends nothing",
@@ -5980,8 +5994,8 @@
   {
     "name": "beats: what is not clear is not sure",
     "file": "src/sound/beats.cpp",
-    "code": "map.sure = middle >= 5.5 && (best.clock || sure >= 0.75);",
-    "without": "map.sure = middle >= 0.0 && (best.clock || sure >= 0.0);",
+    "code": "map.sure = middle >= 5.5 && (best.clock || heard >= 0.75) && other <= 1.0 && partOf(borne, [](bool one) { return one; }) >= 0.5",
+    "without": "map.sure = middle >= 0.0 && (best.clock || heard >= 0.0) && other <= 1e300",
     "test": "what_has_no_beat_gets_none_or_says_that_it_is_not_sure"
   },
   {
@@ -6022,9 +6036,23 @@
   {
     "name": "measuring stands back behind the others",
     "file": "src/io/behind.cpp",
-    "code": "pthread_setschedparam(pthread_self(), SCHED_IDLE, &how);",
-    "without": "static_cast<void>(how);",
+    "code": "return pthread_setschedparam(pthread_self(), SCHED_IDLE, &how) == 0;",
+    "without": "return how.sched_priority == 0;",
     "test": "the_work_behind_stands_back_and_the_caller_does_not"
+  },
+  {
+    "name": "measuring says when it may not stand back",
+    "file": "src/io/behind.cpp",
+    "code": "isBehind = aside.standBack();",
+    "without": "isBehind = aside.standBack() || true;",
+    "test": "work_that_may_not_stand_back_is_done_and_says_so_and_without_a_thread_it_is_not_done"
+  },
+  {
+    "name": "measuring is not done before the others for want of a thread",
+    "file": "src/io/behind.cpp",
+    "code": "throw std::runtime_error(\"The system has no thread for it now.\");",
+    "without": "work();\n        return false;",
+    "test": "work_that_may_not_stand_back_is_done_and_says_so_and_without_a_thread_it_is_not_done"
   },
   {
     "name": "beats: none lies outside the song",
@@ -6043,16 +6071,121 @@
   {
     "name": "beats: a fast song pulses every other beat",
     "file": "src/sound/beats.cpp",
-    "code": "const int every = tempo < 2.0 * BeatMap::kCalmest ? 1 : map.bar == 3 ? 3 : 2;",
-    "without": "const int every = 1;",
+    "code": "tempo < 2.0 * BeatMap::kCalmest ? 1 : map.bar == 3 ? 3 : 2; };",
+    "without": "1; };",
     "test": "the_pulse_is_the_same_whether_a_song_is_counted_slow_or_fast"
+  },
+  {
+    "name": "beats: a fast song whose beats are all struck alike is not sure",
+    "file": "src/sound/beats.cpp",
+    "code": "&& (everyOf(tempo) < 2 || leads(best, everyOf(tempo)));",
+    "without": "&& (everyOf(tempo) < 2 || leads(best, everyOf(tempo)) || best.beats.size() > 0);",
+    "test": "a_fast_song_is_sure_only_where_something_says_which_of_two_beats_counts"
+  },
+  {
+    "name": "beats: the chords may say which of two beats counts",
+    "file": "src/sound/beats.cpp",
+    "code": "for (const size_t range : { size_t(0), size_t(1) }) {",
+    "without": "for (const size_t range : { size_t(0) }) {",
+    "test": "a_fast_song_is_sure_only_where_something_says_which_of_two_beats_counts"
   },
   {
     "name": "beats: a slow song pulses between its beats too",
     "file": "src/sound/beats.cpp",
-    "code": "if (tempo < BeatMap::kCalmest && i + 1 < map.beats.size())",
-    "without": "if (tempo < 0.0 && i + 1 < map.beats.size())",
+    "code": "if (every == 0 && i + 1 < count",
+    "without": "if (every < 0 && i + 1 < count",
     "test": "the_pulse_is_the_same_whether_a_song_is_counted_slow_or_fast"
+  },
+  {
+    "name": "beats: the pulse is silent where the song leaves the map",
+    "file": "src/sound/beats.cpp",
+    "code": "borne[i] = word.firm[i] > Witness::kFirm;",
+    "without": "borne[i] = true;",
+    "test": "no_beat_is_told_where_the_rhythm_lies_aside_and_nothing_is_left_of_it"
+  },
+  {
+    "name": "beats: a rhythm aside that comes back is no edit",
+    "file": "src/sound/beats.cpp",
+    "code": "if (one.from > 0 && one.to < later.size() && apart(",
+    "without": "if (one.from > later.size() && one.to < later.size() && apart(",
+    "test": "no_beat_is_told_where_the_rhythm_lies_aside_and_nothing_is_left_of_it"
+  },
+  {
+    "name": "beats: a little that is left is not a beat that goes on",
+    "file": "src/sound/beats.cpp",
+    "code": "kLeft = 0.125;",
+    "without": "kLeft = 0.0;",
+    "test": "no_beat_is_told_where_the_rhythm_lies_aside_and_nothing_is_left_of_it"
+  },
+  {
+    "name": "beats: a beat that is still heard goes on",
+    "file": "src/sound/beats.cpp",
+    "code": "if (one.kind == Witness::Stretch::Kind::Beside)",
+    "without": "if (one.kind == Witness::Stretch::Kind::Edit)",
+    "test": "a_beat_that_is_still_heard_goes_on_under_a_louder_rhythm"
+  },
+  {
+    "name": "beats: no beat is clear where another place has more for it",
+    "file": "src/sound/beats.cpp",
+    "code": "if (!borne[i] || word.here[i] <= 0.0)",
+    "without": "if (!borne[i])",
+    "test": "a_beat_that_is_still_heard_goes_on_under_a_louder_rhythm"
+  },
+  {
+    "name": "beats: behind an edit they go on with the song",
+    "file": "src/sound/beats.cpp",
+    "code": "if (one.kind != Witness::Stretch::Kind::Edit)",
+    "without": "if (one.kind != Witness::Stretch::Kind::Beside)",
+    "test": "behind_an_edit_the_beats_are_where_the_song_goes_on"
+  },
+  {
+    "name": "beats: a first or last part on a quarter of the beat is no edit",
+    "file": "src/sound/beats.cpp",
+    "code": "goesOn || liesOn(4) ||",
+    "without": "goesOn ||",
+    "test": "a_first_or_last_part_on_a_division_of_the_beat_is_silent"
+  },
+  {
+    "name": "beats: nor one on a third, where the song swings",
+    "file": "src/sound/beats.cpp",
+    "code": "(thirds && liesOn(3)) ?",
+    "without": "(thirds && liesOn(1)) ?",
+    "test": "a_first_or_last_part_on_a_division_of_the_beat_is_silent"
+  },
+  {
+    "name": "beats: a third is a place of its own only where the song swings",
+    "file": "src/sound/beats.cpp",
+    "code": "(thirds && liesOn(3)) ?",
+    "without": "((thirds || one.later > 0) && liesOn(3)) ?",
+    "test": "behind_an_edit_the_beats_are_where_the_song_goes_on"
+  },
+  {
+    "name": "beats: an edit may lie at any beat of a silence",
+    "file": "src/sound/beats.cpp",
+    "code": "stays[size_t(to)] = std::clamp(std::abs(off) - 1.0, 0.0, 1.0);",
+    "without": "stays[size_t(to)] = 0.0;",
+    "test": "a_silence_is_bridged_only_by_a_clock_that_comes_back"
+  },
+  {
+    "name": "beats: a player whom nobody hears may drift",
+    "file": "src/sound/beats.cpp",
+    "code": "kFree = 0.01,",
+    "without": "kFree = 0.02,",
+    "test": "a_silence_is_bridged_only_by_a_clock_that_comes_back"
+  },
+  {
+    "name": "beats: a silence before the band is no doubt",
+    "file": "src/sound/beats.cpp",
+    "code": "kFirm = 0.5;",
+    "without": "kFirm = 1.1;",
+    "test": "what_plays_alone_before_the_band_is_no_edit"
+  },
+  {
+    "name": "beats: a part in another tempo has its own pulse",
+    "file": "src/sound/beats.cpp",
+    "code": "here * 1.1 < slowest || here > 1.1 * fastest ?",
+    "without": "here * 1.1 < 0.0 * slowest || here > 1e300 * fastest ?",
+    "test": "a_part_in_another_tempo_has_a_pulse_of_its_own"
   },
   {
     "name": "voice: what places alike have in common is taken out",
@@ -6064,8 +6197,8 @@
   {
     "name": "voice: the song is decided with its beats",
     "file": "src/sound/voice.cpp",
-    "code": "decide(heights_.empty() ? &alike : nullptr, stop);",
-    "without": "decide(nullptr, stop);",
+    "code": "decide(heights_.empty() ? &alike : nullptr);",
+    "without": "decide(nullptr);",
     "test": "a_voice_is_found_under_a_louder_melody_that_comes_again_in_every_bar"
   },
   {
@@ -6092,14 +6225,21 @@
   {
     "name": "voice: a long song is decided piece by piece",
     "file": "src/sound/voice.cpp",
-    "code": "    if (levels_.size() >= kOpen * row)\n        decide(nullptr, std::atomic<bool> { false });",
+    "code": "    if (levels_.size() >= kOpen * row)\n        decide(nullptr);",
     "without": "    if (levels_.size() >= kOpen * row)\n        levels_.clear();",
     "test": "a_song_longer_than_what_is_open_has_a_line_to_its_end"
   },
   {
+    "name": "voice: what is stopped is not decided first",
+    "file": "src/sound/voice.cpp",
+    "code": "    if (stop_.load()) {\n        levels_.clear();\n        return;\n    }\n",
+    "without": "",
+    "test": "a_long_song_that_is_stopped_is_not_decided_first"
+  },
+  {
     "name": "voice: another rate begins another piece",
     "file": "src/sound/voice.cpp",
-    "code": "        if (ear_)\n            decide(nullptr, std::atomic<bool> { false });",
+    "code": "        if (ear_)\n            decide(nullptr);",
     "without": "        levels_.clear();",
     "test": "a_song_whose_parts_have_two_rates_has_one_line"
   },

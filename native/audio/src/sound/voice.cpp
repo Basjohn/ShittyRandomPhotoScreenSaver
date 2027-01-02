@@ -63,14 +63,14 @@ struct Way {
 
 // The best way through all places, from each height to one nearby or, at the price of a leap, to any. What lies away from
 // `middle` costs `away` for an octave.
-Way wayThrough(const std::vector<Scores> &scores, double middle, double away)
+Way wayThrough(const std::vector<Scores> &scores, double middle, double away, const std::atomic<bool> &stop)
 {
     Scores price;
     for (size_t i = 0; i < kHeights; ++i)
         price[i] = float(away * std::pow((double(i) - middle) / 24.0, 2.0));
     std::array<double, kHeights> best {};
     std::vector<std::array<uint8_t, kHeights>> before(scores.size());
-    for (size_t place = 0; place < scores.size(); ++place) {
+    for (size_t place = 0; place < scores.size() && !stop.load(); ++place) {
         const size_t top = size_t(std::max_element(best.begin(), best.end()) - best.begin());
         const double most = best[top];
         const float counts = sounds(scores[place]) ? 1.0f : 0.0f; // in silence no height is better than another
@@ -272,7 +272,7 @@ private:
     std::vector<Tooth> teeth;
 };
 
-VoiceFinder::VoiceFinder() = default;
+VoiceFinder::VoiceFinder(const std::atomic<bool> &stop) : stop_(stop) { }
 VoiceFinder::~VoiceFinder() = default;
 
 void VoiceFinder::begin(const Format &format, double second)
@@ -280,7 +280,7 @@ void VoiceFinder::begin(const Format &format, double second)
     end();
     if (!ear_ || ear_->rate != format.rate) {
         if (ear_)
-            decide(nullptr, std::atomic<bool> { false });
+            decide(nullptr);
         ear_ = std::make_unique<Ear>(format.rate);
     }
     format_ = format;
@@ -360,7 +360,7 @@ void VoiceFinder::hear(int64_t of)
     ear_->hear(of, levels_.data() + had);
     ++scored_;
     if (levels_.size() >= kOpen * row)
-        decide(nullptr, std::atomic<bool> { false });
+        decide(nullptr);
 }
 
 // Nothing more comes in this format. Behind its last frame there is silence.
@@ -378,8 +378,8 @@ void VoiceFinder::end()
     fed_ = 0;
 }
 
-// All places that are open get their height.
-void VoiceFinder::decide(const Alike *alike, const std::atomic<bool> &stop)
+// All places that are open get their height. There may be twelve minutes of them, half a second's work, so it asks on its way.
+void VoiceFinder::decide(const Alike *alike)
 {
     const size_t row = ear_->lines + 1, count = levels_.size() / row, had = heights_.size();
     if (count == 0)
@@ -388,7 +388,7 @@ void VoiceFinder::decide(const Alike *alike, const std::atomic<bool> &stop)
     std::vector<const float *> others;
     std::array<double, Alike::kMost> where;
     double usual = 0.0, heard = 0.0;
-    for (size_t i = 0; i < count && !stop.load(); ++i) {
+    for (size_t i = 0; i < count && !stop_.load(); ++i) {
         others.clear();
         for (size_t k = 0, many = alike ? alike->of(double(had + i) / VoiceLine::kPerSecond, where) : 0; k < many; ++k)
             if (const int64_t at = std::llround(where[k] * VoiceLine::kPerSecond) - int64_t(had); at >= 0 && at < int64_t(count))
@@ -398,9 +398,13 @@ void VoiceFinder::decide(const Alike *alike, const std::atomic<bool> &stop)
             usual += *std::max_element(scores[i].begin(), scores[i].end()), heard += 1.0;
     }
     usual /= std::max(heard, 1.0);
-    Way way = wayThrough(scores, kUsual, kAway * usual);
-    for (int i = 0; i < kOwn && !stop.load(); ++i)
-        way = wayThrough(scores, middleOf(way), kOwnAway * usual);
+    Way way = wayThrough(scores, kUsual, kAway * usual, stop_);
+    for (int i = 0; i < kOwn && !stop_.load(); ++i)
+        way = wayThrough(scores, middleOf(way), kOwnAway * usual, stop_);
+    if (stop_.load()) {
+        levels_.clear();
+        return;
+    }
     for (size_t i = 0; i < count; ++i) {
         const size_t at = way.heights[i];
         const float is = scores[i][at], under = scores[i][at > 0 ? at - 1 : at], over = scores[i][std::min(at + 1, kHeights - 1)];
@@ -411,13 +415,13 @@ void VoiceFinder::decide(const Alike *alike, const std::atomic<bool> &stop)
     levels_.clear();
 }
 
-void VoiceFinder::finish(const Onsets &onsets, const BeatMap &beats, const std::atomic<bool> &stop)
+void VoiceFinder::finish(const Onsets &onsets, const BeatMap &beats)
 {
     if (!ear_)
         return;
     end();
-    const Alike alike(onsets, beats, stop);
-    decide(heights_.empty() ? &alike : nullptr, stop);
+    const Alike alike(onsets, beats, stop_);
+    decide(heights_.empty() ? &alike : nullptr);
     levels_ = {};
 }
 

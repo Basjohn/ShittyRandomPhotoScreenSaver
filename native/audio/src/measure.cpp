@@ -155,7 +155,7 @@ std::optional<Measurement> measure(Reader &reader, size_t places, const std::ato
     Song song(0, [&reader](const std::atomic<bool> &, Reason &) { return std::make_unique<Shared>(reader); });
     Meter meter;
     Waveform waveform(places);
-    VoiceFinder voice;
+    VoiceFinder voice(stop);
     OnsetFinder onsets;
     BeatMap beats;
     Digest packets;
@@ -164,7 +164,7 @@ std::optional<Measurement> measure(Reader &reader, size_t places, const std::ato
             return std::nullopt;
         const Onsets heard = onsets.finish();
         beats = findBeats(heard, stop);
-        voice.finish(heard, beats, stop);
+        voice.finish(heard, beats);
         if (stop.load())
             return std::nullopt; // whatever was found out since then may be wrong
     } catch (const std::exception &) {

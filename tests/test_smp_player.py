@@ -443,6 +443,63 @@ def test_a_song_that_is_played_again_is_known_from_its_first_moment_on_until_its
     assert "measured" not in dict(sent)["track"] and measured()["loudness"] < first["loudness"] - 5
 
 
+def test_what_the_system_has_no_thread_for_is_asked_again_later_and_the_song_plays_on(monkeypatch, tmp_path):
+    now, asked = [100.0], []
+    monkeypatch.setattr(smp_player, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    found = {"format": {"rate": 48000}, "loudness": -10.0, "peak": 1.0, "mixture": 1.0, "line": b"", "voice": b""}
+
+    class Question:
+        said: dict = {}
+
+        def __init__(self, path: str) -> None:
+            pass
+
+        def run(self) -> dict:
+            asked.append(type(self))
+            return self.said
+
+        def stop(self) -> None:
+            pass
+
+    class Probe(Question):
+        said = {"title": "", "artists": []}
+
+    class Measure(Question):
+        said = found
+
+        def run(self) -> dict:
+            if super().run() and asked.count(Measure) == 1:
+                raise RuntimeError("the system has no thread for it")
+            return self.said
+
+    commands: list[str] = []
+    state = {"phase": "playing", "track": 1, "results": [], "gaps": [], "format": {"rate": 48000}}
+    engine = SimpleNamespace(command=lambda _number, kind, **_wish: commands.append(kind), state=lambda: state)
+    songs = smp_player.Songs(engine, SimpleNamespace(Probe=Probe, Measure=Measure))
+
+    def read() -> None:
+        """Once all that was asked is answered: the helper is one thread, so what it does now came behind the questions."""
+        songs._helper.submit(int).result(30)
+        songs.read()
+
+    try:
+        songs.open([_wav(tmp_path / "song.wav", 0.1)])
+        read()
+        assert asked == [Probe, Measure] and songs.said and not songs.measured
+        read()                                              # not at every step of the window
+        assert asked == [Probe, Measure]
+        now[0] += smp_player.AGAIN_SECONDS
+        read()
+        read()
+        assert asked == [Probe, Measure, Measure]           # and only what is not known
+        assert songs.measured[1] is found and commands[-1] == "measured"
+        now[0] += smp_player.AGAIN_SECONDS
+        read()
+        assert len(asked) == 3
+    finally:
+        songs.close()
+
+
 @needs_module
 def test_a_song_that_follows_is_played_at_the_loudness_that_was_measured(player, tmp_path):
     """Two loud tones without a tag. The first one is heard at once and keeps its loudness, the second one's is known in time."""

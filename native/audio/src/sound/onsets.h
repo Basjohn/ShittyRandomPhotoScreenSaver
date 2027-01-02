@@ -16,6 +16,9 @@ struct Onsets {
 
     // How much louder it gets in each place, on average over the frequencies of the bass, the middle and the highs.
     std::array<std::vector<float>, 3> jumps;
+    // How loud each of the three is in each place, as it is: quiet sounds are not lifted here and nothing is compared. By it the
+    // beats are judged that were found by the others.
+    std::array<std::vector<float>, 3> loud;
     // How strongly each of the twelve notes sounds, in the bass and above it.
     using Notes = std::array<float, 12>;
     std::vector<Notes> bass, chords;

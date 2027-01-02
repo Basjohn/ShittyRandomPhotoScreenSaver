@@ -22,13 +22,12 @@ namespace {
 constexpr std::chrono::milliseconds kStep { 10 };   // so soon whoever waits hears that he is stopped
 constexpr std::chrono::milliseconds kGrace { 100 }; // in which the system may still end what it is at
 
-std::atomic<int> left { 0 }; // threads that nobody waits for any more and that have not ended yet
-
 } // namespace
 
-bool FileThread::areTooManyLeft() { return left.load() >= kMostLeft; }
-
 struct FileThread::Desk {
+    explicit Desk(std::shared_ptr<FileDrive> where) : drive(std::move(where)) { }
+
+    const std::shared_ptr<FileDrive> drive; // here too, for the thread may be the last one that knows of it
     Mutex mutex; // guards what follows
     std::condition_variable_any changed;
     std::function<bool(SystemFile &)> question;
@@ -38,8 +37,8 @@ struct FileThread::Desk {
     bool isLeft = false; // and nobody has waited for it
 };
 
-FileThread::FileThread(std::unique_ptr<SystemFile> file, const std::atomic<bool> &stop)
-    : stop_(stop), desk_(std::make_shared<Desk>()), thread_(work, desk_, std::move(file))
+FileThread::FileThread(std::unique_ptr<SystemFile> file, std::shared_ptr<FileDrive> drive, const std::atomic<bool> &stop)
+    : stop_(stop), desk_(std::make_shared<Desk>(std::move(drive))), thread_(work, desk_, std::move(file))
 {
 }
 
@@ -51,7 +50,7 @@ FileThread::~FileThread()
         desk_->changed.notify_all();
         isLeft_ = isLeft_ || !await(&Desk::isGone, lock, true);
         desk_->isLeft = isLeft_;
-        left += isLeft_;
+        desk_->drive->left += isLeft_;
     }
     if (isLeft_)
         thread_.detach();
@@ -117,7 +116,7 @@ void FileThread::work(std::shared_ptr<Desk> desk, std::unique_ptr<SystemFile> fi
     lock.lock();
     desk->isGone = true;
     desk->changed.notify_all();
-    left -= desk->isLeft;
+    desk->drive->left -= desk->isLeft;
 }
 
 } // namespace srpss_audio

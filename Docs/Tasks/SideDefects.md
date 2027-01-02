@@ -163,10 +163,6 @@ watches with no work owed are in the [Watchlist](Watchlist.md).
       mended `[~]` since 26 December, but for a second one that fills more than twice as many bytes as the first. Of two
       WavPack files put together only the first one plays; their jumps, which landed in the second, are mended `[~]`
       like FLAC's (26 Dec).
-- [ ] **After eight reads that a drive never answered, no further file opens,** also none on a good drive, until one of
-      them comes back (`FileThread::kMostLeft` in `native/audio/src/io/file_thread.h`, 29 Dec). Better: count for each
-      drive. Rare: it needs eight songs in a row on a drive that has gone away. Owner: whoever touches `native/audio`
-      next.
 - [ ] **The thread checker has not seen every format of the audio core** ([the audio core's
       audit](../Audits/Code_Audit_Audio_Core_2026-12-24.md), "What is left, as boxes"). Owner: whoever touches
       `native/audio` next.
