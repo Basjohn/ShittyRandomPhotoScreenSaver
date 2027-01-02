@@ -97,18 +97,20 @@ heading and segment shows the part it stands on, between its fill and its words 
 (operator, 28 Dec). The sheet scrolls with its page. Each control's cut is kept, a paint only copies it. A new button of
 an ordinary style sheet is a `RaisedButton`; the test of every page's buttons finds one that is not.
 
-**Candidate for comparison.** Keep a still material sheet per page. Mica uses overlapping mineral planes
-with light only along exposed facets. Acrylic has a fine satin grain and a broad cast. Smoked uses dark,
-layered absorption with a restrained rim. Share the direction of light and let the theme supply the hue.
-Keep Glass flat and raised by its offset shadows. A broad reflected light crosses the sheet,
-continuing between neighbouring controls. No bevel, bottom glow or gloss that restarts on each control.
-A panel can catch a quieter reflection over its upper left. Leave room for words. Compare
-with borders both ways. Frosted keeps neutral fine grain even on strong colours, with diffuse light
-anchored to the page so adjoining controls continue through a resize. Decorative borders remain independent
-of the material. On navigation pills the style sheet reserves the edge and sizes the label. Draw the themed
-outline as one antialiased contour, including on disabled pills, so the corners meet the sides at full weight.
-The borderless theme projection hides the same outline without changing layout.
-For Mica, Acrylic and Smoked a coloured fill of middling lightness, such as the chosen tab's, gets the material's body in its own
+**Each material is told by what lies in it,** not by how strong one common sheet is (operator, 29 Dec; the bodies of 2
+Jan 2027 are accepted). *Glass* is a flat clear pane with one broad reflection that runs on from control to control.
+*Acrylic* is a cast plate with a fine satin grain in a broad light. *Frosted* keeps its own fine white grain, also on a
+strong colour. *Mica* is thin mineral plates over one another, lit along their upper edges. *Smoked* is dark layers of
+uneven depth with a narrow rim. The light comes from one side everywhere and the theme gives the hue. No control has a
+gloss, a bevel or a glow of its own. A Glass panel catches a quieter part of the reflection over its upper left.
+A popup is smaller than the dark between two reflections, so its sheet is measured from its foot, where its buttons
+stand: they catch the light at any size (`_sheet_place`).
+
+**A pill's outline is one filled ring** (`NavPill`), switched-off ones too, so its corners are as heavy as its sides at
+every scaling; a one-pixel pen and the style sheet's border both thinned out round the bend. The style sheet keeps the
+line's room, and Borderless hides the ring without moving anything.
+
+On a coloured fill of middling lightness, such as the chosen tab's, Mica, Acrylic and Smoked get their body in its own
 colour over a slightly deeper ground (`coloured`, `deeper_under`): white light would take away the colour it is told by.
 Panels have that body under their fill at about half the strength (`lay_panel_relief`). The words stay at 4.4 to 1 at
 the lightest and darkest place, or keep 97 % (on panels 96 %) of what they had where that was less, in every shipped

@@ -159,11 +159,6 @@ The steps keep their numbers, because other pages name them.
 - [~] **14: appearance.** [Material density and borders](Docs/Tasks/Materials.md), then [what is left of materials, M4
   and the Theme Studio](Docs/Tasks/Appearance.md): the last proof across themes, and the roles nothing draws, for the
   format's next version.
-  - [~] **Settings material comparison, isolated for operator review.** Compare all five materials
-        on the same page with borders on and off. Verify pill corner coverage at 100–200% scaling, theme contrast, disabled
-        states and the flat raised style. Check [material ownership](Docs/Architecture/Settings_Theme_Architecture.md)
-        and cold and repeated paint costs. Keep this branch unmerged. Prior rejected directions are recorded in
-        `.artifacts/evidence/settings/20261229_materials/AUDIT.md`.
 - [ ] **12: new mode.** [What is left of Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md). Melt Pool is deferred.
 - [~] **14b: the audit of the code before the player** (operator, 23 Dec). Read and largely built: the [Python
   side](Docs/Audits/Code_Audit_Python_2026-12-24.md), the [drawing

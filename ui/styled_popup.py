@@ -308,9 +308,7 @@ class StyledPopup(QDialog):
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
         
-        # Settings' ordinary buttons: theme surface at rest, hover surface on
-        # hover. The default answers Enter and says so without a fill, which
-        # read as a stuck hover: its name in bold in a stronger line.
+        # Settings' ordinary buttons. The default one answers Enter and says so by its fill, its bold name and its line.
         from ui.widgets.outlined_button import OutlinedButton
         for index, (label, value) in enumerate(self._buttons):
             primary = index == self._default_button_index
@@ -525,14 +523,16 @@ class _ColorPickerDialog(QDialog):
         StyledColorPicker._apply_dark_palette(self._color_dialog)
 
         # Qt's buttons get the shadow every button of Settings has. OK and Cancel live inside a QDialogButtonBox, which
-        # would cut theirs off: the room for it is in that box's own layout.
+        # would cut theirs off. The room for it is the box's own: its layout loses its margins at every change of style.
         for button in self._color_dialog.findChildren(QPushButton):
             control_shadow.attach_control_shadow(button, control_shadow.PILL_BUTTON_SHADOW, replace_existing=True)
         button_box = self._color_dialog.findChild(QDialogButtonBox)
         if button_box is not None:
             button_box.button(QDialogButtonBox.StandardButton.Ok).setObjectName("mainButton")    # before a sheet reads it
             button_box.setStyleSheet("QDialogButtonBox { button-layout: 1; margin: 0; padding: 0; }")
-            button_box.layout().setContentsMargins(0, 0, room, below)
+            button_box.setCenterButtons(True)           # as every popup's row stands, with room for the first one's shadow
+            button_box.layout().setSpacing(12)
+            button_box.setContentsMargins(room, 0, room, below)
         whole = self._color_dialog.layout()
         whole.setContentsMargins(0, 0, 0, 0)                                # the body has the margins
         # The colours and the fields: their own box keeps some of that room already.

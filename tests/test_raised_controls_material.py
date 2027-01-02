@@ -388,3 +388,48 @@ def test_a_switched_off_segments_words_are_drawn_as_other_switched_off_words_are
     finally:
         set_active_settings_theme(before)
     assert not misses, (len(misses), misses[:6])
+
+
+@pytest.mark.parametrize("words", ("Short.", "A line that makes the popup a good deal wider than that. " * 3))
+def test_a_popups_buttons_catch_the_light_of_glass_at_any_size(qt_app, monkeypatch, words):
+    """A small window could lie whole in the dark between two reflections, and its buttons were plain brown then."""
+    from tests._invisible_windows import keep_off_screen
+    from ui.styled_popup import StyledPopup
+    from ui.widgets.outlined_button import OutlinedButton
+
+    popup = keep_off_screen(StyledPopup(None, "Title", words, buttons=[("No", "no"), ("Yes", "yes")]))
+    popup.resize(popup.sizeHint())
+    popup.show()                                    # the buttons get their places
+    qt_app.processEvents()
+    monkeypatch.setattr(material_relief, "get_active_settings_theme",
+                        lambda: SimpleNamespace(backdrop=SimpleNamespace(mode="glass")))
+    try:
+        for button in popup.findChildren(OutlinedButton):
+            cut, middle = _laid(button), button.height() // 2
+            places = [cut.pixelColor(x, middle) for x in range(8, button.width() - 8)]
+            lit = sum(place.red() > 128 and place.alpha() >= 9 for place in places) / len(places)
+            assert lit > .25, (button.text(), lit)
+    finally:
+        monkeypatch.undo()
+        popup.deleteLater()
+
+
+def test_the_colour_dialogs_buttons_stand_as_a_popups_do_with_their_whole_shadow(qt_app):
+    from PySide6.QtWidgets import QDialogButtonBox
+    from ui.styled_popup import _ColorPickerDialog
+    from tests._invisible_windows import keep_off_screen
+    from ui.settings_theme_runtime import get_active_settings_theme
+
+    dialog = _ColorPickerDialog(QColor("red"), None, "Colour", True)
+    dialog.resize(dialog.sizeHint())
+    keep_off_screen(dialog).show()                  # Qt takes the box's layout anew when it is first shown
+    qt_app.processEvents()
+    box = dialog.findChild(QDialogButtonBox)
+    ok, cancel = (box.button(getattr(QDialogButtonBox.StandardButton, name)) for name in ("Ok", "Cancel"))
+    shadow = get_active_settings_theme().shadow("button.pill")
+    try:
+        assert box.centerButtons() and box.height() - max(ok.geometry().bottom(), cancel.geometry().bottom()) > shadow.offset_y
+        first, second = sorted((ok.geometry(), cancel.geometry()), key=lambda place: place.left())
+        assert second.left() - first.right() > shadow.offset_x
+    finally:
+        dialog.deleteLater()

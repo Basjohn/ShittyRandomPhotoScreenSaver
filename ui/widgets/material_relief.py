@@ -314,6 +314,18 @@ def _page_place(owner: QWidget) -> QPointF:
     return place
 
 
+_A_POPUPS_ROW = QPointF(160.0, 226.0)          # the middle of a popup's foot on the sheet: its lights cross there
+
+
+def _sheet_place(owner: QWidget) -> QPointF:
+    """Where ``owner`` lies on the sheet. A popup is smaller than the dark between two lights, so its sheet is measured
+    from its foot, where its buttons stand, and they catch one at any size."""
+    place, window = _page_place(owner), owner.window()
+    if window.height() >= 480:
+        return place
+    return place + _A_POPUPS_ROW - QPointF(window.width() // 2, window.height())
+
+
 def _luma(fill: QColor) -> float:
     return (.2126 * fill.red() + .7152 * fill.green() + .0722 * fill.blue()) / 255
 
@@ -388,7 +400,7 @@ def lay_raised(painter: QPainter, owner: QWidget, rect: QRectF, radius: float, f
     if mode in RAISED and owner.isEnabled():
         # The cut begins where 100, 125, 150 and 175 % all have a whole pixel, or its grain would blur.
         corner = QPointF(rect.left() // 4 * 4, rect.top() // 4 * 4)
-        place = _page_place(owner) + corner
+        place = _sheet_place(owner) + corner
         painter.drawImage(corner, _cut_of_the_sheet(
             mode, fill.getRgb(), (round(place.x()), round(place.y())),
             (ceil(rect.right() - corner.x()), ceil(rect.bottom() - corner.y())), rect.translated(-corner).getRect(),
