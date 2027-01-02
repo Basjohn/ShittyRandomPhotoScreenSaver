@@ -1,0 +1,11 @@
+"""The link to the music's process: what a program of ours without a player needs of the player, and nothing more
+(``Docs/Future_Work/ShittyMusicPlayer/Music_Process.md``, 1 and 3).
+
+- ``frames``: how a message lies on the pipe. ``words``: which messages there are. The process imports both too, so neither
+  side can speak another dialect. Standard library only.
+- ``place``: where the pipe and the lock are, and how the lock is held. Both sides again.
+- ``client``: the one client of an app, a service of its kernel. ``start``: how it starts the process.
+
+Nothing here imports ``smp``, a codec or a database. In development no build contains this package (``core/smp.py``'s gate;
+``tools/build_layout.ps1``, ``tools/frozen_build_audit.py``).
+"""

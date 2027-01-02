@@ -241,6 +241,11 @@ class QueueController:
     def _set_round(self, turn: Round) -> None:
         self._round, self._sorted = turn, None
 
+    @property
+    def mark(self) -> tuple:
+        """Another one when anything has changed that ``record`` tells."""
+        return self.name, self._last, self.repeat, self.shuffled, self._round
+
     # kept -------------------------------------------------------------------------------------------------------------------
     def record(self) -> dict[str, Any]:
         """All of it but the current entry, which changes more often and is kept apart."""

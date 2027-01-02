@@ -75,7 +75,7 @@ kernel.settings_manager.set("input.interaction_mode", True)
 assert heard == ["input.interaction_mode"], heard
 
 class Player:
-    def retire(self):
+    def retire(self, *, failed):
         told.append("retired")
 
     def apply_pause_state(self, state, previous):

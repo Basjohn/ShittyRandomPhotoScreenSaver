@@ -8,6 +8,9 @@ once instead of staying behind unseen; the window comes with step 9 of the plan
 ``main`` is never imported here: its module level loads the engine. And nothing of ours is imported before the gate
 (``core/smp.py``) has answered: a closed gate reads and writes no file, and a worker process, which runs this module
 before its own work, loads nothing for it.
+
+With ``--music`` as well it is the music's process (``smp/host``), which an app of ours starts and nobody else
+(``core/music_link``). That is answered before anything of Qt, the settings or the kernel is loaded.
 """
 from __future__ import annotations
 
@@ -20,6 +23,12 @@ def main() -> int:
     if not is_smp_enabled():
         print(f"The player is in development: it starts from source with {SMP_FLAG} only.", file=sys.stderr)
         return 2
+    from core.music_link.words import START_FLAG
+
+    if START_FLAG in sys.argv:                  # the process that holds the music: no window, no settings, no kernel
+        from smp.host.process import run
+
+        return run(sys.argv)
     from core.native_threads import configure_native_thread_pools
 
     configure_native_thread_pools()             # before anything imports numpy

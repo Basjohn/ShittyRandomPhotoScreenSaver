@@ -317,7 +317,7 @@ def _exit_after_lifecycle_failure(engine: ScreensaverEngine, reason: str) -> Non
 
     from engine.runtime_destruction import exit_application_after_quick_release
 
-    engine.kernel.retire_application_services(reason=reason)
+    engine.kernel.retire_application_services(reason=reason, failed=True)
     # The half-retired generation's windows go before the loop ends (on Vulkan a live one crashes the exit).
     exit_application_after_quick_release(1, reason, engine=engine)
 

@@ -57,7 +57,7 @@ class _Service:
     def __init__(self, order: _Order) -> None:
         self._order = order
 
-    def retire(self) -> None:
+    def retire(self, *, failed: bool) -> None:
         self._order.say("-a service")
 
 
@@ -185,7 +185,7 @@ class _Run:
         patch("core.sources.readiness.has_image_sources", lambda _settings: True)
         patch(logging_module, "_PERF_METRICS_ENABLED", True)
         patch(application_services, "APPLICATION_SERVICE_CATALOG", (
-            ApplicationServiceDescriptor(name=SERVICE, available=lambda: True, factory=lambda: _Service(order)),))
+            ApplicationServiceDescriptor(name=SERVICE, available=lambda: True, factory=lambda _kernel: _Service(order)),))
 
         # made
         told(PauseOwner, "__init__", "pause owner")
