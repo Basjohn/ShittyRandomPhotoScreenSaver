@@ -80,7 +80,7 @@ def test_executable_icon_resource_fallback(qt_app):
 
 
 def test_main_and_studio_read_the_one_owner():
-    """No product module but the owner names the icon file; ``main.py`` and the Studio window read the owner."""
+    """No product module but the owner names the icon file; a program's start and the Studio window read the owner."""
     pattern = re.compile(r"SRPSS\.ico")
     product = list(REPO.glob("main*.py"))
     for folder in ("core", "engine", "rendering", "ui", "widgets"):
@@ -89,5 +89,5 @@ def test_main_and_studio_read_the_one_owner():
     naming = [str(p.relative_to(REPO)) for p in product
               if p.resolve() != owner and pattern.search(p.read_text(encoding="utf-8", errors="replace"))]
     assert naming == []
-    assert "from ui.app_icon import" in (REPO / "main.py").read_text(encoding="utf-8")
+    assert "from ui.app_icon import" in (REPO / "engine" / "app_start.py").read_text(encoding="utf-8")
     assert "apply_application_icon(window)" in (REPO / "ui" / "studio" / "surface.py").read_text(encoding="utf-8")

@@ -10,9 +10,30 @@ transition (`tests/test_application_kernel.py`), so the player has a kernel with
 in development: it starts one and ends it). `start()` makes
 steps 3 to 7; `run()` holds the event loop and what must be true once it is left.
 
-
 A running kernel does load `rendering.quick.widgets` (and with it Qt Quick), `rendering.transition_registry` and
 `sources.rss.pools`: the settings manager and the stored theme read their definitions there.
+
+## The start and the end of a program
+
+What the Screensaver, the Dashboard and the player set up before they show anything stands once, in
+`engine/app_start.py`. `main.py` and `main_player.py` say what they are, decide what they run and call it. It loads no
+engine, no source and, until `before_qt` has run, no Qt. `tests/test_app_start.py` records the order from the running
+programs.
+
+| | Steps, in order |
+| --- | --- |
+| `before_qt()` | thread pools (numpy reads them as it is loaded), render loop and QML root (Qt does) |
+| `AppStart(...)` | log folder, `--fresh`, logs, frame trace, Qt's messages, experiment flags, capture of crashes |
+| `announce(...)` | the `[STARTUP]` line, the app's own sounds admitted, the source's commit |
+| `make_application(...)` | scale rounding, graphics, the application, the screens followed before anyone asks them, names, icon, decode limit, picture threads, fonts |
+| `smooth_timer()` | Windows' timer at 1 ms (`core/windows/timer_resolution.py`), for a run that draws |
+| `end(code)` | timer, network, frame trace, settings, compiles left behind, Qt's messages, logs, capture of crashes |
+
+- The two names of the application name the folder of the compiled pipelines: every program has the same.
+- An end without `leave_compiles_behind` waits for the driver. It keeps the exit code it is told, so that is settled
+  first.
+- What a program's own file keeps: its workers, which answer and return before any of this; its mode; the backend
+  (`start_app_backend`, right before its first Qt Quick window); and that it does not quit with its last window.
 
 ## Made
 

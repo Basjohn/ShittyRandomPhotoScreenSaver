@@ -51,6 +51,7 @@ def test_the_apps_sounds_are_as_asked_for_and_silent_in_doubt(argv, wish):
 _STARTED = """
 import json, sys
 import main
+from core import source_head
 from core.audio import admission
 
 class Asked(BaseException):
@@ -63,7 +64,7 @@ def refusal(**facts):
 def over():
     raise Asked
 
-admission.refusal, main.log_source_head = refusal, over
+admission.refusal, source_head.log_source_head = refusal, over
 entry, sys.argv = sys.argv[1], sys.argv[1:]
 try:
     __import__(entry).main()
@@ -74,7 +75,8 @@ except Asked:
 
 @pytest.mark.parametrize("entry, typed, wish", [
     ("main", ["--app-sounds=on"], True), ("main", ["/s", "--app-sounds=on", "--viz"], True), ("main", ["/c", "--app-sounds=off"], False),
-    ("main", [], None), ("main_dashboard", ["--app-sounds=on"], True), ("main_dashboard", ["/s", "--app-sounds=off"], False)])
+    ("main", [], None), ("main_dashboard", ["--app-sounds=on"], True), ("main_dashboard", ["/s", "--app-sounds=off"], False),
+    ("main_player", ["--smp", "--app-sounds=on"], True)])
 def test_what_is_typed_about_the_apps_sounds_has_arrived_when_a_start_asks_who_may_be_heard(entry, typed, wish, tmp_path):
     """Through the entry's own order: parsing, activating, admitting. A flag that is only parsed says nothing to the admission."""
     run = subprocess.run([sys.executable, "-c", _STARTED, entry, *typed, f"--log-dir={tmp_path}"], cwd=Path(__file__).parents[1],

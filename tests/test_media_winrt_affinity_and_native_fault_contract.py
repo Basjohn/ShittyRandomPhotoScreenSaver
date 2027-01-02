@@ -5,6 +5,9 @@ import importlib.util
 from pathlib import Path
 import threading
 import sys
+from types import SimpleNamespace
+
+import pytest
 
 from core.logging import crash_capture
 from core.media.media_controller import WindowsGlobalMediaController
@@ -224,10 +227,20 @@ def test_ordinary_non_debug_release_does_not_open_native_fault_companion(
     assert crash_capture._capture_path is None
 
 
-def test_main_capture_policy_covers_source_and_debug_but_excludes_plain_compiled_release() -> None:
-    source = (Path(__file__).parents[1] / "main.py").read_text()
-    assert "or not is_compiled_runtime()" in source
-    assert "or logging_profile.debug" in source
-    assert "or logging_profile.verbose" in source
-    assert "allow_runtime_capture=bool(" in source
-    assert "[NATIVE_FAULT_CAPTURE]" in source
+@pytest.mark.parametrize("compiled, debug, verbose, diagnostic, asked", [
+    (False, False, False, False, [True]), (True, True, False, False, [True]), (True, False, True, False, [True]),
+    (True, False, False, True, [False]), (True, False, False, False, []),
+])
+def test_a_start_captures_crashes_from_source_and_in_debug_but_never_in_a_plain_release(
+        monkeypatch, compiled, debug, verbose, diagnostic, asked) -> None:
+    from engine import app_start
+
+    seen = []
+    monkeypatch.setattr(app_start, "is_compiled_runtime", lambda: compiled)
+    monkeypatch.setattr(crash_capture, "enable_diagnostic_crash_capture",
+                        lambda _folder, *, allow_runtime_capture: seen.append(allow_runtime_capture))
+    start = app_start.AppStart.__new__(app_start.AppStart)
+    start._record = start._close_crash_capture = None
+    start.logging_profile = SimpleNamespace(debug=debug, verbose=verbose)
+    start._capture_crashes(diagnostic)
+    assert seen == asked and (start._close_crash_capture is not None) == bool(asked)

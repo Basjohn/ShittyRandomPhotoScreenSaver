@@ -26,8 +26,6 @@ from core.settings.render_backend import (
 )
 from rendering.quick import bootstrap
 
-ROOT = Path(__file__).resolve().parents[1]
-
 
 @pytest.fixture(autouse=True)
 def _fresh_owner():
@@ -151,18 +149,6 @@ def test_callers_other_than_the_product_start_never_read_the_setting(monkeypatch
                         lambda: pytest.fail("a harness read the operator's profile"))
     chosen = bootstrap._choose_quick_backend(None, None)
     assert (chosen.api, chosen.requested_by) == ("vulkan", "default")          # the default, not the profile's
-
-
-def test_the_product_start_asks_the_bootstrap_for_the_setting_once_before_the_application():
-    source = (ROOT / "main.py").read_text(encoding="utf-8")
-    assert source.count("from_setting=") == 1
-    # PREVIEW (/p) shows nothing and is not a product start: it reads no setting and no Vulkan start record, and
-    # starts the cheapest backend (OpenGL), never a Vulkan instance for nothing.
-    assert "preview = mode is ScreensaverMode.PREVIEW" in source
-    call = source.index('configure_quick_graphics(reason="startup", from_setting=not preview,\n'
-                        '                                                   backend="opengl" if preview else None)')
-    assert source.index("mode, preview_hwnd = parse_screensaver_args()") < call < source.index(
-        "app = QApplication(sys.argv)")
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the failed-Vulkan-start fallback is Windows-only; Linux never "

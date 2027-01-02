@@ -175,14 +175,6 @@ def test_no_identity_is_read_from_the_screen_itself():
     assert found == []
 
 
-def test_the_saver_follows_its_screens_before_anything_else_can_ask():
-    from pathlib import Path
-
-    main = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
-    between = main.split("app = QApplication(sys.argv)", 1)[1].split("follow_screens(app)", 1)[0]
-    assert between.strip() == "from core.screen_labels import follow_screens"
-
-
 def test_real_screens_swap_at_their_own_geometry_edge_whichever_wrapper_asks(qt_app):
     from core.screen_labels import ScreenLabelFollower, _key, _qt_labels
 

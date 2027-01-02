@@ -47,17 +47,6 @@ def test_environment_bootstrap_is_idempotent(monkeypatch):
     assert os.environ["QML_IMPORT_PATH"].split(os.pathsep) == [str(first)]
 
 
-def test_main_bootstraps_environment_before_qt_and_graphics_before_application():
-    source = (ROOT / "main.py").read_text(encoding="utf-8")
-
-    assert source.index("configure_quick_environment()") < source.index(
-        "from PySide6.QtWidgets import QApplication"
-    )
-    assert source.index("configure_quick_graphics(reason=\"startup\"") < source.index(
-        "app = QApplication(sys.argv)"
-    )
-
-
 #: A child process that builds an OpenGL display window without loading the native core: Windows' core-less degraded
 #: display. Linux has none (an unhosted window is refused, ``bootstrap.host_quick_window``).
 _CORE_LESS_WINDOW = pytest.mark.skipif(sys.platform != "win32", reason="builds a display window with no native core, "
@@ -79,7 +68,7 @@ from pathlib import Path
 from rendering.quick.bootstrap import configure_quick_graphics, quick_qml_root
 
 if sys.argv[1] == "main_setup":
-    # What main.py does before it makes the application.
+    # What a start does before it makes the application.
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QApplication
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
