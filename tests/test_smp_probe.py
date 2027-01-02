@@ -1,9 +1,10 @@
 """What a music file says of itself, as Python has it (``Probe``): its title and the like in every coding a tag knows, its cover,
 how long and of what kind its sound is; that it says nothing where nothing is written, reads no picture that nobody asked for,
-runs beside everything else and can be stopped. Every format, kind of tag and damage are ``native/audio/tests/probe_test.cpp``'s.
+reads little of a file, runs beside everything else and can be stopped. Every format, kind of tag and damage are ``native/audio/tests/probe_test.cpp``'s.
 Nothing sounds."""
 from __future__ import annotations
 
+import os
 import random
 import struct
 import sys
@@ -15,6 +16,8 @@ import pytest
 
 from core import smp as gate
 from smp.audio import loader
+from tests._audio_core import skip_where_it_is_older
+from tests._music_files import FORMATS, png
 
 INSTALLED = Path(__file__).resolve().parents[1] / loader.FOLDERS[loader.MODULE_NAME]
 pytestmark = pytest.mark.skipif(not INSTALLED.is_dir(), reason="this checkout has no audio core (release/audio_module)")
@@ -150,10 +153,48 @@ def test_a_damaged_tag_harms_nobody(core, tmp_path):
     assert titles > 100
 
 
+UNIT = 64 * 1024  # what the core asks a disk for at the least
+
+
+def test_a_look_at_200_files_of_every_format_reads_little_of_them(tmp_path, request):
+    """A library is read once from end to end, and here is what that costs: at most a third of a megabyte for each file on the average,
+    however long it is. The core before this one (ABI 20) read twice as much. Each file is gone before the next one is made."""
+    psutil = pytest.importorskip("psutil")
+    skip_where_it_is_older()
+    core = request.getfixturevalue("core")
+    draw, process, read, by_the_system, whole = random.Random(3), psutil.Process(), 0, 0, 0
+    lengths = {name: len(make("x", b"", 12)[0]) / 12 for name, (_end, _codec, _told, make) in FORMATS.items()}     # of a second
+    for number in range(200):
+        name = list(FORMATS)[number % len(FORMATS)]
+        end, codec, is_told, make = FORMATS[name]
+        cover = png(draw.randrange(30_000, 400_000)) if number // len(FORMATS) % 2 else b""
+        title = f"\u0e40\u0e1e\u0e25\u0e07 \U0001f600 {number}"
+        data, frames = make(title, cover, draw.randrange(600_000, 1_400_000) / lengths[name])
+        file = tmp_path / f"{number}.{end}"
+        with open(os.open(file, os.O_CREAT | os.O_WRONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_SHORT_LIVED", 0)), "wb") as out:
+            out.write(data)                                             # short-lived: Windows keeps it in memory as long as it can
+        before = process.io_counters().read_bytes
+        found = core.Probe(str(file)).run()
+        by_the_system += process.io_counters().read_bytes - before
+        file.unlink()
+        case = (name, number, len(data), len(cover), found["read"])
+        assert (found["title"], found["codec"], found["fault"]) == (title, codec, ""), case
+        assert (found["cover"] or {}).get("size", 0) == len(cover), case
+        assert found["estimated"] is not is_told, case
+        assert found["frames"] == frames if is_told else abs(found["frames"] - frames) < 0.02 * frames, case
+        in_letters = len(cover) * 4 // 3 if codec in ("opus", "vorbis") else 0    # Ogg's words are one packet, and the cover is a word
+        assert 0 < found["read"] <= min(len(data), 10 * UNIT + in_letters), case
+        read, whole = read + found["read"], whole + len(data)
+    assert read <= 200 * 5 * UNIT < whole / 3, read
+    if sys.platform == "win32":                                         # elsewhere it counts what came from the disk itself
+        assert read <= by_the_system < 1.05 * read
+
+
 def _endless(path: Path, megabytes: int) -> Path:
-    """Frames of an AAC stream that say nowhere how many they are, so that all of them have to be counted."""
+    """Frames of an AAC stream that say nowhere how many they are. Something else lies among the first of them, so nobody can go by these
+    and all have to be counted."""
     frame = bytes((0xFF, 0xF1, 0x4C, 0x40, 0x01, 0x7F, 0xFC, 0, 0, 0, 7))    # eleven bytes, mono, with silence in them
-    path.write_bytes(frame * (megabytes * 2 ** 20 // len(frame)))
+    path.write_bytes(frame * 50 + b"\x11" * 99 + frame * (megabytes * 2 ** 20 // len(frame)))
     return path
 
 

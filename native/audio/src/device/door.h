@@ -8,12 +8,12 @@
 
 namespace srpss_audio {
 
-// The devices behind a door. While it is shut, only what the system has written down about them can be read. Nobody has one of
-// them alone.
+// The devices behind a door. While it is shut, only what the system has written down about them can be read. `alone`: whoever
+// stands in front of it may have one of them for himself.
 class Door final : public Devices {
 public:
-    Door(std::unique_ptr<Devices> behind, std::shared_ptr<const std::atomic<bool>> open)
-        : behind_(std::move(behind)), open_(std::move(open))
+    Door(std::unique_ptr<Devices> behind, std::shared_ptr<const std::atomic<bool>> open, bool alone = false)
+        : behind_(std::move(behind)), open_(std::move(open)), alone_(alone)
     {
     }
 
@@ -28,10 +28,10 @@ public:
     {
         return shut() ? Answer::Barred : behind_->mix(device, raw, format);
     }
-    Answer takes(const Setup &setup) override { return shut() || setup.alone ? Answer::Barred : behind_->takes(setup); }
+    Answer takes(const Setup &setup) override { return shut() || (setup.alone && !alone_) ? Answer::Barred : behind_->takes(setup); }
     Answer open(const Setup &setup, std::unique_ptr<Stream> &stream) override
     {
-        return shut() || setup.alone ? Answer::Barred : behind_->open(setup, stream);
+        return shut() || (setup.alone && !alone_) ? Answer::Barred : behind_->open(setup, stream);
     }
 
     void watch(Bell *bell) override { behind_->watch(bell); }
@@ -45,6 +45,7 @@ private:
 
     const std::unique_ptr<Devices> behind_;
     const std::shared_ptr<const std::atomic<bool>> open_;
+    const bool alone_;
 };
 
 } // namespace srpss_audio

@@ -192,10 +192,10 @@ first. With files and lines: `.artifacts/evidence/audits/code/20270102_dead_and_
 
 **To be freed before it can be taken:**
 
-- [ ] *What one card loads* (before the player's window). The Media card's model brings 137 of our modules, numpy and
-  the feeds. Three lines do it: `core/settings/models/__init__.py` (the snapshot of all Visualizers),
-  `card_scaffold.py` (the table of all cards) and `widget_settings.py` (the feeds' catalogue, goes with B0). Names are
-  handed on when they are asked for. *Proof:* a count of modules, as the kernel has.
+- [ ] *What one card loads* (before the player's window). The Media card's model brings 140 of our modules, numpy and
+  the feeds. Two lines do it: `core/settings/models/__init__.py` (the snapshot of all Visualizers) and
+  `card_scaffold.py` (the table of all cards, and through it the feeds' catalogue, which `widget_settings.py` no longer
+  brings). Names are handed on when they are asked for. *Proof:* a count of modules, as the kernel has.
 - [ ] *The glyphs' tip* (when the surface's layer stands): built by hand five times, in fixed dark blue that no theme
   reaches. One `GlyphTip.qml`, its colours from roles; seen under a light theme before the merge.
 

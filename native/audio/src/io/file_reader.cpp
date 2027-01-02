@@ -1,8 +1,12 @@
+#include "file_name.h"
 #include "file_thread.h"
 #include "reader.h"
 
+#include <algorithm>
 #include <cstring>
-#include <unordered_map>
+#include <iterator>
+#include <map>
+#include <optional>
 
 #include "../base/watch.h"
 
@@ -25,9 +29,13 @@ namespace srpss_audio {
 
 namespace {
 
-constexpr size_t kPiece = 256 * 1024;
-constexpr uint64_t kAhead = (32 * 1024 * 1024) / kPiece; // pieces
-constexpr size_t kKept = (64 * 1024 * 1024) / kPiece;
+// A file is asked for in so many of these at once: one where somebody looks at a place, as many more as lie in front of it
+// where he reads on, and the most at once for a song that plays. So a look at a file's tags and at its end costs little, and a
+// song comes in long pieces.
+constexpr size_t kUnit = 64 * 1024;
+constexpr uint64_t kAtOnce = 4;
+constexpr uint64_t kAhead = (32 * 1024 * 1024) / kUnit;
+constexpr uint64_t kKept = (64 * 1024 * 1024) / kUnit;
 
 // A file on a disk: opened for reading only, and in nobody's way.
 class DiskFile final : public SystemFile {
@@ -37,19 +45,11 @@ public:
 #ifdef _WIN32
     bool open(const std::string &path) override
     {
-        std::wstring wide(size_t(MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path.data(), int(path.size()), nullptr, 0)),
-                          L'\0');
-        if (wide.empty())
+        const std::optional<std::u16string> said = wideName(path);
+        if (!said)
             return false;
-        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path.data(), int(path.size()), wide.data(), int(wide.size()));
-        // Paths of 260 characters and more need Windows' long form, which takes backslashes only.
-        if (wide.size() >= 248 && wide.compare(0, 4, L"\\\\?\\") != 0) {
-            std::replace(wide.begin(), wide.end(), L'/', L'\\');
-            if (wide.compare(0, 2, L"\\\\") == 0)
-                wide = L"\\\\?\\UNC\\" + wide.substr(2);
-            else if (wide[1] == L':')
-                wide = L"\\\\?\\" + wide;
-        }
+        const std::u16string whole = longName(*said, standsIn());
+        const std::wstring wide(whole.begin(), whole.end());
         handle_ = CreateFileW(wide.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
         LARGE_INTEGER size;
@@ -76,6 +76,13 @@ public:
     }
 
 private:
+    // The folder that a name counts from which says none.
+    static std::u16string standsIn()
+    {
+        std::wstring folder(GetCurrentDirectoryW(0, nullptr), L'\0');
+        const DWORD letters = GetCurrentDirectoryW(DWORD(folder.size()), folder.data());
+        return letters < folder.size() ? std::u16string(folder.begin(), folder.begin() + ptrdiff_t(letters)) : std::u16string();
+    }
     void close()
     {
         if (handle_ != INVALID_HANDLE_VALUE)
@@ -184,13 +191,13 @@ public:
         place_ = at;
         auto *out = static_cast<uint8_t *>(to);
         for (size_t done = 0; done < n;) {
-            const uint8_t *piece = held(at / kPiece);
-            if (!piece) {
+            const uint8_t *unit = held(at / kUnit);
+            if (!unit) {
                 failed_ = true;
                 return done;
             }
-            const size_t from = size_t(at % kPiece), part = std::min(n - done, kPiece - from);
-            std::memcpy(out + done, piece + from, part);
+            const size_t from = size_t(at % kUnit), part = std::min(n - done, kUnit - from);
+            std::memcpy(out + done, unit + from, part);
             done += part, at += part;
         }
         return n;
@@ -200,53 +207,93 @@ public:
     {
         if (failed_ || size() == 0)
             return false;
-        const uint64_t first = place_ / kPiece, last = std::min(first + kAhead, (size() - 1) / kPiece);
-        for (uint64_t index = first; index <= last; ++index)
-            if (!pieces_.contains(index)) {
-                if (index != missed_ && held(index))
-                    return true;
-                missed_ = index; // what is in memory plays on, and this is tried again when it is wanted
-                return false;
+        const uint64_t last = std::min(place_ / kUnit + kAhead, lastUnit());
+        for (uint64_t index = place_ / kUnit; index <= last;) {
+            if (const Piece *piece = pieceOf(index)) {
+                index = piece->first + piece->count;
+                continue;
             }
+            if (index != missed_ && fetched(index, kAtOnce))
+                return true;
+            missed_ = index; // what is in memory plays on, and this is tried again when it is wanted
+            return false;
+        }
         return false;
     }
 
+    uint64_t taken() const override { return taken_; }
+
 private:
     struct Piece {
-        explicit Piece(std::unique_ptr<uint8_t[]> room) : bytes(std::move(room)) { }
-        std::unique_ptr<uint8_t[]> bytes;
+        uint64_t first = 0, count = 0; // units
+        std::unique_ptr<uint8_t[]> bytes {};
         uint64_t used = 0;
     };
 
-    // One piece from memory or the disk. The longest unused one makes room.
+    uint64_t lastUnit() const { return (size() - 1) / kUnit; }
+
+    // The piece in memory that has this unit.
+    Piece *pieceOf(uint64_t index)
+    {
+        auto after = pieces_.upper_bound(index);
+        if (after == pieces_.begin())
+            return nullptr;
+        Piece &piece = std::prev(after)->second;
+        return index < piece.first + piece.count ? &piece : nullptr;
+    }
+
+    // One unit from memory or the disk.
     const uint8_t *held(uint64_t index)
     {
-        auto found = pieces_.find(index);
-        if (found == pieces_.end()) {
-            if (failed_)
-                return nullptr; // a disk that is gone may take its time to say so, every time
-            const uint64_t start = index * kPiece;
-            const size_t n = size_t(std::min<uint64_t>(kPiece, size() - start));
-            const auto room = std::make_shared<Piece>(std::make_unique_for_overwrite<uint8_t[]>(kPiece));
-            if (!file_.ask([room, start, n](SystemFile &file) { return file.read(start, room->bytes.get(), n); }))
-                return nullptr;
-            tries_ = 0;
-            if (pieces_.size() >= kKept)
-                pieces_.erase(std::min_element(pieces_.begin(), pieces_.end(), [](const auto &a, const auto &b) {
-                    return a.second.used < b.second.used;
-                }));
-            found = pieces_.emplace(index, std::move(*room)).first;
+        Piece *piece = pieceOf(index);
+        if (!piece) {
+            uint64_t before = 0;
+            while (before < kAtOnce && before < index && pieceOf(index - before - 1))
+                ++before;
+            piece = fetched(index, std::max<uint64_t>(before, 1));
         }
-        found->second.used = ++uses_;
-        return found->second.bytes.get();
+        if (!piece)
+            return nullptr;
+        piece->used = ++uses_;
+        return piece->bytes.get() + size_t(index - piece->first) * kUnit;
+    }
+
+    // A piece from the disk that begins with this unit, of so many at most. Those that were not used for the longest time make room.
+    Piece *fetched(uint64_t index, uint64_t most)
+    {
+        if (failed_)
+            return nullptr; // a disk that is gone may take its time to say so, every time
+        uint64_t count = 1;
+        while (count < most && index + count <= lastUnit() && !pieceOf(index + count))
+            ++count;
+        const uint64_t start = index * kUnit;
+        const size_t n = size_t(std::min<uint64_t>(count * kUnit, size() - start));
+        const auto room = std::make_shared<Piece>(Piece { index, count, std::make_unique_for_overwrite<uint8_t[]>(n) });
+        if (!file_.ask([room, start, n](SystemFile &file) { return file.read(start, room->bytes.get(), n); }))
+            return nullptr;
+        tries_ = 0;
+        taken_ += n;
+        while (held_ + count > kKept) {
+            const auto oldest = std::min_element(pieces_.begin(), pieces_.end(), [](const auto &one, const auto &other) {
+                return one.second.used < other.second.used;
+            });
+            held_ -= oldest->second.count;
+            pieces_.erase(oldest);
+        }
+        room->used = ++uses_;
+        Piece *const piece = &pieces_.emplace(index, std::move(*room)).first->second;
+        held_ += count;
+        return piece;
     }
 
     const std::string path_;
     FileThread file_;
     uint64_t size_ = 0;
-    std::unordered_map<uint64_t, Piece> pieces_;
+    std::map<uint64_t, Piece> pieces_; // by the unit each begins with
+    uint64_t held_ = 0;  // units in them
+    uint64_t taken_ = 0; // bytes
     uint64_t uses_ = 0, place_ = 0;
-    uint64_t missed_ = ~uint64_t(0); // the piece that could not be read ahead
+    uint64_t missed_ = ~uint64_t(0); // the unit that could not be read ahead
     bool failed_ = false;
     int tries_ = 0; // since something could be read
 };

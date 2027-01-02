@@ -267,9 +267,9 @@ an earlier one.
   `_process_end` and `tests/test_linux_music_process.py`.
 - [ ] <a id="after-the-second-audit"></a>**Left by the second audit of A** (2 January 2027,
   `.artifacts/evidence/audits/player/20270102_music_process_second_audit/`), each with the stage that has to settle it:
-  - [ ] *with B:* `Kept` becomes the store's keeper and has three habits the store forbids: fields it does not know go
-    at the next write, one `fault` stands for all files, and only of the queue the newest unwritten record is
-    remembered;
+  - [~] *with B:* each file is a `KeptFile` of its own, with its own fault and its own newest record that is not written
+        yet, and `Kept` is the two of them that belong together. What is in a record is its owner's: the store writes
+        back what it does not know;
   - [ ] *before the library gives songs a number (L3):* `QueueController` takes that number in place of the path as what
     makes a song the same, so a kept shuffled order is thrown over when the number comes. What an entry's place was made
     from is kept with it;

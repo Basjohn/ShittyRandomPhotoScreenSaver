@@ -284,6 +284,7 @@ def test_widget_bucket_finalization_has_one_shared_owner() -> None:
     widget_modules = (
         "widgets_tab_defaults.py",
         "spec_page.py",
+        "widget_page.py",
     )
     for name in widget_modules:
         source = (ROOT / "ui" / "tabs" / name).read_text(encoding="utf-8")

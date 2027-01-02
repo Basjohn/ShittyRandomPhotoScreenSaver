@@ -15,7 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Optional
 
-from core.settings.widget_settings import FEEDS, FRIEND_PULSE, REDDIT, STEAM
+from core.settings.feed_settings import FEEDS
+from core.settings.widget_settings import FRIEND_PULSE, REDDIT, STEAM
 
 
 @dataclass(frozen=True)

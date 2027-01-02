@@ -23,20 +23,20 @@ before any of it is built.
 ## Scope and status
 
 Lead, 2 January 2027. Designed and set against the code by an auditor of complex work the same day; its fifteen findings
-are worked in (`.artifacts/evidence/audits/player/20270102_settings_store/`). Not built. It holds the values that belong
-to the player wherever it stands: sound, device, playback, how the library looks for music (its folders are [the
-library's own](Library_Store.md#6-scanning)), online features, toasts, and later the layout of Full view. Theme,
-Visualizers, 3D Quality and where a window stands [stay with the
-program](Hosts.md#81-profile--settingsstorage--packaging) that shows them. The queue with its repeat and shuffle, and
-the place with its mute, are [no settings](Music_Process.md#6-what-is-kept).
+are worked in (`.artifacts/evidence/audits/player/20270102_settings_store/`). What is built says
+[9](#9-order-each-with-its-proof). It holds the values that belong to the player wherever it stands: sound, device,
+playback, how the library looks for music (its folders are [the library's own](Library_Store.md#6-scanning)), online
+features, toasts, and later the layout of Full view. Theme, Visualizers, 3D Quality and where a window stands [stay with
+the program](Hosts.md#81-profile--settingsstorage--packaging) that shows them. The queue with its repeat and shuffle,
+and the place with its mute, are [no settings](Music_Process.md#6-what-is-kept).
 
 ## 1. The parts
 
 | Part | Where | What it is |
 | --- | --- | --- |
-| The general half of a settings table | `core/settings/section_spec.py` | The kinds of rows and a base class `Section`, out of `widget_settings.py`, which keeps the widgets and their places. A section is *given* its stored values and its defaults; it looks nothing up. Today that module takes 0.3 s to load, with the feeds and the graphics reader: too much for the music's process. Without a visible change |
-| The player's table | `smp/settings/table.py`, its defaults in `smp/settings/defaults.py` | One section for each subject (Playback, Sound, Library, Player, Online), one control for each key, one canonical default for each. No Qt. Read by the process (what may a value be) and by the pages and panels (what it is called, how far it goes) |
-| The store | `smp/host/settings_store.py` | The one owner, on the process's [one thread](Music_Process.md#4-inside-the-process). Plain Python: its tests need no process. Its files are kept by the class that keeps queue and place (`smp/host/kept.py`), which already reads, puts aside, refuses a newer form and writes whole |
+| The general half of a settings table | `core/settings/section_spec.py` | The kinds of rows and a base class `Section`, out of `widget_settings.py`, which keeps the widgets and their places. A section is *given* its stored values and its defaults; it looks nothing up. `widget_settings.py` takes 0.3 s to load, with the graphics reader: too much for the music's process |
+| The player's table | `smp/settings/table.py`, its defaults in `smp/settings/defaults.py` | One section for each subject (Playback and Sound so far; Library, Player and Online with their first key), one control for each key, one canonical default for each. Beside its control a section says which keys are the device's own, which of them never have a general value, which are not tried, which are heard with the next song, and which are stored when they have come to rest. The equalizer and the speakers have kinds of their own in `smp/settings/kinds.py`. Where the audio core has a word for a key, the key has it too. No Qt. Read by the process (what may a value be) and by the pages and panels (what it is called, how far it goes) |
+| The store | `smp/host/settings_store.py` | The one owner, on the process's [one thread](Music_Process.md#4-inside-the-process). Plain Python: its tests need no process. Each of its files is a `KeptFile` (`smp/host/kept.py`), as queue and place are: it reads, puts aside, refuses a newer form, brings up an older one and writes whole |
 | What a value does | `smp/host/settings_applied.py` | For each section the one place that hands it to the core, the library or the queue, and the only one that sends `sound`, `devices` and `output`: each of these is a whole record, so two senders would undo each other. A test refuses a key that nobody takes |
 | The window's copy | `core/music_link/` | The last known values and a signal with what changed. It knows no key by name and never opens a file |
 | The pages and panels | `smp/` | Drawn by `ui/tabs/spec_page.py` like a widget's. The rest of the app reaches them through the one door, `core/smp.py`, as `test_smp_gate.py` demands, the search included |
@@ -45,10 +45,12 @@ The defaults are the operator's, as all defaults are. They stand in the player's
 `default_settings.py`: the app gets [no key of the player's](../../Architecture/Settings_Architecture.md#the-rules).
 Which headings of a page are open is the window's own, under one key of the app's that names no heading.
 
-**What a page asks of its store** is one small interface, so that `spec_page.py` need not know whose page it is:
-`values()` (heard, stored or nothing, revision), `default(key)`, `tried`, `done(key, before, after)`, `left(key)`,
-`heading_open`, `set_heading`, a signal `changed(keys)`, and `shut` with its reason. For a widget, `done` is today's
-coalesced save and `tried` does nothing.
+**What a page asks of its store** is one small interface, so that `spec_page.py` need not know whose page it is
+(`PageStore`): `values(section)`, `defaults(section)`, `done(section, key, before, after)`, `heading_open` and
+`set_heading`. A section and its keys are always told apart, so a name with a dot is never read as a path. For a widget,
+`done` is the tab's coalesced save (`ui/tabs/widget_page.py`, which also has what only cards have). With the first
+control of the player (B4) come what no widget needs: what is heard beside what is stored, `tried`, `left(key)`, a
+signal `changed(keys)` that leads to the page's `show()`, and `shut` with its reason.
 
 **Kinds of controls the player needs beside today's:** a list that the process offers and that changes while one looks
 (devices, a row greyed with its reason); the equalizer and the speakers, each *one* value as the core takes it, never
@@ -74,7 +76,8 @@ the folder from `core.product`, without the app's settings store behind it, and 
   everyone who never touched it, and Reset takes the key out. A value set by hand to what is the default stays stored. A
   changed default of Sound is named in the release notes, because people hear it.
 - **A list of things that have names is a list of records,** each with an identity of its own, never a table whose keys
-  are the names.
+  are the names. A device's row is `device`, `name` and `values`, with the same full keys in it as in the file's own
+  `values`.
 - Written whole and replaced, on the process's writing helper, flushed to the disk (`atomic_write_bytes`,
   `durable=True`). The newest waiting one replaces an older one that was not written yet. Nothing is written at rest or
   while a song plays.
@@ -172,17 +175,22 @@ known. With no device at all these controls stand shut and say so.
 
 <a id="the-core-build-before-b"></a>
 
-**The core build before stage B** (one build; the list is the auditor's, its two questions decided by the lead):
+**The core build before stage B** (one build; the list is the auditor's, its two questions decided by the lead). All of
+it is built and proven with its tests and controls (2 January 2027). How it works: [what holds for each
+device](06_Audio_Core_Design.md#what-holds-for-each-device). The music's process gives its name, its picture and the
+leave (`smp/host/sound.py`); it sends no table yet, that comes with the store. An
+[audit](#after-the-audit-of-the-core) of 2 January found what one more build mends before B3.
 
 1. A command `devices` takes the whole table in place of the one before and is refused whole with its reason. A row:
    `device`, `volume` (0 to 1), `raw`, `alone`, `speakers`, `later` (-500 to 500 ms). One row `other` for a device in
    none, whose `volume` is the most it may begin with. At most 64. A row that changes for a device not in use interrupts
    nothing.
 2. `volume` takes `device`. The comparison is made where the command is taken, without waiting for the control thread.
-   Without `device` it is as today.
+   Without `device` it is for the one in use.
 3. `output` keeps `device` alone, and `sound` loses `speakers`: one place for each.
-4. One device from plan to stream. Today the core asks twice which device it is, once to plan the mix and once to open.
-   A stream that opens on another than planned is closed and planned anew, as is a change of device during a pause.
+4. One device from plan to stream. Before, the core asked twice which device it was, once to plan the mix and once to
+   open. A stream that opens on another than planned is closed and planned anew, as is a change of device during a
+   pause.
 5. The row's volume stands before the stream's first frame: down at once, up by the 20 dB a second that exist. Muted
    stays muted.
 6. `later` moves the clock that state and ring go by, and no sound.
@@ -195,8 +203,29 @@ known. With no device at all these controls stand shut and say so.
     known louder one rises; a softer one never starts louder; a volume for a device that just went changes only its row;
     the standard device changes between plan and opening; a change during a pause to the same format with other
     speakers; a table that changes only other rows; a refused table; a table before the first press opens nothing.
-12. The number of the interface goes up, and with it the callers: `tools/smp_player.py`, `smp/host/playback.py`, and the
+12. The number of the interface goes up, and with it the callers: `tools/smp_player.py`, `smp/host/sound.py`, and the
     core's page ("Commands and state", "Device changes", "Past the PC's sound effects").
+
+<a id="after-the-audit-of-the-core"></a>
+
+**One more build before B3** (audit, 2 January; file and line in
+`.artifacts/evidence/audits/player/20270102_audio_core/`). None of it is heard today, because nobody sends a table yet:
+
+- [ ] A volume turned down in the moment an unknown device comes in counts for that one too: it begins at the newest.
+- [ ] `volume` always names its device; one without a name is for the device that was heard when it was said, never for
+      the next.
+- [ ] `alone` in the row `other` is refused: it would take every device nobody knows for us alone.
+- [ ] The state shows a new device only together with its own volume; without a device it has neither volume nor
+      `known`.
+- [ ] Taking mute off is never heard at an older level, not for one period.
+- [ ] An MP3 without its length: 260 seconds were told as 2429. A guess looks at more than one place of the file.
+- [ ] Ratings of Picard in FLAC, Ogg and Opus; half stars come out the same from MP3 and FLAC.
+- [ ] An Ogg file with a cover of 20 MB is read whole for a look at it; the cover is skipped unless it is asked for.
+- [ ] A test that picture and group arrive at the system, and that a refusal is told.
+
+For B3: each table is built from the newest rows. Exclusive use goes past Windows' own volume on devices that have none
+in hardware, so switching it on can be much louder: it starts soft, and its control says so. The host leaves out names
+that end in a dot or a space, which the core opens.
 
 Voice Boost gets no strength in it: it stays off until it is [good enough](../../Audits/Voice_Boost_2026-12-31.md).
 Dither, resampler, buffer and sample rates have no command, so the table has no row for them.
@@ -208,7 +237,8 @@ Dither, resampler, buffer and sample rates have no command, so the table has no 
   a key, a field of a device's row or of a preset, something beside them.
 - **A value it does not know** (a choice a newer one has) is not used and not touched: the default is heard, the stored
   one stays until somebody changes that key. `settings get` says that something stands there, so Undo never writes the
-  default over it.
+  default over it. Nobody can set such a value, but one that stood in the file since the process started can be put
+  back.
 - **A newer form** is neither read nor written. The process plays with the defaults, keeps changes in memory, and every
   face says which of our apps needs an update. An older window beside a newer process says the same of itself.
 - **An older form** is brought up when it is loaded, and nowhere else. The file from before stays beside it under the
@@ -247,16 +277,31 @@ stands beside the first. The reason is the second program: two that write one fi
 
 ## 9. Order, each with its proof
 
-- [ ] **B0. The general half of the table** leaves `widget_settings.py`, with the page's small interface in
+- [~] **B0. The general half of the table** leaves `widget_settings.py`, with the page's small interface in
   `spec_page.py`. Needs nothing of the music's process. *Proof:* every widget's page, its reading and what the close of
   Settings renews are the same (`test_widget_specs.py` and its neighbours); the new module loads neither Qt nor anything
   of a widget, and the control is an import put back.
-- [ ] **B-core. [The core build](#the-core-build-before-b).** Needs nothing either.
-- [ ] **B1. The store alone,** without a process: table, defaults, file, versions, devices. After B0. *Proof:* a write
+- [x] **B-core. [The core build](#the-core-build-before-b).** Needs nothing either. On main since 2 January with its
+  modules for both systems; what [its audit](#after-the-audit-of-the-core) found waits for one more build before B3.
+
+- [~] **B1. The store alone,** without a process: table, defaults, file, versions, devices. After B0. *Proof:* a write
   killed in the middle leaves the old or the new file; an unknown key, field and value survive a change of another key;
   a newer form is untouched to the byte; a broken file is put aside and not overwritten; a device by a name with dots,
-  quotes and letters of every language comes back as it was; "nothing" set, undone and redone is nothing again.
-- [ ] **B2. Its words and the window's copy.** After stage A is merged, and B1. *Proof:* two windows, one drags and the
+  quotes and letters of every language comes back as it was; "nothing" set, undone and redone is nothing again. Where:
+  `tests/test_player_settings.py` (the table, and its limits asked of the audio core),
+  `tests/test_player_settings_store.py`. The equalizer presets come with the panel that needs them; what stands beside
+  the known fields survives already.
+- [ ] **B2. Its words and the window's copy.** After stage A is merged, and B1.
+
+  First the store itself, by its audit (2 January; file, line and trial in
+  `.artifacts/evidence/audits/player/20270102_settings_b0_b1/`): a file that another program holds at the start is read
+  again when it is free, and what was changed meanwhile goes on top of it; a write that is failing at the end is tried
+  once more; a huge number or a value nested a thousand deep puts the file aside and never keeps the player from
+  starting; Undo brings back a device that made room for the 65th; a device keeps its name through Undo and Redo; of two
+  rows of one device Reset takes both; the guards that walk the app's tables walk `smp/settings` too. Only the process's
+  lock protects the file, so it is read after the lock is taken, and `store.save()` comes before `Kept.close()`.
+
+  *Proof:* two windows, one drags and the
   other sees it move; the one that drags is killed, and the stored value is heard again; two drag the same key, and one
   sets it in the other's drag; fifty steps make one write; an Undo after another hand's change is refused and changes
   nothing; of ten keys to revert the one another hand changed is left and named; a value out of range is refused; a
@@ -266,4 +311,7 @@ stands beside the first. The reason is the second program: two that write one fi
   is found; the table arrives whole before the first press. What a device nobody has seen starts with is the core's own
   proof.
 - [ ] **B4. The pages,** with step 7: the Settings dialog reads this table as it reads a widget's, search included, and
-  Undo and Revert take its steps. *Proof:* typing in the search starts no process; a page built unseen sends nothing.
+  Undo and Revert take its steps. Three things its interface lacks today (audit, 2 January): it knows no device;
+  `before` in `PageStore.done` is each tick's value and what the control can show, never what was stored, so it goes and
+  the answer to `set` says it; and `show()` moves a slider that a hand is holding. *Proof:* typing in the search starts
+  no process; a page built unseen sends nothing.

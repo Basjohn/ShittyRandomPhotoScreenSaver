@@ -117,15 +117,22 @@ class Songs:
         self._answered = True
         self._over: set[int] = set()
         self._number = self._track = self._seen = 0
+        self.send("volume", level=level_of(FIRST_DB))  # first: a device nobody knows begins no louder than what was said before
+        self._device: dict[str, Any] = {"speakers": None, "raw": False}  # what holds for every device alike: this player knows none apart
         self.sound(*(next(iter(names)) for names in (CURVES, SPEAKERS, NIGHTS, VOICES, JOINS)))
-        self.send("volume", level=level_of(FIRST_DB))
         self.state = engine.state()
 
     def sound(self, curve: str, speakers: str, night: str, voice: str, join: str) -> None:
-        self.send("sound", gain="track", equalizer=CURVES[curve], speakers=SPEAKERS[speakers], **NIGHTS[night], **VOICES[voice], **JOINS[join])
+        self.send("sound", gain="track", equalizer=CURVES[curve], **NIGHTS[night], **VOICES[voice], **JOINS[join])
+        self._hold(speakers=SPEAKERS[speakers])
 
     def skip(self, effects: str) -> None:
-        self.send("output", raw=SKIPS[effects])
+        self._hold(raw=SKIPS[effects])
+
+    def _hold(self, **wish: Any) -> None:
+        if (device := {**self._device, **wish}) != self._device:
+            self._device = device
+            self.send("devices", other={"volume": 1.0, **device})
 
     def send(self, kind: str, **wish: Any) -> int:
         self._number += 1

@@ -20,7 +20,8 @@ from core.settings.capability_activation import is_widget_family_effective, is_w
 from core.settings.controls import finite_number
 from core.settings.widget_capacity_policy import clamp_list_capacity
 from core.settings.widget_family_catalog import get_family_id_for_widget, get_widget_member_label
-from core.settings.widget_settings import NEWS_FEEDS, OWN_FEEDS, WIDGET_SETTINGS
+from core.settings.feed_settings import NEWS_FEEDS, OWN_FEEDS
+from core.settings.widget_settings import WIDGET_SETTINGS
 from widgets.spotify_visualizer.render_state import (
     CANONICAL_VISUALIZER_BASELINE_ASPECT_RATIO,
 )

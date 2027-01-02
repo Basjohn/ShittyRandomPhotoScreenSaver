@@ -10,14 +10,16 @@ from PySide6.QtWidgets import QComboBox, QSlider, QToolButton
 from core.media.provider_registry import iter_media_providers
 from core.settings.controls import Choice, Colour, FontFamily, Range, Slider, Text, Toggle
 from core.settings.default_contract import require_canonical_default
+from core.settings.feed_settings import FEEDS, NEWS_FEEDS, OWN_FEEDS
+from core.settings.section_spec import Folded, Several
 from core.settings.widget_settings import (
-    ABANDONMENT_ISSUES, ACHIEVEMENT_PULSE, CLOCK, FEEDS, FRIEND_PULSE, MEDIA, NEWS_FEEDS, OWN_FEEDS, PLACE_KEYS, REDDIT, STEAM,
-    STEAM_PROGRESS, SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, Folded, Game, Several,
+    ABANDONMENT_ISSUES, ACHIEVEMENT_PULSE, CLOCK, FRIEND_PULSE, MEDIA, PLACE_KEYS, REDDIT, STEAM, STEAM_PROGRESS,
+    SYSTEM_STATS, WEATHER, WIDGET_SETTINGS, Game,
 )
 from rendering.widget_descriptors import (
     CUSTOM_POSITION_OPTION_LABEL, get_widget_family_descriptors, get_widget_position_option_labels,
 )
-from ui.tabs.spec_page import SpecPage
+from ui.tabs.widget_page import WidgetPage
 from ui.tabs.widgets_tab import WidgetsTab
 
 #: All of them, but of the Feed cards, which one function makes, one of each kind.
@@ -100,7 +102,7 @@ def weather_tab(store):
     yield from _widgets_page(store, "weather")
 
 
-def _page(tab, spec) -> SpecPage:
+def _page(tab, spec) -> WidgetPage:
     return getattr(tab, spec.page_attr)
 
 

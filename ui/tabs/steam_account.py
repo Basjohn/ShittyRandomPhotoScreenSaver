@@ -32,7 +32,7 @@ from ui.widgets.outlined_button import OutlinedButton
 if TYPE_CHECKING:
     from core.settings.storage_paths import ProfileRef
     from core.steam.openid import SteamOpenIdLinkSession
-    from ui.tabs.spec_page import SpecPage
+    from ui.tabs.widget_page import WidgetPage
 
 logger = get_logger(__name__)
 
@@ -411,7 +411,7 @@ def _button(words: str, tooltip: str, pressed: Callable[[], None]) -> OutlinedBu
     return button
 
 
-def add_account(page: "SpecPage", rows: QVBoxLayout, _control: None) -> Callable[[], None]:
+def add_account(page: "WidgetPage", rows: QVBoxLayout, _control: None) -> Callable[[], None]:
     """The ID, the key, and the two buttons for both."""
     account = account_of(page._tab)
     connect_id = _button("Connect ID", CONNECT_ID_TIP, account.connect_id)
@@ -432,7 +432,7 @@ def add_account(page: "SpecPage", rows: QVBoxLayout, _control: None) -> Callable
     return account.look_again
 
 
-def add_status(page: "SpecPage", rows: QVBoxLayout, _control: None) -> Callable[[], None]:
+def add_status(page: "WidgetPage", rows: QVBoxLayout, _control: None) -> Callable[[], None]:
     access, status = QLabel(), QLabel()
     for label in (access, status):
         mark_label_annotation(label)

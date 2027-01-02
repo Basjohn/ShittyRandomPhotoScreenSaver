@@ -47,8 +47,8 @@ class _Heard:
         return state
 
     def command(self, number: int, kind: str, **wish) -> None:
-        if kind == "output":
-            self.routes.append(wish)
+        if kind == "devices":
+            self.routes.append({"raw": wish["other"]["raw"]})
         self._engine.command(number, kind, **wish)
 
     def advance(self, frames: int) -> bytes:
@@ -298,8 +298,9 @@ def test_voice_boost_is_off_and_goes_by_what_measuring_the_song_has_found(player
 def test_the_pcs_effects_can_be_skipped_only_where_the_device_offers_it(player, tmp_path):
     window, engine, skip = player.window, player.engine, player.window.skip
     assert [skip.itemText(i) for i in range(skip.count())] == list(smp_player.SKIPS) and skip.currentText() == "Off"
+    engine.device = {"id": "", "all": []}
     player.wait(0.1)
-    assert not skip.isEnabled() and skip.toolTip()                  # in memory there is no device
+    assert not skip.isEnabled() and skip.toolTip()                  # no device at all
     everything = [("a", "Headphones", True), ("b", "Loudspeakers", False)]
     engine.device = {"id": "a", "all": everything}
     player.wait(0.1)
@@ -547,6 +548,7 @@ def test_with_a_device_it_does_not_even_load_where_nobody_sits(monkeypatch):
     assert smp_player.main() == 1 and asked == [loader.LISTENER_NAME]
 
 
+@needs_module
 def test_a_switched_off_buttons_words_stand_apart_from_a_live_ones_in_every_shipped_theme(player, qt_app):
     from tests._tool_words import words_apart
 

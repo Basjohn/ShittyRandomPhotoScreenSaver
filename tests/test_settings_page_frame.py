@@ -131,7 +131,8 @@ def test_the_words_of_a_heading_come_back_when_another_one_closes_it(qt_app):
 
 def test_a_heading_names_what_is_in_it():
     from core.settings.controls import names_beside
-    from core.settings.widget_settings import WIDGET_SETTINGS, Folded, words_of
+    from core.settings.section_spec import Folded, words_of
+    from core.settings.widget_settings import WIDGET_SETTINGS
 
     assert names_beside(["Show Album:", "Album", "Enable Mute", "Details (Rain)", ""]) == "Album, Mute, Details"
     assert names_beside(map(str, range(9))) == "0, 1, 2, 3, 4, 5 and more"

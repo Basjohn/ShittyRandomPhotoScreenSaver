@@ -51,7 +51,8 @@ mended two faults of the core (E1). What is open has its own box.
       5).
 - [ ] **D3, a volume for each device:** remembered by device; an unknown device starts softly. With the same step.
 - [ ] **D4, more than one host:** command numbers, news and results belong to the host that asked. With the same step.
-- [ ] **D5, the volume mixer's name and icon,** on both systems. With the same step.
+- [~] **D5, the volume mixer's name and icon,** on both systems. Built on 2 January 2027; to be looked at in Windows'
+      mixer.
 - [ ] **D6, sleep:** the music pauses when the machine sleeps and stays paused (decided). With the same step.
 
 **Sizes:** S up to half a day, M one to two days, L more. **Collides** names work under way in the same files. Only the
