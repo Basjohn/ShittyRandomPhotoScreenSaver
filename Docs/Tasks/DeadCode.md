@@ -113,7 +113,8 @@ fresh look at the whole repository (27 Dec) stands below.
 Written down from the code before a line was moved (2 Jan, `6c02e6f35`), so that the move can be held to it. "Here" is
 the Visualizer in this process, "the engine" its own process. `O` is `quick_display_visualizer_owner.py`, `P`
 `visualizer_park.py`; the number is the line. "No test" stands where none held the row; what became of it is in the last
-column after the arrow.
+column after the arrow: the tests are written and hold the code before the move
+(`tests/test_visualizer_mode_change.py`).
 
 **The stages of a request.** One picture is there at any time, so one phase says where it is, and a failed session's
 replacement and a renewal after a pause use the same one (`recovering`, `waiting_target`, `fading_in`).
@@ -143,7 +144,7 @@ replacement and a renewal after a pause use the same one (`recovering`, `waiting
 | 2 | the engine never answered its first question | the owner falls back to this process and the request goes on there | O 2020 | `test_a_change_asked_before_the_workers_first_answer_is_shown_when_it_is_reported_done` |
 | 2 | the session is lost | the request is gone; the old mode fades out from where it is and in again | O 1890 | `test_a_crossfade_deadline_armed_before_a_failure_cannot_fire_into_its_recovery` |
 | 2 | the change fails here | the old mode starts again and is fully there; a preset's or an unjoined runtime's ends `failed` | O 1313, 1367 | `test_the_owner_names_each_failed_activation_step_and_restores_the_outgoing_mode` |
-| 3 | an old frame, paused, the old mode Spectrum | **fault 1:** it counts as the new mode's resting picture: the old one fades in again, and if the engine is slower than that fade, the old mode is told and stored as the new one | O 1016, 1120 | no test -> `test_a_slow_engine_never_brings_the_old_picture_back` |
+| 3 | an old frame, paused, the old mode Spectrum | **fault 1:** it counts as the new mode's resting picture: the old one fades in again, and if the engine is slower than that fade, the old mode is told and stored as the new one. Mended 2 Jan | O 1016, 1120 | no test -> `test_a_slow_engine_never_brings_the_old_picture_back` (its control: red before) |
 | 3 | the engine's answer | bound, 4 | O 1739 | `test_a_preset_change_on_the_worker_reactivates_the_session_with_the_binding_inputs` |
 | 3 | the engine refuses, or is lost | places and Edit's draft as before, the request is gone, the old mode comes back from hidden | O 1785, 1800 | `test_a_failed_commit_never_flashes_the_outgoing_frame_back` |
 | 4 | the first frame, its renderer ready | 5 | O 1003 | `test_the_reveal_waits_for_the_prepared_renderer` |
@@ -156,7 +157,7 @@ replacement and a renewal after a pause use the same one (`recovering`, `waiting
 | 2 | a pause by the user | the request is gone, the old picture stands at the fade it has | P 472 | no test -> `test_a_pause_drops_what_has_not_begun_and_lets_the_rest_be_shown_first` |
 | 3, 4, 5 | a pause by the user | the change is shown and told first, then it stands still | P 361 | no test -> the same |
 | 2 to 5 | nothing plays any more | the change is shown and told first | P 373 | `test_a_request_in_the_middle_of_its_own_fade_is_never_cut_short_by_the_silence` (2) |
-| 2, 3 | dark displays | the request is gone, the old mode comes back with them. **Fault 2:** in 3 what was read for the new mode is kept all the dark time | P 444, 472 | no test -> `test_dark_displays_drop_what_the_engine_has_not_taken_and_carry_the_rest` |
+| 2, 3 | dark displays | the request is gone, the old mode comes back with them. **Fault 2:** in 3 what was read for the new mode is kept all the dark time; mended 2 Jan | P 444, 472 | no test -> `test_dark_displays_drop_what_the_engine_has_not_taken_and_carry_the_rest` |
 | 4, 5 | dark displays, or the session is lost | carried: the new mode comes with them, then it is told | P 430, O 1871 | no test -> the same, and `test_a_session_lost_on_the_way_costs_only_what_it_had_not_taken` |
 | 1 | the music starts, a pause, dark displays | it waits and is made when the renewed session stands hidden | O 2070 | music: `test_a_song_starting_in_the_middle_of_a_request_wins`; the others: no test -> `test_a_request_of_a_resting_visualizer_waits_through_a_pause` |
 | 2 to 5 | Settings opens | everything stands still where it is; the close builds the Visualizer anew with what is stored, so this request is never told | P 389 | no test -> `test_settings_opened_on_the_way_and_closed_again_leave_nothing_of_the_request` |
@@ -164,4 +165,4 @@ replacement and a renewal after a pause use the same one (`recovering`, `waiting
 | 2 to 5 | a move to another display | the same; the answer in 3 binds the display it is on by then | O 638 | no test -> `test_a_move_to_another_display_during_a_change` |
 | 2 to 5 | Edit's Save or Cancel | refused until it is over | `custom_layout_owner.py` 771, 891 | `test_edit_save_refuses_inflight_or_failed_visualizer_activation_before_persisting` |
 | any | retirement | the request is never told | O 2232 | the Settings row |
-| after 5 | its deadline | **fault 3:** it was never taken back, so a timer of a finished change stays for up to six seconds (Spec, "cancel, never only fence") | O 756 | no test -> `test_a_finished_change_leaves_no_deadline` |
+| after 5 | its deadline | **fault 3:** it was never taken back, so a timer of a finished change stays for up to six seconds (Spec, "cancel, never only fence"). Mended 2 Jan; a recovery's own and the first answer's deadline still only fence, and go with the engine's process | O 756 | no test -> `test_a_finished_change_leaves_no_deadline` |

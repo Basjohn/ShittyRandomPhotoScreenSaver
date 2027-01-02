@@ -173,6 +173,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._pending_mode_activation: dict[str, Any] | None = None
         self._transition_failure_callback = transition_failure_callback
         self._transition_request_serial = 0
+        self._transition_deadline: Any = None         # the open request's (``_arm_transition_deadline``)
         self._transition_recovery_issued = False
         self._sync: Any = None
         self._publication_wake: Any = None
@@ -761,17 +762,24 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         refused. No frame-driven or periodic timeout service can solve silence.
         The deadline is a ``ThreadManager.single_shot`` on a bound method (held
         weakly, tagged with this owner's display generation), so retiring the
-        generation cancels it (AC-10); the request serial fences a superseded one.
+        generation cancels it (AC-10); it is cancelled where its request ends, and
+        the request serial fences one that is on its way already.
         """
+        self._drop_transition_deadline()
         if self._transition_failure_callback is None:
             return
         from core.threading.manager import ThreadManager
 
-        ThreadManager.single_shot(
+        self._transition_deadline = ThreadManager.single_shot(
             _ACTIVATION_TRANSACTION_DEADLINE_MS,
             self._on_transition_deadline,
             self._transition_request_serial,
         )
+
+    def _drop_transition_deadline(self) -> None:
+        deadline, self._transition_deadline = self._transition_deadline, None
+        if deadline is not None:
+            deadline.cancel()
 
     def _on_transition_deadline(self, serial: int) -> None:
         if self._retired or self._transition_request_serial != serial:
@@ -1040,6 +1048,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             if progress >= 1.0 and published:
                 pending = self._pending_mode_activation
                 self._pending_mode_activation = None
+                self._drop_transition_deadline()
                 self._mode_transition_phase = "idle"
                 self._mode_transition_started_at = 0.0
                 self._mode_transition_fade = 1.0
@@ -1289,6 +1298,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                             "outgoing logical runtime still active", outgoing_mode, target,
                         )
                         self._pending_mode_activation = None
+                        self._drop_transition_deadline()
                         self._mode_transition_phase = "idle"
                         self._mode_transition_fade = 1.0
                         return
@@ -1339,6 +1349,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                     # Recovery is event-owned: no new fade timer, no polling,
                     # no Settings write, and no half-switched Edit transaction.
                     self._pending_mode_activation = None
+                    self._drop_transition_deadline()
                     self._mode_transition_started_at = 0.0
                     self._mode_transition_fade = 1.0
                     self._mode_transition_phase = "idle"
@@ -2060,6 +2071,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._mode_transition_phase = "recovering"
         self._mode_transition_started_at = 0.0
         self._transition_request_serial += 1
+        self._drop_transition_deadline()
         self._recovery_stage = 1
         self._renewing = False                        # a failure's recovery; a renewal says so itself
         self._arm_recovery_deadline()
@@ -2248,6 +2260,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         # even a failed logical join must not make a stale transition callback
         # re-enter this partially detached generation.
         self._transition_request_serial = self._transition_request_serial + 1
+        self._drop_transition_deadline()
         self.set_edit_orbit_publication_callback(None)
         # The mailbox wake is installed during bind(), before start(). A failed
         # start must not leave a logical-thread callback targeting a retired Qt

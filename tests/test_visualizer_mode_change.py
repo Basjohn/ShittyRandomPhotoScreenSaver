@@ -291,3 +291,33 @@ def test_what_was_prepared_goes_with_the_request_it_was_for(qt_app, run, monkeyp
     released.clear()
     here.owner.set_display_power(False)
     assert bool(released) is not kept                                   # a carried request still needs it
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("end", ("shown", "carried", "retired"))
+def test_a_finished_change_leaves_no_deadline(qt_app, run, monkeypatch, end):
+    """Spec, AC-10: cancel, never only fence. The deadline of a change that was over stayed for the rest of its six
+    seconds."""
+    from core.threading.manager import ThreadManager
+
+    armed: list = []
+    single_shot = ThreadManager.single_shot
+
+    def counting(delay_ms, func, *args, **kwargs):
+        handle = single_shot(delay_ms, func, *args, **kwargs)
+        if func.__name__ == "_on_transition_deadline":
+            armed.append(handle)
+        return handle
+
+    monkeypatch.setattr(ThreadManager, "single_shot", staticmethod(counting))
+    here = run(True)
+    here.ask_and_stop_in(HIDDEN, "oscilloscope")
+    assert len(armed) == 1 and armed[0].active                          # while it is under way there is one
+    if end == "shown":
+        here.let_go()
+        here.shown("oscilloscope")
+    elif end == "carried":
+        here.owner.set_display_power(False)                             # the renewal has a deadline of its own
+    else:
+        assert here.owner.retire()
+    assert not armed[0].active
