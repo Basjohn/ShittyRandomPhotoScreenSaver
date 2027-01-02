@@ -6,7 +6,8 @@ once a run and ended once. `tests/test_application_life_order.py` holds the orde
 **The application kernel** (`engine/application_kernel.py`) is the plain object that holds it: settings, events,
 threads, resources, worker processes, services, display power, running apps, pause owner, AUTO-PAUSE. `main` makes one
 for a run and gives it to the engine, which reads them from it. Its module loads no display, picture, source or
-transition (`tests/test_application_kernel.py`), so a player can have a kernel without a screensaver. `start()` makes
+transition (`tests/test_application_kernel.py`), so the player has a kernel without a screensaver (`main_player.py`,
+in development: it starts one and ends it). `start()` makes
 steps 3 to 7; `run()` holds the event loop and what must be true once it is left.
 
 

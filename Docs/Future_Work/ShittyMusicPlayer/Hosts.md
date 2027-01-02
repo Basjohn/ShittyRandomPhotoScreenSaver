@@ -106,10 +106,9 @@ changes with a mode. A *capability* says what is built in and may run: displays,
 
 - **Code asks for the thing it means, not for the product** (built). `core/product.py` describes each product once
   ([Contracts](../../Contracts.md), "Products"), and a test refuses a product's name in a comparison anywhere else. The
-  player will be one entry there, started by `main_player.py` (planned), with its own entry in the generated profile
-  defaults. The entry comes at the start of step 5, because the player's settings lie in its folder; the window that
-  main file opens comes with step 9. Until the entry stands, that main file is refused; it does not run as the
-  Screensaver. Its Settings tabs answer `available(product)` by something the player can do, so the entry gets a field
+  player is one entry there, `SMP`, started by `main_player.py`, with its own entry in the generated profile defaults
+  (built, 2 January 2027). The window that main file opens comes with step 9; until then it starts and ends again. Its
+  Settings tabs answer `available(product)` by something the player can do, so the entry gets a field
   for that.
 - **What outlives the displays has an owner that is not the screensaver engine** (built): the application kernel,
       `engine/application_kernel.py`. It starts, runs and ends without an engine and without a display
@@ -236,10 +235,23 @@ How the switch goes:
 
 ### 8.1 Profile + settings/storage + packaging
 
-- [ ] At the start of step 5 describe SMP in `core/product.py` (8.0) and give it its entry in the generated profile
-      defaults: its settings folder, the shared data root, its defaults and their caches all follow from the entry.
-      Without one it would get the Screensaver's defaults and a storage of its own like a test's; its main file is
-      refused, so that cannot pass unseen.
+- [~] **The entry** (built, 2 January 2027, ahead of step 5; `tests/test_player_entry.py`). `SMP` in `core/product.py`,
+      settings folder `SRPSS_SMP`, the shared data root, and its own entry in the generated defaults. That entry is
+      empty: the player follows the Screensaver's defaults until it changes one, as the Dashboard does, and it can
+      change or add a default but not leave one out. `main_player.py` starts from source with `--smp` only; a closed
+      gate reads and writes no file. Its logs have a folder of their own, `logs/player`.
+  - The two products carry the entry's few lines and the empty defaults entry, as they carry the gate. Their defaults,
+    paths and recognition are the same to the byte.
+  - No program name and no mark in the entry before the player has a build: a Screensaver somebody renamed would pass
+    for it. They come with step 11.
+- [ ] **With the window, step 9,** what `main()` of `main.py` sets up for every product that draws (graphics, icon,
+      fonts, screens, timer, exit) moves into a module both main files call, in a commit of its own. `main.py` itself
+      cannot be imported by the player: its module level loads the screensaver engine.
+- [ ] Before the player draws: the Vulkan start records (`rendering/quick/bootstrap.py`) lie in the shared data root,
+      so a player that fails at a Vulkan start would put the next Screensaver start on OpenGL. Each product gets its
+      own.
+- [ ] Before the player changes a default: about 145 reads of a default name no product and get the Screensaver's
+      value. The ones the player's own differences touch name it then.
 - [ ] Settings profile, runtime host and frozen build flavour are three independent axes. The entrypoint calls shared
       core initialisation and leases the client, but **never** starts the screensaver engine just to paint a music
       library. No `--dev` env special case, no separate defaults file hardcoded by UI, no duplicate SettingsManager. The
@@ -248,9 +260,11 @@ How the switch goes:
       F3](../../Audits/SMP_Plan_Audit_2026-12-22.md)).
 - [ ] Shared non-settings data root contains the database and artwork, which [the media host alone
       writes](Reentry.md#2a-one-player-per-user-session), and the theme and preset stores that Dashboard and SMP have in
-      common and write as whole files, atomically, as today. The separate SMP settings directory holds player-window
-      position, pane arrangement, source preference, output device, display target, playlist selection and app
-      theme/layout choices as decided. Keep Standard and Dashboard existing paths and defaults untouched.
+      common and write as whole files, atomically, as today. The SMP settings folder holds what belongs to the program
+      with the window and is written by it: window position, display target, theme, Visualizers, accessibility. Output
+      device, sound, library policy, source preference and the layout tree with its slots are the [player's own
+      store](Reentry.md#0a4-ssot-owners), written by the music's process alone. Keep Standard and Dashboard existing
+      paths and defaults untouched.
 - [ ] Profile-aware defaults/repair/reset/export/import are explicit; test unseen/inactive settings retain values
       through other profiles. Isolated `StorageRoot` tests cannot open real user DB or credentials.
 - [ ] SMP runtime imports no image-saver source workers, wallpaper transitions, screen capture, monitor stagger,
@@ -259,6 +273,8 @@ How the switch goes:
       explicitly package the pinned native audio engine, its decoders compiled in, without importing Qt Multimedia for
       playback. (No payload has Qt Multimedia or FFmpeg any more: [step
       2b](08_FFmpeg_Leaves.md).)
+      The kernel alone already reads definitions in `sources.rss.pools` and `rendering.transition_registry`; no worker
+      and no transition runs.
 - [ ] Build Foundry/Runner/installer definitions are updated **only after** runtime tests pass. Use the authorised
       release route in [Verification](Verification.md).
 

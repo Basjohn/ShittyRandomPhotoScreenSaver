@@ -123,8 +123,8 @@ Choose the matching [contract](../../Contracts.md) and [guardrail](../../Guardra
 ### 0A.2 The `--smp` gate (operator: "Gate SMP/Library/Playlist behind --smp until production ready and feature rich")
 
 - [~] **The mechanism (23 Dec 2026):** `core/smp.py::is_smp_enabled()` answers True for a run from source started with
-  `--smp`; `main.py` knows the flag. In a compiled product the flag does nothing. The SMP product's own entry point
-  joins the predicate with its window, step 9. No environment variable, no settings key: the gate is a launch decision.
+  `--smp`; `main.py` knows the flag. In a compiled product the flag does nothing. The SMP product's own entry point,
+  `main_player.py`, asks it before anything else and ends when it is shut. No environment variable, no settings key: the gate is a launch decision.
 - [~] **Ordinary builds stay shippable all the way (operator, 23 Dec 2026):** "gate the development (to the smp profile)
   so that builds can continue to be produced until this is production ready". So the gate starts with the audio core,
   not with the first panel: `_srpss_audio_core` and its decoder files are a build target of their own, in no Screensaver

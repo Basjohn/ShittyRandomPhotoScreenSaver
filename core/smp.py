@@ -2,8 +2,8 @@
 
 Everything of the player lives in the package ``smp`` and is loaded only where this predicate says so. The gate is a
 launch decision: no setting, no environment variable, and no Screensaver or Dashboard build can open it or even
-contains the player (``tools/frozen_build_audit.py`` refuses a build that does). The SMP product's own entry point joins
-the predicate when it exists (``Docs/Future_Work/ShittyMusicPlayer/Reentry.md``, 0A.2).
+contains the player (``tools/frozen_build_audit.py`` refuses a build that does). The player's own entry point
+(``main_player.py``) asks it before anything else (``Docs/Future_Work/ShittyMusicPlayer/Reentry.md``, 0A.2).
 """
 from __future__ import annotations
 
