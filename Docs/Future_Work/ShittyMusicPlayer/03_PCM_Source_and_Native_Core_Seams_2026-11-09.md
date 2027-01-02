@@ -370,12 +370,25 @@ host's and still open.
 - [~] **Night Mode** (loud places down, quiet ones up), off by default and behind the Visualizers' tap: the picture
   keeps the music's own dynamics. Built in the core, planned from the whole song before it is heard
   ([how](06_Audio_Core_Design.md#night-mode)). The operator heard the one before it (27 Dec), not yet this one.
+  - [ ] <a id="night-mode-shown"></a>**Users get it once it is shown to help** (operator, 2 January 2027). Until then it
+    has no row, no lamp and no key; only the test player has it. Shown means, on songs of many kinds: soft passages can
+    be heard at low volume where they could not, and loud ones no longer stand out (loudness by half seconds, before and
+    after); the gain does not pump with the music, and hits keep their punch ([the
+    yardstick](../../Tasks/Hygiene.md#beat-yardstick), with the gain as its line: it should find no answer to the beat);
+    and the operator prefers it, blind and at the same loudness.
 - [~] Each is neutral to the last bit when it is off, warms up as the page on [the filters'
   memory](06_Audio_Core_Design.md#13-the-resampler-and-the-filters-memory) says, and has one row in Settings.
 - [~] **Voice Boost, small, off by default** (operator, 26 Dec: "A small boost will be interesting if it is reliable";
   no AI model). Built on 30 Dec: [how it works and what it brings](06_Audio_Core_Design.md#voice-boost). It has one row
   in Settings, and a song's line lies in the library beside its loudness line. Left: how it sounds, which nobody has
   judged yet, and what repeats from bar to bar.
+  - [ ] <a id="voice-boost-off"></a>**It stays switched off and in the code, as a long project** (operator, 2 January
+    2027), until it is wrong less than one time in ten. Until then it has no row, no lamp and no key; only the test
+    player has it. Counted on songs nobody tuned it on, in whole seconds, both ways: seconds without a singer that it
+    takes for singing (66 % on 31 December: instruments), and sung seconds it misses (9 %). Beat maps come first: they
+    have their own worth, and surer ones tell better what repeats and so is no voice.
+  - [ ] While it is off, measuring a song does not look for the voice: about 0.7 s and 24 kB a song saved over a whole
+    library. The voice is then found when it is wanted. To be built with the library's first measuring.
   - *Why so strong:* listeners [liked the voice 3 to 6 dB
     louder](https://journals.sagepub.com/doi/full/10.1177/20592043221142712) than pop songs have it (2022, not everyone
     alike); 9 dB on the overtones bring it 3 to 4 dB forward.

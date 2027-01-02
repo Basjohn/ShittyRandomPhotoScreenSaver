@@ -105,7 +105,9 @@ Each line is the annotation's meaning; the quoted words are the operator's.
 - **NM and VB, two small lamps** (operator, 26 December): Night Mode and Voice Boost are each two letters with a small
   LED behind them, by the controls, likely near Shuffle. A click switches the effect and the LED lights up in the
   theme's own colour for "on". Whichever is disabled in the options is not drawn at all: "we like to keep the UI
-  clean".
+  clean". Neither exists for users before it has earned it (operator, 2 January 2027): [Voice
+  Boost](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#voice-boost-off), [Night
+  Mode](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#night-mode-shown).
   - Off is a hollow ring and on a filled, softly glowing one, so it is never told by colour
     alone. It fades and never blinks. The tooltip says the whole name, on or off, and what it does; each has a key. The
     lamp acknowledges the click at once. Follow [Sound while listening](Settings.md#sound-while-listening)

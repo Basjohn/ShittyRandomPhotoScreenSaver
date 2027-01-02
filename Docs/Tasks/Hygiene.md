@@ -73,6 +73,8 @@ status.
     voice line is highly confident in 66% of long passages without a singer, so it is no reference. Should it become
     good enough, it is used too, with its confidence.
   - [ ] *First use:* Concrete Rain's Preset 3, when its picture is accepted. The operator gets the figures in plain words.
+  - [ ] *Night Mode's gain* (operator, 2 Jan): does it pump with the beat, and do hits keep their punch? That is one part
+    of [showing that it helps](../Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#night-mode-shown).
 
 #### Other hygiene
 
