@@ -126,8 +126,7 @@ def test_editor_transactional_save_and_single_level_undo(qt_app, tmp_path) -> No
         assert tooltips == leaves
 
         path = ("widgets", "achievement_pulse", "square_artwork_size")
-        set_path(editor._models[NORMAL_PROFILE], path, 155)
-        set_path(editor._models[DASHBOARD_PROFILE], path, 155)
+        editor._set_value(NORMAL_PROFILE, path, 155)
         editor._save_and_validate()
 
         saved = load_profile_overrides(overrides_path)
@@ -215,8 +214,7 @@ def test_failed_save_restores_previous_undo_source_and_artifacts(qt_app, tmp_pat
     )
     try:
         path = ("widgets", "achievement_pulse", "square_artwork_size")
-        set_path(editor._models[NORMAL_PROFILE], path, 155)
-        set_path(editor._models[DASHBOARD_PROFILE], path, 155)
+        editor._set_value(NORMAL_PROFILE, path, 155)
         editor._save_and_validate()
 
         assert base_path.read_text(encoding="utf-8") == base_source_before
@@ -373,14 +371,14 @@ def test_normal_snapshot_import_preserves_explicit_dashboard_differences() -> No
             "timing": {"interval": 77},
             "widgets": {"clock": {"font_family": "Jost"}},
         },
-        {("timing", "interval")},
+        {DASHBOARD_PROFILE: {("timing", "interval")}},
     )
 
     assert merged[NORMAL_PROFILE]["timing"]["interval"] == 77
     assert merged[DASHBOARD_PROFILE]["timing"]["interval"] == 180
     assert merged[NORMAL_PROFILE]["widgets"]["clock"]["font_family"] == "Jost"
     assert merged[DASHBOARD_PROFILE]["widgets"]["clock"]["font_family"] == "Jost"
-    assert explicit == {("timing", "interval")}
+    assert explicit == {DASHBOARD_PROFILE: {("timing", "interval")}}
 
 
 def test_editor_uses_alpha_swatch_and_font_delegate_editors(qt_app, tmp_path) -> None:
@@ -620,17 +618,48 @@ def test_by_transition_view_gathers_each_transitions_settings_and_edits_in_place
         editor.close()
 
 
-def test_a_save_keeps_an_entry_for_every_product(monkeypatch) -> None:
+@pytest.fixture
+def made_up_product(monkeypatch) -> str:
+    """A further product, as the next one will stand in ``core.product``: no list of names anywhere says it."""
     from dataclasses import replace
 
     from core.product import PRODUCTS, SCREENSAVER
-    from tools import default_settings_editor as editor
 
-    player = replace(SCREENSAVER, name="Player")
-    monkeypatch.setattr(editor, "PRODUCTS", (*PRODUCTS, player))
-    payload = editor._profile_payload({"Player": {"ui": {"last_tab": 3}}})
-    assert list(payload) == [*(product.name for product in PRODUCTS), "Player"]
-    assert payload["Player"] == {"ui": {"last_tab": 3}}
+    monkeypatch.setattr("tools.default_settings_editor.PRODUCTS", (*PRODUCTS, replace(SCREENSAVER, name="Made Up")))
+    return "Made Up"
+
+
+def test_what_every_product_changes_of_normal_survives_a_save_an_import_and_an_edit(
+        qt_app, tmp_path, monkeypatch, made_up_product) -> None:
+    """Until 2 Jan 2027 a save wrote the Dashboard's differences and emptied any other product's without a word."""
+    own, followed = ("timing", "interval"), ("accessibility", "dimming", "opacity")
+    editor, said = _editor_on_copies(tmp_path, monkeypatch)
+    try:
+        differences = {NORMAL_PROFILE: {}, DASHBOARD_PROFILE: {"timing": {"interval": 91}}, made_up_product: {"timing": {"interval": 17}}}
+        editor._overrides_path.write_text(render_profile_overrides_module(differences), "utf-8")
+        editor._reload_sources_from_disk()
+        assert [editor.profile_combo.itemData(row) for row in range(editor.profile_combo.count())][-1] == made_up_product
+
+        def saved() -> dict:
+            editor._save_and_validate()
+            assert said == []
+            stored = load_profile_overrides(editor._overrides_path)
+            return {name: stored[name] for name in differences}
+
+        editor._set_value(NORMAL_PROFILE, followed, 33)
+        editor._set_value(NORMAL_PROFILE, own, 55)
+        assert saved() == differences
+        editor._models, editor._own_paths = merge_imported_profile(
+            editor._models, NORMAL_PROFILE, {"timing": {"interval": 44}, "accessibility": {"dimming": {"opacity": 21}}},
+            editor._own_paths)
+        assert saved() == differences
+        assert [get_path(editor._models[name], followed) for name in differences] == [21, 21, 21]
+        editor._set_value(made_up_product, followed, 12)
+        assert saved() == {**differences, made_up_product: {"timing": {"interval": 17}, "accessibility": {"dimming": {"opacity": 12}}}}
+        editor._profile = made_up_product
+        assert editor._is_changed(followed) and editor._origin_for(followed) == "Made Up override"
+    finally:
+        editor.close()
 
 
 def _editor_on_copies(tmp_path, monkeypatch, validate=lambda: "") -> tuple[DefaultSettingsEditor, list[str]]:
