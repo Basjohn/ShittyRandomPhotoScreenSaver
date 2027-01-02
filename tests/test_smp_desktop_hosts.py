@@ -598,6 +598,27 @@ def test_it_ends_from_the_event_loop_and_leaves_nothing(opened, native_core):
     assert shell() is None
 
 
+@windows_only
+def test_a_window_that_cannot_be_built_leaves_nothing_either(qt_app, native_core, monkeypatch):
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtGui import QGuiApplication
+
+    from smp.window import player_window
+
+    made, real = [], player_window.PlayerShell.build
+    monkeypatch.setattr(player_window.PlayerShell, "build",
+                        lambda *args: made.append(real(*args)) or made[-1])
+    monkeypatch.setattr(player_window.PlayerWindow, "_make_states", lambda self, core: 1 / 0)
+    windows, ended = len(QGuiApplication.topLevelWindows()), []
+    with pytest.raises(ZeroDivisionError):
+        player_window.PlayerWindow(Store())
+    made[0].engine.destroyed.connect(lambda: ended.append(1))
+    assert len(QGuiApplication.topLevelWindows()) == windows + 1                                # the control: it was there
+    _turn()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert len(QGuiApplication.topLevelWindows()) == windows and ended == [1]
+
+
 @pytest.mark.parametrize("loads", (True, False), ids=("control: the player's window", "the Studio's"))
 def test_what_the_studio_shares_with_it_loads_nothing_of_the_player(loads):
     code = ("import sys\nimport ui.window_life, ui.quick_shell, ui.studio.surface, ui.studio.appearance.surface\n"

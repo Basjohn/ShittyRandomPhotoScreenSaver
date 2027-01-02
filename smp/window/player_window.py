@@ -144,16 +144,17 @@ class PlayerWindow(QObject):
         window.setColor(QColor(theme["bg"]))
         hosted = bootstrap.host_or_quit_quick_window(window, reason="player_window",
                                                      degraded="the player's window has no Visualizer")
-        # From here on the system is asked: a window that fails half built is ended like any other.
         self._links: list[tuple[Any, Any]] = []
-        self._states: Any = None
-        self._unsubscribe = lambda: None
+        self.host = None
         try:
             self.host = PlayerShell.build(window, _Bridge(self, theme))
             self._states = self._make_states(bootstrap.native_core() if hosted is not None else None)
             self._states.hold_minimum(VIEWS[view].minimum)
         except BaseException:
-            window.deleteLater()
+            if self.host is not None:
+                end_window(window, self.host)
+            else:
+                window.deleteLater()
             self.deleteLater()
             raise
         self.content = self.host.root.findChild(QQuickItem, "playerContent")
